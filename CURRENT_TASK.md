@@ -1,4 +1,22 @@
-﻿## KEY-377: Local offline auto-transcription of lectures, videos and audio via whisper.cpp (epic KEY-225, unblocks KEY-451) — 2026-11-22T12:14+02:00 - Agent: Antigravity
+﻿## Review of KEY-377 (offline transcription), 2026-11-22. Agent: Claude Code (orchestrator)
+
+**Result: reviewed-pass, with notes.** Commit `9e03004d` (Antigravity), pushed to `origin/feature/library-domain`. Jira KEY-377 is Done.
+- **Re-run by the reviewer:** `tsc --noEmit` exit 0; `tests/services/transcription.test.ts` 8/8 pass. The full suite (2,923), the builds and the live run in ar/en come from Antigravity's report.
+- **Checked:**
+  - every transcription IPC handler authorizes the sender;
+  - the model is chosen only from the files listed in `<whisperRoot>/models` (exact match plus name sanitising);
+  - cancel kills the process tree (`taskkill /T /F`);
+  - one job at a time; temp folders are removed;
+  - no ffmpeg, new dependency or DB field: transcripts use the existing `LectureSubtitles` and FTS;
+  - the installer checkbox follows the OCR pattern, and no packaging build was run;
+  - whisper.cpp v1.9.2 binary, approved by the user.
+- **Measured speed:** about 2x real time on Arabic and 4x on English (short clips).
+- **Arabic quality (real sample in docs/agent-ops/reports/KEY-377.md):** on fast Egyptian colloquial speech, the topic and key nouns come through, but words are often misheard (for example «صلى الله عليه وسلم» became «صعصان»). A larger model such as large-v3-turbo can be dropped into `models/` and chosen in the dialog. That decision is the user's.
+- **Notes:**
+  1. `transcription:transcribe-file` also accepts a renderer-given absolute `wavPath`, besides the upload path. The impact is low (it's only read as audio), but it could be limited to upload sessions later.
+  2. `electron-builder.yml` packs whisper from `.baglib-data/whisper`, so a packaging machine must have those files first.
+
+## KEY-377: Local offline auto-transcription of lectures, videos and audio via whisper.cpp (epic KEY-225, unblocks KEY-451) — 2026-11-22T12:14+02:00 - Agent: Antigravity
 
 **Done:**
 - **Engine binary & model verification**:
