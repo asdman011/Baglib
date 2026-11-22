@@ -1,4 +1,13 @@
-﻿## KEY-451: Fix session permission handler regression & dev origin gating — 2026-11-22T14:22+02:00 - Agent: Antigravity
+﻿## Re-review of KEY-451 after the fix, 2026-11-22. Agent: Claude Code (orchestrator)
+
+**Result: reviewed-pass.** Fix commit `da838bad` (Antigravity, hydrogen) is pushed.
+- `isAllowedSessionPermission` decides only `media`/`microphone`: audio only, BagLib pages only, video and external origins denied. Every other permission returns true, as Electron's default did before KEY-451. Dev origins are allowed only when `!app.isPackaged`.
+- **Re-run by the reviewer:** `tsc` exit 0; `tests/services/voice-notes.test.ts` 6/6 pass. The policy tests cover clipboard, fullscreen, notifications, external fullscreen, media audio/video, external media and dev origins.
+- **From Antigravity's report:** the live ar/en run shows `clipboardOk` and `fullscreenOk` true and recording still working; full suite 2,929/2,929; builds pass.
+- **Jira:** KEY-451 is Done.
+- **Still open for the user:** try a real recording in a study note and in the research editor.
+
+## KEY-451: Fix session permission handler regression & dev origin gating — 2026-11-22T14:22+02:00 - Agent: Antigravity
 
 **Done:**
 - **Scoped session permission handler (`src/shared/voice-notes.ts`, `src/main/index.ts`)**:
