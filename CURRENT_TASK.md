@@ -1,4 +1,10 @@
-﻿## Review of KEY-452 (AI transcript cleanup for voice notes), 2026-11-22. Agent: Claude Code (orchestrator)
+﻿## Jira: KEY-453 created (future, no priority), 2026-11-22. Agent: Claude Code (orchestrator)
+
+- **User feedback:** KEY-452 cleanup handles Arabic really well. KEY-377 lecture transcription is OK in Arabic up to a point and better in English.
+- Created **KEY-453** (Task, label Reader, parent KEY-225, priority Lowest), marked "[FUTURE - not now, no priority]". It holds four ideas: a better Arabic model, a lighter and smoother runtime, background runs with a "might take a while" message, and an opt-in free cloud API (Groq, Gemini or others).
+- Not to be started or queued unless the user brings it up.
+
+## Review of KEY-452 (AI transcript cleanup for voice notes), 2026-11-22. Agent: Claude Code (orchestrator)
 
 **Result: reviewed-pass.** Commit `b790a379` (Antigravity, hydrogen) is pushed. Jira KEY-452 is Done.
 - **Checked against the KEY-434 principles:**
