@@ -25,6 +25,9 @@ import { ResearchHistoryModal } from './ResearchHistoryModal';
 import { ResearchTemplateModal } from './ResearchTemplateModal';
 import { ResearchExportModal } from './ResearchExportModal';
 import { ResearchImportModal } from './ResearchImportModal';
+import { VoiceNoteRecorder } from '../notes/VoiceNoteRecorder';
+import { retranscribeVoiceNote } from '../../utils/voice-recorder';
+import { localAssetUrl } from '../../utils/file-path-helper';
 import type { BoardSummary } from '../../../shared/boards';
 import { X, Plus } from 'lucide-react';
 import './research-editor.css';
@@ -86,6 +89,7 @@ export function ResearchEditorView() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(false);
+  const [isVoiceRecorderOpen, setIsVoiceRecorderOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(100);
   const [favourites, setFavourites] = useState<string[]>(() => loadFavourites());
 
@@ -209,6 +213,26 @@ export function ResearchEditorView() {
         () => current.current.lang
       ),
       linkPreview: url => window.electronAPI.researchEditor.linkPreview?.(url) ?? Promise.resolve({ title: null, description: null, icon: null, image: null }),
+      voiceNotes: {
+        get: id => window.electronAPI.voiceNotes.get(id),
+        getAudioUrl: async id => {
+          const p = await window.electronAPI.voiceNotes.getAudioPath(id);
+          return p ? localAssetUrl(p) : null;
+        },
+        updateTranscript: (id, cues) => window.electronAPI.voiceNotes.updateTranscript(id, cues),
+        retranscribe: (id, opts) => retranscribeVoiceNote(id, opts.language, opts.model),
+        transcriptionStatus: () => window.electronAPI.transcription.status(),
+        requestRecord: () => setIsVoiceRecorderOpen(true),
+        remove: id => window.electronAPI.voiceNotes.remove(id),
+        subscribe: listener => {
+          const handler = (event: Event) => {
+            const voiceId = (event as CustomEvent<{ voiceId?: string }>).detail?.voiceId;
+            if (voiceId) listener(voiceId);
+          };
+          window.addEventListener('baglib:voice-transcript-finalized', handler);
+          return () => window.removeEventListener('baglib:voice-transcript-finalized', handler);
+        },
+      },
       async connect(session) {
         await host.bridge.connect(session);
         setReady(true);
@@ -539,7 +563,22 @@ export function ResearchEditorView() {
             }}
             isRightPanelOpen={isRightPanelOpen}
             onSetDefaultMode={handleSetDefaultMode}
+            isVoiceRecorderOpen={isVoiceRecorderOpen}
+            onToggleVoiceRecorder={() => setIsVoiceRecorderOpen(prev => !prev)}
           />
+        )}
+
+        {ready && opened && activeDoc && isVoiceRecorderOpen && (
+          <div className="px-4 py-2 border-b border-subtle bg-surface">
+            <VoiceNoteRecorder
+              compact
+              ownerRef={`manuscript:${activeDoc.id}`}
+              onRecorded={(record) => {
+                void host.insertVoiceNote(record.id, t('voiceBlockTitle'), record.text);
+                setIsVoiceRecorderOpen(false);
+              }}
+            />
+          </div>
         )}
 
         {error && <p role="alert">{t('manuscriptError')}</p>}

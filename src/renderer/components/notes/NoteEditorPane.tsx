@@ -29,6 +29,9 @@ import { Chip } from '../ui/Chip';
 import { Menu } from '../ui/Menu';
 import { StudyNoteEditor, type StudyNoteEditorHandle } from './StudyNoteEditor';
 import { StudyNoteContent } from './StudyNoteContent';
+import { VoiceNoteRecorder } from './VoiceNoteRecorder';
+import { VoiceNoteBlockView } from './VoiceNoteBlockView';
+import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
 import type { LinkOpenOptions } from '../../utils/use-study-link';
 import { KnowledgeGraphButton } from './KnowledgeGraph';
 import { ItemListButtons } from '../lists/PersonalListControls';
@@ -628,11 +631,28 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           </div>
         ) : (
           <div
-            className="max-w-3xl mx-auto min-h-full"
+            className="max-w-3xl mx-auto min-h-full space-y-3"
             style={{
               fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
             }}
           >
+            <VoiceNoteRecorder
+              compact
+              ownerRef={note?.id ? `note:${note.id}` : undefined}
+              onRecorded={(record) => {
+                const token = `![[voice:${record.id}|${t('voiceBlockTitle')}]]`;
+                if (editorRef.current) {
+                  editorRef.current.insert(`\n${token}\n`, '', { spaced: true });
+                } else {
+                  const next = [contentRef.current, token].filter(Boolean).join('\n\n');
+                  contentRef.current = next;
+                  setContent(next);
+                }
+                setIsDirty(true);
+                showToast({ message: t('voiceSavedNotice') });
+                window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+              }}
+            />
             <StudyNoteEditor
               ref={editorRef}
               value={content}
@@ -702,6 +722,20 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
               }}
               onSave={() => void handleSave()}
             />
+            {extractVoiceIdsFromMarkdown(content).map(voiceId => (
+              <VoiceNoteBlockView
+                key={voiceId}
+                voiceId={voiceId}
+                onDeleted={(removedId) => {
+                  const stripped = contentRef.current
+                    .replace(new RegExp(`!?\\[\\[voice:${removedId}(?:\\|[^\\]\\n]*)?\\]\\]\\n?`, 'giu'), '')
+                    .trim();
+                  contentRef.current = stripped;
+                  setContent(stripped);
+                  setIsDirty(true);
+                }}
+              />
+            ))}
           </div>
         )}
       </main>

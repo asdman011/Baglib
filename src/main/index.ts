@@ -6,7 +6,8 @@ import { parseDeepLink, protocolRegistrationArgs } from '../shared/deep-link';
 import { errorMessage } from '../shared/errors';
 import { confirmedQuitCleanup } from './services/quit-cleanup';
 import { installLiveHarnessWindowMode } from './live-harness-window';
-import { app, BrowserWindow, protocol, dialog, ipcMain, net } from "electron";
+import { app, BrowserWindow, protocol, dialog, ipcMain, net, session } from "electron";
+import { isAllowedMediaPermission } from '../shared/voice-notes';
 import { translations } from '../renderer/translations';
 import { registerKnowledgeHistoryIpc } from './ipc/knowledge-history';
 import path from "path";
@@ -571,6 +572,18 @@ app.whenReady().then(async () => {
   }
   // Initialize Content Shield for ad & redirect protection
   ContentShieldService.getInstance().initialize();
+
+  // KEY-451: Allow microphone ('media' audio) only for BagLib's own pages; deny camera/other permissions.
+  if (session.defaultSession) {
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      const mediaTypes = (details as { mediaTypes?: readonly string[] } | undefined)?.mediaTypes;
+      callback(isAllowedMediaPermission(webContents?.getURL(), permission, mediaTypes));
+    });
+    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+      const mediaType = (details as { mediaType?: string } | undefined)?.mediaType;
+      return isAllowedMediaPermission(requestingOrigin || webContents?.getURL(), permission, mediaType);
+    });
+  }
 
   // Initialize SQLite database and run pending migrations
   try {

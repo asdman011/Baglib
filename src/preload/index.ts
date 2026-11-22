@@ -940,6 +940,15 @@ export const API = {
       };
     },
   } satisfies import('../shared/transcription').TranscriptionAPI,
+  voiceNotes: {
+    saveAudio: request => ipcRenderer.invoke('voice-notes:save-audio', request),
+    save: request => ipcRenderer.invoke('voice-notes:save', request),
+    get: voiceId => ipcRenderer.invoke('voice-notes:get', voiceId),
+    getAudioPath: voiceId => ipcRenderer.invoke('voice-notes:audio-path', voiceId),
+    updateTranscript: (voiceId, cues) => ipcRenderer.invoke('voice-notes:update-transcript', voiceId, cues),
+    remove: voiceId => ipcRenderer.invoke('voice-notes:remove', voiceId),
+    listAll: () => ipcRenderer.invoke('voice-notes:list-all'),
+  } satisfies import('../shared/voice-notes').VoiceNotesAPI,
   courses: {
     account: () => ipcRenderer.invoke('courses:account'),
     saveAccount: account => ipcRenderer.invoke('courses:save-account', account),

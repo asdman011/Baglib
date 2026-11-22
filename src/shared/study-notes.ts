@@ -85,6 +85,7 @@ export function validStudyTarget(target: string): boolean {
   if (target.startsWith('book:')) return !!parseBookTarget(target);
   if (parseNoteTarget(target)?.anchor) return true;
   if (/^media:[0-9a-f-]{36}:\d{1,6}(?::[0-9a-f-]{36})?$/u.test(target)) return true;
+  if (/^voice:[0-9a-f-]{36}$/iu.test(target)) return true;
   if (target.startsWith('quran:')) return !!parseQuranTarget(target);
   if (target.startsWith('person:')) return !!parsePersonTarget(target);
   const sunnah = /^sunnah:([^:]+):(\d+):([^\s\[\]|]{1,180})$/u.exec(target);

@@ -1,11 +1,17 @@
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { getDatabase } from '../database/connection';
 import { TranscriptionService } from '../services/transcription/transcription.service';
+import { VoiceNotesService } from '../services/transcription/voice-notes';
 import type {
   TranscribeChunkRequest,
   TranscribeFileRequest,
   WhisperSettings,
 } from '../../shared/transcription';
+import type {
+  SaveVoiceAudioRequest,
+  SaveVoiceNoteRequest,
+  VoiceTranscriptCue,
+} from '../../shared/voice-notes';
 
 function authorizeSender(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -25,6 +31,17 @@ function authorizeSender(event: IpcMainInvokeEvent): void {
 }
 
 let sharedService: TranscriptionService | null = null;
+let sharedVoiceService: VoiceNotesService | null = null;
+
+export function getVoiceNotesService(): VoiceNotesService {
+  if (!sharedVoiceService) {
+    sharedVoiceService = new VoiceNotesService(
+      app.getPath('userData'),
+      () => getDatabase()
+    );
+  }
+  return sharedVoiceService;
+}
 
 export function getTranscriptionService(): TranscriptionService {
   if (!sharedService) {
@@ -97,5 +114,46 @@ export function registerTranscriptionIpc(): void {
   ipcMain.handle('transcription:cancel', (event, jobId: unknown) => {
     authorizeSender(event);
     return getTranscriptionService().cancel(typeof jobId === 'string' ? jobId : undefined);
+  });
+
+  ipcMain.handle('voice-notes:save-audio', (event, request: unknown) => {
+    authorizeSender(event);
+    if (!request || typeof request !== 'object') throw new Error('invalid-request');
+    return getVoiceNotesService().saveAudio(request as SaveVoiceAudioRequest);
+  });
+
+  ipcMain.handle('voice-notes:save', (event, request: unknown) => {
+    authorizeSender(event);
+    if (!request || typeof request !== 'object') throw new Error('invalid-request');
+    return getVoiceNotesService().save(request as SaveVoiceNoteRequest);
+  });
+
+  ipcMain.handle('voice-notes:get', (event, voiceId: unknown) => {
+    authorizeSender(event);
+    if (typeof voiceId !== 'string') return null;
+    return getVoiceNotesService().get(voiceId);
+  });
+
+  ipcMain.handle('voice-notes:audio-path', (event, voiceId: unknown) => {
+    authorizeSender(event);
+    if (typeof voiceId !== 'string') return null;
+    return getVoiceNotesService().getAudioPath(voiceId);
+  });
+
+  ipcMain.handle('voice-notes:update-transcript', (event, voiceId: unknown, cues: unknown) => {
+    authorizeSender(event);
+    if (typeof voiceId !== 'string' || !Array.isArray(cues)) throw new Error('invalid-request');
+    return getVoiceNotesService().updateTranscript(voiceId, cues as VoiceTranscriptCue[]);
+  });
+
+  ipcMain.handle('voice-notes:remove', (event, voiceId: unknown) => {
+    authorizeSender(event);
+    if (typeof voiceId !== 'string') return false;
+    return getVoiceNotesService().remove(voiceId);
+  });
+
+  ipcMain.handle('voice-notes:list-all', event => {
+    authorizeSender(event);
+    return getVoiceNotesService().listAll();
   });
 }

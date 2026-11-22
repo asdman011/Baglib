@@ -116,6 +116,12 @@ export function createResearchEditorHost(api: ManuscriptsAPI, blobs: ResearchEdi
         session?.scrollToBlock?.(blockId);
       });
     },
+    insertVoiceNote(voiceId: string, title: string, transcriptText?: string) {
+      return serialize(async () => {
+        if (!session?.insertVoiceNote) throw new Error('insert-unavailable');
+        return session.insertVoiceNote(voiceId, title, transcriptText);
+      });
+    },
     renameDocument(id: string, title: string) {
       return serialize(async () => {
         if (document?.id !== id) { await api.renameDocument(id, title); return; }

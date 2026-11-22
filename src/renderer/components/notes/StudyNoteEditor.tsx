@@ -456,6 +456,28 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   const fallback = useRef<HTMLTextAreaElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const voiceTranscriptsRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    const loadVoice = () => {
+      void window.electronAPI?.voiceNotes?.listAll?.().then(list => {
+        if (!alive || !Array.isArray(list)) return;
+        const map: Record<string, string> = {};
+        for (const rec of list) {
+          if (rec.text) map[rec.id.toLowerCase()] = rec.text;
+        }
+        voiceTranscriptsRef.current = map;
+      }).catch(() => {});
+    };
+    loadVoice();
+    window.addEventListener('baglib:voice-transcript-finalized', loadVoice);
+    window.addEventListener('baglib:notes-changed', loadVoice);
+    return () => {
+      alive = false;
+      window.removeEventListener('baglib:voice-transcript-finalized', loadVoice);
+      window.removeEventListener('baglib:notes-changed', loadVoice);
+    };
+  }, []);
   const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir });
   latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir };
   const emitted = useRef<string[]>([]);
@@ -600,7 +622,7 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
       state: EditorState.create({
         doc: value,
         extensions: [
-          slashSearchExtension(() => ({ notes: latest.current.notes, books: latest.current.books, searchCorpus: latest.current.searchCorpus, labels: latest.current.slashSearchLabels ?? { scopes: { quran: latest.current.kindLabels.quran, sunnah: latest.current.kindLabels.hadith, albayan: latest.current.kindLabels.poem, notes: latest.current.kindLabels.note, books: latest.current.kindLabels.book, lectures: latest.current.kindLabels.book, dictionary: 'Dictionary', people: 'People', wikipedia: 'Wikipedia' }, loading: '', empty: '', label: '' }, dir: latest.current.dir })),
+          slashSearchExtension(() => ({ notes: latest.current.notes, books: latest.current.books, searchCorpus: latest.current.searchCorpus, voiceTranscripts: voiceTranscriptsRef.current, labels: latest.current.slashSearchLabels ?? { scopes: { quran: latest.current.kindLabels.quran, sunnah: latest.current.kindLabels.hadith, albayan: latest.current.kindLabels.poem, notes: latest.current.kindLabels.note, books: latest.current.kindLabels.book, lectures: latest.current.kindLabels.book, dictionary: 'Dictionary', people: 'People', wikipedia: 'Wikipedia' }, loading: '', empty: '', label: '' }, dir: latest.current.dir })),
           history(),
           markdown(),
           syntaxHighlighting(highlight),

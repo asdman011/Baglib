@@ -11,6 +11,7 @@ import { previewStudyTarget, type StudyPreview } from '../../utils/corpus-lookup
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { PARAGRAPH_ANCHOR, findParagraph, noteParagraphs, parseNoteTarget, stripParagraphAnchors } from '../../../shared/note-paragraphs';
 import { normalizeCalloutKind } from '../../../shared/note-callouts';
+import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 
 // Corpus text does not change while the app runs; notes do, so they are never cached.
 const previewCache = new Map<string, StudyPreview | null>();
@@ -117,6 +118,7 @@ function renderSegment(content: string, notes: StudyNote[], onOpen: (target: str
       {link.relation && <span data-link-relation={link.relation} dir="auto" className="me-1 rounded bg-emerald-500/15 px-1.5 text-[0.75em] font-semibold text-emerald-700 dark:text-emerald-300">{relationLabel(t, link.relation)}</span>}
       <StudyLinkButton target={link.target} label={link.label} relation={link.relation} notes={notes} onOpen={onOpen} />
       {link.embed && link.target.startsWith('media:') && link.target.split(':').length === 4 ? <LectureShot shot={link.target.split(':')[3]} />
+        : link.embed && link.target.startsWith('voice:') ? <VoiceNoteBlockView voiceId={link.target.slice(6)} />
         : link.embed && <span dir="auto" data-embedded-note={link.target} className="block text-sm text-muted whitespace-pre-wrap leading-loose">{embedded ?? t('studyEmbedUnavailable')}</span>}
     </span>);
     end = link.end;

@@ -21,6 +21,7 @@ import {
   ListOrdered,
   History,
   Check,
+  Mic,
 } from 'lucide-react';
 
 interface Props {
@@ -50,6 +51,8 @@ interface Props {
   onToggleRightPanel: () => void;
   isRightPanelOpen: boolean;
   onSetDefaultMode?: (mode: ManuscriptMode) => Promise<void>;
+  onToggleVoiceRecorder?: () => void;
+  isVoiceRecorderOpen?: boolean;
 }
 
 export function ResearchTopBar({
@@ -79,6 +82,8 @@ export function ResearchTopBar({
   onToggleRightPanel,
   isRightPanelOpen,
   onSetDefaultMode,
+  onToggleVoiceRecorder,
+  isVoiceRecorderOpen,
 }: Props) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -452,6 +457,19 @@ export function ResearchTopBar({
 
       {/* End / Right cluster */}
       <div className="research-top-bar-end">
+        {onToggleVoiceRecorder && (
+          <button
+            type="button"
+            data-research-voice-record
+            onClick={onToggleVoiceRecorder}
+            className={`research-top-btn ${isVoiceRecorderOpen ? 'active text-rose-500' : ''}`}
+            title={t.voiceRecord}
+            aria-label={t.voiceRecord}
+            aria-pressed={isVoiceRecorderOpen}
+          >
+            <Mic className="w-4 h-4" />
+          </button>
+        )}
         {/* Presentation Button */}
         <button
           type="button"

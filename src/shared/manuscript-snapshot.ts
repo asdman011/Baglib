@@ -47,7 +47,7 @@ export function deriveManuscriptSnapshot(snapshot: string): { plainText: string;
       const value = text(props.title);
       if (value.trim()) title = value;
     }
-    const textKeys = ['title', 'text', 'caption', 'quote', 'content', 'sadr', 'ajuz'];
+    const textKeys = ['title', 'text', 'caption', 'quote', 'content', 'sadr', 'ajuz', 'transcriptText'];
     for (const key of textKeys) {
       const value = text(props[key]);
       if (value) paragraphs.push(value);

@@ -18,6 +18,8 @@ import { studyLinkText, validStudyTarget } from '../../shared/study-notes';
 import { readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
+import { extractVoiceIdsFromMarkdown } from '../../shared/voice-notes';
+import { getVoiceNotesService } from './transcription';
 
 /** Only the app's own top-level page may write files to disk. */
 const authorize = (event: IpcMainInvokeEvent) => {
@@ -45,8 +47,22 @@ export function registerStudyNotesIpc(): void {
     for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('study-notes:changed');
   };
   ipcMain.handle('study-notes:list', () => service().list());
-  ipcMain.handle('study-notes:save', (_, input: StudyNoteInput) => { const note = service().save(input); changed(); return note; });
-  ipcMain.handle('study-notes:remove', (_, id: string) => { service().remove(id); changed(); });
+  ipcMain.handle('study-notes:save', (_, input: StudyNoteInput) => {
+    const note = service().save(input);
+    const voiceIds = extractVoiceIdsFromMarkdown(note.content);
+    const ownerRef = `note:${note.id}`;
+    void getVoiceNotesService()
+      .attachOwner(voiceIds, ownerRef)
+      .then(() => getVoiceNotesService().cleanupRemovedForOwner(ownerRef, voiceIds))
+      .catch(() => {});
+    changed();
+    return note;
+  });
+  ipcMain.handle('study-notes:remove', (_, id: string) => {
+    service().remove(id);
+    void getVoiceNotesService().cleanupRemovedForOwner(`note:${id}`, []).catch(() => {});
+    changed();
+  });
   // Every export uses a fresh folder, preserving the user's existing files.
   const exportOpenFormat = async (event: IpcMainInvokeEvent, ids: unknown, format: unknown = 'markdown', folders?: unknown) => {
     authorize(event);

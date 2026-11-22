@@ -51,6 +51,7 @@ import {
   studyNoteExcerpt,
   type StudyNote,
 } from '../../../shared/study-notes';
+import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
 import {
   consumeStudyNote,
   isTabEventTarget,
@@ -131,6 +132,29 @@ export const NotesOverviewView: React.FC = () => {
   const [boardsCount, setBoardsCount] = useState<number>(0);
   const [openComments, setOpenComments] = useState<Record<string, number>>({});
   const [actionError, setActionError] = useState(false);
+  const [voiceTranscripts, setVoiceTranscripts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let alive = true;
+    const loadVoice = () => {
+      void window.electronAPI?.voiceNotes?.listAll?.().then(list => {
+        if (!alive || !Array.isArray(list)) return;
+        const map: Record<string, string> = {};
+        for (const rec of list) {
+          if (rec.text) map[rec.id.toLowerCase()] = rec.text;
+        }
+        setVoiceTranscripts(map);
+      }).catch(() => {});
+    };
+    loadVoice();
+    window.addEventListener('baglib:voice-transcript-finalized', loadVoice);
+    window.addEventListener('baglib:notes-changed', loadVoice);
+    return () => {
+      alive = false;
+      window.removeEventListener('baglib:voice-transcript-finalized', loadVoice);
+      window.removeEventListener('baglib:notes-changed', loadVoice);
+    };
+  }, []);
 
   // Anchor and paragraph focus for deep link scrolling
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -339,7 +363,8 @@ export const NotesOverviewView: React.FC = () => {
         }
         if (query) {
           const bookTitle = books.find((b) => b.id === note.workId)?.title || '';
-          const haystack = `${note.title} ${note.content} ${note.aliases.join(' ')} ${note.tags.join(' ')} ${bookTitle}`;
+          const voiceText = extractVoiceIdsFromMarkdown(note.content).map(id => voiceTranscripts[id] || '').filter(Boolean).join(' ');
+          const haystack = `${note.title} ${note.content} ${voiceText} ${note.aliases.join(' ')} ${note.tags.join(' ')} ${bookTitle}`;
           return matchesStudyQuery(haystack, query);
         }
         return true;

@@ -1,5 +1,6 @@
 import { SLASH_SCOPES, type SlashScope } from '../../shared/slash-command';
 import { bookCfiTarget, bookStudyTarget, studyLinkText, type StudyNote } from '../../shared/study-notes';
+import { extractVoiceIdsFromMarkdown } from '../../shared/voice-notes';
 import { normalizeArabicText } from '../../shared/utils/text-normalizer';
 import { extractPassages } from '../../shared/passage-extract';
 import { lectureTarget } from './lecture-navigation';
@@ -34,6 +35,7 @@ export interface SlashSearchInput {
   stale?: () => boolean; limit?: number; offset?: number; after?: number; requestId?: string;
   isnadScope?: 'all' | 'matn_only';
   unsplitNotice?: string;
+  voiceTranscripts?: Record<string, string>;
 }
 
 export function defaultWikipediaLang(query: string, uiLang?: 'ar' | 'en'): 'ar' | 'en' {
@@ -69,7 +71,7 @@ const matchTerm = (val: string, term: string) => {
   return false;
 };
 /** Cached normalized text, bounded result buffers and yielding scans keep large local collections responsive. */
-export async function searchSlashDatasets({ scope, query, notes, books, searchCorpus, searchLibraryContent, searchDictionary, searchPeople, searchWikipedia, lang, wikiLang, stale = () => false, limit = scope ? 20 : 8, offset = 0, after, requestId, isnadScope, unsplitNotice }: SlashSearchInput): Promise<SlashResult[]> {
+export async function searchSlashDatasets({ scope, query, notes, books, searchCorpus, searchLibraryContent, searchDictionary, searchPeople, searchWikipedia, lang, wikiLang, stale = () => false, limit = scope ? 20 : 8, offset = 0, after, requestId, isnadScope, unsplitNotice, voiceTranscripts }: SlashSearchInput): Promise<SlashResult[]> {
   const text = query.trim().slice(0, 200);
   if (text && text.length < 3 && !/^\d[:\d-]+$/u.test(text) && scope !== 'dictionary' && scope !== 'people' && scope !== 'wikipedia') return [];
   const terms = normalize(text).split(/\s+/u).filter(Boolean);
@@ -88,10 +90,13 @@ export async function searchSlashDatasets({ scope, query, notes, books, searchCo
       const note: StudyNote | undefined = dataset === 'notes' ? item as StudyNote : undefined;
       const book: SlashBook | undefined = note ? undefined : item as SlashBook;
       if (book && (mediaTypes.has(book.workType || '') ? 'lectures' : 'books') !== dataset) continue;
-      let index = cached.get(item);
+      const voiceExtra = note && voiceTranscripts
+        ? extractVoiceIdsFromMarkdown(note.content).map(id => voiceTranscripts[id] || '').filter(Boolean).join(' ')
+        : '';
+      let index = voiceExtra ? undefined : cached.get(item);
       if (!index) {
-        index = { title: normalize(item.title), body: normalize(note ? [note.content, ...note.aliases, ...note.tags].join(' ') : book!.author || '') };
-        cached.set(item, index);
+        index = { title: normalize(item.title), body: normalize(note ? [note.content, voiceExtra, ...note.aliases, ...note.tags].join(' ') : book!.author || '') };
+        if (!voiceExtra) cached.set(item, index);
       }
       const titleMatch = !normQ || matches(index.title);
       const bodyMatch = !normQ || matches(index.title + ' ' + index.body);

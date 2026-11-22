@@ -1,4 +1,30 @@
-﻿## Review of KEY-377 (offline transcription), 2026-11-22. Agent: Claude Code (orchestrator)
+﻿## KEY-451: Voice recordings in note-taking with live, timestamped transcription (epic KEY-223, unblocks KEY-452) — 2026-11-22T13:42+02:00 - Agent: Antigravity
+
+**Done:**
+- **Shared contracts, chunk scheduling & KEY-452 hooks (`src/shared/voice-notes.ts`, `src/shared/voice-live-transcription.ts`, `src/shared/study-notes.ts`, `src/shared/manuscript-snapshot.ts`, `src/shared/research-editor.ts`)**:
+  - Added rolling 6s/1s-overlap chunk windowing (`planNextChunkWindow`), Arabic/English boundary-word overlap de-duplication (`deduplicateOverlapText`, `mergeLiveCues`), final-pass cue replacement (`finalizeTranscriptCues`), `voice:<uuid>` study target validation, `baglib:voice-note` snapshot text extraction, and `isAllowedMediaPermission` / `isBaglibPageUrl`.
+  - Preserved `rawCues` and `rawText` on `VoiceNoteRecord` and exported `applyCleanedTranscriptHook` / `restoreOriginalTranscript` for KEY-452 (no AI calls).
+- **Main-process storage, FTS5 indexing, orphan cleanup & permission handler (`src/main/services/transcription/voice-notes.ts`, `src/main/ipc/transcription.ts`, `src/main/ipc/study-notes.ts`, `src/main/ipc/manuscripts.ts`, `src/main/index.ts`, `src/preload/index.ts`)**:
+  - Stored kept audio (`<voiceId>.webm`/`.ogg`/`.wav`/`.m4a`) and metadata (`<voiceId>.json`) in `userData/note-voice/` without adding any DB table/field.
+  - Indexed voice transcripts into `book_content_fts` via `ContentFtsRepository.indexLectureTranscript('voice:' + id, cues)` and wired `attachOwner` + `cleanupRemovedForOwner` on voice block delete, note save/remove, and manuscript save/trash.
+  - Installed `session.defaultSession` permission request/check handlers allowing audio-only `'media'` for BagLib's own origins.
+- **Renderer recording, voice block UI & search (`src/renderer/utils/voice-recorder.ts`, `src/renderer/components/notes/VoiceNoteRecorder.tsx`, `VoiceNoteBlockView.tsx`, `NoteEditorPane.tsx`, `StudyNoteContent.tsx`, `StudyNoteEditor.tsx`, `NotesOverviewView.tsx`, `src/renderer/utils/slash-search.ts`, `research-editor/app/src/blocks/voice-note.ts`, `research-editor/app/src/main.ts`, `research-editor/app/index.html`, `ResearchTopBar.tsx`, `ResearchEditorView.tsx`, `editor-host.ts`, `src/renderer/translations.ts`)**:
+  - Built `VoiceRecorderSession` (`getUserMedia` only on first Record, `MediaRecorder` webm/opus, `AudioWorkletNode` + `OfflineAudioContext` 16 kHz mono PCM, single-flight `transcribeChunk` queue, full-pass `transcribeFile` on stop, and `baglib:voice-transcript-finalized` hook).
+  - Integrated recording controls (record, pause/resume, stop, elapsed time, level meter, mic picker, remembered `auto`/`ar`/`en` language) and editable timestamped voice blocks (click cue to seek `<audio>`, re-transcribe with language/model, delete, optional-component notice when Whisper is missing) into Study Notes and Research Editor, plus note & slash search indexing.
+
+**Tests:**
+- Focused unit tests (`node scripts/test-runner.js tests/services/voice-notes.test.ts tests/ui/translation-keys.test.ts`): 8/8 pass.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): 2,929/2,929 pass (411 suites, 0 fail, 0 skipped).
+- Production builds & types (`KEY-440`): `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `npm run build:research-editor` pass, `npm run check:vendor` OK (2,899 files), `git diff --check` clean.
+- Live Electron (`node scripts/key451-live/run.mjs`): PASS in `ar` (RTL) and `en` (LTR) with real Arabic/English audio from `tests/real-files/` via Chromium fake mic (decoded without ffmpeg), verifying live provisional cues, final-pass replacement, audio cue seek, disk storage & cleanup on delete, note search, Research Editor `<baglib-voice-note>`, and 0 console errors.
+
+**Jira:**
+- `KEY-451` transitioned to In Progress (`21`) at start; transitioning to `Done` (`41`) after commit and push to `origin/feature/library-domain`.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `research-editor/app/index.html`, `research-editor/app/src/blocks/voice-note.ts`, `research-editor/app/src/main.ts`, `scripts/key451-live/main.cjs`, `scripts/key451-live/run.mjs`, `src/main/index.ts`, `src/main/ipc/manuscripts.ts`, `src/main/ipc/study-notes.ts`, `src/main/ipc/transcription.ts`, `src/main/services/transcription/voice-notes.ts`, `src/preload/index.ts`, `src/renderer/components/notes/NoteEditorPane.tsx`, `src/renderer/components/notes/NotesOverviewView.tsx`, `src/renderer/components/notes/StudyNoteContent.tsx`, `src/renderer/components/notes/StudyNoteEditor.tsx`, `src/renderer/components/notes/VoiceNoteBlockView.tsx`, `src/renderer/components/notes/VoiceNoteRecorder.tsx`, `src/renderer/components/research/ResearchEditorView.tsx`, `src/renderer/components/research/ResearchTopBar.tsx`, `src/renderer/components/research/editor-host.ts`, `src/renderer/translations.ts`, `src/renderer/utils/slash-search.ts`, `src/renderer/utils/voice-recorder.ts`, `src/shared/manuscript-snapshot.ts`, `src/shared/research-editor.ts`, `src/shared/study-notes.ts`, `src/shared/voice-live-transcription.ts`, `src/shared/voice-notes.ts`, `tests/services/voice-notes.test.ts`.
+
+## Review of KEY-377 (offline transcription), 2026-11-22. Agent: Claude Code (orchestrator)
 
 **Result: reviewed-pass, with notes.** Commit `9e03004d` (Antigravity), pushed to `origin/feature/library-domain`. Jira KEY-377 is Done.
 - **Re-run by the reviewer:** `tsc --noEmit` exit 0; `tests/services/transcription.test.ts` 8/8 pass. The full suite (2,923), the builds and the live run in ar/en come from Antigravity's report.

@@ -1,0 +1,272 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import { Mic, Pause, Play, Square } from 'lucide-react';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { Button } from '../ui/Button';
+import { clockTime } from '../../../shared/lectures';
+import { isRtlCue } from '../../../shared/subtitles';
+import type { WhisperLanguage } from '../../../shared/transcription';
+import type { VoiceNoteRecord, VoiceTranscriptCue } from '../../../shared/voice-notes';
+import {
+  listAudioInputDevices,
+  VoiceRecorderSession,
+  type MicDeviceOption,
+} from '../../utils/voice-recorder';
+
+export interface VoiceNoteRecorderProps {
+  ownerRef?: string;
+  onRecorded: (record: VoiceNoteRecord) => void;
+  compact?: boolean;
+}
+
+export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
+  ownerRef,
+  onRecorded,
+  compact = false,
+}) => {
+  const { dir, t } = useWorkspace();
+  const [state, setState] = useState<'idle' | 'recording' | 'paused' | 'finalizing'>('idle');
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [level, setLevel] = useState(0);
+  const [liveCues, setLiveCues] = useState<VoiceTranscriptCue[]>([]);
+  const [devices, setDevices] = useState<MicDeviceOption[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [language, setLanguage] = useState<WhisperLanguage>('auto');
+  const [transcribeUnavailable, setTranscribeUnavailable] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const sessionRef = useRef<VoiceRecorderSession | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.transcription?.getSettings?.().then(s => {
+      if (alive && s?.language) setLanguage(s.language);
+    }).catch(() => {});
+    void window.electronAPI?.transcription?.status?.().then(st => {
+      if (alive && st && !st.available) setTranscribeUnavailable(true);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const handleLanguageChange = (next: WhisperLanguage) => {
+    setLanguage(next);
+    void window.electronAPI?.transcription?.saveSettings?.({ language: next }).catch(() => {});
+  };
+
+  const handleStart = async () => {
+    if (state !== 'idle') return;
+    setErrorMsg(null);
+    setLiveCues([]);
+    setElapsedMs(0);
+    setLevel(0);
+
+    const session = new VoiceRecorderSession();
+    sessionRef.current = session;
+
+    try {
+      await session.start({
+        deviceId: selectedDeviceId || undefined,
+        language,
+        ownerRef,
+        callbacks: {
+          onLevel: setLevel,
+          onElapsedMs: setElapsedMs,
+          onLiveCues: setLiveCues,
+          onStatus: s => setState(s),
+          onTranscriptionUnavailable: () => setTranscribeUnavailable(true),
+        },
+      });
+      // Refresh device labels after permission has been granted on first Record.
+      void listAudioInputDevices().then(list => {
+        setDevices(list);
+      }).catch(() => {});
+    } catch (err) {
+      sessionRef.current = null;
+      setState('idle');
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('Permission') || msg.includes('NotAllowedError')) {
+        setErrorMsg(t('voiceRecordPermissionDenied'));
+      } else {
+        setErrorMsg(t('voiceRecordUnavailable'));
+      }
+    }
+  };
+
+  const handlePauseResume = () => {
+    const session = sessionRef.current;
+    if (!session) return;
+    if (state === 'recording') session.pause();
+    else if (state === 'paused') session.resume();
+  };
+
+  const handleStop = async () => {
+    const session = sessionRef.current;
+    if (!session || state === 'idle' || state === 'finalizing') return;
+    setState('finalizing');
+    try {
+      const record = await session.stop();
+      sessionRef.current = null;
+      setState('idle');
+      setElapsedMs(0);
+      setLevel(0);
+      setLiveCues([]);
+      onRecorded(record);
+    } catch {
+      sessionRef.current = null;
+      setState('idle');
+      setErrorMsg(t('voiceRecordUnavailable'));
+    }
+  };
+
+  return (
+    <div
+      data-voice-recorder
+      data-voice-state={state}
+      dir={dir}
+      className={`rounded-xl border border-subtle bg-canvas/80 ${compact ? 'p-2.5' : 'p-3'} space-y-2`}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {state === 'idle' ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-voice-record-btn
+            onClick={() => void handleStart()}
+            icon={<Mic className="size-3.5 text-rose-500" />}
+          >
+            {t('voiceRecord')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={state === 'finalizing'}
+              data-voice-pause-btn
+              onClick={handlePauseResume}
+              icon={state === 'paused' ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+            >
+              {state === 'paused' ? t('voiceRecordResume') : t('voiceRecordPause')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={state === 'finalizing'}
+              loading={state === 'finalizing'}
+              data-voice-stop-btn
+              onClick={() => void handleStop()}
+              icon={<Square className="size-3.5" />}
+            >
+              {t('voiceRecordStop')}
+            </Button>
+          </>
+        )}
+
+        {/* Elapsed timer */}
+        <span
+          data-voice-elapsed
+          className="text-xs font-mono tabular-nums px-2 py-0.5 rounded bg-surface border border-subtle text-main"
+        >
+          {clockTime(Math.floor(elapsedMs / 1000))}
+        </span>
+
+        {/* Input level meter */}
+        <div
+          role="meter"
+          aria-label={t('voiceRecordLevel')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(level * 100)}
+          data-voice-level-meter
+          className="w-20 h-2 rounded-full bg-surface border border-subtle overflow-hidden"
+        >
+          <div
+            className="h-full bg-emerald-500 transition-[width] duration-75"
+            style={{ width: `${Math.round(level * 100)}%` }}
+          />
+        </div>
+
+        {/* Language choice */}
+        <select
+          aria-label={t('transcribeLanguageLabel')}
+          data-voice-lang-select
+          disabled={state !== 'idle'}
+          value={language}
+          onChange={e => handleLanguageChange(e.target.value as WhisperLanguage)}
+          className="text-xs rounded-lg border border-subtle bg-surface px-2 py-1 text-main outline-none"
+        >
+          <option value="auto">{t('transcribeLangAuto')}</option>
+          <option value="ar">{t('transcribeLangAr')}</option>
+          <option value="en">{t('transcribeLangEn')}</option>
+        </select>
+
+        {/* Microphone picker */}
+        <select
+          aria-label={t('voiceRecordMicLabel')}
+          data-voice-mic-select
+          disabled={state !== 'idle'}
+          value={selectedDeviceId}
+          onChange={e => setSelectedDeviceId(e.target.value)}
+          className="text-xs rounded-lg border border-subtle bg-surface px-2 py-1 text-main outline-none max-w-[180px] truncate"
+        >
+          <option value="">{t('voiceRecordMicDefault')}</option>
+          {devices.map(d => (
+            <option key={d.deviceId} value={d.deviceId}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+
+        {state !== 'idle' && (
+          <span className="text-xs text-muted ms-auto" role="status">
+            {state === 'finalizing'
+              ? t('voiceFinalizing')
+              : state === 'paused'
+                ? t('voicePausedStatus')
+                : t('voiceRecordingStatus')}
+          </span>
+        )}
+      </div>
+
+      {errorMsg && (
+        <p role="alert" data-voice-error className="text-xs text-danger">
+          {errorMsg}
+        </p>
+      )}
+
+      {transcribeUnavailable && (
+        <p data-voice-transcribe-unavailable className="text-xs text-muted">
+          {t('transcribeUnavailableTitle')} — {t('transcribeUnavailableDesc')}
+        </p>
+      )}
+
+      {state !== 'idle' && liveCues.length > 0 && (
+        <div
+          data-voice-live-transcript
+          className="rounded-lg border border-dashed border-amber-500/50 bg-surface p-2.5 space-y-1 max-h-40 overflow-y-auto"
+        >
+          <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+            {t('voiceLiveProvisional')}
+          </div>
+          {liveCues.map(cue => (
+            <div
+              key={cue.id}
+              data-voice-live-cue
+              dir={isRtlCue(cue.text) ? 'rtl' : 'ltr'}
+              className="text-sm leading-relaxed flex items-baseline gap-2"
+            >
+              <span className="text-[11px] font-mono tabular-nums text-muted shrink-0">
+                [{clockTime(cue.start)}]
+              </span>
+              <span className="italic opacity-90">{cue.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
