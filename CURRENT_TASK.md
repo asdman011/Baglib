@@ -1,4 +1,21 @@
-﻿## KEY-377 planned and dispatched, KEY-451 created, 2026-11-22. Agent: Claude Code (orchestrator)
+﻿## Jira: KEY-452 created, 2026-11-22. Agent: Claude Code (orchestrator)
+
+- Created **KEY-452** (Task, label AI, parent KEY-434), at the user's request. After a live voice recording ends, BagLib suggests an improved transcript: punctuation, sentences and paragraphs, grammar and misheard-word fixes, and order.
+- It's review-only, with the original and its timestamps kept, an "AI-improved" marker, and ayahs, hadith and quotes left as spoken.
+- Cleanup of video/lecture transcripts (perhaps punctuation only) is **undecided by the user**; it is recorded in the issue as a thought, not to build yet.
+- Link: KEY-451 blocks KEY-452.
+
+## KEY-377 download gate (>5 MB check on whisper-bin-x64.zip), 2026-11-22T11:12+02:00. Agent: Antigravity
+
+- Checked `github.com/ggml-org/whisper.cpp/releases` asset sizes before downloading per the 5 MB download gate:
+  - `v1.9.5` and `v1.9.4` have 0 prebuilt assets attached.
+  - Latest `v1.9.x` stable release with Windows x64 CPU binaries is **`v1.9.2`**: `whisper-bin-x64.zip` is **8,194,445 bytes (7.81 MB)**, SHA-256 `49dcc16de826f20bd53d44f947a1ae49dfa81f86cad67a64d80820cb192d674a` (> 5 MB gate).
+  - Latest continuous build is **`b5907`**: `whisper-bin-x64.zip` is **9,168,428 bytes (8.74 MB)**, SHA-256 `ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b`.
+  - Newest stable release under 5 MB is **`v1.8.7`**: `whisper-bin-x64.zip` is **4,386,743 bytes (4.18 MB)**, SHA-256 `d9627486e1c34a03745880485593473e047294260ce9a3cb0aa8deaf15b99af6`.
+- Verified no other gates apply (no new npm dependencies, no ffmpeg needed, no DB schema changes — transcripts attach via existing `LectureSubtitles` `media.lecture-subtitles.v1` setting and `ContentFtsRepository.indexLectureTranscript`).
+- Recorded on `docs/agent-ops/board.md` (`blocked-on-user`) and `docs/agent-ops/reports/KEY-377.md`. Waiting for approval to download `v1.9.2` (7.81 MB) or instruction to use `v1.8.7` (4.18 MB).
+
+## KEY-377 planned and dispatched, KEY-451 created, 2026-11-22. Agent: Claude Code (orchestrator)
 
 - **User decisions:**
   - local whisper.cpp with `ggml-small-q8_0.bin`;
