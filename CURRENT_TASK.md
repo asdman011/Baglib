@@ -1,4 +1,19 @@
-﻿## Review of KEY-450 (epic KEY-361), 2026-11-21. Agent: Claude Code (orchestrator)
+﻿## KEY-377 planned and dispatched, KEY-451 created, 2026-11-22. Agent: Claude Code (orchestrator)
+
+- **User decisions:**
+  - local whisper.cpp with `ggml-small-q8_0.bin`;
+  - the model is swappable if Arabic is weak;
+  - the same pipeline is later used for live voice notes;
+  - transcription is an optional installer component.
+- **Download (approved by the user):** `.baglib-data/whisper/models/ggml-small-q8_0.bin`, 264,464,607 bytes. SHA-256 `49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f`, checked against Hugging Face. Git-ignored, not committed.
+- **Need check against the Windows built-ins:** Live Captions (Win+Ctrl+L) and voice typing (Win+H) show or type speech live. They give no saved, timestamped transcript of a file, and they run only in real time. Decision: proceed; recorded in KEY-377.
+- **Jira:**
+  - KEY-377 description rewritten (Suggested agent: Antigravity) and moved to In Progress (21);
+  - created **KEY-451** (Task, label Notes-Taking, parent KEY-223): voice recordings in notes with live, timestamped transcription;
+  - link: KEY-377 blocks KEY-451.
+- **Dispatched:** Antigravity, with the brief `docs/agent-ops/reports/KEY-377.antigravity.prompt.txt`.
+
+## Review of KEY-450 (epic KEY-361), 2026-11-21. Agent: Claude Code (orchestrator)
 
 **Result: reviewed-pass, with notes.** Commit `b7790500` (Antigravity), pushed to `origin/feature/library-domain`. Jira KEY-450 is Done.
 - **Cause (verified in the report and checked by the reviewer):**
