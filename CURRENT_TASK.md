@@ -1,4 +1,28 @@
-﻿## Re-review of KEY-451 after the fix, 2026-11-22. Agent: Claude Code (orchestrator)
+﻿## KEY-452: AI transcript cleanup suggestion for voice notes (epic KEY-434) — 2026-11-22T16:08+02:00 - Agent: Antigravity
+
+**Done:**
+- **Scope:** Voice recordings only (`VoiceNoteBlockView.tsx` & `baglib-voice-note`). Video/lecture cleanup remains undecided by the user and unbuilt; shared helpers are parameterized (`target: 'voice-note' | 'lecture'`) for future reuse.
+- **Shared cleanup pipeline & hooks (`src/shared/voice-transcript-cleanup.ts`, `src/shared/voice-notes.ts`)**:
+  - Added 3 cleanup levels (`punctuation`, `sentences`, `essay`) with remembered last choice (`baglib-voice-cleanup-level`), cue-bounded chunking (`chunkCuesForCleanup`), strict prompt rules (no added content, keep Quran ayahs/hadith/quotes verbatim as spoken, keep language, structured JSON only), strict JSON validation (`parseAndValidateCleanupResponse` rejecting bad/empty/unknown-cueId/prototype-polluting payloads), timestamp linking (`min..max` for `punctuation`/`sentences`, first-cue `start` per paragraph for `essay`), and LCS word diff (`computeWordDiff`).
+  - Extended `VoiceCleanedState` and `applyCleanedTranscriptHook` with optional `level`/`provider`/`model` metadata without adding any DB tables/fields.
+- **Main-process AI cleanup service, storage & IPC (`src/main/services/ai/voice-transcript-cleanup.service.ts`, `src/main/services/transcription/voice-notes.ts`, `src/main/ipc/transcription.ts`, `src/preload/index.ts`)**:
+  - Routed cleanup through `AIResearchService.getInstance().getSettings()` and `AIProviderService.getInstance().generateChatCompletion` in main (keys never leave main), with `getProviderInfo()`, `runCleanup()` (chunk progress + `AbortController` cancel + no partial apply), `applyCleaned()`, and `restoreOriginal()` (preserving `rawCues`/`rawText` and re-indexing SQLite FTS5 `voice:<id>`).
+- **Study Notes & Research Editor UI (`src/renderer/components/notes/VoiceNoteBlockView.tsx`, `research-editor/app/src/blocks/voice-note.ts`, `src/renderer/components/research/ResearchEditorView.tsx`, `src/shared/research-editor.ts`, `src/renderer/translations.ts`)**:
+  - Added non-blocking `"Improve transcript"` suggestion, level selector, provider+model privacy notice (or AI Settings setup explanation when unconfigured), progress/cancel bar, before/after review (Diff & Side-by-side views, **Edit & accept**, **Accept**, **Reject**), `"AI-improved"` badge, and `"Restore original"` button in both Study Notes and BlockSuite Research Editor (`ar` RTL & `en` LTR).
+
+**Tests:**
+- Focused (`tests/services/voice-transcript-cleanup.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `tests/ui/translation-keys.test.ts`): all pass.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): 2,934/2,934 pass (411 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `npm run build:research-editor` pass, `npm run check:vendor` OK (2,899 files), `git diff --check` clean.
+- Live Electron (`node scripts/key452-live/run.mjs`): PASS in `ar` and `en` with stubbed Gemini in main (`geminiCalls: 4` each, `studySeekOk: true`, `reSeekOk: true`, `consoleErrors: []`, throwaway profiles deleted).
+
+**Jira:**
+- `KEY-452` In Progress (`21`) -> transitioning to `Done` (`41`) after commit and push to `origin/feature/library-domain`, with comment referencing the commit hash and noting that video/lecture cleanup remains undecided and unbuilt.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `research-editor/app/src/blocks/voice-note.ts`, `scripts/key452-live/main.cjs`, `scripts/key452-live/run.mjs`, `src/main/ipc/transcription.ts`, `src/main/services/ai/voice-transcript-cleanup.service.ts`, `src/main/services/transcription/voice-notes.ts`, `src/preload/index.ts`, `src/renderer/components/notes/VoiceNoteBlockView.tsx`, `src/renderer/components/research/ResearchEditorView.tsx`, `src/renderer/translations.ts`, `src/shared/research-editor.ts`, `src/shared/voice-notes.ts`, `src/shared/voice-transcript-cleanup.ts`, `tests/services/voice-transcript-cleanup.test.ts`, `tests/ui/settings-directory-coverage.test.ts`.
+
+## Re-review of KEY-451 after the fix, 2026-11-22. Agent: Claude Code (orchestrator)
 
 **Result: reviewed-pass.** Fix commit `da838bad` (Antigravity, hydrogen) is pushed.
 - `isAllowedSessionPermission` decides only `media`/`microphone`: audio only, BagLib pages only, video and external origins denied. Every other permission returns true, as Electron's default did before KEY-451. Dev origins are allowed only when `!app.isPackaged`.

@@ -63,6 +63,21 @@ export interface ResearchEditorBridge {
     get(voiceId: string): Promise<import('./voice-notes').VoiceNoteRecord | null>;
     getAudioUrl(voiceId: string): Promise<string | null>;
     updateTranscript(voiceId: string, cues: import('./voice-notes').VoiceTranscriptCue[]): Promise<import('./voice-notes').VoiceNoteRecord | null>;
+    applyCleaned(
+      voiceId: string,
+      cleaned: {
+        cues: import('./voice-notes').VoiceTranscriptCue[];
+        text?: string;
+        level?: import('./voice-transcript-cleanup').TranscriptCleanupLevel;
+        provider?: string;
+        model?: string;
+      }
+    ): Promise<import('./voice-notes').VoiceNoteRecord | null>;
+    restoreOriginal(voiceId: string): Promise<import('./voice-notes').VoiceNoteRecord | null>;
+    getCleanupProviderInfo(): Promise<import('./voice-transcript-cleanup').VoiceCleanupProviderInfo>;
+    runCleanup(request: import('./voice-transcript-cleanup').VoiceCleanupRunRequest): Promise<import('./voice-transcript-cleanup').VoiceCleanupResult>;
+    cancelCleanup(jobId?: string): Promise<boolean>;
+    onCleanupProgress(callback: (progress: import('./voice-transcript-cleanup').VoiceCleanupProgress) => void): () => void;
     retranscribe(voiceId: string, options: { language: import('./transcription').WhisperLanguage; model?: string }): Promise<import('./voice-notes').VoiceNoteRecord | null>;
     transcriptionStatus(): Promise<import('./transcription').WhisperAvailability>;
     requestRecord?(): void;

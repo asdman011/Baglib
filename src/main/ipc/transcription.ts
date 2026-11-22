@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { getDatabase } from '../database/connection';
 import { TranscriptionService } from '../services/transcription/transcription.service';
 import { VoiceNotesService } from '../services/transcription/voice-notes';
+import { VoiceTranscriptCleanupService } from '../services/ai/voice-transcript-cleanup.service';
 import type {
   TranscribeChunkRequest,
   TranscribeFileRequest,
@@ -12,6 +13,10 @@ import type {
   SaveVoiceNoteRequest,
   VoiceTranscriptCue,
 } from '../../shared/voice-notes';
+import type {
+  TranscriptCleanupLevel,
+  VoiceCleanupRunRequest,
+} from '../../shared/voice-transcript-cleanup';
 
 function authorizeSender(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -32,6 +37,7 @@ function authorizeSender(event: IpcMainInvokeEvent): void {
 
 let sharedService: TranscriptionService | null = null;
 let sharedVoiceService: VoiceNotesService | null = null;
+let sharedCleanupService: VoiceTranscriptCleanupService | null = null;
 
 export function getVoiceNotesService(): VoiceNotesService {
   if (!sharedVoiceService) {
@@ -41,6 +47,15 @@ export function getVoiceNotesService(): VoiceNotesService {
     );
   }
   return sharedVoiceService;
+}
+
+export function getVoiceCleanupService(): VoiceTranscriptCleanupService {
+  if (!sharedCleanupService) {
+    sharedCleanupService = VoiceTranscriptCleanupService.createDefault(
+      voiceId => getVoiceNotesService().get(voiceId)
+    );
+  }
+  return sharedCleanupService;
 }
 
 export function getTranscriptionService(): TranscriptionService {
@@ -144,6 +159,58 @@ export function registerTranscriptionIpc(): void {
     authorizeSender(event);
     if (typeof voiceId !== 'string' || !Array.isArray(cues)) throw new Error('invalid-request');
     return getVoiceNotesService().updateTranscript(voiceId, cues as VoiceTranscriptCue[]);
+  });
+
+  ipcMain.handle('voice-notes:apply-cleaned', (event, voiceId: unknown, cleaned: unknown) => {
+    authorizeSender(event);
+    if (typeof voiceId !== 'string' || !cleaned || typeof cleaned !== 'object') throw new Error('invalid-request');
+    const body = cleaned as {
+      cues?: unknown;
+      text?: unknown;
+      level?: unknown;
+      provider?: unknown;
+      model?: unknown;
+    };
+    if (!Array.isArray(body.cues)) throw new Error('invalid-request');
+    return getVoiceNotesService().applyCleaned(voiceId, {
+      cues: body.cues as VoiceTranscriptCue[],
+      ...(typeof body.text === 'string' ? { text: body.text } : {}),
+      ...(typeof body.level === 'string' ? { level: body.level as TranscriptCleanupLevel } : {}),
+      ...(typeof body.provider === 'string' ? { provider: body.provider } : {}),
+      ...(typeof body.model === 'string' ? { model: body.model } : {}),
+    });
+  });
+
+  ipcMain.handle('voice-notes:restore-original', (event, voiceId: unknown) => {
+    authorizeSender(event);
+    if (typeof voiceId !== 'string') return null;
+    return getVoiceNotesService().restoreOriginal(voiceId);
+  });
+
+  ipcMain.handle('voice-notes:cleanup-provider-info', event => {
+    authorizeSender(event);
+    return getVoiceCleanupService().getProviderInfo();
+  });
+
+  ipcMain.handle('voice-notes:cleanup-run', (event, request: unknown) => {
+    authorizeSender(event);
+    if (!request || typeof request !== 'object') throw new Error('invalid-request');
+    return getVoiceCleanupService().runCleanup(request as VoiceCleanupRunRequest, progress => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        try {
+          if (!win.isDestroyed()) {
+            win.webContents.send('voice-notes:cleanup-progress', progress);
+          }
+        } catch {
+          // Ignore closed windows.
+        }
+      }
+    });
+  });
+
+  ipcMain.handle('voice-notes:cleanup-cancel', (event, jobId: unknown) => {
+    authorizeSender(event);
+    return getVoiceCleanupService().cancel(typeof jobId === 'string' ? jobId : undefined);
   });
 
   ipcMain.handle('voice-notes:remove', (event, voiceId: unknown) => {

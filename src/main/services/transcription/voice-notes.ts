@@ -3,15 +3,18 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { Database } from 'better-sqlite3';
 import {
+  applyCleanedTranscriptHook,
   cuesToPlainText,
   extractVoiceIdsFromMarkdown,
   isValidVoiceId,
+  restoreOriginalTranscript,
   VOICE_NOTE_MAX_AUDIO_BYTES,
   type SaveVoiceAudioRequest,
   type SaveVoiceNoteRequest,
   type VoiceNoteRecord,
   type VoiceTranscriptCue,
 } from '../../../shared/voice-notes';
+import type { TranscriptCleanupLevel } from '../../../shared/voice-transcript-cleanup';
 import { isValidWhisperLanguage, sanitizeWhisperModelName, DEFAULT_WHISPER_MODEL } from '../../../shared/transcription';
 import { ContentFtsRepository } from '../../database/repositories/content-fts.repository';
 
@@ -181,6 +184,43 @@ export class VoiceNotesService {
       text: cuesToPlainText(normalized),
       updatedAt: new Date().toISOString(),
     };
+    const meta = this.metaPath(voiceId);
+    const tempMeta = `${meta}.tmp`;
+    await fsp.writeFile(tempMeta, JSON.stringify(updated, null, 2), 'utf8');
+    await fsp.rename(tempMeta, meta);
+    this.indexTranscript(voiceId, updated.cues);
+    return updated;
+  }
+
+  async applyCleaned(
+    voiceId: string,
+    cleaned: {
+      cues: VoiceTranscriptCue[];
+      text?: string;
+      level?: TranscriptCleanupLevel;
+      provider?: string;
+      model?: string;
+    }
+  ): Promise<VoiceNoteRecord | null> {
+    const existing = await this.get(voiceId);
+    if (!existing) return null;
+    const normalized = sanitizeCues(cleaned.cues).map(c => ({ ...c, provisional: false }));
+    const updated = applyCleanedTranscriptHook(existing, {
+      ...cleaned,
+      cues: normalized,
+    });
+    const meta = this.metaPath(voiceId);
+    const tempMeta = `${meta}.tmp`;
+    await fsp.writeFile(tempMeta, JSON.stringify(updated, null, 2), 'utf8');
+    await fsp.rename(tempMeta, meta);
+    this.indexTranscript(voiceId, updated.cues);
+    return updated;
+  }
+
+  async restoreOriginal(voiceId: string): Promise<VoiceNoteRecord | null> {
+    const existing = await this.get(voiceId);
+    if (!existing) return null;
+    const updated = restoreOriginalTranscript(existing);
     const meta = this.metaPath(voiceId);
     const tempMeta = `${meta}.tmp`;
     await fsp.writeFile(tempMeta, JSON.stringify(updated, null, 2), 'utf8');

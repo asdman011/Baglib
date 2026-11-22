@@ -946,6 +946,18 @@ export const API = {
     get: voiceId => ipcRenderer.invoke('voice-notes:get', voiceId),
     getAudioPath: voiceId => ipcRenderer.invoke('voice-notes:audio-path', voiceId),
     updateTranscript: (voiceId, cues) => ipcRenderer.invoke('voice-notes:update-transcript', voiceId, cues),
+    applyCleaned: (voiceId, cleaned) => ipcRenderer.invoke('voice-notes:apply-cleaned', voiceId, cleaned),
+    restoreOriginal: voiceId => ipcRenderer.invoke('voice-notes:restore-original', voiceId),
+    getCleanupProviderInfo: () => ipcRenderer.invoke('voice-notes:cleanup-provider-info'),
+    runCleanup: request => ipcRenderer.invoke('voice-notes:cleanup-run', request),
+    cancelCleanup: (jobId?: string) => ipcRenderer.invoke('voice-notes:cleanup-cancel', jobId),
+    onCleanupProgress: callback => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: import('../shared/voice-transcript-cleanup').VoiceCleanupProgress) => callback(progress);
+      ipcRenderer.on('voice-notes:cleanup-progress', listener);
+      return () => {
+        ipcRenderer.removeListener('voice-notes:cleanup-progress', listener);
+      };
+    },
     remove: voiceId => ipcRenderer.invoke('voice-notes:remove', voiceId),
     listAll: () => ipcRenderer.invoke('voice-notes:list-all'),
   } satisfies import('../shared/voice-notes').VoiceNotesAPI,

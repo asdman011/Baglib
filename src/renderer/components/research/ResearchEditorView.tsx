@@ -220,6 +220,12 @@ export function ResearchEditorView() {
           return p ? localAssetUrl(p) : null;
         },
         updateTranscript: (id, cues) => window.electronAPI.voiceNotes.updateTranscript(id, cues),
+        applyCleaned: (id, cleaned) => window.electronAPI.voiceNotes.applyCleaned(id, cleaned),
+        restoreOriginal: id => window.electronAPI.voiceNotes.restoreOriginal(id),
+        getCleanupProviderInfo: () => window.electronAPI.voiceNotes.getCleanupProviderInfo(),
+        runCleanup: request => window.electronAPI.voiceNotes.runCleanup(request),
+        cancelCleanup: jobId => window.electronAPI.voiceNotes.cancelCleanup(jobId),
+        onCleanupProgress: cb => window.electronAPI.voiceNotes.onCleanupProgress(cb),
         retranscribe: (id, opts) => retranscribeVoiceNote(id, opts.language, opts.model),
         transcriptionStatus: () => window.electronAPI.transcription.status(),
         requestRecord: () => setIsVoiceRecorderOpen(true),

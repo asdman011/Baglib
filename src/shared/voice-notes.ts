@@ -1,4 +1,11 @@
 import type { WhisperLanguage } from './transcription';
+import type {
+  TranscriptCleanupLevel,
+  VoiceCleanupProgress,
+  VoiceCleanupProviderInfo,
+  VoiceCleanupResult,
+  VoiceCleanupRunRequest,
+} from './voice-transcript-cleanup';
 
 export const VOICE_NOTE_FLAVOUR = 'baglib:voice-note';
 export const VOICE_NOTE_MAX_AUDIO_BYTES = 256 * 1024 * 1024; // 256 MB
@@ -13,6 +20,9 @@ export interface VoiceTranscriptCue {
 
 export interface VoiceCleanedState {
   isCleaned: boolean;
+  level?: TranscriptCleanupLevel;
+  provider?: string;
+  model?: string;
   cues?: VoiceTranscriptCue[];
   text?: string;
   cleanedAt?: string;
@@ -69,6 +79,21 @@ export interface VoiceNotesAPI {
   get(voiceId: string): Promise<VoiceNoteRecord | null>;
   getAudioPath(voiceId: string): Promise<string | null>;
   updateTranscript(voiceId: string, cues: VoiceTranscriptCue[]): Promise<VoiceNoteRecord | null>;
+  applyCleaned(
+    voiceId: string,
+    cleaned: {
+      cues: VoiceTranscriptCue[];
+      text?: string;
+      level?: TranscriptCleanupLevel;
+      provider?: string;
+      model?: string;
+    }
+  ): Promise<VoiceNoteRecord | null>;
+  restoreOriginal(voiceId: string): Promise<VoiceNoteRecord | null>;
+  getCleanupProviderInfo(): Promise<VoiceCleanupProviderInfo>;
+  runCleanup(request: VoiceCleanupRunRequest): Promise<VoiceCleanupResult>;
+  cancelCleanup(jobId?: string): Promise<boolean>;
+  onCleanupProgress(callback: (progress: VoiceCleanupProgress) => void): () => void;
   remove(voiceId: string): Promise<boolean>;
   listAll(): Promise<VoiceNoteRecord[]>;
 }
@@ -93,7 +118,13 @@ export function cuesToPlainText(cues: readonly Pick<VoiceTranscriptCue, 'text'>[
  */
 export function applyCleanedTranscriptHook(
   record: VoiceNoteRecord,
-  cleaned: { cues: VoiceTranscriptCue[]; text?: string }
+  cleaned: {
+    cues: VoiceTranscriptCue[];
+    text?: string;
+    level?: TranscriptCleanupLevel;
+    provider?: string;
+    model?: string;
+  }
 ): VoiceNoteRecord {
   const normalizedCues = cleaned.cues.map((cue, idx) => ({
     id: cue.id || `cue-${idx}`,
@@ -109,6 +140,9 @@ export function applyCleanedTranscriptHook(
     text,
     cleanedState: {
       isCleaned: true,
+      ...(cleaned.level ? { level: cleaned.level } : {}),
+      ...(cleaned.provider ? { provider: cleaned.provider } : {}),
+      ...(cleaned.model ? { model: cleaned.model } : {}),
       cues: normalizedCues,
       text,
       cleanedAt: new Date().toISOString(),
