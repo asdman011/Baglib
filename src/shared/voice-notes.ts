@@ -144,39 +144,71 @@ export function extractVoiceIdsFromMarkdown(content: string): string[] {
   return [...ids];
 }
 
-/** Checks whether a page URL belongs to BagLib's own renderer or dev origin. */
-export function isBaglibPageUrl(rawUrl: string | undefined | null): boolean {
+export interface BaglibPageUrlOptions {
+  allowDevOrigins?: boolean;
+}
+
+/** Checks whether a page URL belongs to BagLib's own renderer or (when enabled) dev origin. */
+export function isBaglibPageUrl(
+  rawUrl: string | undefined | null,
+  options: BaglibPageUrlOptions = {}
+): boolean {
   if (!rawUrl || typeof rawUrl !== 'string') return false;
   try {
     const url = new URL(rawUrl);
     if (url.username || url.password) return false;
-    return (
+    if (
       (url.protocol === 'app:' && url.hostname === '-') ||
-      (url.protocol === 'file:' && !url.hostname) ||
-      url.origin === 'http://localhost:3000' ||
-      url.origin === 'http://127.0.0.1:3000'
-    );
+      (url.protocol === 'file:' && !url.hostname)
+    ) {
+      return true;
+    }
+    if (options.allowDevOrigins) {
+      return (
+        url.origin === 'http://localhost:3000' ||
+        url.origin === 'http://127.0.0.1:3000'
+      );
+    }
+    return false;
   } catch {
     return false;
   }
 }
 
 /**
- * Main-process media permission policy: allows audio capture ('media') only for BagLib's own pages,
- * and denies video/camera or external origins.
+ * Main-process media permission policy: allows audio capture ('media'/'microphone') only for
+ * BagLib's own pages, and denies video/camera or external origins.
  */
 export function isAllowedMediaPermission(
   rawUrl: string | undefined | null,
   permission: string,
-  mediaTypes?: readonly string[] | string
+  mediaTypes?: readonly string[] | string,
+  options: BaglibPageUrlOptions = {}
 ): boolean {
-  if (!isBaglibPageUrl(rawUrl)) return false;
+  if (!isBaglibPageUrl(rawUrl, options)) return false;
   if (permission !== 'media' && permission !== 'microphone') return false;
   if (typeof mediaTypes === 'string') {
     return mediaTypes === 'audio';
   }
   if (Array.isArray(mediaTypes) && mediaTypes.length > 0) {
     return mediaTypes.includes('audio') && !mediaTypes.includes('video');
+  }
+  return true;
+}
+
+/**
+ * Session-wide permission policy: decides only 'media' and 'microphone' requests/checks,
+ * preserving Electron's default allow behavior for all other permissions (clipboard,
+ * fullscreen, notifications, external embeds, etc.).
+ */
+export function isAllowedSessionPermission(
+  rawUrl: string | undefined | null,
+  permission: string,
+  mediaTypes?: readonly string[] | string,
+  options: BaglibPageUrlOptions = {}
+): boolean {
+  if (permission === 'media' || permission === 'microphone') {
+    return isAllowedMediaPermission(rawUrl, permission, mediaTypes, options);
   }
   return true;
 }

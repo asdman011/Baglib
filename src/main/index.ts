@@ -7,7 +7,7 @@ import { errorMessage } from '../shared/errors';
 import { confirmedQuitCleanup } from './services/quit-cleanup';
 import { installLiveHarnessWindowMode } from './live-harness-window';
 import { app, BrowserWindow, protocol, dialog, ipcMain, net, session } from "electron";
-import { isAllowedMediaPermission } from '../shared/voice-notes';
+import { isAllowedSessionPermission } from '../shared/voice-notes';
 import { translations } from '../renderer/translations';
 import { registerKnowledgeHistoryIpc } from './ipc/knowledge-history';
 import path from "path";
@@ -573,15 +573,29 @@ app.whenReady().then(async () => {
   // Initialize Content Shield for ad & redirect protection
   ContentShieldService.getInstance().initialize();
 
-  // KEY-451: Allow microphone ('media' audio) only for BagLib's own pages; deny camera/other permissions.
+  // KEY-451: Decide only 'media'/'microphone' (audio-only for BagLib's own pages, dev origins only when unpacked);
+  // preserve Electron's default allow behavior for all other permissions (clipboard, fullscreen, notifications, embeds).
   if (session.defaultSession) {
+    const permissionPolicyOptions = { allowDevOrigins: !app.isPackaged };
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
-      const mediaTypes = (details as { mediaTypes?: readonly string[] } | undefined)?.mediaTypes;
-      callback(isAllowedMediaPermission(webContents?.getURL(), permission, mediaTypes));
+      const requestDetails = details as { mediaTypes?: readonly string[]; requestingUrl?: string } | undefined;
+      callback(
+        isAllowedSessionPermission(
+          requestDetails?.requestingUrl || webContents?.getURL(),
+          permission,
+          requestDetails?.mediaTypes,
+          permissionPolicyOptions
+        )
+      );
     });
     session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
       const mediaType = (details as { mediaType?: string } | undefined)?.mediaType;
-      return isAllowedMediaPermission(requestingOrigin || webContents?.getURL(), permission, mediaType);
+      return isAllowedSessionPermission(
+        requestingOrigin || webContents?.getURL(),
+        permission,
+        mediaType,
+        permissionPolicyOptions
+      );
     });
   }
 

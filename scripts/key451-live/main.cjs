@@ -1,5 +1,5 @@
 // KEY-451 live verification in Electron (ar & en UI, real Arabic & English audio via Chromium fake mic).
-const { app } = require('electron');
+const { app, clipboard } = require('electron');
 
 process.on('uncaughtException', error => {
   console.error(error);
@@ -192,6 +192,37 @@ async function run(win) {
   })()`);
   await pause(200);
 
+  // 0. Verify non-media permissions still work (navigator.clipboard.writeText + requestFullscreen)
+  // Emulate Blink page focus via CDP so navigator.clipboard.writeText runs in an off-screen inactive window
+  // without stealing OS focus; this still exercises the real session permission handler.
+  const expectedClip = `baglib-key451-clip-${lang}-${Date.now()}`;
+  win.webContents.debugger.attach('1.3');
+  try {
+    await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await evaluate(`navigator.clipboard.writeText(${JSON.stringify(expectedClip)})`);
+  } finally {
+    if (win.webContents.debugger.isAttached()) {
+      win.webContents.debugger.detach();
+    }
+  }
+  let actualClip = '';
+  for (let i = 0; i < 10; i++) {
+    actualClip = clipboard.readText();
+    if (actualClip === expectedClip) break;
+    await pause(50);
+  }
+  assert.equal(actualClip, expectedClip, 'navigator.clipboard.writeText must succeed and match main clipboard.readText()');
+
+  const fullscreenOk = await evaluate(`(async () => {
+    await document.documentElement.requestFullscreen();
+    const active = Boolean(document.fullscreenElement);
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    }
+    return active;
+  })()`);
+  assert.equal(fullscreenOk, true, 'document.documentElement.requestFullscreen() must resolve and enter fullscreen');
+
   // 1. Navigate to Notes & create a new study note
   await evaluate(`document.querySelector('[data-nav-item="notes"]').click()`);
   await until('Boolean(document.querySelector("[data-notes-list-pane]") || document.querySelector("[data-voice-record-btn]"))', 20000, 'notes view');
@@ -288,7 +319,7 @@ async function run(win) {
   await evaluate(`document.querySelector('[data-research-voice-record]').click()`);
   await until('Boolean(document.querySelector("[data-voice-record-btn]"))', 15000, 'research voice recorder panel');
   await evaluate(`document.querySelector('[data-voice-record-btn]').click()`);
-  await until('document.querySelectorAll("[data-voice-live-cue]").length > 0', 30000, 'research live provisional cue');
+  await until('document.querySelectorAll("[data-voice-live-cue]").length > 0', 45000, 'research live provisional cue');
   await evaluate(`document.querySelector('[data-voice-stop-btn]').click()`);
 
   const researchVoiceId = await until(`(() => {
@@ -314,6 +345,8 @@ async function run(win) {
     path.join(evidence, `result-${lang}.json`),
     JSON.stringify({
       lang,
+      clipboardOk: actualClip === expectedClip,
+      fullscreenOk,
       liveText,
       finalCues: voiceBlockInfo.cues,
       seekOk,

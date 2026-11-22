@@ -9,6 +9,7 @@ import {
   applyCleanedTranscriptHook,
   extractVoiceIdsFromMarkdown,
   isAllowedMediaPermission,
+  isAllowedSessionPermission,
   isBaglibPageUrl,
   restoreOriginalTranscript,
 } from '../../src/shared/voice-notes';
@@ -122,16 +123,39 @@ describe('KEY-451 live chunk scheduling & overlap de-duplication', () => {
 });
 
 describe('KEY-451 media permission policy & KEY-452 hooks', () => {
-  it('allows media audio only for BagLib pages and denies video or external origins', () => {
+  it('allows media audio only for BagLib pages (dev origins only in dev) and preserves other permissions', () => {
     assert.equal(isBaglibPageUrl('app://-/'), true);
-    assert.equal(isBaglibPageUrl('http://localhost:3000/notes'), true);
-    assert.equal(isBaglibPageUrl('https://evil.example.com/'), false);
+    assert.equal(isBaglibPageUrl('file:///D:/BagLib/index.html'), true);
+    assert.equal(isBaglibPageUrl('http://localhost:3000/notes'), false);
+    assert.equal(isBaglibPageUrl('http://localhost:3000/notes', { allowDevOrigins: true }), true);
+    assert.equal(isBaglibPageUrl('http://127.0.0.1:3000/notes', { allowDevOrigins: false }), false);
+    assert.equal(isBaglibPageUrl('http://127.0.0.1:3000/notes', { allowDevOrigins: true }), true);
+    assert.equal(isBaglibPageUrl('https://evil.example.com/', { allowDevOrigins: true }), false);
 
+    // Media / microphone rules
     assert.equal(isAllowedMediaPermission('app://-/', 'media', ['audio']), true);
-    assert.equal(isAllowedMediaPermission('http://localhost:3000/', 'media', ['audio']), true);
+    assert.equal(isAllowedMediaPermission('app://-/', 'microphone'), true);
+    assert.equal(isAllowedMediaPermission('http://localhost:3000/', 'media', ['audio'], { allowDevOrigins: false }), false);
+    assert.equal(isAllowedMediaPermission('http://localhost:3000/', 'media', ['audio'], { allowDevOrigins: true }), true);
     assert.equal(isAllowedMediaPermission('app://-/', 'media', ['audio', 'video']), false);
-    assert.equal(isAllowedMediaPermission('app://-/', 'geolocation'), false);
+    assert.equal(isAllowedMediaPermission('app://-/', 'media', 'video'), false);
     assert.equal(isAllowedMediaPermission('https://youtube.com/embed/abc', 'media', ['audio']), false);
+    assert.equal(isAllowedMediaPermission('https://youtube.com/embed/abc', 'microphone'), false);
+    assert.equal(isAllowedMediaPermission('app://-/', 'geolocation'), false);
+
+    // Session permission policy: decides only media/microphone; preserves Electron default for others
+    assert.equal(isAllowedSessionPermission('app://-/', 'media', ['audio']), true);
+    assert.equal(isAllowedSessionPermission('app://-/', 'media', ['video']), false);
+    assert.equal(isAllowedSessionPermission('https://youtube.com/embed/abc', 'media', ['audio']), false);
+    assert.equal(isAllowedSessionPermission('http://localhost:3000/', 'media', ['audio'], { allowDevOrigins: false }), false);
+    assert.equal(isAllowedSessionPermission('http://localhost:3000/', 'media', ['audio'], { allowDevOrigins: true }), true);
+
+    assert.equal(isAllowedSessionPermission('app://-/', 'clipboard-sanitized-write'), true);
+    assert.equal(isAllowedSessionPermission('app://-/', 'clipboard-read'), true);
+    assert.equal(isAllowedSessionPermission('app://-/', 'fullscreen'), true);
+    assert.equal(isAllowedSessionPermission('app://-/', 'notifications'), true);
+    assert.equal(isAllowedSessionPermission('https://www.youtube.com/embed/abc', 'fullscreen'), true);
+    assert.equal(isAllowedSessionPermission('https://player.vimeo.com/video/123', 'fullscreen'), true);
   });
 
   it('preserves rawCues/rawText across KEY-452 cleanup hook and restore', () => {

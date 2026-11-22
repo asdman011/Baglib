@@ -1,4 +1,24 @@
-﻿## Review of KEY-451 (voice notes), 2026-11-22. Agent: Claude Code (orchestrator)
+﻿## KEY-451: Fix session permission handler regression & dev origin gating — 2026-11-22T14:22+02:00 - Agent: Antigravity
+
+**Done:**
+- **Scoped session permission handler (`src/shared/voice-notes.ts`, `src/main/index.ts`)**:
+  - Added `isAllowedSessionPermission` so `session.defaultSession.setPermissionRequestHandler` (using `details?.requestingUrl || webContents?.getURL()`) and `setPermissionCheckHandler` decide **only** `'media'` / `'microphone'` (allowing audio-only for BagLib's own pages, denying video/camera and external-origin media) while preserving Electron's default allow behavior for all other permissions (`clipboard-sanitized-write`, `clipboard-read`, `fullscreen`, `notifications`, and external embeds such as YouTube/Vimeo going fullscreen).
+  - Gated `http://localhost:3000` and `http://127.0.0.1:3000` behind `{ allowDevOrigins: !app.isPackaged }` in `isBaglibPageUrl`.
+- **Tests (`tests/services/voice-notes.test.ts`, `scripts/key451-live/main.cjs`)**:
+  - Added unit tests for `clipboard-sanitized-write`, `clipboard-read`, `fullscreen`, `notifications`, external-origin `fullscreen`, `media` audio, `media` video, external-origin `media`, and `allowDevOrigins` false vs true (`6/6` pass).
+  - Extended `scripts/key451-live/main.cjs` to verify `navigator.clipboard.writeText` (read back via `clipboard.readText()` in main) and `document.documentElement.requestFullscreen()` alongside voice recording in both `ar` and `en` (`clipboardOk: true`, `fullscreenOk: true`, `consoleErrors: []`).
+- **KEY-440 checks & full suite**:
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main` & `npm run build:renderer`: pass.
+  - `node scripts/test-runner.js --test-concurrency=2`: 2,929/2,929 pass (411 suites, 0 fail, 0 skipped).
+
+**Jira:**
+- Transitioning `KEY-451` to `Done` (`41`) after commit and push to `origin/feature/library-domain`, with a comment referencing the fix commit hash.
+
+**Files:**
+`CURRENT_TASK.md`, `scripts/key451-live/main.cjs`, `src/main/index.ts`, `src/shared/voice-notes.ts`, `tests/services/voice-notes.test.ts`.
+
+## Review of KEY-451 (voice notes), 2026-11-22. Agent: Claude Code (orchestrator)
 
 **Result: changes-requested.** Commit `3a9a3f3e` (Antigravity) is pushed. Re-run by the reviewer: `tsc` exit 0, `check:vendor` OK, `tests/services/voice-notes.test.ts` pass. No gates were hit: no dependency, no DB field, and the audio lives in `userData/note-voice`.
 
