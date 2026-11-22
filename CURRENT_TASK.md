@@ -1,4 +1,15 @@
-﻿## KEY-451: Voice recordings in note-taking with live, timestamped transcription (epic KEY-223, unblocks KEY-452) — 2026-11-22T13:42+02:00 - Agent: Antigravity
+﻿## Review of KEY-451 (voice notes), 2026-11-22. Agent: Claude Code (orchestrator)
+
+**Result: changes-requested.** Commit `3a9a3f3e` (Antigravity) is pushed. Re-run by the reviewer: `tsc` exit 0, `check:vendor` OK, `tests/services/voice-notes.test.ts` pass. No gates were hit: no dependency, no DB field, and the audio lives in `userData/note-voice`.
+
+**Fix list:**
+1. **Regression.** `src/main/index.ts` installs app-wide `setPermissionRequestHandler` and `setPermissionCheckHandler` on the default session, via `isAllowedMediaPermission` (`src/shared/voice-notes.ts`). That denies every permission except audio `media`. Before, there was no handler, so Electron's default applied. This very likely breaks `navigator.clipboard` Copy buttons (Sunnah, Quran, readers, metadata), `requestFullscreen` (readers, lecture video, KEY-450 YouTube) and notifications. Decide only media/microphone, and keep the previous behaviour for everything else. Add unit tests plus a live check of copy and fullscreen.
+2. **Nit.** `localhost:3000`/`127.0.0.1:3000` should be allowed only in dev (`!app.isPackaged`).
+
+**Jira:** KEY-451 moved back to In Progress (21), with review comment 10556.
+**Status:** Antigravity's run ended with all models out of quota (argon, hydrogen, flash, sonnet, opus), so the fix waits for quota.
+
+## KEY-451: Voice recordings in note-taking with live, timestamped transcription (epic KEY-223, unblocks KEY-452) — 2026-11-22T13:42+02:00 - Agent: Antigravity
 
 **Done:**
 - **Shared contracts, chunk scheduling & KEY-452 hooks (`src/shared/voice-notes.ts`, `src/shared/voice-live-transcription.ts`, `src/shared/study-notes.ts`, `src/shared/manuscript-snapshot.ts`, `src/shared/research-editor.ts`)**:
