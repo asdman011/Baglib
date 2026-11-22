@@ -59,6 +59,6 @@ test('the installer can skip OCR, and keeps that choice on update', () => {
   assert.match(script, /ReadRegStr \$baglibSkipOcr HKCU "Software\\\$\{APP_GUID\}\\Setup" "SkipOcr"/u);
   // Every folder the installer may remove is one electron-builder actually ships there.
   const removed = [...script.matchAll(/RMDir \/r "\$INSTDIR\\resources\\([^"]+)"/gu)].map(match => match[1].replaceAll('\\', '/')).sort();
-  assert.deepEqual(removed, ['pdf-engine/ocr-best', 'pdf-engine/tessdata', 'pdf-engine/tesseract']);
+  assert.deepEqual(removed, ['pdf-engine/ocr-best', 'pdf-engine/tessdata', 'pdf-engine/tesseract', 'whisper']);
   for (const folder of removed) assert.ok(config.extraResources.some(item => item.to === folder), folder);
 });

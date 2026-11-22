@@ -80,6 +80,14 @@ extraResources:
     to: pdf-engine/weasyprint
   - from: .baglib-data/pdf-engine/python
     to: pdf-engine/python
+  # Optional offline speech-to-text transcription component (KEY-377, whisper.cpp + ggml-small-q8_0.bin).
+  - from: .baglib-data/whisper
+    to: whisper
+    filter:
+      - "bin/**/whisper-cli.exe"
+      - "bin/**/whisper.dll"
+      - "bin/**/ggml*.dll"
+      - "models/ggml-small-q8_0.bin"
 directories:
   output: release
 files:

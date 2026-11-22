@@ -6,6 +6,12 @@ import { matchSlashCommands } from '../../../shared/note-slash-commands';
 import { searchSlashDatasets, slashResultInsert, slashResultLink, defaultWikipediaLang, type SlashResult, type SlashSearchInput } from '../../utils/slash-search';
 import { cancelMaterialOcr, getMaterialOcrState, prepareSlashMaterial, runMaterialOcr, searchSlashMaterial, type SlashMaterial } from '../../utils/slash-material';
 import { getSunnahIsnadScope, setSunnahIsnadScope } from '../../utils/corpus-lookup';
+import { clockTime } from '../../../shared/lectures';
+import { isRtlCue } from '../../../shared/subtitles';
+import { DEFAULT_WHISPER_MODEL, type WhisperLanguage } from '../../../shared/transcription';
+import { translations } from '../../translations';
+import { decodeAndTranscribeMedia } from '../../utils/audio-transcribe-decoder';
+import { openLecture } from '../../utils/lecture-navigation';
 
 export const slashInsertion = Annotation.define<boolean>();
 type MenuItem = { scope: SlashScope; result?: SlashResult; action?: 'more' | 'link' | 'inside' | 'ocr' | 'ocr-cancel' | 'transcribe'; offset?: number; after?: number };
@@ -43,9 +49,18 @@ export interface SlashSearchLabels {
 }
 interface Config extends Omit<SlashSearchInput, 'scope' | 'query' | 'stale'> { labels: SlashSearchLabels; dir: 'rtl' | 'ltr' }
 
-function showAutoTranscribeDialog(labels: SlashSearchLabels, dir: 'rtl' | 'ltr', onDismiss?: () => void) {
+function showAutoTranscribeDialog(
+  labels: SlashSearchLabels,
+  dir: 'rtl' | 'ltr',
+  material?: { id: string; title: string; filePath?: string },
+  onSuccess?: () => void,
+  onDismiss?: () => void
+) {
   const existing = document.querySelector('[data-auto-transcribe-dialog]');
   if (existing) existing.remove();
+
+  const langKey = dir === 'rtl' ? 'ar' : 'en';
+  const tr = translations[langKey];
 
   const backdrop = document.createElement('div');
   backdrop.dataset.autoTranscribeDialog = '';
@@ -60,44 +75,337 @@ function showAutoTranscribeDialog(labels: SlashSearchLabels, dir: 'rtl' | 'ltr',
 
   const title = document.createElement('h3');
   title.className = 'cm-dialog-title';
-  title.textContent = labels.autoTranscribeTitle || 'Auto-transcription';
+  title.textContent = labels.autoTranscribeTitle || tr.slashAutoTranscribeTitle;
+  dialog.append(title);
 
-  const body = document.createElement('p');
-  body.className = 'cm-dialog-body';
-  body.textContent = labels.autoTranscribeSoon || 'Auto-transcription is coming soon.';
+  if (material?.title) {
+    const sub = document.createElement('p');
+    sub.dir = 'auto';
+    sub.style.fontSize = '.75rem';
+    sub.style.opacity = '.75';
+    sub.style.margin = '0 0 .75rem';
+    sub.textContent = material.title;
+    dialog.append(sub);
+  }
+
+  const content = document.createElement('div');
+  content.className = 'cm-dialog-body';
+  dialog.append(content);
 
   const actions = document.createElement('div');
   actions.className = 'cm-dialog-actions';
+  dialog.append(actions);
 
-  const okBtn = document.createElement('button');
-  okBtn.type = 'button';
-  okBtn.className = 'cm-dialog-button';
-  okBtn.textContent = labels.close || 'OK';
+  let abortController: AbortController | null = null;
+  let activeJobId: string | null = null;
+  let elapsedTimer: ReturnType<typeof setInterval> | null = null;
+  let running = false;
+
+  const stopTimer = () => {
+    if (elapsedTimer) {
+      clearInterval(elapsedTimer);
+      elapsedTimer = null;
+    }
+  };
 
   const close = () => {
+    stopTimer();
+    if (running) {
+      abortController?.abort();
+      if (activeJobId) void window.electronAPI?.transcription?.cancel(activeJobId).catch(() => {});
+    }
     window.removeEventListener('keydown', onKey);
     backdrop.remove();
     onDismiss?.();
   };
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' || e.key === 'Enter') {
+    if (e.key === 'Escape') {
       e.preventDefault();
       close();
     }
   };
 
-  okBtn.addEventListener('click', close);
-  backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) close();
+  backdrop.addEventListener('click', e => {
+    if (e.target === backdrop && !running) close();
   });
   window.addEventListener('keydown', onKey);
 
-  actions.append(okBtn);
-  dialog.append(title, body, actions);
+  const api = window.electronAPI?.transcription;
+  if (!api) {
+    const unavail = document.createElement('div');
+    unavail.dataset.transcribeUnavailable = '';
+    unavail.textContent = `${tr.transcribeUnavailableTitle} — ${tr.transcribeUnavailableDesc}`;
+    content.append(unavail);
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.dataset.transcribeClose = '';
+    closeBtn.className = 'cm-dialog-button';
+    closeBtn.textContent = labels.close || tr.slashModalClose;
+    closeBtn.addEventListener('click', close);
+    actions.append(closeBtn);
+    backdrop.append(dialog);
+    document.body.append(backdrop);
+    closeBtn.focus();
+    return;
+  }
+
+  content.textContent = labels.loading || tr.quranLoading;
   backdrop.append(dialog);
   document.body.append(backdrop);
-  okBtn.focus();
+
+  void Promise.all([api.status(), api.getSettings()])
+    .then(([status, settings]) => {
+      content.replaceChildren();
+      actions.replaceChildren();
+
+      if (!status.available) {
+        const unavail = document.createElement('div');
+        unavail.dataset.transcribeUnavailable = '';
+        const h = document.createElement('p');
+        h.style.fontWeight = '600';
+        h.style.margin = '0 0 .35rem';
+        h.textContent = tr.transcribeUnavailableTitle;
+        const p = document.createElement('p');
+        p.style.margin = '0';
+        p.textContent = tr.transcribeUnavailableDesc;
+        unavail.append(h, p);
+        content.append(unavail);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.dataset.transcribeClose = '';
+        closeBtn.className = 'cm-dialog-button';
+        closeBtn.textContent = labels.close || tr.slashModalClose;
+        closeBtn.addEventListener('click', close);
+        actions.append(closeBtn);
+        closeBtn.focus();
+        return;
+      }
+
+      let selectedLang: WhisperLanguage = settings.language || 'auto';
+      let selectedModel: string = status.selectedModel || settings.model || DEFAULT_WHISPER_MODEL;
+
+      const form = document.createElement('div');
+      form.style.display = 'grid';
+      form.style.gap = '.6rem';
+      form.style.marginBottom = '.75rem';
+
+      const langLabel = document.createElement('label');
+      langLabel.style.display = 'grid';
+      langLabel.style.gap = '.25rem';
+      langLabel.style.fontSize = '.75rem';
+      langLabel.textContent = tr.transcribeLanguageLabel;
+
+      const langSelect = document.createElement('select');
+      langSelect.dataset.transcribeLanguage = '';
+      langSelect.style.padding = '.35rem .5rem';
+      langSelect.style.borderRadius = '.375rem';
+      langSelect.style.border = '1px solid rgb(128 128 128 / .35)';
+      langSelect.style.background = 'var(--bg-canvas, transparent)';
+      langSelect.style.color = 'inherit';
+      for (const [val, text] of [
+        ['auto', tr.transcribeLangAuto],
+        ['ar', tr.transcribeLangAr],
+        ['en', tr.transcribeLangEn],
+      ] as const) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = text;
+        if (val === selectedLang) opt.selected = true;
+        langSelect.append(opt);
+      }
+      langSelect.addEventListener('change', () => {
+        selectedLang = langSelect.value as WhisperLanguage;
+        void api.saveSettings({ language: selectedLang }).catch(() => {});
+      });
+      langLabel.append(langSelect);
+
+      const modelLabel = document.createElement('label');
+      modelLabel.style.display = 'grid';
+      modelLabel.style.gap = '.25rem';
+      modelLabel.style.fontSize = '.75rem';
+      modelLabel.textContent = tr.transcribeModelLabel;
+
+      const modelSelect = document.createElement('select');
+      modelSelect.dataset.transcribeModel = '';
+      modelSelect.style.padding = '.35rem .5rem';
+      modelSelect.style.borderRadius = '.375rem';
+      modelSelect.style.border = '1px solid rgb(128 128 128 / .35)';
+      modelSelect.style.background = 'var(--bg-canvas, transparent)';
+      modelSelect.style.color = 'inherit';
+      for (const m of status.models) {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name;
+        if (m.id === selectedModel) opt.selected = true;
+        modelSelect.append(opt);
+      }
+      modelSelect.addEventListener('change', () => {
+        selectedModel = modelSelect.value;
+        void api.saveSettings({ model: selectedModel }).catch(() => {});
+      });
+      modelLabel.append(modelSelect);
+
+      form.append(langLabel, modelLabel);
+      content.append(form);
+
+      const statusBox = document.createElement('div');
+      content.append(statusBox);
+
+      const renderIdleActions = (completed = false) => {
+        actions.replaceChildren();
+        if (completed) {
+          const rerunBtn = document.createElement('button');
+          rerunBtn.type = 'button';
+          rerunBtn.dataset.transcribeRerun = '';
+          rerunBtn.className = 'cm-dialog-action-button';
+          rerunBtn.style.background = 'transparent';
+          rerunBtn.style.color = 'inherit';
+          rerunBtn.textContent = tr.transcribeRerun;
+          rerunBtn.addEventListener('click', () => void runTranscribe());
+          actions.append(rerunBtn);
+
+          const openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.dataset.transcribeOpen = '';
+          openBtn.className = 'cm-dialog-action-button';
+          openBtn.textContent = tr.transcribeOpenTranscript;
+          openBtn.addEventListener('click', () => {
+            onSuccess?.();
+            if (material?.id) {
+              openLecture({ id: material.id, seconds: 0 });
+            }
+            close();
+          });
+          actions.append(openBtn);
+        } else {
+          const startBtn = document.createElement('button');
+          startBtn.type = 'button';
+          startBtn.dataset.transcribeStart = '';
+          startBtn.className = 'cm-dialog-action-button';
+          startBtn.textContent = tr.transcribeStart;
+          startBtn.addEventListener('click', () => void runTranscribe());
+          actions.append(startBtn);
+        }
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.dataset.transcribeClose = '';
+        closeBtn.className = 'cm-dialog-button';
+        closeBtn.style.background = 'transparent';
+        closeBtn.style.color = 'inherit';
+        closeBtn.textContent = labels.close || tr.slashModalClose;
+        closeBtn.addEventListener('click', close);
+        actions.append(closeBtn);
+      };
+
+      const runTranscribe = async () => {
+        if (running || !material?.filePath) return;
+        running = true;
+        langSelect.disabled = true;
+        modelSelect.disabled = true;
+        abortController = new AbortController();
+        activeJobId = crypto.randomUUID();
+        const startedAt = Date.now();
+
+        statusBox.replaceChildren();
+        const progWrap = document.createElement('div');
+        progWrap.dataset.transcribeProgress = '';
+        progWrap.setAttribute('role', 'status');
+        const progText = document.createElement('div');
+        progText.textContent = tr.transcribeDecoding.replace('{percent}', '0');
+        const elapsedText = document.createElement('div');
+        elapsedText.dataset.transcribeElapsed = '';
+        elapsedText.style.fontSize = '.75rem';
+        elapsedText.style.opacity = '.75';
+        elapsedText.textContent = tr.transcribeElapsed.replace('{time}', '0:00');
+        progWrap.append(progText, elapsedText);
+        statusBox.append(progWrap);
+
+        stopTimer();
+        elapsedTimer = setInterval(() => {
+          elapsedText.textContent = tr.transcribeElapsed.replace(
+            '{time}',
+            clockTime(Math.floor((Date.now() - startedAt) / 1000))
+          );
+        }, 250);
+
+        actions.replaceChildren();
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.dataset.transcribeCancel = '';
+        cancelBtn.className = 'cm-dialog-action-button';
+        cancelBtn.style.background = 'transparent';
+        cancelBtn.style.color = 'inherit';
+        cancelBtn.textContent = tr.transcribeCancel;
+        cancelBtn.addEventListener('click', () => {
+          abortController?.abort();
+          if (activeJobId) void api.cancel(activeJobId).catch(() => {});
+        });
+        actions.append(cancelBtn);
+
+        try {
+          const res = await decodeAndTranscribeMedia({
+            jobId: activeJobId,
+            lectureId: material.id,
+            filePath: material.filePath,
+            language: selectedLang,
+            model: selectedModel,
+            signal: abortController.signal,
+            onProgress: prog => {
+              const template = prog.stage === 'decoding' ? tr.transcribeDecoding : tr.transcribeRunning;
+              progText.textContent = template.replace('{percent}', String(prog.percentage));
+            },
+          });
+          stopTimer();
+          running = false;
+          langSelect.disabled = false;
+          modelSelect.disabled = false;
+          statusBox.replaceChildren();
+          const doneDiv = document.createElement('div');
+          doneDiv.dataset.transcribeDone = '';
+          const summary = document.createElement('p');
+          summary.style.fontWeight = '600';
+          summary.style.margin = '0 0 .35rem';
+          summary.textContent = tr.transcribeCompleted.replace('{count}', String(res.cues.length));
+          doneDiv.append(summary);
+          for (const cue of res.cues.slice(0, 3)) {
+            const line = document.createElement('div');
+            line.style.fontSize = '.75rem';
+            line.dir = isRtlCue(cue.text) ? 'rtl' : 'ltr';
+            line.textContent = `[${clockTime(cue.start)}] ${cue.text}`;
+            doneDiv.append(line);
+          }
+          statusBox.append(doneDiv);
+          onSuccess?.();
+          renderIdleActions(true);
+        } catch (err) {
+          stopTimer();
+          running = false;
+          langSelect.disabled = false;
+          modelSelect.disabled = false;
+          statusBox.replaceChildren();
+          const msg = err instanceof Error ? err.message : String(err);
+          const notice = document.createElement('p');
+          if (abortController.signal.aborted || msg.includes('transcription-cancelled')) {
+            notice.dataset.transcribeCancelled = '';
+            notice.textContent = tr.transcribeCancelled;
+          } else {
+            notice.dataset.transcribeError = '';
+            notice.setAttribute('role', 'alert');
+            notice.textContent = msg.includes('decode-failed') ? tr.transcribeDecodeError : tr.transcribeFailed;
+          }
+          statusBox.append(notice);
+          renderIdleActions(false);
+        }
+      };
+
+      renderIdleActions(false);
+    })
+    .catch(() => {
+      content.textContent = tr.transcribeUnavailableDesc;
+    });
 }
 
 export function slashSearchExtension(config: () => Config): Extension {
@@ -304,9 +612,21 @@ export function slashSearchExtension(config: () => Config): Extension {
     }
     if (item.action === 'transcribe') {
       const { labels, dir } = config();
-      showAutoTranscribeDialog(labels, dir, () => {
-        view.focus();
-      });
+      const targetResult = item.result;
+      showAutoTranscribeDialog(
+        labels,
+        dir,
+        targetResult?.material,
+        () => {
+          if (targetResult && active.material?.result?.material?.id === targetResult.material?.id) {
+            active.material = { result: targetResult, ready: prepareSlashMaterial(targetResult) };
+            active.refresh();
+          }
+        },
+        () => {
+          view.focus();
+        }
+      );
       view.dispatch({ effects: change.of(null) });
       return true;
     }
@@ -408,6 +728,6 @@ export function slashSearchExtension(config: () => Config): Extension {
     '.cm-dialog-title': { margin: '0 0 .5rem', fontSize: '1rem', fontWeight: '700' },
     '.cm-dialog-body': { margin: '0 0 1rem', fontSize: '.875rem', lineHeight: '1.6', opacity: '.9' },
     '.cm-dialog-actions': { display: 'flex', justifyContent: 'flex-end', gap: '.5rem' },
-    '.cm-dialog-button': { padding: '.35rem 1rem', borderRadius: '.375rem', border: '1px solid rgb(128 128 128 / .35)', background: 'var(--color-primary, #059669)', color: '#ffffff', cursor: 'pointer', fontWeight: '600', fontSize: '.875rem' },
+    '.cm-dialog-button, .cm-dialog-action-button': { padding: '.35rem 1rem', borderRadius: '.375rem', border: '1px solid rgb(128 128 128 / .35)', background: 'var(--color-primary, #059669)', color: '#ffffff', cursor: 'pointer', fontWeight: '600', fontSize: '.875rem' },
   })];
 }

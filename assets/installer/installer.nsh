@@ -16,6 +16,8 @@ LangString baglibOptionAssociations 1033 "Add Baglib to Open with for books (PDF
 LangString baglibOptionAssociations 1025 "إضافة بَغْلِب إلى قائمة الفتح بواسطة للكتب (PDF وEPUB وMOBI وغيرها)"
 LangString baglibOptionOcr 1033 "Install text recognition (OCR) with Arabic and English data, about 240 MB"
 LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على النصوص مع بيانات العربية والإنجليزية، نحو 240 ميغابايت"
+LangString baglibOptionTranscribe 1033 "Install Transcription (speech to text) with Arabic and English model, about 260 MB"
+LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (تحويل الكلام إلى نص) بالعربية والإنجليزية، نحو 260 ميغابايت"
 
 !macro baglibAssistedArabic
   LangString chooseInstallationOptions 1025 "اختر خيارات التثبيت"
@@ -78,6 +80,9 @@ LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على ا�
     Var baglibOcrBox
     Var baglibOcr
     Var baglibSkipOcr
+    Var baglibTranscribeBox
+    Var baglibTranscribe
+    Var baglibSkipTranscribe
 
     Function baglibOptionsShow
       ; An update keeps the choices made at first install.
@@ -89,6 +94,7 @@ LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على ا�
         StrCpy $baglibStartMenu ${BST_CHECKED}
         StrCpy $baglibAssociations ${BST_CHECKED}
         StrCpy $baglibOcr ${BST_CHECKED}
+        StrCpy $baglibTranscribe ${BST_CHECKED}
       ${endIf}
       !insertmacro MUI_HEADER_TEXT "$(baglibOptionsTitle)" "$(baglibOptionsSubtitle)"
       nsDialogs::Create 1018
@@ -105,12 +111,16 @@ LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على ا�
       ${NSD_CreateCheckbox} 0 74u 100% 14u "$(baglibOptionOcr)"
       Pop $baglibOcrBox
       ${NSD_SetState} $baglibOcrBox $baglibOcr
+      ${NSD_CreateCheckbox} 0 96u 100% 14u "$(baglibOptionTranscribe)"
+      Pop $baglibTranscribeBox
+      ${NSD_SetState} $baglibTranscribeBox $baglibTranscribe
       ; nsDialogs mirrors the text but not the box, so Arabic moves it to the right by hand.
       ${if} "$(^RTL)" == "1"
         ${NSD_AddStyle} $baglibDesktopBox 0x220
         ${NSD_AddStyle} $baglibStartMenuBox 0x220
         ${NSD_AddStyle} $baglibAssociationsBox 0x220
         ${NSD_AddStyle} $baglibOcrBox 0x220
+        ${NSD_AddStyle} $baglibTranscribeBox 0x220
       ${endIf}
       nsDialogs::Show
     FunctionEnd
@@ -120,6 +130,7 @@ LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على ا�
       ${NSD_GetState} $baglibStartMenuBox $baglibStartMenu
       ${NSD_GetState} $baglibAssociationsBox $baglibAssociations
       ${NSD_GetState} $baglibOcrBox $baglibOcr
+      ${NSD_GetState} $baglibTranscribeBox $baglibTranscribe
       StrCpy $baglibOptionsShown "1"
     FunctionEnd
   !endif
@@ -137,6 +148,7 @@ LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على ا�
   ; An update removes the old version first, so the saved choice has to be read before that.
   ReadRegStr $baglibSkipTypes HKCU "Software\${APP_GUID}\Setup" "SkipFileAssociations"
   ReadRegStr $baglibSkipOcr HKCU "Software\${APP_GUID}\Setup" "SkipOcr"
+  ReadRegStr $baglibSkipTranscribe HKCU "Software\${APP_GUID}\Setup" "SkipTranscription"
 !macroend
 
 !macro customInstall
@@ -159,6 +171,11 @@ LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على ا�
     ${else}
       StrCpy $baglibSkipOcr "1"
     ${endIf}
+    ${if} $baglibTranscribe == ${BST_CHECKED}
+      StrCpy $baglibSkipTranscribe ""
+    ${else}
+      StrCpy $baglibSkipTranscribe "1"
+    ${endIf}
   ${endIf}
   ; The template registers file types on every run, so an update re-applies this choice.
   ${if} $baglibSkipTypes == "1"
@@ -176,6 +193,13 @@ LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على ا�
     WriteRegStr HKCU "Software\${APP_GUID}\Setup" "SkipOcr" "1"
   ${else}
     DeleteRegValue HKCU "Software\${APP_GUID}\Setup" "SkipOcr"
+  ${endIf}
+  ; Skipped Transcription is removed after copying. Running the installer again with the box ticked restores it.
+  ${if} $baglibSkipTranscribe == "1"
+    RMDir /r "$INSTDIR\resources\whisper"
+    WriteRegStr HKCU "Software\${APP_GUID}\Setup" "SkipTranscription" "1"
+  ${else}
+    DeleteRegValue HKCU "Software\${APP_GUID}\Setup" "SkipTranscription"
   ${endIf}
 !macroend
 

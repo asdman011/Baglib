@@ -1,4 +1,33 @@
-﻿## Jira: KEY-452 created, 2026-11-22. Agent: Claude Code (orchestrator)
+﻿## KEY-377: Local offline auto-transcription of lectures, videos and audio via whisper.cpp (epic KEY-225, unblocks KEY-451) — 2026-11-22T12:14+02:00 - Agent: Antigravity
+
+**Done:**
+- **Engine binary & model verification**:
+  - Downloaded user-approved `whisper.cpp` `v1.9.2` `whisper-bin-x64.zip` (`8,194,445` bytes, SHA-256 `49dcc16de826f20bd53d44f947a1ae49dfa81f86cad67a64d80820cb192d674a` verified) into `.baglib-data/whisper/bin/` alongside `.baglib-data/whisper/models/ggml-small-q8_0.bin` (`264,464,607` bytes, SHA-256 `49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f`).
+- **Whisper root & swappable model resolver (`src/main/services/transcription/whisper-root.ts`, `src/shared/transcription.ts`)**:
+  - Resolves `process.resourcesPath/whisper` -> `.baglib-data/whisper` (with `BAGLIB_WHISPER_ROOT` override support), locates `whisper-cli.exe` in `<root>/bin/` or `<root>/bin/Release/`, lists `.bin` models from `<root>/models`, persists model + language in `transcription.settings.v1`, and checks availability (`binaryFound && modelFound`).
+- **Main-process transcription service & IPC (`src/main/services/transcription/transcription.service.ts`, `src/main/ipc/transcription.ts`, `src/main/index.ts`, `src/preload/index.ts`)**:
+  - Spawns `whisper-cli` with `-ovtt -osrt -oj -pp`, `language` (`auto` | `ar` | `en`), and bounded CPU thread count (`reasonableThreadCount`), parses progress percentages, enforces one active job at a time, kills the process tree on `cancel()`, and cleans up temp files in `finally`.
+  - Supports both whole lecture files via chunked WAV upload (`beginWavUpload` / `appendWavChunk` / `transcribeFile`) and short 16 kHz mono PCM16/WAV audio chunks (`transcribeChunk` with `offsetMs` timestamp shifting for KEY-451 live voice notes).
+  - Writes `<lectureId>.vtt` and `<lectureId>.srt` under `userData/lecture-transcripts/` and attaches them via `LectureSubtitles.load(lectureId, vttPath, vttPath)`, updating `media.lecture-subtitles.v1` and indexing cues into `ContentFtsRepository.indexLectureTranscript` for the KEY-343 transcript panel and Notes slash search.
+- **Chromium audio decoding without `ffmpeg` (`src/renderer/utils/audio-transcribe-decoder.ts`)**:
+  - Decodes media in Chromium via `AudioContext.decodeAudioData` and resamples in bounded 60-second chunks to 16 kHz mono 16-bit PCM via `OfflineAudioContext(1, frames, 16000)`, streaming chunks to main and surfacing localized `transcribeDecodeError` on unsupported codecs.
+- **Auto-transcription UI & optional installer component (`src/renderer/components/lectures/AutoTranscribeDialog.tsx`, `src/renderer/components/lectures/LecturesView.tsx`, `src/renderer/components/notes/slash-search-extension.ts`, `src/renderer/translations.ts`, `assets/installer/installer.nsh`, `electron-builder.yml`)**:
+  - Added `Auto-transcribe…` / `Re-transcribe…` (`[data-lecture-transcribe]`) to `LecturesView.tsx` and replaced the KEY-354 "coming soon" modal in `slash-search-extension.ts` with the full flow (language/model selection, `Transcribe`, progress with percent & elapsed time, `Cancel`, `Open transcript`, `Re-run`, and localized optional-installer-component unavailable notice).
+  - Added optional Transcription checkbox (`$baglibTranscribeBox` / `$baglibTranscribe` / `$baglibSkipTranscribe` / `SkipTranscription`, `RMDir /r "$INSTDIR\resources\whisper"`) to `assets/installer/installer.nsh` and `whisper` `extraResources` to `electron-builder.yml`.
+
+**Tests:**
+- Focused unit tests (`node scripts/test-runner.js tests/services/transcription.test.ts tests/services/installer-script.test.ts tests/services/wave7.test.ts tests/ui/translation-keys.test.ts tests/ui/settings-directory-coverage.test.ts`): 23/23 pass.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): 2,923/2,923 pass (408 suites, 0 fail, 0 skipped).
+- Production builds & types (`KEY-440`): `node node_modules/typescript/bin/tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key377-live/run.mjs`): PASS in `ar` (RTL) and `en` (LTR) on real Arabic (`6.طريقة تربية الطفل  ايمن عبدالرحيم.mp4`, 25s clip in `12.56s` = **`1.99` min audio / min**, 13 cues) and English (`10.A Plea for Balance.mp4`, 25s clip in `6.08s` = **`4.11` min audio / min**, 6 cues) videos from `tests/real-files/`, plus cancellation and unavailable-component checks (`consoleErrors: []`, original file SHA-256 hashes unchanged, throwaway profile deleted).
+
+**Jira:**
+- `KEY-377` In Progress (`21`) -> transitioning to `Done` (`41`) after commit and push to `origin/feature/library-domain`.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/installer/installer.nsh`, `electron-builder.yml`, `scripts/key377-live/main.cjs`, `scripts/key377-live/run.mjs`, `src/main/index.ts`, `src/main/ipc/transcription.ts`, `src/main/services/transcription/transcription.service.ts`, `src/main/services/transcription/whisper-root.ts`, `src/preload/index.ts`, `src/renderer/components/lectures/AutoTranscribeDialog.tsx`, `src/renderer/components/lectures/LecturesView.tsx`, `src/renderer/components/notes/slash-search-extension.ts`, `src/renderer/translations.ts`, `src/renderer/utils/audio-transcribe-decoder.ts`, `src/shared/transcription.ts`, `tests/services/transcription.test.ts`, `tests/services/wave7.test.ts`, `tests/ui/settings-directory-coverage.test.ts`.
+
+## Jira: KEY-452 created, 2026-11-22. Agent: Claude Code (orchestrator)
 
 - Created **KEY-452** (Task, label AI, parent KEY-434), at the user's request. After a live voice recording ends, BagLib suggests an improved transcript: punctuation, sentences and paragraphs, grammar and misheard-word fixes, and order.
 - It's review-only, with the original and its timestamps kept, an "AI-improved" marker, and ayahs, hadith and quotes left as spoken.

@@ -922,6 +922,24 @@ export const API = {
     saveShot: (id, png) => ipcRenderer.invoke('lectures:save-shot', id, png),
     shotsDirectory: () => ipcRenderer.invoke('lectures:shots-directory'),
   } satisfies import('../shared/lectures').LecturesAPI,
+  transcription: {
+    status: (preferredModel?: string) => ipcRenderer.invoke('transcription:status', preferredModel),
+    getSettings: () => ipcRenderer.invoke('transcription:get-settings'),
+    saveSettings: input => ipcRenderer.invoke('transcription:save-settings', input),
+    beginWavUpload: options => ipcRenderer.invoke('transcription:begin-wav-upload', options),
+    appendWavChunk: (uploadId, pcm16Base64) => ipcRenderer.invoke('transcription:append-wav-chunk', uploadId, pcm16Base64),
+    abortWavUpload: uploadId => ipcRenderer.invoke('transcription:abort-wav-upload', uploadId),
+    transcribeFile: request => ipcRenderer.invoke('transcription:transcribe-file', request),
+    transcribeChunk: request => ipcRenderer.invoke('transcription:transcribe-chunk', request),
+    cancel: (jobId?: string) => ipcRenderer.invoke('transcription:cancel', jobId),
+    onProgress: callback => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: import('../shared/transcription').TranscriptionProgress) => callback(progress);
+      ipcRenderer.on('transcription:progress', listener);
+      return () => {
+        ipcRenderer.removeListener('transcription:progress', listener);
+      };
+    },
+  } satisfies import('../shared/transcription').TranscriptionAPI,
   courses: {
     account: () => ipcRenderer.invoke('courses:account'),
     saveAccount: account => ipcRenderer.invoke('courses:save-account', account),

@@ -25,6 +25,7 @@ import { LectureContinueNext } from './LectureContinueNext';
 import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
 import { LectureTranscript } from './LectureTranscript';
 import { LectureMediaControls } from './LectureMediaControls';
+import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 
 const button = 'inline-flex items-center gap-1.5 rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-50';
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0';
@@ -50,6 +51,7 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
   const [cues, setCues] = useState<SubtitleCue[]>([]);
   const [captions, setCaptions] = useState(true);
   const [transcript, setTranscript] = useState(false);
+  const [transcribeOpen, setTranscribeOpen] = useState(false);
   const [subtitleError, setSubtitleError] = useState(false);
   const subtitleRequest = useRef(0);
   const [now, setNow] = useState(0);
@@ -153,6 +155,7 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
     {failed && <p role="alert" className="text-sm leading-relaxed">{t('lectureUnplayable')}</p>}
     <div className="flex flex-wrap items-center gap-2" dir={dir}>
       <button data-load-subtitles type="button" className={button} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button>
+      <button data-lecture-transcribe type="button" className={button} onClick={() => setTranscribeOpen(true)}>{t(cues.length > 0 ? 'lectureRetranscribe' : 'lectureTranscribe')}</button>
       {cues.length > 0 && layout === 'overlay' && <button data-toggle-transcript type="button" className={button} aria-expanded={transcript} onClick={() => setTranscript(value => !value)}>{t('lectureTranscript')}</button>}
       {layout === 'overlay' && <button type="button" className={button} onClick={note}><NotebookPen className="size-4" />{t('lectureNoteHere')}</button>}
       <button type="button" className={button} disabled={lecture.kind === 'audio'} onClick={() => void shot()}><Camera className="size-4" />{t('lectureShot')}</button>
@@ -189,6 +192,26 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
     {cues.length > 0 && (layout === 'study' || transcript) && <LectureTranscript cues={cues} active={active} onSeek={go} onNote={at => passageNote(lectureTarget(lecture.id, at), label(at))} />}
     </aside>
     </div>
+    {transcribeOpen && (
+      <AutoTranscribeDialog
+        lectureId={lecture.id}
+        title={lecture.title}
+        filePath={lecture.path}
+        onClose={() => setTranscribeOpen(false)}
+        onCompleted={newCues => {
+          setCues(newCues);
+          setCaptions(true);
+          setSubtitleError(false);
+        }}
+        onOpenTranscript={newCues => {
+          setCues(newCues);
+          setCaptions(true);
+          setTranscript(true);
+          setSubtitleError(false);
+          setTranscribeOpen(false);
+        }}
+      />
+    )}
   </div>;
 }
 
