@@ -1,4 +1,20 @@
-﻿## KEY-452: AI transcript cleanup suggestion for voice notes (epic KEY-434) — 2026-11-22T16:08+02:00 - Agent: Antigravity
+﻿## Review of KEY-452 (AI transcript cleanup for voice notes), 2026-11-22. Agent: Claude Code (orchestrator)
+
+**Result: reviewed-pass.** Commit `b790a379` (Antigravity, hydrogen) is pushed. Jira KEY-452 is Done.
+- **Checked against the KEY-434 principles:**
+  - the cleanup only runs when the user asks;
+  - the user sees which provider and model will receive the text;
+  - nothing changes before Accept;
+  - "Restore original" uses the kept raw cues;
+  - accepted text carries the "AI-improved" marker.
+- **The prompt forbids** adding unspoken content, translating, and changing ayahs, hadith or quotes.
+- **Validation:** responses are checked strictly (code fence stripped, `__proto__`/`constructor` keys rejected, unknown or missing cue ids rejected with no change).
+- **Security:** the AI call runs in main through `AIProviderService`, so keys stay in main; the new IPC handlers authorize the sender.
+- **Re-run by the reviewer:** `tsc` exit 0; `tests/services/voice-transcript-cleanup.test.ts` 5/5 pass. The full suite 2,934/2,934 and the live ar/en run with stubbed Gemini come from Antigravity's report.
+- **Not built (user undecided):** cleanup for video and lecture transcripts. The levels code is reusable if the user decides later.
+- **Still open for the user:** try it with a real AI key on a real recording, and judge the Arabic output.
+
+## KEY-452: AI transcript cleanup suggestion for voice notes (epic KEY-434) — 2026-11-22T16:08+02:00 - Agent: Antigravity
 
 **Done:**
 - **Scope:** Voice recordings only (`VoiceNoteBlockView.tsx` & `baglib-voice-note`). Video/lecture cleanup remains undecided by the user and unbuilt; shared helpers are parameterized (`target: 'voice-note' | 'lecture'`) for future reuse.
