@@ -1,4 +1,26 @@
-﻿## Jira: KEY-453 created (future, no priority), 2026-11-22. Agent: Claude Code (orchestrator)
+## User decisions and Antigravity queue, 2026-11-24. Agent: Claude Code (orchestrator)
+
+**Decisions (user, 2026-11-24):**
+- **KEY-376:** "use only the research canvas, but keep the study boards in repo". This is option (b). Git-ignoring tracked code would not take boards out of the app, so the code stays in the repo behind a switch.
+  - Jira: KEY-376 comment 10559, moved to Done.
+  - Follow-up **KEY-454** (Research, epic KEY-361) created, with the migration and ADR update; linked to KEY-376.
+- **Packaged build approved** for KEY-230, KEY-371 and KEY-166 (Jira comment 10560 on KEY-230). The brief uses a separate app ID and product name and installs under `.baglib-data`, so the installed BagLib can't be replaced. Downloads remain a gate.
+- **KEY-210:** the user added large Arabic real files:
+  - two scanned (تهافت الفلاسفة, شرح لغة المحدث);
+  - one with a text layer (مآلات الخطاب المدني).
+- **KEY-258:** OCR accuracy work approved for Antigravity.
+- **KEY-257:** Coursera for a personal learner, now. Udemy, edX and Almentor are future work: **KEY-455** created (Reader, epic KEY-225, Lowest), linked to KEY-257.
+  - First search: no public personal-progress API for Coursera or Udemy (organisation and xAPI routes only). The edX platform has a course-progress endpoint (unverified for edx.org). Nothing was found for Almentor.
+- **Codex is out for the month.** Antigravity runs on `gemini-4-hydrogen-medium` only.
+
+**Queue (in this order; briefs in `docs/agent-ops/reports/`):**
+1. KEY-454
+2. KEY-210
+3. KEY-258
+4. KEY-257
+5. the packaged build, `PKG-230-371-166`. It runs last so the build includes the rest.
+
+## Jira: KEY-453 created (future, no priority), 2026-11-22. Agent: Claude Code (orchestrator)
 
 - **User feedback:** KEY-452 cleanup handles Arabic really well. KEY-377 lecture transcription is OK in Arabic up to a point and better in English.
 - Created **KEY-453** (Task, label Reader, parent KEY-225, priority Lowest), marked "[FUTURE - not now, no priority]". It holds four ideas: a better Arabic model, a lighter and smoother runtime, background runs with a "might take a while" message, and an opt-in free cloud API (Groq, Gemini or others).
