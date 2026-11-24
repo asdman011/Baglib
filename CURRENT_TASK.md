@@ -1,3 +1,20 @@
+## Reviews of KEY-457 and the packaged build (KEY-230/371/166); queue finished, 2026-11-24 (night). Agent: Claude Code (orchestrator)
+
+**KEY-457 (embed the OCR text layer into the PDF):**
+- `f9c9b5d8`: changes requested. Arabic words had no spaces, and the search screenshot contradicted the JSON.
+- `e5afa4d2`: spaces fixed, but search hits were labelled page 49 for page 50.
+- `2a7dfc8d`: **pass**. The page split is a tested helper and real text PDFs align (45/45, 69/69 pages). Clicking a hit lands on page 50. Jira: Done.
+
+**Packaged build `f71f062b`: pass for what was tested.**
+- **Install:** separate app ID, installed under `.baglib-data`; the real Baghlib install was untouched. Installer 1.86 GB, unpacked 4.43 GB, mostly approved data (Sunnah about 1.56 GB, poetry about 529 MB, QUL) plus the engines.
+- **KEY-371:** Done. A new optional "research and book editor" installer checkbox; when skipped, the app shows a localized message with a read-only preview.
+- **KEY-230:** stays In Progress. Open for the user: a clean machine, code signing, and AGPL/GPL attribution sign-off. The licensing review is in `docs/pdf-workstation-setup.md`.
+- **KEY-166:** stays In Progress for the live QUL account sign-in.
+
+**Queue of 2026-11-24 finished:**
+- KEY-454, KEY-210, KEY-258, KEY-257 (plus hardening), KEY-456, KEY-457 and the packaged build.
+- Every remaining open item needs the user: real-app tries, decisions, account sign-ins, signing or licensing.
+
 ## KEY-230/KEY-371/KEY-166: Packaged build, installer acceptance, and third-party licensing review — 2026-11-24T23:01+02:00 - Agent: Antigravity
 
 **Done:**
