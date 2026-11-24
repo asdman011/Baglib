@@ -39,6 +39,7 @@ const operational = new Set([
   'workspace.tabs.v1', 'workspace.tabs.v1.windows', 'workspace.usage.v1', 'workspace.recent.v1', 'workspace.closed.v1', // Open tabs with history and snapshots, secondary windows, "most used" counts, recents and closed tabs (KEY-417, KEY-427, ADR-018).
   'baglib.poetry.size', // Verse size, changed inside the poem's reading options or with Ctrl+wheel, like the Sunnah text size kept with its reading position (KEY-339).
   'baglib-voice-cleanup-level', // Last transcript cleanup level chosen on voice note blocks (KEY-452).
+  'boards.migration.v1', // One-time idempotent study-board migration state and prompt dismissal (KEY-454).
 ]);
 
 test('every registered setting key appears in the settings directory', () => {

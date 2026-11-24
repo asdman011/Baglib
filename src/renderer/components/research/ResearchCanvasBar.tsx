@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import type { Manuscript, ManuscriptDocument, ManuscriptMode } from '../../../shared/manuscripts';
 import type { BoardSummary } from '../../../shared/boards';
+import { areStudyBoardsVisible } from '../../../shared/boards';
+import { requestOpenManuscriptDocument } from '../../../shared/manuscript-transfer';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 interface Props {
@@ -37,7 +39,8 @@ export function ResearchCanvasBar({
   onInsertKanban,
   onManuscriptUpdate,
 }: Props) {
-  const { t, lang, setViewMode } = useWorkspace();
+  const { t, lang, setViewMode, researchEditorAvailable } = useWorkspace();
+  const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [showBoardPicker, setShowBoardPicker] = useState(false);
@@ -116,8 +119,15 @@ export function ResearchCanvasBar({
     }
   };
 
-  const handleOpenLinkedBoard = () => {
+  const handleOpenLinkedBoard = async () => {
     if (!linkedBoardId) return;
+    if (!boardsVisible) {
+      const migrated = await window.electronAPI.boards.resolveMigrated(linkedBoardId).catch(() => null);
+      if (migrated) {
+        requestOpenManuscriptDocument(migrated.documentId);
+      }
+      return;
+    }
     // Store requested board ID for BoardsWorkspace to open directly
     try {
       sessionStorage.setItem('baglib:active-board-id', linkedBoardId);
@@ -265,9 +275,10 @@ export function ResearchCanvasBar({
         </button>
       </div>
 
+      {/* R6 Decision: Linked Study Board (hidden when boards are retired unless a legacy board is already linked) */}
+      {(boardsVisible || linkedBoard) && (
+      <>
       <div className="canvas-bar-divider" />
-
-      {/* R6 Decision: Linked Study Board */}
       <div className="canvas-bar-group board-group">
         {linkedBoard ? (
           <div className="linked-board-badge" title={linkedBoard.title} aria-label={t('editorLinkedBoard')}>
@@ -275,7 +286,7 @@ export function ResearchCanvasBar({
             <button
               type="button"
               data-action="open-linked-board" className="linked-board-open-btn open-board-link"
-              onClick={handleOpenLinkedBoard}
+              onClick={() => void handleOpenLinkedBoard()}
               title={t('editorOpenLinkedBoard')}
             >
               <span className="linked-board-name">{linkedBoard.title}</span>
@@ -292,7 +303,7 @@ export function ResearchCanvasBar({
               <X className="w-3 h-3" aria-hidden="true" />
             </button>
           </div>
-        ) : (
+        ) : boardsVisible ? (
           <button
             type="button"
             data-action="link-board" className="canvas-bar-btn link-board-btn"
@@ -303,8 +314,10 @@ export function ResearchCanvasBar({
             <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t('editorLinkBoard')}</span>
           </button>
-        )}
+        ) : null}
       </div>
+      </>
+      )}
 
       {statusMsg && (
         <span className="canvas-bar-status" role="status" aria-live="polite">

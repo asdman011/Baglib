@@ -1,3 +1,28 @@
+## KEY-454: Retire study boards from the app in favour of the research canvas (epic KEY-361, KEY-376 decision b) — 2026-11-24T16:55+02:00 - Agent: Antigravity
+
+**Done:**
+- **Internal switch & fallback (`src/shared/boards.ts`)**: Added `STUDY_BOARDS_RETIRED = true` and `areStudyBoardsVisible(researchEditorAvailable)` so study boards are hidden whenever the Research Editor is installed and remain visible as a fallback when the optional Research Editor component is not installed.
+- **Entry points gated (`src/renderer/components/layout/nav-model.ts`, `TreeDrawer.tsx`, `NotesOverviewView.tsx`, `ResearchEditorView.tsx`, `ResearchCanvasBar.tsx`)**: Hidden `notes-boards` in `NavigationRail` and `TreeDrawer` (via `navItemAvailable`), hidden the Boards tab & `baglib:open-boards` in `NotesOverviewView`, and hidden the "Link Study Board" UI in `ResearchEdgelessBar`/`ResearchCanvasBar` when boards are retired. Existing board code (`BoardStore`, `BoardsWorkspace`, `src/shared/board-*.ts`) and all existing board tests stay in the repo and passing.
+- **Board -> BlockSuite edgeless mapping & idempotent migration (`src/shared/board-migration.ts`, `src/main/services/board-migration.service.ts`, `src/main/ipc/boards.ts`, `src/preload/index.ts`, `src/renderer/components/notes/BoardMigrationBanner.tsx`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/translations.ts`)**:
+  - Maps `Board` cards/stickies (`shape`), positions (`xywh`), colors, text (`affine:surface:text`), arrows/connectors (`connector` with labels), optional `groups` (`group` with `affine:surface:ymap`), and `mind` trees (`mindmap` with `LayoutType.LEFT = 1` for Arabic/RTL and `LayoutType.RIGHT = 0` for LTR) into `manuscript_document` (`primary_mode='edgeless'`) via `ManuscriptRepository`.
+  - Reports unmapped/partially mapped features (`card-target`, `mindmap-edge-label`, `dangling-edge`).
+  - Never modifies or deletes original `boards/*.json` files; tracks migrated IDs and `promptDismissed` in `app_settings` (`boards.migration.v1`) for idempotency with no DB schema change.
+  - Non-blocking, localized (`ar`/`en`) `BoardMigrationBanner` shown on startup when pending boards exist and Research Editor is installed.
+- **Link redirection (`src/shared/study-notes.ts`, `src/renderer/utils/study-navigation.ts`)**: Added `board:<id>` validation/parsing (`parseBoardTarget`) and `navigateStudyReference` redirection to the migrated canvas document via `boards.resolveMigrated(id)` + `requestOpenManuscriptDocument(documentId)` (with fallback to `baglib:open-boards` when Research Editor is not installed).
+- **Documentation**: Updated gate R6 in `docs/features/feature - Research Editor Plan.md` and `docs/ADR-016-manuscripts.md`.
+
+**Tests & Checks:**
+- Focused (`tests/services/board-migration.test.ts`, `tests/ui/nav-model.test.ts`, `tests/ui/notes-workspace-layout.test.ts`, `tests/ui/research-canvas.test.ts`, `tests/ui/translation-keys.test.ts`, `tests/ui/settings-directory-coverage.test.ts`): 28/28 pass.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): 2,937/2,939 pass initially (fixed `settings-directory-coverage.test.ts` -> 2/2 pass; remaining 1 failure in `tests/services/scheduler-parity.test.ts:620` is pre-existing date-window expiry for `'2026-11-17T10:00:00.000Z'` vs `2026-11-24`, unrelated to KEY-454).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key454-live/run.mjs`): PASS in `ar` and `en` (`navBoardsHidden: true`, `notesBoardsTabHidden: true`, `bannerShown: true`, `unmappedShown: true`, `arMode: "edgeless"`, `enMode: "edgeless"`, `originalsUnchanged: true`, `consoleErrors: []`, throwaway profiles deleted).
+
+**Jira:**
+- `KEY-454` transitioned to In Progress (`21`); transitioning to `Done` (`41`) after commit & push with commit hash comment.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/ADR-016-manuscripts.md`, `docs/features/feature - Research Editor Plan.md`, `scripts/key454-live/main.cjs`, `scripts/key454-live/run.mjs`, `src/main/ipc/boards.ts`, `src/main/services/board-migration.service.ts`, `src/preload/index.ts`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/components/layout/TreeDrawer.tsx`, `src/renderer/components/layout/nav-model.ts`, `src/renderer/components/notes/BoardMigrationBanner.tsx`, `src/renderer/components/notes/NotesOverviewView.tsx`, `src/renderer/components/research/ResearchCanvasBar.tsx`, `src/renderer/components/research/ResearchEditorView.tsx`, `src/renderer/translations.ts`, `src/renderer/utils/study-navigation.ts`, `src/shared/board-migration.ts`, `src/shared/boards.ts`, `src/shared/study-notes.ts`, `tests/services/board-migration.test.ts`, `tests/ui/settings-directory-coverage.test.ts`.
+
 ## User decisions and Antigravity queue, 2026-11-24. Agent: Claude Code (orchestrator)
 
 **Decisions (user, 2026-11-24):**

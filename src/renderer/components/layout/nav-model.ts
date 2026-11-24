@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { WorkspaceViewMode } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
+import { areStudyBoardsVisible } from '../../../shared/boards';
 
 export type NavGroupId = 'home' | 'library' | 'notes' | 'research' | 'islamic';
 
@@ -94,7 +95,11 @@ export const NAV_SECTIONS: {
   },
 ];
 
-export function navItemAvailable(id: string, editorAvailable: boolean): boolean { return id !== 'notes-editor' || editorAvailable; }
+export function navItemAvailable(id: string, editorAvailable: boolean): boolean {
+  if (id === 'notes-editor') return editorAvailable;
+  if (id === 'notes-boards') return areStudyBoardsVisible(editorAvailable);
+  return true;
+}
 
 export const NAV_ITEMS: Record<string, NavItemConfig> = {
   'notes-editor': { id: 'notes-editor', viewMode: 'notes-editor', labelKey: 'navEditor', icon: FileText, actionType: 'view' },

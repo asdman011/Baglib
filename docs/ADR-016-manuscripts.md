@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted under the user's 2026-11-14 approval of R3 in Research Editor Plan revision 2.1, KEY-364 under epic KEY-361. R6 retains study boards in BoardStore JSON, with the pre-release decision tracked by KEY-376. Migration 029 implements the approved manuscript tables. Verification results are recorded in the KEY-364 handoff and local agent report.
+Accepted under the user's 2026-11-14 approval of R3 in Research Editor Plan revision 2.1, KEY-364 under epic KEY-361. R6 initially retained study boards in BoardStore JSON pending KEY-376. On 2026-11-24 (KEY-376 / KEY-454), the user decided to retire study boards from the app in favour of the Research Canvas while keeping the boards code in the repository behind `STUDY_BOARDS_RETIRED` (with fallback visibility when the optional Research Editor is not installed), and migrating existing `boards/*.json` files on demand into `manuscript_document` (`primary_mode='edgeless'`) tracked in `app_settings` (`boards.migration.v1`) with no DB schema change. Migration 029 implements the approved manuscript tables. Verification results are recorded in the KEY-364 and KEY-454 handoffs and local agent reports.
 
 ## Decision
 

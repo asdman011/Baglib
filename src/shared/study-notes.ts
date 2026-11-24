@@ -82,6 +82,7 @@ export function validStudyTarget(target: string): boolean {
   const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(target);
   if (poetry) return Number.isSafeInteger(+poetry[1]) && +poetry[1] > 0 && +poetry[2] >= 0 && +poetry[3] >= +poetry[2] && +poetry[3] <= 100000;
   if (/^note:[^\s\[\]|:#]{1,180}$/u.test(target)) return true;
+  if (parseBoardTarget(target)) return true;
   if (target.startsWith('book:')) return !!parseBookTarget(target);
   if (parseNoteTarget(target)?.anchor) return true;
   if (/^media:[0-9a-f-]{36}:\d{1,6}(?::[0-9a-f-]{36})?$/u.test(target)) return true;
@@ -105,6 +106,12 @@ export function parseQuranTarget(target: string): { profile: 'hafs' | 'warsh'; s
   const surah = +match[2], from = +match[3], to = match[4] ? +match[4] : from;
   if (surah < 1 || surah > 114 || from < 1 || to < from || to > 300) return null;
   return { profile: match[1] as 'hafs' | 'warsh', surah, from, to };
+}
+
+/** `board:<id>` for links to a study board (or its migrated research-canvas document). */
+export function parseBoardTarget(target: string): { id: string } | null {
+  const match = /^board:([A-Za-z0-9-]{1,64})$/u.exec(target);
+  return match ? { id: match[1] } : null;
 }
 
 /** `note:<id>` or a paragraph in it, `note:<id>#^<anchor>`. */

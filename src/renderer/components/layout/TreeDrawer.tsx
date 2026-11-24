@@ -5,11 +5,12 @@ import { BookOpen } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { Sheet } from '../ui/Sheet';
-import { NAV_GROUPS, NAV_ITEMS, NAV_SECTIONS } from './nav-model';
+import { NAV_GROUPS, NAV_ITEMS, NAV_SECTIONS, navItemAvailable } from './nav-model';
 import { NewObjectMenu } from './NewObjectMenu';
 
 export const TreeDrawer: React.FC = () => {
   const {
+    researchEditorAvailable,
     isMobileNavOpen,
     setIsMobileNavOpen,
     setIsSupportSheetOpen,
@@ -110,7 +111,7 @@ export const TreeDrawer: React.FC = () => {
                     </h3>
                     {group.itemIds.map((itemId) => {
                       const item = NAV_ITEMS[itemId];
-                      if (!item) return null;
+                      if (!item || !navItemAvailable(itemId, researchEditorAvailable)) return null;
                       const Icon = item.icon;
                       const isActive = item.viewMode ? viewMode === item.viewMode : false;
                       const count = getItemCount(itemId);

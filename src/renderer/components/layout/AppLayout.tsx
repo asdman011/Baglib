@@ -31,6 +31,7 @@ import { FirstRunGuide } from './FirstRunGuide';
 import { SettingsDirectory } from './SettingsDirectory';
 import { useAppCloseBridge } from '../../utils/close-guard';
 import { StudyDeepLinkBridge } from '../notes/StudyDeepLinkBridge';
+import { BoardMigrationBanner } from '../notes/BoardMigrationBanner';
 import { NewListDialogHost } from '../lists/PersonalListControls';
 import { DictionaryHost } from '../reader/DictionaryHost';
 import { StartupSplash } from '../StartupSplash';
@@ -228,6 +229,7 @@ const AppLayoutContent: React.FC = () => {
       suppressHydrationWarning
     >
       <StudyDeepLinkBridge />
+      <BoardMigrationBanner />
       <NewListDialogHost />
       <DictionaryHost />
       {/* Scholar-Grade Startup Splash Orchestrator */}

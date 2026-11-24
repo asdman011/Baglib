@@ -1222,6 +1222,11 @@ export const API = {
     get: (id: string) => ipcRenderer.invoke('boards:get', id) as Promise<import('../shared/boards').Board | null>,
     save: (input: import('../shared/boards').BoardInput) => ipcRenderer.invoke('boards:save', input) as Promise<import('../shared/boards').Board>,
     remove: (id: string) => ipcRenderer.invoke('boards:remove', id) as Promise<void>,
+    migrationStatus: () => ipcRenderer.invoke('boards:migrationStatus') as Promise<import('../shared/board-migration').BoardMigrationStatus>,
+    migrateToCanvas: (options?: { manuscriptTitle?: string; untitledLabel?: string; dir?: 'rtl' | 'ltr' }) =>
+      ipcRenderer.invoke('boards:migrateToCanvas', options) as Promise<import('../shared/board-migration').BoardMigrationResult>,
+    dismissMigration: () => ipcRenderer.invoke('boards:dismissMigration') as Promise<void>,
+    resolveMigrated: (id: string) => ipcRenderer.invoke('boards:resolveMigrated', id) as Promise<{ manuscriptId: string; documentId: string } | null>,
     onChanged: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on('boards:changed', listener);

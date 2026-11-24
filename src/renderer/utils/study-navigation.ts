@@ -1,7 +1,9 @@
 import type { SunnahCollectionId } from '../../shared/types/sunnah';
 import type { BookItem } from '../../shared/types/work';
 import { isLectureFormat } from '../../shared/lectures';
-import { parseBookTarget, parseNoteTarget, parseQuranTarget, validStudyTarget } from '../../shared/study-notes';
+import { parseBoardTarget, parseBookTarget, parseNoteTarget, parseQuranTarget, validStudyTarget } from '../../shared/study-notes';
+import { areStudyBoardsVisible } from '../../shared/boards';
+import { requestOpenManuscriptDocument } from '../../shared/manuscript-transfer';
 import type { WorkspaceView } from '../../shared/workspace-tabs';
 import { openQuranAyah } from './quran-navigation';
 import { openPoetryReference } from './poetry-navigation';
@@ -70,6 +72,7 @@ export function consumeSunnahReference(tab?: TabEventRef) {
 export function studyTargetView(target: string, books: BookItem[] = []): WorkspaceView | null {
   if (!validStudyTarget(target)) return null;
   if (target.startsWith('note:')) return 'notes';
+  if (target.startsWith('board:')) return 'notes-editor';
   if (target.startsWith('quran:')) return 'quran';
   if (target.startsWith('sunnah:')) return 'sunnah';
   if (target.startsWith('poetry:')) return 'bayan';
@@ -98,6 +101,25 @@ export function studyTargetTitle(target: string, books: BookItem[] = []): string
 export async function navigateStudyReference(target: string, books: BookItem[], onBook: (book: BookItem) => void, onNote: (id: string, anchor?: string) => void, tabId?: string): Promise<void> {
   if (!validStudyTarget(target)) throw new Error('invalid-reference');
   if (target.startsWith('note:')) { const parsed = parseNoteTarget(target)!; onNote(parsed.id, parsed.anchor); return; }
+  if (target.startsWith('board:')) {
+    const parsed = parseBoardTarget(target);
+    if (!parsed) throw new Error('invalid-reference');
+    const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    const editorAvailable = await api?.researchEditor?.available?.().catch(() => false);
+    if (editorAvailable && api?.boards?.resolveMigrated) {
+      const migrated = await api.boards.resolveMigrated(parsed.id);
+      if (migrated) {
+        requestOpenManuscriptDocument(migrated.documentId);
+        return;
+      }
+    }
+    if (areStudyBoardsVisible(Boolean(editorAvailable))) {
+      try { sessionStorage.setItem('baglib:active-board-id', parsed.id); } catch {}
+      dispatchCustomEvent('baglib:open-boards', tabId ? { tabId } : undefined);
+      return;
+    }
+    throw new Error('missing-board');
+  }
   if (target.startsWith('book:')) {
     const parsed = parseBookTarget(target);
     const defaultBook = parsed && books.find(book => book.id === parsed.id);

@@ -28,6 +28,7 @@ import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { useAssistant } from '../ai/AssistantContext';
 import { BoardsWorkspace } from './BoardsWorkspace';
+import { areStudyBoardsVisible } from '../../../shared/boards';
 import { PersonalListsHub } from '../lists/PersonalListsHub';
 import { SavedCardsPanel } from '../knowledge/SavedCardsPanel';
 import { SrsReviewScreen } from '../knowledge/SrsReviewScreen';
@@ -79,7 +80,8 @@ export type NoteFilter = 'all' | 'comments' | 'questions' | 'book';
 
 const NOTES_FOLDER_KEY = 'baglib.notes.folder';
 export const NotesOverviewView: React.FC = () => {
-  const { books, dir, t, lang, openBookForReading } = useWorkspace();
+  const { books, dir, t, lang, openBookForReading, researchEditorAvailable } = useWorkspace();
+  const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const [lectureSeries, setLectureSeries] = useState<LectureSeries[]>([]);
 
   const { notes, refresh, error, failedSources, loading } = useStudyNotes();
@@ -87,10 +89,13 @@ export const NotesOverviewView: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(() => {
     try {
-      if (sessionStorage.getItem('baglib:active-board-id')) return 'boards';
+      if (boardsVisible && sessionStorage.getItem('baglib:active-board-id')) return 'boards';
     } catch {}
     return 'notes';
   });
+  useEffect(() => {
+    if (!boardsVisible && activeTab === 'boards') setActiveTab('notes');
+  }, [boardsVisible, activeTab]);
   const [mobileScreen, setMobileScreen] = useState<'list' | 'editor'>('list');
   const [isPanelOpen, setIsPanelOpen] = useState(true);
 
@@ -215,7 +220,9 @@ export const NotesOverviewView: React.FC = () => {
 
   // Handle cross-workspace events from navigation rail and elsewhere
   useEffect(() => {
-    const handleOpenBoards = (e: Event) => { if (isTabEventTarget(tabRef.current, e)) setActiveTab('boards'); };
+    const handleOpenBoards = (e: Event) => {
+      if (boardsVisible && isTabEventTarget(tabRef.current, e)) setActiveTab('boards');
+    };
     const handleOpenCards = (e: Event) => { if (isTabEventTarget(tabRef.current, e)) setActiveTab('cards'); };
     const handleStartReview = (e: Event) => {
       if (!isTabEventTarget(tabRef.current, e)) return;
@@ -577,34 +584,36 @@ export const NotesOverviewView: React.FC = () => {
               )}
             </button>
 
-            {/* Boards Tab */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('boards')}
-              data-notes-tab="boards"
-              data-notes-boards
-              aria-label={t('boardsOpen')}
-              title={t('boardsOpen')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                activeTab === 'boards'
-                  ? 'bg-primary text-primary-contrast shadow-xs'
-                  : 'text-muted hover:text-main hover:bg-canvas'
-              }`}
-            >
-              <LayoutGrid className="size-4" />
-              <span>{t('notesTabBoards')}</span>
-              {boardsCount > 0 && (
-                <span
-                  className={`text-[11px] px-1.5 py-0.2 rounded-full tabular-nums ${
-                    activeTab === 'boards'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-canvas border border-subtle text-muted'
-                  }`}
-                >
-                  {boardsCount}
-                </span>
-              )}
-            </button>
+            {/* Boards Tab (visible only when boards are not retired or Research Editor is unavailable) */}
+            {boardsVisible && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('boards')}
+                data-notes-tab="boards"
+                data-notes-boards
+                aria-label={t('boardsOpen')}
+                title={t('boardsOpen')}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  activeTab === 'boards'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
+                    : 'text-muted hover:text-main hover:bg-canvas'
+                }`}
+              >
+                <LayoutGrid className="size-4" />
+                <span>{t('notesTabBoards')}</span>
+                {boardsCount > 0 && (
+                  <span
+                    className={`text-[11px] px-1.5 py-0.2 rounded-full tabular-nums ${
+                      activeTab === 'boards'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-canvas border border-subtle text-muted'
+                    }`}
+                  >
+                    {boardsCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Personal lists hub (KEY-386) */}
             <button
@@ -1154,7 +1163,7 @@ export const NotesOverviewView: React.FC = () => {
       )}
 
       {/* TAB 4: BOARDS WORKSPACE (First-class view) */}
-      {activeTab === 'boards' && (
+      {boardsVisible && activeTab === 'boards' && (
         <BoardsWorkspace
           notes={notes}
           onClose={() => setActiveTab('notes')}

@@ -1,6 +1,20 @@
 import { validStudyTarget } from './study-notes';
 
 /**
+ * Single internal switch retiring study boards in favour of the Research Canvas (KEY-454 / KEY-376).
+ * When true, study-board entry points are hidden whenever the Research Editor is installed,
+ * and stay visible as a fallback when the Research Editor is not installed.
+ */
+export const STUDY_BOARDS_RETIRED = true;
+
+export function areStudyBoardsVisible(
+  researchEditorAvailable: boolean,
+  retired = STUDY_BOARDS_RETIRED
+): boolean {
+  return !retired || !researchEditorAvailable;
+}
+
+/**
  * BagLib's own simple board (decision S6): cards, sticky notes and labelled arrows on a pannable, zoomable
  * surface, with mind-map and argument-map presets. Each board is one JSON file in the user data folder
  * (`boards/<id>.json`), not in `baglib.db`, so no schema change. Cards may point at a note, book page, ayah,

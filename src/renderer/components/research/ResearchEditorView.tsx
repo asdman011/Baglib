@@ -29,6 +29,7 @@ import { VoiceNoteRecorder } from '../notes/VoiceNoteRecorder';
 import { retranscribeVoiceNote } from '../../utils/voice-recorder';
 import { localAssetUrl } from '../../utils/file-path-helper';
 import type { BoardSummary } from '../../../shared/boards';
+import { areStudyBoardsVisible } from '../../../shared/boards';
 import { X, Plus } from 'lucide-react';
 import './research-editor.css';
 import { MANUSCRIPT_OPEN_EVENT, SOURCE_DRAG_TYPE, consumeOpenManuscriptDocument, readSourceDrag, setOpenManuscriptDocument } from '../../../shared/manuscript-transfer';
@@ -57,7 +58,8 @@ function saveFavourites(ids: string[]): void {
 }
 
 export function ResearchEditorView() {
-  const { lang, dir, theme, t, books, openBookForReading } = useWorkspace();
+  const { lang, dir, theme, t, books, openBookForReading, researchEditorAvailable } = useWorkspace();
+  const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const { openLink } = useOpenStudyLink();
   const openLinkRef = useRef(openLink);
   useLayoutEffect(() => {
@@ -613,7 +615,7 @@ export function ResearchEditorView() {
               }
               return res;
             }}
-            onLinkBoard={() => setIsBoardPickerOpen(true)}
+            onLinkBoard={boardsVisible ? () => setIsBoardPickerOpen(true) : undefined}
             onLinkCanvas={() => {
               setCanvasLinkQuery('');
               setIsCanvasLinkOpen(true);
@@ -696,7 +698,7 @@ export function ResearchEditorView() {
       )}
 
       {/* Study Board Picker Modal */}
-      {isBoardPickerOpen && (
+      {boardsVisible && isBoardPickerOpen && (
         <div
           className="canvas-board-picker-backdrop"
           onClick={() => setIsBoardPickerOpen(false)}
