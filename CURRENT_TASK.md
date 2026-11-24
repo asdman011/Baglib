@@ -1,3 +1,20 @@
+## Reviews of KEY-454 and KEY-210, 2026-11-24. Agent: Claude Code (orchestrator)
+
+**KEY-454 (retire study boards):**
+- **First review of `748d3bad`: changes requested.** The welcome dialog covered both screenshots, the English UI was never switched, the Arabic mind map was not shown, and nothing was asserted inside the iframe.
+- **Second review: pass.** Fixes `c929e9ec` and `0617896e`.
+  - Claude inspected the screenshots:
+    - the Arabic mind map أصول الفقه renders in the canvas with its 3 nodes and the Arabic UI;
+    - the English "Argument Board" renders 2 shapes and a "supports" connector with the English UI.
+  - The harness results assert `dir`/`lang` and in-iframe counts (ar: 3 shapes and 1 mind map with 3 nodes; en: 2 shapes and 1 connector), with no iframe errors and the originals unchanged.
+  - Known limits (reported to the user in the migration's unmapped list): card study links become text like `[quran:hafs:2:255]`, and mind-map branch labels become separate connectors.
+- **Test fix `0617896e`:** `scheduler-parity` now builds its fixture one hour before the real time instead of on a fixed date. Acceptable.
+
+**KEY-210 (large Arabic PDF stress): pass.** Commit `86e44c90` adds a harness and manifest entries only; Jira comment 10563.
+- The cache stays within its bound.
+- 0 renders after close and 0 errors.
+- Cold first page 115–256 ms, against the under-100 ms target, so KEY-210 stays In Progress for that and for the packaged acceptance.
+
 ## KEY-454 (review fix) & scheduler-parity test fix — 2026-11-24T17:20+02:00 - Agent: Antigravity
 
 **Done:**
