@@ -1,3 +1,53 @@
+## User requests of 2026-11-24 (late): Tabari bug, legal file, galaxy idea, Coursera inside BagLib, 2026-11-25. Agent: Claude Code
+
+The user confirmed the OCR layer and the embedded OCR text work in their own test.
+
+**KEY-458 (bug, High): a downloaded QUL tafsir or translation never showed in the reader.**
+- Tabari (`tafsir/37`) and Arberry (`translation/278`) were installed but hidden. `readerPreset()` recognised only curated presets.
+- Any QUL tafsir or translation pack whose manifest lists the matching table is now readable. Plain "simple" translations are read too; the format is decided per pack, because a plain verse that begins with a quote is valid JSON.
+- Files:
+  - `src/main/services/quran/reader-resources.ts`;
+  - `src/main/services/quran/quran-reader.ts`;
+  - `tests/services/quran-downloaded-packs.test.ts`.
+- Verified: unit tests, plus copies of the user's real packs (Tabari 2:255 and Arberry 2:255 both read).
+
+**KEY-460: `docs/Legal and Licensing Risks.md`.**
+- Inventory of every tool, dataset and website, with risk levels and a release checklist. It collects the earlier concerns (AGPL/GPL, Stirling's proprietary parts, Coursera's Terms, QUL copyright, hadith ODbL and `commercial_ok=False`, adhan CC BY/BY-SA).
+- New findings:
+  - **Library Genesis and Anna's Archive search and download is in the app (high risk);**
+  - **PyMuPDF (AGPL) ships in the installer's Python;**
+  - Mawaqit is an unofficial API;
+  - OAuth app verification is needed for Drive and OneDrive.
+
+**KEY-459 (idea, Low): `docs/features/feature - Ayah and Book Connection Galaxy (idea).md`.**
+- The user's "galaxy" idea for ayahs and books, styled after the Open Syllabus map.
+- Includes the user's concern about misguiding links from other people. Not designed.
+
+**KEY-461: Coursera inside BagLib (Claude-built, as the user asked).**
+- A new `coursera` workspace view with a sandboxed `WebContentsView` in `persist:coursera`; it is browser-like and nothing is injected.
+- BagLib toolbar: clip the selection plus link to the companion note, page link, sync progress.
+- The panel has how-to steps and an "Open Coursera inside BagLib" button.
+- Files:
+  - `src/main/services/courses/coursera-embed.ts`;
+  - `src/main/ipc/courses.ts`;
+  - `src/preload/index.ts`;
+  - `src/shared/courses.ts`;
+  - `src/shared/workspace-tabs.ts`;
+  - `src/renderer/components/courses/CourseraView.tsx`;
+  - `src/renderer/components/dashboard/OnlineCoursesPanel.tsx`;
+  - `src/renderer/components/layout/{AppLayout.tsx,CommandPalette.tsx,nav-model.ts}`;
+  - `src/renderer/utils/companion-context.ts`;
+  - `src/renderer/translations.ts`;
+  - `tests/services/coursera-embed.test.ts`;
+  - `tests/ui/nav-model.test.ts`;
+  - `scripts/coursera-embed-live/*`;
+  - `scripts/key257-live/main.cjs`;
+  - `docs/features/feature - Course Progress Import.md` §6.
+- Verified: unit tests; live Arabic and English against a local stand-in; KEY-257 live still passes.
+- Not verified: the real coursera.org account, video playback and fullscreen.
+
+**Also:** `tests/services/curriculum-exam.test.ts` used a fixed exam date of 2026-11-25. It began failing when that date arrived, so it now uses today + 14 days.
+
 ## Reviews of KEY-457 and the packaged build (KEY-230/371/166); queue finished, 2026-11-24 (night). Agent: Claude Code (orchestrator)
 
 **KEY-457 (embed the OCR text layer into the PDF):**
