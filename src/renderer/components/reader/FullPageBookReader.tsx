@@ -177,6 +177,7 @@ import { useCompanionContext } from '../../utils/companion-context';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { useMaterialSave } from '../../hooks/useMaterialSave';
 import { EMBED_OCR_ON_SAVE_KEY } from '../../../shared/material-save';
+import { splitExtractedPdfPages } from '../../../shared/utils/pdf-page-split';
 import { saveReaderKnowledge } from '../../libs/reader/save-reader-knowledge';
 import { registerCloseGuard } from '../../utils/close-guard';
 import { ExportPdfDialog, SaveCloseDialog } from './FileSaveUi';
@@ -1747,8 +1748,7 @@ const SourceBookReader: React.FC = () => {
               const fullText = result.text;
               setExtractedFullText(fullText);
 
-              const pageRegex = /(?:\r?\n---PAGE_SPLIT_MARKER---\r?\n|\f)/g;
-              const normalizedPages: string[] = fullText.replace(/^\s*---PAGE_SPLIT_MARKER---\s*/u, '').split(pageRegex).map((p: string) => p.trim());
+              const normalizedPages = splitExtractedPdfPages(fullText);
               setNativePdfTextPages(new Set(normalizedPages.map((txt: string, idx: number) => (txt.length > 0 ? idx + 1 : 0)).filter(Boolean)));
               let rawPages = normalizedPages.some((p: string) => p.length > 0) ? normalizedPages : [];
 

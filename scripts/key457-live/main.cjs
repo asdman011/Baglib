@@ -308,18 +308,65 @@ app.on('browser-window-created', (_event, owner) => {
         const txt = panel ? panel.innerText : '';
         const m = txt.match(/تم العثور على\\s+(\\d+)|Found\\s+(\\d+)\\s+result/i);
         const count = m ? Number(m[1] || m[2]) : 0;
+        const expectedPageLabel = ${JSON.stringify(mode === 'ar' ? `صفحة ${targetPage}` : `Page ${targetPage}`)};
+        const hasExpectedPageLabel = txt.includes(expectedPageLabel);
         const hitText = [...(panel?.querySelectorAll('mark') || [])].map(el => el.textContent).join('|');
-        return { count, hitText };
+        return { count, hitText, expectedPageLabel, hasExpectedPageLabel };
       })()`);
       const searchMatches = searchPanelInfo.count;
       assert.ok(searchMatches >= 1, `Expected >= 1 visible search hit in search panel for ${searchQuery}, got ${searchMatches}`);
+      assert.ok(searchPanelInfo.hasExpectedPageLabel, `Expected search panel to label hit as "${searchPanelInfo.expectedPageLabel}"`);
+
+      // Navigate away to page 1 (when targetPage > 1), then click the search hit and assert reader jumps back to targetPage
+      if (targetPage > 1) {
+        await evaluate(`(() => {
+          const input = [...document.querySelectorAll('input')].find(i => {
+            const al = (i.getAttribute('aria-label') || '').toLowerCase();
+            return al.includes('صفحة') || al.includes('page');
+          });
+          if (!input) throw new Error('Page input not found');
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+          setter.call(input, '1');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          if (input.form) input.form.requestSubmit();
+        })()`);
+        await until(`!!document.querySelector('.pdf-page-container[data-page-number="1"]')`, 60);
+        await pause(400);
+      }
+
+      await evaluate(`(() => {
+        const input = [...document.querySelectorAll('input')].find(i => {
+          const ph = (i.getAttribute('placeholder') || '');
+          return ph.includes('ابحث عن كلمات') || ph.includes('Search for words');
+        });
+        const panel = input?.closest('div.flex.flex-col.h-full') || input?.closest('aside');
+        const expectedLabel = ${JSON.stringify(mode === 'ar' ? `صفحة ${targetPage}` : `Page ${targetPage}`)};
+        const hit = [...(panel?.querySelectorAll('div.cursor-pointer') || [])].find(el => {
+          const t = el.textContent || '';
+          return t.includes(expectedLabel) && !!el.querySelector('mark');
+        });
+        if (!hit) throw new Error('Search hit card not found for ' + expectedLabel);
+        hit.click();
+      })()`);
+      await until(`!!document.querySelector('.pdf-page-container[data-page-number="' + ${targetPage} + '"]')`, 60);
+      await pause(400);
+      const currentPageAfterClick = await evaluate(`(() => {
+        const input = [...document.querySelectorAll('input')].find(i => {
+          const al = (i.getAttribute('aria-label') || '').toLowerCase();
+          return al.includes('صفحة') || al.includes('page');
+        });
+        const raw = (input?.value || '0').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+        return Number(raw);
+      })()`);
+      assert.equal(currentPageAfterClick, targetPage, `Expected clicking search hit to navigate to page ${targetPage}, got ${currentPageAfterClick}`);
 
       const img = await owner.webContents.capturePage();
       fs.writeFileSync(path.join(evidence, `${mode}-02-reopen-pdfjs-textlayer.png`), img.toPNG());
 
       fs.writeFileSync(
         path.join(evidence, `result-${mode}.json`),
-        JSON.stringify({ mode, dir: expectedDir, targetPage, ocrOverlayCount, textLayerCount, selectedText, searchQuery, searchMatches, consoleErrors }, null, 2),
+        JSON.stringify({ mode, dir: expectedDir, targetPage, currentPageAfterClick, searchPageLabel: searchPanelInfo.expectedPageLabel, hasExpectedPageLabel: searchPanelInfo.hasExpectedPageLabel, ocrOverlayCount, textLayerCount, selectedText, searchQuery, searchMatches, consoleErrors }, null, 2),
       );
     }
 

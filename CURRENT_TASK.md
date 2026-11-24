@@ -1,3 +1,21 @@
+## KEY-457 (fix 2): Exact 1-based page numbers in in-book search for image-front & normal PDFs — 2026-11-24T22:22+02:00 - Agent: Antigravity
+
+**Done:**
+- **Root-cause fix (`src/shared/utils/pdf-page-split.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`)**: Extracted `splitExtractedPdfPages(fullText)` splitting directly on `/---PAGE_SPLIT_MARKER---/g` and dropping only the leading pre-marker empty element. Previously, `replace(/^\s*---PAGE_SPLIT_MARKER---\s*/u, '')` consumed the newlines between page 1 and page 2 when page 1 was empty, merging pages 1–2 and shifting page 50 to `صفحة 49`.
+
+**Tests & Checks:**
+- Unit tests (`tests/reader/pdf-page-split.test.ts`): **3/3 pass** (normal text PDF with leading marker, 49 empty image-only front pages + page 50, form-feed/empty).
+- Real text-layer PDFs (`pdf-text-worker` + `splitExtractedPdfPages`): `الدفاع عن اراضي المسلمين...pdf` (45/45 pages) and `New Scientist...pdf` (69/69 pages) keep exact 1-based page alignment.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,955/2,955 pass** (412 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass.
+- Live Electron (`node scripts/key457-live/run.mjs`): **PASS** in `ar` (`searchPageLabel: "صفحة 50"`, clicked hit from page 1 -> navigated to `currentPageAfterClick: 50`, `ar-02-reopen-pdfjs-textlayer.png` inspected) and `en` (`searchPageLabel: "Page 1"`, `currentPageAfterClick: 1`), `consoleErrors: []`, throwaway profiles deleted.
+
+**Jira:**
+- Leaving `KEY-457` status untouched for Claude review; adding comment with fix 2 commit hash.
+
+**Files:**
+`CURRENT_TASK.md`, `scripts/key457-live/main.cjs`, `scripts/key457-live/run.mjs`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/shared/utils/pdf-page-split.ts`, `tests/reader/pdf-page-split.test.ts`.
+
 ## KEY-457 (fix): Arabic word spacing in embedded PDF text layer & in-book search over embedded pages — 2026-11-24T22:05+02:00 - Agent: Antigravity
 
 **Done:**

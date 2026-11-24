@@ -153,6 +153,8 @@ try {
   assert.equal(arResult.dir, 'rtl');
   assert.ok(arResult.textLayerCount > 10);
   assert.equal(arResult.ocrOverlayCount, 0);
+  assert.equal(arResult.hasExpectedPageLabel, true);
+  assert.equal(arResult.currentPageAfterClick, 50);
   assert.ok(arResult.selectedText.trim().split(/\s+/).length >= 2, `Expected space-separated Arabic selection, got: ${JSON.stringify(arResult.selectedText)}`);
   assert.ok(arResult.searchMatches >= 1, `Expected >= 1 Arabic in-book search match, got ${arResult.searchMatches}`);
   assert.ok(arExtracted.includes('وإذا كانت هذه'), `Expected space-separated Arabic text in PyMuPDF extraction, got: ${arExtracted.slice(0, 140)}`);
@@ -169,6 +171,8 @@ try {
   assert.equal(enResult.dir, 'ltr');
   assert.ok(enResult.textLayerCount > 10);
   assert.equal(enResult.ocrOverlayCount, 0);
+  assert.equal(enResult.hasExpectedPageLabel, true);
+  assert.equal(enResult.currentPageAfterClick, 1);
   assert.ok(enResult.selectedText.trim().split(/\s+/).length >= 2, `Expected space-separated English selection, got: ${JSON.stringify(enResult.selectedText)}`);
   assert.ok(enResult.searchMatches >= 1, `Expected >= 1 English in-book search match, got ${enResult.searchMatches}`);
   assert.ok(enExtracted.includes('Knowledge'), `Expected English text in PyMuPDF extraction, got: ${enExtracted.slice(0, 120)}`);
