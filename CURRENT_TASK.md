@@ -1,3 +1,23 @@
+## KEY-257: Coursera course progress import for personal learners (epic KEY-225) — 2026-11-24T19:08+02:00 - Agent: Antigravity
+
+**Done:**
+- **Research (`docs/features/feature - Course Progress Import.md`)**: Documented (a) Coursera's official **Learner Data Report** (`Account Settings -> Learner Data Report -> Send Report`, emailed archive), (b) Coursera web app session (`CAUTH` cookie, `/api/memberships.v1?q=me&includes=courseId,courses.v1`, `/api/onDemandCourseProgresses.v1?q=me`, GraphQL; `rea` `list_browser_targets` could not complete without a running signed-in browser session and no user credentials are available, so live 2026 response shapes remain unverified on a real account), and (c) Coursera Terms of Use (`coursera.org/about/terms` broad anti-scraping clause; Option (a) is zero-risk, Option (b) is a ToS grey area disclosed honestly in the UI).
+- **Option (a) Personal Export Importer (`src/main/services/courses/personal-export.ts`, `src/main/ipc/courses.ts`)**: Strict, bounded parser for `.json` (<= 5 MB), `.csv` (<= 5 MB, RFC-4180 + BOM), and `.zip` (<= 15 MB via existing `fflate`, max 50 entries / 20 MB unpacked), rejecting prototype pollution keys, non-http(s) URLs, and invalid files; parameterized by `provider` for `KEY-455` reuse (Udemy, edX, Almentor).
+- **Option (b) Isolated Coursera Session (`src/main/services/courses/coursera-personal.ts`, `src/main/ipc/courses.ts`, `src/preload/index.ts`, `src/shared/courses.ts`)**: Dedicated `persist:coursera` `BrowserWindow` (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`) where the user signs in directly (no passwords/codes stored or typed by BagLib). Combines passive read-only CDP `Network` JSON capture (`/api/*`, `/graphql*`) with user-triggered, rate-limited (5s cooldown) read-only `session.fetch`, plus `Sign out / forget` clearing `persist:coursera` storage/cookies/auth cache. Preserves existing Organisation API (`coursera.ts` + `safeStorage`) and existing `settings` storage (`courses.coursera.v1`, no new DB table/field).
+- **UI & Bilingual i18n (`src/renderer/components/dashboard/OnlineCoursesPanel.tsx`, `src/renderer/translations.ts`)**: Added personal learner controls (`Import export file`, `Sign in to Coursera`, `Sync progress`, `Sign out / forget`) in `ar` (RTL) and `en` (LTR) with logical CSS/icon mirroring, nesting Organisation API controls under `<details data-courses-org>`.
+
+**Tests & Checks:**
+- Focused (`tests/services/coursera-personal.test.ts`, `tests/services/wave6.test.ts`, `tests/ui/translation-keys.test.ts`): **15/15 pass**.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,945/2,945 pass** (411 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key257-live/run.mjs`): **PASS** in `ar` and `en` against local stand-in server (`exportImported: 1`, `sessionSynced: 2`, `signedOut: true`, `errors: []`, screenshots inspected in `.baglib-data/key257-evidence/`, throwaway profiles deleted).
+
+**Jira:**
+- `KEY-257` remains **In Progress** (`21`) waiting for the user to test with a real personal Coursera account (Learner Data Report `.zip` or `Sign in to Coursera` window); adding comment with commit hash and instructions.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/features/feature - Course Progress Import.md`, `scripts/key257-live/main.cjs`, `scripts/key257-live/run.mjs`, `src/main/ipc/courses.ts`, `src/main/services/courses/coursera-personal.ts`, `src/main/services/courses/personal-export.ts`, `src/preload/index.ts`, `src/renderer/components/dashboard/OnlineCoursesPanel.tsx`, `src/renderer/translations.ts`, `src/shared/courses.ts`, `tests/services/coursera-personal.test.ts`.
+
 ## KEY-258: Arabic OCR benchmark and accuracy improvements (epic KEY-226) — 2026-11-24T18:22+02:00 - Agent: Antigravity
 
 **Done:**

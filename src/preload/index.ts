@@ -966,6 +966,11 @@ export const API = {
     saveAccount: account => ipcRenderer.invoke('courses:save-account', account),
     forget: () => ipcRenderer.invoke('courses:forget'),
     importProgress: () => ipcRenderer.invoke('courses:import'),
+    importExportFile: (filePath?: string) => ipcRenderer.invoke('courses:import-export', filePath),
+    sessionStatus: () => ipcRenderer.invoke('courses:session-status'),
+    openSignIn: () => ipcRenderer.invoke('courses:open-signin'),
+    syncSession: () => ipcRenderer.invoke('courses:sync-session'),
+    signOutSession: () => ipcRenderer.invoke('courses:sign-out'),
     snapshot: () => ipcRenderer.invoke('courses:snapshot'),
   } satisfies import('../shared/courses').CoursesAPI,
   sources: {
