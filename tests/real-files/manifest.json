@@ -101,6 +101,26 @@
       "notes": "Scanned images only, no text layer. OCR only when the test is about OCR; otherwise test image-only behavior (no text selection/search results, OCR offer)."
     },
     {
+      "path": "pdf/ar/scanned-image-only/تهافت الفلاسفة.pdf",
+      "bytes": 6718773,
+      "sha256": "1d02183df315c12a87c58c4ce2f8ac214ef323caf5463db36f2d90758d453266",
+      "lang": "ar",
+      "kind": "pdf",
+      "textLayer": "no",
+      "pages": 372,
+      "notes": "Large Arabic scanned PDF (6.7 MB, 372 pages), 0 text characters across all pages. Added 2026-11-24 for KEY-210 large-PDF stress testing."
+    },
+    {
+      "path": "pdf/ar/scanned-image-only/شرح لغة المحدث - طارق عوض الله.pdf",
+      "bytes": 8381316,
+      "sha256": "e743b78ae8163ea3c5deb9ec9c892f51fc3dd634526de3b81e77c52ed9374c66",
+      "lang": "ar",
+      "kind": "pdf",
+      "textLayer": "no",
+      "pages": 480,
+      "notes": "Large Arabic scanned PDF (8.4 MB, 480 pages), 0 text characters across all pages. Added 2026-11-24 for KEY-210 large-PDF stress testing."
+    },
+    {
       "path": "pdf/ar/text-layer/الدفاع عن اراضي المسلمين اهم فروض الاعيان للشيخ عبدالله عزام.pdf",
       "bytes": 355001,
       "sha256": "2e1e5418f350fde299fdaea0ee59e4482032aaedd1304774d1b9e194447439d1",
@@ -109,6 +129,16 @@
       "textLayer": "yes",
       "pages": 45,
       "notes": "Arabic text layer with real-world defects: Private Use Area glyphs (e.g. U+F22B for Quranic brackets), broken lam-alif/Allah ligatures (\"االله\"), Arabic-Indic page numbers. Do not \"fix\" the file; test that BagLib copes."
+    },
+    {
+      "path": "pdf/ar/text-layer/مآلات الخطاب المدني _إبراهيم السكران.pdf",
+      "bytes": 7121559,
+      "sha256": "9ee8b6d4bdf5674cfa26e73eafb9b2ba1d2586ace667b409d4c3adbaa3a04e4e",
+      "lang": "ar",
+      "kind": "pdf",
+      "textLayer": "yes",
+      "pages": 359,
+      "notes": "Large Arabic PDF with text layer (7.1 MB, 359 pages, 343 pages with text, ~985 non-whitespace chars/page avg; front-matter pages 1, 2, 4, 5 have 0 chars). Added 2026-11-24 for KEY-210 large-PDF stress testing."
     },
     {
       "path": "pdf/en/text-layer/New Scientist International Edition - 19_November_2016.pdf",

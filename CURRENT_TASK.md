@@ -1,3 +1,27 @@
+## KEY-210: Large Arabic PDF stress test & real-files manifest update (epic KEY-190) — 2026-11-24T17:10+02:00 - Agent: Antigravity
+
+**Done:**
+- **Real-files manifest (`tests/real-files/manifest.json`)**: Probed and added the 3 new large Arabic PDFs (without modifying any PDF):
+  - `pdf/ar/scanned-image-only/تهافت الفلاسفة.pdf` (6,718,773 bytes, 372 pages, `textLayer: "no"`, 0 text chars)
+  - `pdf/ar/scanned-image-only/شرح لغة المحدث - طارق عوض الله.pdf` (8,381,316 bytes, 480 pages, `textLayer: "no"`, 0 text chars)
+  - `pdf/ar/text-layer/مآلات الخطاب المدني _إبراهيم السكران.pdf` (7,121,559 bytes, 359 pages, `textLayer: "yes"`, 343/359 pages with text, 353,698 non-whitespace chars, ~985 chars/page avg)
+- **Live stress harness (`scripts/key210-stress-live/{workspace.ts,fixture.tsx,main.ts,run.mjs}`)**: Stress-tested all 3 large Arabic PDFs + `New Scientist` (14.6 MB) in both `ar` (RTL) and `en` (LTR) off-screen Electron:
+  - First visible page: `115–256 ms` (Arabic), `93 ms` (English); warm 10x open/close on 480-page `شرح لغة المحدث`: `62–63 ms` min, `94–95 ms` median, `126–156 ms` max; direct book switches: `62–125 ms`.
+  - Page jumps (first/mid/last): `6–8 ms` / `246–668 ms` / `141–544 ms` on Arabic PDFs; fast scroll across 36–66 pages: `798–1582 ms`; zoom cycle (`1.5 -> 2.0 -> 0.75 -> 1.0`) + lazy thumbnails verified.
+  - `PdfBitmapCache` stayed strictly within bounds (`<= 25` pages, `<= 127.94 MB / 128 MB`), `0` after close; `rendersAfterClose = 0`, `dispatchesAfterDispose = 0`, `destroyed === documents` (`18/18` per language), `rendererErrors = []`, renderer JS heap flat at `23.4 MB`, main RSS `98.8 -> 112.8 MB` peak. All original PDF SHA-256 hashes verified unchanged.
+
+**Tests & Checks:**
+- Focused PDF suite (`pdf-bitmap-cache`, `pdf-failover`, `pdf-lifecycle`, `pdf-streaming-faults`, `pdf-view-cache`): **39/39 pass**.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,938/2,939 pass** (411 suites; remaining 1 failure in `tests/services/scheduler-parity.test.ts:571` is the pre-existing date-window expiry unrelated to KEY-210).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key210-stress-live/run.mjs`): **PASS** in `ar` and `en` (evidence in `.baglib-data/KEY-210-evidence/`, throwaway profile deleted).
+
+**Jira:**
+- `KEY-210` remains **In Progress** (`21`) with a comment recording the stress numbers and remaining open criteria (cold `< 100 ms` target vs `115–256 ms` cold on large scanned Arabic PDFs, and packaged runtime acceptance queued in `PKG-230-371-166`).
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/agent-ops/reports/KEY-210.md`, `scripts/key210-stress-live/fixture.tsx`, `scripts/key210-stress-live/main.ts`, `scripts/key210-stress-live/run.mjs`, `scripts/key210-stress-live/workspace.ts`, `tests/real-files/manifest.json`.
+
 ## KEY-454: Retire study boards from the app in favour of the research canvas (epic KEY-361, KEY-376 decision b) — 2026-11-24T16:55+02:00 - Agent: Antigravity
 
 **Done:**
