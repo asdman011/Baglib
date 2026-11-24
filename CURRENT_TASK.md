@@ -1,3 +1,31 @@
+## Reviews of KEY-258, KEY-257, KEY-456 and the KEY-257 hardening, 2026-11-24 (evening). Agent: Claude Code (orchestrator)
+
+- **KEY-258 (Arabic OCR accuracy).**
+  - First review of `345e7180`: changes requested.
+    - Deskewed word boxes were not mapped back to the page.
+    - 9 PaddleOCR-VL tests were deleted.
+    - There was no before/after for ocrmypdf-worker.
+  - Fix `186c26bf`: **pass**. Boxes are mapped back; on تهافت p50 (+1.5°), 322 of 322 words sit inside the page, and Claude inspected the screenshot. The tests are restored or rewritten, and the ablation was run.
+  - The gap is stated: on staggered vocalized verse, ocrmypdf-worker scores 45.5% against 30.4% for raw Tesseract.
+  - Vocalized synthetic text: PaddleOCR-VL 12.2% → 8.7%.
+  - Jira: Done. The agent had set Done before review; Claude reverted it, then closed it after the pass.
+- **KEY-257 (Coursera, personal learner).**
+  - `55014088`: **pass**. Learner Data Report import plus an optional isolated sign-in sync.
+  - User decision 2026-11-24: "Keep both", with the terms-of-use notice.
+  - Hardening `6a765b77`: **pass**.
+    - The sign-in window allows only Coursera and the sign-in-provider hosts; other https URLs go to the system browser, and other schemes are denied.
+    - Media, camera, geolocation and notifications are denied for the partition.
+    - Capture is capped at 2 MB per body and 10 MB in total.
+    - The live runner logs to a file and always exits.
+  - Risk: Google sign-in may need more hosts (for example reCAPTCHA frames on www.google.com). The user's first real sign-in will show it.
+  - Jira stays In Progress until the user tries a real account.
+- **KEY-456 (OCR text layer, the user's bug).**
+  - `a443d0ff`: **pass**. OCR words are selectable, copyable, highlightable and searchable, and highlights persist after a restart. Claude inspected the ar screenshot: the highlight sits on the real scanned words after a restart.
+  - Follow-up **KEY-457** (embed the text layer into the PDF on save) was created, linked, and is running now.
+- **Antigravity hangs:** three times today, live runners never exited. The likely cause is node blocking on a full stdout pipe on Windows.
+  - Fixed with a hung-command watchdog in the local launcher `docs/agent-ops/agy-run.ps1`.
+  - The briefs now carry a "LIVE RUNNERS MUST EXIT" rule (log to a file, timer armed until cleanup ends, always process.exit).
+
 ## KEY-257 (fix): Harden Coursera sign-in window, capture caps, ToS notice, and live runner exit — 2026-11-24T21:08+02:00 - Agent: Antigravity
 
 **Done:**
