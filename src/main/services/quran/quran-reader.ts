@@ -5,6 +5,7 @@ import { alignWarshSurah } from './warsh-overlap';
 import type { AssistantQuranQuery, AssistantQuranSource } from '../../../shared/study-assistant';
 import { createHash, randomUUID } from 'node:crypto';
 import { copyFile, mkdir, rename, rm, realpath, readFile, writeFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseHTML } from 'linkedom';
 import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, QuranCommentary, QuranDivision, QuranMushafPage, QuranMushafWord, QuranPack, QuranPassage, QuranReadQuery, QuranReaderCatalog, QuranRichNode, QuranSearchQuery, QuranSearchHit, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic } from '../../../shared/types/quran';
@@ -24,8 +25,13 @@ type TopicRow = {
 };
 const topicColumns = 'topic_id, name, arabic_name, parent_id, thematic_parent_id, ontology_parent_id, description, wiki_link, thematic, ontology, ayahs, related_topics';
 
-export function inlineTranslation(value: string) {
-  const decoded = JSON.parse(value);
+/**
+ * QUL "inline footnotes" translation packs (e.g. Saheeh International) store each verse as a JSON string with [[note]]
+ * markers; "simple" packs (e.g. Arberry) store plain text. The format is decided once per pack (see
+ * `translationEncoding`), never per row: a plain verse such as "Why help you not one another?" is also valid JSON.
+ */
+export function inlineTranslation(value: string, encoding: 'json' | 'plain' = 'json') {
+  const decoded: unknown = encoding === 'json' ? JSON.parse(value) : value;
   if (typeof decoded !== 'string' || decoded.length > 200000) throw new Error('invalid-package');
   const notes: string[] = [];
   const anchors: { offset: number; note: number }[] = [];
@@ -39,6 +45,12 @@ export function inlineTranslation(value: string) {
   }
   text += decoded.slice(cursor);
   return { text, notes, anchors };
+}
+
+/** A pack is JSON-encoded only when every verse is a quoted string; otherwise all of its verses are plain text. */
+export function translationEncoding(database: Database.Database): 'json' | 'plain' {
+  const plain = database.prepare("SELECT 1 FROM translation WHERE substr(ltrim(text), 1, 1) <> '\"' LIMIT 1").get();
+  return plain ? 'plain' : 'json';
 }
 
 export function richText(value: string): QuranRichNode[] {
@@ -62,12 +74,35 @@ export class QuranReader {
   private lexicalIndexes = new Map<string, QuranLexicalIndex>();
   private warshLayouts = new Map<string, Promise<WarshLayout>>();
   constructor(private readonly root: string, private readonly packs: QuranPack[]) {}
+  private packTables = new Map<string, string[] | null>();
+  private translationEncodings = new Map<string, 'json' | 'plain'>();
+  /** SQLite table names recorded in the pack's manifest at install time (null when unreadable). */
+  private tablesOf(pack: QuranPack): string[] | null {
+    if (!this.packTables.has(pack.id)) {
+      let tables: string[] | null = null;
+      try {
+        if (/^[a-f0-9-]{36}$/.test(pack.id)) {
+          const manifest = JSON.parse(readFileSync(path.join(this.root, 'packs', pack.id, 'manifest.json'), 'utf8')) as { sqlite?: { tables?: unknown }[] };
+          const listed = (manifest.sqlite ?? []).flatMap(entry => Array.isArray(entry.tables) ? entry.tables.filter((name): name is string => typeof name === 'string') : []);
+          tables = listed.length ? listed : null;
+        }
+      } catch { tables = null; }
+      this.packTables.set(pack.id, tables);
+    }
+    return this.packTables.get(pack.id) ?? null;
+  }
+  /** Curated presets need no manifest; downloaded tafsir/translation packs must show the matching table. */
+  private presetOf(pack: QuranPack) {
+    const curated = readerPreset(pack);
+    if (!curated || curated.filename) return curated;
+    return readerPreset(pack, this.tablesOf(pack) ?? []);
+  }
   catalog(): QuranReaderCatalog {
-    return { sources: this.packs.flatMap(pack => { const preset = readerPreset(pack); return preset ? [{ id: pack.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
+    return { sources: this.packs.flatMap(pack => { const preset = this.presetOf(pack); return preset ? [{ id: pack.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
   }
   private source(id: string, kind: string) {
     const pack = this.packs.find(value => value.id === id);
-    const preset = pack && readerPreset(pack);
+    const preset = pack && this.presetOf(pack);
     if (!pack || !preset || preset.kind !== kind || !/^[a-f0-9-]{36}$/.test(pack.id) || !/^[a-f0-9]{64}$/.test(pack.digest)) throw new Error('invalid-resource');
     return { pack, preset };
   }
@@ -175,10 +210,11 @@ export class QuranReader {
             } else if (kind === 'translation') {
               working.exec('CREATE INDEX baglib_translation ON translation(sura, ayah); CREATE VIRTUAL TABLE baglib_search USING fts5(surah UNINDEXED, ayah UNINDEXED, original UNINDEXED, normalized);');
               const verses = working.prepare('SELECT sura, ayah, text FROM translation LIMIT 7001').all() as { sura: number; ayah: number; text: string }[];
+              const encoding = translationEncoding(working);
               if (!verses.length || verses.length > 7000) throw new Error('invalid-package');
               const insert = working.prepare('INSERT INTO baglib_search VALUES (?, ?, ?, ?)');
               working.transaction(() => { for (const verse of verses) {
-                const text = inlineTranslation(verse.text).text;
+                const text = inlineTranslation(verse.text, encoding).text;
                 insert.run(verse.sura, verse.ayah, text, quranSearchText(text));
               } })();
             } else if (kind === 'ayah-topics') {
@@ -301,7 +337,7 @@ export class QuranReader {
     const selections = (['tafsir', 'translation'] as const).flatMap(kind => {
       if (!query[kind]) return [];
       const pack = this.packs.find(pack => pack.resource.id === query[kind]);
-      const preset = pack && readerPreset(pack);
+      const preset = pack && this.presetOf(pack);
       if (!pack || !preset || preset.profile !== 'hafs' || !(preset.kind === kind || kind === 'translation' && preset.kind === 'word-translation')) throw new Error('invalid-resource');
       return [{ pack, preset, kind }];
     });
@@ -371,7 +407,9 @@ export class QuranReader {
     }
     if (query.translation) {
       const translation = await this.database(query.translation, 'translation');
-      for (const ayah of ayahs) { const row = translation.prepare('SELECT text FROM translation WHERE sura=? AND ayah=?').get(query.surah, ayah.number) as { text: string } | undefined; if (row) ayah.translation = inlineTranslation(row.text); }
+      let encoding = this.translationEncodings.get(query.translation);
+      if (!encoding) { encoding = translationEncoding(translation); this.translationEncodings.set(query.translation, encoding); }
+      for (const ayah of ayahs) { const row = translation.prepare('SELECT text FROM translation WHERE sura=? AND ayah=?').get(query.surah, ayah.number) as { text: string } | undefined; if (row) ayah.translation = inlineTranslation(row.text, encoding); }
     }
     for (const [id, kind, table, property] of [[query.meanings, 'word-translation', 'word_translation', 'meaning'], [query.transliteration, 'word-transliteration', 'word_transliteration', 'transliteration']] as const) {
       const words = id ? await this.database(id, kind) : null;

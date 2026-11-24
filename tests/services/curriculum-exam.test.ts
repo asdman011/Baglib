@@ -359,7 +359,8 @@ describe('Curriculum Exam & Adaptive Re-planning (KEY-285)', () => {
 
       service.saveExamConfig({
         pathwayId: 'p1',
-        examDate: '2026-11-25',
+        // Two weeks ahead of the real clock: a fixed date stopped fitting once it was reached (2026-11-25).
+        examDate: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10),
         availableMinutesPerDay: { 0: 60, 1: 60, 2: 60, 3: 60, 4: 60, 5: 0, 6: 60 },
         defaultStepMinutes: 30,
       });
