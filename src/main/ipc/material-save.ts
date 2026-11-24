@@ -111,6 +111,10 @@ export function registerMaterialSaveIpc(): void {
   });
   handle('material-save:status', (_event, id) => materialSave().status(workId(id)));
   handle('material-save:save', (_event, id) => materialSave().save(workId(id)));
+  handle('material-save:queue-ocr-embed', (_event, id, rawPages) => {
+    const pages = Array.isArray(rawPages) ? rawPages.filter((p): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 1) : undefined;
+    return materialSave().queueOcrEmbed(workId(id), pages);
+  });
   handle('material-save:export', async (event, id, input, language) => {
     const options = validateExportOptions(input);
     const file = materialSave().file(workId(id));

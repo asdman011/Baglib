@@ -41,7 +41,11 @@ export interface Addition {
   replies: Reply[]; resolved: string | null;
 }
 export interface BookmarkAddition { id: string; page: number; title: string }
-export interface AdditionsPayload { items: Addition[]; bookmarks: BookmarkAddition[] }
+export interface AdditionsPayload { items: Addition[]; bookmarks: BookmarkAddition[]; ocrPages?: import('./types/ocr').OcrPageResult[] }
+
+export const EMBED_OCR_ON_SAVE_KEY = 'save.embedOcrTextLayer.v1';
+export const ocrEmbedPendingKey = (sourceId: string) => `ocrEmbedPending:${sourceId}`;
+export const ocrEmbeddedPagesKey = (sourceId: string) => `ocrEmbeddedPages:${sourceId}`;
 
 export const COLOR_HEX: Record<string, string> = { amber: '#f59e0b', emerald: '#10b981', rose: '#f43f5e', sky: '#0ea5e9', violet: '#8b5cf6' };
 

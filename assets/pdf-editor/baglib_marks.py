@@ -602,11 +602,252 @@ def remove_owned(document):
             del info[key]
 
 
+def _page_has_real_text(source_path, page_numbers):
+    """Returns a set of 1-based page numbers that already contain a real text layer."""
+    has_text = set()
+    if not page_numbers:
+        return has_text
+    try:
+        import pypdfium2 as pdfium
+        pdoc = pdfium.PdfDocument(str(source_path))
+        try:
+            total = len(pdoc)
+            for p_num in page_numbers:
+                if 1 <= p_num <= total:
+                    page = pdoc[p_num - 1]
+                    tp = page.get_textpage()
+                    raw = tp.get_text_range()
+                    tp.close()
+                    page.close()
+                    if re.sub(r"[\s\uE000-\uF8FF\U000F0000-\U0010FFFD]", "", raw):
+                        has_text.add(p_num)
+            return has_text
+        finally:
+            pdoc.close()
+    except Exception:
+        pass
+    try:
+        import pymupdf
+        doc = pymupdf.open(str(source_path))
+        try:
+            total = len(doc)
+            for p_num in page_numbers:
+                if 1 <= p_num <= total:
+                    raw = doc[p_num - 1].get_text("text")
+                    if re.sub(r"[\s\uE000-\uF8FF\U000F0000-\U0010FFFD]", "", raw):
+                        has_text.add(p_num)
+        finally:
+            doc.close()
+    except Exception:
+        pass
+    return has_text
+
+
+_OCR_RTL_RE = re.compile(r"[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _ocr_page_lines(ocr_page):
+    """Groups OCR words into top-to-bottom reading-ordered lines (RTL for Arabic, LTR for Latin)."""
+    raw_lines = ocr_page.get("lines") or []
+    groups = []
+    if raw_lines:
+        for line in raw_lines:
+            words = [w for w in (line.get("words") or []) if str(w.get("text") or "").strip()]
+            if not words and str(line.get("text") or "").strip() and line.get("bbox"):
+                words = [{"text": line["text"], "bbox": line["bbox"]}]
+            if words:
+                line_y = float((line.get("bbox") or words[0]["bbox"]).get("y", 0))
+                groups.append((line_y, words))
+        groups.sort(key=lambda item: item[0])
+    else:
+        words = [w for w in (ocr_page.get("words") or []) if str(w.get("text") or "").strip() and w.get("bbox")]
+        if not words:
+            return []
+        words.sort(key=lambda w: float(w["bbox"].get("y", 0)))
+        cur_group = [words[0]]
+        cur_y = float(words[0]["bbox"].get("y", 0))
+        cur_h = float(words[0]["bbox"].get("height", 20) or 20)
+        for w in words[1:]:
+            wy = float(w["bbox"].get("y", 0))
+            wh = float(w["bbox"].get("height", cur_h) or cur_h)
+            tol = max(8.0, min(cur_h, wh) * 0.55)
+            if abs(wy - cur_y) <= tol:
+                cur_group.append(w)
+            else:
+                groups.append((cur_y, cur_group))
+                cur_group = [w]
+                cur_y = wy
+                cur_h = wh
+        if cur_group:
+            groups.append((cur_y, cur_group))
+
+    ordered_lines = []
+    for _, words in groups:
+        joined = " ".join(str(w.get("text") or "") for w in words)
+        is_rtl = bool(_OCR_RTL_RE.search(joined))
+        if is_rtl:
+            sorted_words = sorted(words, key=lambda w: (-(float(w["bbox"]["x"]) + float(w["bbox"]["width"])), -float(w["bbox"]["x"])))
+        else:
+            sorted_words = sorted(words, key=lambda w: float(w["bbox"]["x"]))
+        ordered_lines.append((is_rtl, sorted_words))
+    return ordered_lines
+
+
+def embed_ocr_text_layer(document, source_path, ocr_pages):
+    """Writes invisible OCR text (render mode 3) at word boxes for pages without an existing text layer."""
+    if not ocr_pages:
+        return 0, []
+    try:
+        import uharfbuzz as hb
+        from fontTools.ttLib import TTFont
+    except ImportError:
+        return 0, ["ocr-text-layer-fonts-unavailable"]
+
+    count = len(document.pages)
+    requested_pages = []
+    for entry in ocr_pages:
+        try:
+            p_num = int(entry.get("pageNumber", 0))
+        except Exception:
+            continue
+        if 1 <= p_num <= count:
+            requested_pages.append(p_num)
+    if not requested_pages:
+        return 0, []
+
+    pages_with_text = _page_has_real_text(source_path, requested_pages)
+    fonts = {}
+
+    def get_font(arabic):
+        key = "BagLibOcrNaskh" if arabic else "BagLibOcrLatin"
+        if key not in fonts:
+            filename = "NotoNaskhArabic-Regular.ttf" if arabic else "DejaVuSans.ttf"
+            fonts[key] = AppearanceFont(document, Path(__file__).parent / "fonts" / filename, hb, TTFont)
+        return key, fonts[key]
+
+    embedded_pages = 0
+    seen_pages = set()
+    for ocr_page in ocr_pages:
+        try:
+            p_num = int(ocr_page.get("pageNumber", 0))
+        except Exception:
+            continue
+        if p_num < 1 or p_num > count or p_num in seen_pages or p_num in pages_with_text:
+            continue
+        seen_pages.add(p_num)
+
+        page_w = float(ocr_page.get("width") or 0)
+        page_h = float(ocr_page.get("height") or 0)
+        if page_w <= 0 or page_h <= 0:
+            continue
+
+        lines = _ocr_page_lines(ocr_page)
+        if not lines:
+            continue
+
+        page = document.pages[p_num - 1]
+        frame = Frame(page)
+        cmds = ["q", "BT", "3 Tr"]
+        used_font_keys = set()
+        word_count = 0
+
+        for line_rtl, words in lines:
+            for w in words:
+                text = str(w.get("text") or "").strip()
+                bbox = w.get("bbox") or {}
+                bw = float(bbox.get("width") or 0)
+                bh = float(bbox.get("height") or 0)
+                bx = float(bbox.get("x") or 0)
+                by = float(bbox.get("y") or 0)
+                if not text or bw <= 0 or bh <= 0:
+                    continue
+
+                left_pct = max(0.0, min(100.0, (bx / page_w) * 100.0))
+                top_pct = max(0.0, min(100.0, (by / page_h) * 100.0))
+                width_pct = max(0.01, min(100.0 - left_pct, (bw / page_w) * 100.0))
+                height_pct = max(0.01, min(100.0 - top_pct, (bh / page_h) * 100.0))
+
+                x0, y0 = frame.point(left_pct, top_pct)
+                x1, y1 = frame.point(left_pct + width_pct, top_pct + height_pct)
+                ux_min, ux_max = min(x0, x1), max(x0, x1)
+                uy_min, uy_max = min(y0, y1), max(y0, y1)
+
+                if frame.rotate in (90, 270):
+                    box_w_pt = max(0.5, uy_max - uy_min)
+                    box_h_pt = max(1.0, ux_max - ux_min)
+                else:
+                    box_w_pt = max(0.5, ux_max - ux_min)
+                    box_h_pt = max(1.0, uy_max - uy_min)
+
+                font_size = max(1.0, box_h_pt * 0.85)
+                word_rtl = bool(_OCR_RTL_RE.search(text)) or line_rtl
+                runs = direction_runs(text, word_rtl)
+
+                segments = []
+                unscaled_w = 0.0
+                for level, content, arabic, _ in runs:
+                    seq = reversed(content) if (level % 2 == 1) else content
+                    for ch in seq:
+                        fkey, font = get_font(arabic)
+                        if ord(ch) not in font.cmap:
+                            alt_key, alt_font = get_font(not arabic)
+                            if ord(ch) in alt_font.cmap:
+                                fkey, font = alt_key, alt_font
+                        gid = font.order.index(font.cmap[ord(ch)]) if ord(ch) in font.cmap else 0
+                        cid = font.cid(gid, ch)
+                        unscaled_w += font.font["hmtx"][font.order[gid]][0] * font_size / font.upem
+                        used_font_keys.add(fkey)
+                        if segments and segments[-1][0] == fkey:
+                            segments[-1][1].append(f"{cid:04X}")
+                        else:
+                            segments.append((fkey, [f"{cid:04X}"]))
+
+                if not segments:
+                    continue
+
+                tz = max(10.0, min(400.0, 100.0 * box_w_pt / unscaled_w)) if unscaled_w > 0 else 100.0
+                if frame.rotate == 90:
+                    tm = f"0 1 -1 0 {ux_max - 0.15 * box_h_pt:.4f} {uy_min:.4f} Tm"
+                elif frame.rotate == 180:
+                    tm = f"-1 0 0 -1 {ux_max:.4f} {uy_max - 0.15 * box_h_pt:.4f} Tm"
+                elif frame.rotate == 270:
+                    tm = f"0 -1 1 0 {ux_min + 0.15 * box_h_pt:.4f} {uy_max:.4f} Tm"
+                else:
+                    tm = f"1 0 0 1 {ux_min:.4f} {uy_min + 0.15 * box_h_pt:.4f} Tm"
+
+                cmds.append(tm)
+                cmds.append(f"{tz:.2f} Tz")
+                for fkey, hex_cids in segments:
+                    cmds.append(f"/{fkey} {font_size:.4f} Tf <{''.join(hex_cids)}> Tj")
+                word_count += 1
+
+        if word_count == 0:
+            continue
+
+        cmds.extend(["ET", "Q"])
+        page.contents_add(document.make_stream("\n".join(cmds).encode("ascii")), prepend=False)
+
+        if "/Resources" not in page.obj or not isinstance(page.obj.Resources, Dictionary):
+            page.obj.Resources = Dictionary()
+        if "/Font" not in page.obj.Resources or not isinstance(page.obj.Resources.Font, Dictionary):
+            page.obj.Resources.Font = Dictionary()
+        for fkey in used_font_keys:
+            page.obj.Resources.Font["/" + fkey] = fonts[fkey].resource
+
+        embedded_pages += 1
+
+    for font in fonts.values():
+        font.embed()
+
+    return embedded_pages, []
+
+
 def write(source, output, payload_path):
     with open(payload_path, encoding="utf-8") as handle:
         payload = json.load(handle)
     with pikepdf.open(source) as document:
         remove_owned(document)
+        ocr_embedded, ocr_warnings = embed_ocr_text_layer(document, source, payload.get("ocrPages") or [])
         text_appearances = TextAppearances(document)
         count = len(document.pages)
         written = 0
@@ -646,7 +887,7 @@ def write(source, output, payload_path):
                     outline.root.append(pikepdf.OutlineItem("⁣" + str(entry.get("title") or entry["page"]), int(entry["page"]) - 1))
         text_appearances.finish()
         document.save(output, object_stream_mode=pikepdf.ObjectStreamMode.generate, deterministic_id=False)
-    print(json.dumps({"written": written, "bookmarks": len(bookmarks), "warnings": text_appearances.warnings}))
+    print(json.dumps({"written": written, "bookmarks": len(bookmarks), "ocrEmbedded": ocr_embedded, "warnings": text_appearances.warnings + ocr_warnings}))
 
 
 def inspect(path):

@@ -176,6 +176,7 @@ import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 import { useCompanionContext } from '../../utils/companion-context';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { useMaterialSave } from '../../hooks/useMaterialSave';
+import { EMBED_OCR_ON_SAVE_KEY } from '../../../shared/material-save';
 import { saveReaderKnowledge } from '../../libs/reader/save-reader-knowledge';
 import { registerCloseGuard } from '../../utils/close-guard';
 import { ExportPdfDialog, SaveCloseDialog } from './FileSaveUi';
@@ -386,6 +387,7 @@ const SourceBookReader: React.FC = () => {
   // Extracted PDF Text State
   const [extractedFullText, setExtractedFullText] = useState<string>('');
   const [extractedPages, setExtractedPages] = useState<string[]>([]);
+  const [nativePdfTextPages, setNativePdfTextPages] = useState<Set<number>>(new Set());
   const [isExtractingText, setIsExtractingText] = useState<boolean>(false);
   const [extractionFailed, setExtractionFailed] = useState<boolean>(false);
   const [scannedInfo, setScannedInfo] = useState<{ numPages: number; totalChars: number } | null>(null);
@@ -1619,6 +1621,7 @@ const SourceBookReader: React.FC = () => {
         setBookDoc(null);
         setExtractedFullText('');
         setExtractedPages([]);
+        setNativePdfTextPages(new Set());
         setExtractionFailed(false);
         setScannedInfo(null);
         return;
@@ -1628,6 +1631,7 @@ const SourceBookReader: React.FC = () => {
       setBookDoc(null);
       setExtractedFullText('');
       setExtractedPages([]);
+      setNativePdfTextPages(new Set());
       setPaginatedPages([]);
       setPdfTotalPages(1);
       setPdfToc([]);
@@ -1744,7 +1748,9 @@ const SourceBookReader: React.FC = () => {
               setExtractedFullText(fullText);
 
               const pageRegex = /(?:\r?\n---PAGE_SPLIT_MARKER---\r?\n|\f)/g;
-              let rawPages = fullText.split(pageRegex).map((p: string) => p.trim()).filter((p: string) => p.length > 0);
+              const perPageRaw: string[] = fullText.split(pageRegex).map((p: string) => p.trim());
+              setNativePdfTextPages(new Set(perPageRaw.map((txt: string, idx: number) => (txt.length > 0 ? idx + 1 : 0)).filter(Boolean)));
+              let rawPages = perPageRaw.filter((p: string) => p.length > 0);
 
               if (rawPages.length === 0) {
                 const chunkSize = 1500;
@@ -2900,7 +2906,11 @@ const SourceBookReader: React.FC = () => {
         setOcrPages((prev) => new Map(prev).set(pageToScan, res));
         const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
         if (scopeKey && windowAPI.settings?.get && windowAPI.settings?.set) {
-          void savePersistedOcrPage(scopeKey, res, windowAPI.settings.get, windowAPI.settings.set);
+          await savePersistedOcrPage(scopeKey, res, windowAPI.settings.get, windowAPI.settings.set);
+          const autoEmbed = await windowAPI.settings.get(EMBED_OCR_ON_SAVE_KEY, false).catch(() => false);
+          if (autoEmbed === true && !nativePdfTextPages.has(pageToScan)) {
+            fileSave.changed();
+          }
         }
 
         setExtractedPages((prev) => {
@@ -2936,6 +2946,26 @@ const SourceBookReader: React.FC = () => {
       setIsOcrRunning(false);
     }
   };
+
+  const embeddableOcrPages = useMemo(
+    () => [...ocrPages.keys()].filter(p => !nativePdfTextPages.has(p)).sort((a, b) => a - b),
+    [ocrPages, nativePdfTextPages],
+  );
+
+  const handleEmbedOcrTextLayer = useCallback(async () => {
+    if (!activeBook?.id || !window.electronAPI?.materialSave?.queueOcrEmbed) return;
+    if (embeddableOcrPages.length === 0) {
+      setShowToast(t('ocrEmbedTextLayerNone'));
+      return;
+    }
+    const res = await window.electronAPI.materialSave.queueOcrEmbed(activeBook.id, embeddableOcrPages);
+    if (!res.ok) {
+      setShowToast(t('saveFailed'));
+      return;
+    }
+    fileSave.changed();
+    setShowToast(t('ocrEmbedTextLayerQueued'));
+  }, [activeBook?.id, embeddableOcrPages, fileSave, t]);
 
   const handleRunOcrDocument = async () => {
     if (!activeBook?.filePath) return;
@@ -2983,7 +3013,11 @@ const SourceBookReader: React.FC = () => {
         const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
         if (scopeKey && windowAPI.settings?.get && windowAPI.settings?.set) {
           for (const pageRes of newMap.values()) {
-            void savePersistedOcrPage(scopeKey, pageRes, windowAPI.settings.get, windowAPI.settings.set);
+            await savePersistedOcrPage(scopeKey, pageRes, windowAPI.settings.get, windowAPI.settings.set);
+          }
+          const autoEmbed = await windowAPI.settings.get(EMBED_OCR_ON_SAVE_KEY, false).catch(() => false);
+          if (autoEmbed === true && [...newMap.keys()].some(p => !nativePdfTextPages.has(p))) {
+            fileSave.changed();
           }
         }
 
@@ -3931,6 +3965,8 @@ const SourceBookReader: React.FC = () => {
           selectedEngine={ocrEngine}
           onSelectEngine={selectOcrEngine}
           onEnginesChanged={refreshOcrEngines}
+          canEmbedTextLayer={embeddableOcrPages.length > 0 && isPdfWorkstationActive}
+          onEmbedTextLayer={() => void handleEmbedOcrTextLayer()}
         />
 
         {/* PDF Accessibility Drawer */}
@@ -4697,7 +4733,9 @@ const SourceBookReader: React.FC = () => {
                   onClose={handleCloseReader}
                   fileSave={{ state: fileSave.state, status: fileSave.status, notice: fileSave.notice, onSave: fileSave.saveNow, onClearNotice: fileSave.clearNotice, onExport: () => setExportOpen(true),
                     onRestore: () => { if (activeBook) void window.electronAPI.materialSave.restoreEmergency(activeBook.id).then(() => fileSave.refresh()); },
-                    onKeep: () => { if (activeBook) void window.electronAPI.materialSave.resolveIncident(activeBook.id).then(() => fileSave.refresh()); } }}
+                    onKeep: () => { if (activeBook) void window.electronAPI.materialSave.resolveIncident(activeBook.id).then(() => fileSave.refresh()); },
+                    onEmbedOcr: () => void handleEmbedOcrTextLayer(),
+                    embedOcrDisabled: embeddableOcrPages.length === 0 }}
                   readingActions={{ onReadAloud: () => startReadAloud(), onAutoScroll: handleToggleAutoScroll, autoScrolling: isAutoScrolling, onBookmark: () => { void handleToggleBookmark(); }, bookmarked: isCurrentPageBookmarked, onSearch: () => panels.setters['search'](true), onCompare: () => setCompareOpen(true) }}
                   markupBar={<ReaderMarkupBar
                     color={activeHighlightColor}
@@ -4757,6 +4795,8 @@ const SourceBookReader: React.FC = () => {
                     engines: ocrEngines,
                     selectedEngine: ocrEngine,
                     onSelectEngine: selectOcrEngine,
+                    embeddablePageCount: embeddableOcrPages.length,
+                    onEmbedTextLayer: () => void handleEmbedOcrTextLayer(),
                   }}
                 />
                 {showReadingOrderOverlay && (

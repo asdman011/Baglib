@@ -556,3 +556,76 @@ test('invalid actor metadata is rejected before save, trash or comment mutation'
     assert.equal(f.db.prepare('SELECT COUNT(*) FROM comment').pluck().get(),0);
   } finally { f.cleanup(); }
 });
+
+test('OCR text layer embedding: queues without touching PDF, writes on save with one emergency copy, respects auto-embed off by default', { skip: !engine }, async () => {
+  const { dir, file, db, service, backups } = setup();
+  try {
+    const initialSha = sha(file);
+    const ocrPage1 = {
+      pageNumber: 1,
+      width: 420,
+      height: 595,
+      text: 'العلم نور',
+      lines: [
+        {
+          text: 'العلم نور',
+          bbox: { x: 180, y: 100, width: 150, height: 22 },
+          words: [
+            { text: 'العلم', bbox: { x: 260, y: 100, width: 70, height: 22 } },
+            { text: 'نور', bbox: { x: 180, y: 100, width: 60, height: 22 } },
+          ],
+        },
+      ],
+      words: [
+        { text: 'العلم', bbox: { x: 260, y: 100, width: 70, height: 22 } },
+        { text: 'نور', bbox: { x: 180, y: 100, width: 60, height: 22 } },
+      ],
+      engine: 'ocrmypdf',
+      durationMs: 120,
+    };
+    db.prepare("INSERT INTO app_settings(key,value,updated_at) VALUES('ocrPageIndex:s1','[1]',datetime('now'))").run();
+    db.prepare("INSERT INTO app_settings(key,value,updated_at) VALUES('ocrPage:s1:p1',?,datetime('now'))").run(JSON.stringify(ocrPage1));
+
+    // Off by default: OCR results alone do not mark file pending
+    assert.equal((await service.status('w1')).pending, false);
+
+    // Explicit queue does NOT mutate the PDF file yet, only marks pending
+    const queued = service.queueOcrEmbed('w1', [1]);
+    assert.deepEqual(queued.queuedPages, [1]);
+    assert.equal(sha(file), initialSha);
+    assert.equal((await service.status('w1')).pending, true);
+
+    // Save writes the invisible text layer and creates exactly one emergency copy from before the save
+    const saved = await service.save('w1');
+    assert.equal(saved.written, true);
+    assert.equal(saved.ocrEmbedded, 1);
+    assert.notEqual(sha(file), initialSha);
+    const emergencyFiles = readdirSync(backups);
+    assert.equal(emergencyFiles.length, 1);
+    assert.equal(sha(path.join(backups, emergencyFiles[0])), initialSha);
+    assert.equal((await service.status('w1')).pending, false);
+
+    // Verify PyMuPDF extracts the Arabic words in order
+    const extracted = execFileSync(python, ['-I', '-c', 'import pymupdf,sys; d=pymupdf.open(sys.argv[1]); print(d[0].get_text("text"))', file], { encoding: 'utf8' });
+    assert.ok(extracted.includes('العلم'));
+    assert.ok(extracted.includes('نور'));
+    assert.ok(extracted.indexOf('العلم') < extracted.indexOf('نور'));
+
+    // Auto-embed setting on: OCR page 2 becomes pending and embeds on save without duplicating page 1
+    const ocrPage2 = { ...ocrPage1, pageNumber: 2, text: 'Knowledge', lines: [{ text: 'Knowledge', bbox: { x: 72, y: 120, width: 110, height: 20 }, words: [{ text: 'Knowledge', bbox: { x: 72, y: 120, width: 110, height: 20 } }] }], words: [{ text: 'Knowledge', bbox: { x: 72, y: 120, width: 110, height: 20 } }] };
+    db.prepare("UPDATE app_settings SET value='[1,2]' WHERE key='ocrPageIndex:s1'").run();
+    db.prepare("INSERT INTO app_settings(key,value,updated_at) VALUES('ocrPage:s1:p2',?,datetime('now'))").run(JSON.stringify(ocrPage2));
+    db.prepare("INSERT INTO app_settings(key,value,updated_at) VALUES('save.embedOcrTextLayer.v1','true',datetime('now'))").run();
+
+    assert.equal((await service.status('w1')).pending, true);
+    const saved2 = await service.save('w1');
+    assert.equal(saved2.written, true);
+    assert.equal(saved2.ocrEmbedded, 1);
+    assert.equal(readdirSync(backups).length, 1);
+    const extracted2 = execFileSync(python, ['-I', '-c', 'import pymupdf,sys; d=pymupdf.open(sys.argv[1]); print(d[1].get_text("text"))', file], { encoding: 'utf8' });
+    assert.ok(extracted2.includes('Knowledge'));
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

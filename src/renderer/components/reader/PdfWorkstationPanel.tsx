@@ -25,6 +25,7 @@ import {
   CornerDownRight,
   ExternalLink,
   FileText,
+  Layers,
   Shield,
   Cpu,
   Folder,
@@ -174,7 +175,7 @@ export function PdfWorkstationPanel({
   markupBar?: React.ReactNode;
   ocrIntegration?: OcrIntegrationProps;
   /** ADR-012: writing BagLib's marks into this PDF, and the selective export. */
-  fileSave?: { state: FileSaveState; status: MaterialSaveStatus | null; notice: SaveNotice; onSave: () => Promise<boolean>; onClearNotice: () => void; onExport: () => void; onRestore: () => void; onKeep: () => void };
+  fileSave?: { state: FileSaveState; status: MaterialSaveStatus | null; notice: SaveNotice; onSave: () => Promise<boolean>; onClearNotice: () => void; onExport: () => void; onRestore: () => void; onKeep: () => void; onEmbedOcr?: () => void; embedOcrDisabled?: boolean };
   readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick'>;
 }) {
   const { lang, dir, t, theme: appTheme, books, openBookForReading } = useWorkspace();
@@ -871,6 +872,7 @@ export function PdfWorkstationPanel({
       { id: 'bookmark', label: t('addBookmarkBtn'), icon: <Bookmark size={14} />, checked: readingActions.bookmarked },
     ] : []),
     ...(fileSave ? [{ id: 'export', label: t('exportPdfMenu'), icon: <FileDown size={14} /> }] : []),
+    ...(fileSave?.onEmbedOcr ? [{ id: 'embed-ocr', label: t('ocrEmbedTextLayer'), icon: <Layers size={14} />, disabled: fileSave.embedOcrDisabled }] : []),
     { id: 'undo', label: t('pdfUndo'), icon: <RotateCcw size={14} />, disabled: !session || starting || job?.state === 'running' },
     { id: 'history', label: t('pdfVersionHistory'), icon: <History size={14} />, disabled: !session },
     { id: 'page-only', label: t('zenModePurePage'), icon: <Maximize2 size={14} />, checked: immersive },
@@ -886,6 +888,7 @@ export function PdfWorkstationPanel({
     else if (id === 'auto-scroll') readingActions?.onAutoScroll();
     else if (id === 'bookmark') readingActions?.onBookmark();
     else if (id === 'export') fileSave?.onExport();
+    else if (id === 'embed-ocr') fileSave?.onEmbedOcr?.();
     else if (id === 'undo') void handleUndo();
     else if (id === 'history') { setIsVersionHistoryOpen(true); void loadVersions(); }
     else if (id === 'page-only') { setRevealedEdge(''); setImmersive(value => !value); }
@@ -986,6 +989,7 @@ export function PdfWorkstationPanel({
           ] : []),
           ...(readingActions?.onCompare ? [{ label: t('compareTitle'), onClick: readingActions.onCompare }] : []),
           ...(fileSave ? [{ label: t('exportPdfMenu'), onClick: fileSave.onExport }] : []),
+          ...(fileSave?.onEmbedOcr ? [{ label: t('ocrEmbedTextLayer'), disabled: fileSave.embedOcrDisabled, onClick: fileSave.onEmbedOcr }] : []),
           { label: t('pdfUndo'), disabled: !session || starting || job?.state === 'running', onClick: () => { void handleUndo(); } },
           { label: t('pdfVersionHistory'), disabled: !session, onClick: () => { setIsVersionHistoryOpen(true); void loadVersions(); } },
           { label: t('pdfA11yCheck'), icon: <ShieldCheck size={14} />, onClick: () => setTool('accessibility') },

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { FolderOpen, Save } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { SAVE_MODES, type SaveMode, type SavePolicy } from '../../../shared/material-save';
+import { EMBED_OCR_ON_SAVE_KEY, SAVE_MODES, type SaveMode, type SavePolicy } from '../../../shared/material-save';
 import type { TranslationKey } from '../../translations';
 import { InfoTip } from './InfoTip';
 
@@ -17,11 +17,13 @@ export function SaveSettings() {
   const { t, lang, dir } = useWorkspace();
   const [undoScope, setUndoScope] = useState<'book' | 'reader'>('book');
   const [scopeSaving, setScopeSaving] = useState(true);
+  const [embedOcrOnSave, setEmbedOcrOnSave] = useState(false);
   const [policy, setPolicy] = useState<SavePolicy | null>(null);
   const [folder, setFolder] = useState({ current: '', fallback: '' });
   const [error, setError] = useState<TranslationKey | null>(null);
   useEffect(() => {
     void window.electronAPI?.settings.get('undo.scope.v1', 'book').then(value => { setUndoScope(value === 'reader' ? 'reader' : 'book'); setScopeSaving(false); }, () => { setError('studyActionFailed'); setScopeSaving(false); });
+    void window.electronAPI?.settings.get(EMBED_OCR_ON_SAVE_KEY, false).then(value => { setEmbedOcrOnSave(value === true); }, () => {});
 
     void window.electronAPI?.materialSave?.policy().then(result => {
       if (result.ok) { setPolicy(result.data.policy); setFolder({ current: result.data.backupFolder, fallback: result.data.defaultFolder }); }
@@ -38,6 +40,11 @@ export function SaveSettings() {
     try { await window.electronAPI.settings.set('undo.scope.v1', next); setUndoScope(next); }
     catch { setError('studyActionFailed'); }
     finally { setScopeSaving(false); }
+  };
+  const updateEmbedOcr = async (next: boolean) => {
+    setError(null);
+    try { await window.electronAPI.settings.set(EMBED_OCR_ON_SAVE_KEY, next); setEmbedOcrOnSave(next); }
+    catch { setError('studyActionFailed'); }
   };
   const choose = async () => {
     setError(null);
@@ -65,6 +72,13 @@ export function SaveSettings() {
         </label>}
       </div>)}
       <p className="text-xs text-muted">{t('saveShortcutNote')}</p>
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <label className="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" data-save-embed-ocr checked={embedOcrOnSave} onChange={event => void updateEmbedOcr(event.target.checked)} />
+          {t('saveEmbedOcrOnSave')}
+        </label>
+        {info('saveEmbedOcrOnSave', 'saveEmbedOcrOnSaveInfo')}
+      </div>
     </fieldset>}
     <fieldset className="min-w-0 space-y-2 border-t border-subtle pt-3" disabled={scopeSaving}>
       <legend className="flex items-center gap-1 text-sm font-bold leading-relaxed">{t('undoScopeTitle')}{info('undoScopeTitle', 'undoScopeInfo')}</legend>

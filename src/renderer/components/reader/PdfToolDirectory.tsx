@@ -135,6 +135,8 @@ export interface OcrIntegrationProps {
   engines: OcrEngineInfo[];
   selectedEngine: OcrEngineId;
   onSelectEngine: (engine: OcrEngineId) => void;
+  embeddablePageCount?: number;
+  onEmbedTextLayer?: () => void;
 }
 
 export interface PdfToolDirectoryProps {
@@ -295,6 +297,22 @@ export function PdfToolDirectory({
                       className="cursor-pointer"
                     />
                   </div>
+                  {ocrIntegration.onEmbedTextLayer && (
+                    <div className="pt-1 border-t border-border">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        data-ocr-embed-text-layer
+                        disabled={disabled || ocrIntegration.isOcrRunning || !(ocrIntegration.embeddablePageCount && ocrIntegration.embeddablePageCount > 0)}
+                        title={(ocrIntegration.embeddablePageCount ?? 0) > 0 ? t('ocrEmbedTextLayer') : t('ocrEmbedTextLayerNone')}
+                        onClick={ocrIntegration.onEmbedTextLayer}
+                        className="w-full text-xs"
+                      >
+                        <Layers size={13} aria-hidden="true" />
+                        <span>{t('ocrEmbedTextLayer')}</span>
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
 

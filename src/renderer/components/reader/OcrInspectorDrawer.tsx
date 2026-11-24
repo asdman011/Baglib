@@ -65,6 +65,8 @@ interface OcrInspectorDrawerProps {
   selectedEngine: OcrEngineId;
   onSelectEngine: (engine: OcrEngineId) => void;
   onEnginesChanged: () => void;
+  canEmbedTextLayer?: boolean;
+  onEmbedTextLayer?: () => void;
 }
 
 export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
@@ -86,6 +88,8 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
   selectedEngine,
   onSelectEngine,
   onEnginesChanged,
+  canEmbedTextLayer = false,
+  onEmbedTextLayer,
 }) => {
   const { t, dir } = useWorkspace();
   const [activeTab, setActiveTab] = useState<'markdown' | 'text' | 'tables' | 'bboxes' | 'review'>('markdown');
@@ -839,6 +843,20 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
           <CheckCheck className="w-3.5 h-3.5" />
           <span>{t('ocrTabReview', { count: activeSuspectsCount })}</span>
         </button>
+
+        {onEmbedTextLayer && (
+          <button
+            type="button"
+            data-ocr-drawer-embed-text-layer
+            disabled={!canEmbedTextLayer || isOcrRunning}
+            onClick={onEmbedTextLayer}
+            title={canEmbedTextLayer ? t('ocrEmbedTextLayer') : t('ocrEmbedTextLayerNone')}
+            className="ms-auto my-1 px-2.5 py-1 rounded-lg border border-subtle bg-surface hover:bg-canvas text-[11px] font-semibold text-main flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>{t('ocrEmbedTextLayer')}</span>
+          </button>
+        )}
       </div>
 
       {/* Content Area */}

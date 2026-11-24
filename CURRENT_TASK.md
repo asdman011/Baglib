@@ -1,3 +1,23 @@
+## KEY-457: Embed OCR text layer into PDF on save (epic KEY-226) — 2026-11-24T21:46+02:00 - Agent: Antigravity
+
+**Done:**
+- **Invisible PDF OCR text layer writer (`assets/pdf-editor/baglib_marks.py`)**: Added `embed_ocr_text_layer` inside `write()` using `pikepdf`, `uharfbuzz`, `fontTools`, and shipped `NotoNaskhArabic-Regular.ttf` / `DejaVuSans.ttf` (no new dependencies). Checks `_page_has_real_text` via `pypdfium2` (`pymupdf` fallback) so pages with an existing text layer are a no-op with zero duplicates; writes `3 Tr` invisible text at OCR word boxes via `Frame(page)` (`/CropBox`, `/Rotate`, `Tm` + `Tz` box scaling) in visual reading order for `PyMuPDF`, `pypdfium2`, and `PDF.js` extraction.
+- **Unified ADR-012 save flow (`src/shared/material-save.ts`, `src/main/services/material-save.ts`, `src/main/ipc/material-save.ts`, `src/preload/index.ts`)**: Added `queueOcrEmbed` (`material-save:queue-ocr-embed`), `ocrEmbedPending:${sourceId}`, `ocrEmbeddedPages:${sourceId}`, and `save.embedOcrTextLayer.v1` (off by default). File changes only on `save()`, sharing the single `stage()` -> `publishWithEmergency()` rewrite and single emergency copy while preserving `MarkHistoryService` (`Ctrl+Z` / `Ctrl+Shift+Z`).
+- **Reader UI, Save Menu & Settings (`src/renderer/components/reader/{PdfToolDirectory,OcrInspectorDrawer,PdfWorkstationPanel,FullPageBookReader}.tsx`, `src/renderer/components/layout/{SaveSettings,settings-directory-model}.ts(x)`, `src/renderer/translations.ts`)**: Added `"Embed text layer in the PDF"` (`"تضمين طبقة النص في ملف PDF"`) in the reader OCR tab, OCR inspector drawer, and save/overflow menu for OCR'd pages without a real native text layer (`nativePdfTextPages`), plus optional auto-embed toggle in Save Settings (`ar` RTL / `en` LTR).
+
+**Tests & Checks:**
+- Python unit tests (`tests/test_ocr_embed_text_layer.py`): **3/3 pass**.
+- Focused TS tests (`tests/services/material-save.test.ts`, `tests/ui/translation-keys.test.ts`, `tests/ui/settings-directory-coverage.test.ts`): **26/26 pass**.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,952/2,952 pass** (412 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key457-live/run.mjs`): **PASS** in `ar` (RTL, copy of real scanned `تهافت الفلاسفة.pdf` p50, 339 PDF.js `.textLayer` spans after clearing OCR, drag-selected `"كانتهذهالأرا"`, 1 emergency copy, original real file SHA unchanged) and `en` (LTR, `en-scan-fixture.pdf` p1, 28 PDF.js `.textLayer` spans, drag-selected `"Knowledge begins with carefu"`, in-book search hit `"Knowledge"`, 1 emergency copy), `consoleErrors: []`, screenshots inspected in `.baglib-data/key457-evidence/`, throwaway profiles deleted.
+
+**Jira:**
+- `KEY-457` In Progress (`21`) -> transitioning to `Done` (`41`) after commit & push with commit hash comment.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/pdf-editor/baglib_marks.py`, `scripts/key457-live/main.cjs`, `scripts/key457-live/run.mjs`, `src/main/ipc/material-save.ts`, `src/main/services/material-save.ts`, `src/preload/index.ts`, `src/renderer/components/layout/SaveSettings.tsx`, `src/renderer/components/layout/settings-directory-model.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/reader/OcrInspectorDrawer.tsx`, `src/renderer/components/reader/PdfToolDirectory.tsx`, `src/renderer/components/reader/PdfWorkstationPanel.tsx`, `src/renderer/translations.ts`, `src/shared/material-save.ts`, `tests/services/material-save.test.ts`, `tests/test_ocr_embed_text_layer.py`.
+
 ## Reviews of KEY-258, KEY-257, KEY-456 and the KEY-257 hardening, 2026-11-24 (evening). Agent: Claude Code (orchestrator)
 
 - **KEY-258 (Arabic OCR accuracy).**

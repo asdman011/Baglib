@@ -7,7 +7,9 @@ import type { Database } from 'better-sqlite3';
 import { parseMaterialHistory } from './knowledge-history';
 import { publishPdfOutput } from './pdf-editor/publication';
 import { fileSha256 } from './pdf-editor/source';
-import { BACKUP_RETENTION_MS, additionsKey, collectAdditions, filterForExport, type AdditionsPayload, type CommentRow, type ExportOptions, type MarkRow, type MaterialSaveStatus } from '../../shared/material-save';
+import { BACKUP_RETENTION_MS, EMBED_OCR_ON_SAVE_KEY, additionsKey, collectAdditions, filterForExport, ocrEmbedPendingKey, ocrEmbeddedPagesKey, type AdditionsPayload, type CommentRow, type ExportOptions, type MarkRow, type MaterialSaveStatus } from '../../shared/material-save';
+import { ocrPageIndexKey, ocrPageStorageKey } from '../../shared/utils/ocr-overlay-layout';
+import type { OcrPageResult } from '../../shared/types/ocr';
 
 /**
  * ADR-012: writes BagLib's additions into a library PDF on the user's save policy, keeping exactly one emergency
@@ -22,7 +24,7 @@ export interface MaterialSaveEnvironment {
   now?: () => Date;
 }
 interface StateRow { source_id: string; file_sha256: string | null; written_digest: string | null; last_saved_at: string | null; backup_path: string | null; backup_expires_at: string | null; incident: MaterialSaveStatus['incident']; incident_at: string | null; redo_json: string | null }
-export interface SaveResult { written: boolean; reason?: 'nothing-pending'; externalChange?: boolean; sha256?: string }
+export interface SaveResult { written: boolean; reason?: 'nothing-pending'; externalChange?: boolean; sha256?: string; ocrEmbedded?: number }
 
 const run = (python: string, args: string[]) => new Promise<string>((resolve, reject) => {
   execFile(python, ['-I', ...args], { windowsHide: true, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -89,13 +91,76 @@ export class MaterialSaveService {
     return this.engineChecked;
   }
 
+  private readSetting<T>(key: string, fallback: T): T {
+    const row = this.env.db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key) as { value: string } | undefined;
+    if (!row) return fallback;
+    try { return JSON.parse(row.value) as T; } catch { return row.value as unknown as T; }
+  }
+  private writeSetting(key: string, value: unknown): void {
+    this.env.db.prepare(`INSERT INTO app_settings(key, value, updated_at) VALUES(?, ?, datetime('now'))
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).run(key, JSON.stringify(value));
+  }
+  private availableOcrPageNumbers(workId: string, sourceId: string): number[] {
+    const pages = new Set<number>();
+    for (const scope of [sourceId, `book:${workId}`]) {
+      const list = this.readSetting<unknown>(ocrPageIndexKey(scope), []);
+      if (Array.isArray(list)) {
+        for (const n of list) if (typeof n === 'number' && Number.isInteger(n) && n >= 1) pages.add(n);
+      }
+    }
+    return [...pages].sort((a, b) => a - b);
+  }
+  private readOcrPage(workId: string, sourceId: string, pageNumber: number): OcrPageResult | null {
+    for (const scope of [sourceId, `book:${workId}`]) {
+      const saved = this.readSetting<unknown>(ocrPageStorageKey(scope, pageNumber), null);
+      if (saved && typeof saved === 'object' && typeof (saved as OcrPageResult).text === 'string') {
+        return saved as OcrPageResult;
+      }
+    }
+    return null;
+  }
+  private pendingOcrPages(workId: string, sourceId: string): OcrPageResult[] {
+    const queuedRaw = this.readSetting<unknown>(ocrEmbedPendingKey(sourceId), []);
+    const queued = new Set(Array.isArray(queuedRaw) ? queuedRaw.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1) : []);
+    const autoEmbed = this.readSetting<unknown>(EMBED_OCR_ON_SAVE_KEY, false) === true;
+    if (autoEmbed) {
+      const embeddedRaw = this.readSetting<unknown>(ocrEmbeddedPagesKey(sourceId), []);
+      const embedded = new Set(Array.isArray(embeddedRaw) ? embeddedRaw.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1) : []);
+      for (const p of this.availableOcrPageNumbers(workId, sourceId)) {
+        if (!embedded.has(p)) queued.add(p);
+      }
+    }
+    const results: OcrPageResult[] = [];
+    for (const pageNum of [...queued].sort((a, b) => a - b)) {
+      const page = this.readOcrPage(workId, sourceId, pageNum);
+      if (page && (page.words?.length > 0 || page.lines?.length > 0)) results.push(page);
+    }
+    return results;
+  }
+
+  /** Queues OCR'd pages for invisible text-layer embedding on the next ADR-012 save (does not touch the PDF file yet). */
+  queueOcrEmbed(workId: string, pages?: number[]): { queuedPages: number[] } {
+    const file = this.file(workId);
+    if (!file) throw new Error('unsupported');
+    const available = this.availableOcrPageNumbers(workId, file.sourceId);
+    const filter = pages && pages.length ? new Set(pages.filter(p => Number.isInteger(p) && p >= 1)) : null;
+    const target = available.filter(p => !filter || filter.has(p));
+    const existingRaw = this.readSetting<unknown>(ocrEmbedPendingKey(file.sourceId), []);
+    const merged = new Set<number>(Array.isArray(existingRaw) ? existingRaw.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1) : []);
+    for (const p of target) merged.add(p);
+    const queuedPages = [...merged].sort((a, b) => a - b);
+    this.writeSetting(ocrEmbedPendingKey(file.sourceId), queuedPages);
+    return { queuedPages };
+  }
+
   async status(workId: string): Promise<MaterialSaveStatus> {
     const file = this.file(workId);
     if (!file) return { supported: false, writable: false, pending: false, lastSavedAt: null, incident: null, backup: null };
     const state = this.state(file.sourceId);
     const payload = this.additions(workId);
+    const pendingOcr = this.pendingOcrPages(workId, file.sourceId).length > 0;
     // A file BagLib never wrote has nothing pending until there is something to write.
-    const pending = state?.written_digest ? digest(additionsKey(payload)) !== state.written_digest : payload.items.length + payload.bookmarks.length > 0;
+    const pending = pendingOcr || (state?.written_digest ? digest(additionsKey(payload)) !== state.written_digest : payload.items.length + payload.bookmarks.length > 0);
     return {
       supported: true, writable: await this.writable(), pending, lastSavedAt: state?.last_saved_at ?? null, incident: state?.incident ?? null,
       backup: state?.backup_path && existsSync(state.backup_path) ? { path: state.backup_path, expiresAt: state.backup_expires_at } : null,
@@ -128,19 +193,19 @@ export class MaterialSaveService {
     return stagedSha;
   }
 
-  private async stage(python: string, source: string, payload: AdditionsPayload): Promise<{ output: string; cleanup: () => Promise<void> }> {
+  private async stage(python: string, source: string, payload: AdditionsPayload): Promise<{ output: string; ocrEmbedded: number; cleanup: () => Promise<void> }> {
     await mkdir(this.env.staging, { recursive: true });
     const id = randomUUID();
     const input = path.join(this.env.staging, `${id}.json`), output = path.join(this.env.staging, `${id}.pdf`);
     await writeFile(input, JSON.stringify(payload), { flag: 'wx' });
     const cleanup = async () => { await rm(input, { force: true }); await rm(output, { force: true }); };
     try {
-      const result = JSON.parse(await run(python, [this.env.helper, 'write', source, output, input])) as { written: number; bookmarks: number };
+      const result = JSON.parse(await run(python, [this.env.helper, 'write', source, output, input])) as { written: number; bookmarks: number; ocrEmbedded?: number };
       // Validate before anything is published: the output opens, has the same pages, and holds what was written.
       const check = JSON.parse(await run(python, [this.env.helper, 'inspect', output])) as { pages: number; owned: number; ownedOutline: number };
       const before = JSON.parse(await run(python, [this.env.helper, 'inspect', source])) as { pages: number; outside: number };
       if (check.pages !== before.pages || check.owned < result.written || check.ownedOutline !== result.bookmarks) throw new Error('corrupt-output');
-      return { output, cleanup };
+      return { output, ocrEmbedded: result.ocrEmbedded ?? 0, cleanup };
     } catch (error) { await cleanup(); throw error; }
   }
 
@@ -154,13 +219,14 @@ export class MaterialSaveService {
       const state = this.state(file.sourceId);
       if (state?.incident) throw new Error('incident');
       const payload = this.additions(workId);
+      const ocrPages = this.pendingOcrPages(workId, file.sourceId);
       const key = digest(additionsKey(payload));
-      if (!options.force && state?.written_digest === key) return { written: false, reason: 'nothing-pending' as const };
-      if (!state?.written_digest && !payload.items.length && !payload.bookmarks.length) return { written: false, reason: 'nothing-pending' as const };
+      if (!options.force && state?.written_digest === key && ocrPages.length === 0) return { written: false, reason: 'nothing-pending' as const };
+      if (!state?.written_digest && !payload.items.length && !payload.bookmarks.length && ocrPages.length === 0) return { written: false, reason: 'nothing-pending' as const };
       const currentSha = await fileSha256(file.path);
       const externalChange = !!state?.file_sha256 && state.file_sha256 !== currentSha;
       let staged: Awaited<ReturnType<MaterialSaveService['stage']>>;
-      try { staged = await this.stage(python, file.path, payload); }
+      try { staged = await this.stage(python, file.path, ocrPages.length ? { ...payload, ocrPages } : payload); }
       catch (error) {
         // The working file cannot be read as a PDF: keep the emergency copy until the user resolves it.
         if (/pdf-helper-failed/u.test(String((error as Error).message)) && !await run(python, [this.env.helper, 'inspect', file.path]).then(() => true, () => false)) {
@@ -173,7 +239,14 @@ export class MaterialSaveService {
         const sha256 = await this.publishWithEmergency(file.sourceId, file.path, staged.output, currentSha);
         const now = this.now();
         this.upsert(file.sourceId, { file_sha256: sha256, written_digest: key, last_saved_at: now.toISOString(), backup_path: this.emergencyPath(file.sourceId), backup_expires_at: new Date(now.getTime() + BACKUP_RETENTION_MS).toISOString(), incident: null });
-        return { written: true, externalChange, sha256 };
+        if (ocrPages.length > 0) {
+          this.writeSetting(ocrEmbedPendingKey(file.sourceId), []);
+          const embeddedRaw = this.readSetting<unknown>(ocrEmbeddedPagesKey(file.sourceId), []);
+          const embedded = new Set<number>(Array.isArray(embeddedRaw) ? embeddedRaw.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1) : []);
+          for (const page of ocrPages) embedded.add(page.pageNumber);
+          this.writeSetting(ocrEmbeddedPagesKey(file.sourceId), [...embedded].sort((a, b) => a - b));
+        }
+        return { written: true, externalChange, sha256, ocrEmbedded: staged.ocrEmbedded };
       } finally { await staged.cleanup(); }
     });
   }
