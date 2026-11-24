@@ -569,7 +569,7 @@ test('7 & 8. Filtered decks: all search terms and preview mode (filter_reschedul
   }
 });
 test('9 & 10. Forget and Set due date write rating-0 rows, and all 4 statistics services exclude them', () => {
-  const { db, cards, srs } = createFixture('2026-11-17T10:00:00.000Z');
+  const { db, cards, srs } = createFixture(new Date(Date.now() - 3600_000).toISOString());
   try {
     db.prepare(`INSERT INTO category (id, name_ar, name_en) VALUES ('cat-1', 'فقه', 'Fiqh')`).run();
     db.prepare(`INSERT INTO work (id, title, primary_category_id) VALUES ('book-1', 'Fiqh Book', 'cat-1')`).run();
