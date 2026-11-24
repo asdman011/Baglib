@@ -1,4 +1,4 @@
-// KEY-454 live verification in Electron (ar & en UI, board retirement, migration to edgeless, link resolution, hash preservation).
+// KEY-454 live verification in Electron (ar & en UI, board retirement, migration to edgeless, link resolution, iframe BlockSuite assertions, hash preservation).
 const { app } = require('electron');
 
 process.on('uncaughtException', error => {
@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 
 const mode = process.env.BAGLIB_KEY454_MODE || 'ar';
+const expectedDir = mode === 'ar' ? 'rtl' : 'ltr';
 const profile = process.env.BAGLIB_KEY454_PROFILE;
 const evidence = process.env.BAGLIB_KEY454_EVIDENCE;
 assert.equal(path.dirname(profile), fs.realpathSync('.baglib-data'));
@@ -93,35 +94,123 @@ async function waitForWindow() {
   throw new Error('Main window never appeared');
 }
 
+async function waitForReady(win) {
+  for (let i = 0; i < 60; i++) {
+    const ready = await win.webContents.executeJavaScript(
+      `Boolean(window.electronAPI && document.querySelector('[data-nav-item="notes"]'))`
+    );
+    if (ready) return;
+    await pause(500);
+  }
+  throw new Error('Renderer UI did not become ready');
+}
+
+async function inspectEditorIframe(win, expectedTitle) {
+  for (let i = 0; i < 40; i++) {
+    const state = await win.webContents.executeJavaScript(`
+      (() => {
+        const iframe = document.querySelector('.research-editor-frame');
+        const cw = iframe?.contentWindow;
+        const re = cw?.__baglibResearchEditor;
+        const ed = re?.editor;
+        const doc = ed?.doc;
+        if (!re?.ready || !ed || !doc) return null;
+        if (!cw.__k454ErrorHooked) {
+          cw.__k454ErrorHooked = true;
+          cw.__k454Errors = [];
+          const origErr = cw.console.error.bind(cw.console);
+          cw.console.error = (...args) => {
+            cw.__k454Errors.push(args.map(a => String(a)).join(' '));
+            origErr(...args);
+          };
+          cw.addEventListener('error', e => cw.__k454Errors.push(String(e.message || e)));
+        }
+        const surface = doc.getModelsByFlavour('affine:surface')[0];
+        if (!surface) return null;
+        const title = String(doc.meta?.title || '');
+        if (${JSON.stringify(expectedTitle)} && !title.includes(${JSON.stringify(expectedTitle)})) return null;
+        try { re.fitToScreen?.(); } catch {}
+        const els = surface.elementModels || [];
+        const shapes = els.filter(e => e.type === 'shape');
+        const connectors = els.filter(e => e.type === 'connector');
+        const mindmaps = els.filter(e => e.type === 'mindmap');
+        const shapeTexts = shapes.map(s => String(s.text?.toString?.() ?? s.text ?? ''));
+        const connectorTexts = connectors.map(c => String(c.text?.toString?.() ?? c.text ?? ''));
+        const mindmapNodeCount = mindmaps.reduce((sum, m) => sum + (m.children?.size ?? 0), 0);
+        return {
+          title,
+          mode: ed.mode,
+          shapesCount: shapes.length,
+          connectorsCount: connectors.length,
+          mindmapsCount: mindmaps.length,
+          mindmapNodeCount,
+          shapeTexts,
+          connectorTexts,
+          iframeErrors: cw.__k454Errors || [],
+        };
+      })()
+    `);
+    if (state) return state;
+    await pause(300);
+  }
+  throw new Error(`Timed out waiting for Research Editor iframe to load "${expectedTitle}"`);
+}
+
 async function run() {
   if (running) return;
   running = true;
 
   const win = await waitForWindow();
+  win.webContents.on('did-finish-load', () => {
+    void win.webContents
+      .executeJavaScript("window.electronAPI?.settings.set('onboarding.v1',{seen:true})")
+      .catch(() => {});
+  });
   win.webContents.on('console-message', (_e, level, message) => {
     if (level >= 3 && !message.includes('::highlight')) {
       consoleErrors.push(message);
     }
   });
 
-  // Wait for renderer & language setup
-  for (let i = 0; i < 60; i++) {
-    const ready = await win.webContents.executeJavaScript(
-      `Boolean(window.electronAPI && document.querySelector('[data-nav-item="notes"]'))`
-    );
-    if (ready) break;
-    await pause(500);
-  }
+  await waitForReady(win);
 
-  // Switch language to mode ('ar' or 'en') and wait for migration banner
+  // Skip onboarding & set exact language ('ar' or 'en') then reload so UI starts cleanly without welcome modal
   await win.webContents.executeJavaScript(`
     (async () => {
-      try { localStorage.setItem('baglib_lang', '${mode}'); } catch {}
-      const btn = document.querySelector('[data-lang-toggle]');
-      if (btn && document.documentElement.lang !== '${mode}') btn.click();
+      await window.electronAPI.settings.set('onboarding.v1', { seen: true });
+      await window.electronAPI.settings.set('baglib-lang', '${mode}');
+      localStorage.setItem('baglib-lang', '${mode}');
     })()
   `);
-  await pause(800);
+  win.webContents.reload();
+  await waitForReady(win);
+
+  // Wait for StartupSplash to complete and dismiss any FirstRunGuide dialog if it opened
+  for (let i = 0; i < 20; i++) {
+    const dialogGone = await win.webContents.executeJavaScript(`
+      (() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        if (!dialog) return true;
+        const btn = Array.from(dialog.querySelectorAll('button')).find(b => /Skip|تخطي/i.test(b.textContent || ''))
+          || dialog.querySelector('button[aria-label]');
+        if (btn) btn.click();
+        return false;
+      })()
+    `);
+    if (dialogGone) break;
+    await pause(350);
+  }
+  await pause(300);
+  const finalUi = await win.webContents.executeJavaScript(`
+    ({
+      dir: document.documentElement.dir,
+      lang: document.documentElement.lang,
+      hasDialog: Boolean(document.querySelector('[role="dialog"]')),
+    })
+  `);
+  assert.equal(finalUi.dir, expectedDir, `Expected dir=${expectedDir}, got ${finalUi.dir}`);
+  assert.equal(finalUi.lang, mode, `Expected lang=${mode}, got ${finalUi.lang}`);
+  assert.equal(finalUi.hasDialog, false, 'Welcome/onboarding dialog must be dismissed before screenshots');
 
   // Verify Research Editor is available & boards are hidden from nav and notes tabs
   const navCheck = await win.webContents.executeJavaScript(`
@@ -177,46 +266,62 @@ async function run() {
   );
   assert.equal(hasUnmappedNotice, true, 'Unmapped report must be displayed for card target');
 
-  // Open migrated canvas document
+  // Open Research Editor and explicitly open the ARABIC mind map document first
   await win.webContents.executeJavaScript(`
-    document.querySelector('[data-board-migration-open]')?.click();
-  `);
-  await pause(2000);
-
-  // Verify Research Editor opened a migrated edgeless document with content
-  const canvasCheck = await win.webContents.executeJavaScript(`
     (async () => {
-      const arDoc = await window.electronAPI.boards.resolveMigrated('ar-mind-k454');
-      const enDoc = await window.electronAPI.boards.resolveMigrated('en-arrows-k454');
-      const arFull = arDoc ? await window.electronAPI.manuscripts.document(arDoc.documentId) : null;
-      const enFull = enDoc ? await window.electronAPI.manuscripts.document(enDoc.documentId) : null;
-      return {
-        arMode: arFull?.primary_mode,
-        arPlain: arFull?.plain_text || '',
-        enMode: enFull?.primary_mode,
-        enPlain: enFull?.plain_text || '',
-        iframePresent: Boolean(document.querySelector('.research-editor-frame')),
-      };
+      document.querySelector('[data-board-migration-open]')?.click();
     })()
   `);
-  assert.equal(canvasCheck.arMode, 'edgeless');
-  assert.ok(canvasCheck.arPlain.includes('الأدلة الشرعية'), 'Arabic mind map text must be in migrated canvas');
-  assert.equal(canvasCheck.enMode, 'edgeless');
-  assert.ok(canvasCheck.enPlain.includes('Main Claim'), 'English board text must be in migrated canvas');
-  assert.equal(canvasCheck.iframePresent, true, 'Research Editor iframe must be open');
+  await pause(1500);
 
-  const pngCanvas = await win.webContents.capturePage();
-  fs.writeFileSync(path.join(evidence, `02-migrated-canvas-${mode}.png`), pngCanvas.toPNG());
-
-  // Verify old board: link resolves to the migrated canvas document via StudyDeepLinkBridge / onStudyNavigate
-  // We test by resolving and opening via study link in a note or checking resolveMigrated + active view
-  const linkResolved = await win.webContents.executeJavaScript(`
-    (async () => {
-      const resolved = await window.electronAPI.boards.resolveMigrated('en-arrows-k454');
-      return Boolean(resolved && resolved.documentId);
+  // Switch to the Arabic mind map in the Research Editor sidebar
+  const arDoc = await win.webContents.executeJavaScript(`window.electronAPI.boards.resolveMigrated('ar-mind-k454')`);
+  assert.ok(arDoc && arDoc.documentId, 'Arabic mind map must be resolved');
+  await win.webContents.executeJavaScript(`
+    (() => {
+      const row = Array.from(document.querySelectorAll('.research-sidebar-tree-row')).find(el => (el.textContent || '').includes('أصول الفقه'));
+      if (row) row.click();
     })()
   `);
-  assert.equal(linkResolved, true, 'Old board: link must resolve to migrated canvas document');
+  await pause(1200);
+
+  const arCanvas = await inspectEditorIframe(win, 'أصول الفقه');
+  assert.equal(arCanvas.mode, 'edgeless', 'Arabic mind map must open in edgeless mode');
+  assert.equal(arCanvas.shapesCount, 3, 'Arabic mind map must render 3 shapes');
+  assert.equal(arCanvas.mindmapsCount, 1, 'Arabic mind map must render 1 mindmap element');
+  assert.equal(arCanvas.mindmapNodeCount, 3, 'Arabic mind map must have 3 nodes');
+  assert.ok(arCanvas.shapeTexts.some(t => t.includes('الأدلة الشرعية')), 'Arabic root node text must render');
+  assert.ok(arCanvas.shapeTexts.some(t => t.includes('القرآن الكريم')), 'Arabic branch 1 text must render');
+  assert.ok(arCanvas.shapeTexts.some(t => t.includes('السنة النبوية')), 'Arabic branch 2 text must render');
+  assert.deepEqual(arCanvas.iframeErrors, [], `Iframe errors in AR mindmap: ${arCanvas.iframeErrors.join(' | ')}`);
+
+  await pause(400);
+  const pngArMindmap = await win.webContents.capturePage();
+  fs.writeFileSync(path.join(evidence, `02-migrated-ar-mindmap-${mode}.png`), pngArMindmap.toPNG());
+
+  // Now open the ENGLISH board with arrows via its sidebar row and verify inside iframe
+  const enDoc = await win.webContents.executeJavaScript(`window.electronAPI.boards.resolveMigrated('en-arrows-k454')`);
+  assert.ok(enDoc && enDoc.documentId, 'English board must be resolved');
+  await win.webContents.executeJavaScript(`
+    (() => {
+      const row = Array.from(document.querySelectorAll('.research-sidebar-tree-row')).find(el => (el.textContent || '').includes('Argument Board'));
+      if (row) row.click();
+    })()
+  `);
+  await pause(1200);
+
+  const enCanvas = await inspectEditorIframe(win, 'Argument Board');
+  assert.equal(enCanvas.mode, 'edgeless', 'English board must open in edgeless mode');
+  assert.equal(enCanvas.shapesCount, 2, 'English board must render 2 shapes');
+  assert.equal(enCanvas.connectorsCount, 1, 'English board must render 1 connector');
+  assert.ok(enCanvas.shapeTexts.some(t => t.includes('Main Claim')), 'English claim text must render');
+  assert.ok(enCanvas.shapeTexts.some(t => t.includes('Supporting Evidence')), 'English evidence text must render');
+  assert.ok(enCanvas.connectorTexts.some(t => t.includes('supports')), 'English connector label must render');
+  assert.deepEqual(enCanvas.iframeErrors, [], `Iframe errors in EN board: ${enCanvas.iframeErrors.join(' | ')}`);
+
+  await pause(400);
+  const pngEnArrows = await win.webContents.capturePage();
+  fs.writeFileSync(path.join(evidence, `03-migrated-en-arrows-${mode}.png`), pngEnArrows.toPNG());
 
   // Verify original JSON files are byte-identical
   const hashArAfter = sha256File(arBoardPath);
@@ -230,12 +335,14 @@ async function run() {
     path.join(evidence, `result-${mode}.json`),
     JSON.stringify({
       mode,
+      dir: finalUi.dir,
+      lang: finalUi.lang,
       navBoardsHidden: !navCheck.hasNavBoards,
       notesBoardsTabHidden: !notesBoardsTab,
       bannerShown: bannerVisible,
       unmappedShown: hasUnmappedNotice,
-      arMode: canvasCheck.arMode,
-      enMode: canvasCheck.enMode,
+      arCanvas,
+      enCanvas,
       originalsUnchanged: true,
       consoleErrors,
     }, null, 2),

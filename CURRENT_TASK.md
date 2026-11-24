@@ -1,3 +1,24 @@
+## KEY-454 (review fix) & scheduler-parity test fix — 2026-11-24T17:20+02:00 - Agent: Antigravity
+
+**Done:**
+- **Fixed `tests/services/scheduler-parity.test.ts:572` (separate commit `0617896e`)**: Replaced hardcoded `'2026-11-17T10:00:00.000Z'` in test 9 & 10 with `new Date(Date.now() - 3600_000).toISOString()` so `StudyInsightsService.rhythmDailyActivity(7)` stays within the 7-day SQLite/JS window on any date without weakening any assertion (`9/9` pass).
+- **Updated `scripts/key454-live/main.cjs` per Claude review (`KEY-454.fix.prompt.txt`)**:
+  - Skipped/dismissed `onboarding.v1` and `FirstRunGuide` before screenshots so no welcome dialog covers the canvas.
+  - Set `baglib-lang` (`ar`/`en`) + reloaded and asserted `document.documentElement.dir` (`rtl`/`ltr`) and `lang` (`ar`/`en`) before screenshots.
+  - Explicitly opened and screenshotted both the migrated Arabic mind map (`أصول الفقه`, `02-migrated-ar-mindmap-{ar,en}.png`) and the migrated English board (`Argument Board`, `03-migrated-en-arrows-{ar,en}.png`) in both UI languages.
+  - Inspected BlockSuite elements directly inside `.research-editor-frame` (`arCanvas`: `mode: "edgeless"`, `shapesCount: 3`, `mindmapsCount: 1`, `mindmapNodeCount: 3`, rendered Arabic node texts `الأدلة الشرعية`, `القرآن الكريم`, `السنة النبوية`, `iframeErrors: []`; `enCanvas`: `mode: "edgeless"`, `shapesCount: 2`, `connectorsCount: 1`, `Main Claim`, `Supporting Evidence`, `supports`, `iframeErrors: []`).
+
+**Tests & Checks:**
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,939/2,939 pass** (411 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `git diff --check` clean (renderer untouched since `748d3bad`).
+- Live Electron (`node scripts/key454-live/run.mjs`): **PASS** in `ar` and `en` (`0` console errors, `0` iframe errors, screenshots inspected, original JSON hashes unchanged, throwaway profiles deleted).
+
+**Jira:**
+- `KEY-454` remains **Done** (`41`), adding a comment with the fix commit hash and `0617896e`.
+
+**Files (fix commit):**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `scripts/key454-live/main.cjs`.
+
 ## KEY-210: Large Arabic PDF stress test & real-files manifest update (epic KEY-190) — 2026-11-24T17:10+02:00 - Agent: Antigravity
 
 **Done:**
