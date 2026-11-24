@@ -30,6 +30,21 @@ export interface CourseSessionStatus {
   capturedCount: number;
 }
 
+/** KEY-461: Coursera inside a BagLib tab. Rectangles are the placeholder's CSS-pixel box in the window. */
+export interface CourseraViewBounds { x: number; y: number; width: number; height: number }
+export type CourseraViewCommand = 'back' | 'forward' | 'reload' | 'stop' | 'home';
+export interface CourseraViewState {
+  url: string;
+  title: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  loading: boolean;
+  /** The live page is on screen (not hidden behind a BagLib overlay or another tab). */
+  attached: boolean;
+  signedIn: boolean;
+}
+export interface CourseraClip { text: string; url: string; title: string }
+
 export interface CoursesAPI {
   /** Credentials never come back to the page, only whether they are stored. */
   account(): Promise<{ saved: boolean; organizationId: string; learner: string; secureStorage: boolean }>;
@@ -42,6 +57,14 @@ export interface CoursesAPI {
   syncSession(): Promise<CourseSnapshot>;
   signOutSession(): Promise<CourseSessionStatus>;
   snapshot(): Promise<CourseSnapshot | null>;
+  viewShow(bounds: CourseraViewBounds | null): Promise<CourseraViewState>;
+  viewBounds(bounds: CourseraViewBounds | null): void;
+  viewHide(): void;
+  viewCommand(command: CourseraViewCommand): Promise<CourseraViewState>;
+  /** A still image (data URL) of the page for while the live view is hidden. */
+  viewSnapshot(): Promise<string | null>;
+  viewSelection(): Promise<CourseraClip>;
+  onViewState(listener: (state: CourseraViewState) => void): () => void;
 }
 
 export function validAccount(value: unknown): CourseraAccount {

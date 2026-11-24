@@ -1,0 +1,230 @@
+import { BrowserWindow, WebContentsView, type WebContents } from 'electron';
+import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState } from '../../../shared/courses';
+import { COURSERA_PARTITION, COURSERA_WEB } from './coursera-personal';
+
+/**
+ * KEY-461: Coursera inside a BagLib tab.
+ *
+ * Coursera refuses to be framed, so it can't sit in an iframe. One sandboxed `WebContentsView` in the isolated
+ * `persist:coursera` session is placed over the tab's placeholder instead, and it behaves like a browser:
+ * - Coursera's pages load unchanged; no script or style is injected into them;
+ * - BagLib's own tools (toolbar, companion notes, progress) live outside the page;
+ * - text is read from the page only when the user asks to clip their own selection.
+ * See docs/Legal and Licensing Risks.md §4.
+ *
+ * The view draws above the renderer's DOM, so the renderer hides it whenever its tab is not visible or a BagLib
+ * overlay (menu, dialog) needs the space, and shows a still image of the page meanwhile.
+ */
+export interface CourseraEmbedHooks {
+  /** Navigation and pop-up allow-list plus permission rules, shared with the sign-in window. */
+  guard(contents: WebContents): void;
+  /** Collects Coursera's own progress responses while the user browses, for "Sync progress". */
+  capture(contents: WebContents): void;
+  signedIn(): Promise<boolean>;
+  webBase(): string;
+}
+
+export const COURSERA_HOME_PATH = '/';
+export const COURSERA_MY_LEARNING_PATH = '/my-learning';
+
+/** Keeps bounds sane: integers, inside a 16k square, never negative. */
+export function sanitizeBounds(raw: unknown): CourseraViewBounds | null {
+  const value = raw as Partial<CourseraViewBounds> | null;
+  if (!value || typeof value !== 'object') return null;
+  const parts = [value.x, value.y, value.width, value.height];
+  if (!parts.every(part => typeof part === 'number' && Number.isFinite(part))) return null;
+  const clamp = (n: number) => Math.max(0, Math.min(16384, Math.round(n)));
+  const bounds = { x: clamp(value.x!), y: clamp(value.y!), width: clamp(value.width!), height: clamp(value.height!) };
+  return bounds.width >= 2 && bounds.height >= 2 ? bounds : null;
+}
+
+/** Renderer rectangles are CSS pixels; the view is placed in window DIPs, which differ when the page is zoomed. */
+export function toWindowBounds(bounds: CourseraViewBounds, zoomFactor: number): CourseraViewBounds {
+  const factor = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
+  return {
+    x: Math.round(bounds.x * factor),
+    y: Math.round(bounds.y * factor),
+    width: Math.round(bounds.width * factor),
+    height: Math.round(bounds.height * factor),
+  };
+}
+
+export class CourseraEmbed {
+  private view: WebContentsView | null = null;
+  private host: BrowserWindow | null = null;
+  private owner: WebContents | null = null;
+  private attached = false;
+  private loading = false;
+  private lastBounds: CourseraViewBounds | null = null;
+  private signedIn = false;
+
+  constructor(private readonly hooks: CourseraEmbedHooks) {}
+
+  private home(): string {
+    const base = this.hooks.webBase();
+    return base === COURSERA_WEB ? `${COURSERA_WEB}${COURSERA_MY_LEARNING_PATH}` : `${base}/`;
+  }
+
+  private ensureView(): WebContentsView {
+    if (this.view && !this.view.webContents.isDestroyed()) return this.view;
+    const view = new WebContentsView({
+      webPreferences: {
+        partition: COURSERA_PARTITION,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        spellcheck: false,
+      },
+    });
+    view.setBackgroundColor('#ffffff');
+    const contents = view.webContents;
+    this.hooks.guard(contents);
+    this.hooks.capture(contents);
+    const publish = () => { void this.publish(); };
+    contents.on('did-start-loading', () => { this.loading = true; publish(); });
+    contents.on('did-stop-loading', () => { this.loading = false; publish(); });
+    contents.on('did-navigate', publish);
+    contents.on('did-navigate-in-page', publish);
+    contents.on('page-title-updated', publish);
+    // HTML fullscreen (a lecture video): give the video the whole window, then return to the placeholder.
+    contents.on('enter-html-full-screen', () => {
+      if (!this.host || this.host.isDestroyed()) return;
+      const [width, height] = this.host.getContentSize();
+      view.setBounds({ x: 0, y: 0, width, height });
+    });
+    contents.on('leave-html-full-screen', () => { if (this.lastBounds) this.place(this.lastBounds); });
+    contents.on('render-process-gone', () => { this.loading = false; publish(); });
+    this.view = view;
+    void contents.loadURL(this.home()).catch(() => undefined);
+    return view;
+  }
+
+  private place(bounds: CourseraViewBounds): void {
+    if (!this.view || !this.owner || this.owner.isDestroyed()) return;
+    this.view.setBounds(toWindowBounds(bounds, this.owner.getZoomFactor()));
+  }
+
+  /** Attach the view to the window that asked and place it over the placeholder. */
+  async show(sender: WebContents, rawBounds: unknown): Promise<CourseraViewState> {
+    const bounds = sanitizeBounds(rawBounds);
+    const window = BrowserWindow.fromWebContents(sender);
+    if (!window || window.isDestroyed()) throw new Error('invalid-request');
+    const view = this.ensureView();
+    if (this.host !== window) {
+      if (this.host && !this.host.isDestroyed() && this.attached) this.host.contentView.removeChildView(view);
+      this.attached = false;
+      this.host = window;
+      window.once('closed', () => { if (this.host === window) { this.host = null; this.attached = false; this.owner = null; } });
+    }
+    this.owner = sender;
+    if (bounds) {
+      this.lastBounds = bounds;
+      if (!this.attached) { window.contentView.addChildView(view); this.attached = true; }
+      this.place(bounds);
+      view.setVisible(true);
+    }
+    return this.publish();
+  }
+
+  setBounds(sender: WebContents, rawBounds: unknown): void {
+    if (sender !== this.owner || !this.attached) return;
+    const bounds = sanitizeBounds(rawBounds);
+    if (!bounds) { this.hide(sender); return; }
+    this.lastBounds = bounds;
+    this.place(bounds);
+  }
+
+  hide(sender: WebContents): void {
+    if (sender !== this.owner || !this.view) return;
+    this.view.setVisible(false);
+    if (this.host && !this.host.isDestroyed() && this.attached) this.host.contentView.removeChildView(this.view);
+    this.attached = false;
+    void this.publish();
+  }
+
+  async command(command: CourseraViewCommand): Promise<CourseraViewState> {
+    const contents = this.ensureView().webContents;
+    const history = contents.navigationHistory;
+    switch (command) {
+      case 'back': if (history.canGoBack()) history.goBack(); break;
+      case 'forward': if (history.canGoForward()) history.goForward(); break;
+      case 'reload': contents.reload(); break;
+      case 'stop': contents.stop(); break;
+      case 'home': await contents.loadURL(this.home()).catch(() => undefined); break;
+      default: throw new Error('invalid-request');
+    }
+    return this.publish();
+  }
+
+  /** A still image of the page, shown while the live view is hidden behind a BagLib overlay. */
+  async snapshot(): Promise<string | null> {
+    const contents = this.view?.webContents;
+    if (!contents || contents.isDestroyed() || !this.attached) return null;
+    try {
+      const image = await contents.capturePage();
+      if (image.isEmpty()) return null;
+      const size = image.getSize();
+      const scaled = size.width > 1600 ? image.resize({ width: 1600 }) : image;
+      return `data:image/jpeg;base64,${scaled.toJPEG(70).toString('base64')}`;
+    } catch { return null; }
+  }
+
+  /** The text the user selected in the page, read only when they press "Clip selection". */
+  async selection(): Promise<{ text: string; url: string; title: string }> {
+    const contents = this.view?.webContents;
+    if (!contents || contents.isDestroyed()) return { text: '', url: '', title: '' };
+    let text = '';
+    try {
+      const value: unknown = await contents.executeJavaScript('String(window.getSelection ? window.getSelection() : "")', false);
+      text = typeof value === 'string' ? value.slice(0, 4000) : '';
+    } catch { text = ''; }
+    return { text, url: this.safeUrl(contents.getURL()), title: contents.getTitle().slice(0, 300) };
+  }
+
+  /** Only http(s) URLs go back to the renderer, without credentials. */
+  private safeUrl(raw: string): string {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+      url.username = ''; url.password = '';
+      return url.href;
+    } catch { return ''; }
+  }
+
+  state(): CourseraViewState {
+    const contents = this.view?.webContents;
+    const alive = Boolean(contents && !contents.isDestroyed());
+    return {
+      url: alive ? this.safeUrl(contents!.getURL()) : '',
+      title: alive ? contents!.getTitle().slice(0, 300) : '',
+      canGoBack: alive ? contents!.navigationHistory.canGoBack() : false,
+      canGoForward: alive ? contents!.navigationHistory.canGoForward() : false,
+      loading: alive ? this.loading : false,
+      attached: this.attached,
+      signedIn: this.signedIn,
+    };
+  }
+
+  private async publish(): Promise<CourseraViewState> {
+    this.signedIn = await this.hooks.signedIn().catch(() => false);
+    const state = this.state();
+    if (this.owner && !this.owner.isDestroyed()) this.owner.send('courses:view-state', state);
+    return state;
+  }
+
+  /** Sign-out clears the session; the next show starts from Coursera's front page. */
+  async reset(): Promise<void> {
+    const view = this.view;
+    this.view = null;
+    if (!view) return;
+    if (this.host && !this.host.isDestroyed() && this.attached) this.host.contentView.removeChildView(view);
+    this.attached = false;
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+    if (this.owner && !this.owner.isDestroyed()) this.owner.send('courses:view-state', this.state());
+  }
+
+  get webContents(): WebContents | null {
+    return this.view && !this.view.webContents.isDestroyed() ? this.view.webContents : null;
+  }
+}

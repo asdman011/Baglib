@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, LogIn, LogOut, RefreshCw, Upload } from 'lucide-react';
+import { ExternalLink, GraduationCap, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { CourseSessionStatus, CourseSnapshot } from '../../../shared/courses';
 
@@ -21,7 +21,7 @@ type CourseErrorCode = keyof typeof ERROR_KEYS;
 
 /** KEY-257: Coursera progress for personal learners (export file or isolated sign-in) and organisations. */
 export function OnlineCoursesPanel() {
-  const { t, lang } = useWorkspace();
+  const { t, lang, setViewMode } = useWorkspace();
   const api = window.electronAPI.courses;
   const [account, setAccount] = useState({ organizationId: '', learner: '', key: '', secret: '' });
   const [state, setState] = useState<{ saved: boolean; secureStorage: boolean } | null>(null);
@@ -53,12 +53,6 @@ export function OnlineCoursesPanel() {
     } catch (cause) { fail(cause); } finally { setBusy(false); }
   };
 
-  const openSignIn = async () => {
-    setBusy(true); setError(null);
-    try {
-      setSessionState(await api.openSignIn());
-    } catch (cause) { fail(cause); } finally { setBusy(false); }
-  };
 
   const syncSession = async () => {
     setBusy(true); setError(null);
@@ -110,13 +104,20 @@ export function OnlineCoursesPanel() {
       <summary className="cursor-pointer text-sm font-bold">{t('coursesTitle')}</summary>
       <div className="space-y-3 pt-3">
         <p className="text-xs text-muted leading-relaxed">{t('coursesPersonalNotice')}</p>
+        <details className="rounded-lg border border-subtle p-2.5" data-courses-howto open={!snapshot}>
+          <summary className="cursor-pointer text-xs font-semibold">{t('coursesHowToTitle')}</summary>
+          <ol className="list-decimal ps-5 pt-2 space-y-1.5 text-xs text-muted leading-relaxed">
+            <li>{t('coursesHowToSession')}</li>
+            <li>{t('coursesHowToExport')}</li>
+          </ol>
+        </details>
 
         <div className="flex flex-wrap gap-2">
           <button type="button" className={button} disabled={busy} data-courses-import-export onClick={() => void importExport()}>
             <Upload className="size-4" />{t('coursesImportExport')}
           </button>
-          <button type="button" className={button} disabled={busy} data-courses-signin onClick={() => void openSignIn()}>
-            <LogIn className="size-4 rtl:-scale-x-100" />{t('coursesSignIn')}
+          <button type="button" className={button} data-courses-open-tab onClick={() => setViewMode('coursera')}>
+            <GraduationCap className="size-4" />{t('coursesOpenInBaglib')}
           </button>
           <button type="button" className={button} disabled={busy} data-courses-sync onClick={() => void syncSession()}>
             <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />{t('coursesSyncSession')}
@@ -160,7 +161,7 @@ export function OnlineCoursesPanel() {
             <p className="text-xs text-muted">{t('coursesImportedAt', { date: date(snapshot.importedAt), count: snapshot.courses.length })}</p>
             <ul className="space-y-2">
               {snapshot.courses.map(course => (
-                <li key={course.id} className="space-y-1 rounded-lg border border-subtle p-2">
+                <li key={course.id} data-course-item className="space-y-1 rounded-lg border border-subtle p-2">
                   <div className="flex items-start justify-between gap-2">
                     <span dir="auto" className="text-sm font-bold break-words">{course.name}</span>
                     {course.url && (

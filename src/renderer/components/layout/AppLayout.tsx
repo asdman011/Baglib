@@ -1,6 +1,7 @@
 'use client';
 
 import { CompanionNotePane, CompanionToggle, isCompanionShortcut, useCompanionPane } from '../notes/CompanionNotePane';
+import { COMPANION_OPEN } from '../../utils/companion-context';
 import React from 'react';
 import { Titlebar } from './Titlebar';
 import { GlobalContextMenu } from '../actions/GlobalContextMenu';
@@ -52,6 +53,7 @@ const SunnahView = React.lazy(() =>
 );
 const IslamicStudiesHub = React.lazy(() => import('../islamic/IslamicStudiesHub').then(module => ({ default: module.IslamicStudiesHub })));
 const BayanView = React.lazy(() => import('../poetry/BayanView').then(module => ({ default: module.BayanView })));
+const CourseraView = React.lazy(() => import('../courses/CourseraView').then(module => ({ default: module.CourseraView })));
 const LecturesView = React.lazy(() => import('../lectures/LecturesView').then(module => ({ default: module.LecturesView })));
 const PathwaysView = React.lazy(() => import('../dashboard/PathwaysView').then(module => ({ default: module.PathwaysView })));
 const StudyPlannerView = React.lazy(() => import('../dashboard/StudyPlannerView').then(module => ({ default: module.StudyPlannerView })));
@@ -101,7 +103,14 @@ const AppLayoutContent: React.FC = () => {
   useWorkspaceTabShortcuts();
   // The companion note pane (decision S10) sits beside these views and keeps its note while you move between them.
   const companion = useCompanionPane();
-  const companionViews: string[] = ['reader', 'quran', 'sunnah', 'bayan', 'lectures'];
+  const companionViews: string[] = ['reader', 'quran', 'sunnah', 'bayan', 'lectures', 'coursera'];
+  // A view can ask for the companion note pane, e.g. Coursera's "clip to note" (KEY-461).
+  const openCompanion = companion.open ? null : companion.toggle;
+  React.useEffect(() => {
+    if (!openCompanion) return;
+    window.addEventListener(COMPANION_OPEN, openCompanion);
+    return () => window.removeEventListener(COMPANION_OPEN, openCompanion);
+  }, [openCompanion]);
   React.useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -138,6 +147,7 @@ const AppLayoutContent: React.FC = () => {
       {view === 'planner' && <StudyPlannerView adjustment={athanState.snapshot?.settings.hijriAdjustmentDays || 0} />}
       {view === 'pathways' && <PathwaysView />}
       {view === 'lectures' && <LecturesView />}
+      {view === 'coursera' && <CourseraView />}
       {view === 'islamic' && <IslamicStudiesHub />}
       {view === 'quran' && <QuranView />}
       {view === 'sunnah' && <SunnahView />}

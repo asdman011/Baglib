@@ -70,3 +70,36 @@ That path only works for **Coursera for Business / Campus / Government** adminis
     2. **Sign in to Coursera** → **Sync progress** / **Sign out** (Option b — `persist:coursera` window).
   - Keep **Organisation API** accessible in a collapsible/secondary tab or toggle so existing enterprise users are unaffected.
   - Render imported courses in the exact same progress list in `OnlineCoursesPanel` (RTL/LTR, `ar`/`en` via `translations.ts`).
+
+---
+
+## 6. Coursera inside BagLib (KEY-461, 2026-11-25, Claude Code)
+
+The user asked for the whole Coursera site inside BagLib, with BagLib's layout and tools around it.
+
+- **Why not an iframe:** Coursera refuses to be framed. Removing its framing headers would mean getting around its own protection, so BagLib doesn't do that.
+- **How it works:**
+  - `src/main/services/courses/coursera-embed.ts` owns one sandboxed `WebContentsView` in the isolated `persist:coursera` session;
+  - `src/renderer/components/courses/CourseraView.tsx` places it over a placeholder in the **Coursera** workspace view (navigation → Research → Coursera, the command palette, single-instance tab);
+  - the live view draws above the DOM, so it is detached whenever the tab is hidden or a BagLib overlay (`role=dialog|menu|listbox|alertdialog`, `dialog[open]`) is open. A still image (`capturePage`) stays in its place meanwhile.
+- **Browser-like on purpose** (`docs/Legal and Licensing Risks.md` §4):
+  - Coursera's pages are unchanged and no script or style is injected;
+  - page text is read only when the user presses **Clip to note**, and only their own selection;
+  - no video download, no AI on course content.
+- **BagLib tools:**
+  - back, forward, reload or stop, My learning, title and address;
+  - **Clip to note** (a quote plus page link into the companion side note) and **Page link**;
+  - the companion side note opens beside Coursera;
+  - **Sync progress** (the existing read-only sync plus passive capture);
+  - open in browser.
+- **Reused from KEY-257:** the navigation and pop-up allow-list (Coursera and its sign-in providers; other links go to the system browser), the permission denials, the passive capture caps, and sign-out clearing the session (which now also closes the embedded view).
+- **Pathways panel:**
+  - "Open Coursera inside BagLib" replaces the separate sign-in window button (the window stays available through the API);
+  - a "How do I import my progress?" box gives both ways in Arabic and English.
+- **Verified:**
+  - `tests/services/coursera-embed.test.ts`;
+  - live `scripts/coursera-embed-live/run.mjs` (Arabic and English, off-screen, local Coursera stand-in), covering: bounds equal the placeholder, outside link → system browser (stubbed), clip with link, sync of 2 courses, overlay detach and reattach with a still image, Back, tab switch;
+  - `scripts/key257-live/run.mjs` still passes.
+- **Not verified:**
+  - the real coursera.org with the user's account: sign-in providers, video playback, HTML fullscreen;
+  - a window zoom other than 100%.

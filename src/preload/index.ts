@@ -972,6 +972,17 @@ export const API = {
     syncSession: () => ipcRenderer.invoke('courses:sync-session'),
     signOutSession: () => ipcRenderer.invoke('courses:sign-out'),
     snapshot: () => ipcRenderer.invoke('courses:snapshot'),
+    viewShow: bounds => ipcRenderer.invoke('courses:view-show', bounds),
+    viewBounds: bounds => ipcRenderer.send('courses:view-bounds', bounds),
+    viewHide: () => ipcRenderer.send('courses:view-hide'),
+    viewCommand: command => ipcRenderer.invoke('courses:view-command', command),
+    viewSnapshot: () => ipcRenderer.invoke('courses:view-snapshot'),
+    viewSelection: () => ipcRenderer.invoke('courses:view-selection'),
+    onViewState: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, state: import('../shared/courses').CourseraViewState) => listener(state);
+      ipcRenderer.on('courses:view-state', handler);
+      return () => { ipcRenderer.removeListener('courses:view-state', handler); };
+    },
   } satisfies import('../shared/courses').CoursesAPI,
   sources: {
     get: () => ipcRenderer.invoke('sources:get'),

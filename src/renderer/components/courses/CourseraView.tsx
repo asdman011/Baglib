@@ -1,0 +1,187 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Link2, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
+import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, CoursesAPI } from '../../../shared/courses';
+
+/**
+ * KEY-461: Coursera inside BagLib. The page itself is a live browser view owned by the main process, placed over the
+ * placeholder below. BagLib's tools sit around it: navigation, clip-to-note, page link, progress sync and the
+ * companion note pane (which opens beside this view like it does beside the reader).
+ */
+
+// Anything that floats over the workspace. While one is open the live page steps aside and a still image stays.
+export const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"], dialog[open], [data-floating-overlay]';
+
+const EMPTY: CourseraViewState = { url: '', title: '', canGoBack: false, canGoForward: false, loading: true, attached: false, signedIn: false };
+const tool = 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-main hover:bg-subtle disabled:opacity-40 disabled:hover:bg-transparent';
+
+function sameBounds(a: CourseraViewBounds | null, b: CourseraViewBounds | null): boolean {
+  return Boolean(a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height) || (!a && !b);
+}
+
+/** The box the live page should cover, or null when the placeholder is hidden (another tab) or covered by an overlay. */
+export function placeholderBounds(element: HTMLElement | null, doc: Document = document): CourseraViewBounds | null {
+  if (!element || !element.isConnected) return null;
+  const rect = element.getBoundingClientRect();
+  if (rect.width < 2 || rect.height < 2) return null;
+  if (element.closest('[hidden], [aria-hidden="true"], [inert]')) return null;
+  const overlays = [...doc.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(node => !element.contains(node) && node.getClientRects().length > 0);
+  if (overlays.length) return null;
+  return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+}
+
+export function CourseraView() {
+  const { t } = useWorkspace();
+  // The preload object is untyped (`satisfies`), so name its contract here.
+  const api: CoursesAPI | undefined = typeof window !== 'undefined' ? window.electronAPI?.courses : undefined;
+  const placeholder = useRef<HTMLDivElement | null>(null);
+  const last = useRef<CourseraViewBounds | null>(null);
+  const shown = useRef(false);
+  const [state, setState] = useState<CourseraViewState>(EMPTY);
+  const [still, setStill] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  // Keep the live view over the placeholder; step aside for overlays and hidden tabs.
+  const sync = useCallback(async () => {
+    if (!api) return;
+    const next = placeholderBounds(placeholder.current);
+    if (sameBounds(next, last.current) && shown.current === Boolean(next)) return;
+    const previous = last.current;
+    last.current = next;
+    if (next && !shown.current) {
+      shown.current = true;
+      setState(await api.viewShow(next));
+      setStill(null);
+    } else if (next) {
+      api.viewBounds(next);
+    } else if (shown.current) {
+      shown.current = false;
+      // Capture the page first so the space doesn't go blank while the overlay is open.
+      if (previous) setStill(await api.viewSnapshot().catch(() => null));
+      api.viewHide();
+    }
+  }, [api]);
+
+  useEffect(() => {
+    if (!api) return;
+    let frame = 0;
+    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { void sync(); }); };
+    const resize = new ResizeObserver(schedule);
+    if (placeholder.current) resize.observe(placeholder.current);
+    resize.observe(document.body);
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'open', 'hidden', 'aria-hidden', 'class', 'style'] });
+    window.addEventListener('resize', schedule);
+    const off = api.onViewState(setState);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutations.disconnect();
+      window.removeEventListener('resize', schedule);
+      off();
+      if (shown.current) api.viewHide();
+      shown.current = false;
+      last.current = null;
+    };
+  }, [api, sync]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const toCompanion = (text: string) => {
+    openCompanion();
+    // The pane mounts its editor on the next frames when it was closed.
+    setTimeout(() => insertIntoCompanion(text), 350);
+  };
+
+  const pageLink = (title: string, url: string) => `[${(title || url).replace(/[[\]]/gu, '')}](${url})`;
+
+  const clip = async () => {
+    if (!api) return;
+    const picked = await api.viewSelection();
+    if (!picked.text.trim()) { setMessage(t('courseraClipEmpty')); return; }
+    const quote = picked.text.trim().split(/\r?\n/u).map(line => `> ${line}`).join('\n');
+    toCompanion(`${quote}\n— ${pageLink(picked.title, picked.url)}\n`);
+    setMessage(t('courseraClipped'));
+  };
+
+  const linkPage = () => {
+    if (!state.url) return;
+    toCompanion(`${pageLink(state.title, state.url)} `);
+    setMessage(t('courseraLinked'));
+  };
+
+  const syncProgress = async () => {
+    if (!api) return;
+    setSyncing(true);
+    try {
+      const snapshot = await api.syncSession();
+      setMessage(t('courseraSynced', { count: snapshot.courses.length }));
+    } catch (cause) {
+      const text = String(cause instanceof Error ? cause.message : cause);
+      setMessage(t(/sign-in-required/u.test(text) ? 'coursesSignInRequired' : /rate-limited/u.test(text) ? 'coursesRateLimited' : 'coursesUnavailable'));
+    } finally { setSyncing(false); }
+  };
+
+  const command = (name: CourseraViewCommand) => { if (api) void api.viewCommand(name).then(setState).catch(() => undefined); };
+
+  if (!api) return <div className="flex-1 bg-canvas" />;
+
+  return (
+    <section className="flex-1 flex flex-col min-h-0 min-w-0 bg-canvas" data-coursera-view aria-label={t('courseraTitle')}>
+      <div className="flex items-center gap-1 border-b border-subtle px-2 py-1.5 min-w-0" role="toolbar" aria-label={t('courseraTitle')}>
+        <GraduationCap className="size-4 shrink-0 text-muted mx-1" aria-hidden />
+        <button type="button" className={tool} disabled={!state.canGoBack} onClick={() => command('back')} aria-label={t('courseraBack')} title={t('courseraBack')} data-coursera-back>
+          <ArrowLeft className="size-4 rtl:-scale-x-100" />
+        </button>
+        <button type="button" className={tool} disabled={!state.canGoForward} onClick={() => command('forward')} aria-label={t('courseraForward')} title={t('courseraForward')} data-coursera-forward>
+          <ArrowRight className="size-4 rtl:-scale-x-100" />
+        </button>
+        <button type="button" className={tool} onClick={() => command(state.loading ? 'stop' : 'reload')} aria-label={t(state.loading ? 'courseraStop' : 'courseraReload')} title={t(state.loading ? 'courseraStop' : 'courseraReload')} data-coursera-reload>
+          {state.loading ? <X className="size-4" /> : <RotateCw className="size-4" />}
+        </button>
+        <button type="button" className={tool} onClick={() => command('home')} title={t('courseraHome')} data-coursera-home>
+          {t('courseraHome')}
+        </button>
+        <div className="flex-1 min-w-0 px-2 flex items-center gap-2" aria-live="polite">
+          {state.loading && <Loader2 className="size-3.5 animate-spin text-muted shrink-0" aria-label={t('courseraLoading')} />}
+          <span dir="auto" className="truncate text-sm font-semibold" data-coursera-title>{state.title || t('courseraTitle')}</span>
+          <bdi dir="ltr" className="hidden md:inline truncate text-xs text-muted" data-coursera-url>{state.url}</bdi>
+        </div>
+        <button type="button" className={tool} onClick={() => void clip()} title={t('courseraClipHint')} data-coursera-clip>
+          <Quote className="size-4" /><span className="hidden lg:inline">{t('courseraClip')}</span>
+        </button>
+        <button type="button" className={tool} disabled={!state.url} onClick={linkPage} title={t('courseraLinkHint')} data-coursera-link>
+          <Link2 className="size-4" /><span className="hidden lg:inline">{t('courseraLink')}</span>
+        </button>
+        <button type="button" className={tool} onClick={() => openCompanion()} title={t('courseraNotes')} aria-label={t('courseraNotes')} data-coursera-notes>
+          <NotebookPen className="size-4" />
+        </button>
+        <button type="button" className={tool} disabled={syncing} onClick={() => void syncProgress()} title={t('courseraSyncHint')} data-coursera-sync>
+          <RefreshCw className={`size-4 ${syncing ? 'animate-spin' : ''}`} /><span className="hidden lg:inline">{t('courseraSync')}</span>
+        </button>
+        <button type="button" className={tool} disabled={!state.url} onClick={() => state.url && void window.electronAPI.openExternal(state.url)} aria-label={t('courseraOpenExternal')} title={t('courseraOpenExternal')} data-coursera-external>
+          <ExternalLink className="size-4 rtl:-scale-x-100" />
+        </button>
+      </div>
+      {message && <p role="status" className="border-b border-subtle bg-surface px-3 py-1.5 text-xs" data-coursera-message>{message}</p>}
+      <div ref={placeholder} className="relative flex-1 min-h-0 bg-white" data-coursera-placeholder>
+        {still && <img src={still} alt="" aria-hidden className="absolute inset-0 size-full object-cover object-top" />}
+        {!still && !state.attached && (
+          <div className="absolute inset-0 grid place-items-center text-sm text-neutral-500">
+            <Loader2 className="size-5 animate-spin" aria-label={t('courseraLoading')} />
+          </div>
+        )}
+      </div>
+      <p className="border-t border-subtle px-3 py-1 text-[11px] text-muted leading-relaxed" data-coursera-notice>{t('courseraNotice')}</p>
+    </section>
+  );
+}

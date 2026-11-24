@@ -28,7 +28,7 @@ test('Nav Model: Groups Structure & Items', () => {
 
   const research = NAV_GROUPS.find((g) => g.id === 'research');
   assert.ok(research);
-  assert.deepEqual(research.itemIds, ['pathways', 'search']);
+  assert.deepEqual(research.itemIds, ['pathways', 'coursera', 'search']);
 
   const islamic = NAV_GROUPS.find((g) => g.id === 'islamic');
   assert.ok(islamic);

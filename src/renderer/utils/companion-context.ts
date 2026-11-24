@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 export interface CompanionContext { kind: 'book' | 'quran' | 'hadith' | 'poem' | 'lecture'; target: string; label: string }
 
 /** The views that have a companion pane, by their workspace view name. */
-export type CompanionView = 'reader' | 'quran' | 'sunnah' | 'bayan' | 'lectures';
+export type CompanionView = 'reader' | 'quran' | 'sunnah' | 'bayan' | 'lectures' | 'coursera';
 type Getter = () => CompanionContext | null;
 
 // One getter per view, so the pane always asks the view on screen. A view that is leaving (or still mounted
@@ -36,6 +36,12 @@ export function useCompanionContext(view: CompanionView, getter: Getter, deps: R
     // The caller lists what the getter reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+}
+
+/** Asks the workspace to open the companion note pane (it stays as it is when already open). */
+export const COMPANION_OPEN = 'baglib:companion-open';
+export function openCompanion(): void {
+  window.dispatchEvent(new Event(COMPANION_OPEN));
 }
 
 export const COMPANION_INSERT = 'baglib:companion-insert';

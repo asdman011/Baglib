@@ -146,13 +146,16 @@ app.on('browser-window-created', (_ev, win) => {
 
       // Option (a): import export file
       await evalPage("document.querySelector('[data-courses-import-export]').click()");
-      await until("document.querySelectorAll('[data-online-courses] li').length === 1");
+      await until("document.querySelectorAll('[data-online-courses] li[data-course-item]').length === 1");
 
       // Option (b): sign in -> sync -> screenshot -> sign out
-      await evalPage("document.querySelector('[data-courses-signin]').click()");
-      await until("document.querySelector('[data-courses-signout]') !== null");
+      // KEY-461 replaced the panel's sign-in button with "Open Coursera inside BagLib"; the separate sign-in
+      // window stays available through the API, so this phase opens it directly.
+      await evalPage('window.electronAPI.courses.openSignIn().then(() => true)');
+      await until('window.electronAPI.courses.sessionStatus().then(s => s.signedIn)');
       await evalPage("document.querySelector('[data-courses-sync]').click()");
-      await until("document.querySelectorAll('[data-online-courses] li').length === 2");
+      await until("document.querySelectorAll('[data-online-courses] li[data-course-item]').length === 2");
+      await until("document.querySelector('[data-courses-signout]') !== null");
 
       await evalPage("document.querySelector('[data-online-courses]').scrollIntoView({ block: 'center' })");
       await new Promise(r => setTimeout(r, 400));

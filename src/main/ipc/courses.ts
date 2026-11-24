@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { COURSERA_API, CourseraClient } from '../services/courses/coursera';
 import {
@@ -8,8 +8,9 @@ import {
   CourseraPersonalClient,
 } from '../services/courses/coursera-personal';
 import { importPersonalExportFile } from '../services/courses/personal-export';
+import { CourseraEmbed } from '../services/courses/coursera-embed';
 import { allowedExternalUrl } from './external-url';
-import { validAccount, type CourseraAccount, type CourseSessionStatus, type CourseSnapshot } from '../../shared/courses';
+import { validAccount, type CourseraAccount, type CourseraViewCommand, type CourseSessionStatus, type CourseSnapshot } from '../../shared/courses';
 
 const ACCOUNT_KEY = 'courses.coursera.account.v1';
 const SNAPSHOT_KEY = 'courses.coursera.v1';
@@ -18,7 +19,7 @@ const MAX_CAPTURED_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_CAPTURED_TOTAL_BYTES = 10 * 1024 * 1024;
 const DENIED_PERMISSIONS = new Set(['media', 'mediaKeySystem', 'camera', 'microphone', 'geolocation', 'notifications']);
 
-const authorize = (event: IpcMainInvokeEvent) => {
+const authorize = (event: IpcMainInvokeEvent | IpcMainEvent) => {
   const frame = event.senderFrame;
   if (!frame || frame !== event.sender.mainFrame) throw new Error('invalid-request');
   const url = new URL(frame.url);
@@ -44,6 +45,14 @@ let capturedTotalBytes = 0;
 let permissionsConfigured = false;
 const personalClient = new CourseraPersonalClient(COURSERA_WEB, 5000);
 
+const embed = new CourseraEmbed({
+  guard: contents => { ensureCourseraPartitionPermissions(); applyCourseraWindowGuards(contents, webBase()); },
+  capture: contents => attachPassiveCapture(contents, new URL(webBase()).origin),
+  signedIn: async () => (await getSessionStatus()).signedIn,
+  webBase,
+});
+const VIEW_COMMANDS = new Set<CourseraViewCommand>(['back', 'forward', 'reload', 'stop', 'home']);
+
 function getPersonalClient(): CourseraPersonalClient {
   const base = webBase();
   if (base === COURSERA_WEB) return personalClient;
@@ -60,7 +69,7 @@ function ensureCourseraPartitionPermissions(): void {
   ses.setPermissionCheckHandler((_wc, permission) => !DENIED_PERMISSIONS.has(permission));
 }
 
-function applyCourseraWindowGuards(win: BrowserWindow, base: string): void {
+function applyCourseraWindowGuards(contents: WebContents, base: string): void {
   const devOverride = base !== COURSERA_WEB ? base : undefined;
 
   const handleNavigation = (event: Electron.Event, url: string, openExternal: boolean) => {
@@ -73,16 +82,16 @@ function applyCourseraWindowGuards(win: BrowserWindow, base: string): void {
     }
   };
 
-  win.webContents.on('will-navigate', (event, url) => handleNavigation(event, url, true));
-  win.webContents.on('will-frame-navigate', event => handleNavigation(event, event.url, event.isMainFrame));
+  contents.on('will-navigate', (event, url) => handleNavigation(event, url, true));
+  contents.on('will-frame-navigate', event => handleNavigation(event, event.url, event.isMainFrame));
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url }) => {
     const decision = classifyCourseraWindowUrl(url, devOverride);
     if (decision === 'allow') {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
-          parent: win,
+          parent: BrowserWindow.fromWebContents(contents) ?? undefined,
           autoHideMenuBar: true,
           webPreferences: {
             partition: COURSERA_PARTITION,
@@ -100,8 +109,8 @@ function applyCourseraWindowGuards(win: BrowserWindow, base: string): void {
     return { action: 'deny' };
   });
 
-  win.webContents.on('did-create-window', child => {
-    applyCourseraWindowGuards(child, base);
+  contents.on('did-create-window', child => {
+    applyCourseraWindowGuards(child.webContents, base);
   });
 }
 
@@ -118,14 +127,14 @@ async function getSessionStatus(): Promise<CourseSessionStatus> {
   };
 }
 
-function attachPassiveCapture(win: BrowserWindow, allowedOrigin: string): void {
+function attachPassiveCapture(contents: WebContents, allowedOrigin: string): void {
   try {
-    win.webContents.debugger.attach('1.3');
+    contents.debugger.attach('1.3');
   } catch {
     return;
   }
   const trackedRequests = new Set<string>();
-  win.webContents.debugger.on('message', (_event, method, params) => {
+  contents.debugger.on('message', (_event, method, params) => {
     if (method === 'Network.responseReceived') {
       const reqUrl = String(params?.response?.url ?? '');
       const mime = String(params?.response?.mimeType ?? '');
@@ -141,7 +150,7 @@ function attachPassiveCapture(win: BrowserWindow, allowedOrigin: string): void {
       const requestId = String(params?.requestId ?? '');
       if (!trackedRequests.delete(requestId)) return;
       if (capturedPayloads.length >= MAX_CAPTURED_PAYLOADS || capturedTotalBytes >= MAX_CAPTURED_TOTAL_BYTES) return;
-      void win.webContents.debugger.sendCommand('Network.getResponseBody', { requestId }).then((res: { body?: string; base64Encoded?: boolean }) => {
+      void contents.debugger.sendCommand('Network.getResponseBody', { requestId }).then((res: { body?: string; base64Encoded?: boolean }) => {
         if (!res?.body || res.base64Encoded) return;
         const bodyBytes = Buffer.byteLength(res.body, 'utf8');
         if (bodyBytes > MAX_CAPTURED_BODY_BYTES) return;
@@ -152,7 +161,7 @@ function attachPassiveCapture(win: BrowserWindow, allowedOrigin: string): void {
       }).catch(() => {});
     }
   });
-  void win.webContents.debugger.sendCommand('Network.enable').catch(() => {});
+  void contents.debugger.sendCommand('Network.enable').catch(() => {});
 }
 
 export function registerCourseIpc(): void {
@@ -233,8 +242,8 @@ export function registerCourseIpc(): void {
     });
     if (offscreen) signInWindow.showInactive();
 
-    applyCourseraWindowGuards(signInWindow, base);
-    attachPassiveCapture(signInWindow, allowedOrigin);
+    applyCourseraWindowGuards(signInWindow.webContents, base);
+    attachPassiveCapture(signInWindow.webContents, allowedOrigin);
     signInWindow.on('closed', () => { signInWindow = null; });
 
     const loginUrl = base === COURSERA_WEB ? `${COURSERA_WEB}/?authMode=login` : `${base}/`;
@@ -256,6 +265,7 @@ export function registerCourseIpc(): void {
       signInWindow.close();
       signInWindow = null;
     }
+    await embed.reset();
     capturedPayloads.length = 0;
     capturedTotalBytes = 0;
     const ses = session.fromPartition(COURSERA_PARTITION);
@@ -263,6 +273,18 @@ export function registerCourseIpc(): void {
     await ses.clearAuthCache();
     return getSessionStatus();
   });
+
+  // KEY-461: Coursera inside a BagLib tab.
+  ipcMain.handle('courses:view-show', (event, bounds: unknown) => { authorize(event); return embed.show(event.sender, bounds); });
+  ipcMain.on('courses:view-bounds', (event, bounds: unknown) => { try { authorize(event); embed.setBounds(event.sender, bounds); } catch { /* ignore foreign senders */ } });
+  ipcMain.on('courses:view-hide', event => { try { authorize(event); embed.hide(event.sender); } catch { /* ignore foreign senders */ } });
+  ipcMain.handle('courses:view-command', (event, command: unknown) => {
+    authorize(event);
+    if (!VIEW_COMMANDS.has(command as CourseraViewCommand)) throw new Error('invalid-request');
+    return embed.command(command as CourseraViewCommand);
+  });
+  ipcMain.handle('courses:view-snapshot', event => { authorize(event); return embed.snapshot(); });
+  ipcMain.handle('courses:view-selection', event => { authorize(event); return embed.selection(); });
 
   ipcMain.handle('courses:snapshot', event => {
     authorize(event);

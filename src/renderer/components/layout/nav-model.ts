@@ -21,6 +21,7 @@ import {
   BookPlus,
   FilePlus,
   CalendarPlus,
+  GraduationCap,
 } from 'lucide-react';
 import type { WorkspaceViewMode } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
@@ -68,7 +69,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   {
     id: 'research',
     labelKey: 'navResearchGroup',
-    itemIds: ['pathways', 'search'],
+    itemIds: ['pathways', 'coursera', 'search'],
   },
   {
     id: 'islamic',
@@ -178,6 +179,13 @@ export const NAV_ITEMS: Record<string, NavItemConfig> = {
     viewMode: 'pathways',
     labelKey: 'pathwaysTitle',
     icon: Route,
+    actionType: 'view',
+  },
+  coursera: {
+    id: 'coursera',
+    viewMode: 'coursera',
+    labelKey: 'courseraTitle',
+    icon: GraduationCap,
     actionType: 'view',
   },
   search: {
@@ -323,6 +331,11 @@ export function resolveBreadcrumbs(
       return {
         parent: { labelKey: 'navResearchGroup', viewMode: 'pathways' },
         current: { labelKey: 'pathwaysTitle' },
+      };
+    case 'coursera':
+      return {
+        parent: { labelKey: 'navResearchGroup', viewMode: 'pathways' },
+        current: { labelKey: 'courseraTitle' },
       };
     case 'islamic':
       return { parent: { labelKey:'navIslamicGroup', viewMode:'islamic' }, current: {labelKey:'islamicHub'} };
