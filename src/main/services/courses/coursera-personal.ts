@@ -1,9 +1,66 @@
 import type { CourseProgress, CourseSnapshot } from '../../../shared/courses';
+import { allowedExternalUrl } from '../../ipc/external-url';
 import { mergeCourseProgress, parseTimestamp, safeCourseUrl } from './personal-export';
 
 export const COURSERA_WEB = 'https://www.coursera.org';
 export const COURSERA_PARTITION = 'persist:coursera';
 const DEFAULT_MIN_SYNC_MS = 5000;
+
+const ALLOWED_COURSERA_HOSTS = new Set([
+  'www.coursera.org',
+  'accounts.coursera.org',
+  'auth.coursera.org',
+]);
+
+const ALLOWED_AUTH_PROVIDER_HOSTS = new Set([
+  'accounts.google.com',
+  'appleid.apple.com',
+  'www.facebook.com',
+  'login.microsoftonline.com',
+]);
+
+export type CourseraWindowUrlDecision = 'allow' | 'external' | 'deny';
+
+/**
+ * Classifies navigations and pop-ups inside the isolated `persist:coursera` sign-in window.
+ * Allows Coursera auth/web origins, Coursera's OAuth sign-in providers, and the dev stand-in origin;
+ * routes other http(s) URLs to the system browser; denies all other schemes.
+ */
+export function classifyCourseraWindowUrl(rawUrl: string, devWebBase?: string): CourseraWindowUrlDecision {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return 'deny';
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return 'deny';
+  }
+  if (parsed.username || parsed.password) return 'deny';
+
+  if (devWebBase && devWebBase !== COURSERA_WEB) {
+    try {
+      const devOrigin = new URL(devWebBase).origin;
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin === devOrigin) {
+        return 'allow';
+      }
+    } catch {
+      // Ignore invalid devWebBase
+    }
+  }
+
+  if (parsed.protocol === 'https:') {
+    const host = parsed.hostname.toLowerCase();
+    if (ALLOWED_COURSERA_HOSTS.has(host) || ALLOWED_AUTH_PROVIDER_HOSTS.has(host)) {
+      return 'allow';
+    }
+    return allowedExternalUrl(rawUrl) ? 'external' : 'deny';
+  }
+
+  if (parsed.protocol === 'http:') {
+    return allowedExternalUrl(rawUrl) ? 'external' : 'deny';
+  }
+
+  return 'deny';
+}
 
 interface CourseMeta {
   id: string;

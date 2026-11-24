@@ -1,3 +1,26 @@
+## KEY-257 (fix): Harden Coursera sign-in window, capture caps, ToS notice, and live runner exit — 2026-11-24T21:08+02:00 - Agent: Antigravity
+
+**Done:**
+- **Navigation, pop-up & permission hardening (`src/main/services/courses/coursera-personal.ts`, `src/main/ipc/courses.ts`)**:
+  - Added `classifyCourseraWindowUrl` allowing `https://www.coursera.org`, `https://accounts.coursera.org`, `https://auth.coursera.org`, OAuth providers (`accounts.google.com`, `appleid.apple.com`, `www.facebook.com`, `login.microsoftonline.com`), and the dev stand-in origin when `BAGLIB_COURSERA_WEB` is set.
+  - Wired `will-navigate`, `will-frame-navigate`, `setWindowOpenHandler`, and `did-create-window` child guards (same `persist:coursera` partition, `sandbox: true`, `nodeIntegration: false`, `contextIsolation: true`); other `http(s)` URLs open externally via `allowedExternalUrl` (`src/main/ipc/external-url.ts`), and all other schemes are denied.
+  - Denied `media`, `mediaKeySystem`, `camera`, `microphone`, `geolocation`, and `notifications` permissions on `persist:coursera`.
+- **Capture size caps (`src/main/ipc/courses.ts`)**: Skips captured JSON bodies > 2 MB and stops capturing once 10 MB total is held; resets `capturedTotalBytes` on `courses:sign-out`.
+- **Terms-of-use notice (`src/renderer/components/dashboard/OnlineCoursesPanel.tsx`, `src/renderer/translations.ts`)**: Kept both options and added `coursesTermsNotice` (`ar` and `en`) directly under the sign-in/sync controls.
+- **Live runner exit (`scripts/key257-live/run.mjs`)**: Verified file-backed logging (`.baglib-data/key257-evidence/run.log`), `activeChild?.kill()` on hard timeout, `server.closeAllConnections()`, 10s `Promise.race` on `renderer.close()`, and `process.exit(exitCode)` in `finally`.
+
+**Tests & Checks:**
+- Focused (`tests/services/coursera-personal.test.ts`, `tests/services/wave6.test.ts`, `tests/ui/translation-keys.test.ts`): **16/16 pass**.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,951/2,951 pass** (412 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key257-live/run.mjs`): **PASS** in `ar` and `en` (exited cleanly in ~19s, screenshots inspected in `.baglib-data/key257-evidence/`, throwaway profiles deleted).
+
+**Jira:**
+- `KEY-257` remains **In Progress** (`21`) waiting for the user to test with a real personal Coursera account; adding comment with fix commit hash.
+
+**Files:**
+`CURRENT_TASK.md`, `scripts/key257-live/run.mjs`, `src/main/ipc/courses.ts`, `src/main/services/courses/coursera-personal.ts`, `src/renderer/components/dashboard/OnlineCoursesPanel.tsx`, `src/renderer/translations.ts`, `tests/services/coursera-personal.test.ts`.
+
 ## KEY-456: Selectable, highlightable, searchable OCR text layer on PDF pages (epic KEY-226) — 2026-11-24T20:59+02:00 - Agent: Antigravity
 
 **Done:**

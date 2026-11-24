@@ -1,13 +1,22 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell, type IpcMainInvokeEvent } from 'electron';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { COURSERA_API, CourseraClient } from '../services/courses/coursera';
-import { COURSERA_PARTITION, COURSERA_WEB, CourseraPersonalClient } from '../services/courses/coursera-personal';
+import {
+  classifyCourseraWindowUrl,
+  COURSERA_PARTITION,
+  COURSERA_WEB,
+  CourseraPersonalClient,
+} from '../services/courses/coursera-personal';
 import { importPersonalExportFile } from '../services/courses/personal-export';
+import { allowedExternalUrl } from './external-url';
 import { validAccount, type CourseraAccount, type CourseSessionStatus, type CourseSnapshot } from '../../shared/courses';
 
 const ACCOUNT_KEY = 'courses.coursera.account.v1';
 const SNAPSHOT_KEY = 'courses.coursera.v1';
 const MAX_CAPTURED_PAYLOADS = 40;
+const MAX_CAPTURED_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_CAPTURED_TOTAL_BYTES = 10 * 1024 * 1024;
+const DENIED_PERMISSIONS = new Set(['media', 'mediaKeySystem', 'camera', 'microphone', 'geolocation', 'notifications']);
 
 const authorize = (event: IpcMainInvokeEvent) => {
   const frame = event.senderFrame;
@@ -31,12 +40,69 @@ const webBase = () => (!app.isPackaged && process.env.BAGLIB_COURSERA_WEB ? proc
 
 let signInWindow: BrowserWindow | null = null;
 const capturedPayloads: unknown[] = [];
+let capturedTotalBytes = 0;
+let permissionsConfigured = false;
 const personalClient = new CourseraPersonalClient(COURSERA_WEB, 5000);
 
 function getPersonalClient(): CourseraPersonalClient {
   const base = webBase();
   if (base === COURSERA_WEB) return personalClient;
   return new CourseraPersonalClient(base, 0);
+}
+
+function ensureCourseraPartitionPermissions(): void {
+  if (permissionsConfigured) return;
+  permissionsConfigured = true;
+  const ses = session.fromPartition(COURSERA_PARTITION);
+  ses.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(!DENIED_PERMISSIONS.has(permission));
+  });
+  ses.setPermissionCheckHandler((_wc, permission) => !DENIED_PERMISSIONS.has(permission));
+}
+
+function applyCourseraWindowGuards(win: BrowserWindow, base: string): void {
+  const devOverride = base !== COURSERA_WEB ? base : undefined;
+
+  const handleNavigation = (event: Electron.Event, url: string, openExternal: boolean) => {
+    const decision = classifyCourseraWindowUrl(url, devOverride);
+    if (decision === 'allow') return;
+    event.preventDefault();
+    if (decision === 'external' && openExternal) {
+      const safe = allowedExternalUrl(url);
+      if (safe) void shell.openExternal(safe);
+    }
+  };
+
+  win.webContents.on('will-navigate', (event, url) => handleNavigation(event, url, true));
+  win.webContents.on('will-frame-navigate', event => handleNavigation(event, event.url, event.isMainFrame));
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    const decision = classifyCourseraWindowUrl(url, devOverride);
+    if (decision === 'allow') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          parent: win,
+          autoHideMenuBar: true,
+          webPreferences: {
+            partition: COURSERA_PARTITION,
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+          },
+        },
+      };
+    }
+    if (decision === 'external') {
+      const safe = allowedExternalUrl(url);
+      if (safe) void shell.openExternal(safe);
+    }
+    return { action: 'deny' };
+  });
+
+  win.webContents.on('did-create-window', child => {
+    applyCourseraWindowGuards(child, base);
+  });
 }
 
 async function getSessionStatus(): Promise<CourseSessionStatus> {
@@ -74,11 +140,15 @@ function attachPassiveCapture(win: BrowserWindow, allowedOrigin: string): void {
     } else if (method === 'Network.loadingFinished') {
       const requestId = String(params?.requestId ?? '');
       if (!trackedRequests.delete(requestId)) return;
-      if (capturedPayloads.length >= MAX_CAPTURED_PAYLOADS) return;
+      if (capturedPayloads.length >= MAX_CAPTURED_PAYLOADS || capturedTotalBytes >= MAX_CAPTURED_TOTAL_BYTES) return;
       void win.webContents.debugger.sendCommand('Network.getResponseBody', { requestId }).then((res: { body?: string; base64Encoded?: boolean }) => {
         if (!res?.body || res.base64Encoded) return;
+        const bodyBytes = Buffer.byteLength(res.body, 'utf8');
+        if (bodyBytes > MAX_CAPTURED_BODY_BYTES) return;
+        if (capturedPayloads.length >= MAX_CAPTURED_PAYLOADS || capturedTotalBytes + bodyBytes > MAX_CAPTURED_TOTAL_BYTES) return;
         const json = JSON.parse(res.body) as unknown;
-        if (capturedPayloads.length < MAX_CAPTURED_PAYLOADS) capturedPayloads.push(json);
+        capturedPayloads.push(json);
+        capturedTotalBytes += bodyBytes;
       }).catch(() => {});
     }
   });
@@ -135,6 +205,7 @@ export function registerCourseIpc(): void {
 
   ipcMain.handle('courses:open-signin', async event => {
     authorize(event);
+    ensureCourseraPartitionPermissions();
     const base = webBase();
     const allowedOrigin = new URL(base).origin;
 
@@ -162,6 +233,7 @@ export function registerCourseIpc(): void {
     });
     if (offscreen) signInWindow.showInactive();
 
+    applyCourseraWindowGuards(signInWindow, base);
     attachPassiveCapture(signInWindow, allowedOrigin);
     signInWindow.on('closed', () => { signInWindow = null; });
 
@@ -185,6 +257,7 @@ export function registerCourseIpc(): void {
       signInWindow = null;
     }
     capturedPayloads.length = 0;
+    capturedTotalBytes = 0;
     const ses = session.fromPartition(COURSERA_PARTITION);
     await ses.clearStorageData();
     await ses.clearAuthCache();

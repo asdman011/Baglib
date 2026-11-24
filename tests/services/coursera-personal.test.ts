@@ -10,6 +10,7 @@ import {
   parsePersonalExportJson,
 } from '../../src/main/services/courses/personal-export';
 import {
+  classifyCourseraWindowUrl,
   CourseraPersonalClient,
   parseCourseraWebResponses,
 } from '../../src/main/services/courses/coursera-personal';
@@ -163,4 +164,30 @@ test('CourseraPersonalClient enforces rate limits, auth failures, and merges pas
   );
   assert.equal(withPassive.courses.length, 1);
   assert.equal(withPassive.courses[0].progress, 25);
+});
+
+test('classifyCourseraWindowUrl allows Coursera + OAuth providers, routes other http(s) externally, and denies unsafe schemes', () => {
+  assert.equal(classifyCourseraWindowUrl('https://www.coursera.org/my-learning'), 'allow');
+  assert.equal(classifyCourseraWindowUrl('https://accounts.coursera.org/oauth2/v1/auth'), 'allow');
+  assert.equal(classifyCourseraWindowUrl('https://auth.coursera.org/login'), 'allow');
+  assert.equal(classifyCourseraWindowUrl('https://accounts.google.com/o/oauth2/v2/auth'), 'allow');
+  assert.equal(classifyCourseraWindowUrl('https://appleid.apple.com/auth/authorize'), 'allow');
+  assert.equal(classifyCourseraWindowUrl('https://www.facebook.com/v18.0/dialog/oauth'), 'allow');
+  assert.equal(classifyCourseraWindowUrl('https://login.microsoftonline.com/common/oauth2/v2.0/authorize'), 'allow');
+
+  // Local dev stand-in override allowed only for that exact origin
+  assert.equal(classifyCourseraWindowUrl('http://127.0.0.1:54321/login', 'http://127.0.0.1:54321'), 'allow');
+  assert.equal(classifyCourseraWindowUrl('http://127.0.0.1:9999/other', 'http://127.0.0.1:54321'), 'external');
+
+  // Other http(s) go to system browser
+  assert.equal(classifyCourseraWindowUrl('https://example.com/help'), 'external');
+  assert.equal(classifyCourseraWindowUrl('http://evil.example.org/phish'), 'external');
+
+  // Non-http(s), credentials-in-URL, and malformed URLs are denied
+  assert.equal(classifyCourseraWindowUrl('file:///etc/passwd'), 'deny');
+  assert.equal(classifyCourseraWindowUrl('javascript:alert(1)'), 'deny');
+  assert.equal(classifyCourseraWindowUrl('data:text/html,hi'), 'deny');
+  assert.equal(classifyCourseraWindowUrl('mailto:test@example.com'), 'deny');
+  assert.equal(classifyCourseraWindowUrl('https://user:pass@www.coursera.org/'), 'deny');
+  assert.equal(classifyCourseraWindowUrl('not a url'), 'deny');
 });

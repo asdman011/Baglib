@@ -7,8 +7,18 @@ import next from 'next';
 import http from 'node:http';
 import { rendererAnswers } from '../lib/renderer.mjs';
 
+const root = fs.realpathSync('.baglib-data');
+const evidence = path.join(root, 'key257-evidence');
+fs.mkdirSync(evidence, { recursive: true });
+for (const name of ['failure-ar.txt', 'failure-en.txt', 'result-ar.json', 'result-en.json', 'run.log']) {
+  fs.rmSync(path.join(evidence, name), { force: true });
+}
+const logFd = fs.openSync(path.join(evidence, 'run.log'), 'a');
+
+let activeChild = null;
 const overall = setTimeout(() => {
-  console.error('KEY-257 runner hard timeout');
+  fs.writeSync(logFd, '\nKEY-257 runner hard timeout\n');
+  try { activeChild?.kill(); } catch {}
   process.exit(1);
 }, 240_000);
 
@@ -17,6 +27,7 @@ let server;
 if (!(await rendererAnswers())) {
   renderer = next({
     dev: true,
+    quiet: true,
     dir: path.resolve('src/renderer'),
     hostname: '127.0.0.1',
     port: 3000,
@@ -27,13 +38,6 @@ if (!(await rendererAnswers())) {
     server.once('error', reject);
     server.listen(3000, '127.0.0.1', resolve);
   });
-}
-
-const root = fs.realpathSync('.baglib-data');
-const evidence = path.join(root, 'key257-evidence');
-fs.mkdirSync(evidence, { recursive: true });
-for (const name of ['failure-ar.txt', 'failure-en.txt', 'result-ar.json', 'result-en.json']) {
-  fs.rmSync(path.join(evidence, name), { force: true });
 }
 
 async function runPhase(mode) {
@@ -51,15 +55,18 @@ async function runPhase(mode) {
 
   try {
     const code = await new Promise((resolve, reject) => {
-      const child = spawn(
+      activeChild = spawn(
         electron,
         ['scripts/key257-live/main.cjs', `--user-data-dir=${profile}`],
-        { env, stdio: 'inherit', windowsHide: true },
+        { env, stdio: ['ignore', logFd, logFd], windowsHide: true },
       );
-      const timer = setTimeout(() => child.kill(), 130_000);
-      child.once('error', reject);
-      child.once('exit', c => {
+      const timer = setTimeout(() => {
+        try { activeChild?.kill(); } catch {}
+      }, 130_000);
+      activeChild.once('error', reject);
+      activeChild.once('exit', c => {
         clearTimeout(timer);
+        activeChild = null;
         resolve(c ?? 1);
       });
     });
@@ -74,13 +81,22 @@ async function runPhase(mode) {
   }
 }
 
+let exitCode = 1;
 try {
   await runPhase('ar');
   await runPhase('en');
   console.log('KEY-257 live harness PASS (ar + en)');
+  exitCode = 0;
 } finally {
+  await Promise.race([
+    (async () => {
+      try { server?.closeAllConnections?.(); } catch {}
+      try { server?.close(); } catch {}
+      if (renderer) await renderer.close().catch(() => {});
+    })(),
+    new Promise(resolve => setTimeout(resolve, 10_000)),
+  ]);
   clearTimeout(overall);
-  server?.close();
-  await renderer?.close?.();
+  try { fs.closeSync(logFd); } catch {}
+  process.exit(exitCode);
 }
-process.exit(0);

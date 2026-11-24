@@ -133,6 +133,7 @@ export function OnlineCoursesPanel() {
             {sessionState.signedIn ? t('coursesSessionSignedIn') : t('coursesSessionSignedOut')}
           </p>
         )}
+        <p className="text-xs text-muted leading-relaxed" data-courses-tos-notice>{t('coursesTermsNotice')}</p>
 
         <details className="rounded-lg border border-subtle p-2.5" data-courses-org>
           <summary className="cursor-pointer text-xs font-semibold text-muted">{t('coursesOrgSection')}</summary>
