@@ -127,21 +127,54 @@ class DeskewTests(unittest.TestCase):
             for y in range(40, 260, 40):
                 draw.rectangle([40, y, 360, y + 10], fill="black")
             img.save(source, dpi=(300, 300))
-            self.assertEqual(worker.prepare_image(source, Path(folder), 300), source)
+            prepared, angle, orig_size, rot_size = worker.prepare_image(source, Path(folder), 300)
+            self.assertEqual(prepared, source)
+            self.assertEqual(angle, 0.0)
+            self.assertEqual(orig_size, (400, 300))
+            self.assertEqual(rot_size, (400, 300))
 
-    def test_skewed_image_is_deskewed_to_prepared_png(self):
+    def test_skewed_image_is_deskewed_and_boxes_map_back_to_original_coords(self):
         from PIL import Image, ImageDraw
 
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "skewed.png"
-            img = Image.new("RGB", (600, 400), "white")
+            img = Image.new("RGB", (800, 600), "white")
             draw = ImageDraw.Draw(img)
-            for y in range(60, 340, 40):
-                draw.rectangle([60, y, 540, y + 10], fill="black")
-            img.rotate(-1.5, resample=Image.BICUBIC, fillcolor="white").save(source, dpi=(300, 300))
-            prepared = worker.prepare_image(source, Path(folder), 300)
+            for y in range(100, 500, 60):
+                draw.rectangle([120, y, 680, y + 16], fill="black")
+            skewed = img.rotate(-1.5, resample=Image.BICUBIC, fillcolor="white")
+            skewed.save(source, dpi=(300, 300))
+
+            prepared, angle, orig_size, rot_size = worker.prepare_image(source, Path(folder), 300)
             self.assertNotEqual(prepared, source)
-            self.assertTrue(prepared.is_file())
+            self.assertAlmostEqual(angle, 1.5, delta=0.3)
+            self.assertEqual(orig_size, (800, 600))
+            self.assertGreater(rot_size[0], 800)
+
+            # A box at the top bar in the deskewed (expanded) image maps back near (120, 100, 560, 16)
+            rcx, rcy = rot_size[0] / 2.0, rot_size[1] / 2.0
+            cx, cy = 400.0, 300.0
+            import math
+            theta = math.radians(angle)
+            # Forward-project the known bar center (400, 108) into the deskewed image
+            dx, dy = 400.0 - cx, 108.0 - cy
+            fx = rcx + dx * math.cos(theta) + dy * math.sin(theta)
+            fy = rcy - dx * math.sin(theta) + dy * math.cos(theta)
+            page = {
+                "width": rot_size[0],
+                "height": rot_size[1],
+                "lines": [{
+                    "text": "test",
+                    "bbox": {"x": fx - 280, "y": fy - 8, "width": 560, "height": 16},
+                    "words": [{"text": "test", "bbox": {"x": fx - 280, "y": fy - 8, "width": 560, "height": 16}}],
+                }],
+            }
+            mapped = worker.unrotate_page(page, angle, orig_size, rot_size)
+            self.assertEqual((mapped["width"], mapped["height"]), (800, 600))
+            box = mapped["lines"][0]["words"][0]["bbox"]
+            # Envelope of rotated 560x16 box has ~15px height growth, center within 2px of (400, 108)
+            self.assertLessEqual(abs((box["x"] + box["width"] / 2.0) - 400.0), 2.0)
+            self.assertLessEqual(abs((box["y"] + box["height"] / 2.0) - 108.0), 2.0)
 
 
 if __name__ == "__main__":

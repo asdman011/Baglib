@@ -194,8 +194,9 @@ def paddle(image: Path, _psm) -> str:
     return json.loads(result.stdout.decode("utf-8"))["text"]
 
 
-def ocrmypdf_worker(image: Path, layout: str) -> str:
-    result = subprocess.run([str(PYTHON), str(ROOT / "assets" / "ocr" / "ocrmypdf_worker.py"), "--image", str(image), "--language", "ar", "--dpi", str(DPI), "--engine-root", str(ENGINE), "--layout", layout], capture_output=True)
+def ocrmypdf_worker(image: Path, layout: str, no_preprocess: bool = False) -> str:
+    env = {**__import__("os").environ, "BAGLIB_OCR_NO_PREPROCESS": "1"} if no_preprocess else None
+    result = subprocess.run([str(PYTHON), str(ROOT / "assets" / "ocr" / "ocrmypdf_worker.py"), "--image", str(image), "--language", "ar", "--dpi", str(DPI), "--engine-root", str(ENGINE), "--layout", layout], capture_output=True, env=env)
     return json.loads(result.stdout.decode("utf-8"))["text"]
 
 
@@ -206,6 +207,7 @@ ENGINES = {
     "hub-before": (ocrmypdf, None),
     "hub-psm4": (ocrmypdf, 4),
     "hub-psm6": (ocrmypdf, 6),
+    "ocrmypdf-worker-before": (lambda image, layout: ocrmypdf_worker(image, layout, True), "lines"),
     "ocrmypdf-worker": (ocrmypdf_worker, "lines"),
     "paddleocr-vl": (paddle, None),
 }

@@ -13,6 +13,7 @@ import sys
 import os
 import re
 import json
+import math
 import time
 import unicodedata
 import argparse
@@ -146,11 +147,12 @@ def find_gutter(ink, rows: list):
     return best_start + best_length // 2 if best_length >= width * 0.015 else None
 
 
-def deskew_image(image):
-    """Corrects page skew >= 0.75 deg via horizontal projection variance so line grouping does not merge skewed rows."""
+def deskew_image(image) -> tuple:
+    """Corrects page skew >= 0.75 deg; returns (image, applied_angle, orig_size, rot_size)."""
     import numpy as np
     from PIL import Image
 
+    orig_size = image.size
     gray = np.asarray(image.convert("L"))
     thresh = (np.percentile(gray, 5) + np.percentile(gray, 95)) / 2
     ink = (gray < thresh).astype(np.uint8)
@@ -163,8 +165,48 @@ def deskew_image(image):
         if score > best_score:
             best_score, best_angle = score, float(angle)
     if abs(best_angle) < 0.75:
-        return image
-    return image.rotate(best_angle, resample=Image.BICUBIC, expand=True, fillcolor="white")
+        return image, 0.0, orig_size, orig_size
+    rotated = image.rotate(best_angle, resample=Image.BICUBIC, expand=True, fillcolor="white")
+    return rotated, best_angle, orig_size, rotated.size
+
+
+def unrotate_bbox(bbox: dict, angle: float, orig_size: tuple, rot_size: tuple) -> dict:
+    """Maps a bounding box from a deskewed (expand=True) image back into original image coordinates."""
+    if not angle:
+        return bbox
+    orig_w, orig_h = orig_size
+    rot_w, rot_h = rot_size
+    cx, cy = orig_w / 2.0, orig_h / 2.0
+    rcx, rcy = rot_w / 2.0, rot_h / 2.0
+    theta = math.radians(angle)
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+    x0, y0 = bbox["x"], bbox["y"]
+    x1, y1 = x0 + bbox["width"], y0 + bbox["height"]
+    xs, ys = [], []
+    for px, py in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        dx, dy = px - rcx, py - rcy
+        ox = cx + dx * cos_t - dy * sin_t
+        oy = cy + dx * sin_t + dy * cos_t
+        xs.append(max(0.0, min(float(orig_w), ox)))
+        ys.append(max(0.0, min(float(orig_h), oy)))
+    nx0, nx1 = min(xs), max(xs)
+    ny0, ny1 = min(ys), max(ys)
+    return {
+        "x": round(nx0, 2),
+        "y": round(ny0, 2),
+        "width": round(max(0.0, nx1 - nx0), 2),
+        "height": round(max(0.0, ny1 - ny0), 2),
+    }
+
+
+def unrotate_lines(lines: list, angle: float, orig_size: tuple, rot_size: tuple) -> list:
+    if not angle:
+        return lines
+    for line in lines:
+        line["bbox"] = unrotate_bbox(line["bbox"], angle, orig_size, rot_size)
+        for word in line["words"]:
+            word["bbox"] = unrotate_bbox(word["bbox"], angle, orig_size, rot_size)
+    return lines
 
 
 def split_tall_row(ink, row: tuple, max_pixels: int) -> list:
@@ -341,8 +383,8 @@ def process_image(image_path: Path, model_dir: Path, language: str = "auto", pag
     from PIL import Image
 
     with Image.open(str(image_path)) as source:
-        image = deskew_image(source.convert("RGB"))
-    width, height = image.size
+        image, angle, orig_size, rot_size = deskew_image(source.convert("RGB"))
+    width, height = orig_size
 
     started = time.time()
     latin_regions = plan_regions(image, arabic=False)
@@ -371,6 +413,7 @@ def process_image(image_path: Path, model_dir: Path, language: str = "auto", pag
             blocks.append(text)
             lines += estimate_lines(text, rows, arabic)
 
+    lines = unrotate_lines(lines, angle, orig_size, rot_size)
     return page_result(page_number, width, height, lines, blocks, {
         "regions": len(regions),
         "precision": recognizer.dtype,

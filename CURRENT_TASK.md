@@ -18,6 +18,27 @@
 **Files:**
 `CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/features/feature - Course Progress Import.md`, `scripts/key257-live/main.cjs`, `scripts/key257-live/run.mjs`, `src/main/ipc/courses.ts`, `src/main/services/courses/coursera-personal.ts`, `src/main/services/courses/personal-export.ts`, `src/preload/index.ts`, `src/renderer/components/dashboard/OnlineCoursesPanel.tsx`, `src/renderer/translations.ts`, `src/shared/courses.ts`, `tests/services/coursera-personal.test.ts`.
 
+## KEY-258 (review fix): Inverse-rotation bbox mapping, restored tests, ocrmypdf-worker ablation, and live overlay check — 2026-11-24T20:32+02:00 - Agent: Antigravity
+
+**Done:**
+- **Inverse-rotation word/line box mapping (`assets/ocr/ocrmypdf_worker.py`, `assets/ocr/paddle_vl_worker.py`)**: Added `unrotate_bbox` / `unrotate_page` (`ocrmypdf_worker.py`) and `unrotate_bbox` / `unrotate_lines` (`paddle_vl_worker.py`) to map every bounding box from the deskewed (`expand=True`) image back into the original page's coordinates (clipped to `[0, orig_w]` × `[0, orig_h]`) and report the original `width, height`.
+- **Restored & updated `tests/test_paddle_vl_worker.py` + added box-mapping tests (`tests/test_ocrmypdf_worker.py`, `tests/test_paddle_vl_worker.py`)**: Restored all 7 unchanged PaddleOCR-VL layout/output tests (`latin_page_fits_blocks`, `latin_columns`, `blank_page`, `words_run_right_to_left_in_arabic`, `words_spread_over_every_row_of_a_block`, `runaway_repetition_is_collapsed`, `script_detection`), rewrote the 2 intentionally changed Arabic block/valley-split tests, kept `clean_output` NFC/bidi test, and added synthetic `1.5°` rotated-page box-mapping tests for both workers (**24/24 Python tests pass**).
+- **`ocrmypdf-worker` before/after ablation (`scripts/ocr-benchmark/benchmark.py`, `assets/ocr/ocrmypdf_worker.py`)**: Added `BAGLIB_OCR_NO_PREPROCESS=1` (`ocrmypdf-worker-before`) and scored all 19 pages (`synthetic` + `real`). `ocrmypdf-worker` improved `prose-vocalized-scan` (**31.6% → 15.9%** CER), `tahafut_p50` (**5.5% → 4.3%**), and `verse-layout-scan` (**2.3% → 2.0%**), leaving all `< 0.75°` pages unchanged (`45.5%` on `muhaddith_p30` and `19.2%` on `muhaddith_p120` match `before` and reflect OCRmyPDF's internal PDF/image pipeline under `psm 6`; `tesseract-psm3` `24.0%` and `paddleocr-vl` `12.8%` handle staggered poetry better). Clarified in `docs/agent-ops/reports/KEY-258.md` that `ARABIC_MAX_BLOCK_PIXELS = 750_000` is the shipped value (`450k` was a `tafsir_p10` diagnostic run).
+- **Live Electron OCR overlay (`scripts/key258-live/{run.mjs,main.cjs}`)**: Tested `تهافت الفلاسفة.pdf` page 50 (`+1.5°` skewed) in `ar` RTL UI (`ocrWordsCount: 322`, `inBounds: 322/322 = 1.0`, `consoleErrors: []`); inspected `.baglib-data/key258-evidence/tahafut-p50-ocr-boxes-ar.png` confirming boxes sit on the words.
+- **Nudge harness fix (`scripts/key257-live/run.mjs`)**: Applied the same Windows stdout-log / bounded-close / armed-timeout fix to `scripts/key257-live/run.mjs` per `KEY-258.nudge.txt` (left unstaged for `KEY-257 fix`).
+
+**Tests & Checks:**
+- Python OCR unit tests (`tests/test_paddle_vl_worker.py`, `tests/test_ocrmypdf_worker.py`): **24/24 pass**.
+- Full Node suite (`node scripts/test-runner.js --test-concurrency=2`): **2,945/2,945 pass** (411 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key258-live/run.mjs`): **PASS** (`ar` RTL, 322/322 words in bounds, screenshot inspected, profile deleted).
+
+**Jira:**
+- `KEY-258` remains **Done** (`41`) with a comment recording the fix commit hash.
+
+**Files (fix commit):**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/ocr/ocrmypdf_worker.py`, `assets/ocr/paddle_vl_worker.py`, `scripts/key258-live/main.cjs`, `scripts/key258-live/run.mjs`, `scripts/ocr-benchmark/benchmark.py`, `tests/test_ocrmypdf_worker.py`, `tests/test_paddle_vl_worker.py`.
+
 ## KEY-258: Arabic OCR benchmark and accuracy improvements (epic KEY-226) — 2026-11-24T18:22+02:00 - Agent: Antigravity
 
 **Done:**

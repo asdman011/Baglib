@@ -11,6 +11,7 @@ import argparse
 import importlib.metadata
 import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -140,7 +141,10 @@ def bbox_of(fields: dict) -> dict:
 
 
 def clean_word(text: str) -> str:
-    return BIDI_MARKS.sub("", unicodedata.normalize("NFC", text)).strip()
+    stripped = BIDI_MARKS.sub("", text)
+    if os.environ.get("BAGLIB_OCR_NO_PREPROCESS") == "1":
+        return stripped.strip()
+    return unicodedata.normalize("NFC", stripped).strip()
 
 
 def parse_hocr(markup: str) -> dict:
@@ -208,31 +212,75 @@ def flatten_transparency(image: Path, work: Path) -> Path:
         return flat
 
 
-def prepare_image(image: Path, work: Path, dpi: int) -> Path:
-    """Flattens alpha transparency and corrects skew >= 0.75 deg without degrading unskewed pages."""
+def prepare_image(image: Path, work: Path, dpi: int) -> tuple:
+    """Flattens alpha transparency and corrects skew >= 0.75 deg; returns (path, applied_angle, orig_size, rot_size)."""
     import numpy as np
     from PIL import Image
 
     flat = flatten_transparency(image, work)
     with Image.open(flat) as source:
+        orig_size = source.size
+        if os.environ.get("BAGLIB_OCR_NO_PREPROCESS") == "1":
+            return flat, 0.0, orig_size, orig_size
         angle = deskew_angle(np.asarray(source.convert("L")))
         if abs(angle) < 0.75:
-            return flat
+            return flat, 0.0, orig_size, orig_size
         rotated = source.convert("RGB").rotate(angle, resample=Image.BICUBIC, expand=True, fillcolor="white")
         prepared = work / "prepared.png"
         rotated.save(prepared, dpi=source.info.get("dpi", (dpi, dpi)))
-        return prepared
+        return prepared, angle, orig_size, rotated.size
 
 
-def run_ocrmypdf(image: Path, language: str, dpi: int, work: Path, layout: str = "lines") -> Path:
+def unrotate_bbox(bbox: dict, angle: float, orig_size: tuple, rot_size: tuple) -> dict:
+    """Maps a bounding box from a deskewed (expand=True) image back into original image coordinates."""
+    if not angle:
+        return bbox
+    orig_w, orig_h = orig_size
+    rot_w, rot_h = rot_size
+    cx, cy = orig_w / 2.0, orig_h / 2.0
+    rcx, rcy = rot_w / 2.0, rot_h / 2.0
+    theta = math.radians(angle)
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+    x0, y0 = bbox["x"], bbox["y"]
+    x1, y1 = x0 + bbox["width"], y0 + bbox["height"]
+    xs, ys = [], []
+    for px, py in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        dx, dy = px - rcx, py - rcy
+        ox = cx + dx * cos_t - dy * sin_t
+        oy = cy + dx * sin_t + dy * cos_t
+        xs.append(max(0.0, min(float(orig_w), ox)))
+        ys.append(max(0.0, min(float(orig_h), oy)))
+    nx0, nx1 = min(xs), max(xs)
+    ny0, ny1 = min(ys), max(ys)
+    return {
+        "x": round(nx0, 2),
+        "y": round(ny0, 2),
+        "width": round(max(0.0, nx1 - nx0), 2),
+        "height": round(max(0.0, ny1 - ny0), 2),
+    }
+
+
+def unrotate_page(page: dict, angle: float, orig_size: tuple, rot_size: tuple) -> dict:
+    if not angle:
+        return page
+    for line in page["lines"]:
+        line["bbox"] = unrotate_bbox(line["bbox"], angle, orig_size, rot_size)
+        for word in line["words"]:
+            word["bbox"] = unrotate_bbox(word["bbox"], angle, orig_size, rot_size)
+    page["width"], page["height"] = orig_size
+    return page
+
+
+def run_ocrmypdf(image: Path, language: str, dpi: int, work: Path, layout: str = "lines") -> tuple:
     import ocrmypdf
     from ocrmypdf.exceptions import MissingDependencyError
 
+    prepared, angle, orig_size, rot_size = prepare_image(image, work, dpi)
     options = {"tesseract_pagesegmode": PAGE_SEGMENTATION[layout]} if language == "ara" else {}
     tempfile.tempdir = str(work)
     try:
         ocrmypdf.ocr(
-            prepare_image(image, work, dpi),
+            prepared,
             work / "staged.pdf",
             language=language,
             image_dpi=dpi,
@@ -248,7 +296,7 @@ def run_ocrmypdf(image: Path, language: str, dpi: int, work: Path, layout: str =
     found = sorted(work.rglob("*.hocr"))
     if not found:
         raise WorkerError("engine-failed")
-    return found[0]
+    return found[0], angle, orig_size, rot_size
 
 
 def process_image(image: Path, root: Path, language: str = "auto", page_number: int = 1, dpi: int = 300, layout: str = "lines") -> dict:
@@ -264,8 +312,8 @@ def process_image(image: Path, root: Path, language: str = "auto", page_number: 
     chosen = tesseract_language(language, image, root)
 
     with tempfile.TemporaryDirectory(prefix="baglib-ocrmypdf-") as folder:
-        hocr = run_ocrmypdf(image, chosen, dpi, Path(folder), layout)
-        page = parse_hocr(hocr.read_text(encoding="utf-8"))
+        hocr, angle, orig_size, rot_size = run_ocrmypdf(image, chosen, dpi, Path(folder), layout)
+        page = unrotate_page(parse_hocr(hocr.read_text(encoding="utf-8")), angle, orig_size, rot_size)
 
     text = "\n".join(line["text"] for line in page["lines"])
     return {
