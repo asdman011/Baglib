@@ -155,6 +155,11 @@ export const translations = {
     transcribeUnavailableDesc: "التفريغ الصوتي المحلي (Whisper) مكوّن اختياري في المثبّت. أعد تشغيل مثبّت بَغْلِب وفعّل خيار التفريغ الصوتي لإضافته.",
     transcribeDecodeError: "تعذّر فك ترميز ملف الوسائط هذا في المتصفح. جرّب ملفًا بتنسيق مدعوم (MP4 أو MP3 أو WAV أو M4A أو OGG أو WebM).",
     transcribeFailed: "تعذّر إكمال التفريغ الصوتي.",
+    researchEditorOptionalTitle: "مكوّن محرر البحوث والكتب غير مثبّت",
+    researchEditorOptionalBody: "محرر البحوث والكتب مكوّن اختياري في المثبّت. أعد تشغيل مثبّت بَغْلِب وفعّل خيار محرر البحوث والكتب لإضافته.",
+    researchEditorReadOnlyPreview: "معاينة للقراءة فقط (المحرر غير مثبّت)",
+    researchEditorEmptyPreview: "لا تتوفر معاينة نصية لهذا المستند.",
+    researchEditorExistingManuscripts: "المخطوطات والبحوث الحالية",
 
     // KEY-451 voice recordings in notes.
     voiceRecord: "تسجيل صوتي",
@@ -6721,6 +6726,11 @@ export const translations = {
     transcribeUnavailableDesc: "Local speech-to-text transcription (Whisper) is an optional installer component. Run the BagLib installer again with the Transcription option checked to add it.",
     transcribeDecodeError: "Could not decode this media file in Chromium. Try a supported format (MP4, MP3, WAV, M4A, OGG, or WebM).",
     transcribeFailed: "Transcription failed.",
+    researchEditorOptionalTitle: "Research and Book Editor is not installed",
+    researchEditorOptionalBody: "The Research and Book Editor is an optional installer component. Run the BagLib installer again with the Research Editor option checked to add it.",
+    researchEditorReadOnlyPreview: "Read-only preview (editor not installed)",
+    researchEditorEmptyPreview: "No plain-text preview is available for this document.",
+    researchEditorExistingManuscripts: "Existing manuscripts",
 
     // KEY-451 voice recordings in notes.
     voiceRecord: "Record voice",

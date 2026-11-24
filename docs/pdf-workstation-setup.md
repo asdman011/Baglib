@@ -60,6 +60,33 @@ Packaged check on a throwaway profile, with the machine's tools removed from PAT
 
 **Not verified:** running `setup-pdf-engine.ps1` from an empty folder past the OCR data step, running the NSIS installer, and a machine other than this one. The local `python` folder was built from the pinned zip with packages copied from the venv, not through the script's pip step. `ocrmypdf.exe` and the `Save-Url` helper were tested, but not through a full script run.
 
+## Packaged acceptance & third-party licensing/signature review (2026-11-24)
+
+Verified on a test build (`com.baglib.packagetest` / `BagLib Package Test`) with machine tools removed from `PATH` (`C:\Windows\System32;C:\Windows`) and throwaway profiles:
+
+- **Sizes & install time:** NSIS installer `1,992,453,350` bytes (`1,900.2 MB` / `1.86 GB`); unpacked `4,753,563,083` bytes (`4,533.4 MB` / `4.43 GB`, including Sunnah DB, Quran QUL, Al-Bayan poetry pack, Whisper, PDF engine, and Research Editor); silent install `/S` took `140.77s`; silent uninstall exited `0` cleanly.
+- **Tesseract filter fix:** `electron-builder.yml` now ships only `tesseract.exe` (`1,585,024` bytes) and `*.dll` from `.baglib-data/pdf-engine/tesseract`, dropping all 15 training executables and HTML manpages.
+- **Verified in unpacked & installed builds:** embedded Python imports `fontTools 4.68.0` and `uharfbuzz 0.57.0`; `clipHtml` creates PDF; `ocrRecognizePage` extracts `322` words on `تهافت الفلاسفة.pdf` p50; `ocrmypdf.exe` writes a new OCR'd PDF; Stirling Hub `compress` and `repair-metadata` complete; `resources/` (`11,525` files, `4,560,553,204` bytes) stays unmodified; zero leftover processes after exit.
+- **Optional installer components (`SkipResearchEditor`, `SkipOcr`, `SkipTranscription`):** verified both installed and skipped via NSIS registry flags. When `SkipResearchEditor=1`, `resources/research-editor` is removed and `notes-editor` displays the localized optional-component notice plus read-only `plain_text` preview of existing manuscripts (`ar` RTL and `en` LTR).
+
+### Bundled third-party tools: licences & Windows Authenticode signature state
+
+| Component | Licence (upstream) | Binary checked | Authenticode status |
+|---|---|---|---|
+| Embeddable Python 3.12.10 (`fontTools` MIT, `uharfbuzz` Apache-2.0, `NotoNaskhArabic` OFL-1.1) | PSF-2.0 | `python.exe` | `Valid` (`Python Software Foundation`) |
+| Eclipse Temurin Java 25.0.5+8 JRE | GPL-2.0 with Classpath Exception | `java.exe` | `Valid` (`Eclipse Foundation`) |
+| Tesseract 5.4.0 + `tessdata_fast` / `ocr-best` | Apache-2.0 | `tesseract.exe` | `UnknownError` (self-signed `Universität Mannheim`) |
+| WeasyPrint 70.0 | BSD-3-Clause | `weasyprint.exe` | `NotSigned` |
+| Ghostscript 10.08.0 | AGPL-3.0 | `gswin64c.exe` | `NotSigned` |
+| Poppler 26.09.0 | GPL-2.0 / GPL-3.0 | `pdftohtml.exe` | `NotSigned` |
+| Stirling-PDF 3.2.2 | MIT / GPL-3.0 (check bundled edition) | `Stirling-PDF-server.jar` | JAR (unsigned) |
+| whisper.cpp + `ggml-small-q8_0.bin` | MIT | `whisper-cli.exe` | `NotSigned` |
+
+**Open questions for user (release/licensing):**
+1. Code signing for `BagLib.exe`, installer/uninstaller, and unsigned/invalid-signature bundled executables (`weasyprint.exe`, `tesseract.exe`, `gswin64c.exe`, `pdftohtml.exe`, `whisper-cli.exe`).
+2. Confirm AGPL-3.0 / GPL-2.0/3.0 attribution, license texts, and corresponding source-offer placement in the installer/about dialog before public distribution.
+3. Other machines (fresh Windows VM without developer tools) and interactive GUI wizard clicks remain untested here.
+
 On this development machine the isolated Python environment, both OCR models, veraPDF CLI 1.30.3 and an Adoptium 21 JRE were actually installed and tested. These ignored binaries are not committed application resources.
 
 Discovery in `src/main/services/pdf-editor/tools.ts`:

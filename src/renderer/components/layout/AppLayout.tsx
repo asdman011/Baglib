@@ -39,6 +39,7 @@ import { BookRevisionHost } from '../knowledge/BookRevisionHost';
 
 // Lazy-loaded secondary views to dramatically accelerate initial application boot time (<1.5s cold compilation)
 const ResearchEditorView = React.lazy(() => import('../research/ResearchEditorView').then(module => ({ default: module.ResearchEditorView })));
+const ResearchEditorUnavailable = React.lazy(() => import('../research/ResearchEditorUnavailable').then(module => ({ default: module.ResearchEditorUnavailable })));
 const StatisticsWorkspace = React.lazy(() => import('../statistics/StatisticsWorkspace').then(module => ({ default: module.StatisticsWorkspace })));
 const LibraryGridView = React.lazy(() =>
   import('../library/LibraryGridView').then((m) => ({ default: m.LibraryGridView }))
@@ -144,7 +145,7 @@ const AppLayoutContent: React.FC = () => {
       {view === 'library' && <LibraryGridView />}
       {view === 'categories' && <CategoriesOverviewView />}
       {view === 'reader' && <FullPageBookReader />}
-      {view === 'notes-editor' && researchEditorAvailable && <ResearchEditorView />}
+      {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}
       {view === 'notes' && <NotesOverviewView />}
       {view === 'settings' && <SettingsDirectory athan={athanState} />}
     </React.Suspense>

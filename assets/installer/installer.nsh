@@ -18,6 +18,8 @@ LangString baglibOptionOcr 1033 "Install text recognition (OCR) with Arabic and 
 LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على النصوص مع بيانات العربية والإنجليزية، نحو 240 ميغابايت"
 LangString baglibOptionTranscribe 1033 "Install Transcription (speech to text) with Arabic and English model, about 260 MB"
 LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (تحويل الكلام إلى نص) بالعربية والإنجليزية، نحو 260 ميغابايت"
+LangString baglibOptionEditor 1033 "Install the research and book editor, about 10 MB"
+LangString baglibOptionEditor 1025 "تثبيت محرر البحوث والكتب، نحو 10 ميغابايت"
 
 !macro baglibAssistedArabic
   LangString chooseInstallationOptions 1025 "اختر خيارات التثبيت"
@@ -83,6 +85,9 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
     Var baglibTranscribeBox
     Var baglibTranscribe
     Var baglibSkipTranscribe
+    Var baglibEditorBox
+    Var baglibEditor
+    Var baglibSkipEditor
 
     Function baglibOptionsShow
       ; An update keeps the choices made at first install.
@@ -95,6 +100,7 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
         StrCpy $baglibAssociations ${BST_CHECKED}
         StrCpy $baglibOcr ${BST_CHECKED}
         StrCpy $baglibTranscribe ${BST_CHECKED}
+        StrCpy $baglibEditor ${BST_CHECKED}
       ${endIf}
       !insertmacro MUI_HEADER_TEXT "$(baglibOptionsTitle)" "$(baglibOptionsSubtitle)"
       nsDialogs::Create 1018
@@ -114,6 +120,9 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
       ${NSD_CreateCheckbox} 0 96u 100% 14u "$(baglibOptionTranscribe)"
       Pop $baglibTranscribeBox
       ${NSD_SetState} $baglibTranscribeBox $baglibTranscribe
+      ${NSD_CreateCheckbox} 0 118u 100% 14u "$(baglibOptionEditor)"
+      Pop $baglibEditorBox
+      ${NSD_SetState} $baglibEditorBox $baglibEditor
       ; nsDialogs mirrors the text but not the box, so Arabic moves it to the right by hand.
       ${if} "$(^RTL)" == "1"
         ${NSD_AddStyle} $baglibDesktopBox 0x220
@@ -121,6 +130,7 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
         ${NSD_AddStyle} $baglibAssociationsBox 0x220
         ${NSD_AddStyle} $baglibOcrBox 0x220
         ${NSD_AddStyle} $baglibTranscribeBox 0x220
+        ${NSD_AddStyle} $baglibEditorBox 0x220
       ${endIf}
       nsDialogs::Show
     FunctionEnd
@@ -131,6 +141,7 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
       ${NSD_GetState} $baglibAssociationsBox $baglibAssociations
       ${NSD_GetState} $baglibOcrBox $baglibOcr
       ${NSD_GetState} $baglibTranscribeBox $baglibTranscribe
+      ${NSD_GetState} $baglibEditorBox $baglibEditor
       StrCpy $baglibOptionsShown "1"
     FunctionEnd
   !endif
@@ -149,6 +160,7 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
   ReadRegStr $baglibSkipTypes HKCU "Software\${APP_GUID}\Setup" "SkipFileAssociations"
   ReadRegStr $baglibSkipOcr HKCU "Software\${APP_GUID}\Setup" "SkipOcr"
   ReadRegStr $baglibSkipTranscribe HKCU "Software\${APP_GUID}\Setup" "SkipTranscription"
+  ReadRegStr $baglibSkipEditor HKCU "Software\${APP_GUID}\Setup" "SkipResearchEditor"
 !macroend
 
 !macro customInstall
@@ -176,6 +188,11 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
     ${else}
       StrCpy $baglibSkipTranscribe "1"
     ${endIf}
+    ${if} $baglibEditor == ${BST_CHECKED}
+      StrCpy $baglibSkipEditor ""
+    ${else}
+      StrCpy $baglibSkipEditor "1"
+    ${endIf}
   ${endIf}
   ; The template registers file types on every run, so an update re-applies this choice.
   ${if} $baglibSkipTypes == "1"
@@ -200,6 +217,13 @@ LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (
     WriteRegStr HKCU "Software\${APP_GUID}\Setup" "SkipTranscription" "1"
   ${else}
     DeleteRegValue HKCU "Software\${APP_GUID}\Setup" "SkipTranscription"
+  ${endIf}
+  ; Skipped Research Editor is removed after copying. Running the installer again with the box ticked restores it.
+  ${if} $baglibSkipEditor == "1"
+    RMDir /r "$INSTDIR\resources\research-editor"
+    WriteRegStr HKCU "Software\${APP_GUID}\Setup" "SkipResearchEditor" "1"
+  ${else}
+    DeleteRegValue HKCU "Software\${APP_GUID}\Setup" "SkipResearchEditor"
   ${endIf}
 !macroend
 

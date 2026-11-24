@@ -1,3 +1,24 @@
+## KEY-230/KEY-371/KEY-166: Packaged build, installer acceptance, and third-party licensing review — 2026-11-24T23:01+02:00 - Agent: Antigravity
+
+**Done:**
+- **Tesseract training-tool filter (`electron-builder.yml`)**: Updated `.baglib-data/pdf-engine/tesseract` `filter` to `["tesseract.exe", "*.dll"]`, dropping all 15 training executables and HTML manpages while keeping `tesseract.exe` (`1,585,024` bytes) and runtime DLLs.
+- **Optional Research Editor component & fallback (`assets/installer/installer.nsh`, `src/renderer/components/research/ResearchEditorUnavailable.tsx`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/translations.ts`)**: Added `baglibOptionEditor` (`SkipResearchEditor` registry flag + `RMDir /r "$INSTDIR\resources\research-editor"`), localized optional-component notice, and read-only `plain_text` preview for existing manuscripts when `researchEditorAvailable` is `false`. Updated `tests/services/installer-script.test.ts` and `tests/services/wave7.test.ts`.
+- **Packaged build & acceptance (`com.baglib.packagetest` / `"BagLib Package Test"`)**:
+  - Built unpacked (`4,753,563,083` bytes / `4.43 GB`) and NSIS installer (`1,992,453,350` bytes / `1.86 GB`); silent install `140.77s`; silent uninstall clean; real `Baghlib 0.1.0` (`f5b861fe-9b4d-5c04-b4fd-b12d812b39cb`) verified untouched before/after; `.baglib-data/pkg-test/` cleaned.
+  - **KEY-230**: Embedded Python imports `fontTools 4.68.0` & `uharfbuzz 0.57.0`; `clipHtml` PDF, `ocrRecognizePage` (`322` words on `تهافت الفلاسفة.pdf` p50), `ocrmypdf.exe`, and Stirling `compress` + `repair-metadata` all pass with machine tools stripped from `PATH`; `resources/` (`11,525` files, `4,560,553,204` bytes) untouched; zero leftover processes.
+  - **KEY-371**: Full install loads `app://-/research-editor/index.html` offline; skipped install (`SkipResearchEditor=1`, `SkipOcr=1`, `SkipTranscription=1`) removes those resources, shows `[data-research-editor-unavailable="true"]` + read-only manuscript `plain_text` preview in `ar`/`en`, reports `ocrmypdf` `runtimeReady: false` (`missingPackages: ["tesseract"]`), and reports `transcription.status().available === false`.
+  - **KEY-166**: `quran.setup()` loads packaged QUL resources (`scripts: 2`), `searchAyahs('الرحمن')` returns `5` hits, and Quran reader opens in `ar` (`rtl`) and `en` (`ltr`).
+- **Licensing & signature audit (`docs/pdf-workstation-setup.md`, `docs/agent-ops/reports/PKG-230-371-166.md`)**: Documented licences and Authenticode status for all bundled third-party binaries and recorded open release/signing/clean-VM questions for the user.
+
+**Tests & Checks:**
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `node scripts/test-runner.js --test-concurrency=2`: **2,956/2,956 pass** (412 suites, 0 fail, 0 skipped).
+
+**Jira:**
+- `KEY-230` (In Progress — remains open for clean-VM/signing/licensing decisions), `KEY-371` (In Progress -> transitioning to `Done` after commit & push), `KEY-166` (In Progress — remains open for live QUL account sign-in/download). Adding one comment per issue with commit hash.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/installer/installer.nsh`, `docs/pdf-workstation-setup.md`, `electron-builder.yml`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/components/research/ResearchEditorUnavailable.tsx`, `src/renderer/translations.ts`, `tests/services/installer-script.test.ts`, `tests/services/wave7.test.ts`.
+
 ## KEY-457 (fix 2): Exact 1-based page numbers in in-book search for image-front & normal PDFs — 2026-11-24T22:22+02:00 - Agent: Antigravity
 
 **Done:**

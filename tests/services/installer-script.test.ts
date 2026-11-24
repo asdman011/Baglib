@@ -54,3 +54,15 @@ test('engine setup verifies shaping wheels separately after both base installs',
     assert.equal(shaping.includes('--upgrade'), baseInstall.includes('--upgrade'));
   }
 });
+
+test('the installer can skip the Research Editor and drops Tesseract training tools', () => {
+  assert.match(script, /\$\{NSD_CreateCheckbox\} 0 118u 100% 14u "\$\(baglibOptionEditor\)"/u);
+  assert.match(script, /ReadRegStr \$baglibSkipEditor HKCU "Software\\\$\{APP_GUID\}\\Setup" "SkipResearchEditor"/u);
+  assert.match(script, /RMDir \/r "\$INSTDIR\\resources\\research-editor"/u);
+  const fullConfig = load(fs.readFileSync('electron-builder.yml', 'utf8')) as {
+    extraResources: { from: string; to: string; filter?: string[] }[];
+  };
+  const tesseract = fullConfig.extraResources.find(item => item.to === 'pdf-engine/tesseract');
+  assert.ok(tesseract?.filter);
+  assert.deepEqual(tesseract.filter, ['tesseract.exe', '*.dll']);
+});

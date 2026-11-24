@@ -65,13 +65,8 @@ extraResources:
   - from: .baglib-data/pdf-engine/tesseract
     to: pdf-engine/tesseract
     filter:
-      - "**/*"
-      - "!tessdata/**"
-      - "!doc/**"
-      - "!*-training.exe"
-      - "!*train*.exe"
-      - "!winpath.exe"
-      - "!tesseract-uninstall.exe"
+      - "tesseract.exe"
+      - "*.dll"
   - from: .baglib-data/pdf-engine/ocr-best
     to: pdf-engine/ocr-best
   - from: .baglib-data/pdf-engine/tessdata
