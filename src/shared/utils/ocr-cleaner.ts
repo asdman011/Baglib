@@ -54,11 +54,11 @@ export function cleanOcrText(text: string): string {
     cur = cur.replace(cjkPattern, '$1$2');
   } while (cur !== prev);
 
-  // 2. Remove non-printable control characters (excluding newline \r\n and tab \t)
-  cur = cur.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '');
+  // 2. Remove non-printable control characters (excluding newline \r\n and tab \t) and stray bidi marks
+  cur = cur.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '');
 
-  // 3. Normalize multiple inline spaces to single space, line by line
-  const lines = cur.split(/\r?\n/).map(line => line.replace(/[ \t]+/g, ' ').trim());
+  // 3. Normalize Unicode canonically (NFC) and normalize multiple inline spaces to single space, line by line
+  const lines = cur.normalize('NFC').split(/\r?\n/).map(line => line.replace(/[ \t]+/g, ' ').trim());
 
   return lines.join('\n').trim();
 }

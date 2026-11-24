@@ -14,6 +14,7 @@ import os
 import re
 import json
 import time
+import unicodedata
 import argparse
 import importlib.metadata
 import importlib.util
@@ -33,8 +34,10 @@ REQUIRED_MODULES = {"torch": "torch", "transformers": "transformers", "numpy": "
 MIN_TRANSFORMERS_MAJOR = 5  # first version with the native PaddleOCRVL class
 MIN_FLOAT32_AVAILABLE_BYTES = 6 * 1024 ** 3  # float32 peaks near 4 GB; bfloat16 near 2 GB but runs twice as slow
 MAX_BLOCK_PIXELS = 1_003_520  # preprocessor_config.json max_pixels: larger crops get downscaled
+ARABIC_MAX_BLOCK_PIXELS = 750_000  # keeps multi-line Arabic blocks at 1:1 native resolution without hitting token/downscale limits
 MAX_LINE_TOKENS = 160
 MAX_BLOCK_TOKENS = 1024
+BIDI_MARKS = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 PROMPT = "<|begin_of_sentence|>User: <|IMAGE_START|><|IMAGE_PLACEHOLDER|><|IMAGE_END|>OCR:\nAssistant: "
 
 
@@ -143,13 +146,58 @@ def find_gutter(ink, rows: list):
     return best_start + best_length // 2 if best_length >= width * 0.015 else None
 
 
-def blocks_from_rows(rows: list) -> list:
+def deskew_image(image):
+    """Corrects page skew >= 0.75 deg via horizontal projection variance so line grouping does not merge skewed rows."""
+    import numpy as np
+    from PIL import Image
+
+    gray = np.asarray(image.convert("L"))
+    thresh = (np.percentile(gray, 5) + np.percentile(gray, 95)) / 2
+    ink = (gray < thresh).astype(np.uint8)
+    scale = max(1, gray.shape[1] // 600)
+    small = Image.fromarray(ink[::scale, ::scale] * 255)
+    best_angle, best_score = 0.0, -1.0
+    for angle in np.arange(-2.5, 2.51, 0.25):
+        rotated = np.asarray(small.rotate(float(angle), resample=Image.NEAREST, fillcolor=0))
+        score = float(np.var(rotated.sum(axis=1, dtype=np.float64)))
+        if score > best_score:
+            best_score, best_angle = score, float(angle)
+    if abs(best_angle) < 0.75:
+        return image
+    return image.rotate(best_angle, resample=Image.BICUBIC, expand=True, fillcolor="white")
+
+
+def split_tall_row(ink, row: tuple, max_pixels: int) -> list:
+    """Splits a tall multi-line Arabic band at its lowest-ink horizontal valleys so every crop stays <= max_pixels."""
+    x0, y0, x1, y1 = row
+    width = max(1, x1 - x0)
+    max_height = max(80, max_pixels // width)
+    if (y1 - y0) <= max_height:
+        return [row]
+    row_ink = ink[y0:y1, x0:x1].sum(axis=1)
+    parts, top = [], y0
+    while y1 - top > max_height:
+        search_start = top - y0 + int(max_height * 0.65)
+        search_end = min(y1 - y0 - 20, top - y0 + max_height)
+        if search_end <= search_start:
+            cut = top + max_height
+        else:
+            valley = int(row_ink[search_start:search_end].argmin())
+            cut = y0 + search_start + valley
+        parts.append((x0, top, x1, cut))
+        top = cut
+    if top < y1:
+        parts.append((x0, top, x1, y1))
+    return parts
+
+
+def blocks_from_rows(rows: list, max_pixels: int = MAX_BLOCK_PIXELS) -> list:
     """Groups consecutive rows into crops small enough to reach the model at full resolution."""
     regions, current = [], []
     for row in rows:
         candidate = current + [row]
         area = (max(r[2] for r in candidate) - min(r[0] for r in candidate)) * (candidate[-1][3] - candidate[0][1])
-        if current and area > MAX_BLOCK_PIXELS:
+        if current and area > max_pixels:
             regions.append({"kind": "block", "rows": current})
             candidate = [row]
         current = candidate
@@ -166,10 +214,8 @@ def plan_regions(image, arabic: bool) -> list:
         return []
 
     if arabic:
-        heights = sorted(r[3] - r[1] for r in rows)
-        typical = heights[len(heights) // 2]
-        # A tall band is a figure, a table or touching rows: it cannot be read as one line
-        return [{"kind": "line" if r[3] - r[1] <= typical * 3 else "block", "rows": [r]} for r in rows]
+        split_rows = [part for row in rows for part in split_tall_row(ink, row, ARABIC_MAX_BLOCK_PIXELS)]
+        return blocks_from_rows(split_rows, ARABIC_MAX_BLOCK_PIXELS)
 
     gutter = find_gutter(ink, rows)
     if gutter is None:
@@ -195,7 +241,9 @@ def is_arabic(text: str) -> bool:
 
 def clean_output(text: str) -> str:
     # The decoder can loop on one fragment until it hits the token limit
-    return re.sub(r"(.{1,12}?)\1{9,}", r"\1", text).strip()
+    cleaned = re.sub(r"(.{1,12}?)\1{9,}", r"\1", text)
+    cleaned = BIDI_MARKS.sub("", unicodedata.normalize("NFC", cleaned))
+    return cleaned.strip()
 
 
 def estimate_lines(text: str, rows: list, rtl: bool) -> list:
@@ -293,7 +341,7 @@ def process_image(image_path: Path, model_dir: Path, language: str = "auto", pag
     from PIL import Image
 
     with Image.open(str(image_path)) as source:
-        image = source.convert("RGB")
+        image = deskew_image(source.convert("RGB"))
     width, height = image.size
 
     started = time.time()

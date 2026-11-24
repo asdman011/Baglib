@@ -1,3 +1,26 @@
+## KEY-258: Arabic OCR benchmark and accuracy improvements (epic KEY-226) — 2026-11-24T18:22+02:00 - Agent: Antigravity
+
+**Done:**
+- **Real-scan ground truth (outside git under `.baglib-data/ocr-gt/`)**: Transcribed 9 pages (3 per book) from `tests/real-files/pdf/ar/scanned-image-only/` (`تفسير الموعذتين لابن تيمية.pdf` p5/10/20, `تهافت الفلاسفة.pdf` p25/50/100, `شرح لغة المحدث` p30/60/120) mixing prose, headings, footnotes, Quranic ayahs, and staggered vocalized poetry. Originals untouched.
+- **Extended `scripts/ocr-benchmark/benchmark.py`**: Added `--set {synthetic,real,all}`, `--engines`, `readingOrderErr` (`wordRecall - lcsRecall`), and `ocrmypdf-worker` engine.
+- **Accuracy improvements (no new dependencies or downloads)**:
+  - `assets/ocr/paddle_vl_worker.py`: Switched Arabic region planning from single-line crops to full-resolution multi-line blocks (`ARABIC_MAX_BLOCK_PIXELS = 750_000`) + `split_tall_row` valley-splitting + `deskew_image` (`>= 0.75°`) + `NFC`/bidi-mark cleanup. `prose-vocalized` (synthetic) improved from **12.2% -> 8.7%** letter CER (`<= 10%` target met, `0.0%` reading-order error, `31.6% -> 22.9%` CER with marks); real `muhaddith_p30` staggered verse improved to **12.8%** (`750k`) vs `30.4%` Tesseract `psm 6`; real `tafsir_p10` reached **2.4%** (`450k` blocks).
+  - `assets/ocr/ocrmypdf_worker.py`: Added `deskew_angle` + `prepare_image` (`>= 0.75°` only, preserving `flatten_transparency` and leaving unskewed pages untouched) and `NFC` normalization in `clean_word`. `tafsir_p5` improved from `12.9%` (`hub-psm6`) to **4.9%**, `tahafut_p50` from `5.2%`/`4.9%` to **4.3%**, `muhaddith_p60` from `10.2%`/`10.0%` to **9.7%**.
+  - `src/shared/utils/ocr-cleaner.ts`: Stripped stray bidi control marks and normalized to `NFC` in `cleanOcrText`.
+  - **Hub text layer hemistich order**: Verified with `pdftotext -raw` and `pymupdf.get_text("text")` that `ocrmypdf` (`psm 6` / `lines`) already emits hemistich words in exact reading order in the PDF content stream; `pdftotext` (default) only splits them due to its spatial column-splitting heuristic across the 1.5 cm gap.
+
+**Tests & Checks:**
+- Python unit tests (`tests/test_paddle_vl_worker.py`, `tests/test_ocrmypdf_worker.py`): **16/16 pass**.
+- TS unit tests (`tests/reader/ocr-cleaner.test.ts`): **15/15 pass**.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,940/2,940 pass** (411 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+
+**Jira:**
+- `KEY-258` In Progress (`10041`) -> transitioning to `Done` (`41`) after commit & push with commit hash comment.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/ocr/ocrmypdf_worker.py`, `assets/ocr/paddle_vl_worker.py`, `scripts/ocr-benchmark/benchmark.py`, `src/shared/utils/ocr-cleaner.ts`, `tests/reader/ocr-cleaner.test.ts`, `tests/test_ocrmypdf_worker.py`, `tests/test_paddle_vl_worker.py`.
+
 ## Reviews of KEY-454 and KEY-210, 2026-11-24. Agent: Claude Code (orchestrator)
 
 **KEY-454 (retire study boards):**

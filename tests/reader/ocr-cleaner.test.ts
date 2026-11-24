@@ -74,6 +74,12 @@ describe('KEY-141 OCR Cleaner & Coordinate Utilities', () => {
       assert.equal(cleaned, 'Line 1 with extra spaces\nLine 2 with tab');
     });
 
+    it('strips stray bidi control marks and normalizes Arabic to NFC', () => {
+      const raw = '\u200F\u202Bالسَّلَامُ\u200E \u2066عَلَيْكُمْ\u2069';
+      const cleaned = cleanOcrText(raw);
+      assert.equal(cleaned, 'السَّلَامُ عَلَيْكُمْ');
+    });
+
     it('handles empty or null text safely', () => {
       assert.equal(cleanOcrText(''), '');
       assert.equal(cleanOcrText('   '), '');

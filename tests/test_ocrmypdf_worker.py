@@ -116,5 +116,33 @@ class LanguageChoiceTests(unittest.TestCase):
             worker.detect_language = original
 
 
+class DeskewTests(unittest.TestCase):
+    def test_unskewed_image_passes_through_without_resaving(self):
+        from PIL import Image, ImageDraw
+
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "straight.png"
+            img = Image.new("RGB", (400, 300), "white")
+            draw = ImageDraw.Draw(img)
+            for y in range(40, 260, 40):
+                draw.rectangle([40, y, 360, y + 10], fill="black")
+            img.save(source, dpi=(300, 300))
+            self.assertEqual(worker.prepare_image(source, Path(folder), 300), source)
+
+    def test_skewed_image_is_deskewed_to_prepared_png(self):
+        from PIL import Image, ImageDraw
+
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "skewed.png"
+            img = Image.new("RGB", (600, 400), "white")
+            draw = ImageDraw.Draw(img)
+            for y in range(60, 340, 40):
+                draw.rectangle([60, y, 540, y + 10], fill="black")
+            img.rotate(-1.5, resample=Image.BICUBIC, fillcolor="white").save(source, dpi=(300, 300))
+            prepared = worker.prepare_image(source, Path(folder), 300)
+            self.assertNotEqual(prepared, source)
+            self.assertTrue(prepared.is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

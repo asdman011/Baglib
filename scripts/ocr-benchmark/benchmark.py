@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / ".baglib-data" / "pdf-engine"
 OUT = ROOT / ".baglib-data" / "ocr-benchmark"
+REAL_GT = ROOT / ".baglib-data" / "ocr-gt"
 CORPUS = ROOT / "tools" / "hadith-alignment" / "data" / "output" / "sunnah_kutub_tisah_itqan.sqlite"
 TESSERACT = ENGINE / "tesseract" / "tesseract.exe"
 TESSDATA = ENGINE / "ocr-best"
@@ -82,6 +83,32 @@ def word_recall(truth: str, read: str) -> float:
     from collections import Counter
     expected, found = Counter(letters(truth).split()), Counter(letters(read).split())
     return sum((expected & found).values()) / max(1, sum(expected.values()))
+
+
+def lcs_length(first: list, second: list) -> int:
+    if not first or not second:
+        return 0
+    previous = [0] * (len(second) + 1)
+    for item in first:
+        current = [0]
+        for position, other in enumerate(second, 1):
+            if item == other:
+                current.append(previous[position - 1] + 1)
+            else:
+                current.append(max(previous[position], current[position - 1]))
+        previous = current
+    return previous[-1]
+
+
+def reading_order_error(truth: str, read: str) -> float:
+    """Share of recognized words that appear out of reading order (wordRecall - lcsRecall)."""
+    expected = letters(truth).split()
+    found = letters(read).split()
+    if not expected:
+        return 0.0
+    recall = word_recall(truth, read)
+    lcs_recall = lcs_length(expected, found) / len(expected)
+    return max(0.0, recall - lcs_recall)
 
 
 def texts(vocalized: bool) -> list:
@@ -167,6 +194,11 @@ def paddle(image: Path, _psm) -> str:
     return json.loads(result.stdout.decode("utf-8"))["text"]
 
 
+def ocrmypdf_worker(image: Path, layout: str) -> str:
+    result = subprocess.run([str(PYTHON), str(ROOT / "assets" / "ocr" / "ocrmypdf_worker.py"), "--image", str(image), "--language", "ar", "--dpi", str(DPI), "--engine-root", str(ENGINE), "--layout", layout], capture_output=True)
+    return json.loads(result.stdout.decode("utf-8"))["text"]
+
+
 ENGINES = {
     "tesseract-psm3": (lambda image, _: tesseract(image, 3), None),
     "tesseract-psm4": (lambda image, _: tesseract(image, 4), None),
@@ -174,50 +206,66 @@ ENGINES = {
     "hub-before": (ocrmypdf, None),
     "hub-psm4": (ocrmypdf, 4),
     "hub-psm6": (ocrmypdf, 6),
+    "ocrmypdf-worker": (ocrmypdf_worker, "lines"),
     "paddleocr-vl": (paddle, None),
 }
 
 
-def run(engine: str, only: list) -> None:
-    folder = OUT / "set"
+def load_pages(dataset: str) -> list:
+    pages = []
+    if dataset in ("synthetic", "all"):
+        folder = OUT / "set"
+        if (folder / "manifest.json").exists():
+            for entry in json.loads((folder / "manifest.json").read_text(encoding="utf-8")):
+                pages.append({**entry, "image": folder / f"{entry['id']}.png", "truth_path": folder / f"{entry['id']}.txt", "dataset": "synthetic"})
+    if dataset in ("real", "all"):
+        if (REAL_GT / "manifest.json").exists():
+            for entry in json.loads((REAL_GT / "manifest.json").read_text(encoding="utf-8")):
+                pages.append({**entry, "image": REAL_GT / "pages" / f"{entry['id']}.png", "truth_path": REAL_GT / f"{entry['id']}.txt", "dataset": "real"})
+    return pages
+
+
+def run(engine: str, only: list, dataset: str = "all") -> None:
     target = OUT / "runs" / engine
     target.mkdir(parents=True, exist_ok=True)
     reader, option = ENGINES[engine]
-    for page in json.loads((folder / "manifest.json").read_text(encoding="utf-8")):
+    for page in load_pages(dataset):
         if only and page["id"] not in only:
             continue
         started = time.time()
-        text = reader(folder / f"{page['id']}.png", option)
+        text = reader(page["image"], option)
         (target / f"{page['id']}.txt").write_text(text, encoding="utf-8")
         (target / f"{page['id']}.json").write_text(json.dumps({"seconds": round(time.time() - started, 1)}), encoding="utf-8")
-        print(f"{engine} {page['id']} {time.time() - started:.1f}s", flush=True)
+        print(f"{engine} [{page['dataset']}] {page['id']} {time.time() - started:.1f}s", flush=True)
 
 
-def score() -> None:
-    folder = OUT / "set"
-    pages = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+def score(dataset: str = "all", engines: list = None) -> None:
+    pages = load_pages(dataset)
     results = []
     for engine_folder in sorted((OUT / "runs").iterdir()):
+        if engines and engine_folder.name not in engines:
+            continue
         for page in pages:
             output = engine_folder / f"{page['id']}.txt"
             if not output.exists():
                 continue
-            truth = (folder / f"{page['id']}.txt").read_text(encoding="utf-8")
+            truth = page["truth_path"].read_text(encoding="utf-8")
             read = output.read_text(encoding="utf-8")
             timing = json.loads((engine_folder / f"{page['id']}.json").read_text(encoding="utf-8"))
             results.append({
-                "engine": engine_folder.name, "page": page["id"], "kind": page["kind"], "layout": page["layout"], "vocalized": page["vocalized"],
+                "engine": engine_folder.name, "dataset": page["dataset"], "page": page["id"], "kind": page["kind"], "layout": page["layout"], "vocalized": page["vocalized"],
                 "letterCer": round(rate(letters(truth), letters(read)), 4),
                 "letterCerWithoutDigitRows": round(rate(letters(truth), letters(drop_digit_rows(read))), 4),
                 "wer": round(rate(letters(truth).split(), letters(read).split()), 4),
                 "wordRecall": round(word_recall(truth, read), 4),
+                "readingOrderErr": round(reading_order_error(truth, read), 4),
                 "markCer": round(rate(with_marks(truth), with_marks(read)), 4) if page["vocalized"] else None,
                 "seconds": timing["seconds"],
             })
     (OUT / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     percent = lambda value: "-" if value is None else f"{value * 100:.1f}%"
-    lines = [f"Target: letter CER at most {TARGET_LETTER_CER * 100:.0f}% on printed pages.", "", "| Engine | Page | Letter CER | Without digit rows | WER | Words read, any order | CER with marks | Seconds |", "|---|---|---|---|---|---|---|---|"]
-    lines += [f"| {row['engine']} | {row['page']} | {percent(row['letterCer'])} | {percent(row['letterCerWithoutDigitRows'])} | {percent(row['wer'])} | {percent(row['wordRecall'])} | {percent(row['markCer'])} | {row['seconds']} |" for row in results]
+    lines = [f"Target: letter CER at most {TARGET_LETTER_CER * 100:.0f}% on printed pages.", "", "| Engine | Set | Page | Letter CER | No-digit CER | WER | Words read | Order err | CER w/ marks | Seconds |", "|---|---|---|---|---|---|---|---|---|---|"]
+    lines += [f"| {row['engine']} | {row['dataset']} | {row['page']} | {percent(row['letterCer'])} | {percent(row['letterCerWithoutDigitRows'])} | {percent(row['wer'])} | {percent(row['wordRecall'])} | {percent(row['readingOrderErr'])} | {percent(row['markCer'])} | {row['seconds']} |" for row in results]
     (OUT / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 
@@ -227,14 +275,16 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["build", "run", "score"])
     parser.add_argument("--engine", choices=sorted(ENGINES))
+    parser.add_argument("--engines", nargs="*", default=[])
     parser.add_argument("--pages", nargs="*", default=[])
+    parser.add_argument("--set", dest="dataset", choices=["synthetic", "real", "all"], default="all")
     arguments = parser.parse_args()
     if arguments.command == "build":
         build()
     elif arguments.command == "run":
-        run(arguments.engine, arguments.pages)
+        run(arguments.engine, arguments.pages, arguments.dataset)
     else:
-        score()
+        score(arguments.dataset, arguments.engines or None)
 
 
 if __name__ == "__main__":

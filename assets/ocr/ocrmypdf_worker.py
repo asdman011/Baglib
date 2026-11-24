@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
@@ -139,7 +140,7 @@ def bbox_of(fields: dict) -> dict:
 
 
 def clean_word(text: str) -> str:
-    return BIDI_MARKS.sub("", text).strip()
+    return BIDI_MARKS.sub("", unicodedata.normalize("NFC", text)).strip()
 
 
 def parse_hocr(markup: str) -> dict:
@@ -175,6 +176,23 @@ def parse_hocr(markup: str) -> dict:
     return {"width": width, "height": height, "lines": lines}
 
 
+def deskew_angle(gray_arr) -> float:
+    import numpy as np
+    from PIL import Image
+
+    thresh = (np.percentile(gray_arr, 5) + np.percentile(gray_arr, 95)) / 2
+    ink = (gray_arr < thresh).astype(np.uint8)
+    scale = max(1, gray_arr.shape[1] // 600)
+    small = Image.fromarray(ink[::scale, ::scale] * 255)
+    best_angle, best_score = 0.0, -1.0
+    for angle in np.arange(-2.5, 2.51, 0.25):
+        rotated = np.asarray(small.rotate(float(angle), resample=Image.NEAREST, fillcolor=0))
+        score = float(np.var(rotated.sum(axis=1, dtype=np.float64)))
+        if score > best_score:
+            best_score, best_angle = score, float(angle)
+    return best_angle
+
+
 def flatten_transparency(image: Path, work: Path) -> Path:
     """OCRmyPDF refuses images with an alpha channel, which screenshots and pasted images have."""
     from PIL import Image
@@ -190,6 +208,22 @@ def flatten_transparency(image: Path, work: Path) -> Path:
         return flat
 
 
+def prepare_image(image: Path, work: Path, dpi: int) -> Path:
+    """Flattens alpha transparency and corrects skew >= 0.75 deg without degrading unskewed pages."""
+    import numpy as np
+    from PIL import Image
+
+    flat = flatten_transparency(image, work)
+    with Image.open(flat) as source:
+        angle = deskew_angle(np.asarray(source.convert("L")))
+        if abs(angle) < 0.75:
+            return flat
+        rotated = source.convert("RGB").rotate(angle, resample=Image.BICUBIC, expand=True, fillcolor="white")
+        prepared = work / "prepared.png"
+        rotated.save(prepared, dpi=source.info.get("dpi", (dpi, dpi)))
+        return prepared
+
+
 def run_ocrmypdf(image: Path, language: str, dpi: int, work: Path, layout: str = "lines") -> Path:
     import ocrmypdf
     from ocrmypdf.exceptions import MissingDependencyError
@@ -198,7 +232,7 @@ def run_ocrmypdf(image: Path, language: str, dpi: int, work: Path, layout: str =
     tempfile.tempdir = str(work)
     try:
         ocrmypdf.ocr(
-            flatten_transparency(image, work),
+            prepare_image(image, work, dpi),
             work / "staged.pdf",
             language=language,
             image_dpi=dpi,
