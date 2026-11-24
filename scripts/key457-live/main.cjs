@@ -240,18 +240,21 @@ app.on('browser-window-created', (_event, owner) => {
           if (!row) { row = { top: r.top, items: [] }; rows.push(row); }
           row.items.push({ text: s.textContent.trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom });
         }
-        const picked = rows.find(r => r.items.length >= 4) || rows.sort((a, b) => b.items.length - a.items.length)[0];
-        if (!picked) return null;
         const isRtl = ${JSON.stringify(mode === 'ar')};
+        // In RTL, each line is a single .textLayer span with spaces; in LTR, words are separate spans
+        const picked = isRtl
+          ? rows.find(r => r.items.some(it => it.text.split(/\\s+/).length >= 4 && (it.right - it.left) > 120)) || rows.sort((a, b) => (b.items[0]?.text.length || 0) - (a.items[0]?.text.length || 0))[0]
+          : rows.find(r => r.items.length >= 4) || rows.sort((a, b) => b.items.length - a.items.length)[0];
+        if (!picked) return null;
         picked.items.sort((a, b) => isRtl ? (b.right - a.right) : (a.left - b.left));
         const slice = picked.items.slice(0, Math.min(4, picked.items.length));
         const first = slice[0];
         const last = slice[slice.length - 1];
         const cy = (first.top + first.bottom) / 2;
         return {
-          startX: isRtl ? first.right - 2 : first.left + 2,
+          startX: isRtl ? first.right - 6 : first.left + 2,
           startY: cy,
-          endX: isRtl ? last.left + 2 : last.right - 2,
+          endX: isRtl ? last.left + 6 : last.right - 2,
           endY: cy,
         };
       })()`);
@@ -260,8 +263,9 @@ app.on('browser-window-created', (_event, owner) => {
       await dragSelect(targetLine.startX, targetLine.startY, targetLine.endX, targetLine.endY);
       const selectedText = await evaluate("window.getSelection()?.toString() || ''");
       assert.ok(selectedText.trim().length > 0, 'Selection on PDF.js textLayer must be non-empty');
+      assert.ok(selectedText.trim().split(/\s+/).length >= 2, `Expected multiple space-separated words in selection, got: ${JSON.stringify(selectedText)}`);
 
-      // Test in-page search via [data-reader-search]
+      // Test in-page search via [data-reader-search] and wait for visible results in the search panel
       const searchQuery = mode === 'ar' ? 'وإذا' : 'Knowledge';
       await evaluate(`(() => {
         const searchBtn = document.querySelector('[data-reader-search]');
@@ -282,9 +286,33 @@ app.on('browser-window-created', (_event, owner) => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
       })()`);
-      await pause(1200);
 
-      const searchMatches = await evaluate(`document.querySelectorAll('[data-search-match], .search-hit, mark, [data-search-result]').length || (document.body.innerText.includes(${JSON.stringify(searchQuery)}) ? 1 : 0)`);
+      await until(`(() => {
+        const input = [...document.querySelectorAll('input')].find(i => {
+          const ph = (i.getAttribute('placeholder') || '');
+          return ph.includes('ابحث عن كلمات') || ph.includes('Search for words');
+        });
+        const panel = input?.closest('div.flex.flex-col.h-full') || input?.closest('aside');
+        if (!panel) return false;
+        const txt = panel.innerText || '';
+        return /تم العثور على\\s+\\d+|Found\\s+\\d+\\s+result/i.test(txt);
+      })()`, 80);
+      await pause(300);
+
+      const searchPanelInfo = await evaluate(`(() => {
+        const input = [...document.querySelectorAll('input')].find(i => {
+          const ph = (i.getAttribute('placeholder') || '');
+          return ph.includes('ابحث عن كلمات') || ph.includes('Search for words');
+        });
+        const panel = input?.closest('div.flex.flex-col.h-full') || input?.closest('aside');
+        const txt = panel ? panel.innerText : '';
+        const m = txt.match(/تم العثور على\\s+(\\d+)|Found\\s+(\\d+)\\s+result/i);
+        const count = m ? Number(m[1] || m[2]) : 0;
+        const hitText = [...(panel?.querySelectorAll('mark') || [])].map(el => el.textContent).join('|');
+        return { count, hitText };
+      })()`);
+      const searchMatches = searchPanelInfo.count;
+      assert.ok(searchMatches >= 1, `Expected >= 1 visible search hit in search panel for ${searchQuery}, got ${searchMatches}`);
 
       const img = await owner.webContents.capturePage();
       fs.writeFileSync(path.join(evidence, `${mode}-02-reopen-pdfjs-textlayer.png`), img.toPNG());

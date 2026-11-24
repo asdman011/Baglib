@@ -751,7 +751,67 @@ def embed_ocr_text_layer(document, source_path, ocr_pages):
         used_font_keys = set()
         word_count = 0
 
+        def emit_box(box_x, box_y, box_w, box_h, text, is_rtl):
+            left_pct = max(0.0, min(100.0, (box_x / page_w) * 100.0))
+            top_pct = max(0.0, min(100.0, (box_y / page_h) * 100.0))
+            width_pct = max(0.01, min(100.0 - left_pct, (box_w / page_w) * 100.0))
+            height_pct = max(0.01, min(100.0 - top_pct, (box_h / page_h) * 100.0))
+
+            x0, y0 = frame.point(left_pct, top_pct)
+            x1, y1 = frame.point(left_pct + width_pct, top_pct + height_pct)
+            ux_min, ux_max = min(x0, x1), max(x0, x1)
+            uy_min, uy_max = min(y0, y1), max(y0, y1)
+
+            if frame.rotate in (90, 270):
+                box_w_pt = max(0.5, uy_max - uy_min)
+                box_h_pt = max(1.0, ux_max - ux_min)
+            else:
+                box_w_pt = max(0.5, ux_max - ux_min)
+                box_h_pt = max(1.0, uy_max - uy_min)
+
+            font_size = max(1.0, box_h_pt * 0.85)
+            runs = direction_runs(text, is_rtl)
+
+            segments = []
+            unscaled_w = 0.0
+            for level, content, arabic, _ in runs:
+                seq = reversed(content) if (level % 2 == 1) else content
+                for ch in seq:
+                    fkey, font = get_font(arabic)
+                    if ord(ch) not in font.cmap:
+                        alt_key, alt_font = get_font(not arabic)
+                        if ord(ch) in alt_font.cmap:
+                            fkey, font = alt_key, alt_font
+                    gid = font.order.index(font.cmap[ord(ch)]) if ord(ch) in font.cmap else 0
+                    cid = font.cid(gid, ch)
+                    unscaled_w += font.font["hmtx"][font.order[gid]][0] * font_size / font.upem
+                    used_font_keys.add(fkey)
+                    if segments and segments[-1][0] == fkey:
+                        segments[-1][1].append(f"{cid:04X}")
+                    else:
+                        segments.append((fkey, [f"{cid:04X}"]))
+
+            if not segments:
+                return False
+
+            tz = max(10.0, min(400.0, 100.0 * box_w_pt / unscaled_w)) if unscaled_w > 0 else 100.0
+            if frame.rotate == 90:
+                tm = f"0 1 -1 0 {ux_max - 0.15 * box_h_pt:.4f} {uy_min:.4f} Tm"
+            elif frame.rotate == 180:
+                tm = f"-1 0 0 -1 {ux_max:.4f} {uy_max - 0.15 * box_h_pt:.4f} Tm"
+            elif frame.rotate == 270:
+                tm = f"0 -1 1 0 {ux_min + 0.15 * box_h_pt:.4f} {uy_max:.4f} Tm"
+            else:
+                tm = f"1 0 0 1 {ux_min:.4f} {uy_min + 0.15 * box_h_pt:.4f} Tm"
+
+            cmds.append(tm)
+            cmds.append(f"{tz:.2f} Tz")
+            for fkey, hex_cids in segments:
+                cmds.append(f"/{fkey} {font_size:.4f} Tf <{''.join(hex_cids)}> Tj")
+            return True
+
         for line_rtl, words in lines:
+            valid_words = []
             for w in words:
                 text = str(w.get("text") or "").strip()
                 bbox = w.get("bbox") or {}
@@ -759,67 +819,25 @@ def embed_ocr_text_layer(document, source_path, ocr_pages):
                 bh = float(bbox.get("height") or 0)
                 bx = float(bbox.get("x") or 0)
                 by = float(bbox.get("y") or 0)
-                if not text or bw <= 0 or bh <= 0:
-                    continue
+                if text and bw > 0 and bh > 0:
+                    valid_words.append((bx, by, bw, bh, text))
+            if not valid_words:
+                continue
 
-                left_pct = max(0.0, min(100.0, (bx / page_w) * 100.0))
-                top_pct = max(0.0, min(100.0, (by / page_h) * 100.0))
-                width_pct = max(0.01, min(100.0 - left_pct, (bw / page_w) * 100.0))
-                height_pct = max(0.01, min(100.0 - top_pct, (bh / page_h) * 100.0))
-
-                x0, y0 = frame.point(left_pct, top_pct)
-                x1, y1 = frame.point(left_pct + width_pct, top_pct + height_pct)
-                ux_min, ux_max = min(x0, x1), max(x0, x1)
-                uy_min, uy_max = min(y0, y1), max(y0, y1)
-
-                if frame.rotate in (90, 270):
-                    box_w_pt = max(0.5, uy_max - uy_min)
-                    box_h_pt = max(1.0, ux_max - ux_min)
-                else:
-                    box_w_pt = max(0.5, ux_max - ux_min)
-                    box_h_pt = max(1.0, uy_max - uy_min)
-
-                font_size = max(1.0, box_h_pt * 0.85)
-                word_rtl = bool(_OCR_RTL_RE.search(text)) or line_rtl
-                runs = direction_runs(text, word_rtl)
-
-                segments = []
-                unscaled_w = 0.0
-                for level, content, arabic, _ in runs:
-                    seq = reversed(content) if (level % 2 == 1) else content
-                    for ch in seq:
-                        fkey, font = get_font(arabic)
-                        if ord(ch) not in font.cmap:
-                            alt_key, alt_font = get_font(not arabic)
-                            if ord(ch) in alt_font.cmap:
-                                fkey, font = alt_key, alt_font
-                        gid = font.order.index(font.cmap[ord(ch)]) if ord(ch) in font.cmap else 0
-                        cid = font.cid(gid, ch)
-                        unscaled_w += font.font["hmtx"][font.order[gid]][0] * font_size / font.upem
-                        used_font_keys.add(fkey)
-                        if segments and segments[-1][0] == fkey:
-                            segments[-1][1].append(f"{cid:04X}")
-                        else:
-                            segments.append((fkey, [f"{cid:04X}"]))
-
-                if not segments:
-                    continue
-
-                tz = max(10.0, min(400.0, 100.0 * box_w_pt / unscaled_w)) if unscaled_w > 0 else 100.0
-                if frame.rotate == 90:
-                    tm = f"0 1 -1 0 {ux_max - 0.15 * box_h_pt:.4f} {uy_min:.4f} Tm"
-                elif frame.rotate == 180:
-                    tm = f"-1 0 0 -1 {ux_max:.4f} {uy_max - 0.15 * box_h_pt:.4f} Tm"
-                elif frame.rotate == 270:
-                    tm = f"0 -1 1 0 {ux_min + 0.15 * box_h_pt:.4f} {uy_max:.4f} Tm"
-                else:
-                    tm = f"1 0 0 1 {ux_min:.4f} {uy_min + 0.15 * box_h_pt:.4f} Tm"
-
-                cmds.append(tm)
-                cmds.append(f"{tz:.2f} Tz")
-                for fkey, hex_cids in segments:
-                    cmds.append(f"/{fkey} {font_size:.4f} Tf <{''.join(hex_cids)}> Tj")
-                word_count += 1
+            if line_rtl:
+                # Emit RTL line with explicit U+0020 spaces so PDF.js, PyMuPDF, and pypdfium2 preserve word spaces
+                line_x0 = min(item[0] for item in valid_words)
+                line_y0 = min(item[1] for item in valid_words)
+                line_x1 = max(item[0] + item[2] for item in valid_words)
+                line_y1 = max(item[1] + item[3] for item in valid_words)
+                line_text = " ".join(item[4] for item in valid_words)
+                if emit_box(line_x0, line_y0, line_x1 - line_x0, line_y1 - line_y0, line_text, True):
+                    word_count += len(valid_words)
+            else:
+                for bx, by, bw, bh, text in valid_words:
+                    word_rtl = bool(_OCR_RTL_RE.search(text))
+                    if emit_box(bx, by, bw, bh, text, word_rtl):
+                        word_count += 1
 
         if word_count == 0:
             continue

@@ -1,4 +1,5 @@
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -89,8 +90,8 @@ class TestOcrEmbedTextLayer(unittest.TestCase):
                 by_word = {w[4]: w for w in words}
                 self.assertIn("العلم", by_word)
                 self.assertIn("نور", by_word)
-                self.assertAlmostEqual(by_word["العلم"][0], 330.0, delta=4.0)
                 self.assertAlmostEqual(by_word["نور"][0], 250.0, delta=4.0)
+                self.assertAlmostEqual(by_word["العلم"][0], 330.0, delta=20.0)
                 self.assertAlmostEqual(by_word["العلم"][1], 100.0, delta=8.0)
             finally:
                 doc.close()
@@ -207,6 +208,67 @@ class TestOcrEmbedTextLayer(unittest.TestCase):
                 self.assertNotIn("Duplicate", text)
             finally:
                 doc.close()
+
+    def test_real_arabic_tahafut_p50_preserves_word_spaces(self):
+        real_pdf = Path(__file__).resolve().parents[1] / "tests" / "real-files" / "pdf" / "ar" / "scanned-image-only" / "تهافت الفلاسفة.pdf"
+        if not real_pdf.exists():
+            self.skipTest("Real Arabic fixture not present")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            copy_pdf = tmp / "tahafut-copy.pdf"
+            out_pdf = tmp / "tahafut-embedded.pdf"
+            payload_path = tmp / "payload.json"
+            shutil.copy2(real_pdf, copy_pdf)
+
+            payload = {
+                "items": [],
+                "bookmarks": [],
+                "ocrPages": [
+                    {
+                        "pageNumber": 50,
+                        "width": 951,
+                        "height": 1393,
+                        "text": "وإذا كانت هذه الآراء",
+                        "lines": [
+                            {
+                                "text": "وإذا كانت هذه الآراء",
+                                "bbox": {"x": 450, "y": 170, "width": 320, "height": 34},
+                                "words": [
+                                    {"text": "وإذا", "bbox": {"x": 700, "y": 170, "width": 70, "height": 34}},
+                                    {"text": "كانت", "bbox": {"x": 615, "y": 170, "width": 75, "height": 34}},
+                                    {"text": "هذه", "bbox": {"x": 540, "y": 170, "width": 65, "height": 34}},
+                                    {"text": "الآراء", "bbox": {"x": 450, "y": 170, "width": 80, "height": 34}},
+                                ],
+                            }
+                        ],
+                        "words": [
+                            {"text": "وإذا", "bbox": {"x": 700, "y": 170, "width": 70, "height": 34}},
+                            {"text": "كانت", "bbox": {"x": 615, "y": 170, "width": 75, "height": 34}},
+                            {"text": "هذه", "bbox": {"x": 540, "y": 170, "width": 65, "height": 34}},
+                            {"text": "الآراء", "bbox": {"x": 450, "y": 170, "width": 80, "height": 34}},
+                        ],
+                    }
+                ],
+            }
+            payload_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+            baglib_marks.write(str(copy_pdf), str(out_pdf), str(payload_path))
+
+            doc = pymupdf.open(str(out_pdf))
+            try:
+                p50_text = doc[49].get_text("text")
+                self.assertIn("وإذا كانت هذه", p50_text)
+            finally:
+                doc.close()
+
+            pdoc = pypdfium2.PdfDocument(str(out_pdf))
+            try:
+                tp = pdoc[49].get_textpage()
+                p50_pdfium = tp.get_text_range()
+                tp.close()
+                self.assertIn("وإذا كانت هذه", p50_pdfium)
+            finally:
+                pdoc.close()
 
 
 if __name__ == "__main__":

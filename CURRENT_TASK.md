@@ -1,3 +1,21 @@
+## KEY-457 (fix): Arabic word spacing in embedded PDF text layer & in-book search over embedded pages — 2026-11-24T22:05+02:00 - Agent: Antigravity
+
+**Done:**
+- **Arabic word spaces (`assets/pdf-editor/baglib_marks.py`)**: Updated `embed_ocr_text_layer` so RTL lines emit explicit `U+0020` spaces across the line (`" ".join(...)` in visual order via `direction_runs`), ensuring `PDF.js` `.textLayer` selection, `PyMuPDF get_text`, `pypdfium2`, and `pdf-parse` all preserve spaces between Arabic words in logical reading order.
+- **In-book search over embedded scanned pages (`src/main/pdf-text-worker.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`)**: Updated `pdf-text-worker.ts` so books with `hasSubstantialPageText` (`>= 50` chars on any page, e.g. 1 embedded page in a 372-page scan) still return extracted text instead of blanking the whole book when `avgCharsPerPage < 50`; preserved empty-page indices in `FullPageBookReader.tsx` so `Page 1` / `صفحة 49-50` align properly.
+
+**Tests & Checks:**
+- Python unit tests (`tests/test_ocr_embed_text_layer.py`): **4/4 pass** (added `test_real_arabic_tahafut_p50_preserves_word_spaces` asserting `"وإذا كانت هذه"` with spaces on a copy of `تهافت الفلاسفة.pdf` p50).
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,952/2,952 pass** (412 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass.
+- Live Electron (`node scripts/key457-live/run.mjs`): **PASS** in `ar` (`selectedText: "ى الحلق اختلاف "` with spaces, visible `searchMatches: 2` for `"وإذا"` in `ar-02-reopen-pdfjs-textlayer.png`, `PyMuPDF get_text` contains `"وإذا كانت هذه"`) and `en` (`selectedText: "Knowledge begins with carefu"`, visible `searchMatches: 1` for `"Knowledge"` on `Page 1` in `en-02-reopen-pdfjs-textlayer.png`), `consoleErrors: []`, original real Arabic PDF untouched, throwaway profiles deleted.
+
+**Jira:**
+- Leaving `KEY-457` status for Claude review; adding comment with fix commit hash.
+
+**Files:**
+`CURRENT_TASK.md`, `assets/pdf-editor/baglib_marks.py`, `scripts/key457-live/main.cjs`, `scripts/key457-live/run.mjs`, `src/main/pdf-text-worker.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`, `tests/test_ocr_embed_text_layer.py`.
+
 ## KEY-457: Embed OCR text layer into PDF on save (epic KEY-226) — 2026-11-24T21:46+02:00 - Agent: Antigravity
 
 **Done:**
@@ -13,7 +31,7 @@
 - Live Electron (`node scripts/key457-live/run.mjs`): **PASS** in `ar` (RTL, copy of real scanned `تهافت الفلاسفة.pdf` p50, 339 PDF.js `.textLayer` spans after clearing OCR, drag-selected `"كانتهذهالأرا"`, 1 emergency copy, original real file SHA unchanged) and `en` (LTR, `en-scan-fixture.pdf` p1, 28 PDF.js `.textLayer` spans, drag-selected `"Knowledge begins with carefu"`, in-book search hit `"Knowledge"`, 1 emergency copy), `consoleErrors: []`, screenshots inspected in `.baglib-data/key457-evidence/`, throwaway profiles deleted.
 
 **Jira:**
-- `KEY-457` In Progress (`21`) -> transitioning to `Done` (`41`) after commit & push with commit hash comment.
+- `KEY-457` transitioned In Progress (`21`) -> `Done` (`41`), pushed `f9c9b5d8557832565330683cf3c300b5103aebc5` normally to `origin/feature/library-domain`, completion comment added.
 
 **Files:**
 `CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/pdf-editor/baglib_marks.py`, `scripts/key457-live/main.cjs`, `scripts/key457-live/run.mjs`, `src/main/ipc/material-save.ts`, `src/main/services/material-save.ts`, `src/preload/index.ts`, `src/renderer/components/layout/SaveSettings.tsx`, `src/renderer/components/layout/settings-directory-model.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/reader/OcrInspectorDrawer.tsx`, `src/renderer/components/reader/PdfToolDirectory.tsx`, `src/renderer/components/reader/PdfWorkstationPanel.tsx`, `src/renderer/translations.ts`, `src/shared/material-save.ts`, `tests/services/material-save.test.ts`, `tests/test_ocr_embed_text_layer.py`.

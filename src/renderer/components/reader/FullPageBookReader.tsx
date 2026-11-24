@@ -1748,9 +1748,9 @@ const SourceBookReader: React.FC = () => {
               setExtractedFullText(fullText);
 
               const pageRegex = /(?:\r?\n---PAGE_SPLIT_MARKER---\r?\n|\f)/g;
-              const perPageRaw: string[] = fullText.split(pageRegex).map((p: string) => p.trim());
-              setNativePdfTextPages(new Set(perPageRaw.map((txt: string, idx: number) => (txt.length > 0 ? idx + 1 : 0)).filter(Boolean)));
-              let rawPages = perPageRaw.filter((p: string) => p.length > 0);
+              const normalizedPages: string[] = fullText.replace(/^\s*---PAGE_SPLIT_MARKER---\s*/u, '').split(pageRegex).map((p: string) => p.trim());
+              setNativePdfTextPages(new Set(normalizedPages.map((txt: string, idx: number) => (txt.length > 0 ? idx + 1 : 0)).filter(Boolean)));
+              let rawPages = normalizedPages.some((p: string) => p.length > 0) ? normalizedPages : [];
 
               if (rawPages.length === 0) {
                 const chunkSize = 1500;

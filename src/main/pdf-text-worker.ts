@@ -33,11 +33,13 @@ async function extract(filename: string) {
   try { parsed = await pdfParse(new Uint8Array(data), { pagerender: renderPageText }); }
   finally { console.warn = warn; }
   const rawText = parsed.text || '';
-  const cleanText = rawText.replace(/---PAGE_SPLIT_MARKER---/g, '').trim();
+  const perPage = rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim());
+  const cleanText = perPage.join('').trim();
   const numPages = parsed.numpages || 1;
   const avgCharsPerPage = cleanText.length / numPages;
-  // Check if average text per page is less than 50 characters (Watermark/ID-only scanned PDF)
-  const isScannedImagePdf = avgCharsPerPage < 50;
+  const hasSubstantialPageText = perPage.some(page => page.length >= 50);
+  // Treat as scanned only when neither the whole book nor any individual page has substantial text.
+  const isScannedImagePdf = avgCharsPerPage < 50 && !hasSubstantialPageText;
   return { text: isScannedImagePdf ? '' : rawText, numpages: numPages, info: parsed.info || {}, isScannedImagePdf, avgCharsPerPage, totalChars: cleanText.length };
 }
 
