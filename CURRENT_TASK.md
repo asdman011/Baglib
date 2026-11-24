@@ -1,3 +1,26 @@
+## KEY-456: Selectable, highlightable, searchable OCR text layer on PDF pages (epic KEY-226) — 2026-11-24T20:59+02:00 - Agent: Antigravity
+
+**Done:**
+- **Root-cause fix (`src/shared/utils/ocr-overlay-layout.ts`, `src/renderer/components/reader/OcrTextOverlay.tsx`, `src/renderer/libs/reader/pdf-text-selection.ts`, `src/renderer/app/globals.css`)**:
+  - `.textLayer` (`z-20`, `pointer-events: auto`) previously sat above `OcrTextOverlay` (`zIndex: 15`) and blocked all mouse drags/clicks on OCR'd pages; `OcrTextOverlay.tsx` also used `%` font-size (`~0.34px`), lacked `scaleX` fitting, lacked trailing space characters in `white-space: pre` spans, lacked `endOfContent` gap-flicker protection, lacked RTL reading-order sorting, and fired `onWordClick` on plain clicks/drags.
+  - Added `layoutOcrOverlayWords` to group lines top-to-bottom, sort Arabic/RTL words right-to-left and Latin/LTR words left-to-right while preserving `originalIndex`, compute CSS `%` boxes, pixel `fontSizePx`, and horizontal `scaleX` (`boxWidthPx / measuredWidth`).
+  - Updated `OcrTextOverlay.tsx` to attach `attachTextLayerSelection` (`endOfContent`), emit trailing spaces in `white-space: pre` spans so `window.getSelection()` preserves word spaces in reading order, and restrict `onWordClick` to modifier-click (`Alt`/`Ctrl`/`Meta`) or `showVisualDebug` when selection is collapsed.
+- **Unified PDF viewer mounting & persistence (`src/renderer/components/reader/PdfNativeViewer.tsx`, `PdfWorkstationPanel.tsx`, `FullPageBookReader.tsx`, `ReaderPane.tsx`)**:
+  - Rendered `<OcrTextOverlay>` directly inside `PdfPageItem` (covering `single`, `two-column`, and `scrolled` modes across Workstation, non-Workstation, and `ReaderPane`), setting `.textLayer` to `pointer-events-none` when `ocrPageResult` is active on that page, and skipping `.ocr-text-overlay` in `FullPageBookReader.tsx` `handleGlobalMouseUp` so `PdfNativeViewer.handleMouseUp` + `ZenSelectionMenu` + `pdf-highlight-layer` handle OCR selections identically to native text layers.
+  - Persisted and reloaded `OcrPageResult` per `(sourceId || book:${bookId}, pageNumber)` via existing `settings` storage (`savePersistedOcrPage` / `loadPersistedOcrPages`, no new DB table/field), preserving highlights, marks, and in-page search hits across reopen/restart.
+
+**Tests & Checks:**
+- Focused (`tests/reader/ocr-overlay-layout.test.ts`, `tests/reader/ocr-cleaner.test.ts`, `tests/services/ocr-suspects.test.ts`): **33/33 pass**.
+- Full test suite (`node scripts/test-runner.js --test-concurrency=2`): **2,950/2,950 pass** (412 suites, 0 fail, 0 skipped).
+- KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `git diff --check` clean.
+- Live Electron (`node scripts/key456-live/run.mjs`): **PASS** in `ar` (RTL, real scanned `تهافت الفلاسفة.pdf` p50, 322 words, drag-selected `"وإذا كانت هذه الأراء"`, copied, highlighted, restarted & verified persisted highlight + search hit `"وإذا"`) and `en` (LTR, generated `en-scan-fixture.pdf` p1, 21 words, drag-selected `"Knowledge begins with careful"`, copied, highlighted, restarted & verified persisted highlight + search hit `"Knowledge"`), `consoleErrors: []`, all 4 screenshots inspected in `.baglib-data/key456-evidence/`, throwaway profiles deleted.
+
+**Jira:**
+- `KEY-456` In Progress (`21`) -> transitioning to `Done` (`41`) after commit & push with commit hash comment.
+
+**Files:**
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `src/shared/utils/ocr-overlay-layout.ts`, `src/renderer/components/reader/OcrTextOverlay.tsx`, `src/renderer/components/reader/PdfNativeViewer.tsx`, `src/renderer/components/reader/PdfWorkstationPanel.tsx`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/reader/ReaderPane.tsx`, `src/renderer/libs/reader/pdf-text-selection.ts`, `src/renderer/app/globals.css`, `tests/reader/ocr-overlay-layout.test.ts`, `scripts/key456-live/main.cjs`, `scripts/key456-live/run.mjs`.
+
 ## KEY-257: Coursera course progress import for personal learners (epic KEY-225) — 2026-11-24T19:08+02:00 - Agent: Antigravity
 
 **Done:**

@@ -119,7 +119,7 @@ function listen() {
     let anchor: Node | null = modifyStart ? range.startContainer : range.endContainer;
     if (anchor?.nodeType === Node.TEXT_NODE) anchor = anchor.parentNode;
     const parent = (anchor as HTMLElement | null)?.parentElement;
-    const layer = parent?.closest<HTMLElement>('.textLayer');
+    const layer = parent?.closest<HTMLElement>('.textLayer, .ocr-text-overlay');
     const end = layer ? layers.get(layer) : undefined;
     if (end && layer && anchor && parent) {
       end.style.width = layer.style.width;

@@ -17,7 +17,6 @@ import {
   ZoomOut,
   ScanText,
 } from 'lucide-react';
-import { OcrTextOverlay } from './OcrTextOverlay';
 import type { OcrPageResult } from '../../../shared/types/ocr';
 import { BookItem } from '../../types/library';
 import { DocumentLoader, detectFormat } from '../../libs/reader/document-loader';
@@ -845,6 +844,7 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
               theme={readerTheme}
               direction={readerDirection}
               viewMode="single"
+              ocrPages={ocrPages}
             />
           </div>
         ) : (

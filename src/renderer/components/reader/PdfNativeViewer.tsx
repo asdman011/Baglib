@@ -1,6 +1,8 @@
 'use client';
 import { errorMessage } from '../../../shared/errors';
 import { PdfMarkupLayer } from './PdfMarkupLayer';
+import { OcrTextOverlay } from './OcrTextOverlay';
+import type { OcrPageResult, OcrWord } from '../../../shared/types/ocr';
 import { textStyleOf } from '../../../shared/pdf-markup';
 import type { PdfViewPreview } from '../../../shared/types/pdf-editor';
 
@@ -94,6 +96,10 @@ interface PdfNativeViewerProps {
   onSelectionChange?: (selection: PdfSelectionInfo | null) => void;
   onHighlightClick?: (highlight: KnowledgeItemDTO, e: React.MouseEvent) => void;
   contentContainerRef?: React.RefObject<HTMLDivElement | null>;
+  ocrPages?: Map<number, OcrPageResult>;
+  ocrShowDebug?: boolean;
+  activeOcrWordIndex?: number | null;
+  onOcrWordClick?: (pageNumber: number, word: OcrWord, index: number) => void;
 }
 
 // Semantic colors mapping
@@ -151,6 +157,11 @@ interface PdfPageItemProps {
   onHighlightClick?: (highlight: KnowledgeItemDTO, e: React.MouseEvent) => void;
   onPageMeasured?: (pageNum: number, width: number, height: number) => void;
   onPagePainted?: (doc: PdfViewDocument, page: number) => void;
+  direction?: 'rtl' | 'ltr';
+  ocrPageResult?: OcrPageResult | null;
+  ocrShowDebug?: boolean;
+  activeOcrWordIndex?: number | null;
+  onOcrWordClick?: (pageNumber: number, word: OcrWord, index: number) => void;
 }
 
 const PdfPageItem = React.memo(function PdfPageItem({
@@ -164,6 +175,11 @@ const PdfPageItem = React.memo(function PdfPageItem({
   onHighlightClick,
   onPageMeasured,
   onPagePainted,
+  direction = 'ltr',
+  ocrPageResult = null,
+  ocrShowDebug = false,
+  activeOcrWordIndex = null,
+  onOcrWordClick,
 }: PdfPageItemProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
@@ -433,7 +449,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
       <div
         ref={textLayerRef}
         dir="ltr"
-        className="textLayer absolute inset-0 select-text cursor-text z-20 overflow-hidden"
+        className={`textLayer absolute inset-0 select-text z-20 overflow-hidden ${ocrPageResult ? 'pointer-events-none' : 'cursor-text'}`}
         style={{
           direction: 'ltr',
           unicodeBidi: 'normal',
@@ -447,8 +463,22 @@ const PdfPageItem = React.memo(function PdfPageItem({
           opacity: 1,
           lineHeight: 1,
           contain: 'layout style paint',
+          pointerEvents: ocrPageResult ? 'none' : undefined,
         }}
       />
+
+      {/* Layer 3b: OCR Selectable Text Layer (when page has OCR results) */}
+      {ocrPageResult && (
+        <OcrTextOverlay
+          pageResult={ocrPageResult}
+          pageWidth={dimensions.width || undefined}
+          pageHeight={dimensions.height || undefined}
+          defaultDirection={direction}
+          showVisualDebug={ocrShowDebug}
+          activeWordIndex={activeOcrWordIndex}
+          onWordClick={onOcrWordClick ? (word, idx) => onOcrWordClick(pageNumber, word, idx) : undefined}
+        />
+      )}
 
       {/* Layer 4: study shapes, text boxes and comment pins, and the drawing surface for shape tools */}
       <PdfMarkupLayer pageNumber={pageNumber} items={pageHighlights} />
@@ -581,6 +611,10 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   onSelectionChange,
   onHighlightClick,
   contentContainerRef,
+  ocrPages,
+  ocrShowDebug = false,
+  activeOcrWordIndex = null,
+  onOcrWordClick,
 }) => {
   const { t } = useWorkspace();
   const { url: viewingUrl, preview: instantPreview, rejectCachedSource, savePreview } = usePdfViewSource(fileUrl, extractDiskPathFromUrl(fileUrl), useViewCache, currentPage);
@@ -1139,6 +1173,11 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                         : undefined
                     }
                     onHighlightClick={onHighlightClick}
+                    direction={direction}
+                    ocrPageResult={ocrPages?.get(pageNum) ?? null}
+                    ocrShowDebug={ocrShowDebug}
+                    activeOcrWordIndex={currentPage === pageNum ? activeOcrWordIndex : null}
+                    onOcrWordClick={onOcrWordClick}
                   />
             );
           })}
@@ -1168,6 +1207,11 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                 : undefined
             }
             onHighlightClick={onHighlightClick}
+            direction={direction}
+            ocrPageResult={ocrPages?.get(currentPage) ?? null}
+            ocrShowDebug={ocrShowDebug}
+            activeOcrWordIndex={activeOcrWordIndex}
+            onOcrWordClick={onOcrWordClick}
           />
 
           {/* Column 2 (Left in RTL, Right in LTR) */}
@@ -1187,6 +1231,11 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                   : undefined
               }
               onHighlightClick={onHighlightClick}
+              direction={direction}
+              ocrPageResult={ocrPages?.get(currentPage + 1) ?? null}
+              ocrShowDebug={ocrShowDebug}
+              activeOcrWordIndex={null}
+              onOcrWordClick={onOcrWordClick}
             />
           )}
         </div>
@@ -1214,6 +1263,11 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                 : undefined
             }
             onHighlightClick={onHighlightClick}
+            direction={direction}
+            ocrPageResult={ocrPages?.get(currentPage) ?? null}
+            ocrShowDebug={ocrShowDebug}
+            activeOcrWordIndex={activeOcrWordIndex}
+            onOcrWordClick={onOcrWordClick}
           />
         </div>
       )}

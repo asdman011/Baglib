@@ -119,7 +119,6 @@ import { SplitPaneReader } from './SplitPaneReader';
 import { AnnotationsDrawer } from './AnnotationsDrawer';
 import { InkCanvasOverlay } from './InkCanvasOverlay';
 import { InBookSearchDrawer } from './InBookSearchDrawer';
-import { OcrTextOverlay } from './OcrTextOverlay';
 import { DictionaryLookupModal } from './DictionaryLookupModal';
 import { AISettingsModal } from '../ai/AISettingsModal';
 import { AIResearchAssistantDrawer } from './AIResearchAssistantDrawer';
@@ -163,7 +162,11 @@ import {
   applyStoredCorrections,
   resolveAndMigratePageCorrections,
 } from '../../../shared/ocr-suspects';
-import { OcrPageOverlay } from './OcrPageOverlay';
+import {
+  loadPersistedOcrPages,
+  ocrPageScopeKey,
+  savePersistedOcrPage,
+} from '../../../shared/utils/ocr-overlay-layout';
 import { ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { useOcrEngines } from './useOcrEngines';
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
@@ -1434,6 +1437,36 @@ const SourceBookReader: React.FC = () => {
     }
     return [];
   }, [paginatedPages, extractedPages, ocrPages]);
+
+  // Load persisted OCR pages when opening a book/source
+  useEffect(() => {
+    setOcrPages(new Map());
+    const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
+    if (!scopeKey || !window.electronAPI?.settings?.get) return;
+    let mounted = true;
+    (async () => {
+      try {
+        const loaded = await loadPersistedOcrPages(scopeKey, window.electronAPI.settings.get);
+        if (!mounted || loaded.size === 0) return;
+        setOcrPages(loaded);
+        setExtractedPages((prev) => {
+          const next = [...prev];
+          loaded.forEach((ocrRes, pageNum) => {
+            while (next.length < pageNum) next.push('');
+            if (!next[pageNum - 1] && ocrRes.text) {
+              next[pageNum - 1] = ocrRes.text;
+            }
+          });
+          return next;
+        });
+      } catch (err) {
+        console.warn('Failed to load persisted OCR pages:', err);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [activeBook?.id, currentSourceId]);
 
   // Load persistent OCR word corrections for the current page and source
   useEffect(() => {
@@ -2865,6 +2898,10 @@ const SourceBookReader: React.FC = () => {
 
       if (res && res.text) {
         setOcrPages((prev) => new Map(prev).set(pageToScan, res));
+        const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
+        if (scopeKey && windowAPI.settings?.get && windowAPI.settings?.set) {
+          void savePersistedOcrPage(scopeKey, res, windowAPI.settings.get, windowAPI.settings.set);
+        }
 
         setExtractedPages((prev) => {
           const updated = [...prev];
@@ -2943,6 +2980,12 @@ const SourceBookReader: React.FC = () => {
 
         setOcrPages((prev) => new Map([...prev, ...newMap]));
         setExtractedPages(newExtracted);
+        const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
+        if (scopeKey && windowAPI.settings?.get && windowAPI.settings?.set) {
+          for (const pageRes of newMap.values()) {
+            void savePersistedOcrPage(scopeKey, pageRes, windowAPI.settings.get, windowAPI.settings.set);
+          }
+        }
 
         const totalWords = res.pages.reduce((s, p) => s + (p.words?.length || 0), 0);
         const fallback = res.pages.find((p) => p.fallbackReason);
@@ -3018,7 +3061,7 @@ const SourceBookReader: React.FC = () => {
       if (contentContainerRef.current && contentContainerRef.current.contains(selection.anchorNode)) {
         // PDF text layers are handled by PdfNativeViewer's own locked overlay; avoid stacking a second one
         const anchorEl = selection.anchorNode instanceof Element ? selection.anchorNode : selection.anchorNode?.parentElement;
-        if (anchorEl?.closest('.textLayer')) return;
+        if (anchorEl?.closest('.textLayer, .ocr-text-overlay')) return;
         const text = selection.toString().trim();
         if (text && text !== selectedText) {
           const range = selection.getRangeAt(0).cloneRange();
@@ -3873,6 +3916,10 @@ const SourceBookReader: React.FC = () => {
           }}
           onUpdatePageResult={(updated) => {
             setOcrPages((prev) => new Map(prev).set(readingPage, updated));
+            const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
+            if (scopeKey && window.electronAPI?.settings?.get && window.electronAPI?.settings?.set) {
+              void savePersistedOcrPage(scopeKey, updated, window.electronAPI.settings.get, window.electronAPI.settings.set);
+            }
             setExtractedPages((prev) => {
               const next = [...prev];
               while (next.length < readingPage) next.push('');
@@ -4685,6 +4732,14 @@ const SourceBookReader: React.FC = () => {
                     onHighlightClick: (highlight, event) => {
                       setActiveHighlightPopover({ highlight, position: { x: event.clientX, y: event.clientY } });
                     },
+                    ocrPages,
+                    ocrShowDebug: showOcrDebug,
+                    activeOcrWordIndex,
+                    onOcrWordClick: (pageNum, _word, idx) => {
+                      if (pageNum !== readingPage) setReadingPage(pageNum);
+                      setActiveOcrWordIndex(idx);
+                      if (!isOcrMenuOpen) setIsOcrMenuOpen(true);
+                    },
                   }}
                   ocrIntegration={{
                     pageResult: ocrPages.get(readingPage) || null,
@@ -4704,19 +4759,6 @@ const SourceBookReader: React.FC = () => {
                     onSelectEngine: selectOcrEngine,
                   }}
                 />
-                {ocrPages.get(readingPage) && (
-                  <OcrPageOverlay pageNumber={readingPage}>
-                    <OcrTextOverlay
-                      pageResult={ocrPages.get(readingPage)!}
-                      showVisualDebug={showOcrDebug}
-                      activeWordIndex={activeOcrWordIndex}
-                      onWordClick={(word, idx) => {
-                        setActiveOcrWordIndex(idx);
-                        if (!isOcrMenuOpen) setIsOcrMenuOpen(true);
-                      }}
-                    />
-                  </OcrPageOverlay>
-                )}
                 {showReadingOrderOverlay && (
                   <PdfReadingOrderOverlay
                     pageNumber={readingPage}
@@ -4776,18 +4818,15 @@ const SourceBookReader: React.FC = () => {
                       });
                     }}
                     contentContainerRef={contentContainerRef}
+                    ocrPages={ocrPages}
+                    ocrShowDebug={showOcrDebug}
+                    activeOcrWordIndex={activeOcrWordIndex}
+                    onOcrWordClick={(pageNum, _word, idx) => {
+                      if (pageNum !== readingPage) setReadingPage(pageNum);
+                      setActiveOcrWordIndex(idx);
+                      if (!isOcrMenuOpen) setIsOcrMenuOpen(true);
+                    }}
                   />
-                  {ocrPages.get(readingPage) && (
-                    <OcrTextOverlay
-                      pageResult={ocrPages.get(readingPage)!}
-                      showVisualDebug={showOcrDebug}
-                      activeWordIndex={activeOcrWordIndex}
-                      onWordClick={(word, idx) => {
-                        setActiveOcrWordIndex(idx);
-                        if (!isOcrMenuOpen) setIsOcrMenuOpen(true);
-                      }}
-                    />
-                  )}
                 </div>
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-muted text-xs p-6 space-y-3">

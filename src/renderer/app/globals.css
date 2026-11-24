@@ -340,8 +340,10 @@
 
 /* KEY-335: pdf.js's endOfContent cover. Below the spans normally; it covers the page while selecting so a
    pointer over the gaps between spans never makes the selection jump to the page start or end. */
-.textLayer > span { z-index: 1; }
-.textLayer .endOfContent {
+.textLayer > span,
+.ocr-text-overlay > span { z-index: 1; }
+.textLayer .endOfContent,
+.ocr-text-overlay .endOfContent {
   display: block;
   position: absolute;
   inset: 100% 0 0;
@@ -350,15 +352,27 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.textLayer.selecting .endOfContent { top: 0; }
+.textLayer.selecting .endOfContent,
+.ocr-text-overlay.selecting .endOfContent { top: 0; }
 .textLayer br::selection { background: transparent !important; }
 
-.textLayer span:empty {
+.textLayer span:empty,
+.ocr-text-overlay span:empty {
   display: none !important;
 }
 
 .textLayer span {
   color: transparent !important;
+}
+
+.ocr-text-overlay span {
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  text-align: left;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* Global Visible Text Selection Styling */
@@ -367,7 +381,8 @@
   color: inherit !important;
 }
 
-.textLayer ::selection {
+.textLayer ::selection,
+.ocr-text-overlay ::selection {
   background: rgba(59, 130, 246, 0.38) !important;
   color: transparent !important;
 }
@@ -549,7 +564,8 @@ mark.baglib-highlight-violet, mark.baglib-highlight-purple {
 }
 
 /* KEY-335: while dragging, the selection shows as merged per-line blocks instead of per-span native boxes. */
-.pdf-live-selecting .textLayer ::selection { background: transparent !important; }
+.pdf-live-selecting .textLayer ::selection,
+.pdf-live-selecting .ocr-text-overlay ::selection { background: transparent !important; }
 .pdf-live-selection { opacity: 0.35; }
 .pdf-live-selection-rect { position: absolute; background-color: rgb(59, 130, 246); }
 .pdf-selection-locked .pdf-live-selection { display: none; }
@@ -557,7 +573,8 @@ mark.baglib-highlight-violet, mark.baglib-highlight-purple {
 .pdf-native-viewer-container:not(.pdf-selection-locked) .pdf-active-selection-rect {
   display: none !important;
 }
-.pdf-selection-locked .textLayer ::selection {
+.pdf-selection-locked .textLayer ::selection,
+.pdf-selection-locked .ocr-text-overlay ::selection {
   background: transparent !important;
 }
 /* Immersive workstation chrome remains keyboard reachable. */
