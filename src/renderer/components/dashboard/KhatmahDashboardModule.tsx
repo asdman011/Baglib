@@ -370,8 +370,11 @@ export const CompanionMiniWidget: React.FC<{
       data-companion-widget
       aria-label={tr.dashCompanionTitle}
       className={`rounded-2xl border border-emerald-500/30 bg-surface/95 backdrop-blur-md p-4 shadow-xl space-y-3 ${
-        isFramelessWindow ? 'h-full w-full min-h-0 rounded-none border-0 flex flex-col justify-between' : ''
+        isFramelessWindow ? 'h-full w-full min-h-0 rounded-none border-0 flex flex-col justify-between cursor-move' : ''
       }`}
+      // KEY-464: the desktop overlay has no frame, so its whole surface drags the window; buttons stay clickable.
+      style={isFramelessWindow ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
+      data-companion-drag={isFramelessWindow ? 'true' : undefined}
     >
       <div className="flex items-center justify-between gap-2 border-b border-subtle pb-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -380,7 +383,7 @@ export const CompanionMiniWidget: React.FC<{
             {tr.dashCompanionTitle}
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1" style={isFramelessWindow ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}>
           {onPopoutDesktop && !isFramelessWindow && (
             <button
               type="button"

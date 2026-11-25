@@ -1,3 +1,22 @@
+## KEY-464 (2026-11-25): Draggable companion desktop overlay. Agent: Claude Code
+
+**Behaviour.**
+- The frameless companion overlay can be dragged by any part of its surface (`-webkit-app-region: drag`); its buttons stay clickable.
+- It reopens where it was left. The position is saved after a move (`companion.widget.position.v1`). On open, it is kept on a current screen: pulled inside if it hangs off an edge, or moved to the nearest screen if its screen was unplugged.
+
+**Files:**
+- `src/main/services/window-position.ts` (new);
+- `src/main/ipc/athan.ts`;
+- `src/renderer/components/dashboard/KhatmahDashboardModule.tsx`;
+- `tests/services/window-position.test.ts` (new);
+- `scripts/companion-overlay-live/{main.cjs,run.mjs}` (new).
+
+**Verified:**
+- tsc and `build:main` pass. 4/4 unit tests pass.
+- Live run in Arabic and English: the surface is "drag" and its buttons are "no-drag"; after a move, the saved position equals the new one.
+
+**Limit:** live runs park windows off-screen (live-harness-window.ts), so the reopened window's on-screen position itself was not observed; the placement logic is unit-tested.
+
 ## KEY-465 (2026-11-25): Athan: no chime, on-demand recordings, 12-hour clock, Hijri adjustment in settings. Agent: Claude Code
 
 **Changes.**

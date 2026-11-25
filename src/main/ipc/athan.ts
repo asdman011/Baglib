@@ -8,7 +8,11 @@ import { DEFAULT_STUDY_RHYTHM, RHYTHM_SETTINGS_KEY, WEEKLY_RHYTHM_SETTINGS_KEY, 
  * Baglib — Athan & Prayer Times IPC Registration & Companion Mini-Window
  */
 
-import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, screen } from 'electron';
+import { placeOnScreen } from '../services/window-position';
+
+// KEY-464: the companion overlay reopens where the user last dragged it.
+const COMPANION_POSITION_KEY = 'companion.widget.position.v1';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import path from 'node:path';
 import { settingsRepository } from '../database/repositories/settings.repository';
@@ -182,9 +186,11 @@ export function registerAthanIpc(): void {
       return { open: false };
     }
 
+    const size = { width: 340, height: 220 };
+    const saved = placeOnScreen(settingsRepository.get<{ x: number; y: number }>(COMPANION_POSITION_KEY), size, screen.getAllDisplays().map(display => display.workArea));
     miniWidgetWindow = new BrowserWindow({
-      width: 340,
-      height: 220,
+      ...size,
+      ...(saved ?? {}),
       frame: false,
       resizable: false,
       alwaysOnTop: true,
@@ -195,6 +201,17 @@ export function registerAthanIpc(): void {
         contextIsolation: true,
         nodeIntegration: false,
       },
+    });
+
+    // The page marks its surface as a drag area; remember where it ends up.
+    let moveTimer: NodeJS.Timeout | null = null;
+    miniWidgetWindow.on('moved', () => {
+      if (moveTimer) clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => {
+        if (!miniWidgetWindow || miniWidgetWindow.isDestroyed()) return;
+        const [x, y] = miniWidgetWindow.getPosition();
+        try { settingsRepository.set(COMPANION_POSITION_KEY, { x, y }); } catch { /* position is a convenience */ }
+      }, 300);
     });
 
     miniWidgetWindow.on('closed', () => {
