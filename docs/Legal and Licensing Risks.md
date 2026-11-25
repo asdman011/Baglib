@@ -51,6 +51,8 @@ Why it matters (**General**):
 2. Ship BagLib without them, and allow a separate, user-installed plugin that BagLib neither distributes nor advertises.
 3. Keep them, off by default with a warning. This still leaves the developer exposed. **Not recommended** for a commercial product.
 
+**Decision (user, 2026-11-25): keep for now.** Both providers stay in the app during development. This is not a release decision: the question comes back before any public or commercial build (§8, item 1).
+
 ---
 
 ## 3. Bundled third-party tools
@@ -191,7 +193,7 @@ The bundled `sunnah_merged_quranlab_v1.sqlite` (about 1.56 GB) mixes these sourc
 
 ## 8. Before a public release
 
-1. Decide on LibGen and Anna's Archive (§2).
+1. Decide on LibGen and Anna's Archive (§2). Kept during development on 2026-11-25; still open for release.
 2. Decide on PyMuPDF/MuPDF and Ghostscript: comply with AGPL, buy a licence, or replace them (§3).
 3. Confirm the Stirling JAR is core-only (§3).
 4. Add a third-party licence screen and source offers (§3).

@@ -1,3 +1,7 @@
+## Decision of 2026-11-25: Library Genesis and Anna's Archive. Agent: Claude Code
+
+The user chose **keep for now**: both providers stay in the app during development. This is not a release decision; it comes back before any public or commercial build. Recorded in `docs/Legal and Licensing Risks.md` §2 and §8. No code changed.
+
 ## User requests of 2026-11-24 (late): Tabari bug, legal file, galaxy idea, Coursera inside BagLib, 2026-11-25. Agent: Claude Code
 
 The user confirmed the OCR layer and the embedded OCR text work in their own test.
