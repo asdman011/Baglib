@@ -1,4 +1,5 @@
 import taskListsMigration from '../../src/main/database/migrations/027_task_lists';
+import plannerTodoMigration from '../../src/main/database/migrations/040_planner_todo';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
@@ -61,6 +62,7 @@ function createTestDb(): Database.Database {
     );
   `);
   taskListsMigration.up(db);
+  plannerTodoMigration.up(db); // KEY-469 columns
   return db;
 }
 

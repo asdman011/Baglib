@@ -1,3 +1,54 @@
+## KEY-469 (2026-11-25): Planner in the Microsoft To Do style (new fields approved by the user). Agent: Claude Code
+
+**Behaviour.**
+- **Renamed.** "Study planner" is now "Planner" / "المخطط".
+- **Sidebar.** My Day (added today or due today), a new **Important** list (مهم), All, lists and groups.
+- **Task rows.** A star; a sun when the task is in My Day; a steps count ("1 of 2"). Moving tasks by hand works only when the list is sorted "Manual".
+- **Task pane, in To Do order.** Title with its star; steps (add, tick, rename, delete, up to 50); Add to My Day; reminder; due date; list and repeat; notes; logged study time. "More fields" holds subject, start date, priority, status and study links. The dashboard calendar uses the same pane.
+- **List ⋯ menu.** Rename; Sort by (manual, importance, due date, alphabetical, creation date), remembered per list; Theme (14 colours and 5 picture-like gradients, drawn as the list's header); Print; Copy as text.
+- **Clean up incomplete tasks.** A yellow banner appears when repeating tasks were left open past their date. "Skip to current task" moves each to its current occurrence.
+- **Suggestions.** In My Day, a suggestions pane lists overdue tasks, then tasks due within 3 days, then starred tasks, each with + to add it to My Day.
+- **Small window.** A keep-on-top, frameless, draggable window remembers its position. It shows today's tasks (tick, star) and a timer tab: pick a task, Start, then Stop and save. The session is saved to `study_time_log` and shows as study time in the task pane. A running timer survives closing the window.
+
+**Data (migration 040, approved 2026-11-25):**
+- `study_task`: `important`, `my_day` and `steps_json` (19 columns in total);
+- `task_list`: `theme`;
+- new `study_time_log` table, which keeps logged time when a task is deleted;
+- the sort choices live in the `planner.sort.v1` setting;
+- the data dictionary is updated.
+
+**Files:**
+- `src/main/database/migrations/040_planner_todo.ts` (new);
+- `src/main/database/migrations/index.ts`;
+- `src/main/database/repositories/study-planner.repository.ts`;
+- `src/main/ipc/study-planner.ts`;
+- `src/preload/index.ts`;
+- `src/shared/study-planner.ts`;
+- `src/renderer/components/dashboard/StudyPlannerView.tsx`;
+- `src/renderer/components/dashboard/PlannerTaskDetails.tsx`;
+- `src/renderer/components/dashboard/PlannerMiniWidget.tsx` (new);
+- `src/renderer/components/dashboard/planner-themes.ts` (new);
+- `src/renderer/components/layout/AppLayout.tsx`;
+- `src/renderer/translations.ts`;
+- `docs/data-dictionary.md`;
+- tests: `planner-microsoft-todo.test.ts` (new); `study-planner.test.ts`, `planner-todo.test.ts` and `quran-wird.test.ts` updated for migration 040; `settings-directory-coverage.test.ts`; `shell-navigation.test.ts`;
+- scripts: `planner-todo-live` (new); `planner-live` and `planner-links-live` updated for the new name.
+
+**Verified:**
+- tsc, `build:main` and `build:renderer` pass. Full suite 3005/3005.
+- Live run in Arabic and English:
+  - the nav label is "المخطط" / "Planner";
+  - the clean-up banner moves the missed daily task to today;
+  - the row star feeds Important;
+  - steps and My Day are saved;
+  - a suggestion is added to My Day;
+  - the forest theme and alphabetical sort are applied and remembered;
+  - the small window is always on top, shows the tasks, and a 2-second timer session was logged.
+
+**Limits:**
+- "Share" is "copy as text" (there is no sharing service).
+- "Add file" from To Do is covered by study links, not file attachments.
+
 ## KEY-467 (2026-11-25): Quick note and side note, live editor (CodeMirror route, as the user chose). Agent: Claude Code
 
 **Behaviour** (applies to both the dashboard scratchpad and the side note, which share `QuickNoteScratchpad`).

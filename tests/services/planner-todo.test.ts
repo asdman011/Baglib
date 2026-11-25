@@ -27,6 +27,8 @@ test('migration backfills legacy tasks into the built-in Tasks list and reverses
     const row = new StudyPlannerRepository(db).list()[0];
     assert.equal(row.listId, 'tasks'); assert.equal(row.subject, ''); assert.equal(row.recurrence, null); assert.equal(row.reminderAt, null);
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
+    // Reverse the later planner migration (KEY-469) first, then 027.
+    migrations.find(item => item.id === 40)!.down!(db);
     migrations.find(item => item.id === 27)!.down!(db);
     assert.equal(db.prepare('PRAGMA table_info(study_task)').all().length, 12);
   } finally { db.close(); }

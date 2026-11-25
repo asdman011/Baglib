@@ -621,6 +621,20 @@ Approved 2026-11-12. Migration 027 introduces `task_list(id TEXT PRIMARY KEY, na
 
 `recurrence` is JSON with kind daily/weekdays/weekly/monthly/yearly/custom, interval 1–365 with days/weeks/months for custom rules, optional weekday numbers 0–6, and anchorDay 1–31/anchorMonth 0–11 for month-end retention. `reminder_at` is local datetime, while created_at/updated_at/completed_at remain UTC ISO action timestamps. New indexes are `idx_study_task_list(list_id, sort_order)` and `idx_study_task_reminder(reminder_at) WHERE status='open' AND reminder_at IS NOT NULL`. The original due/start indexes remain.
 
+**Migration 040 (KEY-469, approved by the user on 2026-11-25: "Yes, add the fields").** The planner gains Microsoft To Do–style features.
+- `study_task` adds three columns, for nineteen in total:
+  - `important` (INTEGER 0/1, default 0): the star and the "Important" smart list;
+  - `my_day` (nullable civil date YYYY-MM-DD): the day the task was added to My Day; it shows there only that day, alongside tasks due today;
+  - `steps_json` (TEXT, default `'[]'`): ordered steps `[{ id, title, done }]`, at most 50, validated in `src/shared/study-planner.ts`.
+- **A repeating task's next occurrence** keeps `important` and the steps (all unticked) and starts outside My Day.
+- `task_list` adds `theme` (nullable): a theme id from `PLANNER_THEMES`, either a colour or a picture-like gradient, drawn as the list's header.
+- **New table `study_time_log`:**
+  - columns: `id` TEXT PK, `task_id` TEXT NULL (FK `study_task(id)` ON DELETE SET NULL, so logged time survives deleting the task), `started_at`, `ended_at`, `seconds` (INTEGER > 0), `created_at`;
+  - one row per finished timer session from the planner's keep-on-top small window;
+  - sessions longer than 12 hours are refused.
+- **New indexes:** `idx_study_time_log_task(task_id, started_at)` and the partial `idx_study_task_my_day(my_day) WHERE my_day IS NOT NULL`.
+- **Settings, not columns:** each list's "Sort by" choice is the `app_settings` row `planner.sort.v1`, and the small window's position is `planner.mini.position.v1`.
+
 `app_settings['planner.reminder-delivery.v1']` maps task IDs to their delivered reminder_at values. This durable delivery ledger supplements existing notifications.history.v1, whose study records can carry an optional taskId. User-defined subject text and canonical reference labels remain unnormalized in storage. All new planner data stays separate from the library domain model.
 
 

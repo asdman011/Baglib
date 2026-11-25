@@ -1,4 +1,5 @@
-import { app, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from 'electron';
+import { placeOnScreen } from '../services/window-position';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDatabase } from '../database/connection';
@@ -39,6 +40,36 @@ export function registerStudyPlannerIpc(): void {
   ipcMain.handle('study-planner:list', event => repository(event).list());
   ipcMain.handle('study-planner:save', (event, input: unknown) => repository(event).save(validateTask(input)));
   ipcMain.handle('study-planner:remove', (event, id: string, expected: string) => repository(event).remove(id, expected));
+  // KEY-469: study-time log for the task timer.
+  ipcMain.handle('study-planner:log-time', (event, input: { taskId: string | null; startedAt: string; endedAt: string }) => {
+    const result = repository(event).logTime(input);
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('study-planner:changed');
+    return result;
+  });
+  ipcMain.handle('study-planner:time-totals', event => repository(event).timeTotals());
+  // KEY-469: the keep-on-top planner mini window (tasks, and a timer for a task).
+  let miniWindow: BrowserWindow | null = null;
+  const MINI_POSITION_KEY = 'planner.mini.position.v1';
+  ipcMain.handle('study-planner:toggle-mini', async event => {
+    repository(event);
+    if (miniWindow && !miniWindow.isDestroyed()) { miniWindow.close(); miniWindow = null; return { open: false }; }
+    const settings = new SqliteSettingsRepository(getDatabase());
+    const size = { width: 340, height: 460 };
+    const saved = placeOnScreen(settings.get<{ x: number; y: number }>(MINI_POSITION_KEY), size, screen.getAllDisplays().map(display => display.workArea));
+    miniWindow = new BrowserWindow({
+      ...size, ...(saved ?? {}), minWidth: 280, minHeight: 240, frame: false, alwaysOnTop: true, skipTaskbar: false,
+      webPreferences: { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false },
+    });
+    let moveTimer: NodeJS.Timeout | null = null;
+    miniWindow.on('moved', () => {
+      if (moveTimer) clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => { if (miniWindow && !miniWindow.isDestroyed()) { const [x, y] = miniWindow.getPosition(); try { settings.set(MINI_POSITION_KEY, { x, y }); } catch { /* convenience */ } } }, 300);
+    });
+    miniWindow.on('closed', () => { miniWindow = null; });
+    const url = app.isPackaged ? 'app://-/?widget=planner' : 'http://localhost:3000/?widget=planner';
+    await miniWindow.loadURL(url).catch(error => console.warn('[baglib:planner] mini window', error));
+    return { open: true };
+  });
   ipcMain.handle('study-planner:summary', event => insights(event).summary());
   ipcMain.handle('study-planner:preferences', event => insights(event).preferences());
   ipcMain.handle('study-planner:save-preferences', (event, input: unknown) => insights(event).savePreferences(input));

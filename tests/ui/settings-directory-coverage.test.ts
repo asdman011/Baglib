@@ -17,6 +17,9 @@ const operational = new Set([
   'planner.reminder-delivery.v1', // Durable per-task notification delivery ledger (KEY-341).
   'athan.mawaqit.cache.v1', // Cached mosque response.
   'companion.widget.position.v1', // Where the companion desktop overlay was last dragged (KEY-464).
+  'planner.sort.v1', // Each planner list's Sort by choice, chosen in the list menu (KEY-469).
+  'planner.mini.position.v1', // Where the planner's small window was last dragged (KEY-469).
+  'baglib-planner-timer-running', // The planner mini window's running timer, kept on this device while it runs (KEY-469).
   'app_lock:pin_hash', 'app_lock:pin_salt', // Derived secrets owned by the lock editor.
   'courses.coursera.v1', // Catalog snapshot.
   'pathways.templates.v1', // User-authored templates.

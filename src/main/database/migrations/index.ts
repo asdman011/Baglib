@@ -49,6 +49,7 @@ import migration036 from './036_person_note_type';
 import migration037 from './037_anki_orphan_revlog';
 import migration038 from './038_personal_lists';
 import migration039 from './039_personal_list_kinds';
+import migration040 from './040_planner_todo';
 
 
 /** All migrations in chronological order. */
@@ -92,6 +93,7 @@ export const migrations: Migration[] = [
   migration037,
   migration038,
   migration039,
+  migration040,
 ];
 
 

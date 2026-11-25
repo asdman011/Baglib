@@ -27,7 +27,7 @@ app.on('browser-window-created', (_, owner) => {
     await until('!!window.electronAPI && !!document.querySelector("footer")');
     await pause(800);
   };
-  const plannerLabel = language => language === 'ar' ? 'مخطط الدراسة' : 'Study planner';
+  const plannerLabel = language => language === 'ar' ? 'المخطط' : 'Planner';
   const openPlanner = async language => {
     await evaluate(`[...document.querySelectorAll('[data-nav-item]')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(plannerLabel(language))}).click()`);
     await until("!!document.querySelector('[data-study-planner]')");

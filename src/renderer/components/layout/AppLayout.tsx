@@ -68,7 +68,9 @@ const CategoriesOverviewView = React.lazy(() =>
 );
 
 const subscribeWindowMode = () => () => {};
-const readWindowMode = () => new URLSearchParams(window.location.search).get('widget') === 'companion';
+// Small widget windows: the companion overlay and (KEY-469) the planner's keep-on-top window.
+const readWindowMode = () => ['companion', 'planner'].includes(new URLSearchParams(window.location.search).get('widget') ?? '');
+const PlannerMiniWidget = React.lazy(() => import('../dashboard/PlannerMiniWidget').then(m => ({ default: m.PlannerMiniWidget })));
 const serverWindowMode = () => null;
 
 /** KEY-384: the assistant's state sits above every view, so its conversation survives tab changes. */
@@ -215,6 +217,9 @@ const AppLayoutContent: React.FC = () => {
   }, [setViewMode, navigateTab]);
 
   if (isCompanionWindow === null) return <div className="h-screen w-screen bg-canvas" suppressHydrationWarning />;
+  if (isCompanionWindow && new URLSearchParams(window.location.search).get('widget') === 'planner') {
+    return <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}><PlannerMiniWidget /></React.Suspense>;
+  }
   if (isCompanionWindow) {
     return (
       <div className="h-screen w-screen overflow-hidden bg-canvas text-main p-2 flex flex-col justify-center select-none font-sans" dir={dir} suppressHydrationWarning>

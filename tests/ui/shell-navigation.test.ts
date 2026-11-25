@@ -165,7 +165,7 @@ test('Shell UI: TreeDrawer Renders at Narrow Widths & Closes on Item Select', as
 
   // Click a navigation item (e.g. planner) and verify it navigates and auto-closes drawer
   const navButtons = Array.from(dialog.querySelectorAll('button')) as HTMLButtonElement[];
-  const plannerBtn = navButtons.find((btn) => btn.textContent?.includes('مخطط الدراسة') || btn.textContent?.includes('Study Planner'));
+  const plannerBtn = navButtons.find((btn) => btn.textContent?.includes('المخطط') || btn.textContent?.includes('Planner'));
   assert.ok(plannerBtn, 'Planner nav button must exist in drawer');
 
   await act(async () => {

@@ -14,10 +14,26 @@ export interface TaskList {
   icon: string | null;
   groupName: string | null;
   sortOrder: number;
+  /** KEY-469: a theme id from PLANNER_THEMES, or null for the plain look. */
+  theme?: string | null;
   createdAt: string;
   updatedAt: string;
 }
-export type TaskListInput = Pick<TaskList, 'name' | 'icon' | 'groupName' | 'sortOrder'> & { id?: string; expectedUpdatedAt?: string };
+export type TaskListInput = Pick<TaskList, 'name' | 'icon' | 'groupName' | 'sortOrder'> & Partial<Pick<TaskList, 'theme'>> & { id?: string; expectedUpdatedAt?: string };
+
+/** KEY-469: list themes, like Microsoft To Do: solid colours and a few picture-like gradients. */
+export const PLANNER_THEMES = [
+  'blue', 'violet', 'rose', 'red', 'green', 'teal', 'slate', 'sky', 'lavender', 'pink', 'peach', 'mint', 'aqua', 'silver',
+  'dawn', 'forest', 'sea', 'desert', 'night',
+] as const;
+export type PlannerTheme = typeof PLANNER_THEMES[number];
+
+/** KEY-469: one step of a task (To Do's "Add step"). */
+export interface TaskStep { id: string; title: string; done: boolean }
+export const MAX_TASK_STEPS = 50;
+
+/** KEY-469: one finished timer session on a task. */
+export interface StudyTimeLog { id: string; taskId: string | null; startedAt: string; endedAt: string; seconds: number }
 export interface TaskRecurrence {
   kind: 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom';
   interval?: number;
@@ -40,11 +56,17 @@ export interface StudyTask {
   recurrence?: TaskRecurrence | null;
   reminderAt?: string | null;
   subject?: string;
+  /** KEY-469: the star. */
+  important?: boolean;
+  /** KEY-469: the day (YYYY-MM-DD) it was added to My Day; it appears in My Day only on that day. */
+  myDay?: string | null;
+  /** KEY-469: ordered steps. */
+  steps?: TaskStep[];
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
-export type StudyTaskInput = Pick<StudyTask, 'title' | 'description' | 'status' | 'startDate' | 'dueDate' | 'priority' | 'sortOrder' | 'references'> & Partial<Pick<StudyTask, 'listId' | 'recurrence' | 'reminderAt' | 'subject'>> & { id?: string; expectedUpdatedAt?: string };
+export type StudyTaskInput = Pick<StudyTask, 'title' | 'description' | 'status' | 'startDate' | 'dueDate' | 'priority' | 'sortOrder' | 'references'> & Partial<Pick<StudyTask, 'listId' | 'recurrence' | 'reminderAt' | 'subject' | 'important' | 'myDay' | 'steps'>> & { id?: string; expectedUpdatedAt?: string };
 export interface PlannerAPI {
   list(): Promise<StudyTask[]>;
   lists(): Promise<TaskList[]>;
@@ -53,6 +75,12 @@ export interface PlannerAPI {
   renameGroup(name: string, nextName: string | null): Promise<void>;
   save(input: StudyTaskInput): Promise<StudyTask>;
   remove(id: string, expectedUpdatedAt: string): Promise<void>;
+  /** KEY-469: record a finished timer session; returns the task's total seconds. */
+  logTime(input: { taskId: string | null; startedAt: string; endedAt: string }): Promise<{ log: StudyTimeLog; totalSeconds: number }>;
+  /** KEY-469: total logged seconds per task id. */
+  timeTotals(): Promise<Record<string, number>>;
+  /** KEY-469: open the keep-on-top planner mini window (or close it). */
+  toggleMiniWindow(): Promise<{ open: boolean }>;
 }
 
 export function civilDate(date: Date): string {
@@ -122,7 +150,18 @@ export function validateTask(input: unknown): StudyTaskInput {
   if (value.subject !== undefined && (typeof value.subject !== 'string' || value.subject.length > 300)) throw new Error('invalid-request');
   if (value.reminderAt !== undefined && value.reminderAt !== null) parseLocalDateTime(value.reminderAt);
   if (value.recurrence !== undefined && value.recurrence !== null) validateRecurrence(value.recurrence);
-  return { ...value, title: value.title.trim(), references } as StudyTaskInput;
+  if (value.important !== undefined && typeof value.important !== 'boolean') throw new Error('invalid-request');
+  if (value.myDay !== undefined && value.myDay !== null) { if (typeof value.myDay !== 'string') throw new Error('invalid-request'); parseCivilDate(value.myDay); }
+  let steps: TaskStep[] | undefined;
+  if (value.steps !== undefined) {
+    if (!Array.isArray(value.steps) || value.steps.length > MAX_TASK_STEPS) throw new Error('invalid-request');
+    steps = value.steps.map((raw: unknown): TaskStep => {
+      const step = raw as Record<string, unknown>;
+      if (!step || typeof step.id !== 'string' || !step.id || step.id.length > 100 || typeof step.title !== 'string' || !step.title.trim() || step.title.length > 300 || typeof step.done !== 'boolean') throw new Error('invalid-request');
+      return { id: step.id, title: step.title.trim(), done: step.done };
+    });
+  }
+  return { ...value, title: value.title.trim(), references, ...(steps ? { steps } : {}) } as StudyTaskInput;
 }
 
 
@@ -187,6 +226,7 @@ export function validateTaskList(raw: unknown): TaskListInput {
     if (value[field] !== null && (typeof value[field] !== 'string' || value[field]!.length > 100)) throw new Error('invalid-request');
   }
   if (value.id !== undefined && (typeof value.id !== 'string' || !value.id || value.id.length > 100 || typeof value.expectedUpdatedAt !== 'string')) throw new Error('invalid-request');
+  if (value.theme !== undefined && value.theme !== null && !(PLANNER_THEMES as readonly string[]).includes(value.theme)) throw new Error('invalid-request');
   return { ...value, name: value.name.trim(), groupName: value.groupName?.trim() || null };
 }
 
@@ -201,4 +241,46 @@ export function referenceTaskSubject(target: string, books: { id: string; title:
   }
   for (const kind of ['quran', 'sunnah', 'poetry'] as const) if (target.startsWith(`${kind}:`)) return labels[kind];
   return '';
+}
+
+/** KEY-469: a task shows in My Day when it was added to today's My Day or is due today. */
+export function isInMyDay(task: Pick<StudyTask, 'myDay' | 'dueDate'>, today: string): boolean {
+  return task.myDay === today || task.dueDate === today;
+}
+
+/**
+ * KEY-469 "Clean up incomplete tasks": the due date of a repeating task's current occurrence, when the task was left
+ * open past its due date; null when there is nothing to skip.
+ */
+export function currentOccurrence(task: Pick<StudyTask, 'recurrence' | 'dueDate' | 'status'>, today: string): string | null {
+  if (task.status !== 'open' || !task.recurrence || !task.dueDate || task.dueDate >= today) return null;
+  let date = task.dueDate;
+  for (let step = 0; step < 2000 && date < today; step++) date = nextTaskDate(date, task.recurrence);
+  return date >= today ? date : null;
+}
+
+export type PlannerSort = 'manual' | 'importance' | 'due' | 'alpha' | 'created';
+export const PLANNER_SORTS: readonly PlannerSort[] = ['manual', 'importance', 'due', 'alpha', 'created'];
+
+/** KEY-469: the list's "Sort by" order; completed tasks always go last. */
+export function sortPlannerTasks<T extends Pick<StudyTask, 'sortOrder' | 'createdAt' | 'title' | 'dueDate' | 'important' | 'status'>>(tasks: T[], sort: PlannerSort, locale = 'en'): T[] {
+  const manual = (a: T, b: T) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt);
+  const compare: Record<PlannerSort, (a: T, b: T) => number> = {
+    manual,
+    importance: (a, b) => Number(!!b.important) - Number(!!a.important) || manual(a, b),
+    due: (a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || manual(a, b),
+    alpha: (a, b) => a.title.localeCompare(b.title, locale) || manual(a, b),
+    created: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  };
+  return [...tasks].sort((a, b) => Number(a.status !== 'open') - Number(b.status !== 'open') || compare[sort](a, b));
+}
+
+/** KEY-469 My Day suggestions: open tasks not in today's My Day, overdue first, then due soon, then starred. */
+export function plannerSuggestions<T extends Pick<StudyTask, 'id' | 'status' | 'dueDate' | 'myDay' | 'important' | 'createdAt'>>(tasks: T[], today: string, limit = 10): T[] {
+  const soon = civilDate(addCivilDays(parseCivilDate(today), 3));
+  const rank = (task: T) => task.dueDate && task.dueDate < today ? 0 : task.dueDate && task.dueDate <= soon ? 1 : task.important ? 2 : 3;
+  return tasks
+    .filter(task => task.status === 'open' && !isInMyDay(task, today) && rank(task) < 3)
+    .sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || a.createdAt.localeCompare(b.createdAt))
+    .slice(0, limit);
 }

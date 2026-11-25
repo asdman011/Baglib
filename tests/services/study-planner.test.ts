@@ -18,11 +18,12 @@ const open = () => {
   return { db, tasks: new StudyPlannerRepository(db) };
 };
 
-test('planner migration is idempotent and has the approved sixteen columns', () => {
+test('planner migration is idempotent and has the approved nineteen columns', () => {
   const { db } = open();
   try {
     assert.equal(runMigrations(db, migrations), 0);
-    assert.equal(db.prepare('PRAGMA table_info(study_task)').all().length, 16);
+    // 16 approved columns plus KEY-469's important, my_day and steps_json (migration 040, approved 2026-11-25).
+    assert.equal(db.prepare('PRAGMA table_info(study_task)').all().length, 19);
   } finally { db.close(); }
 });
 

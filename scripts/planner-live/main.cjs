@@ -40,7 +40,7 @@ app.on('browser-window-created', (_, window) => {
       await waitFor('!!window.electronAPI?.planner && !!document.querySelector("footer")');
       const subject = language === 'ar' ? 'الإحصاء' : 'Statistics';
       await evaluate(`window.electronAPI.planner.save({title:'Subject seed',description:'',status:'open',startDate:null,dueDate:null,priority:0,sortOrder:0,references:[],subject:${JSON.stringify(subject)}})`);
-      await evaluate(`[...document.querySelectorAll('[data-nav-item]')].find(button=>button.getAttribute('aria-label')===${JSON.stringify(language==='ar'?'مخطط الدراسة':'Study planner')}).click()`);
+      await evaluate(`[...document.querySelectorAll('[data-nav-item]')].find(button=>button.getAttribute('aria-label')===${JSON.stringify(language==='ar'?'المخطط':'Planner')}).click()`);
       await waitFor('!!document.querySelector("[data-study-planner]") && !!document.querySelector("[data-planner-task]")');
       assert.equal(await evaluate("document.querySelector('[data-study-planner]').dir"),language==='ar'?'rtl':'ltr');
       const today = await evaluate("(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()");

@@ -1,18 +1,23 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Bell, CalendarDays, ChevronDown, Circle, List, MoreHorizontal, Plus, Repeat, StickyNote, Sun, X } from 'lucide-react';
+import { ArrowUp, Bell, CalendarDays, ChevronDown, Circle, Lightbulb, List, ListChecks, MoreHorizontal, PictureInPicture2, Plus, Printer, Copy, Repeat, Star, StickyNote, Sun, X } from 'lucide-react';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { matchesStudyQuery } from '../../../shared/study-notes';
 import { navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
 import { taskCountLabel } from '../../utils/task-count';
-import { addCivilDays, civilDate, inferTaskSubject, plannerReferenceTarget, DEFAULT_TASK_LIST, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
+import { addCivilDays, civilDate, currentOccurrence, inferTaskSubject, isInMyDay, plannerReferenceTarget, plannerSuggestions, sortPlannerTasks, DEFAULT_TASK_LIST, PLANNER_SORTS, PLANNER_THEMES, type PlannerSort, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
+import type { TranslationKey } from '../../translations';
+import { PLANNER_THEME_STYLES } from './planner-themes';
 import { PlannerCalendar } from './PlannerCalendar';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 import { PlannerTaskDetails, announcePlannerChange } from './PlannerTaskDetails';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
 const GROUPS_KEY = 'planner.groups.v1';
+// KEY-469: each list's "Sort by" choice, keyed by list id (or all/today/important).
+const SORT_SETTINGS_KEY = 'planner.sort.v1';
+const SORT_LABELS: Record<PlannerSort, TranslationKey> = { manual: 'plannerSortManual', importance: 'plannerSortImportance', due: 'plannerSortDue', alpha: 'plannerSortAlpha', created: 'plannerSortCreated' };
 const emptyTask = (listId = DEFAULT_TASK_LIST): StudyTaskInput => ({ title: '', description: '', status: 'open', startDate: null, dueDate: civilDate(new Date()), priority: 0, sortOrder: 0, references: [], listId, subject: '', reminderAt: null, recurrence: null });
 type Management = { kind: 'list' | 'group'; original?: string; id?: string; name: string; icon: string; groupName: string; sortOrder: number };
 
@@ -23,6 +28,11 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const [groups, setGroups] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [active, setActive] = useState('all');
+  // KEY-469: per-list sort, list menu, My Day suggestions and logged study time.
+  const [sorts, setSorts] = useState<Record<string, PlannerSort>>({});
+  const [listMenu, setListMenu] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [studied, setStudied] = useState<Record<string, number>>({});
   const [search, setSearch] = useState('');
   const [subject, setSubject] = useState('');
   const [draft, setDraft] = useState<StudyTaskInput>(() => emptyTask());
@@ -44,6 +54,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     if (!api) throw new Error('missing-api');
     const [rows, taskLists] = await Promise.all([api.list(), api.lists()]);
     setTasks(rows); setLists(taskLists);
+    void api.timeTotals?.().then(setStudied).catch(() => undefined);
     return rows;
   }, []);
   useEffect(() => {
@@ -51,6 +62,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     void Promise.resolve().then(reload).then(async () => {
       const names = await window.electronAPI.settings.get(GROUPS_KEY);
       if (alive && Array.isArray(names)) setGroups(names.filter((name): name is string => typeof name === 'string'));
+      const savedSorts = await window.electronAPI.settings.get(SORT_SETTINGS_KEY);
+      if (alive && savedSorts && typeof savedSorts === 'object') setSorts(Object.fromEntries(Object.entries(savedSorts as Record<string, string>).filter(([, value]) => (PLANNER_SORTS as readonly string[]).includes(value))) as Record<string, PlannerSort>);
     }).catch(() => { if (alive) setError(true); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [reload]);
@@ -86,14 +99,46 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     finally { saving.current = false; setBusy(false); }
   };
   const subjects = useMemo(() => [...new Set([...tasks.map(task => task.subject || ''), ...books.flatMap(book => book.categories || [])].filter(Boolean))], [tasks, books]);
+  const today = civilDate(new Date());
   const scoped = tasks.filter(task => matchesStudyQuery(`${task.title} ${task.description} ${task.subject || ''}`, search)
     && (!subject || task.subject === subject)
-    && (active === 'all' || active === 'today' && task.dueDate === civilDate(new Date()) || task.listId === active));
-  const visible = [...scoped].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
+    && (active === 'all' || active === 'today' && isInMyDay(task, today) || active === 'important' && !!task.important || task.listId === active));
+  const sort = sorts[active] ?? 'manual';
+  const visible = sortPlannerTasks(scoped, sort, lang);
+  // KEY-469 "Clean up incomplete tasks": repeating tasks left open past their due date in this view.
+  const stale = visible.filter(task => currentOccurrence(task, today));
+  const suggestions = active === 'today' ? plannerSuggestions(tasks, today) : [];
+  const chooseSort = async (next: PlannerSort) => { const value = { ...sorts, [active]: next }; setSorts(value); setListMenu(false); await window.electronAPI.settings.set(SORT_SETTINGS_KEY, value).catch(() => undefined); };
+  const skipToCurrent = () => perform(async () => {
+    for (const task of stale) {
+      const due = currentOccurrence(task, today);
+      if (due) await window.electronAPI.planner.save({ ...task, dueDate: due, startDate: task.startDate && task.startDate > due ? null : task.startDate, expectedUpdatedAt: task.updatedAt });
+    }
+  });
+  const toggleImportant = (task: StudyTask) => perform(async () => { const saved = await window.electronAPI.planner.save({ ...task, important: !task.important, expectedUpdatedAt: task.updatedAt }); if (details?.id === saved.id) edit(saved); });
+  const addToMyDay = (task: StudyTask) => perform(() => window.electronAPI.planner.save({ ...task, myDay: today, expectedUpdatedAt: task.updatedAt }));
+  const listAsText = () => visible.map(task => `${task.status === 'completed' ? '☑' : '☐'} ${task.important ? '★ ' : ''}${task.title}${task.dueDate ? ` — ${task.dueDate}` : ''}`).join('\n');
+  const printList = () => {
+    // A small printable page of this list, printed from a hidden frame.
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;inset:auto;width:0;height:0;border:0';
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument!;
+    const escape = (text: string) => text.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]!));
+    doc.open();
+    doc.write(`<!doctype html><html dir="${dir}" lang="${lang}"><head><meta charset="utf-8"><title>${escape(heading)}</title><style>body{font-family:system-ui,'Segoe UI',Tahoma,sans-serif;padding:24px}li{margin:6px 0}</style></head><body><h1>${escape(heading)}</h1><ul style="list-style:none;padding:0">${visible.map(task => `<li>${task.status === 'completed' ? '☑' : '☐'} ${escape(task.title)}${task.dueDate ? ` <small>(${task.dueDate})</small>` : ''}</li>`).join('')}</ul></body></html>`);
+    doc.close();
+    frame.contentWindow!.focus();
+    frame.contentWindow!.print();
+    setTimeout(() => frame.remove(), 1000);
+    setListMenu(false);
+  };
   const groupNames = [...new Set([...groups, ...lists.map(list => list.groupName).filter((name): name is string => !!name)])];
   const selectedList = lists.find(list => list.id === active);
   const listName = (list: TaskList) => list.id === DEFAULT_TASK_LIST && list.name === 'Tasks' ? t('plannerTasks') : list.name;
-  const heading = active === 'all' ? t('plannerAll') : active === 'today' ? t('plannerMyDay') : selectedList ? listName(selectedList) : t('plannerTasks');
+  const heading = active === 'all' ? t('plannerAll') : active === 'today' ? t('plannerMyDay') : active === 'important' ? t('plannerImportant') : selectedList ? listName(selectedList) : t('plannerTasks');
+  const theme = selectedList?.theme ? PLANNER_THEME_STYLES[selectedList.theme as keyof typeof PLANNER_THEME_STYLES] : undefined;
+  const chooseTheme = (value: string | null) => { if (!selectedList) return; setListMenu(false); void perform(() => window.electronAPI.planner.saveList({ ...selectedList, theme: value, expectedUpdatedAt: selectedList.updatedAt })); };
   const dateLabel = new Intl.DateTimeFormat(lang, { calendar: hijri ? 'islamic-umalqura' : 'gregory', dateStyle: 'full' }).format(hijri ? addCivilDays(new Date(), adjustment) : new Date());
   const saveQuick = () => perform(async () => {
     await window.electronAPI.planner.save(draft);
@@ -141,7 +186,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     <div className={`grid gap-4 min-w-0 ${details ? 'lg:grid-cols-[11rem_minmax(0,1fr)_16rem]' : 'lg:grid-cols-[13rem_minmax(0,1fr)]'}`}>
       <aside data-planner-start className="min-w-0 bg-surface p-2 space-y-1 self-start">
         <label className="block text-sm p-1">{t('plannerSearch')}<input type="search" className={`${control} block w-full mt-1`} value={search} onChange={event => setSearch(event.target.value)} /></label>
-        <button data-planner-my-day className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" aria-pressed={active === 'today'} onClick={() => setActive('today')}><Sun size={16} /><span className="flex-1">{t('plannerMyDay')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => task.dueDate === civilDate(new Date()) && task.status === 'open').length)}</span></button>
+        <button data-planner-my-day className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" aria-pressed={active === 'today'} onClick={() => setActive('today')}><Sun size={16} /><span className="flex-1">{t('plannerMyDay')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => isInMyDay(task, today) && task.status === 'open').length)}</span></button>
+        <button data-planner-important className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" aria-pressed={active === 'important'} onClick={() => setActive('important')}><Star size={16} /><span className="flex-1">{t('plannerImportant')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => task.important && task.status === 'open').length)}</span></button>
         <button data-planner-all className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" aria-pressed={active === 'all'} onClick={() => setActive('all')}><List size={16} /><span className="flex-1">{t('plannerAll')}</span><span className="text-xs text-muted" aria-label={taskCountLabel(tasks.filter(task => task.status === 'open').length, lang, t)}>{new Intl.NumberFormat(lang).format(tasks.filter(task => task.status === 'open').length)}</span></button>
         {lists.filter(list => !list.groupName).map(listButton)}
         {groupNames.map(group => <div key={group} className="border-t border-subtle pt-1">
@@ -154,16 +200,51 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         <button data-planner-new-group className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" onClick={() => setManagement({ kind: 'group', name: '', icon: '', groupName: '', sortOrder: groupNames.length })}>{t('plannerNewGroup')}</button>
       </aside>
       <main data-planner-centre className="min-w-0 flex flex-col gap-3">
-        <header className="flex items-start justify-between gap-2"><div className="min-w-0"><h1 className="text-xl font-bold break-words" dir="auto">{heading}</h1><p className="text-sm leading-relaxed text-muted">{dateLabel}</p><button type="button" data-planner-hijri aria-pressed={hijri} className={`mt-1 rounded-full border px-2 py-0.5 text-xs ${hijri ? 'border-pale-sky-500 bg-pale-sky-500/10' : 'border-subtle text-muted'}`} onClick={() => setHijri(value => !value)}>{t('plannerHijri')}</button></div><button data-planner-calendar-open className={control} aria-label={t('plannerCalendar')} onClick={() => setCalendarOpen(true)}><CalendarDays size={18} /></button></header>
+        <header data-planner-header data-planner-theme={selectedList?.theme || undefined} className={`flex items-start justify-between gap-2 rounded-xl ${theme ? `${theme.className} p-4` : ''}`} style={theme?.style}><div className="min-w-0"><h1 className="text-xl font-bold break-words" dir="auto">{heading}</h1><p className="text-sm leading-relaxed text-muted">{dateLabel}</p><button type="button" data-planner-hijri aria-pressed={hijri} className={`mt-1 rounded-full border px-2 py-0.5 text-xs ${hijri ? 'border-pale-sky-500 bg-pale-sky-500/10' : 'border-subtle text-muted'}`} onClick={() => setHijri(value => !value)}>{t('plannerHijri')}</button></div><div className="flex items-center gap-1 shrink-0">
+          {active === 'today' && <button type="button" data-planner-suggestions-open aria-expanded={suggestionsOpen} className={control} aria-label={t('plannerSuggestions')} title={t('plannerSuggestions')} onClick={() => setSuggestionsOpen(value => !value)}><Lightbulb size={18} /></button>}
+          <button type="button" data-planner-mini-open className={control} aria-label={t('plannerMiniWindow')} title={t('plannerMiniWindow')} onClick={() => void window.electronAPI.planner.toggleMiniWindow?.()}><PictureInPicture2 size={18} /></button>
+          <button data-planner-calendar-open className={control} aria-label={t('plannerCalendar')} onClick={() => setCalendarOpen(true)}><CalendarDays size={18} /></button>
+          <div className="relative">
+            <button type="button" data-planner-list-menu aria-haspopup="menu" aria-expanded={listMenu} className={control} aria-label={t('plannerListOptions')} title={t('plannerListOptions')} onClick={() => setListMenu(value => !value)}><MoreHorizontal size={18} /></button>
+            {listMenu && <div role="menu" data-planner-list-menu-panel className="absolute z-50 top-full mt-1 [inset-inline-end:0] w-64 rounded-xl border border-subtle bg-surface p-2 shadow-xl text-sm space-y-1">
+              {selectedList && <button type="button" role="menuitem" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => { setListMenu(false); setManagement({ kind: 'list', id: selectedList.id, name: selectedList.name, icon: selectedList.icon || '', groupName: selectedList.groupName || '', sortOrder: selectedList.sortOrder }); }}>{t('plannerRenameList')}</button>}
+              <p className="px-2 pt-1 text-xs text-muted">{t('plannerSortBy')}</p>
+              {PLANNER_SORTS.map(value => <button type="button" role="menuitemradio" aria-checked={sort === value} key={value} data-planner-sort={value} className="block w-full text-start rounded px-2 py-1 hover:bg-canvas" onClick={() => void chooseSort(value)}>{sort === value ? '✓ ' : ''}{t(SORT_LABELS[value])}</button>)}
+              {selectedList && <><p className="px-2 pt-1 text-xs text-muted">{t('plannerTheme')}</p>
+                <div className="grid grid-cols-5 gap-1.5 px-2 pb-1">
+                  <button type="button" data-planner-theme-option="none" aria-label={t('plannerThemeNone')} title={t('plannerThemeNone')} aria-pressed={!selectedList.theme} onClick={() => chooseTheme(null)} className={`h-8 rounded-md border bg-surface ${!selectedList.theme ? 'ring-2 ring-pale-sky-500' : 'border-subtle'}`} />
+                  {PLANNER_THEMES.map(value => <button type="button" key={value} data-planner-theme-option={value} aria-label={value} title={value} aria-pressed={selectedList.theme === value} onClick={() => chooseTheme(value)} className={`h-8 rounded-md ${PLANNER_THEME_STYLES[value].className} ${selectedList.theme === value ? 'ring-2 ring-pale-sky-500' : ''}`} style={PLANNER_THEME_STYLES[value].style} />)}
+                </div></>}
+              <div className="border-t border-subtle pt-1" />
+              <button type="button" role="menuitem" data-planner-print className="flex w-full items-center gap-2 text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={printList}><Printer size={14} />{t('plannerPrintList')}</button>
+              <button type="button" role="menuitem" data-planner-copy className="flex w-full items-center gap-2 text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => { void navigator.clipboard?.writeText(listAsText()); setListMenu(false); }}><Copy size={14} />{t('plannerCopyList')}</button>
+            </div>}
+          </div>
+        </div></header>
+        {stale.length > 0 && <div role="status" data-planner-cleanup className="rounded-xl border border-amber-500/40 bg-amber-500/15 p-3 text-sm space-y-2">
+          <p className="font-semibold">{t('plannerCleanupTitle')}</p>
+          <p className="text-muted leading-relaxed">{t('plannerCleanupText')}</p>
+          <button type="button" data-planner-cleanup-skip disabled={busy} onClick={() => void skipToCurrent()} className="font-semibold underline underline-offset-4">{t('plannerCleanupSkip')}</button>
+        </div>}
+        {suggestionsOpen && active === 'today' && <section data-planner-suggestions aria-label={t('plannerSuggestions')} className="rounded-xl border border-subtle bg-surface p-3 space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Lightbulb size={15} />{t('plannerSuggestions')}</h2>
+          {!suggestions.length && <p className="text-xs text-muted">{t('plannerNoSuggestions')}</p>}
+          {suggestions.map(task => <div key={task.id} data-planner-suggestion={task.id} className="flex items-center gap-2 text-sm">
+            <span className="min-w-0 flex-1 truncate" dir="auto">{task.title}</span>
+            {task.dueDate && <time className={`text-xs ${task.dueDate < today ? 'text-red-500' : 'text-muted'}`} dateTime={task.dueDate}>{new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(task.dueDate + 'T12:00:00'))}</time>}
+            <button type="button" aria-label={t('plannerAddToMyDay')} title={t('plannerAddToMyDay')} onClick={() => void addToMyDay(task)} className="p-1 rounded hover:bg-canvas"><Plus size={14} /></button>
+          </div>)}
+        </section>}
         <div className="space-y-2 flex-1 min-w-0">
           {!visible.length && !loading && <div className="p-4 space-y-2"><p>{t('plannerEmpty')}</p><button className={control} onClick={() => { setSearch(''); setSubject(''); quickInput.current?.focus(); }}>{t(search || subject ? 'clearAllFilters' : 'plannerNew')}</button></div>}
           {visible.map((task, index) => <article key={task.id} data-planner-task data-task-id={task.id} className={`group flex items-center gap-3 rounded-lg border bg-surface px-3 py-2 ${details?.id === task.id ? 'border-pale-sky-500' : 'border-subtle'}`}>
             <input type="checkbox" aria-label={t('plannerCompleted')} className="size-5 appearance-none rounded-full border-2 border-subtle checked:bg-pale-sky-500 checked:border-pale-sky-500 focus-visible:outline-2 shrink-0" disabled={busy} checked={task.status === 'completed'} onChange={() => void perform(async () => { const saved = await window.electronAPI.planner.save({ ...task, status: task.status === 'completed' ? 'open' : 'completed', expectedUpdatedAt: task.updatedAt }); if (details?.id === saved.id) edit(saved); })} />
             <div className="min-w-0 flex-1">
               <button data-planner-edit className={`block w-full text-start break-words leading-relaxed ${task.status === 'completed' ? 'line-through text-muted' : ''}`} dir="auto" onClick={() => edit(task)}>{task.title}</button>
-              {(task.dueDate || task.recurrence || task.reminderAt || task.subject || task.description || task.references.length > 0) && <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted items-center leading-relaxed">{task.dueDate && <time dateTime={task.dueDate} className={task.status !== 'completed' && task.dueDate < civilDate(new Date()) ? 'text-red-500' : ''}>{new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(task.dueDate + 'T12:00:00'))}</time>}{task.recurrence && <Repeat size={12} aria-label={t('plannerRepeat')} />}{task.reminderAt && <Bell size={12} aria-label={t('plannerReminder')} />}{task.subject && <span dir="auto">{task.subject}</span>}{task.description && <StickyNote size={12} aria-label={t('plannerDescription')} />}{task.references.map((reference, position) => <button key={`${reference.target}-${position}`} className="underline break-all" dir="auto" onClick={() => void openReference(plannerReferenceTarget(reference))}>{reference.label}{reference.scope === 'surah' && ` (${t('plannerWholeSurah')})`}</button>)}</div>}
+              {(task.dueDate || task.recurrence || task.reminderAt || task.subject || task.description || task.references.length > 0 || task.myDay === today || (task.steps?.length ?? 0) > 0) && <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted items-center leading-relaxed">{task.dueDate && <time dateTime={task.dueDate} className={task.status !== 'completed' && task.dueDate < civilDate(new Date()) ? 'text-red-500' : ''}>{new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(task.dueDate + 'T12:00:00'))}</time>}{task.myDay === today && <Sun size={12} aria-label={t('plannerMyDay')} />}{task.steps && task.steps.length > 0 && <span className="inline-flex items-center gap-0.5"><ListChecks size={12} aria-hidden />{t('plannerStepsCount', { done: new Intl.NumberFormat(lang).format(task.steps.filter(step => step.done).length), total: new Intl.NumberFormat(lang).format(task.steps.length) })}</span>}{task.recurrence && <Repeat size={12} aria-label={t('plannerRepeat')} />}{task.reminderAt && <Bell size={12} aria-label={t('plannerReminder')} />}{task.subject && <span dir="auto">{task.subject}</span>}{task.description && <StickyNote size={12} aria-label={t('plannerDescription')} />}{task.references.map((reference, position) => <button key={`${reference.target}-${position}`} className="underline break-all" dir="auto" onClick={() => void openReference(plannerReferenceTarget(reference))}>{reference.label}{reference.scope === 'surah' && ` (${t('plannerWholeSurah')})`}</button>)}</div>}
             </div>
-            <button aria-label={t('plannerMoveEarlier')} title={t('plannerMoveEarlier')} disabled={busy || index === 0} className="shrink-0 rounded-md p-1 text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover disabled:hidden" onClick={() => void perform(() => window.electronAPI.planner.save({ ...task, sortOrder: visible[index - 1].sortOrder - 1, expectedUpdatedAt: task.updatedAt }))}><ArrowUp size={16} /></button>
+            <button type="button" data-planner-star aria-pressed={!!task.important} aria-label={t(task.important ? 'plannerUnstar' : 'plannerStar')} title={t(task.important ? 'plannerUnstar' : 'plannerStar')} disabled={busy} onClick={() => void toggleImportant(task)} className="shrink-0 rounded-md p-1 hover:bg-surface-hover"><Star size={16} className={task.important ? 'fill-pale-sky-500 text-pale-sky-500' : 'text-muted'} /></button>
+            <button aria-label={t('plannerMoveEarlier')} title={t('plannerMoveEarlier')} disabled={busy || index === 0 || sort !== 'manual'} className="shrink-0 rounded-md p-1 text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover disabled:hidden" onClick={() => void perform(() => window.electronAPI.planner.save({ ...task, sortOrder: visible[index - 1].sortOrder - 1, expectedUpdatedAt: task.updatedAt }))}><ArrowUp size={16} /></button>
           </article>)}
         </div>
         <form data-planner-quick-add className="sticky bottom-0 z-10 rounded-xl border border-subtle bg-surface px-2 py-1 shadow-lg space-y-1" onSubmit={event => { event.preventDefault(); void saveQuick(); }}>
@@ -174,7 +255,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
           </fieldset>
         </form>
       </main>
-      {details && <PlannerTaskDetails key={`${details.id}:${details.updatedAt}`} task={details} lists={lists} subjects={subjects}
+      {details && <PlannerTaskDetails key={`${details.id}:${details.updatedAt}`} task={details} lists={lists} subjects={subjects} studiedSeconds={studied[details.id]}
         onSaved={async saved => { await reload(); setDetails(saved); }}
         onDeleted={async () => { setDetails(null); await reload(); }}
         onClose={() => setDetails(null)} />}
