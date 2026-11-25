@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { translations } from '../../translations';
-import { CALCULATION_METHOD_PRESETS, PRAYER_LABELS } from '../../../shared/athan-calculator';
+import { ATHAN_DOWNLOADABLE, CALCULATION_METHOD_PRESETS, PRAYER_LABELS, formatPrayerTime, visibleSoundPreset } from '../../../shared/athan-calculator';
+import { AthanRecordingsPanel } from './AthanRecordingsPanel';
 import type {
   AthanAlertPayload,
   AsrJuristicMethod,
@@ -80,6 +81,10 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
   const effectiveLang = forceAr ? 'ar' : lang;
   const effectiveDir = forceAr ? 'rtl' : dir;
   const tr = translations[effectiveLang];
+  // KEY-465: 12-hour clock by default; 24-hour is a setting.
+  const timeFormat = settings.localization.timeFormat ?? '12h';
+  const showTime = (value?: string) => formatPrayerTime(value, timeFormat, effectiveLang);
+  const [downloadedIds, setDownloadedIds] = useState<string[]>(() => settings.audio.downloadedRecordingId ? [settings.audio.downloadedRecordingId] : []);
   let recordingName = settings.audio.customAudioPath?.split('/').at(-1) || '';
   try { recordingName = decodeURIComponent(recordingName); } catch {}
   const chooseRecording = async () => {
@@ -244,19 +249,30 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
         {/* KEY-312: built-in chime, two licensed recorded adhans, or the user's own recording. */}
         <label className="flex flex-wrap items-center gap-2">
           <span>{tr.athanSoundLabel}</span>
-          <select data-athan-sound value={settings.audio.soundPreset === 'madinah-recorded' || settings.audio.soundPreset === 'adhan-recorded' || settings.audio.soundPreset === 'custom' ? settings.audio.soundPreset : 'makkah-short'}
-            onChange={event => { const preset = event.target.value as AthanSettings['audio']['soundPreset']; if (preset === 'custom' && !settings.audio.customAudioPath) { void chooseRecording(); return; } void onUpdateSettings({ audio: { ...settings.audio, soundPreset: preset } }); }}
+          <select data-athan-sound value={visibleSoundPreset(settings.audio.soundPreset) === 'downloaded' ? `dl:${settings.audio.downloadedRecordingId ?? ''}` : visibleSoundPreset(settings.audio.soundPreset)}
+            onChange={event => {
+              const value = event.target.value;
+              if (value.startsWith('dl:')) { void window.electronAPI?.athan?.useRecording?.(value.slice(3)); return; }
+              const preset = value as AthanSettings['audio']['soundPreset'];
+              if (preset === 'custom' && !settings.audio.customAudioPath) { void chooseRecording(); return; }
+              void onUpdateSettings({ audio: { ...settings.audio, soundPreset: preset } });
+            }}
             className="rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-main">
-            <option value="makkah-short">{tr.athanSoundChime}</option>
             <option value="madinah-recorded">{tr.athanSoundMadinah}</option>
             <option value="adhan-recorded">{tr.athanSoundShort}</option>
+            {downloadedIds.length > 0 && (
+              <optgroup label={tr.athanSoundDownloadedGroup}>
+                {ATHAN_DOWNLOADABLE.filter(item => downloadedIds.includes(item.id)).map(item => (
+                  <option key={item.id} value={`dl:${item.id}`}>{effectiveLang === 'ar' ? item.ar : item.en}</option>
+                ))}
+              </optgroup>
+            )}
             <option value="custom">{settings.audio.customAudioPath ? recordingName : tr.athanSoundCustom}</option>
           </select>
         </label>
         <button type="button" className="rounded-lg border border-subtle px-3 py-2 text-main" onClick={() => void chooseRecording()}>{tr.athanChooseRecording}</button>
-        {settings.audio.soundPreset === 'madinah-recorded' && <span data-athan-sound-credit className="w-full">{tr.athanCreditMadinah}</span>}
+        {visibleSoundPreset(settings.audio.soundPreset) === 'madinah-recorded' && <span data-athan-sound-credit className="w-full">{tr.athanCreditMadinah}</span>}
         {settings.audio.soundPreset === 'adhan-recorded' && <span data-athan-sound-credit className="w-full">{tr.athanCreditShort}</span>}
-        {settings.audio.soundPreset !== 'madinah-recorded' && settings.audio.soundPreset !== 'adhan-recorded' && settings.audio.soundPreset !== 'custom' && <span className="w-full">{tr.athanBuiltInChime}</span>}
         {recordingError && <p role="alert">{tr.athanPlaybackFailed}</p>}
       </div>
       {activeWindow && (
@@ -276,7 +292,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
           </div>
           {activeWindow.iqamahTime && (
             <span className="text-xs font-mono font-bold bg-white/20 px-2.5 py-1 rounded-lg">
-              {tr.athanIqamahLabel}: {activeWindow.iqamahTime}
+              {tr.athanIqamahLabel}: {showTime(activeWindow.iqamahTime)}
             </span>
           )}
         </div>
@@ -296,12 +312,12 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
             <div className="text-xl font-display font-black text-main flex items-center gap-2">
               <span>{nextLabel}</span>
               <span className="text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                {nextPrayer.time}
+                {showTime(nextPrayer.time)}
               </span>
             </div>
             {nextPrayer.iqamahTime && (
               <span className="text-xs text-muted block font-mono">
-                {tr.athanIqamahLabel}: {nextPrayer.iqamahTime}
+                {tr.athanIqamahLabel}: {showTime(nextPrayer.iqamahTime)}
               </span>
             )}
           </div>
@@ -319,7 +335,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
           </div>
         </div>
 
-        {/* Hijri Date Card with +/- Day Adjustment */}
+        {/* Hijri Date Card (KEY-465: the day adjustment lives in Prayer & Athan Settings) */}
         <div
           data-athan-hijri-card
           className="rounded-2xl bg-canvas/70 border border-subtle p-4 flex items-center justify-between gap-3"
@@ -339,39 +355,6 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              data-hijri-adjust-minus
-              onClick={() =>
-                void onUpdateSettings({
-                  hijriAdjustmentDays: Math.max(-2, settings.hijriAdjustmentDays - 1),
-                })
-              }
-              title={tr.athanHijriAdjustMinus}
-              className="px-2 py-1 rounded-lg border border-subtle bg-surface hover:bg-canvas text-xs font-mono font-bold text-main cursor-pointer"
-             aria-label={tr.athanHijriAdjustMinus}>
-              -1
-            </button>
-            <span className="text-xs font-mono text-muted px-1">
-              {settings.hijriAdjustmentDays > 0
-                ? `+${settings.hijriAdjustmentDays}`
-                : settings.hijriAdjustmentDays}
-            </span>
-            <button
-              type="button"
-              data-hijri-adjust-plus
-              onClick={() =>
-                void onUpdateSettings({
-                  hijriAdjustmentDays: Math.min(2, settings.hijriAdjustmentDays + 1),
-                })
-              }
-              title={tr.athanHijriAdjustPlus}
-              className="px-2 py-1 rounded-lg border border-subtle bg-surface hover:bg-canvas text-xs font-mono font-bold text-main cursor-pointer"
-             aria-label={tr.athanHijriAdjustPlus}>
-              +1
-            </button>
-          </div>
         </div>
       </div>
 
@@ -411,7 +394,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                   data-prayer-time={p}
                   className="text-base font-mono font-black tracking-tight"
                 >
-                  {times[p]}
+                  {showTime(times[p])}
                 </div>
                 {iqamahTime && (
                   <div
@@ -420,7 +403,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                       isActive ? 'text-white/90' : 'text-muted'
                     }`}
                   >
-                    {tr.athanIqamahLabel}: {iqamahTime}
+                    {tr.athanIqamahLabel}: {showTime(iqamahTime)}
                   </div>
                 )}
               </div>
@@ -441,21 +424,21 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
             <div className="flex items-center gap-2">
               <Sun className="w-3.5 h-3.5 text-amber-500" />
               <span className="text-muted">{tr.athanSunnahDuha}:</span>
-              <span className="font-mono font-bold text-main">{times.duha}</span>
+              <span className="font-mono font-bold text-main">{showTime(times.duha)}</span>
             </div>
           )}
           {settings.sunnahPrayers.midnight && times.midnight && (
             <div className="flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-pale-sky-500" />
               <span className="text-muted">{tr.athanSunnahMidnight}:</span>
-              <span className="font-mono font-bold text-main">{times.midnight}</span>
+              <span className="font-mono font-bold text-main">{showTime(times.midnight)}</span>
             </div>
           )}
           {settings.sunnahPrayers.tahajjud && times.lastThird && (
             <div className="flex items-center gap-2">
               <Moon className="w-3.5 h-3.5 text-indigo-400" />
               <span className="text-muted">{tr.athanSunnahTahajjud}:</span>
-              <span className="font-mono font-bold text-main">{times.lastThird}</span>
+              <span className="font-mono font-bold text-main">{showTime(times.lastThird)}</span>
             </div>
           )}
         </div>
@@ -485,13 +468,47 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                 checked={settings.localization.forceArabicWidgets}
                 onChange={(e) =>
                   void onUpdateSettings({
-                    localization: { forceArabicWidgets: e.target.checked },
+                    localization: { ...settings.localization, forceArabicWidgets: e.target.checked },
                   })
                 }
               />
               {tr.athanForceArabicLabel}
             </label>
           </div>
+
+          {/* KEY-465: clock format and Hijri day adjustment */}
+          <div className="grid grid-cols-1 @min-[28rem]:grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 font-bold text-main">
+              {tr.athanTimeFormatLabel}
+              <select data-athan-time-format value={timeFormat}
+                onChange={event => void onUpdateSettings({ localization: { ...settings.localization, timeFormat: event.target.value === '24h' ? '24h' : '12h' } })}
+                className="rounded-lg border border-subtle bg-surface px-2 py-1.5 font-normal">
+                <option value="12h">{tr.athanTimeFormat12}</option>
+                <option value="24h">{tr.athanTimeFormat24}</option>
+              </select>
+            </label>
+            <div className="flex flex-col gap-1">
+              <span className="font-bold text-main">{tr.athanHijriAdjustLabel}</span>
+              <div className="flex items-center gap-1">
+                <button type="button" data-hijri-adjust-minus
+                  onClick={() => void onUpdateSettings({ hijriAdjustmentDays: Math.max(-2, settings.hijriAdjustmentDays - 1) })}
+                  title={tr.athanHijriAdjustMinus} aria-label={tr.athanHijriAdjustMinus}
+                  className="px-2 py-1 rounded-lg border border-subtle bg-surface hover:bg-canvas font-mono font-bold text-main cursor-pointer">-1</button>
+                <span data-hijri-adjust-value className="font-mono text-muted px-1 min-w-8 text-center">
+                  {settings.hijriAdjustmentDays > 0 ? `+${settings.hijriAdjustmentDays}` : settings.hijriAdjustmentDays}
+                </span>
+                <button type="button" data-hijri-adjust-plus
+                  onClick={() => void onUpdateSettings({ hijriAdjustmentDays: Math.min(2, settings.hijriAdjustmentDays + 1) })}
+                  title={tr.athanHijriAdjustPlus} aria-label={tr.athanHijriAdjustPlus}
+                  className="px-2 py-1 rounded-lg border border-subtle bg-surface hover:bg-canvas font-mono font-bold text-main cursor-pointer">+1</button>
+                <span dir="auto" className="ms-2 text-muted truncate">{effectiveLang === 'ar' ? hijriDate.formattedAr : hijriDate.formattedEn}</span>
+              </div>
+              <span className="text-muted leading-relaxed">{tr.athanHijriAdjustHint}</span>
+            </div>
+          </div>
+
+          <AthanRecordingsPanel lang={effectiveLang} settings={settings}
+            onRecordingsChange={list => setDownloadedIds(list.filter(item => item.downloaded).map(item => item.id))} />
 
           {/* 1. Location Source Mode */}
           <div className="grid grid-cols-1 @min-[28rem]:grid-cols-3 gap-2">
@@ -858,9 +875,9 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                 )}
               </h4>
               <p className="text-xs text-muted font-mono">
-                {tr.athanAthanLabel}: {activeAlert.scheduledTime}
+                {tr.athanAthanLabel}: {showTime(activeAlert.scheduledTime)}
                 {activeAlert.iqamahTime
-                  ? ` · ${tr.athanIqamahLabel}: ${activeAlert.iqamahTime}`
+                  ? ` · ${tr.athanIqamahLabel}: ${showTime(activeAlert.iqamahTime)}`
                   : ''}
               </p>
             </div>

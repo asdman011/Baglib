@@ -1,8 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import Database from 'better-sqlite3';
 import {
   buildPrayerStatusSnapshot,
@@ -20,10 +17,6 @@ import {
   fetchMawaqitMosqueTimes,
 } from '../../src/main/services/athan/location-mawaqit.service';
 import { getPrayerIconDataUrl, PRAYER_ICON_SVGS } from '../../src/main/services/athan/prayer-icons';
-import {
-  createSoothingAthanWavBuffer,
-  ensureLocalAthanAudioFile,
-} from '../../src/main/services/athan/athan-audio-generator';
 import { AthanService } from '../../src/main/services/athan/athan.service';
 import { SqliteSettingsRepository } from '../../src/main/database/repositories/settings.repository';
 import type { AthanAlertPayload, AthanSettings } from '../../src/shared/types/athan';
@@ -234,14 +227,7 @@ test('Notifications, Active Prayer Window & Local Audio: triggers alerts, icons,
     assert.ok(dataUrl.startsWith('data:image/svg+xml;base64,'));
   }
 
-  // 2. Verify local WAV audio buffer generation and file persistence
-  const wavBuf = createSoothingAthanWavBuffer();
-  assert.equal(wavBuf.toString('ascii', 0, 4), 'RIFF');
-  assert.equal(wavBuf.toString('ascii', 8, 12), 'WAVE');
-  const tmpAudioDir = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-athan-audio-'));
-  const filePath = ensureLocalAthanAudioFile(tmpAudioDir);
-  assert.ok(fs.existsSync(filePath));
-  fs.rmSync(tmpAudioDir, { recursive: true, force: true });
+  // 2. KEY-465: the synthesised chime (music) was removed; no audio is generated any more.
 
   // 3. Verify Active Prayer Window ("Time for [X] Prayer") and Next Prayer countdown
   const daily = calculateAstronomicalPrayerTimes(

@@ -19,7 +19,7 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
   const reminders = draft.dhikrReminders ?? DEFAULT_DHIKR_REMINDERS;
   const quiet = draft.notifications.quietWindow ?? DEFAULT_QUIET_WINDOW;
   const changeReminder = (id: string, partial: Partial<DhikrReminder>) => setDraft({ ...draft, dhikrReminders: reminders.map(item => item.id === id ? { ...item, ...partial } : item) });
-  const soundOptions = <><option value="">{t('notificationInherit')}</option><option value="makkah-short">{t('athanBuiltInChime')}</option><option value="madinah-recorded">{t('athanSoundMadinah')}</option><option value="adhan-recorded">{t('athanSoundShort')}</option></>;
+  const soundOptions = <><option value="">{t('notificationInherit')}</option><option value="madinah-recorded">{t('athanSoundMadinah')}</option><option value="adhan-recorded">{t('athanSoundShort')}</option></>;
   return <form data-prayer-reminder-settings className="space-y-5 text-start leading-loose" onSubmit={async event => {
     event.preventDefault(); setBusy(true); setFailed(false);
     try { validateReminderSettings(draft); await athan.updateSettings(draft); showToast({ message: t('notificationSaved'), type: 'success' }); }

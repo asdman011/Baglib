@@ -19,7 +19,7 @@ const css = fs.readFileSync('src/renderer/app/globals.css', 'utf8') + '\n@source
 fs.writeFileSync(path.join(directory, 'style.css'), (await postcss([tailwind()]).process(css, { from: path.join(directory, 'input.css') })).css);
 fs.writeFileSync(path.join(directory, 'index.html'), `<!doctype html><html class="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body><div id="root">${serverMarkup}</div><script src="fixture.js"></script></body></html>`);
 fs.mkdirSync(path.join(directory, 'assets/audio'), { recursive: true });
-fs.copyFileSync('src/renderer/public/assets/audio/athan-short.wav', path.join(directory, 'assets/audio/athan-short.wav'));
+fs.copyFileSync('src/renderer/public/assets/audio/madinah-prophets-mosque.ogg', path.join(directory, 'assets/audio/madinah-prophets-mosque.ogg'));
 const env = { ...process.env, BAGLIB_DASHBOARD_TEST_DIRECTORY: directory }; delete env.ELECTRON_RUN_AS_NODE;
 const child = spawn(electron, [path.join(directory, 'main.cjs')], { env, stdio: 'inherit', windowsHide: true });
 const timer = setTimeout(() => child.kill(), 110_000);

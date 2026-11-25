@@ -33,6 +33,16 @@ const athan: AthanAPI = {
   triggerTestAlert: (prayer, type) => ipcRenderer.invoke('athan:trigger-test-alert', prayer, type),
   toggleMiniWidget: () => ipcRenderer.invoke('athan:toggle-mini-widget'),
   chooseRecording: () => ipcRenderer.invoke('athan:choose-recording'),
+  listRecordings: () => ipcRenderer.invoke('athan:recordings-list'),
+  downloadRecording: (id) => ipcRenderer.invoke('athan:recording-download', id),
+  cancelRecording: (id) => ipcRenderer.invoke('athan:recording-cancel', id),
+  useRecording: (id) => ipcRenderer.invoke('athan:recording-use', id),
+  deleteRecording: (id) => ipcRenderer.invoke('athan:recording-delete', id),
+  onRecordingProgress: (callback) => {
+    const sub = (_: unknown, data: { id: string; received: number; total: number }) => callback(data);
+    ipcRenderer.on('athan:recording-progress', sub);
+    return () => { ipcRenderer.removeListener('athan:recording-progress', sub); };
+  },
   onAlert: (callback) => {
     const sub = (_: unknown, payload: AthanAlertPayload) => callback(payload);
     ipcRenderer.on('athan:alert', sub);

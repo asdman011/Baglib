@@ -340,11 +340,58 @@ export const ATHAN_RECORDINGS = {
   'madinah-recorded': '/assets/audio/madinah-prophets-mosque.ogg',
   'adhan-recorded': '/assets/audio/adhan-short-aaqib-azeez.mp3',
 } as const;
-export const ATHAN_DEFAULT_CHIME = '/assets/audio/athan-short.wav';
-export function athanSoundUrl(audio: Pick<AthanSettings['audio'], 'soundPreset' | 'customAudioPath'>): string {
+/** KEY-465: the default athan is the Madinah recording; the synthesised chime was removed. */
+export const ATHAN_DEFAULT_SOUND = ATHAN_RECORDINGS['madinah-recorded'];
+
+/** The sound presets the UI offers; older chime presets show (and play) as the Madinah recording. */
+export function visibleSoundPreset(preset: AthanSettings['audio']['soundPreset'] | undefined): 'madinah-recorded' | 'adhan-recorded' | 'downloaded' | 'custom' {
+  return preset === 'adhan-recorded' || preset === 'downloaded' || preset === 'custom' ? preset : 'madinah-recorded';
+}
+
+export function athanSoundUrl(audio: Pick<AthanSettings['audio'], 'soundPreset' | 'customAudioPath' | 'downloadedAudioPath'>): string {
   if (audio.soundPreset === 'custom' && audio.customAudioPath) return audio.customAudioPath;
-  if (audio.soundPreset === 'madinah-recorded' || audio.soundPreset === 'adhan-recorded') return ATHAN_RECORDINGS[audio.soundPreset];
-  return ATHAN_DEFAULT_CHIME;
+  if (audio.soundPreset === 'downloaded' && audio.downloadedAudioPath) return audio.downloadedAudioPath;
+  if (audio.soundPreset === 'adhan-recorded') return ATHAN_RECORDINGS['adhan-recorded'];
+  return ATHAN_DEFAULT_SOUND;
+}
+
+/**
+ * KEY-465: athan recordings offered as on-demand downloads (not shipped in the installer), from praytimes.org.
+ * `file` is the name under ATHAN_DOWNLOAD_BASE.
+ */
+export const ATHAN_DOWNLOAD_BASE = 'https://praytimes.org/audio/sunni/';
+export const ATHAN_DOWNLOADABLE: ReadonlyArray<{ id: string; file: string; en: string; ar: string }> = [
+  { id: 'abdul-basit', file: 'Abdul-Basit.mp3', en: 'Abdul Basit', ar: 'عبد الباسط' },
+  { id: 'abdul-ghaffar', file: 'Abdul-Ghaffar.mp3', en: 'Abdul Ghaffar', ar: 'عبد الغفار' },
+  { id: 'abdul-hakam', file: 'Abdul-Hakam.mp3', en: 'Abdul Hakam', ar: 'عبد الحكم' },
+  { id: 'adhan-alaqsa', file: 'Adhan-Alaqsa.mp3', en: 'Adhan Al-Aqsa', ar: 'أذان الأقصى' },
+  { id: 'adhan-egypt', file: 'Adhan-Egypt.mp3', en: 'Adhan Egypt', ar: 'أذان مصر' },
+  { id: 'adhan-halab', file: 'Adhan-Halab.mp3', en: 'Adhan Halab', ar: 'أذان حلب' },
+  { id: 'adhan-madinah', file: 'Adhan-Madinah.mp3', en: 'Adhan Madinah', ar: 'أذان المدينة' },
+  { id: 'adhan-makkah', file: 'Adhan-Makkah.mp3', en: 'Adhan Mecca', ar: 'أذان مكة' },
+  { id: 'al-hussaini', file: 'Al-Hussaini.mp3', en: 'Al-Hussaini', ar: 'الحسيني' },
+  { id: 'bakir-bash', file: 'Bakir-Bash.mp3', en: 'Bakir Bash', ar: 'بكير باش' },
+  { id: 'hafez', file: 'Hafez.mp3', en: 'Hafez', ar: 'حافظ' },
+  { id: 'hafiz-murad', file: 'Hafiz-Murad.mp3', en: 'Hafiz Murad', ar: 'حافظ مراد' },
+  { id: 'minshawi', file: 'Minshawi.mp3', en: 'Minshawi', ar: 'المنشاوي' },
+  { id: 'naghshbandi', file: 'Naghshbandi.mp3', en: 'Naghshbandi', ar: 'النقشبندي' },
+  { id: 'saber', file: 'Saber.mp3', en: 'Saber', ar: 'صابر' },
+  { id: 'sharif-doman', file: 'Sharif-Doman.mp3', en: 'Sharif Doman', ar: 'شريف دومان' },
+  { id: 'yusuf-islam', file: 'Yusuf-Islam.mp3', en: 'Yusuf Islam', ar: 'يوسف إسلام' },
+];
+
+/**
+ * KEY-465: a prayer time ("HH:mm", 24-hour) for display. 12-hour is the default; Arabic uses ص/م.
+ * Anything that is not a valid time is returned unchanged.
+ */
+export function formatPrayerTime(value: string | undefined, format: '12h' | '24h' | undefined, lang: 'ar' | 'en'): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value ?? '');
+  if (!match) return value ?? '';
+  const hour = Number(match[1]);
+  if (format === '24h' || hour > 23) return `${String(hour).padStart(2, '0')}:${match[2]}`;
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const suffix = lang === 'ar' ? (hour < 12 ? 'ص' : 'م') : (hour < 12 ? 'AM' : 'PM');
+  return `${h12}:${match[2]} ${suffix}`;
 }
 
 export const DEFAULT_ATHAN_SETTINGS: AthanSettings = {
@@ -410,7 +457,7 @@ export const DEFAULT_ATHAN_SETTINGS: AthanSettings = {
     enabled: true,
     volume: 0.8,
     muted: false,
-    soundPreset: 'makkah-short',
+    soundPreset: 'madinah-recorded',
   },
   localization: {
     forceArabicWidgets: false,

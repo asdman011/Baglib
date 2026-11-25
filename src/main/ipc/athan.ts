@@ -2,7 +2,7 @@ import { notificationLanguage, notificationService, registerNotificationIpc } fr
 import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule } from '../../shared/notifications';
 import { dhikrTitle, notificationMinutes } from '../../shared/notification-text';
 import { translations } from '../../renderer/translations';
-import { buildPrayerStatusSnapshot, prayerClock, PRAYER_LABELS } from '../../shared/athan-calculator';
+import { buildPrayerStatusSnapshot, formatPrayerTime, prayerClock, PRAYER_LABELS } from '../../shared/athan-calculator';
 import { DEFAULT_STUDY_RHYTHM, RHYTHM_SETTINGS_KEY, WEEKLY_RHYTHM_SETTINGS_KEY, type StudyRhythm, type WeeklyRhythmConfig } from '../../shared/study-rhythm';
 /**
  * Baglib — Athan & Prayer Times IPC Registration & Companion Mini-Window
@@ -12,11 +12,8 @@ import { app, BrowserWindow, dialog, ipcMain, powerMonitor } from 'electron';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import path from 'node:path';
 import { settingsRepository } from '../database/repositories/settings.repository';
-import {
-  AthanService,
-  type NotificationDispatcher,
-  ensureLocalAthanAudioFile,
-} from '../services/athan';
+import { AthanService, type NotificationDispatcher } from '../services/athan';
+import { AthanRecordingStore } from '../services/athan/athan-recordings';
 import type { AthanSettings, PrayerName } from '../../shared/types/athan';
 
 let athanServiceInstance: AthanService | null = null;
@@ -32,7 +29,7 @@ function createElectronDispatcher(): NotificationDispatcher {
       const prayer = PRAYER_LABELS[alert.prayer][lang];
       const title = alert.type === 'athan' ? text.notificationPrayer.replace('{prayer}', prayer)
         : text.notificationPrePrayer.replace('{prayer}', prayer).replace('{minutes}', notificationMinutes(alert.minutesRemaining ?? 0, lang));
-      if (getAthanService().getSettings().notifications.enabled) notificationService.publish({ key: alert.scheduleKey ?? alert.id, kind: 'prayer', title, body: alert.scheduledTime, target: 'dashboard' });
+      if (getAthanService().getSettings().notifications.enabled) notificationService.publish({ key: alert.scheduleKey ?? alert.id, kind: 'prayer', title, body: formatPrayerTime(alert.scheduledTime, getAthanService().getSettings().localization.timeFormat, lang), target: 'dashboard' });
       if (notificationService.isSuppressed()) return;
 
       for (const win of BrowserWindow.getAllWindows()) {
@@ -64,7 +61,6 @@ export function getAthanService(): AthanService {
 }
 
 export function startAthanScheduler(): void {
-  ensureLocalAthanAudioFile();
   const service = getAthanService();
   service.startScheduler(15_000);
   const checkOtherReminders = () => {
@@ -120,6 +116,41 @@ export function registerAthanIpc(): void {
     if (result.canceled || !result.filePaths[0]) return null;
     const service = getAthanService();
     return service.updateSettings({ audio: { ...service.getSettings().audio, enabled: true, muted: false, soundPreset: 'custom', customAudioPath: `baglib-asset://${encodeURI(result.filePaths[0].replace(/\\/g, '/')).replace(/#/g, '%23').replace(/\?/g, '%3F')}` } });
+  });
+  // KEY-465: on-demand athan recordings (praytimes.org), kept in userData, never in the installer.
+  let recordings: AthanRecordingStore | null = null;
+  const store = () => (recordings ??= new AthanRecordingStore(path.join(app.getPath('userData'), 'athan-recordings')));
+  ipcMain.handle('athan:recordings-list', () => store().list());
+  ipcMain.handle('athan:recording-download', async (event, id: string) => {
+    try {
+      let last = 0;
+      const recording = await store().download(String(id), (received, total) => {
+        const now = Date.now();
+        if (now - last < 200 && received < total) return;
+        last = now;
+        if (!event.sender.isDestroyed()) event.sender.send('athan:recording-progress', { id, received, total });
+      });
+      return { ok: true, recording };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+  ipcMain.handle('athan:recording-cancel', (_event, id: string) => store().cancel(String(id)));
+  ipcMain.handle('athan:recording-use', (_event, id: string) => {
+    const item = store().list().find(entry => entry.id === id);
+    if (!item?.downloaded || !item.url) throw new Error('not-downloaded');
+    const service = getAthanService();
+    return service.updateSettings({ audio: { ...service.getSettings().audio, enabled: true, muted: false, soundPreset: 'downloaded', downloadedRecordingId: item.id, downloadedAudioPath: item.url } });
+  });
+  ipcMain.handle('athan:recording-delete', (_event, id: string) => {
+    const service = getAthanService();
+    const list = store().remove(String(id));
+    const audio = service.getSettings().audio;
+    // Deleting the recording in use falls back to the Madinah recording that ships with BagLib.
+    const state = audio.soundPreset === 'downloaded' && audio.downloadedRecordingId === id
+      ? service.updateSettings({ audio: { ...audio, soundPreset: 'madinah-recorded', downloadedRecordingId: undefined, downloadedAudioPath: undefined } })
+      : service.getState();
+    return { recordings: list, state };
   });
   ipcMain.handle('athan:get-state', () => {
     return getAthanService().getState();

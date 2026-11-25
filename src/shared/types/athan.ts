@@ -75,13 +75,23 @@ export interface AthanAudioConfig {
   enabled: boolean;
   volume: number; // 0.0 to 1.0
   muted: boolean;
-  soundPreset: 'makkah-short' | 'madinah-short' | 'takbeer-only' | 'madinah-recorded' | 'adhan-recorded' | 'custom';
+  /**
+   * KEY-465: the synthesised chime presets ('makkah-short', 'madinah-short', 'takbeer-only') were removed (music);
+   * they stay in the type only so older saved settings still load, and play the Madinah recording.
+   * 'downloaded' plays an athan recording the user downloaded on demand (see ATHAN_DOWNLOADABLE).
+   */
+  soundPreset: 'makkah-short' | 'madinah-short' | 'takbeer-only' | 'madinah-recorded' | 'adhan-recorded' | 'downloaded' | 'custom';
   customAudioPath?: string;
+  /** KEY-465: id from ATHAN_DOWNLOADABLE and its local baglib-asset:// url, when soundPreset is 'downloaded'. */
+  downloadedRecordingId?: string;
+  downloadedAudioPath?: string;
   prayerSounds?: Partial<Record<PrayerName, AthanAudioConfig['soundPreset']>>;
 }
 
 export interface AthanLocalizationConfig {
   forceArabicWidgets: boolean;
+  /** KEY-465: how prayer times are shown. Missing means 12-hour (the default). */
+  timeFormat?: '12h' | '24h';
 }
 
 /**
@@ -191,6 +201,17 @@ export interface MawaqitMosqueData {
   fetchedAt: string;
 }
 
+/** KEY-465: one downloadable athan recording and whether it is on this device. */
+export interface AthanRecordingInfo {
+  id: string;
+  en: string;
+  ar: string;
+  downloaded: boolean;
+  bytes: number;
+  url?: string;
+  downloading: boolean;
+}
+
 export interface AthanAPI {
   notificationHistory: () => Promise<NotificationRecord[]>;
   notificationAction: (id: string, action: 'snooze' | 'done' | 'open') => Promise<NotificationRecord[]>;
@@ -204,6 +225,13 @@ export interface AthanAPI {
   triggerTestAlert: (prayer?: PrayerName, type?: 'athan' | 'pre-reminder') => Promise<AthanAlertPayload>;
   toggleMiniWidget: () => Promise<{ open: boolean }>;
   chooseRecording: () => Promise<PrayerStatusSnapshot | null>;
+  /** KEY-465: downloadable athan recordings. */
+  listRecordings: () => Promise<AthanRecordingInfo[]>;
+  downloadRecording: (id: string) => Promise<{ ok: boolean; recording?: AthanRecordingInfo; error?: string }>;
+  cancelRecording: (id: string) => Promise<boolean>;
+  useRecording: (id: string) => Promise<PrayerStatusSnapshot>;
+  deleteRecording: (id: string) => Promise<{ recordings: AthanRecordingInfo[]; state: PrayerStatusSnapshot }>;
+  onRecordingProgress: (callback: (progress: { id: string; received: number; total: number }) => void) => () => void;
   onAlert: (callback: (alert: AthanAlertPayload) => void) => () => void;
   onStateChanged: (callback: (state: PrayerStatusSnapshot) => void) => () => void;
 }

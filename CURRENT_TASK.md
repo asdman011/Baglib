@@ -1,3 +1,65 @@
+## KEY-465 (2026-11-25): Athan: no chime, on-demand recordings, 12-hour clock, Hijri adjustment in settings. Agent: Claude Code
+
+**Changes.**
+- **Short chime removed** (music). The synthesised chime generator, its `athan-short.wav` and the `predev:next` / `prebuild:renderer` hooks that created it are gone. New installs default to the Madinah recording that ships with BagLib, and older chime settings now play it.
+- **17 praytimes.org recordings** are on-demand downloads in Prayer & Athan Settings → Athan recordings, not in the installer. Each one can be downloaded, cancelled, previewed, used and deleted.
+  - Files go to `<userData>/athan-recordings/`.
+  - Only the listed ids are accepted, each file must look like an mp3, and the size limit is 25 MB.
+  - Downloaded ones appear in the sound picker.
+  - Deleting the recording in use falls back to the Madinah recording.
+- **12-hour clock by default**, with a "Time format" setting for 24-hour.
+  - Applies to the prayer card, the next prayer, iqamah, the sunnah row, the alert dialog, the Khatmah card and prayer notifications.
+  - Arabic uses ص/م.
+- **Hijri ±1-day adjustment** moved from the card into Prayer & Athan Settings, with a hint. The card shows the date only.
+
+**Files:**
+- `src/shared/athan-calculator.ts`;
+- `src/shared/types/athan.ts`;
+- `src/main/services/athan/athan-recordings.ts` (new);
+- `src/main/services/athan/index.ts`;
+- `src/main/ipc/athan.ts`;
+- `src/preload/index.ts`;
+- `src/renderer/components/dashboard/AthanDashboardModule.tsx`;
+- `src/renderer/components/dashboard/AthanRecordingsPanel.tsx` (new);
+- `src/renderer/components/dashboard/KhatmahDashboardModule.tsx`;
+- `src/renderer/components/layout/PrayerReminderSettings.tsx`;
+- `src/renderer/hooks/useAthan.ts`;
+- `src/renderer/translations.ts`;
+- `package.json`: two build hooks removed;
+- `scripts/dashboard-live/run.mjs`;
+- `tests/services/athan-downloads.test.ts` (new);
+- `tests/services/athan-recordings.test.ts`;
+- `tests/services/athan.test.ts`;
+- `scripts/athan-downloads-live/{main.cjs,run.mjs}` (new);
+- deleted: `scripts/prepare-athan-audio.ts` and `src/main/services/athan/athan-audio-generator.ts`.
+
+**Verified:**
+- tsc, `build:main` and `build:renderer` pass. Full suite 2980/2980.
+- Live run in Arabic and English:
+  - times shown as "5:18 ص" / "AM-PM";
+  - no chime option;
+  - Hijri +/- appears only in settings and works;
+  - switching to 24-hour works;
+  - a real recording downloaded from praytimes.org (101 KB and 104 KB), was used and shown in the picker, then deleted, with fallback to Madinah.
+- All 17 links answer 200 (98–350 KB each).
+
+## User requests of 2026-11-25 (recorded): KEY-463 to KEY-470. Agent: Claude Code
+
+The user sent a batch of fixes and improvements with screenshots. Each is now a Jira task, and Claude Code works on them in this order.
+
+1. **KEY-463 (bug):** "expand menu" breaks the sidebar in a narrow window.
+2. **KEY-464 (bug):** the companion's desktop mini overlay is stuck in the screen centre; make it draggable.
+3. **KEY-465:** athan changes:
+   - remove the short chime;
+   - 17 praytimes.org recordings as on-demand downloads;
+   - 12-hour clock by default, 24-hour in settings;
+   - Hijri adjustment moved to settings.
+4. **KEY-466:** calendar: open a day's task in place; Hijri holidays (aladhan API evaluated).
+5. **KEY-468:** tabs: animated dragging; drop on a tab to make a "New group" / "مجموعة جديدة".
+6. **KEY-467:** quick note and side note: rich-text live editor, simple and extended toolbars, first line as title, hashtag tags, visual bugs. *Gate: a new editor dependency and possibly a tags field.*
+7. **KEY-469:** rename to "Planner" and adopt the Microsoft To Do layout. *Gate: new fields such as steps, recurrence and themes.*
+8. **KEY-470:** installer preview data and in-app "get this feature" downloads. *Gate: installer permission.*
+
 ## KEY-462 (2026-11-25): Download books directly from Anna's Archive. Agent: Claude Code
 
 User request: clicking download on an Anna's Archive result should fetch the book inside BagLib, with no website visit. If the site imposes a wait, show a live countdown. Anna's links must come from the updatable source URL file, as LibGen's do (KEY-260).

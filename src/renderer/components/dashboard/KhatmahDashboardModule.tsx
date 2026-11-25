@@ -17,7 +17,7 @@ import { useKhatmah } from '../quran/useKhatmah';
 import { addDays, khatmahStats, localDate, pageRanges } from '../../../shared/khatmah';
 import { openQuranPage } from '../../utils/quran-navigation';
 import { translations } from '../../translations';
-import { PRAYER_LABELS } from '../../../shared/athan-calculator';
+import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
 import type { PrayerStatusSnapshot } from '../../../shared/types/athan';
 import type { QuranReaderSource } from '../../../shared/types/quran';
 
@@ -432,7 +432,7 @@ export const CompanionMiniWidget: React.FC<{
             {nextPrayerLabel}
           </span>
           <span className="text-xs font-black text-main font-mono block">
-            {prayerSnapshot.nextPrayer.time}
+            {formatPrayerTime(prayerSnapshot.nextPrayer.time, prayerSnapshot.settings.localization.timeFormat, lang)}
           </span>
           <span className="text-[10px] font-mono text-muted block">
             {prayerSnapshot.nextPrayer.countdownFormatted}

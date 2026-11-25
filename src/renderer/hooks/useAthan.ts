@@ -1,6 +1,6 @@
 'use client';
 
-import { ATHAN_DEFAULT_CHIME, athanSoundUrl } from '../../shared/athan-calculator';
+import { ATHAN_DEFAULT_SOUND, athanSoundUrl } from '../../shared/athan-calculator';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AthanAlertPayload,
@@ -16,7 +16,7 @@ import {
 
 export function playLocalAthanSound(volume = 0.8, customPath?: string, onEnd = () => {}, onError = () => {}): { stop: () => void } {
   let stopped = false;
-  const audio = new Audio(customPath || ATHAN_DEFAULT_CHIME);
+  const audio = new Audio(customPath || ATHAN_DEFAULT_SOUND);
   audio.volume = Math.max(0, Math.min(1, volume));
   audio.onended = () => { if (!stopped) onEnd(); };
   audio.onerror = () => { if (!stopped) { stopped = true; onError(); } };
