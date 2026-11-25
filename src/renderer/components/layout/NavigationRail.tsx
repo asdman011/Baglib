@@ -108,11 +108,11 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
           isActive
             ? 'bg-primary/15 text-primary-text ring-1 ring-inset ring-primary-text/40'
             : 'text-muted hover:text-main hover:bg-canvas'
-        } ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-center lg:justify-start px-1 lg:px-3'}`}
+        } ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-start px-3'}`}
       >
         <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-primary-text' : ''}`} />
         {!isSidebarCollapsed && (
-          <span className="hidden lg:flex min-w-0 flex-1 items-center justify-between gap-2 py-2">
+          <span className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2">
             <span className="truncate">{label}</span>
             {count > 0 && (
               <span className="shrink-0 text-[10px] px-1.5 rounded-full bg-canvas text-muted tabular-nums">
@@ -134,7 +134,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
         isOverlay
           ? 'flex h-full w-56 bg-surface border-e border-subtle flex-col shadow-2xl select-none z-50 overflow-hidden'
           : `hidden md:flex h-full min-h-0 bg-surface border-e border-subtle flex-col transition-[width] duration-200 motion-reduce:transition-none z-30 shrink-0 select-none overflow-hidden ${
-              isSidebarCollapsed ? 'w-14 sm:w-16' : 'w-14 sm:w-16 lg:w-56'
+              isSidebarCollapsed ? 'w-14 sm:w-16' : 'w-56'
             }`
       }`}
     >
@@ -204,7 +204,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
               aria-controls="workspace-navigation"
               title={isSidebarCollapsed ? t('expandMenu') : t('collapseMenu')}
               className={`p-1.5 rounded-xl bg-canvas hover:bg-surface border border-subtle text-muted hover:text-main transition-all cursor-pointer shrink-0 ${
-                isSidebarCollapsed ? 'hidden' : 'hidden lg:flex'
+                isSidebarCollapsed ? 'hidden' : 'flex'
               }`}
             >
               {isSidebarCollapsed ? (
@@ -273,7 +273,7 @@ export const NavigationRail: React.FC<NavigationRailProps> = ({
 
       {/* Bottom Status / Active Book Indicator */}
       {!isSidebarCollapsed && activeBook && (
-        <div className="hidden lg:block shrink-0 p-3 border-t border-subtle/60 bg-canvas/40">
+        <div className="block shrink-0 p-3 border-t border-subtle/60 bg-canvas/40">
           <button
             type="button"
             onClick={() => { setViewMode('reader'); collapseSidebar(); }}

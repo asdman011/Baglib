@@ -16,6 +16,7 @@ const operational = new Set([
   'planner.groups.v1', // User-authored group names and display ordering, managed in Tasks (KEY-341).
   'planner.reminder-delivery.v1', // Durable per-task notification delivery ledger (KEY-341).
   'athan.mawaqit.cache.v1', // Cached mosque response.
+  'companion.widget.position.v1', // Where the companion desktop overlay was last dragged (KEY-464).
   'app_lock:pin_hash', 'app_lock:pin_salt', // Derived secrets owned by the lock editor.
   'courses.coursera.v1', // Catalog snapshot.
   'pathways.templates.v1', // User-authored templates.

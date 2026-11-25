@@ -1,3 +1,24 @@
+## KEY-463 (2026-11-25): Sidebar "expand menu" broken in a narrow window. Agent: Claude Code
+
+**Cause.**
+- The expanded rail was full width (`lg:w-56`) only from 1024 px, and item labels were `hidden lg:flex`.
+- Group headings and the full "New" button rendered whenever the menu was expanded. Below 1024 px they were squeezed into the 64 px icon column, giving clipped labels and overflow.
+- The collapse button was `hidden lg:flex`, so it could not be folded back.
+
+**Fix.** Expanded is the full labelled 224 px menu at every width, with its collapse button; collapsed stays icons only.
+
+**Files:**
+- `src/renderer/components/layout/NavigationRail.tsx`;
+- `tests/ui/nav-shell-collapse.test.ts`: asserted the old `lg:w-56`, now asserts the new behaviour;
+- `scripts/nav-expand-live/{main.cjs,run.mjs}` (new).
+
+Also `tests/ui/settings-directory-coverage.test.ts`: registers KEY-464's `companion.widget.position.v1` as operational state.
+
+**Verified:**
+- tsc and `build:renderer` pass.
+- Live run in Arabic and English at 900, 1000 and 1280 px: 224 px wide, 17 labels visible, nothing clipped, no overflow, collapse button visible.
+- Full suite: 2981/2984. The settings-key failure is now fixed. Bulk-import parser recovery and KEY-355 FTS measurement are timing-sensitive and pass alone (11/11).
+
 ## KEY-464 (2026-11-25): Draggable companion desktop overlay. Agent: Claude Code
 
 **Behaviour.**

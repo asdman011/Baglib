@@ -179,7 +179,11 @@ describe('NavigationRail Component Auto-Collapse on Tab Entry (KEY-379)', () => 
 
     assert.strictEqual(contextRef!.isSidebarCollapsed, false, 'Sidebar is now expanded');
     assert.strictEqual(aside.getAttribute('data-sidebar-collapsed'), 'false', 'Aside reflects expanded state');
-    assert.ok(aside.className.includes('lg:w-56'), 'Aside has full lg:w-56 width when expanded');
+    // KEY-463: expanded is the full labelled menu at every window width, not only at lg and up.
+    assert.ok(/(^|\s)w-56(\s|$)/.test(aside.className), 'Aside is w-56 wide when expanded');
+    assert.ok(!/(^|\s)(sm:w-16|lg:w-56)(\s|$)/.test(aside.className), 'no narrow width below lg when expanded');
+    const label = aside.querySelector('[data-nav-item] > span');
+    assert.ok(label && !label.className.includes('hidden'), 'item labels show at every width when expanded');
 
     // Collapse button is now visible
     const collapseBtn = document.querySelector('button[data-testid="collapse-sidebar-btn"]') as HTMLButtonElement;
