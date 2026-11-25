@@ -490,6 +490,16 @@ export const WorkspaceTabRow: React.FC = () => {
         onToggleGroupCollapse={onToggleGroupCollapse}
         getGroupMenuItems={getGroupMenuItems}
         onMoveGroup={(groupId, toIndex) => dispatchTabs({ type: 'moveGroup', groupId, toIndex })}
+        onDropOnTab={(draggedId, targetId) => {
+          // KEY-468: drop a tab on another: join its group, or start a "New group" with both (rename from its menu).
+          const target = state.tabs.find(tab => tab.id === targetId);
+          if (!target || draggedId === targetId) return;
+          if (target.groupId) { dispatchTabs({ type: 'addToGroup', ids: [draggedId], groupId: target.groupId }); return; }
+          const used = new Set((state.groups ?? []).map(group => group.color));
+          const color = TAB_GROUP_COLORS.find(item => item !== 'grey' && !used.has(item)) ?? 'blue';
+          const groupId = `grp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          dispatchTabs({ type: 'group', ids: [targetId, draggedId], groupId, name: t('workspaceGroupNewDefault'), color });
+        }}
         onDetachTab={typeof window !== 'undefined' && window.electronAPI?.workspaceWindow
           ? (id, position) => {
               void moveOut(id, position).then(moved => {

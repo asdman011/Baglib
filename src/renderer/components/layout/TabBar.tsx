@@ -18,7 +18,7 @@ import { currentLocation, type TabGroup, type TabGroupColor, type WorkspaceTab }
 import { isOutsideWindowBounds } from '../../../shared/workspace-window-transfer';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui/Menu';
-import { DRAG_THRESHOLD_PX, dropIndex, tabIcon, tabLabel, type TabSpan } from './tab-bar-model';
+import { DRAG_THRESHOLD_PX, dragSlotShift, dropIndex, mergeTargetAt, slotShiftPx, tabIcon, tabLabel, type TabSpan } from './tab-bar-model';
 import { edgeZone } from './split-model';
 
 export interface TabBarProps {
@@ -60,6 +60,8 @@ export interface TabBarProps {
   onToggleGroupCollapse?: (groupId: string) => void;
   getGroupMenuItems?: (groupId: string) => MenuItemProps[];
   onMoveGroup?: (groupId: string, toIndex: number) => void;
+  /** KEY-468: a tab dropped on the middle of another tab: group them (or join that tab's group). */
+  onDropOnTab?: (draggedId: string, targetId: string) => void;
   /** KEY-427 (WS-12): dragging a tab outside window bounds detaches it to a new or target window. */
   onDetachTab?: (id: string, position: { x: number; y: number }) => void;
 }
@@ -82,11 +84,17 @@ const PULL_OUT_PX = 30;
 const QUICK_OPEN_DELAY_MS = 250;
 const QUICK_OPEN_CLOSE_MS = 200;
 
-interface DragState { id: string; groupId?: string; startX: number; spans: TabSpan[]; target: number; moved: boolean; out?: boolean; edge?: 'start' | 'end' | null }
+/**
+ * `x` is the pointer now (the dragged tab follows it); `merge` is the tab it would be grouped with on release (KEY-468).
+ */
+interface DragState { id: string; groupId?: string; startX: number; x: number; spans: TabSpan[]; target: number; moved: boolean; out?: boolean; edge?: 'start' | 'end' | null; merge?: string | null }
+
+/** The gap between tabs (Tailwind gap-1), part of one slot when tabs slide aside. */
+const TAB_GAP_PX = 4;
 
 /** The order shown while a tab is dragged: the dragged tab already at its landing index. */
 function previewOrder(tabs: WorkspaceTab[], drag: DragState | null): WorkspaceTab[] {
-  if (!drag?.moved || drag.out) return tabs;
+  if (!drag?.moved || drag.out || !drag.groupId) return tabs;
   const dragged = tabs.find(tab => tab.id === drag.id);
   if (!dragged) return tabs;
   const rest = tabs.filter(tab => tab.id !== drag.id);
@@ -97,7 +105,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   tabs, activeId, dir, t, onActivate, onClose, onMove, onNew, asleep, playing, endSlot,
   renderQuickOpen, onDropToEdge, onOpenBeside, selectedIds, onTabClick, onClearSelection,
   onExtendSelection, getTabMenuItems, onMoveSelection, groups, onToggleGroupCollapse,
-  getGroupMenuItems, onMoveGroup, onDetachTab,
+  getGroupMenuItems, onMoveGroup, onDetachTab, onDropOnTab,
 }) => {
   const listRef = React.useRef<HTMLDivElement>(null);
   const [drag, setDrag] = React.useState<DragState | null>(null);
@@ -143,7 +151,7 @@ export const TabBar: React.FC<TabBarProps> = ({
     if (event.button !== 0) return;
     suppressClick.current = false;
     const index = tabs.findIndex(tab => tab.id === id);
-    setDragState({ id, startX: event.clientX, spans: spansNow(), target: Math.max(0, index), moved: false });
+    setDragState({ id, startX: event.clientX, x: event.clientX, spans: spansNow(), target: Math.max(0, index), moved: false });
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
@@ -152,7 +160,7 @@ export const TabBar: React.FC<TabBarProps> = ({
     suppressClick.current = false;
     const index = tabs.findIndex(tab => tab.groupId === groupId);
     if (index < 0) return;
-    setDragState({ id: tabs[index].id, groupId, startX: event.clientX, spans: spansNow(), target: index, moved: false });
+    setDragState({ id: tabs[index].id, groupId, startX: event.clientX, x: event.clientX, spans: spansNow(), target: index, moved: false });
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
@@ -184,8 +192,10 @@ export const TabBar: React.FC<TabBarProps> = ({
     }
     const moved = current.moved || Math.abs(event.clientX - current.startX) >= DRAG_THRESHOLD_PX;
     if (!moved) return;
-    const target = dropIndex(event.clientX, current.spans, current.id, dir);
-    if (moved !== current.moved || target !== current.target || current.out) setDragState({ ...current, moved, target, out: false, edge: null });
+    // Over the middle of another tab (as drawn now): release groups them; elsewhere the drag reorders.
+    const merge = !current.groupId && onDropOnTab ? mergeTargetAt(event.clientX, spansNow(), current.id) : null;
+    const target = merge ? current.target : dropIndex(event.clientX, current.spans, current.id, dir);
+    setDragState({ ...current, moved, target, x: event.clientX, merge, out: false, edge: null });
   };
 
   const onPointerUp = (event: React.PointerEvent<HTMLElement>) => {
@@ -200,6 +210,12 @@ export const TabBar: React.FC<TabBarProps> = ({
     if (current?.out) {
       suppressClick.current = true;
       if (current.edge) onDropToEdge?.(current.id, current.edge);
+      return;
+    }
+    if (current?.moved && current.merge && onDropOnTab) {
+      suppressClick.current = true;
+      onDropOnTab(current.id, current.merge);
+      setAnnouncement(t('workspaceTabGrouped'));
       return;
     }
     if (current?.moved) {
@@ -253,6 +269,16 @@ export const TabBar: React.FC<TabBarProps> = ({
   };
 
   const shown = previewOrder(tabs, drag);
+  // KEY-468: while one tab is dragged, it follows the pointer and the tabs it passes slide aside.
+  const sliding = !!drag?.moved && !drag.out && !drag.groupId;
+  const spanIds = sliding ? drag!.spans.map(span => span.id) : [];
+  const slotWidth = sliding ? (drag!.spans.find(span => span.id === drag!.id)?.width ?? 0) + TAB_GAP_PX : 0;
+  const tabMotion = (id: string): React.CSSProperties | undefined => {
+    if (!sliding) return undefined;
+    if (id === drag!.id) return { transform: `translateX(${drag!.x - drag!.startX}px)`, transition: 'none', position: 'relative', zIndex: 20 };
+    const shift = drag!.merge ? 0 : slotShiftPx(dragSlotShift(spanIds, drag!.id, drag!.target, id), slotWidth, dir);
+    return { transform: `translateX(${shift}px)`, transition: 'transform 160ms ease' };
+  };
   const groupById = new Map((groups ?? []).map(group => [group.id, group]));
 
   return (
@@ -324,6 +350,8 @@ export const TabBar: React.FC<TabBarProps> = ({
               data-selected={selected ? '' : undefined}
               data-asleep={asleep?.has(tab.id) ? '' : undefined}
               data-dragging={dragging ? '' : undefined}
+              data-merge-target={drag?.merge === tab.id ? '' : undefined}
+              style={tabMotion(tab.id)}
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               title={label}
@@ -345,7 +373,9 @@ export const TabBar: React.FC<TabBarProps> = ({
                 active ? 'border-primary/40 bg-primary/10 text-main' : selected ? 'border-primary/35 bg-primary/5 text-main' : 'border-transparent text-muted hover:bg-canvas hover:text-main',
                 style ? style.line : '',
                 asleep?.has(tab.id) ? 'opacity-75' : '',
-                dragging ? 'z-10 shadow-md ring-1 ring-primary/40' : '',
+                dragging ? 'z-10 shadow-md ring-1 ring-primary/40 cursor-grabbing' : '',
+                drag?.merge === tab.id ? 'ring-2 ring-primary bg-primary/10' : '',
+                'motion-reduce:!transition-none',
               ].join(' ')}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

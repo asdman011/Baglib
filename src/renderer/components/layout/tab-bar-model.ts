@@ -123,3 +123,36 @@ export function mouseHistoryButton(button: number): HistoryCommand | null {
 
 /** Pressing an arrow this long opens its history list, as a right-click does. */
 export const HISTORY_HOLD_MS = 450;
+
+/**
+ * KEY-468: browser-style dragging. While a tab is dragged it follows the pointer and the tabs between its old place
+ * and its landing place slide one slot to make room. Returns how many slots (in reading order) a tab moves:
+ * -1 one slot towards the start, +1 one slot towards the end, 0 stays. `spanIds` is the bar's order when the drag began;
+ * `target` is the landing index among the other tabs (as from `dropIndex`).
+ */
+export function dragSlotShift(spanIds: readonly string[], draggedId: string, target: number, id: string): -1 | 0 | 1 {
+  const from = spanIds.indexOf(draggedId);
+  const at = spanIds.indexOf(id);
+  if (from < 0 || at < 0 || id === draggedId) return 0;
+  const rest = at < from ? at : at - 1;
+  if (target > from && rest >= from && rest < target) return -1;
+  if (target < from && rest >= target && rest < from) return 1;
+  return 0;
+}
+
+/** Pixels for a slot shift: reading order runs right-to-left in Arabic. */
+export function slotShiftPx(slots: -1 | 0 | 1, slotWidth: number, dir: 'rtl' | 'ltr'): number {
+  return slots * slotWidth * (dir === 'rtl' ? -1 : 1);
+}
+
+/**
+ * KEY-468: dropping a tab on the middle of another tab groups them. The middle half of each other tab (as drawn now)
+ * is its "group with" zone; nearer the edges the drag keeps reordering.
+ */
+export function mergeTargetAt(pointerX: number, rects: readonly TabSpan[], draggedId: string): string | null {
+  for (const rect of rects) {
+    if (rect.id === draggedId) continue;
+    if (pointerX >= rect.start + rect.width * 0.25 && pointerX <= rect.start + rect.width * 0.75) return rect.id;
+  }
+  return null;
+}

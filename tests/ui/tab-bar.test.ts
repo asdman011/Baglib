@@ -49,7 +49,7 @@ let clock = 1000;
 const tick = () => (clock += 1);
 
 /** A tab bar wired to the real reducer, so tests see what the user would. */
-function Harness({ lang, initial, log }: { lang: 'ar' | 'en'; initial: TabsState; log: string[] }) {
+function Harness({ lang, initial, log, groupOnDrop = false }: { lang: 'ar' | 'en'; initial: TabsState; log: string[]; groupOnDrop?: boolean }) {
   const [state, dispatch] = React.useReducer(tabsReducer, initial);
   const t: TabBarProps['t'] = (key: TranslationKey, params) => Object.entries(params ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), translations[lang][key]);
   return createElement(TabBar, {
@@ -58,6 +58,7 @@ function Harness({ lang, initial, log }: { lang: 'ar' | 'en'; initial: TabsState
     onClose: id => { log.push(`close:${id}`); dispatch({ type: 'close', id, homeId: 'home', now: tick() }); },
     onMove: (id, toIndex) => { log.push(`move:${id}:${toIndex}`); dispatch({ type: 'move', id, toIndex }); },
     onNew: () => { log.push('new'); dispatch({ type: 'open', id: `n${log.length}`, location: { view: 'dashboard', title: '' }, now: tick() }); },
+    ...(groupOnDrop ? { onDropOnTab: (draggedId: string, targetId: string) => { log.push(`drop:${draggedId}:${targetId}`); } } : {}),
   });
 }
 
@@ -144,11 +145,39 @@ for (const lang of ['ar', 'en'] as const) {
         assert.deepEqual(order(window), ['t1', 't2', 't3'], 'a 2 px wobble is still a click');
         await act(async () => fire(first, 'onPointerMove', { clientX: endX }));
         assert.ok(window.document.querySelector('[data-dragging]'), 'the dragged tab is marked');
-        assert.deepEqual(order(window), ['t2', 't3', 't1'], 'the others make room while it moves');
+        // KEY-468: browser-style. The bar keeps its order while dragging; the tab follows the pointer and the
+        // tabs it passed slide one slot (100 px + 4 px gap) towards the start, mirrored in Arabic.
+        assert.deepEqual(order(window), ['t1', 't2', 't3'], 'nothing jumps while dragging');
+        const transform = (id: string) => (window.document.querySelector(`[data-tab-id="${id}"]`) as HTMLElement).style.transform;
+        assert.equal(transform('t1'), `translateX(${endX - startX}px)`, 'the dragged tab follows the pointer');
+        const slide = lang === 'ar' ? 'translateX(104px)' : 'translateX(-104px)';
+        assert.equal(transform('t2'), slide, 'the others make room while it moves');
+        assert.equal(transform('t3'), slide);
         await act(async () => fire(window.document.querySelector('[data-tab-id="t1"]')!, 'onPointerUp', { clientX: endX }));
         await act(async () => fire(window.document.querySelector('[data-tab-id="t1"]')!, 'onClick'));
         assert.deepEqual(order(window), ['t2', 't3', 't1']);
         assert.deepEqual(log, ['move:t1:2'], 'the click after a drag does not also activate');
+        assert.equal(transform('t2'), '', 'no slide is left after the drop');
+      } finally { restore(); }
+    });
+
+    it('dropping a tab on the middle of another groups them (KEY-468)', async () => {
+      const { window, root, restore } = setup();
+      const log: string[] = [];
+      try {
+        await act(async () => root.render(createElement(Harness, { lang, initial: tabs(3), log, groupOnDrop: true })));
+        for (const [index, id] of ['t1', 't2', 't3'].entries()) {
+          const start = lang === 'ar' ? 200 - index * 100 : index * 100;
+          (window.document.querySelector(`[data-tab-id="${id}"]`) as unknown as { getBoundingClientRect: () => unknown }).getBoundingClientRect = () => ({ left: start, width: 100 });
+        }
+        const first = window.document.querySelector('[data-tab-id="t1"]')!;
+        const startX = lang === 'ar' ? 250 : 50;
+        const overT3 = lang === 'ar' ? 50 : 250; // the middle of t3
+        await act(async () => fire(first, 'onPointerDown', { clientX: startX }));
+        await act(async () => fire(first, 'onPointerMove', { clientX: overT3 }));
+        assert.ok(window.document.querySelector('[data-tab-id="t3"][data-merge-target]'), 't3 is marked as the group target');
+        await act(async () => fire(first, 'onPointerUp', { clientX: overT3 }));
+        assert.deepEqual(log, ['drop:t1:t3'], 'grouped, not moved');
       } finally { restore(); }
     });
   });

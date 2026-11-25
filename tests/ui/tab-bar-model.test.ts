@@ -108,3 +108,30 @@ describe('planKeepAlive', () => {
     assert.deepEqual(plan.sleep, ['t3']);
   });
 });
+
+// KEY-468: browser-style dragging and drop-to-group.
+import { dragSlotShift, slotShiftPx, mergeTargetAt } from '../../src/renderer/components/layout/tab-bar-model';
+
+it('tabs between the old and new place slide one slot; others stay', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  // Drag b to land after d (target 3 among a,c,d,e): c and d slide towards the start.
+  assert.deepEqual(ids.map(id => dragSlotShift(ids, 'b', 3, id)), [0, 0, -1, -1, 0]);
+  // Drag d to the front (target 0): a, b and c slide towards the end.
+  assert.deepEqual(ids.map(id => dragSlotShift(ids, 'd', 0, id)), [1, 1, 1, 0, 0]);
+  // Not moved yet: nothing slides.
+  assert.deepEqual(ids.map(id => dragSlotShift(ids, 'c', 2, id)), [0, 0, 0, 0, 0]);
+});
+
+it('slot shifts mirror in Arabic', () => {
+  assert.equal(slotShiftPx(-1, 124, 'ltr'), -124);
+  assert.equal(slotShiftPx(-1, 124, 'rtl'), 124);
+  assert.equal(slotShiftPx(1, 124, 'rtl'), -124);
+  assert.equal(slotShiftPx(0, 124, 'rtl') === 0, true);
+});
+
+it('the middle half of another tab is the group-with zone', () => {
+  const rects = [{ id: 'a', start: 0, width: 120 }, { id: 'b', start: 124, width: 120 }];
+  assert.equal(mergeTargetAt(184, rects, 'a'), 'b');
+  assert.equal(mergeTargetAt(130, rects, 'a'), null, 'near the edge keeps reordering');
+  assert.equal(mergeTargetAt(60, rects, 'a'), null, 'never the dragged tab itself');
+});

@@ -1,3 +1,30 @@
+## KEY-468 (2026-11-25): Browser-style tab dragging; drop a tab on another to group. Agent: Claude Code
+
+**Behaviour.**
+- **Dragging.** A dragged tab follows the pointer. The tabs it passes slide one slot aside (160 ms, mirrored in Arabic, and off when reduced motion is set). The bar commits the new order on release; nothing jumps mid-drag any more.
+- **Grouping.** Dropping a tab on the middle half of another tab groups them:
+  - a new group is named "New group" / "مجموعة جديدة", with the next unused colour, and can be renamed or recoloured from the existing group menu;
+  - if the target is already in a group, the tab joins it.
+- **Unchanged:** dragging a group label (its old preview), pulling a tab out to split or detach, and keyboard moves.
+
+**Files:**
+- `src/renderer/components/layout/tab-bar-model.ts`: `dragSlotShift`, `slotShiftPx`, `mergeTargetAt`;
+- `src/renderer/components/layout/TabBar.tsx`;
+- `src/renderer/components/layout/WorkspaceTabs.tsx`;
+- `src/renderer/translations.ts`: `workspaceGroupNewDefault` and `workspaceTabGrouped`, in ar and en;
+- `tests/ui/tab-bar-model.test.ts`;
+- `tests/ui/tab-bar.test.ts`: the old "jumps between slots" assertion is replaced, and there is a new drop-to-group test;
+- `scripts/tab-drag-live/{main.cjs,run.mjs}` (new).
+
+**Verified:**
+- tsc and `build:renderer` pass. Full suite 2993/2993.
+- Live run with real mouse input in Arabic and English:
+  - mid-drag, the dragged tab follows the pointer and the passed tabs slide 124 px towards the start;
+  - on release the order changes and no slide is left over;
+  - dropping on the middle of a tab highlights it and creates the "مجموعة جديدة" / "New group" group.
+
+**Pre-existing, not changed:** two lint warnings in `WorkspaceTabs.tsx`.
+
 ## KEY-466 (2026-11-25): Calendar opens a task in place; Hijri special days. Agent: Claude Code
 
 **Behaviour.**
