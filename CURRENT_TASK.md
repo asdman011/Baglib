@@ -1,3 +1,14 @@
+## Waiting on the user (2026-11-25): gates for KEY-467, KEY-469, KEY-470. Agent: Claude Code
+
+KEY-463, 464, 465, 466 and 468 are done and pushed. The other three are blocked on a decision.
+
+- **KEY-467 (quick notes, rich editor):** which editor.
+  - Recommended: CodeMirror live preview. It is already installed, keeps markdown storage and needs no schema change, per "feature - Rich Note Editor Library Research.md".
+  - The alternative is a Notion-style block editor (Milkdown), which is a new dependency family.
+  - Hashtag tags should reuse existing note fields and lists; this is still to be confirmed in code.
+- **KEY-469 (Planner like Microsoft To Do):** needs new task fields or entities (steps, star/importance, My Day, per-list theme, study-time logs). The schema approval gate applies.
+- **KEY-470 (installer previews and in-app feature downloads):** installer work needs explicit permission (the KEY-371 rule).
+
 ## KEY-468 (2026-11-25): Browser-style tab dragging; drop a tab on another to group. Agent: Claude Code
 
 **Behaviour.**
