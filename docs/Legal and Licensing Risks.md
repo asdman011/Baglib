@@ -53,6 +53,15 @@ Why it matters (**General**):
 
 **Decision (user, 2026-11-25): keep for now.** Both providers stay in the app during development. This is not a release decision: the question comes back before any public or commercial build (§8, item 1).
 
+**Widened the same day (KEY-462):**
+- BagLib now downloads directly from Anna's Archive through its free partner servers (`src/main/services/digital/annas-download.service.ts`).
+- It uses only the routes the site gives free visitors:
+  - it waits out any timer the site shows;
+  - it never uses the members-only fast servers;
+  - it never solves check pages.
+- A built-in downloader still adds to the "designed for it" argument above.
+- Details: `docs/features/feature - Anna's Archive Download.md`.
+
 ---
 
 ## 3. Bundled third-party tools

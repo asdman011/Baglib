@@ -1,4 +1,5 @@
 import type { ResearchEditorAPI } from '../shared/research-editor';
+import type { AnnasDownloadRequest, AnnasDownloadResult, AnnasDownloadStatus } from '../shared/annas-download';
 import type { ManuscriptsAPI } from '../shared/manuscripts';
 import type { AdvancedAPI, RebuildProgress } from '../shared/catalog-export';
 import type { NotificationRecord } from '../shared/notifications';
@@ -336,6 +337,14 @@ export const API = {
   },
   searchAnnasArchive: (query: string, maxResults?: number) =>
     ipcRenderer.invoke('library:search-annas', query, maxResults),
+  downloadAnnas: (request: AnnasDownloadRequest): Promise<AnnasDownloadResult> =>
+    ipcRenderer.invoke('library:download-annas', request),
+  cancelAnnasDownload: (md5: string): Promise<boolean> => ipcRenderer.invoke('library:cancel-annas-download', md5),
+  onAnnasDownloadStatus: (callback: (status: AnnasDownloadStatus) => void) => {
+    const sub = (_: unknown, data: AnnasDownloadStatus) => callback(data);
+    ipcRenderer.on('annas:download-status', sub);
+    return () => { ipcRenderer.removeListener('annas:download-status', sub); };
+  },
   searchBibliographic: (query: unknown, maxResults?: number) =>
     ipcRenderer.invoke('library:search-bibliographic', query, maxResults),
   getBibliographicDetails: (workId: string) =>

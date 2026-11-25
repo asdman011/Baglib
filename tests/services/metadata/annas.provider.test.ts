@@ -52,6 +52,32 @@ describe("Anna's Archive Provider", () => {
       assert.strictEqual(results[1]?.coverUrl, 'https://cdn.annas.org/covers/1122.jpg');
     });
 
+    it('parses the live card layout (cover link first, title link second) — KEY-462', () => {
+      // Shape of the live search page observed 2026-11-25; the old parser returned the cover markup as the title.
+      const card = (md5: string, title: string, author: string, publisher: string, meta: string) => `
+        <div class="flex  pt-3 pb-3 border-b last:border-b-0 border-gray-100">
+          <a href="/md5/${md5}" class="custom-a block mr-2 sm:mr-4 hover:opacity-80">
+            <div class="w-20"><img class="w-full" src="https://archive.org/download/x/__ia_thumb.jpg" alt="">
+              <div class="hidden js-aarecord-list-fallback-cover"><div class="font-bold" data-content="${title}"></div><div class="font-bold" data-content="${author}"></div></div>
+            </div>
+          </a>
+          <div class="max-w-full overflow-hidden flex flex-col justify-around"><div>
+            <div class="text-[9px] text-gray-500 font-mono">ia/file.pdf</div>
+            <a href="/md5/${md5}" class="line-clamp-[3] js-vim-focus custom-a font-semibold text-lg">${title}</a><a href="/search?q=a" class="block custom-a text-sm"><span class="icon-[mdi--user-edit] text-base align-sub"></span> ${author}</a><a href="/search?q=p" class="block custom-a text-sm"><span class="icon-[mdi--company] text-base align-sub"></span> ${publisher}</a>
+          </div>
+          <div class="text-gray-800 font-semibold text-sm">${meta} · <a href="#">Save<script>var x = '<a href="/md5/ffffffffffffffffffffffffffffffff">x</a>';</script></a></div>
+          <div class="hidden">base score: 1</div></div>
+        </div>`;
+      const html = card('e27f46860de65ba2be6e2b11ac3d2a98', 'Muqaddimah - Volume 1: An Introduction to History', 'Franz Rosenthal, Ibn Khaldun', 'Independently Published, 2020', 'English [en] · PDF · 18.6MB · 2020 · 📗&nbsp;Book (unknown) · 🚀/ia/zlib')
+        + card('0e3b89595e1d41b3991912c56f604ca2', 'مقدمة ابن خلدون', 'عبد الرحمن بن خلدون', 'دار الفكر, 2004', 'Arabic [ar] · EPUB · 2.4MB · 2004 · 📘 Book (non-fiction) · Description mentions English [en] translations');
+      const results = provider.parseHtml(html, 'https://annas-archive.gl', 10);
+      assert.deepStrictEqual(results.map(r => [r.md5, r.title, r.author, r.publisher, r.format, r.fileSize, r.year, r.language]), [
+        ['e27f46860de65ba2be6e2b11ac3d2a98', 'Muqaddimah - Volume 1: An Introduction to History', 'Franz Rosenthal, Ibn Khaldun', 'Independently Published', 'PDF', '18.6MB', 2020, 'English'],
+        ['0e3b89595e1d41b3991912c56f604ca2', 'مقدمة ابن خلدون', 'عبد الرحمن بن خلدون', 'دار الفكر', 'EPUB', '2.4MB', 2004, 'Arabic'],
+      ]);
+      assert.equal(results[0]?.coverUrl, 'https://archive.org/download/x/__ia_thumb.jpg');
+    });
+
     it('returns empty array when HTML contains no cards', () => {
       const results = provider.parseHtml('<html><body>No records found</body></html>', 'https://annas-archive.gl');
       assert.deepStrictEqual(results, []);

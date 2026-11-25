@@ -1,11 +1,12 @@
 import * as electron from 'electron';
 import { sourceUrls } from '../source-urls';
 import { errorMessage } from '../../../shared/errors';
+import { ANNAS_PARTITION } from '../../../shared/annas-download';
 /**
  * Anna's Archive Provider for Baglib
  *
  * Reverse-engineered & ported from annas-mcp-main (internal/anna/anna.go, internal/mirror/resolver.go):
- * - Multi-mirror support with health fallbacks (annas-archive.gl, annas-archive.pk, annas-archive.gd)
+ * - Multi-mirror support with health fallbacks; the mirrors come from the updatable source URL file (sources.annas)
  * - HTML card extraction: covers, formats (PDF, EPUB, MOBI), sizes, publisher, authors, year
  * - Uses Electron net.fetch / standard fetch for resilient network requests
  */
@@ -50,85 +51,55 @@ export class AnnasProvider {
   private cookieString: string = '';
 
   /**
-   * Automatically resolves DDoS-Guard challenge using a hidden BrowserWindow,
-   * extracting the rendered HTML directly from the DOM and capturing validated session cookies.
+   * Loads the search page in a hidden browser window, like a visitor's browser: the site's own check page runs its
+   * script and redirects. The page is read once results (or the end of loading) appear; nothing is solved for the user.
+   * KEY-462: the old version took the first "finished loading" event, which could be the check page itself, and gave up
+   * after 14 s. It shares the download engine's session (persist:annas), so the check usually runs once.
    */
   async solveChallengeWithWindow(targetUrl: string, mirror: string): Promise<string> {
+    if (typeof process === 'undefined' || !process.versions?.electron || !electron.BrowserWindow) return '';
+    let win: Electron.BrowserWindow | null = null;
     try {
-      if (typeof process !== 'undefined' && (process.versions)?.electron) {
-
-        if (electron.BrowserWindow && electron.session) {
-          return await new Promise<string>((resolve) => {
-            const win = new electron.BrowserWindow({
-              show: false,
-              webPreferences: { offscreen: true },
-            });
-
-            let resolved = false;
-            const domain = new URL(mirror).hostname;
-
-            const cleanup = async (html = '') => {
-              if (resolved) return;
-              resolved = true;
-              try {
-                const cookies = await electron.session.defaultSession.cookies.get({ domain });
-                if (cookies && cookies.length > 0) {
-                  this.cookieString = cookies.map((c: { name: string; value: string }) => `${c.name}=${c.value}`).join('; ');
-                  if (cookies.some((c: { name: string; value: string }) => c.name === 'aa_ddg_check')) {
-                    this.cookiesInitialized = true;
-                  }
-                }
-              } catch (e) {
-                console.warn('[AnnasProvider] Cookie save error:', e);
-              } finally {
-                try { win.destroy(); } catch {}
-                resolve(html);
-              }
-            };
-
-            win.webContents.on('did-finish-load', async () => {
-              const title = win.getTitle();
-              const currentUrl = win.webContents.getURL();
-              if (
-                !title.includes('DDoS-Guard') &&
-                (title.includes('Search') ||
-                 title.includes('Anna') ||
-                 title.includes('Archive') ||
-                 currentUrl.includes('/search'))
-              ) {
-                try {
-                  const html = await win.webContents.executeJavaScript('document.documentElement.outerHTML');
-                  await cleanup(html);
-                } catch {
-                  await cleanup();
-                }
-              }
-            });
-
-            win.loadURL(targetUrl).catch(() => {});
-
-            // Timeout in case challenge completes or takes longer
-            setTimeout(async () => {
-              try {
-                const html = await win.webContents.executeJavaScript('document.documentElement.outerHTML');
-                await cleanup(html);
-              } catch {
-                await cleanup();
-              }
-            }, 14000);
-          });
-        }
+      win = new electron.BrowserWindow({
+        show: false,
+        webPreferences: { partition: ANNAS_PARTITION, backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false },
+      });
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      win.loadURL(targetUrl).catch(() => { /* the check page redirects mid-load */ });
+      const started = Date.now();
+      let html = '';
+      while (Date.now() - started < 35_000 && !win.isDestroyed()) {
+        await new Promise(resolve => setTimeout(resolve, 800));
+        if (/ddos-guard/i.test(win.webContents.getTitle())) continue;
+        html = String(await win.webContents.executeJavaScript('document.documentElement ? document.documentElement.outerHTML : ""', true).catch(() => ''));
+        if (html.includes('/md5/')) break;
+        // A real "no results" page: loaded, past the check, and given a moment for late content.
+        if (!win.webContents.isLoading() && Date.now() - started > 8_000 && /Anna/.test(win.webContents.getTitle())) break;
       }
+      try {
+        const cookies = await win.webContents.session.cookies.get({ domain: new URL(mirror).hostname });
+        if (cookies.length) {
+          this.cookieString = cookies.map(c => `${c.name}=${c.value}`).join('; ');
+          this.cookiesInitialized = cookies.some(c => /ddg|aa_/i.test(c.name));
+        }
+      } catch (e) {
+        console.warn('[AnnasProvider] Cookie save error:', e);
+      }
+      return html;
     } catch (err) {
-      console.warn('[AnnasProvider] Error solving challenge with window:', err);
+      console.warn('[AnnasProvider] Error loading the search page:', err);
+      return '';
+    } finally {
+      if (win && !win.isDestroyed()) win.destroy();
     }
-    return '';
   }
 
   /**
    * Resolves the fastest reachable Anna's Archive mirror.
    */
   async getActiveMirror(): Promise<string> {
+    // KEY-462 live checks point search at a local stand-in.
+    if (process.env.BAGLIB_ANNAS_TEST_ORIGIN) return process.env.BAGLIB_ANNAS_TEST_ORIGIN;
     const now = Date.now();
     if (this.activeMirror && now - this.lastMirrorCheck < this.CACHE_TTL_MS) {
       return this.activeMirror;
@@ -233,109 +204,74 @@ export class AnnasProvider {
   }
 
   /**
-   * Parses Anna's Archive HTML result items into structured results.
+   * Parses Anna's Archive search results. Each result card links to its md5 page twice (cover, then title), so the
+   * card is everything from its first md5 link to the next card's first link (KEY-462: the old split gave the cover's
+   * markup as the title on the live site).
    */
   parseHtml(html: string, baseUrl: string, maxResults = 25): AnnasSearchResult[] {
-    const results: AnnasSearchResult[] = [];
+    const decode = (text: string) => text
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    const textOf = (fragment: string) => decode(fragment.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const clean = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, '');
 
-    // Find links matching /md5/
-    const md5Regex = /href="\/md5\/([a-fA-F0-9]{32})"/gi;
-    const seenMd5s = new Set<string>();
-
-    // Pattern to extract card blocks containing /md5/
-    const cardBlocks = html.split(/<a[^>]+href="\/md5\/([a-fA-F0-9]{32})"/i);
-
-    // Each odd index in cardBlocks is an md5, and each even index (starting from 2) is the content following it
-    for (let i = 1; i < cardBlocks.length; i += 2) {
-      const md5 = cardBlocks[i];
-      const block = cardBlocks[i + 1] || '';
-      if (!md5 || seenMd5s.has(md5)) continue;
-      seenMd5s.add(md5);
-
-      // 1. Cover URL
-      let coverUrl: string | undefined = undefined;
-      const imgMatch = block.match(/<img[^>]+src="([^"]+)"/i);
-      if (imgMatch && imgMatch[1]) {
-        coverUrl = imgMatch[1].startsWith('http') ? imgMatch[1] : `${baseUrl}${imgMatch[1]}`;
-      }
-
-      // 2. Title
-      let title = '';
-      const titleMatch =
-        block.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i) ||
-        block.match(/class="[^"]*font-bold[^"]*"[^>]*>([\s\S]*?)<\/a>/i) ||
-        block.match(/<a[^>]+href="\/md5\/[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
-
-      if (titleMatch && titleMatch[1]) {
-        title = titleMatch[1].replace(/<[^>]+>/g, '').trim();
-      }
-
-      // Fallback title from text if h3 not found
-      if (!title) {
-        const textSnippet = block.slice(0, 300).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        title = textSnippet.slice(0, 60);
-      }
-
-      // 3. Authors
-      let author = 'Unknown Author';
-      const authorMatch =
-        block.match(/<span[^>]*class="[^"]*italic[^"]*"[^>]*>([\s\S]*?)<\/span>/i) ||
-        block.match(/href="\/search\?q=[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
-      if (authorMatch && authorMatch[1]) {
-        const cleanAuth = authorMatch[1].replace(/<[^>]+>/g, '').trim();
-        if (cleanAuth.length > 1 && !cleanAuth.toLowerCase().includes('download')) {
-          author = cleanAuth;
-        }
-      }
-
-      // 4. Metadata: Format, Size, Language, Year
-      // Anna's Archive format: "English [en] · EPUB · 0.7MB · 2015"
-      let format = 'PDF';
-      let fileSize: string | undefined = undefined;
-      let language = 'English';
-      let year: number | undefined = undefined;
-
-      const formatMatch = block.match(/\b(PDF|EPUB|MOBI|AZW3|DJVU|CBR|CBZ|TXT)\b/i);
-      if (formatMatch && formatMatch[1]) {
-        format = formatMatch[1].toUpperCase();
-      }
-
-      const sizeMatch = block.match(/\b(\d+(?:\.\d+)?\s*(?:MB|KB|GB))\b/i);
-      if (sizeMatch && sizeMatch[1]) {
-        fileSize = sizeMatch[1].toUpperCase();
-      }
-
-      const yearMatch = block.match(/\b(19\d\d|20\d\d)\b/);
-      if (yearMatch && yearMatch[1]) {
-        year = parseInt(yearMatch[1], 10);
-      }
-
-      if (block.includes('[ar]') || block.includes('Arabic')) {
-        language = 'Arabic';
-      }
-
-      const detailUrl = `${baseUrl}/md5/${md5}`;
-      const downloadUrl = detailUrl;
-
-      if (title && title.length > 1) {
-        results.push({
-          id: `annas-${md5}`,
-          title,
-          author,
-          year,
-          language,
-          fileSize,
-          format,
-          coverUrl,
-          detailUrl,
-          downloadUrl,
-          md5,
-        });
-      }
-
-      if (results.length >= maxResults) break;
+    const starts: Array<{ md5: string; index: number }> = [];
+    const seen = new Set<string>();
+    for (const match of clean.matchAll(/<a\b[^>]*href="\/md5\/([a-fA-F0-9]{32})"/gi)) {
+      const md5 = match[1]!.toLowerCase();
+      if (seen.has(md5)) continue;
+      seen.add(md5);
+      starts.push({ md5, index: match.index ?? 0 });
     }
 
+    const results: AnnasSearchResult[] = [];
+    for (let n = 0; n < starts.length && results.length < maxResults; n++) {
+      const { md5, index } = starts[n]!;
+      const card = clean.slice(index, starts[n + 1]?.index ?? clean.length);
+
+      // Title: a heading, else the text of an md5 link (the cover link has none), else the cover's fallback text.
+      const md5Links = [...card.matchAll(new RegExp(String.raw`<a\b[^>]*href="/md5/${md5}"[^>]*>([\s\S]*?)</a>`, 'gi'))].map(m => textOf(m[1] ?? ''));
+      const contents = [...card.matchAll(/data-content="([^"]*)"/gi)].map(m => decode(m[1] ?? '').trim()).filter(Boolean);
+      const heading = textOf(card.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? '');
+      const title = heading || md5Links.find(text => text.length > 1 && !/^(view|download)$/i.test(text)) || contents[0] || '';
+      if (title.length < 2) continue;
+
+      const author = textOf(card.match(/<a\b[^>]*>\s*<span[^>]*icon-\[mdi--user-edit\][^>]*><\/span>([\s\S]*?)<\/a>/i)?.[1] ?? '')
+        || textOf(card.match(/<span[^>]*class="[^"]*italic[^"]*"[^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? '')
+        || contents[1]
+        || 'Unknown Author';
+      const publisherLine = textOf(card.match(/<a\b[^>]*>\s*<span[^>]*icon-\[mdi--company\][^>]*><\/span>([\s\S]*?)<\/a>/i)?.[1] ?? '');
+
+      // The metadata line: "English [en] · PDF · 18.6MB · 2020 · 📗 Book (unknown) · …"
+      const text = textOf(card);
+      const meta = text.split('·').map(part => part.trim());
+      const format = meta.map(part => part.match(/^(PDF|EPUB|MOBI|AZW3|DJVU|CBR|CBZ|TXT|FB2|DOCX?)$/i)?.[1]).find(Boolean)?.toUpperCase()
+        ?? text.match(/\b(PDF|EPUB|MOBI|AZW3|DJVU|CBR|CBZ|TXT)\b/i)?.[1]?.toUpperCase() ?? 'PDF';
+      const fileSize = text.match(/(\d+(?:\.\d+)?\s*(?:KB|MB|GB))/i)?.[1]?.toUpperCase();
+      const yearPart = meta.find(part => /^(1[5-9]\d\d|20\d\d)$/.test(part)) ?? publisherLine.match(/\b(1[5-9]\d\d|20\d\d)\b/)?.[1] ?? text.match(/\b(19\d\d|20\d\d)\b/)?.[1];
+      // Language comes only from the metadata line ("English [en]" or "Arabic [ar], English [en]"), not from the description.
+      const languagePart = meta.find(part => /\[[a-z]{2,3}\]/.test(part) && part.length < 80) ?? '';
+      const languageCode = languagePart.match(/\[([a-z]{2,3})\]/)?.[1];
+      const language = languageCode === 'ar' ? 'Arabic' : languageCode && languageCode !== 'en' ? languagePart.replace(/\s*\[[a-z]+\].*$/, '') || 'English' : 'English';
+      const publisher = publisherLine.replace(/,\s*(1[5-9]\d\d|20\d\d)\s*$/, '').trim() || undefined;
+
+      const src = card.match(/<img[^>]+src="([^"]+)"/i)?.[1];
+      const coverUrl = src ? (src.startsWith('http') ? src : `${baseUrl}${src}`) : undefined;
+      const detailUrl = `${baseUrl}/md5/${md5}`;
+      results.push({
+        id: `annas-${md5}`,
+        title,
+        author,
+        ...(publisher ? { publisher } : {}),
+        year: yearPart ? parseInt(yearPart, 10) : undefined,
+        language,
+        fileSize,
+        format,
+        coverUrl,
+        detailUrl,
+        downloadUrl: detailUrl,
+        md5,
+      });
+    }
     return results;
   }
 }

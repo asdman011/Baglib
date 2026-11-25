@@ -1,3 +1,54 @@
+## KEY-462 (2026-11-25): Download books directly from Anna's Archive. Agent: Claude Code
+
+User request: clicking download on an Anna's Archive result should fetch the book inside BagLib, with no website visit. If the site imposes a wait, show a live countdown. Anna's links must come from the updatable source URL file, as LibGen's do (KEY-260).
+
+**Behaviour.**
+- BagLib does what a visitor's browser does, using only the free "Slow Partner Server" routes:
+  1. open the md5 page;
+  2. open a free server's page;
+  3. follow "Download now".
+- Default is the **no-waitlist** servers. A "Free server" choice offers the faster waitlist servers.
+- A wait timer is shown as "Wait 49 s" / "انتظر ٤٩ ث" and **waited out in full**. Then come progress (received of total, speed), "Checking the file…", and cancel.
+- The file is accepted only if its MD5 matches and its header is a real book format; otherwise the next server is tried. It is saved to Downloads and imported. LibGen remains the fallback.
+- Never done: the members-only fast servers, skipping a timer, solving check pages. A check page stops with "open the book page in your browser".
+
+**Search fixes found while testing (pre-existing bugs):**
+- On the live site every Anna's result showed the cover markup as its title, "Unknown Author" and no size. The parser now reads whole cards.
+- The hidden search window could return the check page and gave up after 14 s. It now polls for up to 35 s in the shared `persist:annas` session.
+
+**Links.**
+- Search, the md5 page and the download pages use `sources.annas` from the source URL file (Sources panel: import, or update from URL).
+- The page reader no longer hardcodes `annas-archive.`. It skips links to any listed mirror, so a new domain needs only a file update.
+- Partner download hosts rotate per request and are read from the page.
+
+**Files:**
+- `src/main/services/digital/annas-download.service.ts` (new);
+- `src/shared/annas-download.ts` (new);
+- `src/main/services/metadata/annas.provider.ts`;
+- `src/main/ipc/metadata.ts`;
+- `src/preload/index.ts`;
+- `src/renderer/components/library/OnlineLibraryHub.tsx`;
+- `src/renderer/translations.ts`: 17 `annas*` keys each in ar and en;
+- `tests/services/annas-download.test.ts` (new);
+- `tests/services/metadata/annas.provider.test.ts`;
+- `scripts/annas-download-live/{main.cjs,run.mjs}` (new);
+- `docs/features/feature - Anna's Archive Download.md` (new);
+- `docs/Legal and Licensing Risks.md` §2.
+
+**Verified:**
+- tsc, `build:main` and `build:renderer` all exit 0. Full suite 2974/2974.
+- Live stand-in, Arabic and English: a forced 6 s timer counted ٦→٠ and 6→0, then an MD5-verified file was saved under its Arabic or English title.
+- Live **real site**, through BagLib's own search:
+  - English: "Pride and Prejudice" EPUB, 278 KB;
+  - Arabic: "مقدمة ابن خلدون" EPUB, 689 KB.
+
+  Both came from the no-wait servers, with MD5 matching Anna's md5. No timer came up, because there was no queue.
+
+**Limits:**
+- A real waitlist timer was not observed live. The countdown markup follows Anna's open-source templates and is tested with the stand-in.
+- Legal risk widened; see the legal file §2.
+- Pre-existing and unrelated: a fresh profile logs "no such table: study_task" from the planner reminder.
+
 ## Decision of 2026-11-25: Library Genesis and Anna's Archive. Agent: Claude Code
 
 The user chose **keep for now**: both providers stay in the app during development. This is not a release decision; it comes back before any public or commercial build. Recorded in `docs/Legal and Licensing Risks.md` §2 and §8. No code changed.

@@ -2,6 +2,7 @@
 import type { LibgenSearchResult } from '../../../main/services/metadata/libgen.provider';
 import type { AnnasSearchResult } from '../../../main/services/metadata/annas.provider';
 import { errorMessage } from '../../../shared/errors';
+import { secondsLeft, type AnnasDownloadPreference, type AnnasDownloadStatus } from '../../../shared/annas-download';
 
 
 import { BookCoverThumbnail } from './BookCoverThumbnail';
@@ -80,6 +81,52 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
 
   // Shielded Download States
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  // KEY-462: live status of Anna's Archive downloads (wait timer, progress), keyed by md5.
+  const [annasStatus, setAnnasStatus] = useState<Record<string, AnnasDownloadStatus>>({});
+  const [annasPreference, setAnnasPreference] = useState<AnnasDownloadPreference>(() => {
+    try { return localStorage.getItem('baglib-annas-preference') === 'waitlist' ? 'waitlist' : 'no-wait'; } catch { return 'no-wait'; }
+  });
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    const api = (window).electronAPI;
+    if (!api?.onAnnasDownloadStatus) return;
+    return api.onAnnasDownloadStatus((status) => setAnnasStatus((prev) => ({ ...prev, [status.md5]: status })));
+  }, []);
+  const anyWaiting = Object.values(annasStatus).some((status) => status.phase === 'waiting');
+  useEffect(() => {
+    if (!anyWaiting) return;
+    const timer = setInterval(() => setClock((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [anyWaiting]);
+  const chooseAnnasPreference = (value: AnnasDownloadPreference) => {
+    setAnnasPreference(value);
+    try { localStorage.setItem('baglib-annas-preference', value); } catch { /* per-device convenience only */ }
+  };
+  const sizeText = (bytes: number) => bytes >= 1024 * 1024
+    ? `${formatLibraryNumber(Math.round(bytes / 104857.6) / 10, lang)} MB`
+    : `${formatLibraryNumber(Math.max(1, Math.round(bytes / 1024)), lang)} KB`;
+  const annasStatusText = (status: AnnasDownloadStatus | undefined): string | null => {
+    if (!status) return null;
+    switch (status.phase) {
+      case 'connecting': return t('annasConnecting');
+      case 'waiting': return t('annasWaiting', { seconds: formatLibraryNumber(secondsLeft(status.until), lang) });
+      case 'downloading': return status.total > 0
+        ? t('annasDownloading', { received: sizeText(status.received), total: sizeText(status.total), speed: sizeText(status.bytesPerSecond) })
+        : t('annasDownloadingNoTotal', { received: sizeText(status.received), speed: sizeText(status.bytesPerSecond) });
+      case 'verifying': return t('annasVerifying');
+      case 'retrying': return t('annasRetrying');
+    }
+  };
+  const annasErrorText = (error?: string) => {
+    switch (error) {
+      case 'challenge': return t('annasErrorChallenge');
+      case 'not-found': return t('annasErrorNotFound');
+      case 'no-free-server': return t('annasErrorNoServer');
+      case 'checksum-mismatch': return t('annasErrorChecksum');
+      case 'cancelled': return t('annasErrorCancelled');
+      default: return t('annasErrorGeneric');
+    }
+  };
   const [downloadToast, setDownloadToast] = useState<{ message: string; path?: string; isError?: boolean } | null>(null);
 
   const sources = [
@@ -306,7 +353,23 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
 
     try {
       let res: { success?: boolean; path?: string; filePath?: string; error?: string; sha256?: string; md5?: string } | undefined;
-      if (item.md5 && windowAPI?.downloadLibgen) {
+      let annasFailure: string | undefined;
+      if (activeSource === 'AnnasArchive' && item.md5 && windowAPI?.downloadAnnas) {
+        const md5 = item.md5.toLowerCase();
+        try {
+          res = await windowAPI.downloadAnnas({ md5, filename, preference: annasPreference });
+        } finally {
+          setAnnasStatus((prev) => { const next = { ...prev }; delete next[md5]; return next; });
+        }
+        if (!res?.success) {
+          annasFailure = res?.error;
+          // Cancelled stays cancelled; otherwise the same file may still be on LibGen.
+          res = annasFailure === 'cancelled' ? res : undefined;
+        }
+      }
+      if (res) {
+        // Anna's Archive answered (a success or a cancel).
+      } else if (item.md5 && windowAPI?.downloadLibgen) {
         res = await windowAPI.downloadLibgen({
           md5: item.md5,
           ipfsCid: item.ipfsCid,
@@ -369,6 +432,8 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
             path: res.path,
             isError: false,
           });
+        } else if (annasFailure) {
+          setDownloadToast({ message: annasErrorText(annasFailure), isError: annasFailure !== 'cancelled' });
         } else {
           const failMsg = res?.error || t('downloadFailed') || t('onlineMirrorDownloadFailed');
           setDownloadToast({
@@ -441,6 +506,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
           {sources.map((src) => (
             <button
               key={src.id}
+              data-online-source={src.id}
               onClick={() => {
                 setActiveSource(src.id as typeof activeSource);
                 setSearchQuery('');
@@ -533,6 +599,21 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
                         : t('annasAdvancedTip')}
                     </span>
                   </div>
+
+                  {activeSource === 'AnnasArchive' && (
+                    <label className="flex items-center gap-2 self-end sm:self-auto shrink-0 text-[11px] font-bold text-muted" title={t('annasWaitingHint')}>
+                      {t('annasServerPreference')}
+                      <select
+                        value={annasPreference}
+                        onChange={(e) => chooseAnnasPreference(e.target.value === 'waitlist' ? 'waitlist' : 'no-wait')}
+                        className="px-2.5 py-1.5 rounded-xl bg-canvas border border-subtle text-main text-[11px] font-bold outline-none cursor-pointer hover:border-pale-sky-500/50 transition-colors"
+                        data-annas-preference
+                      >
+                        <option value="no-wait">{t('annasPreferNoWait')}</option>
+                        <option value="waitlist">{t('annasPreferWaitlist')}</option>
+                      </select>
+                    </label>
+                  )}
 
                   {/* Sort Dropdown Selector */}
                   <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
@@ -643,10 +724,41 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                          {activeSource === 'AnnasArchive' && item.md5 && downloadingId === item.id && (() => {
+                            const status = annasStatus[item.md5.toLowerCase()];
+                            const text = annasStatusText(status);
+                            return (
+                              <span className="flex items-center gap-1.5" data-annas-status={status?.phase ?? 'starting'}>
+                                {text && (
+                                  <span
+                                    role="status"
+                                    // A ticking countdown would be read aloud every second.
+                                    aria-live={status?.phase === 'waiting' ? 'off' : 'polite'}
+                                    title={status?.phase === 'waiting' ? t('annasWaitingHint') : undefined}
+                                    className={`text-[11px] font-bold tabular-nums px-2 py-1 rounded-lg ${status?.phase === 'waiting' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'text-muted'}`}
+                                    data-annas-status-text
+                                  >
+                                    {text}
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => { void window.electronAPI?.cancelAnnasDownload?.(item.md5!.toLowerCase()); }}
+                                  title={t('annasCancel')}
+                                  aria-label={t('annasCancel')}
+                                  className="p-2 rounded-xl bg-surface border border-subtle text-muted hover:text-main text-xs cursor-pointer"
+                                  data-annas-cancel
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </span>
+                            );
+                          })()}
                           {/* Shielded Safe Download (Defuses Ads & Popunders) */}
                           <button
                             onClick={() => handleShieldedDownload(item)}
                             disabled={downloadingId === item.id}
+                            data-online-download={item.md5 || item.id}
                             title={t('shieldDownloadBtn')}
                             className="p-2 rounded-xl bg-evergreen-500/10 border border-evergreen-500/20 text-evergreen-600 dark:text-evergreen-400 hover:bg-evergreen-500 hover:text-white text-xs flex items-center gap-1.5 cursor-pointer transition-all"
                            aria-label={t('shieldDownloadBtn')}>
@@ -823,7 +935,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
 
         {/* Interactive Download Toast with Folder and File actions */}
         {downloadToast && (
-          <div className="mx-4 mb-3 p-3 rounded-2xl bg-canvas border border-evergreen-500/30 text-main shadow-lg flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="mx-4 mb-3 p-3 rounded-2xl bg-canvas border border-evergreen-500/30 text-main shadow-lg flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200" data-online-toast={downloadToast.isError ? 'error' : 'success'}>
             <div className="flex items-center gap-2.5 min-w-0">
               {downloadToast.isError ? (
                 <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />

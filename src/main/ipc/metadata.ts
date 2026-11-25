@@ -9,6 +9,9 @@ import fs from 'fs';
 import { libgenProvider } from '../services/metadata/libgen.provider';
 import { libgenDownloadService } from '../services/digital/libgen-download.service';
 import { annasProvider } from '../services/metadata/annas.provider';
+import { annasDownloadService } from '../services/digital/annas-download.service';
+import { sourceUrls } from '../services/source-urls';
+import type { AnnasDownloadRequest } from '../../shared/annas-download';
 import { ContentShieldService } from '../services/shield/content-shield.service';
 import { bibliographicMetadataService } from '../services/metadata/bibliographic-metadata.service';
 import { FilenameParser } from '../services/metadata/filename-parser';
@@ -93,6 +96,41 @@ export function setupMetadataIPC() {
       console.error('[baglib/metadata-ipc] Failed to download from LibGen:', err);
       return { success: false, error: errorMessage(err) || 'Download failed' };
     }
+  });
+
+  /**
+   * KEY-462: download from Anna's Archive through its free partner servers, with status events (wait timer, progress).
+   */
+  const annasDownloads = new Map<string, AbortController>();
+  ipcMain.handle('library:download-annas', async (event, request: AnnasDownloadRequest) => {
+    const md5 = String(request?.md5 ?? '').trim().toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(md5)) return { success: false, error: 'invalid-md5' };
+    if (annasDownloads.has(md5)) return { success: false, error: 'already-downloading' };
+    const controller = new AbortController();
+    annasDownloads.set(md5, controller);
+    try {
+      // Live checks point the service at a local stand-in; normal runs use the configured mirrors.
+      const testOrigin = process.env.BAGLIB_ANNAS_TEST_ORIGIN;
+      return await annasDownloadService.download({
+        md5,
+        filename: String(request.filename || md5),
+        preference: request.preference === 'waitlist' ? 'waitlist' : 'no-wait',
+        mirrors: testOrigin ? [testOrigin] : sourceUrls.mirrors('annas'),
+        targetDirectory: app.getPath('downloads'),
+        signal: controller.signal,
+        onStatus: status => { if (!event.sender.isDestroyed()) event.sender.send('annas:download-status', status); },
+      });
+    } catch (err: unknown) {
+      console.error("[baglib/metadata-ipc] Anna's Archive download failed:", err);
+      return { success: false, error: errorMessage(err) || 'download-failed' };
+    } finally {
+      annasDownloads.delete(md5);
+    }
+  });
+  ipcMain.handle('library:cancel-annas-download', (_event, md5: string) => {
+    const controller = annasDownloads.get(String(md5 ?? '').toLowerCase());
+    controller?.abort();
+    return Boolean(controller);
   });
 
   /**
