@@ -1,7 +1,7 @@
 'use client';
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { Annotation, Compartment, EditorSelection, EditorState, Facet, Prec, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, keymap, placeholder as placeholderExtension, showTooltip, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
+import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, keymap, placeholder as placeholderExtension, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { markdown } from '@codemirror/lang-markdown';
@@ -22,8 +22,11 @@ import {
   calloutLabelsFacet,
   calloutPreviewPlugin,
   editorDirFacet,
+  firstLineTitlePlugin,
+  inlineExtrasPlugin,
   lineDirectionPlugin,
   markdownLivePreviewPlugin,
+  revealMarksFacet,
   tablePreviewField,
   tableTabKeymap,
 } from './study-note-live-preview';
@@ -33,6 +36,56 @@ const quoteMode = new WeakMap<EditorView, CorpusKind>();
 
 /** Marks a document replacement that came from the `value` prop, so it is not recorded as the editor's own change. */
 const externalValue = Annotation.define<boolean>();
+
+/** KEY-467: a small format bar over a text selection (bold, italic, underline, strike, link). */
+function formatBubble(labels: () => { bold: string; italic: string; underline: string; strike: string; link: string } | undefined, wrap: (prefix: string, suffix: string) => (editor: EditorView) => boolean) {
+  const field = StateField.define<Tooltip | null>({
+    create: () => null,
+    update(_value, tr) {
+      const range = tr.state.selection.main;
+      if (range.empty || tr.state.selection.ranges.length > 1) return null;
+      return {
+        pos: range.from,
+        end: range.to,
+        above: true,
+        strictSide: false,
+        arrow: false,
+        create: view => {
+          const dom = document.createElement('div');
+          dom.className = 'cm-format-bubble';
+          dom.setAttribute('role', 'toolbar');
+          dom.setAttribute('data-format-bubble', '');
+          const names = labels() ?? { bold: 'Bold', italic: 'Italic', underline: 'Underline', strike: 'Strikethrough', link: 'Link' };
+          const items: Array<[string, string, string, string, string]> = [
+            ['bold', 'B', names.bold, '**', '**'],
+            ['italic', 'I', names.italic, '*', '*'],
+            ['underline', 'U', names.underline, '<u>', '</u>'],
+            ['strike', 'S', names.strike, '~~', '~~'],
+            ['link', '🔗', names.link, '[', '](https://)'],
+          ];
+          for (const [id, text, title, prefix, suffix] of items) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = text;
+            button.title = title;
+            button.setAttribute('aria-label', title);
+            button.dataset.formatBubble = id;
+            if (id === 'bold') button.style.fontWeight = '700';
+            if (id === 'italic') button.style.fontStyle = 'italic';
+            if (id === 'underline') button.style.textDecoration = 'underline';
+            if (id === 'strike') button.style.textDecoration = 'line-through';
+            // Keep the selection: act on mousedown, before the editor loses focus.
+            button.addEventListener('mousedown', event => { event.preventDefault(); wrap(prefix, suffix)(view); view.focus(); });
+            dom.appendChild(button);
+          }
+          return { dom };
+        },
+      };
+    },
+    provide: f => showTooltip.from(f),
+  });
+  return field;
+}
 
 export interface StudyNoteEditorHandle { insert: (prefix: string, suffix?: string, options?: { spaced?: boolean }) => void; focus: () => void }
 
@@ -77,6 +130,15 @@ const theme = EditorView.theme({
   '.cm-lp-h3': { fontSize: '1.1em' },
   '.cm-lp-h4, .cm-lp-h5, .cm-lp-h6': { fontSize: '1.03em' },
   '.cm-lp-strong': { fontWeight: '700' },
+  // KEY-467 (quick notes): the first line is the title; extra inline marks; #tags; the selection format bubble.
+  '.cm-note-title': { fontWeight: '700', fontSize: '1.2em', lineHeight: '1.9' },
+  '.cm-lp-strike': { textDecoration: 'line-through' },
+  '.cm-lp-underline': { textDecoration: 'underline', textUnderlineOffset: '0.25em' },
+  '.cm-lp-sup': { verticalAlign: 'super', fontSize: '0.75em' },
+  '.cm-note-tag': { color: 'rgb(16 185 129)', backgroundColor: 'rgb(16 185 129 / 0.12)', borderRadius: '0.35em', padding: '0 0.2em' },
+  '.cm-tooltip.cm-format-bubble': { display: 'flex', gap: '2px', padding: '3px', borderRadius: '0.6rem', border: '1px solid rgb(128 128 128 / 0.35)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-main)', boxShadow: '0 6px 18px rgb(0 0 0 / 0.25)' },
+  '.cm-format-bubble button': { minWidth: '1.9rem', height: '1.9rem', borderRadius: '0.4rem', border: '0', background: 'transparent', color: 'inherit', cursor: 'pointer', fontFamily: 'ui-sans-serif, system-ui', fontSize: '0.85rem' },
+  '.cm-format-bubble button:hover': { backgroundColor: 'rgb(128 128 128 / 0.18)' },
   '.cm-lp-em': { fontStyle: 'italic' },
   '.cm-lp-code': {
     fontFamily: 'ui-monospace, monospace',
@@ -450,7 +512,15 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   newLinePrefix?: () => string | null;
   calloutLabels?: Partial<Record<CalloutKind, string>>;
   onSave?: () => void;
-}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, calloutLabels, onSave }, ref) {
+  /**
+   * KEY-467 quick notes: marks stay hidden except inside the formatting under the cursor, the first line is the title,
+   * selecting text shows a small format bubble, and typing # suggests lists and tags.
+   */
+  notesMode?: boolean;
+  /** Lists and tags offered after #. */
+  tagSuggestions?: string[];
+  formatLabels?: { bold: string; italic: string; underline: string; strike: string; link: string };
+}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, calloutLabels, onSave, notesMode = false, tagSuggestions, formatLabels }, ref) {
   // CodeMirror needs a real DOM (MutationObserver, ranges). Simplified DOMs used by unit tests get a plain textarea.
   const supported = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && typeof document.createRange === 'function';
   const fallback = useRef<HTMLTextAreaElement>(null);
@@ -478,8 +548,8 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
       window.removeEventListener('baglib:notes-changed', loadVoice);
     };
   }, []);
-  const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir });
-  latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir };
+  const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir, tagSuggestions, formatLabels });
+  latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir, tagSuggestions, formatLabels };
   const emitted = useRef<string[]>([]);
   const editable = useRef(new Compartment());
   const honorifics = useRef(new Compartment());
@@ -610,6 +680,21 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
       }));
       return options.length ? { from: line.from + open.from, filter: false, options } : null;
     };
+    // KEY-467: # suggests the user's lists and tags while typing.
+    const hashtag = (context: CompletionContext): CompletionResult | null => {
+      const match = context.matchBefore(/#[\p{L}\p{N}_-]*/u);
+      if (!match) return null;
+      const before = match.from > 0 ? context.state.sliceDoc(match.from - 1, match.from) : '';
+      if (before && !/[\s(،,]/u.test(before)) return null;
+      const line = context.state.doc.lineAt(context.pos);
+      if (/^\s*#{1,6}\s/u.test(line.text) || (match.from === line.from && context.state.sliceDoc(match.to, match.to + 1) === ' ')) return null;
+      const typed = match.text.slice(1).toLocaleLowerCase();
+      const options: Completion[] = (latest.current.tagSuggestions ?? [])
+        .filter(name => name.toLocaleLowerCase().replace(/\s+/gu, '_').includes(typed))
+        .slice(0, 30)
+        .map(name => ({ label: `#${name.replace(/\s+/gu, '_')}`, displayLabel: `#${name}`, type: 'keyword', apply: `#${name.replace(/\s+/gu, '_')} ` }));
+      return options.length ? { from: match.from, filter: false, options } : null;
+    };
     const wrap = (prefix: string, suffix: string) => (editor: EditorView) => {
       editor.dispatch(editor.state.changeByRange(range => ({
         changes: [{ from: range.from, insert: prefix }, { from: range.to, insert: suffix }],
@@ -643,7 +728,12 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
           // interactionDelay 0: CodeMirror otherwise ignores Enter for 75 ms after the list changes, so a press that
           // coincided with late Quran/Sunnah/poetry results fell through and inserted a new line instead of the link.
           // Local matches appear at once and stay on top, so Enter always takes the highlighted item.
-          autocompletion({ override: [complete, completeCorpus, slash], icons: false, interactionDelay: 0 }),
+          autocompletion({ override: [complete, completeCorpus, slash, hashtag], icons: false, interactionDelay: 0 }),
+          // Menus and tooltips draw above every card on the page, not inside the editor's own box (KEY-467: the
+          // "/" menu was hidden behind the next dashboard card).
+          tooltips({ parent: document.body, position: 'fixed' }),
+          inlineExtrasPlugin,
+          ...(notesMode ? [revealMarksFacet.of('element' as const), firstLineTitlePlugin, formatBubble(() => latest.current.formatLabels, wrap)] : []),
           // Lecture timestamps: Enter opens the new line with the current time, unless a suggestion is being picked.
           Prec.highest(keymap.of([{ key: 'Enter', run: editor => {
             if (completionStatus(editor.state) === 'active') return false;
@@ -767,5 +857,5 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   }), []);
 
   if (!supported) return <textarea ref={fallback} data-scratchpad-textarea data-study-note-editor disabled={disabled} aria-label={ariaLabel} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} rows={5} dir={dir} className="w-full rounded-lg border border-subtle bg-canvas p-3 text-sm leading-loose resize-y" />;
-  return <div ref={host} dir={dir} data-scratchpad-textarea data-study-note-editor aria-disabled={disabled || undefined} className={`w-full rounded-lg border border-subtle bg-canvas text-main focus-within:ring-2 focus-within:ring-amber-500 ${disabled ? 'opacity-60' : ''}`} />;
+  return <div ref={host} dir={dir} data-scratchpad-textarea data-study-note-editor aria-disabled={disabled || undefined} className={`w-full rounded-lg border border-subtle bg-canvas text-main ${notesMode ? 'focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25' : 'focus-within:ring-2 focus-within:ring-amber-500'} ${disabled ? 'opacity-60' : ''}`} />;
 });

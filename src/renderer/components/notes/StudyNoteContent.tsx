@@ -80,9 +80,10 @@ function formatted(text: string, t: (key: TranslationKey) => string): React.Reac
     line = line.replace(/^#{1,3}\s|^>\s|^[-*]\s/u, '');
     const tokens: React.ReactNode[] = [];
     let cursor = 0;
-    for (const match of line.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[\^([\w-]{1,20})\]/gu)) {
+    // KEY-467: also ~~strike~~, <u>underline</u>, <sup>superscript</sup> and #tags (written by the quick-note toolbar).
+    for (const match of line.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[\^([\w-]{1,20})\]|~~([^~]+)~~|<u>([^<]+)<\/u>|<sup>([^<]+)<\/sup>|(?<=^|[\s(،,])#([\p{L}\p{N}_-]{1,60})/gu)) {
       tokens.push(line.slice(cursor, match.index));
-      tokens.push(match[6] ? <sup key={match.index} data-footnote-ref={match[6]} className="text-emerald-700 dark:text-emerald-300">{match[6]}</sup> : match[2] ? <button type="button" key={match.index} className="underline text-emerald-700 dark:text-emerald-300" onClick={() => { void window.electronAPI?.openExternal(match[2]); }}>{match[1]}</button> : match[3] ? <strong key={match.index}>{match[3]}</strong> : match[4] ? <em key={match.index}>{match[4]}</em> : <code key={match.index} className="rounded bg-canvas px-1">{match[5]}</code>);
+      tokens.push(match[10] ? <span key={match.index} data-note-tag={match[10]} className="rounded bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-300">#{match[10]}</span> : match[7] ? <s key={match.index}>{match[7]}</s> : match[8] ? <u key={match.index}>{match[8]}</u> : match[9] ? <sup key={match.index}>{match[9]}</sup> : match[6] ? <sup key={match.index} data-footnote-ref={match[6]} className="text-emerald-700 dark:text-emerald-300">{match[6]}</sup> : match[2] ? <button type="button" key={match.index} className="underline text-emerald-700 dark:text-emerald-300" onClick={() => { void window.electronAPI?.openExternal(match[2]); }}>{match[1]}</button> : match[3] ? <strong key={match.index}>{match[3]}</strong> : match[4] ? <em key={match.index}>{match[4]}</em> : <code key={match.index} className="rounded bg-canvas px-1">{match[5]}</code>);
       cursor = match.index! + match[0].length;
     }
     tokens.push(line.slice(cursor));

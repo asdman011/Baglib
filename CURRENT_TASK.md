@@ -1,3 +1,58 @@
+## KEY-467 (2026-11-25): Quick note and side note, live editor (CodeMirror route, as the user chose). Agent: Claude Code
+
+**Behaviour** (applies to both the dashboard scratchpad and the side note, which share `QuickNoteScratchpad`).
+- **Live editing.**
+  - "Element" reveal mode: Markdown marks stay hidden while typing and show only inside the formatting under the cursor.
+  - The Preview/Edit toggle is gone.
+  - `~~strike~~`, `<u>underline</u>` and `<sup>sup</sup>` are drawn as their result; so are `#tags`, as chips.
+- **Title.** There is no title field: the first line is drawn as the title and saved as the note title.
+- **Toolbars.**
+  - Simple toolbar by default: B, I, U, S and list.
+  - A Format dropdown (title, heading, subheading, quote, code), a study-link button, and a "⋯" menu.
+  - The "⋯" menu offers the simple or extended toolbar (remembered on this device), plus the ﷺ toggle, direction and the knowledge graph.
+  - The extended toolbar adds web link, image, video, superscript, numbered list, callout, quote, code and embed.
+  - Selecting text shows a floating bubble: B, I, U, S and link.
+- **Tags.**
+  - The aliases and tags fields are gone. Hashtags are the tags; tags from the old field that were never hashtags are kept.
+  - Typing # suggests the user's lists and tags.
+  - A hashtag that names a list files the note in that list as a `note:` item. This is additive: removing the hashtag does not take the note out of the list.
+- **Source.** The material picker and an "Add a source" button sit at the top. A picked source (hadith, ayah, book place) is inserted under the title line as "📎 link".
+- **Visual fixes.**
+  - Editor tooltips (the "/" menu, suggestions, the bubble) mount on the page body, so they draw above every card. Before, the "/" menu was hidden behind the next dashboard card.
+  - The focus ring is a thin, light amber.
+- **Not reproduced:** the "blue line" was not found in either editor. A check scanned the side note for thin blue elements and found none.
+- **Viewer.** `StudyNoteContent` renders strike, underline, superscript and #tags.
+
+**Files:**
+- `src/renderer/components/notes/study-note-live-preview.ts`: `revealMarksFacet`, `firstLineTitlePlugin`, `inlineExtrasPlugin`, `noteHashtags`;
+- `src/renderer/components/notes/StudyNoteEditor.tsx`;
+- `src/renderer/components/dashboard/QuickNoteScratchpad.tsx`;
+- `src/renderer/components/notes/StudyNoteContent.tsx`;
+- `src/renderer/translations.ts`: 20 `note*` keys added; `studyNoteTitle`, `studyAliases` and `dashScratchpadTagsPlaceholder` removed;
+- `tests/ui/quick-note-hashtags.test.ts` (new);
+- `scripts/quick-note-live/{main.cjs,run.mjs}` (new).
+
+**Verified:**
+- tsc and `build:renderer` pass. Full suite 2995/2995.
+- Live run in Arabic and English with real typing:
+  - the first line is drawn as the title, with no visible `**`;
+  - there are no title, tags or preview controls;
+  - the "/" menu is outside the scratchpad box and not covered;
+  - # offers the seeded list;
+  - the selection bubble shows B, I, U, S and link;
+  - the extended toolbar has 14 tools;
+  - on save, the title comes from the first line, the hashtag becomes a tag, and the note is filed in the list;
+  - the side note behaves the same.
+
+**Limits:**
+- The full note editor (`NoteEditorPane`) keeps the line reveal mode and its preview.
+- Image and video buttons insert Markdown templates; there is no upload.
+
+## User decisions (2026-11-25), answering the gates below. Agent: Claude Code
+- **KEY-467:** CodeMirror live preview. No new dependency; markdown storage stays.
+- **KEY-469:** approved adding the new task fields or entities (steps, importance/star, My Day, list theme, time log).
+- **KEY-470:** not now. It stays recorded in Jira.
+
 ## Waiting on the user (2026-11-25): gates for KEY-467, KEY-469, KEY-470. Agent: Claude Code
 
 KEY-463, 464, 465, 466 and 468 are done and pushed. The other three are blocked on a decision.

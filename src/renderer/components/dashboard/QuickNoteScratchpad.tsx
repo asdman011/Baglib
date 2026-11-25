@@ -5,11 +5,10 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { relationLabels } from '../../utils/relation-labels';
 import { KnowledgeGraphButton } from '../notes/KnowledgeGraph';
 import React, { useEffect, useRef, useState } from 'react';
-import { Bold, Italic, Heading2, Quote, List, Code, Eye, Link, Save } from 'lucide-react';
+import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Image as ImageIcon, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
-import { StudyNoteContent } from '../notes/StudyNoteContent';
 import { StudyNoteEditor, type StudyNoteEditorHandle } from '../notes/StudyNoteEditor';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { searchCorpus } from '../../utils/corpus-lookup';
@@ -20,6 +19,8 @@ import { COMPANION_INSERT } from '../../utils/companion-context';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import type { StudyNote } from '../../../shared/study-notes';
 import { studyNoteHeading } from '../../../shared/study-notes';
+import { noteHashtags } from '../notes/study-note-live-preview';
+import { personalLists, usePersonalLists } from '../../libs/personal-lists';
 import type { TranslationKey } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 
@@ -41,8 +42,8 @@ export const QuickNoteScratchpad: React.FC<{
   /** Text to start each new line with, e.g. the lecture time while a lecture plays. */
   lineStamp?: () => string | null;
 }> = ({ initialNote, initialContent, onSaved, autoFocus, draftKey: ownDraftKey, companion, lineStamp }) => {
-  const { books, dir, t, lang, refreshTags } = useWorkspace();
-  const { openLink } = useOpenStudyLink();
+  const { books, dir, t, lang, refreshTags, allTags } = useWorkspace();
+  useOpenStudyLink();
   const slashLabels = { link: t('slashLink'), card: t('slashCard'), quran: t('slashQuran'), hadith: t('slashHadith'), poem: t('slashPoem'), heading: t('studyHeading'), quote: t('studyQuote'), list: t('studyList'), table: t('slashTable'), calloutNote: t('slashCalloutNote'), calloutTip: t('slashCalloutTip'), calloutWarning: t('slashCalloutWarning'), date: t('slashDate'), salla: t('slashSalla'), azza: t('slashAzza'), subhanahu: t('slashSubhanahu'), radiyaHu: t('slashRadiyaHu'), radiyaHa: t('slashRadiyaHa'), rahimahu: t('slashRahimahu') };
   const draftKey = ownDraftKey ?? (initialContent !== undefined ? 'study.capture.draft.v1' : DRAFT_KEY);
   const { notes } = useStudyNotes();
@@ -51,8 +52,15 @@ export const QuickNoteScratchpad: React.FC<{
   const [tagsInput, setTagsInput] = useState(initialNote?.tags.join(', ') || '');
   const [aliasesInput, setAliasesInput] = useState(initialNote?.aliases.join(', ') || '');
   const [workId, setWorkId] = useState(initialNote?.workId || '');
-  const [preview, setPreview] = useState(false);
-  const [linksOpen, setLinksOpen] = useState(false);
+  const [linksOpen, setLinksOpen] = useState<null | 'insert' | 'source'>(null);
+  // KEY-467: the simple toolbar by default; the extended one is chosen from the ⋯ menu (remembered on this device).
+  const [extended, setExtended] = useState(() => { try { return localStorage.getItem('baglib-quicknote-toolbar') === 'extended'; } catch { return false; } });
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const chooseToolbar = (next: boolean) => { setExtended(next); setMoreOpen(false); try { localStorage.setItem('baglib-quicknote-toolbar', next ? 'extended' : 'simple'); } catch { /* per-device convenience */ } };
+  // Lists and tags offered after # (lists first: a hashtag that names a list also files the note there).
+  const { lists: userLists } = usePersonalLists();
+  const tagSuggestions = [...new Set([...userLists.filter(list => list.kind === 'custom').map(list => list.name), ...allTags.map(tag => tag.name)])];
   const [ready, setReady] = useState(!!initialNote);
   const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
@@ -77,7 +85,7 @@ export const QuickNoteScratchpad: React.FC<{
   const savingRef = useRef(false);
   const pendingDraft = useRef<{ key: string; value: object } | null>(null);
   const effectiveDir = direction === 'auto' ? detectTextDirection(content, dir) : direction;
-  const clear = () => { setTitle(''); setContent(''); setTagsInput(''); setAliasesInput(''); setWorkId(''); setPreview(false); };
+  const clear = () => { setTitle(''); setContent(''); setTagsInput(''); setAliasesInput(''); setWorkId(''); };
 
   useEffect(() => {
     let alive = true;
@@ -120,15 +128,22 @@ export const QuickNoteScratchpad: React.FC<{
     const receive = (event: Event) => {
       const text = (event as CustomEvent<string>).detail;
       if (typeof text !== 'string' || !text) return;
-      if (editor.current && !preview) editor.current.insert(text, '', { spaced: true });
+      if (editor.current) editor.current.insert(text, '', { spaced: true });
       else changeContent(`${contentRef.current}${contentRef.current && !contentRef.current.endsWith('\n') ? '\n' : ''}${text}`);
     };
     window.addEventListener(COMPANION_INSERT, receive);
     return () => window.removeEventListener(COMPANION_INSERT, receive);
-  }, [companion, preview]);
+  }, [companion]);
   const insert = (prefix: string, suffix = '') => {
-    if (preview || !editor.current) { setContent(value => `${value}${prefix}${suffix}`); setPreview(false); return; }
+    if (!editor.current) { setContent(value => `${value}${prefix}${suffix}`); return; }
     editor.current.insert(prefix, suffix);
+  };
+  // KEY-467: a source (a hadith, ayah, book place…) goes right under the title line, so the note reads as a comment on it.
+  const addSource = (link: string) => {
+    const current = contentRef.current;
+    const lines = current.split('\n');
+    const next = lines.length <= 1 && !current.trim() ? `\n📎 ${link}\n` : [lines[0], `📎 ${link}`, ...lines.slice(1)].join('\n');
+    changeContent(next);
   };
   // `/card`: each card is saved and queued for review; the note keeps its text, so the card stays traceable to it.
   // A paragraph link to a paragraph without an anchor: add ` ^id` to that paragraph in its note, through the
@@ -167,8 +182,23 @@ export const QuickNoteScratchpad: React.FC<{
       const split = (value: string) => [...new Set(value.split(/[,،]/u).map(value => value.trim()).filter(Boolean))];
       const id = noteId.current || crypto.randomUUID();
       noteId.current = id;
-      const note = { id, title: title.trim() || studyNoteHeading(content), content, aliases: split(aliasesInput), tags: split(tagsInput), workId: workId || undefined,expectedRevision:initialNote?.revision ?? 0 };
+      // KEY-467: the first line is the title; hashtags are the tags. Tags from the old field that were never
+      // hashtags are kept, so removing the field loses nothing.
+      const hashtags = noteHashtags(content);
+      const oldHashtags = new Set(noteHashtags(initialNote?.content ?? '').map(tag => tag.toLocaleLowerCase()));
+      const kept = split(tagsInput).filter(tag => !oldHashtags.has(tag.toLocaleLowerCase()));
+      const tags = [...new Map([...kept, ...hashtags].map(tag => [tag.toLocaleLowerCase(), tag])).values()];
+      const note = { id, title: studyNoteHeading(content) || title.trim(), content, aliases: split(aliasesInput), tags, workId: workId || undefined, expectedRevision: initialNote?.revision ?? 0 };
       const saved = await api.studyNotes.save(note);
+      // A hashtag that names one of the user's lists also files the note in that list.
+      if (hashtags.length && api.personalLists) {
+        const key = (name: string) => name.toLocaleLowerCase().replace(/[\s_]+/gu, '_');
+        const wanted = new Set(hashtags.map(key));
+        const lists = await personalLists.all().catch(() => []);
+        for (const list of lists.filter(item => item.kind === 'custom' && wanted.has(key(item.name)))) {
+          await personalLists.add(list.id, { itemKind: 'note', itemRef: `note:${saved.id}`, label: saved.title }).catch(() => undefined);
+        }
+      }
       if (!initialNote) { await api.settings.set(draftKey, { content: '', title: '', tagsInput: '', aliasesInput: '', workId: '' }); pendingDraft.current = null; clear(); noteId.current = undefined; }
       void refreshTags();
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
@@ -176,21 +206,49 @@ export const QuickNoteScratchpad: React.FC<{
     } catch { setStatus('studySaveFailed'); }
     finally { savingRef.current = false; setSaving(false); }
   };
-  const tools = [[Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Heading2, 'studyHeading', '## ', ''], [Quote, 'studyQuote', '> ', ''], [List, 'studyList', '- ', ''], [Code, 'studyCode', '`', '`']] as const;
+  // KEY-467: the simple toolbar (B, I, U, S, list) and the extended one, both with the ⋯ menu.
+  type Tool = readonly [typeof Bold, TranslationKey, string, string];
+  const simpleTools: Tool[] = [[Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Underline, 'noteUnderline', '<u>', '</u>'], [Strikethrough, 'noteStrike', '~~', '~~'], [List, 'studyList', '- ', '']];
+  const extendedTools: Tool[] = [[Link2, 'noteWebLink', '[', '](https://)'], [ImageIcon, 'noteImage', '![', '](https://)'], [Video, 'noteVideo', '[▶ ', '](https://)'], [Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Strikethrough, 'noteStrike', '~~', '~~'], [Superscript, 'noteSuperscript', '<sup>', '</sup>'], [Heading, 'studyHeading', '## ', ''], [List, 'studyList', '- ', ''], [ListOrdered, 'noteNumbered', '1. ', ''], [MessageSquareWarning, 'noteCallout', '> [!note] ', ''], [Quote, 'studyQuote', '> ', ''], [Code, 'studyCode', '`', '`'], [Braces, 'noteEmbed', '![[', ']]']];
+  const formats: Array<[TranslationKey, string, string]> = [['noteFormatTitle', '# ', ''], ['noteFormatHeading', '## ', ''], ['noteFormatSubheading', '### ', ''], ['noteFormatQuote', '> ', ''], ['noteFormatCode', '`', '`']];
+  const toolButton = ([Icon, label, prefix, suffix]: Tool, index: number) => <button type="button" key={`${label}-${index}`} data-note-tool={label} title={t(label)} aria-label={t(label)} className="p-1.5 rounded hover:bg-canvas" onClick={() => insert(prefix, suffix)}><Icon size={14} /></button>;
   if (!ready) return <FeedbackSkeleton />;
 
   return <section data-dashboard-module="quick-note-scratchpad" aria-label={t('dashScratchpadTitle')} className="rounded-2xl border border-subtle bg-surface p-4 space-y-3 min-w-0">
     <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display font-bold leading-relaxed">{t('dashScratchpadTitle')}</h2><span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span></header>
     {!content.trim() && <div className="space-y-2 text-sm leading-relaxed"><p>{t('dashScratchpadPlaceholder')}</p><button type="button" className="underline" onClick={() => editor.current?.focus()}>{t('studyNewNote')}</button></div>}
-    <input disabled={!ready || saving} aria-label={t('studyNoteTitle')} placeholder={t('studyNoteTitle')} maxLength={300} value={title} onChange={event => setTitle(event.target.value)} className="w-full rounded-lg border border-subtle bg-canvas px-3 py-2 text-sm" dir="auto" />
-    <div className="flex flex-wrap items-center gap-1 border-b border-subtle pb-2">
-      {tools.map(([Icon, label, prefix, suffix]) => <button type="button" key={label} title={t(label)} aria-label={t(label)} className="p-2 rounded hover:bg-canvas" onClick={() => insert(prefix, suffix)}><Icon size={14} /></button>)}
-      <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen} onClick={() => setLinksOpen(value => !value)} className="p-2 rounded hover:bg-canvas"><Link size={14} /></button>
-      {initialNote && <KnowledgeGraphButton noteId={initialNote.id} notes={notes} />}<button type="button" data-honorifics-toggle aria-pressed={honorificsOn} title={t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')} aria-label={t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')} onClick={toggleHonorifics} className={`rounded px-2 py-0.5 text-2xl leading-none ${honorificsOn ? 'bg-amber-500/15' : 'text-muted line-through'}`}>ﷺ</button><button type="button" data-scratchpad-dir-toggle onClick={() => setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto')} className="text-xs p-2">{direction === 'auto' ? t('dashScratchpadDirAuto', { dir: effectiveDir.toUpperCase() }) : direction.toUpperCase()}</button>
-      <button type="button" onClick={() => setPreview(value => !value)} className="ms-auto text-xs inline-flex items-center gap-1 p-2"><Eye size={14} />{t(preview ? 'dashScratchpadEdit' : 'dashScratchpadPreview')}</button>
+    {/* KEY-467: the source (material, hadith, ayah…) sits at the top, so the note reads as a comment on it. */}
+    <div data-scratchpad-source className="flex flex-wrap items-center gap-2 text-xs">
+      <Paperclip size={13} className="text-muted shrink-0" aria-hidden />
+      <select aria-label={t('dashScratchpadAttachBook')} value={workId} disabled={!!initialNote?.workId || !!initialNote?.knowledgeId} onChange={event => setWorkId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs"><option value="">{t('dashScratchpadGeneralNote')}</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
+      <button type="button" data-scratchpad-add-source aria-expanded={linksOpen === 'source'} onClick={() => setLinksOpen(value => value === 'source' ? null : 'source')} className="rounded-lg border border-subtle px-2 py-1.5 hover:bg-canvas">{t('noteAddSource')}</button>
     </div>
-    {linksOpen && <StudyLinkPicker notes={notes} onInsert={text => { insert(text); setLinksOpen(false); }} />}
-    {preview ? <div data-scratchpad-preview className="min-h-32 max-h-72 overflow-auto rounded-lg border border-subtle p-3"><StudyNoteContent content={content} notes={notes} t={t} onOpen={(target, options) => { void openLink(target, options).catch(() => setStatus('studySourceUnavailable')); }} /></div> : <StudyNoteEditor ref={editor} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder={t('dashScratchpadPlaceholder')} value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={autoFocus} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
+    <div data-note-toolbar={extended ? 'extended' : 'simple'} className="relative flex flex-wrap items-center gap-0.5">
+      {(extended ? extendedTools : simpleTools).map(toolButton)}
+      <div className="relative">
+        <button type="button" data-note-format-menu aria-haspopup="menu" aria-expanded={formatOpen} title={t('noteFormatMenu')} aria-label={t('noteFormatMenu')} onClick={() => { setFormatOpen(value => !value); setMoreOpen(false); }} className="p-1.5 rounded hover:bg-canvas inline-flex items-center gap-0.5"><Type size={14} /></button>
+        {formatOpen && <div role="menu" className="absolute z-50 top-full mt-1 [inset-inline-start:0] min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
+          {formats.map(([label, prefix, suffix]) => <button type="button" role="menuitem" key={label} data-note-format={label} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => { insert(prefix, suffix); setFormatOpen(false); }}>{t(label)}</button>)}
+        </div>}
+      </div>
+      <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => setLinksOpen(value => value === 'insert' ? null : 'insert')} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
+      <div className="relative ms-auto">
+        <button type="button" data-note-more aria-haspopup="menu" aria-expanded={moreOpen} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onClick={() => { setMoreOpen(value => !value); setFormatOpen(false); }} className="p-1.5 rounded hover:bg-canvas"><MoreHorizontal size={16} /></button>
+        {moreOpen && <div role="menu" className="absolute z-50 top-full mt-1 [inset-inline-end:0] min-w-52 rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
+          <button type="button" role="menuitemradio" aria-checked={!extended} data-note-toolbar-choice="simple" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(false)}>{!extended ? '✓ ' : ''}{t('noteToolbarSimple')}</button>
+          <button type="button" role="menuitemradio" aria-checked={extended} data-note-toolbar-choice="extended" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(true)}>{extended ? '✓ ' : ''}{t('noteToolbarExtended')}</button>
+          <div className="my-1 border-t border-subtle" />
+          <button type="button" role="menuitemcheckbox" data-honorifics-toggle aria-checked={honorificsOn} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={toggleHonorifics}>{honorificsOn ? '✓ ' : ''}ﷺ {t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')}</button>
+          <button type="button" role="menuitem" data-scratchpad-dir-toggle className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto')}>{direction === 'auto' ? t('dashScratchpadDirAuto', { dir: effectiveDir.toUpperCase() }) : direction.toUpperCase()}</button>
+          {initialNote && <div className="px-2 py-1"><KnowledgeGraphButton noteId={initialNote.id} notes={notes} /></div>}
+        </div>}
+      </div>
+    </div>
+    {linksOpen && <div className="relative rounded-lg border border-subtle p-2">
+      <button type="button" aria-label={t('dashScratchpadClear')} className="absolute top-1 [inset-inline-end:0.25rem] p-1 text-muted" onClick={() => setLinksOpen(null)}><X size={12} /></button>
+      <StudyLinkPicker notes={notes} onInsert={text => { if (linksOpen === 'source') addSource(text); else insert(text); setLinksOpen(null); }} />
+    </div>}
+    <StudyNoteEditor ref={editor} notesMode tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder={t('dashScratchpadPlaceholder')} value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={autoFocus} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
         scopes: { quran: t('navQuran'), sunnah: t('navSunnah'), albayan: t('navBayan'), notes: t('notesTabNotes'), books: t('pdfTypeBook'), lectures: t('notesFolderLectures'), dictionary: t('slashScopeDictionary'), people: t('slashScopePeople'), wikipedia: t('slashScopeWikipedia') },
         loading: t('quranLoading'),
         empty: t('studyNoResults'),
@@ -220,12 +278,8 @@ export const QuickNoteScratchpad: React.FC<{
         wikiLangEn: t('slashWikiLangEn'),
         wikiLangToggle: t('slashWikiLangToggle'),
         wikiOffline: t('slashWikiOffline'),
-      }} slashLabels={slashLabels} calloutLabels={{ note: t('calloutNote'), tip: t('calloutTip'), warning: t('calloutWarning'), ayah: t('calloutAyah'), hadith: t('calloutHadith'), poem: t('calloutPoem'), question: t('calloutQuestion'), summary: t('calloutSummary') }} dateText={() => { const today = new Date(); const hijri = calculateHijriDate(today); return `${today.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long' })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`; }} onSave={() => void save()} />}
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      <input data-scratchpad-tags aria-label={t('dashScratchpadTagsPlaceholder')} value={tagsInput} onChange={event => setTagsInput(event.target.value)} placeholder={t('dashScratchpadTagsPlaceholder')} className="rounded-lg border border-subtle bg-canvas px-3 py-2 text-xs min-w-0" />
-      <input aria-label={t('studyAliases')} value={aliasesInput} onChange={event => setAliasesInput(event.target.value)} placeholder={t('studyAliases')} className="rounded-lg border border-subtle bg-canvas px-3 py-2 text-xs min-w-0" />
-    </div>
-    <select aria-label={t('dashScratchpadAttachBook')} value={workId} disabled={!!initialNote?.workId || !!initialNote?.knowledgeId} onChange={event => setWorkId(event.target.value)} className="w-full rounded-lg border border-subtle bg-canvas px-3 py-2 text-xs"><option value="">{t('dashScratchpadGeneralNote')}</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
+      }} slashLabels={slashLabels} calloutLabels={{ note: t('calloutNote'), tip: t('calloutTip'), warning: t('calloutWarning'), ayah: t('calloutAyah'), hadith: t('calloutHadith'), poem: t('calloutPoem'), question: t('calloutQuestion'), summary: t('calloutSummary') }} dateText={() => { const today = new Date(); const hijri = calculateHijriDate(today); return `${today.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long' })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`; }} onSave={() => void save()} />
+    <p className="text-[11px] text-muted leading-relaxed">{t('noteHashtagHint')}</p>
     <div className="flex flex-wrap gap-2"><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 text-white px-4 py-2 text-sm disabled:opacity-40"><Save size={15} />{t('dashScratchpadSaveToKb')}</button><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-3 py-2 text-xs">{t('dashScratchpadClear')}</button></div>
   </section>;
 };

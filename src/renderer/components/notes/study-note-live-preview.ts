@@ -14,6 +14,21 @@ export const calloutLabelsFacet = Facet.define<Partial<Record<CalloutKind, strin
   combine: values => values[0] ?? {},
 });
 
+/**
+ * KEY-467: when Markdown marks show while editing.
+ * - `line` (the note editor): the whole line under the cursor shows its marks, Obsidian-style.
+ * - `element` (quick note and side note): marks stay hidden; only the piece of formatting the cursor is inside shows
+ *   them, so typing looks like the result ("no asterisks or hashes all over the place").
+ */
+export const revealMarksFacet = Facet.define<'line' | 'element', 'line' | 'element'>({
+  combine: values => values[0] ?? 'line',
+});
+
+/** True when a cursor (or selection end) is strictly inside [from, to]. */
+function cursorInside(state: EditorState, from: number, to: number): boolean {
+  return state.selection.ranges.some(range => (range.head > from && range.head < to) || (range.anchor > from && range.anchor < to));
+}
+
 const hidden = Decoration.replace({});
 
 function activeLineNumbers(state: EditorState): Set<number> {
@@ -108,6 +123,9 @@ function buildMarkdownLivePreview(view: EditorView): DecorationSet {
   const doc = state.doc;
   const text = doc.toString();
   const active = activeLineNumbers(state);
+  const elementMode = state.facet(revealMarksFacet) === 'element';
+  /** Whether a mark (whose formatting spans [from, to] on `line`) shows its raw characters now. */
+  const reveal = (lineNumber: number, from: number, to: number) => elementMode ? cursorInside(state, from, to) : active.has(lineNumber);
   const calloutLines = new Set<number>();
   for (const callout of findMarkdownCallouts(text)) {
     for (let line = callout.fromLine; line <= callout.toLine; line++) calloutLines.add(line);
@@ -144,8 +162,8 @@ function buildMarkdownLivePreview(view: EditorView): DecorationSet {
         }
 
         if (node.name === 'HeaderMark') {
-          if (!active.has(startLine.number)) {
-            const after = doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0;
+          const after = doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0;
+          if (!reveal(startLine.number, node.from - 1, Math.min(startLine.to, node.to + after))) {
             const hideTo = Math.min(startLine.to, node.to + after);
             if (hideTo > node.from) {
               pending.push({ from: node.from, to: hideTo, deco: hidden, isReplace: true });
@@ -165,7 +183,8 @@ function buildMarkdownLivePreview(view: EditorView): DecorationSet {
         }
 
         if (node.name === 'EmphasisMark') {
-          if (!active.has(startLine.number)) {
+          const parent = node.node.parent;
+          if (!reveal(startLine.number, parent?.from ?? node.from, parent?.to ?? node.to)) {
             pending.push({ from: node.from, to: node.to, deco: hidden, isReplace: true });
           }
           return;
@@ -177,14 +196,14 @@ function buildMarkdownLivePreview(view: EditorView): DecorationSet {
         }
 
         if (node.name === 'CodeMark') {
-          if (node.node.parent?.name === 'InlineCode' && !active.has(startLine.number)) {
+          if (node.node.parent?.name === 'InlineCode' && !reveal(startLine.number, node.node.parent.from, node.node.parent.to)) {
             pending.push({ from: node.from, to: node.to, deco: hidden, isReplace: true });
           }
           return;
         }
 
         if (node.name === 'ListMark') {
-          if (!active.has(startLine.number)) {
+          if (!reveal(startLine.number, node.from - 1, node.to + 1)) {
             const markText = doc.sliceString(node.from, node.to);
             if (markText === '-' || markText === '*' || markText === '+') {
               const after = doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0;
@@ -212,14 +231,14 @@ function buildMarkdownLivePreview(view: EditorView): DecorationSet {
         }
 
         if (node.name === 'QuoteMark') {
-          if (!calloutLines.has(startLine.number) && !active.has(startLine.number)) {
+          if (!calloutLines.has(startLine.number) && !reveal(startLine.number, node.from - 1, node.to + 1)) {
             const after = doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0;
             pending.push({ from: node.from, to: node.to + after, deco: hidden, isReplace: true });
           }
           return;
         }
 
-        if (node.name === 'Link' && !active.has(startLine.number)) {
+        if (node.name === 'Link' && !reveal(startLine.number, node.from, node.to)) {
           // Skip `[[...]]` study links, which are handled by linkPreview.
           if (doc.sliceString(node.from, node.from + 2) === '[[') return false;
           const marks = node.node.getChildren('LinkMark');
@@ -474,3 +493,83 @@ export const tableTabKeymap = keymap.of([
   { key: 'Tab', run: handleTableTab(1) },
   { key: 'Shift-Tab', run: handleTableTab(-1) },
 ]);
+
+
+/**
+ * KEY-467: quick notes have no title field; the first line is the title and is drawn as one.
+ */
+export const firstLineTitlePlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) { this.decorations = this.build(view); }
+    update(update: ViewUpdate) { if (update.docChanged || update.viewportChanged) this.decorations = this.build(update.view); }
+    build(view: EditorView): DecorationSet {
+      const first = view.state.doc.line(1);
+      return Decoration.set([Decoration.line({ class: 'cm-note-title' }).range(first.from)]);
+    }
+  },
+  { decorations: plugin => plugin.decorations },
+);
+
+/** `#tag` (not a heading): letters, digits, _ or -, in any script. */
+export const HASHTAG_PATTERN = /(^|[\s(،,])#([\p{L}\p{N}_-]{1,60})/gu;
+
+/** The hashtags in a note, without the #, in first-seen order, without duplicates. */
+export function noteHashtags(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    if (/^\s*#{1,6}\s/u.test(line)) continue; // a heading line's own marks
+    for (const match of line.matchAll(HASHTAG_PATTERN)) {
+      const tag = match[2]!;
+      const key = tag.toLocaleLowerCase();
+      if (!seen.has(key)) { seen.add(key); out.push(tag); }
+    }
+  }
+  return out;
+}
+
+const INLINE_EXTRA = /~~([^~\n]+)~~|<u>([^<\n]+)<\/u>|<sup>([^<\n]+)<\/sup>/gu;
+
+function buildInlineExtras(view: EditorView): DecorationSet {
+  const { state } = view;
+  const elementMode = state.facet(revealMarksFacet) === 'element';
+  const active = activeLineNumbers(state);
+  const pending: PendingDeco[] = [];
+  for (const { from, to } of view.visibleRanges) {
+    const text = state.doc.sliceString(from, to);
+    for (const match of text.matchAll(INLINE_EXTRA)) {
+      const start = from + match.index!;
+      const end = start + match[0].length;
+      const line = state.doc.lineAt(start).number;
+      const open = match[1] !== undefined ? 2 : match[2] !== undefined ? 3 : 5;
+      const close = match[1] !== undefined ? 2 : match[2] !== undefined ? 4 : 6;
+      const cls = match[1] !== undefined ? 'cm-lp-strike' : match[2] !== undefined ? 'cm-lp-underline' : 'cm-lp-sup';
+      pending.push({ from: start, to: end, deco: Decoration.mark({ class: cls }) });
+      const show = elementMode ? cursorInside(state, start, end) : active.has(line);
+      if (!show) {
+        pending.push({ from: start, to: start + open, deco: hidden, isReplace: true });
+        pending.push({ from: end - close, to: end, deco: hidden, isReplace: true });
+      }
+    }
+    for (const match of text.matchAll(HASHTAG_PATTERN)) {
+      const start = from + match.index! + match[1]!.length;
+      const lineText = state.doc.lineAt(start).text;
+      if (/^\s*#{1,6}\s/u.test(lineText)) continue;
+      pending.push({ from: start, to: start + match[2]!.length + 1, deco: Decoration.mark({ class: 'cm-note-tag' }) });
+    }
+  }
+  return buildSortedDecorations(pending);
+}
+
+/** KEY-467: ~~strike~~, <u>underline</u>, <sup>superscript</sup> and #tags, drawn as their result. */
+export const inlineExtrasPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) { this.decorations = buildInlineExtras(view); }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet) this.decorations = buildInlineExtras(update.view);
+    }
+  },
+  { decorations: plugin => plugin.decorations },
+);
