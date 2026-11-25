@@ -1,3 +1,33 @@
+## KEY-466 (2026-11-25): Calendar opens a task in place; Hijri special days. Agent: Claude Code
+
+**Behaviour.**
+- **Task in place.** Clicking a task under a calendar day opens the full task editor in a dialog over the dashboard, with no planner tab. It has title, details, subject, dates, list and repeat, reminder, priority, status and study links, and you can save or delete there.
+  - The editor is now one shared component, `PlannerTaskDetails`, used by the planner's side pane and the calendar.
+- **Hijri special days** are marked on the calendar (coloured dot plus tooltip) and listed in the selected-day panel:
+  - the Islamic New Year, Tasu'a and Ashura;
+  - the start of Ramadan and its last ten nights;
+  - Eid al-Fitr, the first ten days of Dhul Hijjah, Arafah, Eid al-Adha and Tashreeq;
+  - the white days, except in Ramadan and on Tashreeq.
+- **Deliberately left out:** disputed observances (the Mawlid, mid-Sha'ban, the Isra' date).
+- **Why offline:** the days are computed from the same Umm al-Qura calculation the calendar shows. The aladhan API was evaluated and not used: it gives the same fixed list, but would ignore the user's adjustment and needs the network.
+- **Hijri adjustment.** The calendar's Hijri numbers now follow the user's Hijri day adjustment (before, the calendar ignored it).
+- **Refresh.** The calendar reloads tasks when the planner announces a change (`baglib:planner-changed`) and when the window regains focus. Before, it showed stale tasks until remounted.
+
+**Files:**
+- `src/renderer/components/dashboard/PlannerTaskDetails.tsx` (new);
+- `src/renderer/components/dashboard/StudyPlannerView.tsx`;
+- `src/renderer/components/dashboard/DashboardCalendarModule.tsx`;
+- `src/shared/hijri-special-days.ts` (new);
+- `src/renderer/translations.ts`: 11 `hijriDay*` keys each in ar and en;
+- `tests/services/hijri-special-days.test.ts` (new);
+- `scripts/calendar-task-live/{main.cjs,run.mjs}` (new).
+
+**Verified:**
+- tsc, `build:main` and `build:renderer` pass. Full suite 2988/2988.
+- Live run in Arabic and English:
+  - a real task opened in place with no new tab, was edited and saved, and the change was stored;
+  - this month's white days (23–25 Nov = 13–15 Jumada al-Akhirah) are marked and labelled.
+
 ## KEY-463 (2026-11-25): Sidebar "expand menu" broken in a narrow window. Agent: Claude Code
 
 **Cause.**

@@ -2,16 +2,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, Bell, CalendarDays, ChevronDown, Circle, List, MoreHorizontal, Plus, Repeat, StickyNote, Sun, X } from 'lucide-react';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
-import { useToast } from '../ui/Toast';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { useStudyNotes } from '../../hooks/useStudyNotes';
-import { StudyLinkPicker } from '../notes/StudyLinkPicker';
-import { matchesStudyQuery, studyLinks } from '../../../shared/study-notes';
+import { matchesStudyQuery } from '../../../shared/study-notes';
 import { navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
 import { taskCountLabel } from '../../utils/task-count';
-import { addCivilDays, civilDate, inferTaskSubject, referenceTaskSubject, plannerReferenceTarget, DEFAULT_TASK_LIST, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
+import { addCivilDays, civilDate, inferTaskSubject, plannerReferenceTarget, DEFAULT_TASK_LIST, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
 import { PlannerCalendar } from './PlannerCalendar';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
+import { PlannerTaskDetails, announcePlannerChange } from './PlannerTaskDetails';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
 const GROUPS_KEY = 'planner.groups.v1';
@@ -20,8 +18,6 @@ type Management = { kind: 'list' | 'group'; original?: string; id?: string; name
 
 export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const { t, lang, dir, books, openBookForReading } = useWorkspace();
-  const { notes } = useStudyNotes();
-  const { showToast } = useToast();
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [lists, setLists] = useState<TaskList[]>([]);
   const [groups, setGroups] = useState<string[]>([]);
@@ -31,7 +27,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const [subject, setSubject] = useState('');
   const [draft, setDraft] = useState<StudyTaskInput>(() => emptyTask());
   const [descriptionOpen, setDescriptionOpen] = useState(false);
-  const [details, setDetails] = useState<StudyTaskInput | null>(null);
+  const [details, setDetails] = useState<StudyTask | null>(null);
   const [management, setManagement] = useState<Management | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [hijri, setHijri] = useState(false);
@@ -66,7 +62,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     if (management) managementDialog.current?.showModal();
     else managementDialog.current?.close();
   }, [management]);
-  const edit = useCallback((task: StudyTask) => setDetails({ ...task, expectedUpdatedAt: task.updatedAt }), []);
+  const edit = useCallback((task: StudyTask) => setDetails(task), []);
   useEffect(() => {
     const newTask = () => { setDraft(emptyTask(lists.some(list => list.id === active) ? active : DEFAULT_TASK_LIST)); setDescriptionOpen(false); quickInput.current?.focus(); };
     const openTask = async () => {
@@ -86,7 +82,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const perform = async (operation: () => Promise<unknown>) => {
     if (saving.current) return;
     saving.current = true; setBusy(true); setError(false);
-    try { await operation(); await reload(); } catch { setError(true); }
+    try { await operation(); await reload(); announcePlannerChange(); } catch { setError(true); }
     finally { saving.current = false; setBusy(false); }
   };
   const subjects = useMemo(() => [...new Set([...tasks.map(task => task.subject || ''), ...books.flatMap(book => book.categories || [])].filter(Boolean))], [tasks, books]);
@@ -178,32 +174,10 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
           </fieldset>
         </form>
       </main>
-      {details && <aside data-planner-details className="min-w-0 self-start rounded-xl border border-subtle bg-surface p-3 space-y-3">
-        <div className="flex justify-between items-center"><h2 className="font-bold">{t('plannerEdit')}</h2><button aria-label={t('plannerClose')} className={control} onClick={() => setDetails(null)}><X size={16} /></button></div>
-        <form onSubmit={event => { event.preventDefault(); void perform(async () => { edit(await window.electronAPI.planner.save(details)); showToast({ message: t('plannerSaved') }); }); }}>
-          <fieldset disabled={busy} className="space-y-3 min-w-0">
-            <label className="block text-sm">{t('plannerTaskTitle')}<input data-planner-detail-title type="text" dir="auto" required maxLength={300} className={`${control} block w-full`} value={details.title} onChange={event => setDetails({ ...details, title: event.target.value })} /></label>
-            <label className="block text-sm">{t('plannerDescription')}<textarea data-planner-detail-description dir="auto" rows={3} maxLength={20000} className={`${control} block w-full`} value={details.description} onChange={event => setDetails({ ...details, description: event.target.value })} /></label>
-            <label className="block text-sm">{t('plannerSubject')}<input data-planner-detail-subject type="text" list="planner-subjects" dir="auto" maxLength={300} className={`${control} block w-full`} value={details.subject || ''} onChange={event => setDetails({ ...details, subject: event.target.value })} /></label>
-            <datalist id="planner-subjects">{subjects.map(name => <option key={name} value={name} />)}</datalist>
-            <label className="block text-sm">{t('plannerStart')}<input type="date" min="1900-01-01" max="2200-12-31" className={`${control} block w-full`} value={details.startDate || ''} onChange={event => setDetails({ ...details, startDate: event.target.value || null })} /></label>
-            <p className="text-xs text-muted leading-relaxed">{t('plannerDateHint')}</p>
-            <PlannerScheduleFields value={details} lists={lists} parts={['list', 'repeat']} placement="down" onChange={patch => setDetails(previous => previous ? { ...previous, ...patch } : null)} />
-            <label className="block text-sm">{t('plannerDue')}<input data-planner-detail-due type="date" min="1900-01-01" max="2200-12-31" className={`${control} block w-full`} value={details.dueDate || ''} onChange={event => setDetails({ ...details, dueDate: event.target.value || null })} /></label>
-            <label className="block text-sm">{t('plannerReminder')}<input data-planner-detail-reminder type="datetime-local" min="1900-01-01T00:00" max="2200-12-31T23:59" className={`${control} block w-full`} value={details.reminderAt || ''} onChange={event => setDetails({ ...details, reminderAt: event.target.value || null })} /></label>
-            <label className="block text-sm">{t('plannerPriority')}<select className={`${control} block w-full`} value={details.priority} onChange={event => setDetails({ ...details, priority: Number(event.target.value) })}>{[0, 1, 2, 3].map(value => <option key={value} value={value}>{t(value === 0 ? 'plannerNormal' : value === 1 ? 'plannerLow' : value === 2 ? 'plannerHigh' : 'plannerUrgent')}</option>)}</select></label>
-            <label className="block text-sm">{t('plannerStatus')}<select className={`${control} block w-full`} value={details.status} onChange={event => setDetails({ ...details, status: event.target.value as StudyTask['status'] })}><option value="open">{t('plannerOpen')}</option><option value="completed">{t('plannerCompleted')}</option><option value="cancelled">{t('plannerCancelled')}</option></select></label>
-            <p className="text-sm">{t('plannerLinks')}</p><StudyLinkPicker notes={notes} onInsert={text => {
-              const links = studyLinks(text);
-              const inferred = links.map(link => referenceTaskSubject(link.target, books, { quran: t('plannerQuranSubject'), sunnah: t('plannerSunnahSubject'), poetry: t('plannerPoetrySubject') })).find(Boolean);
-              setDetails(previous => previous ? { ...previous, subject: previous.subject || inferred || '', references: [...previous.references, ...links.map(link => ({ target: link.target, label: link.label }))].slice(0, 20) } : null);
-            }} />
-            {details.references.map((reference, index) => <div key={`${reference.target}-${index}`} className="flex gap-2 flex-wrap text-sm min-w-0"><span dir="auto" className="break-all flex-1">{reference.label}</span>{reference.target.startsWith('quran:') && <label><input type="checkbox" checked={reference.scope === 'surah'} onChange={event => setDetails({ ...details, references: details.references.map((item, position) => position === index ? { target: item.target, label: item.label, ...(event.target.checked ? { scope: 'surah' as const } : {}) } : item) })} /> {t('plannerWholeSurah')}</label>}<button type="button" className="underline" onClick={() => setDetails({ ...details, references: details.references.filter((_, position) => index !== position) })}>{t('plannerRemoveLink')}</button></div>)}
-            <button data-planner-detail-save type="submit" className={`${control} w-full bg-pale-sky-500 text-white`}>{t('plannerSave')}</button>
-            <button type="button" className={`${control} w-full text-red-500`} onClick={() => { if (window.confirm(t('plannerDeleteConfirm'))) void perform(async () => { await window.electronAPI.planner.remove(details.id!, details.expectedUpdatedAt!); setDetails(null); showToast({ message: t('feedbackRemoved') }); }); }}>{t('plannerDelete')}</button>
-          </fieldset>
-        </form>
-      </aside>}
+      {details && <PlannerTaskDetails key={`${details.id}:${details.updatedAt}`} task={details} lists={lists} subjects={subjects}
+        onSaved={async saved => { await reload(); setDetails(saved); }}
+        onDeleted={async () => { setDetails(null); await reload(); }}
+        onClose={() => setDetails(null)} />}
     </div>
     <dialog ref={calendarDialog} data-planner-calendar-dialog dir={dir} onCancel={() => setCalendarOpen(false)} onClose={event => { if (!event.currentTarget.open) setCalendarOpen(false); }} className="m-auto w-[min(64rem,calc(100vw-1rem))] max-h-[90vh] overflow-auto rounded-xl border border-subtle bg-surface p-3 text-main backdrop:bg-black/50">
       <div className="flex justify-between items-center mb-3"><h2 className="font-bold">{t('plannerCalendar')}{subject && <span dir="auto"> · {subject}</span>}</h2><button data-planner-calendar-close className={control} aria-label={t('plannerClose')} onClick={() => setCalendarOpen(false)}><X size={18} /></button></div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -15,8 +15,30 @@ import { Skeleton } from '../ui/Skeleton';
 import { EmptyState } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import { civilDate, parseCivilDate, addCivilDays, type StudyTask } from '../../../shared/study-planner';
+import { civilDate, parseCivilDate, addCivilDays, type StudyTask, type TaskList } from '../../../shared/study-planner';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
+import { specialDaysOn, type HijriSpecialDay, type HijriSpecialId } from '../../../shared/hijri-special-days';
+import { PLANNER_CHANGED_EVENT, PlannerTaskDetails } from './PlannerTaskDetails';
+
+/** KEY-466: translation key for each Hijri special day. */
+const SPECIAL_DAY_KEYS = {
+  'new-year': 'hijriDayNewYear',
+  tasua: 'hijriDayTasua',
+  ashura: 'hijriDayAshura',
+  'ramadan-start': 'hijriDayRamadanStart',
+  'last-ten': 'hijriDayLastTen',
+  'eid-fitr': 'hijriDayEidFitr',
+  'dhulhijjah-ten': 'hijriDayDhulhijjahTen',
+  arafah: 'hijriDayArafah',
+  'eid-adha': 'hijriDayEidAdha',
+  tashreeq: 'hijriDayTashreeq',
+  'white-days': 'hijriDayWhiteDays',
+} as const satisfies Record<HijriSpecialId, string>;
+const SPECIAL_DAY_DOT: Record<HijriSpecialDay['kind'], string> = {
+  eid: 'bg-emerald-500',
+  fast: 'bg-sky-500',
+  season: 'bg-violet-500',
+};
 import type { CurriculumExamConfig } from '../../../shared/curriculum-exam';
 
 export interface CalendarExamItem {
@@ -25,7 +47,8 @@ export interface CalendarExamItem {
   examDate: string; // YYYY-MM-DD
 }
 
-export function formatHijriForDay(date: Date, lang: string): { dayStr: string; label: string } {
+export function formatHijriForDay(date: Date, lang: string, adjustmentDays = 0): { dayStr: string; label: string } {
+  if (adjustmentDays) date = addCivilDays(date, Math.round(adjustmentDays));
   try {
     const locale = lang === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura';
     const dayFormatter = new Intl.DateTimeFormat(locale, { day: 'numeric' });
@@ -48,13 +71,44 @@ export function formatHijriForDay(date: Date, lang: string): { dayStr: string; l
 }
 
 export const DashboardCalendarModule: React.FC = () => {
-  const { lang, dir, t, setViewMode } = useWorkspace();
-
+  const { lang, dir, t, setViewMode, books } = useWorkspace();
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [selectedDate, setSelectedDate] = useState<string>(() => civilDate(new Date()));
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [exams, setExams] = useState<CalendarExamItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  // KEY-466: a task opens in place (no planner tab); lists feed its list picker.
+  const [lists, setLists] = useState<TaskList[]>([]);
+  const [openTask, setOpenTask] = useState<StudyTask | null>(null);
+  const [adjustment, setAdjustment] = useState(0);
+  const taskDialog = useRef<HTMLDialogElement>(null);
+  const reloadTasks = useCallback(async () => {
+    const api = window.electronAPI?.planner;
+    if (!api?.list) return;
+    const [rows, taskLists] = await Promise.all([api.list(), api.lists ? api.lists() : Promise.resolve([])]);
+    if (Array.isArray(rows)) setTasks(rows);
+    if (Array.isArray(taskLists)) setLists(taskLists);
+  }, []);
+  useEffect(() => {
+    const dialog = taskDialog.current;
+    // Older DOMs (and test DOMs) may lack the dialog methods.
+    if (openTask) { if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal(); }
+    else if (dialog && typeof dialog.close === 'function') dialog.close();
+  }, [openTask]);
+  useEffect(() => {
+    const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    void api?.planner?.lists?.().then(rows => { if (Array.isArray(rows)) setLists(rows); }).catch(() => undefined);
+    void api?.athan?.getState?.().then(state => setAdjustment(state?.settings?.hijriAdjustmentDays ?? 0)).catch(() => undefined);
+    const off = api?.athan?.onStateChanged?.(state => setAdjustment(state?.settings?.hijriAdjustmentDays ?? 0));
+    // Tasks change in the planner (another tab) or the quick-add box; reload them here when that happens.
+    const refresh = () => { void reloadTasks().catch(() => undefined); };
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    window.addEventListener(PLANNER_CHANGED_EVENT, refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { off?.(); window.removeEventListener(PLANNER_CHANGED_EVENT, refresh); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', onVisible); };
+  }, [reloadTasks]);
+
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth(); // 0-based
@@ -163,8 +217,10 @@ export const DashboardCalendarModule: React.FC = () => {
   }, [selectedDate]);
 
   const selectedHijriInfo = useMemo(() => {
-    return formatHijriForDay(selectedDateObj, lang);
-  }, [selectedDateObj, lang]);
+    return formatHijriForDay(selectedDateObj, lang, adjustment);
+  }, [selectedDateObj, lang, adjustment]);
+  const selectedSpecialDays = useMemo(() => specialDaysOn(selectedDateObj, adjustment), [selectedDateObj, adjustment]);
+  const subjects = useMemo(() => [...new Set([...tasks.map(task => task.subject || ''), ...books.flatMap(book => book.categories || [])].filter(Boolean))], [tasks, books]);
 
   const todayIso = useMemo(() => civilDate(new Date()), []);
 
@@ -266,7 +322,8 @@ export const DashboardCalendarModule: React.FC = () => {
                     const isSelected = cellIso === selectedDate;
                     const isToday = cellIso === todayIso;
 
-                    const hijri = formatHijriForDay(cellDate, lang);
+                    const hijri = formatHijriForDay(cellDate, lang, adjustment);
+                    const special = specialDaysOn(cellDate, adjustment);
 
                     const dayTasks = tasks.filter(
                       (t) => t.dueDate === cellIso || t.startDate === cellIso
@@ -284,6 +341,8 @@ export const DashboardCalendarModule: React.FC = () => {
                         key={cellIso}
                         type="button"
                         data-calendar-day={cellIso}
+                        data-hijri-special={special.length ? special.map(day => day.id).join(' ') : undefined}
+                        title={special.length ? special.map(day => t(SPECIAL_DAY_KEYS[day.id])).join(' · ') : undefined}
                         onClick={() => setSelectedDate(cellIso)}
                         className={`min-h-[3.5rem] p-1.5 rounded-xl border flex flex-col justify-between items-center transition-all cursor-pointer text-center relative ${
                           isSelected
@@ -330,6 +389,11 @@ export const DashboardCalendarModule: React.FC = () => {
                         >
                           {hijri.dayStr}
                         </span>
+                        {special.length > 0 && (
+                          <span className="absolute top-1 end-1 flex gap-0.5" aria-hidden="true">
+                            {special.map(day => <span key={day.id} className={`w-1.5 h-1.5 rounded-full ${SPECIAL_DAY_DOT[day.kind]}`} />)}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -380,6 +444,17 @@ export const DashboardCalendarModule: React.FC = () => {
                 </div>
               </div>
 
+              {selectedSpecialDays.length > 0 && (
+                <ul data-calendar-special-days className="flex flex-wrap gap-1.5">
+                  {selectedSpecialDays.map(day => (
+                    <li key={day.id} className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-text">
+                      <span className={`w-2 h-2 rounded-full ${SPECIAL_DAY_DOT[day.kind]}`} aria-hidden="true" />
+                      {t(SPECIAL_DAY_KEYS[day.id])}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
               {selectedDayTasks.length === 0 && selectedDayExams.length === 0 ? (
                 <EmptyState
                   className="p-4 sm:p-6"
@@ -413,9 +488,13 @@ export const DashboardCalendarModule: React.FC = () => {
 
                   {/* Tasks */}
                   {selectedDayTasks.map((task) => (
-                    <div
+                    <button
+                      type="button"
                       key={task.id}
-                      className="p-2.5 rounded-lg bg-surface border border-border flex items-center justify-between gap-2 text-xs text-text"
+                      data-calendar-task={task.id}
+                      onClick={() => setOpenTask(task)}
+                      title={t('plannerEdit')}
+                      className="w-full text-start p-2.5 rounded-lg bg-surface border border-border flex items-center justify-between gap-2 text-xs text-text hover:border-primary/60 hover:bg-surface-raised cursor-pointer focus-visible:outline-2 focus-visible:outline-focus"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <ListTodo className="w-4 h-4 text-primary shrink-0" />
@@ -434,7 +513,7 @@ export const DashboardCalendarModule: React.FC = () => {
                           </Badge>
                         )}
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -442,6 +521,13 @@ export const DashboardCalendarModule: React.FC = () => {
           </>
         )}
       </CardContent>
+      <dialog ref={taskDialog} data-calendar-task-dialog dir={dir} onCancel={() => setOpenTask(null)} onClose={event => { if (!event.currentTarget.open) setOpenTask(null); }}
+        className="m-auto w-[min(28rem,calc(100vw-1rem))] max-h-[90vh] overflow-auto rounded-xl border border-subtle bg-transparent p-0 text-main backdrop:bg-black/50">
+        {openTask && <PlannerTaskDetails key={`${openTask.id}:${openTask.updatedAt}`} task={openTask} lists={lists} subjects={subjects} className="border-0 rounded-none"
+          onSaved={async saved => { await reloadTasks(); setOpenTask(saved); }}
+          onDeleted={async () => { setOpenTask(null); await reloadTasks(); }}
+          onClose={() => setOpenTask(null)} />}
+      </dialog>
     </Card>
   );
 };
