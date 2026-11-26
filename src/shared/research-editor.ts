@@ -45,7 +45,9 @@ export interface ResearchEditorSession {
   loadMarkdown?(markdown: string): Promise<void>;
   getMarkdown?(): Promise<string>;
   focusEditor?(): void;
-  execFormat?(command: 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'h1' | 'h2' | 'h3' | 'quote' | 'bulleted' | 'numbered' | 'text' | 'link' | 'callout'): boolean;
+  execFormat?(command: QuickNoteFormatCommand): boolean;
+  /** KEY-482: the styles and block type at the remembered caret, for the toolbar's pressed states. */
+  formatState?(): QuickNoteFormatState;
   insertText?(text: string): boolean;
   replaceHashTag?(tag: string): boolean;
   dispose(): void;
@@ -102,8 +104,21 @@ export interface ResearchEditorBridge {
   quickNote?: {
     onMarkdownChange?(markdown: string): void;
     onHashQuery?(query: string | null): void;
+    onFormatState?(state: QuickNoteFormatState): void;
     onSaveShortcut?(): void;
   };
+}
+/** KEY-477/482: commands the quick note's toolbar runs in the AFFINE editor (never markdown syntax). */
+export type QuickNoteFormatCommand =
+  | 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'link'
+  | 'text' | 'h1' | 'h2' | 'h3' | 'quote' | 'bulleted' | 'numbered' | 'todo' | 'codeblock' | 'divider' | 'callout';
+export interface QuickNoteFormatState {
+  /** Inline styles at the caret (or on the whole selection). */
+  marks: Array<'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'link'>;
+  /** The caret line's kind, matching the block commands above. */
+  block: 'text' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'quote' | 'bulleted' | 'numbered' | 'todo' | 'codeblock' | 'callout' | null;
+  /** Some text is selected (a link needs a selection). */
+  hasSelection: boolean;
 }
 export function validateResearchBlobId(value: unknown): asserts value is string {
   if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,128}={0,2}$/.test(value)) throw new Error('invalid-blob-id');

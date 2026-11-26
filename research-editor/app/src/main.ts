@@ -1,6 +1,7 @@
 import { installCanvasLinks } from './canvas/links';
 import { MarkdownAdapter, HtmlAdapter, ImageProxyService } from '@blocksuite/affine/shared/adapters';
-import { clearMarksOnDiscontinuousInput, getInlineEditorByModel } from '@blocksuite/affine/rich-text';
+import { getInlineEditorByModel } from '@blocksuite/affine/rich-text';
+import { toggleLink } from '@blocksuite/affine/inlines/link';
 import { TextSelection } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { sourceSchemas, sourceStoreExtensions, sourceViewExtensions } from './blocks';
@@ -19,6 +20,7 @@ import { BaglibBlobSource } from './blob-source';
 import './style.css';
 import './host-style.css';
 import type { ManuscriptDocument } from '../../../src/shared/manuscripts';
+import type { QuickNoteFormatCommand, QuickNoteFormatState } from '../../../src/shared/research-editor';
 import { SOURCE_DRAG_TYPE, readSourceDrag } from '../../../src/shared/manuscript-transfer';
 
 import type { DocMode } from '@blocksuite/affine/model';
@@ -48,7 +50,7 @@ import type { TestAffineEditorContainer } from '@blocksuite/integration-test';
 import { effects as editorEffects } from '@blocksuite/integration-test/effects';
 import { getTestStoreManager } from '@blocksuite/integration-test/store';
 import { getTestViewManager } from '@blocksuite/integration-test/view';
-import { Signal } from '@preact/signals-core';
+import { Signal, effect } from '@preact/signals-core';
 import { Subject } from 'rxjs';
 
 import { BaglibCanvasTextFonts } from './fonts';
@@ -322,17 +324,70 @@ async function mount() {
     lastCaret = { ...caret };
     return true;
   };
+  /** A style picked with nothing selected stays on while the user keeps typing forward, and ends when the caret moves
+   * any other way. (AFFINE's own helper drops it after the first character, and never carries inline code or a link on
+   * by itself, so "code" would style one letter only.) */
+  const keepMarksWhileTyping = (inline: NonNullable<ReturnType<typeof getInlineEditorByModel>>) => {
+    let last = inline.getInlineRange();
+    let size = inline.yText.length;
+    let stop = false;
+    let dispose: (() => void) | undefined;
+    dispose = effect(() => {
+      const range = inline.inlineRange$.value;
+      const grown = inline.yText.length - size;
+      if (!stop && last && range && range.length === 0 && grown >= 0 && range.index - last.index === grown) {
+        last = range; size = inline.yText.length;
+        return;
+      }
+      stop = true;
+      inline.resetMarks();
+      dispose?.();
+    });
+    if (stop) dispose();
+  };
   /** Same, for a line that a command has just created: wait for it to render. */
+  /** A line a command created and the caret waits to enter: focusEditor() must not move the caret elsewhere meanwhile. */
+  let pendingCaret: Caret | null = null;
   const placeCaretSoon = (caret: Caret) => {
     lastCaret = { ...caret };
+    pendingCaret = null;
     if (placeCaret(caret)) return;
+    pendingCaret = { ...caret };
     let frames = 0;
-    const retry = () => { if (lastCaret?.blockId !== caret.blockId || placeCaret(caret) || ++frames > 20) return; requestAnimationFrame(retry); };
+    const retry = () => {
+      if (pendingCaret?.blockId !== caret.blockId) return;
+      if (placeCaret(caret) || ++frames > 20) { pendingCaret = null; return; }
+      requestAnimationFrame(retry);
+    };
     requestAnimationFrame(retry);
+  };
+  /** KEY-482: styles and line kind at the remembered caret, for the toolbar's pressed states. */
+  const currentFormatState = (): QuickNoteFormatState => {
+    const caret = commandCaret();
+    const found = caret ? inlineFor(caret.blockId) : null;
+    if (!caret || !found) return { marks: [], block: null, hasSelection: false };
+    const { model, inline } = found;
+    const range = { index: caret.index, length: caret.length };
+    const attributes = (range.length > 0 ? inline.getFormat(range) : { ...(inline.getDeltaByRangeIndex(range.index)?.attributes ?? {}), ...(inline.marks ?? {}) }) as Record<string, unknown>;
+    const marks = (['bold', 'italic', 'underline', 'strike', 'code', 'link'] as const).filter(name => !!attributes[name]);
+    const type = (model as unknown as { props?: { type?: string } }).props?.type;
+    const parentFlavour = editor.doc.getParent(model)?.flavour;
+    const block = (model.flavour === 'affine:code' ? 'codeblock'
+      : parentFlavour === 'affine:callout' ? 'callout'
+      : model.flavour === 'affine:list' || model.flavour === 'affine:paragraph' ? type ?? null : null) as QuickNoteFormatState['block'];
+    return { marks, block, hasSelection: range.length > 0 };
+  };
+  let lastFormatState = '';
+  const emitFormatState = () => {
+    const state = currentFormatState();
+    const key = JSON.stringify(state);
+    if (key === lastFormatState) return;
+    lastFormatState = key;
+    bridge?.quickNote?.onFormatState?.(state);
   };
   if (quickNoteMode) {
     // Read after the inline editor has handled the same selectionchange.
-    document.addEventListener('selectionchange', () => requestAnimationFrame(() => { const caret = caretFromSelection(); if (caret) lastCaret = caret; }));
+    document.addEventListener('selectionchange', () => requestAnimationFrame(() => { const caret = caretFromSelection(); if (caret) lastCaret = caret; emitFormatState(); }));
   }
 
   const session = {
@@ -559,6 +614,7 @@ async function mount() {
     focusEditor() {
       // KEY-482: back to where the user was, when that line still exists; the first line only for a fresh note.
       const caret = commandCaret();
+      if (pendingCaret) return;
       if (caret) { placeCaretSoon(caret); return; }
       const host = editor.querySelector('editor-host') as { std?: unknown } | null;
       const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
@@ -573,16 +629,18 @@ async function mount() {
       const el = editor.querySelector('.inline-editor') as HTMLElement | null;
       el?.focus();
     },
-    execFormat(command: 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'h1' | 'h2' | 'h3' | 'quote' | 'bulleted' | 'numbered' | 'text' | 'link' | 'callout') {
+    execFormat(command: QuickNoteFormatCommand) {
       const host = editorHost();
       if (!host?.std) return false;
+      const std = host.std;
       const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
       // KEY-482: the line the user was in (it may have lost the focus to the toolbar), else the first line.
       const caret = commandCaret();
       const model = (caret ? editor.doc.getModelById(caret.blockId) : undefined) ?? note?.children[0];
       if (!model) return false;
       const at: Caret = caret ?? { blockId: model.id, index: model.text?.length ?? 0, length: 0 };
-      const inline = getInlineEditorByModel(host.std, model);
+      const inline = getInlineEditorByModel(std, model);
+      const done = () => { requestAnimationFrame(() => requestAnimationFrame(emitFormatState)); return true; };
       if (command === 'bold' || command === 'italic' || command === 'underline' || command === 'strike' || command === 'code') {
         if (!inline) return false;
         placeCaret(at);
@@ -590,43 +648,78 @@ async function mount() {
         if (range.length > 0) {
           const format = inline.getFormat(range) as Record<string, unknown>;
           inline.formatText(range, { [command]: format[command] ? null : true });
-          return true;
+          return done();
         }
         // A collapsed caret: the next typed text takes the style, as AFFINE's own toolbar does.
         const marks = (inline.marks ?? {}) as Record<string, unknown>;
         const delta = inline.getDeltaByRangeIndex(range.index) as { attributes?: Record<string, unknown> } | null;
         const active = !!(marks[command] ?? delta?.attributes?.[command]);
         inline.setMarks({ ...marks, [command]: active ? null : true });
-        clearMarksOnDiscontinuousInput(inline);
-        return true;
+        keepMarksWhileTyping(inline);
+        return done();
       }
       if (command === 'link') {
-        if (!inline) return false;
+        // AFFINE's own link popup, on the selected text. Without a selection there is nothing to link.
+        if (!inline || at.length === 0) return false;
         placeCaret(at);
-        inline.formatText({ index: at.index, length: at.length }, { link: 'https://' });
-        return true;
+        std.command.exec(toggleLink);
+        return done();
       }
-      const replace = (flavour: 'affine:paragraph' | 'affine:list', type: string) => {
+      const parent = editor.doc.getParent(model);
+      if (!parent) return false;
+      const idx = parent.children.indexOf(model);
+      const empty = !model.text || model.text.length === 0;
+      /** Turn the caret's line into another kind of line, keeping its text and the caret. */
+      const replace = (flavour: string, props: Record<string, unknown>) => {
         if (model.flavour === flavour) {
-          editor.doc.updateBlock(model, { type });
+          editor.doc.updateBlock(model, props);
           placeCaretSoon(at);
-        } else if (note) {
+        } else {
           const text = model.text?.clone() ?? new Text();
-          const idx = note.children.indexOf(model);
-          const id = editor.doc.addBlock(flavour, { type, text }, note, idx >= 0 ? idx : undefined);
-          editor.doc.deleteBlock(model);
+          const id = editor.doc.addBlock(flavour, { ...props, text }, parent, idx >= 0 ? idx : undefined);
+          editor.doc.deleteBlock(model, { deleteChildren: false });
           placeCaretSoon({ blockId: id, index: at.index, length: at.length });
         }
-        return true;
+        return done();
       };
-      if (command === 'h1' || command === 'h2' || command === 'h3' || command === 'quote' || command === 'text') return replace('affine:paragraph', command);
-      if (command === 'bulleted' || command === 'numbered') return replace('affine:list', command);
-      if (command === 'callout' && note) {
-        const id = editor.doc.addBlock('affine:paragraph', { type: 'quote', text: new Text() }, note);
-        placeCaretSoon({ blockId: id, index: 0, length: 0 });
-        return true;
+      if (command === 'h1' || command === 'h2' || command === 'h3' || command === 'quote' || command === 'text') return replace('affine:paragraph', { type: command });
+      if (command === 'bulleted' || command === 'numbered' || command === 'todo') return replace('affine:list', { type: command, ...(command === 'todo' ? { checked: false } : {}) });
+      // A callout holds only paragraphs and lists: code blocks, dividers and callouts made from a line inside one go
+      // right after the callout instead.
+      const inCallout = parent.flavour === 'affine:callout';
+      const outer = inCallout ? editor.doc.getParent(parent) : parent;
+      const outerIdx = inCallout && outer ? outer.children.indexOf(parent) : idx;
+      if (!outer) return false;
+      const replaceHere = empty && !inCallout;
+      if (command === 'codeblock') {
+        if (model.flavour === 'affine:code') return done();
+        if (!inCallout) return replace('affine:code', {});
+        const id = editor.doc.addBlock('affine:code', { text: model.text?.clone() ?? new Text() }, outer, outerIdx + 1);
+        editor.doc.deleteBlock(model, { deleteChildren: false });
+        placeCaretSoon({ blockId: id, index: at.index, length: 0 });
+        return done();
+      }
+      if (command === 'divider') {
+        // As AFFINE does: a divider under the line (above an empty line), then typing goes on on the line below it.
+        const after = replaceHere ? idx : outerIdx + 1;
+        const next = replaceHere ? model : outer.children[after];
+        editor.doc.addBlock('affine:divider', {}, outer, after);
+        const below = next && next.text ? next.id : editor.doc.addBlock('affine:paragraph', {}, outer, after + 1);
+        placeCaretSoon({ blockId: below, index: 0, length: 0 });
+        return done();
+      }
+      if (command === 'callout') {
+        // An AFFINE callout under the line (in place of an empty line), with the caret in its first paragraph.
+        const calloutId = editor.doc.addBlock('affine:callout', {}, outer, replaceHere ? idx : outerIdx + 1);
+        const paragraphId = editor.doc.addBlock('affine:paragraph', {}, calloutId);
+        if (replaceHere) editor.doc.deleteBlock(model);
+        placeCaretSoon({ blockId: paragraphId, index: 0, length: 0 });
+        return done();
       }
       return false;
+    },
+    formatState(): QuickNoteFormatState {
+      return currentFormatState();
     },
     insertText(text: string) {
       const host = editorHost();

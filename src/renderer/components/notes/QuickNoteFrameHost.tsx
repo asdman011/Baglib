@@ -2,29 +2,17 @@
 
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import type { ResearchEditorAppearance, ResearchEditorBridge, ResearchEditorSession } from '../../../shared/research-editor';
+import type { QuickNoteFormatCommand, QuickNoteFormatState, ResearchEditorAppearance, ResearchEditorBridge, ResearchEditorSession } from '../../../shared/research-editor';
 
-export type QuickNoteFormatCommand =
-  | 'bold'
-  | 'italic'
-  | 'underline'
-  | 'strike'
-  | 'code'
-  | 'h1'
-  | 'h2'
-  | 'h3'
-  | 'quote'
-  | 'bulleted'
-  | 'numbered'
-  | 'text'
-  | 'link'
-  | 'callout';
+export type { QuickNoteFormatCommand, QuickNoteFormatState };
 
 export interface QuickNoteSlotCallbacks {
   initialMarkdown: string;
   autoFocus?: boolean;
   onChange: (markdown: string) => void;
   onHashQuery: (query: string | null) => void;
+  /** KEY-482: styles and line kind at the caret, for the toolbar's pressed states. */
+  onFormatState?: (state: QuickNoteFormatState) => void;
   onSaveShortcut: () => void;
   onReady?: () => void;
 }
@@ -157,6 +145,10 @@ class QuickNoteFrameController {
     this.callbacks?.onSaveShortcut();
   }
 
+  emitFormatState(state: QuickNoteFormatState) {
+    this.callbacks?.onFormatState?.(state);
+  }
+
   syncGeometry() {
     const iframe = this.iframe;
     if (!iframe) return;
@@ -232,6 +224,7 @@ export const QuickNoteFrameHost: React.FC = () => {
       quickNote: {
         onMarkdownChange: md => quickNoteFrame.emitMarkdownChange(md),
         onHashQuery: query => quickNoteFrame.emitHashQuery(query),
+        onFormatState: state => quickNoteFrame.emitFormatState(state),
         onSaveShortcut: () => quickNoteFrame.emitSaveShortcut(),
       },
     };

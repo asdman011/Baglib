@@ -175,12 +175,12 @@ app.on('browser-window-created', (_event, win) => {
         const el = node && (node.nodeType === 1 ? node : node.parentElement);
         const block = el && el.closest('[data-block-id]');
         const model = block && block.model;
-        return model ? { flavour: model.flavour, type: (model.props && model.props.type) ?? model.type ?? null, active: doc.activeElement && doc.activeElement.tagName } : null;
+        return model ? { flavour: model.flavour, type: (model.props && model.props.type) ?? model.type ?? null, active: doc.activeElement && doc.activeElement.tagName, parent: model.parent ? model.parent.flavour : null } : null;
       })()`);
       const blockWithText = text => evalPage(`(() => {
         const doc = document.querySelector('[data-quicknote-frame]').contentDocument;
-        const hits = [...doc.querySelectorAll('affine-paragraph, affine-list')].filter(el => el.model && el.model.text && el.model.text.toString() === ${JSON.stringify(text)});
-        return hits.map(el => ({ flavour: el.model.flavour, type: (el.model.props && el.model.props.type) ?? el.model.type ?? null }));
+        const hits = [...doc.querySelectorAll('affine-paragraph, affine-list, affine-code')].filter(el => el.model && el.model.text && el.model.text.toString() === ${JSON.stringify(text)});
+        return hits.map(el => ({ flavour: el.model.flavour, type: (el.model.props && el.model.props.type) ?? el.model.type ?? null, parent: el.model.parent ? el.model.parent.flavour : null }));
       })()`);
       const blockCases = [
         { query: 'bullet', flavour: 'affine:list', type: 'bulleted', text: language === 'ar' ? 'نقطة أولى' : 'First bullet point' },
@@ -295,28 +295,53 @@ app.on('browser-window-created', (_event, win) => {
         const el = [...doc.querySelectorAll('affine-paragraph, affine-list')].find(b => b.model && b.model.text && b.model.text.toString().includes(${JSON.stringify(text)}));
         if (!el) return null;
         const op = el.model.text.toDelta().find(d => typeof d.insert === 'string' && d.insert.includes(${JSON.stringify(text)}));
-        return { blockText: el.model.text.toString(), attributes: op ? op.attributes || {} : null };
+        return { blockText: el.model.text.toString(), attributes: op ? op.attributes || {} : null, ops: el.model.text.toDelta() };
       })()`);
       const firstLine = () => evalPage(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; const b = doc.querySelector('affine-paragraph, affine-list'); return b && b.model.text.toString(); })()`);
+      // KEY-482: in the AFFINE editor every toolbar button runs an editor command: no markdown syntax is ever typed, and
+      // buttons without an editor command (image, video, superscript, note embed) are not shown.
+      result.toolbarHidden = await evalPage(`['noteImage', 'noteVideo', 'noteSuperscript', 'noteEmbed'].filter(label => document.querySelector('${pad} [data-note-tool="' + label + '"]'))`);
+      assert.deepEqual(result.toolbarHidden, [], 'no syntax-only buttons in the AFFINE toolbar');
+      const T = (arText, enText) => language === 'ar' ? arText : enText;
+      const tool = label => `${pad} [data-note-tool="${label}"]`;
       const toolbarCases = [
-        { click: [`${pad} [data-note-tool="studyList"]`], flavour: 'affine:list', type: 'bulleted', text: language === 'ar' ? 'قائمة من الشريط' : 'Toolbar bullet' },
-        { click: [`${pad} [data-note-tool="noteNumbered"]`], flavour: 'affine:list', type: 'numbered', text: language === 'ar' ? 'ترقيم من الشريط' : 'Toolbar numbered' },
-        { click: [`${pad} [data-note-tool="studyHeading"]`], flavour: 'affine:paragraph', type: 'h2', text: language === 'ar' ? 'عنوان من الشريط' : 'Toolbar heading' },
+        { click: [tool('studyList')], flavour: 'affine:list', type: 'bulleted', text: T('قائمة من الشريط', 'Toolbar bullet') },
+        { click: [tool('noteNumbered')], flavour: 'affine:list', type: 'numbered', text: T('ترقيم من الشريط', 'Toolbar numbered') },
+        { click: [tool('noteTodo')], flavour: 'affine:list', type: 'todo', text: T('مهمة من الشريط', 'Toolbar to-do') },
+        { click: [tool('studyHeading')], flavour: 'affine:paragraph', type: 'h2', text: T('عنوان من الشريط', 'Toolbar heading') },
         // The format menu opens over the note frame: this case also checks that its items are on top and clickable.
-        { click: [`${pad} [data-note-format-menu]`, `[data-note-format="noteFormatTitle"]`], flavour: 'affine:paragraph', type: 'h1', text: language === 'ar' ? 'عنوان كبير' : 'Menu title' },
-        { click: [`${pad} [data-note-tool="studyBold"]`], style: 'bold', text: language === 'ar' ? 'نص عريض' : 'Bold words' },
-        { click: [`${pad} [data-note-tool="studyItalic"]`], style: 'italic', text: language === 'ar' ? 'نص مائل' : 'Italic words' },
-        // Last: Enter in a quote adds a line inside it natively, which synthetic key events do not reproduce.
-        { click: [`${pad} [data-note-tool="studyQuote"]`], flavour: 'affine:paragraph', type: 'quote', text: language === 'ar' ? 'اقتباس من الشريط' : 'Toolbar quote' },
+        { click: [`${pad} [data-note-format-menu]`, '[data-note-format="noteFormatTitle"]'], flavour: 'affine:paragraph', type: 'h1', text: T('عنوان كبير', 'Menu title') },
+        { click: [tool('studyBold')], style: 'bold', text: T('نص عريض', 'Bold words') },
+        { click: [tool('studyItalic')], style: 'italic', text: T('نص مائل', 'Italic words') },
+        { click: [tool('noteUnderline')], style: 'underline', text: T('نص مسطر', 'Underlined words') },
+        { click: [tool('noteStrike')], style: 'strike', text: T('نص مشطوب', 'Struck words') },
+        { click: [tool('studyCode')], style: 'code', text: T('شيفرة سطرية', 'inline code') },
+        { click: [tool('noteCallout')], flavour: 'affine:paragraph', type: 'text', parent: 'affine:callout', text: T('تنبيه من الشريط', 'Toolbar callout') },
+        // Enter does not leave a callout, so this line is still inside the one above: the divider must go after the callout.
+        { before: T('قبل الفاصل', 'Above the divider'), click: [tool('noteDivider')], divider: true, flavour: 'affine:paragraph', type: 'text', text: T('بعد الفاصل', 'Below the divider') },
+        // Last two: Enter in a quote or a code block adds a line inside it natively, which synthetic keys do not reproduce.
+        { click: [tool('studyQuote')], flavour: 'affine:paragraph', type: 'quote', text: T('اقتباس من الشريط', 'Toolbar quote'), last: 'quote' },
+        { click: [tool('noteCodeBlock')], flavour: 'affine:code', type: null, text: T('كتلة شيفرة', 'code block line'), last: 'code' },
       ];
       result.toolbarCases = [];
+      const blockOrder = () => evalPage(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; return [...doc.querySelectorAll('affine-paragraph, affine-list, affine-code, affine-divider, affine-callout')].map(el => el.tagName === 'AFFINE-DIVIDER' ? 'divider' : el.tagName === 'AFFINE-CALLOUT' ? 'callout' : el.model.text.toString()); })()`);
       for (const item of toolbarCases) {
+        if (item.last === 'code') {
+          // Leave the quote through the format menu's plain text (an editor command too), then Enter starts a new line.
+          await realClick(`${pad} [data-note-format-menu]`);
+          await realClick('[data-note-format="noteFormatText"]');
+          const quoteLine = await blockWithText(T('اقتباس من الشريط', 'Toolbar quote'));
+          assert.equal(quoteLine[0] && quoteLine[0].type, 'text', 'format menu plain text turns the quote back into a plain line');
+          await key('Enter');
+          await pause(200);
+        }
         for (let tries = 0; tries < 3; tries++) {
           const at = await caretBlock();
           if (at && at.flavour === 'affine:paragraph' && at.type === 'text') break;
           await key('Enter');
           await pause(150);
         }
+        if (item.before) { await type(item.before); await pause(150); }
         for (const selector of item.click) await realClick(selector);
         await type(item.text);
         await pause(250);
@@ -332,9 +357,24 @@ app.on('browser-window-created', (_event, win) => {
         } else {
           assert.equal(style && style.attributes && style.attributes[item.style], true, `${label}: typed text is ${item.style} ${JSON.stringify(style)}`);
         }
-        await key('Enter');
-        await pause(150);
+        if (item.click.length === 1 && !item.divider) {
+          await pause(150);
+          const pressed = await evalPage(`document.querySelector(${JSON.stringify(item.click[0])}).getAttribute('aria-pressed')`);
+          assert.equal(pressed, 'true', `${label}: the button shows as active while the caret is in that text`);
+        }
+        if (item.parent) assert.equal(hits[0].parent, item.parent, `${label}: inside ${item.parent}`);
+        if (item.divider) {
+          const order = await blockOrder();
+          const i = order.indexOf(item.before);
+          assert.deepEqual(order.slice(i, i + 3), [item.before, 'divider', item.text], `${label}: divider between the two lines ${JSON.stringify(order)} ${JSON.stringify(await evalPage("(() => { const n = document.querySelector('[data-quicknote-frame]').contentDocument.querySelector('affine-note'); return n && n.model.children.map(c => c.flavour + ':' + (c.text ? c.text.toString() : '')).slice(-6); })()"))}`);
+        }
+        if (!item.last) { await key('Enter'); await pause(150); }
       }
+      // No markdown syntax anywhere in what the note shows.
+      result.visibleLines = await blockOrder();
+      const syntax = /\*\*|~~|<u>|<\/u>|<sup>|\]\(|!\[|`|^#{1,6} |^> |^- |^\d+\. |^\[ ?x?\]/mu;
+      const offending = result.visibleLines.filter(line => line !== 'divider' && line !== 'callout' && syntax.test(line));
+      assert.deepEqual(offending, [], 'no markdown syntax in the visible note');
       await shot('6-toolbar');
 
       // Navigate away so the scratchpad unmounts, then measure warm-open speed of the side note!

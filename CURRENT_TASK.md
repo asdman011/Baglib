@@ -1,3 +1,52 @@
+## KEY-483 (2026-11-26): Quick-note toolbar runs AFFiNE commands only, never markdown. Agent: Claude Code
+**Report.** The user said: "the toolbar format options still give markdown syntax and don't correspond with the affine block editor."
+
+**Cause.** The toolbar was built for the old markdown editor. In AFFiNE mode it mapped some buttons to editor commands, but it inserted the raw syntax for the rest: image `![](https://)`, video, superscript `<sup>`, note embed `![[ ]]`, and link without a selection. It had no to-do, code block or divider, and it showed no active state.
+
+**Fix.**
+- **Toolbar buttons** (`QuickNoteScratchpad.tsx`). In AFFiNE mode every button runs an editor command:
+  - simple toolbar: bold, italic, underline, strike, bullet;
+  - extended toolbar: link, bold, italic, underline, strike, inline code, heading, bullet, numbered, to-do, quote, callout, code block, divider.
+  - Image, video, superscript and note embed are not shown in AFFiNE mode. The / menu covers images and note embeds.
+  - The format menu offers plain text, title, heading, subheading, quote and code.
+  - Buttons show a pressed state from the caret.
+  - Link uses AFFiNE's own link popup on the selected text. It is greyed out with a "select text first" hint when nothing is selected.
+- **Fallback editor.** The CodeMirror fallback keeps its markdown behaviour.
+- **Editor commands** (`research-editor/app/src/main.ts`):
+  - new commands: todo, codeblock, divider and callout. A callout is a real AFFiNE callout block; dividers and code blocks follow AFFiNE's own behaviour.
+  - Inside a callout, a code block, divider or callout goes after the callout, because a callout holds only paragraphs and lists.
+  - `formatState()`, plus `onFormatState` sent through the bridge.
+  - A style picked with nothing selected stays on while the user types. AFFiNE's helper dropped it after one character, and inline code styled one letter only.
+  - `focusEditor()` waits for a newly created line instead of snapping back to the line above.
+- **Shared types** (`src/shared/research-editor.ts`): the command and state types, used by both sides.
+- **Strings:** 5 new keys in Arabic and English.
+
+**Files:**
+- `research-editor/app/src/main.ts`;
+- `src/shared/research-editor.ts`;
+- `src/renderer/components/notes/QuickNoteFrameHost.tsx`;
+- `src/renderer/components/dashboard/QuickNoteScratchpad.tsx`;
+- `src/renderer/translations.ts`;
+- `scripts/quick-note-live/main.cjs`.
+
+**Live check** (`scripts/quick-note-live/main.cjs`, Arabic and English). Each toolbar control is clicked for real and checked to be on top. Then the test types and checks:
+- the block or style that results: bullet, numbered, to-do, heading, format-menu title, bold, italic, underline, strike, inline code, callout (inside a callout block), divider (between the two lines), quote, code block;
+- that the button shows as pressed;
+- that the first line is untouched;
+- that no syntax-only buttons are shown;
+- that no markdown syntax appears in the visible note.
+
+**Verification:**
+- quick-note live PASS in Arabic and English; the screenshot was inspected.
+- tsc, build:main, build:renderer, build:research-editor and check:vendor pass.
+- Full suite: 3019/3019.
+
+**Limits:**
+- Enter does not leave an AFFiNE callout, quote or code block. That is AFFiNE's behaviour; the test works around it.
+- The `#` tag menu is unchanged.
+
+**Jira:** KEY-483 (Bug, parent KEY-223, label Notes-Taking, linked to KEY-482).
+
 ## KEY-482 (2026-11-26): Quick-note toolbar acts on the caret's line and keeps the caret there. Agent: Claude Code
 **Bug.** The quick note's bottom toolbar (list, numbered, heading, quote, the format menu, bold, italic…) moved the caret to the end of the first line, so the next typing landed there.
 
