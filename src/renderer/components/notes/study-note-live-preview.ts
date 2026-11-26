@@ -20,9 +20,23 @@ export const calloutLabelsFacet = Facet.define<Partial<Record<CalloutKind, strin
  * - `element` (quick note and side note): marks stay hidden; only the piece of formatting the cursor is inside shows
  *   them, so typing looks like the result ("no asterisks or hashes all over the place").
  */
-export const revealMarksFacet = Facet.define<'line' | 'element', 'line' | 'element'>({
+export const revealMarksFacet = Facet.define<'line' | 'element' | 'never', 'line' | 'element' | 'never'>({
   combine: values => values[0] ?? 'line',
 });
+
+/**
+ * KEY-472: the hidden marks as atomic ranges, so the cursor steps over them and Backspace removes a whole mark (which
+ * removes that formatting) instead of one invisible character.
+ */
+function hiddenRanges(set: DecorationSet): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  const cursor = set.iter();
+  while (cursor.value) {
+    if (cursor.value.point && cursor.to > cursor.from) builder.add(cursor.from, cursor.to, cursor.value);
+    cursor.next();
+  }
+  return builder.finish();
+}
 
 /** True when a cursor (or selection end) is strictly inside [from, to]. */
 function cursorInside(state: EditorState, from: number, to: number): boolean {
@@ -123,9 +137,9 @@ function buildMarkdownLivePreview(view: EditorView): DecorationSet {
   const doc = state.doc;
   const text = doc.toString();
   const active = activeLineNumbers(state);
-  const elementMode = state.facet(revealMarksFacet) === 'element';
+  const mode = state.facet(revealMarksFacet);
   /** Whether a mark (whose formatting spans [from, to] on `line`) shows its raw characters now. */
-  const reveal = (lineNumber: number, from: number, to: number) => elementMode ? cursorInside(state, from, to) : active.has(lineNumber);
+  const reveal = (lineNumber: number, from: number, to: number) => mode === 'never' ? false : mode === 'element' ? cursorInside(state, from, to) : active.has(lineNumber);
   const calloutLines = new Set<number>();
   for (const callout of findMarkdownCallouts(text)) {
     for (let line = callout.fromLine; line <= callout.toLine; line++) calloutLines.add(line);
@@ -264,16 +278,19 @@ function buildMarkdownLivePreview(view: EditorView): DecorationSet {
 export const markdownLivePreviewPlugin = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
+    atomic: DecorationSet;
     constructor(view: EditorView) {
       this.decorations = buildMarkdownLivePreview(view);
+      this.atomic = hiddenRanges(this.decorations);
     }
     update(update: ViewUpdate) {
       if (update.docChanged || update.viewportChanged || update.selectionSet || update.focusChanged) {
         this.decorations = buildMarkdownLivePreview(update.view);
+        this.atomic = hiddenRanges(this.decorations);
       }
     }
   },
-  { decorations: plugin => plugin.decorations },
+  { decorations: plugin => plugin.decorations, provide: plugin => EditorView.atomicRanges.of(view => view.plugin(plugin)?.atomic ?? Decoration.none) },
 );
 
 const DEFAULT_CALLOUT_LABELS: Record<CalloutKind, string> = {
@@ -533,7 +550,7 @@ const INLINE_EXTRA = /~~([^~\n]+)~~|<u>([^<\n]+)<\/u>|<sup>([^<\n]+)<\/sup>/gu;
 
 function buildInlineExtras(view: EditorView): DecorationSet {
   const { state } = view;
-  const elementMode = state.facet(revealMarksFacet) === 'element';
+  const mode = state.facet(revealMarksFacet);
   const active = activeLineNumbers(state);
   const pending: PendingDeco[] = [];
   for (const { from, to } of view.visibleRanges) {
@@ -546,7 +563,7 @@ function buildInlineExtras(view: EditorView): DecorationSet {
       const close = match[1] !== undefined ? 2 : match[2] !== undefined ? 4 : 6;
       const cls = match[1] !== undefined ? 'cm-lp-strike' : match[2] !== undefined ? 'cm-lp-underline' : 'cm-lp-sup';
       pending.push({ from: start, to: end, deco: Decoration.mark({ class: cls }) });
-      const show = elementMode ? cursorInside(state, start, end) : active.has(line);
+      const show = mode === 'never' ? false : mode === 'element' ? cursorInside(state, start, end) : active.has(line);
       if (!show) {
         pending.push({ from: start, to: start + open, deco: hidden, isReplace: true });
         pending.push({ from: end - close, to: end, deco: hidden, isReplace: true });
@@ -566,10 +583,11 @@ function buildInlineExtras(view: EditorView): DecorationSet {
 export const inlineExtrasPlugin = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
-    constructor(view: EditorView) { this.decorations = buildInlineExtras(view); }
+    atomic: DecorationSet;
+    constructor(view: EditorView) { this.decorations = buildInlineExtras(view); this.atomic = hiddenRanges(this.decorations); }
     update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet) this.decorations = buildInlineExtras(update.view);
+      if (update.docChanged || update.viewportChanged || update.selectionSet) { this.decorations = buildInlineExtras(update.view); this.atomic = hiddenRanges(this.decorations); }
     }
   },
-  { decorations: plugin => plugin.decorations },
+  { decorations: plugin => plugin.decorations, provide: plugin => EditorView.atomicRanges.of(view => view.plugin(plugin)?.atomic ?? Decoration.none) },
 );

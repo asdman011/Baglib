@@ -520,7 +520,9 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   /** Lists and tags offered after #. */
   tagSuggestions?: string[];
   formatLabels?: { bold: string; italic: string; underline: string; strike: string; link: string };
-}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, calloutLabels, onSave, notesMode = false, tagSuggestions, formatLabels }, ref) {
+  /** KEY-472: no border or focus ring; the parent draws the box (quick notes put their toolbar inside it). */
+  bare?: boolean;
+}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, calloutLabels, onSave, notesMode = false, tagSuggestions, formatLabels, bare = false }, ref) {
   // CodeMirror needs a real DOM (MutationObserver, ranges). Simplified DOMs used by unit tests get a plain textarea.
   const supported = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && typeof document.createRange === 'function';
   const fallback = useRef<HTMLTextAreaElement>(null);
@@ -733,7 +735,7 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
           // "/" menu was hidden behind the next dashboard card).
           tooltips({ parent: document.body, position: 'fixed' }),
           inlineExtrasPlugin,
-          ...(notesMode ? [revealMarksFacet.of('element' as const), firstLineTitlePlugin, formatBubble(() => latest.current.formatLabels, wrap)] : []),
+          ...(notesMode ? [revealMarksFacet.of('never' as const), firstLineTitlePlugin, formatBubble(() => latest.current.formatLabels, wrap)] : []),
           // Lecture timestamps: Enter opens the new line with the current time, unless a suggestion is being picked.
           Prec.highest(keymap.of([{ key: 'Enter', run: editor => {
             if (completionStatus(editor.state) === 'active') return false;
@@ -857,5 +859,5 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   }), []);
 
   if (!supported) return <textarea ref={fallback} data-scratchpad-textarea data-study-note-editor disabled={disabled} aria-label={ariaLabel} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} rows={5} dir={dir} className="w-full rounded-lg border border-subtle bg-canvas p-3 text-sm leading-loose resize-y" />;
-  return <div ref={host} dir={dir} data-scratchpad-textarea data-study-note-editor aria-disabled={disabled || undefined} className={`w-full rounded-lg border border-subtle bg-canvas text-main ${notesMode ? 'focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25' : 'focus-within:ring-2 focus-within:ring-amber-500'} ${disabled ? 'opacity-60' : ''}`} />;
+  return <div ref={host} dir={dir} data-scratchpad-textarea data-study-note-editor aria-disabled={disabled || undefined} className={bare ? `w-full bg-transparent text-main ${disabled ? 'opacity-60' : ''}` : `w-full rounded-lg border border-subtle bg-canvas text-main ${notesMode ? 'focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25' : 'focus-within:ring-2 focus-within:ring-amber-500'} ${disabled ? 'opacity-60' : ''}`} />;
 });

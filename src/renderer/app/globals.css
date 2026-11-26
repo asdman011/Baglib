@@ -682,6 +682,9 @@ mark.baglib-highlight-violet, mark.baglib-highlight-purple {
   outline: 2px solid var(--color-focus) !important;
   outline-offset: 2px !important;
 }
+/* KEY-472: a CodeMirror editor's typing area is a contenteditable inside a box that has its own focus ring; the outline
+   above drew as a blue line across the note (its top and sides hidden by the box). */
+.cm-editor .cm-content:focus-visible { outline: none !important; }
 
 /* KEY-340: passage highlights on hadith text (CSS Custom Highlight API). */
 ::highlight(baglib-sunnah-amber) { background-color: rgb(250 204 21 / .45); }

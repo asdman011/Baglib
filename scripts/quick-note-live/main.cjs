@@ -68,13 +68,31 @@ app.on('browser-window-created', (_event, win) => {
       await key('End');
       await pause(400);
       await shot('1-typing');
+      // KEY-472: marks stay hidden even with the cursor inside the bold word.
+      await key('Up'); await key('Down'); await key('End');
+      for (let i = 0; i < (language === 'ar' ? 16 : 23); i++) await key('Left');
+      result.cursorAt = await evalPage("(() => { const s = getSelection(); return s.anchorNode ? s.anchorNode.textContent.slice(0, 40) + '|' + s.anchorOffset : ''; })()");
+      await pause(250);
+      result.insideBold = await evalPage("document.querySelectorAll('[data-dashboard-module=\"quick-note-scratchpad\"] .cm-line')[1].textContent");
+      await evalPage(`document.querySelector('${pad} [data-note-hint]').click(); true`);
+      await pause(200);
+      result.hintPopup = await evalPage(`document.querySelector('[data-note-hint-popup]')?.textContent || ''`);
+      await shot('1b-hint');
+      await evalPage(`document.querySelector('${pad} .cm-content').focus(); true`);
+      await key('End');
       result.probe = await evalPage(`(() => {
         const root = document.querySelector('${pad}');
         const content = root.querySelector('.cm-content');
         const lines = [...content.querySelectorAll('.cm-line')].map(l => ({ text: l.textContent, cls: l.className }));
         const editor = root.querySelector('.cm-editor');
         const cs = getComputedStyle(editor);
-        return { lines, editorOutline: cs.outline, editorBorder: cs.border, boxShadow: cs.boxShadow, titleInput: !!root.querySelector('input[aria-label]:not([data-scratchpad-tags])'), tagsInput: !!root.querySelector('[data-scratchpad-tags]'), previewButton: [...root.querySelectorAll('button')].some(b => /Preview|معاينة/.test(b.textContent)) };
+        const contentStyle = getComputedStyle(content);
+        const box = root.querySelector('[data-note-box]');
+        return { lines, contentOutline: contentStyle.outlineStyle + ' ' + contentStyle.outlineWidth, contentFocused: document.activeElement === content,
+          toolbarInBox: !!box && !!box.querySelector('[data-note-toolbar]') && !!box.querySelector('[data-scratchpad-source]'),
+          toolbarBelowText: !!box && box.querySelector('[data-note-bottom]').getBoundingClientRect().top >= content.getBoundingClientRect().bottom - 1,
+          longPlaceholder: /Markdown/.test(root.textContent), hintAlways: (() => { const copy = root.cloneNode(true); copy.querySelectorAll('[data-note-hint-popup]').forEach(n => n.remove()); return /first line is the note|السطر الأول عنوان/.test(copy.textContent); })(),
+          editorOutline: cs.outline, editorBorder: cs.border, boxShadow: cs.boxShadow, titleInput: !!root.querySelector('input[aria-label]:not([data-scratchpad-tags])'), tagsInput: !!root.querySelector('[data-scratchpad-tags]'), previewButton: [...root.querySelectorAll('button')].some(b => /Preview|معاينة/.test(b.textContent)) };
       })()`);
       await key('Enter');
       await type('/');
@@ -150,6 +168,14 @@ app.on('browser-window-created', (_event, win) => {
         assert.equal(result.probe.titleInput, false, 'no separate title field');
         assert.equal(result.probe.tagsInput, false, 'no tags field');
         assert.equal(result.probe.previewButton, false, 'no preview toggle');
+        // KEY-472: no blue focus line, toolbar and source inside the box at the bottom, no permanent hint or long placeholder.
+        assert.ok(result.probe.contentFocused && /^none /.test(result.probe.contentOutline), `no outline on the focused text: ${result.probe.contentOutline}`);
+        assert.equal(result.probe.toolbarInBox, true);
+        assert.ok(!result.insideBold.includes('*'), `no marks with the cursor inside bold: ${result.insideBold}`);
+        assert.equal(result.probe.toolbarBelowText, true);
+        assert.equal(result.probe.longPlaceholder, false);
+        assert.equal(result.probe.hintAlways, false);
+        assert.ok(result.hintPopup && result.hintPopup.length > 20, 'the hint opens as a popup');
         assert.ok(result.slash && !result.slash.covered && result.slash.inBody, 'the / menu is on top, outside the scratchpad box');
         assert.ok(result.hashMenu.some(text => text.includes(listName)), 'the # menu offers the list');
         assert.deepEqual(result.bubble, ['bold', 'italic', 'underline', 'strike', 'link']);

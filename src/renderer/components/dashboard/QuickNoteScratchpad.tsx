@@ -5,7 +5,7 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { relationLabels } from '../../utils/relation-labels';
 import { KnowledgeGraphButton } from '../notes/KnowledgeGraph';
 import React, { useEffect, useRef, useState } from 'react';
-import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Image as ImageIcon, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X } from 'lucide-react';
+import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Image as ImageIcon, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X, Info } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
@@ -57,6 +57,7 @@ export const QuickNoteScratchpad: React.FC<{
   const [extended, setExtended] = useState(() => { try { return localStorage.getItem('baglib-quicknote-toolbar') === 'extended'; } catch { return false; } });
   const [moreOpen, setMoreOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
   const chooseToolbar = (next: boolean) => { setExtended(next); setMoreOpen(false); try { localStorage.setItem('baglib-quicknote-toolbar', next ? 'extended' : 'simple'); } catch { /* per-device convenience */ } };
   // Lists and tags offered after # (lists first: a hashtag that names a list also files the note there).
   const { lists: userLists } = usePersonalLists();
@@ -216,39 +217,13 @@ export const QuickNoteScratchpad: React.FC<{
 
   return <section data-dashboard-module="quick-note-scratchpad" aria-label={t('dashScratchpadTitle')} className="rounded-2xl border border-subtle bg-surface p-4 space-y-3 min-w-0">
     <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display font-bold leading-relaxed">{t('dashScratchpadTitle')}</h2><span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span></header>
-    {!content.trim() && <div className="space-y-2 text-sm leading-relaxed"><p>{t('dashScratchpadPlaceholder')}</p><button type="button" className="underline" onClick={() => editor.current?.focus()}>{t('studyNewNote')}</button></div>}
-    {/* KEY-467: the source (material, hadith, ayah…) sits at the top, so the note reads as a comment on it. */}
-    <div data-scratchpad-source className="flex flex-wrap items-center gap-2 text-xs">
-      <Paperclip size={13} className="text-muted shrink-0" aria-hidden />
-      <select aria-label={t('dashScratchpadAttachBook')} value={workId} disabled={!!initialNote?.workId || !!initialNote?.knowledgeId} onChange={event => setWorkId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs"><option value="">{t('dashScratchpadGeneralNote')}</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
-      <button type="button" data-scratchpad-add-source aria-expanded={linksOpen === 'source'} onClick={() => setLinksOpen(value => value === 'source' ? null : 'source')} className="rounded-lg border border-subtle px-2 py-1.5 hover:bg-canvas">{t('noteAddSource')}</button>
-    </div>
-    <div data-note-toolbar={extended ? 'extended' : 'simple'} className="relative flex flex-wrap items-center gap-0.5">
-      {(extended ? extendedTools : simpleTools).map(toolButton)}
-      <div className="relative">
-        <button type="button" data-note-format-menu aria-haspopup="menu" aria-expanded={formatOpen} title={t('noteFormatMenu')} aria-label={t('noteFormatMenu')} onClick={() => { setFormatOpen(value => !value); setMoreOpen(false); }} className="p-1.5 rounded hover:bg-canvas inline-flex items-center gap-0.5"><Type size={14} /></button>
-        {formatOpen && <div role="menu" className="absolute z-50 top-full mt-1 [inset-inline-start:0] min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
-          {formats.map(([label, prefix, suffix]) => <button type="button" role="menuitem" key={label} data-note-format={label} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => { insert(prefix, suffix); setFormatOpen(false); }}>{t(label)}</button>)}
-        </div>}
-      </div>
-      <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => setLinksOpen(value => value === 'insert' ? null : 'insert')} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
-      <div className="relative ms-auto">
-        <button type="button" data-note-more aria-haspopup="menu" aria-expanded={moreOpen} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onClick={() => { setMoreOpen(value => !value); setFormatOpen(false); }} className="p-1.5 rounded hover:bg-canvas"><MoreHorizontal size={16} /></button>
-        {moreOpen && <div role="menu" className="absolute z-50 top-full mt-1 [inset-inline-end:0] min-w-52 rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
-          <button type="button" role="menuitemradio" aria-checked={!extended} data-note-toolbar-choice="simple" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(false)}>{!extended ? '✓ ' : ''}{t('noteToolbarSimple')}</button>
-          <button type="button" role="menuitemradio" aria-checked={extended} data-note-toolbar-choice="extended" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(true)}>{extended ? '✓ ' : ''}{t('noteToolbarExtended')}</button>
-          <div className="my-1 border-t border-subtle" />
-          <button type="button" role="menuitemcheckbox" data-honorifics-toggle aria-checked={honorificsOn} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={toggleHonorifics}>{honorificsOn ? '✓ ' : ''}ﷺ {t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')}</button>
-          <button type="button" role="menuitem" data-scratchpad-dir-toggle className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto')}>{direction === 'auto' ? t('dashScratchpadDirAuto', { dir: effectiveDir.toUpperCase() }) : direction.toUpperCase()}</button>
-          {initialNote && <div className="px-2 py-1"><KnowledgeGraphButton noteId={initialNote.id} notes={notes} /></div>}
-        </div>}
-      </div>
-    </div>
     {linksOpen && <div className="relative rounded-lg border border-subtle p-2">
       <button type="button" aria-label={t('dashScratchpadClear')} className="absolute top-1 [inset-inline-end:0.25rem] p-1 text-muted" onClick={() => setLinksOpen(null)}><X size={12} /></button>
       <StudyLinkPicker notes={notes} onInsert={text => { if (linksOpen === 'source') addSource(text); else insert(text); setLinksOpen(null); }} />
     </div>}
-    <StudyNoteEditor ref={editor} notesMode tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder={t('dashScratchpadPlaceholder')} value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={autoFocus} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
+    {/* KEY-472: one box — the text, then the toolbar and the source at its bottom. */}
+    <div data-note-box className="rounded-lg border border-subtle bg-canvas focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25">
+  <StudyNoteEditor ref={editor} notesMode bare tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder="" value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={autoFocus} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
         scopes: { quran: t('navQuran'), sunnah: t('navSunnah'), albayan: t('navBayan'), notes: t('notesTabNotes'), books: t('pdfTypeBook'), lectures: t('notesFolderLectures'), dictionary: t('slashScopeDictionary'), people: t('slashScopePeople'), wikipedia: t('slashScopeWikipedia') },
         loading: t('quranLoading'),
         empty: t('studyNoResults'),
@@ -279,7 +254,41 @@ export const QuickNoteScratchpad: React.FC<{
         wikiLangToggle: t('slashWikiLangToggle'),
         wikiOffline: t('slashWikiOffline'),
       }} slashLabels={slashLabels} calloutLabels={{ note: t('calloutNote'), tip: t('calloutTip'), warning: t('calloutWarning'), ayah: t('calloutAyah'), hadith: t('calloutHadith'), poem: t('calloutPoem'), question: t('calloutQuestion'), summary: t('calloutSummary') }} dateText={() => { const today = new Date(); const hijri = calculateHijriDate(today); return `${today.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long' })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`; }} onSave={() => void save()} />
-    <p className="text-[11px] text-muted leading-relaxed">{t('noteHashtagHint')}</p>
+      <div data-note-bottom className="border-t border-subtle/60 px-2 py-1.5 space-y-1.5">
+        <div data-note-toolbar={extended ? 'extended' : 'simple'} className="relative flex flex-wrap items-center gap-0.5">
+          {(extended ? extendedTools : simpleTools).map(toolButton)}
+          <div className="relative">
+            <button type="button" data-note-format-menu aria-haspopup="menu" aria-expanded={formatOpen} title={t('noteFormatMenu')} aria-label={t('noteFormatMenu')} onClick={() => { setFormatOpen(value => !value); setMoreOpen(false); }} className="p-1.5 rounded hover:bg-canvas inline-flex items-center gap-0.5"><Type size={14} /></button>
+            {formatOpen && <div role="menu" className="absolute z-50 bottom-full mb-1 [inset-inline-start:0] min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
+              {formats.map(([label, prefix, suffix]) => <button type="button" role="menuitem" key={label} data-note-format={label} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => { insert(prefix, suffix); setFormatOpen(false); }}>{t(label)}</button>)}
+            </div>}
+          </div>
+          <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => setLinksOpen(value => value === 'insert' ? null : 'insert')} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
+          {/* KEY-472: the note hint, as a small popup instead of permanent text. */}
+      <div className="relative ms-auto">
+        <button type="button" data-note-hint aria-expanded={hintOpen} aria-label={t('noteHintLabel')} title={t('noteHashtagHint')} onClick={() => setHintOpen(value => !value)} onBlur={() => setHintOpen(false)} className="p-1.5 rounded hover:bg-canvas text-muted"><Info size={15} /></button>
+        {hintOpen && <p role="tooltip" data-note-hint-popup className="absolute z-50 bottom-full mb-1 [inset-inline-end:0] w-64 rounded-lg border border-subtle bg-surface p-2 text-[11px] leading-relaxed text-muted shadow-lg">{t('noteHashtagHint')}</p>}
+      </div>
+      <div className="relative">
+            <button type="button" data-note-more aria-haspopup="menu" aria-expanded={moreOpen} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onClick={() => { setMoreOpen(value => !value); setFormatOpen(false); }} className="p-1.5 rounded hover:bg-canvas"><MoreHorizontal size={16} /></button>
+            {moreOpen && <div role="menu" className="absolute z-50 bottom-full mb-1 [inset-inline-end:0] min-w-52 rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
+              <button type="button" role="menuitemradio" aria-checked={!extended} data-note-toolbar-choice="simple" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(false)}>{!extended ? '✓ ' : ''}{t('noteToolbarSimple')}</button>
+              <button type="button" role="menuitemradio" aria-checked={extended} data-note-toolbar-choice="extended" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(true)}>{extended ? '✓ ' : ''}{t('noteToolbarExtended')}</button>
+              <div className="my-1 border-t border-subtle" />
+              <button type="button" role="menuitemcheckbox" data-honorifics-toggle aria-checked={honorificsOn} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={toggleHonorifics}>{honorificsOn ? '✓ ' : ''}ﷺ {t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')}</button>
+              <button type="button" role="menuitem" data-scratchpad-dir-toggle className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto')}>{direction === 'auto' ? t('dashScratchpadDirAuto', { dir: effectiveDir.toUpperCase() }) : direction.toUpperCase()}</button>
+              {initialNote && <div className="px-2 py-1"><KnowledgeGraphButton noteId={initialNote.id} notes={notes} /></div>}
+            </div>}
+          </div>
+        </div>
+          {/* The source (material, hadith, ayah…) for this note. */}
+        <div data-scratchpad-source className="flex flex-wrap items-center gap-2 text-xs">
+          <Paperclip size={13} className="text-muted shrink-0" aria-hidden />
+          <select aria-label={t('dashScratchpadAttachBook')} value={workId} disabled={!!initialNote?.workId || !!initialNote?.knowledgeId} onChange={event => setWorkId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs"><option value="">{t('dashScratchpadGeneralNote')}</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
+          <button type="button" data-scratchpad-add-source aria-expanded={linksOpen === 'source'} onClick={() => setLinksOpen(value => value === 'source' ? null : 'source')} className="rounded-lg border border-subtle px-2 py-1.5 hover:bg-canvas">{t('noteAddSource')}</button>
+        </div>
+      </div>
+    </div>
     <div className="flex flex-wrap gap-2"><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 text-white px-4 py-2 text-sm disabled:opacity-40"><Save size={15} />{t('dashScratchpadSaveToKb')}</button><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-3 py-2 text-xs">{t('dashScratchpadClear')}</button></div>
   </section>;
 };
