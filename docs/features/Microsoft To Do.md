@@ -103,3 +103,95 @@ Assign to, Add file, Email, Pin to Start, Move list, groups and drag-reordering 
 - **Clean-up card:** directly under Reminder/Due/Repeat, To Do's wording, right-aligned "Skip to current task" + secondary "Skip missed dates for all tasks (N)", no close button, `"Task skipped for N days"` toast at bottom of pane.
 - **Sort chip:** `"↓ Sorted by <name> ✕"` under list title with direction toggle and clear-to-manual, persisted with direction in `planner.sort.v1` (backward-compatible); Manual removed from menu.
 - **Themes & Delete list:** theme fills the whole centre task area behind semi-transparent rows; ⋯ menu stays open when picking a theme; delete list confirms with `"\"{name}\" will be permanently deleted."`.
+
+## 2026-11-26 second hands-on pass: every remaining button — Claude
+
+**Method.** Same as the first pass: screen access to To Do 2.179.8901.0, working only in a "BagLib test" list and a "BagLib test group" that I created and deleted afterwards. An extra "Untitled list" I created by accident was also deleted. I only read the Settings screen; no switch was changed. None of the user's lists or tasks were changed.
+
+### Quick add
+- Typing a date phrase ("tomorrow at 5pm") underlines it in the title and fills the reminder chip ("Remind me at 5:00 PM / Tomorrow"). The due date stays empty.
+- By default the phrase stays in the title. This is a Settings switch, "Remove dates and times from task titles once recognized" (off); "Recognize dates and times in task titles" is on.
+- **Later today** is about 3 hours from now, rounded to the hour: 7:00 PM at 15:35, 9:00 PM at 17:40.
+
+### Details pane
+- **Unset rows** read "Add step", "Add to My Day", "Remind me", "Add due date", "Repeat", "Assign to", "Add file", "Add note".
+- **Add to My Day** becomes "Added to My Day" in the accent colour with ✕, and the row shows "☼ My Day".
+- **Remind me → Pick a date & time** opens a month calendar plus a time row (hour, minutes, AM/PM), defaulting to the "Later today" time, with Cancel and Save.
+- **Repeat**
+  - Repeat → Custom opens a small popup: "Repeat every [1] [days/weeks/months/years]" with Cancel and Save. With "weeks", toggle buttons Su–Sa appear, today preselected.
+  - After saving it reads "Weekly / Mon, Thu".
+  - Setting any repeat also sets **Due Today** automatically.
+- **Note.** It saves on blur and then shows "Updated a few moments ago" under it. The row gains a note icon.
+- **Assign to** (on an unshared list) opens a dialog: "Invite some people. After they join, you'll see them here.", with "Create invitation link" and Close. This doesn't apply to BagLib.
+- **Step ⋮ menu:** Mark as completed, Promote to task, Delete step. **Promote to task** turns the step into a new task at the top of the same list, with the toast "Step is promoted to task in <list> list"; the steps count updates.
+- **Trash** asks "\"<title>\" will be permanently deleted." with Delete/Cancel, then closes the pane. There is no undo. Confirmation is a Settings switch, "Confirm before deleting".
+- **Completing a task with the pane open** (Ctrl+D) keeps the pane open. The title is struck through, the reminder greys out, and the footer says "Completed today".
+- **Escape** closes the pane and leaves focus on the list title.
+
+### Task list
+- Drag-and-drop reordering works with a slow press-move-release.
+- **Ctrl+T** toggles My Day on the selected task, and **Ctrl+D** completes it.
+- The **Completed** header collapses to "› Completed N".
+- Clicking empty list space focuses quick-add; the details pane stays open.
+
+### Toolbar
+- **Share list** (person icon).
+- **Keep on top (Alt+Up).** The main window itself shrinks to a small always-on-top window in the top-right corner, showing only the current list (☰, title, tasks, Completed, Add a task). Its button "Back to full view (Alt+Down)" restores the window in place.
+
+### Search
+Ctrl+F or the sidebar box.
+- Results filter live as you type.
+- The matched text is bold, and each row's meta shows the list name.
+- A ⋯ menu offers "Hide completed items".
+- With no matches it shows an illustration and "We searched high and low but couldn't find what you're looking for."
+
+### Sidebar
+- **List right-click menu:** Rename list (F2), Share list, Move list to… ›, Print list, Email list, Pin to Start, Duplicate list, Delete list (Delete), which confirms.
+- **New list** creates "Untitled list" in rename mode; Escape keeps that name.
+- **New group** (the icon beside New list) creates "Untitled group" in rename mode at the bottom.
+- **Group right-click menu:** Rename group, New list, Delete group (Delete). An **empty** group is deleted without confirmation.
+- **The account menu** has Manage accounts, Settings, and a Syncing status.
+
+### Settings (read only)
+- **General**, each a switch or picker:
+  - Add new tasks on top;
+  - Move starred tasks to top;
+  - Play completion sound;
+  - Confirm before deleting;
+  - Auto-start with Windows;
+  - Start of the week;
+  - App badge;
+  - Recognize dates and times in task titles;
+  - Remove dates and times from task titles once recognized;
+  - Pin to taskbar.
+- **Theme:** Light, Dark, or Use my Windows theme.
+- **Smart lists:** a show/hide switch for each of Important, Planned, Completed, All and Assigned to me; also "Auto-hide empty smart lists" and "Show 'Due Today' tasks in My Day". This last switch is why due-today tasks join My Day.
+- **Notifications:** Reminders, Shared list activity.
+
+### Keyboard shortcuts (from Settings)
+| Shortcut | Action |
+|---|---|
+| Ctrl+N | Add a task |
+| Ctrl+L | Add a list |
+| Ctrl+T | Add to My Day |
+| Ctrl+D | Complete task |
+| Ctrl+F | Search |
+| Ctrl+P | Print |
+| Ctrl+1 | Open/close the sidebar in minimized mode |
+| Ctrl+V | Paste files into task details |
+| Ctrl+R | Sync |
+| Alt+Shift+arrows | Move the selected group or list |
+| Alt+Up / Alt+Down | Keep on top on / off |
+
+### Gaps in BagLib's Planner after KEY-478
+Checked against the code:
+1. dates and times typed in the title are not recognised (Arabic and English);
+2. there is no "Promote to task" in a step menu;
+3. there is no "Duplicate list";
+4. search has no "Hide completed items" and no empty-state message;
+5. there is no "Completed today" footer when a completed task is open;
+6. To Do's preferences have no Planner settings: new tasks on top, starred to top, confirm before deleting, completion sound, recognise dates, remove dates from title, show Due Today in My Day;
+7. Ctrl+N, Ctrl+L and Ctrl+F (when the Planner is focused) and Alt+Shift+arrows for list order are missing;
+8. setting a repeat does not set "Due today" when there is no due date.
+
+These are tracked in KEY-480.
