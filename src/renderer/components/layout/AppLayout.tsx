@@ -23,7 +23,7 @@ import { QuotaWarningBanner } from './QuotaWarningBanner';
 import { SearchHubModal } from '../search/SearchHubModal';
 import { useTabs, useWorkspace, type WorkspaceViewMode } from '../context/WorkspaceContext';
 import { currentLocation, findTab } from '../../../shared/workspace-tabs';
-import { WorkspaceHistoryStrip, WorkspaceTabPanels, WorkspaceTabRow, useWorkspaceTabShortcuts } from './WorkspaceTabs';
+import { WorkspaceTabPanels, WorkspaceTabRow, useWorkspaceTabShortcuts } from './WorkspaceTabs';
 import { useAthan } from '../../hooks/useAthan';
 import { QURAN_OPEN_EVENT } from '../../utils/quran-navigation';
 import { LECTURE_OPEN_EVENT } from '../../utils/lecture-navigation';
@@ -239,9 +239,9 @@ const AppLayoutContent: React.FC = () => {
     <div
       className="flex flex-col h-screen w-screen overflow-hidden bg-canvas text-main select-none font-sans relative"
       dir={dir}
-      // KEY-419/420: the full-page reader starts below the titlebar (3rem), the tab row (2.5rem) and the back/forward
-      // strip (2rem), so the tabs and the arrows stay visible while reading.
-      style={{ '--workspace-reader-top': '7.5rem' } as React.CSSProperties}
+      // KEY-419/420/473: the full-page reader starts below the titlebar (3rem) and the tab row (2.5rem, which now holds the
+      // back/forward arrows too), so the tabs and the arrows stay visible while reading.
+      style={{ '--workspace-reader-top': '5.5rem' } as React.CSSProperties}
       suppressHydrationWarning
     >
       <StudyDeepLinkBridge />
@@ -307,8 +307,6 @@ const AppLayoutContent: React.FC = () => {
         <main aria-label={t('shortcutGlobalScope')} data-workspace-motion={viewMode === 'reader' || viewMode === 'quran' ? 'reading' : 'browse'} className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
           {/* Quota-Saver & Search Limit Banner */}
           <QuotaWarningBanner />
-          {/* KEY-420: the focused tab's back and forward arrows */}
-          <WorkspaceHistoryStrip />
 
           <WorkspaceTabPanels render={renderView} />
           {companionViews.includes(viewMode) && <CompanionToggle open={companion.open} onToggle={companion.toggle} />}

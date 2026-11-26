@@ -89,7 +89,8 @@ function useGuardedClose() {
 
 export const WorkspaceTabRow: React.FC = () => {
   const { dir, lang, t, books } = useWorkspace();
-  const { state, open, activate, move, duplicate, reopenClosed, closedTabs, dispatchTabs, prefs } = useTabs();
+  const { state, open, activate, move, duplicate, reopenClosed, closedTabs, dispatchTabs, prefs, go } = useTabs();
+  const focused = activeTab(state);
   const toast = useToastOptional();
   const { closeTab, closeMany, moveOut } = useGuardedClose();
   const playing = usePlayingTabs();
@@ -468,7 +469,12 @@ export const WorkspaceTabRow: React.FC = () => {
   }, [state, selection, t, open, duplicate, activate, dispatchTabs, openBeside, toast, lists, addTabsToList, closeMany, moveOut, closedTabs.length, reopenClosed]);
 
   return (
-    <div className="relative z-[61] flex h-10 shrink-0 items-center border-b border-subtle bg-surface/80 px-2 sm:px-3" data-workspace-tab-row>
+    <div className="relative z-[61] flex h-10 shrink-0 items-center gap-1 border-b border-subtle bg-surface/80 px-2 sm:px-3" data-workspace-tab-row>
+      {/* KEY-473: the focused tab's back and forward arrows sit at the start of the tab row (left in English, right in
+          Arabic), instead of on a row of their own that cost vertical space in every view. */}
+      <div className="shrink-0" data-workspace-history-row>
+        <TabHistoryStrip tab={focused} dir={dir} t={t} onGo={index => { if (focused) go(focused.id, index); }} />
+      </div>
       <TabBar
         tabs={state.tabs}
         activeId={state.activeId}
@@ -566,20 +572,6 @@ export const WorkspaceTabRow: React.FC = () => {
           </form>
         </div>
       )}
-    </div>
-  );
-};
-
-export const WorkspaceHistoryStrip: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
-  const { dir, t } = useWorkspace();
-  const { state, go } = useTabs();
-  const tab = activeTab(state);
-  return (
-    // Above the full-page reader (z-50), so the history list can drop down over it.
-    <div className="relative z-[60] flex h-8 shrink-0 items-center gap-2 px-2 sm:px-3" data-workspace-history-row>
-      <TabHistoryStrip tab={tab} dir={dir} t={t} onGo={index => { if (tab) go(tab.id, index); }}>
-        {children}
-      </TabHistoryStrip>
     </div>
   );
 };

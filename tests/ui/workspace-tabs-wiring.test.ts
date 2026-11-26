@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { WorkspaceProvider, useTab, useTabKeysActive, useTabs, useWorkspace } from '../../src/renderer/components/context';
 import {
-  WorkspaceHistoryStrip, WorkspaceTabPanels, WorkspaceTabRow, tabCommandEffect, useWorkspaceTabShortcuts,
+  WorkspaceTabPanels, WorkspaceTabRow, tabCommandEffect, useWorkspaceTabShortcuts,
 } from '../../src/renderer/components/layout/WorkspaceTabs';
 import { newTab, tabsReducer, type TabsState, type WorkspaceView } from '../../src/shared/workspace-tabs';
 import { editorLeaveGuard, registerEditorLeave } from '../../src/renderer/components/research/editor-leave';
@@ -70,7 +70,6 @@ const Shell: React.FC = () => {
   React.useEffect(() => { probe.tabs = tabs; });
   return createElement(React.Fragment, null,
     createElement(WorkspaceTabRow),
-    createElement(WorkspaceHistoryStrip),
     createElement('main', null, createElement(WorkspaceTabPanels, { render })));
 };
 
