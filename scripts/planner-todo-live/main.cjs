@@ -172,8 +172,11 @@ app.on('browser-window-created', (_event, win) => {
       result.starToTop = true;
 
       // Right-click context menu on `main`.
-      await evalPage(`(() => { const el = document.querySelector('[data-task-id="${main.id}"]'); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 40, clientY: r.top + 10 })); return true; })()`);
+      await evalPage(`(() => { const el = document.querySelector('[data-task-id="${main.id}"]'); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 10 })); return true; })()`);
       await untilPage('!!document.querySelector("[data-planner-context-menu]")');
+      // A real right-click is cancelable: only the task menu opens, never the app-wide menu as well.
+      await pause(300);
+      assert.equal(await evalPage('document.querySelectorAll("[data-baglib-menu]").length'), 0, 'the app-wide context menu stays closed');
       assert.ok(await evalPage('document.querySelector("[data-planner-context-menu]").textContent.includes("Ctrl+T")'));
       assert.ok(await evalPage('document.querySelector("[data-planner-context-menu]").textContent.includes("Ctrl+D")'));
       await shot('1d-context-menu');

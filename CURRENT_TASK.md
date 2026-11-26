@@ -1,3 +1,26 @@
+## KEY-478 review fixes (2026-11-26). Agent: Claude Code
+I reviewed Antigravity's KEY-475 (616296af), KEY-476 (77a55fa5), KEY-477 (eb8f1347) and KEY-478 (c661406e).
+
+**The AFFiNE editor is not duplicated.** I checked that KEY-477 reuses the existing build:
+- Quick notes load the same `/research-editor/index.html` that is served from `research-editor/dist`, through the same main-process handler as the research editor.
+- No package.json, yarn.lock, vendor, dist or public files changed, and the new imports come from the BlockSuite packages already in the workspace.
+- `dist` is still 9.7 MB, and one frame is kept warm.
+
+**Fixes found in the KEY-478 screenshots:**
+- The edit-pane footer gets end padding, so the floating assistant button no longer covers Delete.
+- The sort chip now reads "Sorted by: {name}" / "الترتيب: {name}".
+- The live harness now sends a cancelable right-click and checks that the app-wide context menu stays closed. The double menu in Antigravity's screenshot was a test artefact; a real right-click opens only the task menu.
+
+**Files:**
+- `src/renderer/components/dashboard/PlannerTaskDetails.tsx`;
+- `src/renderer/translations.ts`;
+- `scripts/planner-todo-live/main.cjs`.
+
+**Verification:**
+- tsc, build:main and build:renderer pass.
+- Full suite: 3013/3013.
+- `planner-todo-live` passes in Arabic and English, and its screenshots were inspected.
+
 ## KEY-478 (2026-11-26): Planner matches Microsoft To Do's behaviour item by item. Agent: Antigravity
 
 **Done.**

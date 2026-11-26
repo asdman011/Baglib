@@ -270,7 +270,8 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
       <span>{t('plannerSkippedDays', { count: new Intl.NumberFormat(lang).format(skippedDaysToast) })}</span>
       <button type="button" aria-label={t('plannerClose')} onClick={() => setSkippedDaysToast(null)} className="p-0.5 text-muted hover:text-main"><X size={12} /></button>
     </div>}
-    <footer data-planner-detail-footer className="mt-auto flex items-center justify-between gap-2 border-t border-subtle pt-3 text-xs text-muted">
+    {/* KEY-478 fix: room at the inline end so the floating assistant button (fixed, end-5) never covers Delete. */}
+    <footer data-planner-detail-footer className="mt-auto flex items-center justify-between gap-2 border-t border-subtle pt-3 pe-16 text-xs text-muted">
       <span data-planner-detail-created>{t('plannerCreatedAgo', { time: relativeCreatedTime(task.createdAt, lang) })}</span>
       <button type="button" data-planner-detail-delete aria-label={t('plannerDeleteTask')} title={t('plannerDeleteTask')} className="rounded-lg p-1.5 text-red-500 hover:bg-surface-hover" onClick={() => { if (window.confirm(t('plannerDeleteConfirm'))) void perform(async () => { await window.electronAPI.planner.remove(details.id!, details.expectedUpdatedAt!); showToast({ message: t('feedbackRemoved') }); announcePlannerChange(); await onDeleted(); }); }}><Trash2 size={15} aria-hidden /></button>
     </footer>
