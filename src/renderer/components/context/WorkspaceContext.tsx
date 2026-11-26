@@ -1113,7 +1113,9 @@ const TabsProvider: React.FC<TabsProviderProps> = ({
       window.close();
       return;
     }
-    if (closing && !options?.skipClosed) setClosedTabs(previous => pushClosed(previous, closing));
+    // KEY-471: remember the tab's group, so Ctrl+Shift+T can put it back there.
+    const closingGroup = closing?.groupId ? stateRef.current.groups?.find(group => group.id === closing.groupId) : undefined;
+    if (closing && !options?.skipClosed) setClosedTabs(previous => pushClosed(previous, closing, closingGroup));
     const homeId = allocateId();
     dispatch({ type: 'close', id, homeId, now: Date.now() });
   }, [allocateId]);

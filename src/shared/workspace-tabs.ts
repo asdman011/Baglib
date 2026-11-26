@@ -142,6 +142,11 @@ export interface WorkspaceTab {
   index: number;
   /** KEY-426 (WS-11): the group this tab belongs to. A group's tabs always sit next to each other. */
   groupId?: string;
+  /**
+   * KEY-471: on a closed tab only — the group it was in, so Ctrl+Shift+T puts it back in that group, or recreates the
+   * group when it closed with its last tab.
+   */
+  closedGroup?: { id: string; name: string; color: TabGroupColor };
 }
 
 /** KEY-426 (WS-11): the 8 group colours; the renderer maps each to its theme tokens. */
@@ -429,8 +434,28 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
       if (findTab(state, action.id) || action.tab.history.length === 0) return state;
       const holder = singleInstanceHolder(state, currentLocation(action.tab).view);
       if (holder) return touch(state, holder.id, action.now);
-      // Its old group may be gone; it joins a group only if it lands inside one.
-      const tab: WorkspaceTab = withoutGroup({ ...action.tab, id: action.id, lastActiveAt: action.now });
+      const { closedGroup, ...rest } = action.tab;
+      const tab: WorkspaceTab = withoutGroup({ ...rest, id: action.id, lastActiveAt: action.now });
+      // KEY-471: a tab closed from a group goes back into it (after its last tab), or brings the group back.
+      const groupId = closedGroup?.id ?? action.tab.groupId;
+      if (groupId && !action.atEnd) {
+        const existing = findGroup(state, groupId);
+        if (existing) {
+          let end = -1;
+          state.tabs.forEach((item, index) => { if (item.groupId === groupId) end = index; });
+          const joined = { ...tab, groupId };
+          const tabs = end >= 0 ? [...state.tabs.slice(0, end + 1), joined, ...state.tabs.slice(end + 1)] : insertAfter(state.tabs, joined, state.activeId);
+          return withSplit(rebuild(state, tabs), tabs, joined.id, undefined);
+        }
+        if (closedGroup) {
+          const group: TabGroup = { id: closedGroup.id, name: closedGroup.name, color: closedGroup.color, collapsed: false };
+          const joined = { ...tab, groupId: group.id };
+          const tabs = insertAfter(state.tabs, joined, state.activeId);
+          const restored = rebuild(state, tabs, [...(state.groups ?? []), group]);
+          return withSplit(restored, restored.tabs, joined.id, undefined);
+        }
+      }
+      // Otherwise it joins a group only if it lands inside one.
       const inserted = action.atEnd ? [...state.tabs, tab] : insertAfter(state.tabs, tab, state.activeId);
       return withSplit(state, settleMembership(inserted, inserted.indexOf(tab)), tab.id, undefined);
     }
@@ -567,6 +592,10 @@ function sanitizeTab(raw: unknown): WorkspaceTab | undefined {
   const openedAt = finiteNumber(raw.openedAt, 0);
   const tab: WorkspaceTab = { id: raw.id, openedAt, lastActiveAt: finiteNumber(raw.lastActiveAt, openedAt), ...capped };
   if (typeof raw.groupId === 'string' && raw.groupId && raw.groupId.length <= 100) tab.groupId = raw.groupId;
+  const closedGroup = raw.closedGroup;
+  if (isRecord(closedGroup) && typeof closedGroup.id === 'string' && closedGroup.id && closedGroup.id.length <= 100) {
+    tab.closedGroup = { id: closedGroup.id, name: cleanTitle(closedGroup.name), color: TAB_GROUP_COLORS.find(item => item === closedGroup.color) ?? 'grey' };
+  }
   return tab;
 }
 
@@ -802,8 +831,9 @@ export function pushRecent(list: RecentItem[], item: RecentItem): RecentItem[] {
 }
 
 /** The last closed tabs, newest first, for Ctrl+Shift+T. */
-export function pushClosed(list: WorkspaceTab[], tab: WorkspaceTab): WorkspaceTab[] {
-  return [{ ...tab, ...capHistory(tab.history, tab.index) }, ...list.filter(entry => entry.id !== tab.id)].slice(0, TAB_LIMITS.maxClosed);
+export function pushClosed(list: WorkspaceTab[], tab: WorkspaceTab, group?: TabGroup): WorkspaceTab[] {
+  const closedGroup = group && tab.groupId === group.id ? { id: group.id, name: group.name, color: group.color } : undefined;
+  return [{ ...tab, ...capHistory(tab.history, tab.index), ...(closedGroup ? { closedGroup } : {}) }, ...list.filter(entry => entry.id !== tab.id)].slice(0, TAB_LIMITS.maxClosed);
 }
 
 export function parseClosed(raw: unknown): WorkspaceTab[] {
