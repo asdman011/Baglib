@@ -78,13 +78,4 @@ if (fs.existsSync(outDevRoutes)) {
 }
 
 console.log('[baglib] Copied PDF.js worker, cmaps, and fonts to public vendor directories.');
-const wav1 = path.join(rootDir, 'public', 'assets', 'audio', 'athan-default.wav');
-const wav2 = path.join(rootDir, 'src', 'renderer', 'public', 'assets', 'audio', 'athan-default.wav');
-if (!fs.existsSync(wav1) || !fs.existsSync(wav2)) {
-  const audioPreparation = require('node:child_process').spawnSync(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/prepare-athan-audio.ts'],
-    { cwd: rootDir, stdio: 'inherit' }
-  );
-  if (audioPreparation.status !== 0) process.exit(audioPreparation.status || 1);
-}
+// KEY-465: the synthesised athan chime was removed (music), so nothing is generated here any more.
