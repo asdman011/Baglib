@@ -255,8 +255,8 @@ app.on('browser-window-created', (_event, win) => {
 
       // Test extended toolbar toggle.
       await evalPage(`document.querySelector('${pad} [data-note-more]').click(); true`);
-      await until(`!!document.querySelector('${pad} [data-note-toolbar-choice="extended"]')`);
-      await evalPage(`document.querySelector('${pad} [data-note-toolbar-choice="extended"]').click(); true`);
+      await until(`!!document.querySelector('[data-note-toolbar-choice="extended"]')`);
+      await evalPage(`document.querySelector('[data-note-toolbar-choice="extended"]').click(); true`);
       await until(`document.querySelector('${pad} [data-note-toolbar]').dataset.noteToolbar === 'extended'`);
       result.extendedTools = await evalPage(`document.querySelectorAll('${pad} [data-note-tool]').length`);
       await shot('4-extended');
@@ -269,6 +269,73 @@ app.on('browser-window-created', (_event, win) => {
       const list = lists.find(item => item.name === listName);
       const items = (await evalPage(`window.electronAPI.personalLists.invoke('items', ${JSON.stringify(list.id)})`)).data;
       result.listItems = items.map(item => item.itemRef);
+
+      // KEY-482: toolbar buttons act on the line the caret is in and keep the caret there (they used to jump it to the
+      // end of the first line). Saving cleared the note; write three lines, then use the toolbar from line 3 on.
+      await until(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; const blocks = [...doc.querySelectorAll('affine-paragraph, affine-list')]; return blocks.length === 1 && !blocks[0].model.text.toString(); })()`, 10_000);
+      await evalPage(`document.querySelector('${pad}').scrollIntoView({ block: 'center' }); true`);
+      await pause(200);
+      await clickSlot();
+      const lineOne = language === 'ar' ? 'السطر الأول' : 'Line one';
+      await type(lineOne);
+      await key('Enter');
+      await type(language === 'ar' ? 'السطر الثاني' : 'Line two');
+      await key('Enter');
+      await pause(200);
+      const realClick = async selector => {
+        const pt = await evalPage(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2); const top = document.elementFromPoint(x, y); return { x, y, onTop: !!top && el.contains(top) }; })()`);
+        assert.ok(pt, `toolbar control ${selector} exists`);
+        assert.ok(pt.onTop, `toolbar control ${selector} is not covered by the note frame`);
+        win.webContents.sendInputEvent({ type: 'mouseDown', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+        win.webContents.sendInputEvent({ type: 'mouseUp', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+        await pause(250);
+      };
+      const textStyle = text => evalPage(`(() => {
+        const doc = document.querySelector('[data-quicknote-frame]').contentDocument;
+        const el = [...doc.querySelectorAll('affine-paragraph, affine-list')].find(b => b.model && b.model.text && b.model.text.toString().includes(${JSON.stringify(text)}));
+        if (!el) return null;
+        const op = el.model.text.toDelta().find(d => typeof d.insert === 'string' && d.insert.includes(${JSON.stringify(text)}));
+        return { blockText: el.model.text.toString(), attributes: op ? op.attributes || {} : null };
+      })()`);
+      const firstLine = () => evalPage(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; const b = doc.querySelector('affine-paragraph, affine-list'); return b && b.model.text.toString(); })()`);
+      const toolbarCases = [
+        { click: [`${pad} [data-note-tool="studyList"]`], flavour: 'affine:list', type: 'bulleted', text: language === 'ar' ? 'قائمة من الشريط' : 'Toolbar bullet' },
+        { click: [`${pad} [data-note-tool="noteNumbered"]`], flavour: 'affine:list', type: 'numbered', text: language === 'ar' ? 'ترقيم من الشريط' : 'Toolbar numbered' },
+        { click: [`${pad} [data-note-tool="studyHeading"]`], flavour: 'affine:paragraph', type: 'h2', text: language === 'ar' ? 'عنوان من الشريط' : 'Toolbar heading' },
+        // The format menu opens over the note frame: this case also checks that its items are on top and clickable.
+        { click: [`${pad} [data-note-format-menu]`, `[data-note-format="noteFormatTitle"]`], flavour: 'affine:paragraph', type: 'h1', text: language === 'ar' ? 'عنوان كبير' : 'Menu title' },
+        { click: [`${pad} [data-note-tool="studyBold"]`], style: 'bold', text: language === 'ar' ? 'نص عريض' : 'Bold words' },
+        { click: [`${pad} [data-note-tool="studyItalic"]`], style: 'italic', text: language === 'ar' ? 'نص مائل' : 'Italic words' },
+        // Last: Enter in a quote adds a line inside it natively, which synthetic key events do not reproduce.
+        { click: [`${pad} [data-note-tool="studyQuote"]`], flavour: 'affine:paragraph', type: 'quote', text: language === 'ar' ? 'اقتباس من الشريط' : 'Toolbar quote' },
+      ];
+      result.toolbarCases = [];
+      for (const item of toolbarCases) {
+        for (let tries = 0; tries < 3; tries++) {
+          const at = await caretBlock();
+          if (at && at.flavour === 'affine:paragraph' && at.type === 'text') break;
+          await key('Enter');
+          await pause(150);
+        }
+        for (const selector of item.click) await realClick(selector);
+        await type(item.text);
+        await pause(250);
+        const hits = await blockWithText(item.text);
+        const style = await textStyle(item.text);
+        result.toolbarCases.push({ click: item.click.at(-1), hits, style });
+        const label = `toolbar ${item.click.at(-1)}`;
+        assert.equal(await firstLine(), lineOne, `${label}: the first line is untouched`);
+        assert.equal(hits.length, 1, `${label}: typed text is a whole line of its own ${JSON.stringify({ hits, style })}`);
+        if (item.flavour) {
+          assert.equal(hits[0].flavour, item.flavour, `${label}: ${item.flavour}`);
+          assert.equal(hits[0].type, item.type, `${label}: type ${item.type}`);
+        } else {
+          assert.equal(style && style.attributes && style.attributes[item.style], true, `${label}: typed text is ${item.style} ${JSON.stringify(style)}`);
+        }
+        await key('Enter');
+        await pause(150);
+      }
+      await shot('6-toolbar');
 
       // Navigate away so the scratchpad unmounts, then measure warm-open speed of the side note!
       await evalPage(`document.querySelector('[data-nav-item="sunnah"]').click(); true`);

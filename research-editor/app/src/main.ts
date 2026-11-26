@@ -1,6 +1,6 @@
 import { installCanvasLinks } from './canvas/links';
 import { MarkdownAdapter, HtmlAdapter, ImageProxyService } from '@blocksuite/affine/shared/adapters';
-import { getInlineEditorByModel } from '@blocksuite/affine/rich-text';
+import { clearMarksOnDiscontinuousInput, getInlineEditorByModel } from '@blocksuite/affine/rich-text';
 import { TextSelection } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { sourceSchemas, sourceStoreExtensions, sourceViewExtensions } from './blocks';
@@ -278,6 +278,63 @@ async function mount() {
   };
   let observedDoc = store.spaceDoc;
   observedDoc.on('update', changed);
+
+  // KEY-482: the quick note's toolbar lives outside this frame. Clicking it can take the focus (and with it AFFINE's
+  // selection) away, and the toolbar then calls focusEditor(). So remember where the caret last was in the note, run
+  // toolbar commands there, and put the caret back there afterwards instead of at the end of the first line.
+  type Caret = { blockId: string; index: number; length: number };
+  type Host = { std?: Parameters<typeof getInlineEditorByModel>[0]; selection?: { find: (t: typeof TextSelection) => TextSelection | undefined } };
+  let lastCaret: Caret | null = null;
+  const editorHost = () => editor.querySelector('editor-host') as Host | null;
+  const inlineFor = (blockId: string) => {
+    const host = editorHost();
+    const model = editor.doc.getModelById(blockId);
+    const inline = host?.std && model ? getInlineEditorByModel(host.std, model) : null;
+    return model && inline ? { model, inline } : null;
+  };
+  /** The caret as the DOM selection inside this frame shows it now, or null when it is not in a note line. */
+  const caretFromSelection = (): Caret | null => {
+    const anchor = window.getSelection()?.anchorNode;
+    const el = anchor instanceof Element ? anchor : anchor?.parentElement;
+    if (!el || !editor.contains(el)) return null;
+    const blockId = el.closest('[data-block-id]')?.getAttribute('data-block-id');
+    const found = blockId ? inlineFor(blockId) : null;
+    const range = found?.inline.getInlineRange();
+    return found && range ? { blockId: found.model.id, index: range.index, length: range.length } : null;
+  };
+  /** Where a toolbar command applies: the live caret, else the last one seen, if its line still exists. */
+  const commandCaret = (): Caret | null => {
+    const caret = caretFromSelection() ?? lastCaret;
+    const found = caret ? inlineFor(caret.blockId) : null;
+    if (!caret || !found) return null;
+    const size = found.inline.yText.length;
+    const index = Math.min(caret.index, size);
+    return { blockId: caret.blockId, index, length: Math.min(caret.length, size - index) };
+  };
+  /** Focus the note and put the caret at `caret`. False when that line has not rendered (yet). */
+  const placeCaret = (caret: Caret) => {
+    const found = inlineFor(caret.blockId);
+    const root = found?.inline.rootElement;
+    if (!found || !root?.isConnected) return false;
+    const target = (root.closest('affine-page-root') as HTMLElement | null) ?? root;
+    if (!target.contains(document.activeElement) && document.activeElement !== target) target.focus({ preventScroll: true });
+    found.inline.setInlineRange({ index: Math.min(caret.index, found.inline.yText.length), length: caret.length });
+    lastCaret = { ...caret };
+    return true;
+  };
+  /** Same, for a line that a command has just created: wait for it to render. */
+  const placeCaretSoon = (caret: Caret) => {
+    lastCaret = { ...caret };
+    if (placeCaret(caret)) return;
+    let frames = 0;
+    const retry = () => { if (lastCaret?.blockId !== caret.blockId || placeCaret(caret) || ++frames > 20) return; requestAnimationFrame(retry); };
+    requestAnimationFrame(retry);
+  };
+  if (quickNoteMode) {
+    // Read after the inline editor has handled the same selectionchange.
+    document.addEventListener('selectionchange', () => requestAnimationFrame(() => { const caret = caretFromSelection(); if (caret) lastCaret = caret; }));
+  }
+
   const session = {
     async load(value: ManuscriptDocument) {
       loading = true;
@@ -441,6 +498,7 @@ async function mount() {
     },
     async loadMarkdown(markdown: string) {
       loading = true;
+      lastCaret = null;
       const previous = workspace;
       observedDoc.off('update', changed);
       const next = createWorkspace();
@@ -499,6 +557,9 @@ async function mount() {
       return (result.file || '').replace(/\n+$/u, '');
     },
     focusEditor() {
+      // KEY-482: back to where the user was, when that line still exists; the first line only for a fresh note.
+      const caret = commandCaret();
+      if (caret) { placeCaretSoon(caret); return; }
       const host = editor.querySelector('editor-host') as { std?: unknown } | null;
       const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
       const firstBlock = note?.children[0];
@@ -513,81 +574,73 @@ async function mount() {
       el?.focus();
     },
     execFormat(command: 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'h1' | 'h2' | 'h3' | 'quote' | 'bulleted' | 'numbered' | 'text' | 'link' | 'callout') {
-      const host = editor.querySelector('editor-host') as {
-        std?: Parameters<typeof getInlineEditorByModel>[0];
-        selection?: { find: (t: typeof TextSelection) => TextSelection | undefined };
-      } | null;
+      const host = editorHost();
       if (!host?.std) return false;
-      const selection = host.selection?.find(TextSelection);
-      const anchor = window.getSelection()?.anchorNode;
-      const el = anchor instanceof Element ? anchor : anchor?.parentElement;
-      const blockId = el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? selection?.blockId;
       const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
-      const model = (blockId ? editor.doc.getModelById(blockId) : undefined) ?? note?.children[0];
+      // KEY-482: the line the user was in (it may have lost the focus to the toolbar), else the first line.
+      const caret = commandCaret();
+      const model = (caret ? editor.doc.getModelById(caret.blockId) : undefined) ?? note?.children[0];
       if (!model) return false;
+      const at: Caret = caret ?? { blockId: model.id, index: model.text?.length ?? 0, length: 0 };
       const inline = getInlineEditorByModel(host.std, model);
       if (command === 'bold' || command === 'italic' || command === 'underline' || command === 'strike' || command === 'code') {
         if (!inline) return false;
-        const range = inline.getInlineRange();
-        if (!range) return false;
-        const format = inline.getFormat(range) as Record<string, unknown>;
-        const active = !!format[command];
-        inline.formatText(range, { [command]: active ? null : true });
+        placeCaret(at);
+        const range = { index: at.index, length: at.length };
+        if (range.length > 0) {
+          const format = inline.getFormat(range) as Record<string, unknown>;
+          inline.formatText(range, { [command]: format[command] ? null : true });
+          return true;
+        }
+        // A collapsed caret: the next typed text takes the style, as AFFINE's own toolbar does.
+        const marks = (inline.marks ?? {}) as Record<string, unknown>;
+        const delta = inline.getDeltaByRangeIndex(range.index) as { attributes?: Record<string, unknown> } | null;
+        const active = !!(marks[command] ?? delta?.attributes?.[command]);
+        inline.setMarks({ ...marks, [command]: active ? null : true });
+        clearMarksOnDiscontinuousInput(inline);
         return true;
       }
       if (command === 'link') {
         if (!inline) return false;
-        const range = inline.getInlineRange();
-        if (!range) return false;
-        inline.formatText(range, { link: 'https://' });
+        placeCaret(at);
+        inline.formatText({ index: at.index, length: at.length }, { link: 'https://' });
         return true;
       }
-      if (command === 'h1' || command === 'h2' || command === 'h3' || command === 'quote' || command === 'text') {
-        if (model.flavour === 'affine:paragraph') {
-          editor.doc.updateBlock(model, { type: command });
+      const replace = (flavour: 'affine:paragraph' | 'affine:list', type: string) => {
+        if (model.flavour === flavour) {
+          editor.doc.updateBlock(model, { type });
+          placeCaretSoon(at);
         } else if (note) {
           const text = model.text?.clone() ?? new Text();
           const idx = note.children.indexOf(model);
-          editor.doc.addBlock('affine:paragraph', { type: command, text }, note, idx >= 0 ? idx : undefined);
+          const id = editor.doc.addBlock(flavour, { type, text }, note, idx >= 0 ? idx : undefined);
           editor.doc.deleteBlock(model);
+          placeCaretSoon({ blockId: id, index: at.index, length: at.length });
         }
         return true;
-      }
-      if (command === 'bulleted' || command === 'numbered') {
-        if (model.flavour === 'affine:list') {
-          editor.doc.updateBlock(model, { type: command });
-        } else if (note) {
-          const text = model.text?.clone() ?? new Text();
-          const idx = note.children.indexOf(model);
-          editor.doc.addBlock('affine:list', { type: command, text }, note, idx >= 0 ? idx : undefined);
-          editor.doc.deleteBlock(model);
-        }
-        return true;
-      }
+      };
+      if (command === 'h1' || command === 'h2' || command === 'h3' || command === 'quote' || command === 'text') return replace('affine:paragraph', command);
+      if (command === 'bulleted' || command === 'numbered') return replace('affine:list', command);
       if (command === 'callout' && note) {
-        editor.doc.addBlock('affine:paragraph', { type: 'quote', text: new Text() }, note);
+        const id = editor.doc.addBlock('affine:paragraph', { type: 'quote', text: new Text() }, note);
+        placeCaretSoon({ blockId: id, index: 0, length: 0 });
         return true;
       }
       return false;
     },
     insertText(text: string) {
-      const host = editor.querySelector('editor-host') as {
-        std?: Parameters<typeof getInlineEditorByModel>[0];
-        selection?: { find: (t: typeof TextSelection) => TextSelection | undefined };
-      } | null;
+      const host = editorHost();
       if (!host?.std) return false;
-      const selection = host.selection?.find(TextSelection);
-      const anchor = window.getSelection()?.anchorNode;
-      const el = anchor instanceof Element ? anchor : anchor?.parentElement;
-      const blockId = el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? selection?.blockId;
       const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
-      const model = (blockId ? editor.doc.getModelById(blockId) : undefined) ?? note?.children[note.children.length - 1];
+      // KEY-482: insert where the user was, else at the end of the note.
+      const caret = commandCaret();
+      const model = (caret ? editor.doc.getModelById(caret.blockId) : undefined) ?? note?.children[note.children.length - 1];
       if (!model) return false;
       const inline = getInlineEditorByModel(host.std, model);
       if (!inline) return false;
-      const range = inline.getInlineRange() ?? { index: inline.yText.length, length: 0 };
+      const range = caret ? { index: caret.index, length: caret.length } : { index: inline.yText.length, length: 0 };
       inline.insertText(range, text);
-      inline.setInlineRange({ index: range.index + text.length, length: 0 });
+      placeCaret({ blockId: model.id, index: range.index + text.length, length: 0 });
       return true;
     },
     replaceHashTag(tag: string) {
@@ -602,7 +655,7 @@ async function mount() {
       const blockId = el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? selection?.blockId;
       const model = blockId ? editor.doc.getModelById(blockId) : undefined;
       const inline = model && getInlineEditorByModel(host.std, model);
-      if (!inline) return false;
+      if (!model || !inline) return false;
       const range = inline.getInlineRange();
       if (!range) return false;
       const before = inline.yText.toString().slice(0, range.index);
@@ -613,6 +666,7 @@ async function mount() {
       inline.deleteText({ index: start, length: match[0].length });
       inline.insertText({ index: start, length: 0 }, replacement);
       inline.setInlineRange({ index: start + replacement.length, length: 0 });
+      lastCaret = { blockId: model.id, index: start + replacement.length, length: 0 };
       bridge?.quickNote?.onHashQuery?.(null);
       return true;
     },

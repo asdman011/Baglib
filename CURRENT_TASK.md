@@ -1,3 +1,37 @@
+## KEY-482 (2026-11-26): Quick-note toolbar acts on the caret's line and keeps the caret there. Agent: Claude Code
+**Bug.** The quick note's bottom toolbar (list, numbered, heading, quote, the format menu, bold, italic…) moved the caret to the end of the first line, so the next typing landed there.
+
+**Causes.**
+1. After every toolbar command the quick note called `focusEditor()`, which always put the caret at the end of the first line. When the toolbar had taken the focus out of the editor's iframe, the command itself also fell back to the first line.
+2. The format menu (and the More menu and hint popup) opened upward, under the note's fixed editor frame. A click on a menu item actually landed in the note: `elementFromPoint` returned the IFRAME.
+
+**Fix.**
+- `research-editor/app/src/main.ts`:
+  - the quick note remembers the last caret position in the note;
+  - `execFormat` and `insertText` run there;
+  - `focusEditor()` returns there, falling back to the first line only for a freshly loaded note;
+  - a list or heading that replaces the line gets the caret in its new block;
+  - bold, italic and the other inline styles on a collapsed caret now style the next typed text (AFFiNE marks).
+- `QuickNoteScratchpad.tsx`:
+  - the format menu, More menu and hint popup are drawn at body level, fixed above their buttons (z 80), so the frame no longer covers them;
+  - the format menu button and items keep the focus in the note.
+
+**Files:**
+- `research-editor/app/src/main.ts`;
+- `src/renderer/components/dashboard/QuickNoteScratchpad.tsx`;
+- `scripts/quick-note-live/main.cjs`. From line 3 on, the test clicks each toolbar control for real and checks that the control is on top. It then types and checks that the text is its own line with the right block type or style, and that the first line is untouched. Cases: list, numbered, heading, format-menu title, bold, italic, quote. The More-menu selectors are no longer scoped to the card.
+
+**Verification:**
+- quick-note live PASS in Arabic and English, with all seven cases and the screenshot inspected.
+- tsc, build:main, build:renderer, build:research-editor and check:vendor pass.
+- Full suite: 3018/3019. The one failure was the KEY-355 FTS timing check (15.20 ms against a 15 ms limit). It passed twice when re-run alone and is unrelated.
+
+**Limits:**
+- Enter on a quote line in the live test can't leave the quote, because AFFiNE leaves that Enter to the browser and synthetic keys don't reproduce it. So the quote case runs last.
+- The `#` hashtag menu still opens inside the card (z-70). I didn't check whether the frame covers it.
+
+**Jira:** KEY-482 created (Bug, parent KEY-223, label Notes-Taking).
+
 ## KEY-481 (2026-11-26): Typing continues inside the new block after a quick-note slash pick. Agent: Claude Code
 **Bug.** After "/bullet" or "/numbered" in the quick note, the caret was drawn in the new list item but key presses went nowhere.
 

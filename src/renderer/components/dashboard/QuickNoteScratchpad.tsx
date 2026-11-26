@@ -4,7 +4,8 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 
 import { relationLabels } from '../../utils/relation-labels';
 import { KnowledgeGraphButton } from '../notes/KnowledgeGraph';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Image as ImageIcon, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X, Info } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -26,6 +27,25 @@ import type { TranslationKey } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 
 const DRAFT_KEY = 'dashboard.scratchpad.draft.v1';
+/** KEY-482: the note's editor is a fixed frame laid over this card (QuickNoteFrameHost), so a popup opening upward over
+ * it was drawn under it, and a click on the popup went into the note instead. Such popups are drawn at body level,
+ * fixed just above their button, and follow it when the page scrolls. */
+function AboveNote({ anchor, align, className, children, ...rest }: { anchor: React.RefObject<HTMLElement | null>; align: 'start' | 'end'; className: string; children: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'className' | 'children' | 'style'>) {
+  const [box, setBox] = useState<DOMRect | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => { if (anchor.current) setBox(anchor.current.getBoundingClientRect()); };
+    measure();
+    window.addEventListener('scroll', measure, true);
+    window.addEventListener('resize', measure);
+    return () => { window.removeEventListener('scroll', measure, true); window.removeEventListener('resize', measure); };
+  }, [anchor]);
+  if (!box) return null;
+  const rtl = document.documentElement.dir === 'rtl';
+  const style: React.CSSProperties = { position: 'fixed', zIndex: 80, bottom: window.innerHeight - box.top + 4 };
+  if ((align === 'start') !== rtl) style.left = box.left; else style.right = window.innerWidth - box.right;
+  return createPortal(<div {...rest} style={style} className={className}>{children}</div>, document.body);
+}
+
 export function detectTextDirection(text: string, fallback: 'rtl' | 'ltr' = 'rtl'): 'rtl' | 'ltr' {
   for (const ch of text.trim()) {
     if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u.test(ch)) return 'rtl';
@@ -81,6 +101,9 @@ export const QuickNoteScratchpad: React.FC<{
   const [direction, setDirection] = useState<'auto' | 'rtl' | 'ltr'>('auto');
   const [hashQuery, setHashQuery] = useState<string | null>(null);
   const slotRef = useRef<HTMLDivElement>(null);
+  const formatButton = useRef<HTMLButtonElement>(null);
+  const hintButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const editor = useRef<StudyNoteEditorHandle>(null);
   // The editor reports changes outside React events, so Save reads the newest text from here, not a stale render.
   const contentRef = useRef(content);
@@ -290,27 +313,27 @@ export const QuickNoteScratchpad: React.FC<{
         <div data-note-toolbar={extended ? 'extended' : 'simple'} className="relative flex flex-wrap items-center gap-0.5">
           {(extended ? extendedTools : simpleTools).map(toolButton)}
           <div className="relative">
-            <button type="button" data-note-format-menu aria-haspopup="menu" aria-expanded={formatOpen} title={t('noteFormatMenu')} aria-label={t('noteFormatMenu')} onClick={() => { setFormatOpen(value => !value); setMoreOpen(false); }} className="p-1.5 rounded hover:bg-canvas inline-flex items-center gap-0.5"><Type size={14} /></button>
-            {formatOpen && <div role="menu" className="absolute z-50 bottom-full mb-1 [inset-inline-start:0] min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
-              {formats.map(([label, prefix, suffix]) => <button type="button" role="menuitem" key={label} data-note-format={label} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => { insert(prefix, suffix); setFormatOpen(false); }}>{t(label)}</button>)}
-            </div>}
+            <button ref={formatButton} type="button" data-note-format-menu aria-haspopup="menu" onMouseDown={event => event.preventDefault()} aria-expanded={formatOpen} title={t('noteFormatMenu')} aria-label={t('noteFormatMenu')} onClick={() => { setFormatOpen(value => !value); setMoreOpen(false); }} className="p-1.5 rounded hover:bg-canvas inline-flex items-center gap-0.5"><Type size={14} /></button>
+            {formatOpen && <AboveNote anchor={formatButton} align="start" role="menu" className="min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
+              {formats.map(([label, prefix, suffix]) => <button type="button" role="menuitem" key={label} data-note-format={label} onMouseDown={event => event.preventDefault()} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => { insert(prefix, suffix); setFormatOpen(false); }}>{t(label)}</button>)}
+            </AboveNote>}
           </div>
           <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => setLinksOpen(value => value === 'insert' ? null : 'insert')} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
           {/* KEY-472: the note hint, as a small popup instead of permanent text. */}
       <div className="relative ms-auto">
-        <button type="button" data-note-hint aria-expanded={hintOpen} aria-label={t('noteHintLabel')} title={t('noteHashtagHint')} onClick={() => setHintOpen(value => !value)} onBlur={() => setHintOpen(false)} className="p-1.5 rounded hover:bg-canvas text-muted"><Info size={15} /></button>
-        {hintOpen && <p role="tooltip" data-note-hint-popup className="absolute z-50 bottom-full mb-1 [inset-inline-end:0] w-64 rounded-lg border border-subtle bg-surface p-2 text-[11px] leading-relaxed text-muted shadow-lg">{t('noteHashtagHint')}</p>}
+        <button ref={hintButton} type="button" data-note-hint aria-expanded={hintOpen} aria-label={t('noteHintLabel')} title={t('noteHashtagHint')} onClick={() => setHintOpen(value => !value)} onBlur={() => setHintOpen(false)} className="p-1.5 rounded hover:bg-canvas text-muted"><Info size={15} /></button>
+        {hintOpen && <AboveNote anchor={hintButton} align="end" role="tooltip" data-note-hint-popup className="w-64 rounded-lg border border-subtle bg-surface p-2 text-[11px] leading-relaxed text-muted shadow-lg">{t('noteHashtagHint')}</AboveNote>}
       </div>
       <div className="relative">
-            <button type="button" data-note-more aria-haspopup="menu" aria-expanded={moreOpen} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onClick={() => { setMoreOpen(value => !value); setFormatOpen(false); }} className="p-1.5 rounded hover:bg-canvas"><MoreHorizontal size={16} /></button>
-            {moreOpen && <div role="menu" className="absolute z-50 bottom-full mb-1 [inset-inline-end:0] min-w-52 rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
+            <button ref={moreButton} type="button" data-note-more aria-haspopup="menu" aria-expanded={moreOpen} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onClick={() => { setMoreOpen(value => !value); setFormatOpen(false); }} className="p-1.5 rounded hover:bg-canvas"><MoreHorizontal size={16} /></button>
+            {moreOpen && <AboveNote anchor={moreButton} align="end" role="menu" className="min-w-52 rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
               <button type="button" role="menuitemradio" aria-checked={!extended} data-note-toolbar-choice="simple" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(false)}>{!extended ? '✓ ' : ''}{t('noteToolbarSimple')}</button>
               <button type="button" role="menuitemradio" aria-checked={extended} data-note-toolbar-choice="extended" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(true)}>{extended ? '✓ ' : ''}{t('noteToolbarExtended')}</button>
               <div className="my-1 border-t border-subtle" />
               <button type="button" role="menuitemcheckbox" data-honorifics-toggle aria-checked={honorificsOn} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={toggleHonorifics}>{honorificsOn ? '✓ ' : ''}ﷺ {t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')}</button>
               <button type="button" role="menuitem" data-scratchpad-dir-toggle className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto')}>{direction === 'auto' ? t('dashScratchpadDirAuto', { dir: effectiveDir.toUpperCase() }) : direction.toUpperCase()}</button>
               {initialNote && <div className="px-2 py-1"><KnowledgeGraphButton noteId={initialNote.id} notes={notes} /></div>}
-            </div>}
+            </AboveNote>}
           </div>
         </div>
           {/* The source (material, hadith, ayah…) for this note. */}
