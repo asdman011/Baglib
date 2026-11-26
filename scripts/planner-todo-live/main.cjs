@@ -1,5 +1,7 @@
 // KEY-469 live check: the Planner in the Microsoft To Do style — rename, star, steps, My Day, Important, list theme,
 // Sort by, the clean-up banner, suggestions, and the keep-on-top small window with a task timer.
+// KEY-474: the lists and the edit pane stay at the sides (never stacked, never scrolled away), the lists collapse to a
+// rail when the Planner narrows, the edit pane floats at the side when very narrow, and clean-up sits in the edit pane.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -56,6 +58,21 @@ app.on('browser-window-created', (_event, win) => {
       await evalPage(`window.electronAPI.planner.save(${JSON.stringify({ ...base, title: titles.daily, dueDate: daysAgo(3), recurrence: { kind: 'daily' } })})`);
       await evalPage(`window.electronAPI.planner.save(${JSON.stringify({ ...base, title: titles.late, dueDate: daysAgo(2) })})`);
       const list = await evalPage(`window.electronAPI.planner.saveList(${JSON.stringify({ name: titles.list, icon: null, groupName: null, sortOrder: 1 })})`);
+      // Enough rows that the task list has to scroll (KEY-474 fixed side panes).
+      for (let n = 1; n <= 24; n++) await evalPage(`window.electronAPI.planner.save(${JSON.stringify({ ...base, title: `${language === 'ar' ? 'مهمة للتمرير' : 'Scroll filler'} ${n}`, dueDate: null, sortOrder: 100 + n })})`);
+      const rtl = language === 'ar';
+      const probe = () => evalPage(`(() => {
+        const box = sel => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width }; };
+        const section = document.querySelector('[data-study-planner]');
+        return { width: section.getBoundingClientRect().width, state: section.dataset.plannerLists, sectionScroll: section.scrollTop,
+          lists: box('[data-planner-start]'), rail: box('[data-planner-rail]'), main: box('[data-planner-centre]'), details: box('[data-planner-details-pane]'),
+          floating: document.querySelector('[data-planner-details-pane]')?.dataset.floating === 'true',
+          centreBanner: !!document.querySelector('[data-planner-centre] [data-planner-cleanup]'), detailsBanner: !!document.querySelector('[data-planner-details] [data-planner-cleanup]') };
+      })()`);
+      const beside = (a, b, label) => { // a is at the inline start of b
+        if (rtl) assert.ok(a.left >= b.right - 1, `${label}: ${JSON.stringify([a, b])}`);
+        else assert.ok(a.right <= b.left + 1, `${label}: ${JSON.stringify([a, b])}`);
+      };
 
       // 1. The renamed Planner opens.
       result.navLabel = await evalPage(`document.querySelector('[data-nav-item="planner"]').getAttribute('aria-label')`);
@@ -63,14 +80,60 @@ app.on('browser-window-created', (_event, win) => {
       await click('[data-nav-item="planner"]');
       await untilPage('!!document.querySelector("[data-study-planner]") && document.querySelectorAll("[data-planner-task]").length >= 3');
 
-      // 2. Clean up incomplete tasks: the banner shows for the missed daily task and skips it to today.
-      await untilPage('!!document.querySelector("[data-planner-cleanup]")');
-      await shot('1-cleanup');
-      await click('[data-planner-cleanup-skip]');
+      // 2. KEY-474 layout, then clean-up from the missed daily task's edit pane.
+      const dailyTask = (await evalPage('window.electronAPI.planner.list()')).find(task => task.title === titles.daily);
+      await click(`[data-task-id="${dailyTask.id}"] [data-planner-edit]`);
+      await untilPage('!!document.querySelector("[data-planner-details] [data-planner-cleanup]")');
+      const wide = await probe();
+      result.wide = wide;
+      assert.equal(wide.centreBanner, false, 'clean-up is not above the list any more');
+      assert.equal(wide.state, wide.width >= 1000 ? 'wide' : 'compact');
+      const start = wide.lists || wide.rail;
+      beside(start, wide.main, 'lists beside the tasks');
+      beside(wide.main, wide.details, 'edit pane beside the tasks');
+      assert.ok(Math.abs(start.top - wide.main.top) < 2 && Math.abs(wide.details.top - wide.main.top) < 2, 'all three start on one row');
+      // Scrolling the tasks moves neither side pane.
+      await evalPage(`document.querySelector('[data-planner-centre]').scrollTop = 99999; true`);
+      await pause(200);
+      const scrolled = await probe();
+      result.scrolledMainBy = await evalPage(`document.querySelector('[data-planner-centre]').scrollTop`);
+      assert.ok(result.scrolledMainBy > 100, 'the task list scrolls');
+      assert.equal(scrolled.sectionScroll, 0);
+      assert.equal(Math.round((scrolled.lists || scrolled.rail).top), Math.round(start.top), 'lists stay put');
+      assert.equal(Math.round(scrolled.details.top), Math.round(wide.details.top), 'edit pane stays put');
+      await shot('1-cleanup-in-details');
+      await evalPage(`document.querySelector('[data-planner-centre]').scrollTop = 0; true`);
+      // Narrower: the lists collapse to a rail, the edit pane stays at the side; the menu opens the lists over the tasks.
+      win.setContentSize(900, 900); await pause(500);
+      const mid = await probe();
+      result.mid = mid;
+      assert.equal(mid.state, 'compact');
+      assert.ok(mid.rail && !mid.lists, 'rail instead of the lists');
+      beside(mid.rail, mid.main, 'rail beside the tasks');
+      beside(mid.main, mid.details, 'edit pane beside the tasks at 900');
+      await click('[data-planner-rail] [data-planner-lists-toggle]');
+      await untilPage('document.querySelector("[data-study-planner]").dataset.plannerLists === "flyout" && !!document.querySelector("[data-planner-start]")');
+      await shot('1b-lists-flyout');
+      await click('[data-planner-flyout-backdrop]');
+      await untilPage('!document.querySelector("[data-planner-start]")');
+      // Very narrow: the edit pane floats at the inline-end side over the tasks, never below them.
+      win.setContentSize(560, 900); await pause(500);
+      const narrowLayout = await probe();
+      result.narrow = narrowLayout;
+      assert.equal(narrowLayout.floating, true);
+      assert.ok(Math.abs(narrowLayout.details.top - narrowLayout.main.top) < 2, 'edit pane is not pushed below');
+      if (rtl) assert.ok(narrowLayout.details.left <= narrowLayout.main.left + 1); else assert.ok(narrowLayout.details.right >= narrowLayout.main.right - 1);
+      await shot('1c-narrow-floating');
+      win.setContentSize(1280, 900); await pause(500);
+      // The wide state comes back by itself.
+      assert.equal((await probe()).state, wide.state);
+      await click('[data-planner-details] [data-planner-cleanup-skip]');
       await untilPage('!document.querySelector("[data-planner-cleanup]")');
       const skipped = (await evalPage('window.electronAPI.planner.list()')).find(task => task.title === titles.daily);
       assert.equal(skipped.dueDate, today);
       result.cleanup = true;
+      await click('[data-planner-details] button');
+      await untilPage('!document.querySelector("[data-planner-details]")');
 
       // 3. Star from the row; the Important list shows it.
       await click(`[data-task-id="${main.id}"] [data-planner-star]`);

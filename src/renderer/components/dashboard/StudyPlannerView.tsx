@@ -1,6 +1,6 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Bell, CalendarDays, ChevronDown, Circle, Lightbulb, List, ListChecks, MoreHorizontal, PictureInPicture2, Plus, Printer, Copy, Repeat, Star, StickyNote, Sun, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowUp, Bell, CalendarDays, ChevronDown, Circle, Lightbulb, List, ListChecks, Menu, MoreHorizontal, PictureInPicture2, Plus, Printer, Copy, Repeat, Star, StickyNote, Sun, X } from 'lucide-react';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { matchesStudyQuery } from '../../../shared/study-notes';
@@ -18,6 +18,11 @@ const GROUPS_KEY = 'planner.groups.v1';
 // KEY-469: each list's "Sort by" choice, keyed by list id (or all/today/important).
 const SORT_SETTINGS_KEY = 'planner.sort.v1';
 const SORT_LABELS: Record<PlannerSort, TranslationKey> = { manual: 'plannerSortManual', importance: 'plannerSortImportance', due: 'plannerSortDue', alpha: 'plannerSortAlpha', created: 'plannerSortCreated' };
+// KEY-474: below these widths of the Planner itself, the lists collapse to a rail (as Microsoft To Do's sidebar
+// does when its window narrows), and the edit pane floats over the list's inline-end edge instead of squeezing it.
+const COMPACT_LISTS_BELOW = 760;
+const COMPACT_LISTS_WITH_DETAILS_BELOW = 1000;
+const FLOAT_DETAILS_BELOW = 640;
 const emptyTask = (listId = DEFAULT_TASK_LIST): StudyTaskInput => ({ title: '', description: '', status: 'open', startDate: null, dueDate: civilDate(new Date()), priority: 0, sortOrder: 0, references: [], listId, subject: '', reminderAt: null, recurrence: null });
 type Management = { kind: 'list' | 'group'; original?: string; id?: string; name: string; icon: string; groupName: string; sortOrder: number };
 
@@ -49,6 +54,22 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const calendarDialog = useRef<HTMLDialogElement>(null);
   const managementDialog = useRef<HTMLDialogElement>(null);
   const saving = useRef(false);
+  // KEY-474: the Planner's own width drives the lists' wide or compact state.
+  const sectionRef = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  const [listsHidden, setListsHidden] = useState(false);
+  const [flyout, setFlyout] = useState(false);
+  useEffect(() => {
+    const element = sectionRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const narrow = width !== null && width < (details ? COMPACT_LISTS_WITH_DETAILS_BELOW : COMPACT_LISTS_BELOW);
+  const compact = narrow || listsHidden;
+  const floatDetails = width !== null && width < FLOAT_DETAILS_BELOW;
+  useEffect(() => { setFlyout(false); }, [active, narrow]);
   const reload = useCallback(async () => {
     const api = window.electronAPI?.planner;
     if (!api) throw new Error('missing-api');
@@ -179,12 +200,22 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     catch { setError(true); }
   };
   const listButton = (list: TaskList) => <button key={list.id} data-planner-list-id={list.id} aria-pressed={active === list.id} className={`w-full text-start px-3 py-2 rounded-lg flex gap-2 items-start ${active === list.id ? 'bg-pale-sky-500/15 text-pale-sky-500' : 'hover:bg-surface-hover'}`} onClick={() => { setActive(list.id); setDraft(previous => ({ ...previous, listId: list.id })); }}><span aria-hidden="true">{list.icon || <List size={16} />}</span><span className="break-words min-w-0 flex-1" dir="auto">{listName(list)}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => task.listId === list.id && task.status === 'open').length)}</span></button>;
-  return <section data-study-planner dir={dir} className="flex-1 min-h-0 overflow-auto p-3 sm:p-5 text-main">
-    {error && <div role="alert" className="p-3 border border-red-500 rounded-lg mb-3">{t('plannerError')} <button className="underline" onClick={() => void perform(reload)}>{t('plannerReload')}</button></div>}
-    {loading && <FeedbackSkeleton />}
-    {tasks.length >= 5000 && <p role="status">{t('plannerLimit')}</p>}
-    <div className={`grid gap-4 min-w-0 ${details ? 'lg:grid-cols-[11rem_minmax(0,1fr)_16rem]' : 'lg:grid-cols-[13rem_minmax(0,1fr)]'}`}>
-      <aside data-planner-start className="min-w-0 bg-surface p-2 space-y-1 self-start">
+  const countOf = (value: number) => new Intl.NumberFormat(lang).format(value);
+  const railButton = (key: string, label: string, pressed: boolean, icon: ReactNode, onClick: () => void) =>
+    <button key={key} type="button" data-planner-rail-item={key} aria-label={label} title={label} aria-pressed={pressed} onClick={onClick} className={`grid size-9 place-items-center rounded-lg ${pressed ? 'bg-pale-sky-500/15 text-pale-sky-500' : 'text-muted hover:bg-surface-hover hover:text-main'}`}>{icon}</button>;
+  // KEY-474: one fixed-height row, so the lists and the edit pane stay at the sides and only the tasks scroll.
+  return <section ref={sectionRef} data-study-planner data-planner-lists={compact ? (flyout ? 'flyout' : 'compact') : 'wide'} dir={dir} className="relative flex flex-1 min-h-0 min-w-0 overflow-hidden text-main">
+      {compact && <nav data-planner-rail aria-label={t('plannerTasks')} className="shrink-0 w-14 flex flex-col items-center gap-1 overflow-y-auto border-e border-subtle bg-surface py-2">
+        <button type="button" data-planner-lists-toggle aria-expanded={flyout} aria-label={t('plannerShowLists')} title={t('plannerShowLists')} onClick={() => { if (narrow) setFlyout(value => !value); else setListsHidden(false); }} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover"><Menu size={18} /></button>
+        {railButton('today', t('plannerMyDay'), active === 'today', <Sun size={16} />, () => setActive('today'))}
+        {railButton('important', t('plannerImportant'), active === 'important', <Star size={16} />, () => setActive('important'))}
+        {railButton('all', t('plannerAll'), active === 'all', <List size={16} />, () => setActive('all'))}
+        <div className="my-1 w-6 border-t border-subtle" />
+        {lists.map(list => railButton(list.id, listName(list), active === list.id, <span aria-hidden="true" className="text-sm">{list.icon || <List size={16} />}</span>, () => { setActive(list.id); setDraft(previous => ({ ...previous, listId: list.id })); }))}
+      </nav>}
+      {flyout && <div data-planner-flyout-backdrop aria-hidden="true" className="absolute inset-0 z-30 bg-black/20" onClick={() => setFlyout(false)} />}
+      {(!compact || flyout) && <aside data-planner-start className={`${flyout ? 'absolute inset-y-0 [inset-inline-start:0] z-40 w-64 shadow-xl' : 'shrink-0 w-60'} min-w-0 overflow-y-auto border-e border-subtle bg-surface p-2 space-y-1`}>
+        <button type="button" data-planner-lists-toggle aria-expanded={true} aria-label={t('plannerHideLists')} title={t('plannerHideLists')} onClick={() => { if (flyout) setFlyout(false); else setListsHidden(true); }} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover"><Menu size={18} /></button>
         <label className="block text-sm p-1">{t('plannerSearch')}<input type="search" className={`${control} block w-full mt-1`} value={search} onChange={event => setSearch(event.target.value)} /></label>
         <button data-planner-my-day className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" aria-pressed={active === 'today'} onClick={() => setActive('today')}><Sun size={16} /><span className="flex-1">{t('plannerMyDay')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => isInMyDay(task, today) && task.status === 'open').length)}</span></button>
         <button data-planner-important className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" aria-pressed={active === 'important'} onClick={() => setActive('important')}><Star size={16} /><span className="flex-1">{t('plannerImportant')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => task.important && task.status === 'open').length)}</span></button>
@@ -198,8 +229,11 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         {selectedList && <button data-planner-edit-list className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" onClick={() => setManagement({ kind: 'list', id: selectedList.id, name: selectedList.name, icon: selectedList.icon || '', groupName: selectedList.groupName || '', sortOrder: selectedList.sortOrder })}>{t('plannerEditList')}</button>}
         <button data-planner-new-list className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" onClick={() => setManagement({ kind: 'list', name: '', icon: '', groupName: '', sortOrder: lists.length })}><Plus size={14} className="inline" /> {t('plannerNewList')}</button>
         <button data-planner-new-group className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" onClick={() => setManagement({ kind: 'group', name: '', icon: '', groupName: '', sortOrder: groupNames.length })}>{t('plannerNewGroup')}</button>
-      </aside>
-      <main data-planner-centre className="min-w-0 flex flex-col gap-3">
+      </aside>}
+      <main data-planner-centre className="flex-1 min-w-0 overflow-y-auto flex flex-col gap-3 p-3 sm:p-5">
+        {error && <div role="alert" className="p-3 border border-red-500 rounded-lg">{t('plannerError')} <button className="underline" onClick={() => void perform(reload)}>{t('plannerReload')}</button></div>}
+        {loading && <FeedbackSkeleton />}
+        {tasks.length >= 5000 && <p role="status">{t('plannerLimit')}</p>}
         <header data-planner-header data-planner-theme={selectedList?.theme || undefined} className={`flex items-start justify-between gap-2 rounded-xl ${theme ? `${theme.className} p-4` : ''}`} style={theme?.style}><div className="min-w-0"><h1 className="text-xl font-bold break-words" dir="auto">{heading}</h1><p className="text-sm leading-relaxed text-muted">{dateLabel}</p><button type="button" data-planner-hijri aria-pressed={hijri} className={`mt-1 rounded-full border px-2 py-0.5 text-xs ${hijri ? 'border-pale-sky-500 bg-pale-sky-500/10' : 'border-subtle text-muted'}`} onClick={() => setHijri(value => !value)}>{t('plannerHijri')}</button></div><div className="flex items-center gap-1 shrink-0">
           {active === 'today' && <button type="button" data-planner-suggestions-open aria-expanded={suggestionsOpen} className={control} aria-label={t('plannerSuggestions')} title={t('plannerSuggestions')} onClick={() => setSuggestionsOpen(value => !value)}><Lightbulb size={18} /></button>}
           <button type="button" data-planner-mini-open className={control} aria-label={t('plannerMiniWindow')} title={t('plannerMiniWindow')} onClick={() => void window.electronAPI.planner.toggleMiniWindow?.()}><PictureInPicture2 size={18} /></button>
@@ -221,11 +255,6 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
             </div>}
           </div>
         </div></header>
-        {stale.length > 0 && <div role="status" data-planner-cleanup className="rounded-xl border border-amber-500/40 bg-amber-500/15 p-3 text-sm space-y-2">
-          <p className="font-semibold">{t('plannerCleanupTitle')}</p>
-          <p className="text-muted leading-relaxed">{t('plannerCleanupText')}</p>
-          <button type="button" data-planner-cleanup-skip disabled={busy} onClick={() => void skipToCurrent()} className="font-semibold underline underline-offset-4">{t('plannerCleanupSkip')}</button>
-        </div>}
         {suggestionsOpen && active === 'today' && <section data-planner-suggestions aria-label={t('plannerSuggestions')} className="rounded-xl border border-subtle bg-surface p-3 space-y-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Lightbulb size={15} />{t('plannerSuggestions')}</h2>
           {!suggestions.length && <p className="text-xs text-muted">{t('plannerNoSuggestions')}</p>}
@@ -255,11 +284,13 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
           </fieldset>
         </form>
       </main>
-      {details && <PlannerTaskDetails key={`${details.id}:${details.updatedAt}`} task={details} lists={lists} subjects={subjects} studiedSeconds={studied[details.id]}
-        onSaved={async saved => { await reload(); setDetails(saved); }}
-        onDeleted={async () => { setDetails(null); await reload(); }}
-        onClose={() => setDetails(null)} />}
-    </div>
+      {details && <div data-planner-details-pane data-floating={floatDetails ? 'true' : undefined} className={`${floatDetails ? 'absolute inset-y-0 [inset-inline-end:0] z-30 w-[min(20rem,100%)] shadow-xl' : 'shrink-0 w-80'} min-w-0 overflow-y-auto border-s border-subtle bg-surface`}>
+        <PlannerTaskDetails key={`${details.id}:${details.updatedAt}`} task={details} lists={lists} subjects={subjects} studiedSeconds={studied[details.id]} className="border-0 rounded-none"
+          staleCount={stale.length} onSkipAll={async () => { await skipToCurrent(); const fresh = (await reload()).find(task => task.id === details.id); if (fresh) setDetails(fresh); }}
+          onSaved={async saved => { await reload(); setDetails(saved); }}
+          onDeleted={async () => { setDetails(null); await reload(); }}
+          onClose={() => setDetails(null)} />
+      </div>}
     <dialog ref={calendarDialog} data-planner-calendar-dialog dir={dir} onCancel={() => setCalendarOpen(false)} onClose={event => { if (!event.currentTarget.open) setCalendarOpen(false); }} className="m-auto w-[min(64rem,calc(100vw-1rem))] max-h-[90vh] overflow-auto rounded-xl border border-subtle bg-surface p-3 text-main backdrop:bg-black/50">
       <div className="flex justify-between items-center mb-3"><h2 className="font-bold">{t('plannerCalendar')}{subject && <span dir="auto"> · {subject}</span>}</h2><button data-planner-calendar-close className={control} aria-label={t('plannerClose')} onClick={() => setCalendarOpen(false)}><X size={18} /></button></div>
       {calendarOpen && <PlannerCalendar tasks={scoped} adjustment={adjustment} onSelectTask={task => { edit(task); setCalendarOpen(false); }} onPickDate={date => { setDraft(previous => ({ ...previous, dueDate: date })); setCalendarOpen(false); quickInput.current?.focus(); }} />}

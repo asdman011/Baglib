@@ -1,3 +1,82 @@
+## KEY-474 (2026-11-26): Planner layout like Microsoft To Do: fixed side panes, collapsing lists, clean-up in the edit pane. Agent: Claude Code
+
+**Research.**
+- REA inspected the installed To Do 2.179.8901.0, and its `resources.pri` strings were extracted.
+- Findings, split into verified and hypothesis, are in `docs/features/Microsoft To Do.md`.
+- The user declined screen access to To Do, so no runtime widths were measured. None of the user's To Do data was touched.
+
+**Behaviour.**
+- **Fixed sides.** The Planner is one fixed-height row:
+  - lists at the inline start, tasks in the centre, edit pane at the inline end;
+  - mirrored in Arabic;
+  - only the task list scrolls, and the side panes never move or stack.
+- **Lists collapse to a rail** below 760 px of Planner width, or below 1000 px while the edit pane is open.
+  - The rail holds a hamburger, My Day, Important, All and the list icons.
+  - The hamburger opens the lists over the tasks. Picking a list or clicking outside closes them.
+  - At full width the hamburger hides the lists by hand.
+- **The edit pane floats** at the inline-end side below 640 px, instead of going under the list.
+- **Clean-up moved** from above the list into the edit pane of a missed repeating task:
+  - "Skip to current task" for that task;
+  - "Skip missed dates for all tasks (N)";
+  - a close button.
+
+**Files:**
+- `src/renderer/components/dashboard/StudyPlannerView.tsx`;
+- `src/renderer/components/dashboard/PlannerTaskDetails.tsx`;
+- `src/renderer/translations.ts`: added `plannerCleanupTaskText`, `plannerCleanupSkipAll`, `plannerShowLists` and `plannerHideLists`; removed the unused `plannerCleanupText`;
+- `scripts/planner-todo-live/main.cjs`: layout, scroll, rail, flyout, floating and clean-up checks;
+- `scripts/planner-live/main.cjs`: widens to 1280 before filtering, because the lists are a rail at 480;
+- `docs/features/Microsoft To Do.md`.
+
+**Verification:**
+- tsc clean.
+- build:main and build:renderer OK.
+- Full suite 3010/3010.
+- `planner-todo-live`: Arabic and English pass, with seeded throwaway tasks in a throwaway profile. Screenshots were inspected for wide, flyout and narrow-floating states.
+- `scripts/planner-live` (the KEY-341 harness) was not run, because its runner waits until no Electron process is open and the user's own BagLib was running.
+
+**Limits.**
+- The collapse widths are BagLib's choice; To Do's real widths are not known.
+- No database or dependency change.
+
+## KEY-473 (2026-11-26): Back and forward arrows sit beside the tabs. Agent: Claude Code
+- The focused tab's arrows sit at the start of the tab row: left in English, right in Arabic.
+- The extra row is gone, and `--workspace-reader-top` is now 5.5rem.
+- Files:
+  - `src/renderer/components/layout/WorkspaceTabs.tsx`;
+  - `src/renderer/components/layout/AppLayout.tsx`;
+  - `tests/ui/workspace-tabs-wiring.test.ts`;
+  - `scripts/tab-arrows-live/{main.cjs,run.mjs}`.
+- Live run passed in Arabic and English.
+- Pushed 291556dd to origin/feature/library-domain.
+
+## KEY-472 (2026-11-26): Quick notes: no blue line, toolbar inside the box, hint popup, marks always hidden. Agent: Claude Code
+- The global focus outline no longer draws on CodeMirror's content.
+- The toolbar and source sit inside the note box, at the bottom.
+- The first-line/# hint is an Info popup, and the long placeholder is removed.
+- Notes use a new `'never'` reveal mode:
+  - format marks stay hidden;
+  - hidden marks are atomic ranges.
+- The AFFiNE/BlockSuite reuse was evaluated and rejected, because it would need new root dependencies or a whole editor per note. See `docs/features/feature - Rich Note Editor Library Research.md`, Part 3.
+- Files:
+  - `src/renderer/app/globals.css`;
+  - `QuickNoteScratchpad.tsx`;
+  - `StudyNoteEditor.tsx`;
+  - `study-note-live-preview.ts`;
+  - `translations.ts`;
+  - `scripts/quick-note-live/main.cjs`;
+  - the research doc.
+- Known limit: Backspace on a hidden closing mark removes only that mark.
+- Pushed 2343c077.
+
+## KEY-471 (2026-11-26): Ctrl+Shift+T reopens a grouped tab in its group. Agent: Claude Code
+- A closed tab remembers its group (`closedGroup`). Reopening puts it back after the group's last tab, or recreates the group if it was closed with its last tab.
+- Files:
+  - `src/shared/workspace-tabs.ts`;
+  - `src/renderer/components/context/WorkspaceContext.tsx`;
+  - `tests/ui/tab-reopen-group.test.ts` (new, 3 tests).
+- Pushed de8d711e.
+
 ## KEY-469 (2026-11-25): Planner in the Microsoft To Do style (new fields approved by the user). Agent: Claude Code
 
 **Behaviour.**

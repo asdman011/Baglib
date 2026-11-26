@@ -6,7 +6,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
 import { studyLinks } from '../../../shared/study-notes';
-import { MAX_TASK_STEPS, civilDate, referenceTaskSubject, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
+import { MAX_TASK_STEPS, civilDate, currentOccurrence, referenceTaskSubject, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
@@ -30,7 +30,7 @@ export function studyTimeLabel(seconds: number, t: (key: 'plannerHoursShort' | '
  * Shared by the planner's side pane and the dashboard calendar (KEY-466), which opens a task in place.
  * Remount it (via `key`) to load another task or a newer version of the same one.
  */
-export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, onClose, className = '', studiedSeconds }: {
+export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, onClose, className = '', studiedSeconds, staleCount = 0, onSkipAll }: {
   task: StudyTask;
   lists: TaskList[];
   subjects: string[];
@@ -40,6 +40,9 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
   className?: string;
   /** Logged study time for this task (KEY-469 timer). */
   studiedSeconds?: number;
+  /** KEY-474: how many repeating tasks in the current view are past their date, and a way to move them all on. */
+  staleCount?: number;
+  onSkipAll?: () => void | Promise<void>;
 }) {
   const { t, books, lang } = useWorkspace();
   const { notes } = useStudyNotes();
@@ -54,6 +57,15 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
   const today = civilDate(new Date());
   const inMyDay = details.myDay === today;
   const steps = details.steps ?? [];
+  // KEY-474: like Microsoft To Do, the "clean up" offer for a missed repeating task sits in its edit pane.
+  const missedUntil = currentOccurrence(task, today);
+  const [cleanupHidden, setCleanupHidden] = useState(false);
+  const skipThis = () => perform(async () => {
+    if (!missedUntil) return;
+    const saved = await window.electronAPI.planner.save({ ...details, dueDate: missedUntil, startDate: details.startDate && details.startDate > missedUntil ? null : details.startDate });
+    announcePlannerChange();
+    await onSaved(saved);
+  });
 
   const perform = async (operation: () => Promise<void>) => {
     if (saving.current) return;
@@ -71,6 +83,15 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
   return <aside data-planner-details className={`min-w-0 self-start rounded-xl border border-subtle bg-surface p-3 space-y-3 ${className}`}>
     <div className="flex justify-between items-center"><h2 className="font-bold">{t('plannerEdit')}</h2><button type="button" aria-label={t('plannerClose')} className={control} onClick={onClose}><X size={16} /></button></div>
     {error && <p role="alert" className="text-sm text-red-500">{t('plannerError')}</p>}
+    {missedUntil && !cleanupHidden && <div role="status" data-planner-cleanup className="relative rounded-xl border border-amber-500/40 bg-amber-500/15 p-3 pe-8 text-sm space-y-2">
+      <button type="button" data-planner-cleanup-close aria-label={t('plannerClose')} title={t('plannerClose')} onClick={() => setCleanupHidden(true)} className="absolute top-2 [inset-inline-end:0.5rem] rounded p-0.5 text-muted hover:text-main"><X size={14} /></button>
+      <p className="font-semibold">{t('plannerCleanupTitle')}</p>
+      <p className="text-muted leading-relaxed">{t('plannerCleanupTaskText', { date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(task.dueDate + 'T12:00:00')) })}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <button type="button" data-planner-cleanup-skip disabled={busy} onClick={() => void skipThis()} className="font-semibold underline underline-offset-4">{t('plannerCleanupSkip')}</button>
+        {onSkipAll && staleCount > 1 && <button type="button" data-planner-cleanup-skip-all disabled={busy} onClick={() => void perform(async () => { await onSkipAll(); })} className="underline underline-offset-4">{t('plannerCleanupSkipAll', { count: new Intl.NumberFormat(lang).format(staleCount) })}</button>}
+      </div>
+    </div>}
     <form onSubmit={event => { event.preventDefault(); void perform(async () => { const saved = await window.electronAPI.planner.save(details); setDetails({ ...saved, expectedUpdatedAt: saved.updatedAt }); showToast({ message: t('plannerSaved') }); announcePlannerChange(); await onSaved(saved); }); }}>
       <fieldset disabled={busy} className="space-y-2 min-w-0">
         {/* Title and star */}

@@ -148,6 +148,8 @@ app.on('browser-window-created', (_, window) => {
       await evaluate("document.querySelector('[data-planner-detail-save]').click()");
       await waitFor(`(async()=> (await window.electronAPI.planner.list()).find(task=>task.id==='${saved.id}').subject===${JSON.stringify(subject)})()`);
       // Subject filtering and Arabic normalization, with original labels retained.
+      // KEY-474: the lists pane (search, subject) is a rail below the compact width, so filter at full width.
+      window.setContentSize(1280,900); await pause(300);
       await field('[data-planner-subject-filter]',subject);
       assert.equal(await evaluate(`Array.from(document.querySelectorAll('[data-planner-task]')).every(row=>row.textContent.includes(${JSON.stringify(subject)}))`),true);
       await field('[data-planner-start] input[type=search]', language==='ar'?'احصاء':'statistics');
