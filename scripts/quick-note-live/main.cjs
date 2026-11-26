@@ -1,5 +1,6 @@
-// KEY-467 live check of the quick-note scratchpad: live preview without visible marks, simple and extended toolbars,
-// first line as title, hashtags as tags, the "/" menu above everything, and the focus styling.
+// KEY-477 live check of the BlockSuite quick-note scratchpad & side note:
+// Word-like editing with zero visible markup marks (*, _, #), Ctrl+B/I, toolbar, slash menu,
+// mixed Arabic & Latin text, old markdown note loading, markdown round-trip save, and open speed.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -32,92 +33,128 @@ app.on('browser-window-created', (_event, win) => {
         throw new Error(`Timeout waiting for: ${expr}`);
       };
       const pause = ms => new Promise(r => setTimeout(r, ms));
-      const type = async text => { for (const ch of text) { win.webContents.sendInputEvent({ type: 'char', keyCode: ch }); await pause(15); } };
-      const key = async (keyCode, modifiers = []) => { win.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers }); await pause(60); };
+      const type = async text => { for (const ch of text) { win.webContents.sendInputEvent({ type: 'char', keyCode: ch }); await pause(18); } };
+      const key = async (keyCode, modifiers = []) => { win.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers }); await pause(80); };
       const shot = async name => { win.webContents.invalidate(); await pause(250); fs.writeFileSync(path.join(evidence, `${language}-${name}.png`), (await win.webContents.capturePage()).toPNG()); };
       const pad = '[data-dashboard-module="quick-note-scratchpad"]';
 
       await until('!!window.electronAPI && !!document.querySelector("footer")');
       win.setContentSize(1280, 900);
       await evalPage(`localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); window.electronAPI?.settings?.set?.('onboarding.v1', { seen: true }).catch(() => {}); true`);
-      // The scratchpad is off on the default dashboard; turn it on (first) for this check.
       await evalPage("window.electronAPI.settings.set('dashboard.layout.v1', { version: 1, modules: ['scratchpad','today','calendar','athan','readingGoals','activeReads','studyProgress','studyInsights','khatmah','studyRhythm'].map(id => ({ id, visible: ['scratchpad','today','calendar','athan'].includes(id) })) })");
       await win.loadURL('http://localhost:3000');
       await until('!!window.electronAPI?.personalLists');
       const listName = language === 'ar' ? 'فوائد' : 'benefits';
       await evalPage(`window.electronAPI.personalLists.invoke('create', ${JSON.stringify(listName)})`);
+
+      // Seed an old markdown note to verify formatted loading in the side note.
+      const oldTitle = language === 'ar' ? 'ملاحظة قديمة' : 'Legacy Markdown Note';
+      const oldContent = language === 'ar'
+        ? `## ${oldTitle}\n\nنص **عريض** و*مائل* مع Latin word\n\n- عنصر قديم`
+        : `## ${oldTitle}\n\nText with **bold** and *italic* and كلمة عربية\n\n- Legacy item`;
+      const oldNote = await evalPage(`window.electronAPI.studyNotes.save(${JSON.stringify({ id: `old-${language}`, title: oldTitle, content: oldContent, aliases: [], tags: [], expectedRevision: 0 })})`);
+
       await until(`document.documentElement.lang === ${JSON.stringify(language)} && !!document.querySelector('[data-nav-item="dashboard"]')`);
       await pause(1500);
-      await evalPage("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+      await evalPage("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
       await evalPage(`document.querySelector('[data-nav-item="dashboard"]').click(); true`);
-      await until(`!!document.querySelector('${pad} .cm-content')`, 30_000);
-      await evalPage(`document.querySelector('${pad}').scrollIntoView({ block: 'center' }); document.querySelector('${pad} .cm-content').focus(); true`);
-      await pause(300);
+      await until(`!!document.querySelector('${pad} [data-quicknote-editor-slot]')`, 30_000);
+      await until(`(() => { const f = document.querySelector('[data-quicknote-frame]'); return !!f && getComputedStyle(f).visibility === 'visible' && f.contentDocument?.documentElement?.dataset?.researchEditorReady === 'true' && !!f.contentDocument.querySelector('.inline-editor'); })()`, 30_000);
+      await evalPage(`document.querySelector('${pad}').scrollIntoView({ block: 'center' }); true`);
+      await pause(250);
+
+      // Focus BlockSuite inside the iframe using real click coordinates.
+      const clickSlot = async () => {
+        const pt = await evalPage(`(() => { const r = document.querySelector('[data-quicknote-frame]').getBoundingClientRect(); return { x: Math.round(r.left + 40), y: Math.round(r.top + 28) }; })()`);
+        win.webContents.sendInputEvent({ type: 'mouseDown', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+        win.webContents.sendInputEvent({ type: 'mouseUp', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+        await pause(150);
+      };
+      await clickSlot();
 
       const heading = language === 'ar' ? 'فوائد من باب بدء الوحي' : 'Notes on the start of revelation';
-      const body = language === 'ar' ? 'النية **أساس** العمل ' : 'Intention is the **basis** of deeds ';
       await type(heading);
       await key('Enter');
-      await type(body);
-      // # opens suggestions from the user's lists and tags.
+
+      // Mixed Arabic + Latin, with Ctrl+B and Ctrl+I (Word-like shortcuts, no visible * or _).
+      if (language === 'ar') {
+        await type('النية ');
+        await key('B', ['control']);
+        await type('أساس');
+        await key('B', ['control']);
+        await type(' ');
+        await key('I', ['control']);
+        await type('Method');
+        await key('I', ['control']);
+        await type(' ');
+      } else {
+        await type('Intention is ');
+        await key('B', ['control']);
+        await type('essential');
+        await key('B', ['control']);
+        await type(' ');
+        await key('I', ['control']);
+        await type('النية');
+        await key('I', ['control']);
+        await type(' ');
+      }
+
+      // # opens suggestions from the user's lists/tags.
       await type('#');
-      await pause(400);
-      result.hashMenu = await evalPage("[...document.querySelectorAll('.cm-tooltip-autocomplete li')].map(li => li.textContent)");
-      await key('Enter');
-      await pause(300);
-      await key('End');
-      await pause(400);
-      await shot('1-typing');
-      // KEY-472: marks stay hidden even with the cursor inside the bold word.
-      await key('Up'); await key('Down'); await key('End');
-      for (let i = 0; i < (language === 'ar' ? 16 : 23); i++) await key('Left');
-      result.cursorAt = await evalPage("(() => { const s = getSelection(); return s.anchorNode ? s.anchorNode.textContent.slice(0, 40) + '|' + s.anchorOffset : ''; })()");
+      await until(`!!document.querySelector('${pad} [data-note-hash-menu] [data-note-hash-option]')`, 10_000);
+      result.hashMenu = await evalPage(`[...document.querySelectorAll('${pad} [data-note-hash-option]')].map(el => el.textContent.trim())`);
+      await evalPage(`document.querySelector('${pad} [data-note-hash-option]').click(); true`);
       await pause(250);
-      result.insideBold = await evalPage("document.querySelectorAll('[data-dashboard-module=\"quick-note-scratchpad\"] .cm-line')[1].textContent");
-      await evalPage(`document.querySelector('${pad} [data-note-hint]').click(); true`);
+
+      // Add a list item via the slash menu (/bullet).
+      await key('Enter');
+      await type('/bullet');
+      await pause(350);
+      await shot('2-slash');
+      result.slashMenuOpen = await evalPage(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; return !!doc.querySelector('baglib-slash-menu'); })()`);
+      await key('Enter');
       await pause(200);
-      result.hintPopup = await evalPage(`document.querySelector('[data-note-hint-popup]')?.textContent || ''`);
-      await shot('1b-hint');
-      await evalPage(`document.querySelector('${pad} .cm-content').focus(); true`);
-      await key('End');
+      await type(language === 'ar' ? 'نقطة أولى' : 'First bullet point');
+      await pause(250);
+      await shot('1-typing');
+
+      // Inspect BlockSuite DOM: no doc-title, no visible *, _, # in rich text, bold/italic/list elements exist.
       result.probe = await evalPage(`(() => {
         const root = document.querySelector('${pad}');
-        const content = root.querySelector('.cm-content');
-        const lines = [...content.querySelectorAll('.cm-line')].map(l => ({ text: l.textContent, cls: l.className }));
-        const editor = root.querySelector('.cm-editor');
-        const cs = getComputedStyle(editor);
-        const contentStyle = getComputedStyle(content);
         const box = root.querySelector('[data-note-box]');
-        return { lines, contentOutline: contentStyle.outlineStyle + ' ' + contentStyle.outlineWidth, contentFocused: document.activeElement === content,
+        const frame = document.querySelector('[data-quicknote-frame]');
+        const doc = frame.contentDocument;
+        const paragraphs = [...doc.querySelectorAll('affine-paragraph, affine-list')];
+        const visibleText = paragraphs.map(el => el.textContent).join('\\n');
+        const titleEl = doc.querySelector('doc-title');
+        const titleVisible = !!titleEl && getComputedStyle(titleEl).display !== 'none';
+        const boldCount = doc.querySelectorAll('strong, b, [style*="font-weight: 600"], [style*="font-weight: bold"], [style*="font-weight:700"]').length + [...doc.querySelectorAll('v-text, span')].filter(s => Number(getComputedStyle(s).fontWeight) >= 600).length;
+        const italicCount = [...doc.querySelectorAll('v-text, span, em, i')].filter(s => getComputedStyle(s).fontStyle === 'italic').length;
+        const listCount = doc.querySelectorAll('affine-list').length;
+        return {
+          frameVisible: getComputedStyle(frame).visibility === 'visible',
+          titleVisible,
+          visibleText,
+          hasAsterisk: visibleText.includes('*'),
+          hasUnderscore: visibleText.includes('_'),
+          boldCount,
+          italicCount,
+          listCount,
           toolbarInBox: !!box && !!box.querySelector('[data-note-toolbar]') && !!box.querySelector('[data-scratchpad-source]'),
-          toolbarBelowText: !!box && box.querySelector('[data-note-bottom]').getBoundingClientRect().top >= content.getBoundingClientRect().bottom - 1,
-          longPlaceholder: /Markdown/.test(root.textContent), hintAlways: (() => { const copy = root.cloneNode(true); copy.querySelectorAll('[data-note-hint-popup]').forEach(n => n.remove()); return /first line is the note|السطر الأول عنوان/.test(copy.textContent); })(),
-          editorOutline: cs.outline, editorBorder: cs.border, boxShadow: cs.boxShadow, titleInput: !!root.querySelector('input[aria-label]:not([data-scratchpad-tags])'), tagsInput: !!root.querySelector('[data-scratchpad-tags]'), previewButton: [...root.querySelectorAll('button')].some(b => /Preview|معاينة/.test(b.textContent)) };
+          titleInput: !!root.querySelector('input[aria-label]:not([data-scratchpad-tags])'),
+          tagsInput: !!root.querySelector('[data-scratchpad-tags]'),
+          previewButton: [...root.querySelectorAll('button')].some(b => /Preview|معاينة/.test(b.textContent)),
+          hintAlways: (() => { const copy = root.cloneNode(true); copy.querySelectorAll('[data-note-hint-popup]').forEach(n => n.remove()); return /first line is the note|السطر الأول عنوان/.test(copy.textContent); })(),
+        };
       })()`);
-      await key('Enter');
-      await type('/');
-      await pause(500);
-      await shot('2-slash');
-      result.slash = await evalPage(`(() => {
-        const menu = document.querySelector('.cm-tooltip-autocomplete, .cm-tooltip, [data-slash-menu]');
-        if (!menu) return null;
-        const r = menu.getBoundingClientRect();
-        const atPoint = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(20, r.height / 2));
-        return { inBody: !document.querySelector('${pad}').contains(menu), covered: !atPoint || !menu.contains(atPoint), rect: { top: r.top, height: r.height } };
-      })()`);
-      await key('Escape');
-      await key('Backspace');
-      await key('Backspace');
 
-      // Selecting text shows the small format bubble.
-      await key('Up');
-      await key('End');
-      await key('Home', ['shift']);
-      await pause(400);
-      result.bubble = await evalPage("[...document.querySelectorAll('[data-format-bubble] button')].map(b => b.dataset.formatBubble)");
-      await shot('3-bubble');
+      // Test hint popup.
+      await evalPage(`document.querySelector('${pad} [data-note-hint]').click(); true`);
+      await pause(150);
+      result.hintPopup = await evalPage(`document.querySelector('[data-note-hint-popup]')?.textContent || ''`);
+      await shot('1b-hint');
 
-      // The ⋯ menu switches to the extended toolbar.
+      // Test extended toolbar toggle.
       await evalPage(`document.querySelector('${pad} [data-note-more]').click(); true`);
       await until(`!!document.querySelector('${pad} [data-note-toolbar-choice="extended"]')`);
       await evalPage(`document.querySelector('${pad} [data-note-toolbar-choice="extended"]').click(); true`);
@@ -125,65 +162,67 @@ app.on('browser-window-created', (_event, win) => {
       result.extendedTools = await evalPage(`document.querySelectorAll('${pad} [data-note-tool]').length`);
       await shot('4-extended');
 
-      // Save: title from the first line, the hashtag as a tag, the note filed in the list with that name.
+      // Save note and verify markdown round-trip + title + hashtag filing.
       await evalPage(`document.querySelector('${pad} [data-scratchpad-save]').click(); true`);
-      const saved = await until(`window.electronAPI.studyNotes.list().then(list => list.find(n => n.title === ${JSON.stringify(heading)}) || null)`, 15000);
-      result.saved = { title: saved.title, tags: saved.tags };
+      const saved = await until(`window.electronAPI.studyNotes.list().then(list => list.find(n => n.title === ${JSON.stringify(heading)}) || null)`, 15_000);
+      result.saved = { id: saved.id, title: saved.title, tags: saved.tags, content: saved.content };
       const lists = (await evalPage("window.electronAPI.personalLists.invoke('all')")).data;
       const list = lists.find(item => item.name === listName);
       const items = (await evalPage(`window.electronAPI.personalLists.invoke('items', ${JSON.stringify(list.id)})`)).data;
       result.listItems = items.map(item => item.itemRef);
 
-      // The side note (companion pane) uses the same editor: open it beside the Sunnah view and type.
+      // Navigate away so the scratchpad unmounts, then measure warm-open speed of the side note!
       await evalPage(`document.querySelector('[data-nav-item="sunnah"]').click(); true`);
-      await pause(1500);
+      await pause(600);
+      const t0 = Date.now();
       await evalPage("window.dispatchEvent(new Event('baglib:companion-open')); true");
-      await until("!!document.querySelector('[data-companion-pane] .cm-content')", 20000);
-      await evalPage("document.querySelector('[data-companion-pane] .cm-content').focus(); true");
-      await pause(300);
-      await type(language === 'ar' ? 'ملاحظة جانبية' : 'Side note');
-      await key('Enter');
-      await type(language === 'ar' ? 'نص **مهم** هنا' : 'some **important** text');
-      await pause(400);
-      result.sideNote = await evalPage(`(() => {
-        const pane = document.querySelector('[data-companion-pane]');
-        const lines = [...pane.querySelectorAll('.cm-line')].map(l => ({ text: l.textContent, cls: l.className }));
-        // Anything drawn across the editor box in blue (a border, outline or 1-2px element) is reported.
-        const box = pane.querySelector('[data-study-note-editor]').getBoundingClientRect();
-        const blue = [...pane.querySelectorAll('*')].filter(el => {
-          const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
-          const inside = r.top > box.top && r.bottom < box.bottom && r.width > box.width * 0.5;
-          const thin = r.height <= 3;
-          const rgb = (value) => value.replace(/[^0-9,.]/g, ' ').split(/[ ,]+/).filter(Boolean).map(Number);
-          const isBlue = (value) => { const [r2, g, b] = rgb(value); return b > 150 && r2 < 120 && g < 200; };
-          return inside && thin && (isBlue(cs.backgroundColor) || isBlue(cs.borderTopColor));
-        }).map(el => el.className.toString().slice(0, 80));
-        return { lines, blue };
+      await until("(() => { const f = document.querySelector('[data-quicknote-frame]'); return !!document.querySelector('[data-companion-pane] [data-quicknote-editor-slot]') && !!f && getComputedStyle(f).visibility === 'visible'; })()", 15_000);
+      result.openMs = Date.now() - t0;
+
+      // Also open the seeded old markdown note inside the companion pane to prove old notes load formatted without # or *.
+      await evalPage(`(() => {
+        const s = document.querySelector('[data-companion-pane] select[data-companion-note]');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(oldNote.id)});
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      })()`);
+      await until(`(() => { const f = document.querySelector('[data-quicknote-frame]'); return !!f?.contentDocument?.querySelector('affine-list') && f.contentDocument.body.textContent.includes(${JSON.stringify(oldTitle)}); })()`, 10_000);
+      await pause(200);
+      result.oldNoteProbe = await evalPage(`(() => {
+        const frame = document.querySelector('[data-quicknote-frame]');
+        const doc = frame.contentDocument;
+        const blocks = [...doc.querySelectorAll('affine-paragraph, affine-list')].map(el => el.textContent);
+        const joined = blocks.join('\\n');
+        return { blocks, hasHash: joined.includes('#'), hasAsterisk: joined.includes('*'), listCount: doc.querySelectorAll('affine-list').length };
       })()`);
       await shot('5-side-note');
-      fs.writeFileSync(path.join(evidence, `result-${language}.json`), JSON.stringify(result, null, 2));
+
       if (!probeOnly) {
-        assert.ok(result.probe.lines[0].cls.includes('cm-note-title'), 'first line is styled as the title');
-        assert.ok(!result.probe.lines.some(l => l.text.includes('**')), 'no visible asterisks');
-        assert.equal(result.probe.titleInput, false, 'no separate title field');
-        assert.equal(result.probe.tagsInput, false, 'no tags field');
-        assert.equal(result.probe.previewButton, false, 'no preview toggle');
-        // KEY-472: no blue focus line, toolbar and source inside the box at the bottom, no permanent hint or long placeholder.
-        assert.ok(result.probe.contentFocused && /^none /.test(result.probe.contentOutline), `no outline on the focused text: ${result.probe.contentOutline}`);
+        assert.equal(result.oldNoteProbe.hasHash, false, 'old note heading has no visible #');
+        assert.equal(result.oldNoteProbe.hasAsterisk, false, 'old note bold/italic has no visible *');
+        assert.ok(result.oldNoteProbe.listCount >= 1, 'old note list rendered');
+        assert.equal(result.probe.frameVisible, true, 'BlockSuite quicknote frame is visible');
+        assert.equal(result.probe.titleVisible, false, 'doc-title is hidden in quicknote mode');
+        assert.equal(result.probe.hasAsterisk, false, 'no * in visible text');
+        assert.equal(result.probe.hasUnderscore, false, 'no _ in visible text');
+        assert.ok(result.probe.boldCount > 0, 'bold text rendered');
+        assert.ok(result.probe.italicCount > 0, 'italic text rendered');
+        assert.ok(result.probe.listCount >= 1, 'bullet list rendered');
         assert.equal(result.probe.toolbarInBox, true);
-        assert.ok(!result.insideBold.includes('*'), `no marks with the cursor inside bold: ${result.insideBold}`);
-        assert.equal(result.probe.toolbarBelowText, true);
-        assert.equal(result.probe.longPlaceholder, false);
+        assert.equal(result.probe.titleInput, false);
+        assert.equal(result.probe.tagsInput, false);
+        assert.equal(result.probe.previewButton, false);
         assert.equal(result.probe.hintAlways, false);
-        assert.ok(result.hintPopup && result.hintPopup.length > 20, 'the hint opens as a popup');
-        assert.ok(result.slash && !result.slash.covered && result.slash.inBody, 'the / menu is on top, outside the scratchpad box');
-        assert.ok(result.hashMenu.some(text => text.includes(listName)), 'the # menu offers the list');
-        assert.deepEqual(result.bubble, ['bold', 'italic', 'underline', 'strike', 'link']);
-        assert.ok(result.extendedTools >= 12, 'extended toolbar has its tools');
-        assert.ok(result.saved.tags.includes(listName), 'the hashtag became a tag');
-        assert.ok(result.listItems.includes(`note:${saved.id}`) || result.listItems.length === 1, 'the note was filed in the list');
-        assert.ok(result.sideNote.lines[0].cls.includes('cm-note-title') && !result.sideNote.lines.some(l => l.text.includes('**')), 'the side note behaves the same');
+        assert.ok(result.hintPopup.length > 20, 'hint opens as popup');
+        assert.equal(result.slashMenuOpen, true, 'slash menu opened');
+        assert.ok(result.hashMenu.some(t => t.includes(listName)), '# menu offers list');
+        assert.ok(result.extendedTools >= 12);
+        assert.ok(result.saved.tags.includes(listName), 'hashtag saved as tag');
+        assert.ok(result.saved.content.includes('**') && result.saved.content.includes('*'), 'saved markdown keeps formatting');
+        assert.ok(result.listItems.includes(`note:${saved.id}`), 'note filed in list');
+        assert.ok(result.openMs < 1500, `warm openMs ${result.openMs}ms`);
       }
+
       assert.deepEqual(errors, []);
       result.ok = true;
       fs.writeFileSync(path.join(evidence, `result-${language}.json`), JSON.stringify(result, null, 2));

@@ -1,3 +1,20 @@
+## KEY-477 (2026-11-26): Word-like quick notes by reusing the BlockSuite research editor. Agent: Antigravity
+
+**Done.**
+- `research-editor/app/src/{main.ts,bridge.ts,host-style.css}`: added `?mode=quicknote` (`data-quick-note="true"`, hidden `doc-title`/scholarly chrome, transparent background, no blue focus outline), `MarkdownAdapter` load/export (`loadMarkdown`/`getMarkdown`), `execFormat`/`insertText`/`replaceHashTag`, and `#` query detection; uses `window.__baglibQuickNoteBridge` without touching `research-editor/vendor/`.
+- `src/renderer/components/notes/QuickNoteFrameHost.tsx` & `src/renderer/components/layout/AppLayout.tsx`: keeps one BlockSuite quick-note iframe alive at app level and positions it over the active `[data-quicknote-editor-slot]`.
+- `src/renderer/components/dashboard/QuickNoteScratchpad.tsx` & `src/shared/research-editor.ts`: embeds the live BlockSuite quick-note editor in both the dashboard quick-note box and the side note (`CompanionNotePane`), preserving KEY-472's bottom toolbar, source row, hint popup, first-line title, and `#` list/tag filing, with automatic fallback to `StudyNoteEditor` when the research editor is not installed.
+- `scripts/quick-note-live/main.cjs`: verified `ar` & `en` with mixed Arabic/Latin text, `Ctrl+B`/`Ctrl+I`, `/bullet` slash menu, zero visible `*`/`_`/`#`, `#` list/tag filing, markdown round-trip save, legacy markdown note loading in the side note, and warm open speed (**233 ms** `ar`, **238 ms** `en`).
+
+**Verification:**
+- `npm run build:research-editor` & `npm run check:vendor` (2,899 files OK): pass.
+- `tsc --noEmit`: 0 errors.
+- `npm run build:renderer` & `npm run build:main`: pass.
+- `node scripts/test-runner.js --test-concurrency=2`: **3,012/3,012 pass** (412 suites, 0 fail, 0 skipped).
+- `node scripts/quick-note-live/run.mjs`: **PASS** in `ar` and `en` (`openMs: 233 / 238`, `errors: []`, screenshots inspected).
+
+**Files:** `research-editor/app/src/bridge.ts`, `research-editor/app/src/host-style.css`, `research-editor/app/src/main.ts`, `src/shared/research-editor.ts`, `src/renderer/components/notes/QuickNoteFrameHost.tsx`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/components/dashboard/QuickNoteScratchpad.tsx`, `scripts/quick-note-live/main.cjs`, `CURRENT_TASK.md`.
+
 ## KEY-476 (2026-11-26): Ctrl+Shift+T restores a whole closed tab group in one step. Agent: Antigravity
 
 **Done.**

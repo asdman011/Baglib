@@ -1,6 +1,7 @@
 'use client';
 
 import { CompanionNotePane, CompanionToggle, isCompanionShortcut, useCompanionPane } from '../notes/CompanionNotePane';
+import { QuickNoteFrameHost } from '../notes/QuickNoteFrameHost';
 import { COMPANION_OPEN } from '../../utils/companion-context';
 import React from 'react';
 import { Titlebar } from './Titlebar';
@@ -321,6 +322,7 @@ const AppLayoutContent: React.FC = () => {
         {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
       </div>}
       <StatusBar />
+      {researchEditorAvailable && <QuickNoteFrameHost />}
       <StudyRhythmLayer snapshot={athanState.snapshot} />
 
       {/* Global Search Command Palette (Cmd + K) */}

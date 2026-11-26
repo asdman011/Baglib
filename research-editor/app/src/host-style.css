@@ -11,3 +11,18 @@ baglib-citation sup { font-size: .75em; vertical-align: super; }
 .affine-paragraph-rich-text-wrapper[data-heading-number]:not([data-heading-number=""]) { display:flex; align-items:flex-start; gap:.4em; }
 .affine-paragraph-rich-text-wrapper[data-heading-number]:not([data-heading-number=""])::before { content:attr(data-heading-number); flex:none; font:inherit; unicode-bidi:isolate; }
 .affine-paragraph-rich-text-wrapper[data-heading-number]:not([data-heading-number=""]) > rich-text { flex:1; min-width:0; width:0; }
+
+/* KEY-477: quick-note mode — single page without doc title or extra chrome, and no blue focus outline. */
+html[data-quick-note='true'] doc-title,
+html[data-quick-note='true'] baglib-scholarly-toolbar,
+html[data-quick-note='true'] baglib-footnote-list { display: none !important; }
+html[data-quick-note='true'],
+html[data-quick-note='true'] body,
+html[data-quick-note='true'] affine-editor-container,
+html[data-quick-note='true'] .affine-page-viewport { background: transparent !important; }
+html[data-quick-note='true'] .affine-page-viewport { padding: 6px 10px !important; }
+html[data-quick-note='true'] .affine-page-root-block-container { padding-top: 2px !important; padding-bottom: 6px !important; max-width: none !important; }
+html[data-quick-note='true'] affine-editor-container,
+html[data-quick-note='true'] rich-text,
+html[data-quick-note='true'] .inline-editor,
+html[data-quick-note='true'] *:focus { outline: none !important; }

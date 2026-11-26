@@ -41,6 +41,13 @@ export interface ResearchEditorSession {
   exportSources?(): Promise<{ markdown: string; html: string }>;
   scrollToBlock?(blockId: string): void;
   insertVoiceNote?(voiceId: string, title: string, transcriptText?: string): Promise<string>;
+  /** KEY-477: quick-note mode (markdown load/export, toolbar formatting, hashtag completion). */
+  loadMarkdown?(markdown: string): Promise<void>;
+  getMarkdown?(): Promise<string>;
+  focusEditor?(): void;
+  execFormat?(command: 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'h1' | 'h2' | 'h3' | 'quote' | 'bulleted' | 'numbered' | 'text' | 'link' | 'callout'): boolean;
+  insertText?(text: string): boolean;
+  replaceHashTag?(tag: string): boolean;
   dispose(): void;
 }
 /** Parent-owned bridge. The iframe has no preload or IPC endpoint. */
@@ -92,6 +99,11 @@ export interface ResearchEditorBridge {
   error(error: unknown): void;
   blobs: ResearchEditorAssets;
   linkPreview?(url: string): Promise<ResearchLinkPreview>;
+  quickNote?: {
+    onMarkdownChange?(markdown: string): void;
+    onHashQuery?(query: string | null): void;
+    onSaveShortcut?(): void;
+  };
 }
 export function validateResearchBlobId(value: unknown): asserts value is string {
   if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,128}={0,2}$/.test(value)) throw new Error('invalid-blob-id');

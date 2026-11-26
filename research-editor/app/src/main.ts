@@ -1,5 +1,7 @@
 import { installCanvasLinks } from './canvas/links';
 import { MarkdownAdapter, HtmlAdapter, ImageProxyService } from '@blocksuite/affine/shared/adapters';
+import { getInlineEditorByModel } from '@blocksuite/affine/rich-text';
+import { TextSelection } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { sourceSchemas, sourceStoreExtensions, sourceViewExtensions } from './blocks';
 import { noteEmbedSchema, noteEmbedStoreExtensions, noteEmbedViewExtensions } from './blocks/note-embed';
@@ -172,6 +174,8 @@ function docModeProvider(editor: TestAffineEditorContainer): DocModeProvider {
 
 async function mount() {
   if (!bridge) applyLanguageFromQuery();
+  const quickNoteMode = new URLSearchParams(location.search).get('mode') === 'quicknote';
+  if (quickNoteMode) document.documentElement.dataset.quickNote = 'true';
   const app = document.getElementById('app');
   if (!app) throw new Error('#app not found');
 
@@ -205,9 +209,13 @@ async function mount() {
   editor.pageSpecs = [...viewManager.get('page'), ...common];
   editor.edgelessSpecs = [...viewManager.get('edgeless'), ...common];
 
-  app.append(document.createElement('baglib-scholarly-toolbar'), editor, document.createElement('baglib-footnote-list'));
+  if (quickNoteMode) {
+    app.append(editor);
+  } else {
+    app.append(document.createElement('baglib-scholarly-toolbar'), editor, document.createElement('baglib-footnote-list'));
+  }
   await editor.updateComplete;
-  standaloneApparatus(store);
+  if (!quickNoteMode) standaloneApparatus(store);
   const stopApparatusAppearance = bridge?.subscribeAppearance(refreshApparatus);
 
   const schema = new Schema();
@@ -247,8 +255,18 @@ async function mount() {
   };
   const changed = () => {
     if (!loading) syncMindmapRtlDefault(editor.doc, false);
-    refreshApparatus();
-    if (loading || !current || !bridge) return;
+    if (!quickNoteMode) refreshApparatus();
+    if (loading || !bridge) return;
+    if (quickNoteMode && bridge.quickNote?.onMarkdownChange) {
+      scheduled = scheduled.catch(() => undefined).then(async () => {
+        if (loading) return;
+        const md = await session.getMarkdown();
+        bridge.quickNote?.onMarkdownChange?.(md);
+      });
+      void scheduled.catch(bridge.error);
+      return;
+    }
+    if (!current) return;
     const id = current.id;
     scheduled = scheduled.catch(() => undefined).then(() => {
       if (loading || current?.id !== id) return;
@@ -421,14 +439,221 @@ async function mount() {
       editor.doc.captureSync();
       return blockId;
     },
+    async loadMarkdown(markdown: string) {
+      loading = true;
+      const previous = workspace;
+      observedDoc.off('update', changed);
+      const next = createWorkspace();
+      workspace = next;
+      try {
+        let loaded: Store;
+        if (!markdown.trim()) {
+          loaded = createEmptyDoc(next, 'doc:quicknote');
+        } else {
+          const job = transformer();
+          const adapter = new MarkdownAdapter(job, editor.doc.provider);
+          const snapshot = await adapter.toDocSnapshot({ file: markdown, assets: job.assetsManager });
+          const doc = await job.snapshotToDoc(snapshot);
+          if (!doc) throw new Error('markdown-import-failed');
+          loaded = doc;
+          if (!loaded.root) {
+            const rootId = loaded.addBlock('affine:page', { title: new Text() });
+            loaded.addBlock('affine:surface', {}, rootId);
+            const noteId = loaded.addBlock('affine:note', {}, rootId);
+            loaded.addBlock('affine:paragraph', {}, noteId);
+          } else {
+            let note = loaded.root.children.find(child => child.flavour === 'affine:note');
+            if (!note) {
+              const noteId = loaded.addBlock('affine:note', {}, loaded.root.id);
+              note = loaded.getModelById(noteId) ?? undefined;
+            }
+            if (note && note.children.length === 0) loaded.addBlock('affine:paragraph', {}, note);
+          }
+        }
+        loaded.get(FeatureFlagService).setFlag('enable_advanced_block_visibility', true);
+        loaded.get(ImageProxyService).setImageProxyURL('');
+        loaded.resetHistory();
+        editor.doc = loaded;
+        editor.switchEditor('page');
+        await editor.updateComplete;
+        previous.forceStop();
+        previous.dispose();
+        scheduled = Promise.resolve();
+        observedDoc = loaded.spaceDoc;
+        observedDoc.on('update', changed);
+      } catch (error) {
+        next.forceStop();
+        next.dispose();
+        workspace = previous;
+        observedDoc.on('update', changed);
+        throw error;
+      } finally {
+        loading = false;
+      }
+    },
+    async getMarkdown() {
+      const job = transformer();
+      const snapshot = job.docToSnapshot(editor.doc);
+      if (!snapshot) return '';
+      const result = await new MarkdownAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot });
+      return (result.file || '').replace(/\n+$/u, '');
+    },
+    focusEditor() {
+      const host = editor.querySelector('editor-host') as { std?: unknown } | null;
+      const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
+      const firstBlock = note?.children[0];
+      if (host?.std && firstBlock) {
+        const inline = getInlineEditorByModel(host.std as Parameters<typeof getInlineEditorByModel>[0], firstBlock);
+        if (inline) {
+          inline.focusEnd();
+          return;
+        }
+      }
+      const el = editor.querySelector('.inline-editor') as HTMLElement | null;
+      el?.focus();
+    },
+    execFormat(command: 'bold' | 'italic' | 'underline' | 'strike' | 'code' | 'h1' | 'h2' | 'h3' | 'quote' | 'bulleted' | 'numbered' | 'text' | 'link' | 'callout') {
+      const host = editor.querySelector('editor-host') as {
+        std?: Parameters<typeof getInlineEditorByModel>[0];
+        selection?: { find: (t: typeof TextSelection) => TextSelection | undefined };
+      } | null;
+      if (!host?.std) return false;
+      const selection = host.selection?.find(TextSelection);
+      const anchor = window.getSelection()?.anchorNode;
+      const el = anchor instanceof Element ? anchor : anchor?.parentElement;
+      const blockId = el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? selection?.blockId;
+      const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
+      const model = (blockId ? editor.doc.getModelById(blockId) : undefined) ?? note?.children[0];
+      if (!model) return false;
+      const inline = getInlineEditorByModel(host.std, model);
+      if (command === 'bold' || command === 'italic' || command === 'underline' || command === 'strike' || command === 'code') {
+        if (!inline) return false;
+        const range = inline.getInlineRange();
+        if (!range) return false;
+        const format = inline.getFormat(range) as Record<string, unknown>;
+        const active = !!format[command];
+        inline.formatText(range, { [command]: active ? null : true });
+        return true;
+      }
+      if (command === 'link') {
+        if (!inline) return false;
+        const range = inline.getInlineRange();
+        if (!range) return false;
+        inline.formatText(range, { link: 'https://' });
+        return true;
+      }
+      if (command === 'h1' || command === 'h2' || command === 'h3' || command === 'quote' || command === 'text') {
+        if (model.flavour === 'affine:paragraph') {
+          editor.doc.updateBlock(model, { type: command });
+        } else if (note) {
+          const text = model.text?.clone() ?? new Text();
+          const idx = note.children.indexOf(model);
+          editor.doc.addBlock('affine:paragraph', { type: command, text }, note, idx >= 0 ? idx : undefined);
+          editor.doc.deleteBlock(model);
+        }
+        return true;
+      }
+      if (command === 'bulleted' || command === 'numbered') {
+        if (model.flavour === 'affine:list') {
+          editor.doc.updateBlock(model, { type: command });
+        } else if (note) {
+          const text = model.text?.clone() ?? new Text();
+          const idx = note.children.indexOf(model);
+          editor.doc.addBlock('affine:list', { type: command, text }, note, idx >= 0 ? idx : undefined);
+          editor.doc.deleteBlock(model);
+        }
+        return true;
+      }
+      if (command === 'callout' && note) {
+        editor.doc.addBlock('affine:paragraph', { type: 'quote', text: new Text() }, note);
+        return true;
+      }
+      return false;
+    },
+    insertText(text: string) {
+      const host = editor.querySelector('editor-host') as {
+        std?: Parameters<typeof getInlineEditorByModel>[0];
+        selection?: { find: (t: typeof TextSelection) => TextSelection | undefined };
+      } | null;
+      if (!host?.std) return false;
+      const selection = host.selection?.find(TextSelection);
+      const anchor = window.getSelection()?.anchorNode;
+      const el = anchor instanceof Element ? anchor : anchor?.parentElement;
+      const blockId = el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? selection?.blockId;
+      const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
+      const model = (blockId ? editor.doc.getModelById(blockId) : undefined) ?? note?.children[note.children.length - 1];
+      if (!model) return false;
+      const inline = getInlineEditorByModel(host.std, model);
+      if (!inline) return false;
+      const range = inline.getInlineRange() ?? { index: inline.yText.length, length: 0 };
+      inline.insertText(range, text);
+      inline.setInlineRange({ index: range.index + text.length, length: 0 });
+      return true;
+    },
+    replaceHashTag(tag: string) {
+      const host = editor.querySelector('editor-host') as {
+        std?: Parameters<typeof getInlineEditorByModel>[0];
+        selection?: { find: (t: typeof TextSelection) => TextSelection | undefined };
+      } | null;
+      if (!host?.std) return false;
+      const selection = host.selection?.find(TextSelection);
+      const anchor = window.getSelection()?.anchorNode;
+      const el = anchor instanceof Element ? anchor : anchor?.parentElement;
+      const blockId = el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? selection?.blockId;
+      const model = blockId ? editor.doc.getModelById(blockId) : undefined;
+      const inline = model && getInlineEditorByModel(host.std, model);
+      if (!inline) return false;
+      const range = inline.getInlineRange();
+      if (!range) return false;
+      const before = inline.yText.toString().slice(0, range.index);
+      const match = /#([^\s#]*)$/u.exec(before);
+      if (!match) return false;
+      const start = range.index - match[0].length;
+      const replacement = `#${tag} `;
+      inline.deleteText({ index: start, length: match[0].length });
+      inline.insertText({ index: start, length: 0 }, replacement);
+      inline.setInlineRange({ index: start + replacement.length, length: 0 });
+      bridge?.quickNote?.onHashQuery?.(null);
+      return true;
+    },
     async flush() { await flushApparatusSettings(); await blobs?.flush(); await scheduled; },
     dispose() { stopApparatusAppearance?.(); observedDoc.off('update', changed); workspace.forceStop(); workspace.dispose(); editor.remove(); },
   };
   if (bridge) {
+    if (quickNoteMode) {
+      const emitHashQuery = () => {
+        const host = editor.querySelector('editor-host') as {
+          std?: Parameters<typeof getInlineEditorByModel>[0];
+          selection?: { find: (t: typeof TextSelection) => TextSelection | undefined };
+        } | null;
+        if (!host?.std) { bridge.quickNote?.onHashQuery?.(null); return; }
+        const selection = host.selection?.find(TextSelection);
+        const anchor = window.getSelection()?.anchorNode;
+        const el = anchor instanceof Element ? anchor : anchor?.parentElement;
+        const blockId = el?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? selection?.blockId;
+        const model = blockId ? editor.doc.getModelById(blockId) : undefined;
+        const inline = model && getInlineEditorByModel(host.std, model);
+        const range = inline?.getInlineRange();
+        if (!inline || !range || range.length > 0) { bridge.quickNote?.onHashQuery?.(null); return; }
+        const before = inline.yText.toString().slice(0, range.index);
+        const match = /(?:^|\s)#([^\s#]*)$/u.exec(before);
+        bridge.quickNote?.onHashQuery?.(match ? match[1] : null);
+      };
+      const scheduleHashQuery = () => requestAnimationFrame(() => setTimeout(emitHashQuery, 20));
+      editor.addEventListener('beforeinput', scheduleHashQuery, true);
+      editor.addEventListener('input', scheduleHashQuery, true);
+      editor.addEventListener('compositionend', scheduleHashQuery, true);
+      editor.addEventListener('keyup', scheduleHashQuery, true);
+      editor.addEventListener('mouseup', scheduleHashQuery, true);
+    }
     window.addEventListener('keydown', event => {
       if ((event.ctrlKey || event.metaKey) && (event.code === 'KeyS' || event.key.toLowerCase() === 's')) {
         event.preventDefault();
-        void bridge.explicitSave().catch(bridge.error);
+        if (quickNoteMode && bridge.quickNote?.onSaveShortcut) {
+          bridge.quickNote.onSaveShortcut();
+        } else {
+          void bridge.explicitSave().catch(bridge.error);
+        }
       }
     }, true);
     // KEY-370: a passage dragged from a BagLib reader becomes a source block in this chapter.
