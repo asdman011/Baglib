@@ -80,18 +80,21 @@ app.on('browser-window-created', (_event, win) => {
       await click('[data-nav-item="planner"]');
       await untilPage('!!document.querySelector("[data-study-planner]") && document.querySelectorAll("[data-planner-task]").length >= 3');
 
-      // 2. KEY-474 layout, then clean-up from the missed daily task's edit pane.
+      // 2. KEY-478 layout: wide at 900 (lists stay visible even with details open; details float at 900),
+      // lists hidden below 790 behind ☰ (no icon rail), clean-up directly under Reminder/Due/Repeat + toast.
       const dailyTask = (await evalPage('window.electronAPI.planner.list()')).find(task => task.title === titles.daily);
       await click(`[data-task-id="${dailyTask.id}"] [data-planner-edit]`);
       await untilPage('!!document.querySelector("[data-planner-details] [data-planner-cleanup]")');
+      assert.equal(await evalPage('!!document.querySelector("[data-planner-cleanup-close]")'), false, 'no close button on clean-up card');
+      assert.equal(await evalPage('!!document.querySelector("[data-planner-detail-save]")'), false, 'no Save button in details');
       const wide = await probe();
       result.wide = wide;
       assert.equal(wide.centreBanner, false, 'clean-up is not above the list any more');
-      assert.equal(wide.state, wide.width >= 1000 ? 'wide' : 'compact');
-      const start = wide.lists || wide.rail;
-      beside(start, wide.main, 'lists beside the tasks');
+      assert.equal(wide.state, 'wide');
+      assert.ok(Math.abs(wide.details.width - 340) <= 6, `details width ~340: ${wide.details.width}`);
+      beside(wide.lists, wide.main, 'lists beside the tasks');
       beside(wide.main, wide.details, 'edit pane beside the tasks');
-      assert.ok(Math.abs(start.top - wide.main.top) < 2 && Math.abs(wide.details.top - wide.main.top) < 2, 'all three start on one row');
+      assert.ok(Math.abs(wide.lists.top - wide.main.top) < 2 && Math.abs(wide.details.top - wide.main.top) < 2, 'all three start on one row');
       // Scrolling the tasks moves neither side pane.
       await evalPage(`document.querySelector('[data-planner-centre]').scrollTop = 99999; true`);
       await pause(200);
@@ -99,45 +102,88 @@ app.on('browser-window-created', (_event, win) => {
       result.scrolledMainBy = await evalPage(`document.querySelector('[data-planner-centre]').scrollTop`);
       assert.ok(result.scrolledMainBy > 100, 'the task list scrolls');
       assert.equal(scrolled.sectionScroll, 0);
-      assert.equal(Math.round((scrolled.lists || scrolled.rail).top), Math.round(start.top), 'lists stay put');
+      assert.equal(Math.round(scrolled.lists.top), Math.round(wide.lists.top), 'lists stay put');
       assert.equal(Math.round(scrolled.details.top), Math.round(wide.details.top), 'edit pane stays put');
       await shot('1-cleanup-in-details');
       await evalPage(`document.querySelector('[data-planner-centre]').scrollTop = 0; true`);
-      // Narrower: the lists collapse to a rail, the edit pane stays at the side; the menu opens the lists over the tasks.
+
+      // At 900 px: lists stay visible (not collapsed early), edit pane floats over dimmed tasks, outside click closes it.
       win.setContentSize(900, 900); await pause(500);
-      const mid = await probe();
-      result.mid = mid;
-      assert.equal(mid.state, 'compact');
-      assert.ok(mid.rail && !mid.lists, 'rail instead of the lists');
-      beside(mid.rail, mid.main, 'rail beside the tasks');
-      beside(mid.main, mid.details, 'edit pane beside the tasks at 900');
-      await click('[data-planner-rail] [data-planner-lists-toggle]');
+      const at900 = await probe();
+      result.at900 = at900;
+      assert.equal(at900.state, 'wide', 'lists do not collapse at 900 even with details open');
+      assert.equal(at900.floating, true, 'details pane floats at 900');
+      assert.equal(await evalPage('!!document.querySelector("[data-planner-details-backdrop]")'), true, 'dimmed backdrop behind floating details');
+      await shot('1b-floating-900');
+      await click('[data-planner-details-backdrop]');
+      await untilPage('!document.querySelector("[data-planner-details]")');
+
+      // Reopen and test Escape -> closes details and focuses quick-add.
+      await click(`[data-task-id="${dailyTask.id}"] [data-planner-edit]`);
+      await untilPage('!!document.querySelector("[data-planner-details]")');
+      await evalPage("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+      await untilPage('!document.querySelector("[data-planner-details]") && document.activeElement === document.querySelector("[data-planner-quick-title]")');
+      result.escapeFocusQuickAdd = true;
+
+      // Below 790 px (740 px): lists hide completely (no rail), ☰ above list title opens overlay.
+      win.setContentSize(740, 900); await pause(500);
+      const at740 = await probe();
+      result.at740 = at740;
+      assert.equal(at740.state, 'compact');
+      assert.equal(at740.rail, null, 'no icon rail');
+      assert.equal(at740.lists, null, 'lists hidden below 790');
+      assert.equal(await evalPage('!!document.querySelector("[data-planner-centre] [data-planner-lists-toggle]")'), true, 'hamburger above list title');
+      await click('[data-planner-centre] [data-planner-lists-toggle]');
       await untilPage('document.querySelector("[data-study-planner]").dataset.plannerLists === "flyout" && !!document.querySelector("[data-planner-start]")');
-      await shot('1b-lists-flyout');
+      await shot('1c-lists-flyout-740');
       await click('[data-planner-flyout-backdrop]');
       await untilPage('!document.querySelector("[data-planner-start]")');
-      // Very narrow: the edit pane floats at the inline-end side over the tasks, never below them.
-      win.setContentSize(560, 900); await pause(500);
-      const narrowLayout = await probe();
-      result.narrow = narrowLayout;
-      assert.equal(narrowLayout.floating, true);
-      assert.ok(Math.abs(narrowLayout.details.top - narrowLayout.main.top) < 2, 'edit pane is not pushed below');
-      if (rtl) assert.ok(narrowLayout.details.left <= narrowLayout.main.left + 1); else assert.ok(narrowLayout.details.right >= narrowLayout.main.right - 1);
-      await shot('1c-narrow-floating');
+
+      // Back to 1280, skip daily task and check toast "Task skipped for N days".
       win.setContentSize(1280, 900); await pause(500);
-      // The wide state comes back by itself.
-      assert.equal((await probe()).state, wide.state);
+      assert.equal((await probe()).state, 'wide');
+      await click(`[data-task-id="${dailyTask.id}"] [data-planner-edit]`);
+      await untilPage('!!document.querySelector("[data-planner-cleanup-skip]")');
       await click('[data-planner-details] [data-planner-cleanup-skip]');
-      await untilPage('!document.querySelector("[data-planner-cleanup]")');
+      await untilPage('!document.querySelector("[data-planner-cleanup]") && !!document.querySelector("[data-planner-cleanup-toast]")');
       const skipped = (await evalPage('window.electronAPI.planner.list()')).find(task => task.title === titles.daily);
       assert.equal(skipped.dueDate, today);
+      result.cleanupToast = await evalPage('document.querySelector("[data-planner-cleanup-toast]").textContent');
+      assert.ok(result.cleanupToast.includes('3'), `toast mentions 3 days: ${result.cleanupToast}`);
       result.cleanup = true;
       await click('[data-planner-details] button');
       await untilPage('!document.querySelector("[data-planner-details]")');
 
-      // 3. Star from the row; the Important list shows it.
+      // 3. New task on top, star to top, Completed (N) section, and right-click context menu.
+      const quickTitle = language === 'ar' ? 'مهمة سريعة جديدة' : 'New quick task';
+      await setValue('[data-planner-quick-title]', quickTitle);
+      await click('[data-planner-quick-add] [data-planner-due-menu] summary');
+      await untilPage('!!document.querySelector("[data-planner-quick-add] [data-planner-due-menu][open]")');
+      await evalPage('document.querySelectorAll("[data-planner-quick-add] [data-planner-due-menu] button")[1].click(); true');
+      await pause(150);
+      assert.equal(await evalPage('document.activeElement === document.querySelector("[data-planner-quick-title]")'), true, 'quick-add keeps focus after menu pick');
+      await evalPage('document.querySelector("[data-planner-quick-add]").requestSubmit(); true');
+      await untilPage(`document.querySelector("[data-planner-task]")?.textContent?.includes(${JSON.stringify(quickTitle)})`);
+      result.newTaskOnTop = true;
+
+      // Star `main` -> moves to top of open tasks, and Important list shows it.
       await click(`[data-task-id="${main.id}"] [data-planner-star]`);
-      await untilPage(`document.querySelector('[data-task-id="${main.id}"] [data-planner-star]').getAttribute('aria-pressed') === 'true'`);
+      await untilPage(`document.querySelector("[data-planner-task]")?.dataset?.taskId === ${JSON.stringify(main.id)}`);
+      result.starToTop = true;
+
+      // Right-click context menu on `main`.
+      await evalPage(`(() => { const el = document.querySelector('[data-task-id="${main.id}"]'); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 40, clientY: r.top + 10 })); return true; })()`);
+      await untilPage('!!document.querySelector("[data-planner-context-menu]")');
+      assert.ok(await evalPage('document.querySelector("[data-planner-context-menu]").textContent.includes("Ctrl+T")'));
+      assert.ok(await evalPage('document.querySelector("[data-planner-context-menu]").textContent.includes("Ctrl+D")'));
+      await shot('1d-context-menu');
+      await click('[data-planner-ctx-complete]');
+      await untilPage('!!document.querySelector("[data-planner-completed-section]")');
+      result.completedSection = await evalPage('document.querySelector("[data-planner-completed-toggle]").textContent');
+      // Re-open `main` from Completed section so rest of test uses it as open.
+      await click(`[data-task-id="${main.id}"] input[type=checkbox]`);
+      await untilPage(`!document.querySelector('[data-planner-completed-section] [data-task-id="${main.id}"]')`);
+
       await click('[data-planner-important]');
       await untilPage(`!!document.querySelector('[data-task-id="${main.id}"]') && document.querySelectorAll('[data-planner-task]').length === 1`);
       result.important = true;
@@ -183,8 +229,9 @@ app.on('browser-window-created', (_event, win) => {
       await untilPage('document.querySelectorAll("[data-planner-step]").length === 2');
       await evalPage(`document.querySelector('[data-planner-step] input[type=checkbox]').click(); true`);
       await click('[data-planner-detail-my-day]');
-      await click('[data-planner-detail-save]');
-      await until(async () => { const t = (await evalPage('window.electronAPI.planner.list()')).find(task => task.id === main.id); return t && t.steps.length === 2 && t.myDay === today && t.important && t.listId === list.id && t.recurrence?.kind === 'weekly'; }, 10000, 'saved details');
+      // Autosave without a Save button (~400 ms debounce).
+      await until(async () => { const t = (await evalPage('window.electronAPI.planner.list()')).find(task => task.id === main.id); return t && t.steps.length === 2 && t.myDay === today && t.important && t.listId === list.id && t.recurrence?.kind === 'weekly'; }, 10000, 'autosaved details');
+      assert.ok(await evalPage('!!document.querySelector("[data-planner-detail-created]")'), 'footer shows Created ago');
       await shot('2-details');
       result.details = true;
       result.detailsMenus = true;
@@ -200,17 +247,31 @@ app.on('browser-window-created', (_event, win) => {
       await untilPage(`!!document.querySelector('[data-task-id="${lateTask.id}"]')`);
       result.suggestions = true;
 
-      // 6. A list theme and Sort by.
+      // 6. A list theme (fills centre, menu stays open), Sort chip (flip & clear), and Delete list confirmation.
       await click(`[data-planner-list-id="${list.id}"]`);
       await click('[data-planner-list-menu]');
       await untilPage('!!document.querySelector("[data-planner-theme-option=forest]")');
       await click('[data-planner-theme-option=forest]');
-      await untilPage('document.querySelector("[data-planner-header]").dataset.plannerTheme === "forest"');
-      await click('[data-planner-list-menu]');
+      await untilPage('document.querySelector("[data-planner-centre]").dataset.plannerTheme === "forest"');
+      assert.equal(await evalPage('!!document.querySelector("[data-planner-list-menu-panel]")'), true, 'menu stays open after picking theme');
+      assert.equal(await evalPage('!!document.querySelector("[data-planner-sort=manual]")'), false, 'Manual removed from Sort by menu');
       await click('[data-planner-sort=alpha]');
+      await untilPage('!!document.querySelector("[data-planner-sort-chip]")');
       result.sortSaved = (await evalPage("window.electronAPI.settings.get('planner.sort.v1')"))[list.id];
-      assert.equal(result.sortSaved, 'alpha');
+      assert.deepEqual(result.sortSaved, { by: 'alpha', dir: 'asc' });
+      await click('[data-planner-sort-dir]');
+      await untilPage('true');
+      await pause(250);
+      assert.deepEqual((await evalPage("window.electronAPI.settings.get('planner.sort.v1')"))[list.id], { by: 'alpha', dir: 'desc' });
       await shot('4-theme');
+      await click('[data-planner-sort-clear]');
+      await untilPage('!document.querySelector("[data-planner-sort-chip]")');
+      // Verify delete-list confirmation message includes list name (cancel so list remains).
+      await click('[data-planner-list-menu]');
+      await untilPage('!!document.querySelector("[data-planner-menu-delete-list]")');
+      const confirmMsg = await evalPage('(() => { let msg = ""; const orig = window.confirm; window.confirm = m => { msg = m; return false; }; document.querySelector("[data-planner-menu-delete-list]").click(); window.confirm = orig; return msg; })()');
+      assert.ok(confirmMsg.includes(titles.list), `delete confirm includes list name: ${confirmMsg}`);
+      result.deleteConfirm = confirmMsg;
 
       // 7. The keep-on-top small window: tasks, then a timer on a task that records study time.
       await click('[data-planner-mini-open]');

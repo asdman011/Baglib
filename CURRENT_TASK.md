@@ -1,3 +1,29 @@
+## KEY-478 (2026-11-26): Planner matches Microsoft To Do's behaviour item by item. Agent: Antigravity
+
+**Done.**
+- `src/renderer/components/dashboard/StudyPlannerView.tsx`:
+  1. **Narrow lists (`< 790 px`):** removed the KEY-474 icon rail and `COMPACT_LISTS_WITH_DETAILS_BELOW` early collapse; hid lists below `790 px` behind a `☰` button above the list title (`Show lists (Ctrl+1)`), with slide-over overlay (`Escape`, outside click, or list pick closes), manual `☰` hide at full width, and `Ctrl+1` toggle.
+  2. **Edit pane (`~340 px`, `< 930 px`):** set width to `340 px`, floating at the inline-end edge over a dimmed backdrop (`[data-planner-details-backdrop]`) below `930 px` (outside click closes); `Escape` closes the pane and focuses quick-add.
+  3. **Task order & Completed section:** new quick-added tasks and newly starred tasks move to the top of open tasks (`sortOrder = min(open) - 1`); completed tasks move into a collapsible `"Completed (N)"` / `"المكتملة (N)"` section remembered per list in `planner.completedCollapsed.v1` (registered in `tests/ui/settings-directory-coverage.test.ts`); sidebar counts show open tasks only.
+  4. **Right-click task menu & shortcuts:** added `[data-planner-context-menu]` with `Add to My Day` (`Ctrl+T`), `Mark as important`, `Mark as completed` (`Ctrl+D`), `Due today`, `Due tomorrow`, `Pick a date`, `Move task to…` submenu, and `Delete task` (`Delete`, with confirmation), clamped/flipped inside the window; keyboard shortcuts work on focused task rows and open details.
+  8. **Sort chip:** removed `"Manual"` from the Sort by menu; added `"↓ Sorted by <name> ✕"` chip under the list title with direction toggle and clear-to-manual, persisted with direction in `planner.sort.v1` (backward-compatible with legacy string values via `parsePlannerSortConfig` in `src/shared/study-planner.ts`).
+  9. **Themes:** applied active list theme to the full centre task area (`[data-planner-centre]`) behind semi-transparent rows (`bg-surface/90 backdrop-blur-sm text-main`) with theme-aware header contrast (`isLight` in `src/renderer/components/dashboard/planner-themes.ts`); kept the `⋯` menu open after picking a theme for live preview.
+  10. **Delete list:** updated `plannerDeleteListConfirm` in `src/renderer/translations.ts` to `"\"{name}\" will be permanently deleted."` / `"سيتم حذف \"{name}\" نهائيًا."` and added `Delete list` to the `⋯` menu for custom lists.
+- `src/renderer/components/dashboard/PlannerScheduleFields.tsx`: set `Later today` reminder preset to `19:00`, added chosen-value text badge next to `Repeat`, closed cross-instance open schedule menus, returned focus to the quick-add title after menu picks, and auto-added to My Day when due date is set to today.
+- `src/renderer/components/dashboard/PlannerTaskDetails.tsx`: reordered cards (title+circle+star+steps, My Day, grouped Reminder/Due/Repeat, list, notes, then More fields); replaced Save button with 400 ms debounced autosave (preserving `expectedUpdatedAt` conflict handling); added `"Created … ago"` (`Intl.RelativeTimeFormat`) + delete in footer; styled set values in accent colour with `✕` to clear (overdue due dates in red); kept focus on new empty step line on `Enter`; moved `"Clean up incomplete tasks"` directly under Reminder/Due/Repeat with To Do's wording, right-aligned `"Skip to current task"` + secondary `"Skip missed dates for all tasks (N)"`, no close button, and `"Task skipped for N days"` bottom toast.
+- `tests/services/planner-microsoft-todo.test.ts`: added unit tests for `parsePlannerSortConfig`, directional `sortPlannerTasks`, and `daysBetweenCivilDates`.
+- `scripts/planner-todo-live/main.cjs` & `scripts/planner-live/main.cjs`: extended `planner-todo-live` to verify all 10 items in `ar` and `en`, and updated `planner-live` for autosave.
+- `docs/features/Microsoft To Do.md`: appended `"BagLib now matches (KEY-478, 2026-11-26)"` summary.
+
+**Verification:**
+- `tsc --noEmit`: 0 errors.
+- `npm run build:main` & `npm run build:renderer`: pass.
+- `node scripts/test-runner.js --test-concurrency=2`: **3,013/3,013 pass** (412 suites, 0 fail, 0 cancelled, 0 skipped).
+- `node scripts/planner-todo-live/run.mjs`: **PASS** in `ar` and `en` (`errors: []`, screenshots inspected).
+- `scripts/planner-live/run.mjs`: not run (user's own Electron process was running).
+
+**Files:** `src/shared/study-planner.ts`, `src/renderer/translations.ts`, `src/renderer/components/dashboard/planner-themes.ts`, `src/renderer/components/dashboard/PlannerScheduleFields.tsx`, `src/renderer/components/dashboard/PlannerTaskDetails.tsx`, `src/renderer/components/dashboard/StudyPlannerView.tsx`, `tests/services/planner-microsoft-todo.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `scripts/planner-todo-live/main.cjs`, `scripts/planner-live/main.cjs`, `docs/features/Microsoft To Do.md`, `CURRENT_TASK.md`.
+
 ## KEY-477 (2026-11-26): Word-like quick notes by reusing the BlockSuite research editor. Agent: Antigravity
 
 **Done.**

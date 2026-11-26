@@ -83,7 +83,7 @@ test('timer sessions add up per task, survive the task being deleted, and bad se
 });
 
 // Pure helpers behind My Day, Sort by, suggestions and "Clean up incomplete tasks".
-import { currentOccurrence, isInMyDay, plannerSuggestions, sortPlannerTasks, type StudyTask } from '../../src/shared/study-planner';
+import { currentOccurrence, daysBetweenCivilDates, isInMyDay, parsePlannerSortConfig, plannerSuggestions, sortPlannerTasks, type StudyTask } from '../../src/shared/study-planner';
 const task = (over: Partial<StudyTask>): StudyTask => ({ id: over.id ?? 'x', title: 'T', description: '', status: 'open', startDate: null, dueDate: null, priority: 0, sortOrder: 0, references: [], completedAt: null, createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z', ...over });
 
 test('My Day holds tasks added today or due today', () => {
@@ -124,4 +124,19 @@ test('suggestions offer overdue, then due soon, then starred tasks that are not 
     task({ id: 'done', dueDate: '2026-11-20', status: 'completed' }),
   ];
   assert.deepEqual(plannerSuggestions(rows, '2026-11-25').map(t => t.id), ['late', 'soon', 'starred']);
+});
+
+test('KEY-478: sort config reads old strings and new direction objects, and sort direction flips open tasks', () => {
+  assert.deepEqual(parsePlannerSortConfig('alpha'), { by: 'alpha', dir: 'asc' });
+  assert.deepEqual(parsePlannerSortConfig('created'), { by: 'created', dir: 'desc' });
+  assert.deepEqual(parsePlannerSortConfig({ by: 'alpha', dir: 'desc' }), { by: 'alpha', dir: 'desc' });
+  assert.deepEqual(parsePlannerSortConfig('invalid'), { by: 'manual', dir: 'asc' });
+  const rows = [
+    task({ id: 'a', title: 'Alpha', sortOrder: 0, createdAt: '2026-11-01T00:00:00Z' }),
+    task({ id: 'b', title: 'Beta', sortOrder: 1, createdAt: '2026-11-02T00:00:00Z' }),
+    task({ id: 'c', title: 'Gamma', status: 'completed', createdAt: '2026-11-03T00:00:00Z' }),
+  ];
+  assert.deepEqual(sortPlannerTasks(rows, 'alpha', 'en', 'asc').map(t => t.id), ['a', 'b', 'c']);
+  assert.deepEqual(sortPlannerTasks(rows, 'alpha', 'en', 'desc').map(t => t.id), ['b', 'a', 'c']);
+  assert.equal(daysBetweenCivilDates('2026-11-19', '2026-11-25'), 6);
 });

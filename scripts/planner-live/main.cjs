@@ -125,7 +125,7 @@ app.on('browser-window-created', (_, window) => {
       await waitFor("!!document.querySelector('[data-planner-details]')");
       const reminder = await evaluate("(()=>{const d=new Date(Date.now()-120000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})()");
       await field('[data-planner-detail-reminder]',reminder);
-      await evaluate("document.querySelector('[data-planner-detail-save]').click()");
+      await pause(600);
       await evaluate(`window.electronAPI.athan.setNotificationContext({focused:false,language:'${language}'})`);
       await waitFor(`(async()=> (await window.electronAPI.athan.notificationHistory()).some(record=>record.taskId==='${saved.id}'))()`);
       const record = (await evaluate('window.electronAPI.athan.notificationHistory()')).find(item=>item.taskId===saved.id);
@@ -142,10 +142,10 @@ app.on('browser-window-created', (_, window) => {
       await evaluate("document.querySelector('[data-study-link-picker] .max-h-44 button').click()");
       await waitFor("!!document.querySelector('[data-planner-detail-subject]').value");
       await field('[data-planner-detail-subject]','');
-      await evaluate("document.querySelector('[data-planner-detail-save]').click()");
+      await pause(600);
       await waitFor(`(async()=> (await window.electronAPI.planner.list()).find(task=>task.id==='${saved.id}').subject==='')()`);
       await field('[data-planner-detail-subject]',subject);
-      await evaluate("document.querySelector('[data-planner-detail-save]').click()");
+      await pause(600);
       await waitFor(`(async()=> (await window.electronAPI.planner.list()).find(task=>task.id==='${saved.id}').subject===${JSON.stringify(subject)})()`);
       // Subject filtering and Arabic normalization, with original labels retained.
       // KEY-474: the lists pane (search, subject) is a rail below the compact width, so filter at full width.

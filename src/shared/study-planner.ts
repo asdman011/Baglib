@@ -260,19 +260,46 @@ export function currentOccurrence(task: Pick<StudyTask, 'recurrence' | 'dueDate'
 }
 
 export type PlannerSort = 'manual' | 'importance' | 'due' | 'alpha' | 'created';
+export type PlannerSortDirection = 'asc' | 'desc';
+export type PlannerSortConfig = { by: PlannerSort; dir: PlannerSortDirection };
 export const PLANNER_SORTS: readonly PlannerSort[] = ['manual', 'importance', 'due', 'alpha', 'created'];
 
+export function defaultSortDirection(sort: PlannerSort): PlannerSortDirection {
+  return sort === 'importance' || sort === 'created' ? 'desc' : 'asc';
+}
+
+export function parsePlannerSortConfig(raw: unknown): PlannerSortConfig {
+  if (typeof raw === 'string' && (PLANNER_SORTS as readonly string[]).includes(raw)) {
+    const by = raw as PlannerSort;
+    return { by, dir: defaultSortDirection(by) };
+  }
+  if (raw && typeof raw === 'object') {
+    const record = raw as Record<string, unknown>;
+    if (typeof record.by === 'string' && (PLANNER_SORTS as readonly string[]).includes(record.by)) {
+      const by = record.by as PlannerSort;
+      const dir = record.dir === 'asc' || record.dir === 'desc' ? record.dir : defaultSortDirection(by);
+      return { by, dir };
+    }
+  }
+  return { by: 'manual', dir: 'asc' };
+}
+
+export function daysBetweenCivilDates(from: string, to: string): number {
+  return Math.round((parseCivilDate(to).getTime() - parseCivilDate(from).getTime()) / 86_400_000);
+}
+
 /** KEY-469: the list's "Sort by" order; completed tasks always go last. */
-export function sortPlannerTasks<T extends Pick<StudyTask, 'sortOrder' | 'createdAt' | 'title' | 'dueDate' | 'important' | 'status'>>(tasks: T[], sort: PlannerSort, locale = 'en'): T[] {
-  const manual = (a: T, b: T) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt);
+export function sortPlannerTasks<T extends Pick<StudyTask, 'sortOrder' | 'createdAt' | 'title' | 'dueDate' | 'important' | 'status'>>(tasks: T[], sort: PlannerSort, locale = 'en', direction: PlannerSortDirection = defaultSortDirection(sort)): T[] {
+  const manual = (a: T, b: T) => a.sortOrder - b.sortOrder || b.createdAt.localeCompare(a.createdAt);
   const compare: Record<PlannerSort, (a: T, b: T) => number> = {
     manual,
-    importance: (a, b) => Number(!!b.important) - Number(!!a.important) || manual(a, b),
-    due: (a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || manual(a, b),
-    alpha: (a, b) => a.title.localeCompare(b.title, locale) || manual(a, b),
+    importance: (a, b) => Number(!!b.important) - Number(!!a.important),
+    due: (a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'),
+    alpha: (a, b) => a.title.localeCompare(b.title, locale),
     created: (a, b) => b.createdAt.localeCompare(a.createdAt),
   };
-  return [...tasks].sort((a, b) => Number(a.status !== 'open') - Number(b.status !== 'open') || compare[sort](a, b));
+  const sign = sort === 'manual' || direction === defaultSortDirection(sort) ? 1 : -1;
+  return [...tasks].sort((a, b) => Number(a.status !== 'open') - Number(b.status !== 'open') || compare[sort](a, b) * sign || manual(a, b));
 }
 
 /** KEY-469 My Day suggestions: open tasks not in today's My Day, overdue first, then due soon, then starred. */

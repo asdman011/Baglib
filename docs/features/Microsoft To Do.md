@@ -92,3 +92,14 @@ This was seen for real, by setting a daily task's due date to 6 days ago.
 
 ### Not covered
 Assign to, Add file, Email, Pin to Start, Move list, groups and drag-reordering were not exercised. Suggestions were seen only when the app opened: a right pane with Later, Earlier and Recently added sections, each task with a ＋. Arabic UI was not checked, because the app runs in the user's English locale.
+
+### BagLib now matches (KEY-478, 2026-11-26)
+- **Narrow lists (< 790 px):** lists hide completely behind a ☰ button above the list title (no icon rail); ☰ slides the full lists pane over dimmed tasks; Escape, outside click, or picking a list closes it; `Ctrl+1` toggles the pane; lists do not collapse early when the edit pane is open.
+- **Edit pane (~340 px):** floats at the inline-end edge over the dimmed task list below 930 px (outside click closes); Escape closes it and focuses quick-add.
+- **Task order & sections:** new tasks and starred tasks go to the top in manual order; completed tasks sit in a collapsible "Completed (N)" section remembered per list; sidebar counts count open tasks only.
+- **Task context menu & shortcuts:** right-click menu with Add to My Day (`Ctrl+T`), Mark as important, Mark as completed (`Ctrl+D`), Due today/tomorrow/Pick a date, Move task to… submenu, and Delete (`Delete`), clamped/flipped inside the window.
+- **Quick-add menus:** Due (Today/Tomorrow/Next week with weekday + Pick a date), Reminder (Later today 19:00, Tomorrow 09:00, Next week 09:00, Pick date & time), Repeat (Daily/Weekdays/Weekly/Monthly/Yearly/Custom), chosen values shown as text next to icons, focus returns to title after picking.
+- **Edit pane:** card order (title+circle+star+steps, My Day, grouped Reminder/Due/Repeat, list, notes, then More fields); 400 ms debounced autosave with `expectedUpdatedAt` conflict handling and no Save button; `"Created … ago"` (`Intl.RelativeTimeFormat`) + delete in footer; accent-colored set values with ✕ to clear (red when overdue); Enter in step keeps new empty step focused; due today adds to My Day.
+- **Clean-up card:** directly under Reminder/Due/Repeat, To Do's wording, right-aligned "Skip to current task" + secondary "Skip missed dates for all tasks (N)", no close button, `"Task skipped for N days"` toast at bottom of pane.
+- **Sort chip:** `"↓ Sorted by <name> ✕"` under list title with direction toggle and clear-to-manual, persisted with direction in `planner.sort.v1` (backward-compatible); Manual removed from menu.
+- **Themes & Delete list:** theme fills the whole centre task area behind semi-transparent rows; ⋯ menu stays open when picking a theme; delete list confirms with `"\"{name}\" will be permanently deleted."`.
