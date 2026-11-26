@@ -1,3 +1,23 @@
+## KEY-481 (2026-11-26): Typing continues inside the new block after a quick-note slash pick. Agent: Claude Code
+**Bug.** After "/bullet" or "/numbered" in the quick note, the caret was drawn in the new list item but key presses went nowhere.
+
+**Root cause** (live probe, Arabic and English). AFFiNE turns a paragraph into a list item by adding a new block and deleting the old one. The editable that held the keyboard focus goes with the old block, so the iframe's focused element falls back to `<body>`. AFFiNE's selection still points at the new block, so the caret is drawn there. Headings and quotes keep the same block and were not affected.
+
+**Fix.** After a picked item replaces the block, BagLib's slash menu waits for the new block to render, focuses it again and restores the caret. It does nothing when the block was kept or when something else, such as a dialog, has taken focus. This also applies to the full research editor's slash menu, where the same replace path runs. No vendor patch.
+
+**Files:**
+- `research-editor/app/src/blocks/slash-widget.ts`;
+- `scripts/quick-note-live/main.cjs` (bullet, numbered, heading and quote: type immediately after the pick, assert the text is in exactly one block of the right flavour/type).
+
+**Verification:**
+- quick-note live PASS in Arabic and English, with all four cases and the screenshot inspected.
+- tsc, build:main, build:renderer, build:research-editor and check:vendor pass.
+- Full suite: 3019/3019.
+
+**Not changed:** the quick-note toolbar's list/heading buttons call `quickNoteFrame.focus()`, which, from reading the code, puts the caret at the end of the first line. That's a separate follow-up.
+
+**Jira:** KEY-481 created (Bug, parent KEY-223, label Notes-Taking).
+
 ## KEY-480 review fix (2026-11-26). Agent: Claude Code
 I reviewed Antigravity's KEY-480 (7274ad37) and passed it. All 8 gaps are implemented, and the screenshots for promote step, the completed footer, empty search and the settings popover were inspected.
 

@@ -16,6 +16,28 @@ export function consumeSlashInitialQuery(): string {
 }
 
 type Inline = NonNullable<ReturnType<typeof getInlineEditorByModel>>;
+/** KEY-481: a list item (bulleted, numbered, to-do) replaces the paragraph with a new block. The editable that held the
+ * focus is removed with the old block, so the document's focus falls back to <body>: AFFINE still draws the caret in the
+ * new block, but key presses reach nothing. Once the new block has rendered and holds the text selection, focus it
+ * again. Nothing is done when the block was kept (headings, quotes, source pickers) or when something else, such as a
+ * dialog, has taken the focus. */
+async function keepFocusAfterReplace(std: SlashMenuContext['std'], oldId: string, previous: Element | null) {
+  for (let frame = 0; frame < 20; frame++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (std.store.getBlock(oldId)) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const selection = std.host.selection.find(TextSelection);
+    const model = selection && std.store.getBlock(selection.from.blockId)?.model;
+    const inline = model && getInlineEditorByModel(std, model);
+    const root = inline?.rootElement;
+    if (!selection || !inline || !root?.isConnected) continue;
+    const target = previous instanceof HTMLElement && previous.isConnected && previous.contains(root) ? previous : root;
+    target.focus({ preventScroll: true });
+    inline.setInlineRange({ index: selection.from.index, length: selection.from.length });
+    return;
+  }
+}
 const normalized = (value: string) => normalizeArabicText(value, { normalizeTaaMarbuta: false });
 /** The upstream menu observes keydown rather than text input. This public widget reads the
  * updated InlineEditor after beforeInput/compositionEnd, including native Arabic insertText. */
@@ -170,8 +192,9 @@ class BaglibSlashMenu extends LitElement {
     this.inline.setInlineRange({index:this.start,length:0});
     const parsed = parseSlashCommand('/' + this.query);
     pendingSlashQuery = parsed?.scope ? parsed.query : '';
-    const context = this.context; this.onClose();
-    void this.inline.waitForUpdate().then(() => item.action(context)).catch(console.error);
+    const context = this.context, oldId = this.model.id, previous = document.activeElement;
+    this.onClose();
+    void this.inline.waitForUpdate().then(() => item.action(context)).then(() => keepFocusAfterReplace(context.std, oldId, previous)).catch(console.error);
   }
   override render() {
     return html`<ul role="listbox" aria-label=${sourceLabels().group} @mousedown=${(event: MouseEvent) => event.preventDefault()}>

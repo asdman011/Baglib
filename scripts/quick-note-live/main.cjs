@@ -168,14 +168,52 @@ app.on('browser-window-created', (_event, win) => {
       await key('Backspace');
       await key('Backspace');
       await pause(200);
-      await type('/bullet');
-      await pause(150);
-      await pause(350);
-      await shot('2-slash');
-      result.slashMenuOpen = await evalPage(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; return !!doc.querySelector('baglib-slash-menu'); })()`);
-      await key('Enter');
-      await pause(200);
-      await type(language === 'ar' ? 'نقطة أولى' : 'First bullet point');
+      // KEY-481: after a slash item turns the line into another block, typing must go on inside that block right away.
+      const caretBlock = () => evalPage(`(() => {
+        const doc = document.querySelector('[data-quicknote-frame]').contentDocument;
+        const node = doc.getSelection().anchorNode;
+        const el = node && (node.nodeType === 1 ? node : node.parentElement);
+        const block = el && el.closest('[data-block-id]');
+        const model = block && block.model;
+        return model ? { flavour: model.flavour, type: (model.props && model.props.type) ?? model.type ?? null, active: doc.activeElement && doc.activeElement.tagName } : null;
+      })()`);
+      const blockWithText = text => evalPage(`(() => {
+        const doc = document.querySelector('[data-quicknote-frame]').contentDocument;
+        const hits = [...doc.querySelectorAll('affine-paragraph, affine-list')].filter(el => el.model && el.model.text && el.model.text.toString() === ${JSON.stringify(text)});
+        return hits.map(el => ({ flavour: el.model.flavour, type: (el.model.props && el.model.props.type) ?? el.model.type ?? null }));
+      })()`);
+      const blockCases = [
+        { query: 'bullet', flavour: 'affine:list', type: 'bulleted', text: language === 'ar' ? 'نقطة أولى' : 'First bullet point' },
+        { query: 'numbered', flavour: 'affine:list', type: 'numbered', text: language === 'ar' ? 'بند مرقم' : 'Numbered item' },
+        { query: 'heading', flavour: 'affine:paragraph', type: 'h1', text: language === 'ar' ? 'عنوان قصير' : 'Short heading' },
+        { query: 'quote', flavour: 'affine:paragraph', type: 'quote', text: language === 'ar' ? 'اقتباس جميل' : 'A fine quote' },
+      ];
+      result.blockCases = [];
+      for (const item of blockCases) {
+        // Start each case from a plain paragraph line (Enter on an empty list item leaves the list).
+        for (let tries = 0; tries < 3; tries++) {
+          const at = await caretBlock();
+          if (at && at.flavour === 'affine:paragraph' && at.type === 'text') break;
+          await key('Enter');
+          await pause(150);
+        }
+        await type('/' + item.query);
+        await until(`!!document.querySelector('[data-quicknote-frame]').contentDocument.querySelector('baglib-slash-menu')`, 8_000);
+        await pause(300);
+        const first = await evalPage(`(() => { const menu = document.querySelector('[data-quicknote-frame]').contentDocument.querySelector('baglib-slash-menu'); const li = menu && menu.shadowRoot.querySelector('li[aria-selected=true]'); return li ? li.textContent.trim() : null; })()`);
+        if (item.query === 'bullet') { result.slashMenuOpen = !!first; await shot('2-slash'); }
+        await key('Enter');
+        await type(item.text); // no pause: the very next keys must land in the new block
+        await pause(250);
+        const after = await caretBlock();
+        const hits = await blockWithText(item.text);
+        result.blockCases.push({ query: item.query, first, after, hits });
+        assert.equal(hits.length, 1, `/${item.query} (${first}): typed text landed in one block ${JSON.stringify(hits)}`);
+        assert.equal(hits[0].flavour, item.flavour, `/${item.query}: text is in a ${item.flavour} block`);
+        assert.equal(hits[0].type, item.type, `/${item.query}: block type ${item.type}`);
+        await key('Enter');
+        await pause(150);
+      }
       await pause(250);
       await shot('1-typing');
 
