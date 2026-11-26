@@ -58,7 +58,7 @@ class BaglibSlashWidget extends WidgetComponent {
   };
   private key = (event: KeyboardEvent) => {
     if (!this.menu) return;
-    if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); this.close(); }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); this.close(); return; }
     if (!this.menu.items.length && (event.key === 'Enter' || event.key === 'Tab')) { this.close(); return; }
     if (['Enter','ArrowDown','ArrowUp','Tab'].includes(event.key) && !event.isComposing) {
       event.preventDefault(); event.stopImmediatePropagation();
@@ -92,9 +92,22 @@ class BaglibSlashMenu extends LitElement {
     ul { background:var(--affine-background-overlay-panel-color,#fff); border:1px solid #888; border-radius:8px; margin:0; padding:6px; max-block-size:min(320px,calc(100vh - 16px)); overflow:auto; list-style:none; box-shadow:0 8px 24px #0003; }
     li { padding:6px 10px; text-align:start; line-height:1.8; border-radius:4px; cursor:pointer; }
     li[aria-selected=true] { background:#2f9e6e33; } small { display:block; opacity:.75; }
+    /* Quick notes run in a small frame: about three short rows, no descriptions, opened above the caret. */
+    :host([compact]) { width:220px; }
+    :host([compact]) ul { box-sizing:border-box; padding:4px; max-block-size:var(--baglib-slash-room,88px); }
+    :host([compact]) li { display:flex; align-items:center; gap:6px; padding:3px 8px; line-height:1.5; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    :host([compact]) li svg { inline-size:16px; block-size:16px; flex:none; }
+    :host([compact]) small { display:none; }
   `;
   model!: BlockModel; context!: SlashMenuContext; inline!: Inline;
   start = 0; query = ''; selected = 0; items: SlashMenuActionItem[] = [];
+  /** The caret's box when the menu last opened or filtered, used to place the menu after it renders. */
+  private caret: DOMRect | null = null;
+  override connectedCallback() {
+    super.connectedCallback();
+    // KEY-479: the quick-note frame is small, so its menu is compact and opens above the caret.
+    this.toggleAttribute('compact', document.documentElement.dataset.quickNote === 'true');
+  }
   onClose = () => {};
   setItems(items: SlashMenuItem[]) {
     const flat = (values: SlashMenuItem[], ancestors: string[] = []): SlashMenuActionItem[] => values.flatMap(item => item.when && !item.when(this.context) ? [] : 'subMenu' in item ? flat(item.subMenu, [...ancestors, item.name, ...(item.searchAlias ?? [])]) : [{ ...item, searchAlias: [...(item.searchAlias ?? []), ...ancestors] }]);
@@ -119,13 +132,33 @@ class BaglibSlashMenu extends LitElement {
     this.selected = 0;
     this.dir = document.documentElement.dir;
     const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0).getBoundingClientRect() : null;
-    if (range) {
+    this.caret = range;
+    if (range && !this.hasAttribute('compact')) {
       const menuWidth = Math.min(300, innerWidth * 0.9);
       const x = Math.max(8, Math.min(innerWidth - menuWidth - 8, this.dir === 'rtl' ? range.right - menuWidth : range.left));
       this.style.insetInlineStart = (this.dir === 'rtl' ? innerWidth - x - menuWidth : x) + 'px';
       this.style.insetBlockStart = Math.max(8,Math.min(innerHeight - 340,range.bottom + 6)) + 'px';
     }
     this.dataset.baglibSlash = query; this.requestUpdate();
+  }
+  /** Compact menus are placed after rendering, when their real size is known: above the caret if they fit, otherwise
+   * on the roomier side, always inside the frame. */
+  override updated() {
+    if (!this.hasAttribute('compact') || !this.caret) return;
+    const caret = this.caret, gap = 4, edge = 4;
+    const width = this.offsetWidth || 220;
+    const x = Math.max(edge, Math.min(innerWidth - width - edge, this.dir === 'rtl' ? caret.right - width : caret.left));
+    this.style.insetInlineStart = (this.dir === 'rtl' ? innerWidth - x - width : x) + 'px';
+    const above = caret.top - gap - edge, below = innerHeight - caret.bottom - gap - edge;
+    const list = this.renderRoot.querySelector('ul');
+    // About three rows (25.5px each) plus padding and border fit in 88px.
+    const natural = Math.min(88, list ? list.scrollHeight + 2 : 88);
+    const up = above >= natural || above >= below;
+    const room = Math.max(40, Math.min(88, up ? above : below));
+    this.style.setProperty('--baglib-slash-room', room + 'px');
+    const height = Math.min(natural, room);
+    this.style.insetBlockStart = (up ? Math.max(edge, caret.top - gap - height) : Math.min(innerHeight - height - edge, caret.bottom + gap)) + 'px';
+    this.dataset.placement = up ? 'top' : 'bottom';
   }
   select(delta: number) { this.selected = Math.max(0,Math.min(this.items.length - 1,this.selected + delta)); this.requestUpdate(); void this.updateComplete.then(() => this.renderRoot.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'})); }
   pick(index: number) {

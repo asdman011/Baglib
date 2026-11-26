@@ -1,3 +1,25 @@
+## KEY-479 (2026-11-26): Quick-note slash menu is compact and opens above the caret. Agent: Claude Code
+**Behaviour.**
+- In quick notes (the AFFiNE editor in quick-note mode), the "/" menu is now 220 px wide with short rows and no descriptions.
+- It shows about 3 rows at a time and scrolls for the rest.
+- It opens above the caret when it fits there, otherwise on the side with more room, and always stays inside the small editor frame.
+- The research editor's own slash menu is unchanged: compact mode applies only when `data-quick-note` is set.
+
+**Also fixed.** Pressing Escape in the slash menu threw "Cannot read properties of undefined (reading 'items')", because the key handler kept going after closing the menu.
+
+**Files:**
+- `research-editor/app/src/blocks/slash-widget.ts` (BagLib's own slash menu, not vendor);
+- `scripts/quick-note-live/main.cjs`.
+
+No vendor patch and no new dependency: a first attempt with patch 0011 was dropped once it turned out BagLib replaces AFFiNE's slash menu with its own, and `check:vendor` is OK.
+
+**Verification:**
+- tsc, build:main, build:renderer and build:research-editor pass.
+- Full suite: 3013/3013.
+- `quick-note-live` passes in Arabic and English, with the slash menu probed on line 1 (opens below, no room above), line 3 and two lines lower (opens above the caret). Each probe checks that the menu is inside the frame, shows at most about 3 rows, has no descriptions and is at most 230 px wide. Screenshots were inspected.
+
+**Known, not fixed here.** After picking "/bullet", the text typed next doesn't land in the new bullet (the caret is lost). This was already present before this change.
+
 ## KEY-478 review fixes (2026-11-26). Agent: Claude Code
 I reviewed Antigravity's KEY-475 (616296af), KEY-476 (77a55fa5), KEY-477 (eb8f1347) and KEY-478 (c661406e).
 

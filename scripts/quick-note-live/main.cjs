@@ -72,6 +72,43 @@ app.on('browser-window-created', (_event, win) => {
       };
       await clickSlot();
 
+      // KEY-479: the slash menu inside the small frame is compact (about 3 rows), opens above the caret when it fits,
+      // and is never cut off by the frame.
+      const slashProbe = () => evalPage(`(() => {
+        const frame = document.querySelector('[data-quicknote-frame]');
+        const doc = frame.contentDocument, win = frame.contentWindow;
+        const menu = doc.querySelector('baglib-slash-menu');
+        if (!menu) return null;
+        const r = menu.getBoundingClientRect();
+        const list = menu.shadowRoot.querySelector('ul').getBoundingClientRect();
+        const rows = [...menu.shadowRoot.querySelectorAll('li')];
+        const visible = rows.filter(li => { const b = li.getBoundingClientRect(); return b.top >= list.top - 1 && b.bottom <= list.bottom + 1; }).length;
+        const sel = win.getSelection(); const caret = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+        return { compact: menu.hasAttribute('compact'), placement: menu.dataset.placement, top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height,
+          frameW: win.innerWidth, frameH: win.innerHeight, rows: rows.length, visible, descriptionsShown: rows.some(li => { const s = li.shadowRoot ? null : li.querySelector('small'); return !!s && getComputedStyle(s).display !== 'none'; }),
+          caretTop: caret && caret.top, caretBottom: caret && caret.bottom };
+      })()`);
+      const checkSlash = (probe, label) => {
+        assert.ok(probe, `${label}: slash menu opened`);
+        assert.equal(probe.compact, true, `${label}: compact in quick notes`);
+        assert.ok(probe.top >= 0 && probe.bottom <= probe.frameH + 0.5 && probe.left >= 0 && probe.right <= probe.frameW + 0.5, `${label}: inside the frame ${JSON.stringify(probe)}`);
+        assert.ok(probe.visible >= 1 && probe.visible <= 4, `${label}: about 3 rows visible, got ${probe.visible}`);
+        assert.equal(probe.descriptionsShown, false, `${label}: no descriptions`);
+        assert.ok(probe.width <= 230, `${label}: small (${probe.width}px)`);
+        if (probe.caretTop - 8 >= probe.height) assert.equal(probe.placement, 'top', `${label}: room above, so it opens above the caret`);
+        if (probe.placement === 'top') assert.ok(probe.bottom <= probe.caretTop + 0.5, `${label}: above the caret`);
+        else assert.ok(probe.top >= probe.caretBottom - 0.5, `${label}: below the caret`);
+      };
+      await type('/');
+      await until(`!!document.querySelector('[data-quicknote-frame]').contentDocument.querySelector('baglib-slash-menu')`, 8_000);
+      await pause(250);
+      result.slashLine1 = await slashProbe();
+      await shot('2a-slash-line1');
+      checkSlash(result.slashLine1, 'line 1');
+      await key('Escape');
+      await key('Backspace');
+      await pause(150);
+
       const heading = language === 'ar' ? 'فوائد من باب بدء الوحي' : 'Notes on the start of revelation';
       await type(heading);
       await key('Enter');
@@ -108,7 +145,31 @@ app.on('browser-window-created', (_event, win) => {
 
       // Add a list item via the slash menu (/bullet).
       await key('Enter');
+      await type('/');
+      await until(`!!document.querySelector('[data-quicknote-frame]').contentDocument.querySelector('baglib-slash-menu')`, 8_000);
+      await pause(250);
+      result.slashLine3 = await slashProbe();
+      await shot('2b-slash-line3');
+      checkSlash(result.slashLine3, 'line 3');
+      // Two lines lower there is room above the caret, so the menu must open above it. Then remove the probe lines.
+      await key('Escape');
+      await key('Backspace');
+      await key('Enter');
+      await key('Enter');
+      await type('/');
+      await until(`!!document.querySelector('[data-quicknote-frame]').contentDocument.querySelector('baglib-slash-menu')`, 8_000);
+      await pause(250);
+      result.slashLower = await slashProbe();
+      await shot('2c-slash-lower');
+      checkSlash(result.slashLower, 'lower line');
+      assert.equal(result.slashLower.placement, 'top', 'lower line: opens above the caret');
+      await key('Escape');
+      await key('Backspace');
+      await key('Backspace');
+      await key('Backspace');
+      await pause(200);
       await type('/bullet');
+      await pause(150);
       await pause(350);
       await shot('2-slash');
       result.slashMenuOpen = await evalPage(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; return !!doc.querySelector('baglib-slash-menu'); })()`);
