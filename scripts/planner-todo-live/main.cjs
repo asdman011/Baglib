@@ -58,6 +58,14 @@ app.on('browser-window-created', (_event, win) => {
       await evalPage(`window.electronAPI.planner.save(${JSON.stringify({ ...base, title: titles.daily, dueDate: daysAgo(3), recurrence: { kind: 'daily' } })})`);
       await evalPage(`window.electronAPI.planner.save(${JSON.stringify({ ...base, title: titles.late, dueDate: daysAgo(2) })})`);
       const list = await evalPage(`window.electronAPI.planner.saveList(${JSON.stringify({ name: titles.list, icon: null, groupName: null, sortOrder: 1 })})`);
+      const promoTask = await evalPage(`window.electronAPI.planner.save(${JSON.stringify({
+        ...base,
+        title: language === 'ar' ? 'مهمة بخطوة' : 'Task with step',
+        listId: list.id,
+        dueDate: null,
+        reminderAt: `${today}T19:00`,
+        steps: [{ id: 'step-promote-1', title: language === 'ar' ? 'خطوة للترقية' : 'Promoted step task', done: false }],
+      })})`);
       // Enough rows that the task list has to scroll (KEY-474 fixed side panes).
       for (let n = 1; n <= 24; n++) await evalPage(`window.electronAPI.planner.save(${JSON.stringify({ ...base, title: `${language === 'ar' ? 'مهمة للتمرير' : 'Scroll filler'} ${n}`, dueDate: null, sortOrder: 100 + n })})`);
       const rtl = language === 'ar';
@@ -275,6 +283,7 @@ app.on('browser-window-created', (_event, win) => {
       const confirmMsg = await evalPage('(() => { let msg = ""; const orig = window.confirm; window.confirm = m => { msg = m; return false; }; document.querySelector("[data-planner-menu-delete-list]").click(); window.confirm = orig; return msg; })()');
       assert.ok(confirmMsg.includes(titles.list), `delete confirm includes list name: ${confirmMsg}`);
       result.deleteConfirm = confirmMsg;
+      await evalPage("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
 
       // 7. The keep-on-top small window: tasks, then a timer on a task that records study time.
       await click('[data-planner-mini-open]');
@@ -296,6 +305,112 @@ app.on('browser-window-created', (_event, win) => {
       result.loggedSeconds = totals[main.id];
       assert.ok(result.loggedSeconds >= 2, `logged ${result.loggedSeconds}s`);
       await evalPage('window.electronAPI.planner.toggleMiniWindow()');
+
+      // 8. KEY-480 checks: date recognition, promote step, duplicate list, search, completed footer, preferences, shortcuts, repeat->due today.
+      await click(`[data-planner-list-id="${list.id}"]`);
+      await untilPage('document.querySelectorAll("[data-planner-task]").length >= 0');
+
+      // 8a. Repeat on a task with no due date sets dueDate to today (in quick-add).
+      await setValue('[data-planner-quick-title]', language === 'ar' ? 'مهمة متكررة' : 'Repeating quick task');
+      await untilPage('!!document.querySelector("[data-planner-quick-row] [data-planner-repeat-menu]")');
+      await click('[data-planner-quick-row] [data-planner-repeat-menu] summary');
+      await untilPage('!!document.querySelector("[data-planner-quick-row] [data-planner-repeat=daily]")');
+      await click('[data-planner-quick-row] [data-planner-repeat=daily]');
+      await untilPage('!!document.querySelector("[data-planner-quick-row] [data-planner-due-menu] span")');
+      await evalPage('document.querySelector("[data-planner-quick-add]").requestSubmit(); true');
+      await untilPage(`(async () => (await window.electronAPI.planner.list()).some(t => t.title === ${JSON.stringify(language === 'ar' ? 'مهمة متكررة' : 'Repeating quick task')} && t.dueDate === ${JSON.stringify(today)}))()`);
+      result.repeatSetsDueToday = true;
+
+      // 8b. Date & time phrase recognition in quick-add (underlines phrase & fills reminder chip).
+      const datePhraseTitle = language === 'ar' ? 'قراءة غدًا الساعة 5 مساءً' : 'Pay bill tomorrow at 5pm';
+      const expectedPhrase = language === 'ar' ? 'غدًا الساعة 5 مساءً' : 'tomorrow at 5pm';
+      await setValue('[data-planner-quick-title]', datePhraseTitle);
+      await untilPage(`document.querySelector("[data-planner-quick-underline]")?.textContent === ${JSON.stringify(expectedPhrase)}`);
+      assert.equal(await evalPage('!!document.querySelector("[data-planner-quick-row] [data-planner-reminder-menu] span")'), true, 'reminder chip filled');
+      await evalPage('document.querySelector("[data-planner-quick-add]").requestSubmit(); true');
+      await untilPage(`(async () => (await window.electronAPI.planner.list()).some(t => t.title === ${JSON.stringify(datePhraseTitle)} && !!t.reminderAt))()`);
+      result.dateRecognition = expectedPhrase;
+
+      // 8c. Promote step to task + Completed task footer/strikethrough/greyed reminder.
+      await click(`[data-planner-list-id="${list.id}"]`);
+      await untilPage(`!!document.querySelector('[data-task-id="${promoTask.id}"]')`);
+      await click(`[data-task-id="${promoTask.id}"] [data-planner-edit]`);
+      await untilPage('!!document.querySelector("[data-planner-details] [data-planner-step-menu]")');
+      await click('[data-planner-details] [data-planner-step-menu]');
+      await untilPage('!!document.querySelector("[data-planner-step-promote]")');
+      await click('[data-planner-step-promote]');
+      await untilPage(`(async () => (await window.electronAPI.planner.list()).some(t => t.title === ${JSON.stringify(language === 'ar' ? 'خطوة للترقية' : 'Promoted step task')} && t.listId === ${JSON.stringify(list.id)}))()`);
+      result.promoteStep = true;
+
+      // Complete open task in details pane and verify strikethrough, greyed reminder, and "Completed today" footer.
+      await click('[data-planner-detail-complete]');
+      await untilPage('document.querySelector("[data-planner-detail-title]").classList.contains("line-through")');
+      assert.equal(await evalPage('document.querySelector("[data-planner-detail-reminder]").classList.contains("text-muted")'), true, 'reminder greyed out');
+      const footerText = await evalPage('document.querySelector("[data-planner-detail-created]").textContent');
+      assert.ok(footerText.includes(language === 'ar' ? 'تم الإكمال اليوم' : 'Completed today'), `completed footer: ${footerText}`);
+      result.completedFooter = footerText;
+      await shot('6-completed-details');
+      await click('[data-planner-details] > div button');
+      await untilPage('!document.querySelector("[data-planner-details]")');
+
+      // 8d. Duplicate list.
+      await click(`[data-planner-list-id="${list.id}"]`);
+      await evalPage('if (!document.querySelector("[data-planner-list-menu-panel]")) document.querySelector("[data-planner-list-menu]").click(); true');
+      await untilPage('!!document.querySelector("[data-planner-duplicate-list]")');
+      await click('[data-planner-duplicate-list]');
+      const expectedDupName = language === 'ar' ? `${titles.list} (نسخة)` : `${titles.list} copy`;
+      await untilPage(`(async () => (await window.electronAPI.planner.lists()).some(l => l.name === ${JSON.stringify(expectedDupName)}))()`);
+      result.duplicateList = expectedDupName;
+
+      // 8e. Search: bold match, list name, hide completed, empty state.
+      const searchTerm = language === 'ar' ? 'الاربعين' : 'Forty';
+      await setValue('[data-planner-search]', searchTerm);
+      await untilPage('!!document.querySelector("[data-planner-task] strong") && !!document.querySelector("[data-planner-result-list]")');
+      await click('[data-planner-list-menu]');
+      await untilPage('!!document.querySelector("[data-planner-hide-completed]")');
+      await click('[data-planner-hide-completed]');
+      await untilPage(`(async () => !!(await window.electronAPI.settings.get('planner.prefs.v1'))?.hideCompletedInSearch)()`);
+      await setValue('[data-planner-search]', 'zzznomatch480');
+      await untilPage('!!document.querySelector("[data-planner-empty-text]")');
+      const emptySearchText = await evalPage('document.querySelector("[data-planner-empty-text]").textContent');
+      assert.ok(emptySearchText.includes(language === 'ar' ? 'بحثنا في كل مكان' : 'searched high and low'), `empty state: ${emptySearchText}`);
+      result.searchEmpty = emptySearchText;
+      await shot('7-search-empty');
+      await setValue('[data-planner-search]', '');
+
+      // 8f. Settings popover: toggle each switch and verify persistence.
+      await click('[data-planner-settings-open]');
+      await untilPage('!!document.querySelector("[data-planner-settings-popover]")');
+      for (const prefKey of ['addNewTasksOnTop', 'moveStarredToTop', 'confirmBeforeDeleting', 'playCompletionSound', 'recognizeDatesInTitles', 'removeDatesFromTitles', 'showDueTodayInMyDay']) {
+        await click(`[data-planner-pref="${prefKey}"]`);
+      }
+      await pause(200);
+      const toggledPrefs = await evalPage("window.electronAPI.settings.get('planner.prefs.v1')");
+      assert.equal(toggledPrefs.addNewTasksOnTop, false);
+      assert.equal(toggledPrefs.playCompletionSound, true);
+      assert.equal(toggledPrefs.removeDatesFromTitles, true);
+      await shot('8-settings-popover');
+      // Restore defaults.
+      for (const prefKey of ['addNewTasksOnTop', 'moveStarredToTop', 'confirmBeforeDeleting', 'playCompletionSound', 'recognizeDatesInTitles', 'removeDatesFromTitles', 'showDueTodayInMyDay']) {
+        await click(`[data-planner-pref="${prefKey}"]`);
+      }
+      await click('[data-planner-settings-open]');
+      result.settingsToggled = true;
+
+      // 8g. Shortcuts: Ctrl+N, Ctrl+F, Ctrl+L, Alt+Shift+ArrowUp/Down.
+      await evalPage("document.querySelector('[data-study-planner]').focus?.(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', ctrlKey: true, bubbles: true })); true");
+      assert.equal(await evalPage('document.activeElement === document.querySelector("[data-planner-quick-title]")'), true, 'Ctrl+N focuses quick-add');
+      await evalPage("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, bubbles: true })); true");
+      await untilPage('document.activeElement === document.querySelector("[data-planner-search]")');
+      await evalPage("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', code: 'KeyL', ctrlKey: true, bubbles: true })); true");
+      await untilPage('!!document.querySelector("[data-planner-management]")');
+      await evalPage("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.querySelector('[data-planner-management] button[type=button]')?.click(); true");
+      await untilPage('!document.querySelector("[data-planner-management]")');
+      await click(`[data-planner-list-id="${list.id}"]`);
+      const orderBefore = (await evalPage('window.electronAPI.planner.lists()')).find(l => l.id === list.id).sortOrder;
+      await evalPage("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, shiftKey: true, bubbles: true })); true");
+      await untilPage(`(async () => (await window.electronAPI.planner.lists()).find(l => l.id === ${JSON.stringify(list.id)}).sortOrder !== ${orderBefore})()`);
+      result.shortcuts = true;
 
       assert.deepEqual(errors, []);
       result.errors = errors;

@@ -20,6 +20,27 @@ No vendor patch and no new dependency: a first attempt with patch 0011 was dropp
 
 **Known, not fixed here.** After picking "/bullet", the text typed next doesn't land in the new bullet (the caret is lost). This was already present before this change.
 
+## KEY-480 (2026-11-26): Close remaining Microsoft To Do gaps in Planner. Agent: Antigravity
+
+**Done.**
+- `src/shared/planner-date-parser.ts`: added `parsePlannerTitleDate` (English `today`/`tomorrow`/`next week`/weekdays/`at 5pm`/`17:00` and Arabic `اليوم`/`غدًا`/`غدا`/`الأسبوع القادم`/weekdays/`الساعة 5`/`مساءً` + Arabic-Indic digits, tashkeel/hamza normalization without `ة`/`ه` substitution) and `matchQueryRanges`.
+- `src/shared/study-planner.ts`: added `PlannerPreferences`, `DEFAULT_PLANNER_PREFERENCES`, `parsePlannerPreferences`, and optional `includeDueToday` parameter on `isInMyDay`.
+- `src/renderer/components/dashboard/planner-sound.ts`: added `playPlannerCompletionSound` (synthesized Web Audio chime; no existing completion sound asset in repo, so switch defaults off with no asset download).
+- `src/renderer/components/dashboard/PlannerScheduleFields.tsx`: setting a repeat on a task with no due date sets `dueDate: today`; `pickDueDate` respects `showDueTodayInMyDay`.
+- `src/renderer/components/dashboard/PlannerTaskDetails.tsx`: added step `⋮` menu (`Mark as completed`, `Promote to task` with top-of-list placement + toast, `Delete step`), greyed-out reminder + `"Completed today"`/`"Completed {date}"` footer when completed, and wired `confirmBeforeDeleting`, `playCompletionSound`, and `showDueTodayInMyDay`.
+- `src/renderer/components/dashboard/StudyPlannerView.tsx`: added quick-add recognised-date underline + due/reminder auto-fill, `"Duplicate list"` in list `⋯` menu, search match bolding + list name meta + `"Hide completed items"` + empty-state message, `planner.prefs.v1` settings popover (7 switches), and Planner shortcuts (`Ctrl+N`, `Ctrl+L`, `Ctrl+F`, `Alt+Shift+ArrowUp/ArrowDown`).
+- `src/renderer/translations.ts`: added localized `ar`/`en` keys for all new strings.
+- `tests/services/planner-date-parser.test.ts` & `tests/ui/settings-directory-coverage.test.ts`: added 6 unit tests for date/time parsing, `matchQueryRanges`, and `planner.prefs.v1` defaults/registration.
+- `scripts/planner-todo-live/main.cjs`: extended live checks in `ar` and `en` for all 8 KEY-480 items.
+
+**Verification:**
+- `tsc --noEmit`: 0 errors.
+- `npm run build:renderer` & `npm run build:main`: pass.
+- `node scripts/test-runner.js --test-concurrency=2`: **3,019/3,019 pass** (412 suites, 0 fail, 0 skipped).
+- `node scripts/planner-todo-live/run.mjs`: **PASS** in `ar` and `en` (`errors: []`, screenshots inspected).
+
+**Files:** `src/shared/planner-date-parser.ts`, `src/shared/study-planner.ts`, `src/renderer/components/dashboard/planner-sound.ts`, `src/renderer/components/dashboard/PlannerScheduleFields.tsx`, `src/renderer/components/dashboard/PlannerTaskDetails.tsx`, `src/renderer/components/dashboard/StudyPlannerView.tsx`, `src/renderer/translations.ts`, `tests/services/planner-date-parser.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `scripts/planner-todo-live/main.cjs`, `CURRENT_TASK.md`.
+
 ## KEY-478 review fixes (2026-11-26). Agent: Claude Code
 I reviewed Antigravity's KEY-475 (616296af), KEY-476 (77a55fa5), KEY-477 (eb8f1347) and KEY-478 (c661406e).
 

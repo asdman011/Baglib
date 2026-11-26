@@ -19,6 +19,7 @@ const operational = new Set([
   'companion.widget.position.v1', // Where the companion desktop overlay was last dragged (KEY-464).
   'planner.sort.v1', // Each planner list's Sort by choice, chosen in the list menu (KEY-469).
   'planner.completedCollapsed.v1', // Per-list collapsed state of the Completed (N) section (KEY-478).
+  'planner.prefs.v1', // Planner behaviour switches, managed in the Planner settings popover (KEY-480).
   'planner.mini.position.v1', // Where the planner's small window was last dragged (KEY-469).
   'baglib-planner-timer-running', // The planner mini window's running timer, kept on this device while it runs (KEY-469).
   'app_lock:pin_hash', 'app_lock:pin_salt', // Derived secrets owned by the lock editor.

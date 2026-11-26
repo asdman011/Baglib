@@ -1,13 +1,14 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CalendarDays, ChevronDown, Clock, Plus, Star, Sun, Trash2, X } from 'lucide-react';
+import { Bell, CalendarDays, ChevronDown, Clock, MoreVertical, Plus, Star, Sun, Trash2, X } from 'lucide-react';
 import { useToast } from '../ui/Toast';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { studyLinks } from '../../../shared/study-notes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
-import { MAX_TASK_STEPS, civilDate, currentOccurrence, daysBetweenCivilDates, referenceTaskSubject, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
+import { DEFAULT_PLANNER_PREFERENCES, DEFAULT_TASK_LIST, MAX_TASK_STEPS, civilDate, currentOccurrence, daysBetweenCivilDates, referenceTaskSubject, type PlannerPreferences, type StudyTask, type StudyTaskInput, type TaskList, type TaskStep } from '../../../shared/study-planner';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
+import { playPlannerCompletionSound } from './planner-sound';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
 const row = 'flex items-center gap-2 rounded-lg border border-subtle bg-surface px-3 py-2 text-sm';
@@ -47,7 +48,7 @@ function relativeCreatedTime(createdAt: string, lang: string): string {
  * Shared by the planner's side pane and the dashboard calendar (KEY-466), which opens a task in place.
  * Remount it (via `key`) to load another task or a newer version of the same one.
  */
-export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, onClose, className = '', studiedSeconds, staleCount = 0, onSkipAll }: {
+export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, onClose, className = '', studiedSeconds, staleCount = 0, onSkipAll, prefs = DEFAULT_PLANNER_PREFERENCES, onPromoteStep }: {
   task: StudyTask;
   lists: TaskList[];
   subjects: string[];
@@ -60,6 +61,8 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
   /** KEY-474: how many repeating tasks in the current view are past their date, and a way to move them all on. */
   staleCount?: number;
   onSkipAll?: () => void | Promise<void>;
+  prefs?: PlannerPreferences;
+  onPromoteStep?: (step: TaskStep) => Promise<void>;
 }) {
   const { t, books, lang } = useWorkspace();
   const { notes } = useStudyNotes();
@@ -69,6 +72,7 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
   const [error, setError] = useState(false);
   const [more, setMore] = useState(false);
   const [newStep, setNewStep] = useState('');
+  const [openStepMenu, setOpenStepMenu] = useState<string | null>(null);
   const [skippedDaysToast, setSkippedDaysToast] = useState<number | null>(null);
   const saving = useRef(false);
   const dirtyRef = useRef(false);
@@ -163,6 +167,19 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
     await onSaved(saved);
   });
 
+  useEffect(() => {
+    if (!openStepMenu) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!(event.target as Element | null)?.closest('[data-planner-step-menu-wrap]')) setOpenStepMenu(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.stopPropagation(); setOpenStepMenu(null); }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => { document.removeEventListener('pointerdown', onPointerDown); window.removeEventListener('keydown', onKeyDown, true); };
+  }, [openStepMenu]);
+
   const addStep = (keepFocus = false) => {
     const title = newStep.trim();
     if (!title || steps.length >= MAX_TASK_STEPS) return;
@@ -171,7 +188,33 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
     if (keepFocus) requestAnimationFrame(() => addStepInputRef.current?.focus());
   };
 
-  const overdueDue = details.status !== 'completed' && !!details.dueDate && details.dueDate < today;
+  const promoteStep = (step: TaskStep) => perform(async () => {
+    setOpenStepMenu(null);
+    const nextSteps = (latestRef.current.steps ?? []).filter(item => item.id !== step.id);
+    const nextPayload: StudyTaskInput = { ...latestRef.current, steps: nextSteps };
+    const saved = await window.electronAPI.planner.save(nextPayload);
+    lastAckUpdatedAtRef.current = saved.updatedAt;
+    const synced = { ...saved, expectedUpdatedAt: saved.updatedAt };
+    latestRef.current = synced;
+    setDetails(synced);
+    if (onPromoteStep) {
+      await onPromoteStep(step);
+    } else {
+      await window.electronAPI.planner.save({
+        title: step.title, description: '', status: 'open', startDate: null, dueDate: null,
+        priority: 0, sortOrder: 0, references: [], listId: saved.listId || DEFAULT_TASK_LIST,
+      });
+    }
+    const targetList = lists.find(l => l.id === (saved.listId || DEFAULT_TASK_LIST));
+    const listLabel = targetList ? (targetList.id === DEFAULT_TASK_LIST && targetList.name === 'Tasks' ? t('plannerTasks') : targetList.name) : t('plannerTasks');
+    showToast({ message: t('plannerStepPromotedToast', { list: listLabel }) });
+    announcePlannerChange();
+    await onSaved(saved);
+  });
+
+  const isCompleted = details.status === 'completed';
+  const overdueDue = !isCompleted && !!details.dueDate && details.dueDate < today;
+  const completedDate = task.completedAt ? civilDate(new Date(task.completedAt)) : today;
 
   return <aside data-planner-details className={`min-w-0 flex flex-col self-start rounded-xl border border-subtle bg-surface p-3 space-y-3 ${className}`}>
     <div className="flex justify-between items-center"><h2 className="font-bold">{t('plannerEdit')}</h2><button type="button" aria-label={t('plannerClose')} className={control} onClick={onClose}><X size={16} /></button></div>
@@ -181,17 +224,40 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
         {/* 1. Title with circle and star, plus steps and "Add step" */}
         <div className="rounded-lg border border-subtle bg-surface p-2 space-y-2">
           <div className="flex items-center gap-2">
-            <input type="checkbox" data-planner-detail-complete aria-label={t('plannerCompleted')} checked={details.status === 'completed'} onChange={() => updateDetails(prev => ({ ...prev, status: prev.status === 'completed' ? 'open' : 'completed' }))} className="size-5 appearance-none rounded-full border-2 border-subtle checked:bg-pale-sky-500 checked:border-pale-sky-500 focus-visible:outline-2 shrink-0" />
-            <label className="block text-sm flex-1 min-w-0"><span className="sr-only">{t('plannerTaskTitle')}</span><input data-planner-detail-title type="text" dir="auto" required maxLength={300} aria-label={t('plannerTaskTitle')} className={`block w-full bg-transparent text-base font-semibold outline-none ${details.status === 'completed' ? 'line-through text-muted' : 'text-main'}`} value={details.title} onChange={event => updateDetails(prev => ({ ...prev, title: event.target.value }))} /></label>
+            <input type="checkbox" data-planner-detail-complete aria-label={t('plannerCompleted')} checked={isCompleted} onChange={() => {
+              const nextCompleted = !isCompleted;
+              if (nextCompleted && prefs.playCompletionSound) playPlannerCompletionSound();
+              updateDetails(prev => ({ ...prev, status: nextCompleted ? 'completed' : 'open' }));
+            }} className="size-5 appearance-none rounded-full border-2 border-subtle checked:bg-pale-sky-500 checked:border-pale-sky-500 focus-visible:outline-2 shrink-0" />
+            <label className="block text-sm flex-1 min-w-0"><span className="sr-only">{t('plannerTaskTitle')}</span><input data-planner-detail-title type="text" dir="auto" required maxLength={300} aria-label={t('plannerTaskTitle')} className={`block w-full bg-transparent text-base font-semibold outline-none ${isCompleted ? 'line-through text-muted' : 'text-main'}`} value={details.title} onChange={event => updateDetails(prev => ({ ...prev, title: event.target.value }))} /></label>
             <button type="button" data-planner-detail-star aria-pressed={!!details.important} aria-label={t(details.important ? 'plannerUnstar' : 'plannerStar')} title={t(details.important ? 'plannerUnstar' : 'plannerStar')} onClick={() => updateDetails(prev => ({ ...prev, important: !prev.important }))} className="p-1.5 rounded-lg hover:bg-canvas shrink-0">
               <Star size={18} className={details.important ? 'fill-pale-sky-500 text-pale-sky-500' : 'text-muted'} />
             </button>
           </div>
           <div data-planner-steps className="space-y-1 ps-1">
             {steps.map((step, index) => <div key={step.id} data-planner-step className="flex items-center gap-2 text-sm">
-              <input type="checkbox" aria-label={step.title} checked={step.done} onChange={() => updateDetails(prev => ({ ...prev, steps: (prev.steps ?? []).map((item, position) => position === index ? { ...item, done: !item.done } : item) }))} className="size-4 accent-pale-sky-500" />
+              <input type="checkbox" aria-label={step.title} checked={step.done} onChange={() => {
+                const nextDone = !step.done;
+                if (nextDone && prefs.playCompletionSound) playPlannerCompletionSound();
+                updateDetails(prev => ({ ...prev, steps: (prev.steps ?? []).map((item, position) => position === index ? { ...item, done: nextDone } : item) }));
+              }} className="size-4 accent-pale-sky-500" />
               <input type="text" dir="auto" maxLength={300} aria-label={t('plannerStep')} value={step.title} onChange={event => updateDetails(prev => ({ ...prev, steps: (prev.steps ?? []).map((item, position) => position === index ? { ...item, title: event.target.value } : item) }))} className={`min-w-0 flex-1 bg-transparent outline-none ${step.done ? 'line-through text-muted' : ''}`} />
-              <button type="button" aria-label={t('plannerRemoveStep')} title={t('plannerRemoveStep')} onClick={() => updateDetails(prev => ({ ...prev, steps: (prev.steps ?? []).filter((_, position) => position !== index) }))} className="p-1 text-muted hover:text-main"><X size={12} /></button>
+              <div className="relative" data-planner-step-menu-wrap>
+                <button type="button" data-planner-step-menu aria-haspopup="menu" aria-expanded={openStepMenu === step.id} aria-label={t('plannerStepOptions')} title={t('plannerStepOptions')} onClick={() => setOpenStepMenu(prev => prev === step.id ? null : step.id)} className="p-1 text-muted hover:text-main rounded"><MoreVertical size={14} /></button>
+                {openStepMenu === step.id && <div role="menu" data-planner-step-menu-panel className="absolute [inset-inline-end:0] top-full mt-1 z-50 w-48 rounded-xl border border-subtle bg-surface p-1 text-sm text-main shadow-xl space-y-0.5">
+                  <button type="button" role="menuitem" data-planner-step-complete className="block w-full text-start rounded-md px-2.5 py-1.5 hover:bg-surface-hover" onClick={() => {
+                    const nextDone = !step.done;
+                    if (nextDone && prefs.playCompletionSound) playPlannerCompletionSound();
+                    setOpenStepMenu(null);
+                    updateDetails(prev => ({ ...prev, steps: (prev.steps ?? []).map((item, position) => position === index ? { ...item, done: nextDone } : item) }));
+                  }}>{t(step.done ? 'plannerMarkNotCompleted' : 'plannerMarkCompleted')}</button>
+                  <button type="button" role="menuitem" data-planner-step-promote className="block w-full text-start rounded-md px-2.5 py-1.5 hover:bg-surface-hover" onClick={() => void promoteStep(step)}>{t('plannerPromoteStep')}</button>
+                  <button type="button" role="menuitem" data-planner-step-delete className="block w-full text-start rounded-md px-2.5 py-1.5 text-red-500 hover:bg-surface-hover" onClick={() => {
+                    setOpenStepMenu(null);
+                    updateDetails(prev => ({ ...prev, steps: (prev.steps ?? []).filter((_, position) => position !== index) }));
+                  }}>{t('plannerRemoveStep')}</button>
+                </div>}
+              </div>
             </div>)}
             {steps.length < MAX_TASK_STEPS && <div className="flex items-center gap-2 text-sm text-pale-sky-600 dark:text-pale-sky-300">
               <Plus size={14} aria-hidden />
@@ -209,10 +275,10 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
         {/* 3. Grouped card: Reminder, Due, Repeat */}
         <div className="rounded-lg border border-subtle bg-surface divide-y divide-subtle">
           <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            <Bell size={16} aria-hidden className={details.reminderAt ? 'text-pale-sky-500 shrink-0' : 'text-muted shrink-0'} />
+            <Bell size={16} aria-hidden className={isCompleted ? 'text-muted shrink-0' : details.reminderAt ? 'text-pale-sky-500 shrink-0' : 'text-muted shrink-0'} />
             <label className="flex flex-1 items-center gap-2 min-w-0">
-              <span className={`shrink-0 ${details.reminderAt ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`}>{t('plannerReminder')}</span>
-              <input data-planner-detail-reminder type="datetime-local" min="1900-01-01T00:00" max="2200-12-31T23:59" className={`ms-auto min-w-0 bg-transparent text-sm ${details.reminderAt ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`} value={details.reminderAt || ''} onChange={event => updateDetails(prev => ({ ...prev, reminderAt: event.target.value || null }))} />
+              <span className={`shrink-0 ${isCompleted ? 'text-muted' : details.reminderAt ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`}>{t('plannerReminder')}</span>
+              <input data-planner-detail-reminder type="datetime-local" min="1900-01-01T00:00" max="2200-12-31T23:59" className={`ms-auto min-w-0 bg-transparent text-sm ${isCompleted ? 'text-muted' : details.reminderAt ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`} value={details.reminderAt || ''} onChange={event => updateDetails(prev => ({ ...prev, reminderAt: event.target.value || null }))} />
             </label>
             {details.reminderAt && <button type="button" data-planner-clear-reminder aria-label={t('plannerNoReminder')} title={t('plannerNoReminder')} onClick={() => updateDetails(prev => ({ ...prev, reminderAt: null }))} className="p-0.5 text-muted hover:text-main shrink-0"><X size={14} /></button>}
           </div>
@@ -220,12 +286,12 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
             <CalendarDays size={16} aria-hidden className={overdueDue ? 'text-red-500 shrink-0' : details.dueDate ? 'text-pale-sky-500 shrink-0' : 'text-muted shrink-0'} />
             <label className="flex flex-1 items-center gap-2 min-w-0">
               <span className={`shrink-0 ${overdueDue ? 'text-red-500' : details.dueDate ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`}>{t('plannerDue')}</span>
-              <input data-planner-detail-due type="date" min="1900-01-01" max="2200-12-31" className={`ms-auto min-w-0 bg-transparent text-sm ${overdueDue ? 'text-red-500' : details.dueDate ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`} value={details.dueDate || ''} onChange={event => { const nextDue = event.target.value || null; updateDetails(prev => ({ ...prev, dueDate: nextDue, ...(nextDue === today ? { myDay: today } : {}) })); }} />
+              <input data-planner-detail-due type="date" min="1900-01-01" max="2200-12-31" className={`ms-auto min-w-0 bg-transparent text-sm ${overdueDue ? 'text-red-500' : details.dueDate ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`} value={details.dueDate || ''} onChange={event => { const nextDue = event.target.value || null; updateDetails(prev => ({ ...prev, dueDate: nextDue, ...(nextDue === today && prefs.showDueTodayInMyDay ? { myDay: today } : {}) })); }} />
             </label>
             {details.dueDate && <button type="button" data-planner-clear-due aria-label={t('plannerClearDue')} title={t('plannerClearDue')} onClick={() => updateDetails(prev => ({ ...prev, dueDate: null }))} className="p-0.5 text-muted hover:text-main shrink-0"><X size={14} /></button>}
           </div>
           <div className="flex items-center justify-between gap-2 px-3 py-2">
-            <PlannerScheduleFields value={details} lists={lists} parts={['repeat']} placement="down" onChange={patch => updateDetails(prev => ({ ...prev, ...patch }))} />
+            <PlannerScheduleFields value={details} lists={lists} parts={['repeat']} placement="down" showDueTodayInMyDay={prefs.showDueTodayInMyDay} onChange={patch => updateDetails(prev => ({ ...prev, ...patch }))} />
             {details.recurrence && <button type="button" data-planner-clear-repeat aria-label={t('plannerNeverRepeat')} title={t('plannerNeverRepeat')} onClick={() => updateDetails(prev => ({ ...prev, recurrence: null }))} className="p-0.5 text-muted hover:text-main shrink-0"><X size={14} /></button>}
           </div>
         </div>
@@ -272,8 +338,12 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
     </div>}
     {/* KEY-478 fix: room at the inline end so the floating assistant button (fixed, end-5) never covers Delete. */}
     <footer data-planner-detail-footer className="mt-auto flex items-center justify-between gap-2 border-t border-subtle pt-3 pe-16 text-xs text-muted">
-      <span data-planner-detail-created>{t('plannerCreatedAgo', { time: relativeCreatedTime(task.createdAt, lang) })}</span>
-      <button type="button" data-planner-detail-delete aria-label={t('plannerDeleteTask')} title={t('plannerDeleteTask')} className="rounded-lg p-1.5 text-red-500 hover:bg-surface-hover" onClick={() => { if (window.confirm(t('plannerDeleteConfirm'))) void perform(async () => { await window.electronAPI.planner.remove(details.id!, details.expectedUpdatedAt!); showToast({ message: t('feedbackRemoved') }); announcePlannerChange(); await onDeleted(); }); }}><Trash2 size={15} aria-hidden /></button>
+      <span data-planner-detail-created>{isCompleted
+        ? (completedDate === today
+          ? t('plannerCompletedToday')
+          : t('plannerCompletedOn', { date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(completedDate + 'T12:00:00')) }))
+        : t('plannerCreatedAgo', { time: relativeCreatedTime(task.createdAt, lang) })}</span>
+      <button type="button" data-planner-detail-delete aria-label={t('plannerDeleteTask')} title={t('plannerDeleteTask')} className="rounded-lg p-1.5 text-red-500 hover:bg-surface-hover" onClick={() => { if (!prefs.confirmBeforeDeleting || window.confirm(t('plannerDeleteConfirm'))) void perform(async () => { await window.electronAPI.planner.remove(details.id!, details.expectedUpdatedAt!); showToast({ message: t('feedbackRemoved') }); announcePlannerChange(); await onDeleted(); }); }}><Trash2 size={15} aria-hidden /></button>
     </footer>
   </aside>;
 }

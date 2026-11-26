@@ -5,7 +5,7 @@ import { addCivilDays, civilDate, localDateTime, DEFAULT_TASK_LIST, type StudyTa
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
 type SchedulePart = 'list' | 'due' | 'reminder' | 'repeat';
 /** The To Do-style list, due, reminder and repeat menus. The details pane shows only list and repeat (its due date and reminder have their own fields) and opens its menus downwards. */
-export function PlannerScheduleFields({ value, onChange, lists, parts = ['list', 'due', 'reminder', 'repeat'], placement = 'up', onPicked }: { value: StudyTaskInput; onChange: (patch: Partial<StudyTaskInput>) => void; lists: TaskList[]; parts?: SchedulePart[]; placement?: 'up' | 'down'; onPicked?: () => void }) {
+export function PlannerScheduleFields({ value, onChange, lists, parts = ['list', 'due', 'reminder', 'repeat'], placement = 'up', showDueTodayInMyDay = true, onPicked }: { value: StudyTaskInput; onChange: (patch: Partial<StudyTaskInput>) => void; lists: TaskList[]; parts?: SchedulePart[]; placement?: 'up' | 'down'; showDueTodayInMyDay?: boolean; onPicked?: () => void }) {
   const { t, lang } = useWorkspace();
   const root = useRef<HTMLDivElement>(null);
   const [pickDue, setPickDue] = useState(false);
@@ -83,7 +83,12 @@ export function PlannerScheduleFields({ value, onChange, lists, parts = ['list',
   const updateRepeat = (patch: Partial<TaskRecurrence>) => onChange({ recurrence: { ...recurrence!, ...patch } });
   const pickDueDate = (nextDue: string | null) => {
     const today = date(0);
-    onChange(nextDue === today ? { dueDate: nextDue, myDay: today } : { dueDate: nextDue });
+    onChange(nextDue === today && showDueTodayInMyDay ? { dueDate: nextDue, myDay: today } : { dueDate: nextDue });
+  };
+  const setRecurrence = (next: TaskRecurrence | null) => {
+    if (!next) { onChange({ recurrence: null }); return; }
+    const today = date(0);
+    onChange({ recurrence: next, ...(value.dueDate ? {} : { dueDate: today }) });
   };
   const finishPick = () => { close(); onPicked?.(); };
   return <div ref={root} className="flex shrink-0 items-center gap-0.5" data-planner-schedule>
@@ -103,8 +108,8 @@ export function PlannerScheduleFields({ value, onChange, lists, parts = ['list',
     </details>}
     {parts.includes('repeat') && <details className="relative" onToggle={toggle} data-planner-repeat-menu><summary className={trigger} aria-label={t('plannerRepeat')} title={t('plannerRepeat')}><Repeat size={16} className={recurrence ? 'text-pale-sky-500' : ''} />{recurrence && <span className="max-w-16 truncate rounded bg-pale-sky-500/10 px-1 text-xs text-pale-sky-600 dark:text-pale-sky-300">{t(repeatLabels[recurrence.kind])}</span>}</summary>
       <div className={menu} role="group" aria-label={t('plannerRepeat')}>
-        <button type="button" className={item} onClick={() => { onChange({ recurrence: null }); finishPick(); }}>{t('plannerNeverRepeat')}</button>
-        {(['daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'] as const).map(kind => <button type="button" key={kind} data-planner-repeat={kind} className={item} aria-pressed={recurrence?.kind === kind} onClick={() => { onChange({ recurrence: { kind, ...(kind === 'custom' ? { interval: 1, unit: 'days' as const } : {}) } }); if (kind !== 'custom') finishPick(); }}>{t(repeatLabels[kind])}</button>)}
+        <button type="button" className={item} onClick={() => { setRecurrence(null); finishPick(); }}>{t('plannerNeverRepeat')}</button>
+        {(['daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'] as const).map(kind => <button type="button" key={kind} data-planner-repeat={kind} className={item} aria-pressed={recurrence?.kind === kind} onClick={() => { setRecurrence({ kind, ...(kind === 'custom' ? { interval: 1, unit: 'days' as const } : {}) }); if (kind !== 'custom') finishPick(); }}>{t(repeatLabels[kind])}</button>)}
       {recurrence?.kind === 'custom' && <div className="space-y-2 mt-2">
         <label className="block">{t('plannerEvery')}<input type="number" min={1} max={365} className={`${control} w-20 ms-2`} value={recurrence.interval} onChange={event => updateRepeat({ interval: Number(event.target.value) })} /></label>
         <select aria-label={t('plannerRepeatUnit')} className={control} value={recurrence.unit} onChange={event => updateRepeat({ unit: event.target.value as TaskRecurrence['unit'] })}><option value="days">{t('plannerDays')}</option><option value="weeks">{t('plannerWeeks')}</option><option value="months">{t('plannerMonths')}</option></select>

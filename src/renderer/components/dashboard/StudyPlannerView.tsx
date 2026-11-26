@@ -1,22 +1,25 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Bell, CalendarDays, ChevronDown, ChevronRight, Circle, Copy, Lightbulb, List, ListChecks, Menu, MoreHorizontal, PictureInPicture2, Plus, Printer, Repeat, Star, StickyNote, Sun, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, CalendarDays, ChevronDown, ChevronRight, Circle, Copy, Lightbulb, List, ListChecks, Menu, MoreHorizontal, PictureInPicture2, Plus, Printer, Repeat, Settings, Star, StickyNote, Sun, Trash2, X } from 'lucide-react';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { matchesStudyQuery } from '../../../shared/study-notes';
 import { navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
 import { taskCountLabel } from '../../utils/task-count';
-import { addCivilDays, civilDate, currentOccurrence, defaultSortDirection, inferTaskSubject, isInMyDay, parsePlannerSortConfig, plannerReferenceTarget, plannerSuggestions, sortPlannerTasks, DEFAULT_TASK_LIST, PLANNER_THEMES, type PlannerSort, type PlannerSortConfig, type StudyTask, type StudyTaskInput, type TaskList } from '../../../shared/study-planner';
+import { matchQueryRanges, parsePlannerTitleDate } from '../../../shared/planner-date-parser';
+import { DEFAULT_PLANNER_PREFERENCES, DEFAULT_TASK_LIST, PLANNER_THEMES, addCivilDays, civilDate, currentOccurrence, defaultSortDirection, inferTaskSubject, isInMyDay, parsePlannerPreferences, parsePlannerSortConfig, plannerReferenceTarget, plannerSuggestions, sortPlannerTasks, type PlannerPreferences, type PlannerSort, type PlannerSortConfig, type StudyTask, type StudyTaskInput, type TaskList, type TaskStep } from '../../../shared/study-planner';
 import type { TranslationKey } from '../../translations';
 import { PLANNER_THEME_STYLES } from './planner-themes';
 import { PlannerCalendar } from './PlannerCalendar';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 import { PlannerTaskDetails, announcePlannerChange } from './PlannerTaskDetails';
+import { playPlannerCompletionSound } from './planner-sound';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
 const GROUPS_KEY = 'planner.groups.v1';
 const SORT_SETTINGS_KEY = 'planner.sort.v1';
 const COMPLETED_COLLAPSED_KEY = 'planner.completedCollapsed.v1';
+const PLANNER_PREFS_KEY = 'planner.prefs.v1';
 const SORT_MENU_ITEMS: readonly Exclude<PlannerSort, 'manual'>[] = ['importance', 'due', 'alpha', 'created'];
 const SORT_LABELS: Record<Exclude<PlannerSort, 'manual'>, TranslationKey> = { importance: 'plannerSortImportance', due: 'plannerSortDue', alpha: 'plannerSortAlpha', created: 'plannerSortCreated' };
 // KEY-478: below 790 px the lists hide completely behind ☰; below 930 px the edit pane floats over the dimmed list.
@@ -36,6 +39,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   // KEY-469: per-list sort, list menu, My Day suggestions and logged study time.
   const [sorts, setSorts] = useState<Record<string, PlannerSortConfig>>({});
   const [completedCollapsed, setCompletedCollapsed] = useState<Record<string, boolean>>({});
+  const [prefs, setPrefs] = useState<PlannerPreferences>(() => ({ ...DEFAULT_PLANNER_PREFERENCES }));
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [listMenu, setListMenu] = useState(false);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [studied, setStudied] = useState<Record<string, number>>({});
@@ -52,12 +57,15 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const quickInput = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const descriptionInput = useRef<HTMLTextAreaElement>(null);
   const calendarDialog = useRef<HTMLDialogElement>(null);
   const managementDialog = useRef<HTMLDialogElement>(null);
   const listMenuRef = useRef<HTMLDivElement>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const contextSubmenuRef = useRef<HTMLDivElement>(null);
+  const autoRecognizedRef = useRef<{ dueDate?: boolean; reminderAt?: boolean }>({});
   const saving = useRef(false);
   // KEY-478: the Planner's own width drives the lists' wide/hidden state and floating details pane.
   const sectionRef = useRef<HTMLElement>(null);
@@ -96,6 +104,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
       if (alive && savedCollapsed && typeof savedCollapsed === 'object') {
         setCompletedCollapsed(Object.fromEntries(Object.entries(savedCollapsed as Record<string, unknown>).filter(([, v]) => typeof v === 'boolean')) as Record<string, boolean>);
       }
+      const savedPrefs = await window.electronAPI.settings.get(PLANNER_PREFS_KEY);
+      if (alive && savedPrefs) setPrefs(parsePlannerPreferences(savedPrefs));
     }).catch(() => { if (alive) setError(true); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [reload]);
@@ -131,10 +141,14 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     finally { saving.current = false; setBusy(false); }
   };
   const subjects = useMemo(() => [...new Set([...tasks.map(task => task.subject || ''), ...books.flatMap(book => book.categories || [])].filter(Boolean))], [tasks, books]);
+  const sortedLists = useMemo(() => [...lists].sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt)), [lists]);
   const today = civilDate(new Date());
+  const isSearching = search.trim().length > 0;
+  const parsedTitleDate = useMemo(() => (prefs.recognizeDatesInTitles ? parsePlannerTitleDate(draft.title) : null), [draft.title, prefs.recognizeDatesInTitles]);
   const scoped = tasks.filter(task => matchesStudyQuery(`${task.title} ${task.description} ${task.subject || ''}`, search)
+    && (!isSearching || !prefs.hideCompletedInSearch || task.status === 'open')
     && (!subject || task.subject === subject)
-    && (active === 'all' || active === 'today' && isInMyDay(task, today) || active === 'important' && !!task.important || task.listId === active));
+    && (active === 'all' || active === 'today' && isInMyDay(task, today, prefs.showDueTodayInMyDay) || active === 'important' && !!task.important || task.listId === active));
   const sortConfig = sorts[active] ?? { by: 'manual', dir: 'asc' as const };
   const sort = sortConfig.by;
   const visible = sortPlannerTasks(scoped, sortConfig.by, lang, sortConfig.dir);
@@ -145,6 +159,15 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const stale = openTasks.filter(task => currentOccurrence(task, today));
   const suggestions = active === 'today' ? plannerSuggestions(tasks, today) : [];
   const topSortOrder = () => Math.min(0, ...tasks.filter(task => task.status === 'open').map(task => task.sortOrder)) - 1;
+  const bottomSortOrder = () => Math.max(0, ...tasks.filter(task => task.status === 'open').map(task => task.sortOrder)) + 1;
+  const newTaskSortOrder = () => (prefs.addNewTasksOnTop ? topSortOrder() : bottomSortOrder());
+  const updatePref = <K extends keyof PlannerPreferences>(key: K, value: PlannerPreferences[K]) => {
+    setPrefs(prev => {
+      const next = { ...prev, [key]: value };
+      void window.electronAPI.settings.set(PLANNER_PREFS_KEY, next).catch(() => undefined);
+      return next;
+    });
+  };
   const persistSorts = async (value: Record<string, PlannerSortConfig>) => {
     setSorts(value);
     await window.electronAPI.settings.set(SORT_SETTINGS_KEY, value).catch(() => undefined);
@@ -175,11 +198,13 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   });
   const toggleImportant = (task: StudyTask) => perform(async () => {
     const nextImportant = !task.important;
-    const saved = await window.electronAPI.planner.save({ ...task, important: nextImportant, ...(nextImportant ? { sortOrder: topSortOrder() } : {}), expectedUpdatedAt: task.updatedAt });
+    const saved = await window.electronAPI.planner.save({ ...task, important: nextImportant, ...(nextImportant && prefs.moveStarredToTop ? { sortOrder: topSortOrder() } : {}), expectedUpdatedAt: task.updatedAt });
     if (details?.id === saved.id) edit(saved);
   });
   const toggleCompleted = (task: StudyTask) => perform(async () => {
-    const saved = await window.electronAPI.planner.save({ ...task, status: task.status === 'completed' ? 'open' : 'completed', expectedUpdatedAt: task.updatedAt });
+    const nextCompleted = task.status !== 'completed';
+    if (nextCompleted && prefs.playCompletionSound) playPlannerCompletionSound();
+    const saved = await window.electronAPI.planner.save({ ...task, status: nextCompleted ? 'completed' : 'open', expectedUpdatedAt: task.updatedAt });
     if (details?.id === saved.id) edit(saved);
   });
   const toggleMyDay = (task: StudyTask) => perform(async () => {
@@ -187,7 +212,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     if (details?.id === saved.id) edit(saved);
   });
   const deleteTaskWithConfirm = (task: StudyTask) => {
-    if (!window.confirm(t('plannerDeleteConfirm'))) return;
+    if (prefs.confirmBeforeDeleting && !window.confirm(t('plannerDeleteConfirm'))) return;
     void perform(async () => {
       await window.electronAPI.planner.remove(task.id, task.updatedAt);
       if (details?.id === task.id) setDetails(null);
@@ -219,11 +244,86 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const chooseTheme = (value: string | null) => { if (!selectedList) return; void perform(() => window.electronAPI.planner.saveList({ ...selectedList, theme: value, expectedUpdatedAt: selectedList.updatedAt })); };
   const dateLabel = new Intl.DateTimeFormat(lang, { calendar: hijri ? 'islamic-umalqura' : 'gregory', dateStyle: 'full' }).format(hijri ? addCivilDays(new Date(), adjustment) : new Date());
   const saveQuick = () => perform(async () => {
-    const payload: StudyTaskInput = { ...draft, sortOrder: topSortOrder(), ...(draft.dueDate === today ? { myDay: today } : {}) };
+    const finalTitle = parsedTitleDate && prefs.removeDatesFromTitles ? parsedTitleDate.strippedTitle : draft.title;
+    const payload: StudyTaskInput = {
+      ...draft,
+      title: finalTitle,
+      sortOrder: newTaskSortOrder(),
+      ...(draft.dueDate === today && prefs.showDueTodayInMyDay ? { myDay: today } : {}),
+    };
     await window.electronAPI.planner.save(payload);
+    autoRecognizedRef.current = {};
     setDraft(emptyTask(draft.listId)); setDescriptionOpen(false);
     requestAnimationFrame(() => quickInput.current?.focus());
   });
+  const duplicateSelectedList = () => {
+    if (!selectedList) return;
+    setListMenu(false);
+    void perform(async () => {
+      const targetOrder = selectedList.sortOrder + 1;
+      for (const item of sortedLists) {
+        if (item.id !== selectedList.id && item.sortOrder >= targetOrder) {
+          await window.electronAPI.planner.saveList({ ...item, sortOrder: item.sortOrder + 1, expectedUpdatedAt: item.updatedAt });
+        }
+      }
+      const created = await window.electronAPI.planner.saveList({
+        name: t('plannerDuplicateListName', { name: listName(selectedList) }),
+        icon: selectedList.icon,
+        groupName: selectedList.groupName,
+        theme: selectedList.theme ?? null,
+        sortOrder: targetOrder,
+      });
+      const openInList = sortPlannerTasks(tasks.filter(task => task.listId === selectedList.id && task.status === 'open'), 'manual', lang);
+      for (const task of openInList) {
+        await window.electronAPI.planner.save({
+          title: task.title,
+          description: task.description,
+          status: 'open',
+          startDate: task.startDate,
+          dueDate: task.dueDate,
+          priority: task.priority,
+          sortOrder: task.sortOrder,
+          references: task.references,
+          listId: created.id,
+          recurrence: task.recurrence ?? null,
+          reminderAt: task.reminderAt ?? null,
+          subject: task.subject ?? '',
+          important: !!task.important,
+          steps: task.steps?.map(step => ({ id: crypto.randomUUID(), title: step.title, done: false })),
+        });
+      }
+      setActive(created.id);
+      setDraft(previous => ({ ...previous, listId: created.id }));
+    });
+  };
+  const moveSelectedList = (direction: -1 | 1) => {
+    if (!selectedList) return;
+    const siblings = sortedLists.filter(item => (item.groupName || null) === (selectedList.groupName || null));
+    const idx = siblings.findIndex(item => item.id === selectedList.id);
+    const swapIdx = idx + direction;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= siblings.length) return;
+    const other = siblings[swapIdx];
+    const nextOrderA = other.sortOrder === selectedList.sortOrder ? selectedList.sortOrder + direction : other.sortOrder;
+    const nextOrderB = selectedList.sortOrder;
+    void perform(async () => {
+      await window.electronAPI.planner.saveList({ ...selectedList, sortOrder: nextOrderA, expectedUpdatedAt: selectedList.updatedAt });
+      await window.electronAPI.planner.saveList({ ...other, sortOrder: nextOrderB, expectedUpdatedAt: other.updatedAt });
+    });
+  };
+  const promoteStepFromDetails = async (step: TaskStep) => {
+    const listId = details?.listId || DEFAULT_TASK_LIST;
+    await window.electronAPI.planner.save({
+      title: step.title,
+      description: '',
+      status: 'open',
+      startDate: null,
+      dueDate: null,
+      priority: 0,
+      sortOrder: newTaskSortOrder(),
+      references: [],
+      listId,
+    });
+  };
   const persistGroups = async (names: string[]) => { await window.electronAPI.settings.set(GROUPS_KEY, names); setGroups(names); };
   const saveManagement = () => perform(async () => {
     if (!management) return;
@@ -274,26 +374,53 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   };
   const listButton = (list: TaskList) => <button key={list.id} data-planner-list-id={list.id} aria-pressed={active === list.id} className={`w-full text-start px-3 py-2 rounded-lg flex gap-2 items-start ${active === list.id ? 'bg-pale-sky-500/15 text-pale-sky-500' : 'hover:bg-surface-hover'}`} onClick={() => selectNav(list.id, list.id)}><span aria-hidden="true">{list.icon || <List size={16} />}</span><span className="break-words min-w-0 flex-1" dir="auto">{listName(list)}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => task.listId === list.id && task.status === 'open').length)}</span></button>;
 
-  // Keyboard shortcuts (Ctrl+1, Escape, Ctrl+T, Ctrl+D) and outside click for menus.
+  // Keyboard shortcuts (Ctrl+1, Ctrl+N, Ctrl+L, Ctrl+F, Alt+Shift+Up/Down, Escape, Ctrl+T, Ctrl+D) and outside click for menus.
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (listMenu && !listMenuRef.current?.contains(target)) setListMenu(false);
+      if (settingsOpen && !settingsRef.current?.contains(target)) setSettingsOpen(false);
       if (contextMenu && !contextMenuRef.current?.contains(target)) setContextMenu(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === '1') {
-        const inside = sectionRef.current?.contains(document.activeElement) || sectionRef.current?.contains(event.target as Node);
-        if (inside || document.activeElement === document.body) {
-          event.preventDefault();
-          if (narrow) setFlyout(value => !value);
-          else setListsHidden(value => !value);
-        }
+      const inside = sectionRef.current?.contains(document.activeElement) || (event.target instanceof Node && sectionRef.current?.contains(event.target)) || document.activeElement === document.body;
+      const mod = event.ctrlKey || event.metaKey;
+      const lower = event.key.toLowerCase();
+      if (mod && !event.altKey && !event.shiftKey && event.key === '1' && inside) {
+        event.preventDefault();
+        if (narrow) setFlyout(value => !value);
+        else setListsHidden(value => !value);
         return;
+      }
+      if (mod && !event.altKey && !event.shiftKey && !calendarOpen && !management && inside) {
+        if (lower === 'n' || event.code === 'KeyN') {
+          event.preventDefault();
+          quickInput.current?.focus();
+          return;
+        }
+        if (lower === 'l' || event.code === 'KeyL') {
+          event.preventDefault();
+          setManagement({ kind: 'list', name: '', icon: '', groupName: '', sortOrder: sortedLists.length });
+          return;
+        }
+        if (lower === 'f' || event.code === 'KeyF') {
+          event.preventDefault();
+          if (compact && !flyout) setFlyout(true);
+          requestAnimationFrame(() => searchInput.current?.focus());
+          return;
+        }
+      }
+      if (event.altKey && event.shiftKey && !mod && !calendarOpen && !management && inside && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        if (selectedList) {
+          event.preventDefault();
+          moveSelectedList(event.key === 'ArrowUp' ? -1 : 1);
+          return;
+        }
       }
       if (event.key === 'Escape' && !event.defaultPrevented) {
         if (contextMenu) { event.preventDefault(); setContextMenu(null); return; }
         if (listMenu) { event.preventDefault(); setListMenu(false); return; }
+        if (settingsOpen) { event.preventDefault(); setSettingsOpen(false); return; }
         if (flyout) { event.preventDefault(); setFlyout(false); return; }
         if (details && !calendarOpen && !management) {
           event.preventDefault();
@@ -348,7 +475,23 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const headerText = theme ? (theme.isLight ? 'text-slate-900' : 'text-white') : 'text-main';
   const headerSubtle = theme ? (theme.isLight ? 'text-slate-700' : 'text-white/85') : 'text-muted';
   const rowSurface = theme ? 'bg-surface/90 backdrop-blur-sm text-main' : 'bg-surface';
-  const renderTaskRow = (task: StudyTask, index: number, listForMove: StudyTask[]) => (
+  const renderHighlightedTitle = (title: string) => {
+    if (!isSearching) return title;
+    const ranges = matchQueryRanges(title, search);
+    if (!ranges.length) return title;
+    const parts: React.ReactNode[] = [];
+    let cursor = 0;
+    ranges.forEach(([start, end], i) => {
+      if (start > cursor) parts.push(title.slice(cursor, start));
+      parts.push(<strong key={i} className="font-bold text-main">{title.slice(start, end)}</strong>);
+      cursor = end;
+    });
+    if (cursor < title.length) parts.push(title.slice(cursor));
+    return parts;
+  };
+  const renderTaskRow = (task: StudyTask, index: number, listForMove: StudyTask[]) => {
+    const taskList = lists.find(l => l.id === (task.listId || DEFAULT_TASK_LIST));
+    return (
     <article key={task.id} data-planner-task data-task-id={task.id} tabIndex={0}
       onContextMenu={event => { event.preventDefault(); setContextMenu({ task, x: event.clientX, y: event.clientY }); }}
       onKeyDown={event => {
@@ -359,27 +502,53 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
       className={`group flex items-center gap-3 rounded-lg border ${rowSurface} px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-pale-sky-500 ${details?.id === task.id ? 'border-pale-sky-500' : 'border-subtle'}`}>
       <input type="checkbox" aria-label={t('plannerCompleted')} className="size-5 appearance-none rounded-full border-2 border-subtle checked:bg-pale-sky-500 checked:border-pale-sky-500 focus-visible:outline-2 shrink-0" disabled={busy} checked={task.status === 'completed'} onChange={() => void toggleCompleted(task)} />
       <div className="min-w-0 flex-1">
-        <button data-planner-edit className={`block w-full text-start break-words leading-relaxed ${task.status === 'completed' ? 'line-through text-muted' : ''}`} dir="auto" onClick={() => edit(task)}>{task.title}</button>
-        {(task.dueDate || task.recurrence || task.reminderAt || task.subject || task.description || task.references.length > 0 || task.myDay === today || (task.steps?.length ?? 0) > 0) && <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted items-center leading-relaxed">{task.dueDate && <time dateTime={task.dueDate} className={task.status !== 'completed' && task.dueDate < civilDate(new Date()) ? 'text-red-500' : ''}>{new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(task.dueDate + 'T12:00:00'))}</time>}{task.myDay === today && <Sun size={12} aria-label={t('plannerMyDay')} />}{task.steps && task.steps.length > 0 && <span className="inline-flex items-center gap-0.5"><ListChecks size={12} aria-hidden />{t('plannerStepsCount', { done: new Intl.NumberFormat(lang).format(task.steps.filter(step => step.done).length), total: new Intl.NumberFormat(lang).format(task.steps.length) })}</span>}{task.recurrence && <Repeat size={12} aria-label={t('plannerRepeat')} />}{task.reminderAt && <Bell size={12} aria-label={t('plannerReminder')} />}{task.subject && <span dir="auto">{task.subject}</span>}{task.description && <StickyNote size={12} aria-label={t('plannerDescription')} />}{task.references.map((reference, position) => <button key={`${reference.target}-${position}`} className="underline break-all" dir="auto" onClick={() => void openReference(plannerReferenceTarget(reference))}>{reference.label}{reference.scope === 'surah' && ` (${t('plannerWholeSurah')})`}</button>)}</div>}
+        <button data-planner-edit className={`block w-full text-start break-words leading-relaxed ${task.status === 'completed' ? 'line-through text-muted' : ''}`} dir="auto" onClick={() => edit(task)}>{renderHighlightedTitle(task.title)}</button>
+        {(isSearching || task.dueDate || task.recurrence || task.reminderAt || task.subject || task.description || task.references.length > 0 || task.myDay === today || (task.steps?.length ?? 0) > 0) && <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted items-center leading-relaxed">{isSearching && taskList && <span data-planner-result-list dir="auto">{listName(taskList)}</span>}{task.dueDate && <time dateTime={task.dueDate} className={task.status !== 'completed' && task.dueDate < civilDate(new Date()) ? 'text-red-500' : ''}>{new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(task.dueDate + 'T12:00:00'))}</time>}{task.myDay === today && <Sun size={12} aria-label={t('plannerMyDay')} />}{task.steps && task.steps.length > 0 && <span className="inline-flex items-center gap-0.5"><ListChecks size={12} aria-hidden />{t('plannerStepsCount', { done: new Intl.NumberFormat(lang).format(task.steps.filter(step => step.done).length), total: new Intl.NumberFormat(lang).format(task.steps.length) })}</span>}{task.recurrence && <Repeat size={12} aria-label={t('plannerRepeat')} />}{task.reminderAt && <Bell size={12} aria-label={t('plannerReminder')} />}{task.subject && <span dir="auto">{task.subject}</span>}{task.description && <StickyNote size={12} aria-label={t('plannerDescription')} />}{task.references.map((reference, position) => <button key={`${reference.target}-${position}`} className="underline break-all" dir="auto" onClick={() => void openReference(plannerReferenceTarget(reference))}>{reference.label}{reference.scope === 'surah' && ` (${t('plannerWholeSurah')})`}</button>)}</div>}
       </div>
       <button type="button" data-planner-star aria-pressed={!!task.important} aria-label={t(task.important ? 'plannerUnstar' : 'plannerStar')} title={t(task.important ? 'plannerUnstar' : 'plannerStar')} disabled={busy} onClick={() => void toggleImportant(task)} className="shrink-0 rounded-md p-1 hover:bg-surface-hover"><Star size={16} className={task.important ? 'fill-pale-sky-500 text-pale-sky-500' : 'text-muted'} /></button>
       <button aria-label={t('plannerMoveEarlier')} title={t('plannerMoveEarlier')} disabled={busy || index === 0 || sort !== 'manual' || task.status !== 'open'} className="shrink-0 rounded-md p-1 text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover disabled:hidden" onClick={() => void perform(() => window.electronAPI.planner.save({ ...task, sortOrder: listForMove[index - 1].sortOrder - 1, expectedUpdatedAt: task.updatedAt }))}><ArrowUp size={16} /></button>
     </article>
   );
+  };
 
   // KEY-474/478: one fixed-height row, so the lists and the edit pane stay at the sides and only the tasks scroll.
   return <section ref={sectionRef} data-study-planner data-planner-lists={compact ? (flyout ? 'flyout' : 'compact') : 'wide'} dir={dir} className="relative flex flex-1 min-h-0 min-w-0 overflow-hidden text-main">
       {flyout && <div data-planner-flyout-backdrop aria-hidden="true" className="absolute inset-0 z-30 bg-black/20" onClick={() => setFlyout(false)} />}
       {(!compact || flyout) && <aside data-planner-start className={`${flyout ? 'absolute inset-y-0 [inset-inline-start:0] z-40 w-64 shadow-xl' : 'shrink-0 w-64'} min-w-0 overflow-y-auto border-e border-subtle bg-surface p-2 space-y-1`}>
-        <button type="button" data-planner-lists-toggle aria-expanded={true} aria-label={t('plannerHideLists')} title={t('plannerHideLists')} onClick={() => { if (flyout) setFlyout(false); else setListsHidden(true); }} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover"><Menu size={18} /></button>
-        <label className="block text-sm p-1">{t('plannerSearch')}<input type="search" className={`${control} block w-full mt-1`} value={search} onChange={event => setSearch(event.target.value)} /></label>
-        <button data-planner-my-day className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${active === 'today' ? 'bg-pale-sky-500/15 text-pale-sky-500' : 'hover:bg-surface-hover'}`} aria-pressed={active === 'today'} onClick={() => selectNav('today')}><Sun size={16} /><span className="flex-1">{t('plannerMyDay')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => isInMyDay(task, today) && task.status === 'open').length)}</span></button>
+        <div className="flex items-center justify-between gap-1">
+          <button type="button" data-planner-lists-toggle aria-expanded={true} aria-label={t('plannerHideLists')} title={t('plannerHideLists')} onClick={() => { if (flyout) setFlyout(false); else setListsHidden(true); }} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover"><Menu size={18} /></button>
+          <div className="relative" ref={settingsRef}>
+            <button type="button" data-planner-settings-open aria-haspopup="dialog" aria-expanded={settingsOpen} aria-label={t('plannerSettings')} title={t('plannerSettings')} onClick={() => setSettingsOpen(value => !value)} className="grid size-9 place-items-center rounded-lg hover:bg-surface-hover"><Settings size={17} /></button>
+            {settingsOpen && <div role="dialog" aria-label={t('plannerSettings')} data-planner-settings-popover className="fixed z-50 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-subtle bg-surface p-3 text-xs text-main shadow-xl space-y-2.5 [inset-inline-start:0.75rem]">
+              <div className="flex items-center justify-between border-b border-subtle pb-1.5">
+                <span className="text-sm font-semibold">{t('plannerSettings')}</span>
+                <button type="button" aria-label={t('plannerClose')} onClick={() => setSettingsOpen(false)} className="rounded p-0.5 text-muted hover:text-main"><X size={14} /></button>
+              </div>
+              {([
+                ['addNewTasksOnTop', 'plannerPrefAddNewOnTop'],
+                ['moveStarredToTop', 'plannerPrefMoveStarredToTop'],
+                ['confirmBeforeDeleting', 'plannerPrefConfirmBeforeDeleting'],
+                ['playCompletionSound', 'plannerPrefPlayCompletionSound'],
+                ['recognizeDatesInTitles', 'plannerPrefRecognizeDates'],
+                ['removeDatesFromTitles', 'plannerPrefRemoveDates'],
+                ['showDueTodayInMyDay', 'plannerPrefShowDueTodayInMyDay'],
+              ] as const).map(([key, labelKey]) => (
+                <label key={key} className="flex items-start justify-between gap-2 cursor-pointer leading-relaxed">
+                  <span className="flex-1">{t(labelKey)}</span>
+                  <input type="checkbox" data-planner-pref={key} checked={prefs[key]} onChange={event => updatePref(key, event.target.checked)} className="mt-0.5 size-4 accent-pale-sky-500 shrink-0" />
+                </label>
+              ))}
+            </div>}
+          </div>
+        </div>
+        <label className="block text-sm p-1">{t('plannerSearch')}<input ref={searchInput} data-planner-search type="search" className={`${control} block w-full mt-1`} value={search} onChange={event => setSearch(event.target.value)} /></label>
+        <button data-planner-my-day className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${active === 'today' ? 'bg-pale-sky-500/15 text-pale-sky-500' : 'hover:bg-surface-hover'}`} aria-pressed={active === 'today'} onClick={() => selectNav('today')}><Sun size={16} /><span className="flex-1">{t('plannerMyDay')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => isInMyDay(task, today, prefs.showDueTodayInMyDay) && task.status === 'open').length)}</span></button>
         <button data-planner-important className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${active === 'important' ? 'bg-pale-sky-500/15 text-pale-sky-500' : 'hover:bg-surface-hover'}`} aria-pressed={active === 'important'} onClick={() => selectNav('important')}><Star size={16} /><span className="flex-1">{t('plannerImportant')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => task.important && task.status === 'open').length)}</span></button>
         <button data-planner-all className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${active === 'all' ? 'bg-pale-sky-500/15 text-pale-sky-500' : 'hover:bg-surface-hover'}`} aria-pressed={active === 'all'} onClick={() => selectNav('all')}><List size={16} /><span className="flex-1">{t('plannerAll')}</span><span className="text-xs text-muted" aria-label={taskCountLabel(tasks.filter(task => task.status === 'open').length, lang, t)}>{new Intl.NumberFormat(lang).format(tasks.filter(task => task.status === 'open').length)}</span></button>
-        {lists.filter(list => !list.groupName).map(listButton)}
+        {sortedLists.filter(list => !list.groupName).map(listButton)}
         {groupNames.map(group => <div key={group} className="border-t border-subtle pt-1">
           <div className="flex items-start gap-1"><button aria-expanded={!collapsed.includes(group)} className="flex-1 min-w-0 text-start p-2 flex gap-1 items-center" onClick={() => setCollapsed(previous => previous.includes(group) ? previous.filter(name => name !== group) : [...previous, group])}><ChevronDown size={14} className={`shrink-0 ${collapsed.includes(group) ? '-rotate-90 rtl:rotate-90' : ''}`} /><span dir="auto" className="break-words">{group}</span></button><button data-planner-group-edit={group} aria-label={t('plannerEditGroup')} className="p-2" onClick={() => setManagement({ kind: 'group', original: group, name: group, icon: '', groupName: '', sortOrder: groupNames.indexOf(group) })}><MoreHorizontal size={14} /></button></div>
-          {!collapsed.includes(group) && lists.filter(list => list.groupName === group).map(listButton)}
+          {!collapsed.includes(group) && sortedLists.filter(list => list.groupName === group).map(listButton)}
         </div>)}
         <label className="block text-sm p-1">{t('plannerSubject')}<select data-planner-subject-filter className={`${control} block w-full mt-1`} value={subject} onChange={event => setSubject(event.target.value)}><option value="">{t('plannerAllSubjects')}</option>{subjects.map(name => <option key={name}>{name}</option>)}</select></label>
         {selectedList && <button data-planner-edit-list className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover" onClick={() => setManagement({ kind: 'list', id: selectedList.id, name: selectedList.name, icon: selectedList.icon || '', groupName: selectedList.groupName || '', sortOrder: selectedList.sortOrder })}>{t('plannerEditList')}</button>}
@@ -414,6 +583,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
               <button type="button" data-planner-list-menu aria-haspopup="menu" aria-expanded={listMenu} className={control} aria-label={t('plannerListOptions')} title={t('plannerListOptions')} onClick={() => setListMenu(value => !value)}><MoreHorizontal size={18} /></button>
               {listMenu && <div role="menu" data-planner-list-menu-panel className="absolute z-50 top-full mt-1 [inset-inline-end:0] w-64 rounded-xl border border-subtle bg-surface text-main p-2 shadow-xl text-sm space-y-1">
                 {selectedList && <button type="button" role="menuitem" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => { setListMenu(false); setManagement({ kind: 'list', id: selectedList.id, name: selectedList.name, icon: selectedList.icon || '', groupName: selectedList.groupName || '', sortOrder: selectedList.sortOrder }); }}>{t('plannerRenameList')}</button>}
+                {selectedList && <button type="button" role="menuitem" data-planner-duplicate-list className="flex w-full items-center gap-2 text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={duplicateSelectedList}><Copy size={14} />{t('plannerDuplicateList')}</button>}
+                <button type="button" role="menuitemcheckbox" aria-checked={prefs.hideCompletedInSearch} data-planner-hide-completed className="flex w-full items-center justify-between gap-2 text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => { updatePref('hideCompletedInSearch', !prefs.hideCompletedInSearch); setListMenu(false); }}><span>{t('plannerHideCompleted')}</span><span>{prefs.hideCompletedInSearch ? '✓' : ''}</span></button>
                 <p className="px-2 pt-1 text-xs text-muted">{t('plannerSortBy')}</p>
                 {SORT_MENU_ITEMS.map(value => <button type="button" role="menuitemradio" aria-checked={sort === value} key={value} data-planner-sort={value} className="block w-full text-start rounded px-2 py-1 hover:bg-canvas" onClick={() => void chooseSort(value)}>{sort === value ? '✓ ' : ''}{t(SORT_LABELS[value])}</button>)}
                 {selectedList && <><p className="px-2 pt-1 text-xs text-muted">{t('plannerTheme')}</p>
@@ -439,7 +610,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
           </div>)}
         </section>}
         <div className="space-y-2 flex-1 min-w-0">
-          {!visible.length && !loading && <div className={`rounded-xl p-4 space-y-2 ${rowSurface}`}><p>{t('plannerEmpty')}</p><button className={control} onClick={() => { setSearch(''); setSubject(''); quickInput.current?.focus(); }}>{t(search || subject ? 'clearAllFilters' : 'plannerNew')}</button></div>}
+          {!visible.length && !loading && <div className={`rounded-xl p-4 space-y-2 ${rowSurface}`}><p data-planner-empty-text>{isSearching ? t('plannerSearchEmpty') : t('plannerEmpty')}</p><button className={control} onClick={() => { setSearch(''); setSubject(''); quickInput.current?.focus(); }}>{t(search || subject ? 'clearAllFilters' : 'plannerNew')}</button></div>}
           {openTasks.map((task, index) => renderTaskRow(task, index, openTasks))}
           {completedTasks.length > 0 && <div data-planner-completed-section className="pt-2 space-y-2">
             <button type="button" data-planner-completed-toggle aria-expanded={!isCompletedCollapsed} onClick={toggleCompletedCollapsed} className={`inline-flex items-center gap-1.5 rounded-lg border border-subtle ${rowSurface} px-3 py-1.5 text-sm font-medium hover:bg-surface-hover`}>
@@ -451,7 +622,43 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         </div>
         <form data-planner-quick-add className={`sticky bottom-0 z-10 rounded-xl border border-subtle ${rowSurface} px-2 py-1 shadow-lg space-y-1`} onSubmit={event => { event.preventDefault(); void saveQuick(); }}>
           <fieldset disabled={busy || loading} className="space-y-2 min-w-0">
-            <div data-planner-quick-row className="flex min-h-12 gap-1 items-center">{draft.title ? <Circle size={18} className="shrink-0" /> : <Plus size={18} className="shrink-0" />}<input ref={quickInput} data-planner-quick-title type="text" required maxLength={300} dir="auto" aria-label={t('plannerTaskTitle')} placeholder={t('plannerAddTask')} className="min-w-0 flex-1 bg-transparent p-2 leading-relaxed outline-none" value={draft.title} onChange={event => setDraft(previous => ({ ...previous, title: event.target.value, subject: inferTaskSubject(event.target.value, subjects) }))} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); if (event.ctrlKey) { setDescriptionOpen(true); requestAnimationFrame(() => descriptionInput.current?.focus()); } else if (draft.title.trim()) void saveQuick(); } }} />{!!draft.title && <PlannerScheduleFields value={draft} lists={lists} onChange={patch => setDraft(previous => ({ ...previous, ...patch }))} onPicked={() => requestAnimationFrame(() => quickInput.current?.focus())} />}</div>
+            <div data-planner-quick-row className="flex min-h-12 gap-1 items-center">
+              {draft.title ? <Circle size={18} className="shrink-0" /> : <Plus size={18} className="shrink-0" />}
+              <div className="relative min-w-0 flex-1">
+                {parsedTitleDate && <div aria-hidden="true" dir="auto" className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre p-2 leading-relaxed text-transparent">
+                  {draft.title.slice(0, parsedTitleDate.start)}
+                  <span data-planner-quick-underline className="underline decoration-pale-sky-500 decoration-2 underline-offset-4">{draft.title.slice(parsedTitleDate.start, parsedTitleDate.end)}</span>
+                  {draft.title.slice(parsedTitleDate.end)}
+                </div>}
+                <input ref={quickInput} data-planner-quick-title data-planner-recognized-date={parsedTitleDate?.matchedText || undefined} type="text" required maxLength={300} dir="auto" aria-label={t('plannerTaskTitle')} placeholder={t('plannerAddTask')} className="relative block w-full bg-transparent p-2 leading-relaxed outline-none" value={draft.title} onChange={event => {
+                  const nextTitle = event.target.value;
+                  const parsed = prefs.recognizeDatesInTitles ? parsePlannerTitleDate(nextTitle) : null;
+                  setDraft(previous => {
+                    const next: StudyTaskInput = { ...previous, title: nextTitle, subject: inferTaskSubject(nextTitle, subjects) };
+                    if (parsed) {
+                      if (parsed.reminderAt) {
+                        next.reminderAt = parsed.reminderAt;
+                        autoRecognizedRef.current.reminderAt = true;
+                        if (autoRecognizedRef.current.dueDate) { next.dueDate = null; autoRecognizedRef.current.dueDate = false; }
+                      } else {
+                        next.dueDate = parsed.dueDate;
+                        autoRecognizedRef.current.dueDate = true;
+                        if (autoRecognizedRef.current.reminderAt) { next.reminderAt = null; autoRecognizedRef.current.reminderAt = false; }
+                      }
+                    } else {
+                      if (autoRecognizedRef.current.dueDate) { next.dueDate = civilDate(new Date()); autoRecognizedRef.current.dueDate = false; }
+                      if (autoRecognizedRef.current.reminderAt) { next.reminderAt = null; autoRecognizedRef.current.reminderAt = false; }
+                    }
+                    return next;
+                  });
+                }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); if (event.ctrlKey) { setDescriptionOpen(true); requestAnimationFrame(() => descriptionInput.current?.focus()); } else if (draft.title.trim()) void saveQuick(); } }} />
+              </div>
+              {!!draft.title && <PlannerScheduleFields value={draft} lists={sortedLists} showDueTodayInMyDay={prefs.showDueTodayInMyDay} onChange={patch => {
+                if ('dueDate' in patch) autoRecognizedRef.current.dueDate = false;
+                if ('reminderAt' in patch) autoRecognizedRef.current.reminderAt = false;
+                setDraft(previous => ({ ...previous, ...patch }));
+              }} onPicked={() => requestAnimationFrame(() => quickInput.current?.focus())} />}
+            </div>
             {descriptionOpen && <label className="block text-sm ps-7 border-s-2 border-subtle">{t('plannerDescription')}<textarea ref={descriptionInput} data-planner-quick-description dir="auto" maxLength={20000} rows={2} className={`${control} block w-full mt-1`} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (draft.title.trim()) void saveQuick(); } }} /></label>}
             {!!draft.title && <><p className="text-xs text-muted leading-relaxed">{t('plannerQuickHint')}{draft.subject && <span dir="auto"> · {draft.subject}</span>}</p></>}
           </fieldset>
@@ -459,7 +666,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
       </main>
       {floatDetails && details && <div data-planner-details-backdrop aria-hidden="true" className="absolute inset-0 z-20 bg-black/20" onClick={() => setDetails(null)} />}
       {details && <div data-planner-details-pane data-floating={floatDetails ? 'true' : undefined} className={`${floatDetails ? 'absolute inset-y-0 [inset-inline-end:0] z-30 w-[min(340px,100%)] shadow-xl' : 'shrink-0 w-[340px]'} min-w-0 overflow-y-auto border-s border-subtle bg-surface`}>
-        <PlannerTaskDetails key={details.id} task={details} lists={lists} subjects={subjects} studiedSeconds={studied[details.id]} className="border-0 rounded-none min-h-full"
+        <PlannerTaskDetails key={details.id} task={details} lists={sortedLists} subjects={subjects} studiedSeconds={studied[details.id]} prefs={prefs} onPromoteStep={promoteStepFromDetails} className="border-0 rounded-none min-h-full"
           staleCount={stale.length} onSkipAll={async () => { await skipToCurrent(); const fresh = (await reload()).find(task => task.id === details.id); if (fresh) setDetails(fresh); }}
           onSaved={async saved => { await reload(); setDetails(saved); }}
           onDeleted={async () => { setDetails(null); await reload(); }}
@@ -478,7 +685,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
           <kbd className="text-xs text-muted">Ctrl+D</kbd>
         </button>
         <div className="my-1 border-t border-subtle" />
-        <button type="button" role="menuitem" data-planner-ctx-due-today className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-surface-hover" onClick={() => { const tsk = contextMenu.task; setContextMenu(null); void perform(async () => { const saved = await window.electronAPI.planner.save({ ...tsk, dueDate: today, myDay: today, expectedUpdatedAt: tsk.updatedAt }); if (details?.id === saved.id) edit(saved); }); }}>
+        <button type="button" role="menuitem" data-planner-ctx-due-today className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-surface-hover" onClick={() => { const tsk = contextMenu.task; setContextMenu(null); void perform(async () => { const saved = await window.electronAPI.planner.save({ ...tsk, dueDate: today, ...(prefs.showDueTodayInMyDay ? { myDay: today } : {}), expectedUpdatedAt: tsk.updatedAt }); if (details?.id === saved.id) edit(saved); }); }}>
           <span>{t('plannerDueToday')}</span>
         </button>
         <button type="button" role="menuitem" data-planner-ctx-due-tomorrow className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-surface-hover" onClick={() => { const tsk = contextMenu.task; const tomorrow = civilDate(addCivilDays(new Date(), 1)); setContextMenu(null); void perform(async () => { const saved = await window.electronAPI.planner.save({ ...tsk, dueDate: tomorrow, expectedUpdatedAt: tsk.updatedAt }); if (details?.id === saved.id) edit(saved); }); }}>
@@ -487,7 +694,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         <button type="button" role="menuitem" data-planner-ctx-pick-date className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-surface-hover" onClick={() => setContextMenu(prev => prev ? { ...prev, pickDate: !prev.pickDate } : null)}>
           <span>{t('plannerPickDate')}</span>
         </button>
-        {contextMenu.pickDate && <div className="px-2 py-1"><input type="date" data-planner-ctx-date-input min="1900-01-01" max="2200-12-31" className={`${control} block w-full`} value={contextMenu.task.dueDate || ''} onChange={event => { const tsk = contextMenu.task; const nextDue = event.target.value || null; setContextMenu(null); void perform(async () => { const saved = await window.electronAPI.planner.save({ ...tsk, dueDate: nextDue, ...(nextDue === today ? { myDay: today } : {}), expectedUpdatedAt: tsk.updatedAt }); if (details?.id === saved.id) edit(saved); }); }} /></div>}
+        {contextMenu.pickDate && <div className="px-2 py-1"><input type="date" data-planner-ctx-date-input min="1900-01-01" max="2200-12-31" className={`${control} block w-full`} value={contextMenu.task.dueDate || ''} onChange={event => { const tsk = contextMenu.task; const nextDue = event.target.value || null; setContextMenu(null); void perform(async () => { const saved = await window.electronAPI.planner.save({ ...tsk, dueDate: nextDue, ...(nextDue === today && prefs.showDueTodayInMyDay ? { myDay: today } : {}), expectedUpdatedAt: tsk.updatedAt }); if (details?.id === saved.id) edit(saved); }); }} /></div>}
         <div className="my-1 border-t border-subtle" />
         <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={!!contextMenu.moveOpen} data-planner-ctx-move className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-surface-hover" onClick={() => setContextMenu(prev => prev ? { ...prev, moveOpen: !prev.moveOpen } : null)}>
           <span>{t('plannerMoveTaskTo')}</span>
@@ -507,7 +714,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
       </div>}
     <dialog ref={calendarDialog} data-planner-calendar-dialog dir={dir} onCancel={() => setCalendarOpen(false)} onClose={event => { if (!event.currentTarget.open) setCalendarOpen(false); }} className="m-auto w-[min(64rem,calc(100vw-1rem))] max-h-[90vh] overflow-auto rounded-xl border border-subtle bg-surface p-3 text-main backdrop:bg-black/50">
       <div className="flex justify-between items-center mb-3"><h2 className="font-bold">{t('plannerCalendar')}{subject && <span dir="auto"> · {subject}</span>}</h2><button data-planner-calendar-close className={control} aria-label={t('plannerClose')} onClick={() => setCalendarOpen(false)}><X size={18} /></button></div>
-      {calendarOpen && <PlannerCalendar tasks={scoped} adjustment={adjustment} onSelectTask={task => { edit(task); setCalendarOpen(false); }} onPickDate={date => { setDraft(previous => ({ ...previous, dueDate: date, ...(date === today ? { myDay: today } : {}) })); setCalendarOpen(false); quickInput.current?.focus(); }} />}
+      {calendarOpen && <PlannerCalendar tasks={scoped} adjustment={adjustment} onSelectTask={task => { edit(task); setCalendarOpen(false); }} onPickDate={date => { setDraft(previous => ({ ...previous, dueDate: date, ...(date === today && prefs.showDueTodayInMyDay ? { myDay: today } : {}) })); setCalendarOpen(false); quickInput.current?.focus(); }} />}
     </dialog>
     <dialog ref={managementDialog} dir={dir} onCancel={() => setManagement(null)} className="m-auto w-[min(26rem,calc(100vw-1rem))] max-h-[90vh] overflow-auto rounded-xl border border-subtle bg-surface p-4 text-main backdrop:bg-black/50">
       {management && <form data-planner-management onSubmit={event => { event.preventDefault(); void saveManagement(); }} className="space-y-3">

@@ -243,9 +243,47 @@ export function referenceTaskSubject(target: string, books: { id: string; title:
   return '';
 }
 
-/** KEY-469: a task shows in My Day when it was added to today's My Day or is due today. */
-export function isInMyDay(task: Pick<StudyTask, 'myDay' | 'dueDate'>, today: string): boolean {
-  return task.myDay === today || task.dueDate === today;
+/** KEY-469: a task shows in My Day when it was added to today's My Day or (when enabled) is due today. */
+export function isInMyDay(task: Pick<StudyTask, 'myDay' | 'dueDate'>, today: string, includeDueToday = true): boolean {
+  return task.myDay === today || (includeDueToday && task.dueDate === today);
+}
+
+/** KEY-480: Planner preferences persisted in app settings under `planner.prefs.v1`. */
+export interface PlannerPreferences {
+  addNewTasksOnTop: boolean;
+  moveStarredToTop: boolean;
+  confirmBeforeDeleting: boolean;
+  playCompletionSound: boolean;
+  recognizeDatesInTitles: boolean;
+  removeDatesFromTitles: boolean;
+  showDueTodayInMyDay: boolean;
+  hideCompletedInSearch: boolean;
+}
+
+export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
+  addNewTasksOnTop: true,
+  moveStarredToTop: true,
+  confirmBeforeDeleting: true,
+  playCompletionSound: false,
+  recognizeDatesInTitles: true,
+  removeDatesFromTitles: false,
+  showDueTodayInMyDay: true,
+  hideCompletedInSearch: false,
+};
+
+export function parsePlannerPreferences(raw: unknown): PlannerPreferences {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_PLANNER_PREFERENCES };
+  const record = raw as Record<string, unknown>;
+  return {
+    addNewTasksOnTop: typeof record.addNewTasksOnTop === 'boolean' ? record.addNewTasksOnTop : DEFAULT_PLANNER_PREFERENCES.addNewTasksOnTop,
+    moveStarredToTop: typeof record.moveStarredToTop === 'boolean' ? record.moveStarredToTop : DEFAULT_PLANNER_PREFERENCES.moveStarredToTop,
+    confirmBeforeDeleting: typeof record.confirmBeforeDeleting === 'boolean' ? record.confirmBeforeDeleting : DEFAULT_PLANNER_PREFERENCES.confirmBeforeDeleting,
+    playCompletionSound: typeof record.playCompletionSound === 'boolean' ? record.playCompletionSound : DEFAULT_PLANNER_PREFERENCES.playCompletionSound,
+    recognizeDatesInTitles: typeof record.recognizeDatesInTitles === 'boolean' ? record.recognizeDatesInTitles : DEFAULT_PLANNER_PREFERENCES.recognizeDatesInTitles,
+    removeDatesFromTitles: typeof record.removeDatesFromTitles === 'boolean' ? record.removeDatesFromTitles : DEFAULT_PLANNER_PREFERENCES.removeDatesFromTitles,
+    showDueTodayInMyDay: typeof record.showDueTodayInMyDay === 'boolean' ? record.showDueTodayInMyDay : DEFAULT_PLANNER_PREFERENCES.showDueTodayInMyDay,
+    hideCompletedInSearch: typeof record.hideCompletedInSearch === 'boolean' ? record.hideCompletedInSearch : DEFAULT_PLANNER_PREFERENCES.hideCompletedInSearch,
+  };
 }
 
 /**
