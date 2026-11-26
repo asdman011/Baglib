@@ -33,3 +33,62 @@ REA re-inspected the installed Todo.exe resource tree with unchanged evidence ev
   - a close button hides the offer.
 
 **Open.** Measure To Do's real collapse widths if the user later allows screen access.
+
+## 2026-11-26 hands-on study for KEY-478 — Claude
+
+**Method.** I had screen access to the running To Do 2.179.8901.0 on Windows at 96 DPI, so window pixels equal BagLib CSS pixels. I worked only in a list I created, named "BagLib test", and deleted it at the end. None of the user's lists or tasks were changed. I resized the window precisely with Win32 `MoveWindow`. Everything below was observed at runtime.
+
+### Layout and resizing
+- **Wide (window about 800 px or more).** The sidebar is about 260–290 px wide and holds the account, search, smart lists, groups, lists and "New list". The task list fills the rest.
+- **Narrow (window below about 790 px).** The sidebar disappears completely: there is no icon rail, only a ☰ button above the list title (tooltip "Navigation (Ctrl+1) / Expand sidebar"). ☰ slides the full sidebar over the tasks and dims them. Escape or clicking outside closes it.
+- **The details pane** is about 330–360 px wide and full height. It opens beside the list, and the list gets squeezed: at 950 px the task titles wrap word by word, and the sidebar does not collapse earlier because the pane is open.
+- **Below about 930 px with details open**, the details pane floats over the dimmed task list at the inline-end edge. The sidebar stays if the window is at least about 790 px. Clicking the dimmed list closes the floating pane.
+- **Escape** closes the details pane and moves focus to quick-add.
+- **Flyout menus** float above everything, even past the window edge. Nothing clips them.
+
+### Task list
+- New tasks are added at the **top** of the list.
+- **Starring** a task (from its star or "Mark as important") moves it to the top.
+- **Completing** a task moves it into a collapsible "Completed N" section below the open tasks. The task gets a filled check and strikethrough.
+- **The row** shows a circle (a check appears on hover), the title, and a meta line: "My Day", steps "0 of 2", due date (red when overdue), the repeat icon, and "Note". The star sits at the end.
+- **Right-click menu:** Add to My Day (Ctrl+T), Mark as important, Mark as completed (Ctrl+D), Due today, Due tomorrow, Pick a date, Move task to… ›, Delete task (Delete).
+- **The list count** in the sidebar counts open tasks only.
+
+### Quick add (bottom)
+- The placeholder teaches typing dates in plain words ("Pay utilities bill by Friday 6pm"). A one-time tip confirms that due dates and reminders are parsed from the title.
+- While typing, three icons sit at the end: due date, reminder, repeat. A chosen value shows as text, for example "Tomorrow" or "Daily".
+- **Due menu:** Today, Tomorrow, Next week (each with its weekday), Pick a date.
+- **Reminder menu:** Later today 7:00 PM, Tomorrow 9:00 AM, Next week 9:00 AM, Pick a date & time.
+- **Repeat menu:** Daily, Weekdays, Weekly, Monthly, Yearly, Custom.
+- Enter adds the task and keeps focus for the next one.
+
+### Details pane
+- **Cards, in order:**
+  1. title, with circle and star, plus steps and "Add step"/"Next step";
+  2. Add to My Day;
+  3. one grouped card with Remind me, Due, Repeat;
+  4. Assign to;
+  5. Add file;
+  6. Add note.
+- **Autosave.** There is no Save button: every change saves at once.
+- **Footer:** "Created … ago" and a trash button.
+- A set value turns accent-coloured, with ✕ to clear it. An overdue due date is red.
+- **Steps:** Enter adds a step and leaves a new empty step line ready. Each step has a ⋮ menu.
+- **"Pick a date"** opens a month calendar with ▲/▼ month arrows, the week starting on the locale's first day, and today marked. It has Cancel and Save.
+- **Due today** puts the task in My Day automatically.
+
+### Clean up incomplete tasks
+This was seen for real, by setting a daily task's due date to 6 days ago.
+- An amber card appears inside the details pane, directly under the Remind/Due/Repeat card.
+- Its title is "Clean up incomplete tasks", with the text "You haven't marked some of your recurring tasks complete. Do you want to remove incomplete tasks and skip to the current task?". It has one right-aligned button, "Skip to current task", and no close button.
+- **Skip** moves the due date to today's occurrence, so the task joins My Day, and removes the card. A toast "Task skipped for 6 days", with ✕, shows at the bottom of the pane.
+- No clean-up banner appears above the task list.
+
+### List ⋯ menu
+- **Items:** Rename list; Move list to… ›; Sort by ›; Theme; Print list; Email list; Pin to Start; Delete list.
+- **Sort by:** Importance, Due date, Added to My Day, Alphabetically, Creation date. Picking one adds a chip under the title, "↓ Sorted by importance ✕": the arrow flips the order, and ✕ returns to manual order. There is no "Manual" item in the menu.
+- **Theme** is a grid of 14 colours and 9 photos. A theme fills the **whole task area** behind semi-transparent rows, not just the header. The menu stays open, so you can preview themes live.
+- **Delete list** asks for confirmation: "\"…\" will be permanently deleted."
+
+### Not covered
+Assign to, Add file, Email, Pin to Start, Move list, groups and drag-reordering were not exercised. Suggestions were seen only when the app opened: a right pane with Later, Earlier and Recently added sections, each task with a ＋. Arabic UI was not checked, because the app runs in the user's English locale.
