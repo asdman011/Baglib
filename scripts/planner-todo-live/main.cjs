@@ -329,6 +329,10 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(await evalPage('!!document.querySelector("[data-planner-quick-row] [data-planner-reminder-menu] span")'), true, 'reminder chip filled');
       await evalPage('document.querySelector("[data-planner-quick-add]").requestSubmit(); true');
       await untilPage(`(async () => (await window.electronAPI.planner.list()).some(t => t.title === ${JSON.stringify(datePhraseTitle)} && !!t.reminderAt))()`);
+      // KEY-480 review: the reminder is tomorrow 17:00 and the due date follows it (not quick add's default of today).
+      const recognised = (await evalPage('window.electronAPI.planner.list()')).find(t => t.title === datePhraseTitle);
+      assert.equal(recognised.dueDate, daysAgo(-1), 'due date follows the recognised reminder day');
+      assert.ok(String(recognised.reminderAt).startsWith(`${daysAgo(-1)}T17:00`), `reminder tomorrow 17:00: ${recognised.reminderAt}`);
       result.dateRecognition = expectedPhrase;
 
       // 8c. Promote step to task + Completed task footer/strikethrough/greyed reminder.

@@ -66,6 +66,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const contextSubmenuRef = useRef<HTMLDivElement>(null);
   const autoRecognizedRef = useRef<{ dueDate?: boolean; reminderAt?: boolean }>({});
+  // KEY-480 review: whether the user picked the quick-add due date by hand (then a recognised reminder never moves it).
+  const manualDueRef = useRef(false);
   const saving = useRef(false);
   // KEY-478: the Planner's own width drives the lists' wide/hidden state and floating details pane.
   const sectionRef = useRef<HTMLElement>(null);
@@ -119,7 +121,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   }, [management]);
   const edit = useCallback((task: StudyTask) => setDetails(task), []);
   useEffect(() => {
-    const newTask = () => { setDraft(emptyTask(lists.some(list => list.id === active) ? active : DEFAULT_TASK_LIST)); setDescriptionOpen(false); quickInput.current?.focus(); };
+    const newTask = () => { setDraft(emptyTask(lists.some(list => list.id === active) ? active : DEFAULT_TASK_LIST)); manualDueRef.current = false; setDescriptionOpen(false); quickInput.current?.focus(); };
     const openTask = async () => {
       const id = sessionStorage.getItem('baglib.planner.open-task');
       if (!id) return;
@@ -253,7 +255,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     };
     await window.electronAPI.planner.save(payload);
     autoRecognizedRef.current = {};
-    setDraft(emptyTask(draft.listId)); setDescriptionOpen(false);
+    setDraft(emptyTask(draft.listId)); manualDueRef.current = false; autoRecognizedRef.current = {}; setDescriptionOpen(false);
     requestAnimationFrame(() => quickInput.current?.focus());
   });
   const duplicateSelectedList = () => {
@@ -639,7 +641,9 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
                       if (parsed.reminderAt) {
                         next.reminderAt = parsed.reminderAt;
                         autoRecognizedRef.current.reminderAt = true;
-                        if (autoRecognizedRef.current.dueDate) { next.dueDate = null; autoRecognizedRef.current.dueDate = false; }
+                        // The due date follows the reminder's day unless the user picked a due date by hand, so "tomorrow at
+                        // 5pm" is not left due today (quick add's default).
+                        if (!manualDueRef.current) { next.dueDate = parsed.reminderAt.slice(0, 10); autoRecognizedRef.current.dueDate = true; }
                       } else {
                         next.dueDate = parsed.dueDate;
                         autoRecognizedRef.current.dueDate = true;
@@ -654,7 +658,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
                 }} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); if (event.ctrlKey) { setDescriptionOpen(true); requestAnimationFrame(() => descriptionInput.current?.focus()); } else if (draft.title.trim()) void saveQuick(); } }} />
               </div>
               {!!draft.title && <PlannerScheduleFields value={draft} lists={sortedLists} showDueTodayInMyDay={prefs.showDueTodayInMyDay} onChange={patch => {
-                if ('dueDate' in patch) autoRecognizedRef.current.dueDate = false;
+                if ('dueDate' in patch) { autoRecognizedRef.current.dueDate = false; manualDueRef.current = true; }
                 if ('reminderAt' in patch) autoRecognizedRef.current.reminderAt = false;
                 setDraft(previous => ({ ...previous, ...patch }));
               }} onPicked={() => requestAnimationFrame(() => quickInput.current?.focus())} />}

@@ -1,3 +1,17 @@
+## KEY-480 review fix (2026-11-26). Agent: Claude Code
+I reviewed Antigravity's KEY-480 (7274ad37) and passed it. All 8 gaps are implemented, and the screenshots for promote step, the completed footer, empty search and the settings popover were inspected.
+
+**One fix.** A date phrase recognised in quick-add ("tomorrow at 5pm" / "غدًا الساعة 5 مساءً") filled the reminder but left quick-add's default due date of today. The due date now follows the reminder's day, unless the user picked a due date by hand. The live check now asserts due = tomorrow and reminder = tomorrow 17:00.
+
+**Files:**
+- `src/renderer/components/dashboard/StudyPlannerView.tsx`;
+- `scripts/planner-todo-live/main.cjs`.
+
+**Verification:**
+- tsc, build:main and build:renderer pass.
+- Full suite: 3019/3019.
+- `planner-todo-live` passes in Arabic and English.
+
 ## KEY-479 (2026-11-26): Quick-note slash menu is compact and opens above the caret. Agent: Claude Code
 **Behaviour.**
 - In quick notes (the AFFiNE editor in quick-note mode), the "/" menu is now 220 px wide with short rows and no descriptions.
