@@ -19,6 +19,7 @@ import {
   DEFAULT_WORKSPACE_PREFS,
   findTab,
   homeLocation,
+  isClosedGroupEntry,
   mergeRestoredTabs,
   newTab,
   parseClosed,
@@ -32,6 +33,7 @@ import {
   WORKSPACE_CLOSED_SETTING,
   WORKSPACE_PREFS_SETTING,
   WORKSPACE_TABS_SETTING,
+  type ClosedEntry,
   type TabLocation,
   type TabsAction,
   type TabsState,
@@ -187,8 +189,8 @@ export interface UseTabsResult {
   duplicate: (id: string) => string;
   /** KEY-419: Ctrl+Shift+T brings back the last closed tab with its history. */
   reopenClosed: () => void;
-  /** The last closed tabs, newest first. */
-  closedTabs: WorkspaceTab[];
+  /** The last closed tabs/groups, newest first. */
+  closedTabs: ClosedEntry[];
   /** KEY-425: any other tab action (side by side: openBeside, closeSplit, setSplitRatio). */
   dispatchTabs: (action: TabsAction) => void;
   /** KEY-424 (WS-8): saves a tab's snapshot (and runs any view save); returns false if save failed. */
@@ -888,7 +890,7 @@ const TabsProvider: React.FC<TabsProviderProps> = ({
     sessionRef.current ??= Date.now().toString(36);
     return `tab-${sessionRef.current}-${nextIdRef.current++}`;
   }, []);
-  const [closedTabs, setClosedTabs] = useState<WorkspaceTab[]>([]);
+  const [closedTabs, setClosedTabs] = useState<ClosedEntry[]>([]);
   const closedRef = useRef(closedTabs);
   useEffect(() => { closedRef.current = closedTabs; }, [closedTabs]);
 
@@ -1113,11 +1115,27 @@ const TabsProvider: React.FC<TabsProviderProps> = ({
       window.close();
       return;
     }
-    // KEY-471: remember the tab's group, so Ctrl+Shift+T can put it back there.
+    // KEY-471 / KEY-476: remember the tab's group & neighbour order, and collapse into a closed-group entry on the last tab.
     const closingGroup = closing?.groupId ? stateRef.current.groups?.find(group => group.id === closing.groupId) : undefined;
-    if (closing && !options?.skipClosed) setClosedTabs(previous => pushClosed(previous, closing, closingGroup));
+    if (closing && !options?.skipClosed) {
+      let closedOptions: { groupComplete?: boolean; afterId?: string; beforeId?: string } | undefined;
+      if (closingGroup) {
+        const members = stateRef.current.tabs.filter(tab => tab.groupId === closingGroup.id);
+        const pos = members.findIndex(tab => tab.id === closing.id);
+        closedOptions = {
+          groupComplete: members.length === 1,
+          afterId: pos > 0 ? members[pos - 1].id : undefined,
+          beforeId: pos >= 0 && pos < members.length - 1 ? members[pos + 1].id : undefined,
+        };
+      }
+      const nextClosed = pushClosed(closedRef.current, closing, closingGroup, closedOptions);
+      closedRef.current = nextClosed;
+      setClosedTabs(nextClosed);
+    }
     const homeId = allocateId();
-    dispatch({ type: 'close', id, homeId, now: Date.now() });
+    const action: TabsAction = { type: 'close', id, homeId, now: Date.now() };
+    stateRef.current = providerTabsReducer(stateRef.current, action);
+    dispatch(action);
   }, [allocateId]);
 
   const activate = useCallback((id: string) => {
@@ -1153,7 +1171,15 @@ const TabsProvider: React.FC<TabsProviderProps> = ({
     userMutatedRef.current = true;
     closedRef.current = rest;
     setClosedTabs(rest);
-    dispatch({ type: 'reopen', tab: last, id: allocateId(), now: Date.now() });
+    if (isClosedGroupEntry(last)) {
+      const action: TabsAction = { type: 'reopenGroup', entry: last, ids: last.tabs.map(() => allocateId()), now: Date.now() };
+      stateRef.current = providerTabsReducer(stateRef.current, action);
+      dispatch(action);
+    } else {
+      const action: TabsAction = { type: 'reopen', tab: last, id: allocateId(), now: Date.now() };
+      stateRef.current = providerTabsReducer(stateRef.current, action);
+      dispatch(action);
+    }
   }, [allocateId]);
 
   const snapshotHandlersMapRef = useRef<Map<string, TabSnapshotHandlers>>(new Map());

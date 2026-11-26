@@ -1,3 +1,19 @@
+## KEY-476 (2026-11-26): Ctrl+Shift+T restores a whole closed tab group in one step. Agent: Antigravity
+
+**Done.**
+- `src/shared/workspace-tabs.ts`: added `ClosedGroupEntry` / `ClosedEntry` / `isClosedGroupEntry`, `reopenGroup` reducer action (`insertSliceAfter`), neighbour-order preservation (`afterId`/`beforeId`) + collapsing into a `ClosedGroupEntry` on last-tab close in `pushClosed`, and `sanitizeClosedGroup` in `parseClosed` (respecting `TAB_LIMITS.maxClosed`).
+- `src/renderer/components/context/WorkspaceContext.tsx`: `close()` updates `stateRef.current` and `closedRef.current` synchronously so `closeMany` (group close) and sequential one-by-one closes accurately detect `groupComplete`, and `reopenClosed()` dispatches `reopenGroup` for closed-group entries.
+- `tests/ui/tab-reopen-group.test.ts`: 5 unit tests covering single-tab reopen, one-by-one forward and reverse 3-tab group closes, `maxClosed` cap + malformed entry filtering, and legacy closed tabs.
+- `scripts/tab-group-reopen-live/{main.cjs,run.mjs}`: live Electron check in `ar` and `en` (open 3 tabs, group them, close the group, press `Ctrl+Shift+T`, assert 3 tabs in 1 group with same name and colour).
+
+**Verification:**
+- `tsc --noEmit`: 0 errors.
+- `npm run build:renderer` & `npm run build:main`: pass.
+- `node scripts/test-runner.js --test-concurrency=2`: **3,012/3,012 pass** (412 suites, 0 fail, 0 skipped).
+- `node scripts/tab-group-reopen-live/run.mjs`: **PASS** in `ar` and `en` (`errors: []`, screenshots inspected).
+
+**Files:** `src/shared/workspace-tabs.ts`, `src/renderer/components/context/WorkspaceContext.tsx`, `tests/ui/tab-reopen-group.test.ts`, `scripts/tab-group-reopen-live/main.cjs`, `scripts/tab-group-reopen-live/run.mjs`, `CURRENT_TASK.md`.
+
 ## KEY-475 (2026-11-26): Planner edit-pane menus float on top of the details pane. Agent: Antigravity
 
 **Done.**

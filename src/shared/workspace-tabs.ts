@@ -143,10 +143,23 @@ export interface WorkspaceTab {
   /** KEY-426 (WS-11): the group this tab belongs to. A group's tabs always sit next to each other. */
   groupId?: string;
   /**
-   * KEY-471: on a closed tab only — the group it was in, so Ctrl+Shift+T puts it back in that group, or recreates the
-   * group when it closed with its last tab.
+   * KEY-471 / KEY-476: on a closed tab only — the group it was in, so Ctrl+Shift+T puts it back in that group,
+   * or merges consecutive closed tabs into a ClosedGroupEntry when the last tab of the group closes.
    */
-  closedGroup?: { id: string; name: string; color: TabGroupColor };
+  closedGroup?: { id: string; name: string; color: TabGroupColor; afterId?: string; beforeId?: string };
+}
+
+/** KEY-476: a closed group entry in the Ctrl+Shift+T stack, restoring all its tabs in order. */
+export interface ClosedGroupEntry {
+  kind: 'group';
+  group: { id: string; name: string; color: TabGroupColor };
+  tabs: WorkspaceTab[];
+}
+
+export type ClosedEntry = WorkspaceTab | ClosedGroupEntry;
+
+export function isClosedGroupEntry(entry: ClosedEntry): entry is ClosedGroupEntry {
+  return (entry as ClosedGroupEntry).kind === 'group';
 }
 
 /** KEY-426 (WS-11): the 8 group colours; the renderer maps each to its theme tokens. */
@@ -237,6 +250,8 @@ export type TabsAction =
   | { type: 'go'; id: string; index: number; now: number }
   /** Bring back a closed tab (Ctrl+Shift+T) or receive a tab from another window, under a new id. */
   | { type: 'reopen'; tab: WorkspaceTab; id: string; now: number; atEnd?: boolean }
+  /** KEY-476: bring back a whole closed group (Ctrl+Shift+T), under new tab ids. */
+  | { type: 'reopenGroup'; entry: ClosedGroupEntry; ids: string[]; now: number }
   | { type: 'openBeside'; id: string }
   | { type: 'closeSplit' }
   /** KEY-425: drag or keys on the divider between the two panes. */
@@ -337,10 +352,14 @@ function touch(state: TabsState, id: string, now: number): TabsState {
   return withSplit({ ...next, groups }, next.tabs, id, id === next.activeId ? next.splitId : undefined);
 }
 
-function insertAfter(tabs: WorkspaceTab[], tab: WorkspaceTab, afterId: string | null | undefined): WorkspaceTab[] {
+function insertSliceAfter(tabs: WorkspaceTab[], slice: WorkspaceTab[], afterId: string | null | undefined): WorkspaceTab[] {
   const at = afterId ? tabs.findIndex(item => item.id === afterId) : -1;
-  if (at < 0) return [...tabs, tab];
-  return [...tabs.slice(0, at + 1), tab, ...tabs.slice(at + 1)];
+  if (at < 0) return [...tabs, ...slice];
+  return [...tabs.slice(0, at + 1), ...slice, ...tabs.slice(at + 1)];
+}
+
+function insertAfter(tabs: WorkspaceTab[], tab: WorkspaceTab, afterId: string | null | undefined): WorkspaceTab[] {
+  return insertSliceAfter(tabs, [tab], afterId);
 }
 
 /** The tab already showing a single-instance view, if any (other than `exceptId`). */
@@ -458,6 +477,41 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
       // Otherwise it joins a group only if it lands inside one.
       const inserted = action.atEnd ? [...state.tabs, tab] : insertAfter(state.tabs, tab, state.activeId);
       return withSplit(state, settleMembership(inserted, inserted.indexOf(tab)), tab.id, undefined);
+    }
+    case 'reopenGroup': {
+      const { group, tabs: rawTabs } = action.entry;
+      const seenIds = new Set(state.tabs.map(t => t.id));
+      const reopened: WorkspaceTab[] = [];
+      let fallbackFocusId: string | undefined;
+      rawTabs.forEach((rawTab, index) => {
+        if (rawTab.history.length === 0) return;
+        const nextId = action.ids[index];
+        if (!nextId || seenIds.has(nextId)) return;
+        const holder = singleInstanceHolder(state, currentLocation(rawTab).view);
+        if (holder) {
+          fallbackFocusId ??= holder.id;
+          return;
+        }
+        seenIds.add(nextId);
+        const { closedGroup: _cg, ...rest } = rawTab;
+        reopened.push({ ...withoutGroup({ ...rest, id: nextId, lastActiveAt: action.now }), groupId: group.id });
+      });
+      if (reopened.length === 0) {
+        return fallbackFocusId ? touch(state, fallbackFocusId, action.now) : state;
+      }
+      const existing = findGroup(state, group.id);
+      if (existing) {
+        let end = -1;
+        state.tabs.forEach((item, index) => { if (item.groupId === group.id) end = index; });
+        const nextTabs = end >= 0
+          ? [...state.tabs.slice(0, end + 1), ...reopened, ...state.tabs.slice(end + 1)]
+          : insertSliceAfter(state.tabs, reopened, state.activeId);
+        return withSplit(rebuild(state, nextTabs), nextTabs, reopened[0].id, undefined);
+      }
+      const restoredGroup: TabGroup = { id: group.id, name: group.name, color: group.color, collapsed: false };
+      const nextTabs = insertSliceAfter(state.tabs, reopened, state.activeId);
+      const restored = rebuild(state, nextTabs, [...(state.groups ?? []), restoredGroup]);
+      return withSplit(restored, restored.tabs, reopened[0].id, undefined);
     }
     case 'openBeside':
       if (!findTab(state, action.id) || action.id === state.activeId) return state;
@@ -594,7 +648,13 @@ function sanitizeTab(raw: unknown): WorkspaceTab | undefined {
   if (typeof raw.groupId === 'string' && raw.groupId && raw.groupId.length <= 100) tab.groupId = raw.groupId;
   const closedGroup = raw.closedGroup;
   if (isRecord(closedGroup) && typeof closedGroup.id === 'string' && closedGroup.id && closedGroup.id.length <= 100) {
-    tab.closedGroup = { id: closedGroup.id, name: cleanTitle(closedGroup.name), color: TAB_GROUP_COLORS.find(item => item === closedGroup.color) ?? 'grey' };
+    tab.closedGroup = {
+      id: closedGroup.id,
+      name: cleanTitle(closedGroup.name),
+      color: TAB_GROUP_COLORS.find(item => item === closedGroup.color) ?? 'grey',
+      ...(typeof closedGroup.afterId === 'string' && closedGroup.afterId && closedGroup.afterId.length <= 100 ? { afterId: closedGroup.afterId } : {}),
+      ...(typeof closedGroup.beforeId === 'string' && closedGroup.beforeId && closedGroup.beforeId.length <= 100 ? { beforeId: closedGroup.beforeId } : {}),
+    };
   }
   return tab;
 }
@@ -830,17 +890,104 @@ export function pushRecent(list: RecentItem[], item: RecentItem): RecentItem[] {
   return [item, ...list.filter(entry => recentKey(entry) !== key)].slice(0, TAB_LIMITS.maxRecent);
 }
 
-/** The last closed tabs, newest first, for Ctrl+Shift+T. */
-export function pushClosed(list: WorkspaceTab[], tab: WorkspaceTab, group?: TabGroup): WorkspaceTab[] {
-  const closedGroup = group && tab.groupId === group.id ? { id: group.id, name: group.name, color: group.color } : undefined;
-  return [{ ...tab, ...capHistory(tab.history, tab.index), ...(closedGroup ? { closedGroup } : {}) }, ...list.filter(entry => entry.id !== tab.id)].slice(0, TAB_LIMITS.maxClosed);
+function orderClosedGroupTabs(tabs: WorkspaceTab[]): WorkspaceTab[] {
+  const ordered = [...tabs];
+  for (let pass = 0; pass < ordered.length; pass++) {
+    let moved = false;
+    for (let i = 0; i < ordered.length; i++) {
+      const tab = ordered[i];
+      const { afterId, beforeId } = tab.closedGroup ?? {};
+      if (afterId) {
+        const idx = ordered.findIndex(item => item.id === afterId);
+        if (idx > i) {
+          ordered.splice(i, 1);
+          ordered.splice(idx, 0, tab);
+          moved = true;
+          break;
+        }
+      }
+      if (beforeId) {
+        const idx = ordered.findIndex(item => item.id === beforeId);
+        if (idx >= 0 && idx < i) {
+          ordered.splice(i, 1);
+          ordered.splice(idx, 0, tab);
+          moved = true;
+          break;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return ordered.map(({ closedGroup: _cg, ...rest }) => rest);
 }
 
-export function parseClosed(raw: unknown): WorkspaceTab[] {
+/** The last closed tabs/groups, newest first, for Ctrl+Shift+T. */
+export function pushClosed(
+  list: ClosedEntry[],
+  tab: WorkspaceTab,
+  group?: TabGroup,
+  options?: { groupComplete?: boolean; afterId?: string; beforeId?: string },
+): ClosedEntry[] {
+  const inGroup = !!(group && tab.groupId === group.id);
+  const closedGroup = inGroup
+    ? {
+        id: group.id,
+        name: group.name,
+        color: group.color,
+        ...(options?.afterId ? { afterId: options.afterId } : {}),
+        ...(options?.beforeId ? { beforeId: options.beforeId } : {}),
+      }
+    : undefined;
+  const entry: WorkspaceTab = { ...tab, ...capHistory(tab.history, tab.index), ...(closedGroup ? { closedGroup } : {}) };
+  if (inGroup && options?.groupComplete) {
+    const leading: WorkspaceTab[] = [];
+    let splitAt = 0;
+    while (splitAt < list.length) {
+      const item = list[splitAt];
+      if (!isClosedGroupEntry(item) && item.closedGroup?.id === group.id) {
+        if (item.id !== entry.id) leading.push(item);
+        splitAt++;
+      } else {
+        break;
+      }
+    }
+    const groupTabs = orderClosedGroupTabs([...leading.reverse(), entry]);
+    const groupEntry: ClosedGroupEntry = { kind: 'group', group: { id: group.id, name: group.name, color: group.color }, tabs: groupTabs };
+    return [groupEntry, ...list.slice(splitAt)].slice(0, TAB_LIMITS.maxClosed);
+  }
+  return [entry, ...list.filter(item => isClosedGroupEntry(item) || item.id !== tab.id)].slice(0, TAB_LIMITS.maxClosed);
+}
+
+function sanitizeClosedGroup(raw: unknown): ClosedGroupEntry | undefined {
+  if (!isRecord(raw) || raw.kind !== 'group' || !isRecord(raw.group) || !Array.isArray(raw.tabs)) return undefined;
+  const { id, name, color } = raw.group;
+  if (typeof id !== 'string' || !id || id.length > 100) return undefined;
+  const tabs: WorkspaceTab[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.tabs) {
+    const tab = sanitizeTab(item);
+    if (!tab || seen.has(tab.id)) continue;
+    seen.add(tab.id);
+    const { closedGroup: _cg, ...rest } = tab;
+    tabs.push(rest);
+    if (tabs.length >= TAB_LIMITS.maxSavedTabs) break;
+  }
+  if (tabs.length === 0) return undefined;
+  return {
+    kind: 'group',
+    group: { id, name: cleanTitle(name), color: TAB_GROUP_COLORS.find(item => item === color) ?? 'grey' },
+    tabs,
+  };
+}
+
+export function parseClosed(raw: unknown): ClosedEntry[] {
   let value = raw;
   if (typeof value === 'string') {
     try { value = JSON.parse(value); } catch { return []; }
   }
   if (!Array.isArray(value)) return [];
-  return value.map(sanitizeTab).filter((tab): tab is WorkspaceTab => !!tab).slice(0, TAB_LIMITS.maxClosed);
+  return value
+    .map(item => (isRecord(item) && item.kind === 'group' ? sanitizeClosedGroup(item) : sanitizeTab(item)))
+    .filter((entry): entry is ClosedEntry => !!entry)
+    .slice(0, TAB_LIMITS.maxClosed);
 }
