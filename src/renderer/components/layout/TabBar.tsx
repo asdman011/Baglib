@@ -95,10 +95,14 @@ const TAB_GAP_PX = 4;
 /** The order shown while a tab is dragged: the dragged tab already at its landing index. */
 function previewOrder(tabs: WorkspaceTab[], drag: DragState | null): WorkspaceTab[] {
   if (!drag?.moved || drag.out || !drag.groupId) return tabs;
-  const dragged = tabs.find(tab => tab.id === drag.id);
-  if (!dragged) return tabs;
-  const rest = tabs.filter(tab => tab.id !== drag.id);
-  return [...rest.slice(0, drag.target), dragged, ...rest.slice(drag.target)];
+  // A group's label drags the whole group, as the moveGroup action will: moving only its first tab split the group
+  // in the preview, so its chip was drawn twice (duplicate React key).
+  const members = tabs.filter(tab => tab.groupId === drag.groupId);
+  if (!members.length) return tabs;
+  const rest = tabs.filter(tab => tab.groupId !== drag.groupId);
+  let to = Math.max(0, Math.min(rest.length, drag.target));
+  while (to > 0 && to < rest.length && rest[to - 1].groupId && rest[to - 1].groupId === rest[to].groupId) to += 1;
+  return [...rest.slice(0, to), ...members, ...rest.slice(to)];
 }
 
 export const TabBar: React.FC<TabBarProps> = ({
@@ -269,6 +273,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   };
 
   const shown = previewOrder(tabs, drag);
+  const chipsDrawn = new Set<string>();
   // KEY-468: while one tab is dragged, it follows the pointer and the tabs it passes slide aside.
   const sliding = !!drag?.moved && !drag.out && !drag.groupId;
   const spanIds = sliding ? drag!.spans.map(span => span.id) : [];
@@ -293,7 +298,9 @@ export const TabBar: React.FC<TabBarProps> = ({
       >
         {shown.map((tab, index) => {
           const group = tab.groupId ? groupById.get(tab.groupId) : undefined;
-          const groupStart = !!group && (index === 0 || shown[index - 1]?.groupId !== group.id);
+          // One chip per group, even if a group were ever split in the order.
+          const groupStart = !!group && !chipsDrawn.has(group.id) && (index === 0 || shown[index - 1]?.groupId !== group.id);
+          if (groupStart) chipsDrawn.add(group.id);
           const style = group ? GROUP_COLOR_STYLES[group.color] : undefined;
           const groupChip = groupStart && group && style ? (
             <ContextMenu

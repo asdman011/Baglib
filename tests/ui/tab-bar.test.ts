@@ -59,6 +59,7 @@ function Harness({ lang, initial, log, groupOnDrop = false }: { lang: 'ar' | 'en
     onMove: (id, toIndex) => { log.push(`move:${id}:${toIndex}`); dispatch({ type: 'move', id, toIndex }); },
     onNew: () => { log.push('new'); dispatch({ type: 'open', id: `n${log.length}`, location: { view: 'dashboard', title: '' }, now: tick() }); },
     ...(groupOnDrop ? { onDropOnTab: (draggedId: string, targetId: string) => { log.push(`drop:${draggedId}:${targetId}`); } } : {}),
+    groups: state.groups, onMoveGroup: (groupId: string, toIndex: number) => { log.push(`moveGroup:${groupId}:${toIndex}`); dispatch({ type: 'moveGroup', groupId, toIndex }); },
   });
 }
 
@@ -161,6 +162,28 @@ for (const lang of ['ar', 'en'] as const) {
       } finally { restore(); }
     });
 
+    it('dragging a group label moves the whole group and draws its chip once', async () => {
+      const { window, root, restore } = setup();
+      const log: string[] = [];
+      try {
+        const grouped = tabsReducer(tabs(4), { type: 'group', ids: ['t1', 't2'], groupId: 'g1', name: 'G', color: 'blue' });
+        await act(async () => root.render(createElement(Harness, { lang, initial: grouped, log })));
+        for (const [index, id] of ['t1', 't2', 't3', 't4'].entries()) {
+          const start = lang === 'ar' ? 300 - index * 100 : index * 100;
+          (window.document.querySelector(`[data-tab-id="${id}"]`) as unknown as { getBoundingClientRect: () => unknown }).getBoundingClientRect = () => ({ left: start, width: 100 });
+        }
+        const chip = window.document.querySelector('[data-group-id="g1"]')!;
+        const startX = lang === 'ar' ? 350 : 50;
+        const endX = lang === 'ar' ? 10 : 390;
+        await act(async () => fire(chip, 'onPointerDown', { clientX: startX }));
+        await act(async () => fire(chip, 'onPointerMove', { clientX: endX }));
+        assert.equal(window.document.querySelectorAll('[data-group-id="g1"]').length, 1, 'one chip mid-drag');
+        const mid = order(window);
+        assert.equal(Math.abs(mid.indexOf('t1') - mid.indexOf('t2')), 1, 'the group stays together in the preview');
+        await act(async () => fire(window.document.querySelector('[data-group-id="g1"]')!, 'onPointerUp', { clientX: endX }));
+        assert.deepEqual(order(window), ['t3', 't4', 't1', 't2']);
+      } finally { restore(); }
+    });
     it('dropping a tab on the middle of another groups them (KEY-468)', async () => {
       const { window, root, restore } = setup();
       const log: string[] = [];
