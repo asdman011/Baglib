@@ -142,9 +142,39 @@ app.on('browser-window-created', (_event, win) => {
       await untilPage(`!!document.querySelector('[data-task-id="${main.id}"]') && document.querySelectorAll('[data-planner-task]').length === 1`);
       result.important = true;
 
-      // 4. Details: steps and My Day, saved.
+      // 4. Details: steps, My Day, and edit-pane menus (KEY-475) at 1280, 900 and 560 px.
       await click(`[data-task-id="${main.id}"] [data-planner-edit]`);
       await untilPage('!!document.querySelector("[data-planner-details] [data-planner-add-step]")');
+      const checkDetailsMenus = async width => {
+        win.setContentSize(width, 900);
+        await pause(450);
+        for (const menuSel of ['[data-planner-list-menu]', '[data-planner-repeat-menu]']) {
+          await click(`[data-planner-details] ${menuSel} summary`);
+          await untilPage(`!!document.querySelector('[data-planner-details] ${menuSel}[open] [role="group"]')`);
+          await pause(100);
+          const box = await evalPage(`(() => {
+            const panel = document.querySelector('[data-planner-details] ${menuSel}[open] [role="group"]');
+            const r = panel.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, vw: window.innerWidth, vh: window.innerHeight, hitInside: !!hit && panel.contains(hit) };
+          })()`);
+          assert.ok(box.width > 100 && box.height > 40, `${menuSel} at ${width}: ${JSON.stringify(box)}`);
+          assert.ok(box.left >= 0 && box.top >= 0 && box.right <= box.vw && box.bottom <= box.vh, `${menuSel} inside window at ${width}: ${JSON.stringify(box)}`);
+          assert.equal(box.hitInside, true, `${menuSel} on top at ${width}: ${JSON.stringify(box)}`);
+        }
+        await evalPage("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+        await untilPage('!document.querySelector("[data-planner-details] details[open]")');
+      };
+      for (const width of [1280, 900, 560]) await checkDetailsMenus(width);
+      win.setContentSize(1280, 900);
+      await pause(300);
+      await click('[data-planner-details] [data-planner-list-menu] summary');
+      await untilPage(`!!document.querySelector('[data-planner-details] [data-planner-list-menu][open] [data-planner-list="${list.id}"]')`);
+      await shot('2a-details-list-menu');
+      await click(`[data-planner-details] [data-planner-list="${list.id}"]`);
+      await click('[data-planner-details] [data-planner-repeat-menu] summary');
+      await untilPage('!!document.querySelector("[data-planner-details] [data-planner-repeat-menu][open] [data-planner-repeat=weekly]")');
+      await click('[data-planner-details] [data-planner-repeat="weekly"]');
       for (const step of [titles.step1, titles.step2]) {
         await setValue('[data-planner-add-step]', step);
         await evalPage(`document.querySelector('[data-planner-add-step]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true`);
@@ -154,9 +184,10 @@ app.on('browser-window-created', (_event, win) => {
       await evalPage(`document.querySelector('[data-planner-step] input[type=checkbox]').click(); true`);
       await click('[data-planner-detail-my-day]');
       await click('[data-planner-detail-save]');
-      await until(async () => { const t = (await evalPage('window.electronAPI.planner.list()')).find(task => task.id === main.id); return t && t.steps.length === 2 && t.myDay === today && t.important; }, 10000, 'saved details');
+      await until(async () => { const t = (await evalPage('window.electronAPI.planner.list()')).find(task => task.id === main.id); return t && t.steps.length === 2 && t.myDay === today && t.important && t.listId === list.id && t.recurrence?.kind === 'weekly'; }, 10000, 'saved details');
       await shot('2-details');
       result.details = true;
+      result.detailsMenus = true;
 
       // 5. My Day lists it; suggestions offer the overdue task, and adding it puts it in My Day.
       await click('[data-planner-my-day]');

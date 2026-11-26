@@ -1,3 +1,17 @@
+## KEY-475 (2026-11-26): Planner edit-pane menus float on top of the details pane. Agent: Antigravity
+
+**Done.**
+- `src/renderer/components/dashboard/PlannerScheduleFields.tsx`: positioned open schedule menus (`list`, `due`, `reminder`, `repeat`) with `position: fixed; z-index: 60` anchored to their `<summary>` trigger, clamped inside the viewport in RTL/LTR, flipped vertically when needed, and updated on scroll/resize. Escapes `[data-planner-details-pane]`'s `overflow-y-auto` clipping while preserving pane scrolling, Escape/outside-click closing, and one-menu-at-a-time behaviour.
+- `scripts/planner-todo-live/main.cjs`: verified edit-pane list and repeat menus at `1280`, `900`, and `560` px in Arabic and English (full box inside window, `document.elementFromPoint` at centre inside menu, and saving list + weekly recurrence).
+
+**Verification:**
+- `tsc --noEmit`: 0 errors.
+- `npm run build:renderer` & `npm run build:main`: pass.
+- `node scripts/test-runner.js --test-concurrency=2`: **3,010/3,010 pass** (412 suites, 0 fail, 0 skipped).
+- `node scripts/planner-todo-live/run.mjs`: **PASS** in `ar` and `en` (`detailsMenus: true`, `errors: []`, screenshots inspected).
+
+**Files:** `src/renderer/components/dashboard/PlannerScheduleFields.tsx`, `scripts/planner-todo-live/main.cjs`, `CURRENT_TASK.md`.
+
 ## KEY-474 (2026-11-26): Planner layout like Microsoft To Do: fixed side panes, collapsing lists, clean-up in the edit pane. Agent: Claude Code
 
 **Research.**

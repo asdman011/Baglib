@@ -11,6 +11,36 @@ export function PlannerScheduleFields({ value, onChange, lists, parts = ['list',
   const [pickDue, setPickDue] = useState(false);
   const [pickReminder, setPickReminder] = useState(false);
   const close = () => root.current?.querySelectorAll('details[open]').forEach(element => element.removeAttribute('open'));
+  const positionOpenMenu = () => {
+    const openDetails = root.current?.querySelector('details[open]');
+    const summary = openDetails?.querySelector('summary') as HTMLElement | null;
+    const panel = summary?.nextElementSibling as HTMLElement | null;
+    if (!openDetails || !summary || !panel) return;
+    const rect = summary.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 8;
+    const gap = 8;
+    const rtl = getComputedStyle(summary).direction === 'rtl';
+    panel.style.position = 'fixed';
+    panel.style.zIndex = '60';
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    panel.style.maxHeight = '320px';
+    const menuWidth = Math.min(panel.offsetWidth || 256, vw - margin * 2);
+    const naturalHeight = Math.min(panel.scrollHeight || 240, 320);
+    const spaceBelow = vh - rect.bottom - gap - margin;
+    const spaceAbove = rect.top - gap - margin;
+    const openBelow = placement === 'down' ? spaceBelow >= naturalHeight || spaceBelow >= spaceAbove : !(spaceAbove >= naturalHeight || spaceAbove >= spaceBelow);
+    const maxHeight = Math.max(80, Math.min(320, openBelow ? spaceBelow : spaceAbove));
+    const actualHeight = Math.min(naturalHeight, maxHeight);
+    const rawLeft = rtl ? rect.left : rect.right - menuWidth;
+    const left = Math.max(margin, Math.min(rawLeft, vw - menuWidth - margin));
+    const top = openBelow ? Math.min(rect.bottom + gap, vh - margin - actualHeight) : Math.max(margin, rect.top - gap - actualHeight);
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.top = `${Math.round(top)}px`;
+    panel.style.maxHeight = `${Math.round(maxHeight)}px`;
+  };
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) close(); };
     const escape = (event: KeyboardEvent) => {
@@ -18,14 +48,25 @@ export function PlannerScheduleFields({ value, onChange, lists, parts = ['list',
       const summary = root.current.querySelector('details[open] summary') as HTMLElement;
       close(); summary?.focus(); event.stopPropagation();
     };
+    const reposition = () => positionOpenMenu();
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
-  }, []);
+    window.addEventListener('resize', reposition);
+    window.addEventListener('scroll', reposition, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('resize', reposition);
+      window.removeEventListener('scroll', reposition, true);
+    };
+  }, [placement]);
   const toggle = (event: React.SyntheticEvent<HTMLDetailsElement>) => {
-    if (event.currentTarget.open) root.current?.querySelectorAll('details[open]').forEach(element => { if (element !== event.currentTarget) element.removeAttribute('open'); });
+    if (event.currentTarget.open) {
+      root.current?.querySelectorAll('details[open]').forEach(element => { if (element !== event.currentTarget) element.removeAttribute('open'); });
+      requestAnimationFrame(positionOpenMenu);
+    }
   };
-  const menu = `absolute ${placement === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} end-0 w-64 max-w-[calc(100vw-2rem)] max-h-80 overflow-auto rounded-xl border border-subtle bg-surface p-2 text-sm text-main shadow-xl z-30`;
+  const menu = 'fixed w-64 max-w-[calc(100vw-1rem)] max-h-80 overflow-auto rounded-xl border border-subtle bg-surface p-2 text-sm text-main shadow-xl z-[60]';
   const item = 'flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-start leading-relaxed hover:bg-surface-hover';
   const trigger = 'flex cursor-pointer list-none items-center gap-1 rounded-md p-1.5 text-muted hover:bg-surface-hover [&::-webkit-details-marker]:hidden';
   const listName = (list: TaskList) => list.id === DEFAULT_TASK_LIST && list.name === 'Tasks' ? t('plannerTasks') : list.name;
