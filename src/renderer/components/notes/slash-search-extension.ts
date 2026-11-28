@@ -15,7 +15,7 @@ import { openLecture } from '../../utils/lecture-navigation';
 
 export const slashInsertion = Annotation.define<boolean>();
 type MenuItem = { scope: SlashScope; result?: SlashResult; action?: 'more' | 'link' | 'inside' | 'ocr' | 'ocr-cancel' | 'transcribe'; offset?: number; after?: number };
-interface Menu { from: number; to: number; items: MenuItem[]; selected: number; busy: boolean; material?: SlashResult; noText?: boolean; offline?: boolean }
+interface Menu { from: number; to: number; items: MenuItem[]; selected: number; busy: boolean; material?: SlashResult; noText?: boolean; noDictionaries?: boolean; offline?: boolean }
 export interface SlashSearchLabels {
   scopes: Record<SlashScope, string>;
   loading: string;
@@ -46,6 +46,7 @@ export interface SlashSearchLabels {
   wikiLangEn?: string;
   wikiLangToggle?: string;
   wikiOffline?: string;
+  noDictionaries?: string;
 }
 interface Config extends Omit<SlashSearchInput, 'scope' | 'query' | 'stale'> { labels: SlashSearchLabels; dir: 'rtl' | 'ltr' }
 
@@ -541,7 +542,7 @@ export function slashSearchExtension(config: () => Config): Extension {
       });
       if (current.busy || current.offline || (!current.items.length && !current.noText)) {
         const status = document.createElement('div'); status.setAttribute('role', 'status'); status.className = 'cm-slash-heading';
-        status.textContent = current.busy ? labels.loading : current.offline ? (labels.wikiOffline || 'No internet connection') : current.material && !view.plugin(plugin)?.query ? labels.typeQuery || '' : labels.empty; dom.append(status);
+        status.textContent = current.busy ? labels.loading : current.offline ? (labels.wikiOffline || 'No internet connection') : current.noDictionaries && labels.noDictionaries ? labels.noDictionaries : current.material && !view.plugin(plugin)?.query ? labels.typeQuery || '' : labels.empty; dom.append(status);
       }
       const selected = dom.querySelector('[aria-selected="true"]'); selected?.scrollIntoView({ block: 'nearest' });
       view.contentDOM.setAttribute('aria-controls', 'slash-search-results'); dom.id = 'slash-search-results';
@@ -682,6 +683,10 @@ export function slashSearchExtension(config: () => Config): Extension {
       const results = selected ? await searchSlashMaterial(selected, open.query, limit, 0, stale) : await searchSlashDatasets({ ...config(), scope: open.scope, query: open.query, limit, requestId: this.requestId, isnadScope: effectiveIsnadScope, lang: uiLang, wikiLang: this.wikiLangOverride, unsplitNotice: config().labels.sunnahUnsplitNotice, stale });
       if (stale()) return;
       const offline = results.some(r => r.offline);
+      // KEY-492: say when there is no dictionary to search, rather than "no results".
+      const noDictionaries = open.scope === 'dictionary' && !results.length && !!window.electronAPI?.dictionaryList
+        && (await Promise.resolve(window.electronAPI.dictionaryList(uiLang)).then(items => Array.isArray(items) && items.length === 0).catch(() => false));
+      if (stale()) return;
       const visibleResults = results.filter(r => !r.offline);
       let materialActionItems: MenuItem[] = [];
       if (selected && !selected.available && selected.result.material) {
@@ -692,7 +697,7 @@ export function slashSearchExtension(config: () => Config): Extension {
           materialActionItems = [{ scope: 'lectures', action: 'transcribe', result: selected.result }];
         }
       }
-      view.dispatch({ effects: change.of({ ...initial, items: [...scopeItems, ...materialActionItems, ...this.items(visibleResults, limit)], busy: false, noText: selected && !selected.available, offline }) });
+      view.dispatch({ effects: change.of({ ...initial, items: [...scopeItems, ...materialActionItems, ...this.items(visibleResults, limit)], busy: false, noText: selected && !selected.available, offline, noDictionaries }) });
     }
     async more(current: Menu, item: MenuItem) {
       const revision = this.revision, stale = () => revision !== this.revision;

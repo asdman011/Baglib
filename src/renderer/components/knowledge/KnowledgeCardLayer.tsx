@@ -40,7 +40,8 @@ export function KnowledgeCardLayer() {
       if (target === hoverTarget.current) return;
       hoverTarget.current = target ?? null;
       clearTimer(hoverTimer);
-      if (!target || !cardHoverEnabled() || event.pointerType === 'touch') return;
+      // KEY-487: where a word has its own hover button, the card opens from that button's menu instead of by itself.
+      if (!target || target.closest('[data-word-actions]') || !cardHoverEnabled() || event.pointerType === 'touch') return;
       hoverTimer.current = setTimeout(() => {
         const context = cardContextFrom(target);
         const text = hoverCardText(target);

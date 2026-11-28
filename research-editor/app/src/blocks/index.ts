@@ -76,7 +76,7 @@ export class SourceSearch extends LitElement {
   `;
   kind: ResearchSourceKind = 'ayah';
   initialQuery = '';
-  declare results: ResearchSourceResult[]; declare status: 'empty' | 'loading' | 'error' | 'offline' | ''; declare selected: number;
+  declare results: ResearchSourceResult[]; declare status: 'empty' | 'loading' | 'error' | 'offline' | 'noDictionaries' | ''; declare selected: number;
   private wikiLangOverride?: 'ar' | 'en';
   private lastQuery = '';
   constructor() { super(); this.results = []; this.status = 'empty'; this.selected = 0; }
@@ -129,7 +129,8 @@ export class SourceSearch extends LitElement {
         this.results = found; this.status = found.length ? '' : 'empty';
       } catch (err) {
         if (!this.isConnected || seq !== this.sequence) return;
-        this.status = err instanceof Error && err.message === 'offline' ? 'offline' : 'error';
+        const reason = err instanceof Error ? err.message : '';
+        this.status = reason === 'offline' ? 'offline' : reason === 'no-dictionaries' ? 'noDictionaries' : 'error';
       }
     }, 180);
   }

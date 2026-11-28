@@ -117,6 +117,30 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
     };
   }, [isOpen]);
 
+  // KEY-492: an empty lookup says when there is no dictionary to look in, and offers the import.
+  const [noDictionaries, setNoDictionaries] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importFailed, setImportFailed] = useState(false);
+  useEffect(() => {
+    if (!isOpen || !window.electronAPI?.dictionaryList) return;
+    let alive = true;
+    void Promise.resolve(window.electronAPI.dictionaryList(uiLanguage())).then(items => { if (alive) setNoDictionaries(Array.isArray(items) && items.length === 0); }).catch(() => {});
+    return () => { alive = false; };
+  }, [isOpen]);
+  const importPack = async () => {
+    setImporting(true); setImportFailed(false);
+    try {
+      const imported = await window.electronAPI.dictionaryImportArabicLexicons({ lang: uiLanguage() });
+      if (imported) { setNoDictionaries(false); setResults({}); }
+    } catch { setImportFailed(true); } finally { setImporting(false); }
+  };
+
+  const noDictionariesNotice = <div data-no-dictionaries className="space-y-3 text-center text-xs leading-loose text-muted">
+    <p>{t('dictionaryNoneHere')}</p>
+    <button type="button" data-dictionary-import-pack disabled={importing} onClick={() => void importPack()} className="rounded-xl border border-subtle bg-surface px-3 py-2 text-xs font-semibold text-main hover:bg-canvas disabled:opacity-50">{importing ? t('arlexImportingStageReading') : t('arlexImportPack')}</button>
+    {importFailed && <p role="alert" className="text-danger">{t('dictionaryImportFailed')}</p>}
+  </div>;
+
   const handleQuickAdd = async (key: string, targetWord: string, meaningText: string, sourceTitle: string) => {
     setQuickAddStatus(prev => ({ ...prev, [key]: { busy: true, message: null } }));
     const uiLang = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
@@ -285,7 +309,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
 
 
 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
     >
       <Modal asChild open={true} onClose={onClose} label={t('dictionaryLookupTitle')}><div data-dictionary-lookup-modal className="bg-surface text-main border border-subtle w-full max-w-2xl max-h-[85vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Header */}
@@ -417,6 +441,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {!currentWord ? (
             <section data-dictionary-history className="space-y-2">
+              {noDictionaries && noDictionariesNotice}
               <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted">
                 <span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5 text-pale-sky-500" />{t('dictionaryHistory')}</span>
                 {history.length > 0 && <button type="button" data-dictionary-history-clear onClick={clearHistory} className="rounded-lg px-2 py-0.5 font-medium text-muted hover:text-main hover:bg-canvas cursor-pointer">{t('dictionaryHistoryClear')}</button>}
@@ -634,7 +659,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                 </div>
               ) : (
                 <div className="py-4 px-3 rounded-2xl bg-canvas/40 border border-subtle text-center text-xs text-muted">
-                  {t('dictionaryNoMatches')}
+                  {noDictionaries ? noDictionariesNotice : t('dictionaryNoMatches')}
                 </div>
               )}
 

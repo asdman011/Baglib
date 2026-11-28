@@ -38,6 +38,7 @@ import { useTabKeysActive } from '../context/WorkspaceContext';
 import { usePersonalLists, useListMembership } from '../../libs/personal-lists';
 import { listMenuItems } from '../lists/PersonalListControls';
 import { ayahListRef } from '../../../shared/personal-lists';
+import { QuranWordActions, useHoveredWord, type VerseActionHandlers } from './QuranWordActions';
 
 function QuranWordQuickAddButton({ word, meaning, reference, lang, t }: { word: string; meaning: string; reference: string; lang: 'ar' | 'en'; t: Props['t'] }) {
   const [state, setState] = useState<{ busy: boolean; message: string | null; failed?: boolean }>({ busy: false, message: null });
@@ -145,6 +146,8 @@ type Props = React.ComponentProps<typeof QuranMushafView> & {
   studyTarget?: Reference | null;
   onStudyTargetConsumed?: () => void;
   onNavigateAyah?: (reference: Reference) => void;
+  /** KEY-487: the word's quick actions; More opens the verse window. */
+  verseActions?: VerseActionHandlers;
 };
 const labels: Record<Tool, TranslationKey> = {
   translation: 'quranCatTranslation', meanings: 'quranCatMeanings', tafsir: 'quranCatTafsir', topics: 'quranCatTopics', themes: 'quranThemes',
@@ -171,7 +174,8 @@ function RootHadiths({ root, t }: { root: string; t: Props['t'] }) {
   </div>;
 }
 
-function StudyContent({ tool, reference, page, selection, metadata, t, lang, onNavigateAyah, onOpenTopics, onOpenSimilar }: Pick<Props, 'page' | 'selection' | 'metadata' | 't' | 'lang' | 'onNavigateAyah'> & { tool: Tool; reference: Reference; onOpenTopics: (topics: QuranTopic[], active: QuranTopic | null) => void; onOpenSimilar: (reference: Reference, items: QuranSimilarAyah[]) => void }) {
+/** Without `onOpenTopics`/`onOpenSimilar` (the verse window) topics list their ayahs in place. */
+export function StudyContent({ tool, reference, page, selection, metadata, t, lang, onNavigateAyah, onOpenTopics, onOpenSimilar }: Pick<Props, 'selection' | 'metadata' | 't' | 'lang' | 'onNavigateAyah'> & { page: Pick<Props['page'], 'profile' | 'pageNumber' | 'words'>; tool: Tool; reference: Reference; onOpenTopics?: (topics: QuranTopic[], active: QuranTopic | null) => void; onOpenSimilar?: (reference: Reference, items: QuranSimilarAyah[]) => void }) {
   const [content, setContent] = useState<React.ReactNode>(null);
   const [failed, setFailed] = useState(false);
   const [loadedKey, setLoadedKey] = useState('');
@@ -234,7 +238,7 @@ function StudyContent({ tool, reference, page, selection, metadata, t, lang, onN
         } else if (tool === 'topics') {
           const result = await api.ayahTopics({ ...location, pack: metadata.topics });
           if (!result.ok) throw new Error(result.error);
-          body = <ul>{result.data.map(topic => <li key={topic.topicId} className="mb-3"><button type="button" dir="auto" className="block w-full text-start underline-offset-2 hover:underline" onClick={() => onOpenTopics(result.data, topic)}><span className="font-semibold">{lang === 'ar' ? topic.arabicName || topic.name : topic.name}</span></button>{topic.description && <p dir="auto">{quranHtmlText(topic.description)}</p>}</li>)}</ul>;
+          body = <ul>{result.data.map(topic => <li key={topic.topicId} className="mb-3">{onOpenTopics ? <button type="button" dir="auto" className="block w-full text-start underline-offset-2 hover:underline" onClick={() => onOpenTopics(result.data, topic)}><span className="font-semibold">{lang === 'ar' ? topic.arabicName || topic.name : topic.name}</span></button> : <p dir="auto" className="font-semibold">{lang === 'ar' ? topic.arabicName || topic.name : topic.name}</p>}{topic.description && <p dir="auto">{quranHtmlText(topic.description)}</p>}{!onOpenTopics && topic.ayahs.length > 0 && <p dir="ltr" className="flex flex-wrap gap-x-2 text-xs">{topic.ayahs.slice(0, 40).map(item => <button key={`${item.surah}:${item.ayah}`} type="button" className="underline" onClick={() => onNavigateAyah?.(item)}>{item.surah}:{item.ayah}</button>)}</p>}</li>)}</ul>;
         } else if (tool === 'similar') {
           const result = await api.similarAyahs(location);
           if (!result.ok) throw new Error(result.error);
@@ -246,7 +250,7 @@ function StudyContent({ tool, reference, page, selection, metadata, t, lang, onN
             const text = passage.ok ? passage.data.ayahs.find(value => value.number === ayah)?.words.map(word => word.text).join(' ') : '';
             matches.push(<button key={match.matchedAyahKey} type="button" onClick={() => onNavigateAyah?.({ surah, ayah })} className="block w-full text-start py-2 border-b border-subtle"><span dir="ltr">{match.matchedAyahKey}</span><span className="ms-3 text-xs text-muted">{t('quranSimilarityScore', { score: match.score })}</span><span dir="rtl" className="block font-reading text-xl leading-loose">{text}</span></button>);
           }
-          body = <div>{result.data.length === 0 && t('quranNoSimilarAyahs')}{result.data.length > 0 && <button type="button" className="text-xs underline" onClick={() => onOpenSimilar(location, result.data)}>{t('quranViewSimilarAyahs')}</button>}{matches}</div>;
+          body = <div>{result.data.length === 0 && t('quranNoSimilarAyahs')}{result.data.length > 0 && onOpenSimilar && <button type="button" className="text-xs underline" onClick={() => onOpenSimilar(location, result.data)}>{t('quranViewSimilarAyahs')}</button>}{matches}</div>;
         } else if (tool === 'morphology') {
           const result = await api.morphology({ script: selection.script, ...location });
           if (!result.ok) throw new Error(result.error);
@@ -432,6 +436,35 @@ export function QuranMushafWorkspace(props: Props) {
     return () => { window.removeEventListener('keydown', close); if (previous?.isConnected) previous.focus(); };
   }, [menu, keysActive]);
   const pageStart = { surah: page.surahStart, ayah: page.ayahStart };
+  // KEY-487: the hovered word's button, with its meaning when the page word is the script's word at that position.
+  const hover = useHoveredWord();
+  const { show: showHovered, release: releaseHovered } = hover;
+  const hasVerseActions = Boolean(props.verseActions);
+  const meaningsKey = JSON.stringify([selection.script, selection.meanings, page.pageNumber, page.profile]);
+  const [meanings, setMeanings] = useState<{ key: string; words: Map<string, { text: string; meaning: string }> } | null>(null);
+  useEffect(() => {
+    if (!selection.meanings || page.profile !== 'hafs' || !hasVerseActions || !window.electronAPI?.quran) return;
+    let alive = true;
+    const ranges = new Map<number, [number, number]>();
+    for (const word of page.words) { const range = ranges.get(word.surah); ranges.set(word.surah, range ? [Math.min(range[0], word.ayah), Math.max(range[1], word.ayah)] : [word.ayah, word.ayah]); }
+    void (async () => {
+      const words = new Map<string, { text: string; meaning: string }>();
+      for (const [surah, [from, to]] of ranges) for (let at: number | null = from; at !== null && at <= to;) {
+        const result = await window.electronAPI.quran.read({ script: selection.script, surah, from: at, meanings: selection.meanings });
+        if (!alive || !result.ok) return;
+        for (const ayah of result.data.ayahs) for (const word of ayah.words) if (word.meaning) words.set(`${surah}:${ayah.number}:${word.position}`, { text: word.text, meaning: word.meaning });
+        at = result.data.next !== null && result.data.next > at ? result.data.next : null;
+      }
+      if (alive) setMeanings({ key: meaningsKey, words });
+    })().catch(() => {});
+    return () => { alive = false; };
+  }, [meaningsKey, page, selection.script, selection.meanings, hasVerseActions]);
+  const hoverWord = useCallback((word: { surah: number; ayah: number; word: number; text: string; element: Element } | null) => {
+    if (!word) { releaseHovered(); return; }
+    const normalize = (text: string) => normalizeArabicText(text, { normalizeTaaMarbuta: false, normalizeAlefMaksura: false, normalizeWawHamza: false, normalizeYaaHamza: false });
+    const entry = meanings?.key === meaningsKey ? meanings.words.get(`${word.surah}:${word.ayah}:${word.word}`) : undefined;
+    showHovered({ reference: { surah: word.surah, ayah: word.ayah, word: Math.max(1, word.word) }, element: word.element, text: word.text, meaning: entry && normalize(entry.text) === normalize(word.text) ? entry.meaning : undefined });
+  }, [meanings, meaningsKey, showHovered, releaseHovered]);
   return <div ref={root} className="group/quran relative h-full min-h-0" data-quran-workspace data-page-profile={page.profile} data-tafsir-comparing={compareTafsirs && !notesTab && (!windows[0] || windows[0].tool === 'tafsir') ? '' : undefined}>
     <style>{`
       [data-tafsir-comparing] > [data-islamic-reader-panel] { width:min(72rem,calc(100% - 2.5rem)); }
@@ -442,7 +475,7 @@ export function QuranMushafWorkspace(props: Props) {
       [data-immersive] [data-quran-mushaf]>div:nth-child(2) { opacity:0; }
       [data-immersive] [data-quran-mushaf]>div:nth-child(2):hover,[data-immersive] [data-quran-mushaf]>div:nth-child(2):focus-within { opacity:1; }
     `}</style>
-    <QuranMushafView {...props} highlights={quranHighlights} cardSource={props.selection} onContextAyah={(reference, point) => setMenu({ reference, ...point })} onExploreAyah={reference => open('explore', reference, 'left')} />
+    <QuranMushafView {...props} onHoverWord={props.verseActions ? hoverWord : undefined} highlights={quranHighlights} cardSource={props.selection} onContextAyah={(reference, point) => setMenu({ reference, ...point })} onExploreAyah={reference => open('explore', reference, 'left')} />
     {props.panelOpen !== undefined && <button type="button" data-quran-ayah-actions title={t('ribbonMoreActions')} aria-label={t('ribbonMoreActions')} onClick={event => { const r = event.currentTarget.getBoundingClientRect(); setMenu({ reference: props.selectedAyah || pageStart, x:r.x, y:r.bottom }); }} className="absolute top-3 end-5 rounded-lg border border-subtle bg-surface p-2 opacity-0 group-hover/quran:opacity-100 group-focus-within/quran:opacity-100 focus:opacity-100"><MoreHorizontal size={18} /></button>}
     {/* KEY-323: with the study panel (KEY-305) the edge tools are hidden; keep the margin theme markers reachable. */}
     {props.panelOpen !== undefined && page.profile === 'hafs' && <button type="button" data-quran-theme-toggle title={t('quranCatTheme')} aria-label={t('quranCatTheme')} aria-pressed={showThemes} onClick={() => setShowThemes(value => !value)} className={`absolute top-3 end-16 rounded-lg border border-subtle bg-surface p-2 group-hover/quran:opacity-100 group-focus-within/quran:opacity-100 focus:opacity-100 ${showThemes ? 'opacity-100 text-emerald-600' : 'opacity-0'}`}><Lightbulb size={18} /></button>}
@@ -473,7 +506,8 @@ export function QuranMushafWorkspace(props: Props) {
         </>}
       </IslamicReaderPanel>;
     })()}
-    {menu && <QuranActionMenu portal anchor={{ x: menu.x, y: menu.y }} extra={[...highlightItems(menu.reference), ...ayahListItems()]} onClose={() => setMenu(null)} input={{ reference: menu.reference, script: selection.script, profile: page.profile, language: props.lang, t,
+    {props.verseActions && !menu && <QuranWordActions {...hover} actions={props.verseActions} t={t} />}
+    {menu && <QuranActionMenu portal anchor={{ x: menu.x, y: menu.y }} extra={[...(props.verseActions ? [{ id: 'verse-more', label: t('quranVerseMore'), onClick: () => props.verseActions!.more({ surah: menu.reference.surah, ayah: menu.reference.ayah, word: 1 }) }] : []), ...highlightItems(menu.reference), ...ayahListItems()]} onClose={() => setMenu(null)} input={{ reference: menu.reference, script: selection.script, profile: page.profile, language: props.lang, t,
         tafsir: selection.tafsir ? () => open('tafsir',menu.reference,'left') : undefined,
         translation: selection.translation ? () => open('translation',menu.reference,'left') : undefined,
         play: props.canPlay ? () => props.onStartAudio(menu.reference) : undefined,

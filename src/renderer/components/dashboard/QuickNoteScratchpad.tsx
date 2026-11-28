@@ -287,6 +287,7 @@ export const QuickNoteScratchpad: React.FC<{
         scopes: { quran: t('navQuran'), sunnah: t('navSunnah'), albayan: t('navBayan'), notes: t('notesTabNotes'), books: t('pdfTypeBook'), lectures: t('notesFolderLectures'), dictionary: t('slashScopeDictionary'), people: t('slashScopePeople'), wikipedia: t('slashScopeWikipedia') },
         loading: t('quranLoading'),
         empty: t('studyNoResults'),
+                noDictionaries: t('dictionaryNoneInstalled'),
         label: t('studyLinkSearch'),
         more: t('slashShowMore'),
         insertLink: t('slashInsertLink'),

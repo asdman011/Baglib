@@ -1,6 +1,6 @@
 'use client';
 
-import { parseQuranTarget } from '../../../shared/study-notes';
+import { parseQuranTarget, studyLinkText } from '../../../shared/study-notes';
 import { quranCopyText, quranReferenceLabel } from '../../utils/quran-reference-label';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { useQuranBookmarks } from '../../hooks/useQuranBookmarks';
@@ -37,6 +37,13 @@ import { QuranKhatmahDock } from './QuranKhatmah';
 import { quranActionError } from '../../utils/quran-errors';
 import { quranPageKeyDelta, quranReadingKeyTarget } from './quran-page-keys';
 import { useCompanionContext } from '../../utils/companion-context';
+import { passageNote } from '../actions/passage-actions';
+import { openKnowledgeCard } from '../../libs/knowledge-card-context';
+import { QuranReadingModes } from './QuranReadingModes';
+import { QuranVerseList } from './QuranVerseList';
+import { QuranVerseWindow } from './QuranVerseWindow';
+import type { VerseActionHandlers } from './QuranWordActions';
+import { QURAN_READING_MODE_SETTING, parseQuranReadingMode, type QuranReadingMode, type VerseReference, type VerseTab, type WordReference } from './quran-reading-mode';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 const emptyCatalog: QuranReaderCatalog = { sources: [], presets: [] };
@@ -205,6 +212,26 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
   const [studyTarget, setStudyTarget] = useState<{ surah: number; ayah: number } | null>(null);
   const [pendingTarget, setPendingTarget] = useState<QuranTarget | null>(null);
   const [targetKhatmah, setTargetKhatmah] = useState<string | undefined>();
+  // KEY-487: verse-by-verse / Arabic / translation views, and the verse window.
+  const [mode, setMode] = useState<QuranReadingMode>('arabic');
+  const [verseAt, setVerseAt] = useState<VerseReference | null>(null);
+  const [visibleVerse, setVisibleVerse] = useState<VerseReference | null>(null);
+  const visibleRef = useRef<VerseReference | null>(null);
+  const visibleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showWords, setShowWords] = useState(false);
+  const [verseWindow, setVerseWindow] = useState<{ reference: WordReference; tab: VerseTab } | null>(null);
+  const [audioRequest, setAudioRequest] = useState<{ key: number; word?: number; repeat?: boolean }>({ key: 0 });
+  const moveTo = useCallback((reference: VerseReference) => {
+    if (visibleTimer.current) { clearTimeout(visibleTimer.current); visibleTimer.current = null; }
+    visibleRef.current = { surah: reference.surah, ayah: reference.ayah };
+    setVerseAt({ surah: reference.surah, ayah: reference.ayah });
+    setVisibleVerse({ surah: reference.surah, ayah: reference.ayah });
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.settings?.get(QURAN_READING_MODE_SETTING).then(value => { if (alive && value) setMode(parseQuranReadingMode(value)); }).catch(() => {});
+    return () => { alive = false; if (visibleTimer.current) clearTimeout(visibleTimer.current); };
+  }, []);
   const [intro, setIntro] = useState<QuranSurahIntro | null>(null);
   const [showIntro, setShowIntro] = useState(false);
   const api = () => (typeof window !== "undefined" ? window.electronAPI?.quran : undefined);
@@ -344,7 +371,7 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
       setPageNumber(result.data.pageNumber);
     } catch (cause) { setError(quranActionError(cause)); }
   }, [layout, selection.script]);
-  const jumpReference = useCallback((reference: { surah: number; ayah: number }) => { navigationVersion.current++; resumeLocation.current = null; setAudioOpen(false); setAudioState(null); void jump(reference.surah, reference.ayah); }, [jump]);
+  const jumpReference = useCallback((reference: { surah: number; ayah: number }) => { navigationVersion.current++; resumeLocation.current = null; setAudioOpen(false); setAudioState(null); moveTo(reference); void jump(reference.surah, reference.ayah); }, [jump, moveTo]);
   const navigatePage = useCallback((number: number) => {
     navigationVersion.current++;
     resumeLocation.current = null;
@@ -353,7 +380,7 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if (!keysActive.current) return;
-      if (!visible || !page || loading || loadedKey !== queryKey || options || setup || inspected || showIntro || document.querySelector('dialog[open],[aria-modal="true"]') || !quranReadingKeyTarget(event.target)) return;
+      if (!visible || mode !== 'arabic' || !page || loading || loadedKey !== queryKey || options || setup || inspected || showIntro || document.querySelector('dialog[open],[aria-modal="true"]') || !quranReadingKeyTarget(event.target)) return;
       const delta = quranPageKeyDelta(event, dir);
       if (!delta) return;
       event.preventDefault();
@@ -362,7 +389,7 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
     };
     window.addEventListener('keydown', handle);
     return () => window.removeEventListener('keydown', handle);
-  }, [visible, page, loading, loadedKey, queryKey, options, setup, inspected, showIntro, dir, pageNumber, navigatePage, keysActive]);
+  }, [visible, mode, page, loading, loadedKey, queryKey, options, setup, inspected, showIntro, dir, pageNumber, navigatePage, keysActive]);
   const clearStudyTarget = useCallback(() => setStudyTarget(null), []);
   // A restored reading position only moves to its page; the study panel opens only for targets the user asked for.
   const tab = useOptionalTab();
@@ -424,13 +451,14 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
       if (!alive) return;
       if (result.ok) {
         setPageNumber(result.data.pageNumber);
+        moveTo(pendingTarget);
         setStudyTarget(restoringTarget.current ? null : { surah: pendingTarget.surah, ayah: pendingTarget.ayah });
         restoringTarget.current = false;
         setPendingTarget(null);
       } else setError('quranReaderError');
     }).catch(() => { if (alive) setError('quranReaderError'); });
     return () => { alive = false; };
-  }, [pendingTarget, layout, selection.script]);
+  }, [pendingTarget, layout, selection.script, moveTo]);
   useEffect(() => {
     if (!profile || !selection.script || !layout) return;
     let alive = true;
@@ -458,14 +486,40 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
   useEffect(() => {
     if (!page || page.profile !== profile || loadedKey !== queryKey || pendingTarget || !visible || positionReady !== selection.script + ':' + layout?.id) return;
     const resumed = resumeLocation.current;
-    const location = inspected || (resumed && page.words.some(word => word.surah === resumed.surah && word.ayah === resumed.ayah) ? resumed : { surah: page.surahStart, ayah: page.ayahStart });
+    const onPage = visibleVerse && mode !== 'arabic' && page.words.some(word => word.surah === visibleVerse.surah && word.ayah === visibleVerse.ayah);
+    const location = inspected || (onPage ? visibleVerse! : undefined) || (resumed && page.words.some(word => word.surah === resumed.surah && word.ayah === resumed.ayah) ? resumed : { surah: page.surahStart, ayah: page.ayahStart });
     const target = 'quran:' + profile + ':' + location.surah + ':' + location.ayah;
     void Promise.all([
       saveContinueReading('quran', { target, label: quranReferenceLabel({ surah: location.surah, from: location.ayah, to: location.ayah }, lang) }),
       window.electronAPI.settings.set(quranContinueKey(profile!) + '.page', { target, script: selection.script, layout: layout?.id, page: page.pageNumber }),
     ]).catch(() => setError('quranStorageError'));
-  }, [page, profile, loadedKey, queryKey, pendingTarget, visible, inspected, lang, positionReady, selection.script, layout?.id]);
-  const pageSurah = page?.surahStart;
+  }, [page, profile, loadedKey, queryKey, pendingTarget, visible, inspected, lang, positionReady, selection.script, layout?.id, mode, visibleVerse]);
+  // The verse views follow the mushaf page when it moves for another reason (a khatmah target, a restored position).
+  useEffect(() => {
+    if (!page || loadedKey !== queryKey || page.profile !== profile || visibleTimer.current) return;
+    const at = visibleRef.current;
+    if (at && page.words.some(word => word.surah === at.surah && word.ayah === at.ayah)) return;
+    const timer = setTimeout(() => moveTo({ surah: page.surahStart, ayah: page.ayahStart }), 0);
+    return () => clearTimeout(timer);
+  }, [page, loadedKey, queryKey, profile, moveTo]);
+  const onVisibleVerse = useCallback((reference: VerseReference) => {
+    const before = visibleRef.current;
+    if (before && before.surah === reference.surah && before.ayah === reference.ayah) return;
+    visibleRef.current = reference;
+    if (visibleTimer.current) clearTimeout(visibleTimer.current);
+    visibleTimer.current = setTimeout(() => { setVisibleVerse(reference); void jump(reference.surah, reference.ayah).finally(() => { visibleTimer.current = null; }); }, 500);
+  }, [jump]);
+  const changeMode = (next: QuranReadingMode) => {
+    if (next === mode) return;
+    const start = visibleRef.current;
+    // Leaving the mushaf, start at its page unless the last verse read is on it.
+    if (mode === 'arabic' && page && !(start && page.words.some(word => word.surah === start.surah && word.ayah === start.ayah))) moveTo({ surah: page.surahStart, ayah: page.ayahStart });
+    else if (start) moveTo(start);
+    setMode(next);
+    setInspected(null);
+    void window.electronAPI?.settings?.set(QURAN_READING_MODE_SETTING, next).catch(() => setError('quranStorageError'));
+  };
+  const pageSurah = mode === 'arabic' ? page?.surahStart : verseAt?.surah ?? page?.surahStart;
   useEffect(() => {
     if (!pageSurah || !showIntro) return;
     let alive = true;
@@ -485,17 +539,46 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
     navigationVersion.current++;
     resumeLocation.current = null;
     setAudioOpen(false); setAudioState(null); setInspected(null); setPage(null); setPageNumber(1); setLayoutId('');
+    setVerseWindow(null); setVerseAt(null); setVisibleVerse(null); visibleRef.current = null;
     setStudyTarget(null); setPendingTarget(null); setDetails(null); setIntro(null); setPanelOpen(false); setActiveReciterId(catalog.sources.find(source => source.kind === 'recitation' && source.profile === catalog.sources.find(source => source.id === script)?.profile)?.id || '');
     setSelection(readerProfileSelection(catalog.sources, script));
   };
-  const startAudio = (reference: { surah: number; ayah: number }) => { setAudioAyah(reference); setAudioOpen(true); };
+  const startAudio = (reference: { surah: number; ayah: number; word?: number; repeat?: boolean }) => {
+    setAudioRequest(previous => ({ key: previous.key + 1, word: reference.word, repeat: reference.repeat }));
+    setAudioAyah({ surah: reference.surah, ayah: reference.ayah });
+    setAudioOpen(true);
+  };
+  const verseName = (surah: number) => { const entry = surahs.find(item => item.number === surah); return (lang === 'ar' ? entry?.arabic : entry?.name) || t('quranSurahNumber', { number: surah }); };
+  const verseActions: VerseActionHandlers = {
+    play: reciters.length ? startAudio : undefined,
+    repeat: reciters.length ? reference => startAudio({ ...reference, word: 1, repeat: true }) : undefined,
+    bookmark: async reference => {
+      const label = quranReferenceLabel({ surah: reference.surah, from: reference.ayah, to: reference.ayah }, lang);
+      try {
+        await window.electronAPI.studyNotes.save({ title: label, content: studyLinkText(`quran:${profile}:${reference.surah}:${reference.ayah}`, label), aliases: [], tags: ['bookmark'] });
+        window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+        setNotice('quranVerseSaved');
+      } catch { setError('quranStorageError'); }
+    },
+    note: reference => passageNote(`quran:${profile}:${reference.surah}:${reference.ayah}`, `${verseName(reference.surah)} ${reference.surah}:${reference.ayah}`),
+    more: reference => { setInspected(null); setVerseWindow({ reference, tab: 'tafsir' }); },
+    card: (reference, word) => openKnowledgeCard({ text: word.text, x: word.x, y: word.y, context: { kind: 'quran', ref: `quran:${reference.surah}:${reference.ayah}`, label: `${reference.surah}:${reference.ayah}`, surah: reference.surah, ayah: reference.ayah, script: selection.script, tafsir: selection.tafsir, wordIndex: reference.word } }),
+    isBookmarked: reference => bookmarks.some(bookmark => bookmark.surah === reference.surah && bookmark.ayah === reference.ayah),
+  };
+  const openVerse = (reference: WordReference, tab: VerseTab = 'tafsir') => setVerseWindow({ reference, tab });
+  const verseModeStudy = mode !== 'arabic' && studyTarget;
+  useEffect(() => {
+    if (!verseModeStudy) return;
+    const timer = setTimeout(() => { setVerseWindow({ reference: { ...verseModeStudy, word: 1 }, tab: 'tafsir' }); setStudyTarget(null); }, 0);
+    return () => clearTimeout(timer);
+  }, [verseModeStudy]);
   return <section ref={root} dir={dir} data-quran-reader data-quran-profile={profile} data-immersive={immersive || undefined} className={immersive ? 'fixed inset-0 z-[100] flex flex-col bg-canvas text-main overflow-hidden' : 'relative flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden text-main'} aria-label={t('quranRead')}>
     <style>{`
       [data-immersive] .quran-side-controls { opacity:0; transition:opacity .18s; }
       [data-immersive] .quran-side-controls:hover,[data-immersive] .quran-side-controls:focus-within { opacity:1; }
     `}</style>
-    <IslamicReaderHeader title={t('navQuran')} t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)}
-      picker={<><div className="min-w-0 flex-1 max-w-60"><select aria-label={t('quranSurah')} value={page?.surahStart || 1} onChange={event => jumpReference({ surah: Number(event.target.value), ayah: 1 })} className="w-full min-w-0 bg-surface border border-subtle rounded-lg p-2 text-xs">{surahs.map(surah => <option key={surah.number} value={surah.number}>{surah.number} · {(lang === 'ar' ? surah.arabic : surah.name) || t('quranSurahNumber', { number: surah.number })}</option>)}</select></div>{structure && page?.profile === 'hafs' && <select aria-label={t('quranJuz')} value={structure.juz.find(item => { const [surah, ayah] = item.last.split(':').map(Number); return surah > page.surahStart || (surah === page.surahStart && ayah >= page.ayahStart); })?.number || 1} onChange={event => { const item = structure.juz.find(item => item.number === Number(event.target.value)); if (item) { const [surah, ayah] = item.first.split(':').map(Number); jumpReference({surah, ayah}); } }} className="max-w-24">{structure.juz.map(item => <option key={item.number} value={item.number}>{t('quranJuz')} {item.number.toLocaleString(lang)}</option>)}</select>}</>}
+    <IslamicReaderHeader title={t('navQuran')} t={t} panelOpen={mode === 'arabic' ? panelOpen : verseWindow !== null} onPanelToggle={() => { if (mode === 'arabic') setPanelOpen(value => !value); else setVerseWindow(value => value ? null : { reference: { ...(visibleVerse ?? verseAt ?? { surah: 1, ayah: 1 }), word: 1 }, tab: 'tafsir' }); }}
+      picker={<><div className="min-w-32 flex-1 max-w-60"><select aria-label={t('quranSurah')} value={(mode === 'arabic' ? page?.surahStart : verseAt?.surah) || page?.surahStart || 1} onChange={event => jumpReference({ surah: Number(event.target.value), ayah: 1 })} className="w-full min-w-0 bg-surface border border-subtle rounded-lg p-2 text-xs">{surahs.map(surah => <option key={surah.number} value={surah.number}>{surah.number} · {(lang === 'ar' ? surah.arabic : surah.name) || t('quranSurahNumber', { number: surah.number })}</option>)}</select></div>{structure && page?.profile === 'hafs' && <select aria-label={t('quranJuz')} value={structure.juz.find(item => { const [surah, ayah] = item.last.split(':').map(Number); return surah > page.surahStart || (surah === page.surahStart && ayah >= page.ayahStart); })?.number || 1} onChange={event => { const item = structure.juz.find(item => item.number === Number(event.target.value)); if (item) { const [surah, ayah] = item.first.split(':').map(Number); jumpReference({surah, ayah}); } }} className="max-w-24">{structure.juz.map(item => <option key={item.number} value={item.number}>{t('quranJuz')} {item.number.toLocaleString(lang)}</option>)}</select>}<QuranReadingModes mode={mode} onChange={changeMode} t={t} /></>}
       profile={<select data-reader-profile aria-label={t('quranScriptChoice')} value={selection.script} onChange={event => changeScript(event.target.value)}>{catalog.sources.filter(source => source.kind === 'script').map(source => <option key={source.id} value={source.id}>{t(source.profile === 'warsh' ? 'quranProfileWarsh' : 'quranProfileHafs')}</option>)}</select>}
       settings={<div className="space-y-3">
               {selectors.map(([key, kind, label]) => <label key={key} className="flex flex-col gap-1 my-3 text-sm">{t(label)}<select value={selection[key]} disabled={key !== 'script' && profile !== 'hafs'} onChange={event => { customized.current.add(key); if (key === 'script') changeScript(event.target.value); else setSelection(previous => ({ ...previous, [key]: event.target.value })); }} className="rounded-lg bg-surface border border-subtle p-2">{key !== 'script' && <option value="">{t('quranOff')}</option>}{catalog.sources.filter(source => source.kind === kind && (key === 'script' || source.profile === profile)).map(source => <option key={source.id} value={source.id}>{source.title}</option>)}</select></label>)}
@@ -515,7 +598,8 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
     {error && <p role="alert" className="absolute top-16 inset-x-3 mx-auto z-50 w-fit max-w-[90%] rounded-xl bg-surface border border-red-500 p-3 text-sm">{t(error)}<button type="button" aria-label={t('quranClosePanel')} onClick={() => setError(null)} className="ms-2"><X className="size-4" /></button></p>}
     {notice && <p role="status" className="sr-only">{t(notice)}</p>}
     {page && loadedKey === queryKey && layout && <QuranKhatmahDock key={targetKhatmah} script={selection.script} layout={layout.id} page={page.pageNumber} visible={visible && !loading} targetPlan={targetKhatmah} />}
-    <div className="relative flex-1 min-h-0">{page && loadedKey === queryKey && layout && page.profile === profile ? <QuranMushafWorkspace
+    <div className="relative flex-1 min-h-0">{mode !== 'arabic' && verseAt && selection.script && profile ? <QuranVerseList key={selection.script} mode={mode} at={verseAt} selection={selection} translations={catalog.sources.filter(source => source.kind === 'translation' && source.profile === profile)} onTranslation={id => { customized.current.add('translation'); setSelection(previous => ({ ...previous, translation: id })); }} showWords={showWords} onShowWords={setShowWords} surahs={surahs} t={t} lang={lang} audio={audioState} actions={verseActions} onOpen={openVerse} onVisible={onVisibleVerse} onSurah={surah => jumpReference({ surah, ayah: 1 })} onIntro={() => setShowIntro(value => !value)} onCopy={copy} /> : page && loadedKey === queryKey && layout && page.profile === profile ? <QuranMushafWorkspace
+      verseActions={verseActions}
       bookmarks={bookmarks} panelOpen={panelOpen} onPanelChange={setPanelOpen} controlsHost={controlsHost} page={page} selection={selection} metadata={metadata} surahs={surahs} t={t} lang={lang} dir={dir} immersive={immersive} loading={loading}
       selectedAyah={inspected} onSelectAyah={setInspected} onNavigatePage={navigatePage}
       onCopyText={copy} activeAudio={audioState} canPlay={reciters.length > 0} onStartAudio={startAudio}
@@ -532,6 +616,7 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
     </aside>}
     {showIntro && intro && <aside data-quran-popup className="absolute start-3 sm:start-14 top-16 z-40 w-96 max-w-[85%] max-h-[calc(100%-5rem)] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] bg-surface rounded-2xl border border-subtle shadow-xl"><QuranSurahIntroCard intro={intro} t={t} surah={surahs.find(surah => surah.number === intro.surahNumber)} derived={surahInfo?.language === 'ar'} onClose={() => setShowIntro(false)} /></aside>}
     {inspected && <QuranAyahInspector floating reference={inspected} details={details} error={inspectionError} surahName={(lang === 'ar' ? surahs.find(surah => surah.number === inspected.surah)?.arabic : surahs.find(surah => surah.number === inspected.surah)?.name) || t('quranSurahNumber', { number: inspected.surah })} t={t} dir={dir} onClose={() => setInspected(null)} onCopy={copy} onStudy={() => { setStudyTarget(inspected); setInspected(null); }} commentary={<PersonalCommentary key={`${inspected.surah}:${inspected.ayah}`} reference={`quran:${profile}:${inspected.surah}:${inspected.ayah}`} />} listControls={<InspectedAyahLists reference={inspected} profile={profile ?? "hafs"} label={`${(lang === 'ar' ? surahs.find(surah => surah.number === inspected.surah)?.arabic : surahs.find(surah => surah.number === inspected.surah)?.name) || ''} ${inspected.surah}:${inspected.ayah}${details?.canonical ? ` — ${details.canonical}` : ''}`} lists={lists} onFilter={listFilter.only} />} />}
-    {audioOpen && <div data-quran-audio-dock className="absolute bottom-3 inset-x-0 mx-auto z-40 w-[min(54rem,calc(100%-2.5rem))] max-h-[70%] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] [&>div]:!relative [&>div]:!inset-auto [&>div]:!m-0 [&>div]:!max-w-none"><QuranAudioPlayer surah={audioAyah.surah} ayah={audioAyah.ayah} surahCount={surahs.find(surah => surah.number === audioAyah.surah)?.count || 300} reciters={reciters} activeReciterId={activeReciterId} onSelectReciter={setActiveReciterId} t={t} lang={lang} dir={dir} onAyahChange={(surah, ayah) => { setAudioAyah({ surah, ayah }); void jump(surah, ayah); }} onAudioStateChange={setAudioState} onClose={() => { setAudioOpen(false); setAudioState(null); }} /></div>}
+    {audioOpen && <div data-quran-audio-dock className="absolute bottom-3 inset-x-0 mx-auto z-40 w-[min(54rem,calc(100%-2.5rem))] max-h-[70%] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] [&>div]:!relative [&>div]:!inset-auto [&>div]:!m-0 [&>div]:!max-w-none"><QuranAudioPlayer surah={audioAyah.surah} ayah={audioAyah.ayah} surahCount={surahs.find(surah => surah.number === audioAyah.surah)?.count || 300} reciters={reciters} activeReciterId={activeReciterId} onSelectReciter={setActiveReciterId} t={t} lang={lang} dir={dir} onAyahChange={(surah, ayah) => { setAudioAyah({ surah, ayah }); if (mode !== 'arabic' && verseAt?.surah !== surah) moveTo({ surah, ayah }); void jump(surah, ayah); }} onAudioStateChange={setAudioState} request={audioRequest} onClose={() => { setAudioOpen(false); setAudioState(null); }} /></div>}
+    {verseWindow && profile && <QuranVerseWindow reference={verseWindow.reference} tab={verseWindow.tab} onTab={tab => setVerseWindow(value => value && { ...value, tab })} onReference={reference => setVerseWindow(value => value && { ...value, reference })} onClose={() => setVerseWindow(null)} selection={selection} metadata={metadata} sources={catalog.sources} profile={profile} surahs={surahs} actions={verseActions} onGoTo={reference => { jumpReference(reference); if (mode === 'arabic') setInspected(null); }} onCopy={copy} t={t} lang={lang} dir={dir} />}
   </section>;
 }

@@ -7,6 +7,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { createPortal } from 'react-dom';
 import { DictionaryLookupModal } from './DictionaryLookupModal';
 import { ReadingPad } from './ReadingPad';
 import { OPEN_DICTIONARY_EVENT, OPEN_READING_PAD_EVENT } from '../../../shared/dictionary-features';
@@ -30,7 +31,8 @@ export function DictionaryHost() {
   }, []);
   return (
     <>
-      {lookup && <DictionaryLookupModal key={lookup.key} isOpen word={lookup.word} t={t} onClose={() => setLookup(null)} />}
+      {/* On the body, so the tab bar cannot cover the window's title (as the Reading pad, KEY-414). */}
+      {lookup && createPortal(<DictionaryLookupModal key={lookup.key} isOpen word={lookup.word} t={t} onClose={() => setLookup(null)} />, document.body)}
       <ReadingPad open={pad} onClose={() => setPad(false)} />
     </>
   );

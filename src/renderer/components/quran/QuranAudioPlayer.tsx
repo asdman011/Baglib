@@ -44,6 +44,8 @@ export interface QuranAudioPlayerProps {
   onAyahChange: (surah: number, ayah: number) => void;
   onAudioStateChange: (state: QuranAudioState | null) => void;
   onClose: () => void;
+  /** KEY-487: start at a word, or repeat the verse; a new key applies it again to the same verse. */
+  request?: { key: number; word?: number; repeat?: boolean };
 }
 
 type RepeatMode = 'none' | 'ayah' | 'surah';
@@ -61,6 +63,7 @@ export function QuranAudioPlayer({
   onAyahChange,
   onAudioStateChange,
   onClose,
+  request,
 }: QuranAudioPlayerProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -89,6 +92,8 @@ export function QuranAudioPlayer({
   const playPromiseRef = useRef<Promise<void> | null>(null);
   const loadSequence = useRef(0);
   const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startWordRef = useRef<number | null>(null);
+  const repeatRequested = useRef(false);
   const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentSegmentsRef = useRef<QuranAyahAudio['segments']>([]);
 
@@ -248,6 +253,13 @@ export function QuranAudioPlayer({
       }
       audio.playbackRate = playbackSpeedRef.current;
       audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+      if (startWordRef.current !== null) {
+        // Segments carry [fromWord, toWord, startMs, endMs]; without them the verse starts from its beginning.
+        const word = startWordRef.current;
+        startWordRef.current = null;
+        const segment = word > 1 ? currentSegmentsRef.current?.find(item => item[1] >= word) : undefined;
+        audio.currentTime = segment ? segment[2] / 1000 : 0;
+      }
 
       if (autoPlay) {
         await safePlay();
@@ -256,6 +268,19 @@ export function QuranAudioPlayer({
       if (sequence === loadSequence.current) setIsPlaying(false);
     }
   }, [safePause, safePlay]);
+
+  useEffect(() => {
+    if (!request) return;
+    startWordRef.current = request.word ?? 1;
+    // Repeating ends with the next plain play, but a repeat mode chosen in the player stays.
+    const repeat = Boolean(request.repeat);
+    const timer = setTimeout(() => {
+      if (repeat) { repeatRequested.current = true; setRepeatMode('ayah'); setRepeatCountSetting(1); }
+      else if (repeatRequested.current) { repeatRequested.current = false; setRepeatMode('none'); }
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.key]);
 
   // Handle active reciter or ayah change
   useEffect(() => {
@@ -267,7 +292,7 @@ export function QuranAudioPlayer({
       }
     }, 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [activeReciterId, surah, ayah, checkSurahOfflineStatus, loadAyahAudio]);
+  }, [activeReciterId, surah, ayah, request?.key, checkSurahOfflineStatus, loadAyahAudio]);
 
   // Audio lifecycle & listeners (attached ONCE on mount)
   useEffect(() => {

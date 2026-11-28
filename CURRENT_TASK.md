@@ -1,3 +1,25 @@
+## KEY-487 and KEY-492 (2026-11-28): quran.com-style Quran views, and the empty dictionary. Agent: Claude Code
+**Request.** The user asked to study quran.com (Al-Fatihah, Arabic and English) and give BagLib's Quran the same experience; to check its MCP server and the QUL downloads; to record a phone-app note and a search-overlay idea; and reported that `/dictionary` finds nothing.
+
+**KEY-487, done.** Study: `docs/features/Quran.com.md`.
+- Header switch: Verse by verse, Arabic, Translation (remembered).
+- Hovering a word shows "…" and its meaning. The menu has More, play from the word, save, note and repeat, plus the word card, which no longer opens by itself on the mushaf.
+- More opens one verse window with eight tabs, verse pickers and a word strip.
+
+**KEY-492, done.** The user's profile has no dictionaries (0 rows, checked read-only). The lookup window and both slash menus now say so, and the lookup window offers the import. A Dictionary button sits next to Quran and Sunnah in the title bar. The lookup window is drawn above the tab bar, which used to cover its title. The user's own profile was not changed: importing the pack is theirs to do.
+
+**Verification.**
+- `scripts/quran-views-live` (ar/en, 1280/480): all four runs pass, 0 renderer errors. Screenshots inspected. The quick menu, every verse-window tab and both lists are checked for clipping.
+- `scripts/dictionary-empty-live` (ar/en): passes. It imports the real lexicon zip into a throwaway profile and finds entries.
+- tsc, build:main and build:renderer pass; eslint is clean on the Quran files; check:vendor OK.
+- Full suite 3023/3024. The one failure was the KEY-355 full-text timing measurement under load; it passes alone (5/5).
+- `scripts/knowledge-cards-live` was updated for the word button. Its Quran step passes; the run then stops at the second Sunnah narrator card (`data-key232-resolved`). That part is not touched by this change, and the cause was not investigated.
+- Not checked: audio from a word and repeat with real sound (the live run blocks the network), Warsh in the new views, and the new message in the AFFiNE slash menu (built, not driven live).
+
+**Jira.** KEY-487 and KEY-492 stay open until the commit is pushed (GitHub 403). New: KEY-488 (QUL links, needs the user's sign-in), KEY-489 (quran.ai MCP), KEY-490 (phone apps), KEY-491 (mini search overlay).
+
+**Files.** `src/renderer/components/quran/{quran-reading-mode.ts,QuranReadingModes,QuranWordActions,QuranVerseList,QuranVerseWindow}.tsx` (new), `Quran{AudioPlayer,MushafView,MushafWorkspace,ReaderView}.tsx`; `KnowledgeCardLayer.tsx`; `DictionaryHost.tsx`, `DictionaryLookupModal.tsx`; `Titlebar.tsx`; `slash-search-extension.ts`, `QuickNoteScratchpad.tsx`, `NoteEditorPane.tsx`, `source-search.ts`; `research-editor/app/src/blocks/{index,dictionary}.ts`; `translations.ts`; `tests/ui/{quran-reading-mode,settings-directory-coverage}.test.ts`; `scripts/{quran-views-live,dictionary-empty-live,knowledge-cards-live}`; `docs/features/Quran.com.md`.
+
 ## Review of the 8 In Review tasks: KEY-386, 392, 399, 400, 410, 413, 414, 415 (2026-11-28). Agent: Claude Code
 **Request.** The user asked for a review of the In Review tasks on the Library, Quran, Sunnah and poetry, and gave permission to import into and export from Anki.
 

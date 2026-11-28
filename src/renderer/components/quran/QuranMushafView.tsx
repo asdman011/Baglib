@@ -36,6 +36,8 @@ interface QuranMushafViewProps {
   /** KEY-340: colour highlights to draw (whole ayahs or word ranges). */
   highlights?: PassageHighlight[];
   bookmarks?: QuranBookmark[];
+  /** KEY-487: the word under the pointer, or null when it leaves the text. */
+  onHoverWord?: (word: { surah: number; ayah: number; word: number; text: string; element: Element } | null) => void;
 }
 
 export function svgWordLocation(element: Element | null): Location | null {
@@ -46,7 +48,7 @@ export function svgWordLocation(element: Element | null): Location | null {
   return Number.isInteger(surah) && surah >= 1 && surah <= 114 && Number.isInteger(ayah) && ayah >= 1 && ayah <= 300 ? { surah, ayah } : null;
 }
 
-export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah, onSelectAyah, onNavigatePage, onCopyText, cardSource, activeAudio, loading = false, onContextAyah, onExploreAyah, highlights, bookmarks = [] }: QuranMushafViewProps) {
+export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah, onSelectAyah, onNavigatePage, onCopyText, cardSource, activeAudio, loading = false, onContextAyah, onExploreAyah, highlights, bookmarks = [], onHoverWord }: QuranMushafViewProps) {
   const [zoom, setZoom] = useState(100);
   // KEY-339: Ctrl+wheel steps the same 60-200% zoom as the buttons.
   const mushafRoot = useRef<HTMLDivElement>(null);
@@ -148,9 +150,15 @@ export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up, { once: true });
   };
-  const highlight = (element: Element | null) => {
-    const word = element?.closest('[data-surah][data-aya]');
-    const location = svgWordLocation(word || null);
+  const hoveredWord = useRef<Element | null>(null);
+  const highlight = (element: Element | null, pointer = false) => {
+    const word = element?.closest('[data-surah][data-aya]') ?? null;
+    const location = svgWordLocation(word);
+    if (word !== hoveredWord.current) {
+      hoveredWord.current = word;
+      if (pointer && location && word) onHoverWord?.({ ...location, word: Number(word.getAttribute('data-word-index-in-ayah') ?? 0), text: word.getAttribute('data-canonical') || word.getAttribute('data-hafs') || '', element: word });
+      else if (!word) onHoverWord?.(null);
+    }
     for (const group of surface.current?.querySelectorAll('[data-surah][data-aya]') || []) {
       const candidate = svgWordLocation(group);
       group.toggleAttribute('data-baglib-hover-ayah', Boolean(location && candidate?.surah === location.surah && candidate.ayah === location.ayah));
@@ -184,7 +192,7 @@ export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah
         void formatPassageWithAnnotations(plain, { target }, lang, t).then(onCopyText);
       }} aria-label={t('quranCopyPage')} title={t('quranCopyPage')} className="p-2 rounded-lg border border-subtle"><Copy className="size-4" /></button>
   </>;
-  return <div ref={mushafRoot} dir={dir} data-quran-mushaf data-card-script={cardSource?.script} data-card-tafsir={cardSource?.tafsir} className="flex flex-col min-h-0 h-full" style={{ containerType: 'size' }}>
+  return <div ref={mushafRoot} dir={dir} data-quran-mushaf data-word-actions={onHoverWord ? '' : undefined} data-card-script={cardSource?.script} data-card-tafsir={cardSource?.tafsir} className="flex flex-col min-h-0 h-full" style={{ containerType: 'size' }}>
     <style>{`
       .mushaf-svg-surface [data-baglib-bookmark] > [data-baglib-hitbox] { fill:rgb(245 158 11 / .2); stroke:#b45309; stroke-width:.7px; }
       .mushaf-svg-surface span[data-baglib-bookmark] { box-shadow:inset 0 -3px #b45309; background:rgb(245 158 11 / .14); }
@@ -239,7 +247,7 @@ export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah
         const word = wordRef(target);
         const inRange = ordered && word && wordInRange(word, ordered) ? ordered : undefined;
         if (reference && onContextAyah) { event.preventDefault(); onContextAyah({ ...reference, wordText: target?.getAttribute('data-canonical') || target?.getAttribute('data-hafs') || undefined, range: inRange }, { x: event.clientX, y: event.clientY }); }
-      }} onPointerMove={event => highlight(targetAt(event))} onPointerOver={event => highlight(targetAt(event))} onPointerLeave={() => highlight(null)} onPointerDownCapture={startDrag} onFocus={event => highlight(event.target as Element)} onBlur={() => highlight(null)} onPointerDown={event => {
+      }} onPointerMove={event => highlight(targetAt(event), event.pointerType !== 'touch' && !event.buttons)} onPointerOver={event => highlight(targetAt(event), event.pointerType !== 'touch' && !event.buttons)} onPointerLeave={() => highlight(null)} onPointerDownCapture={startDrag} onFocus={event => highlight(event.target as Element)} onBlur={() => highlight(null)} onPointerDown={event => {
         if(event.pointerType !== 'touch')return;
         const target = targetAt(event); const reference = svgWordLocation(target); if(!reference)return;
         const x=event.clientX,y=event.clientY;

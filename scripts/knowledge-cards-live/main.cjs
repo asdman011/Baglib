@@ -28,12 +28,12 @@ app.on('browser-window-created', (_, owner) => {
     await pause(800);
   };
   // A real resting pointer: move next to the element, then onto its centre, and wait for the card.
-  const hover = async selector => {
+  const hover = async (selector, opens = '[data-knowledge-card]') => {
     const box = await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};})()`);
     for (let attempt = 0; attempt < 4; attempt++) {
       owner.webContents.sendInputEvent({ type: 'mouseMove', x: box.x - 30, y: box.y - 30 }); await pause(120);
       owner.webContents.sendInputEvent({ type: 'mouseMove', x: box.x, y: box.y });
-      try { await until("!!document.querySelector('[data-knowledge-card]')", 25); return; } catch { /* move again */ }
+      try { await until(`!!document.querySelector('${opens}')`, 25); return; } catch { /* move again */ }
     }
     throw new Error(`No card opened on ${selector}`);
   };
@@ -56,7 +56,12 @@ app.on('browser-window-created', (_, owner) => {
       await pause(1200);
       result.quranWords = await evaluate("document.querySelectorAll('[data-quran-mushaf] [data-surah][data-aya]').length");
       result.cardSource = await evaluate("({script:document.querySelector('[data-card-script]')?.dataset.cardScript||null,tafsir:document.querySelector('[data-card-script]')?.dataset.cardTafsir||null})");
-      await hover('[data-quran-mushaf] [data-surah][data-aya]:nth-of-type(2)');
+      await hover('[data-quran-mushaf] [data-surah][data-aya]:nth-of-type(2)', '[data-quran-word-menu]');
+      // KEY-487: on a mushaf word the card opens from the word's button.
+      await until("!!document.querySelector('[data-quran-word-menu]')");
+      await evaluate("document.querySelector('[data-quran-word-menu]').click()");
+      await until("!!document.querySelector('[data-menu-action=word-card]')");
+      await evaluate("document.querySelector('[data-menu-action=word-card]').click()");
       result.quranCard = await cardText();
       await shot(`quran-card-${language}`);
       await closeCard();

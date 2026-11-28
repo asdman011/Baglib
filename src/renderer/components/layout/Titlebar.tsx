@@ -16,6 +16,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { SunnahSearch, type SunnahSearchTarget } from '../sunnah/SunnahSearch';
 import { QuranSearchDialog } from '../quran/QuranSearchDialog';
 import { openQuranAyah } from '../../utils/quran-navigation';
+import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 import { resolveBreadcrumbs } from './nav-model';
 
 export const Titlebar: React.FC = () => {
@@ -158,6 +159,16 @@ export const Titlebar: React.FC = () => {
           aria-label={t('sunnahSearchAll')}
         >
           {t('navSunnah')}
+        </button>
+        <button
+          type="button"
+          data-titlebar-dictionary
+          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DICTIONARY_EVENT))}
+          className="hidden sm:inline-flex shrink-0 text-xs px-2 py-1.5 rounded-lg border border-subtle text-muted hover:text-main hover:bg-canvas transition-colors"
+          title={t('dictionaryLookupTitle')}
+          aria-label={t('dictionaryLookupTitle')}
+        >
+          {t('dictionaryOpen')}
         </button>
         <div className="flex-1 min-w-8 flex items-center justify-between px-2 sm:px-3 py-1.5 rounded-xl bg-canvas border border-subtle text-muted hover:border-focus/50 hover:text-main transition-all group shadow-inner text-xs cursor-pointer">
           <button
