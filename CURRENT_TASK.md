@@ -5,7 +5,7 @@
 
 **Verification.** `scripts/qul-sign-in-live` (QUL simulated, ar/en): signs in, survives a restart, shows the state, signs out; 0 renderer errors. tsc, build:main, build:renderer pass. Full suite 3023/3024; the one failure (stalled/crashed parsers) passes alone.
 
-**Not done.** A real download from BagLib with a real account (the user signs in inside BagLib, then OKs the files and sizes), and the per-category check that the reader uses each file. Most catalogue entries are storage only: the reader has adapters for a fixed list of presets.
+**Not done.** A real download from BagLib with a real account (the user signs in inside BagLib, then OKs the files and sizes), and the per-category check that the reader uses each file. By the code, the reader accepts its presets plus any translation or tafsir installed as one SQLite file with the expected table (Hafs numbering); other entries are storage only. Cards such as A. J. Arberry still say storage only before installing, which may be out of date.
 
 **Seen, not changed.** `quran:changed` is sent only to `file:` and `http://localhost:3000` windows, while installed builds load `app://-/`, so download progress may not refresh there.
 
