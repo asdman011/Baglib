@@ -1,3 +1,8 @@
+## KEY-488 (2026-11-29): a real QUL download works in the reader. Agent: Claude Code
+- After signing in inside BagLib, the user retried tafsir/507 (Al-Jazairi): complete at 2026-11-28T22:18:55Z. Read-only check: 6,236 rows, no verse without text.
+- `scripts/quran-views-live/tafsir.cjs` (new; run through `run.mjs`, which now snapshots the catalogue with its WAL): on a copy of the packs, the reader lists the tafsir and the verse window shows it in ar and en, 0 renderer errors. Seven verses sampled, including grouped ones.
+- Not done: translation (278 was already installed), script, layout, font, recitation, morphology, transliteration and the other categories as real downloads; whether the sign-in survives a restart of the user's BagLib.
+
 ## KEY-488 check and KEY-493 (2026-11-29). Agent: Claude Code
 - The user signed in to QUL inside BagLib. Screen control of BagLib was declined, so the state and a real download were not seen. The last job in the catalogue (read-only) is tafsir/507, failed `authentication-required` at 00:04:44; the QUL partition's cookie file changed later, at 00:05.
 - `ses.fetch` and `net.request` send a persistent partition's cookies (throwaway Electron check with a local server).
