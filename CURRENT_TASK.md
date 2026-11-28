@@ -38,7 +38,7 @@
 **Seen, not changed:** on a brand-new profile, the planner's first reminder check runs before the tables exist ("no such table: study_task" warning). The next check, 15 s later, works.
 
 **Jira:**
-- the 8 tasks moved to Done, each with a review comment;
+- each of the 8 tasks got a review comment (pass). They stay **In Review**: the push of 112d6815 failed with GitHub 403 "Your account is suspended", and Done needs a pushed commit. Move them to Done once the push works;
 - new **KEY-485**: Anki import and export off the main thread. Anki's full export with media took about 25 s to import, freezing the window.
 - new **KEY-486**: diwan live sync, split out of KEY-410 and blocked on data.
 
