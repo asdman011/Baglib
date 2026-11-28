@@ -19,7 +19,8 @@ export interface PoetryAPI {
   /** Installed builds: unpack the pack shipped inside the installer (no picker). */
   importBundled(): Promise<PoetryResult<PoetryProvisionStatus>>;
   poets(query: PoetQuery): Promise<PoetryResult<{ items: PoetSummary[]; total: number; offset: number }>>;
-  facets(): Promise<PoetryResult<PoetryFacets>>;
+  /** Filter values of one language (Arabic when not given). */
+  facets(language?: 'ar' | 'en'): Promise<PoetryResult<PoetryFacets>>;
   variants(): Promise<PoetryResult<string[]>>;
   search(query: PoetryQuery): Promise<PoetryResult<{ items: PoetrySummary[]; next: number | null }>>;
   detail(id: number): Promise<PoetryResult<PoetryDetail | null>>;

@@ -1,3 +1,18 @@
+## KEY-211, KEY-212, KEY-213 (2026-11-29): poetry acceptance in the real app, with fixes. Agent: Claude Code
+**Request.** The user: "then at end continue finishing the in progress poetry tasks".
+
+**Fixed.** (1) Narrations sat under a reader tab named "Translations"; they now have their own tab, named Narrations (`IslamicReaderPanel` takes `tabs` and `labels`), and fill the panel instead of scrolling inside it. (2) The verse selection bar had no way to close it; it has a close button, and "Saved"/"Copied" appear in it instead of below the poem. (3) Filter values follow the chosen language (`poetryFacets(database, language)`, existing indexes). (4) Two stale selectors in `scripts/poetry-live/main.ts`.
+
+**Verified.** New `scripts/poetry-acceptance-live`: the real app on a throwaway copy of the corpus (original unchanged), ar and en, 1280 and 480 px, 0 renderer errors.
+- KEY-211: 40 results at a time forwards and back; untitled poems get a name; search without vowel marks returns the source's own lines; filters per language; a page that is not BagLib's gets permission-denied although it has the preload; of 60 searches at once 32 were answered and 28 refused, and the next search worked. Install, cancel and retry were verified earlier (KEY-266, KEY-267).
+- KEY-212: vowel marks hidden and shown without changing the text; the real Windows clipboard holds the original marks and the citation while they are hidden (the user's clipboard is put back); an English poem is LTR with every fifth line numbered; a saved note opens the same verses from another poem and after a restart; `baglib:` links open the poem. Whole corpus, read-only: 254,630 poems, 0 unreadable, 1 without lines, 91,785 without a title, 0 odd bayts; the layout rule differs from the stored value in 6 poems, the same 6 reviewed earlier, and the app shows them in a single column.
+- KEY-213: record, preview, save, add a file, add a YouTube link (nothing loads before asking; the real player then loads without error), refuse other links; after a restart every recording and file plays and can be moved along; deleting removes its file; no computer speech for Arabic.
+- Also pass: `poetry-ui-live`, `poetry-live`, tsc, both builds, full suite 3035/3035, eslint 0 errors.
+
+**Not verified.** A real microphone (Chromium's fake one was used, so nothing in the room was recorded); SoundCloud and Vimeo players; narration in an installed build (installer runs need the user's permission); real English poems (none installed, one was added to the copy).
+
+**Files.** `IslamicReaderChrome.tsx`, `poetry/{BayanView,PoetryReader,PoetryNarrations,SavedPoetryNotes}.tsx`, `translations.ts`, `src/main/{poetry-worker.ts,ipc/poetry.ts,services/poetry/queries.ts}`, `src/preload/index.ts`, `src/shared/types/poetry.ts`, `tests/services/dataset-ui-coverage.test.ts`, `scripts/poetry-acceptance-live/` (new), `scripts/poetry-live/main.ts`, `docs/features/Al-Bayan acceptance audit.md`.
+
 ## KEY-494, KEY-489, KEY-488 (2026-11-29): lexicons install themselves; quran.ai lookups; QUL translation export. Agent: Claude Code
 **Request.** The user: the lexicons in `repos/arabic_lexicons-main.zip` were supplied and should have been integrated; option C of KEY-493 (QUL offline, quran.ai online) and "build the quran.ai part"; test the other kinds of QUL files; then finish KEY-211/212/213.
 

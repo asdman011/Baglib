@@ -2,6 +2,10 @@
 
 Date: 2026-10-28. Agents: Codex, Antigravity. Status: Complete & Fully Verified.
 
+## Update 2026-11-29 (Claude Code)
+
+Superseded conclusions from the table below, verified in the real app by `scripts/poetry-acceptance-live`: facet values now follow the chosen language; results are one bounded page at a time; the Windows clipboard contents are asserted; a hostile page's IPC calls are refused live; narrations persist and play after a restart. The whole-corpus layout rule still differs from the stored value in the same 6 poems. Open: a real microphone, the SoundCloud and Vimeo players, narration in an installed build, and the corpus licence.
+
 The objective remains the full Al-Bayan Poetry specification, supplemented by all12Ashaar source columns being visible and the later explicit restriction that narration is English-only. This audit does not narrow that scope.
 
 | Requirement | Current evidence | Remaining verification/work |

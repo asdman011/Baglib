@@ -67,7 +67,7 @@ export function registerPoetryIpc(): void {
     return slashPoetry(requestId, () => slashDatabase.query('search', input));
   });
   register('poetry:detail', input => getDatabase().query('detail', input));
-  register('poetry:facets', () => getDatabase().query('facets'));
+  register('poetry:facets', input => getDatabase().query('facets', input));
   register('poetry:variants', () => getDatabase().query('variants'));
   register('poetry:poets', input => getDatabase().query('poets', input));
   register('poetry:provision', () => provisioning().start());

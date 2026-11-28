@@ -103,14 +103,14 @@ app.whenReady().then(async () => {
     await until('document.querySelectorAll("aside button").length===40');
     assert.equal(await evaluate('document.querySelectorAll("aside").length'), 1);
     await evaluate(`(()=>{const list=document.querySelector('aside > div');list.scrollTop=25600;list.dispatchEvent(new Event('scroll',{bubbles:true}));})()`);
-    await until('parseFloat(document.querySelector("aside button").style.top)>20000');
+    await until('parseFloat(document.querySelector("aside [data-poet-row]").style.top)>20000');
     assert.equal(await evaluate('document.querySelectorAll("aside button").length'), 40);
     await evaluate(`(()=>{const input=document.querySelector('aside input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'المُتَنَبِّي');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     const matchingPoets = searchPoets(database, { language: 'ar', query: 'المُتَنَبِّي' }) as { items: { name: string }[] };
     assert.ok(matchingPoets.items.length);
     await until(`document.querySelector('aside button span')?.textContent===${JSON.stringify(matchingPoets.items[0].name)}`);
     await evaluate('document.querySelector("aside button").click()');
-    await until(`Array.from(document.querySelectorAll('article > p:first-of-type')).every(node=>node.textContent===${JSON.stringify(matchingPoets.items[0].name)})&&document.querySelectorAll('article').length>0`);
+    await until(`Array.from(document.querySelectorAll('article p.text-primary-text')).every(node=>node.textContent===${JSON.stringify(matchingPoets.items[0].name)})&&document.querySelectorAll('article').length>0`);
     await evaluate(`Array.from(document.querySelectorAll('button')).find(button=>button.textContent.includes(window.poetryLive.t('bayanEnglish'))).click()`);
     await until('document.querySelectorAll("article").length===1');
     await evaluate(`Array.from(document.querySelectorAll('button')).find(button=>button.textContent.includes(window.poetryLive.t('bayanArabic'))).click()`);

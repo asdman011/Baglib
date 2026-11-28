@@ -20,7 +20,7 @@ import { poetryRange, poetryRowCount } from '../../../shared/note-targets';
 import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/usePassageHighlights';
 import { PASSAGE_HIGHLIGHT_COLORS } from '../../../shared/passage-highlights';
 import { colorKeys } from '../reader/ReaderMarkupBar';
-import { Copy, GripVertical, Share2, NotebookPen, SquareCheck } from 'lucide-react';
+import { Copy, GripVertical, Share2, NotebookPen, SquareCheck, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { buildPoetryRows, poetryCopyText, poetryHemistichsFit, poetryRhymeLetter, poetryRowLineClass, type PoetryRowModel } from './poetry-layout';
 import { POETRY_LINE_ACTIONS, runPoetryLineAction, type PoetryLineActionHandlers } from './poetry-line-actions';
@@ -31,6 +31,8 @@ import { PoetBiography } from './PoetBiography';
 import { useCompanionContext } from '../../utils/companion-context';
 import { PoemDeckDialog, type PoemDeckSource } from '../knowledge/PoemDeckDialog';
 
+const POEM_TABS: readonly ReaderTab[] = ['commentary', 'recitation', 'notes', 'related'];
+const POEM_TAB_LABELS = { recitation: 'bayanNarrations' } as const;
 const POETRY_SIZE_KEY = 'baglib.poetry.size', POETRY_SIZE_MIN = 18, POETRY_SIZE_MAX = 40;
 export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: { poem: PoetryDetail; onBack: () => void; onPoet?: (id: number) => void; initialVerse?: number; initialTo?: number }) {
   const { t, dir, lang } = useWorkspace();
@@ -82,7 +84,7 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
       const result = await window.electronAPI.poetry.saveKnowledge({ poemId: poem.id, from, to, type, note: type === 'bookmark' ? undefined : personalNote });
       if (!result.ok) throw new Error(result.error);
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
-      setSaved(true); setFailed(false);
+      setSaved(true); setCopied(false); setFailed(false);
     } catch { setFailed(true); }
   };
   const [selection, setSelection] = useState<[number, number] | null>(() => initialVerse === undefined || !verses.length ? null : [targetRow, endRow]);
@@ -126,7 +128,7 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true); setFailed(false);
+      setCopied(true); setSaved(false); setFailed(false);
     } catch { setFailed(true); }
   };
   const copyRow = (row: Pick<PoetryRowModel, 'sadr' | 'ajuz'>) => copyText(poetryCopyText([row], poem));
@@ -207,18 +209,20 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
       <label><input type="checkbox" checked={diacritics} onChange={event => setDiacritics(event.target.checked)} /> {t('bayanDiacritics')}</label>
       <label><input type="checkbox" checked={numbers} onChange={event => setNumbers(event.target.checked)} /> {t('bayanLineNumbers')}</label>
       {paired && <label><input type="checkbox" checked={justify} onChange={event => setJustify(event.target.checked)} /> {t('bayanJustify')}</label>}</div>} />
-    {selection && <div role="toolbar" data-poetry-selection-toolbar aria-label={t('bayanSelectVerse')} className="absolute inset-x-4 top-20 z-20 flex flex-wrap gap-3 rounded-xl border border-subtle bg-surface p-3 shadow-lg">
+    {selection && <div role="toolbar" data-poetry-selection-toolbar aria-label={t('bayanSelectVerse')} className="absolute inset-x-4 top-20 z-20 flex flex-wrap gap-3 rounded-xl border border-subtle bg-surface p-3 pe-12 shadow-lg">
+      <button type="button" data-poetry-selection-close onClick={() => { setSelection(null); setSaved(false); setCopied(false); }} title={t('bayanSelectionClose')} aria-label={t('bayanSelectionClose')} className="absolute end-2 top-2 rounded-lg p-2 text-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-pale-sky-500"><X size={16} aria-hidden="true" /></button>
       <button type="button" onClick={() => void copySelection()}>{t('bayanCopyVerse')}</button>
       <button type="button" onClick={() => void saveSelection('note')}>{t('bayanSaveNote')}</button>
       <button type="button" onClick={() => void saveSelection('quote')}>{t('bayanSaveQuote')}</button>
       <button type="button" onClick={() => void saveSelection('bookmark')}>{t('bayanSaveBookmark')}</button>
       <label className="w-full text-sm">{t('bayanPersonalNote')}<textarea rows={2} maxLength={50000} value={personalNote} onChange={event => setPersonalNote(event.target.value)} className="block w-full rounded border border-subtle bg-canvas p-2 text-start" dir="auto" /></label>
+      {(saved || copied) && <p role="status" className="w-full text-sm text-primary-text">{t(saved ? 'bayanSaved' : 'bayanCopied')}</p>}
       {poem.language === 'en' && <EnglishPoetryNarration key={selection.join(':')} sentences={selectedRows.map(row => row.sadr)} />}
     </div>}
-    {panelOpen && <IslamicReaderPanel active={readerTab} onTab={tab => { setReaderTab(tab); }} onClose={() => setPanelOpen(false)} t={t}>
+    {panelOpen && <IslamicReaderPanel active={readerTab} onTab={tab => { setReaderTab(tab); }} onClose={() => setPanelOpen(false)} t={t} tabs={POEM_TABS} labels={POEM_TAB_LABELS}>
       {readerTab === 'commentary' && <p dir="auto" className="whitespace-pre-wrap font-reading text-xl leading-[2.4]">{description || t('quranWordUnavailable')}</p>}
       {readerTab === 'notes' && <SavedPoetryNotes />}
-      <PoetryNarrations key={poem.id} poem={poem} hidden={readerTab !== 'translation'} />
+      <PoetryNarrations key={poem.id} poem={poem} hidden={readerTab !== 'recitation'} />
       {readerTab === 'related' && <PoetBiography poem={poem} onPoet={onPoet} onClose={() => setPanelOpen(false)} />}
     </IslamicReaderPanel>}
     <div ref={poemScroller} className="min-h-0 flex-1 overflow-y-auto py-5">
@@ -288,8 +292,8 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
         })}
       </div>
       <div className="mt-5 flex justify-between gap-3"><button type="button" disabled={!offset} onClick={() => setOffset(value => Math.max(0, value - 100))}>{t('bayanPrevious')}</button><button type="button" disabled={offset + 100 >= rows.length} onClick={() => setOffset(value => value + 100)}>{t('bayanNext')}</button></div>
-      {copied && <p role="status">{t('bayanCopied')}</p>}{failed && <p role="alert">{t('bayanUnavailable')}</p>}
-      {saved && <p role="status">{t('bayanSaved')}</p>}
+      {copied && !selection && <p role="status">{t('bayanCopied')}</p>}{failed && <p role="alert">{t('bayanUnavailable')}</p>}
+      {saved && !selection && <p role="status">{t('bayanSaved')}</p>}
     </div>
     {poemDeck && <PoemDeckDialog open source={poemDeck} onClose={() => setPoemDeck(null)} />}
   </section>;

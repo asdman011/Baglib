@@ -158,6 +158,11 @@ test('poems and poets filter by language type and location', async () => {
     assert.deepEqual(searchPoets(database, { language: 'ar', location: 'العراق' }).items.map(item => [item.name, item.location]), [['آخر', 'العراق']]);
     assert.deepEqual(poetryVariants(database), ['عامي', 'فصيح']);
     assert.deepEqual(poetryFacets(database).locations.sort(), ['العراق', 'مصر']);
+    poet.run('c', 'Poet', 'poet', null, 'London');
+    database.prepare("UPDATE poets SET language='en' WHERE slug='c'").run();
+    assert.deepEqual(poetryFacets(database).locations.sort(), ['العراق', 'مصر'], 'filters of one language only');
+    assert.deepEqual(poetryFacets(database, 'en').locations, ['London']);
+    assert.throws(() => poetryFacets(database, 'fr'), /invalid-poetry-query/);
   } finally {
     database.close();
     await rm(directory, { recursive: true, force: true });

@@ -132,7 +132,7 @@ export function PoetryNarrations({ poem, hidden }: { poem: PoetryDetail; hidden:
     list.current?.querySelectorAll('audio').forEach(audio => { if (audio !== event.currentTarget) audio.pause(); });
   };
 
-  return <aside hidden={hidden} aria-label={t('bayanNarrations')} data-poetry-narrations className="max-h-[45vh] space-y-4 overflow-y-auto rounded-xl border border-subtle bg-surface p-4">
+  return <aside hidden={hidden} aria-label={t('bayanNarrations')} data-poetry-narrations className="space-y-4">
     <p className="text-sm text-muted">{t('bayanNarrationHumanOnly')}</p>
     <div className="flex flex-wrap items-end gap-3">
       <label className="min-w-[14rem] flex-1 text-sm">{t('bayanNarrationLabel')}

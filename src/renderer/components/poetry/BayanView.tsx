@@ -100,9 +100,9 @@ export function BayanView() {
   const cursorKey = JSON.stringify([query, language, era, meter, theme, variant, location, poetId]);
   useEffect(() => {
     let alive = true;
-    void window.electronAPI?.poetry?.facets().then(result => { if (alive && result.ok) setFacets(result.data); }).catch(() => {});
+    void window.electronAPI?.poetry?.facets(language).then(result => { if (alive && result.ok) setFacets(result.data); }).catch(() => {});
     return () => { alive = false; };
-  }, [revision]);
+  }, [revision, language]);
   const selection = React.useRef(0);
   const mounted = React.useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);

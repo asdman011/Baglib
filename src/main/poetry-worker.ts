@@ -13,7 +13,7 @@ parentPort!.on('message', (request: { id: number; operation: string; input: unkn
       if (!request.input || typeof request.input !== 'object' || Array.isArray(request.input)) throw new Error('invalid-poetry-query');
       data = searchPoetry(database, request.input as PoetryQuery);
     } else if (request.operation === 'detail') data = poetryDetail(database, request.input as number);
-    else if (request.operation === 'facets') data = poetryFacets(database);
+    else if (request.operation === 'facets') data = poetryFacets(database, request.input);
     else if (request.operation === 'variants') data = poetryVariants(database);
     else if (request.operation === 'poets') data = searchPoets(database, request.input as PoetQuery);
     else throw new Error('invalid-poetry-query');

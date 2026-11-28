@@ -34,11 +34,13 @@ export function IslamicReaderHeader({ title, picker, profile, settings, panelOpe
 }
 const tabIcons = { commentary: BookOpen, translation: Languages, notes: NotebookPen, related: Sparkles, recitation: Volume2 };
 const tabLabels = { commentary: 'islamicCommentary', translation: 'quranCatTranslation', notes: 'navNotesLog', related: 'islamicRelated', recitation: 'quranCatRecitation' } as const;
-export function IslamicReaderPanel({ active, onTab, onClose, children, t, recitation = false }: {
+export function IslamicReaderPanel({ active, onTab, onClose, children, t, recitation = false, tabs: shownTabs, labels }: {
   active: ReaderTab; onTab: (tab: ReaderTab) => void; onClose: () => void; children: React.ReactNode; t: Translate; recitation?: boolean;
+  /** The tabs this reader has, and names that differ from the usual ones. */
+  tabs?: readonly ReaderTab[]; labels?: Partial<Record<ReaderTab, TranslationKey>>;
 }) {
   const id = useId();
-  const tabs: ReaderTab[] = recitation ? ['commentary','translation','notes','related','recitation'] : ['commentary','translation','notes','related'];
+  const tabs: readonly ReaderTab[] = shownTabs ?? (recitation ? ['commentary','translation','notes','related','recitation'] : ['commentary','translation','notes','related']);
   return <aside data-islamic-reader-panel aria-label={t('islamicStudyPanel')} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } }} data-panel-layout="adaptive" className="absolute inset-y-3 end-5 z-30 flex w-[min(25rem,calc(100%-2.5rem))] max-sm:top-auto max-sm:bottom-2 max-sm:start-2 max-sm:end-2 max-sm:h-[min(60%,28rem)] max-sm:w-auto min-h-0 flex-col overflow-hidden rounded-2xl border border-subtle bg-surface shadow-xl">
     <div className="flex items-start border-b border-subtle p-2">
       <div role="tablist" aria-label={t('islamicStudyPanel')} className="grid min-w-0 flex-1 grid-cols-2 gap-1 sm:grid-cols-4" onKeyDown={event => {
@@ -50,7 +52,7 @@ export function IslamicReaderPanel({ active, onTab, onClose, children, t, recita
         const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (buttons.indexOf(document.activeElement as HTMLButtonElement) + delta + buttons.length) % buttons.length;
         buttons[index].click(); buttons[index].focus();
       }}>
-        {tabs.map(tab => { const Icon = tabIcons[tab]; return <button key={tab} id={`${id}-${tab}`} role="tab" type="button" aria-selected={active === tab} aria-controls={`${id}-body`} tabIndex={active === tab ? 0 : -1} onClick={() => onTab(tab)} className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] leading-relaxed text-muted aria-selected:bg-primary/10 aria-selected:text-primary-text focus-visible:outline-2 focus-visible:outline-primary"><Icon size={16} />{t(tabLabels[tab])}</button>; })}
+        {tabs.map(tab => { const Icon = tabIcons[tab]; return <button key={tab} id={`${id}-${tab}`} role="tab" type="button" data-reader-panel-tab={tab} aria-selected={active === tab} aria-controls={`${id}-body`} tabIndex={active === tab ? 0 : -1} onClick={() => onTab(tab)} className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] leading-relaxed text-muted aria-selected:bg-primary/10 aria-selected:text-primary-text focus-visible:outline-2 focus-visible:outline-primary"><Icon size={16} />{t(labels?.[tab] ?? tabLabels[tab])}</button>; })}
       </div>
       <button type="button" aria-label={t('quranClosePanel')} onClick={onClose} className="rounded-lg p-2"><X size={16} /></button>
     </div>

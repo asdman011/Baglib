@@ -36,7 +36,7 @@ export function SavedPoetryNotes() {
     void window.electronAPI.poetry.saved().then(result => { if (!alive) return; if (result.ok) { setItems(result.data.items); setNext(result.data.next); } else setFailed(true); }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, []);
-  return <aside aria-label={t('bayanSavedVerses')} className="max-h-60 overflow-y-auto rounded-xl border border-subtle bg-surface p-4">
+  return <aside aria-label={t('bayanSavedVerses')} className="space-y-1">
     <h2 className="font-semibold">{t('bayanSavedVerses')}</h2>
     {failed && <p role="alert">{t('bayanUnavailable')}</p>}
     {!notes.length && !items.length && <p>{t('bayanNoSavedVerses')}</p>}

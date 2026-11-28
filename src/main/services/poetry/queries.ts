@@ -72,8 +72,9 @@ export function poetryDetail(database: Database.Database, id: number) {
   return poem;
 }
 
-export function poetryFacets(database: Database.Database) {
-  const values = (table: string, column: string) => (database.prepare(`SELECT DISTINCT ${column} AS value FROM ${table} WHERE ${column} IS NOT NULL AND ${column} != '' ORDER BY ${column} LIMIT 300`).all() as { value: string }[]).map(row => row.value);
+export function poetryFacets(database: Database.Database, language: unknown = 'ar') {
+  if (language !== 'ar' && language !== 'en') throw new Error('invalid-poetry-query');
+  const values = (table: string, column: string) => (database.prepare(`SELECT DISTINCT ${column} AS value FROM ${table} WHERE language = ? AND ${column} IS NOT NULL AND ${column} != '' ORDER BY ${column} LIMIT 300`).all(language) as { value: string }[]).map(row => row.value);
   return {
     languages: database.prepare('SELECT language,COUNT(*) AS count FROM poems GROUP BY language').all(),
     eras: values('poets', 'era'), meters: values('poems', 'meter'), themes: values('poems', 'theme'), locations: values('poets', 'location'),
