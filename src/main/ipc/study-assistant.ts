@@ -9,6 +9,7 @@ import { AIProviderService } from '../services/ai/ai-provider.service';
 import { AssistantBookError, readAssistantBookSources } from '../services/assistant-book-sources';
 import { bookPdfFile } from '../services/book-files';
 import { readAyahTexts, readQuranSources } from './quran';
+import { quranOnline } from './quran-online';
 import { readHadithText } from './sunnah';
 import { readPoemForSync } from './poetry';
 import { deriveManuscriptSnapshot } from '../../shared/manuscript-snapshot';
@@ -31,7 +32,7 @@ const failure = (error: unknown, known: string[]) => {
   if (/^provider-|Gemini|OpenAI|Claude|Ollama|HTTP \d{3}|fetch failed|aborted|no answer within|API key/i.test(message)) return { error: providerErrorCode(message), detail: providerErrorDetail(message) };
   return { error: 'engine-failed', detail: providerErrorDetail(message) };
 };
-const KNOWN = ['invalid-request', 'permission-denied', 'learning-mode-off', 'invalid-output', 'busy', 'no-sources', 'ai-disabled', 'warsh-not-installed', 'invalid-resource', 'ambiguous-alignment', 'missing-source', 'missing-page', 'no-text-layer'];
+const KNOWN = ['invalid-request', 'permission-denied', 'learning-mode-off', 'invalid-output', 'busy', 'no-sources', 'ai-disabled', 'warsh-not-installed', 'invalid-resource', 'ambiguous-alignment', 'missing-source', 'missing-page', 'no-text-layer', 'online-source-failed'];
 
 const authorize = (event: IpcMainInvokeEvent) => {
   const frame = event.senderFrame;
@@ -128,6 +129,13 @@ export function registerStudyAssistantIpc(): void {
             if (ayahs.length) add(passage.label, passage.target, ayahs.map(ayah => `${ayah.text} (${ayah.number})`).join('\n'));
             for (const source of await readQuranSources({ ...quran, tafsir: passage.tafsir, translation: passage.translation })) {
               add(`${source.title} — ${source.surah}:${source.ayah} (${translations[request.language].assistantHafsNumbering})`, `quran:hafs:${source.surah}:${source.ayah}`, source.text);
+            }
+            if (passage.online) {
+              // KEY-489: quoted from quran.ai word for word, so citations are checked against this text.
+              const query = { kind: 'tafsir' as const, edition: passage.online, surah: quran.surah, from: quran.from, to: quran.to };
+              const [found, editions] = await Promise.all([quranOnline.text(query), quranOnline.editions('tafsir')]).catch(() => { throw new Error('online-source-failed'); });
+              const edition = editions.find(item => item.id === passage.online);
+              for (const item of found.items) add(`${[edition?.name, edition?.author].filter(Boolean).join(' — ') || passage.online} — ${item.range} (quran.ai)`, passage.target, item.text);
             }
             continue;
           }

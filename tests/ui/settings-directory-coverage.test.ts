@@ -40,6 +40,7 @@ const operational = new Set([
   'revision.recommendations.dismissed', // "Revise next" items the user hid; each entry expires after 7 days (KEY-412).
   'revision.savedSearches.v1', // Saved revision browser searches, managed in the Revision Browser (KEY-395).
   'anki.collection.v1', // the imported Anki collection's crt and config, kept so .apkg export writes them back (KEY-392).
+  'dictionary.lexiconPack.v1', // Whether the supplied lexicons were installed or removed, managed in the Dictionaries panel (KEY-494).
   'dictionary.history.v1', // The last 100 lookups, shown in the lookup window when its search is empty (KEY-414).
   'dictionary.readingPad.v1', // The Reading pad's current text and highlighted words, edited inside the pad (KEY-414).
   'revision.quickAdd.lastDeckId', // Last deck chosen in the lookup "Add to revision" quick-add action (KEY-400).

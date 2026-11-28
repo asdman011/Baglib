@@ -3,6 +3,7 @@
  * books — and every claim cites an exact quote from one of them. AI stays opt-in: the same consent rule as the PDF
  * assistant (a local Ollama runs without asking; anything else needs the "send to a remote service" tick).
  */
+import { isQuranOnlineEdition } from './quran-online';
 import { KNOWN_PUA_CHAR_MAP } from './pdf-accessibility-utils';
 import { parseBookTarget, parseQuranTarget, validStudyTarget } from './study-notes';
 import { isAiLearningModule, type AiLearningModule } from './ai-learning-mode';
@@ -30,7 +31,7 @@ export interface AssistantRequest {
   revealFullAnswer?: boolean;
   attempt?: string;
 }
-export interface AssistantPassage { target: string; label: string; tafsir?: string; translation?: string }
+export interface AssistantPassage { target: string; label: string; tafsir?: string; translation?: string; /** A quran.ai tafsir edition (KEY-489), read online when the user turned that on. */ online?: string }
 export interface AssistantQuranQuery { surah: number; from: number; to: number; profile: 'hafs' | 'warsh'; tafsir?: string; translation?: string }
 export interface AssistantQuranSource { title: string; surah: number; ayah: number; text: string; kind: 'tafsir' | 'translation'; direction: 'rtl' | 'ltr' }
 /** One source as the model sees it: `S1`, `S2` … with a study link target so a citation becomes a live link. */
@@ -62,10 +63,14 @@ export function validateAssistantRequest(input: unknown): AssistantRequest {
     const passage = (raw ?? {}) as Record<string, unknown>;
     if (typeof passage.target !== 'string' || !passageKind(passage.target) || typeof passage.label !== 'string') throw new Error('invalid-request');
     const label = passage.label.replace(/[\r\n[\]|]+/gu, ' ').trim().slice(0, 200) || passage.target;
-    const selected: { tafsir?: string; translation?: string } = {};
+    const selected: { tafsir?: string; translation?: string; online?: string } = {};
     for (const key of ['tafsir', 'translation'] as const) if (passage[key] !== undefined) {
       if (!parseQuranTarget(passage.target) || typeof passage[key] !== 'string' || !/^(?:tafsir|translation)\/[a-zA-Z0-9-]{1,100}$/u.test(passage[key])) throw new Error('invalid-request');
       selected[key] = passage[key];
+    }
+    if (passage.online !== undefined) {
+      if (parseQuranTarget(passage.target)?.profile !== 'hafs' || !isQuranOnlineEdition(passage.online)) throw new Error('invalid-request');
+      selected.online = passage.online;
     }
     return { target: passage.target, label, ...selected };
   });

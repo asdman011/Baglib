@@ -127,6 +127,19 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
     void Promise.resolve(window.electronAPI.dictionaryList(uiLanguage())).then(items => { if (alive) setNoDictionaries(Array.isArray(items) && items.length === 0); }).catch(() => {});
     return () => { alive = false; };
   }, [isOpen]);
+  // KEY-494: BagLib may be installing the supplied lexicons by itself while this window is open.
+  useEffect(() => {
+    if (!isOpen || !window.electronAPI?.onArabicLexiconsImportProgress) return;
+    return window.electronAPI.onArabicLexiconsImportProgress(progress => {
+      setImporting(progress.stage !== 'done');
+      if (progress.stage !== 'done') return;
+      void Promise.resolve(window.electronAPI.dictionaryList(uiLanguage())).then(items => {
+        if (!items?.length) return;
+        setNoDictionaries(false);
+        setResults({});
+      }).catch(() => {});
+    });
+  }, [isOpen]);
   const importPack = async () => {
     setImporting(true); setImportFailed(false);
     try {

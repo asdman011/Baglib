@@ -50,9 +50,12 @@ export function DictionariesPanel() {
     const api = window.electronAPI;
     if (!api?.onArabicLexiconsImportProgress) return;
     return api.onArabicLexiconsImportProgress((progress) => {
-      setPackProgress(progress);
+      const done = progress.stage === 'done';
+      setImportingPack(!done);
+      setPackProgress(done ? null : progress);
+      if (done) void refresh();
     });
-  }, []);
+  }, [refresh]);
 
   const act = async (action: () => Promise<unknown>) => {
     try {

@@ -56,9 +56,11 @@ Verified:
 - Its tools, as listed by the connector in this session: verse text, translations, tafsir, search in each, word morphology, concordance and paradigm, and the edition list. It returned 10 Quran text editions and 20 tafsirs.
 - The server's software licence, QFGPL-1.0 (March 2026), is non-commercial copyleft. It says it does not cover the translations and tafsirs, which stay their authors' property.
 
-Proposal, recorded in KEY-489: an optional, consent-gated, read-only source for the BagLib assistant. Installed packs come first. Nothing is implemented.
+Implemented (KEY-489, 2026-11-29, option C of KEY-493 chosen by the user): `services/quran/quran-online.ts`, the verse window's quran.ai tab and an optional source in the study assistant. Off by default, read-only, results in memory only.
 
-Open: rate limits, and the terms for showing each translation or tafsir inside another app.
+Verified: the protocol needs `initialize`, then the `mcp-session-id` header on each call; results come as `structuredContent`; a `fetch_grounding_rules` nonce stops the rules from being repeated (about 30 KB per answer); bursts are answered with "busy".
+
+Open: the exact rate limits, and the terms for showing each translation or tafsir inside another app.
 
 ## QUL downloads (KEY-488)
 
@@ -68,7 +70,9 @@ Verified signed in (the user signed in, 2026-11-28): the buttons become `/resour
 
 Conclusion: a shared database of these links cannot replace signing in. BagLib instead keeps the sign-in (`persist:baglib-qul`, lasting as QUL's "Remember me" allows) and reads the links from the page at download time. The earlier note that the sign-in was lost on closing is superseded.
 
-Not verified: a real download from BagLib with a signed-in account, and whether the paths are the same for other accounts.
+Verified since: tafsir/507 downloaded in BagLib with the user's account and shown by the reader. Headers read on 2026-11-29: one file of each category is a small zip on `s3.us-east-1.wasabisys.com`; `recitation/957` returns a server error on QUL.
+
+Not verified: downloads of the other categories, and whether the paths are the same for other accounts.
 
 The QUL FAQ says resources vary in copyright status and asks people to check each resource's licence.
 

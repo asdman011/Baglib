@@ -1,5 +1,6 @@
 import { translations, type TranslationKey } from '../../translations';
 import { normalizeSearchString } from '../../../shared/utils/text-normalizer';
+import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
 import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 
 export const SETTINGS_GROUPS = [
@@ -43,6 +44,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'honorifics', group: 'notes', label: 'settingHonorifics', description: 'settingHonorificsDescription', action: 'honorifics', keys: ["notes.honorifics.autoExpand.v1"] },
   { id: 'questions', group: 'notes', label: 'settingQuestions', description: 'settingQuestionsDescription', action: 'questions', keys: ["knowledge.questions.enabled"] },
   { id: 'quran', group: 'islamic', label: 'settingProfile', description: 'settingProfileDescription', action: 'quran', keys: [] },
+  { id: 'quranOnline', group: 'islamic', label: 'settingQuranOnline', description: 'settingQuranOnlineDescription', action: 'quranOnline', keys: [QURAN_ONLINE_SETTING] },
   { id: 'wird', group: 'islamic', label: 'settingWird', description: 'settingWirdDescription', action: 'wird', keys: ["study.wird.v1"] },
   { id: 'prayer', group: 'islamic', label: 'settingPrayer', description: 'settingPrayerDescription', action: 'prayer', keys: ["athan.settings.v1"] },
   { id: 'rhythm', group: 'islamic', label: 'settingRhythm', description: 'settingRhythmDescription', action: 'rhythm', keys: ["dashboard.study.rhythm.v1"] },

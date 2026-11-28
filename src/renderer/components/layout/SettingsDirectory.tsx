@@ -9,6 +9,7 @@ import { AdvancedSettings } from './AdvancedSettings';
 import { SaveSettings } from './SaveSettings';
 import { PackStatus, ONBOARDING_KEY, type OnboardingPreferences } from './FirstRunGuide';
 import { SETTINGS_GROUPS, searchSettings } from './settings-directory-model';
+import { QuranOnlineSwitch } from '../quran/QuranOnline';
 import { StudyRhythmSettings } from '../dashboard/StudyRhythm';
 import {
   DEFAULT_WORKSPACE_PREFS,
@@ -27,6 +28,17 @@ const Lock = React.lazy(() => import('../security/AppLockModal').then(module => 
 const Plugins = React.lazy(() => import('../plugins/ReaderPluginsModal').then(module => ({ default: module.ReaderPluginsModal })));
 const Wird = React.lazy(() => import('../dashboard/QuranWirdSettingsModal').then(module => ({ default: module.QuranWirdSettingsModal })));
 const Prayer = React.lazy(() => import('./PrayerReminderSettings').then(module => ({ default: module.PrayerReminderSettings })));
+
+function QuranOnlineSettings() {
+  const { t } = useWorkspace();
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI.quranOnline.state().then(result => { if (alive) setEnabled(result.ok && result.data); }, () => { if (alive) setEnabled(false); });
+    return () => { alive = false; };
+  }, []);
+  return enabled === null ? <p role="status">{t('loading')}</p> : <QuranOnlineSwitch enabled={enabled} onChange={setEnabled} t={t} />;
+}
 
 function PreferenceToggle({ settingKey, fallback }: { settingKey: string; fallback: boolean }) {
   const { t } = useWorkspace();
@@ -398,8 +410,9 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['advanced', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
+      {['advanced', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
         {panel === 'workspace' && <WorkspaceRestoreSettings />}
+        {panel === 'quranOnline' && <QuranOnlineSettings />}
         {panel === 'searchProviders' && <SearchProviderSettings />}
         {panel === 'srsRollover' && <SrsRolloverPreference />}
         {panel === 'advanced' && <AdvancedSettings />}

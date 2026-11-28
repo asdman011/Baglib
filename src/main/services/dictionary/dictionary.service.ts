@@ -29,6 +29,7 @@ import { BglReader } from './bgl-reader';
 import { SlobReader } from './slob-reader';
 import { MdictReader } from './mdict-reader';
 import { WikipediaService } from './wikipedia.service';
+import { settleLexiconPack } from './lexicon-auto-install';
 import {
   ArabicLexiconsService,
   ARABIC_LEXICON_SPECS,
@@ -54,6 +55,7 @@ export class DictionaryService {
   private wikipediaService: WikipediaService;
   private readers = new Map<string, StarDictReader | BglReader | SlobReader | MdictReader>();
   private arabicLexicons: ArabicLexiconsService;
+  private packImport: Promise<DictionaryItem[]> | null = null;
 
   constructor(db: Database.Database, packRootDir?: string) {
     this.db = db;
@@ -174,13 +176,23 @@ export class DictionaryService {
     lang?: 'ar' | 'en';
     onProgress?: (progress: ArabicLexiconsImportProgress) => void;
   }): Promise<DictionaryItem[]> {
-    return await this.arabicLexicons.importPack(options);
+    if (this.packImport) return await this.packImport;
+    this.packImport = this.arabicLexicons.importPack(options).then(items => {
+      settleLexiconPack(this.db, 'installed');
+      return items;
+    });
+    try {
+      return await this.packImport;
+    } finally {
+      this.packImport = null;
+    }
   }
 
   /**
    * Remove the Arabic Lexicons pack (`arlex-*` rows and folder).
    */
   removeArabicLexiconsPack(): boolean {
+    settleLexiconPack(this.db, 'removed');
     const sciences = this.sciences();
     let changedSciences = false;
     for (const id of Object.keys(sciences)) {

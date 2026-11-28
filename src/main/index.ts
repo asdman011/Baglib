@@ -5,7 +5,7 @@ import { installEditorContextMenu } from './services/editor-context-menu';
 import { parseDeepLink, protocolRegistrationArgs } from '../shared/deep-link';
 import { errorMessage } from '../shared/errors';
 import { confirmedQuitCleanup } from './services/quit-cleanup';
-import { installLiveHarnessWindowMode } from './live-harness-window';
+import { installLiveHarnessWindowMode, isLiveHarnessRun } from './live-harness-window';
 import { app, BrowserWindow, protocol, dialog, ipcMain, net, session } from "electron";
 import { isAllowedSessionPermission } from '../shared/voice-notes';
 import { translations } from '../renderer/translations';
@@ -22,7 +22,8 @@ import { setupCategoriesIPC } from "./ipc/categories";
 import { setupSearchIPC } from "./ipc/search";
 import { setupEnrichmentIPC } from "./ipc/enrichment";
 import { registerOcrIpc } from "./ipc/ocr";
-import { registerDictionaryIpc } from "./ipc/dictionary";
+import { registerQuranOnlineIpc } from './ipc/quran-online';
+import { installSuppliedLexicons, registerDictionaryIpc } from "./ipc/dictionary";
 import { registerAIIpc } from "./ipc/ai";
 import { registerExplainBackIpc } from "./ipc/explain-back";
 import { registerAiActionsIpc } from "./ipc/ai-actions";
@@ -527,6 +528,7 @@ registerSecurityIpc();
 registerReaderPluginsIpc();
 registerSunnahIpc();
 registerQuranIpc();
+registerQuranOnlineIpc();
 registerAthanIpc();
 registerStudyNotesIpc();
 registerBoardsIpc();
@@ -624,6 +626,9 @@ app.whenReady().then(async () => {
   } catch (e) {
     console.error("Protocol registration error:", e);
   }
+
+  // Live harnesses start with empty dictionaries unless they ask for this.
+  if (!isLiveHarnessRun() || process.env.BAGLIB_LEXICON_AUTO === '1') setTimeout(() => { if (!shutdownStarted) void installSuppliedLexicons(); }, 5000);
 
   createWindow();
   try {

@@ -6,7 +6,7 @@ export function parseQuranReadingMode(value: unknown): QuranReadingMode {
 
 export type VerseReference = { surah: number; ayah: number };
 export type WordReference = VerseReference & { word: number };
-export type VerseTab = 'tafsir' | 'translations' | 'meanings' | 'grammar' | 'topics' | 'similar' | 'hadith' | 'notes';
+export type VerseTab = 'tafsir' | 'translations' | 'meanings' | 'grammar' | 'topics' | 'similar' | 'hadith' | 'online' | 'notes';
 
 /** The verse before or after, crossing surah boundaries; null at either end of the mushaf. */
 export function adjacentVerse(reference: VerseReference, delta: 1 | -1, surahs: readonly { number: number; count: number }[]): VerseReference | null {

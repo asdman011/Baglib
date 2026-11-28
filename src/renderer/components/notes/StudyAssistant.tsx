@@ -10,6 +10,7 @@ import { splitCitedTextParts } from '../../../shared/cited-answer';
 import { searchCorpus, type CorpusOption } from '../../utils/corpus-lookup';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { parseBookTarget, matchesStudyQuery, type StudyNote } from '../../../shared/study-notes';
+import type { QuranOnlineEdition } from '../../../shared/quran-online';
 import type { QuranReaderCatalog } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import type { ReaderStudySource } from '../../../shared/reader-study-selection';
@@ -26,7 +27,7 @@ const taskKeys: Record<AssistantTask, TranslationKey> = {
 };
 const errorKeys: Record<string, TranslationKey> = {
   'ai-disabled': 'assistantErrorDisabled', 'learning-mode-off': 'aiLearningModeOffNotice', 'permission-denied': 'assistantErrorRemote', 'invalid-output': 'assistantErrorUnchecked',
-  'warsh-not-installed': 'assistantWarshMissing', 'invalid-resource': 'assistantInvalidResource', 'ambiguous-alignment': 'assistantAlignmentFailed',
+  'online-source-failed': 'assistantOnlineFailed', 'warsh-not-installed': 'assistantWarshMissing', 'invalid-resource': 'assistantInvalidResource', 'ambiguous-alignment': 'assistantAlignmentFailed',
   'missing-source': 'assistantMissingBookSource', 'missing-page': 'assistantMissingBookPage', 'no-text-layer': 'assistantNoTextLayer',
   busy: 'assistantErrorBusy', 'no-sources': 'assistantErrorNoSources', 'invalid-request': 'assistantErrorRequest',
   'provider-quota': 'aiErrorQuota', 'provider-busy': 'aiErrorBusy', 'provider-auth': 'aiErrorAuth', 'provider-too-large': 'aiErrorTooLarge', 'provider-model': 'aiErrorModel', 'provider-terms': 'aiErrorTerms',
@@ -65,6 +66,18 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
   const [catalog, setCatalog] = useState<QuranReaderCatalog | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
+  // KEY-489: quran.ai tafsirs are offered only once the user turned online lookups on.
+  const [onlineEditions, setOnlineEditions] = useState<QuranOnlineEdition[]>([]);
+  const wantsOnline = passages.some(passage => passage.target.startsWith('quran:hafs:'));
+  useEffect(() => {
+    if (!wantsOnline) return;
+    let live = true;
+    void window.electronAPI.quranOnline?.state().then(async state => {
+      const found = state.ok && state.data ? await window.electronAPI.quranOnline.editions('tafsir') : null;
+      if (live) setOnlineEditions(found?.ok ? found.data : []);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [wantsOnline]);
   useEffect(() => { let live = true; void window.electronAPI.quran.readerCatalog().then(result => { if (live && result.ok) setCatalog(result.data); }).catch(() => {}); return () => { live = false; }; }, []);
   const [corpusQuery, setCorpusQuery] = useState('');
   const [corpusFound, setCorpusFound] = useState<{ query: string; profile?: string; items: CorpusOption[] }>({ query: '', items: [] });
@@ -237,7 +250,13 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
                     {catalog?.presets.filter(source => source.installed && (source.kind === kind || kind === 'translation' && source.kind === 'word-translation')).map(source => <option key={source.id} value={source.id}>{source.title}</option>)}
                   </select>
                   {passage[kind] && <span data-assistant-numbering dir="auto" className="block break-words py-1 text-muted">{catalog?.presets.find(source => source.id === passage[kind])?.title} · {t('assistantHafsNumbering')}</span>}
-                </label>)}</div>}
+                </label>)}
+                {passage.target.startsWith('quran:hafs:') && onlineEditions.length > 0 && <label className="block leading-relaxed">{t('assistantAddOnline')}
+                  <select data-assistant-extra="online" value={passage.online || ''} className={`${field} min-w-0 max-w-full`} onChange={event => setPassages(current => current.map(entry => entry.target === passage.target ? { ...entry, online: event.target.value || undefined } : entry))}>
+                    <option value="">{t('assistantNoExtraSource')}</option>
+                    {onlineEditions.map(edition => <option key={edition.id} value={edition.id}>{edition.name}{edition.author ? ` — ${edition.author}` : ''}</option>)}
+                  </select>
+                </label>}</div>}
               </li>)}</ul>}
             </fieldset>
           </details>

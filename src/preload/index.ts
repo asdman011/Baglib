@@ -55,6 +55,14 @@ const athan: AthanAPI = {
   },
 };
 
+const quranOnline: import('../shared/quran-online').QuranOnlineAPI = {
+  state: () => ipcRenderer.invoke('quran-online:state'),
+  setEnabled: enabled => ipcRenderer.invoke('quran-online:set-enabled', enabled),
+  editions: kind => ipcRenderer.invoke('quran-online:editions', kind),
+  text: query => ipcRenderer.invoke('quran-online:text', query),
+  search: query => ipcRenderer.invoke('quran-online:search', query),
+};
+
 const quran: QuranAPI = {
   khatmahList: () => ipcRenderer.invoke('quran:khatmah-list'),
   khatmahMutate: query => ipcRenderer.invoke('quran:khatmah-mutate', query),
@@ -152,6 +160,7 @@ export const API = {
   manuscripts,
   athan,
   quran,
+  quranOnline,
   sunnah,
   poetry: {
     saveKnowledge: (input: import('../shared/types/poetry').PoetrySaveInput): ReturnType<import('../shared/types/poetry').PoetryAPI['saveKnowledge']> => ipcRenderer.invoke('poetry:save-knowledge', input),

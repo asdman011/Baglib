@@ -55,3 +55,12 @@ test('additional supplied metadata can install locally without claiming reader s
   assert.equal(localResourceCandidates('font/240', root).length, 2);
   for(const candidate of localResourceCandidates('mushaf-layout/569', root)) assert.ok(candidate.startsWith(root+path.sep));
 });
+
+test('KEY-488: a translation with several exports downloads inline footnotes, then plain text, never tagged text first', () => {
+  const link = (label: string, digit: string) => `<a href="/resources/translation/${digit.repeat(32)}/download">Download ${label}</a>`;
+  const resource = { ...presetResource('translation/193'), id: 'translation/900', sourcePath: '/resources/translation/900' };
+  const labels = ['translation-with-footnote-tags.sqlite', 'translation-text-chunk.sqlite', 'simple.json', 'simple.sqlite'].map((label, index) => link(label, String(index)));
+  assert.match(selectedExport(`<body>${labels.join('')}</body>`, resource), /3{32}/);
+  assert.match(selectedExport(`<body>${labels.join('')}${link('translation-with-inline-footnote.sqlite', '4')}</body>`, resource), /4{32}/);
+  assert.match(selectedExport(`<body>${link('simple.json', '5')}${link('sqlite', '6')}</body>`, resource), /6{32}/);
+});

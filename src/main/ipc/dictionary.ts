@@ -9,7 +9,8 @@ import { DictionaryService } from '../services/dictionary/dictionary.service';
 import { WikipediaService } from '../services/dictionary/wikipedia.service';
 import { DictionaryPrefsService } from '../services/dictionary/dictionary-prefs';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
-import type { ImportDictionaryOptions } from '../../shared/types/dictionary';
+import { findLexiconPack, needsLexiconPack } from '../services/dictionary/lexicon-auto-install';
+import type { ImportDictionaryOptions, ArabicLexiconsImportProgress } from '../../shared/types/dictionary';
 import { translations } from '../../renderer/translations';
 
 let dictionaryServiceInstance: DictionaryService | null = null;
@@ -31,6 +32,25 @@ function getWikiService(): WikipediaService {
     wikipediaServiceInstance = new WikipediaService();
   }
   return wikipediaServiceInstance;
+}
+
+const broadcastPackProgress = (progress: ArabicLexiconsImportProgress) => {
+  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('dictionary:arabic-lexicons-progress', progress);
+};
+
+/** KEY-494: the lexicons the user supplied beside BagLib are installed without asking for the file again. */
+export async function installSuppliedLexicons(): Promise<boolean> {
+  try {
+    const pack = findLexiconPack(app.getAppPath(), app.getPath('userData'));
+    if (!pack || !needsLexiconPack(getDatabase())) return false;
+    await getDictService().importArabicLexiconsPack({ sourcePath: pack, lang: app.getLocale().startsWith('ar') ? 'ar' : 'en', onProgress: broadcastPackProgress });
+    return true;
+  } catch (error) {
+    console.warn('[dictionary] Supplied lexicons were not installed:', error);
+    return false;
+  } finally {
+    broadcastPackProgress({ stage: 'done' });
+  }
 }
 
 export function registerDictionaryIpc(): void {

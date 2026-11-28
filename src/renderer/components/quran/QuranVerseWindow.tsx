@@ -13,6 +13,7 @@ import { quranCopyText } from '../../utils/quran-reference-label';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { PersonalCommentary } from '../knowledge/PersonalCommentary';
 import { collectionKeys } from '../../utils/sunnah-collections';
+import { QuranOnlineTab } from './QuranOnline';
 import { QuranRichText } from './QuranRichText';
 import { QuranTranslationText } from './QuranTranslationText';
 import { StudyContent } from './QuranMushafWorkspace';
@@ -23,7 +24,7 @@ type Translate = (key: TranslationKey, params?: Record<string, string | number>)
 type StudyTool = 'meanings' | 'transliteration' | 'morphology' | 'topics' | 'themes' | 'similar' | 'mutashabihat';
 const tabs: readonly [VerseTab, TranslationKey][] = [
   ['tafsir', 'quranCatTafsir'], ['translations', 'quranCatTranslation'], ['meanings', 'quranCatMeanings'], ['grammar', 'quranCatMorphology'],
-  ['topics', 'quranTopics'], ['similar', 'quranSimilarAyahs'], ['hadith', 'quranVerseHadith'], ['notes', 'navNotesLog'],
+  ['topics', 'quranTopics'], ['similar', 'quranSimilarAyahs'], ['hadith', 'quranVerseHadith'], ['online', 'quranOnlineTab'], ['notes', 'navNotesLog'],
 ];
 const button = 'inline-flex items-center justify-center rounded-lg p-2 text-muted hover:bg-canvas hover:text-main disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary';
 const pick = 'min-w-0 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm';
@@ -193,6 +194,7 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
           {tab === 'topics' && <>{study('topics', 'quranTopics')}{study('themes', 'quranThemes')}</>}
           {tab === 'similar' && <>{study('similar', 'quranCatSimilar')}{study('mutashabihat', 'quranCatMutashabihat')}</>}
           {tab === 'hadith' && <HadithTab script={selection.script} layout={sources.find(source => source.kind === 'mushaf-layout' && source.profile === profile)?.id} reference={verse} t={t} />}
+          {tab === 'online' && <QuranOnlineTab reference={verse} profile={profile} onReference={go} t={t} lang={lang} />}
           {tab === 'notes' && <PersonalCommentary key={`${profile}:${reference.surah}:${reference.ayah}`} reference={`quran:${profile}:${reference.surah}:${reference.ayah}`} />}
         </div>
       </div>

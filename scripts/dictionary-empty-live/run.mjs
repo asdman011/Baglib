@@ -11,7 +11,7 @@ fs.mkdirSync(evidence, { recursive: true });
 const env = { ...process.env, BAGLIB_DATA_DIR: directory, BAGLIB_KEY492_DIR: directory, BAGLIB_KEY492_EVIDENCE: evidence };
 delete env.ELECTRON_RUN_AS_NODE;
 const code = await new Promise(resolve => {
-  const child = spawn(electron, ['scripts/dictionary-empty-live/main.cjs', '--user-data-dir=' + directory, '--disable-features=CalculateNativeWinOcclusion'], { env, stdio: 'inherit', windowsHide: true });
+  const child = spawn(electron, [process.env.BAGLIB_KEY492_ENTRY || 'scripts/dictionary-empty-live/main.cjs', '--user-data-dir=' + directory, '--disable-features=CalculateNativeWinOcclusion'], { env, stdio: 'inherit', windowsHide: true });
   const timeout = setTimeout(() => child.kill(), 300000);
   child.once('exit', value => { clearTimeout(timeout); resolve(value ?? 1); });
 });
