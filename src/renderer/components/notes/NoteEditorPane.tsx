@@ -28,6 +28,7 @@ import { Button, IconButton } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Menu } from '../ui/Menu';
 import { StudyNoteEditor, type StudyNoteEditorHandle } from './StudyNoteEditor';
+import { quickNoteFrame } from './QuickNoteFrameHost';
 import { StudyNoteContent } from './StudyNoteContent';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { VoiceNoteBlockView } from './VoiceNoteBlockView';
@@ -86,7 +87,11 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   onOpenTarget,
   focusAnchor,
 }) => {
-  const { books, dir, t, lang, openBookForReading, refreshTags } = useWorkspace();
+  const { books, dir, t, lang, openBookForReading, refreshTags, researchEditorAvailable, theme } = useWorkspace();
+  // KEY-484: notes open in BagLib's AFFINE block editor (the shared quick-note frame) whenever it is available; the
+  // CodeMirror markdown editor stays only as the fallback. Notes are still stored as markdown.
+  const useBlockSuite = !!researchEditorAvailable;
+  const slotRef = useRef<HTMLDivElement>(null);
   const { notes: hookNotes } = useStudyNotes();
   const notes = propNotes || hookNotes;
 
@@ -150,11 +155,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           workId?: string;
         };
         setTitle(draft.title || '');
-        setContent(
-          initialContent && !draft.content?.includes(initialContent.trim())
-            ? [draft.content, initialContent].filter(Boolean).join('\n\n')
-            : draft.content || initialContent || ''
-        );
+        const draftContent = initialContent && !draft.content?.includes(initialContent.trim())
+          ? [draft.content, initialContent].filter(Boolean).join('\n\n')
+          : draft.content || initialContent || '';
+        contentRef.current = draftContent;
+        setContent(draftContent);
+        if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, draftContent, true);
         setTagsInput(draft.tagsInput || '');
         setAliasesInput(draft.aliasesInput || '');
         setWorkId(draft.workId || '');
@@ -247,6 +253,31 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
       },
     });
   }, [registerSnapshot]);
+
+  const saveRef = useRef(handleSave);
+  saveRef.current = handleSave;
+  const effectiveFrameDir = detectTextDirection(content, dir);
+  useEffect(() => {
+    if (!useBlockSuite || preview || !slotRef.current) return;
+    const slot = slotRef.current;
+    quickNoteFrame.setAppearance({ theme, lang, dir: effectiveFrameDir, fontScale: 1 });
+    quickNoteFrame.acquire(slot, {
+      initialMarkdown: contentRef.current,
+      autoFocus: !note,
+      onChange: markdown => {
+        if (markdown === contentRef.current) return;
+        contentRef.current = markdown;
+        setContent(markdown);
+        setIsDirty(true);
+      },
+      onHashQuery: () => {},
+      onSaveShortcut: () => void saveRef.current(),
+    });
+    return () => quickNoteFrame.release(slot);
+    // The pane is remounted per note, so the note's markdown is loaded once per mount (and again after preview).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useBlockSuite, preview]);
+  useEffect(() => { if (useBlockSuite && !preview) quickNoteFrame.setAppearance({ theme, lang, dir: effectiveFrameDir, fontScale: 1 }); }, [useBlockSuite, preview, theme, lang, effectiveFrameDir]);
 
   const handleAddTag = () => {
     const trimmed = newTagVal.trim().replace(/^#/u, '');
@@ -641,19 +672,20 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
               ownerRef={note?.id ? `note:${note.id}` : undefined}
               onRecorded={(record) => {
                 const token = `![[voice:${record.id}|${t('voiceBlockTitle')}]]`;
-                if (editorRef.current) {
+                if (!useBlockSuite && editorRef.current) {
                   editorRef.current.insert(`\n${token}\n`, '', { spaced: true });
                 } else {
                   const next = [contentRef.current, token].filter(Boolean).join('\n\n');
                   contentRef.current = next;
                   setContent(next);
+                  if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
                 }
                 setIsDirty(true);
                 showToast({ message: t('voiceSavedNotice') });
                 window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
               }}
             />
-            <StudyNoteEditor
+            {useBlockSuite ? <div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className="w-full h-[60vh] min-h-[16rem] rounded-lg" /> : <StudyNoteEditor
               ref={editorRef}
               value={content}
               onChange={(newVal) => {
@@ -721,7 +753,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                 })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`;
               }}
               onSave={() => void handleSave()}
-            />
+            />}
             {extractVoiceIdsFromMarkdown(content).map(voiceId => (
               <VoiceNoteBlockView
                 key={voiceId}
@@ -733,6 +765,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                   contentRef.current = stripped;
                   setContent(stripped);
                   setIsDirty(true);
+                  if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, stripped);
                 }}
               />
             ))}

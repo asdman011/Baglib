@@ -1,3 +1,34 @@
+## KEY-484 (2026-11-28): Notes log opens notes in the AFFiNE block editor. Agent: Claude Code
+**Report.** The user said: "the new note button in the notes log tab still loads the old markdown instead of Affine own block editor".
+
+**Cause.** `NoteEditorPane`, the Notes log's editor, always mounted the CodeMirror `StudyNoteEditor`, for new and existing notes alike. Only the dashboard quick note and the side note used the AFFiNE frame.
+
+**Fix** (`src/renderer/components/notes/NoteEditorPane.tsx`).
+- When `researchEditorAvailable`, the pane hosts the shared AFFiNE quick-note frame in a slot (`data-note-editor-kind="affine"`).
+- The frame loads the note's markdown, and markdown changes come back into the pane's content, which then saves through the same path as before.
+- Ctrl+S in the frame saves.
+- A new note's draft is loaded into the frame.
+- Voice-note insertion and removal reload the frame.
+- The frame is released in preview mode and taken back afterwards.
+- CodeMirror stays only as the fallback.
+- Notes are still stored as markdown, so existing notes open unchanged.
+
+**Files:**
+- `src/renderer/components/notes/NoteEditorPane.tsx`;
+- `scripts/quick-note-live/main.cjs`. The new notes-log phase closes the side note and opens the Notes log, then clicks New note. It asserts that AFFiNE is mounted and CodeMirror isn't, and that the frame covers the slot. It types two lines (mixed Arabic and Latin) and saves, then asserts the stored markdown. It opens the old markdown note, which shows in AFFiNE, then reopens the new note in AFFiNE and checks both lines.
+
+**Verification:**
+- quick-note live PASS in Arabic and English; the screenshot was inspected.
+- tsc, build:research-editor, build:main and build:renderer pass.
+- Full suite: 3016/3019. The 3 failures were timing checks under load from a concurrent session: the AraMorph 50 ms limit, parser stall recovery, and the KEY-355 FTS timing. Their files pass when re-run alone (arabic-lexicons, bulk-import, slash-search-library-measure).
+
+**Limits:**
+- There is still only one AFFiNE quick-note frame. If the side note pane is open beside the Notes log, whichever editor opened last holds the frame.
+- The pane has no bottom format toolbar. AFFiNE's / menu and keyboard shortcuts do the formatting.
+- Seen, not changed: a quick-note heading saved with AFFiNE's heading anchor shows the raw `<a id="baglib-heading-…">` in the Notes log list preview.
+
+**Jira:** KEY-484 (Bug, parent KEY-223, label Notes-Taking).
+
 ## KEY-483 (2026-11-26): Quick-note toolbar runs AFFiNE commands only, never markdown. Agent: Claude Code
 **Report.** The user said: "the toolbar format options still give markdown syntax and don't correspond with the affine block editor."
 

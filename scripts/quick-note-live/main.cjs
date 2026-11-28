@@ -403,6 +403,54 @@ app.on('browser-window-created', (_event, win) => {
       })()`);
       await shot('5-side-note');
 
+      // KEY-484: the Notes log's New note opens the AFFINE block editor (the shared quick-note frame), not CodeMirror. A
+      // note written there saves, and reopens in AFFINE with its text.
+      await evalPage(`document.querySelector('[data-companion-pane] header button')?.click(); true`);
+      await until(`!document.querySelector('[data-companion-pane]')`, 10_000);
+      const notesLabel = language === 'ar' ? 'سجل الملاحظات' : 'Notes Log';
+      await evalPage(`(document.querySelector('[data-nav-item="notes"]') || [...document.querySelectorAll('button')].find(b => b.title === ${JSON.stringify(notesLabel)})).click(); true`);
+      await until(`!!document.querySelector('[data-new-note-button]')`, 20_000);
+      await evalPage(`document.querySelector('[data-new-note-button]').click(); true`);
+      const affineReady = `(() => {
+        const pane = document.querySelector('[data-note-editor-pane]');
+        const slot = pane && pane.querySelector('[data-note-editor-kind="affine"]');
+        const frame = document.querySelector('[data-quicknote-frame]');
+        if (!slot || !frame || getComputedStyle(frame).visibility !== 'visible' || !frame.contentDocument.querySelector('.inline-editor')) return false;
+        const a = slot.getBoundingClientRect(), b = frame.getBoundingClientRect();
+        return Math.abs(a.left - b.left) < 2 && Math.abs(a.top - b.top) < 2 && Math.abs(a.width - b.width) < 2 && Math.abs(a.height - b.height) < 2;
+      })()`;
+      await until(affineReady, 20_000);
+      result.notesLogEditor = await evalPage(`(() => { const pane = document.querySelector('[data-note-editor-pane]'); return { affine: !!pane.querySelector('[data-note-editor-kind="affine"]'), codemirror: !!pane.querySelector('.cm-editor') }; })()`);
+      assert.deepEqual(result.notesLogEditor, { affine: true, codemirror: false }, 'Notes log New note mounts the AFFINE editor, not CodeMirror');
+      const logTitle = language === 'ar' ? 'ملاحظة السجل' : 'Notes log note';
+      const logLines = language === 'ar' ? ['سطر أول في السجل', 'سطر ثان مع Latin'] : ['First line in the log', 'Second line with عربي'];
+      await evalPage(`(() => { const input = document.querySelector('[data-note-editor-title]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(logTitle)}); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      const slotPoint = await evalPage(`(() => { const r = document.querySelector('[data-note-editor-kind="affine"]').getBoundingClientRect(); return { x: Math.round(r.left + 40), y: Math.round(r.top + 28) }; })()`);
+      win.webContents.sendInputEvent({ type: 'mouseDown', x: slotPoint.x, y: slotPoint.y, button: 'left', clickCount: 1 });
+      win.webContents.sendInputEvent({ type: 'mouseUp', x: slotPoint.x, y: slotPoint.y, button: 'left', clickCount: 1 });
+      await pause(200);
+      await type(logLines[0]);
+      await key('Enter');
+      await type(logLines[1]);
+      await pause(800);
+      await shot('7-notes-log-new');
+      const saveLabel = language === 'ar' ? 'حفظ' : 'Save';
+      await evalPage(`[...document.querySelectorAll('[data-note-editor-actions] button')].find(b => b.textContent.trim() === ${JSON.stringify(saveLabel)}).click(); true`);
+      const logNote = await until(`window.electronAPI.studyNotes.list().then(list => list.find(n => n.title === ${JSON.stringify(logTitle)}) || null)`, 15_000);
+      result.notesLogSaved = { id: logNote.id, content: logNote.content };
+      for (const line of logLines) assert.ok(logNote.content.includes(line), `notes log note saved with "${line}" ${JSON.stringify(logNote.content)}`);
+      assert.ok(!/\*\*|<u>|\]\(/u.test(logNote.content), 'no stray syntax in the saved note');
+      // Reopen: another note first, then this one again from the list.
+      await until(`!!document.querySelector('[data-study-note="${oldNote.id}"]')`, 10_000);
+      await evalPage(`document.querySelector('[data-study-note="${oldNote.id}"]').click(); true`);
+      await until(`(() => { const f = document.querySelector('[data-quicknote-frame]'); return !!f && f.contentDocument.body.textContent.includes(${JSON.stringify(oldTitle)}); })()`, 15_000);
+      await evalPage(`document.querySelector('[data-study-note="${logNote.id}"]').click(); true`);
+      await until(affineReady, 15_000);
+      await until(`(() => { const doc = document.querySelector('[data-quicknote-frame]').contentDocument; const text = [...doc.querySelectorAll('affine-paragraph, affine-list')].map(el => el.model.text.toString()); return ${JSON.stringify(logLines)}.every(line => text.includes(line)); })()`, 15_000);
+      result.notesLogReopened = await evalPage(`(() => { const pane = document.querySelector('[data-note-editor-pane]'); const doc = document.querySelector('[data-quicknote-frame]').contentDocument; return { affine: !!pane.querySelector('[data-note-editor-kind="affine"]'), codemirror: !!pane.querySelector('.cm-editor'), lines: [...doc.querySelectorAll('affine-paragraph, affine-list')].map(el => el.model.text.toString()).filter(Boolean) }; })()`);
+      assert.equal(result.notesLogReopened.affine && !result.notesLogReopened.codemirror, true, 'reopened note shows in AFFINE');
+      await shot('8-notes-log-reopened');
+
       if (!probeOnly) {
         assert.equal(result.oldNoteProbe.hasHash, false, 'old note heading has no visible #');
         assert.equal(result.oldNoteProbe.hasAsterisk, false, 'old note bold/italic has no visible *');
