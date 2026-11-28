@@ -386,6 +386,12 @@ app.on('browser-window-created', (_, owner) => {
     );
     assert.equal(ghaniNotes.length, 30, '30 vocabulary notes created from al-Ghani');
     assert.ok(rootDeck && rootDeck.newCount === 2, '2 root cards (ر-ح-م and ك-ت-ب) in root deck');
+    // Review: the Quranic words on a root card are right-to-left lines, not a dir="auto" bulleted list (its bullet
+    // hung past the edge of a right-to-left card and made the card scroll sideways).
+    const rootNotes = await evaluate(`window.electronAPI.cardNotes.listNotes({ deckId: ${JSON.stringify(rootDeck.id)}, limit: 10 })`);
+    const rootHtml = JSON.stringify(rootNotes);
+    assert.ok(rootHtml.includes('root-word-line'), 'root card lists its Quranic words as lines');
+    assert.ok(!rootHtml.includes('<li'), 'root card has no bulleted list');
 
     // Review one card from the root deck and one card from the al-Ghani 30-word vocabulary deck
     for (const d of [

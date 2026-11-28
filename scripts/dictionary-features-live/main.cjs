@@ -201,6 +201,9 @@ app.on('browser-window-created', (_, owner) => {
     await until(`document.querySelectorAll('[data-pad-highlighted]').length>=1`);
     results.highlighted = await evaluate(`document.querySelectorAll('[data-pad-highlighted]').length`);
     await shot('06-reading-pad-qasidah');
+    // Review: the pad's title must be on top (it was covered by the tab bar).
+    results.padTitleOnTop = await evaluate(`(() => { const h = document.querySelector('[data-reading-pad] h2'); const r = h.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && !!hit.closest('[data-reading-pad]') && r.top >= 0; })()`);
+    assert.equal(results.padTitleOnTop, true, 'reading pad title is visible on top');
     // The pad keeps its text and highlight.
     await pause(800);
     const saved = await evaluate(`window.electronAPI.dictionaryFeatures.pad().then(r=>r.data)`);

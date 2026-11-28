@@ -38,6 +38,8 @@ export function consumePendingCfi(workId: string, tab?: TabEventRef): string | n
   return cfi;
 }
 let pendingPage: { workId: string; page: number; tabId?: string } | null = null;
+/** Sent when a page or cfi request for a book arrives after its tab's reader may already have mounted. */
+export const STUDY_BOOK_LOCATION = 'baglib:study-book-location';
 /** The page a `book:<id>#p=N` link asked for; read once by the reader when that book opens. */
 export function consumePendingPage(workId: string, tab?: TabEventRef): number | null {
   if (!pendingPage || pendingPage.workId !== workId) return null;
@@ -132,6 +134,9 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
     }
     pendingCfi = parsed.cfi ? { workId: book.id, cfi: parsed.cfi, ...(tabId ? { tabId } : {}) } : null;
     pendingPage = parsed.page ? { workId: book.id, page: parsed.page, ...(tabId ? { tabId } : {}) } : null;
+    // A link opened in a new tab: the tab (and its reader) is created before this point, and the source lookup above
+    // can finish after the reader has already read an empty request. Tell a mounted reader to read it again.
+    if (tabId && (pendingPage || pendingCfi)) dispatchCustomEvent(STUDY_BOOK_LOCATION, { workId: book.id, tabId });
     onBook({ ...book }); return;
   }
   if (target.startsWith('quran:')) {

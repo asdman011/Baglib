@@ -736,13 +736,15 @@ export class LexiconDeckService {
         .filter(w => isSafeNonHifzVocabularyWord(w.word))
         .map(w => {
           const countLabel = `(${w.count})`;
-          const meaningLabel = w.meaning ? ` — ${escapeHtml(w.meaning)}` : '';
-          return `<li dir="auto"><span class="root-word" dir="rtl" lang="ar">${escapeHtml(w.word)}</span> <span dir="ltr">${escapeHtml(countLabel)}</span>${meaningLabel}</li>`;
+          const meaningLabel = w.meaning ? ` — <span dir="auto">${escapeHtml(w.meaning)}</span>` : '';
+          // Review fix: one right-to-left line per word, with no list marker. A `dir="auto"` <li> took its direction
+          // from the English meaning, so in a right-to-left card its bullet hung past the edge and the card scrolled sideways.
+          return `<div class="root-word-line" dir="rtl"><span class="root-word" lang="ar">${escapeHtml(w.word)}</span> <span dir="ltr">${escapeHtml(countLabel)}</span>${meaningLabel}</div>`;
         })
         .join('');
       const header = t.quranRootWordsHeading.replace('{total}', String(rootData.total));
       backParts.push(
-        `<div class="root-words-section" dir="auto"><div class="root-words-heading">${escapeHtml(header)}</div><ul class="root-words-list">${itemsHtml}</ul></div>`
+        `<div class="root-words-section" dir="auto"><div class="root-words-heading">${escapeHtml(header)}</div><div class="root-words-list">${itemsHtml}</div></div>`
       );
     } else {
       backParts.push(`<div class="root-words-empty" dir="auto">${escapeHtml(t.quranRootNoWords)}</div>`);

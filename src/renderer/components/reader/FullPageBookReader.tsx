@@ -101,7 +101,7 @@ import type { SaveCardInput } from '../../../shared/types/knowledge-cards';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { selectionStudyLocation, resolveStudyCfi, revealStudyRange } from '../../libs/reader/epub-study-location';
 import { bookCfiTarget, bookStudyTarget } from '../../../shared/study-notes';
-import { consumePendingPage, consumePendingCfi } from '../../utils/study-navigation';
+import { consumePendingPage, consumePendingCfi, STUDY_BOOK_LOCATION } from '../../utils/study-navigation';
 import { markHistoryShortcut, readerShortcut } from '../../libs/reader/reader-shortcuts';
 import { colorKeys } from './ReaderMarkupBar';
 import { matchesShortcut } from '../actions/shortcuts';
@@ -2274,6 +2274,24 @@ const SourceBookReader: React.FC = () => {
     return () => { alive = false; };
   }, [activeBook, setReadingPage]);
 
+  // KEY-415 review: a link opened in a new tab can store its page after this reader mounted (the source lookup is
+  // async), so a late request for the open book is read here.
+  const [lateCfiRequest, setLateCfiRequest] = useState(0);
+  useEffect(() => {
+    const onLocation = (event: Event) => {
+      const detail = (event as CustomEvent<{ workId?: string }>).detail;
+      if (!activeBook?.id || detail?.workId !== activeBook.id) return;
+      const page = consumePendingPage(activeBook.id, tab);
+      const cfi = consumePendingCfi(activeBook.id, tab);
+      if (!page && !cfi) return;
+      requestedLocation.current = { book: activeBook, page, cfi };
+      if (cfi) setLateCfiRequest(count => count + 1);
+      else if (page) setReadingPage(page);
+    };
+    window.addEventListener(STUDY_BOOK_LOCATION, onLocation);
+    return () => window.removeEventListener(STUDY_BOOK_LOCATION, onLocation);
+  }, [activeBook, tab, setReadingPage]);
+
   useEffect(() => {
     const cfi = requestedLocation.current.cfi;
     if (!cfi || !paginatedPages.length || isPaginating || isLoadingFile) return;
@@ -2285,7 +2303,7 @@ const SourceBookReader: React.FC = () => {
       if (root) { revealStudyRange(root, location.start, location.end); requestedLocation.current.cfi = null; }
     }, 150);
     return () => clearTimeout(timer);
-  }, [activeBook, paginatedPages, isPaginating, isLoadingFile, readingPage, setReadingPage]);
+  }, [activeBook, paginatedPages, isPaginating, isLoadingFile, readingPage, setReadingPage, lateCfiRequest]);
 
   // Debounced continuous tracking of reading location (2000ms debounce)
   useEffect(() => {

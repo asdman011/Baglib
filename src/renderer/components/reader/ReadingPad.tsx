@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookA, BookOpenText, Highlighter, Layers, Loader2, Pencil, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
@@ -140,8 +141,9 @@ export function ReadingPad({ open, onClose }: { open: boolean; onClose: () => vo
   if (!open) return null;
   const textDir = isArabic(pad.text) ? 'rtl' : 'ltr';
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+  // Review fix: drawn on document.body so the workspace header and tab bar cannot cover its top edge.
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4">
       <Modal asChild open onClose={onClose} label={t('readingPadTitle')}>
         <div dir={dir} data-reading-pad className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-subtle bg-surface text-main shadow-2xl">
           <header className="flex items-center gap-3 border-b border-subtle bg-canvas/50 p-4">
@@ -243,5 +245,5 @@ export function ReadingPad({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
       </Modal>
     </div>
-  );
+  , document.body);
 }

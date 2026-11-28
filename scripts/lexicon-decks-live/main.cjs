@@ -286,7 +286,7 @@ app.on('browser-window-created', (_, owner) => {
     );
     await until(`!!document.querySelector('[data-pdf-header-more]')`, 180);
     await click('[data-pdf-header-more]');
-    const dictMenuLabel = language === 'ar' ? 'المعاجم والموسوعات' : 'Dictionary & Encyclopedia Lookup';
+    const dictMenuLabel = language === 'ar' ? 'المعاجم والموسوعات' : 'Dictionaries & Encyclopedia';
     await until(
       `[...document.querySelectorAll('[role="menuitem"]')].some(m => m.textContent.includes(${JSON.stringify(dictMenuLabel)}))`
     );

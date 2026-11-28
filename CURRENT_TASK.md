@@ -1,3 +1,55 @@
+## Review of the 8 In Review tasks: KEY-386, 392, 399, 400, 410, 413, 414, 415 (2026-11-28). Agent: Claude Code
+**Request.** The user asked for a review of the In Review tasks on the Library, Quran, Sunnah and poetry, and gave permission to import into and export from Anki.
+
+**Method.**
+- Each task's live check was re-run on the current code, in ar and en, and the evidence screenshots were inspected.
+- Each task was checked against its Jira acceptance criteria.
+- KEY-392 was also checked against real Anki.
+
+**KEY-392, real Anki.** Anki's own Python library (25.09.2, the launcher venv) was used on throwaway collections in the session scratchpad. The user's Anki profile was only read: the 18 Nov backup copy, and the media files the notes refer to.
+- **BagLib → Anki.** BagLib imported the backup copy and exported it (`check.ts`, still lossless). Anki then imported that `.apkg` with scheduling. Identical:
+  - 3,061 notes and 6,523 cards (due day, interval, ease, reps, lapses, flags, FSRS memory);
+  - 14,890 history rows of live cards, 43 decks and 11 note types in use;
+  - 2,066 media files;
+  - 0 duplicates or conflicts.
+- **Anki → BagLib.** Anki exported the collection in its modern format (zstd, with media), and `check.ts` imported it: lossless, every one of the 14,890 history rows identical.
+- **Not carried:** Anki's `.apkg` import keeps no history for deleted cards (31,732 rows). BagLib keeps it in `anki_orphan_revlog`.
+- **New script:** `scripts/anki-roundtrip/real-anki-check.py` repeats the Anki side.
+
+**Found and fixed:**
+1. **KEY-415, a real bug.** Opening a saved book page from the Lists hub in a new tab opened page 1. The tab and its reader are created first, and the link's async source lookup stored the page after the reader had already read an empty request. Arabic failed every time; English won the race.
+   - Fix: `navigateStudyReference` sends `STUDY_BOOK_LOCATION` once the request is stored, and `FullPageBookReader` reads a late page or cfi request for the open book.
+   - Files: `src/renderer/utils/study-navigation.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`.
+2. **KEY-400/413, root cards.** The Quranic-word list on a root card was a bulleted list whose `dir="auto"` items took their direction from the English meaning. In a right-to-left card the bullet hung past the edge, so the card scrolled sideways.
+   - Fix: they are now plain right-to-left lines (`root-word-line`), with no bullets. The live check asserts the markup.
+   - Root cards made before this keep their old markup.
+   - File: `src/main/services/lexicon-decks.ts`.
+3. **KEY-414, Reading pad.** The pad's top edge, with its title, was covered by the app's header and tab bar.
+   - Fix: it is drawn on `document.body` at `z-[200]`, below the tab-drag layer at 210. The live check asserts that the title is the top element.
+   - File: `src/renderer/components/reader/ReadingPad.tsx`.
+4. **KEY-400, stale live check.** It looked for the old English label "Dictionary & Encyclopedia Lookup", which is now "Dictionaries & Encyclopedia". Its renderer-error assertion now prints the errors.
+
+**Live checks on the current code, ar and en:** personal-lists (386), list-kinds (415), list-decks (399), lexicon-sync (410), arabic-lexicons (413), dictionary-features (414), lexicon-decks (400) and anki-package (392) all pass. lexicon-decks once failed on an unlisted renderer error and passed twice after that; the assertion now prints the errors if it happens again.
+
+**Verification:**
+- tsc, build:main and build:renderer pass.
+- Full suite 3019/3019. One earlier run had a 10 ms dictionary timing flake under load, which passes alone.
+
+**Seen, not changed:** on a brand-new profile, the planner's first reminder check runs before the tables exist ("no such table: study_task" warning). The next check, 15 s later, works.
+
+**Jira:**
+- the 8 tasks moved to Done, each with a review comment;
+- new **KEY-485**: Anki import and export off the main thread. Anki's full export with media took about 25 s to import, freezing the window.
+- new **KEY-486**: diwan live sync, split out of KEY-410 and blocked on data.
+
+**Files:**
+- `src/renderer/utils/study-navigation.ts`;
+- `src/renderer/components/reader/FullPageBookReader.tsx`;
+- `src/renderer/components/reader/ReadingPad.tsx`;
+- `src/main/services/lexicon-decks.ts`;
+- `scripts/arabic-lexicons-live/main.cjs`, `scripts/dictionary-features-live/main.cjs` and `scripts/lexicon-decks-live/main.cjs`;
+- `scripts/anki-roundtrip/real-anki-check.py` (new).
+
 ## KEY-484 (2026-11-28): Notes log opens notes in the AFFiNE block editor. Agent: Claude Code
 **Report.** The user said: "the new note button in the notes log tab still loads the old markdown instead of Affine own block editor".
 
