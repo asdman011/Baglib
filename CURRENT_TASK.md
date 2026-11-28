@@ -1,3 +1,8 @@
+## KEY-488 check and KEY-493 (2026-11-29). Agent: Claude Code
+- The user signed in to QUL inside BagLib. Screen control of BagLib was declined, so the state and a real download were not seen. The last job in the catalogue (read-only) is tafsir/507, failed `authentication-required` at 00:04:44; the QUL partition's cookie file changed later, at 00:05.
+- `ses.fetch` and `net.request` send a persistent partition's cookies (throwaway Electron check with a local server).
+- Quran Foundation API terms recorded: KEY-493 and `docs/features/Quran.com.md`. Nothing built.
+
 ## KEY-488 (2026-11-28): QUL sign-in is remembered. Agent: Claude Code
 **Finding.** The user signed in to QUL in the built-in browser. Each resource page then shows `/resources/<category>/<32 hex>/download` links; on the one page loaded twice (`translation/193`) they were the same. The same link without the session redirects to `/users/sign_in`. So a shared database of links would not let anyone download, and none was built. Nothing was downloaded. The redirect a signed-in link leads to was not read.
 

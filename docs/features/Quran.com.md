@@ -72,6 +72,18 @@ Not verified: a real download from BagLib with a signed-in account, and whether 
 
 The QUL FAQ says resources vary in copyright status and asks people to check each resource's licence.
 
+## Quran Foundation content APIs (KEY-493)
+
+Source: api-docs.quran.foundation (connected-apps, developer-terms, quickstart, content-apis), 2026-11-29, read through a fetch summary. Re-read the terms before building.
+
+- Content by scope: Quran text, translations, tafsirs, audio, hadith, metadata, answers, reflections, and qira'at. Pre-live holds only surahs 1 and 2.
+- The content client secret must stay on a server; browser and mobile apps must not embed it. Desktop apps are not named (assumption: the same rule).
+- Content may be kept at most 1 week unless synced through Content Sync. Recitations may be kept offline when the user asks.
+- No redistribution in a public repository, package or data file. The Quran text stays unmodified, and each source is credited by name.
+- No AI training; retrieval inside the app is treated separately, with verbatim quotes and labelled AI text.
+
+Not verified: rate limits, word-by-word and script endpoints. Options and a recommendation are in KEY-493.
+
 ## Phone apps (KEY-490)
 
 Requested by the user: before BagLib's phone version is designed, study quran.com's Android and iOS apps.
