@@ -22,6 +22,8 @@ import { KHATMAH_JUZ_ENDS, KHATMAH_JUZ_STARTS } from '../../shared/khatmah';
 import type { KhatmahMutation } from '../../shared/types/khatmah';
 import type { QuranMushafPage, QuranReaderCatalog, QuranFrequency, QuranFrequencyQuery, QuranRootWordsResult } from '../../shared/types/quran';
 
+// KEY-488: kept on disk, so QUL's own "Remember me" lasts between runs. Signing out clears it.
+const QUL_PARTITION = 'persist:baglib-qul';
 const allowedDownloadOrigins = new Set([QUL_ORIGIN, 'https://s3.us-east-1.wasabisys.com']);
 const allowedAudioOrigins = new Set(['https://audio-cdn.tarteel.ai', QUL_ORIGIN, 'https://s3.us-east-1.wasabisys.com']);
 const qulLayout = () => ({ packaged: app.isPackaged, appPath: app.getAppPath(), resourcesPath: process.resourcesPath });
@@ -133,7 +135,7 @@ export function registerQuranIpc(): void {
   };
   const fetchHtml = async (source: string, signal?: AbortSignal) => {
     let response: Response;
-    try { response = await session.fromPartition('baglib-qul').fetch(validateSourceUrl(source).href, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000), redirect: 'error' }); }
+    try { response = await session.fromPartition(QUL_PARTITION).fetch(validateSourceUrl(source).href, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000), redirect: 'error' }); }
     catch { throw new Error('network'); }
     if (!response.ok || Number(response.headers.get('content-length')) > 4 * 1024 * 1024) throw new Error('network');
     const reader = response.body?.getReader();
@@ -237,14 +239,33 @@ export function registerQuranIpc(): void {
     return khatmahState();
   }));
   ipcMain.handle('quran:sign-in', event => result(event, async () => {
-    const browser = new BrowserWindow({ width: 1000, height: 800, parent: BrowserWindow.fromWebContents(event.sender) || undefined, autoHideMenuBar: true, webPreferences: { partition: 'baglib-qul', sandbox: true, nodeIntegration: false, contextIsolation: true } });
+    const browser = new BrowserWindow({ width: 1000, height: 800, parent: BrowserWindow.fromWebContents(event.sender) || undefined, autoHideMenuBar: true, webPreferences: { partition: QUL_PARTITION, sandbox: true, nodeIntegration: false, contextIsolation: true } });
     const key = `sign-in-${randomUUID()}`;
     windows.set(key, browser);
     browser.once('closed', () => windows.delete(key));
     browser.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     browser.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     browser.webContents.on('will-navigate', (navigation, url) => { try { if (new URL(url).origin !== QUL_ORIGIN) navigation.preventDefault(); } catch { navigation.preventDefault(); } });
-    await browser.loadURL(`${QUL_ORIGIN}/users/sign_in`);
+    // Close once QUL has left its account pages: the sign-in worked.
+    browser.webContents.on('did-navigate', (_navigation, url) => {
+      try {
+        const target = new URL(url);
+        if (target.origin === QUL_ORIGIN && !target.pathname.startsWith('/users')) { if (!browser.isDestroyed()) browser.close(); changed(); }
+      } catch { /* keep the window open */ }
+    });
+    await browser.loadURL(`${QUL_ORIGIN}/users/sign_in`).catch(error => { if (!browser.isDestroyed()) throw error; });
+    return null;
+  }));
+  ipcMain.handle('quran:sign-in-state', event => result(event, async () => {
+    // Nothing is asked of QUL when no cookie was kept.
+    if (!(await session.fromPartition(QUL_PARTITION).cookies.get({ url: QUL_ORIGIN })).length) return false;
+    const html = await fetchHtml('/resources');
+    return !/href="\/users\/sign_in"/.test(html);
+  }));
+  ipcMain.handle('quran:sign-out', event => result(event, async () => {
+    for (const [key, window] of windows) if (key.startsWith('sign-in-') && !window.isDestroyed()) window.close();
+    await session.fromPartition(QUL_PARTITION).clearStorageData();
+    changed();
     return null;
   }));
   ipcMain.handle('quran:inspect-ayah', (event, query) => result(event, async () => {
@@ -262,7 +283,7 @@ export function registerQuranIpc(): void {
       const resource = instance.store.resource(job.resourceId)!;
       const url = selectedExport(await fetchHtml(resource.sourcePath, signal), resource);
       const filename = path.join(instance.root, 'downloads', `${job.id}.download`);
-      await downloadToFile({ url, filename, fetcher: electronDownloadFetch(session.fromPartition('baglib-qul')), origins: allowedDownloadOrigins, signal, limit: 128 * 1024 * 1024, progress: (received, total) => instance.update({ ...job, state: 'downloading', received, total }) });
+      await downloadToFile({ url, filename, fetcher: electronDownloadFetch(session.fromPartition(QUL_PARTITION)), origins: allowedDownloadOrigins, signal, limit: 128 * 1024 * 1024, progress: (received, total) => instance.update({ ...job, state: 'downloading', received, total }) });
       return filename;
     });
   }));
@@ -479,7 +500,7 @@ export function registerQuranIpc(): void {
     const { resource } = await instance.details(id);
     if (resource.restricted) throw new Error('restricted');
     const job = instance.createJob(id);
-    const browser = new BrowserWindow({ width: 1050, height: 800, parent: BrowserWindow.fromWebContents(event.sender) || undefined, autoHideMenuBar: true, webPreferences: { partition: 'baglib-qul', sandbox: true, nodeIntegration: false, contextIsolation: true } });
+    const browser = new BrowserWindow({ width: 1050, height: 800, parent: BrowserWindow.fromWebContents(event.sender) || undefined, autoHideMenuBar: true, webPreferences: { partition: QUL_PARTITION, sandbox: true, nodeIntegration: false, contextIsolation: true } });
     windows.set(job.id, browser);
     const browserContents = browser.webContents;
     const browserId = browserContents.id;

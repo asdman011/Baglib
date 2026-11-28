@@ -64,9 +64,11 @@ Open: rate limits, and the terms for showing each translation or tafsir inside a
 
 Verified without an account on `translation/193`: all eight download buttons point to `/users/sign_in`, none to a file. BagLib's bundled catalogue (546 entries) matches this.
 
-Open, and needs the user's own sign-in: the shape of a signed-in link, whether it expires, and whether it opens without the session. The download-link database depends on this.
+Verified signed in (the user signed in, 2026-11-28): the buttons become `/resources/<category>/<32 hex>/download`. On `translation/193` they were the same on two loads. Without the session the same link redirects to `/users/sign_in`.
 
-Assumption to check: if the links are tied to a session, a shared database of them cannot work, and one remembered sign-in inside BagLib is the alternative. Today the sign-in window uses the in-memory partition `baglib-qul`, so the sign-in is lost whenever BagLib closes.
+Conclusion: a shared database of these links cannot replace signing in. BagLib instead keeps the sign-in (`persist:baglib-qul`, lasting as QUL's "Remember me" allows) and reads the links from the page at download time. The earlier note that the sign-in was lost on closing is superseded.
+
+Not verified: a real download from BagLib with a signed-in account, and whether the paths are the same for other accounts.
 
 The QUL FAQ says resources vary in copyright status and asks people to check each resource's licence.
 

@@ -1,3 +1,16 @@
+## KEY-488 (2026-11-28): QUL sign-in is remembered. Agent: Claude Code
+**Finding.** The user signed in to QUL in the built-in browser. Each resource page then shows `/resources/<category>/<32 hex>/download` links; on the one page loaded twice (`translation/193`) they were the same. The same link without the session redirects to `/users/sign_in`. So a shared database of links would not let anyone download, and none was built. Nothing was downloaded. The redirect a signed-in link leads to was not read.
+
+**Done.** BagLib already reads these links from the live page at download time. Its QUL session was in memory, so each restart lost the sign-in. It is now kept on disk (`persist:baglib-qul`): QUL's own "Remember me" decides whether it lasts. The sign-in window closes once QUL leaves its account pages. The resources page shows "Signed in to QUL" with Sign out, which clears the stored session.
+
+**Verification.** `scripts/qul-sign-in-live` (QUL simulated, ar/en): signs in, survives a restart, shows the state, signs out; 0 renderer errors. tsc, build:main, build:renderer pass. Full suite 3023/3024; the one failure (stalled/crashed parsers) passes alone.
+
+**Not done.** A real download from BagLib with a real account (the user signs in inside BagLib, then OKs the files and sizes), and the per-category check that the reader uses each file. Most catalogue entries are storage only: the reader has adapters for a fixed list of presets.
+
+**Seen, not changed.** `quran:changed` is sent only to `file:` and `http://localhost:3000` windows, while installed builds load `app://-/`, so download progress may not refresh there.
+
+**Files.** `src/main/ipc/quran.ts`, `src/preload/index.ts`, `src/shared/types/quran.ts`, `QuranView.tsx`, `translations.ts`, `scripts/qul-sign-in-live` (new), `scripts/{quran-live,quran-reader-live}/main.ts`, `docs/features/Quran.com.md`.
+
 ## KEY-487 and KEY-492 (2026-11-28): quran.com-style Quran views, and the empty dictionary. Agent: Claude Code
 **Request.** The user asked to study quran.com (Al-Fatihah, Arabic and English) and give BagLib's Quran the same experience; to check its MCP server and the QUL downloads; to record a phone-app note and a search-overlay idea; and reported that `/dictionary` finds nothing.
 

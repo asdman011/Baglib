@@ -12,7 +12,7 @@ app.whenReady().then(async () => {
   const errors: string[] = [];
   const source = await fs.readFile('.baglib-data/qul-phase1/qpc-hafs-ayah-sqlite.zip');
   const tokenPath = '/resources/quran-script/01234567890123456789012345678901/download';
-  const qul = session.fromPartition('baglib-qul');
+  const qul = session.fromPartition('persist:baglib-qul');
   await qul.protocol.handle('https', request => {
     const url = new URL(request.url);
     if (url.origin === 'https://s3.us-east-1.wasabisys.com') { servedDownloads++; return new Response(source, { headers: { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="qpc.zip"' } }); }

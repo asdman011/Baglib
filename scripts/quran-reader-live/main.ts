@@ -33,7 +33,7 @@ app.whenReady().then(async () => {
   const originalDialog = dialog.showOpenDialog;
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
   const archive = await fs.readFile(path.join(base, '4-Translation & Transliteration/Translation/en-sahih-international-inline-footnotes.db.zip'));
-  const qul = session.fromPartition('baglib-qul');
+  const qul = session.fromPartition('persist:baglib-qul');
   const tokenPath = '/resources/translation/01234567890123456789012345678901/download';
   const semanticExports = new Map<string, { token: string; bytes: Buffer; file: string }>();
   for (const [index, preset] of readerPresets.filter(preset => ['surah-info', 'ayah-theme', 'ayah-topics'].includes(preset.kind)).entries()) {

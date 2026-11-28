@@ -103,6 +103,8 @@ export interface QuranLibrary {
 }
 export interface QuranAPI {
   signIn: () => Promise<QuranResult<null>>;
+  signInState?: () => Promise<QuranResult<boolean>>;
+  signOut?: () => Promise<QuranResult<null>>;
   inspectAyah: (query: { script: string; layout?: string; surah: number; ayah: number }) => Promise<QuranResult<QuranAyahDetails>>;
   downloadBatch: (ids: string[]) => Promise<QuranResult<string[]>>;
   downloadRecitation: (query: { pack: string; surah?: number }) => Promise<QuranResult<string>>;

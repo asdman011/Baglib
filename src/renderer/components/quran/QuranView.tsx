@@ -19,6 +19,26 @@ export const quranCategoryKeys: Record<QuranCategory, TranslationKey> = {
 };
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 type Tab = 'all' | 'installed' | 'downloads';
+/** KEY-488: the QUL sign-in kept by QUL's own "Remember me". */
+function QulSignIn({ t, onSignIn }: { t: Translate; onSignIn: () => void }) {
+  const [signedIn, setSignedIn] = useState(false);
+  const asked = useRef(false);
+  useEffect(() => {
+    const client = window.electronAPI?.quran;
+    if (!client?.signInState) return;
+    let alive = true;
+    const check = () => { void client.signInState!().then(result => { if (alive && result.ok) setSignedIn(result.data); }).catch(() => {}); };
+    check();
+    // QUL is asked again only after the user opened its sign-in window.
+    const onFocus = () => { if (asked.current) { asked.current = false; check(); } };
+    window.addEventListener('focus', onFocus);
+    return () => { alive = false; window.removeEventListener('focus', onFocus); };
+  }, []);
+  const signOut = () => { void window.electronAPI.quran.signOut?.().then(result => { if (result.ok) setSignedIn(false); }).catch(() => {}); };
+  return signedIn
+    ? <span data-qul-signed-in className="inline-flex flex-wrap items-center gap-2 text-sm"><span className="text-emerald-700 dark:text-emerald-300">{t('quranSignedIn')}</span><button type="button" onClick={signOut} className="rounded-xl border border-subtle px-3 py-2 text-sm">{t('quranSignOut')}</button></span>
+    : <><button type="button" onClick={() => { asked.current = true; onSignIn(); }} className="rounded-xl border border-subtle px-3 py-2 text-sm">{t('quranSignIn')}</button><span className="text-xs leading-relaxed text-muted">{t('quranRememberHint')}</span></>;
+}
 const bundleLabels: Record<QuranResourceBundle, [TranslationKey, TranslationKey]> = {
   'hafs-reader': ['quranBundleHafsReader', 'quranBundleHafsReaderDescription'],
   'hafs-study': ['quranBundleHafsStudy', 'quranBundleHafsStudyDescription'],
@@ -138,7 +158,7 @@ export function QuranResourceView() {
         <button type="button" disabled={busy} onClick={() => setSelectedIds(previous => [...new Set([...previous, ...library.resources.filter(resource => !resource.restricted).map(resource => resource.id)])])} className="rounded-xl border border-subtle px-3 py-2 text-sm">{t('quranSelectResults')}</button>
         <button type="button" onClick={() => setSelectedIds([])} className="rounded-xl border border-subtle px-3 py-2 text-sm">{t('quranClearSelection')}</button>
         <button type="button" disabled={busy || !selectedIds.length} onClick={() => { setTab('downloads'); void perform(() => api().downloadBatch(selectedIds)); }} className="rounded-xl bg-emerald-700 text-white px-4 py-2 text-sm disabled:opacity-40">{t('quranDownloadSelected', { count: selectedIds.length })}</button>
-        <button type="button" onClick={() => void perform(() => api().signIn())} className="rounded-xl border border-subtle px-3 py-2 text-sm">{t('quranSignIn')}</button>
+        <QulSignIn t={t} onSignIn={() => void perform(() => api().signIn())} />
         <p className="w-full text-xs text-muted leading-relaxed">{t('quranBatchHint')}</p>
       </div>}
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 leading-relaxed">{t(error)}</p>}
