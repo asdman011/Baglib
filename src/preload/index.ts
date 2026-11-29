@@ -995,6 +995,7 @@ export const API = {
     list: () => ipcRenderer.invoke('lectures:list'),
     add: (folder?: boolean) => ipcRenderer.invoke('lectures:add', folder),
     addPaths: paths => ipcRenderer.invoke('lectures:add-paths', paths),
+    relink: (id: string, newPath?: string) => ipcRenderer.invoke('lectures:relink', id, newPath),
     remove: id => ipcRenderer.invoke('lectures:remove', id),
     update: (id, changes) => ipcRenderer.invoke('lectures:update', id, changes),
     progress: id => ipcRenderer.invoke('lectures:progress', id),

@@ -12,6 +12,9 @@ export interface Lecture {
   /** Where the sections came from: the file's own chapters or the user. */
   sectionSource: 'file' | 'user' | 'none';
   addedAt: string;
+  missing?: boolean;
+  completed?: boolean;
+  position?: number;
 }
 export interface LectureProgress { position: number; rate: number; completed: boolean }
 
@@ -21,6 +24,7 @@ export interface LecturesAPI {
   list(): Promise<Lecture[]>;
   add(folder?: boolean): Promise<Lecture[]>;
   addPaths(paths: string[]): Promise<Lecture[]>;
+  relink(id: string, newPath?: string): Promise<Lecture | null>;
   remove(id: string): Promise<void>;
   update(id: string, changes: { title?: string; sections?: LectureSection[] }): Promise<Lecture>;
   progress(id: string): Promise<LectureProgress | null>;

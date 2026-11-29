@@ -53,7 +53,7 @@ export function LectureMediaControls({ audio, study, sections, onSave, subtitleC
         captions: tracks.some(track => track.mode === 'showing'), hasCaptions: tracks.length > 0,
       });
     };
-    const events = ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'durationchange', 'volumechange', 'ratechange', 'progress'] as const;
+    const events = ['play', 'pause', 'ended', 'timeupdate', 'seeked', 'loadedmetadata', 'durationchange', 'volumechange', 'ratechange', 'progress'] as const;
     for (const name of events) element.addEventListener(name, sync);
     element.addEventListener('play', wake);
     element.addEventListener('pause', wake);
@@ -178,9 +178,9 @@ export function LectureMediaControls({ audio, study, sections, onSave, subtitleC
       </div>
       <div className="flex flex-wrap items-center gap-0.5">
         <button data-lecture-play type="button" className={iconButton} aria-label={t(state.playing ? 'lecturePause' : 'lecturePlay')} title={t(state.playing ? 'lecturePause' : 'lecturePlay')} onClick={play}>{state.playing ? <Pause size={18} /> : <Play size={18} />}</button>
-        <button data-lecture-back type="button" className={iconButton} aria-label={t('lectureBackTen')} title={t('lectureBackTen')} onClick={() => seek(state.now - 10)}><RotateCcw size={18} /></button>
-        <button data-lecture-forward type="button" className={iconButton} aria-label={t('lectureForwardTen')} title={t('lectureForwardTen')} onClick={() => seek(state.now + 10)}><RotateCw size={18} /></button>
-        <bdi dir="ltr" className="px-1 text-xs tabular-nums">{clockTime(state.now)} / {clockTime(state.duration)}</bdi>
+        <button data-lecture-back type="button" className={iconButton} aria-label={t('lectureBackTen')} title={t('lectureBackTen')} onClick={() => seek((media.current?.currentTime ?? state.now) - 10)}><RotateCcw size={18} /></button>
+        <button data-lecture-forward type="button" className={iconButton} aria-label={t('lectureForwardTen')} title={t('lectureForwardTen')} onClick={() => seek((media.current?.currentTime ?? state.now) + 10)}><RotateCw size={18} /></button>
+        <bdi data-lecture-time dir="ltr" className="px-1 text-xs tabular-nums">{clockTime(state.now)} / {clockTime(state.duration)}</bdi>
         <span className="flex-1" />
         <button data-lecture-mute type="button" className={iconButton} aria-label={t(state.muted ? 'lectureUnmute' : 'lectureMute')} title={t(state.muted ? 'lectureUnmute' : 'lectureMute')} onClick={mute}>{state.muted || state.volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
         <input data-lecture-volume type="range" min={0} max={1} step={0.05} value={state.muted ? 0 : state.volume} aria-label={t('lectureVolume')} dir="ltr" className="w-12 accent-white" onChange={event => volume(Number(event.target.value))} />

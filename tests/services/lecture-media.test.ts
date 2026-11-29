@@ -101,3 +101,42 @@ test('media validator and normal import pipeline create a lecture Work with a sp
     assert.equal(new LectureLibrary(db, directory).list()[0].id, result.workId);
   } finally { db.close(); await rm(directory, { recursive: true, force: true }); }
 });
+
+test('missing file detection, relinking preserves notes and position, and remove never deletes user media file', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'baglib-relink-'));
+  const db = new Database(':memory:'); runMigrations(db, migrations);
+  try {
+    const original = path.join(directory, 'درس 1.mp3');
+    const moved = path.join(directory, 'moved', "درس 'العلم' “١” #1 %20.mp3");
+    await writeFile(original, id3());
+    const service = new LectureLibrary(db, directory);
+    const [added] = await service.add([original]);
+    assert.ok(added);
+    assert.equal(service.list()[0].missing, false);
+    service.saveProgress(added.id, { position: 42.5, rate: 1.5, completed: true });
+    assert.equal(service.list()[0].completed, true);
+    assert.equal(service.list()[0].position, 42.5);
+
+    // Move the file
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(path.dirname(moved), { recursive: true });
+    await writeFile(moved, id3());
+    await rm(original);
+    assert.equal(service.list()[0].missing, true);
+
+    // Relink keeps id, progress, and completed status
+    const relinked = await service.relink(added.id, moved);
+    assert.equal(relinked.id, added.id);
+    assert.equal(relinked.path, path.resolve(moved));
+    assert.equal(relinked.missing, false);
+    assert.equal(service.progress(added.id)?.position, 42.5);
+    assert.equal(service.progress(added.id)?.rate, 1.5);
+    assert.equal(service.progress(added.id)?.completed, true);
+
+    // Removing the lecture from BagLib must leave the user's media file on disk untouched
+    service.remove(added.id);
+    assert.equal(service.list().length, 0);
+    const { stat } = await import('node:fs/promises');
+    assert.equal((await stat(moved)).isFile(), true, 'user media file must remain on disk');
+  } finally { db.close(); await rm(directory, { recursive: true, force: true }); }
+});

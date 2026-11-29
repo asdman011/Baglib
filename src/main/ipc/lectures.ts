@@ -76,6 +76,19 @@ export function registerLectureIpc(): void {
     return service.add(choice.filePaths);
   });
   ipcMain.handle('lectures:remove', (event, id: unknown) => library(event).remove(lectureId(id)));
+  ipcMain.handle('lectures:relink', async (event, id: unknown, newPath?: unknown) => {
+    const service = library(event);
+    const targetId = lectureId(id);
+    let selected = typeof newPath === 'string' && newPath ? newPath : undefined;
+    if (!selected) {
+      const options = { properties: ['openFile'] as 'openFile'[], filters: [{ name: 'Media', extensions: LECTURE_EXTENSIONS.map(extension => extension.slice(1)) }] };
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
+      if (choice.canceled || !choice.filePaths[0]) return null;
+      selected = choice.filePaths[0];
+    }
+    return service.relink(targetId, selected);
+  });
   ipcMain.handle('lectures:update', (event, id: unknown, changes: { title?: unknown; sections?: unknown }) => {
     const title = typeof changes?.title === 'string' && changes.title.trim() && changes.title.length <= 300 ? changes.title.trim() : undefined;
     return library(event).update(lectureId(id), { title, sections: changes?.sections === undefined ? undefined : validSections(changes.sections) });

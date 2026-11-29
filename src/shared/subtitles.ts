@@ -38,14 +38,15 @@ export function parseSubtitles(source: string): SubtitleCue[] {
   return cues.sort((a, b) => a.start - b.start);
 }
 
-/** The cue showing at a moment (the latest one that started), for the overlay and the transcript highlight. */
+/** The cue showing at a moment (the latest one that started and has not ended), for the overlay and the transcript highlight. */
 export function activeCueIndex(cues: SubtitleCue[], time: number): number {
   let low = 0, high = cues.length - 1, found = -1;
   while (low <= high) {
     const middle = (low + high) >> 1;
     if (cues[middle].start <= time) { found = middle; low = middle + 1; } else high = middle - 1;
   }
-  return found >= 0 && time < cues[found].end ? found : -1;
+  while (found >= 0 && time >= cues[found].end) found--;
+  return found >= 0 && cues[found].start <= time && time < cues[found].end ? found : -1;
 }
 
 /** True when a cue is mostly Arabic script, so it is shown right-to-left. */

@@ -1,16 +1,17 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Clapperboard, Columns2, ListPlus, NotebookPen, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, Camera, Check, Clapperboard, Columns2, Link2, ListPlus, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { lectureListRef } from '../../../shared/personal-lists';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { isTabEventTarget } from '../../utils/study-navigation';
+import { registerCloseGuard } from '../../utils/close-guard';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { consumeLecture, LECTURE_OPEN_EVENT, lectureTarget } from '../../utils/lecture-navigation';
-import { studyLinks, studyLinkText, studyNoteHeading } from '../../../shared/study-notes';
+import { studyLinks, studyLinkText, studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
 import { passageNote } from '../actions/passage-actions';
 import { clockTime, type Lecture } from '../../../shared/lectures';
 import { readSnapshot } from '../../../shared/workspace-tabs';
@@ -29,23 +30,36 @@ import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 
 const button = 'inline-flex items-center gap-1.5 rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-50';
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0';
-const SAVE_EVERY_MS = 5000;
+const SAVE_EVERY_MS = 1000;
+const LECTURE_DRAFT_PREFIX = 'lecture.note.draft.v1:';
+const LECTURE_LINKS_KEY = 'media.lecture-links.v1';
+
+function extractNoteBody(content: string, lectureId: string): string {
+  return content.replace(new RegExp(`!?\\[\\[(?:[^:\\]|]+::)?media:${lectureId}:[^\\]]+\\]\\]\\s*`, 'gu'), '').trim();
+}
+
+function replaceNoteBody(content: string, lectureId: string, labelText: string, newBody: string): string {
+  const linkMatch = new RegExp(`!?\\[\\[(?:[^:\\]|]+::)?media:${lectureId}:[^\\]]+\\]\\]`, 'u').exec(content);
+  const linkToken = linkMatch ? linkMatch[0] : studyLinkText(lectureTarget(lectureId, 0), labelText);
+  return `${linkToken}\n\n${newBody.trim()}`;
+}
 
 function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, series }: {
   lecture: Lecture; seek: number | null; onChanged: (lecture: Lecture) => void;
   series: LectureSeries | undefined; next: ReturnType<typeof nextSeriesLecture>; onNext: () => void; onProgress: () => Promise<void>; autoplay: boolean;
 }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir, books, openBookForReading } = useWorkspace();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
-  const { notes } = useStudyNotes();
+  const { notes, refresh: refreshNotes } = useStudyNotes();
   const media = useRef<HTMLVideoElement>(null);
+  const restoredRef = useRef(false);
   const [layout, setLayout] = useState<'overlay' | 'study'>(() => {
     try { return localStorage.getItem('baglib.lectures.layout') === 'study' ? 'study' : 'overlay'; } catch { return 'overlay'; }
   });
   const switchLayout = () => {
-    const next = layout === 'study' ? 'overlay' : 'study';
-    setLayout(next);
-    try { localStorage.setItem('baglib.lectures.layout', next); } catch { /* Playback remains usable when storage is unavailable. */ }
+    const nextLayout = layout === 'study' ? 'overlay' : 'study';
+    setLayout(nextLayout);
+    try { localStorage.setItem('baglib.lectures.layout', nextLayout); } catch { /* Playback remains usable when storage is unavailable. */ }
   };
   const [ended, setEnded] = useState<number | null>(null);
   const [cues, setCues] = useState<SubtitleCue[]>([]);
@@ -58,9 +72,18 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
   const [failed, setFailed] = useState(false);
   const [section, setSection] = useState('');
   const [draft, setDraft] = useState('');
+  const [draftMoment, setDraftMoment] = useState<number | null>(null);
   const [noteStatus, setNoteStatus] = useState<'saved' | 'failed' | 'saving' | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState('');
+  const [linkedWorkId, setLinkedWorkId] = useState('');
   const [seriesError, setSeriesError] = useState(false);
   const api = window.electronAPI.lectures;
+  const draftRef = useRef({ text: '', at: 0 });
+  useEffect(() => {
+    draftRef.current = { text: draft, at: draftMoment ?? media.current?.currentTime ?? 0 };
+  }, [draft, draftMoment]);
+
   useEffect(() => {
     let alive = true;
     const request = ++subtitleRequest.current;
@@ -68,7 +91,26 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
       if (alive && request === subtitleRequest.current) setCues(loaded?.cues ?? []);
     }).catch(() => { if (alive && request === subtitleRequest.current) setSubtitleError(true); });
     return () => { alive = false; };
-  }, [api, lecture.id]);
+  }, [api, lecture.id, lecture.path]);
+
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.settings?.get(LECTURE_LINKS_KEY).then(saved => {
+      if (!alive || !saved || typeof saved !== 'object') return;
+      const map = saved as Record<string, { workId?: string }>;
+      setLinkedWorkId(map[lecture.id]?.workId ?? '');
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [lecture.id]);
+
+  const updateLinkedWork = async (workId: string) => {
+    setLinkedWorkId(workId);
+    try {
+      const existing = (await window.electronAPI?.settings?.get(LECTURE_LINKS_KEY) ?? {}) as Record<string, { workId?: string }>;
+      await window.electronAPI?.settings?.set(LECTURE_LINKS_KEY, { ...existing, [lecture.id]: { workId } });
+    } catch { /* Non-fatal if settings unavailable in unit test stub */ }
+  };
+
   const loadSubtitles = async () => {
     const request = ++subtitleRequest.current;
     try {
@@ -77,29 +119,109 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
     } catch { if (request === subtitleRequest.current) setSubtitleError(true); }
   };
   const active = activeCueIndex(cues, now);
-  const linked = useMemo(() => notes.flatMap(note => studyLinks(note.content).filter(link => link.target.startsWith(`media:${lecture.id}:`)).map(link => ({ note, link, seconds: Number(link.target.split(':')[2]) }))).sort((first, second) => first.seconds - second.seconds), [notes, lecture.id]);
+  const linked = useMemo(() => notes.flatMap(noteItem => studyLinks(noteItem.content).filter(link => link.target.startsWith(`media:${lecture.id}:`)).map(link => ({ note: noteItem, link, seconds: Number(link.target.split(':')[2]) }))).sort((first, second) => first.seconds - second.seconds), [notes, lecture.id]);
 
-  const save = useCallback(() => {
+  const save = useCallback((forceCompleted?: boolean) => {
+    if (!restoredRef.current) return;
     const element = media.current;
-    if (!element || !Number.isFinite(element.duration)) return;
-    return api.saveProgress(lecture.id, { position: element.currentTime, rate: element.playbackRate, completed: element.duration > 0 && element.currentTime / element.duration >= 0.95 });
-  }, [api, lecture.id]);
+    if (!element) return;
+    const duration = Number.isFinite(element.duration) && element.duration > 0 ? element.duration : 0;
+    const pos = Number.isFinite(element.currentTime) && element.currentTime >= 0 ? element.currentTime : 0;
+    if (!duration && pos === 0 && !forceCompleted) return;
+    const isCompleted = Boolean(forceCompleted || lecture.completed || element.ended || (duration > 0 && pos / duration >= 0.95));
+    if (isCompleted && !lecture.completed) onChanged({ ...lecture, completed: true, position: pos });
+    return api.saveProgress(lecture.id, { position: pos, rate: element.playbackRate, completed: isCompleted });
+  }, [api, lecture, onChanged]);
+  const saveRef = useRef(save);
+  saveRef.current = save;
 
   useEffect(() => {
     let alive = true;
-    void api.progress(lecture.id).then(saved => {
+    restoredRef.current = false;
+    void Promise.resolve(api.progress(lecture.id)).then(saved => {
       const element = media.current;
       if (!alive || !element) return;
       const start = seek ?? saved?.position ?? 0;
-      const apply = () => { element.currentTime = start; element.playbackRate = saved?.rate ?? 1; };
-      if (element.readyState >= 1) apply(); else element.addEventListener('loadedmetadata', apply, { once: true });
-    });
-    const timer = setInterval(() => { if (media.current && !media.current.paused) save(); }, SAVE_EVERY_MS);
-    return () => { alive = false; clearInterval(timer); save(); };
-  }, [api, lecture.id, seek, save]);
+      const rate = saved?.rate ?? 1;
+      const apply = () => {
+        if (!alive) return;
+        try {
+          if (start > 0) element.currentTime = start;
+          element.playbackRate = rate;
+        } catch { /* Media element may not support seeking before metadata in stub environments */ }
+        restoredRef.current = true;
+        setNow(element.currentTime || start);
+      };
+      if (element.readyState >= 1) apply();
+      else {
+        element.addEventListener('loadedmetadata', apply, { once: true });
+        element.addEventListener('error', () => { restoredRef.current = true; }, { once: true });
+      }
+    }).catch(() => { restoredRef.current = true; });
+    const timer = setInterval(() => { if (media.current && !media.current.paused) void saveRef.current(); }, SAVE_EVERY_MS);
+    return () => { alive = false; clearInterval(timer); void saveRef.current(); };
+  }, [api, lecture.id, lecture.path, seek]);
 
-  const go = (seconds: number) => { if (media.current) { media.current.currentTime = seconds; void media.current.play().catch(() => {}); } };
-  const label = (seconds: number) => `${lecture.title} · ${clockTime(seconds)}`;
+  const go = (seconds: number) => {
+    const element = media.current;
+    if (!element) return;
+    restoredRef.current = true;
+    element.currentTime = seconds;
+    setNow(seconds);
+    void save();
+    void element.play().catch(() => {});
+  };
+  const label = useCallback((seconds: number) => `${lecture.title} · ${clockTime(seconds)}`, [lecture.title]);
+
+  // Inline note draft persistence & flush-on-close so typing and immediately closing loses nothing.
+  useEffect(() => {
+    let alive = true;
+    void Promise.resolve(window.electronAPI?.settings?.get(LECTURE_DRAFT_PREFIX + lecture.id)).then(saved => {
+      if (!alive || !saved || typeof saved !== 'object') return;
+      const value = saved as { text?: string; at?: number };
+      if (typeof value.text === 'string' && value.text.trim()) {
+        setDraft(value.text);
+        if (typeof value.at === 'number' && Number.isFinite(value.at)) setDraftMoment(value.at);
+      }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [lecture.id]);
+
+  const flushDraftToNote = useCallback(async () => {
+    const current = draftRef.current;
+    const text = current.text.trim();
+    if (!text) return true;
+    draftRef.current = { text: '', at: 0 };
+    const at = Number.isFinite(current.at) && current.at >= 0 ? current.at : (media.current?.currentTime ?? 0);
+    try {
+      await window.electronAPI?.studyNotes?.save?.({
+        title: studyNoteHeading(text),
+        content: studyLinkText(lectureTarget(lecture.id, at), label(at)) + '\n\n' + text,
+        aliases: [],
+        tags: [],
+        ...(linkedWorkId ? { workId: linkedWorkId } : {}),
+      });
+      await window.electronAPI?.settings?.set?.(LECTURE_DRAFT_PREFIX + lecture.id, null);
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+    } catch { /* Keep draft in settings if save fails */ }
+    return true;
+  }, [lecture.id, label, linkedWorkId]);
+
+  const flushDraftRef = useRef(flushDraftToNote);
+  flushDraftRef.current = flushDraftToNote;
+
+  useEffect(() => {
+    const guard = registerCloseGuard(async () => {
+      await Promise.resolve(saveRef.current());
+      await flushDraftRef.current();
+      return true;
+    });
+    return () => {
+      guard();
+      void flushDraftRef.current();
+    };
+  }, [lecture.id]);
+
   // The companion note pane reads the playback time when it needs it, so links and line stamps are exact.
   useCompanionContext('lectures', () => {
     const at = media.current?.currentTime ?? 0;
@@ -108,13 +230,63 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
   const note = () => { const at = media.current?.currentTime ?? 0; passageNote(lectureTarget(lecture.id, at), label(at)); };
   const saveNote = async () => {
     if (!draft.trim() || noteStatus === 'saving') return;
-    const at = media.current?.currentTime ?? 0;
+    const text = draft.trim();
+    const at = draftMoment ?? media.current?.currentTime ?? 0;
+    draftRef.current = { text: '', at: 0 };
     setNoteStatus('saving');
     try {
-      await window.electronAPI.studyNotes.save({ title: studyNoteHeading(draft), content: studyLinkText(lectureTarget(lecture.id, at), label(at)) + '\n\n' + draft.trim(), aliases: [], tags: [] });
+      await window.electronAPI.studyNotes.save({
+        title: studyNoteHeading(text),
+        content: studyLinkText(lectureTarget(lecture.id, at), label(at)) + '\n\n' + text,
+        aliases: [],
+        tags: [],
+        ...(linkedWorkId ? { workId: linkedWorkId } : {}),
+      });
+      await window.electronAPI?.settings?.set?.(LECTURE_DRAFT_PREFIX + lecture.id, null).catch(() => {});
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
-      setDraft(''); setNoteStatus('saved');
+      setDraft(''); setDraftMoment(null); setNoteStatus('saved');
     } catch { setNoteStatus('failed'); }
+  };
+  const startEditNote = (item: StudyNote) => {
+    setEditingNoteId(item.id);
+    setEditingNoteText(extractNoteBody(item.content, lecture.id) || item.title);
+  };
+  const saveEditedNote = async (item: StudyNote, seconds: number) => {
+    const text = editingNoteText.trim();
+    if (!text) return;
+    try {
+      const updatedContent = replaceNoteBody(item.content, lecture.id, label(seconds), text);
+      await window.electronAPI.studyNotes.save({
+        id: item.id,
+        title: studyNoteHeading(text) || item.title,
+        content: updatedContent,
+        aliases: item.aliases ?? [],
+        tags: item.tags ?? [],
+        workId: item.workId,
+      });
+      setEditingNoteId(null);
+      setEditingNoteText('');
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+      await refreshNotes();
+    } catch { setNoteStatus('failed'); }
+  };
+  const deleteLinkedNote = async (item: StudyNote) => {
+    try {
+      await window.electronAPI.studyNotes.remove(item.id);
+      if (editingNoteId === item.id) { setEditingNoteId(null); setEditingNoteText(''); }
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+      await refreshNotes();
+    } catch { setNoteStatus('failed'); }
+  };
+  const relinkFile = async () => {
+    try {
+      const updated = await api.relink(lecture.id);
+      if (updated) {
+        setFailed(false);
+        onChanged(updated);
+        await onProgress();
+      }
+    } catch { setFailed(true); }
   };
   const setAutoplay = async (enabled: boolean) => {
     if (!series) return;
@@ -137,22 +309,41 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
   };
   const removeSection = (index: number) => { void api.update(lecture.id, { sections: lecture.sections.filter((_, position) => position !== index) }).then(onChanged); };
   const current = [...lecture.sections].reverse().find(item => item.start <= now);
+  const attachableBooks = useMemo(() => books.filter(b => b.id !== lecture.id && b.workType !== 'lecture'), [books, lecture.id]);
+  const linkedBook = useMemo(() => attachableBooks.find(b => b.id === linkedWorkId), [attachableBooks, linkedWorkId]);
 
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 dir="auto" className="font-display text-lg font-bold break-words">{lecture.title}</h2><button data-lecture-layout-switch type="button" className={button} aria-pressed={layout === 'study'} onClick={switchLayout}><Columns2 size={16} />{t(layout === 'study' ? 'lectureOverlayLayout' : 'lectureStudyLayout')}</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2 min-w-0">
+        <h2 dir="auto" className="font-display text-lg font-bold break-words">{lecture.title}</h2>
+        {(lecture.completed || ended !== null) && <span data-lecture-completed className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{t('lectureCompleted')}</span>}
+      </div>
+      <button data-lecture-layout-switch type="button" className={button} aria-pressed={layout === 'study'} onClick={switchLayout}><Columns2 size={16} />{t(layout === 'study' ? 'lectureOverlayLayout' : 'lectureStudyLayout')}</button>
+    </div>
+    {lecture.missing && (
+      <div role="alert" data-lecture-missing className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm">
+        <span dir="auto" className="min-w-0 flex-1 break-all">{t('lectureFileMissing', { path: lecture.path })}</span>
+        <button data-lecture-relink type="button" className={button} onClick={() => void relinkFile()}><Link2 className="size-4" />{t('lectureRelinkFile')}</button>
+      </div>
+    )}
     <div className={layout === 'study' ? 'grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]' : 'space-y-4'}>
     <div className="min-w-0 space-y-3">
-    <LectureMediaControls audio={lecture.kind === 'audio'} study={layout === 'study'} sections={lecture.sections} onSave={save} subtitleControls={{ available: cues.length > 0, enabled: captions, toggle: () => setCaptions(value => !value) }}>
+    <LectureMediaControls audio={lecture.kind === 'audio'} study={layout === 'study'} sections={lecture.sections} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: captions, toggle: () => setCaptions(value => !value) }}>
     {/* The player stays left-to-right so its timeline runs the way time is shown. */}
-    <video key={lecture.id} ref={media} src={localAssetUrl(lecture.path)} autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
+    <video key={`${lecture.id}:${lecture.path}`} ref={media} src={localAssetUrl(lecture.path)} autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
       className={lecture.kind === 'audio' ? 'hidden' : 'w-full max-h-[60vh] rounded-xl bg-black'}
-      onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={save} onRateChange={save}
-      onPlay={() => setEnded(null)} onEnded={event => { setEnded(event.timeStamp); void Promise.resolve(save()).then(onProgress); }}
+      onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={() => void save()} onSeeked={event => { setNow(event.currentTarget.currentTime); void save(); }} onRateChange={() => void save()}
+      onPlay={() => setEnded(null)} onEnded={event => { setEnded(event.timeStamp); void Promise.resolve(save(true)).then(onProgress); }}
       onError={() => setFailed(true)} onLoadedMetadata={() => setFailed(false)} />
     {captions && active >= 0 && <div data-lecture-subtitle dir={isRtlCue(cues[active].text) ? 'rtl' : 'ltr'} className={'pointer-events-none text-center whitespace-pre-wrap text-lg sm:text-xl leading-relaxed text-white ' + (lecture.kind === 'audio' ? 'relative px-3 py-4' : 'absolute inset-x-3 bottom-20')} style={{ textShadow: '0 1px 3px black, 1px 0 2px black, -1px 0 2px black' }}>{cues[active].text}</div>}
     </LectureMediaControls>
     {ended !== null && next && <LectureContinueNext key={ended} title={next.next.title} autoplay={next.series.autoplayNext} onNext={onNext} />}
-    {failed && <p role="alert" className="text-sm leading-relaxed">{t('lectureUnplayable')}</p>}
+    {failed && !lecture.missing && (
+      <div role="alert" data-lecture-unplayable className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm leading-relaxed">
+        <span>{t('lectureUnplayable')}</span>
+        <button data-lecture-relink type="button" className={button} onClick={() => void relinkFile()}><Link2 className="size-4" />{t('lectureRelinkFile')}</button>
+      </div>
+    )}
     <div className="flex flex-wrap items-center gap-2" dir={dir}>
       <button data-load-subtitles type="button" className={button} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button>
       <button data-lecture-transcribe type="button" className={button} onClick={() => setTranscribeOpen(true)}>{t(cues.length > 0 ? 'lectureRetranscribe' : 'lectureTranscribe')}</button>
@@ -162,6 +353,21 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
       <button type="button" data-lecture-add-to-list className={button} onClick={() => { const at = media.current?.currentTime ?? 0; addPlaceToList({ kind: 'lecture', itemRef: lectureListRef(lecture.id, at), label: label(at) }); }}><ListPlus className="size-4" />{t('listsAddMoment')}</button>
       <bdi className="text-xs text-muted">{clockTime(now)}{current && <> · <span dir="auto">{current.title}</span></>}</bdi>
     </div>
+    <div className="flex flex-wrap items-center gap-2 text-xs" dir={dir}>
+      <label className="inline-flex items-center gap-1.5 min-w-0">
+        <BookOpen className="size-3.5 text-muted shrink-0" />
+        <span className="text-muted shrink-0">{t('lectureLinkedBook')}:</span>
+        <select data-lecture-linked-book aria-label={t('lectureLinkedBook')} value={linkedWorkId} onChange={event => void updateLinkedWork(event.target.value)} className="rounded border border-subtle bg-surface px-2 py-1 text-xs min-w-0 max-w-[16rem] truncate">
+          <option value="">{t('lectureNoLinkedBook')}</option>
+          {attachableBooks.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
+        </select>
+      </label>
+      {linkedBook && (
+        <button data-lecture-open-linked-book type="button" className="underline text-xs font-medium" onClick={() => openBookForReading(linkedBook)}>
+          {t('lectureOpenLinkedBook')}
+        </button>
+      )}
+    </div>
     {series && <label className="flex items-center gap-2 text-sm leading-relaxed"><input data-lecture-autoplay type="checkbox" checked={series.autoplayNext} onChange={event => void setAutoplay(event.target.checked)} />{t('lectureSeriesAutoplay')}</label>}
     {seriesError && <p role="alert" className="text-sm">{t('lectureSeriesError')}</p>}
     {subtitleError && <p role="alert" className="text-sm leading-relaxed">{t('lectureSubtitleError')}</p>}
@@ -170,24 +376,47 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
     <section data-lecture-notes className="space-y-2">
       <h3 className="text-sm font-bold">{t('lectureNotes')}</h3>
       <form data-lecture-inline-notes className="space-y-2" onSubmit={event => { event.preventDefault(); void saveNote(); }}>
-        <textarea data-lecture-note-editor dir="auto" rows={6} maxLength={20000} value={draft} disabled={noteStatus === 'saving'} aria-label={t('lectureNotes')} placeholder={t('notePanelPlaceholder')} className="w-full resize-y rounded-lg border border-subtle bg-canvas p-3 text-sm leading-loose" onChange={event => { setDraft(event.target.value); setNoteStatus(null); }} onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void saveNote(); } }} />
+        <textarea data-lecture-note-editor dir="auto" rows={6} maxLength={20000} value={draft} disabled={noteStatus === 'saving'} aria-label={t('lectureNotes')} placeholder={t('notePanelPlaceholder')} className="w-full resize-y rounded-lg border border-subtle bg-canvas p-3 text-sm leading-loose" onChange={event => {
+          const val = event.target.value;
+          const at = draftMoment ?? media.current?.currentTime ?? 0;
+          if (!draft.trim() && val.trim()) setDraftMoment(at);
+          else if (!val.trim()) setDraftMoment(null);
+          setDraft(val);
+          setNoteStatus(null);
+          void window.electronAPI?.settings?.set?.(LECTURE_DRAFT_PREFIX + lecture.id, val.trim() ? { text: val, at, updatedAt: Date.now() } : null).catch(() => {});
+        }} onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void saveNote(); } }} />
         <button data-lecture-note-save type="submit" className={button} disabled={!draft.trim() || noteStatus === 'saving'}>{t('notePanelSave')}</button>
         {noteStatus && noteStatus !== 'saving' && <p role={noteStatus === 'failed' ? 'alert' : 'status'} className="text-xs leading-relaxed">{t(noteStatus === 'saved' ? 'notePanelSaved' : 'studyActionFailed')}</p>}
       </form>
       {linked.length === 0 && <p className="text-xs text-muted">{t('lectureNoNotes')}</p>}
-      <ul className="space-y-1">{linked.map(({ note: item, link, seconds }) => { const target = `note:${item.id}`; return <ContextMenu as="li" tabIndex={-1} key={`${item.id}-${link.start}`} className="flex items-center gap-2 text-sm" items={linkMenuItems(target)}>
-        <button type="button" className="underline" onClick={() => go(seconds)}><bdi>{clockTime(seconds)}</bdi></button>
-        <button type="button" dir="auto" className="min-w-0 truncate text-start" {...linkHandlers(target)}>{item.title || item.content.replace(/\[\[[^\]]+\]\]/gu, '').trim().slice(0, 80)}</button>
-      </ContextMenu>; })}</ul>
+      <ul className="space-y-1">{linked.map(({ note: item, link, seconds }) => {
+        const target = `note:${item.id}`;
+        const isEditing = editingNoteId === item.id;
+        return <ContextMenu as="li" tabIndex={-1} key={`${item.id}-${link.start}`} data-lecture-note-item={item.id} className="space-y-1 rounded-lg border border-subtle p-1.5 text-sm" items={linkMenuItems(target)}>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button data-lecture-note-jump type="button" className="underline shrink-0" onClick={() => go(seconds)}><bdi>{clockTime(seconds)}</bdi></button>
+            <button data-lecture-note-open type="button" dir="auto" className="min-w-0 flex-1 truncate text-start" {...linkHandlers(target)}>{extractNoteBody(item.content, lecture.id) || item.title}</button>
+            <button data-lecture-note-edit type="button" className="p-1 rounded border border-subtle shrink-0" aria-label={t('lectureEditNote')} title={t('lectureEditNote')} onClick={() => startEditNote(item)}><Pencil className="size-3" /></button>
+            <button data-lecture-note-delete type="button" className="p-1 rounded border border-subtle shrink-0" aria-label={t('lectureDeleteNote')} title={t('lectureDeleteNote')} onClick={() => void deleteLinkedNote(item)}><Trash2 className="size-3" /></button>
+          </div>
+          {isEditing && (
+            <div className="flex items-center gap-1 pt-1">
+              <input data-lecture-note-edit-input dir="auto" aria-label={t('lectureEditNote')} value={editingNoteText} onChange={event => setEditingNoteText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void saveEditedNote(item, seconds); } else if (event.key === 'Escape') { setEditingNoteId(null); } }} className={`${control} flex-1 py-1 text-xs`} />
+              <button data-lecture-note-edit-save type="button" className="p-1 rounded border border-subtle" aria-label={t('save')} title={t('save')} onClick={() => void saveEditedNote(item, seconds)}><Check className="size-3" /></button>
+              <button data-lecture-note-edit-cancel type="button" className="p-1 rounded border border-subtle" aria-label={t('cancel')} title={t('cancel')} onClick={() => setEditingNoteId(null)}><X className="size-3" /></button>
+            </div>
+          )}
+        </ContextMenu>;
+      })}</ul>
     </section>
     <section data-lecture-sections className="space-y-2">
       <h3 className="text-sm font-bold">{t('lectureSections')}</h3>
       <p className="text-xs text-muted">{t(lecture.sectionSource === 'file' ? 'lectureSectionsFromFile' : lecture.sectionSource === 'user' ? 'lectureSectionsFromUser' : 'lectureSectionsNone')}</p>
-      <ol className="space-y-1">{lecture.sections.map((item, index) => <li key={`${item.start}-${index}`} className="flex items-center gap-2">
-        <button type="button" aria-current={current === item} className={`flex-1 min-w-0 rounded-lg border px-3 py-1.5 text-start text-sm ${current === item ? 'border-pale-sky-500' : 'border-subtle'}`} onClick={() => go(item.start)}><bdi className="text-xs text-muted">{clockTime(item.start)}</bdi> <span dir="auto">{item.title}</span></button>
-        <button type="button" className="p-1.5 rounded-lg border border-subtle" aria-label={t('pathwayRemoveItem')} title={t('pathwayRemoveItem')} onClick={() => removeSection(index)}><Trash2 className="size-3" /></button>
+      <ol className="space-y-1">{lecture.sections.map((item, index) => <li key={`${item.start}-${index}`} data-lecture-section-item={index} className="flex items-center gap-2">
+        <button data-lecture-section-jump type="button" aria-current={current === item} className={`flex-1 min-w-0 rounded-lg border px-3 py-1.5 text-start text-sm ${current === item ? 'border-pale-sky-500' : 'border-subtle'}`} onClick={() => go(item.start)}><bdi className="text-xs text-muted">{clockTime(item.start)}</bdi> <span dir="auto">{item.title}</span></button>
+        <button data-lecture-section-remove type="button" className="p-1.5 rounded-lg border border-subtle" aria-label={t('pathwayRemoveItem')} title={t('pathwayRemoveItem')} onClick={() => removeSection(index)}><Trash2 className="size-3" /></button>
       </li>)}</ol>
-      <div className="flex flex-wrap gap-2"><input className={`${control} min-w-0 flex-1 basis-40`} value={section} onChange={event => setSection(event.target.value)} maxLength={300} placeholder={t('lectureSectionTitle')} aria-label={t('lectureSectionTitle')} dir="auto" /><button type="button" className={button} disabled={!section.trim()} onClick={addSection}><Plus className="size-4" />{t('lectureAddSection')}</button></div>
+      <div className="flex flex-wrap gap-2"><input data-lecture-section-input className={`${control} min-w-0 flex-1 basis-40`} value={section} onChange={event => setSection(event.target.value)} maxLength={300} placeholder={t('lectureSectionTitle')} aria-label={t('lectureSectionTitle')} dir="auto" /><button data-lecture-section-add type="button" className={button} disabled={!section.trim()} onClick={addSection}><Plus className="size-4" />{t('lectureAddSection')}</button></div>
     </section>
     {cues.length > 0 && (layout === 'study' || transcript) && <LectureTranscript cues={cues} active={active} onSeek={go} onNote={at => passageNote(lectureTarget(lecture.id, at), label(at))} />}
     </aside>
@@ -292,7 +521,7 @@ export function LecturesView() {
     <div className="mx-auto max-w-6xl space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3"><Clapperboard className="size-6 text-pale-sky-600 shrink-0 mt-1" /><div><h1 className="font-display text-xl font-bold leading-relaxed">{t('lecturesTitle')}</h1><p className="text-xs text-muted leading-relaxed">{t('lecturesIntro')}</p></div></div>
-        <div className="flex flex-wrap gap-2"><button data-lecture-add-folder type="button" className={button} onClick={() => add(true)}><Plus className="size-4" />{t('importFolder')}</button><button type="button" className={button} onClick={() => add()}><Plus className="size-4" />{t('lectureAdd')}</button></div>
+        <div className="flex flex-wrap gap-2"><button data-lecture-add-folder type="button" className={button} onClick={() => add(true)}><Plus className="size-4" />{t('importFolder')}</button><button data-lecture-add-file type="button" className={button} onClick={() => add()}><Plus className="size-4" />{t('lectureAdd')}</button></div>
       </header>
       {dropError && <p data-lecture-drop-error role="alert" className="text-sm leading-relaxed">{t('lectureUnsupportedDrop')}</p>}
       <p className="text-xs text-muted">{t('lectureDropHint')}</p>

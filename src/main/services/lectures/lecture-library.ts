@@ -1,6 +1,7 @@
 import { LectureSeriesRepository } from '../../database/repositories/lecture-series.repository';
 import type { Database } from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
@@ -30,16 +31,29 @@ export class LectureLibrary {
       this.settings.set('media.lectures-works.v1', true);
       this.store(legacy);
     })();
-    const rows = this.db.prepare(`SELECT w.id, w.title, f.file_path AS path, w.created_at AS addedAt
+    const rows = this.db.prepare(`SELECT w.id, w.title, f.file_path AS path, w.created_at AS addedAt,
+      COALESCE(p.is_completed, 0) AS completed, COALESCE(p.current_time_seconds, 0) AS position
       FROM work w JOIN edition e ON e.work_id=w.id JOIN source s ON s.edition_id=e.id
       JOIN file_source_detail f ON f.source_id=s.id
+      LEFT JOIN audiobook_playback_progress p ON p.book_id=w.id
       WHERE w.work_type_id='wt-lecture' AND w.deleted_at IS NULL AND f.file_path IS NOT NULL
         AND lower(f.file_format) IN (${LECTURE_EXTENSIONS.map(() => '?').join(',')})
-      ORDER BY w.created_at, e.rowid, s.rowid`).all(...LECTURE_EXTENSIONS.map(extension => extension.slice(1))) as { id: string; title: string; path: string; addedAt: string }[];
+      ORDER BY w.created_at, e.rowid, s.rowid`).all(...LECTURE_EXTENSIONS.map(extension => extension.slice(1))) as { id: string; title: string; path: string; addedAt: string; completed: number; position: number }[];
     const seen = new Set<string>();
     return rows.filter(row => { if (seen.has(row.id)) return false; seen.add(row.id); return true; }).map(row => {
       const saved = legacy.find(item => item.id === row.id);
-      return { ...row, kind: lectureKind(path.extname(row.path)), sections: saved?.sections ?? [], sectionSource: saved?.sectionSource ?? 'none' };
+      return {
+        id: row.id,
+        title: row.title,
+        path: row.path,
+        addedAt: row.addedAt,
+        kind: lectureKind(path.extname(row.path)),
+        sections: saved?.sections ?? [],
+        sectionSource: saved?.sectionSource ?? 'none',
+        missing: !existsSync(row.path),
+        completed: row.completed === 1,
+        position: row.position,
+      };
     });
   }
   private store(lectures: Lecture[]): void {
@@ -95,6 +109,22 @@ export class LectureLibrary {
     new SqliteWorkRepository(this.db).softDeleteBook(id);
     this.store((this.settings.get<Lecture[]>(LIBRARY_KEY) ?? []).filter(item => item.id !== id));
     this.db.prepare('DELETE FROM audiobook_playback_progress WHERE book_id = ?').run(id);
+  }
+
+  async relink(id: string, newPath: string): Promise<Lecture> {
+    this.find(id);
+    if (typeof newPath !== 'string' || !path.isAbsolute(newPath)) throw new Error('unsupported-media');
+    const extension = path.extname(newPath).toLowerCase();
+    if (!(LECTURE_EXTENSIONS as readonly string[]).includes(extension)) throw new Error('unsupported-media');
+    const info = await stat(newPath).catch(() => null);
+    if (!info || !info.isFile()) throw new Error('unsupported-media');
+    const canonical = path.resolve(newPath);
+    const now = new Date().toISOString();
+    this.db.prepare(`UPDATE file_source_detail
+      SET file_path=?, file_format=?, file_size_bytes=?, storage_state='available', last_verified_at=?
+      WHERE source_id IN (SELECT s.id FROM source s JOIN edition e ON e.id=s.edition_id WHERE e.work_id=?)`)
+      .run(canonical, extension.slice(1), info.size, now, id);
+    return this.find(id);
   }
 
   update(id: string, changes: { title?: string; sections?: LectureSection[] }): Lecture {
