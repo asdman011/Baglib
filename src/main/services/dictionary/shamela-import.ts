@@ -209,7 +209,7 @@ export function writeStarDict(directory: string, base: string, title: string, en
   const byName = new Map<string, { name: string; entries: number[] }>();
   const places = entries.map((entry, index) => {
     for (const name of entry.names) { const k = key(name); if (!k) continue; const found = byName.get(k) ?? { name, entries: [] }; if (!found.entries.includes(index)) found.entries.push(index); byName.set(k, found); }
-    return add(`${entry.heading}\n\n${entry.text}${entry.cite ? `\n\n— ${entry.cite}` : ''}`);
+    return add(`${entry.heading}${entry.cite ? `\n— ${entry.cite}` : ''}\n\n${entry.text}`);
   });
   const words: { word: string; offset: number; size: number }[] = [];
   for (const { name, entries: found } of byName.values()) {

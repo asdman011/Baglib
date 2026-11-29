@@ -88,7 +88,7 @@ test('KEY-233: the dictionary files read back, and a shared name lists its peopl
     const reader = new StarDictReader();
     await reader.loadFromFiles(ifo);
     const read = async (word: string) => reader.readDefinition(reader.lookup(word)!);
-    assert.equal(await read('مالك بن أنس'), 'مالك بن أنس\n\nإمام دار الهجرة\n\n— سير، ج 8');
+    assert.equal(await read('مالك بن أنس'), 'مالك بن أنس\n— سير، ج 8\n\nإمام دار الهجرة');
     assert.match(await read('مالك'), /مالك بن أنس — سير، ج 8\n• مالك بن دينار/u);
     // So many people share this name that the list would not help.
     const many = writeStarDict(directory, 'many', 'm', Array.from({ length: 40 }, (_, i) => ({ heading: `محمد ${i}`, names: [`محمد ${i}`, 'محمد'], text: 'ن', cite: '' })));

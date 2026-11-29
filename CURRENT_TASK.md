@@ -1,3 +1,12 @@
+## KEY-233 (2026-11-29): biographies and subject dictionaries from the user's Shamela library. Agent: Claude Code
+**Request.** "and finish 233".
+
+**Built.** `lucene-stored-fields.ts` (read-only reader of Shamela 4's text store, no dependency), `shamela-import.ts`, `ShamelaDictionaries.tsx` in the dictionaries panel: BagLib finds Shamela, the user ticks books, and each becomes a dictionary (StarDict files in the profile, existing tables) with heading, volume and page. Biography books and Shamela's author notes are tagged as biographies; other books take the science chosen in the panel. Narrator cards add the narrator's life from those dictionaries. Alqamoos and the Academy of the Arabic Language open as site searches in the browser; nothing is copied from them. islamicttf.org has no term search to link to.
+
+**Verified.** `scripts/dictionary-empty-live/shamela.cjs` in ar and en on the user's library (unchanged; network blocked): 6,028 biographies from Siyar and 2,704 author notes in 5 s; lookups with and without vowel marks; a card. Tests: `shamela-import.test.ts` (5).
+
+**Limits.** Only books downloaded in Shamela (97 here; no subject-term book such as al-Ta'rifat yet). Shamela's own narrator file is encrypted and was not touched. The books were not imported into the user's own BagLib. The narrator card's new section was not exercised live.
+
 ## KEY-257 (2026-11-29): what is left in each enrolled course. Agent: Claude Code
 **Request.** "I want it to tell me what lecture or assignment I got left in the courses that I enrolled" (like Coursera in Edge).
 
