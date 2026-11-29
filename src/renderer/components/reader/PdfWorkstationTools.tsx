@@ -3,7 +3,7 @@
 import { Button } from '../ui/Button';
 import { Tabs } from '../ui/Tabs';
 import React, { useEffect, useState } from 'react';
-import type { PdfAsset, PdfEditorAPI, PdfFeature, PdfInspection, PdfOperation, PdfSession, PdfJob } from '../../../shared/types/pdf-editor';
+import type { PdfFoundText, PdfAsset, PdfEditorAPI, PdfFeature, PdfInspection, PdfOperation, PdfSession, PdfJob } from '../../../shared/types/pdf-editor';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { AlertTriangle, Plus, Trash2, Eye, ShieldAlert, Sparkles, Check, Layers, Image as ImageIcon } from 'lucide-react';
@@ -25,6 +25,13 @@ export const REDACTION_PRESETS = [
   { id: 'date', nameKey: 'stirlingPresetDate' as const, pattern: '\\d{4}-\\d{2}-\\d{2}', desc: 'YYYY-MM-DD (\\d{4}-\\d{2}-\\d{2})' },
 ];
 
+/** Page numbers as ranges: 1-3, 7. */
+export function pageRanges(pages: readonly number[], lang: 'ar' | 'en'): string {
+  const ranges: [number, number][] = [];
+  for (const page of pages) { const last = ranges.at(-1); if (last && page === last[1] + 1) last[1] = page; else ranges.push([page, page]); }
+  return ranges.slice(0, 12).map(([first, last]) => first === last ? String(first) : `${first}–${last}`).join(lang === 'ar' ? '، ' : ', ') + (ranges.length > 12 ? '…' : '');
+}
+
 export type StirlingWorkstationMode = 'view' | 'organize' | 'edit' | 'security' | 'convert';
 /** How a tool uses the page: drawing a box on it, picking its text, or not at all. */
 export type PdfCanvasUse = 'none' | 'box' | 'text';
@@ -39,6 +46,9 @@ export interface PdfToolProps {
   output: PdfJob | null;
   thumbnails: Record<string, string>;
   boxDrawn: boolean;
+  job?: PdfJob | null;
+  /** The boxes waiting to be redacted, to be shown on the page. */
+  onMarks?: (marks: { page: number; rect: number[] }[]) => void;
   onCanvasUse: (value: PdfCanvasUse) => void;
   text: string;
   setText: (value: string) => void;
@@ -60,6 +70,8 @@ export function PdfWorkstationTools({
   output,
   thumbnails,
   boxDrawn,
+  job,
+  onMarks,
   onCanvasUse,
   text,
   setText,
@@ -91,7 +103,6 @@ export function PdfWorkstationTools({
   const [replacements, setReplacements] = useState([{ find: '', replace: '' }]);
   const [wholeWordSearch, setWholeWordSearch] = useState(false);
   const [pattern, setPattern] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
   const [profile, setProfile] = useState('2b');
   const [user, setUser] = useState('');
   const [owner, setOwner] = useState('');
@@ -118,8 +129,26 @@ export function PdfWorkstationTools({
   const [pageNumberStart, setPageNumberStart] = useState(1);
   const [activeEditSubtool, setActiveEditSubtool] = useState<'find-replace' | 'text' | 'ink' | 'image' | 'numbers' | 'forms'>(tool === 'add-image' ? 'image' : tool === 'unlock-forms' ? 'forms' : tool === 'page-numbers' ? 'numbers' : 'find-replace');
   const [activeSecuritySubtool, setActiveSecuritySubtool] = useState<'redact' | 'sanitize' | 'watermark' | 'encrypt' | 'sign' | 'validate'>(tool === 'sanitize' || tool === 'watermark' || tool === 'encrypt' || tool === 'sign' ? tool : tool === 'verify-signatures' ? 'sign' : tool === 'validate' ? 'validate' : 'redact');
+  const [confirmed, setConfirmed] = useState(false);
   const [redactMode, setRedactMode] = useState<'manual' | 'auto'>('manual');
-  const [pendingRedactionMarks, setPendingRedactionMarks] = useState<{ id: string; page: number; rect: number[] }[]>([]);
+  const [pendingRedactionMarks, setPendingRedactionMarks] = useState<{ id: string; page: number; rect: number[]; text?: string }[]>([]);
+  const [foundText, setFoundText] = useState<PdfFoundText | null>(null);
+  const [handledJob, setHandledJob] = useState<string | null>(null);
+  // The places of the words found become boxes to look at; once redacted, the boxes are done with (KEY-501).
+  if (job?.state === 'completed' && job.id !== handledJob && (job.operation === 'find-text' || job.operation === 'redact')) {
+    setHandledJob(job.id);
+    const found = job.operation === 'find-text' ? job.result?.found as PdfFoundText | undefined : undefined;
+    setFoundText(found ?? null);
+    setConfirmed(false);
+    if (found) {
+      setPendingRedactionMarks(previous => [...previous.filter(mark => mark.text === undefined), ...found.marks.map((mark, index) => ({ id: `found-${job.id}-${index}`, ...mark }))]);
+      setRedactMode(found.marks.length ? 'manual' : 'auto');
+    } else setPendingRedactionMarks([]);
+  }
+  useEffect(() => {
+    onMarks?.(pendingRedactionMarks);
+    return () => onMarks?.([]);
+  }, [pendingRedactionMarks, onMarks]);
   const [convertPdfToImage, setConvertPdfToImage] = useState(true);
   const [scrubHidden, setScrubHidden] = useState(true);
   const [selectedRegexPreset, setSelectedRegexPreset] = useState('');
@@ -635,6 +664,14 @@ export function PdfWorkstationTools({
                     <span>{t('stirlingAddCurrentBox')} ({t('page')} {page})</span>
                   </Button>
 
+                  {foundText && foundText.marks.length > 0 && (
+                    <p role="status" data-redact-found={foundText.marks.length} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">
+                      {t('pdfRedactFound', { count: foundText.marks.length, pages: new Set(foundText.marks.map(mark => mark.page)).size })} {t('pdfRedactFoundLook')}
+                      {foundText.limited && ` ${t('pdfRedactFoundLimited')}`}
+                      {foundText.noTextCount > 0 && ` ${t('pdfRedactNoText', { count: foundText.noTextCount, pages: pageRanges(foundText.noText, lang) })}`}
+                    </p>
+                  )}
+
                   {/* Pending Marks List */}
                   {pendingRedactionMarks.length > 0 && (
                     <div className="space-y-1.5">
@@ -657,9 +694,9 @@ export function PdfWorkstationTools({
                             key={mark.id}
                             className="flex items-center justify-between p-1.5 rounded-lg border border-border bg-canvas text-xs"
                           >
-                            <span className="font-mono text-[11px]">
-                              #{idx + 1} {t('page')} {mark.page} · [{Math.round(mark.rect[0])}, {Math.round(mark.rect[1])}, {Math.round(mark.rect[2])}, {Math.round(mark.rect[3])}]
-                            </span>
+                            <button type="button" data-redact-mark={mark.page} disabled={busy} onClick={() => onPage(mark.page)} className="min-w-0 flex-1 truncate text-start text-[11px] leading-relaxed cursor-pointer hover:underline disabled:cursor-default">
+                              #{idx + 1} {t('page')} {mark.page} · {mark.text ? <bdi>{mark.text}</bdi> : <bdi className="font-mono">[{mark.rect.map(value => Math.round(value)).join(', ')}]</bdi>}
+                            </button>
                             <Button variant="secondary" size="sm"
                               type="button"
                               onClick={() => setPendingRedactionMarks(prev => prev.filter(m => m.id !== mark.id))}
@@ -703,14 +740,11 @@ export function PdfWorkstationTools({
                     'stirlingApplyAllRedactions',
                     () =>
                       apply('redact', {
-                        regions:
-                          pendingRedactionMarks.length > 0
-                            ? pendingRedactionMarks.map(m => ({ page: m.page, rect: m.rect }))
-                            : [{ page, rect }],
+                        regions: pendingRedactionMarks.map(m => ({ page: m.page, rect: m.rect })),
                         convertPdfToImage,
                         scrubHidden,
                       }),
-                    !confirmed || (pendingRedactionMarks.length === 0 && !boxDrawn),
+                    !confirmed || pendingRedactionMarks.length === 0,
                     true
                   )}
                 </div>
@@ -720,6 +754,12 @@ export function PdfWorkstationTools({
               {redactMode === 'auto' && (
                 <div className="space-y-3">
                   <p className="text-xs text-text-muted leading-relaxed">{t('pdfRedactionWarning')}</p>
+                  {foundText && foundText.marks.length === 0 && (
+                    <p role="status" data-redact-found={0} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">
+                      {t('pdfRedactFoundNone')}
+                      {foundText.noTextCount > 0 && ` ${t('pdfRedactNoText', { count: foundText.noTextCount, pages: pageRanges(foundText.noText, lang) })}`}
+                    </p>
+                  )}
 
                   {/* 1-Click Regex Presets */}
                   <div className="space-y-1.5">
@@ -827,32 +867,22 @@ export function PdfWorkstationTools({
                     <span>{t('pdfRedactScrubHidden')}</span>
                   </label>
 
-                  <label className="flex gap-2 text-xs cursor-pointer select-none">
-                    <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
-                    {t('pdfRedactionConfirm')}
-                  </label>
-
-                  {button(
-                    'pdfSuiteRedact',
-                    () => {
-                      const wordsList = wordsToRedact
-                        ? wordsToRedact.split(/[\r\n]+/).map(w => w.trim()).filter(Boolean)
-                        : [];
-                      apply('redact', {
-                        pattern: pattern.trim() || undefined,
+                  <div className="space-y-1">
+                    <span data-redact-find className="contents">{button(
+                      'pdfRedactFind',
+                      () => apply('find-text', {
+                        ...(pattern.trim() ? { pattern: pattern.trim() } : {}),
                         patternIsRegex: useRegex || REDACTION_PRESETS.some(preset => preset.pattern === pattern),
-                        words: wordsList.length ? wordsList : undefined,
+                        words: wordsToRedact.split(/[\r\n]+/).map(w => w.trim()).filter(Boolean),
                         useRegex,
                         wholeWordSearch: wholeWordSearchAuto,
-                        boxColor,
                         customPadding,
-                        convertPdfToImage,
-                        scrubHidden,
-                      });
-                    },
-                    !confirmed || (!pattern.trim() && !wordsToRedact.trim()),
-                    true
-                  )}
+                      }),
+                      !pattern.trim() && !wordsToRedact.trim(),
+                      true
+                    )}</span>
+                    <p className="text-[10px] text-text-muted leading-relaxed">{t('pdfRedactFindHint')}</p>
+                  </div>
                 </div>
               )}
             </div>

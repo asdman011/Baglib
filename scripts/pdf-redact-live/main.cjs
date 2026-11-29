@@ -34,7 +34,7 @@ app.on('browser-window-created', (_, win) => {
     if (!started.ok) return started;
     let job = started.data;
     while (job.state === 'running') { await new Promise(r => setTimeout(r, 300)); job = (await window.electronAPI.pdfEditor.status(job.id)).data; }
-    return { ok: job.state === 'completed', error: job.error, ms: Date.now() - begun, id: job.id, pages: job.errorPages, file: job.result?.outputs?.[0]?.filename ?? job.outputs?.[0]?.filename, keys: Object.keys(job), outputs: job.outputs };
+    return { ok: job.state === 'completed', error: job.error, ms: Date.now() - begun, id: job.id, pages: job.errorPages, found: job.result?.found, file: job.result?.outputs?.[0]?.filename ?? job.outputs?.[0]?.filename, keys: Object.keys(job), outputs: job.outputs };
   })()`);
   const saveCopy = async result => {
     // Outputs stay in the engine's staging folder; the newest one is this job's.
@@ -68,6 +68,40 @@ app.on('browser-window-created', (_, win) => {
     execFileSync(python, ['-c', 'import sys,pikepdf\nwith pikepdf.open(sys.argv[1]) as d:\n    del d.pages[33:]\n    del d.pages[0:23]\n    d.save(sys.argv[2])', get('lyrics').file, short]);
     await add({ id: 'short', title: 'KEY202 short', file: short });
     await run('whole-book', async r => { const done = await job('lyrics', 'redact', { words: ['Sonnet'] }); r.error = done.error; r.pages = done.pages; assert.equal(done.error, 'redaction-unverified'); assert.equal(done.pages.length, 47); });
+    await run('find-redact-en', async r => {
+      const found = await job('lyrics', 'find-text', { words: ['Sonnet'] });
+      assert.equal(found.ok, true, JSON.stringify(found));
+      const marks = found.found?.marks ?? [];
+      const pages = [...new Set(marks.map(m => m.page))].sort((a, b) => a - b);
+      r.found = { marks: marks.length, pages: pages.length, findMs: found.ms };
+      assert.ok(marks.length > 0);
+      const done = await job('lyrics', 'redact', { regions: marks.map(m => ({ page: m.page, rect: m.rect })), convertPdfToImage: true });
+      assert.equal(done.ok, true, JSON.stringify(done));
+      const out = await saveCopy(done);
+      const after = inspect(out, 'Sonnet');
+      const leftText = JSON.parse(execFileSync(python, ['-c', 'import sys,json,pypdfium2 as p; d=p.PdfDocument(sys.argv[1]); print(json.dumps([n for n in json.loads(sys.argv[2]) if d[n-1].get_textpage().get_text_range().strip()]))', out, JSON.stringify(pages)], { encoding: 'utf8' }));
+      r.after = { ms: done.ms, onPages: after.onPages, hidden: after.hidden, leftText };
+      assert.deepEqual(leftText, []);
+      assert.deepEqual(after.onPages.Sonnet, []);
+      assert.equal(after.hidden.Sonnet, 0);
+    });
+    await run('find-redact-ar', async r => {
+      const found = await job('azzam', 'find-text', { words: ['أفغانستان'] });
+      assert.equal(found.ok, true, JSON.stringify(found));
+      const marks = found.found?.marks ?? [];
+      const pages = [...new Set(marks.map(m => m.page))].sort((a, b) => a - b);
+      r.found = { marks: marks.length, pages: pages.length, findMs: found.ms };
+      assert.ok(marks.length > 0);
+      const done = await job('azzam', 'redact', { regions: marks.map(m => ({ page: m.page, rect: m.rect })), convertPdfToImage: true });
+      assert.equal(done.ok, true, JSON.stringify(done));
+      const out = await saveCopy(done);
+      const after = inspect(out, 'أفغانستان');
+      const leftText = JSON.parse(execFileSync(python, ['-c', 'import sys,json,pypdfium2 as p; d=p.PdfDocument(sys.argv[1]); print(json.dumps([n for n in json.loads(sys.argv[2]) if d[n-1].get_textpage().get_text_range().strip()]))', out, JSON.stringify(pages)], { encoding: 'utf8' }));
+      r.after = { ms: done.ms, onPages: after.onPages, hidden: after.hidden, leftText };
+      assert.deepEqual(leftText, []);
+      assert.deepEqual(after.onPages['أفغانستان'], []);
+      assert.equal(after.hidden['أفغانستان'], 0);
+    });
     for (const keep of [false, true]) await run('words' + (keep ? '-kept-outside' : ''), async r => {
       const before = inspect(short, 'lyric', 'Boyd');
       r.before = { hidden: before.hidden, onPages: before.onPages, titles: before.titles.length };
@@ -173,6 +207,60 @@ app.on('browser-window-created', (_, win) => {
         r[lang] = await evaluate("(() => { const e = document.querySelector('[data-redact-scrub]'); e.scrollIntoView({ block: 'center' }); return { checked: e.checked, text: e.closest('label').textContent }; })()");
         assert.equal(r[lang].checked, true);
         await shot('dialog-' + lang);
+      }
+    });
+    await run('panel', async r => {
+      for (const [lang, bookId, word] of [['ar', 'azzam', 'عزام'], ['en', 'lyrics', 'Bronwen']]) {
+        await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
+        await win.loadURL('http://localhost:3000');
+        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+        win.webContents.send('study:navigate', `book:${bookId}#p=1`);
+        await until('!!document.querySelector("[data-pdf-width]")', 'book opens');
+        await evaluate("document.querySelector('[data-reader-tools]').click()");
+        await until("!!document.querySelector('[data-pdf-tool-item=\"redact\"]')", 'redact tool');
+        await evaluate("document.querySelector('[data-pdf-tool-item=\"redact\"]').click()");
+        await until("!!document.querySelector('[data-redact-scrub]')", 'redact panel');
+        await evaluate("[...document.querySelectorAll('[data-reader-chrome=\"tools\"] button')].find(b => /تلقائي|Auto/i.test(b.textContent)).click()");
+        await until("!!document.querySelector('[data-redact-find] button')", 'auto mode');
+        assert.equal(await evaluate("[...document.querySelectorAll('[data-reader-chrome=\"tools\"] button')].some(b => /حجب مباشر|Redact directly/i.test(b.textContent))"), false);
+        await evaluate(`(() => {
+          const ta = document.querySelector('[data-reader-chrome="tools"] textarea');
+          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, ${JSON.stringify(word)});
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          ta.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await until(`document.querySelector('[data-reader-chrome="tools"] textarea')?.value === ${JSON.stringify(word)} && !document.querySelector('[data-redact-find] button').disabled`, 'find enabled');
+        await evaluate("document.querySelector('[data-redact-find] button').click()");
+        await until("Number(document.querySelector('[data-redact-found]')?.dataset.redactFound) > 0 && document.querySelectorAll('[data-redact-mark]').length > 0", 'found list', 200);
+        const foundInfo = await evaluate("({ found: Number(document.querySelector('[data-redact-found]').dataset.redactFound), text: document.querySelector('[data-redact-found]').textContent, marks: [...document.querySelectorAll('[data-redact-mark]')].map(b => ({ page: Number(b.dataset.redactMark), text: b.textContent.trim() })) })");
+        await evaluate("document.querySelector('[data-redact-mark]').click()");
+        const targetPage = foundInfo.marks[0].page;
+        await until(`!!document.querySelector('[data-pdf-page-preview] img') && document.querySelectorAll('[data-redaction-box]').length > 0`, 'redaction box over page', 200);
+        const boxInfo = await evaluate(`(() => {
+          const preview = document.querySelector('[data-pdf-page-preview]').getBoundingClientRect();
+          const box = document.querySelector('[data-redaction-box]').getBoundingClientRect();
+          const applyBtn = [...document.querySelectorAll('[data-reader-chrome="tools"] button')].find(b => /تطبيق كافة علامات الحجب|Apply All Redactions/i.test(b.textContent));
+          return {
+            page: ${targetPage},
+            boxCount: document.querySelectorAll('[data-redaction-box]').length,
+            insidePreview: box.left >= preview.left && box.top >= preview.top && box.right <= preview.right && box.bottom <= preview.bottom && box.width > 4 && box.height > 4,
+            relRect: [Math.round(((box.left - preview.left) / preview.width) * 1000) / 10, Math.round(((box.top - preview.top) / preview.height) * 1000) / 10, Math.round((box.width / preview.width) * 1000) / 10, Math.round((box.height / preview.height) * 1000) / 10],
+            applyDisabledBeforeConfirm: applyBtn?.disabled,
+          };
+        })()`);
+        assert.equal(boxInfo.insidePreview, true);
+        assert.equal(boxInfo.applyDisabledBeforeConfirm, true);
+        await shot('panel-box-' + lang);
+        await evaluate(`(() => {
+          const cb = [...document.querySelectorAll('[data-reader-chrome="tools"] input[type="checkbox"]')].at(-1);
+          cb.click();
+        })()`);
+        await until("![...document.querySelectorAll('[data-reader-chrome=\"tools\"] button')].find(b => /تطبيق كافة علامات الحجب|Apply All Redactions/i.test(b.textContent)).disabled", 'apply enabled');
+        await evaluate("[...document.querySelectorAll('[data-reader-chrome=\"tools\"] button')].find(b => /تطبيق كافة علامات الحجب|Apply All Redactions/i.test(b.textContent)).click()");
+        await until("!!document.querySelector('[data-redact-scrub]') && document.querySelectorAll('[data-redact-mark]').length === 0 && !document.querySelector('[data-redact-found]')", 'list empty after apply', 300);
+        await shot('panel-applied-' + lang);
+        r[lang] = { ...foundInfo, ...boxInfo, marksAfter: await evaluate("document.querySelectorAll('[data-redact-mark]').length") };
+        assert.equal(r[lang].marksAfter, 0);
       }
     });
     await run('hub', async r => {

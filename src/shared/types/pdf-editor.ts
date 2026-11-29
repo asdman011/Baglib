@@ -59,6 +59,7 @@ export const PDF_ENGINE_OPERATIONS = [
   'export-markdown',
   'export-text',
   'export-csv',
+  'find-text',
   'redact',
   'encrypt',
   'sanitize',
@@ -84,6 +85,8 @@ export const PDF_ENGINE_OPERATIONS = [
   'convert-file-pdf',
   'accessibility',
 ] as const;
+/** Where words stand, for a person to check before a redaction (KEY-501). Boxes are on the page as it is shown. */
+export interface PdfFoundText { marks: { page: number; rect: number[]; text: string }[]; pages: number; noText: number[]; noTextCount: number; limited: boolean }
 export type PdfOperation = typeof PDF_ENGINE_OPERATIONS[number];
 export type PdfOutputFormat = 'pdf' | 'docx' | 'odt' | 'xlsx' | 'pptx' | 'ppt' | 'odp' | 'html' | 'json' | 'txt' | 'md' | 'csv' | 'zip' | 'xml' | 'rtf' | 'png' | 'jpg';
 export interface PdfOutput { filename: string; format: PdfOutputFormat; bytes: number; sha256: string }
@@ -253,7 +256,7 @@ export function validatePdfJob(input: unknown): PdfJobRequest {
   let nodes = 0, characters = 0;
   const validate = (item: unknown, depth = 0) => {
     if (++nodes > 100000 || depth > 12) throw new Error('invalid-request');
-    if (item === null || typeof item === 'boolean') return;
+    if (item === null || item === undefined || typeof item === 'boolean') return;
     if (typeof item === 'number') { if (!Number.isFinite(item) || Math.abs(item) > 10_000_000) throw new Error('invalid-request'); return; }
     if (typeof item === 'string') { characters += item.length; if (item.length > 100000 || characters > 2_000_000) throw new Error('invalid-request'); return; }
     if (Array.isArray(item)) { if (item.length > 10000) throw new Error('invalid-request'); for (const child of item) validate(child, depth + 1); return; }

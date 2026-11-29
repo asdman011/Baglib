@@ -100,6 +100,16 @@ class ScrubTest(unittest.TestCase):
             self.run_scrub({"literals": [], "patterns": ["("]})
         self.assertEqual(caught.exception.code, "invalid-request")
 
+    def test_merge_reads_boxes_from_a_json_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = pathlib.Path(folder)
+            source, temp, boxes_file, output, report = folder / "in.pdf", folder / "temp.pdf", folder / "boxes.json", folder / "out.pdf", folder / "report.json"
+            build(source)
+            redact_pages.prepare(str(source), [1], str(temp), str(folder / "geometry.json"))
+            boxes_file.write_text(json.dumps([{"page": 1, "x": 10, "y": 10, "width": 50, "height": 20}]), encoding="utf8")
+            redact_pages.merge(str(source), str(temp), [1], str(boxes_file), False, str(output), str(report))
+            self.assertEqual(json.loads(report.read_text(encoding="utf8"))["redacted"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

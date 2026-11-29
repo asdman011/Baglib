@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import pathlib
 import re
 import sys
 import time
@@ -346,7 +347,7 @@ def verify(output, original, pages, rasterized, forbidden, expected):
 
 
 def merge(source, temporary, pages, boxes_json, rasterized, output, report):
-    boxes = json.loads(boxes_json)
+    boxes = json.loads(pathlib.Path(boxes_json).read_text(encoding="utf8") if boxes_json.endswith(".json") else boxes_json)
     with open_pdf(source) as document, pikepdf.open(temporary) as engine:
         if has_applied_signature(document):
             raise RedactionError("signed-document-locked")

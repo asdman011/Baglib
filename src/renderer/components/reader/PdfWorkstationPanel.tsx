@@ -292,6 +292,7 @@ export function PdfWorkstationPanel({
   }, [readerIntegration?.onTotalPagesLoaded]);
   const nativeReading = Boolean(displayFileUrl);
   const [canvasUse, setCanvasUse] = useState<PdfCanvasUse>('none');
+  const [redactionMarks, setRedactionMarks] = useState<{ page: number; rect: number[] }[]>([]);
   const showPagePreview = Boolean(preview) && preview?.page === page && (canvasUse !== 'none' || !displayFileUrl);
   const [pdfDocument, setPdfDocument] = useState<PdfViewDocument | null>(null);
   const handlePdfDocument = useCallback((document: PdfViewDocument) => {
@@ -548,15 +549,20 @@ export function PdfWorkstationPanel({
               replacementJob.current = null;
             }
             if (result.data.inspection) setInspection(result.data.inspection);
-            if (result.data.result?.image) setPreview(result.data.result as unknown as NonNullable<typeof preview>);
-            if (result.data.outputs?.length) setOutput(result.data);
+            if (result.data.result?.image) setPreview({ ...(result.data.result as unknown as NonNullable<typeof preview>), page: Number(result.data.result.page) || page });
+            if (result.data.outputs?.length) {
+              setOutput(result.data);
+              requestedPreview.current = 0;
+            }
             if (result.data.previewUrl) {
               setWorkingFileUrl(result.data.previewUrl);
               setInspection(null);
               setPreview(null);
               setThumbnails({});
-              setMode('view');
-              setToolDirectoryOpen(true);
+              if (result.data.operation !== 'redact') {
+                setMode('view');
+                setToolDirectoryOpen(true);
+              }
               if (result.data.operation === 'organize') setPage(1);
             }
             if (Array.isArray(result.data.result?.thumbnails))
@@ -604,8 +610,12 @@ export function PdfWorkstationPanel({
       if (result.ok === true) {
         if (operation === 'edit-content' && Array.isArray(payload?.textReplacements)) replacementJob.current = result.data.id;
         setJob(result.data);
-      } else setError(result.error);
+      } else {
+        if (operation === 'preview') requestedPreview.current = 0;
+        setError(result.error);
+      }
     } catch {
+      if (operation === 'preview') requestedPreview.current = 0;
       setError('storage');
     } finally {
       setStarting(false);
@@ -614,15 +624,14 @@ export function PdfWorkstationPanel({
 
   // Tools that draw on the page get a page image in the background; the viewer stays on screen until it arrives.
   const requestPreview = useRef(start);
-  const requestedPreview = useRef('');
+  const requestedPreview = useRef(0);
   useEffect(() => { requestPreview.current = start; });
   useEffect(() => {
     if (canvasUse === 'none' || !session || starting || jobState === 'running') return;
-    const key = `${session.sha256}:${displayFileUrl}:${page}`;
-    if (preview?.page === page || requestedPreview.current === key) return;
-    requestedPreview.current = key;
+    if (preview?.page === page || requestedPreview.current === page) return;
+    requestedPreview.current = page;
     void requestPreview.current('preview', { page });
-  }, [canvasUse, session, starting, jobState, displayFileUrl, page, preview?.page]);
+  }, [canvasUse, session, starting, jobState, page, preview?.page]);
 
   const point = (event: React.PointerEvent<HTMLDivElement>) => {
     const area = event.currentTarget.getBoundingClientRect();
@@ -1947,6 +1956,21 @@ export function PdfWorkstationPanel({
                   />
                 )}
 
+                {/* The boxes waiting to be redacted: the page is seen as it will be covered, through the boxes. */}
+                {canvasUse === 'box' && redactionMarks.filter(mark => mark.page === preview.page).map((mark, index) => (
+                  <div
+                    key={index}
+                    data-redaction-box
+                    className="absolute border border-danger bg-danger/30 pointer-events-none"
+                    style={{
+                      left: `${(mark.rect[0] / preview.width) * 100}%`,
+                      top: `${(mark.rect[1] / preview.height) * 100}%`,
+                      width: `${((mark.rect[2] - mark.rect[0]) / preview.width) * 100}%`,
+                      height: `${((mark.rect[3] - mark.rect[1]) / preview.height) * 100}%`,
+                    }}
+                  />
+                ))}
+
                 {/* Box drawn for a tool that places something on the page */}
                 {canvasUse === 'box' && boxPage === preview.page && (
                   <div
@@ -2080,6 +2104,8 @@ export function PdfWorkstationPanel({
               output={output}
               thumbnails={thumbnails}
               boxDrawn={boxPage === page}
+              job={job}
+              onMarks={setRedactionMarks}
               onCanvasUse={handleCanvasUse}
               text={text}
               setText={setText}
@@ -2087,6 +2113,7 @@ export function PdfWorkstationPanel({
               run={(op, pl) => void start(op, pl)}
               onPage={p => {
                 setPage(p);
+                onPageChange?.(p);
                 void start('preview', { page: p });
               }}
               onSource={src => extraSessions.current.push(src.id)}

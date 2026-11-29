@@ -650,6 +650,7 @@ export const defaultStirlingSidecar = new StirlingSidecarService();
 import { STIRLING_DISABLED_ENDPOINT, isEmptyZipBytes, isPdfBytes, isZipBytes } from '../../../shared/stirling-contract';
 import { pdfEngineRoot } from './engine-root';
 import { markdownHasText, textToHtml, textToMarkdown } from './text-export';
+import type { PdfFoundText } from '../../../shared/types/pdf-editor';
 import { engineRedactionBoxes, planRedaction, redactedPhrases, type RedactionPageGeometry, type RedactionRegion } from '../../../shared/redaction-plan';
 import { runPdfHelper } from './view-cache-runtime';
 export function extractZipEntries(zipBuffer: Buffer): { name: string; data: Buffer }[] {
@@ -711,7 +712,7 @@ export function extractZipEntries(zipBuffer: Buffer): { name: string; data: Buff
  */
 export function canStirlingHandle(operation: PdfOperation | 'capabilities', payload?: Record<string, unknown>): boolean {
   if (operation === 'capabilities') return true;
-  if (operation === 'preview') return true;
+  if (operation === 'preview' || operation === 'find-text') return true;
   if (operation === 'inspect' || operation === 'text') return true;
   if ([
     'split', 'ocr', 'export-docx', 'export-xlsx', 'export-pptx', 'export-html',
@@ -993,7 +994,7 @@ async function redactPagesInPlace(tools: PdfEngineTools, source: string, passwor
   const work = await mkdtemp(path.join(outputDir, 'redact-'));
   const env = password ? { BAGLIB_PDF_PASSWORD: password } : undefined;
   try {
-    const temporary = path.join(work, 'pages.pdf'), geometryFile = path.join(work, 'geometry.json'), redacted = path.join(work, 'redacted.pdf'), output = path.join(work, 'output.pdf'), report = path.join(work, 'report.json');
+    const temporary = path.join(work, 'pages.pdf'), geometryFile = path.join(work, 'geometry.json'), boxesFile = path.join(work, 'boxes.json'), redacted = path.join(work, 'redacted.pdf'), output = path.join(work, 'output.pdf'), report = path.join(work, 'report.json');
     await runPdfHelper(tools, 'redact_pages.py', ['prepare', source, JSON.stringify(plan.pages), temporary, geometryFile], signal, env);
     const geometry = JSON.parse(await readFile(geometryFile, 'utf8')) as { pages: RedactionPageGeometry[] };
     const boxes = engineRedactionBoxes(plan, geometry.pages);
@@ -1009,7 +1010,8 @@ async function redactPagesInPlace(tools: PdfEngineTools, source: string, passwor
     ], signal);
     if (!isPdfBytes(response.buffer)) throw new Error('redaction-unverified');
     await writeFile(redacted, response.buffer);
-    await runPdfHelper(tools, 'redact_pages.py', ['merge', source, redacted, JSON.stringify(plan.pages), JSON.stringify(boxes), String(rasterize), output, report], signal, env);
+    await writeFile(boxesFile, JSON.stringify(boxes), 'utf8');
+    await runPdfHelper(tools, 'redact_pages.py', ['merge', source, redacted, JSON.stringify(plan.pages), boxesFile, String(rasterize), output, report], signal, env);
     if (rasterize) {
       for (let index = 0; index < plan.pages.length; index += 200) {
         const inspected = await inspectPdfFile(output, password, () => {}, plan.pages.slice(index, index + 200));
@@ -1017,6 +1019,35 @@ async function redactPagesInPlace(tools: PdfEngineTools, source: string, passwor
       }
     }
     return { data: await readFile(output), phrases };
+  } finally { await rm(work, { recursive: true, force: true }); }
+}
+
+function redactionExpression(pattern: string, payload: Record<string, unknown>) {
+  const patternIsRegex = ['email', 'phone', 'id'].includes(pattern) || payload.patternIsRegex === true || Boolean(payload.useRegex);
+  const expression =
+    pattern === 'email' ? '[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}'
+    : pattern === 'phone' ? '\\+?\\d[\\d ()-]{6,}\\d'
+    : pattern === 'id' ? '\\b\\d{8,18}\\b'
+    : pattern;
+  return { patternIsRegex, wordsAreRegex: Boolean(payload.useRegex), expression };
+}
+
+/** Finds the words to redact by their place in the file, so a person can look at every box first (KEY-501). */
+async function findRedactionText(tools: PdfEngineTools, source: string, password: string | undefined, outputDir: string, payload: Record<string, unknown>, signal: AbortSignal): Promise<PdfFoundText> {
+  if (!tools.python || !fs.existsSync(tools.python)) throw new Error('engine-missing');
+  const pattern = typeof payload.pattern === 'string' ? payload.pattern.trim() : '';
+  const words = Array.isArray(payload.words) ? payload.words.filter((word): word is string => typeof word === 'string').map(word => word.trim()).filter(Boolean) : [];
+  if (!pattern && !words.length) throw new Error('no-redactions');
+  const { patternIsRegex, wordsAreRegex, expression } = redactionExpression(pattern, payload);
+  const terms = { literals: [] as string[], patterns: [] as string[], wholeWord: payload.wholeWordSearch === true, padding: Math.min(30, Math.max(0, Number(payload.customPadding) || 0)) };
+  if (pattern) (patternIsRegex ? terms.patterns : terms.literals).push(expression);
+  (wordsAreRegex ? terms.patterns : terms.literals).push(...words);
+  const work = await mkdtemp(path.join(outputDir, 'find-'));
+  try {
+    const termsFile = path.join(work, 'terms.json'), report = path.join(work, 'report.json');
+    await writeFile(termsFile, JSON.stringify(terms), 'utf8');
+    await runPdfHelper(tools, 'find_text.py', [source, termsFile, report], signal, password ? { BAGLIB_PDF_PASSWORD: password } : undefined);
+    return JSON.parse(await readFile(report, 'utf8')) as PdfFoundText;
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
@@ -1639,6 +1670,8 @@ export async function runStirlingPdf(
     return { outputs };
   }
 
+  if (input.operation === 'find-text') return { found: await findRedactionText(tools, input.filename, input.password, outputDir, payload, signal) };
+
   if (input.operation === 'redact') {
     const regions = Array.isArray(payload.regions) ? payload.regions as Record<string, unknown>[] : [];
     const pattern = typeof payload.pattern === 'string' ? payload.pattern.trim() : '';
@@ -1656,17 +1689,10 @@ export async function runStirlingPdf(
     }
 
     if (pattern || words.length) {
-      const isPreset = ['email', 'phone', 'id'].includes(pattern);
-      const patternIsRegex = isPreset || payload.patternIsRegex === true || Boolean(payload.useRegex);
-      const wordsAreRegex = Boolean(payload.useRegex);
+      const { patternIsRegex, wordsAreRegex, expression } = redactionExpression(pattern, payload);
       // The engine reads all its lines one way, so plain text is escaped when any line is an expression.
       const regex = (pattern && patternIsRegex) || wordsAreRegex;
       const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      const expression =
-        pattern === 'email' ? '[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}'
-        : pattern === 'phone' ? '\\+?\\d[\\d ()-]{6,}\\d'
-        : pattern === 'id' ? '\\b\\d{8,18}\\b'
-        : pattern;
       const lines = [...(pattern ? [patternIsRegex || !regex ? expression : escape(expression)] : []), ...words.map(word => (wordsAreRegex || !regex ? word : escape(word)))];
       if (pattern) (patternIsRegex ? terms.patterns : terms.literals).push(expression);
       (wordsAreRegex ? terms.patterns : terms.literals).push(...words);

@@ -71,3 +71,31 @@ test('the words under a box are read per piece, per line and together', () => {
   assert.deepEqual(redactedPhrases([block('\u0645\u0634\u0631\u0648\u0639 \u0627\u0644\u0635\u0642\u0631', 0, 0, 'rtl')], [{ x: 30, y: 0, width: 60, height: 10 }]), ['\u0645\u0634\u0631\u0648\u0639']);
   assert.deepEqual(redactedPhrases(blocks, [{ x: 0, y: 500, width: 10, height: 10 }]), []);
 });
+
+test('the workstation redaction tool never starts a redaction without confirmed boxes in the list', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../../src/renderer/components/reader/PdfWorkstationTools.tsx', import.meta.url), 'utf8');
+  const redactions = [...source.matchAll(/apply\('redact',\s*\{([\s\S]*?)\}\)/gu)];
+  assert.equal(redactions.length, 1, 'only the confirmed list can start a redaction');
+  assert.match(redactions[0][1], /regions:\s*pendingRedactionMarks\.map/u);
+  assert.ok(!source.includes('pdfRedactDirect'));
+  assert.match(source, /'stirlingApplyAllRedactions'[\s\S]*?!confirmed\s*\|\|\s*pendingRedactionMarks\.length\s*===\s*0/u);
+});
+
+test('validatePdfJob accepts find-text payloads including optional undefined fields', async () => {
+  const { validatePdfJob } = await import('../../src/shared/types/pdf-editor');
+  const validated = validatePdfJob({
+    sessionId: 'session-1',
+    operation: 'find-text',
+    language: 'ar',
+    payload: {
+      pattern: undefined,
+      patternIsRegex: true,
+      words: ['عزام'],
+      useRegex: true,
+      wholeWordSearch: true,
+      customPadding: 2,
+    },
+  });
+  assert.equal(validated.operation, 'find-text');
+});

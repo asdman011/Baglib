@@ -175,6 +175,15 @@ app.on('browser-window-created', (_, win) => {
       assert.ok(r.spoken.length > 1 && r.spoken[0].lang.startsWith('ar'), 'the system voice is used');
       assert.equal(r.player.dir, 'rtl');
       r.highlight = await until("[...(CSS.highlights.get('baglib-tts-active') ?? [])].map(r => r.toString()).join(' ').slice(0, 160)", 'highlight', 60);
+      await press(L.ar.speed);
+      const atChange = await evaluate('({ n: window.__spoken.length, s: Number(document.querySelector(\'[data-tts-player]\').dataset.ttsSentence), text: window.__spoken.at(-1)?.full })');
+      await evaluate("[...document.querySelectorAll('[data-tts-player] button')].find(b => b.textContent.trim() === '2x').click()");
+      await until(`window.__spoken.length > ${atChange.n}`, '2x spoken', 100);
+      const next = await evaluate(`window.__spoken[${atChange.n}]`);
+      r.speed = { sentenceBefore: atChange.s, sentenceAfter: (await player()).at, next };
+      assert.equal(next.rate, 2, 'next utterance has rate 2');
+      assert.equal(r.speed.sentenceAfter, atChange.s, 'continues the same sentence');
+      assert.ok(atChange.text && atChange.text.endsWith(next.full), 'continues the same sentence text');
       await shot('ar-pdf-1280');
       win.setContentSize(480, 900); await pause(1500);
       r.narrow = await player();
