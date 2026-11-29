@@ -1,3 +1,12 @@
+## KEY-485 (2026-11-29): Anki import and export off the main process. Agent: Claude Code
+**Built.** `src/main/anki-package-worker.ts` runs one import or export in its own process with its own database connection (`package-process.ts`, `package-job.ts`). The dialog shows the step and how far it is, with Cancel. A stopped or failed import rolls back its rows and removes the media it had stored, except files another card uses. An export is written beside the target and replaces an older file only when whole. One at a time; a second one is told it is busy. The export reads one moment of the library.
+
+**Verified.** Tests: 3 new (stopped at every step, whole library and media compared). `scripts/anki-package-live` ar and en with a 61 MB package (3,061 notes, 6,523 cards, 2,066 media): import 2.7 s, export 0.9 s, slowest reply of the app meanwhile 37 ms, longest renderer tick 348 ms, cancel leaves everything as it was, 0 renderer errors. `check.ts` and `real-anki-check.py` (Anki's own library, both directions): lossless. Full suite 3096 of 3096; tsc, both builds, lint.
+
+**Found, not changed.** `deckTree()` (`src/main/services/srs.ts`) takes about 5 s on the main process with this collection, also right after an import. It is a separate, older problem.
+
+**Not verified.** An installed build.
+
 ## KEY-495 (2026-11-29): Shamela books page for page, as in Shamela. Agent: Claude Code
 **Request.** Compare books in Shamela and BagLib; same contents, same pages, same organisation; reverse engineer Shamela. Also: the table as plain JSON, undoing the forced add of ignored files.
 

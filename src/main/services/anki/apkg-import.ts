@@ -18,6 +18,7 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { CardMediaStore } from '../card-media';
+import type { AnkiPackageStep } from './package-job';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
 import { renderTemplate } from '../../../shared/revision/template-engine';
 import { I64_MARKER, stringifyAnkiJson } from './protobuf';
@@ -29,6 +30,8 @@ export interface AnkiImportOptions {
   policy?: ReimportPolicy;
   mergeNoteTypes?: boolean;
   now?: Date;
+  /** KEY-485: told of every step; throwing from it undoes the whole import. */
+  onStep?: AnkiPackageStep;
 }
 
 export interface AnkiImportReport {
@@ -127,10 +130,26 @@ export class AnkiImportService {
   }
 
   importFile(filePath: string, options: AnkiImportOptions = {}): AnkiImportReport {
+    options.onStep?.('reading', 0, 0);
     return this.importModel(readAnkiPackage(filePath), options);
   }
 
   importModel(model: AnkiCollectionModel, options: AnkiImportOptions = {}): AnkiImportReport {
+    const created: string[] = [];
+    try { return this.write(model, options, created); }
+    catch (error) {
+      // The rows are rolled back; the media files of this import go too. (Anki's own "paste-<sha1>.jpg" is not a stored name.)
+      const used = new Set<string>();
+      for (const [table, columns] of [['card_note', 'fields_json'], ['card_detail', "coalesce(front, '') || ' ' || coalesce(back, '')"]]) {
+        for (const row of this.db.prepare(`SELECT ${columns} AS text FROM ${table}`).iterate() as IterableIterator<{ text: string | null }>) for (const match of (row.text ?? '').matchAll(/(?<![\w-])[a-f0-9]{40}\.[a-z0-9]{2,4}/gu)) used.add(match[0]);
+      }
+      this.media.removeUnused(created, used);
+      throw error;
+    }
+  }
+
+  private write(model: AnkiCollectionModel, options: AnkiImportOptions, created: string[]): AnkiImportReport {
+    const step = options.onStep ?? (() => undefined);
     const started = Date.now();
     const policy: ReimportPolicy = options.policy ?? 'if-newer';
     const now = options.now ?? new Date();
@@ -150,13 +169,16 @@ export class AnkiImportService {
 
     // Media first (files, outside the transaction): Anki name → stored card-media name.
     const mediaMap = new Map<string, string>();
-    for (const m of model.media) {
+    for (const [index, m] of model.media.entries()) {
+      step('media', index, model.media.length);
       if (!m.data) {
         report.media.missing++;
         continue;
       }
       try {
-        mediaMap.set(m.name, this.media.saveAny(m.data));
+        const stored = this.media.saveAnyNew(m.data);
+        if (stored.created) created.push(stored.name);
+        mediaMap.set(m.name, stored.name);
         report.media.stored++;
       } catch {
         report.media.missing++;
@@ -366,7 +388,8 @@ export class AnkiImportService {
       const updateNote = this.db.prepare(`UPDATE card_note SET fields_json = ?, anki_id = ?, anki_extra = ?, updated_at = ? WHERE id = ?`);
       const noteExtra = (n: AnkiNoteRow, used: Map<string, string>) =>
         JSON.stringify({ mod: n.mod, usn: n.usn, flags: n.flags, data: n.data, media: used.size ? Object.fromEntries(used) : undefined });
-      for (const n of model.notes) {
+      for (const [index, n] of model.notes.entries()) {
+        step('notes', index, model.notes.length);
         const type = typeByModel.get(n.mid);
         if (!type) {
           report.notes.skipped++;
@@ -446,7 +469,8 @@ export class AnkiImportService {
       };
 
       const cardMap = new Map<number, string>();
-      for (const c of model.cards) {
+      for (const [index, c] of model.cards.entries()) {
+        step('cards', index, model.cards.length);
         const note = noteMap.get(c.nid);
         if (!note) {
           report.cards.skipped++;
@@ -496,7 +520,8 @@ export class AnkiImportService {
       const insertOrphan = this.db.prepare(
         `INSERT OR IGNORE INTO anki_orphan_revlog (id, cid, ease, ivl, last_ivl, factor, time, type, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
-      for (const r of model.revlog) {
+      for (const [index, r] of model.revlog.entries()) {
+        step('history', index, model.revlog.length);
         const knowledgeId = cardMap.get(r.cid);
         if (!knowledgeId) {
           const res = insertOrphan.run(r.id, r.cid, r.ease, r.ivl, r.lastIvl, r.factor, r.time, r.type, nowIso);

@@ -217,6 +217,68 @@ test('legacy .apkg imports into notes, cards, decks, presets, history and media'
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('KEY-485: an import stopped at any step leaves the library and its media as they were', () => {
+  for (const stage of ['reading', 'media', 'notes', 'cards', 'history'] as const) {
+    const dir = tmp();
+    const db = freshDb();
+    const media = new CardMediaStore(path.join(dir, 'card-media'));
+    const kept = media.saveAny(new Uint8Array([1, 2, 3]));
+    const tables = (db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE '%VIRTUAL%' ORDER BY name`).all() as { name: string }[]).map(row => row.name);
+    const state = () => JSON.stringify([tables.map(name => [name, db.prepare(`SELECT * FROM "${name}"`).all()]), fs.readdirSync(path.join(dir, 'card-media')).sort()]);
+    // A card that only names the picture the way Anki does ("paste-<sha1>.png") does not hold the stored file.
+    const probe = path.join(dir, 'probe');
+    new AnkiImportService(freshDb(), new CardMediaStore(probe)).importFile(writeLegacyPackage(dir));
+    const names = fs.readdirSync(probe);
+    assert.ok(names.length > 0);
+    const type = (db.prepare('SELECT id FROM card_note_type LIMIT 1').get() as { id: string }).id;
+    db.prepare('INSERT INTO card_note (id, note_type_id, fields_json, guid, created_at, updated_at) VALUES (?,?,?,?,?,?)').run('paste-note', type, JSON.stringify({ Front: names.map(name => `<img src="paste-${name}">`).join('') }), 'paste-guid', '2026-01-01', '2026-01-01');
+    const before = state();
+    const seen: string[] = [];
+    const pkg = writeLegacyPackage(dir);
+    assert.throws(() => new AnkiImportService(db, media).importFile(pkg, { onStep: (at, done, total) => { seen.push(at); assert.ok(done <= total); if (at === stage) throw new Error('anki-cancelled'); } }), /anki-cancelled/u, stage);
+    assert.equal(state(), before, stage);
+    assert.ok(fs.existsSync(path.join(dir, 'card-media', kept)));
+    assert.equal(seen.at(-1), stage);
+    // The same package still imports afterwards.
+    assert.ok(new AnkiImportService(db, media).importFile(pkg).notes.added > 0);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('KEY-485: media another card came to use is not taken away with a stopped import', () => {
+  const dir = tmp();
+  const db = freshDb();
+  const media = new CardMediaStore(path.join(dir, 'card-media'));
+  assert.throws(() => new AnkiImportService(db, media).importFile(writeLegacyPackage(dir), { onStep: at => {
+    if (at !== 'notes') return;
+    throw new Error('anki-cancelled');
+  } }), /anki-cancelled/u);
+  const name = media.saveAny(new Uint8Array([9, 9]));
+  media.removeUnused([name, '../outside', 'not-media.txt'], new Set([name]));
+  assert.ok(fs.existsSync(path.join(dir, 'card-media', name)));
+  media.removeUnused([name], new Set());
+  assert.ok(!fs.existsSync(path.join(dir, 'card-media', name)));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('KEY-485: a stopped export keeps the older file and leaves nothing behind', () => {
+  const dir = tmp();
+  const db = freshDb();
+  const media = new CardMediaStore(path.join(dir, 'card-media'));
+  new AnkiImportService(db, media).importFile(writeLegacyPackage(dir));
+  const out = path.join(dir, 'out.apkg');
+  fs.writeFileSync(out, 'older');
+  const listed = fs.readdirSync(dir).sort().join();
+  for (const stage of ['reading', 'cards', 'media', 'packing'] as const) {
+    assert.throws(() => new AnkiExportService(db, media).exportToFile(out, { onStep: at => { if (at === stage) throw new Error('anki-cancelled'); } }), /anki-cancelled/u, stage);
+    assert.equal(fs.readFileSync(out, 'utf8'), 'older');
+    assert.equal(fs.readdirSync(dir).sort().join(), listed);
+  }
+  assert.ok(new AnkiExportService(db, media).exportToFile(out).cards > 0);
+  assert.notEqual(fs.readFileSync(out, 'utf8'), 'older');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('export → re-import is lossless and duplicates nothing; untouched cards keep Anki’s values', () => {
   const dir = tmp();
   const db = freshDb();

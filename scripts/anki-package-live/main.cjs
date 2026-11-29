@@ -5,7 +5,7 @@
 //   → one deck is exported to .apkg (zip with collection.anki21 and a media map)
 //   → re-importing that export adds nothing
 //   → no renderer errors.
-const { app } = require('electron');
+const { app, dialog } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -139,6 +139,51 @@ app.on('browser-window-created', (_, owner) => {
     await until(`!!document.querySelector('[data-anki-package-dialog] [data-anki-export]') && !document.querySelector('[data-anki-package-dialog] [data-anki-import]')`);
     await shot('04-export-deck-dialog');
     await click('[data-close-anki-package]');
+
+    // 7. KEY-485: a large package through the dialog: progress, Cancel undoes it, and the window keeps answering.
+    const big = process.env.BAGLIB_ANKI_BIG;
+    if (big) {
+      const mediaDir = path.join(directory, 'data', 'card-media');
+      const counts = async () => ({ media: fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir).length : 0, tree: JSON.stringify(await evaluate('(async () => { window.__paused = true; const at = performance.now(); const tree = await window.electronAPI.knowledgeCards.deckTree(); (window.__trees ||= []).push(Math.round(performance.now() - at)); setTimeout(() => { window.__paused = false; }, 300); return tree; })()')) });
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [big] });
+      const before = await counts();
+      await goDecks();
+      await click('[data-open-anki-package]');
+      await until(`!!document.querySelector('[data-anki-package-dialog] [data-anki-import]')`);
+      await evaluate(`(() => { window.__ticks = []; window.__last = performance.now(); window.__timer = setInterval(() => { const now = performance.now(); window.__ticks.push(now - window.__last); window.__last = now; }, 50); window.__pings = []; window.__log = []; window.__stage = ''; window.electronAPI.ankiPackage.onProgress(p => { if (p.stage !== window.__stage) { window.__stage = p.stage; window.__log.push([Math.round(performance.now()), p.stage]); } }); window.__stop = false; (async () => { while (!window.__stop) { const at = performance.now(); window.__skip = window.__paused; await window.electronAPI.settings.get('onboarding.v1'); if (window.__paused || window.__skip) { await new Promise(r => setTimeout(r, 50)); continue; } window.__pings.push(performance.now() - at); if (performance.now() - at > 400) window.__log.push([Math.round(at), 'PING ' + Math.round(performance.now() - at) + ' during ' + window.__stage]); await new Promise(r => setTimeout(r, 50)); } })(); })()`);
+      await click('[data-anki-import]');
+      await until(`document.querySelector('[data-anki-progress]')?.dataset.ankiProgress === 'media'`, 300);
+      await shot('05-import-progress');
+      if (await evaluate(`!!document.querySelector('[data-anki-cancel]')`)) {
+        await click('[data-anki-cancel]');
+        await until(`!document.querySelector('[data-anki-progress]')`, 300);
+        results.afterCancel = await evaluate(`document.querySelector('[data-anki-package-message]')?.textContent || document.querySelector('[data-anki-package-error]')?.textContent`);
+        const after = await counts();
+        results.cancelled = after.media === before.media && after.tree === before.tree;
+        assert.equal(results.cancelled, true, JSON.stringify([before.media, after.media, before.tree.length, after.tree.length, before.tree.split('').findIndex((c, i) => c !== after.tree[i])]) + before.tree.slice(Math.max(0, before.tree.split('').findIndex((c, i) => c !== after.tree[i]) - 120)).slice(0, 200) + ' | ' + after.tree.slice(Math.max(0, before.tree.split('').findIndex((c, i) => c !== after.tree[i]) - 120)).slice(0, 200));
+        assert.match(results.afterCancel, /cancelled; nothing|أُلغي الاستيراد/u);
+        await shot('06-import-cancelled');
+      }
+      const started = Date.now();
+      const stages = await evaluate(`(async () => { const seen = new Set(); const off = window.electronAPI.ankiPackage.onProgress(p => seen.add(p.stage)); const first = window.electronAPI.ankiPackage.import({ filePath: ${JSON.stringify(big)}, language: '${language}' }); const second = await window.electronAPI.ankiPackage.import({ filePath: ${JSON.stringify(big)}, language: '${language}' }); const result = await first; off(); return { seen: [...seen], second: second.error, result }; })()`);
+      results.bigImportMs = Date.now() - started;
+      assert.equal(stages.result.ok, true, JSON.stringify(stages.result));
+      assert.equal(stages.second, 'busy');
+      results.bigStages = stages.seen;
+      assert.ok(stages.seen.includes('media'));
+      const out = path.join(path.dirname(exportPath), `big-${language}.apkg`);
+      const at = Date.now();
+      const all = await evaluate(`window.electronAPI.ankiPackage.export({ filePath: ${JSON.stringify(out)}, language: '${language}' })`);
+      results.bigExportMs = Date.now() - at;
+      assert.equal(all.ok, true, JSON.stringify(all));
+      const round = await evaluate(`window.electronAPI.ankiPackage.import({ filePath: ${JSON.stringify(out)}, policy: 'never', language: '${language}' })`);
+      assert.deepEqual([round.ok, round.data?.notes.added, round.data?.cards.added], [true, 0, 0]);
+      const probe = await evaluate(`(() => { window.__stop = true; clearInterval(window.__timer); return { longestTick: Math.round(Math.max(...window.__ticks)), longestPing: Math.round(Math.max(...window.__pings)), pings: window.__pings.length, log: window.__log, trees: window.__trees }; })()`);
+      results.probe = probe;
+      assert.ok(probe.longestTick < 1000 && probe.longestPing < 1500, JSON.stringify(probe));
+      assert.ok(!fs.readdirSync(path.dirname(out)).some(name => name.endsWith('.part')));
+      await click('[data-close-anki-package]');
+    }
 
     results.rendererErrors = errors.filter(line => !/Download the React DevTools|favicon/u.test(line));
     assert.deepEqual(results.rendererErrors, [], 'no renderer errors');

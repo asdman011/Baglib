@@ -6,12 +6,14 @@
  * that Anki imports with the same notes, schedules and history.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import type { TranslationKey } from '../../translations';
+import { formatLibraryNumber } from '../../utils/book-count';
+import type { AnkiPackageProgress, AnkiPackageStage } from '../../../shared/anki-package';
 
 interface AnkiPackageDialogProps {
   onClose: () => void;
@@ -25,6 +27,11 @@ const ERRORS: Record<string, TranslationKey> = {
   'anki-invalid-package': 'ankiPkgErrorInvalid',
   'anki-package-too-new': 'ankiPkgErrorTooNew',
   'anki-package-too-large': 'ankiPkgErrorTooLarge',
+  busy: 'ankiPkgErrorBusy',
+};
+
+const STAGES: Record<AnkiPackageStage, TranslationKey> = {
+  reading: 'ankiPkgStageReading', media: 'ankiPkgStageMedia', notes: 'ankiPkgStageNotes', cards: 'ankiPkgStageCards', history: 'ankiPkgStageHistory', packing: 'ankiPkgStagePacking',
 };
 
 export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogProps) {
@@ -37,9 +44,14 @@ export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogPro
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<AnkiPackageProgress | null>(null);
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => window.electronAPI.ankiPackage.onProgress(setProgress), []);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
+    setProgress(null);
+    setStopping(false);
     setError(null);
     setMessage(null);
     try {
@@ -53,7 +65,7 @@ export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogPro
 
   const importPackage = () => run(async () => {
     const r = await window.electronAPI.ankiPackage.import({ policy, mergeNoteTypes: merge, language });
-    if (!r.ok) return setError(t(ERRORS[r.error] ?? 'ankiPkgErrorFailed'));
+    if (!r.ok) return r.error === 'anki-cancelled' ? setMessage(t('ankiPkgImportCancelled')) : setError(t(ERRORS[r.error] ?? 'ankiPkgErrorFailed'));
     if (!r.data) return;
     const d = r.data;
     setMessage(t('ankiPkgImported', {
@@ -69,7 +81,7 @@ export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogPro
 
   const exportPackage = () => run(async () => {
     const r = await window.electronAPI.ankiPackage.export({ deckIds: deck ? [deck.id] : undefined, includeScheduling: scheduling, includeMedia: media, defaultName: deck?.name ?? 'BagLib', language });
-    if (!r.ok) return setError(t('ankiPkgErrorFailed'));
+    if (!r.ok) return r.error === 'anki-cancelled' ? setMessage(t('ankiPkgExportCancelled')) : setError(t(ERRORS[r.error] ?? 'ankiPkgErrorFailed'));
     if (!r.data) return;
     setMessage(t('ankiPkgExported', { notes: r.data.notes, cards: r.data.cards, revlog: r.data.revlog + r.data.orphanRevlog, media: r.data.media }));
   });
@@ -80,7 +92,7 @@ export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogPro
       <div dir={dir} data-anki-package-dialog className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl">
         <header className="flex items-center justify-between gap-3">
           <h3 id="anki-package-title" className="font-bold text-main">{t('ankiPkgTitle')}</h3>
-          <button type="button" onClick={onClose} aria-label={t('close')} data-close-anki-package className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main"><X className="size-4" /></button>
+          <button type="button" onClick={onClose} disabled={busy} aria-label={t('close')} data-close-anki-package className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main disabled:opacity-40"><X className="size-4" /></button>
         </header>
 
         {!deck && (
@@ -121,7 +133,11 @@ export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogPro
           </Button>
         </section>
 
-        {busy && <p role="status" className="text-sm text-muted">{t('ankiPkgWorking')}</p>}
+        {busy && <div className="space-y-2" data-anki-progress={progress?.stage ?? ''}>
+          <p role="status" className="text-sm text-muted">{stopping ? t('ankiPkgStopping') : progress ? t(STAGES[progress.stage]) : t('ankiPkgWorking')}{progress && progress.total > 1 && !stopping && <>{' '}<bdi className="tabular-nums">{formatLibraryNumber(progress.done, lang)} / {formatLibraryNumber(progress.total, lang)}</bdi></>}</p>
+          <progress className="w-full" aria-label={t(progress ? STAGES[progress.stage] : 'ankiPkgWorking')} {...(progress && progress.total > 1 ? { max: progress.total, value: progress.done } : {})} />
+          {progress && <Button type="button" variant="secondary" size="sm" disabled={stopping} data-anki-cancel onClick={() => { setStopping(true); void window.electronAPI.ankiPackage.cancel(); }}>{t('ankiPkgCancel')}</Button>}
+        </div>}
         {message && <p role="status" data-anki-package-message className="text-sm text-main">{message}</p>}
         {error && <p role="alert" data-anki-package-error className="text-sm text-danger">{error}</p>}
       </div>

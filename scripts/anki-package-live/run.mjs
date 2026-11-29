@@ -44,6 +44,8 @@ try {
       BAGLIB_ANKI_LANG: lang,
       BAGLIB_ANKI_PACKAGE: copy,
       BAGLIB_ANKI_EXPORT: path.join(directory, `export-${lang}.apkg`),
+      // KEY-485: a large package with media (the round-trip of the user's own collection), read only.
+      ...(fs.existsSync('.baglib-data/key392-roundtrip-media/roundtrip.apkg') ? { BAGLIB_ANKI_BIG: path.resolve('.baglib-data/key392-roundtrip-media/roundtrip.apkg') } : {}),
       BAGLIB_REGISTER_PROTOCOL: '0',
     };
     delete env.ELECTRON_RUN_AS_NODE;

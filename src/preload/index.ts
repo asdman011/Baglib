@@ -1185,6 +1185,12 @@ export const API = {
       ipcRenderer.invoke('anki-package:import', input ?? {}),
     export: (input?: { filePath?: string; deckIds?: string[]; includeScheduling?: boolean; includeMedia?: boolean; defaultName?: string; language?: 'ar' | 'en' }): Promise<{ ok: true; data: import('../main/services/anki/apkg-export').AnkiExportReport | null } | { ok: false; error: string }> =>
       ipcRenderer.invoke('anki-package:export', input ?? {}),
+    cancel: (): Promise<boolean> => ipcRenderer.invoke('anki-package:cancel'),
+    onProgress: (callback: (progress: import('../shared/anki-package').AnkiPackageProgress) => void) => {
+      const sub = (_: unknown, data: import('../shared/anki-package').AnkiPackageProgress) => callback(data);
+      ipcRenderer.on('anki-package:progress', sub);
+      return () => { ipcRenderer.removeListener('anki-package:progress', sub); };
+    },
   },
   // KEY-386: personal lists (Starred plus named lists of books, ayahs, hadith and poems).
   personalLists: {

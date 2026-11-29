@@ -27,6 +27,7 @@ import { CardMediaStore, CARD_MEDIA_NAME } from '../card-media';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
 import { stripHtml } from '../../../shared/revision/template-engine';
 import { parseAnkiJson, stringifyAnkiJson } from './protobuf';
+import type { AnkiPackageStep } from './package-job';
 import { ANKI_COLLECTION_SETTING, srsFingerprint, type AnkiCollectionSetting } from './apkg-import';
 import type { JsonObject } from './apkg-reader';
 
@@ -36,6 +37,8 @@ export interface AnkiExportOptions {
   includeScheduling?: boolean;
   includeMedia?: boolean;
   now?: Date;
+  /** KEY-485: told of every step; throwing from it leaves no file behind. */
+  onStep?: AnkiPackageStep;
 }
 
 export interface AnkiExportReport {
@@ -150,7 +153,23 @@ export class AnkiExportService {
     this.settings = new SqliteSettingsRepository(db);
   }
 
+  /** One moment of the library, even when it is written to meanwhile; a file already there is replaced only when the new one is whole. */
   exportToFile(outPath: string, options: AnkiExportOptions = {}): AnkiExportReport {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-apkg-'));
+    const part = `${outPath}.${process.pid}.part`;
+    try {
+      const report = this.db.transaction(() => this.write(dir, part, options))();
+      fs.renameSync(part, outPath);
+      return report;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(part, { force: true });
+    }
+  }
+
+  private write(dir: string, outPath: string, options: AnkiExportOptions): AnkiExportReport {
+    const step = options.onStep ?? (() => undefined);
+    step('reading', 0, 0);
     const now = options.now ?? new Date();
     const includeScheduling = options.includeScheduling !== false;
     const includeMedia = options.includeMedia !== false;
@@ -338,7 +357,6 @@ export class AnkiExportService {
     if (!dconf['1']) dconf['1'] = { ...DEFAULT_DCONF, id: 1, name: 'Default', mod: Math.floor(nowMs / 1000), usn: -1 };
 
     // ---------- write the collection ----------
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-apkg-'));
     const colPath = path.join(dir, 'collection.anki21');
     const out = new Database(colPath);
     const report: AnkiExportReport = { notes: 0, cards: 0, revlog: 0, orphanRevlog: 0, decks: Object.keys(decks).length, noteTypes: Object.keys(models).length, media: 0, bytes: 0 };
@@ -394,7 +412,8 @@ export class AnkiExportService {
         return nid;
       };
 
-      for (const m of memberships) {
+      for (const [index, m] of memberships.entries()) {
+        step('cards', index, memberships.length);
         const c = cardRows.get(m.knowledge_id)!;
         const isPrimary = primaryDeck.get(c.knowledge_id) === m.deck_id;
         const nid = writeNote(c.note_id, isPrimary ? null : m.deck_id);
@@ -433,6 +452,7 @@ export class AnkiExportService {
       const storedByOriginal = new Map<string, string>();
       for (const n of notes.values()) for (const [stored, original] of Object.entries((json(n.anki_extra).media ?? {}) as Record<string, string>)) storedByOriginal.set(original, stored);
       for (const name of mediaNames) {
+        step('media', i, mediaNames.size);
         const stored = storedByOriginal.get(name) ?? (CARD_MEDIA_NAME.test(name) ? name : null);
         const bytes = stored ? this.media.readBytes(stored) : null;
         if (!bytes) continue;
@@ -443,10 +463,12 @@ export class AnkiExportService {
       report.media = i;
     }
     zip.media = [new TextEncoder().encode(JSON.stringify(mediaMap)), { level: 6 }];
+    step('packing', 0, 0);
     const bytes = zipSync(zip);
     fs.writeFileSync(outPath, bytes);
     report.bytes = bytes.length;
-    fs.rmSync(dir, { recursive: true, force: true });
+    // The last moment at which it can still be stopped.
+    step('packing', 1, 1);
     return report;
   }
 

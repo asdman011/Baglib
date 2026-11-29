@@ -140,18 +140,27 @@ export class CardMediaStore {
    * KEY-392: stores any media file (Anki import), named by content hash like the images.
    * Returns the stored name.
    */
-  saveAny(bytes: Uint8Array): string {
+  saveAny(bytes: Uint8Array): string { return this.saveAnyNew(bytes).name; }
+
+  /** KEY-485: the same, saying whether the file is new, so an import that is undone can take it away again. */
+  saveAnyNew(bytes: Uint8Array): { name: string; created: boolean } {
     if (!(bytes instanceof Uint8Array) || bytes.length === 0) throw new Error('card-media-empty');
     if (bytes.length > MAX_CARD_MEDIA_BYTES) throw new Error('card-media-too-large');
     const name = `${crypto.createHash('sha1').update(bytes).digest('hex')}.${sniffMediaType(bytes)}`;
     this.ensureDir();
     const target = path.join(this.directory, name);
-    if (!fs.existsSync(target)) {
+    const created = !fs.existsSync(target);
+    if (created) {
       const temp = `${target}.${process.pid}.${Date.now()}.tmp`;
       fs.writeFileSync(temp, bytes);
       fs.renameSync(temp, target);
     }
-    return name;
+    return { name, created };
+  }
+
+  /** KEY-485: removes files an undone import stored, except those something else now uses. */
+  removeUnused(names: readonly string[], used: ReadonlySet<string>): void {
+    for (const name of names) if (CARD_MEDIA_NAME.test(name) && !used.has(name)) try { fs.rmSync(path.join(this.directory, name), { force: true }); } catch { /* a leftover file is harmless */ }
   }
 
   private toDataUrl(name: string, bytes: Uint8Array): string {
