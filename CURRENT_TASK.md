@@ -1,3 +1,8 @@
+## KEY-498 withdrawn (2026-11-29). Agent: Claude Code
+The user does not need progress sync with e-ink reading apps. Removed: services, calls, the tab, texts, types, tests, live script and documents. The check of every fixed SQL statement (`tests/database/sql-statements.test.ts`) and the reading-session live test (now `scripts/reading-sessions-live`) stay. The user's library held no setting of it.
+
+**Verified.** Tests, tsc (both), both builds; live `reading-sessions-live` and `snapshot-live` (the sync window in ar and en), 0 renderer errors.
+
 ## KEY-504 (2026-11-29): search in the text of the books. Agent: Claude Code
 **Found on a copy of the user's library.** 22 of 77 PDF books could be searched; the rest were never read until opened. Eight had one page in the index: recognising one page replaced the whole book's index, and so did OCR of a range. Words drawn twice (six AAOIFI books) were stored as one doubled word. The text of one book had its letters backwards. 1,353 pages kept drawn letter shapes that no typed word matches. "Qur'an", "hadith" with marks, and Arabic with or without the article did not find each other. Results were shown as live HTML from book text. The hub's title lay under the tab strip, and it said 0 results. **Correction:** the bracket fix of KEY-501 had no effect in the app (the worker returned the text from before it); it works now.
 
@@ -14,7 +19,7 @@
 
 **Verified.** 3128 of 3128 (412 suites), tsc (both), `npm run build:main`, `npm run build:renderer`, 13 Python tests (`tests.test_find_text`, `tests.test_redact_scrub`). Live: `ipc-guard-live`, `app-lock-live`, `snapshot-live`, `read-aloud-live` (`en-pdf`, `en-epub`, `ar-pdf` including pressing `2x` while a system voice speaks -> next utterance has `rate: 2` and continues the same sentence); `pdf-redact-live` (`find-redact-en` finding 974 `'Sonnet'` boxes across 191 pages of `lyrics` including all 47 pages the engine's auto-redact refused, then redacting all 191 pages with 0 remaining text on those pages and 0 occurrences anywhere in `look.py`; `find-redact-ar` finding 45 `'أفغانستان'` boxes across 17 pages of `azzam` and redacting them with 0 remaining text on those pages and 0 occurrences anywhere in `look.py`; `panel` in `ar` and `en` finding words, inspecting `[data-redact-found]` and `[data-redact-mark]`, clicking a mark to view `[data-redaction-box]` over the word on the page, confirming, applying, and verifying the list is empty afterwards; all screenshots inspected, 0 renderer errors).
 
-**Not verified.** An installed build. No Jira issue yet. KOReader: the user wants no more work on it; its uncommitted notice was removed.
+**Not verified.** An installed build. No Jira issue yet.
 
 ## KEY-500 (2026-11-29): the app lock. Agent: Claude Code
 **Found** while replacing English-only texts. The lock was drawn inside the library view, counted from the last unlock, could be turned on with nothing to open it, changed while locked, opened by a call without a PIN, and had no limit on tries. It is off in the user's library.
@@ -37,19 +42,6 @@
 **Verified.** Full suite 3115 of 3115; tsc (both), both builds; live: one session with the right length and pages, ended when another tab is shown, 0 renderer errors.
 
 **Not verified.** Narration as reading, in the window.
-
-## KEY-498 (2026-11-29): KOReader sync. Agent: Claude Code
-**Found** while checking every fixed SQL statement against the schema (now a test, `tests/database/sql-statements.test.ts`, 869 statements; it also found a broken query for a whole manuscript as an AI study source, fixed) and reading the sync code.
-
-**Verified against KOReader's public source** (`frontend/util.lua`, `plugins/kosync.koplugin/main.lua`, read 2026-11-29): the book's identity is an MD5 of 1 KB pieces at 0, 1 KB, 4 KB ... 1 GB; a position is a page number, or an xpointer in books without pages. The piece at 0 is inferred from LuaJIT's 32-bit shift.
-
-**Built.** That identity and those positions (an EPUB position is the start of its chapter); on closing, the page the reader is really on, only after reading and only when automatic sync is on; an older position on the server never takes the reader back; messages in ar and en.
-
-**Files.** `src/shared/koreader-position.ts`, `src/main/services/sync/{ko-sync-client,ko-sync.service}.ts`, `src/main/ipc/study-assistant.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/sync/CloudSyncModal.tsx`, `src/renderer/translations.ts`, `scripts/ko-sync-live`, tests `ko-sync`, `sql-statements`.
-
-**Verified.** Full suite; tsc (both), both builds; `scripts/ko-sync-live` with a stand-in server, 0 renderer errors.
-
-**Not verified.** A real KOReader device and server. A position taken from KOReader updates the progress but does not move the open page.
 
 ## KEY-497 and follow-ups of KEY-155, 202, 204 (2026-11-29). Agent: Claude Code
 **Request.** "continue working and never stop. Do anything that doesn't require my approval."
@@ -9915,7 +9907,7 @@ Local report: `docs/agent-ops/reports/KEY-282.md`. Evidence: `.baglib-data/k282-
 
 ## Cloud Sync dialog safety — 2026-11-07, Codex (verified after access recovered)
 
-- Protect unsaved KOReader/cloud settings and snapshot descriptions; contain keyboard focus; prevent dismissal/concurrent actions during operations; add explicit local configuration saves and retain failed snapshot drafts. No actual network/backup/restore operations against real data, no schema/deps/Git/Jira changes. Preserve others' work.
+- Protect unsaved cloud settings and snapshot descriptions; contain keyboard focus; prevent dismissal/concurrent actions during operations; add explicit local configuration saves and retain failed snapshot drafts. No actual network/backup/restore operations against real data, no schema/deps/Git/Jira changes. Preserve others' work.
 
 - Historical blocker resolved: first tsc/lint command was rejected before execution by the approval-review usage limit; later access recovered without bypass. Cloud Sync now has controlled bilingual tests and actual disposable native keyboard/draft checks, summarized above. Final combined suite1402/1402, tsc/lint pass. No real remote/restore validation claimed.
 - User priority reply: **focus on library and PDF workflows next**, superseding the default of continuing configuration-dialog expansion. Finish or safely resolve this unfinished Cloud Sync batch first, then inspect the existing library/PDF backlog and authoritative worktree; do not overwrite other agents' save/PDF work. No commits/push/Jira authorized. Goal remains active; this is the first approval-service blocker occurrence, not a blocked-goal threshold.

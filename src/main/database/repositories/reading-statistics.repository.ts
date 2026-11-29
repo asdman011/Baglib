@@ -2,7 +2,7 @@ interface ReadingStatRow { id: string; title: string; authors?: string; md5?: st
 /**
  * Baglib — Reading Statistics Repository (KEY-149)
  *
- * Implements KOReader statistics.db data model and Readest statisticsDb pattern:
+ * Implements the Readest statisticsDb pattern:
  * - Idle / dwell caps (MAX_PAGE_SECONDS = 180s)
  * - Median page pace calculation
  * - Reading velocity (pages/hour, words/min)

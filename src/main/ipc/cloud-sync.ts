@@ -1,44 +1,18 @@
 /**
- * Baglib — Cloud Backup, KOReader Progress Sync & Snapshots IPC Handlers
+ * Baglib — Cloud Backup & Snapshots IPC Handlers
  *
  * Registers IPC handlers connecting Electron renderer to:
- *   - KOReader sync protocol client & progress synchronization
  *   - Unified Multi-Cloud Storage (WebDAV, Nextcloud, S3, Dropbox, etc.)
  *   - Version snapshot engine with atomic rollback guarantee
  */
 
 import path from 'node:path';
 import { ipcMain } from 'electron';
-import { getKOSyncService } from '../services/sync/ko-sync.service';
 import { storageManagerService } from '../services/sync/storage-manager.service';
 import { librarySnapshotService } from '../services/sync/library-snapshot.service';
-import type { CloudConfig, KOSyncConfig } from '../../shared/types/cloud-sync';
+import type { CloudConfig } from '../../shared/types/cloud-sync';
 
 export function registerCloudSyncIpc(): void {
-  // --- KOReader Progress Sync ---
-  ipcMain.handle('sync:koreader-get-config', async () => {
-    return getKOSyncService().getConfig();
-  });
-
-  ipcMain.handle('sync:koreader-save-config', async (_, config: Partial<KOSyncConfig>) => {
-    return getKOSyncService().saveConfig(config);
-  });
-
-  ipcMain.handle('sync:koreader-test', async (_, customConfig?: KOSyncConfig) => {
-    return await getKOSyncService().testConnection(customConfig);
-  });
-
-  ipcMain.handle('sync:koreader-pull', async (_, bookId: string, customDigest?: string) => {
-    return await getKOSyncService().pullProgress(bookId, customDigest);
-  });
-
-  ipcMain.handle(
-    'sync:koreader-push',
-    async (_, bookId: string, progress: string, percentage: number, customDigest?: string) => {
-      return await getKOSyncService().pushProgress(bookId, progress, percentage, customDigest);
-    },
-  );
-
   // --- Multi-Cloud Storage & Backup ---
   ipcMain.handle('sync:cloud-get-config', async () => {
     return storageManagerService.getConfig();
@@ -90,5 +64,5 @@ export function registerCloudSyncIpc(): void {
     return librarySnapshotService.exportSnapshot(snapshotFileName, destinationDir);
   });
 
-  console.log('[baglib/ipc] Registered Cloud Sync, KOReader, and Snapshot IPC handlers.');
+  console.log('[baglib/ipc] Registered Cloud Sync and Snapshot IPC handlers.');
 }

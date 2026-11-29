@@ -55,7 +55,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'ai', group: 'ai', label: 'settingAi', description: 'settingAiDescription', action: 'ai', keys: ["ai_settings"] },
   { id: 'searchProviders', group: 'ai', label: 'settingSearchProviders', description: 'settingSearchProvidersDescription', action: 'searchProviders', keys: ['search.providers.*.enabled'] },
   { id: 'providers', group: 'ai', label: 'settingProviders', description: 'settingProvidersDescription', action: 'providers', keys: ["metadata_providers", "sources.urls.v1", "sources.urls.update.v1"] },
-  { id: 'sync', group: 'sync', label: 'settingSync', description: 'settingSyncDescription', action: 'sync', keys: ["cloud_storage_config", "koreader_sync_config"] },
+  { id: 'sync', group: 'sync', label: 'settingSync', description: 'settingSyncDescription', action: 'sync', keys: ["cloud_storage_config"] },
   { id: 'driveBackup', group: 'sync', label: 'driveBackupTitle', description: 'settingDriveBackupDescription', action: 'driveBackup', keys: [] },
   { id: 'lock', group: 'privacy', label: 'settingLock', description: 'settingLockDescription', action: 'lock', keys: ["app_lock:config", "app_lock:failures"] },
   { id: 'ocr', group: 'advanced', label: 'settingOcr', description: 'settingOcrDescription', action: 'ocr', keys: ["ocr.engine.v1", "ocr.layout.v1"] },

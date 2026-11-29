@@ -46,11 +46,9 @@ describe('Startup before migrations', () => {
   });
 
   it('does not keep a service that failed to read settings before migrations', async () => {
-    const { getKOSyncService } = await import('../../src/main/services/sync/ko-sync.service');
     const { getAppLockSecurityService } = await import('../../src/main/services/security/app-lock.service');
     const { getReaderPluginManager } = await import('../../src/main/services/plugins/plugin-manager.service');
 
-    assert.throws(() => getKOSyncService(), /no such table: app_settings/);
     assert.throws(() => getAppLockSecurityService(), /no such table: app_settings/);
     assert.throws(() => getReaderPluginManager(), /no such table: app_settings/);
   });
@@ -59,24 +57,12 @@ describe('Startup before migrations', () => {
     const { runMigrations } = await import('../../src/main/database/migrator');
     const { migrations } = await import('../../src/main/database/migrations');
     const { settingsRepository } = await import('../../src/main/database/repositories/settings.repository');
-    const { getKOSyncService } = await import('../../src/main/services/sync/ko-sync.service');
     const { getAppLockSecurityService } = await import('../../src/main/services/security/app-lock.service');
     const { getReaderPluginManager } = await import('../../src/main/services/plugins/plugin-manager.service');
 
     runMigrations(connection.getDatabase(), migrations);
-    settingsRepository.set('koreader_sync_config', {
-      serverUrl: 'https://sync.example.test',
-      username: 'reader',
-      password: 'secret',
-    });
     settingsRepository.set('app_lock:config', { enabled: true });
     settingsRepository.set('reader_plugins:state', { 'warm-parchment-theme': true });
-
-    const config = getKOSyncService().getConfig();
-    assert.equal(config.serverUrl, 'https://sync.example.test');
-    assert.equal(config.username, 'reader');
-    assert.equal(config.deviceName, 'Baglib Desktop');
-    assert.equal(getKOSyncService(), getKOSyncService());
 
     assert.equal(getAppLockSecurityService().getLockState().isLocked, true);
 

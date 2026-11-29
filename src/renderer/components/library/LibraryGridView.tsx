@@ -2200,7 +2200,7 @@ export const LibraryGridView: React.FC = () => {
         onRemoveDuplicate={deleteBook}
       />
 
-      {/* Cloud Backup & KOReader Sync Modal (KEY-147) */}
+      {/* Cloud Backup Modal (KEY-147) */}
       <CloudSyncModal
         isOpen={isCloudSyncModalOpen}
         onClose={() => setIsCloudSyncModalOpen(false)}

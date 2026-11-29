@@ -7,7 +7,7 @@ import {
 } from '../../src/main/database/repositories/reading-statistics.repository';
 import { ReadingTrackerService } from '../../src/main/services/statistics/reading-tracker.service';
 
-describe('Reading Statistics & KOReader Analytics (Task 5.3 / KEY-149)', () => {
+describe('Reading Statistics (Task 5.3 / KEY-149)', () => {
   let db: ReturnType<typeof createTestDatabase>;
   let repo: SqliteReadingStatisticsRepository;
   let tracker: ReadingTrackerService;

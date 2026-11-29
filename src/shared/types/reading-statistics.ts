@@ -1,7 +1,7 @@
 /**
- * Baglib — Reading Statistics & KOReader-Compatible Analytics Schema (KEY-149)
+ * Baglib — Reading Statistics Schema (KEY-149)
  *
- * Implements KOReader statistics.db data model and Readest statisticsDb pattern.
+ * Implements the Readest statisticsDb pattern.
  */
 
 export interface ReadingBookStat {

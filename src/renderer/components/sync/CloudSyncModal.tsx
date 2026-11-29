@@ -13,13 +13,11 @@ import {
   CheckCircle2,
   AlertTriangle,
   Server,
-  Smartphone,
   UploadCloud,
   DownloadCloud,
   Trash2,
   FolderOpen,
   BookOpen,
-  Info,
   Loader2,
   HardDrive,
 } from 'lucide-react';
@@ -29,36 +27,26 @@ import type { BackupProvider, DriveBackupError, DriveBackupStatus } from '../../
 import type {
   CloudConfig,
   CloudProviderType,
-  KOSyncConfig,
   LibrarySnapshotMetadata,
   RemoteFileInfo,
 } from '../../../shared/types/cloud-sync';
 
-type SyncTab = 'koreader' | 'cloud' | 'drive' | 'snapshots';
+type SyncTab = 'cloud' | 'drive' | 'snapshots';
 interface CloudSyncModalProps {
-  /** Where the open book is, as KOReader writes it; only the reader knows. */
-  koPosition?: () => { locator: string; percent: number } | null;
   isOpen: boolean;
   onClose: () => void;
   initialTab?: SyncTab;
 }
 
-const DEFAULT_KO: KOSyncConfig = { serverUrl: 'https://sync.koreader.rocks', username: '', password: '', deviceName: 'Baglib Desktop', autoSyncOnOpenClose: true, sendMetadata: true };
 const DEFAULT_CLOUD: CloudConfig = { provider: 'webdav', enabled: false, autoBackupOnClose: false, remoteBackupFolder: 'Baglib/Backups', webdav: { url: '', username: '', password: '' }, nextcloud: { url: '', username: '', password: '' }, s3: { endpoint: '', bucket: '', accessKeyId: '', secretAccessKey: '', region: 'us-east-1' }, dropbox: { token: '' }, gdrive: { token: '' }, onedrive: { token: '' } };
 
-export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose, initialTab = 'koreader', koPosition }) => {
-  const { t, dir, activeBook, refreshBooks } = useWorkspace();
+export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose, initialTab = 'cloud' }) => {
+  const { t, dir } = useWorkspace();
   const backupWords = useBackupError();
   const [pending, setPending] = useState<DriveBackupStatus | null>(null);
   const [activeTab, setActiveTab] = useState<SyncTab>(initialTab);
   const [driveBusy, setDriveBusy] = useState(false);
   const [backupProvider, setBackupProvider] = useState<BackupProvider | undefined>();
-
-  // --- KOReader State ---
-  const [koConfig, setKoConfig] = useState<KOSyncConfig>(DEFAULT_KO);
-  const [isTestingKo, setIsTestingKo] = useState(false);
-  const [koStatus, setKoStatus] = useState<{ success?: boolean; message?: string; detail?: string } | null>(null);
-  const [isSyncingKo, setIsSyncingKo] = useState(false);
 
   // --- Cloud Storage State ---
   const [cloudConfig, setCloudConfig] = useState<CloudConfig>(DEFAULT_CLOUD);
@@ -74,7 +62,6 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
   const [isCreatingSnapshot, setIsCreatingSnapshot] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [snapshotStatus, setSnapshotStatus] = useState<{ success?: boolean; message?: string } | null>(null);
-  const [savedKo, setSavedKo] = useState<KOSyncConfig | null>(null);
   const [savedCloud, setSavedCloud] = useState<CloudConfig | null>(null);
   const [loadingConfigs, setLoadingConfigs] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -86,11 +73,10 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
   const expire = useCallback(() => { session.current++; busyRef.current = false; }, []);
   useEffect(() => { expire(); return expire; }, [isOpen, expire]);
   const isCurrent = useCallback((token: number) => session.current === token, []);
-  const dirtyKo = savedKo !== null && JSON.stringify(koConfig) !== JSON.stringify(savedKo);
   const dirtyCloud = savedCloud !== null && JSON.stringify(cloudConfig) !== JSON.stringify(savedCloud);
   const closeSafely = () => {
     if (busyRef.current || driveBusy) return;
-    if (dirtyKo || dirtyCloud || newSnapshotDesc.trim()) setConfirmDiscard(true);
+    if (dirtyCloud || newSnapshotDesc.trim()) setConfirmDiscard(true);
     else onClose();
   };
   const dialogRef = React.useRef<HTMLDivElement>(null);
@@ -98,7 +84,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
   const [previousOpen, setPreviousOpen] = useState(isOpen);
   if (previousOpen !== isOpen) {
     setPreviousOpen(isOpen);
-    if (isOpen) { setConfirmDiscard(false); setOperationBusy(false); setOperationFailed(false); setLoadingConfigs(true); setLoadFailed(false); setIsTestingKo(false); setIsSyncingKo(false); setIsTestingCloud(false); setIsBackingUpCloud(false); setIsLoadingRemoteFiles(false); setIsCreatingSnapshot(false); setIsRestoring(false); setRemoteFiles([]); }
+    if (isOpen) { setConfirmDiscard(false); setOperationBusy(false); setOperationFailed(false); setLoadingConfigs(true); setLoadFailed(false); setIsTestingCloud(false); setIsBackingUpCloud(false); setIsLoadingRemoteFiles(false); setIsCreatingSnapshot(false); setIsRestoring(false); setRemoteFiles([]); }
   }
   const perform = async (action: () => Promise<unknown>) => {
     if (busyRef.current) return;
@@ -119,13 +105,11 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
     let alive = true;
     const token = session.current;
     void Promise.allSettled([
-      Promise.resolve().then(() => { if (!windowAPI?.getKoSyncConfig) throw new Error('unavailable'); return windowAPI.getKoSyncConfig(); }),
       Promise.resolve().then(() => { if (!windowAPI?.getCloudConfig) throw new Error('unavailable'); return windowAPI.getCloudConfig(); }),
-    ]).then(([ko, cloud]) => {
+    ]).then(([cloud]) => {
       if (!alive || !isCurrent(token)) return;
-      if (ko.status === 'fulfilled') { const value = ko.value || DEFAULT_KO; setKoConfig(value); setSavedKo(value); } else setSavedKo(null);
       if (cloud.status === 'fulfilled') { const value = cloud.value || DEFAULT_CLOUD; setCloudConfig(value); setSavedCloud(value); } else setSavedCloud(null);
-      setLoadFailed(ko.status === 'rejected' || cloud.status === 'rejected');
+      setLoadFailed(cloud.status === 'rejected');
       setLoadingConfigs(false);
     });
     if (windowAPI?.listSnapshots) void windowAPI.listSnapshots().then(list => { if (alive && isCurrent(token)) setSnapshots(list || []); }).catch(() => {});
@@ -144,70 +128,6 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       console.error('Failed to load snapshots:', e);
     }
   }
-
-  // --- KOReader Handlers ---
-  const handleSaveKoConfig = async () => {
-    const token = session.current;
-    const windowAPI = (window).electronAPI?.cloudSync;
-    if (!windowAPI?.saveKoSyncConfig || !savedKo || loadingConfigs) throw new Error('unavailable');
-    await windowAPI.saveKoSyncConfig(koConfig);
-    if (!isCurrent(token)) return false;
-    setSavedKo(koConfig);
-    setKoStatus({ success: true, message: t('syncSettingsSaved') });
-    return true;
-  };
-
-  const handleTestKo = async () => {
-    const token = session.current;
-    const windowAPI = (window).electronAPI?.cloudSync;
-    if (!windowAPI?.testKoSync) return;
-    setIsTestingKo(true);
-    setKoStatus(null);
-    try {
-      if (!await handleSaveKoConfig()) return;
-      const res = await windowAPI.testKoSync(koConfig);
-      if (!isCurrent(token)) return;
-      setKoStatus({ success: res.success, message: t(res.success ? 'koTestOk' : 'koTestFailed'), detail: res.success ? undefined : res.message });
-    } catch (e: unknown) {
-      if (isCurrent(token)) setKoStatus({ success: false, message: errorMessage(e) });
-    } finally {
-      if (isCurrent(token)) setIsTestingKo(false);
-    }
-  };
-
-  const handleManualKoSync = async () => {
-    const token = session.current;
-    if (!savedKo || dirtyKo) throw new Error('save-first');
-    if (!activeBook) {
-      setKoStatus({ success: false, message: t('syncOpenBookFirst') });
-      return;
-    }
-    const windowAPI = (window).electronAPI?.cloudSync;
-    if (!windowAPI) return;
-
-    setIsSyncingKo(true);
-    setKoStatus(null);
-    try {
-      // Pull first
-      const pullRes = await windowAPI.pullKoSyncProgress(activeBook.id);
-      if (!isCurrent(token)) return;
-      if (pullRes.success && pullRes.data) {
-        setKoStatus({ success: true, message: t('koPulled', { percent: Math.round(pullRes.data.percentage > 1 ? pullRes.data.percentage : pullRes.data.percentage * 100) }) });
-        await refreshBooks();
-      } else {
-        // Push current progress
-        const position = koPosition?.();
-        if (!position) { setKoStatus({ success: pullRes.success, message: t(pullRes.success ? 'koNothing' : 'koSyncFailed') }); return; }
-        const pushRes = await windowAPI.pushKoSyncProgress(activeBook.id, position.locator, position.percent);
-        if (!isCurrent(token)) return;
-        setKoStatus({ success: pushRes.success, message: t(pushRes.success ? 'koPushed' : 'koSyncFailed') });
-      }
-    } catch (e: unknown) {
-      if (isCurrent(token)) setKoStatus({ success: false, message: errorMessage(e) });
-    } finally {
-      if (isCurrent(token)) setIsSyncingKo(false);
-    }
-  };
 
   // --- Cloud Storage Handlers ---
   const handleSaveCloudConfig = async () => {
@@ -402,19 +322,6 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
         {/* Tab Navigation */}
         <div className="flex shrink-0 overflow-x-auto overscroll-x-contain border-b border-stone-200 dark:border-stone-800 px-3 sm:px-6 bg-stone-100/50 dark:bg-stone-950/40 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button
-            onClick={() => setActiveTab('koreader')}
-            disabled={operationBusy || driveBusy}
-            className={`flex items-center gap-2 py-3 px-3 font-medium text-sm border-b-2 transition-all ${
-              activeTab === 'koreader'
-                ? 'border-amber-600 dark:border-amber-400 text-amber-700 dark:text-amber-300 font-semibold'
-                : 'border-transparent text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
-            }`}
-          >
-            <Smartphone className="w-4 h-4" />
-            {t('tabKOSync')}
-          </button>
-
-          <button
             onClick={() => setActiveTab('cloud')}
             disabled={operationBusy || driveBusy}
             className={`flex items-center gap-2 py-3 px-3 font-medium text-sm border-b-2 transition-all ${
@@ -461,123 +368,9 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
         {/* Tab Content */}
         <div data-sync-scroll className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"><fieldset disabled={operationBusy || (loadingConfigs && activeTab !== 'snapshots' && activeTab !== 'drive')} className="min-w-0 p-3 sm:p-6 space-y-6">
           {loadingConfigs && <p role="status">{t('loading')}</p>}
-          {((activeTab === 'koreader' && dirtyKo) || (activeTab === 'cloud' && dirtyCloud)) && <p role="status" className="text-xs leading-relaxed">{t('syncSaveFirst')}</p>}
+          {activeTab === 'cloud' && dirtyCloud && <p role="status" className="text-xs leading-relaxed">{t('syncSaveFirst')}</p>}
 
-          {/* TAB 1: KOReader Sync */}
-          {activeTab === 'koreader' && (
-            <div className="space-y-5 animate-in fade-in duration-150">
-              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-3">
-                <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                <div className="leading-relaxed">
-                  <p className="font-semibold mb-1">KOReader Sync Server (KOSync Protocol)</p>
-                  <p>{t('koRegisterNote')}</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5 text-stone-700 dark:text-stone-300">
-                    {t('koServerUrl')}
-                  </label>
-                  <input
-                    type="text"
-                    value={koConfig.serverUrl}
-                    onChange={(e) => setKoConfig({ ...koConfig, serverUrl: e.target.value })}
-                    placeholder="https://sync.koreader.rocks"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5 text-stone-700 dark:text-stone-300">
-                    {t('koDeviceName')}
-                  </label>
-                  <input
-                    type="text"
-                    value={koConfig.deviceName}
-                    onChange={(e) => setKoConfig({ ...koConfig, deviceName: e.target.value })}
-                    placeholder="Baglib Desktop"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5 text-stone-700 dark:text-stone-300">
-                    {t('koUsername')}
-                  </label>
-                  <input
-                    type="text"
-                    value={koConfig.username}
-                    onChange={(e) => setKoConfig({ ...koConfig, username: e.target.value })}
-                    placeholder="e.g. reader_user"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold mb-1.5 text-stone-700 dark:text-stone-300">
-                    {t('koPassword')}
-                  </label>
-                  <input
-                    type="password"
-                    value={koConfig.password || ''}
-                    onChange={(e) => setKoConfig({ ...koConfig, password: e.target.value })}
-                    placeholder="••••••••"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 pt-2">
-                <input
-                  type="checkbox"
-                  id="koAutoSync"
-                  checked={koConfig.autoSyncOnOpenClose !== false}
-                  onChange={(e) => setKoConfig({ ...koConfig, autoSyncOnOpenClose: e.target.checked })}
-                  className="rounded border-stone-300 text-amber-600 focus:ring-amber-500"
-                />
-                <label htmlFor="koAutoSync" className="text-xs text-stone-700 dark:text-stone-300 cursor-pointer select-none">
-                  {t('koAutoSync')}
-                </label>
-              </div>
-
-              {koStatus && (
-                <div className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 ${
-                  koStatus.success
-                    ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-rose-50 dark:bg-rose-950/20 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
-                }`}>
-                  {koStatus.success ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-                  <span>{koStatus.message}{koStatus.detail && <bdi dir="auto" className="block opacity-75">{koStatus.detail}</bdi>}</span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-stone-200 dark:border-stone-800">
-                <button type="button" data-sync-save-ko disabled={!savedKo} onClick={() => void perform(handleSaveKoConfig)} className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{t('syncSaveSettings')}</button>
-                <button
-                  onClick={() => void perform(handleTestKo)}
-                  disabled={isTestingKo || !koConfig.username || !savedKo}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 transition-colors flex items-center gap-2 disabled:opacity-50"
-                >
-                  {isTestingKo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                  {t('koTestConnection')}
-                </button>
-
-                {activeBook && (
-                  <button
-                    onClick={() => void perform(handleManualKoSync)}
-                    disabled={isSyncingKo || !koConfig.username || !savedKo || dirtyKo}
-                    className="px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors flex items-center gap-2 disabled:opacity-50"
-                  >
-                    {isSyncingKo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
-                    {t('koSyncNow')} ({activeBook.title.slice(0, 20)}...)
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* TAB 2: Multi-Cloud Storage */}
+          {/* Multi-Cloud Storage */}
           {activeTab === 'cloud' && (
             <div className="space-y-5 animate-in fade-in duration-150">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

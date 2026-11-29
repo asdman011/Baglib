@@ -4,7 +4,7 @@
 
 This cross-application feature document synthesizes reverse-engineering findings from two production-grade, open-source ebook reading applications:
 1. **Koodo Reader (`repos/koodo-reader-dev.zip`):** An established, feature-packed Electron + React desktop reader with deep OS integrations, WinRT OCR, and Go HTTP server modules.
-2. **Readest (`repos/readest-main.zip`):** A modern Next.js 16 + React 19 rewrite of Foliate, specializing in high-performance reflowable reading, classical commentary layouts, RAG AI assistant, and KOReader synchronization.
+2. **Readest (`repos/readest-main.zip`):** A modern Next.js 16 + React 19 rewrite of Foliate, specializing in high-performance reflowable reading, classical commentary layouts and a RAG AI assistant.
 
 This analysis provides the foundational technical blueprints to integrate Baglib's Built-In Reader module into its **Electron + SQLite** desktop architecture, with first-class **Arabic/English RTL/LTR typography** and academic research tools.
 
@@ -22,7 +22,6 @@ This analysis provides the foundational technical blueprints to integrate Baglib
 | **Dictionary & Roots** | Multi-format: MDict (`.mdx`/`.mdd`), StarDict, Babylon (`.bgl`), Slob (`.slob`); Arabic root affix stripping (`lookupCandidates.ts`). | Built-in and online dictionary cards; MDict import via local worker. | **Readest Pluggable Architecture:** Support MDict/StarDict with Arabic triliteral root extraction and Wikipedia API. |
 | **AI Research Assistant** | Anti-spoiler RAG pipeline (`page_limit="${currentPage}"`) with BYOK multi-provider support (OpenAI, Gemini, Claude, Ollama). | Chat window modal with generic LLM prompt queries. | **Readest Anti-Spoiler RAG:** Grounded reading companion that discusses only text read so far, preserving research integrity. |
 | **Audiobook & Read-Along** | EPUB 3 SMIL Media Overlays + 5-step local audiobook pairing wizard (`.mp3`/`.m4b`) with sequential chapter mapping. | Multilingual TTS with custom voice plugins. | **Readest Media Overlay & Pairing:** Full audio read-along highlighting with external audio file mapping and local neural TTS. |
-| **OPDS & KOReader Sync** | KOReader client protocol (`/syncs/progress`, `X-Auth-User`, MD5 hashing) + remote OPDS 1.2/2.0 client. | Embedded Go HTTP server providing both local OPDS catalog feed and KOReader sync server. | **Dual Integration:** Client sync via `KOSyncClient` and local OPDS feed server in Electron main process. |
 | **App Security & Biometrics** | App lock PIN / Passphrase gating. | WinRT `Windows.Security.Credentials.UI.UserConsentVerifier` with HWND window binding + macOS Touch ID. | **Koodo Native Biometrics:** Seamless Windows Hello (Fingerprint/PIN/Face) and Touch ID integration. |
 | **Parallel Dual-Pane Reading** | Multi-ID store (`parallelViewStore.ts`) with normalized fraction mapping and recursion-locked navigation (`useProgressSync.ts`). | Two-column single document rendering without independent document synchronization. | **Readest Multi-ID Parallel Reading:** Dual independent reading panes with proportional mapping and loop-preventing sync lock. |
 
@@ -114,7 +113,6 @@ Based on these verified implementations, the 13 tasks in Jira under the 5 Epics 
 5. **Pluggable MDict, StarDict, and Arabic Root Extraction** for classical dictionary queries (*Lisan al-Arab*).
 6. **Anti-Spoiler RAG Prompts** for the AI reading companion.
 7. **5-Step Audiobook Pairing Wizard** for external audio narration.
-8. **KOReader Protocol & SQLite Statistics Schema** for cross-platform progress and reading habit tracking.
 9. **Native Windows Hello & Touch ID HWND Interop** for biometric library security.
 10. **Multi-ID Parallel Reading Workspace** with proportional progress synchronization and bi-directional recursion locks for dual-book research.
 

@@ -117,23 +117,9 @@ Readest is an open-source reader crafted specifically for immersive and deep rea
 
 ---
 
-### H. KOReader Sync & SQLite Reading Analytics
-*Source:* `KOSyncClient.ts`, `statisticsDb.ts`, `services/sync/`
-- **KOReader Sync Protocol Architecture:**
-  - Implements the KOReader Synchronization Protocol (kosync), enabling cross-device reading progress synchronization with KOReader on e-ink devices (Kindle, Kobo, Onyx Boox, Android).
-  - **Dual-Authentication Negotiation:**
-    - Standard kosync servers expect custom headers: `X-Auth-User: <username>` and `X-Auth-Key: <md5(password)>`.
-    - Fallback mechanism: Certain reverse proxies and self-hosted instances strip non-standard headers or reject custom headers; the client falls back to standard HTTP Basic Authentication (`Authorization: Basic <base64(username:md5(password))>`).
-  - **Automated User Registration & 401 Handshake:**
-    - When testing credentials via `GET /users/auth`, an unauthenticated response (401) triggers an automated registration attempt via `POST /users/create` with `{ username, password: md5(password) }`. This enables seamless zero-touch account creation against public or private kosync servers.
-  - **Document Digest Calculation:**
-    - Computes an MD5 checksum over the document payload or initial byte slice. Both KOReader and desktop clients use this hash as the canonical document identifier (`document: md5Hex`), ensuring consistent book matching across devices regardless of differing filenames or directory structures.
-  - **Progress Synchronization Endpoint (`/syncs/progress`):**
-    - **Push:** Submits `{ document, progress, percentage, device, device_id }` with the client's current location (CFI or page number) and float percentage (0.0 to 1.0).
-    - **Pull:** Retrieves the latest reading record for a given document digest. The payload includes `{ document, progress, percentage, device, device_id, timestamp }`.
-  - **Bidirectional Merge Strategy:**
-    - Uses server-side and local timestamp comparison to resolve conflicting updates. If the remote timestamp is newer than the local progress timestamp, the local reader position is updated; otherwise, the local position is pushed to the server.
-- **KOReader-Compatible Schema:**
+### H. SQLite Reading Analytics
+*Source:* `statisticsDb.ts`, `services/sync/`
+- **Reading Statistics Schema:**
   - SQLite `statistics.db` tracking `book` (`id`, `title`, `authors`, `md5`, `total_read_time`, `total_read_pages`) and `page_stat` (`id_book`, `page`, `start_time`, `duration`).
 
 ---
@@ -213,10 +199,10 @@ Readest is an open-source reader crafted specifically for immersive and deep rea
     - `OEBPS/style.css` with clean reading typography.
 - **Embedded Browser Session ("From Web Browser"):**
   - Opens authenticated browser views enabling users to sign into subscription sites and capture full authenticated DOM trees with cookies intact.
-### N. Reading Statistics & Analytics Engine (Readest & KOReader Pattern)
-*Source:* `apps/readest-app/src/services/statisticsDb.ts`, `KOReader statistics.db`
+### N. Reading Statistics & Analytics Engine (Readest Pattern)
+*Source:* `apps/readest-app/src/services/statisticsDb.ts`
 - **Analytics Schema (`statistics.db`):**
-  - Readest and KOReader adopt a decoupled local SQLite schema:
+  - Readest adopts a decoupled local SQLite schema:
     - `reading_book_stat`: Tracks book totals (`id`, `title`, `authors`, `md5`, `total_read_time`, `total_read_pages`, `last_open`, `pages`, `subject`).
     - `reading_page_stat`: Granular page dwell events (`id_book`, `page`, `start_time`, `duration`, `total_pages`).
 - **Dwell Time Capping & Idle Detection:**
@@ -263,9 +249,8 @@ Readest is an open-source reader crafted specifically for immersive and deep rea
 5. **PKM & Spaced Repetition Flow:** Implemented automated AnkiConnect sync and Obsidian callout formatting in Baglib so readers can instantly convert classical vocabulary, definitions, and quotes into lifelong memory decks and networked notes.
 6. **Full-Text In-Book Streaming Engine:** Adopted Readest's dedicated Web Worker paradigm (`librarySearchWorker.ts`) and chunked progressive streaming (`in-book-search.ts`). Advanced beyond Readest by implementing custom Arabic morphological normalization (Tashkeel stripping, Tatweel removal, and Hamza/Ta Marbuta letter unification) with an exact character alignment map (`buildAlignmentMap`) that preserves authentic vocalized text in search snippet highlights.
 7. **Offline/Local BYOK Freedom:** Users can operate with 100% offline local LLMs via Ollama (`llama3.2`, `mistral`, `qwen2.5`) with zero telemetry or data leak, or bring their own API keys for Google Gemini, OpenAI, Anthropic Claude, and DeepL.
-8. **KOReader Cross-Device Synchronization:** Reverse-engineering KOReader's document MD5 digest and REST API endpoints (`/syncs/progress`, `/users/create`, `/users/auth`) provides Baglib with direct, vendor-neutral reading synchronization across desktop computers, tablets, and physical e-ink devices (Kindle, Kobo, Boox) running KOReader.
 9. **Web Clipper & Spec-Compliant EPUB Packaging:** Adopting Readest's Readability pipeline and `srcset` high-resolution image resolver lets Baglib readers turn web articles, academic blog posts, and serialized treatises into beautiful offline `.epub` and `.md` books, packaged purely in-memory using `fflate.zipSync` without temporary external tools.
-10. **Reading Analytics & Dwell Protection:** Implemented the KOReader / Readest `reading_book_stat` and `reading_page_stat` schema in `014_reading_statistics.ts`, complete with `MAX_PAGE_SECONDS = 180s` capping, median page pace math, 365-day bilingual activity heatmap, reading velocity (pages/hour, words/min), and subject distribution across Islamic and academic domains.
+10. **Reading Analytics & Dwell Protection:** Implemented the Readest `reading_book_stat` and `reading_page_stat` schema in `014_reading_statistics.ts`, complete with `MAX_PAGE_SECONDS = 180s` capping, median page pace math, 365-day bilingual activity heatmap, reading velocity (pages/hour, words/min), and subject distribution across Islamic and academic domains.
 11. **Sandboxed Reader Plugins:** Built `BaglibReaderPlugin` architecture supporting dynamic theme CSS injection, custom dictionaries, and TTS voice providers with instant hot-reloading in `FullPageBookReader`.
 12. **Metadata Refresh & Rate-Limiting Gate:** Adapted Readest's safe metadata auto-retrieve and rate-limiting sliding window. Implemented `RateLimitGate` in Baglib to strictly throttle Google Books (1,500ms), Open Library (1,000ms), and Internet Archive (800ms) with non-destructive diff merging, protecting users' libraries against HTTP 429 quota exhaustion and data loss.
 

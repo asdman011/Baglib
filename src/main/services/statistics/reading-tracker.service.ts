@@ -1,7 +1,7 @@
 /**
  * Baglib — Reading Tracker Service (KEY-149)
  *
- * Implements KOReader / Readest reading session tracking:
+ * Implements Readest's reading session tracking:
  * - Active page dwell tracking with idle detection
  * - Hard dwell cap (MAX_PAGE_SECONDS = 180s) to prevent inflated read times
  * - Automatic session flush on page turns, book close, or reader blur

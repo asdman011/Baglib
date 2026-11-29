@@ -22,7 +22,7 @@ Koodo Reader is a cross-platform ebook reader supporting over 15 formats (EPUB, 
 3. **Reading Engine (`src/assets/lib/`):**
    - Book format parsers, SQL migration scripts, and sync utilities.
 4. **Embedded Go HTTP Server (`httpserver/`):**
-   - Optional lightweight server running on a local port providing an OPDS catalog server (`opds.go`) and KOReader sync server (`koreader.go`).
+   - Optional lightweight server running on a local port providing an OPDS catalog server (`opds.go`).
 
 ---
 
@@ -118,7 +118,7 @@ Koodo Reader is a cross-platform ebook reader supporting over 15 formats (EPUB, 
     - Root Navigation Feed (`GET /opds`): Returns Atom navigation XML (`application/atom+xml;profile=opds-catalog;kind=navigation`) pointing to subsections (All Books, Recent, Search).
     - Acquisition Feed (`GET /opds/books`): Returns Atom acquisition XML with entry titles, authors, summaries, cover image links (`http://opds-spec.org/image`), and acquisition download links (`http://opds-spec.org/acquisition`) with correct MIME types.
     - OpenSearch Description (`GET /opds/opensearch.xml`): XML descriptor declaring the search URL template: `/opds/search?q={searchTerms}`.
-    - Book Download Endpoint (`GET /opds/download/:id`): Streams raw EPUB/PDF/MOBI files to requesting e-ink readers (KOReader, Moon+ Reader) with proper `Content-Disposition`.
+    - Book Download Endpoint (`GET /opds/download/:id`): Streams raw EPUB/PDF/MOBI files to requesting e-ink readers (Moon+ Reader and others) with proper `Content-Disposition`.
   - **Security & Authentication:**
     - Supports optional HTTP Basic Authentication (`WWW-Authenticate: Basic realm="OPDS Catalog"`), preventing unauthorized downloads on shared Wi-Fi networks.
   - **OPDS Client (`opdsDialog`):**
@@ -130,7 +130,7 @@ Koodo Reader is a cross-platform ebook reader supporting over 15 formats (EPUB, 
 
 1. **Native Windows Hello & App Lock:** Adopted Koodo Reader's WinRT interop script directly in `app-lock.service.ts`, enhanced with 64-bit HWND window handle binding via `IUserConsentVerifierInterop` and constant-time PBKDF2 (SHA-512) Master PIN fallback. Fully integrated with automated idle timeout locking and private shelf protection in `AppLockModal.tsx`.
 2. **WinRT OCR & Structured Bounding Boxes:** Demonstrated that native Windows `Windows.Media.Ocr` and macOS Apple Vision outperform bulky WASM OCR bundles by providing instantaneous, hardware-accelerated text extraction with zero download requirements. While Koodo only extracted unstructured plain text, Baglib upgraded this pattern to extract structured bounding box coordinates, allowing invisible selectable text layers (`OcrTextOverlay`) that enable text selection, dictionary lookup, and annotations over scanned manuscripts.
-3. **Local OPDS Server & Wireless E-Ink Delivery:** Koodo's Go HTTP server proved that exposing an OPDS 1.2 catalog transforms a desktop library into a personal wireless book server for e-ink devices running KOReader or Moon+ Reader. Baglib implements this natively in Node.js HTTP within the Electron main process, augmented with automatic LAN IP address detection (`os.networkInterfaces`) and an intuitive 1-click copy interface in `OPDSHubModal.tsx`.
+3. **Local OPDS Server & Wireless E-Ink Delivery:** Koodo's Go HTTP server proved that exposing an OPDS 1.2 catalog transforms a desktop library into a personal wireless book server for e-ink devices running Moon+ Reader. Baglib implements this natively in Node.js HTTP within the Electron main process, augmented with automatic LAN IP address detection (`os.networkInterfaces`) and an intuitive 1-click copy interface in `OPDSHubModal.tsx`.
 4. **Multi-Book ZIP Packaging with `fflate`:** Adopted Koodo Reader's multi-book export architecture (generating individual per-book files + aggregated `all.<ext>` + manifest `README.txt`). Improved on Koodo by replacing `jszip` with `fflate.zipSync` for purely synchronous in-memory compression with zero disk scratch files.
 5. **RFC 4180 CSV with UTF-8 BOM:** Discovered that standard UTF-8 CSVs without BOM result in mojibake when opened in Excel on Windows/macOS with Arabic characters. Prepending `\uFEFF` guarantees flawless Arabic and multilingual display.
 6. **SQLite FTS5 Shelf-Wide Indexing vs Linear LIKE:** Proved that Koodo Reader's `LIKE %query%` approach is fundamentally inadequate for a serious digital library. Baglib introduces SQLite FTS5 virtual tables (`book_content_fts`) with BM25 ranking, snippet extraction, and sub-millisecond retrieval across millions of words, paired with a specialized Arabic morphology normalizer.

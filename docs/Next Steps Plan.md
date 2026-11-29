@@ -17,10 +17,10 @@ Written by Claude Code after the KEY-155, 166, 202, 204, 487, 488 and 496 to 500
 1. **Auto-redaction with boxes the user confirms (KEY-501, uncommitted).** Built and unit-tested (`assets/pdf-editor/find_text.py`, operation `find-text`, the redact panel); still needs a live run of the panel in Arabic and English. Suggested agent: Antigravity.
 2. Redacted files are still large: 113.5 MB became 90 MB of a 14.6 MB magazine. A lower picture resolution would be a decision for the user. Suggested agent: Claude Code.
 
-Done on 2026-11-29 (KEY-501): sender checks, pauses at start, read-aloud speed, brackets in Arabic PDFs. KOReader: the user wants no more work on it.
+Done on 2026-11-29 (KEY-501): sender checks, pauses at start, read-aloud speed, brackets in Arabic PDFs.
 
 ## 3. Reminders the user asked for
 KEY-431 (study notes in the AFFiNE editor) and KEY-406 (keep one or both modes for editing source text).
 
 ## How it was checked
-Each item done today has a live script in `scripts/` that runs off-screen in a throwaway profile: `read-aloud-live`, `pdf-hub-live`, `pdf-redact-live`, `snapshot-live`, `ko-sync-live`, `app-lock-live`, `quran-views-live`. `tests/database/sql-statements.test.ts` checks every fixed SQL statement against the schema.
+Each item done today has a live script in `scripts/` that runs off-screen in a throwaway profile: `read-aloud-live`, `pdf-hub-live`, `pdf-redact-live`, `snapshot-live`, `reading-sessions-live`, `app-lock-live`, `quran-views-live`. `tests/database/sql-statements.test.ts` checks every fixed SQL statement against the schema.

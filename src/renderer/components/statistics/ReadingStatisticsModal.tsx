@@ -1,7 +1,7 @@
 /**
  * Baglib — Reading Statistics & Analytics Dashboard Modal (KEY-149)
  *
- * Implements KOReader / Readest visual analytics:
+ * Implements Readest's visual analytics:
  * - Current and longest reading streaks
  * - Total reading time, pages, and completion velocity (pages/hr, words/min)
  * - 52-week activity calendar heatmap

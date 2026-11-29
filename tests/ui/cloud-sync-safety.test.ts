@@ -17,15 +17,14 @@ for (const language of ['ar', 'en'] as const) {
     let saved = 0;
     let snapshots = 0;
     let failCloud = true;
+    let hold = true;
     let finish!: () => void;
-    const ko = { serverUrl: 'https://example.invalid', username: '', password: '', deviceName: 'Fixture', autoSyncOnOpenClose: false };
     const cloud = { provider: 'webdav', enabled: false, remoteBackupFolder: 'Fixture', webdav: { url: '', username: '', password: '' } };
     Object.defineProperty(window, 'electronAPI', { configurable: true, value: {
       getAllBooks: async () => [], getAllNotes: async () => [], getCategoryTree: async () => [],
       cloudSync: {
-        getKoSyncConfig: async () => ko, getCloudConfig: async () => cloud, listSnapshots: async () => [],
-        saveKoSyncConfig: () => { saved++; return new Promise<void>(resolve => { finish = resolve; }); },
-        saveCloudConfig: async () => { if (failCloud) throw new Error('fixture failure'); },
+        getCloudConfig: async () => cloud, listSnapshots: async () => [],
+        saveCloudConfig: async () => { if (hold) { hold = false; saved++; return new Promise<void>(resolve => { finish = resolve; }); } if (failCloud) throw new Error('fixture failure'); },
         createSnapshot: async () => { snapshots++; return { success: snapshots > 1, message: 'fixture result' }; },
       },
     } });
@@ -41,14 +40,14 @@ for (const language of ['ar', 'en'] as const) {
     try {
       await act(async () => root.render(createElement(WorkspaceProvider, null, createElement(Harness))));
       if (language === 'en') await act(async () => workspace.toggleLanguage());
-      const username = window.document.querySelector('input[placeholder="e.g. reader_user"]')!;
+      const username = window.document.querySelector('input[placeholder="Baglib/Backups"]')!;
       await change(username, 'مسودة draft');
       await escape();
       assert.equal(window.document.querySelectorAll('[role=dialog]').length, 2);
       await escape();
       assert.equal((username as HTMLInputElement).value, 'مسودة draft');
       assert.equal(closed, 0);
-      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-sync-save-ko]')!.click());
+      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-sync-save-cloud]')!.click());
       await escape();
       assert.equal(closed, 0);
       assert.equal(saved, 1);

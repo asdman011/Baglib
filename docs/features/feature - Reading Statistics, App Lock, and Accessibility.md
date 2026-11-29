@@ -6,7 +6,6 @@ Modern digital reading environments require a delicate balance between **deep re
 
 This feature synthesizes reverse-engineering insights from four primary systems:
 - **Readest (`readest-app`):** Dynamic page dwell estimation, median page pace computation, and hookable reader extensions.
-- **KOReader (`statistics.db`):** Decoupled SQLite analytics data model separating aggregate book metadata from granular page dwell events.
 - **Koodo Reader:** Windows Hello WinRT interop and Touch ID native OS biometric prompts.
 - **Foliate / W3C EPUB Accessibility Guidelines:** ARIA landmark roles, live region announcements, and CSS custom styling overrides.
 
@@ -14,7 +13,7 @@ This feature synthesizes reverse-engineering insights from four primary systems:
 
 ## 2. Comparative Matrix
 
-| Feature Dimension | KOReader | Koodo Reader | Readest | Baglib Implementation |
+| Feature Dimension | Other readers | Koodo Reader | Readest | Baglib Implementation |
 |---|---|---|---|---|
 | **Reading Statistics Schema** | SQLite (`book`, `page_stat_data`) | Basic book completion % | SQLite (`reading_book_stat`, `reading_page_stat`) | SQLite migration `014_reading_statistics.ts` with book aggregates and page-level dwell events |
 | **Idle & Dwell Time Capping** | Hard threshold per page (~180s) | No dwell time capping | `MAX_PAGE_SECONDS = 180s` | 180s hard dwell cap + 5s idle heartbeat check + rapid-flip (< 1s) noise filter |
@@ -33,7 +32,7 @@ This feature synthesizes reverse-engineering insights from four primary systems:
 ### A. The Challenge of Dwell Inflation
 In naive reader implementations, total reading time is simply calculated as `book_close_time - book_open_time`. If a user steps away for lunch or leaves their laptop on overnight with the reader open, the book records 14 hours of phantom reading time. This completely invalidates reading speed calculations, words-per-minute estimates, and historical analytics.
 
-### B. The KOReader / Readest Solution
+### B. The Readest Solution
 Baglib adopts the battle-tested dual-table SQLite model:
 1. `reading_book_stat`:
    - `id`: Unique book identifier.

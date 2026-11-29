@@ -1,7 +1,7 @@
 /**
  * Baglib — Migration 014: Reading Statistics & Analytics Schema (KEY-149)
  *
- * Implements KOReader statistics.db data model and Readest statisticsDb pattern.
+ * Implements the Readest statisticsDb pattern.
  */
 
 import type { Database } from 'better-sqlite3';
@@ -11,7 +11,7 @@ const migration: Migration = {
   id: 14,
   name: 'reading_statistics_and_analytics',
   up: (db: Database) => {
-    // 1. Reading Book Aggregate Statistics (KOReader book table compatible)
+    // 1. Reading Book Aggregate Statistics
     db.exec(`
       CREATE TABLE IF NOT EXISTS reading_book_stat (
         id TEXT PRIMARY KEY,
@@ -31,7 +31,7 @@ const migration: Migration = {
       CREATE INDEX IF NOT EXISTS idx_reading_book_stat_subject ON reading_book_stat(subject);
     `);
 
-    // 2. Reading Page Events (KOReader page_stat_data table compatible)
+    // 2. Reading Page Events
     db.exec(`
       CREATE TABLE IF NOT EXISTS reading_page_stat (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

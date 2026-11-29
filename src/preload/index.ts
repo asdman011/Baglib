@@ -711,16 +711,8 @@ export const API = {
     },
   },
 
-  // Cloud Backup, KOReader Progress Sync & Version Snapshots (KEY-147)
+  // Cloud Backup & Version Snapshots (KEY-147)
   cloudSync: {
-    getKoSyncConfig: () => ipcRenderer.invoke('sync:koreader-get-config'),
-    saveKoSyncConfig: (config: Partial<import('../shared/types/cloud-sync').KOSyncConfig>) => ipcRenderer.invoke('sync:koreader-save-config', config),
-    testKoSync: (customConfig?: import('../shared/types/cloud-sync').KOSyncConfig) => ipcRenderer.invoke('sync:koreader-test', customConfig),
-    pullKoSyncProgress: (bookId: string, customDigest?: string) =>
-      ipcRenderer.invoke('sync:koreader-pull', bookId, customDigest),
-    pushKoSyncProgress: (bookId: string, progress: string, percentage: number, customDigest?: string) =>
-      ipcRenderer.invoke('sync:koreader-push', bookId, progress, percentage, customDigest),
-
     getCloudConfig: () => ipcRenderer.invoke('sync:cloud-get-config'),
     saveCloudConfig: (config: Partial<import('../shared/types/cloud-sync').CloudConfig>) => ipcRenderer.invoke('sync:cloud-save-config', config),
     testCloudConnection: (customConfig?: import('../shared/types/cloud-sync').CloudConfig) => ipcRenderer.invoke('sync:cloud-test', customConfig),

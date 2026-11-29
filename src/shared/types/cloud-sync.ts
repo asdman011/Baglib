@@ -1,7 +1,7 @@
 /**
- * Baglib — Cloud Backup, KOReader Progress Sync, and Snapshot Types
+ * Baglib — Cloud Backup and Snapshot Types
  *
- * Defines unified multi-cloud storage configurations, KOReader protocol types,
+ * Defines unified multi-cloud storage configurations
  * remote file representations, and library snapshot metadata.
  */
 
@@ -80,26 +80,6 @@ export interface RemoteFileInfo {
   lastModified?: string;
   etag?: string;
   mimeType?: string;
-}
-
-export interface KOSyncConfig {
-  serverUrl: string; // e.g. 'https://sync.koreader.rocks'
-  username: string;
-  userkey?: string; // md5(password)
-  password?: string;
-  deviceName?: string;
-  deviceId?: string;
-  autoSyncOnOpenClose?: boolean;
-  sendMetadata?: boolean;
-}
-
-export interface KOSyncProgress {
-  document: string; // MD5 digest of the book file
-  progress: string; // CFI string or page locator
-  percentage: number; // 0.0 - 1.0 or 0 - 100
-  device?: string;
-  device_id?: string;
-  timestamp?: number;
 }
 
 export interface LibrarySnapshotStats {

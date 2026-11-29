@@ -17,7 +17,7 @@ test('settings search normalizes tashkeel, tatweel and hamza variants', () => {
 test('settings search accepts case-insensitive and mixed-script tokens', () => {
   assert.ok(searchSettings('API مفاتيح').some(entry => entry.id === 'ai'));
   assert.ok(searchSettings('SCHOLAR night').some(entry => entry.id === 'theme'));
-  assert.ok(searchSettings('KOReader مزامنة').some(entry => entry.id === 'sync'));
+  assert.ok(searchSettings('CLOUD snapshots').some(entry => entry.id === 'sync'));
 });
 test('new Arabic settings strings contain Arabic text', () => {
   for (const entry of SETTINGS_DIRECTORY) {
