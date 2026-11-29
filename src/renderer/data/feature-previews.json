@@ -1,0 +1,567 @@
+{
+ "quran": {
+  "ayahs": [
+   {
+    "number": 1,
+    "text": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ١",
+    "translation": "In the name of Allāh, the Entirely Merciful, the Especially Merciful.",
+    "transliteration": "Bismi Allahi alrrahmani alrraheemi",
+    "words": [
+     {
+      "text": "بِسۡمِ",
+      "meaning": "In (the) name",
+      "sound": "bis'mi",
+      "root": "س م و"
+     },
+     {
+      "text": "ٱللَّهِ",
+      "meaning": "(of) Allah",
+      "sound": "l-lahi",
+      "root": "ا ل ه"
+     },
+     {
+      "text": "ٱلرَّحۡمَٰنِ",
+      "meaning": "the Most Gracious",
+      "sound": "l-raḥmāni",
+      "root": "ر ح م"
+     },
+     {
+      "text": "ٱلرَّحِيمِ",
+      "meaning": "the Most Merciful",
+      "sound": "l-raḥīmi",
+      "root": "ر ح م"
+     }
+    ],
+    "tafsir": "باسم الله أبدأ قراءة القرآن، مستعينًا به تعالى متبركًا بذكر اسمه. وقد تضمنت البسملة ثلاثة من أسماء الله الحسنى، وهي: 1 - (الله)؛ أي: المعبود بحق، وهو أخص أسماء الله تعالى، ولا يسمى به غيره سبحانه. 2 - (الرَّحْمَن)؛ أي: ذو الرحمة الواسعة. فهو الرحمن بذاته. 3 - (الرَّحِيم)؛ أي: ذو الرحمة الواصلة. فهو يرحم برحمته من شاء من خلقه ومنهم المؤمنون من عباده."
+   },
+   {
+    "number": 2,
+    "text": "ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ ٢",
+    "translation": "[All] praise is [due] to Allāh, Lord of the worlds -",
+    "transliteration": "Alhamdu lillahi rabbi alAAalameena",
+    "words": [
+     {
+      "text": "ٱلۡحَمۡدُ",
+      "meaning": "All praises and thanks",
+      "sound": "al-ḥamdu",
+      "root": "ح م د"
+     },
+     {
+      "text": "لِلَّهِ",
+      "meaning": "(be) to Allah",
+      "sound": "lillahi",
+      "root": "ا ل ه"
+     },
+     {
+      "text": "رَبِّ",
+      "meaning": "the Lord",
+      "sound": "rabbi",
+      "root": "ر ب ب"
+     },
+     {
+      "text": "ٱلۡعَٰلَمِينَ",
+      "meaning": "of the universe",
+      "sound": "l-ʿālamīna",
+      "root": "ع ل م"
+     }
+    ],
+    "tafsir": "الثناء الكامل، وجميع أنواع المحامد من صفات الجلال والكمال هي لله وحده دون من سواه؛ إذ هو رب كل شيء وخالقه ومدبره. والعالمون جمع عالَم، وهم كل ما سوى الله تعالى."
+   },
+   {
+    "number": 3,
+    "text": "ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ٣",
+    "translation": "The Entirely Merciful, the Especially Merciful,",
+    "transliteration": "Alrrahmani alrraheemi",
+    "words": [
+     {
+      "text": "ٱلرَّحۡمَٰنِ",
+      "meaning": "The Most Gracious",
+      "sound": "al-raḥmāni",
+      "root": "ر ح م"
+     },
+     {
+      "text": "ٱلرَّحِيمِ",
+      "meaning": "the Most Merciful",
+      "sound": "l-raḥīmi",
+      "root": "ر ح م"
+     }
+    ],
+    "tafsir": "ثناء على الله تعالى بعد حمده في الآية السابقة."
+   },
+   {
+    "number": 4,
+    "text": "مَٰلِكِ يَوۡمِ ٱلدِّينِ ٤",
+    "translation": "Sovereign of the Day of Recompense.",
+    "transliteration": "Maliki yawmi alddeeni",
+    "words": [
+     {
+      "text": "مَٰلِكِ",
+      "meaning": "(The) Master",
+      "sound": "māliki",
+      "root": "م ل ك"
+     },
+     {
+      "text": "يَوۡمِ",
+      "meaning": "(of the) Day",
+      "sound": "yawmi",
+      "root": "ي و م"
+     },
+     {
+      "text": "ٱلدِّينِ",
+      "meaning": "(of the) Judgment",
+      "sound": "l-dīni",
+      "root": "د ي ن"
+     }
+    ],
+    "tafsir": "تمجيد لله تعالى بأنه المالك لكل ما في يوم القيامة، حيث لا تملك نفس لنفس شيئًا. ف«يوم الدين»: يوم الجزاء والحساب."
+   },
+   {
+    "number": 5,
+    "text": "إِيَّاكَ نَعۡبُدُ وَإِيَّاكَ نَسۡتَعِينُ ٥",
+    "translation": "It is You we worship and You we ask for help.",
+    "transliteration": "Iyyaka naAAbudu wa-iyyaka nastaAAeenu",
+    "words": [
+     {
+      "text": "إِيَّاكَ",
+      "meaning": "You Alone",
+      "sound": "iyyāka",
+      "root": null
+     },
+     {
+      "text": "نَعۡبُدُ",
+      "meaning": "we worship",
+      "sound": "naʿbudu",
+      "root": "ع ب د"
+     },
+     {
+      "text": "وَإِيَّاكَ",
+      "meaning": "and You Alone",
+      "sound": "wa-iyyāka",
+      "root": null
+     },
+     {
+      "text": "نَسۡتَعِينُ",
+      "meaning": "we ask for help",
+      "sound": "nastaʿīnu",
+      "root": "ع و ن"
+     }
+    ],
+    "tafsir": "نخصُّك وحدك بأنواع العبادة والطاعة، فلا نشرك معك غيرك، ومنك وحدك نطلب العون في كل شؤوننا، فبِيَدِكَ الخير كله، ولا مُعين سواك."
+   },
+   {
+    "number": 6,
+    "text": "ٱهۡدِنَا ٱلصِّرَٰطَ ٱلۡمُسۡتَقِيمَ ٦",
+    "translation": "Guide us to the straight path -",
+    "transliteration": "Ihdina alssirata almustaqeema",
+    "words": [
+     {
+      "text": "ٱهۡدِنَا",
+      "meaning": "Guide us",
+      "sound": "ih'dinā",
+      "root": "ه د ي"
+     },
+     {
+      "text": "ٱلصِّرَٰطَ",
+      "meaning": "(to) the path",
+      "sound": "l-ṣirāṭa",
+      "root": "ص ر ط"
+     },
+     {
+      "text": "ٱلۡمُسۡتَقِيمَ",
+      "meaning": "the straight",
+      "sound": "l-mus'taqīma",
+      "root": "ق و م"
+     }
+    ],
+    "tafsir": "دُلَّنا إلى الصراط المستقيم، واسلك بنا فيه، وثبِّتنا عليه، وزدنا هدى. و(الصراط المستقيم) هو الطريق الواضح الذي لا اعوجاج فيه، وهو الإسلام الذي أرسل الله به محمدًا صلى الله عليه وسلم ."
+   },
+   {
+    "number": 7,
+    "text": "صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ غَيۡرِ ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ ٧",
+    "translation": "The path of those upon whom You have bestowed favor, not of those who have earned [Your] anger or of those who are astray.",
+    "transliteration": "Sirata allatheena anAAamta AAalayhim ghayri almaghdoobi AAalayhim wala alddalleena",
+    "words": [
+     {
+      "text": "صِرَٰطَ",
+      "meaning": "(The) path",
+      "sound": "ṣirāṭa",
+      "root": "ص ر ط"
+     },
+     {
+      "text": "ٱلَّذِينَ",
+      "meaning": "(of) those",
+      "sound": "alladhīna",
+      "root": null
+     },
+     {
+      "text": "أَنۡعَمۡتَ",
+      "meaning": "You have bestowed (Your) Favors",
+      "sound": "anʿamta",
+      "root": "ن ع م"
+     },
+     {
+      "text": "عَلَيۡهِمۡ",
+      "meaning": "on them",
+      "sound": "ʿalayhim",
+      "root": null
+     },
+     {
+      "text": "غَيۡرِ",
+      "meaning": "not (of)",
+      "sound": "ghayri",
+      "root": "غ ي ر"
+     },
+     {
+      "text": "ٱلۡمَغۡضُوبِ",
+      "meaning": "those who earned (Your) wrath",
+      "sound": "l-maghḍūbi",
+      "root": "غ ض ب"
+     },
+     {
+      "text": "عَلَيۡهِمۡ",
+      "meaning": "on themselves",
+      "sound": "ʿalayhim",
+      "root": null
+     },
+     {
+      "text": "وَلَا",
+      "meaning": "and not",
+      "sound": "walā",
+      "root": null
+     },
+     {
+      "text": "ٱلضَّآلِّينَ",
+      "meaning": "(of) those who go astray",
+      "sound": "l-ḍālīna",
+      "root": "ض ل ل"
+     }
+    ],
+    "tafsir": "طريق الذين أنعمت عليهم من عبادك بهدايتهم؛ كالنبيين والصدِّيقين والشهداء والصالحين وحَسُنَ أولئك رفيقًا، غير طريق المغضوب عليهم الذين عرفوا الحق ولم يتبعوه كاليهود، وغير طريق الضالين عن الحق الذين لم يهتدوا إليه لتفريطهم في طلب الحق والاهتداء إليه كالنصارى."
+   }
+  ],
+  "info": "التسمية\nسميت هذه السورة بالفاتحة بالنظر إلى موضوعها. فالفاتحة هي ما يفتتح به موضوع أو كتاب أو أي شيء آخر. وبعبارة أخرى، الفاتحة بمنزلة المقدمة.\nزمن النزول\nسورة الفاتحة من أوائل ما نزل من الوحي على النبي الكريم. بل تفيد الروايات الصحيحة أنها أول سورة كاملة نزلت على محمد صلى الله عليه وسلم. ولم يكن قد نزل قبلها إلا آيات متفرقة تشكل أجزاء من سور العلق والمزمل والمدثر وغيرها.\nالموضوع\nهذه السورة في حقيقتها دعاء علمه الله لكل من يريد دراسة كتابه. وقد وضعت في أول القرآن لتعلم القارئ هذا الدرس: إن أردت صادقا أن تنتفع بالقرآن، فعليك أن تتوجه بهذا الدعاء إلى رب العالمين.\nوالمقصود بهذه المقدمة أن تنشئ في قلب القارئ رغبة قوية في طلب الهداية من رب العالمين الذي لا يملك منحها سواه. وهكذا تعلم الفاتحة، بطريق غير مباشر، أن خير ما يصنعه الإنسان أن يدعو بالهداية إلى الصراط المستقيم، وأن يدرس القرآن بروح الطالب الباحث عن الحق، وأن يدرك أن رب العالمين هو مصدر العلم كله. ولذلك ينبغي أن يبدأ دراسة القرآن بدعائه أن يهديه.\nويتضح من هذا الموضوع أن العلاقة الحقيقية بين الفاتحة والقرآن ليست علاقة مقدمة بكتاب، بل علاقة دعاء بإجابته. فالفاتحة دعاء من العبد، والقرآن إجابة من الرب عن دعاء عبده. يسأل العبد الله أن يدله على الهدى، فيضع الرب أمامه القرآن كله إجابة لدعائه، وكأنه يقول: «هذه هي الهداية التي سألتني إيا",
+  "kathir": "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ\nفَاتِحَةُ الْكِتَابِ\nيُقَالُ لَهَا: الْفَاتِحَةُ، أَيْ فَاتِحَةُ الْكِتَابِ خَطًّا، وَبِهَا تُفْتَحُ  الْقِرَاءَةُ فِي الصَّلَاةِ  وَيُقَالُ لَهَا أَيْضًا: أُمُّ الْكِتَابِ عِنْدَ الْجُمْهُورِ، وَكَرِهَ أَنَسٌ، وَالْحَسَنُ وَابْنُ سِيرِينَ كَرِهَا تَسْمِيَتَهَا بِذَلِكَ، قَالَ الْحَسَنُ وَابْنُ سِيرِينَ: إِنَّمَا ذَلِكَ اللَّوْحُ الْمَحْفُوظُ، وَقَالَ الْحَسَنُ: الْآيَاتُ الْمُحْكَمَاتُ: هُنَّ أُمُّ الْكِتَابِ، وَلِذَا كَرِهَا  -أَيْضًا -أَنْ يُقَالَ لَهَا أُمُّ الْقُرْآنِ وَقَدْ ثَبَتَ فِي [الْحَدِيثِ]  الصَّحِيحِ عِنْدَ التِّرْمِذِيِّ وَصَحَّحَهُ عَنْ أَبِي هُرَيْرَةَ قَالَ: قَالَ رَسُولُ اللَّهِ ﷺ: \" الْحَمْدُ لِلَّهِ أُمُّ الْقُرْآنِ وَأُمُّ الْكِتَابِ وَالسَّبْعُ الْمَثَانِي وَالْقُرْآنُ الْعَظِيمُ \" وَيُقَالُ لَهَا: الْحَمْدُ، وَيُقَالُ لَهَا: الصَّلَاةُ، لِقَوْلِهِ عَلَيْهِ السَّلَامُ  عَنْ رَبِّهِ: \" قَسَمْتُ الصَّلَاةَ بَيْنِي وَبَيْنَ عَبْد",
+  "themes": [
+   "Supplication to Allah for guidance taught by Allah Himself"
+  ],
+  "topics": [
+   {
+    "ar": "الله",
+    "en": "Allah"
+   },
+   {
+    "ar": "يوم القيامة",
+    "en": "Day of Resurrection"
+   },
+   {
+    "ar": "أسماء الله",
+    "en": "Allah names"
+   },
+   {
+    "ar": "الضلالة",
+    "en": "Astray"
+   },
+   {
+    "ar": "بسم الله",
+    "en": "Bismillah"
+   },
+   {
+    "ar": "النعمة",
+    "en": "Blessing"
+   },
+   {
+    "ar": "الدعاء",
+    "en": "Dua"
+   },
+   {
+    "ar": "يوم القيامة",
+    "en": "Judgement day"
+   },
+   {
+    "ar": "الصراط",
+    "en": "Path"
+   },
+   {
+    "ar": "الحمد",
+    "en": "Praise"
+   },
+   {
+    "ar": "الدعاء",
+    "en": "Supplication"
+   },
+   {
+    "ar": "العبادة",
+    "en": "Worship"
+   }
+  ],
+  "similar": [
+   "37:182",
+   "10:10",
+   "6:45",
+   "40:65",
+   "39:75",
+   "6:162"
+  ]
+ },
+ "sunnah": {
+  "chapter": {
+   "ar": "كتاب بدء الوحى",
+   "en": "Revelation"
+  },
+  "hadiths": [
+   {
+    "number": "1",
+    "section": {
+     "ar": "كَيْفَ كَانَ بَدْءُ الْوَحْىِ إِلَى رَسُولِ اللَّهِ صلى الله عليه وسلم",
+     "en": "How the Divine Revelation started being revealed to Allah's Messenger"
+    },
+    "isnad": "حَدَّثَنَا الْحُمَيْدِيُّ عَبْدُاللَّهِ بْنُ الزُّبَيْرِ، قَالَ حَدَّثَنَا سُفْيَانُ، قَالَ حَدَّثَنَا يَحْيَى بْنُ سَعِيدٍ الأَنْصَارِيُّ، قَالَ أَخْبَرَنِي مُحَمَّدُ بْنُ إِبْرَاهِيمَ التَّيْمِيُّ، أَنَّهُ سَمِعَ عَلْقَمَةَ بْنَ وَقَّاصٍ اللَّيْثِيَّ، يَقُولُ سَمِعْتُ عُمَرَ بْنَ الْخَطَّابِ ـ رضى الله عنه ـ عَلَى الْمِنْبَرِ قَالَ",
+    "matn": "سَمِعْتُ رَسُولَ اللَّهِ صلى الله عليه وسلم يَقُولُ ‏ ‏ إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى، فَمَنْ كَانَتْ هِجْرَتُهُ إِلَى دُنْيَا يُصِيبُهَا أَوْ إِلَى امْرَأَةٍ يَنْكِحُهَا فَهِجْرَتُهُ إِلَى مَا هَاجَرَ إِلَيْهِ ‏",
+    "english": "Narrated 'Umar bin Al-Khattab: I heard Allah's Messenger (ﷺ) saying, \"The reward of deeds depends upon theintentions and every person will get the reward according to what hehas intended. So whoever emigrated for worldly benefits or for a womanto marry, his emigration was for what he emigrated for.\"",
+    "grade": "Sahih-Authentic",
+    "commentary": "1 - حَدَّثَنَا الْحُمَيْدِيُّ عَبْدُ اللَّهِ بْنُ الزُّبَيْرِ قَالَ: حَدَّثَنَا سُفْيَانُ قَالَ: حَدَّثَنَا يَحْيَى بْنُ سَعِيدٍ الْأَنْصَارِيُّ قَالَ أَخْبَرَنِي مُحَمَّدُ بْنُ إِبْرَاهِيمَ التَّيْمِيُّ أَنَّهُ سَمِعَ عَلْقَمَةَ بْنَ وَقَّاصٍ اللَّيْثِيَّ يَقُولُ سَمِعْتُ عُمَرَ بْنَ الْخَطَّابِ رضي الله عنه عَلَى الْمِنْبَرِ قَالَ سَمِعْتُ رَسُولَ اللَّهِ صلى الله عليه وسلم يَقُولُ إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى فَمَنْ كَانَتْ هِجْرَتُهُ إِلَى دُنْيَا يُصِيبُهَا أَوْ إِلَى امْرَأَةٍ يَنْكِحُهَا فَهِجْرَتُهُ إِلَى مَا هَاجَرَ إِلَيْهِ [الحديث 1 - أطرافه في: 54، 2529، 3898، 5070، 6689، 6953]\nقَوْلُهُ: (حَدَّثَنَا الْحُمَيْدِيُّ) هُوَ أَبُو بَكْرٍ عَب…",
+    "commentaryBook": "فتح الباري بشرح البخاري"
+   },
+   {
+    "number": "2",
+    "section": {
+     "ar": "",
+     "en": ""
+    },
+    "isnad": "حَدَّثَنَا عَبْدُ اللَّهِ بْنُ يُوسُفَ، قَالَ أَخْبَرَنَا مَالِكٌ، عَنْ هِشَامِ بْنِ عُرْوَةَ، عَنْ أَبِيهِ، عَنْ عَائِشَةَ أُمِّ الْمُؤْمِنِينَ ـ رضى الله عنها ـ",
+    "matn": "أَنَّ الْحَارِثَ بْنَ هِشَامٍ ـ رضى الله عنه ـ سَأَلَ رَسُولَ اللَّهِ صلى الله عليه وسلم فَقَالَ يَا رَسُولَ اللَّهِ كَيْفَ يَأْتِيكَ الْوَحْىُ فَقَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم ‏ ‏ أَحْيَانًا يَأْتِينِي مِثْلَ صَلْصَلَةِ الْجَرَسِ ـ وَهُوَ أَشَدُّهُ عَلَىَّ ـ فَيُفْصَمُ عَنِّي وَقَدْ وَعَيْتُ عَنْهُ مَا قَالَ، وَأَحْيَانًا يَتَمَثَّلُ لِيَ الْمَلَكُ رَجُلاً فَيُكَلِّمُنِي فَأَعِي مَا يَقُولُ ‏",
+    "english": "Narrated 'Aisha: (the mother of the faithful believers) Al-Harith bin Hisham asked Allah's Messenger (ﷺ) \"O Allah's Messenger (ﷺ)! How is the Divine Inspiration revealed to you?\" Allah's Messenger (ﷺ) replied, \"Sometimes it is (revealed) like the ringing of a bell, this form of Inspiration is the hardest of all and then this state passes off after I have grasped what is inspired. Sometimes the Angel comes in the form of a man and talks to me and I grasp whatever he says.\" 'Aisha added: Verily I saw the Prophet (ﷺ) being inspired divinely on a very cold day and noticed the sweat dropping from his forehead (as the Inspiration was over).",
+    "grade": "Sahih-Authentic",
+    "commentary": "2 - حَدَّثَنَا عَبْدُ اللَّهِ بْنُ يُوسُفَ، قَالَ: أَخْبَرَنَا مَالِكٌ، عَنْ هِشَامِ بْنِ عُرْوَةَ، عَنْ أَبِيهِ، عَنْ عَائِشَةَ أُمِّ الْمُؤْمِنِينَ رضي الله عنها أَنَّ الْحَارِثَ بْنَ هِشَامٍ رضي الله عنه سَأَلَ رَسُولَ اللَّهِ صلى الله عليه وسلم فَقَالَ: يَا رَسُولَ اللَّهِ، كَيْفَ يَأْتِيكَ الْوَحْيُ؟ فَقَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم: أَحْيَانًا يَأْتِينِي مِثْلَ صَلْصَلَةِ الْجَرَسِ، وَهُوَ أَشَدُّهُ عَلَيَّ فَيُفْصَمُ عَنِّي وَقَدْ وَعَيْتُ عَنْهُ مَا قَالَ، وَأَحْيَانًا يَتَمَثَّلُ لِي الْمَلَكُ رَجُلًا فَيُكَلِّمُنِي فَأَعِي مَا يَقُولُ. قَالَتْ عَائِشَةُ رضي الله عنها: وَلَقَدْ رَأَيْتُهُ يَنْزِلُ عَلَيْهِ الْوَحْيُ فِي الْيَوْمِ الشَّدِيدِ الْبَرْدِ فَيَفْصِمُ عَنْهُ وَإِ…",
+    "commentaryBook": "فتح الباري بشرح البخاري"
+   },
+   {
+    "number": "3",
+    "section": {
+     "ar": "",
+     "en": ""
+    },
+    "isnad": "حَدَّثَنَا يَحْيَى بْنُ بُكَيْرٍ، قَالَ حَدَّثَنَا اللَّيْثُ، عَنْ عُقَيْلٍ، عَنِ ابْنِ شِهَابٍ، عَنْ عُرْوَةَ بْنِ الزُّبَيْرِ، عَنْ عَائِشَةَ أُمِّ الْمُؤْمِنِينَ، أَنَّهَا قَالَتْ",
+    "matn": "أَوَّلُ مَا بُدِئَ بِهِ رَسُولُ اللَّهِ صلى الله عليه وسلم مِنَ الْوَحْىِ الرُّؤْيَا الصَّالِحَةُ فِي النَّوْمِ، فَكَانَ لاَ يَرَى رُؤْيَا إِلاَّ جَاءَتْ مِثْلَ فَلَقِ الصُّبْحِ، ثُمَّ حُبِّبَ إِلَيْهِ الْخَلاَءُ، وَكَانَ يَخْلُو بِغَارِ حِرَاءٍ فَيَتَحَنَّثُ فِيهِ ـ وَهُوَ التَّعَبُّدُ ـ اللَّيَالِيَ ذَوَاتِ الْعَدَدِ قَبْلَ أَنْ يَنْزِعَ إِلَى أَهْلِهِ، وَيَتَزَوَّدُ لِذَلِكَ، ثُمَّ يَرْجِعُ إِلَى خَدِيجَةَ، فَيَتَزَوَّدُ لِمِثْلِهَا، حَتَّى جَاءَهُ الْحَقُّ وَهُوَ فِي غَارِ حِرَاءٍ، فَجَاءَهُ الْمَلَكُ فَقَالَ اقْرَأْ‏.‏ قَالَ ‏\"‏ مَا أَنَا بِقَارِئٍ ‏\"‏‏.‏ قَالَ ‏\"‏ فَأَخَذَنِي فَغَطَّنِي حَتَّى بَلَغَ مِنِّي الْجَهْدَ، ثُمَّ أَرْسَلَنِي فَقَالَ اقْرَأْ‏.‏ قُلْتُ مَا أَنَا بِقَارِئٍ‏.‏ فَأَخَذَنِي فَغَطَّنِي الثَّانِيَةَ حَتَّى بَلَغَ مِنِّي الْجَهْدَ، ثُمَّ أَرْسَلَنِي فَقَالَ اقْرَأْ‏.‏ فَقُلْتُ مَا أَنَا بِقَارِئٍ‏.‏ فَأَخَذَنِي فَغَطَّنِي الثَّالِثَةَ، ثُمَّ أَرْسَلَنِي فَقَالَ ‏{‏اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ * خَلَقَ الإِنْسَانَ مِنْ عَلَقٍ * اقْرَأْ وَرَبُّكَ الأَكْرَمُ‏}‏ ‏\"‏‏.‏ فَرَجَعَ بِهَا رَسُولُ اللَّهِ صلى الله عليه وسلم يَرْجُفُ فُؤَادُهُ، فَدَخَلَ عَلَى خَدِيجَةَ بِنْتِ خُوَيْلِدٍ رضى الله عنها فَقَالَ ‏\"‏ زَمِّلُونِي زَمِّلُونِي ‏\"‏‏.‏ فَزَمَّلُوهُ حَتَّى ذَهَبَ عَنْهُ الرَّوْعُ، فَقَالَ لِخَدِيجَةَ وَأَخْبَرَهَا الْخَبَرَ ‏\"‏ لَقَدْ خَشِيتُ عَلَى نَفْسِي ‏\"‏‏.‏ فَقَالَتْ خَدِيجَةُ كَلاَّ وَاللَّهِ مَا يُخْزِيكَ اللَّهُ أَبَدًا، إِنَّكَ لَتَصِلُ الرَّحِمَ، وَتَحْمِلُ الْكَلَّ، وَتَكْسِبُ الْمَعْدُومَ، وَتَقْرِي الضَّيْفَ، وَتُعِينُ عَلَى نَوَائِبِ الْحَقِّ‏.‏ فَانْطَلَقَتْ بِهِ خَدِيجَةُ حَتَّى أَتَتْ بِهِ وَرَقَةَ بْنَ نَوْفَلِ بْنِ أَسَدِ بْنِ عَبْدِ الْعُزَّى ابْنَ عَمِّ خَدِيجَةَ ـ وَكَانَ امْرَأً تَنَصَّرَ فِي الْجَاهِلِيَّةِ، وَكَانَ يَكْتُبُ الْكِتَابَ الْعِبْرَانِيَّ، فَيَكْتُبُ مِنَ الإِنْجِيلِ بِالْعِبْرَانِيَّةِ مَا شَاءَ اللَّهُ أَنْ يَكْتُبَ، وَكَانَ شَيْخًا كَبِيرًا قَدْ عَمِيَ ـ فَقَالَتْ لَهُ خَدِيجَةُ يَا ابْنَ عَمِّ اسْمَعْ مِنَ ابْنِ أَخِيكَ‏.‏ فَقَالَ لَهُ وَرَقَةُ يَا ابْنَ أَخِي مَاذَا تَرَى فَأَخْبَرَهُ رَسُولُ اللَّهِ صلى الله عليه وسلم خَبَرَ مَا رَأَى‏.‏ فَقَالَ لَهُ وَرَقَةُ هَذَا النَّامُوسُ الَّذِي نَزَّلَ اللَّهُ عَلَى مُوسَى صلى الله عليه وسلم يَا لَيْتَنِي فِيهَا جَذَعًا، لَيْتَنِي أَكُونُ حَيًّا إِذْ يُخْرِجُكَ قَوْمُكَ‏.‏ فَقَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم ‏\"‏ أَوَمُخْرِجِيَّ هُمْ ‏\"‏‏.‏ قَالَ نَعَمْ، لَمْ يَأْتِ رَجُلٌ قَطُّ بِمِثْلِ مَا جِئْتَ بِهِ إِلاَّ عُودِيَ، وَإِنْ يُدْرِكْنِي يَوْمُكَ أَنْصُرْكَ نَصْرًا مُؤَزَّرًا‏.‏ ثُمَّ لَمْ يَنْشَبْ وَرَقَةُ أَنْ تُوُفِّيَ وَفَتَرَ الْوَحْىُ‏.‏",
+    "english": "Narrated 'Aisha: (the mother of the faithful believers) The commencement of the Divine Inspiration to Allah's Messenger (ﷺ) was in the form of good dreams which came true like bright daylight, and then the love of seclusion was bestowed upon him. He used to go in seclusion in the cave of Hira where he used to worship (Allah alone) continuously for many days before his desire to see his family. He used to take with him the journey food for the stay and then come back to (his wife) Khadija to take his food likewise again till suddenly the Truth descended upon him while he was in the cave of Hira. The angel came to him and asked him to read. The Prophet (ﷺ) replied, \"I do not know how to read.\" The Prophet (ﷺ) added, \"The angel caught me (forcefully) and pressed me so hard that I could not bear it any more. He then released me and again asked me to read and I replied, 'I do not know how to read.' Thereupon he caught me again and pressed me a second time till I could not bear it any more. He then released me and again asked me to read but again I replied, 'I do not know how to read (or what shall I read)?' Thereupon he caught me for the third time and pressed me, and then released me and said, 'Read in the name of your Lord, who has created (all that exists), created man from a clot. Read! And your Lord is the Most Generous.\" (96.1, 96.2, 96.3) Then Allah's Messenger (ﷺ) returned with the Inspiration and with his heart beating severely. Then he went to Khadija bint Khuwailid and said, \"Cover me! Cover me!\" They covered him till his fear was over and after that he told her everything that had happened and said, \"I fear that something may happen to me.\" Khadija replied, \"Never! By Allah, Allah will never disgrace you. You keep good relations with your kith and kin, help the poor and the destitute, serve your guests generously and assist the deserving calamity-afflicted ones.\"Khadija then accompanied him to her cousin Waraqa bin Naufal bin Asad bin 'Abdul 'Uzza, who, during the pre-Islamic Period became a Christian and used to write the writing with Hebrew letters. He would write from the Gospel in Hebrew as much as Allah wished him to write. He was an old man and had lost his eyesight. Khadija said to Waraqa, \"Listen to the story of your nephew, O my cousin!\" Waraqa asked, \"O my nephew! What have you seen?\" Allah's Messenger (ﷺ) described whatever he had seen. Waraqa said, \"This is the same one who keeps the secrets (angel Gabriel) whom Allah had sent to Moses. I wish I were young and could live up to the time when your people would turn you out.\" Allah's Messenger (ﷺ) asked, \"Will they drive me out?\" Waraqa replied in the affirmative and said, \"Anyone (man) who came with something similar to what you have brought was treated with hostility; and if I should remain alive till the day when you will be turned out then I would support you strongly.\" But after a few days Waraqa died and the Divine Inspiration was also paused for a while.",
+    "grade": "Sahih-Authentic",
+    "commentary": "3 - حَدَّثَنَا يَحْيَى بْنُ بُكَيْرٍ قَالَ: حَدَّثَنَا اللَّيْثُ، عَنْ عُقَيْلٍ، عَنْ ابْنِ شِهَابٍ، عَنْ عُرْوَةَ بْنِ الزُّبَيْرِ، عَنْ عَائِشَةَ أُمِّ الْمُؤْمِنِينَ أَنَّهَا قَالَتْ: أَوَّلُ مَا بُدِئَ بِهِ رَسُولُ اللَّهِ صلى الله عليه وسلم مِنْ الْوَحْيِ الرُّؤْيَا الصَّالِحَةُ فِي النَّوْمِ، فَكَانَ لَا يَرَى رُؤْيَا إِلَّا جَاءَتْ مِثْلَ فَلَقِ الصُّبْحِ، ثُمَّ حُبِّبَ إِلَيْهِ الْخَلَاءُ وَكَانَ يَخْلُو بِغَارِ حِرَاءٍ فَيَتَحَنَّثُ فِيهِ، وَهُوَ التَّعَبُّدُ، اللَّيَالِيَ ذَوَاتِ الْعَدَدِ قَبْلَ أَنْ يَنْزِعَ إِلَى أَهْلِهِ وَيَتَزَوَّدُ لِذَلِكَ، ثُمَّ يَرْجِعُ إِلَى خَدِيجَةَ فَيَتَزَوَّدُ لِمِثْلِهَا، حَتَّى جَاءَهُ الْحَقُّ وَهُوَ فِي غَارِ حِرَاءٍ فَجَاءَهُ الْمَلَكُ فَقَالَ:…",
+    "commentaryBook": "فتح الباري بشرح البخاري"
+   },
+   {
+    "number": "4",
+    "section": {
+     "ar": "",
+     "en": ""
+    },
+    "isnad": "قَالَ ابْنُ شِهَابٍ وَأَخْبَرَنِي أَبُو سَلَمَةَ بْنُ عَبْدِ الرَّحْمَنِ، أَنَّ جَابِرَ بْنَ عَبْدِ اللَّهِ الأَنْصَارِيَّ، قَالَ ـ وَهُوَ يُحَدِّثُ عَنْ فَتْرَةِ الْوَحْىِ، فَقَالَ ـ فِي حَدِيثِهِ ‏\"‏",
+    "matn": "بَيْنَا أَنَا أَمْشِي، إِذْ سَمِعْتُ صَوْتًا، مِنَ السَّمَاءِ، فَرَفَعْتُ بَصَرِي فَإِذَا الْمَلَكُ الَّذِي جَاءَنِي بِحِرَاءٍ جَالِسٌ عَلَى كُرْسِيٍّ بَيْنَ السَّمَاءِ وَالأَرْضِ، فَرُعِبْتُ مِنْهُ، فَرَجَعْتُ فَقُلْتُ زَمِّلُونِي‏.‏ فَأَنْزَلَ اللَّهُ تَعَالَى ‏{‏يَا أَيُّهَا الْمُدَّثِّرُ * قُمْ فَأَنْذِرْ‏}‏ إِلَى قَوْلِهِ ‏{‏وَالرُّجْزَ فَاهْجُرْ‏}‏ فَحَمِيَ الْوَحْىُ وَتَتَابَعَ ‏\"‏‏.‏بَوَادِرُهُ ‏\"‏‏.‏",
+    "english": "Narrated Jabir bin 'Abdullah Al-Ansari (while talking about the period of pause in revelation) reporting the speech of the Prophet: \"While I was walking, all of a sudden I heard a voice from the sky. I looked up and saw the same angel who had visited me at the cave of Hira' sitting on a chair between the sky and the earth. I got afraid of him and came back home and said, 'Wrap me (in blankets).' And then Allah revealed the following Holy Verses (of Quran):'O you (i.e. Muhammad)! wrapped up in garments!' Arise and warn (the people against Allah's Punishment),... up to 'and desert the idols.' (74.1-5) After this the revelation started coming strongly, frequently and regularly.\"",
+    "grade": "Sahih-Authentic",
+    "commentary": "",
+    "commentaryBook": ""
+   },
+   {
+    "number": "5",
+    "section": {
+     "ar": "",
+     "en": ""
+    },
+    "isnad": "حَدَّثَنَا مُوسَى بْنُ إِسْمَاعِيلَ، قَالَ حَدَّثَنَا أَبُو عَوَانَةَ، قَالَ حَدَّثَنَا مُوسَى بْنُ أَبِي عَائِشَةَ، قَالَ حَدَّثَنَا سَعِيدُ بْنُ جُبَيْرٍ،",
+    "matn": "عَنِ ابْنِ عَبَّاسٍ، فِي قَوْلِهِ تَعَالَى ‏{‏لاَ تُحَرِّكْ بِهِ لِسَانَكَ لِتَعْجَلَ بِهِ‏}‏ قَالَ كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم يُعَالِجُ مِنَ التَّنْزِيلِ شِدَّةً، وَكَانَ مِمَّا يُحَرِّكُ شَفَتَيْهِ ـ فَقَالَ ابْنُ عَبَّاسٍ فَأَنَا أُحَرِّكُهُمَا لَكُمْ كَمَا كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم يُحَرِّكُهُمَا‏.‏ وَقَالَ سَعِيدٌ أَنَا أُحَرِّكُهُمَا كَمَا رَأَيْتُ ابْنَ عَبَّاسٍ يُحَرِّكُهُمَا‏.‏ فَحَرَّكَ شَفَتَيْهِ ـ فَأَنْزَلَ اللَّهُ تَعَالَى ‏{‏لاَ تُحَرِّكْ بِهِ لِسَانَكَ لِتَعْجَلَ بِهِ* إِنَّ عَلَيْنَا جَمْعَهُ وَقُرْآنَهُ‏}‏ قَالَ جَمْعُهُ لَهُ فِي صَدْرِكَ، وَتَقْرَأَهُ ‏{‏فَإِذَا قَرَأْنَاهُ فَاتَّبِعْ قُرْآنَهُ‏}‏ قَالَ فَاسْتَمِعْ لَهُ وَأَنْصِتْ ‏{‏ثُمَّ إِنَّ عَلَيْنَا بَيَانَهُ‏}‏ ثُمَّ إِنَّ عَلَيْنَا أَنْ تَقْرَأَهُ‏.‏ فَكَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم بَعْدَ ذَلِكَ إِذَا أَتَاهُ جِبْرِيلُ اسْتَمَعَ، فَإِذَا انْطَلَقَ جِبْرِيلُ قَرَأَهُ النَّبِيُّ صلى الله عليه وسلم كَمَا قَرَأَهُ‏.‏",
+    "english": "Narrated Said bin Jubair: Ibn 'Abbas in the explanation of the statement of Allah \"Move not your tongue concerning (the Quran) to make haste therewith.\" (75.16) said \"Allah's Messenger (ﷺ) used to bear the revelation with great trouble and used to move his lips (quickly) with the Inspiration.\" Ibn 'Abbas moved his lips saying, \"I am moving my lips in front of you as Allah's Messenger (ﷺ) used to move his.\" Said moved his lips saying: \"I am moving my lips, as I saw Ibn 'Abbas moving his.\" Ibn 'Abbas added, \"So Allah revealed 'Move not your tongue concerning (the Qur'an) to make haste therewith. It is for Us to collect it and to give you (O Muhammad) the ability to recite it (the Quran)' (75.16-17) which means that Allah will make him (the Prophet) remember the portion of the Qur'an which was revealed at that time by heart and recite it. The statement of Allah: 'And when we have recited it to you (O Muhammad through Gabriel) then you follow its (Quran) recital' (75.18) means 'listen to it and be silent.' Then it is for Us (Allah) to make it clear to you' (75.19) means 'Then it is (for Allah) to make you recite it (and its meaning will be clear by itself through your tongue). Afterwards, Allah's Messenger (ﷺ) used to listen to Gabriel whenever he came and after his departure he used to recite it as Gabriel had recited it.\"",
+    "grade": "Sahih-Authentic",
+    "commentary": "5 - حَدَّثَنَا مُوسَى بْنُ إِسْمَاعِيلَ قَالَ: حَدَّثَنَا أَبُو عَوَانَةَ قَالَ: حَدَّثَنَا مُوسَى بْنُ أَبِي عَائِشَةَ قَالَ: حَدَّثَنَا سَعِيدُ بْنُ جُبَيْرٍ، عَنْ ابْنِ عَبَّاسٍ فِي قَوْلِهِ تَعَالَى {لا تُحَرِّكْ بِهِ لِسَانَكَ لِتَعْجَلَ بِهِ} قَالَ كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم يُعَالِجُ مِنْ التَّنْزِيلِ شِدَّةً وَكَانَ مِمَّا يُحَرِّكُ شَفَتَيْهِ فَقَالَ ابْنُ عَبَّاسٍ فَأَنَا أُحَرِّكُهُمَا لَكُمْ كَمَا كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم يُحَرِّكُهُمَا. وَقَالَ سَعِيدٌ: أَنَا أُحَرِّكُهُمَا كَمَا رَأَيْتُ ابْنَ عَبَّاسٍ يُحَرِّكُهُمَا، فَحَرَّكَ شَفَتَيْهِ، فَأَنْزَلَ اللَّهُ تَعَالَى {لا تُحَرِّكْ بِهِ لِسَانَكَ لِتَعْجَلَ بِهِ * إِنَّ عَلَيْنَا جَمْعَهُ وَقُرْآنَه…",
+    "commentaryBook": "فتح الباري بشرح البخاري"
+   },
+   {
+    "number": "6",
+    "section": {
+     "ar": "",
+     "en": ""
+    },
+    "isnad": "حَدَّثَنَا عَبْدَانُ، قَالَ أَخْبَرَنَا عَبْدُ اللَّهِ، قَالَ أَخْبَرَنَا يُونُسُ، عَنِ الزُّهْرِيِّ، ح وَحَدَّثَنَا بِشْرُ بْنُ مُحَمَّدٍ، قَالَ أَخْبَرَنَا عَبْدُ اللَّهِ، قَالَ أَخْبَرَنَا يُونُسُ، وَمَعْمَرٌ، عَنِ الزُّهْرِيِّ، نَحْوَهُ قَالَ أَخْبَرَنِي عُبَيْدُ اللَّهِ بْنُ عَبْدِ اللَّهِ، عَنِ ابْنِ عَبَّاسٍ، قَالَ",
+    "matn": "كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم أَجْوَدَ النَّاسِ، وَكَانَ أَجْوَدُ مَا يَكُونُ فِي رَمَضَانَ حِينَ يَلْقَاهُ جِبْرِيلُ، وَكَانَ يَلْقَاهُ فِي كُلِّ لَيْلَةٍ مِنْ رَمَضَانَ فَيُدَارِسُهُ الْقُرْآنَ، فَلَرَسُولُ اللَّهِ صلى الله عليه وسلم أَجْوَدُ بِالْخَيْرِ مِنَ الرِّيحِ الْمُرْسَلَةِ‏.‏",
+    "english": "Narrated Ibn 'Abbas: Allah's Messenger (ﷺ) was the most generous of all the people, and he usedto reach the peak in generosity in the month of Ramadan when Gabrielmet him. Gabriel used to meet him every night of Ramadan to teach himthe Qur'an. Allah's Messenger (ﷺ) was the most generous person, even moregenerous than the strong uncontrollable wind (in readiness and hasteto do charitable deeds).",
+    "grade": "Sahih-Authentic",
+    "commentary": "6 - حَدَّثَنَا عَبْدَانُ قَالَ: أَخْبَرَنَا عَبْدُ اللَّهِ قَالَ: أَخْبَرَنَا يُونُسُ، عَنْ الزُّهْرِيِّ، ح. وَحَدَّثَنَا بِشْرُ بْنُ مُحَمَّدٍ قَالَ: أَخْبَرَنَا عَبْدُ اللَّهِ قَالَ: أَخْبَرَنَا يُونُسُ، وَمَعْمَرٌ، عَنْ الزُّهْرِيِّ نَحْوَهُ، قَالَ: أَخْبَرَنِي عُبَيْدُ اللَّهِ بْنُ عَبْدِ اللَّهِ، عَنْ ابْنِ عَبَّاسٍ قَالَ: كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم أَجْوَدَ النَّاسِ وَكَانَ أَجْوَدُ مَا يَكُونُ فِي رَمَضَانَ حِينَ يَلْقَاهُ جِبْرِيلُ، وَكَانَ يَلْقَاهُ فِي كُلِّ لَيْلَةٍ مِنْ رَمَضَانَ فَيُدَارِسُهُ الْقُرْآنَ، فَلَرَسُولُ اللَّهِ صلى الله عليه وسلم أَجْوَدُ بِالْخَيْرِ مِنْ الرِّيحِ الْمُرْسَلَةِ. [الحديث 6 - أطرافه في: 4997، 3554، 3220، 1902] قَوْلُهُ: (حَدَّثَنَا عَبْد…",
+    "commentaryBook": "فتح الباري بشرح البخاري"
+   },
+   {
+    "number": "7",
+    "section": {
+     "ar": "",
+     "en": ""
+    },
+    "isnad": "حَدَّثَنَا أَبُو الْيَمَانِ الْحَكَمُ بْنُ نَافِعٍ، قَالَ أَخْبَرَنَا شُعَيْبٌ، عَنِ الزُّهْرِيِّ، قَالَ أَخْبَرَنِي عُبَيْدُ اللَّهِ بْنُ عَبْدِ اللَّهِ بْنِ عُتْبَةَ بْنِ مَسْعُودٍ، أَنَّ عَبْدَ اللَّهِ بْنَ عَبَّاسٍ،",
+    "matn": "أَخْبَرَهُ أَنَّ أَبَا سُفْيَانَ بْنَ حَرْبٍ أَخْبَرَهُ أَنَّ هِرَقْلَ أَرْسَلَ إِلَيْهِ فِي رَكْبٍ مِنْ قُرَيْشٍ ـ وَكَانُوا تُجَّارًا بِالشَّأْمِ ـ فِي الْمُدَّةِ الَّتِي كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم مَادَّ فِيهَا أَبَا سُفْيَانَ وَكُفَّارَ قُرَيْشٍ، فَأَتَوْهُ وَهُمْ بِإِيلِيَاءَ فَدَعَاهُمْ فِي مَجْلِسِهِ، وَحَوْلَهُ عُظَمَاءُ الرُّومِ ثُمَّ دَعَاهُمْ وَدَعَا بِتَرْجُمَانِهِ فَقَالَ أَيُّكُمْ أَقْرَبُ نَسَبًا بِهَذَا الرَّجُلِ الَّذِي يَزْعُمُ أَنَّهُ نَبِيٌّ فَقَالَ أَبُو سُفْيَانَ فَقُلْتُ أَنَا أَقْرَبُهُمْ نَسَبًا‏.‏ فَقَالَ أَدْنُوهُ مِنِّي، وَقَرِّبُوا أَصْحَابَهُ، فَاجْعَلُوهُمْ عِنْدَ ظَهْرِهِ‏.‏ ثُمَّ قَالَ لِتَرْجُمَانِهِ قُلْ لَهُمْ إِنِّي سَائِلٌ هَذَا عَنْ هَذَا الرَّجُلِ، فَإِنْ كَذَبَنِي فَكَذِّبُوهُ‏.‏ فَوَاللَّهِ لَوْلاَ الْحَيَاءُ مِنْ أَنْ يَأْثِرُوا عَلَىَّ كَذِبًا لَكَذَبْتُ عَنْهُ، ثُمَّ كَانَ أَوَّلَ مَا سَأَلَنِي عَنْهُ أَنْ قَالَ كَيْفَ نَسَبُهُ فِيكُمْ قُلْتُ هُوَ فِينَا ذُو نَسَبٍ‏.‏ قَالَ فَهَلْ قَالَ هَذَا الْقَوْلَ مِنْكُمْ أَحَدٌ قَطُّ قَبْلَهُ قُلْتُ لاَ‏.‏ قَالَ فَهَلْ كَانَ مِنْ آبَائِهِ مِنْ مَلِكٍ قُلْتُ لاَ‏.‏ قَالَ فَأَشْرَافُ النَّاسِ يَتَّبِعُونَهُ أَمْ ضُعَفَاؤُهُمْ فَقُلْتُ بَلْ ضُعَفَاؤُهُمْ‏.‏ قَالَ أَيَزِيدُونَ أَمْ يَنْقُصُونَ قُلْتُ بَلْ يَزِيدُونَ‏.‏ قَالَ فَهَلْ يَرْتَدُّ أَحَدٌ مِنْهُمْ سَخْطَةً لِدِينِهِ بَعْدَ أَنْ يَدْخُلَ فِيهِ قُلْتُ لاَ‏.‏ قَالَ فَهَلْ كُنْتُمْ تَتَّهِمُونَهُ بِالْكَذِبِ قَبْلَ أَنْ يَقُولَ مَا قَالَ قُلْتُ لاَ‏.‏ قَالَ فَهَلْ يَغْدِرُ قُلْتُ لاَ، وَنَحْنُ مِنْهُ فِي مُدَّةٍ لاَ نَدْرِي مَا هُوَ فَاعِلٌ فِيهَا‏.‏ قَالَ وَلَمْ تُمْكِنِّي كَلِمَةٌ أُدْخِلُ فِيهَا شَيْئًا غَيْرُ هَذِهِ الْكَلِمَةِ‏.‏ قَالَ فَهَلْ قَاتَلْتُمُوهُ قُلْتُ نَعَمْ‏.‏ قَالَ فَكَيْفَ كَانَ قِتَالُكُمْ إِيَّاهُ قُلْتُ الْحَرْبُ بَيْنَنَا وَبَيْنَهُ سِجَالٌ، يَنَالُ مِنَّا وَنَنَالُ مِنْهُ‏.‏ قَالَ مَاذَا يَأْمُرُكُمْ قُلْتُ يَقُولُ اعْبُدُوا اللَّهَ وَحْدَهُ، وَلاَ تُشْرِكُوا بِهِ شَيْئًا، وَاتْرُكُوا مَا يَقُولُ آبَاؤُكُمْ، وَيَأْمُرُنَا بِالصَّلاَةِ وَالصِّدْقِ وَالْعَفَافِ وَالصِّلَةِ‏.‏ فَقَالَ لِلتَّرْجُمَانِ قُلْ لَهُ سَأَلْتُكَ عَنْ نَسَبِهِ، فَذَكَرْتَ أَنَّهُ فِيكُمْ ذُو نَسَبٍ، فَكَذَلِكَ الرُّسُلُ تُبْعَثُ فِي نَسَبِ قَوْمِهَا، وَسَأَلْتُكَ هَلْ قَالَ أَحَدٌ مِنْكُمْ هَذَا الْقَوْلَ فَذَكَرْتَ أَنْ لاَ، فَقُلْتُ لَوْ كَانَ أَحَدٌ قَالَ هَذَا الْقَوْلَ قَبْلَهُ لَقُلْتُ رَجُلٌ يَأْتَسِي بِقَوْلٍ قِيلَ قَبْلَهُ، وَسَأَلْتُكَ هَلْ كَانَ مِنْ آبَائِهِ مِنْ مَلِكٍ فَذَكَرْتَ أَنْ لاَ، قُلْتُ فَلَوْ كَانَ مِنْ آبَائِهِ مِنْ مَلِكٍ قُلْتُ رَجُلٌ يَطْلُبُ مُلْكَ أَبِيهِ، وَسَأَلْتُكَ هَلْ كُنْتُمْ تَتَّهِمُونَهُ بِالْكَذِبِ قَبْلَ أَنْ يَقُولَ مَا قَالَ فَذَكَرْتَ أَنْ لاَ، فَقَدْ أَعْرِفُ أَنَّهُ لَمْ يَكُنْ لِيَذَرَ الْكَذِبَ عَلَى النَّاسِ وَيَكْذِبَ عَلَى اللَّهِ، وَسَأَلْتُكَ أَشْرَافُ النَّاسِ اتَّبَعُوهُ أَمْ ضُعَفَاؤُهُمْ فَذَكَرْتَ أَنَّ ضُعَفَاءَهُمُ اتَّبَعُوهُ، وَهُمْ أَتْبَاعُ الرُّسُلِ، وَسَأَلْتُكَ أَيَزِيدُونَ أَمْ يَنْقُصُونَ فَذَكَرْتَ أَنَّهُمْ يَزِيدُونَ، وَكَذَلِكَ أَمْرُ الإِيمَانِ حَتَّى يَتِمَّ، وَسَأَلْتُكَ أَيَرْتَدُّ أَحَدٌ سَخْطَةً لِدِينِهِ بَعْدَ أَنْ يَدْخُلَ فِيهِ فَذَكَرْتَ أَنْ لاَ، وَكَذَلِكَ الإِيمَانُ حِينَ تُخَالِطُ بَشَاشَتُهُ الْقُلُوبَ، وَسَأَلْتُكَ هَلْ يَغْدِرُ فَذَكَرْتَ أَنْ لاَ، وَكَذَلِكَ الرُّسُلُ لاَ تَغْدِرُ، وَسَأَلْتُكَ بِمَا يَأْمُرُكُمْ، فَذَكَرْتَ أَنَّهُ يَأْمُرُكُمْ أَنْ تَعْبُدُوا اللَّهَ، وَلاَ تُشْرِكُوا بِهِ شَيْئًا، وَيَنْهَاكُمْ عَنْ عِبَادَةِ الأَوْثَانِ، وَيَأْمُرُكُمْ بِالصَّلاَةِ وَالصِّدْقِ وَالْعَفَافِ‏.‏ فَإِنْ كَانَ مَا تَقُولُ حَقًّا فَسَيَمْلِكُ مَوْضِعَ قَدَمَىَّ هَاتَيْنِ، وَقَدْ كُنْتُ أَعْلَمُ أَنَّهُ خَارِجٌ، لَمْ أَكُنْ أَظُنُّ أَنَّهُ مِنْكُمْ، فَلَوْ أَنِّي أَعْلَمُ أَنِّي أَخْلُصُ إِلَيْهِ لَتَجَشَّمْتُ لِقَاءَهُ، وَلَوْ كُنْتُ عِنْدَهُ لَغَسَلْتُ عَنْ قَدَمِهِ‏.‏ ثُمَّ دَعَا بِكِتَابِ رَسُولِ اللَّهِ صلى الله عليه وسلم الَّذِي بَعَثَ بِهِ دِحْيَةُ إِلَى عَظِيمِ بُصْرَى، فَدَفَعَهُ إِلَى هِرَقْلَ فَقَرَأَهُ فَإِذَا فِيهِ بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ‏.‏ مِنْ مُحَمَّدٍ عَبْدِ اللَّهِ وَرَسُولِهِ إِلَى هِرَقْلَ عَظِيمِ الرُّومِ‏.‏ سَلاَمٌ عَلَى مَنِ اتَّبَعَ الْهُدَى، أَمَّا بَعْدُ فَإِنِّي أَدْعُوكَ بِدِعَايَةِ الإِسْلاَمِ، أَسْلِمْ تَسْلَمْ، يُؤْتِكَ اللَّهُ أَجْرَكَ مَرَّتَيْنِ، فَإِنْ تَوَلَّيْتَ فَإِنَّ عَلَيْكَ إِثْمَ الأَرِيسِيِّينَ وَ‏{‏يَا أَهْلَ الْكِتَابِ تَعَالَوْا إِلَى كَلِمَةٍ سَوَاءٍ بَيْنَنَا وَبَيْنَكُمْ أَنْ لاَ نَعْبُدَ إِلاَّ اللَّهَ وَلاَ نُشْرِكَ بِهِ شَيْئًا وَلاَ يَتَّخِذَ بَعْضُنَا بَعْضًا أَرْبَابًا مِنْ دُونِ اللَّهِ فَإِنْ تَوَلَّوْا فَقُولُوا اشْهَدُوا بِأَنَّا مُسْلِمُونَ‏}‏ قَالَ أَبُو سُفْيَانَ فَلَمَّا قَالَ مَا قَالَ، وَفَرَغَ مِنْ قِرَاءَةِ الْكِتَابِ كَثُرَ عِنْدَهُ الصَّخَبُ، وَارْتَفَعَتِ الأَصْوَاتُ وَأُخْرِجْنَا، فَقُلْتُ لأَصْحَابِي حِينَ أُخْرِجْنَا لَقَدْ أَمِرَ أَمْرُ ابْنِ أَبِي كَبْشَةَ، إِنَّهُ يَخَافُهُ مَلِكُ بَنِي الأَصْفَرِ‏.‏ فَمَا زِلْتُ مُوقِنًا أَنَّهُ سَيَظْهَرُ حَتَّى أَدْخَلَ اللَّهُ عَلَىَّ الإِسْلاَمَ‏.‏ وَكَانَ ابْنُ النَّاظُورِ صَاحِبُ إِيلِيَاءَ وَهِرَقْلَ سُقُفًّا عَلَى نَصَارَى الشَّأْمِ، يُحَدِّثُ أَنَّ هِرَقْلَ حِينَ قَدِمَ إِيلِيَاءَ أَصْبَحَ يَوْمًا خَبِيثَ النَّفْسِ، فَقَالَ بَعْضُ بَطَارِقَتِهِ قَدِ اسْتَنْكَرْنَا هَيْئَتَكَ‏.‏ قَالَ ابْنُ النَّاظُورِ وَكَانَ هِرَقْلُ حَزَّاءً يَنْظُرُ فِي النُّجُومِ، فَقَالَ لَهُمْ حِينَ سَأَلُوهُ إِنِّي رَأَيْتُ اللَّيْلَةَ حِينَ نَظَرْتُ فِي النُّجُومِ مَلِكَ الْخِتَانِ قَدْ ظَهَرَ، فَمَنْ يَخْتَتِنُ مِنْ هَذِهِ الأُمَّةِ قَالُوا لَيْسَ يَخْتَتِنُ إِلاَّ الْيَهُودُ فَلاَ يُهِمَّنَّكَ شَأْنُهُمْ وَاكْتُبْ إِلَى مَدَايِنِ مُلْكِكَ، فَيَقْتُلُوا مَنْ فِيهِمْ مِنَ الْيَهُودِ‏.‏ فَبَيْنَمَا هُمْ عَلَى أَمْرِهِمْ أُتِيَ هِرَقْلُ بِرَجُلٍ أَرْسَلَ بِهِ مَلِكُ غَسَّانَ، يُخْبِرُ عَنْ خَبَرِ رَسُولِ اللَّهِ صلى الله عليه وسلم فَلَمَّا اسْتَخْبَرَهُ هِرَقْلُ قَالَ اذْهَبُوا فَانْظُرُوا أَمُخْتَتِنٌ هُوَ أَمْ لاَ‏.‏ فَنَظَرُوا إِلَيْهِ، فَحَدَّثُوهُ أَنَّهُ مُخْتَتِنٌ، وَسَأَلَهُ عَنِ الْعَرَبِ فَقَالَ هُمْ يَخْتَتِنُونَ‏.‏ فَقَالَ هِرَقْلُ هَذَا مَلِكُ هَذِهِ الأُمَّةِ قَدْ ظَهَرَ‏.‏ ثُمَّ كَتَبَ هِرَقْلُ إِلَى صَاحِبٍ لَهُ بِرُومِيَةَ، وَكَانَ نَظِيرَهُ فِي الْعِلْمِ، وَسَارَ هِرَقْلُ إِلَى حِمْصَ، فَلَمْ يَرِمْ حِمْصَ حَتَّى أَتَاهُ كِتَابٌ مِنْ صَاحِبِهِ يُوَافِقُ رَأْىَ هِرَقْلَ عَلَى خُرُوجِ النَّبِيِّ صلى الله عليه وسلم وَأَنَّهُ نَبِيٌّ، فَأَذِنَ هِرَقْلُ لِعُظَمَاءِ الرُّومِ فِي دَسْكَرَةٍ لَهُ بِحِمْصَ ثُمَّ أَمَرَ بِأَبْوَابِهَا فَغُلِّقَتْ، ثُمَّ اطَّلَعَ فَقَالَ يَا مَعْشَرَ الرُّومِ، هَلْ لَكُمْ فِي الْفَلاَحِ وَالرُّشْدِ وَأَنْ يَثْبُتَ مُلْكُكُمْ فَتُبَايِعُوا هَذَا النَّبِيَّ، فَحَاصُوا حَيْصَةَ حُمُرِ الْوَحْشِ إِلَى الأَبْوَابِ، فَوَجَدُوهَا قَدْ غُلِّقَتْ، فَلَمَّا رَأَى هِرَقْلُ نَفْرَتَهُمْ، وَأَيِسَ مِنَ الإِيمَانِ قَالَ رُدُّوهُمْ عَلَىَّ‏.‏ وَقَالَ إِنِّي قُلْتُ مَقَالَتِي آنِفًا أَخْتَبِرُ بِهَا شِدَّتَكُمْ عَلَى دِينِكُمْ، فَقَدْ رَأَيْتُ‏.‏ فَسَجَدُوا لَهُ وَرَضُوا عَنْهُ، فَكَانَ ذَلِكَ آخِرَ شَأْنِ هِرَقْلَ‏.‏",
+    "english": "Narrated 'Abdullah bin 'Abbas: Abu Sufyan bin Harb informed me that Heraclius had sent a messenger tohim while he had been accompanying a caravan from Quraish. They weremerchants doing business in Sham (Syria, Palestine, Lebanon andJordan), at the time when Allah's Messenger (ﷺ) had truce with Abu Sufyanand Quraish infidels. So Abu Sufyan and his companions went toHeraclius at Ilya (Jerusalem). Heraclius called them in the court andhe had all the senior Roman dignitaries around him. He called for histranslator who, translating Heraclius's question said to them, \"Whoamongst you is closely related to that man who claims to be aProphet?\" Abu Sufyan replied, \"I am the nearest relative to him(amongst the group).\"Heraclius said, \"Bring him (Abu Sufyan) close to me and make hiscompanions stand behind him.\" Abu Sufyan added, Heraclius told histranslator to tell my companions that he wanted to put some questionsto me regarding that man (The Prophet) and that if I told a lie they(my companions) should contradict me.\" Abu Sufyan added, \"By Allah!Had I not been afraid of my companions labeling me a liar, I would nothave spoken the truth about the Prophet. The first question he askedme about him was:'What is his family status amongst you?'I replied, 'He belongs to a good (noble) family amongst us.'Heraclius further asked, 'Has anybody amongst you ever claimed thesame (i.e. to be a Prophet) before him?'I replied, 'No.'He said, 'Was anybody amongst his ancestors a king?'I replied, 'No.'Heraclius asked, 'Do the nobles or the poor follow him?'I replied, 'It is the poor who follow him.'He said, 'Are his followers increasing decreasing (day by day)?'I replied, 'They are increasing.'He then asked, 'Does anybody amongst those who embrace his religionbecome displeased and renounce the religion afterwards?'I replied, 'No.'Heraclius said, 'Have you ever accused him of telling lies before hisclaim (to be a Prophet)?'I replied, 'No. 'Heraclius said, 'Does he break his promises?'I replied, 'No. We are at truce with him but we do not know what hewill do in it.' I could not find opportunity to say anything againsthim except that.Heraclius asked, 'Have you ever had a war with him?'I replied, 'Yes.'Then he said, 'What was the outcome of the battles?'I replied, 'Sometimes he was victorious and sometimes we.'Heraclius said, 'What does he order you to do?'I said, 'He tells us to worship Allah and Allah alone and not toworship anything along with Him, and to renounce all that ourancestors had said. He orders us to pray, to speak the truth, to bechaste and to keep good relations with our Kith and kin.'Heraclius asked the translator to convey to me the following, I askedyou about his family and your reply was that he belonged to a verynoble family. In fact all the Apostles come from noble familiesamongst their respective peoples. I questioned you whether anybodyelse amongst you claimed such a thing, your reply was in the negative.If the answer had been in the affirmative, I would have thought thatthis man was following the previous man's statement. Then I asked youwhether anyone of his ancestors was a king. Your reply was in thenegative, and if it had been in the affirmative, I would have thoughtthat this man wanted to take back his ancestral kingdom.I further asked whether he was ever accused of telling lies before hesaid what he said, and your reply was in the negative. So I wonderedhow a person who does not tell a lie about others could ever tell alie about Allah. I, then asked you whether the rich people followedhim or the poor. You replied that it was the poor who followed him.And in fact all the Apostle have been followed by this very class ofpeople. Then I asked you whether his followers were increasing ordecreasing. You replied that they were increasing, and in fact this isthe way of true faith, till it is complete in all respects. I furtherasked you whether there was anybody, who, after embracing hisreligion, became displeased and discarded his religion. Your reply wasin the negative, and in fact this is (the sign of) true faith, whenits delight enters the hearts and mixes with them completely. I askedyou whether he had ever betrayed. You replied in the negative andlikewise the Apostles never betray. Then I asked you what he orderedyou to do. You replied that he ordered you to worship Allah and Allahalone and not to worship any thing along with Him and forbade you toworship idols and ordered you to pray, to speak the truth and to bechaste. If what you have said is true, he will very soon occupy thisplace underneath my feet and I knew it (from the scriptures) that hewas going to appear but I did not know that he would be from you, andif I could reach him definitely, I would go immediately to meet himand if I were with him, I would certainly wash his feet.' Heracliusthen asked for the letter addressed by Allah's Apostlewhich was delivered by Dihya to the Governor of Busra, who forwardedit to Heraclius to read. The contents of the letter were as follows:\"In the name of Allah the Beneficent, the Merciful (This letter is)from Muhammad the slave of Allah and His Apostle to Heraclius theruler of Byzantine. Peace be upon him, who follows the right path.Furthermore I invite you to Islam, and if you become a Muslim you willbe safe, and Allah will double your reward, and if you reject thisinvitation of Islam you will be committing a sin by misguiding yourArisiyin (peasants). (And I recite to you Allah's Statement:)'O people of the scripture! Come to a word common to you and us thatwe worship none but Allah and that we associate nothing in worshipwith Him, and that none of us shall take others as Lords beside Allah.Then, if they turn away, say: Bear witness that we are Muslims (thosewho have surrendered to Allah).' (3:64).Abu Sufyan then added, \"When Heraclius had finished his speech and hadread the letter, there was a great hue and cry in the Royal Court. Sowe were turned out of the court. I told my companions that thequestion of Ibn-Abi-Kabsha) (the Prophet (ﷺ) Muhammad) has become soprominent that even the King of Bani Al-Asfar (Byzantine) is afraid ofhim. Then I started to become sure that he (the Prophet) would be theconqueror in the near future till I embraced Islam (i.e. Allah guidedme to it).\"The sub narrator adds, \"Ibn An-Natur was the Governor of llya'(Jerusalem) and Heraclius was the head of the Christians of Sham. IbnAn-Natur narrates that once while Heraclius was visiting ilya'(Jerusalem), he got up in the morning with a sad mood. Some of hispriests asked him why he was in that mood? Heraclius was a foretellerand an astrologer. He replied, 'At night when I looked at the stars, Isaw that the leader of those who practice circumcision had appeared(become the conqueror). Who are they who practice circumcision?' Thepeople replied, 'Except the Jews nobody practices circumcision, so youshould not be afraid of them (Jews).'Just Issue orders to kill every Jew present in the country.'While they were discussing it, a messenger sent by the king of Ghassanto convey the news of Allah's Messenger (ﷺ) to Heraclius was brought in.Having heard the news, he (Heraclius) ordered the people to go and seewhether the messenger of Ghassan was circumcised. The people, afterseeing him, told Heraclius that he was circumcised. Heraclius thenasked him about the Arabs. The messenger replied, 'Arabs also practicecircumcision.'(After hearing that) Heraclius remarked that sovereignty of the 'Arabshad appeared. Heraclius then wrote a letter to his friend in Rome whowas as good as Heraclius in knowledge. Heraclius then left for Homs.(a town in Syrian and stayed there till he received the reply of hisletter from his friend who agreed with him in his opinion about theemergence of the Prophet (ﷺ) and the fact that he was a Prophet. On thatHeraclius invited all the heads of the Byzantines to assemble in hispalace at Homs. When they assembled, he ordered that all the doors ofhis palace be closed. Then he came out and said, 'O Byzantines! Ifsuccess is your desire and if you seek right guidance and want yourempire to remain then give a pledge of allegiance to this Prophet(i.e. embrace Islam).'(On hearing the views of Heraclius) the people ran towards the gatesof the palace like onagers but found the doors closed. Heracliusrealized their hatred towards Islam and when he lost the hope of theirembracing Islam, he ordered that they should be brought back inaudience.(When they returned) he said, 'What already said was just to test thestrength of your conviction and I have seen it.' The people prostratedbefore him and became pleased with him, and this was the end ofHeraclius's story (in connection with his faith).",
+    "grade": "Sahih-Authentic",
+    "commentary": "7 - حَدَّثَنَا أَبُو الْيَمَانِ الْحَكَمُ بْنُ نَافِعٍ قَالَ: أَخْبَرَنَا شُعَيْبٌ، عَنْ الزُّهْرِيِّ قَالَ: أَخْبَرَنِي عُبَيْدُ اللَّهِ بْنُ عَبْدِ اللَّهِ بْنِ عُتْبَةَ بْنِ مَسْعُودٍ أَنَّ عَبْدَ اللَّهِ بْنَ عَبَّاسٍ أَخْبَرَهُ أَنَّ أَبَا سُفْيَانَ بْنَ حَرْبٍ أَخْبَرَهُ أَنَّ هِرَقْلَ أَرْسَلَ إِلَيْهِ فِي رَكْبٍ مِنْ قُرَيْشٍ وَكَانُوا تِجَارًا بالشام فِي الْمُدَّةِ الَّتِي كَانَ رَسُولُ اللَّهِ صلى الله عليه وسلم مَادَّ فِيهَا أَبَا سُفْيَانَ وَكُفَّارَ قُرَيْشٍ فَأَتَوْهُ وَهُمْ بِإِيلِيَاءَ فَدَعَاهُمْ فِي مَجْلِسِهِ وَحَوْلَهُ عُظَمَاءُ الرُّومِ ثُمَّ دَعَاهُمْ وَدَعَا بِتَرْجُمَانِهِ فَقَالَ: أَيُّكُمْ أَقْرَبُ نَسَبًا بِهَذَا الرَّجُلِ الَّذِي يَزْعُمُ أَنَّهُ نَبِيٌّ؟ فَقَالَ …",
+    "commentaryBook": "فتح الباري بشرح البخاري"
+   }
+  ]
+ },
+ "poetry": {
+  "title": "قفا نبك من ذكرى حبيب ومنزِل",
+  "poet": "امرؤ القيس",
+  "era": "العصر الجاهلي",
+  "meter": "بحر الطويل",
+  "verses": [
+   "قِفا نَبكِ مِن ذِكرى حَبيبٍ وَمَنزِلِ",
+   "بِسِقطِ اللِوى بَينَ الدَخولِ فَحَومَلِ",
+   "فَتوضِحَ فَالمِقراةِ لَم يَعفُ رَسمُه",
+   "لِما نَسَجَتها مِن جَنوبٍ وَشَمأَلِ",
+   "تَرى بَعَرَ الآرامِ في عَرَصاتِه",
+   "وَقيعانِها كَأَنَّهُ حَبُّ فُلفُلِ",
+   "كَأَنّي غَداةَ البَينِ يَومَ تَحَمَّلو",
+   "لَدى سَمُراتِ الحَيِّ ناقِفُ حَنظَلِ",
+   "وُقوفاً بِها صَحبي عَلَيَّ مَطِيِّهُم",
+   "يَقولونَ لا تَهلِك أَسىً وَتَجَمَّلِ",
+   "وَإِنَّ شِفائي عَبرَةٌ مَهَراقَةٌ",
+   "فَهَل عِندَ رَسمٍ دارِسٍ مِن مُعَوَّلِ",
+   "كَدَأبِكَ مِن أُمِّ الحُوَيرِثِ قَبلَه",
+   "وَجارَتِها أُمِّ الرَبابِ بِمَأسَلِ",
+   "فَفاضَت دُموعُ العَينِ مِنّي صَبابَةً",
+   "عَلى النَحرِ حَتّى بَلَّ دَمعِيَ مِحمَلي",
+   "أَلا رُبَّ يَومٍ لَكَ مِنهُنَّ صالِحٌ",
+   "وَلا سِيَّما يَومٍ بِدارَةِ جُلجُلِ",
+   "وَيَومَ عَقَرتُ لِلعَذارى مَطِيَّتي",
+   "فَيا عَجَباً مِن كورِها المُتَحَمَّلِ",
+   "فَظَلَّ العَذارى يَرتَمينَ بِلَحمِه",
+   "وَشَحمٍ كَهُدّابِ الدِمَقسِ المُفَتَّلِ",
+   "وَيَومَ دَخَلتُ الخِدرَ خِدرَ عُنَيزَةٍ",
+   "فَقالَت لَكَ الوَيلاتُ إِنَّكَ مُرجِلي",
+   "تَقولُ وَقَد مالَ الغَبيطُ بِنا مَع",
+   "عَقَرتَ بَعيري يا اِمرَأَ القَيسِ فَاِنزُلِ",
+   "فَقُلتُ لَها سيري وَأَرخي زِمامَهُ",
+   "وَلا تُبعِديني مِن جَناكِ المُعَلَّلِ",
+   "فَمِثلُكِ حُبلى قَد طَرَقتُ وَمُرضِعٍ",
+   "فَأَلهَيتُها عَن ذي تَمائِمَ مُحوِلِ",
+   "إِذا ما بَكى مِن خَلفِها اِنصَرَفَت لَهُ",
+   "بِشِقٍّ وَتَحتي شِقُّها لَم يُحَوَّلِ",
+   "وَيَوماً عَلى ظَهرِ الكَثيبِ تَعَذَّرَت",
+   "عَلَيَّ وَآلَت حَلفَةً لَم تُخَلَّلِ",
+   "أَفاطِمَ مَهلاً بَعضَ هَذا التَدَلُّلِ",
+   "وَإِن كُنتِ قَد أَزمَعتِ صَرمي فَأَجمِلي",
+   "وَإِن تَكُ قَد ساءَتكِ مِنّي خِلقَةٌ",
+   "فَسُلّي ثِيابي مِن ثِيابِكِ تَنسُلِ",
+   "أَغَرَّكِ مِنّي أَنَّ حُبَّكِ قاتِلي",
+   "وَأَنَّكِ مَهما تَأمُري القَلبَ يَفعَلِ",
+   "وَما ذَرَفَت عَيناكِ إِلّا لِتَضرِبي",
+   "بِسَهمَيكِ في أَعشارِ قَلبٍ مُقَتَّلِ",
+   "وَبَيضَةِ خِدرٍ لا يُرامُ خِباؤُه",
+   "تَمَتَّعتُ مِن لَهوٍ بِها غَيرَ مُعجَلِ",
+   "تَجاوَزتُ أَحراساً إِلَيها وَمَعشَر",
+   "عَلَيَّ حِراساً لَو يُسِرّونَ مَقتَلي",
+   "إِذا ما الثُرَيّا في السَماءِ تَعَرَّضَت",
+   "تَعَرُّضَ أَثناءِ الوِشاحِ المُفَصَّلِ",
+   "فَجِئتُ وَقَد نَضَّت لِنَومٍ ثِيابَه",
+   "لَدى السِترِ إِلّا لِبسَةَ المُتَفَضِّلِ",
+   "فَقالَت يَمينَ اللَهِ ما لَكَ حيلَةٌ",
+   "وَما إِن أَرى عَنكَ الغِوايَةَ تَنجَلي",
+   "خَرَجتُ بِها أَمشي تَجُرُّ وَراءَن",
+   "عَلى أَثَرَينا ذَيلَ مِرطٍ مُرَحَّلِ",
+   "فَلَمّا أَجَزنا ساحَةَ الحَيِّ وَاِنتَحى",
+   "بِنا بَطنُ خَبثٍ ذي حِقافٍ عَقَنقَلِ",
+   "هَصَرتُ بِفَودي رَأسِها فَتَمايَلَت",
+   "عَلَيَّ هَضيمَ الكَشحِ رَيّا المُخَلخَلِ",
+   "إِذا اِلتَفَتَت نَحوي تَضَوَّعَ ريحُه",
+   "نَسيمَ الصَبا جاءَت بِرَيّا القَرَنفُلِ",
+   "مُهَفهَفَةٌ بَيضاءُ غَيرُ مُفاضَةٍ",
+   "تَرائِبُها مَصقولَةٌ كَالسَجَنجَلِ",
+   "كَبِكرِ المُقاناةِ البَياضِ بِصُفرَةٍ",
+   "غَذاها نَميرُ الماءِ غَيرُ المُحَلَّلِ",
+   "تَصُدُّ وَتُبدي عَن أَسيلٍ وَتَتَّقي",
+   "بِناظِرَةٍ مِن وَحشِ وَجرَةَ مُطفِلِ",
+   "وَجيدٍ كَجيدِ الرِئمِ لَيسَ بِفاحِشٍ",
+   "إِذا هِيَ نَصَّتهُ وَلا بِمُعَطَّلِ",
+   "وَفَرعٍ يَزينُ المَتنَ أَسوَدَ فاحِمٍ",
+   "أَثيثٍ كَقِنوِ النَخلَةِ المُتَعَثكِلِ",
+   "غَدائِرُها مُستَشزِراتٌ إِلى العُل",
+   "تَضِلُّ العِقاصَ في مُثَنّىً وَمُرسَلِ",
+   "وَكَشحٍ لَطيفٍ كَالجَديلِ مُخَصَّرٍ",
+   "وَساقٍ كَأُنبوبِ السَقِيِّ المُذَلَّلِ",
+   "وَتَعطو بِرَخصٍ غَيرِ شَثنٍ كَأَنَّهُ",
+   "أَساريعُ ظَبيٍ أَو مَساويكُ إِسحِلِ",
+   "تُضيءُ الظَلامَ بِالعِشاءِ كَأَنَّه",
+   "مَنارَةُ مَمسى راهِبٍ مُتَبَتِّلِ",
+   "وَتُضحي فَتيتُ المِسكِ فَوقَ فِراشِه",
+   "نَؤومُ الضُحى لَم تَنتَطِق عَن تَفَضُّلِ",
+   "إِلى مِثلِها يَرنو الحَليمُ صَبابَةً",
+   "إِذا ما اِسبَكَرَّت بَينَ دِرعٍ وَمِجوَلِ",
+   "تَسَلَّت عِماياتُ الرِجالِ عَنِ الصِب",
+   "وَلَيسَ فُؤادي عَن هَواكِ بِمُنسَلِ",
+   "أَلا رُبَّ خَصمٍ فيكِ أَلوى رَدَدتَهُ",
+   "نَصيحٍ عَلى تَعذالِهِ غَيرَ مُؤتَلِ",
+   "وَلَيلٍ كَمَوجِ البَحرِ أَرخى سُدولَهُ",
+   "عَلَيَّ بِأَنواعِ الهُمومِ لِيَبتَلي",
+   "فَقُلتُ لَهُ لَمّا تَمَطّى بِصُلبِهِ",
+   "وَأَردَفَ أَعجازاً وَناءَ بِكَلكَلِ",
+   "أَلا أَيُّها اللَيلُ الطَويلُ أَلا اِنجَلي",
+   "بِصُبحٍ وَما الإِصباحُ مِنكَ بِأَمثَلِ",
+   "فَيا لَكَ مِن لَيلٍ كَأَنَّ نُجومَهُ",
+   "بِكُلِّ مُغارِ الفَتلِ شُدَّت بِيَذبُلِ",
+   "كَأَنَّ الثُرَيّا عُلِّقَت في مَصامِه",
+   "بِأَمراسِ كِتّانٍ إِلى صُمِّ جَندَلِ",
+   "وَقَد أَغتَدي وَالطَيرُ في وُكُناتِه",
+   "بِمُنجَرِدٍ قَيدِ الأَوابِدِ هَيكَلِ",
+   "مِكَرٍّ مِفَرٍّ مُقبِلٍ مُدبِرٍ مَع",
+   "كَجُلمودِ صَخرٍ حَطَّهُ السَيلُ مِن عَلِ",
+   "كُمَيتٍ يَزِلُّ اللِبدُ عَن حالِ مَتنِهِ",
+   "كَما زَلَّتِ الصَفواءُ بِالمُتَنَزَّلِ",
+   "مِسَحٍّ إِذا ما السابِحاتُ عَلى الوَنى",
+   "أَثَرنَ غُباراً بِالكَديدِ المُرَكَّلِ",
+   "عَلى العَقبِ جَيّاشٍ كَأَنَّ اِهتِزامَهُ",
+   "إِذا جاشَ فيهِ حَميُهُ غَليُ مِرجَلِ",
+   "يَطيرُ الغُلامَ الخِفُّ عَن صَهَواتِهِ",
+   "وَيَلوي بِأَثوابِ العَنيفِ المُثَقَّلِ",
+   "دَريرٍ كَخُذروفِ الوَليدِ أَمَرَّهُ",
+   "تَقَلُّبُ كَفَّيهِ بِخَيطٍ مُوَصَّلِ",
+   "لَهُ أَيطَلا ظَبيٍ وَساقا نَعامَةٍ",
+   "وَإِرخاءُ سِرحانٍ وَتَقريبُ تَتفُلِ",
+   "كَأَنَّ عَلى الكَتفَينِ مِنهُ إِذا اِنتَحى",
+   "مَداكُ عَروسٍ أَو صَلايَةُ حَنظَلِ",
+   "وَباتَ عَلَيهِ سَرجُهُ وَلِجامُهُ",
+   "وَباتَ بِعَيني قائِماً غَيرَ مُرسَلِ",
+   "فَعَنَّ لَنا سِربٌ كَأَنَّ نِعاجَهُ",
+   "عَذارى دَوارٍ في مُلاءٍ مُذَيَّلِ",
+   "فَأَدبَرنَ كَالجِزعِ المُفَصَّلِ بَينَهُ",
+   "بِجيدِ مُعَمٍّ في العَشيرَةِ مُخوَلِ",
+   "فَأَلحَقَنا بِالهادِياتِ وَدونَهُ",
+   "جَواحِرُها في صَرَّةٍ لَم تُزَيَّلِ",
+   "فَعادى عِداءً بَينَ ثَورٍ وَنَعجَةٍ",
+   "دِراكاً وَلَم يَنضَح بِماءٍ فَيُغسَلِ",
+   "وَظَلَّ طُهاةُ اللَحمِ ما بَينَ مُنضِجٍ",
+   "صَفيفَ شِواءٍ أَو قَديرٍ مُعَجَّلِ",
+   "وَرُحنا وَراحَ الطَرفُ يُنفِضُ رَأسَهُ",
+   "مَتى ما تَرَقَّ العَينُ فيهِ تَسَفَّلِ",
+   "كَأَنَّ دِماءَ الهادِياتِ بِنَحرِهِ",
+   "عُصارَةُ حِنّاءٍ بِشَيبٍ مُرَجَّلِ",
+   "وَأَنتَ إِذا اِستَدبَرتَهُ سَدَّ فَرجَهُ",
+   "بِضافٍ فُوَيقَ الأَرضِ لَيسَ بِأَعزَلِ",
+   "أَحارِ تَرى بَرقاً أُريكَ وَميضَهُ",
+   "كَلَمعِ اليَدَينِ في حَبِيٍّ مُكَلَّلِ",
+   "يُضيءُ سَناهُ أَو مَصابيحَ راهِبٍ",
+   "أَهانَ السَليطَ في الذَبالِ المُفَتَّلِ",
+   "قَعَدتُ لَهُ وَصُحبَتي بَينَ حامِرٍ",
+   "وَبَينَ إِكامِ بُعدَ ما مُتَأَمَّلِ",
+   "وَأَضحى يَسُحُّ الماءُ عَنكُلِّ فَيقَةٍ",
+   "يَكُبُّ عَلى الأَذقانِ دَوحَ الكَنَهبَلِ",
+   "وَتَيماءَ لَم يَترُك بِها جِذعَ نَخلَةٍ",
+   "وَلا أُطُماً إِلّا مَشيداً بِجَندَلِ",
+   "كَأَنَّ ذُرى رَأسِ المُجَيمِرِ غُدوَةً",
+   "مِنَ السَيلِ وَالغُثّاءِ فَلكَةُ مِغزَلِ",
+   "كَأَنَّ أَباناً في أَفانينِ وَدقِهِ",
+   "كَبيرُ أُناسٍ في بِجادٍ مُزَمَّلِ",
+   "وَأَلقى بِصَحراءِ الغَبيطِ بَعاعَهُ",
+   "نُزولَ اليَماني ذي العِيابِ المُخَوَّلِ",
+   "كَأَنَّ سِباعاً فيهِ غَرقى غُدَيَّةً",
+   "بِأَرجائِهِ القُصوى أَنابيشُ عَنصُلِ",
+   "عَلى قَطَنٍ بِالشَيمِ أَيمَنُ صَوبِهِ",
+   "وَأَيسَرُهُ عَلى السِتارِ فَيَذبُلِ",
+   "وَأَلقى بِبَيسانَ مَعَ اللَيلِ بَركَهُ",
+   "فَأَنزَلَ مِنهُ العَصمَ مِن كُلِّ مَنزِلِ"
+  ]
+ }
+}

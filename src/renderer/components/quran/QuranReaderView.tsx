@@ -1,5 +1,6 @@
 'use client';
 
+import { FeatureNotice } from '../features/FeatureNotice';
 import { parseQuranTarget, studyLinkText } from '../../../shared/study-notes';
 import { quranCopyText, quranReferenceLabel } from '../../utils/quran-reference-label';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
@@ -606,7 +607,7 @@ export function QuranReaderView({ visible = true, navigation }: { visible?: bool
       selectedAyah={inspected} onSelectAyah={setInspected} onNavigatePage={navigatePage}
       onCopyText={copy} activeAudio={audioState} canPlay={reciters.length > 0} onStartAudio={startAudio}
       studyTarget={studyTarget} onStudyTargetConsumed={clearStudyTarget} onNavigateAyah={jumpReference}
-    /> : <div className="flex h-full items-center justify-center p-16"><p role="status" className="text-sm text-muted max-w-lg leading-loose">{t(loading ? 'quranLoading' : 'quranMushafLayoutRequired')}</p></div>}</div>
+    /> : !loading && catalog.sources.length === 0 ? <div className="h-full overflow-y-auto p-4"><FeatureNotice id="quran" /><p role="status" className="mx-auto max-w-3xl p-4 text-sm leading-loose text-muted">{t('quranMushafLayoutRequired')}</p></div> : <div className="flex h-full items-center justify-center p-16"><p role="status" className="text-sm text-muted max-w-lg leading-loose">{t(loading ? 'quranLoading' : 'quranMushafLayoutRequired')}</p></div>}</div>
 
     {setup && <aside data-quran-popup className="absolute end-3 sm:end-14 top-16 z-40 w-96 max-w-[85%] max-h-[calc(100%-5rem)] overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-gutter:stable] rounded-2xl border border-subtle bg-surface p-4 shadow-xl">
       <button type="button" aria-label={t('quranClosePanel')} onClick={() => setSetup(false)} className="p-2"><X className="size-4" /></button>

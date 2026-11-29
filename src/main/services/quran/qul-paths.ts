@@ -1,4 +1,7 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { addedResource } from '../added-resources';
+import { missingForTest } from '../features';
 
 /**
  * KEY-264: where the bundled QUL resources live.
@@ -12,7 +15,11 @@ export const QUL_FOLDER = 'QUL Developer Resources';
 
 /** The QUL resources folder, or null for an installed build that has no resources path. */
 export function qulResourceRoot(layout: QulLayout): string | null {
-  if (layout.packaged) return layout.resourcesPath ? path.join(layout.resourcesPath, 'quran', QUL_FOLDER) : null;
+  if (layout.packaged) {
+    const own = layout.resourcesPath ? path.join(layout.resourcesPath, 'quran', QUL_FOLDER) : null;
+    return own && existsSync(own) ? own : addedResource(`quran/${QUL_FOLDER}`) ?? own;
+  }
+  if (missingForTest(false).has('quran')) return addedResource(`quran/${QUL_FOLDER}`);
   return path.join(layout.appPath, 'repos', 'Quran', QUL_FOLDER);
 }
 

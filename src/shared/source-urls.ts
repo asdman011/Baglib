@@ -28,6 +28,9 @@ export interface SourceUrlsAPI {
   importFile(): Promise<SourceUrlState | null>;
   update(updateUrl: string): Promise<SourceUrlState>;
   reset(): Promise<SourceUrlState>;
+  feed(): Promise<import('./source-feed').SourceFeedState>;
+  checkFeed(): Promise<import('./source-feed').SourceFeedState>;
+  setFeedAutomatic(automatic: boolean): Promise<import('./source-feed').SourceFeedState>;
 }
 
 const MAX_MIRRORS = 20;

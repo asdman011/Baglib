@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "serial": 0,
+  "updated": "2026-11-29",
+  "sources": {
+    "libgen": ["https://libgen.li", "https://libgen.bz", "https://libgen.is", "https://libgen.rs", "https://libgen.vg", "https://libgen.gs"],
+    "annas": ["https://annas-archive.gl", "https://annas-archive.pk", "https://annas-archive.gd"],
+    "downloads": ["https://booksdl.lc"]
+  },
+  "addresses": [],
+  "features": {},
+  "videos": {}
+}

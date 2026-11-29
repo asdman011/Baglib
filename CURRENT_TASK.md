@@ -1,3 +1,16 @@
+## KEY-260, KEY-470 (2026-11-29): every part optional, links that update themselves, get a part later. Agent: Claude Code
+**Request.** "for 260, choose all parts to install, and finish the source-links file i can update with small update in the backend to the app without making the user wait for the next update or release"; "and finish 470" (this is the user's permission for the installer work).
+
+**Installer.** A new "Parts to install" page, everything ticked: Quran, Sunnah, poetry, PDF tools, OCR, transcription, editor. A left-out part is removed after copying, remembered for updates, and comes back when ticked again.
+
+**Links file.** `source-feed.ts`: a signed (Ed25519, Node's own crypto) JSON file with book-site links, part downloads and preview videos; fetched 30 s after start and every 12 h (can be turned off), older or altered copies refused, several addresses, the file can name its next address. `scripts/source-feed/feed.mjs` (init, pack, sign) and `links.json` are the maintainer's tools. **Not active yet:** the user has to choose an https address and run `init`; until then `source-feed-key.ts` is empty and nothing is fetched. A user's own imported file stays in use until the signed one is newer.
+
+**Get a part later.** `services/features.ts` (resume, size and SHA-256 from the signed file, unpack with the system's bsdtar, install under `<profile>/features`, remove, removal of a part in use finished at the next start), `added-resources.ts` (all places that look for a part also look there; one merged engine folder for OCR and PDF tools). `FeatureNotice` on the Quran, Sunnah, poetry, editor, PDF tools and transcription pages; Settings > General > Parts of BagLib. Samples: Al-Fatiha with every text type, Bukhari's first book (7 hadiths), the Mu'allaqa of Imru' al-Qays (`feature-previews.json`, built by `scripts/feature-previews/build.py`). Videos need YouTube ids in links.json; none are set. The editor's navigation entry now stays when the editor is missing.
+
+**Verified.** `scripts/features-live/run.mjs` ar and en, 1280 and 480 px: notices, samples, settings, links check, a real part (editor) downloaded, installed, kept over a restart, removed. `scripts/features-live/installer.mjs`: a throwaway installer from the real script, silent, each of the 7 parts left out, remembered and restored, uninstalled clean. Tests `features.test.ts` (10). Full suite 3053 of 3055, the two failures fixed (an installer test that fixed old positions; an inline language branch) and pass when rerun; tsc and both builds.
+
+**Not verified.** The installer page was not clicked (silent runs only). No real part package was built or hosted except the editor; `feed.mjs pack` and `init` were not run. An installed build was not made. macOS.
+
 ## KEY-233 (2026-11-29): biographies and subject dictionaries from the user's Shamela library. Agent: Claude Code
 **Request.** "and finish 233".
 

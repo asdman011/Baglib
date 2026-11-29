@@ -49,6 +49,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'prayer', group: 'islamic', label: 'settingPrayer', description: 'settingPrayerDescription', action: 'prayer', keys: ["athan.settings.v1"] },
   { id: 'rhythm', group: 'islamic', label: 'settingRhythm', description: 'settingRhythmDescription', action: 'rhythm', keys: ["dashboard.study.rhythm.v1"] },
   { id: 'weekly', group: 'islamic', label: 'settingWeekly', description: 'settingWeeklyDescription', action: 'dashboard', keys: ['study.rhythm.v1'] },
+  { id: 'features', group: 'general', label: 'settingFeatures', description: 'settingFeaturesDescription', action: 'features', keys: ["sources.feed.v1", "sources.feed.auto.v1", "sources.feed.checked.v1"] },
   { id: 'packs', group: 'islamic', label: 'settingPacks', description: 'settingPacksDescription', action: 'packs', keys: [] },
   { id: 'ai', group: 'ai', label: 'settingAi', description: 'settingAiDescription', action: 'ai', keys: ["ai_settings"] },
   { id: 'searchProviders', group: 'ai', label: 'settingSearchProviders', description: 'settingSearchProvidersDescription', action: 'searchProviders', keys: ['search.providers.*.enabled'] },

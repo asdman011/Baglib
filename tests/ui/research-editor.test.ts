@@ -14,8 +14,8 @@ import type { ResearchEditorAssets } from '../../src/shared/research-editor';
 
 for (const available of [false, true]) test(`Editor navigation availability ${available}`, () => {
   const ids = NAV_GROUPS.find(group => group.id === 'notes')!.itemIds.filter(id => navItemAvailable(id, available));
-  assert.equal(ids[0], available ? 'notes-editor' : 'notes');
-  assert.equal(ids.includes('notes-editor'), available);
+  assert.equal(ids[0], 'notes-editor');
+  assert.equal(ids.includes('notes-editor'), true);
   assert.equal(NAV_ITEMS['notes-editor'].labelKey, 'navEditor');
   assert.equal(translations.en.navEditor, 'Editor');
   assert.match(translations.ar.navEditor, /[\u0600-\u06ff]/u);

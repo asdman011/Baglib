@@ -1025,8 +1025,23 @@ export const API = {
       return () => { ipcRenderer.removeListener('courses:view-state', handler); };
     },
   } satisfies import('../shared/courses').CoursesAPI,
+  features: {
+    list: language => ipcRenderer.invoke('features:list', language),
+    install: id => ipcRenderer.invoke('features:install', id),
+    installFile: id => ipcRenderer.invoke('features:install-file', id),
+    cancel: id => ipcRenderer.invoke('features:cancel', id),
+    remove: id => ipcRenderer.invoke('features:remove', id),
+    onChanged: listener => {
+      const handler = () => listener();
+      ipcRenderer.on('features:changed', handler);
+      return () => { ipcRenderer.removeListener('features:changed', handler); };
+    },
+  } satisfies import('../shared/features').FeaturesAPI,
   sources: {
     get: () => ipcRenderer.invoke('sources:get'),
+    feed: () => ipcRenderer.invoke('sources:feed'),
+    checkFeed: () => ipcRenderer.invoke('sources:feed-check'),
+    setFeedAutomatic: automatic => ipcRenderer.invoke('sources:feed-auto', automatic),
     importFile: () => ipcRenderer.invoke('sources:import-file'),
     update: address => ipcRenderer.invoke('sources:update', address),
     reset: () => ipcRenderer.invoke('sources:reset'),

@@ -192,3 +192,14 @@ The native harness `scripts/library-series-live/run.mjs` uses copies of the real
 Embedded art uses generated APIC/covr edge-case fixtures because the supplied real MP4s have no embedded art. New live codec coverage is MP4. Existing Matroska tag readers have no artwork attachment extraction, so such videos fall through to renderer decoding. ID3 compression/unsynchronization and additional artwork containers retain fallback behavior. Those limitations need no new schema or dependency and introduce no architectural gate.
 
 Final validation totals are recorded in the KEY-348 CURRENT_TASK handoff and local agent report.
+
+## KEY-260 and KEY-470, 2026-11-29 (Claude Code)
+
+Supersedes "Python and the PDF engine cannot be skipped yet" and "still hard-coded" above.
+
+- **Parts.** `src/shared/features.ts` is the list: Quran, Sunnah, poetry, PDF tools, OCR, transcription, editor. `tests/services/features.test.ts` keeps it in step with `installer.nsh` and `electron-builder.yml`.
+- **Maintainer, once:** `node scripts/source-feed/feed.mjs init https://<host>/baglib-links.json`, then build a release. The private key stays in `<home>/.baglib/`; back it up.
+- **Maintainer, each change:** edit `scripts/source-feed/links.json`, run `node scripts/source-feed/feed.mjs sign`, upload `release/source-feed.json` to that address. Installed copies take it within 12 hours.
+- **Part downloads:** `feed.mjs pack` builds the ZIP files and records size and SHA-256; upload them, put the addresses in `links.json`, sign.
+- **Preview videos:** put an 11-character YouTube id per part and language under `videos` in `links.json`.
+- **Why signed:** parts contain programs. With the signature any ordinary host can be used, and a changed host or file installs nothing.

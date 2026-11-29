@@ -1,5 +1,6 @@
 'use client';
 
+import { FeatureNotice } from '../features/FeatureNotice';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue, type SubtitleCue } from '../../../shared/subtitles';
@@ -224,6 +225,7 @@ export function AutoTranscribeDialog({
           <div data-transcribe-unavailable="" className="space-y-2 rounded-lg border border-subtle bg-canvas p-3">
             <p className="text-sm font-semibold">{t('transcribeUnavailableTitle')}</p>
             <p className="text-xs leading-relaxed text-muted">{t('transcribeUnavailableDesc')}</p>
+            <FeatureNotice id="transcription" />
           </div>
         ) : (
           <div className="space-y-3">

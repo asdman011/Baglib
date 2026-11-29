@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { addedResource } from '../added-resources';
 import {
   DEFAULT_WHISPER_MODEL,
   sanitizeWhisperModelName,
@@ -15,9 +16,8 @@ export interface WhisperRootOptions {
 
 /** The whisper folder an installed app carries under resources/whisper, or null in development. */
 export function bundledWhisperRoot(resourcesPath: string | undefined = process.resourcesPath): string | null {
-  if (!resourcesPath) return null;
-  const bundled = path.join(resourcesPath, 'whisper');
-  return fs.existsSync(bundled) ? bundled : null;
+  const bundled = resourcesPath ? path.join(resourcesPath, 'whisper') : null;
+  return bundled && fs.existsSync(bundled) ? bundled : addedResource('whisper');
 }
 
 /** Resolves the whisper root: custom/env override -> process.resourcesPath/whisper -> .baglib-data/whisper. */

@@ -1,3 +1,4 @@
+import { FEATURES } from '../../src/shared/features';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -55,10 +56,10 @@ test('no provider keeps its own mirror list any more', () => {
 test('the installer can skip OCR, and keeps that choice on update', () => {
   const config = load(fs.readFileSync('electron-builder.yml', 'utf8')) as { nsis: { include: string }; extraResources: { to: string }[] };
   const script = fs.readFileSync(config.nsis.include, 'utf8');
-  assert.match(script, /\$\{NSD_CreateCheckbox\} 0 74u 100% 14u "\$\(baglibOptionOcr\)"/u);
+  assert.match(script, /\$\{NSD_CreateCheckbox\} 0 \d+u 100% 14u "\$\(baglibOptionOcr\)"/u);
   assert.match(script, /ReadRegStr \$baglibSkipOcr HKCU "Software\\\$\{APP_GUID\}\\Setup" "SkipOcr"/u);
   // Every folder the installer may remove is one electron-builder actually ships there.
   const removed = [...script.matchAll(/RMDir \/r "\$INSTDIR\\resources\\([^"]+)"/gu)].map(match => match[1].replaceAll('\\', '/')).sort();
-  assert.deepEqual(removed, ['pdf-engine/ocr-best', 'pdf-engine/tessdata', 'pdf-engine/tesseract', 'research-editor', 'whisper']);
-  for (const folder of removed) assert.ok(config.extraResources.some(item => item.to === folder), folder);
+  assert.deepEqual(removed, FEATURES.flatMap(feature => feature.parts).sort());
+  for (const folder of removed) assert.ok(config.extraResources.some(item => item.to === folder || item.to.startsWith(`${folder}/`)), folder);
 });

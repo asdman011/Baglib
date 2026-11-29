@@ -1,9 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { addedResource } from './added-resources';
+import { missingForTest } from './features';
+import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export function researchEditorDirectory(packaged: boolean, resources: string, project: string): string {
-  return packaged ? path.join(resources, 'research-editor') : path.join(project, 'research-editor', 'dist');
+  if (!packaged && missingForTest(false).has('researchEditor')) return addedResource('research-editor') ?? path.join(project, '.baglib-data', 'no-research-editor');
+  const own = packaged ? path.join(resources, 'research-editor') : path.join(project, 'research-editor', 'dist');
+  return existsSync(path.join(own, 'index.html')) ? own : addedResource('research-editor') ?? own;
 }
 export async function researchEditorAvailable(directory: string): Promise<boolean> {
   try { return (await fs.stat(path.join(directory, 'index.html'))).isFile(); } catch { return false; }

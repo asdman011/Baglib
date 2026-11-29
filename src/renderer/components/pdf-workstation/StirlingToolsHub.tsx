@@ -1,4 +1,5 @@
 'use client';
+import { FeatureNotice } from '../features/FeatureNotice';
 import { Button } from '../ui/Button';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
@@ -1363,6 +1364,7 @@ export function StirlingToolsHub({
           </Button>
         </div>
       </header>
+      <div className="max-h-[45%] shrink-0 space-y-3 overflow-y-auto empty:hidden [&>section]:my-3"><FeatureNotice id="pdfTools" /><FeatureNotice id="ocr" /></div>
 
       {/* 2. MAIN SCROLLABLE CONTENT AREA */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-6 py-3 sm:py-5">

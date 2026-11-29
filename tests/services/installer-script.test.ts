@@ -56,7 +56,7 @@ test('engine setup verifies shaping wheels separately after both base installs',
 });
 
 test('the installer can skip the Research Editor and drops Tesseract training tools', () => {
-  assert.match(script, /\$\{NSD_CreateCheckbox\} 0 118u 100% 14u "\$\(baglibOptionEditor\)"/u);
+  assert.match(script, /\$\{NSD_CreateCheckbox\} 0 \d+u 100% 14u "\$\(baglibOptionEditor\)"/u);
   assert.match(script, /ReadRegStr \$baglibSkipEditor HKCU "Software\\\$\{APP_GUID\}\\Setup" "SkipResearchEditor"/u);
   assert.match(script, /RMDir \/r "\$INSTDIR\\resources\\research-editor"/u);
   const fullConfig = load(fs.readFileSync('electron-builder.yml', 'utf8')) as {

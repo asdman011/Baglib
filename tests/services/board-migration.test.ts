@@ -30,7 +30,7 @@ test('Switch and fallback visibility for study boards', () => {
   // Research editor NOT installed -> fallback keeps boards visible
   assert.equal(areStudyBoardsVisible(false), true);
   assert.equal(navItemAvailable('notes-boards', false), true);
-  assert.equal(navItemAvailable('notes-editor', false), false);
+  assert.equal(navItemAvailable('notes-editor', false), true);
 
   // Internal switch flipped off -> boards visible even when editor installed
   assert.equal(areStudyBoardsVisible(true, false), true);

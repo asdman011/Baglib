@@ -9,6 +9,7 @@ import { AdvancedSettings } from './AdvancedSettings';
 import { SaveSettings } from './SaveSettings';
 import { PackStatus, ONBOARDING_KEY, type OnboardingPreferences } from './FirstRunGuide';
 import { SETTINGS_GROUPS, searchSettings } from './settings-directory-model';
+import { FeaturesSettings } from '../features/FeaturesSettings';
 import { QuranOnlineSwitch } from '../quran/QuranOnline';
 import { StudyRhythmSettings } from '../dashboard/StudyRhythm';
 import {
@@ -410,9 +411,10 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['advanced', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
+      {['advanced', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
         {panel === 'workspace' && <WorkspaceRestoreSettings />}
         {panel === 'quranOnline' && <QuranOnlineSettings />}
+        {panel === 'features' && <FeaturesSettings />}
         {panel === 'searchProviders' && <SearchProviderSettings />}
         {panel === 'srsRollover' && <SrsRolloverPreference />}
         {panel === 'advanced' && <AdvancedSettings />}

@@ -97,7 +97,7 @@ export const NAV_SECTIONS: {
 ];
 
 export function navItemAvailable(id: string, editorAvailable: boolean): boolean {
-  if (id === 'notes-editor') return editorAvailable;
+  // KEY-470: the editor's entry stays; its page shows what is missing and how to get it.
   if (id === 'notes-boards') return areStudyBoardsVisible(editorAvailable);
   return true;
 }

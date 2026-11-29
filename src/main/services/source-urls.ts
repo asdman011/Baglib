@@ -7,14 +7,22 @@ const MAX_BYTES = 64 * 1024;
 const TIMEOUT_MS = 15000;
 
 export class SourceUrlStore {
+  private feed: () => SourceUrlFile | null = () => null;
   constructor(private settings: ISettingsRepository = settingsRepository, private request: typeof fetch = fetch) {}
+
+  /** The maintainer's signed links file (source-feed.ts). */
+  useFeed(feed: () => SourceUrlFile | null): void { this.feed = feed; }
 
   /** A stored file that no longer validates falls back to the built-in list rather than breaking search. */
   file(): SourceUrlFile {
+    const feed = this.feed();
+    const known = feed && feed.updated >= DEFAULT_SOURCE_URLS.updated ? feed : DEFAULT_SOURCE_URLS;
     try {
       const stored = this.settings.get<unknown>(FILE_KEY);
-      return stored ? validSourceFile(stored) : DEFAULT_SOURCE_URLS;
-    } catch { return DEFAULT_SOURCE_URLS; }
+      const own = stored ? validSourceFile(stored) : null;
+      // A file the user added stays in use until the maintainer's file is newer, so an old one cannot block an update.
+      return own && (!feed || own.updated >= feed.updated) ? own : known;
+    } catch { return known; }
   }
   mirrors(key: SourceKey): string[] { return this.file().sources[key]; }
   state(): SourceUrlState {

@@ -1,5 +1,6 @@
 'use client';
 
+import { FeatureNotice } from '../features/FeatureNotice';
 import { IslamicReaderHeader, IslamicReaderPanel } from '../islamic/IslamicReaderChrome';
 import type { ReaderTab } from '../islamic/reader-chrome';
 import { saveContinueReading } from '../islamic/continue-reading';
@@ -307,6 +308,7 @@ export function SunnahView() {
       {catalog && <ListFilterBar kind="hadith" lists={lists} filter={listFilter} className="px-5 pb-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => undefined); }} />}
       {error && <div role="alert" className="sunnah-message text-amber-700 dark:text-amber-300"><p>{t(error)}</p><button type="button" className="sunnah-button" onClick={() => setRetry(value => value + 1)}>{t('sunnahRetry')}</button></div>}
       {(loading || importing) && <div role="status" className="sunnah-message"><LoaderCircle size={24} className="animate-spin" /><p>{t(importing || !catalog ? 'sunnahPreparing' : 'sunnahLoading')}</p></div>}
+      {!loading && !importing && !catalog && <div className="overflow-y-auto p-4"><FeatureNotice id="sunnah" /></div>}
       {!loading && !importing && !catalog && <div className="sunnah-welcome"><BookOpenText size={42} /><h2>{t('sunnahWelcome')}</h2><p>{t('sunnahImportHint')}</p><button type="button" className="sunnah-button" onClick={() => void importCorpus()}><Upload size={17} />{t('sunnahImport')}</button></div>}
       {query.trim() && (scope !== 'chapter' || catalog?.research) && <SunnahSearch query={query} scope={scope} collection={position.collection} chapter={position.chapter} t={t} onOpen={openSearchHit} />}
       {!loading && !importing && chapter && !(query.trim() && (scope !== 'chapter' || catalog?.research)) && <>

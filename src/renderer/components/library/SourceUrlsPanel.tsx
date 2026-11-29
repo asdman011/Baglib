@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { FileJson, RefreshCw, RotateCcw } from 'lucide-react';
+import { SourceFeedStatus } from './SourceFeedStatus';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SOURCE_KEYS, type SourceUrlState } from '../../../shared/source-urls';
 
@@ -34,6 +35,7 @@ export function SourceUrlsPanel({ onStatus }: { onStatus?: (status: { dirty: boo
   return <section className="p-3.5 rounded-2xl bg-canvas border border-subtle space-y-2 text-xs" data-source-urls>
     <h4 className="font-semibold text-main">{t('sourceUrlsTitle')}</h4>
     <p className="text-[11px] text-muted leading-relaxed">{t('sourceUrlsNotice', { date: state.file.updated })}{state.custom && ` ${t('sourceUrlsCustom')}`}</p>
+    <SourceFeedStatus onChanged={() => { void api.get().then(setState).catch(() => {}); }} />
     <ul className="space-y-1">{SOURCE_KEYS.map(key => <li key={key}><span className="font-semibold">{t(key === 'libgen' ? 'sourceUrlsLibgen' : 'sourceUrlsAnnas')}</span>: <bdi dir="ltr" className="text-muted break-all">{state.file.sources[key].map(url => new URL(url).host).join(' · ')}</bdi></li>)}</ul>
     <div className="flex flex-wrap gap-2">
       <input dir="ltr" value={address} onChange={event => setAddress(event.target.value)} placeholder="https://…/sources.json" aria-label={t('sourceUrlsAddress')} className="min-w-0 flex-1 rounded-lg border border-subtle bg-surface p-1.5" />

@@ -61,6 +61,9 @@ import { registerTranscriptionIpc } from './ipc/transcription';
 import { registerCourseIpc } from './ipc/courses';
 import { registerCoverPhotoIpc } from './ipc/cover-photo';
 import { registerSourceUrlIpc } from './ipc/source-urls';
+import { registerFeatureIpc } from './ipc/features';
+import { featuresDirectory } from './services/features';
+import { setAddedResources } from './services/added-resources';
 import { defaultStirlingSidecar } from './services/pdf-editor/stirling';
 import { pdfEngineTools } from './services/pdf-editor/tools';
 import { stirlingProcessor } from './services/pdf-editor/processor';
@@ -555,6 +558,8 @@ registerTranscriptionIpc();
 registerCourseIpc();
 registerCoverPhotoIpc();
 registerSourceUrlIpc();
+setAddedResources(featuresDirectory(app.getPath('userData')));
+registerFeatureIpc();
 
 app.whenReady().then(async () => {
   const staticResponse = async (request: Request) => {

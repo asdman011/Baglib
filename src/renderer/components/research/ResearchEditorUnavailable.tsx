@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileText } from 'lucide-react';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
+import { FeatureNotice } from '../features/FeatureNotice';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 export function ResearchEditorUnavailable() {
@@ -63,6 +64,8 @@ export function ResearchEditorUnavailable() {
           </div>
         </div>
       </div>
+
+      <FeatureNotice id="researchEditor" />
 
       {manuscripts.length > 0 && (
         <div className="mx-auto grid w-full max-w-3xl gap-4 md:grid-cols-[240px_1fr]">

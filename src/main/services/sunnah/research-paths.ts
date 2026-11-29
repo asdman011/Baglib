@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { addedResource } from '../added-resources';
+import { missingForTest } from '../features';
 
 export const SUNNAH_RESEARCH_FILES = ['sunnah_merged_quranlab_v1.sqlite', 'sunnah_kutub_tisah_itqan.sqlite'] as const;
 
@@ -10,8 +12,9 @@ export const SUNNAH_RESEARCH_FILES = ['sunnah_merged_quranlab_v1.sqlite', 'sunna
 export function sunnahResearchPaths(options: { packaged: boolean; userData: string; appPath: string; resourcesPath?: string }): string[] {
   return SUNNAH_RESEARCH_FILES.flatMap(name => [
     path.join(options.userData, 'sunnah', name),
+    ...[addedResource(`sunnah/${name}`)].filter(file => file !== null),
     ...(options.packaged
       ? (options.resourcesPath ? [path.join(options.resourcesPath, 'sunnah', name)] : [])
-      : [path.join(options.appPath, 'tools', 'hadith-alignment', 'data', 'output', name)]),
+      : missingForTest(false).has('sunnah') ? [] : [path.join(options.appPath, 'tools', 'hadith-alignment', 'data', 'output', name)]),
   ]);
 }
