@@ -13,6 +13,8 @@ export interface PdfCloudAPI {
   configure(provider: PdfCloudProvider, config: PdfCloudConfig): Promise<PdfCloudResult<PdfCloudStatus>>;
   connect(provider: PdfCloudProvider, language: 'ar' | 'en'): Promise<PdfCloudResult<PdfCloudStatus>>;
   cancelLogin(provider: PdfCloudProvider): Promise<PdfCloudResult<null>>;
+  /** Shows the sign-in page again while waiting. */
+  reopenLogin(provider: PdfCloudProvider): Promise<PdfCloudResult<null>>;
   disconnect(provider: PdfCloudProvider): Promise<PdfCloudResult<null>>;
   list(provider: PdfCloudProvider, folderId?: string, next?: string): Promise<PdfCloudResult<PdfCloudPage>>;
   import(provider: PdfCloudProvider, remoteId: string, workId?: string): Promise<PdfCloudResult<{ workId: string; session: PdfSession }>>;

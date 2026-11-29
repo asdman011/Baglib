@@ -74,6 +74,7 @@ export function PdfCloudPanel({ session, output }: { session: PdfSession | null;
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={busy || !clientId.trim()} onClick={() => void perform(async () => { setStatus(unwrap(await api().configure(provider, { clientId, tenant }))); setMessage('pdfCloudConfigured'); })} className="rounded border border-subtle p-2 disabled:opacity-40">{t('pdfCloudSaveConfig')}</button>
       <button type="button" disabled={busy || !clientId.trim() || status?.secureStorage === false} onClick={connect} className="rounded bg-emerald-700 text-white p-2 disabled:opacity-40">{t('pdfCloudConnect')}</button>
+      {login && <button type="button" onClick={() => { void api().reopenLogin(provider); }} className="underline p-2">{t('signInOpenAgain')}</button>}
       {login && <button type="button" onClick={() => { void api().cancelLogin(provider); }} className="underline p-2">{t('pdfSuiteCancel')}</button>}
       {status?.connected && <button type="button" disabled={busy} onClick={() => void perform(async () => { unwrap(await api().disconnect(provider)); await reload(); await refreshLinks(); setFiles([]); setNext(undefined); })} className="rounded border border-subtle p-2">{t('pdfCloudDisconnect')}</button>}
     </div>

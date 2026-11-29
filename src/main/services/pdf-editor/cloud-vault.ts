@@ -2,9 +2,9 @@ import type { PdfCloudConfig, PdfCloudProvider } from '../../../shared/types/pdf
 
 export interface CloudTokens { access: string; refresh?: string; expires: number }
 /** `clientSecret` is typed by the user when the provider asks for one. It is never returned to the renderer. */
-export interface CloudAccount { config: PdfCloudConfig & { clientSecret?: string }; tokens?: CloudTokens }
-/** Google Drive backup signs in on its own, with a narrower permission than the PDF tools. */
-export type CloudSlot = PdfCloudProvider | 'google-backup';
+export interface CloudAccount { config: PdfCloudConfig & { clientSecret?: string; server?: string; loginName?: string }; tokens?: CloudTokens }
+/** Backups sign in on their own, with a narrower permission than the PDF tools. */
+export type CloudSlot = PdfCloudProvider | `${'google' | 'microsoft' | 'dropbox' | 'nextcloud'}-backup`;
 export interface CloudStore { get<T>(key: string): T | undefined; set(key: string, value: unknown): void; delete(key: string): unknown }
 export interface CloudCipher { isEncryptionAvailable(): boolean; encryptString(value: string): Buffer; decryptString(value: Buffer): string; getSelectedStorageBackend?(): string }
 const prefix = 'private.pdf-cloud.v1:';

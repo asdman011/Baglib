@@ -863,6 +863,7 @@ export const API = {
     cancelLogin: provider => ipcRenderer.invoke('pdf-cloud:cancel-login', provider),
     disconnect: provider => ipcRenderer.invoke('pdf-cloud:disconnect', provider),
     list: (provider, folder, next) => ipcRenderer.invoke('pdf-cloud:list', provider, folder, next),
+    reopenLogin: provider => ipcRenderer.invoke('pdf-cloud:reopen-login', provider),
     import: (provider, remoteId, workId) => ipcRenderer.invoke('pdf-cloud:import', provider, remoteId, workId),
     export: (provider, sessionId, folder, name) => ipcRenderer.invoke('pdf-cloud:export', provider, sessionId, folder, name),
     exportOutput: (provider, jobId, index, folder, name) => ipcRenderer.invoke('pdf-cloud:export-output', provider, jobId, index, folder, name),
@@ -874,16 +875,18 @@ export const API = {
   } satisfies PdfCloudAPI,
   // Backups in the user's Google Drive (KEY-64)
   driveBackup: {
-    status: () => ipcRenderer.invoke('drive-backup:status'),
-    setSecret: secret => ipcRenderer.invoke('drive-backup:set-secret', secret),
-    connect: language => ipcRenderer.invoke('drive-backup:connect', language),
-    cancel: () => ipcRenderer.invoke('drive-backup:cancel'),
-    disconnect: () => ipcRenderer.invoke('drive-backup:disconnect'),
-    list: () => ipcRenderer.invoke('drive-backup:list'),
-    backup: () => ipcRenderer.invoke('drive-backup:backup'),
-    restore: id => ipcRenderer.invoke('drive-backup:restore', id),
-    cancelPending: () => ipcRenderer.invoke('drive-backup:cancel-pending'),
-    restart: () => ipcRenderer.invoke('drive-backup:restart'),
+    status: provider => ipcRenderer.invoke('drive-backup:status', provider),
+    setSecret: (provider, secret) => ipcRenderer.invoke('drive-backup:set-secret', provider, secret),
+    setAppId: (provider, id) => ipcRenderer.invoke('drive-backup:set-app-id', provider, id),
+    connect: (provider, language, server) => ipcRenderer.invoke('drive-backup:connect', provider, language, server),
+    reopen: provider => ipcRenderer.invoke('drive-backup:reopen', provider),
+    cancel: provider => ipcRenderer.invoke('drive-backup:cancel', provider),
+    disconnect: provider => ipcRenderer.invoke('drive-backup:disconnect', provider),
+    list: provider => ipcRenderer.invoke('drive-backup:list', provider),
+    backup: provider => ipcRenderer.invoke('drive-backup:backup', provider),
+    restore: (provider, id) => ipcRenderer.invoke('drive-backup:restore', provider, id),
+    cancelPending: provider => ipcRenderer.invoke('drive-backup:cancel-pending', provider),
+    restart: provider => ipcRenderer.invoke('drive-backup:restart', provider),
     onProgress: callback => {
       const handler = (_: unknown, progress: DriveBackupProgress) => callback(progress);
       ipcRenderer.on('drive-backup:progress', handler);

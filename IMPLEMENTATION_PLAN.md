@@ -1,3 +1,7 @@
+## KEY-64, part 2 (2026-11-29, Claude Code): browser-window sign-in for Google, OneDrive, Dropbox and Nextcloud; tested against stand-ins
+
+Pending (user): real sign-ins; Microsoft and Dropbox registrations. See the top of CURRENT_TASK.md.
+
 ## KEY-64 (2026-11-29, Claude Code): implemented and tested against a stand-in; real Google sign-in pending (user)
 
 Advanced-user option (SQL console for reading, reset, kept libraries) and Google Drive backup. See the top of CURRENT_TASK.md and `docs/features/feature - Google Drive Backup.md`. The writing SQL console was left out on purpose.

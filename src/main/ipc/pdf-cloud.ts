@@ -1,4 +1,4 @@
-import { app, ipcMain, safeStorage, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, safeStorage, type IpcMainInvokeEvent } from 'electron';
 import { mkdir, writeFile, unlink, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -12,6 +12,7 @@ import { resolvePdfSource } from '../services/pdf-editor/source';
 import type { PdfEditorJobs } from '../services/pdf-editor/jobs';
 import { cloudProvider, type PdfCloudError, type PdfCloudResult } from '../../shared/types/pdf-cloud';
 import { inspectPdfFile } from '../services/pdf-editor/inspection';
+import { bringForward, openProviderSignIn } from './sign-in-browser';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
 
 export function registerPdfCloudIpc(jobs: () => PdfEditorJobs, owner: (event: IpcMainInvokeEvent) => number): void {
@@ -41,7 +42,7 @@ export function registerPdfCloudIpc(jobs: () => PdfEditorJobs, owner: (event: Ip
           return resolvePdfSource(db, workId, row.id);
         } catch (error) { await unlink(filename).catch(() => {}); throw error; }
       },
-    }, url => shell.openExternal(url));
+    }, url => openProviderSignIn(url));
     connector.start(); confirmedQuitCleanup.register(() => connector?.stop()); return connector;
   };
   const invoke = async <T>(event: IpcMainInvokeEvent, action: (id: number) => Promise<T> | T): Promise<PdfCloudResult<T>> => {
@@ -53,7 +54,8 @@ export function registerPdfCloudIpc(jobs: () => PdfEditorJobs, owner: (event: Ip
   };
   ipcMain.handle('pdf-cloud:status', (event, provider) => invoke(event, () => controller().status(cloudProvider(provider))));
   ipcMain.handle('pdf-cloud:configure', (event, provider, config) => invoke(event, () => controller().configure(cloudProvider(provider), config)));
-  ipcMain.handle('pdf-cloud:connect', (event, provider, language) => invoke(event, () => controller().connect(cloudProvider(provider), language)));
+  ipcMain.handle('pdf-cloud:connect', (event, provider, language) => invoke(event, async () => { const status = await controller().connect(cloudProvider(provider), language); bringForward(event.sender); return status; }));
+  ipcMain.handle('pdf-cloud:reopen-login', (event, provider) => invoke(event, async () => { await controller().reopen(cloudProvider(provider)); return null; }));
   ipcMain.handle('pdf-cloud:cancel-login', (event, provider) => invoke(event, () => { controller().cancel(cloudProvider(provider)); return null; }));
   ipcMain.handle('pdf-cloud:disconnect', (event, provider) => invoke(event, () => { controller().disconnect(cloudProvider(provider)); return null; }));
   ipcMain.handle('pdf-cloud:list', (event, provider, folder, next) => invoke(event, () => controller().drive.list(cloudProvider(provider), folder, next)));

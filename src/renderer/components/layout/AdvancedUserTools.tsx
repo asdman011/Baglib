@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui';
-import { PendingLibraryNotice, useByteSize } from '../sync/DriveBackupPanel';
+import { PendingLibraryNotice, useBackupError, useByteSize } from '../sync/CloudBackupPanel';
 import { ADVANCED_USER_SETTING, SQL_CONSOLE_LIMITS, type SqlCell, type SqlQueryResult } from '../../../shared/catalog-export';
 import type { DriveBackupError, DriveBackupResult, DriveBackupStatus, KeptDatabase, PendingDatabase } from '../../../shared/drive-backup';
 
@@ -15,7 +15,7 @@ export function AdvancedUserTools() {
   useEffect(() => {
     let alive = true;
     void window.electronAPI.settings.get(ADVANCED_USER_SETTING, false).then(value => { if (alive) setOn(value === true); }, () => { if (alive) { setOn(false); setFailed(true); } });
-    void window.electronAPI.driveBackup.status().then(result => { if (alive && result.ok) setStatus(result.data); }, () => {});
+    void window.electronAPI.driveBackup.status('google').then(result => { if (alive && result.ok) setStatus(result.data); }, () => {});
     return () => { alive = false; };
   }, []);
   const toggle = async (next: boolean) => {
@@ -23,7 +23,7 @@ export function AdvancedUserTools() {
     try { if (await window.electronAPI.settings.set(ADVANCED_USER_SETTING, next) !== true) throw new Error(); setOn(next); }
     catch { setFailed(true); }
   };
-  const prepared = useCallback(() => { void window.electronAPI.driveBackup.status().then(result => { if (result.ok) setStatus(result.data); }); }, []);
+  const prepared = useCallback(() => { void window.electronAPI.driveBackup.status('google').then(result => { if (result.ok) setStatus(result.data); }); }, []);
   return <div className="space-y-6">
     {status && <PendingLibraryNotice status={status} onStatus={setStatus} />}
     <section className="space-y-2 rounded-xl border border-subtle p-4">
@@ -84,13 +84,14 @@ function usePrepare(onPrepared: () => void) {
 function ResetLibrary({ onPrepared }: { onPrepared: () => void }) {
   const { t, lang } = useWorkspace();
   const [phrase, setPhrase] = useState('');
+  const words = useBackupError();
   const { busy, error, prepare } = usePrepare(onPrepared);
   return <section className="space-y-3">
     <h3 className="font-semibold leading-loose">{t('advancedReset')}</h3>
     <p className="text-sm leading-loose text-muted">{t('advancedResetHint')}</p>
     <label className="block space-y-1"><span className="text-xs font-semibold">{t('advancedResetType').replace('{phrase}', t('advancedResetPhrase'))}</span><input data-reset-phrase type="text" dir="auto" autoComplete="off" value={phrase} onChange={event => setPhrase(event.target.value)} className="w-full rounded-lg border border-subtle bg-canvas p-2 text-sm" /></label>
     <Button data-reset-prepare variant="danger" loading={busy} disabled={phrase.trim() !== t('advancedResetPhrase')} onClick={() => void prepare(() => window.electronAPI.advanced.prepareReset(phrase, lang)).then(ok => { if (ok) setPhrase(''); })}>{t('advancedResetPrepare')}</Button>
-    {error && <p role="alert">{t(`driveBackupError_${error}`)}</p>}
+    {error && <p role="alert">{words(error)}</p>}
   </section>;
 }
 
@@ -98,6 +99,7 @@ function KeptLibraries({ onPrepared }: { onPrepared: () => void }) {
   const { t, lang } = useWorkspace();
   const size = useByteSize();
   const [kept, setKept] = useState<KeptDatabase[] | null>(null);
+  const words = useBackupError();
   const { busy, error, prepare } = usePrepare(onPrepared);
   useEffect(() => {
     let alive = true;
@@ -112,6 +114,6 @@ function KeptLibraries({ onPrepared }: { onPrepared: () => void }) {
       <span>{new Date(item.at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })} · {t(item.reason === 'reset' ? 'advancedKeptReset' : 'advancedKeptRestore')} · {size(item.bytes)}</span>
       <Button data-put-back size="sm" variant="secondary" disabled={busy} onClick={() => void prepare(() => window.electronAPI.advanced.preparePutBack(item.name))}>{t('advancedPutBack')}</Button>
     </li>)}</ul>}
-    {error && <p role="alert">{t(`driveBackupError_${error}`)}</p>}
+    {error && <p role="alert">{words(error)}</p>}
   </section>;
 }

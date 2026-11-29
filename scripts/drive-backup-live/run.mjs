@@ -29,7 +29,7 @@ try {
     delete env.ELECTRON_RUN_AS_NODE;
     code = await new Promise((resolve, reject) => {
       const child = spawn(electron, ['scripts/drive-backup-live/main.cjs', `--user-data-dir=${profile}`], { env, stdio: ['ignore', log, log], windowsHide: true });
-      const timer = setTimeout(() => child.kill(), 240_000);
+      const timer = setTimeout(() => child.kill(), 420_000);
       child.once('error', reject);
       child.once('exit', value => { clearTimeout(timer); resolve(value ?? 1); });
     });

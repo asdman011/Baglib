@@ -20,7 +20,7 @@ export class CloudSignInError extends Error {
   constructor(readonly reason: 'expired' | 'client-secret' | 'rejected') { super('login-failed'); }
 }
 
-/** Token exchange and renewal, shared by the PDF cloud tools and Google Drive backup. Tokens stay in the vault. */
+/** Token exchange and renewal, shared by the PDF cloud tools and the backups. Tokens stay in the vault. */
 export class CloudSession {
   private refreshing = new Map<CloudSlot, Promise<CloudTokens>>();
   constructor(private vault: CloudVault, private request: typeof fetch = fetch) {}
@@ -53,7 +53,8 @@ export class CloudSession {
     const account = this.vault.read(slot);
     const value = await this.tokenRequest(slot, { grant_type: 'authorization_code', code: login.code, redirect_uri: login.redirectUri, code_verifier: login.verifier }, signal);
     if (signal.aborted) throw new Error('login-cancelled');
-    if (requiredScope && !String(value.scope ?? '').split(' ').includes(requiredScope)) throw new Error('permission-denied');
+    // Microsoft may leave out the address before a permission's name.
+    if (requiredScope && !String(value.scope ?? '').split(' ').some(scope => scope === requiredScope || scope.endsWith(`/${requiredScope}`))) throw new Error('permission-denied');
     this.vault.write(slot, { config: account.config, tokens: this.tokens(value) });
   }
   async access(slot: CloudSlot, renew = false): Promise<string> {

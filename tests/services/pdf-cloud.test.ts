@@ -38,7 +38,8 @@ test('PKCE loopback validates state/path, preserves Arabic callback and never ex
     callback.searchParams.set('state', browserUrl.searchParams.get('state')!); callback.searchParams.set('code', 'accepted-code');
     const response = await fetch(callback);
     assert.equal(response.status, 200);
-    assert.equal(await response.text(), translations.ar.pdfCloudLoginReturn);
+    const page = await response.text();
+    assert.ok(page.includes(translations.ar.pdfCloudLoginReturn) && page.includes('dir="rtl"'));
   }, new AbortController().signal);
   assert.equal(login.code, 'accepted-code');
   assert.equal(pkce(login.verifier), browserUrl!.searchParams.get('code_challenge'));

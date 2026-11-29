@@ -1,3 +1,16 @@
+## KEY-64, part 2 (2026-11-29): sign-in in a small browser window for every backup provider. Agent: Claude Code
+**Request.** "when the user trying to sign into Google Drive or any other provider ... open a small browser window ... if he got any saved passwords, then he could autofill it ... Don't prompt him to enter the credentials by his own on the Baglib interface."
+
+**Built.** One sign-in opener: a small app window of the user's own default browser (Edge, Chrome, Brave, Vivaldi; a normal tab otherwise), used by the backups and the PDF cloud tools, with "Open again", Cancel, a "you can close this window" page, and BagLib coming forward. Measured with Edge: a running browser ignores the window size, so the window first loads a page of ours that resizes itself. Cloud backup now covers Google Drive, OneDrive (app folder), Dropbox (PKCE, app folder) and Nextcloud (Login Flow v2), all with the checked backup and restore of part 1. Google's secret field shows only after Google refused for lack of it, or for an advanced user. Box, WebDAV and S3 have no such sign-in; the panel says so. Connections typed in earlier are untouched. Dialog: no longer under the tab strip, and long content scrolls. Registration steps: `docs/features/feature - Google Drive Backup.md`. No schema change, no new dependency.
+
+**Found.** The old token connector (Google, Dropbox, OneDrive, Box, SMB, SFTP) has never stored a file; its backup buttons are off and it says it can only test.
+
+**Files.** `src/main/services/sign-in-window.ts`, `src/main/ipc/{sign-in-browser,drive-backup,pdf-cloud}.ts`, `src/main/services/sync/{backup-remote,onedrive-remote,dropbox-remote,nextcloud-remote,drive-backup,drive-client}.ts`, `src/main/services/pdf-editor/cloud-{oauth,session,vault,connector}.ts`, `src/shared/{drive-backup,types/pdf-cloud}.ts`, `CloudBackupPanel.tsx` (was `DriveBackupPanel.tsx`), `CloudSyncModal.tsx`, `AdvancedUserTools.tsx`, `PdfCloudPanel.tsx`, own hunks of `translations.ts` and `preload/index.ts`, `scripts/drive-backup-live/`, tests and stand-ins.
+
+**Verified.** Stand-in tests for every provider and the opener; live run (ar, en, 1280 and 480 px, four starts, every provider). Results of the whole suite and builds: see the Jira comment.
+
+**Not verified / needs the user.** Real sign-ins. Microsoft and Dropbox need a registration (steps in the note); until then they say "not set up". The window in the user's own profile, and Chrome and Brave.
+
 ## KEY-64 (2026-11-29): advanced-user option and Google Drive backup. Agent: Claude Code
 **Request.** "work through KEY-64: an advanced-user option. connect google drive as a way for backup" (with the client ID of a desktop OAuth client).
 

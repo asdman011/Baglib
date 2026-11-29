@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { DRIVE_FOLDER_NAME, type DriveAccount, type DriveBackupError } from '../../../shared/drive-backup';
+import type { BackupFacts, BackupRemote, RemoteBackup } from './backup-remote';
 import { cloudId } from '../../../shared/types/pdf-cloud';
 import { boundedBody, CloudSession, CloudSignInError } from '../pdf-editor/cloud-session';
 import type { CloudVault } from '../pdf-editor/cloud-vault';
@@ -45,10 +46,20 @@ async function refused(response: Response): Promise<DriveError> {
 }
 
 /** Only the endpoints Drive backup needs. With `drive.file`, Google shows this client nothing but BagLib's own files. */
-export class DriveClient {
+export class DriveClient implements BackupRemote {
   private session: CloudSession;
-  constructor(vault: CloudVault, private request: typeof fetch = fetch, private pause: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms))) { this.session = new CloudSession(vault, request); }
-  exchange(...args: Parameters<CloudSession['exchange']>): Promise<void> { return this.session.exchange(...args); }
+  constructor(private vault: CloudVault, private request: typeof fetch = fetch, private pause: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms))) { this.session = new CloudSession(vault, request); }
+
+  private remote(file: DriveFile): RemoteBackup {
+    const number = (name: string) => { const value = Number(file.properties[name]); return Number.isSafeInteger(value) && value >= 0 ? value : 0; };
+    return { id: file.id, name: file.name, bytes: file.bytes, createdAt: file.createdAt, facts: { sha256: file.properties.sha256 || '', schema: number('schema'), books: number('books'), notes: number('notes'), app: (file.properties.app || '').slice(0, 30) } };
+  }
+  async list(signal?: AbortSignal): Promise<RemoteBackup[]> { return (await this.backups(signal)).map(file => this.remote(file)); }
+  async upload(file: string, name: string, facts: BackupFacts, signal: AbortSignal, progress: (done: number, total: number) => void): Promise<RemoteBackup> {
+    const folder = await this.folder(signal);
+    return this.remote(await this.sendFile(file, { name, folder, properties: { baglib: 'backup', v: '1', sha256: facts.sha256, schema: String(facts.schema), books: String(facts.books), notes: String(facts.notes), app: facts.app } }, signal, progress));
+  }
+  async download(id: string, target: string, limit: number, signal: AbortSignal, progress: (done: number, total: number) => void): Promise<RemoteBackup> { return this.remote(await this.fetchFile(id, target, limit, signal, progress)); }
 
   private async send(url: string, init: RequestInit, signal?: AbortSignal, timeout = 60_000): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
@@ -102,7 +113,7 @@ export class DriveClient {
   async metadata(id: string, signal?: AbortSignal): Promise<DriveFile> { return this.file(await this.json(`/drive/v3/files/${encodeURIComponent(cloudId(id))}?fields=${FIELDS}`, {}, signal)); }
 
   /** Sends the file in parts; a dropped connection continues from what Drive already has. */
-  async upload(file: string, info: { name: string; folder: string; properties: Record<string, string> }, signal?: AbortSignal, progress?: (done: number, total: number) => void): Promise<DriveFile> {
+  private async sendFile(file: string, info: { name: string; folder: string; properties: Record<string, string> }, signal?: AbortSignal, progress?: (done: number, total: number) => void): Promise<DriveFile> {
     const handle = await open(file, 'r');
     try {
       const total = (await handle.stat()).size;
@@ -160,7 +171,7 @@ export class DriveClient {
   }
 
   /** Saves one backup to disk and checks it against the size and checksum Drive gives. */
-  async download(id: string, target: string, limit: number, signal?: AbortSignal, progress?: (done: number, total: number) => void): Promise<DriveFile> {
+  private async fetchFile(id: string, target: string, limit: number, signal?: AbortSignal, progress?: (done: number, total: number) => void): Promise<DriveFile> {
     try {
       const about = await this.metadata(id, signal);
       if (about.properties.baglib !== 'backup') throw new DriveError('not-a-backup');
@@ -193,7 +204,9 @@ export class DriveClient {
   /** Only for an upload that arrived damaged; a user's backups are never removed by BagLib. */
   private async trash(id: string): Promise<void> { await this.json(`/drive/v3/files/${encodeURIComponent(id)}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); }
   /** Best effort: the local sign-in is cleared whether or not Google can be reached. */
-  async revoke(token: string): Promise<void> {
+  async revoke(): Promise<void> {
+    const { tokens } = this.vault.read(slot), token = tokens?.refresh || tokens?.access;
+    if (!token) return;
     const response = await this.request('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }), redirect: 'error', signal: AbortSignal.timeout(10_000) });
     await response.body?.cancel();
   }

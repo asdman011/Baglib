@@ -16,6 +16,7 @@ export interface CloudLocal {
 }
 export class PdfCloudConnector {
   private logins = new Map<PdfCloudProvider, AbortController>();
+  private loginPages = new Map<PdfCloudProvider, string>();
   private locks = new Set<string>();
   private timer?: ReturnType<typeof setInterval>;
   constructor(private vault: CloudVault, readonly drive: CloudDrive, private store: CloudStore, private local: CloudLocal, private openBrowser: (url: string) => Promise<void>) {}
@@ -43,11 +44,16 @@ export class PdfCloudConnector {
     for (const link of this.records().filter(item => item.provider === provider)) this.update(link.id, { enabled: false });
     const controller = new AbortController(); this.logins.set(provider, controller);
     try {
-      const code = await nativeCloudLogin(provider, account.config.clientId, account.config.tenant || 'common', language, this.openBrowser, controller.signal);
+      const code = await nativeCloudLogin(provider, account.config.clientId, account.config.tenant || 'common', language, url => { this.loginPages.set(provider, url); return this.openBrowser(url); }, controller.signal);
       await this.drive.exchange(provider, code, controller.signal);
       this.store.set(linksKey, this.records().filter(item => item.provider !== provider));
       return this.status(provider);
-    } finally { if (this.logins.get(provider) === controller) this.logins.delete(provider); }
+    } finally { if (this.logins.get(provider) === controller) { this.logins.delete(provider); this.loginPages.delete(provider); } }
+  }
+  async reopen(provider: PdfCloudProvider): Promise<void> {
+    const url = this.loginPages.get(provider);
+    if (!url) throw new Error('invalid-request');
+    await this.openBrowser(url);
   }
   cancel(provider: PdfCloudProvider): void { this.logins.get(provider)?.abort(); }
   disconnect(provider: PdfCloudProvider): void {

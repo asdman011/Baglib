@@ -3,47 +3,32 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import Database from 'better-sqlite3';
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
 import { FakeGoogle } from '../helpers/fake-google';
+import { backupLibrary, titles } from '../helpers/backup-library';
 import { runMigrations } from '../../src/main/database/migrator';
 import { migrations } from '../../src/main/database/migrations';
-import { SqliteSettingsRepository } from '../../src/main/database/repositories/settings.repository';
 import { beginPendingDatabase, cancelPendingDatabase, createStagingFolder, keptDatabases, lastDatabaseSwap, pendingDatabase, publishPendingDatabase } from '../../src/main/database/pending-database';
-import { CloudVault } from '../../src/main/services/pdf-editor/cloud-vault';
-import { backupFailure, GoogleDriveBackup } from '../../src/main/services/sync/drive-backup';
+import { backupFailure } from '../../src/main/services/sync/drive-backup';
 import { companionEntry } from '../../src/main/services/sync/backup-archive';
 import { isDeviceSetting, withoutSecrets } from '../../src/main/services/sync/backup-settings';
-import { DriveClient } from '../../src/main/services/sync/drive-client';
 import { extractZipEntry, readZipEntries, writeZip } from '../../src/main/services/sync/zip-file';
 import { BAGLIB_GOOGLE_CLIENT_ID, DRIVE_BACKUP_ERRORS, type DriveBackupProgress } from '../../src/shared/drive-backup';
 import { translations } from '../../src/renderer/translations';
 
 const TITLE = 'عِلْمُ الحديث — Hadith science';
-function library(t: TestContext, cipherKey = randomBytes(32)) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-drive-test-'));
-  const dataDir = path.join(root, 'data');
-  fs.mkdirSync(dataDir);
-  const file = path.join(dataDir, 'baglib.db');
-  let db = new Database(file);
-  db.pragma('journal_mode = WAL');
-  runMigrations(db, migrations);
+function library(t: TestContext) {
   const google = new FakeGoogle();
-  const cipher = {
-    isEncryptionAvailable: () => true,
-    encryptString: (value: string) => { const iv = randomBytes(12), enc = createCipheriv('aes-256-gcm', cipherKey, iv); return Buffer.concat([iv, enc.update(value), enc.final(), enc.getAuthTag()]); },
-    decryptString: (value: Buffer) => { const dec = createDecipheriv('aes-256-gcm', cipherKey, value.subarray(0, 12)); dec.setAuthTag(value.subarray(-16)); return Buffer.concat([dec.update(value.subarray(12, -16)), dec.final()]).toString('utf8'); },
+  const app = backupLibrary(t, google), { cloud } = app;
+  const drive = {
+    status: () => cloud.status('google'), setSecret: (value: unknown) => cloud.setSecret('google', value), connect: (language: unknown) => cloud.connect('google', language), cancel: () => cloud.cancel('google'), disconnect: () => cloud.disconnect('google'),
+    list: () => cloud.list('google'), backup: (progress: (value: DriveBackupProgress) => void) => cloud.backup('google', progress), restore: (id: unknown, progress: (value: DriveBackupProgress) => void) => cloud.restore('google', id, progress),
   };
-  const settings = { get: <T,>(key: string) => new SqliteSettingsRepository(db).get<T>(key), set: (key: string, value: unknown) => new SqliteSettingsRepository(db).set(key, value), delete: (key: string) => new SqliteSettingsRepository(db).delete(key) };
-  const vault = new CloudVault(settings, cipher);
-  const drive = new GoogleDriveBackup({ vault, client: new DriveClient(vault, google.fetch, async () => {}), database: () => db, dataDir: () => dataDir, tempDir: () => path.join(root, 'temp'), migrations, appVersion: '0.1.0', openBrowser: google.openBrowser });
-  t.after(() => { db.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); });
-  const addBook = (id: string, title: string) => db.prepare('INSERT INTO work(id,title) VALUES(?,?)').run(id, title);
-  return { root, dataDir, file, google, vault, drive, settings, addBook, get db() { return db; }, restart() { db.close(); const swap = beginPendingDatabase(file); db = new Database(file); runMigrations(db, migrations); swap?.commit(); return swap; } };
+  return Object.assign(app, { google, drive });
 }
 const code = (expected: string) => (error: unknown) => { assert.equal(backupFailure(error), expected); return true; };
-const titles = (db: Database.Database) => (db.prepare('SELECT title FROM work ORDER BY id').all() as { title: string }[]).map(row => row.title);
 
 test('sign-in, backup, list, restore at the next start and disconnect, end to end against the stand-in', async t => {
   const app = library(t);
