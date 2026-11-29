@@ -20,6 +20,19 @@ export interface DictionaryItem {
   attribution?: string;
 }
 
+/** KEY-233: a book in the user's own Shamela library that can become a dictionary. */
+export interface ShamelaBook {
+  id: string;
+  title: string;
+  author: string;
+  category: string;
+  headings: number;
+  kind: 'biography' | 'lexicon' | 'other';
+}
+export interface ShamelaLibrary { folder: string; books: ShamelaBook[]; authors: boolean }
+export interface ShamelaImportProgress { current: number; total: number; title: string; done: boolean }
+export interface ShamelaImportResult { added: { title: string; entries: number }[]; failed: string[] }
+
 export interface DictionaryRootFamilyMember {
   id: number;
   word: string;

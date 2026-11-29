@@ -10,7 +10,8 @@ import { WikipediaService } from '../services/dictionary/wikipedia.service';
 import { DictionaryPrefsService } from '../services/dictionary/dictionary-prefs';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import { findLexiconPack, needsLexiconPack } from '../services/dictionary/lexicon-auto-install';
-import type { ImportDictionaryOptions, ArabicLexiconsImportProgress } from '../../shared/types/dictionary';
+import { findShamela, readShamelaAuthors, readShamelaBook, shamelaDatabase, shamelaLibrary, SHAMELA_AUTHORS, writeStarDict } from '../services/dictionary/shamela-import';
+import { BIOGRAPHY_SCIENCE, type ShamelaImportResult, type ImportDictionaryOptions, type ArabicLexiconsImportProgress } from '../../shared/types/dictionary';
 import { translations } from '../../renderer/translations';
 
 let dictionaryServiceInstance: DictionaryService | null = null;
@@ -124,6 +125,54 @@ export function registerDictionaryIpc(): void {
     const item = await service.importDictionary({ sourcePath: choice.filePaths[0] });
     if (typeof science === 'string' && science) service.setScience(item.id, science);
     return service.listDictionaries().find(dictionary => dictionary.id === item.id) ?? item;
+  });
+
+  // KEY-233: biographies and subject dictionaries from the user's own Shamela library (read-only, nothing is fetched).
+  let shamela: string | null = null;
+  let shamelaBusy = false;
+  ipcMain.handle('dictionary:shamela', async (event, choose: unknown) => {
+    if (choose === true) {
+      const options = { properties: ['openDirectory' as const] };
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
+      if (choice.canceled || !choice.filePaths[0]) return null;
+      const found = shamelaDatabase(choice.filePaths[0]);
+      if (!found) throw new Error('shamela-not-found');
+      shamela = found;
+    } else shamela ??= (process.env.BAGLIB_SHAMELA && !app.isPackaged ? shamelaDatabase(process.env.BAGLIB_SHAMELA) : null) ?? findShamela();
+    return shamela ? shamelaLibrary(shamela) : null;
+  });
+  ipcMain.handle('dictionary:shamela-import', async (event, ids: unknown, science: unknown): Promise<ShamelaImportResult> => {
+    if (!shamela || !Array.isArray(ids) || !ids.length || ids.length > 50 || ids.some(id => typeof id !== 'string' || !(id === SHAMELA_AUTHORS || /^\d{1,9}$/u.test(id)))) throw new Error('invalid-request');
+    if (shamelaBusy) throw new Error('busy');
+    shamelaBusy = true;
+    const result: ShamelaImportResult = { added: [], failed: [] };
+    const send = (current: number, title: string, done: boolean) => { if (!event.sender.isDestroyed()) event.sender.send('dictionary:shamela-progress', { current, total: ids.length, title, done }); };
+    try {
+      const service = getDictService();
+      const library = shamelaLibrary(shamela);
+      const wanted = [...new Set(ids as string[])];
+      for (const [index, id] of wanted.entries()) {
+        const book = library.books.find(item => item.id === id);
+        const title = id === SHAMELA_AUTHORS ? 'تراجم المؤلفين (المكتبة الشاملة)' : book?.title;
+        if (!title) continue;
+        send(index + 1, title, false);
+        try {
+          const person = id === SHAMELA_AUTHORS || book!.kind === 'biography';
+          const entries = id === SHAMELA_AUTHORS ? await readShamelaAuthors(shamela) : await readShamelaBook(shamela, id, title, person);
+          if (!entries.length) throw new Error('empty');
+          const directory = path.join(app.getPath('userData'), 'dictionaries', `shamela-${id}`);
+          const { ifo } = writeStarDict(directory, 'book', title, entries);
+          // A second import of the same book replaces the first.
+          for (const old of service.listDictionaries().filter(item => path.resolve(item.sourcePath) === path.resolve(ifo))) service.deleteDictionary(old.id);
+          const item = await service.importDictionary({ sourcePath: ifo, title, sourceLang: 'ar', targetLang: 'ar' });
+          const tag = person ? BIOGRAPHY_SCIENCE : typeof science === 'string' && science ? science : null;
+          if (tag) service.setScience(item.id, tag);
+          result.added.push({ title, entries: entries.length });
+        } catch (error) { console.warn('[dictionary] Shamela import failed:', title, error); result.failed.push(title); }
+      }
+      return result;
+    } finally { shamelaBusy = false; send(ids.length, '', true); }
   });
 
   // KEY-413: Import the 11-dictionary Arabic Lexicons pack from a user-selected file (repo zip or db.sqlite)

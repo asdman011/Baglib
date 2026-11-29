@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, BookA, GripVertical, Loader2, Trash2 } from 'lucide-react';
+import { ShamelaDictionaries } from './ShamelaDictionaries';
 import { useWorkspace } from '../context/WorkspaceContext';
 import {
   BIOGRAPHY_SCIENCE,
@@ -201,6 +202,7 @@ export function DictionariesPanel() {
             {t('knowledgeCardFailed')}
           </p>
         )}
+        <ShamelaDictionaries science={science} onImported={() => void refresh()} />
         {dictionaries.length > 1 && <p className="text-xs leading-loose text-muted">{t('dictionaryOrderHint')}</p>}
         <ul className="space-y-1" data-dictionary-order>
           {dictionaries.map((item, index) => (

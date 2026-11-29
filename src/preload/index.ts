@@ -277,6 +277,13 @@ export const API = {
   // Pluggable Offline Dictionary & Encyclopedia Lookup (Story 3.3 / KEY-142 / KEY-413)
   dictionaryLookup: (word: string, options?: { lang?: string; uiLang?: 'ar' | 'en'; includeWikipedia?: boolean; science?: string; workId?: string }) =>
     ipcRenderer.invoke('dictionary:lookup', word, options),
+  dictionaryShamela: (choose?: boolean): Promise<import('../shared/types/dictionary').ShamelaLibrary | null> => ipcRenderer.invoke('dictionary:shamela', choose === true),
+  dictionaryShamelaImport: (ids: string[], science?: string): Promise<import('../shared/types/dictionary').ShamelaImportResult> => ipcRenderer.invoke('dictionary:shamela-import', ids, science),
+  onDictionaryShamelaProgress: (listener: (progress: import('../shared/types/dictionary').ShamelaImportProgress) => void): (() => void) => {
+    const handler = (_event: unknown, progress: import('../shared/types/dictionary').ShamelaImportProgress) => listener(progress);
+    ipcRenderer.on('dictionary:shamela-progress', handler);
+    return () => { ipcRenderer.removeListener('dictionary:shamela-progress', handler); };
+  },
   dictionaryChooseImport: (science?: string) => ipcRenderer.invoke('dictionary:choose-import', science),
   dictionarySetScience: (id: string, science: string | null) => ipcRenderer.invoke('dictionary:set-science', id, science),
   dictionaryWikipedia: (word: string, lang?: string) =>

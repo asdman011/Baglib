@@ -7,6 +7,8 @@ export const SITE_SEARCHES = [
   { id: 'jstor', group: 'research', url: (query: string) => `https://www.jstor.org/action/doBasicSearch?Query=${query}` },
   { id: 'pmc', group: 'research', url: (query: string) => `https://pmc.ncbi.nlm.nih.gov/search/?term=${query}` },
   { id: 'sciencedirect', group: 'research', url: (query: string) => `https://www.sciencedirect.com/search?qs=${query}` },
+  { id: 'alqamoos', group: 'lexicon', url: (query: string) => `https://alqamoos.org/?search_fulltext=${query}` },
+  { id: 'arabicAcademy', group: 'lexicon', url: (query: string) => `https://www.arabicacademy.gov.eg/ar/%D9%85%D8%AD%D8%B1%D9%83-%D8%A7%D9%84%D8%A8%D8%AD%D8%AB?criteria=${query}` },
 ] as const;
 
 export type SiteSearchId = typeof SITE_SEARCHES[number]['id'];

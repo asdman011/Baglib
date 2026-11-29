@@ -19,7 +19,7 @@ const SEARCH_DELAY_MS = 250;
 const SHOWN = 20;
 // The Sunnah search stops at this many hits, so a full page is a lower bound.
 const MAX_COUNTED = 200;
-const siteNames: Record<SiteSearchId, TranslationKey> = { islamweb: 'siteIslamweb', islamqa: 'siteIslamqa', islamway: 'siteIslamway', core: 'siteCore', jstor: 'siteJstor', pmc: 'sitePmc', sciencedirect: 'siteScienceDirect' };
+const siteNames: Record<SiteSearchId, TranslationKey> = { islamweb: 'siteIslamweb', islamqa: 'siteIslamqa', islamway: 'siteIslamway', core: 'siteCore', jstor: 'siteJstor', pmc: 'sitePmc', sciencedirect: 'siteScienceDirect', alqamoos: 'siteAlqamoos', arabicAcademy: 'siteArabicAcademy' };
 
 interface Found { quran: QuranSearchHit[] | null; sunnah: SunnahSearchHit[] | null; poetry: PoetrySummary[] | null }
 const nothing: Found = { quran: null, sunnah: null, poetry: null };
@@ -93,8 +93,8 @@ export function StudySourcesSearch({ query, onLeave }: { query: string; onLeave:
     <section className="space-y-3 border-t border-subtle pt-4">
       <h3 className="text-xs font-bold text-muted">{t('siteSearchTitle')}</h3>
       <p className="text-xs text-muted leading-relaxed">{t(text ? 'siteSearchNotice' : 'siteSearchEmpty')}</p>
-      {(['islamic', 'research'] as const).map(kind => <div key={kind} className="space-y-2">
-        <h4 className="text-[11px] font-bold text-muted">{t(kind === 'islamic' ? 'siteSearchIslamic' : 'siteSearchResearch')}</h4>
+      {(['islamic', 'lexicon', 'research'] as const).map(kind => <div key={kind} className="space-y-2">
+        <h4 className="text-[11px] font-bold text-muted">{t(kind === 'islamic' ? 'siteSearchIslamic' : kind === 'lexicon' ? 'siteSearchLexicon' : 'siteSearchResearch')}</h4>
         <div className="flex flex-wrap gap-2">{SITE_SEARCHES.filter(site => site.group === kind).map(site => <button type="button" key={site.id} disabled={!text} onClick={() => void window.electronAPI.openExternal(siteSearchUrl(site, text, lang))} className="inline-flex items-center gap-1.5 rounded-xl border border-subtle px-3 py-1.5 text-xs font-bold disabled:opacity-50"><ExternalLink className="w-3 h-3 rtl:-scale-x-100" />{t(siteNames[site.id])}</button>)}</div>
       </div>)}
     </section>

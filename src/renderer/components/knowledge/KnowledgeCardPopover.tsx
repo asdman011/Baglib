@@ -8,6 +8,8 @@ import type { AggregateDictionaryLookupResult, WikipediaSummaryCard } from '../.
 import type { QuranRichNode } from '../../../shared/types/quran';
 import type { KnowledgeCard } from '../../../shared/types/knowledge-cards';
 import type { TranslationKey } from '../../translations';
+import { SITE_SEARCHES, siteSearchUrl } from '../../../shared/site-search';
+import { BIOGRAPHY_SCIENCE } from '../../../shared/types/dictionary';
 import { sourceKeys } from '../sunnah/SunnahNarratorCard';
 
 const CARD_WIDTH = 380;
@@ -46,8 +48,11 @@ async function narratorSections({ text, context }: CardRequest, t: (key: Transla
   const narrator = await api.narrator(node.rijal_id);
   if (!narrator.ok) return [];
   const { name, grade, deathText, tabaqah, sources } = narrator.data;
+  // The narrator's life from the biography dictionaries the user has, under the short profile.
+  const lives = name ? await (window.electronAPI.dictionaryLookup(name.split(/[،,]/u)[0].trim(), { lang: 'ar', includeWikipedia: false, science: BIOGRAPHY_SCIENCE }) as Promise<AggregateDictionaryLookupResult>).catch(() => null) : null;
+  const biographies: CardSection[] = (lives?.entries ?? []).filter(entry => entry.science === BIOGRAPHY_SCIENCE).slice(0, 2).map(entry => ({ title: t('dictionaryBiography'), text: clip(entry.definitionText), source: entry.dictTitle }));
   const parts = [name, grade && `${t('knowledgeCardGrade')}: ${grade}`, deathText && `${t('knowledgeCardDeath')}: ${deathText}`, tabaqah].filter(Boolean);
-  return [{ title: t('knowledgeCardNarrator'), text: parts.join('\n'), source: sources.map(item => item.source && (sourceKeys[item.source] ? t(sourceKeys[item.source]) : item.source)).filter(Boolean).join('، ') || undefined }];
+  return [{ title: t('knowledgeCardNarrator'), text: parts.join('\n'), source: sources.map(item => item.source && (sourceKeys[item.source] ? t(sourceKeys[item.source]) : item.source)).filter(Boolean).join('، ') || undefined }, ...biographies];
 }
 
 export function KnowledgeCardPopover({ request, onClose, onPointerEnter, onPointerLeave }: { request: CardRequest; onClose: () => void; onPointerEnter: () => void; onPointerLeave: () => void }) {
