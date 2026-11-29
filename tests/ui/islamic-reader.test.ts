@@ -107,5 +107,5 @@ for (const legacyProfile of ['hafs', 'warsh'] as const) {
 test('page hints are bounded and tied to the exact target, script and layout', () => {
   const hint = { target: 'quran:warsh:2:5', script: 'warsh', layout: 'svg', page: 3 };
   assert.deepEqual(quranPageHint(hint, hint.target, hint.script, hint.layout), hint);
-  for (const value of [null, {}, { ...hint, target: 'quran:hafs:2:5' }, { ...hint, script: 'hafs' }, { ...hint, layout: 'other' }, { ...hint, page: 0 }, { ...hint, page: 605 }, { ...hint, page: 1.5 }]) assert.equal(quranPageHint(value, hint.target, hint.script, hint.layout), null);
+  for (const value of [null, {}, { ...hint, target: 'quran:hafs:2:5' }, { ...hint, script: 'hafs' }, { ...hint, layout: 'other' }, { ...hint, page: 0 }, { ...hint, page: 1001 }, { ...hint, page: 1.5 }]) assert.equal(quranPageHint(value, hint.target, hint.script, hint.layout), null);
 });

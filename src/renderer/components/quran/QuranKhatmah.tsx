@@ -39,7 +39,7 @@ export function KhatmahForm({ initial, sources, t, lang, supported, busy, onSave
   const [config, setConfig] = useState<KhatmahConfig>(() => initial || { title: '', script: firstScript?.id || '', layout: sources.find(source => source.kind === 'mushaf-layout')?.id || '', startDate: localDate(), mode: 'duration', durationDays: 30, targetDate: addDays(localDate(), 29), pagesPerSession: 2, sessionsPerDay: 5, juzPerDay: 1, automatic: false, reminder: { enabled: false, time: '06:00', language: lang } });
   const [invalid, setInvalid] = useState(false);
   const script = sources.find(source => source.id === config.script);
-  const layouts = sources.filter(source => source.kind === 'mushaf-layout' || (source.kind === 'glyph-layout' && script?.profile === 'hafs' && source.profile === script.profile));
+  const layouts = sources.filter(source => source.kind === 'mushaf-layout' || (source.kind === 'glyph-layout' && script?.profile === 'hafs' && source.profile === script.profile && (source.mushaf?.pages ?? 604) === 604));
   const set = <Key extends keyof KhatmahConfig>(key: Key, value: KhatmahConfig[Key]) => setConfig(previous => ({ ...previous, [key]: value }));
   let targetDate = '';
   try { targetDate = khatmahTargetDate(config); } catch {}

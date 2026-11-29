@@ -45,6 +45,6 @@ export interface QuranPageHint { target: string; script: string; layout: string;
 export function quranPageHint(value: unknown, target: string, script: string, layout: string): QuranPageHint | null {
   if (!value || typeof value !== 'object') return null;
   const hint = value as Partial<QuranPageHint>;
-  return hint.target === target && hint.script === script && hint.layout === layout && Number.isInteger(hint.page) && hint.page! >= 1 && hint.page! <= 604
+  return hint.target === target && hint.script === script && hint.layout === layout && Number.isInteger(hint.page) && hint.page! >= 1 && hint.page! <= 1000
     ? { target, script, layout, page: hint.page! } : null;
 }

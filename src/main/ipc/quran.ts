@@ -17,6 +17,7 @@ import publicCatalog from '../../shared/data/qul-public-catalog.json';
 import { quranResourceDependencies } from '../../shared/quran-resource-guidance';
 import { localResourceCandidates } from '../services/quran/local-resources';
 import { qulPresetFile, qulResourceRoot, suppliedRecitationFile } from '../services/quran/qul-paths';
+import { isMushafSetPart } from '../../shared/quran-mushaf-sets';
 import { khatmahService } from '../services/quran/khatmah-reminders';
 import { KHATMAH_JUZ_ENDS, KHATMAH_JUZ_STARTS } from '../../shared/khatmah';
 import type { KhatmahMutation } from '../../shared/types/khatmah';
@@ -203,7 +204,7 @@ export function registerQuranIpc(): void {
   const readRequest = async <Value>(action: Parameters<QuranReaderProcess['request']>[2], process = reader, cancelled = () => false) => {
     const instance = await getService();
     const latest = new Map<string, QuranPack>();
-    for (const pack of instance.store.packs()) if (readerPreset(pack) || pack.resource.id === 'quran-script/qpc-warsh-script-ayah') latest.set(canonicalResourceId(pack.resource.id), pack);
+    for (const pack of instance.store.packs()) if (readerPreset(pack) || isMushafSetPart(pack.resource.id) || pack.resource.id === 'quran-script/qpc-warsh-script-ayah') latest.set(canonicalResourceId(pack.resource.id), pack);
     if (cancelled()) throw new Error('cancelled');
     return process.request<Value>(instance.root, [...latest.values()], action);
   };
@@ -336,7 +337,7 @@ export function registerQuranIpc(): void {
     return readRequest({ action: 'commentary', query });
   }));
   ipcMain.handle('quran:mushaf-page', (event, query) => result(event, async () => {
-    if (!query || typeof query.pack !== 'string' || !Number.isInteger(query.page) || query.page < 1 || query.page > 604 || (query.script !== undefined && typeof query.script !== 'string')) throw new Error('invalid-resource');
+    if (!query || typeof query.pack !== 'string' || !Number.isInteger(query.page) || query.page < 1 || query.page > 1000 || (query.script !== undefined && typeof query.script !== 'string')) throw new Error('invalid-resource');
     return readRequest({ action: 'mushaf-page', pack: query.pack, page: query.page, script: query.script });
   }));
   ipcMain.handle('quran:mushaf-page-for-ayah', (event, query) => result(event, async () => {

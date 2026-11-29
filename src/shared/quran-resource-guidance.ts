@@ -1,4 +1,5 @@
 import type { QuranResource } from './types/quran';
+import { mushafSetCompanions, QURAN_MUSHAF_SETS, QURAN_UNMATCHED_LAYOUTS, isMushafSetPart } from './quran-mushaf-sets';
 import { readerPresets } from './quran-resource-presets';
 
 export const quranResourceBundles = [
@@ -32,11 +33,19 @@ export function quranResourceGuidance(resource: Pick<QuranResource, 'id' | 'form
     if (['ayah-topics', 'ayah-theme', 'similar-ayah', 'mutashabihat', 'surah-info'].includes(preset.kind)) features.push('topics');
     if (['surahs', 'juz', 'hizb', 'rub', 'ruku', 'manzil', 'sajda'].includes(preset.kind)) features.push('metadata');
   }
+  // A Mushaf set: the layout, its script and its font come together, over the canonical script.
+  const part = !preset && isMushafSetPart(resource.id);
+  if (part) {
+    requirements.push('quran-script/312', ...mushafSetCompanions(resource.id));
+    if (QURAN_MUSHAF_SETS.some(set => set.layout === resource.id)) features.push('glyphs', 'words');
+  }
   return {
-    supported: Boolean(preset),
+    supported: Boolean(preset) || part,
+    /** Checked, and deliberately not matched with a script and font. */
+    unmatched: QURAN_UNMATCHED_LAYOUTS[resource.id] ?? null,
     // Readable when it follows QUL's usual format, which is checked after installing (see reader-resources.ts).
     standardKind: !preset && READABLE_CATEGORIES.has(resource.id.split('/')[0]),
-    profile: preset?.kind === 'mushaf-layout' ? 'shared-layout' : preset?.profile || 'unverified',
+    profile: preset?.kind === 'mushaf-layout' ? 'shared-layout' : preset?.profile || (part ? 'hafs' : 'unverified'),
     preferredFormat: preset?.kind === 'font' ? 'WOFF2' : preset?.kind === 'mushaf-layout' ? 'SVG' : preset?.kind === 'mutashabihat' ? 'JSON' : resource.formats.some(format => /sqlite|\.db/i.test(format)) || preset ? 'SQLite' : 'source',
     requirements: [...new Set(requirements)].filter(id => id !== preset?.id),
     features,
@@ -51,7 +60,7 @@ export function quranResourceDependencies(ids: string[]): string[] {
   while (pending.length) {
     const id = pending.shift()!;
     const preset = readerPresets.find(preset => preset.id === id);
-    if (!preset) continue;
+    if (!preset && !isMushafSetPart(id)) continue;
     const guidance = quranResourceGuidance({ id, formats: [] });
     for (const dependency of guidance.requirements) if (!selected.has(dependency)) { selected.add(dependency); pending.push(dependency); }
   }

@@ -145,7 +145,7 @@ export interface QuranAPI {
 }
 
 export type QuranReaderKind = 'script' | 'translation' | 'tafsir' | 'word-translation' | 'word-transliteration' | 'surahs' | 'mushaf-layout' | 'recitation' | 'surah-info' | 'ayah-theme' | 'ayah-topics' | 'similar-ayah' | 'word-root' | 'word-lemma' | 'word-stem' | 'mutashabihat' | 'glyph-script' | 'glyph-layout' | 'font' | 'ayah-transliteration' | 'juz' | 'hizb' | 'rub' | 'ruku' | 'manzil' | 'sajda';
-export interface QuranReaderSource { id: string; title: string; kind: QuranReaderKind; profile: 'hafs' | 'warsh'; language?: 'ar' | 'en'; }
+export interface QuranReaderSource { id: string; title: string; kind: QuranReaderKind; profile: 'hafs' | 'warsh'; language?: 'ar' | 'en'; /** A Mushaf layout drawn with its own script and font. */ mushaf?: { set: string; pages: number; font: string; previewDiffers?: boolean }; }
 export interface QuranReaderCatalog { sources: QuranReaderSource[]; presets: { id: string; title: string; kind: QuranReaderKind; installed: boolean; importOnly?: boolean }[]; }
 export interface QuranReadQuery { script: string; surah: number; from: number; translation?: string; meanings?: string; transliteration?: string; ayahTransliteration?: string; }
 export interface QuranRichNode { tag: 'text' | 'p' | 'div' | 'br' | 'b' | 'i' | 'u' | 'sup' | 'h2' | 'h3'; text?: string; children?: QuranRichNode[]; }
@@ -166,7 +166,7 @@ export interface QuranRootWordStat { word: string; count: number; meaning?: stri
 export interface QuranRootWordsResult { root: string; total: number; words: QuranRootWordStat[] }
 export interface QuranPhraseMatch { id: number; text: string; source: string; ranges: [number, number][]; references: string[]; total: number; }
 export interface QuranMushafWord { id: string; surah: number; ayah: number; wordIndex: number; type?: 'text' | 'aya-mark'; line?: number; textHafs?: string; canonicalText?: string; imlaey?: string; }
-export interface QuranMushafPage { pageNumber: number; totalPages: number; surahStart: number; ayahStart: number; surahEnd: number; ayahEnd: number; svg: string; profile: 'hafs' | 'warsh'; layoutMode?: 'adapted'; words: QuranMushafWord[]; fontUrl?: string; basmala?: string; glyphLines?: { number: number; type: string; centered: boolean; surah: number; words: { surah: number; ayah: number; position: number; glyph: string; text: string; marker?: boolean }[] }[]; }
+export interface QuranMushafPage { pageNumber: number; totalPages: number; surahStart: number; ayahStart: number; surahEnd: number; ayahEnd: number; svg: string; profile: 'hafs' | 'warsh'; layoutMode?: 'adapted'; /** The set this page is drawn from, and how its letters are made. */ mushafSet?: string; textFont?: boolean; basmalaWords?: string; words: QuranMushafWord[]; fontUrl?: string; basmala?: string; glyphLines?: { number: number; type: string; centered: boolean; surah: number; words: { surah: number; ayah: number; position: number; glyph: string; text: string; marker?: boolean }[] }[]; }
 export type QuranAudioSegment = [fromWord: number, toWord: number, startMs: number, endMs: number];
 export interface QuranAyahAudio { surah: number; ayah: number; audioUrl: string; duration: number | null; segments: QuranAudioSegment[]; localUrl?: string; cached?: boolean; profile?: 'hafs' | 'warsh'; }
 export interface QuranSurahIntro { surahNumber: number; surahName: string; text: string; shortText: string; nodes?: QuranRichNode[]; }

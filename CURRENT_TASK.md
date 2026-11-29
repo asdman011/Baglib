@@ -1,3 +1,20 @@
+## KEY-488 (2026-11-29): Mushaf sets, checked before matching. Agent: Claude Code
+**Request.** "yes build them, and check if they fit before matching or not on their page".
+
+**Check on QUL's pages** (related resources, descriptions, page previews) **and on the files** (word by word against the canonical Hafs script; every word placed once in order; 114 headings, 112 basmalas; the font's files):
+- Fit: V1 15+57+238, V2 10+61+249, Indopak 15 lines 12+59+242, Indopak 13 lines Taj 313+59+242.
+- Fit, with a note shown (QUL's preview uses another cut or version of the typeface): Digital Khatt 21+48+247, Indopak 13 lines Qudratullah 236+59+242.
+- Not matched: KFGQPC Nastaleeq 8 (no headings or basmalas after page 1, five words repeated on page 304), Indopak 9 lines 571 (1 basmala of 112; preview and related list disagree), Indopak 16 lines 11 and Mushaf Qatar 570 (the page names no script or font).
+- Line widths were measured too; hand-set lines vary too much for them to tell fonts apart, so they decided nothing.
+
+**Built.** `quran-mushaf-sets.ts`, `mushaf-set-check.ts` (run on the installed files before a layout is offered), reader, text-font pages sized to their own lines, companions downloaded together, unmatched layouts say why. A set's script is never offered alone. Khatmah offers only 604-page layouts. Drawing a set page no longer scans the word table (V4 too). Set pages head each surah with its Arabic name.
+
+**Downloaded** in the user's BagLib (16 small QUL files, about 11 MB): scripts 48, 52, 57, 59, 61, 565; layouts 8, 10, 12, 21, 236, 313, 571; fonts 242, 462, 568. **Waiting for the user's yes:** page fonts V1 font/238 (48 MB) and V2 font/249 (98 MB); without them V1 and V2 are not offered.
+
+**Verified.** `scripts/quran-views-live/sets.cjs` ar and en, 1280 and 480 px: all 2,910 pages of the four new sets answer with all 83,668 words; no line spills or overlaps on the pages checked; 0 renderer errors. Tests `mushaf-sets.test.ts` (3). Full suite 3057 of 3058 (a test of the old 604-page limit, updated, passes); tsc, both builds.
+
+**Not verified.** V1 and V2 drawn (fonts not downloaded, so their file names are assumed); comparison with a printed page. The Indopak prints number al-Fatiha's verses their own way; BagLib's references stay Kufi.
+
 ## KEY-260, KEY-470 (2026-11-29): every part optional, links that update themselves, get a part later. Agent: Claude Code
 **Request.** "for 260, choose all parts to install, and finish the source-links file i can update with small update in the backend to the app without making the user wait for the next update or release"; "and finish 470" (this is the user's permission for the installer work).
 

@@ -12,7 +12,9 @@ import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, Qura
 import { normalizeQuranSearch, quranSearchText } from './qul-catalog';
 import type { QuranFrequency, QuranFrequencyFamily, QuranFrequencyPlace, QuranFrequencyQuery, QuranRootWordStat, QuranRootWordsResult } from '../../../shared/types/quran';
 import { HAFS_SURAH_AYAH_COUNTS } from '../../../shared/quran-wird';
-import { namesOtherReading, readerPreset, readerPresets, recitationAudioOrigins } from './reader-resources';
+import { isMushafSetPart, mushafSetOfLayout, QURAN_MUSHAF_SETS, type QuranMushafSet } from '../../../shared/quran-mushaf-sets';
+import { pageFontIndex, setProblem } from './mushaf-set-check';
+import { namesOtherReading, readerPreset, readerPresets, recitationAudioOrigins, type ReaderPreset } from './reader-resources';
 import { buildWarshLayout, type WarshLayout, type WarshLayoutWord } from './warsh-layout';
 
 /** Roots are stored spaced, as in "ر ح م"; a reader types them joined. */
@@ -95,9 +97,41 @@ export class QuranReader {
   /** Curated presets need no manifest; downloaded tafsir/translation packs must show the matching table. */
   private presetOf(pack: QuranPack) {
     const curated = readerPreset(pack);
+    if (!curated && mushafSetOfLayout(pack.resource.id) && this.setReady(pack)) return { id: pack.resource.id, title: pack.resource.title, kind: 'glyph-layout' as const, filename: '', relative: '', profile: 'hafs' as const };
     if (!curated || curated.filename) return curated;
     const preset = readerPreset(pack, this.tablesOf(pack) ?? []);
     return preset?.kind === 'recitation' && !this.recitationReadable(pack) ? undefined : preset;
+  }
+  private packOf(resource: string): QuranPack | undefined { return this.packs.find(pack => pack.resource.id === resource); }
+  private setChecks = new Map<string, boolean>();
+  /** A layout is offered only when its script and font are installed and the files really fit (mushaf-set-check.ts). */
+  private setReady(layout: QuranPack): boolean {
+    const set = mushafSetOfLayout(layout.resource.id);
+    const script = set && this.packOf(set.script), font = set && this.packOf(set.font), canonical = this.packOf('quran-script/312');
+    if (!set || !script || !font || !canonical) return false;
+    const known = [layout, script, font, canonical].map(pack => pack.id).join();
+    const checked = this.setChecks.get(known);
+    if (checked !== undefined) return checked;
+    const opened: Database.Database[] = [];
+    let ready = false;
+    try {
+      const open = (pack: QuranPack) => {
+        if (!/^[a-f0-9-]{36}$/.test(pack.id)) throw new Error('invalid-resource');
+        const database = new Database(path.join(this.root, 'packs', pack.id, `${pack.files.findIndex(file => file.type === 'sqlite')}.sqlite`), { readonly: true, fileMustExist: true });
+        database.pragma('trusted_schema = OFF');
+        opened.push(database);
+        return database;
+      };
+      ready = setProblem(set, { canonical: open(canonical), layout: open(layout), script: open(script), font }) === null;
+    } catch { ready = false; } finally { for (const database of opened) database.close(); }
+    this.setChecks.set(known, ready);
+    return ready;
+  }
+  /** The script or font of a set. It is never offered by itself, so it cannot stand in for the canonical text. */
+  private setPart(pack: QuranPack): ReaderPreset | undefined {
+    if (readerPreset(pack) || !isMushafSetPart(pack.resource.id)) return undefined;
+    const kind = QURAN_MUSHAF_SETS.some(set => set.script === pack.resource.id) ? 'glyph-script' as const : 'font' as const;
+    return { id: pack.resource.id, title: pack.resource.title, kind, filename: '', relative: '', profile: 'hafs' as const };
   }
   private recitations = new Map<string, boolean>();
   /** A recitation is offered only when it covers every Hafs ayah once, and each address names its ayah at a known host. */
@@ -130,11 +164,11 @@ export class QuranReader {
   catalog(): QuranReaderCatalog {
     // Curated sources come first: they are what the reader and the assistant choose by default.
     const ordered = [...this.packs].sort((first, second) => Number(!readerPreset(first)?.filename) - Number(!readerPreset(second)?.filename));
-    return { sources: ordered.flatMap(pack => { const preset = this.presetOf(pack); return preset ? [{ id: pack.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
+    return { sources: ordered.flatMap(pack => { const preset = this.presetOf(pack); const set = preset?.kind === 'glyph-layout' ? mushafSetOfLayout(pack.resource.id) : undefined; return preset ? [{ id: pack.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language, ...(set ? { mushaf: { set: set.id, pages: set.pages, font: this.packOf(set.font)?.resource.title ?? '', ...(set.previewDiffers ? { previewDiffers: true } : {}) } } : {}) }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
   }
   private source(id: string, kind: string) {
     const pack = this.packs.find(value => value.id === id);
-    const preset = pack && this.presetOf(pack);
+    const preset = pack && (this.presetOf(pack) ?? this.setPart(pack));
     if (!pack || !preset || preset.kind !== kind || !/^[a-f0-9-]{36}$/.test(pack.id) || !/^[a-f0-9]{64}$/.test(pack.digest)) throw new Error('invalid-resource');
     return { pack, preset };
   }
@@ -601,9 +635,7 @@ export class QuranReader {
       return { pageNumber };
     }
     if (this.catalog().sources.find(source => source.id === packId)?.kind === 'glyph-layout') {
-      const glyph = this.catalog().sources.find(source => source.kind === 'glyph-script');
-      if (!glyph) throw new Error('invalid-resource');
-      const words = await this.database(glyph.id, 'glyph-script');
+      const words = await this.database(this.layoutSet(packId).script.id, 'glyph-script');
       const word = words.prepare('SELECT id FROM words WHERE surah=? AND ayah=? ORDER BY word LIMIT 1').get(surah, ayah) as { id: number } | undefined;
       const layout = await this.database(packId, 'glyph-layout');
       const row = word && layout.prepare('SELECT page_number FROM pages WHERE first_word_id<=? AND last_word_id>=? ORDER BY page_number LIMIT 1').get(word.id, word.id) as { page_number: number } | undefined;
@@ -786,18 +818,24 @@ export class QuranReader {
     void pending.catch(() => this.warshLayouts.delete(key));
     return pending;
   }
+  /** The script and font that belong to an installed layout. */
+  private layoutSet(packId: string): { set: QuranMushafSet; script: QuranPack; font: QuranPack } {
+    const layout = this.packs.find(pack => pack.id === packId);
+    const set = layout && mushafSetOfLayout(layout.resource.id);
+    const script = set && this.packOf(set.script), font = set && this.packOf(set.font);
+    if (!set || !script || !font) throw new Error('invalid-resource');
+    return { set, script, font };
+  }
   private async glyphPage(packId: string, pageNumber: number): Promise<QuranMushafPage> {
-    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 604) throw new Error('invalid-resource');
-    const sources = this.catalog().sources;
-    const glyph = sources.find(source => source.kind === 'glyph-script' && source.profile === 'hafs');
-    const canonical = sources.find(source => source.kind === 'script' && source.profile === 'hafs');
-    const font = sources.find(source => source.kind === 'font' && source.profile === 'hafs');
-    if (!glyph || !canonical || !font) throw new Error('invalid-resource');
+    const { set, script: glyph, font } = this.layoutSet(packId);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > set.pages) throw new Error('invalid-resource');
+    const canonical = this.catalog().sources.find(source => source.kind === 'script' && source.profile === 'hafs');
+    if (!canonical) throw new Error('invalid-resource');
     const layout = await this.database(packId, 'glyph-layout');
     const glyphs = await this.database(glyph.id, 'glyph-script');
     const script = await this.database(canonical.id, 'script');
     const { pack: fonts } = this.source(font.id, 'font');
-    const index = fonts.files.findIndex(file => file.type === 'font' && new RegExp(`(?:^|/)p${pageNumber}\\.(?:woff2|ttf)$`).test(file.name));
+    const index = set.kind === 'text' ? fonts.files.findIndex(file => file.type === 'font') : pageFontIndex(fonts, pageNumber);
     if (index < 0) throw new Error('invalid-resource');
     const fontPath = await realpath(path.join(this.root, 'packs', fonts.id, `${index}.bin`));
     if (path.dirname(fontPath) !== await realpath(path.join(this.root, 'packs', fonts.id))) throw new Error('invalid-resource');
@@ -809,8 +847,9 @@ export class QuranReader {
     for (const row of rows) {
       const tokens = row.line_type === 'ayah' ? glyphs.prepare('SELECT id,surah,ayah,word,text FROM words WHERE id BETWEEN ? AND ? ORDER BY id').all(row.first_word_id, row.last_word_id) as Word[] : [];
       const lineWords = tokens.map(token => {
-        const original = script.prepare('SELECT surah,ayah,word,text FROM words WHERE id=?').get(token.id) as Word | undefined;
-        if (!original || original.surah !== token.surah || original.ayah !== token.ayah || original.word !== token.word) throw new Error('invalid-package');
+        // By place, which is indexed; the same place must also have the same id.
+        const original = script.prepare('SELECT id,surah,ayah,word,text FROM words WHERE surah=? AND ayah=? AND word=?').get(token.surah, token.ayah, token.word) as Word | undefined;
+        if (!original || original.id !== token.id) throw new Error('invalid-package');
         if (!marker(original.text) && !validateQuranWordLocation(`${token.surah}:${token.ayah}:${token.word}`, lexical)) throw new Error('invalid-package');
         words.push({ id: String(token.id), surah: token.surah, ayah: token.ayah, wordIndex: token.word, type: marker(original.text) ? 'aya-mark' : 'text', line: row.line_number, textHafs: original.text });
         return { surah: token.surah, ayah: token.ayah, position: token.word, glyph: token.text, text: original.text };
@@ -819,7 +858,8 @@ export class QuranReader {
     }
     if (!words.length) throw new Error('invalid-package');
     const basmala = (script.prepare('SELECT text FROM words WHERE surah=1 AND ayah=1 ORDER BY word').all() as { text: string }[]).filter(word => !marker(word.text)).map(word => word.text).join(' ');
-    return { pageNumber, totalPages: 604, profile: 'hafs', svg: '', fontUrl: `baglib-asset://${fontPath.replace(/\\/g, '/')}`, basmala, glyphLines: lines, words, surahStart: words[0].surah, ayahStart: words[0].ayah, surahEnd: words[words.length - 1].surah, ayahEnd: words[words.length - 1].ayah };
+    const basmalaWords = set.kind === 'text' ? (glyphs.prepare('SELECT text FROM words WHERE surah=1 AND ayah=1 ORDER BY word LIMIT 4').all() as { text: string }[]).map(word => word.text).join(' ') : undefined;
+    return { pageNumber, totalPages: set.pages, profile: 'hafs', mushafSet: set.id, ...(set.kind === 'text' ? { textFont: true, basmalaWords } : {}), svg: '', fontUrl: `baglib-asset://${fontPath.replace(/\\/g, '/')}`, basmala, glyphLines: lines, words, surahStart: words[0].surah, ayahStart: words[0].ayah, surahEnd: words[words.length - 1].surah, ayahEnd: words[words.length - 1].ayah };
   }
   async mutashabihat(script: string, surah: number, ayah: number): Promise<import('../../../shared/types/quran').QuranPhraseMatch[]> {
     if (this.source(script, 'script').preset.profile !== 'hafs' || !Number.isInteger(surah) || surah < 1 || surah > 114 || !Number.isInteger(ayah) || ayah < 1 || ayah > 300) throw new Error('invalid-resource');

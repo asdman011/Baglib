@@ -48,7 +48,9 @@ export function svgWordLocation(element: Element | null): Location | null {
   return Number.isInteger(surah) && surah >= 1 && surah <= 114 && Number.isInteger(ayah) && ayah >= 1 && ayah <= 300 ? { surah, ayah } : null;
 }
 
-export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah, onSelectAyah, onNavigatePage, onCopyText, cardSource, activeAudio, loading = false, onContextAyah, onExploreAyah, highlights, bookmarks = [], onHoverWord }: QuranMushafViewProps) {
+export function QuranMushafView({ surahs, controlsHost, page, t, lang, dir, selectedAyah, onSelectAyah, onNavigatePage, onCopyText, cardSource, activeAudio, loading = false, onContextAyah, onExploreAyah, highlights, bookmarks = [], onHoverWord }: QuranMushafViewProps) {
+  // A Mushaf names its surahs in Arabic, whatever the interface language.
+  const surahHeading = (number: number) => { const name = surahs.find(surah => surah.number === number)?.arabic; return name ? t('quranMushafSurahHeading', { name }) : t('quranSurahNumber', { number }); };
   const [zoom, setZoom] = useState(100);
   // KEY-339: Ctrl+wheel steps the same 60-200% zoom as the buttons.
   const mushafRoot = useRef<HTMLDivElement>(null);
@@ -58,7 +60,7 @@ export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [fontLoaded, setFontLoaded] = useState('');
   const [fontError, setFontError] = useState('');
-  const fontName = page.profile === 'warsh' ? `QuranWarshPage${page.pageNumber}` : `QuranPage${page.pageNumber}`;
+  const fontName = page.profile === 'warsh' ? `QuranWarshPage${page.pageNumber}` : page.textFont ? `QuranText-${page.mushafSet}` : `QuranPage${page.mushafSet ?? ''}${page.pageNumber}`;
   const markup = useMemo(() => ({ __html: page.svg.replace(/^<\?xml[\s\S]*?\?>/i, '').trim() }), [page.svg]);
   useEffect(() => {
     if (!page.fontUrl) return;
@@ -68,6 +70,38 @@ export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah
     return () => { alive = false; document.fonts.delete(face); };
   }, [fontName, page.fontUrl]);
   useEffect(() => {
+    if (page.textFont && fontLoaded === page.fontUrl && surface.current) {
+      // A text font has no fixed word widths, so the size is set by this page's own lines: most lines fill the width and
+      // are spread to it; a longer one is made smaller, never cut.
+      const root = surface.current.querySelector<HTMLElement>('[data-mushaf-text-page]');
+      const fitText = () => {
+        if (!root?.clientWidth) return;
+        const lines = [...root.querySelectorAll<HTMLElement>('[data-mushaf-line]')];
+        for (const line of lines) line.style.fontSize = '';
+        root.style.fontSize = '20px';
+        const natural = (line: HTMLElement) => [...line.children].reduce((sum, word) => sum + word.getBoundingClientRect().width, 0) + Math.max(0, line.children.length - 1) * 20 * .16;
+        const widths = new Map(lines.map(line => [line, natural(line)]));
+        const sorted = [...widths.values()].sort((first, second) => first - second);
+        const typical = sorted[Math.floor((sorted.length - 1) * .75)];
+        if (!typical) return;
+        const width = lines[0].clientWidth;
+        const size = Math.min(20 * width * .97 / typical, width * .075);
+        root.style.fontSize = `${size}px`;
+        for (const [line, value] of widths) { const needed = value * size / 20; if (needed > width * .985) line.style.fontSize = `${size * width * .985 / needed}px`; }
+      };
+      fitText();
+      // Only a new width matters; the size set here changes the height, which must not start another round.
+      let width = root?.clientWidth ?? 0;
+      let frame = 0;
+      const watch = new ResizeObserver(() => {
+        if (!root || root.clientWidth === width) return;
+        width = root.clientWidth;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(fitText);
+      });
+      watch.observe(surface.current);
+      return () => { cancelAnimationFrame(frame); watch.disconnect(); };
+    }
     if (page.layoutMode !== 'adapted' || fontLoaded !== page.fontUrl || !surface.current) return;
     const element = surface.current;
     const fit = () => {
@@ -80,7 +114,7 @@ export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [page.layoutMode, page.fontUrl, page.glyphLines, fontLoaded]);
+  }, [page.layoutMode, page.textFont, page.fontUrl, page.glyphLines, fontLoaded]);
 
   useEffect(() => {
     for (const group of surface.current?.querySelectorAll<SVGGElement>('[data-surah][data-aya]') || []) {
@@ -257,9 +291,13 @@ export function QuranMushafView({ controlsHost, page, t, lang, dir, selectedAyah
         const move=(next:PointerEvent)=>{if(next.pointerType==='touch'&&Math.hypot(next.clientX-x,next.clientY-y)>10)cancel();};
         document.addEventListener('pointerup',cancel,{once:true});document.addEventListener('pointercancel',cancel,{once:true});document.addEventListener('pointermove',move);
       }} onKeyDown={event => { if (event.key === 'Escape' && range) { setRange(null); return; } if(event.key==='ContextMenu' || event.shiftKey && event.key==='F10'){const target=targetAt(event as unknown as React.MouseEvent);const reference=svgWordLocation(target);if(reference){event.preventDefault();event.stopPropagation();const r=(event.target as Element).getBoundingClientRect();onContextAyah?.(reference,{x:r.x+r.width/2,y:r.bottom});}return;} if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(event.target as Element); } }}>
-        {page.glyphLines ? fontLoaded !== page.fontUrl ? <p role={fontError === page.fontUrl ? 'alert' : 'status'}>{t(fontError === page.fontUrl ? 'quranReaderError' : 'quranLoading')}</p> : <div dir="rtl" lang="ar" style={{ fontSize: page.layoutMode === 'adapted' ? '4.2cqw' : '5.5cqw', lineHeight: 1.8, aspectRatio: page.layoutMode === 'adapted' ? '382.68 / 547.09' : undefined }}>
+        {page.glyphLines ? fontLoaded !== page.fontUrl ? <p role={fontError === page.fontUrl ? 'alert' : 'status'}>{t(fontError === page.fontUrl ? 'quranReaderError' : 'quranLoading')}</p> : page.textFont ? <div dir="rtl" lang="ar" data-mushaf-text-page={page.mushafSet} style={{ lineHeight: 2.1 }}>
+          {page.glyphLines.map(line => <div key={line.number} data-mushaf-line={line.type === 'ayah' ? line.number : undefined} data-mushaf-line-type={line.type} className={`flex min-h-[2.1em] items-center gap-[.16em] ${line.centered || line.type !== 'ayah' ? 'justify-center' : 'justify-between'}`}>
+            {line.type === 'ayah' ? line.words.map(word => <span key={`${word.surah}:${word.ayah}:${word.position}`} tabIndex={0} role="button" aria-label={t('quranAyahInspector')+' '+word.surah+':'+word.ayah} data-surah={word.surah} data-aya={word.ayah} data-word-index-in-ayah={word.position} data-canonical={word.text} style={{ fontFamily: fontName, whiteSpace: 'nowrap' }}>{word.glyph}</span>) : line.type === 'surah_name' ? <span className="font-reading text-[.7em]">{surahHeading(line.surah)}</span> : <span style={{ fontFamily: fontName }}>{page.basmalaWords}</span>}
+          </div>)}
+        </div> : <div dir="rtl" lang="ar" style={{ fontSize: page.layoutMode === 'adapted' ? '4.2cqw' : '5.5cqw', lineHeight: 1.8, aspectRatio: page.layoutMode === 'adapted' ? '382.68 / 547.09' : undefined }}>
           {page.glyphLines.map(line => <div key={line.number} data-quran-unicode-line={page.layoutMode === 'adapted' || undefined} style={page.layoutMode === 'adapted' ? { height: `${100 / 15}%`, alignItems: 'center' } : undefined} className={`flex min-h-[1.8em] ${line.centered || line.type !== 'ayah' ? 'justify-center' : 'justify-between'}`}>
-            {line.type === 'ayah' ? line.words.map(word => <span key={`${word.surah}:${word.ayah}:${word.position}`} tabIndex={0} role="button" aria-label={t('quranAyahInspector')+' '+word.surah+':'+word.ayah} data-surah={word.surah} data-aya={word.ayah} data-word-index-in-ayah={word.position} data-canonical={word.text} style={{ fontFamily: word.marker ? 'sans-serif' : fontName, fontSize: word.marker ? '.6em' : undefined, whiteSpace: 'nowrap' }}>{word.glyph}</span>) : <span className="font-reading text-[.7em]">{line.type === 'surah_name' ? t('quranSurahNumber', { number: line.surah }) : page.basmala}</span>}
+            {line.type === 'ayah' ? line.words.map(word => <span key={`${word.surah}:${word.ayah}:${word.position}`} tabIndex={0} role="button" aria-label={t('quranAyahInspector')+' '+word.surah+':'+word.ayah} data-surah={word.surah} data-aya={word.ayah} data-word-index-in-ayah={word.position} data-canonical={word.text} style={{ fontFamily: word.marker ? 'sans-serif' : fontName, fontSize: word.marker ? '.6em' : undefined, whiteSpace: 'nowrap' }}>{word.glyph}</span>) : <span className="font-reading text-[.7em]">{line.type === 'surah_name' ? surahHeading(line.surah) : page.basmala}</span>}
           </div>)}
         </div> : <div dangerouslySetInnerHTML={markup} />}
       </div>
