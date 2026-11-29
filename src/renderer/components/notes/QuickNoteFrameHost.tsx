@@ -124,7 +124,13 @@ class QuickNoteFrameController {
     return this.session?.execFormat?.(command) ?? false;
   }
 
+  /** The editor is there and its note is loaded; before that, inserted text would be replaced by the load. */
+  isReady(): boolean {
+    return Boolean(this.session && this.activeSlot && !this.pendingLoad && !this.syncing);
+  }
+
   insertText(text: string): boolean {
+    if (!this.isReady()) return false;
     return this.session?.insertText?.(text) ?? false;
   }
 

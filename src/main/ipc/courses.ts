@@ -283,6 +283,12 @@ export function registerCourseIpc(): void {
     if (!VIEW_COMMANDS.has(command as CourseraViewCommand)) throw new Error('invalid-request');
     return embed.command(command as CourseraViewCommand);
   });
+  ipcMain.handle('courses:view-open', (event, url: unknown) => {
+    authorize(event);
+    // Only Coursera itself: not its sign-in providers, and not another site.
+    if (typeof url !== 'string' || new URL(url).origin !== new URL(webBase()).origin || classifyCourseraWindowUrl(url, webBase()) !== 'allow') throw new Error('invalid-request');
+    return embed.open(url);
+  });
   ipcMain.handle('courses:view-snapshot', event => { authorize(event); return embed.snapshot(); });
   ipcMain.handle('courses:view-selection', event => { authorize(event); return embed.selection(); });
 

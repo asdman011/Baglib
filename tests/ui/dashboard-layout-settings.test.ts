@@ -8,10 +8,10 @@ import {
   type DashboardLayoutState,
 } from '../../src/renderer/components/dashboard/dashboard-layout-config';
 
-test('validateDashboardLayout returns default 10 modules on invalid or null input', () => {
+test('validateDashboardLayout returns default 11 modules on invalid or null input', () => {
   const def = validateDashboardLayout(null);
   assert.equal(def.version, 1);
-  assert.equal(def.modules.length, 10);
+  assert.equal(def.modules.length, 11);
   assert.equal(def.modules[0].id, 'today', 'Today panel must be first in default module order');
   assert.equal(def.modules[1].id, 'calendar', 'Calendar module must be second in default module order');
   assert.deepEqual(
@@ -20,7 +20,7 @@ test('validateDashboardLayout returns default 10 modules on invalid or null inpu
   );
 
   const defEmpty = validateDashboardLayout({});
-  assert.equal(defEmpty.modules.length, 10);
+  assert.equal(defEmpty.modules.length, 11);
   assert.equal(defEmpty.modules[0].id, 'today', 'Today panel must be first in default module order');
   assert.equal(defEmpty.modules[1].id, 'calendar', 'Calendar module must be second in default module order');
 });
@@ -42,7 +42,7 @@ test('validateDashboardLayout sanitizes unknown modules and preserves order and 
   assert.equal(validated.modules[0].visible, true);
   assert.equal(validated.modules[1].id, 'today');
   assert.equal(validated.modules[1].visible, false);
-  assert.equal(validated.modules.length, 10);
+  assert.equal(validated.modules.length, 11);
   // Fake module excluded
   assert.ok(!validated.modules.some((m) => (m.id as string) === 'fake_module_xyz'));
 });

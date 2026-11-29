@@ -68,7 +68,7 @@ function startStandInServer() {
       return;
     }
 
-    if (url.pathname === '/api/onDemandCourseProgresses.v1') {
+    if (url.pathname.startsWith('/api/onDemandCoursesProgress.v1/')) {
       if (!hasCauth) {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'unauthorized' }));
@@ -76,10 +76,7 @@ function startStandInServer() {
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
-        elements: [
-          { id: 'u1~c-hadith', courseId: 'c-hadith', progressPercentage: 48, completed: false, lastActivityTimestamp: 1732400000000 },
-          { id: 'u1~c-history', courseId: 'c-history', progressPercentage: 100, completed: true, lastActivityTimestamp: 1732450000000 },
-        ],
+        elements: [url.pathname.endsWith('c-hadith') ? { id: 'u1~c-hadith', overall: 0.48 } : { id: 'u1~c-history', overall: 1 }],
       }));
       return;
     }

@@ -1,10 +1,13 @@
 import type { CourseProgress, CourseSnapshot } from '../../../shared/courses';
 import { allowedExternalUrl } from '../../ipc/external-url';
+import { courseLeft, overallProgress } from './coursera-outline';
 import { mergeCourseProgress, parseTimestamp, safeCourseUrl } from './personal-export';
 
 export const COURSERA_WEB = 'https://www.coursera.org';
 export const COURSERA_PARTITION = 'persist:coursera';
 const DEFAULT_MIN_SYNC_MS = 5000;
+const MAX_OUTLINES = 20;
+const PAUSE_MS = 300;
 
 const ALLOWED_COURSERA_HOSTS = new Set([
   'www.coursera.org',
@@ -134,7 +137,7 @@ function collectProgress(obj: Record<string, unknown>, progressMap: Map<string, 
   const rawPct = obj.progressPercentage ?? obj.overallProgress ?? obj.percentComplete ?? obj.progress;
   const progress = clampPct(rawPct, completed);
   const lastActivity = parseTimestamp(
-    obj.lastActivityTimestamp ?? obj.lastActivityAt ?? obj.lastActivity ?? obj.updatedAt ?? obj.enrolledTimestamp
+    obj.lastAccessedTimestamp ?? obj.lastActivityTimestamp ?? obj.lastActivityAt ?? obj.lastActivity ?? obj.updatedAt ?? obj.enrolledTimestamp
   );
 
   const existing = progressMap.get(courseId);
@@ -169,7 +172,7 @@ function walkGraphql(node: unknown, metaMap: Map<string, CourseMeta>, progressMa
 
 /**
  * Parses JSON payloads observed from or fetched against Coursera's web app endpoints
- * (`memberships.v1`, `onDemandCourseProgresses.v1`, `courses.v1`, or `graphql` responses).
+ * (`memberships.v1`, `courses.v1`, or `graphql` responses).
  */
 export function parseCourseraWebResponses(payloads: unknown[], baseUrl = COURSERA_WEB): CourseProgress[] {
   const metaMap = new Map<string, CourseMeta>();
@@ -243,6 +246,26 @@ export function parseCourseraWebResponses(payloads: unknown[], baseUrl = COURSER
   return mergeCourseProgress(results);
 }
 
+interface Enrolment { userId: string; courseId: string; slug: string; last: number }
+
+/** The learner's own courses, the latest first. Visits without enrolling are left out. */
+export function enrolledCourses(memberships: unknown): Enrolment[] {
+  const root = memberships as { elements?: unknown; linked?: Record<string, unknown> } | null;
+  if (!root || !Array.isArray(root.elements)) return [];
+  const slugs = new Map<string, string>();
+  for (const course of Array.isArray(root.linked?.['courses.v1']) ? root.linked['courses.v1'] as Record<string, unknown>[] : []) if (typeof course?.id === 'string' && typeof course.slug === 'string') slugs.set(course.id, course.slug);
+  const found: Enrolment[] = [];
+  for (const raw of root.elements as Record<string, unknown>[]) {
+    const id = typeof raw?.id === 'string' ? raw.id : '';
+    const [userId, idCourse] = id.split('~');
+    const courseId = typeof raw?.courseId === 'string' ? raw.courseId : idCourse;
+    const role = typeof raw?.role === 'string' ? raw.role : 'LEARNER';
+    if (!userId || !courseId || !/^[\w-]+$/u.test(userId) || !/LEARNER$/u.test(role)) continue;
+    found.push({ userId, courseId, slug: slugs.get(courseId) ?? '', last: Number(raw.lastAccessedTimestamp ?? raw.enrolledTimestamp) || 0 });
+  }
+  return found.sort((first, second) => second.last - first.last);
+}
+
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export class CourseraPersonalClient {
@@ -253,6 +276,8 @@ export class CourseraPersonalClient {
     private minIntervalMs = DEFAULT_MIN_SYNC_MS,
   ) {}
 
+  private pause(): Promise<void> { return new Promise(resolve => setTimeout(resolve, this.minIntervalMs > 0 ? PAUSE_MS : 0)); }
+
   async sync(fetcher: FetchLike, passivePayloads: unknown[] = []): Promise<CourseSnapshot> {
     const now = Date.now();
     if (this.minIntervalMs > 0 && now - this.lastSyncAt < this.minIntervalMs) {
@@ -260,36 +285,40 @@ export class CourseraPersonalClient {
     }
     this.lastSyncAt = now;
 
-    const payloads: unknown[] = [...passivePayloads];
-    let denied = false;
-    let reachable = false;
-
-    const endpoints = [
-      `${this.base}/api/memberships.v1?q=me&includes=courseId,courses.v1&fields=courses.v1(name,slug,courseType),role,enrolledTimestamp`,
-      `${this.base}/api/onDemandCourseProgresses.v1?q=me`,
-    ];
-
-    for (const url of endpoints) {
+    const state = { denied: false, reachable: false };
+    const read = async (path: string): Promise<unknown> => {
       try {
-        const res = await fetcher(url, { method: 'GET', headers: { Accept: 'application/json' } });
-        if (res.status === 401 || res.status === 403) {
-          denied = true;
-          continue;
-        }
-        if (res.ok) {
-          reachable = true;
-          const json = await res.json();
-          payloads.push(json);
-        }
-      } catch {
-        // Network error handled below if no payloads succeeded
-      }
+        const res = await fetcher(`${this.base}${path}`, { method: 'GET', headers: { Accept: 'application/json' } });
+        if (res.status === 401 || res.status === 403) { state.denied = true; return null; }
+        // Coursera answers an unknown address with an HTML page and status 200.
+        if (!res.ok || !/json/iu.test(res.headers.get('content-type') ?? '')) return null;
+        state.reachable = true;
+        return await res.json() as unknown;
+      } catch { return null; }
+    };
+
+    const memberships = await read('/api/memberships.v1?q=me&limit=100&includes=courseId,courses.v1&fields=courseId,role,enrolledTimestamp,lastAccessedTimestamp,courses.v1(name,slug,courseType)');
+    const enrolments = enrolledCourses(memberships);
+    let courses = parseCourseraWebResponses([...passivePayloads, ...(memberships ? [memberships] : [])], this.base);
+    // Pages the learner browsed hold other courses too; only the enrolled ones count once the list is known.
+    if (enrolments.length) courses = courses.filter(course => enrolments.some(item => item.courseId === course.id));
+    if (!courses.length) {
+      if (state.denied) throw new Error('coursera-sign-in-required');
+      if (!state.reachable && passivePayloads.length === 0) throw new Error('coursera-unavailable');
     }
 
-    const courses = parseCourseraWebResponses(payloads, this.base);
-    if (courses.length === 0) {
-      if (denied) throw new Error('coursera-sign-in-required');
-      if (!reachable && passivePayloads.length === 0) throw new Error('coursera-unavailable');
+    // Read-only, one request at a time, and only for the learner's own courses.
+    for (const enrolment of enrolments.slice(0, MAX_OUTLINES)) {
+      const course = courses.find(item => item.id === enrolment.courseId);
+      if (!course || !enrolment.slug || course.completed) continue;
+      const progress = await read(`/api/onDemandCoursesProgress.v1/${encodeURIComponent(`${enrolment.userId}~${enrolment.courseId}`)}`);
+      await this.pause();
+      const materials = await read(`/api/onDemandCourseMaterials.v2/?q=slug&slug=${encodeURIComponent(enrolment.slug)}&includes=modules,lessons,items&fields=moduleIds,onDemandCourseMaterialModules.v1(name,slug,lessonIds),onDemandCourseMaterialLessons.v1(name,itemIds,elementIds,moduleId),onDemandCourseMaterialItems.v2(name,slug,timeCommitment,contentSummary,isLocked,moduleId,lessonId,trackId)&showLockedItems=true`);
+      await this.pause();
+      const left = courseLeft(materials, progress, enrolment.slug, this.base);
+      if (left) course.left = left;
+      const overall = overallProgress(progress) ?? (left?.known && left.total ? Math.round(left.finished / left.total * 100) : null);
+      if (overall !== null) { course.progress = Math.max(course.progress, overall); course.completed = course.completed || overall >= 100; }
     }
 
     return {

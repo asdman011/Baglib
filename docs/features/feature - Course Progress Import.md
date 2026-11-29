@@ -103,3 +103,15 @@ The user asked for the whole Coursera site inside BagLib, with BagLib's layout a
 - **Not verified:**
   - the real coursera.org with the user's account: sign-in providers, video playback, HTML fullscreen;
   - a window zoom other than 100%.
+
+---
+
+## 7. What is left in each course (KEY-257, 2026-11-29, Claude Code)
+
+The user: "I want it to tell me what lecture or assignment I got left in the courses that I enrolled in."
+
+- **Verified on the real site, signed out, status and shape only:** `onDemandCourseMaterials.v2` gives the full outline (modules, lessons, items with kind, time and lock). `memberships.v1` and `onDemandCoursesProgress.v1/{userId}~{courseId}` exist and answer 403 without a sign-in. **Superseded:** `onDemandCourseProgresses.v1`, used before, does not exist (Coursera answers an HTML page with status 200), so the earlier sync could never read progress.
+- **Not verified:** the body of `onDemandCoursesProgress.v1` for a signed-in learner. `coursera-outline.ts` accepts a map or a list of items, with a state name or a completed flag. With no answer per item it says so and calls nothing unfinished.
+- **Sync** stays user-triggered and read-only: memberships, then progress and outline for up to 20 unfinished enrolled courses, one request at a time with a pause. Courses only browsed are left out.
+- **Shown** in Pathways, in a panel beside the Coursera page, and in an optional dashboard module: counts by kind, time left, the next items in course order, filters, and opening an item in BagLib's Coursera tab (Coursera addresses only).
+- No Edge feature that tracks Coursera courses was found (web search, 2026-11-29), so the user's description was followed.

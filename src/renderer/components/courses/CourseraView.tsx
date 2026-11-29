@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Link2, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
+import { COURSES_SYNCED, CoursesLeft, unfinishedCourses, useCourseSnapshot } from './CoursesLeft';
 import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, CoursesAPI } from '../../../shared/courses';
 
 /**
@@ -44,6 +45,9 @@ export function CourseraView() {
   const [still, setStill] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(false);
+  const courseSnapshot = useCourseSnapshot();
+  const unfinished = unfinishedCourses(courseSnapshot).length;
 
   // Keep the live view over the placeholder; step aside for overlays and hidden tabs.
   const sync = useCallback(async () => {
@@ -124,6 +128,8 @@ export function CourseraView() {
     setSyncing(true);
     try {
       const snapshot = await api.syncSession();
+      window.dispatchEvent(new Event(COURSES_SYNCED));
+      setLeftOpen(true);
       setMessage(t('courseraSynced', { count: snapshot.courses.length }));
     } catch (cause) {
       const text = String(cause instanceof Error ? cause.message : cause);
@@ -165,6 +171,9 @@ export function CourseraView() {
         <button type="button" className={tool} onClick={() => openCompanion()} title={t('courseraNotes')} aria-label={t('courseraNotes')} data-coursera-notes>
           <NotebookPen className="size-4" />
         </button>
+        <button type="button" className={tool} aria-pressed={leftOpen} onClick={() => setLeftOpen(value => !value)} title={t('coursesLeftTitle')} aria-label={t('coursesLeftTitle')} data-coursera-left>
+          <ListTodo className="size-4" /><span className="hidden lg:inline">{t('coursesLeftTitle')}</span>{unfinished > 0 && <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary-text">{unfinished}</span>}
+        </button>
         <button type="button" className={tool} disabled={syncing} onClick={() => void syncProgress()} title={t('courseraSyncHint')} data-coursera-sync>
           <RefreshCw className={`size-4 ${syncing ? 'animate-spin' : ''}`} /><span className="hidden lg:inline">{t('courseraSync')}</span>
         </button>
@@ -173,13 +182,19 @@ export function CourseraView() {
         </button>
       </div>
       {message && <p role="status" className="border-b border-subtle bg-surface px-3 py-1.5 text-xs" data-coursera-message>{message}</p>}
-      <div ref={placeholder} className="relative flex-1 min-h-0 bg-white" data-coursera-placeholder>
+      <div className="flex flex-1 min-h-0 flex-col md:flex-row">
+      <div ref={placeholder} className="relative flex-1 min-h-0 min-w-0 bg-white" data-coursera-placeholder>
         {still && <img src={still} alt="" aria-hidden className="absolute inset-0 size-full object-cover object-top" />}
         {!still && !state.attached && (
           <div className="absolute inset-0 grid place-items-center text-sm text-neutral-500">
             <Loader2 className="size-5 animate-spin" aria-label={t('courseraLoading')} />
           </div>
         )}
+      </div>
+      {leftOpen && <aside className="max-h-[45%] w-full shrink-0 overflow-y-auto border-t border-subtle bg-surface p-3 md:max-h-none md:w-80 md:border-s md:border-t-0" aria-label={t('coursesLeftTitle')} data-coursera-left-panel>
+        <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">{t('coursesLeftTitle')}</h2><button type="button" className={tool} onClick={() => setLeftOpen(false)} aria-label={t('quranClosePanel')} title={t('quranClosePanel')}><X className="size-4" /></button></div>
+        <CoursesLeft snapshot={courseSnapshot} limit={5} />
+      </aside>}
       </div>
       <p className="border-t border-subtle px-3 py-1 text-[11px] text-muted leading-relaxed" data-coursera-notice>{t('courseraNotice')}</p>
     </section>

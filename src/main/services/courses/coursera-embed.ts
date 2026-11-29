@@ -157,6 +157,13 @@ export class CourseraEmbed {
     return this.publish();
   }
 
+  async open(url: string): Promise<CourseraViewState> {
+    const contents = this.ensureView().webContents;
+    contents.stop();
+    await contents.loadURL(url).catch(() => undefined);
+    return this.publish();
+  }
+
   /** A still image of the page, shown while the live view is hidden behind a BagLib overlay. */
   async snapshot(): Promise<string | null> {
     const contents = this.view?.webContents;

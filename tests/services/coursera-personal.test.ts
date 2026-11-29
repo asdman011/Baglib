@@ -9,7 +9,9 @@ import {
   parsePersonalExportCsv,
   parsePersonalExportJson,
 } from '../../src/main/services/courses/personal-export';
+import { courseLeft, finishedItems, overallProgress } from '../../src/main/services/courses/coursera-outline';
 import {
+  enrolledCourses,
   classifyCourseraWindowUrl,
   CourseraPersonalClient,
   parseCourseraWebResponses,
@@ -96,7 +98,7 @@ test('personal export file importer reads JSON, CSV, and ZIP archives and reject
   }
 });
 
-test('Coursera web response parser merges memberships.v1, onDemandCourseProgresses.v1, and GraphQL', () => {
+test('Coursera web response parser merges memberships.v1, progress records and GraphQL', () => {
   const memberships = {
     elements: [
       { id: '999~c1', courseId: 'c1', role: 'LEARNER', enrolledTimestamp: 1732400000000 },
@@ -138,8 +140,9 @@ test('CourseraPersonalClient enforces rate limits, auth failures, and merges pas
         linked: { 'courses.v1': [{ id: 'c1', slug: 'fiqh-101', name: 'Fiqh 101', courseType: 'Course' }] },
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
+    if (url.includes('onDemandCourseMaterials.v2')) return new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
     return new Response(JSON.stringify({
-      elements: [{ id: '1~c1', courseId: 'c1', progressPercentage: 40, completed: false }],
+      elements: [{ id: '1~c1', overall: 0.4 }],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
 
@@ -190,4 +193,65 @@ test('classifyCourseraWindowUrl allows Coursera + OAuth providers, routes other 
   assert.equal(classifyCourseraWindowUrl('mailto:test@example.com'), 'deny');
   assert.equal(classifyCourseraWindowUrl('https://user:pass@www.coursera.org/'), 'deny');
   assert.equal(classifyCourseraWindowUrl('not a url'), 'deny');
+});
+
+// The outline below keeps the real field names and order of onDemandCourseMaterials.v2 (read 2026-11-29).
+const outline = {
+  elements: [{ id: 'c1', moduleIds: ['m1', 'm2'] }],
+  linked: {
+    'onDemandCourseMaterialModules.v1': [{ id: 'm2', name: 'Second', lessonIds: ['l2'] }, { id: 'm1', name: 'الأولى', lessonIds: ['l1'] }],
+    'onDemandCourseMaterialLessons.v1': [{ id: 'l2', itemIds: ['d', 'e'] }, { id: 'l1', elementIds: ['item~a', 'item~b', 'item~c'] }],
+    'onDemandCourseMaterialItems.v2': [
+      { id: 'e', name: 'Honors task', moduleId: 'm2', trackId: 'honors', timeCommitment: 60000, contentSummary: { typeName: 'phasedPeer' }, isLocked: true },
+      { id: 'd', name: 'Quiz', moduleId: 'm2', contentSummary: { typeName: 'staffGraded' } },
+      { id: 'a', name: 'محاضرة', moduleId: 'm1', timeCommitment: 280000, contentSummary: { typeName: 'lecture' } },
+      { id: 'b', name: 'Reading', moduleId: 'm1', timeCommitment: 600000, contentSummary: { typeName: 'supplement' } },
+      { id: 'c', name: 'New kind', moduleId: 'm1', contentSummary: { typeName: 'somethingNew' } },
+    ],
+  },
+};
+
+test('KEY-257: what is left in a course, in course order, with lectures and assignments told apart', () => {
+  const left = courseLeft(outline, { elements: [{ id: '1~c1', overall: 0.2, items: { a: { progressState: 'Completed' }, b: { progressState: 'Started' } } }] }, 'fiqh-101', 'https://www.coursera.org')!;
+  assert.deepEqual(left.items.map(item => [item.id, item.kind, item.locked, item.optional]), [['b', 'reading', false, false], ['c', 'other', false, false], ['d', 'assignment', false, false], ['e', 'assignment', true, true]]);
+  assert.deepEqual([left.known, left.total, left.finished, left.minutesLeft], [true, 5, 1, 11]);
+  assert.deepEqual(left.counts, { reading: 1, other: 1, assignment: 2 });
+  assert.equal(left.items[0].url, 'https://www.coursera.org/learn/fiqh-101/item/b');
+  assert.equal(left.items[0].module, 'الأولى');
+  // No answer per item: it says so instead of calling everything unfinished.
+  assert.equal(courseLeft(outline, null, 'fiqh-101', 'https://www.coursera.org')!.known, false);
+  assert.equal(courseLeft({ elements: [] }, null, 'fiqh-101', 'https://www.coursera.org'), null);
+  assert.equal(courseLeft(outline, null, '../evil', 'https://www.coursera.org'), null);
+});
+
+test('KEY-257: progress answers in several shapes', () => {
+  assert.deepEqual([...finishedItems({ elements: [{ items: [{ itemId: 'x', completed: true }, { itemId: 'y', completed: false }] }] })!], ['x']);
+  assert.deepEqual([...finishedItems({ elements: [{ itemId: '9~c~x', progressState: 'Completed' }, { itemId: 'y', progressState: 'NotStarted' }] })!], ['x']);
+  assert.equal(finishedItems({ elements: [{ overall: 0.4 }] }), null);
+  assert.equal(overallProgress({ elements: [{ overall: 0.4 }] }), 40);
+  assert.equal(overallProgress({ elements: [{ percentComplete: 63.4 }] }), 63);
+  assert.equal(overallProgress({}), null);
+});
+
+test('KEY-257: sync reads only enrolled courses and leaves out what was merely browsed', async () => {
+  const asked: string[] = [];
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const memberships = { elements: [
+    { id: '7~c1', courseId: 'c1', role: 'LEARNER', lastAccessedTimestamp: 2 },
+    { id: '7~c2', courseId: 'c2', role: 'BROWSER' },
+    { id: '7~c3', courseId: 'c3', role: 'PRE_ENROLLED_LEARNER', lastAccessedTimestamp: 3 },
+  ], linked: { 'courses.v1': [{ id: 'c1', slug: 'one', name: 'One' }, { id: 'c2', slug: 'two', name: 'Two' }, { id: 'c3', slug: 'three', name: 'Three' }] } };
+  assert.deepEqual(enrolledCourses(memberships).map(item => [item.userId, item.courseId, item.slug]), [['7', 'c3', 'three'], ['7', 'c1', 'one']]);
+  const snapshot = await new CourseraPersonalClient('https://example.test', 0).sync(async url => {
+    asked.push(url);
+    if (url.includes('memberships.v1')) return json(memberships);
+    if (url.includes('onDemandCoursesProgress.v1/7~c1')) return json({ elements: [{ id: '7~c1', items: { a: { progressState: 'Completed' } } }] });
+    if (url.includes('onDemandCoursesProgress')) return json({ elements: [] });
+    return json(outline);
+  }, [{ data: { items: [{ courseId: 'p1', name: 'Only looked at', slug: 'p', progress: 25 }] } }]);
+  assert.deepEqual(snapshot.courses.map(course => course.id).sort(), ['c1', 'c3']);
+  const one = snapshot.courses.find(course => course.id === 'c1')!;
+  assert.deepEqual([one.progress, one.left?.items.length, one.left?.items[0].url], [20, 4, 'https://example.test/learn/one/item/b']);
+  assert.equal(snapshot.courses.find(course => course.id === 'c3')!.left?.known, false);
+  assert.equal(asked.length, 5);
 });

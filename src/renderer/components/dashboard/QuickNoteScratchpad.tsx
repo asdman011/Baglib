@@ -154,15 +154,34 @@ export const QuickNoteScratchpad: React.FC<{
 
   useEffect(() => {
     if (!companion) return;
+    let alive = true;
+    // A clip can arrive while the editor is still loading; it waits instead of being lost. A quote (more than one line)
+    // goes in as Markdown at the end, so it becomes a real quote and link.
+    const deliver = async (text: string) => {
+      for (let tries = 0; alive && tries < 100; tries++) {
+        if (quickNoteFrame.isReady()) {
+          if (!text.trim().includes('\n')) { if (quickNoteFrame.insertText(text)) return; }
+          else if (slotRef.current) {
+            const current = (await quickNoteFrame.getMarkdown()).trimEnd();
+            const next = `${current}${current ? '\n\n' : ''}${text.trim()}\n`;
+            changeContent(next);
+            await quickNoteFrame.loadMarkdown(slotRef.current, next);
+            return;
+          }
+        }
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
+      if (alive) changeContent(`${contentRef.current}${contentRef.current ? '\n\n' : ''}${text}`);
+    };
     const receive = (event: Event) => {
       const text = (event as CustomEvent<string>).detail;
       if (typeof text !== 'string' || !text) return;
-      if (useBlockSuite) quickNoteFrame.insertText(text);
+      if (useBlockSuite) void deliver(text);
       else if (editor.current) editor.current.insert(text, '', { spaced: true });
       else changeContent(`${contentRef.current}${contentRef.current && !contentRef.current.endsWith('\n') ? '\n' : ''}${text}`);
     };
     window.addEventListener(COMPANION_INSERT, receive);
-    return () => window.removeEventListener(COMPANION_INSERT, receive);
+    return () => { alive = false; window.removeEventListener(COMPANION_INSERT, receive); };
   }, [companion]);
   const formatMap: Record<string, QuickNoteFormatCommand> = { '**': 'bold', '*': 'italic', '<u>': 'underline', '~~': 'strike', '`': 'code', '- ': 'bulleted', '1. ': 'numbered', '# ': 'h1', '## ': 'h2', '### ': 'h3', '> ': 'quote', '> [!note] ': 'callout', '[': 'link' };
   const runFormat = (command: QuickNoteFormatCommand) => { if (quickNoteFrame.execFormat(command)) quickNoteFrame.focus(); };

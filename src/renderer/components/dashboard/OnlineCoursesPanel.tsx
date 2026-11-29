@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, GraduationCap, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { COURSES_SYNCED, CourseLeftList } from '../courses/CoursesLeft';
 import type { CourseSessionStatus, CourseSnapshot } from '../../../shared/courses';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 w-full';
@@ -59,6 +60,7 @@ export function OnlineCoursesPanel() {
     try {
       const next = await api.syncSession();
       setSnapshot(next);
+      window.dispatchEvent(new Event(COURSES_SYNCED));
       setSessionState(await api.sessionStatus());
     } catch (cause) { fail(cause); } finally { setBusy(false); }
   };
@@ -179,6 +181,7 @@ export function OnlineCoursesPanel() {
                     {course.lastActivity && <> · <bdi>{date(course.lastActivity)}</bdi></>}
                     {course.program && <> · <span dir="auto">{course.program}</span></>}
                   </p>
+                  {!course.completed && course.left && <CourseLeftList course={course} />}
                 </li>
               ))}
             </ul>

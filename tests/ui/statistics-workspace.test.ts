@@ -5,7 +5,7 @@ import { areaCoordinates, buildTimeline, bucketSeries, calendarCells, donutSegme
 
 test('fresh dashboard enables only Today, calendar and prayer with details available to customize', () => {
   assert.deepEqual(DEFAULT_DASHBOARD_MODULES.filter(item => item.visible).map(item => item.id), ['today', 'calendar', 'athan']);
-  assert.equal(DEFAULT_DASHBOARD_MODULES.length, 10);
+  assert.equal(DEFAULT_DASHBOARD_MODULES.length, 11);
 });
 test('saved v1 order and visibility survive even when identical to old defaults', () => {
   const saved = { version: 1 as const, modules: DEFAULT_DASHBOARD_MODULES.map(item => ({ ...item, visible: true })).reverse() };

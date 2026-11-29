@@ -3,6 +3,30 @@ export type CourseImportMode = 'personal-export' | 'personal-session' | 'organiz
 
 export interface CourseraAccount { organizationId: string; learner: string; key: string; secret: string }
 
+export const COURSE_ITEM_KINDS = ['lecture', 'reading', 'quiz', 'assignment', 'lab', 'discussion', 'other'] as const;
+export type CourseItemKind = typeof COURSE_ITEM_KINDS[number];
+
+export interface CourseLeftItem {
+  id: string;
+  kind: CourseItemKind;
+  name: string;
+  module: string;
+  minutes: number | null;
+  locked: boolean;
+  optional: boolean;
+  url: string;
+}
+
+/** What is not finished yet in a course, in course order. `known` is false when the site did not say which items are done. */
+export interface CourseLeft {
+  known: boolean;
+  total: number;
+  finished: number;
+  minutesLeft: number;
+  counts: Partial<Record<CourseItemKind, number>>;
+  items: CourseLeftItem[];
+}
+
 export interface CourseProgress {
   id: string;
   name: string;
@@ -12,6 +36,7 @@ export interface CourseProgress {
   completed: boolean;
   lastActivity: string | null;
   url: string | null;
+  left?: CourseLeft;
 }
 
 export interface CourseSnapshot {
@@ -61,6 +86,8 @@ export interface CoursesAPI {
   viewBounds(bounds: CourseraViewBounds | null): void;
   viewHide(): void;
   viewCommand(command: CourseraViewCommand): Promise<CourseraViewState>;
+  /** Opens a Coursera page in BagLib's Coursera tab. Only Coursera addresses are accepted. */
+  viewOpen(url: string): Promise<CourseraViewState>;
   /** A still image (data URL) of the page for while the live view is hidden. */
   viewSnapshot(): Promise<string | null>;
   viewSelection(): Promise<CourseraClip>;

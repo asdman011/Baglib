@@ -8,7 +8,8 @@ export type DashboardModuleId =
   | 'scratchpad'
   | 'athan'
   | 'khatmah'
-  | 'studyRhythm';
+  | 'studyRhythm'
+  | 'courses';
 
 export interface DashboardModuleItem {
   id: DashboardModuleId;
@@ -33,6 +34,7 @@ export const DEFAULT_DASHBOARD_MODULES: DashboardModuleItem[] = [
   { id: 'athan', visible: true },
   { id: 'khatmah', visible: false },
   { id: 'studyRhythm', visible: false },
+  { id: 'courses', visible: false },
 ];
 
 export const VALID_MODULE_IDS: readonly DashboardModuleId[] = [
@@ -46,6 +48,7 @@ export const VALID_MODULE_IDS: readonly DashboardModuleId[] = [
   'athan',
   'khatmah',
   'studyRhythm',
+  'courses',
 ] as const;
 
 export function validateDashboardLayout(raw: unknown): DashboardLayoutState {

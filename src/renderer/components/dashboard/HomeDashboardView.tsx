@@ -22,6 +22,7 @@ import { StudyProgressPanel } from './StudyProgressPanel';
 import { StudyRhythmSettings } from './StudyRhythm';
 import { QuickNoteScratchpad } from './QuickNoteScratchpad';
 import { AthanDashboardModule } from './AthanDashboardModule';
+import { CoursesLeftModule } from '../courses/CoursesLeft';
 import { DashboardCalendarModule } from './DashboardCalendarModule';
 import { DashboardCustomizeModal } from './DashboardCustomizeModal';
 import { DashboardSnoozeModal } from './DashboardSnoozeModal';
@@ -225,6 +226,12 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
         return (
           <div key="khatmah" data-dashboard-item="khatmah" className="@container col-span-full xl:col-span-1">
             <KhatmahDashboardModule onOpenQuranKhatmah={() => setViewMode('quran')} />
+          </div>
+        );
+      case 'courses':
+        return (
+          <div key="courses" data-dashboard-item="courses" className="@container col-span-full xl:col-span-1">
+            <CoursesLeftModule />
           </div>
         );
       case 'studyRhythm':

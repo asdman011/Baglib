@@ -1,3 +1,10 @@
+## KEY-257 (2026-11-29): what is left in each enrolled course. Agent: Claude Code
+**Request.** "I want it to tell me what lecture or assignment I got left in the courses that I enrolled" (like Coursera in Edge).
+
+**Built.** `coursera-outline.ts`, sync rewritten on addresses that exist (the old progress address does not), `CoursesLeft.tsx` in Pathways, beside the Coursera page and as a dashboard module (hidden by default), `courses:view-open` (Coursera addresses only). Also fixed: a clip sent while the note editor was loading was lost, and multi-line clips became plain text (`QuickNoteFrameHost`, `QuickNoteScratchpad`).
+
+**Verified.** `coursera-embed-live` and `key257-live` pass in ar and en (stand-in server whose outline keeps the real field names), 1280 and 480 px. **Not verified:** a real signed-in account; nobody is signed in to Coursera in BagLib or the built-in browser.
+
 ## KEY-488, KEY-211 (2026-11-29): other QUL kinds, and live tests leave the clipboard alone. Agent: Claude Code
 **Request.** The user: fix the clipboard loss in the copy test; "download the test files and i approve of you controling the screen for my baglib". Also: no GitHub pushes, attempts or mentions until the user says the account works again.
 

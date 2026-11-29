@@ -38,6 +38,7 @@ const MODULE_TRANSLATION_KEYS: Record<DashboardModuleId, TranslationKey> = {
   athan: 'dashModuleAthan',
   khatmah: 'dashModuleKhatmah',
   studyRhythm: 'dashModuleStudyRhythm',
+  courses: 'dashModuleCourses',
 };
 
 export const DashboardCustomizeModal: React.FC<DashboardCustomizeModalProps> = ({

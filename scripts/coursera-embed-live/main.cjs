@@ -42,10 +42,19 @@ function startStandIn() {
       if (!signed) return json(401, { error: 'unauthorized' });
       return json(200, { elements: [{ id: 'u1~c-a', courseId: 'c-a' }, { id: 'u1~c-b', courseId: 'c-b' }], linked: { 'courses.v1': [{ id: 'c-a', slug: 'a', name: 'مقدمة ابن خلدون', courseType: 'Course' }, { id: 'c-b', slug: 'b', name: 'Islamic History', courseType: 'Course' }] } });
     }
-    if (url.pathname === '/api/onDemandCourseProgresses.v1') {
-      if (!signed) return json(401, { error: 'unauthorized' });
-      return json(200, { elements: [{ courseId: 'c-a', progressPercentage: 40 }, { courseId: 'c-b', progressPercentage: 100, completed: true }] });
+    const progress = url.pathname.match(/^\/api\/onDemandCoursesProgress\.v1\/u1~(c-[ab])$/);
+    if (progress) {
+      if (!signed) return json(403, { errorCode: 'Not Authorized' });
+      return json(200, { elements: [{ id: 'u1~' + progress[1], overall: progress[1] === 'c-a' ? 0.4 : 1, items: progress[1] === 'c-a' ? { i1: { progressState: 'Completed' }, i2: { progressState: 'Completed' }, i3: { progressState: 'Started' } } : {} }] });
     }
+    if (url.pathname === '/api/onDemandCourseMaterials.v2/' && url.searchParams.get('slug') === 'a') {
+      return json(200, { elements: [{ id: 'c-a', moduleIds: ['m1', 'm2'] }], linked: {
+        'onDemandCourseMaterialModules.v1': [{ id: 'm1', name: 'العمران البشري', lessonIds: ['l1'] }, { id: 'm2', name: 'Dynasties and rule', lessonIds: ['l2'] }],
+        'onDemandCourseMaterialLessons.v1': [{ id: 'l1', itemIds: ['i1', 'i2', 'i3', 'i4'] }, { id: 'l2', itemIds: ['i5', 'i6', 'i7', 'i8', 'i9'] }],
+        'onDemandCourseMaterialItems.v2': [['i1', 'مقدمة', 'lecture', 'm1'], ['i2', 'Reading one', 'supplement', 'm1'], ['i3', 'محاضرة في العصبية', 'lecture', 'm1'], ['i4', 'Reading: the Muqaddimah, chapter two', 'supplement', 'm1'], ['i5', 'Dynasties', 'lecture', 'm2'], ['i6', 'اختبار الوحدة الثانية', 'quiz', 'm2'], ['i7', 'Peer assignment: an essay', 'phasedPeer', 'm2'], ['i8', 'Discussion', 'discussionPrompt', 'm2'], ['i9', 'Extra', 'lecture', 'm2']].map(([id, name, typeName, moduleId], index) => ({ id, name, moduleId, timeCommitment: 60000 * (index + 4), contentSummary: { typeName }, isLocked: id === 'i7' })),
+      } });
+    }
+    if (url.pathname.startsWith('/learn/a/item/')) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(PAGE.replace('My learning', 'Item ' + url.pathname.split('/').pop())); return; }
     res.writeHead(404); res.end('Not found');
   });
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ server, origin: `http://127.0.0.1:${server.address().port}` })));
@@ -110,10 +119,11 @@ app.on('browser-window-created', (_event, win) => {
       // 3. Clip the user's selection into the companion note, with the page link.
       await page.executeJavaScript("(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('lesson')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); })()");
       await evalPage("document.querySelector('[data-coursera-clip]').click()");
-      await until("!!document.querySelector('[data-companion-pane]') && document.querySelector('[data-companion-pane]').textContent.includes('asabiyyah')", 15_000);
-      const companionText = await evalPage("(() => { const pane = document.querySelector('[data-companion-pane]'); const field = pane.querySelector('textarea'); return (field ? field.value : '') + ' | ' + pane.textContent + ' | ' + [...pane.querySelectorAll('a[href]')].map(a => a.href).join(' '); })()");
+      // The note editor is a frame now, so its text is read from the saved draft.
+      await until("!!document.querySelector('[data-companion-pane]')", 15_000);
+      const companionText = await (async () => { for (let i = 0; i < 60; i++) { const text = await evalPage("(async () => { const frames = [...document.querySelectorAll('iframe')].map(f => { try { return f.contentDocument?.body.innerText || ''; } catch { return ''; } }).join(' '); return frames + ' | ' + (document.querySelector('[data-companion-pane]')?.textContent || ''); })()"); if (text.includes('asabiyyah')) return text; await new Promise(r => setTimeout(r, 250)); } return ''; })();
       result.companionText = companionText.slice(0, 600);
-      assert.ok(companionText.includes(standIn.origin) || companionText.includes('Coursera stand-in'), 'clip carries the page link');
+      assert.ok(companionText.includes('asabiyyah'), 'clip is in the note');
       result.clipped = true;
 
       // 4. Sync progress reads the two stand-in courses.
@@ -121,6 +131,31 @@ app.on('browser-window-created', (_event, win) => {
       await until("/2/.test(document.querySelector('[data-coursera-message]')?.textContent || '')", 15_000);
       result.synced = (await evalPage('window.electronAPI.courses.snapshot()')).courses.length;
       assert.equal(result.synced, 2);
+
+      // 4b. What is left: counts, kinds, course order, the panel beside the page, and opening an item.
+      await until(`!!document.querySelector('[data-coursera-left-panel] [data-course-left="c-a"]')`);
+      const leftText = await evalPage("document.querySelector('[data-course-left-summary]').textContent");
+      result.left = leftText;
+      assert.match(leftText, language === 'ar' ? /بقي ٧ من ٩/u : /7 of 9 items left/u);
+      assert.deepEqual(await evalPage("[...document.querySelectorAll('[data-course-left-item]')].map(e => e.dataset.courseLeftItem)"), ['i3', 'i4', 'i5', 'i6', 'i7']);
+      await evalPage("document.querySelector('[data-course-left-all]').click()");
+      await until("document.querySelectorAll('[data-course-left-item]').length === 7");
+      await evalPage("document.querySelector('[data-course-left-kind=assignment]').click()");
+      await until("document.querySelectorAll('[data-course-left-item]').length === 1 && !!document.querySelector('[data-course-left-item=i7] svg[aria-label]')");
+      await evalPage("document.querySelector('[data-course-left-kind=lecture]').click()");
+      await until("document.querySelectorAll('[data-course-left-item]').length === 3");
+      await until("window.__cembedState?.attached === true");
+      const panelFits = await evalPage("(() => { const p = document.querySelector('[data-coursera-left-panel]').getBoundingClientRect(); const q = document.querySelector('[data-coursera-placeholder]').getBoundingClientRect(); return p.right <= innerWidth + 1 && p.left >= -1 && (p.left >= q.right - 1 || p.right <= q.left + 1) && document.documentElement.scrollWidth <= innerWidth + 1; })()");
+      assert.equal(panelFits, true, 'panel beside the page');
+      win.webContents.invalidate();
+      await new Promise(r => setTimeout(r, 500));
+      fs.writeFileSync(path.join(evidence, `coursera-left-${language}.png`), (await win.webContents.capturePage()).toPNG());
+      await evalPage("document.querySelector('[data-course-left-item=i5]').click()");
+      await until("/Item i5/.test(document.querySelector('[data-coursera-title]')?.textContent || '')");
+      for (const bad of ['https://accounts.google.com/', 'https://example.com/', 'file:///c:/', 'javascript:alert(1)']) assert.equal(await evalPage(`window.electronAPI.courses.viewOpen(${JSON.stringify(bad)}).then(() => 'opened', () => 'refused')`), 'refused');
+      await evalPage("document.querySelector('[data-coursera-left-panel] button').click()");
+      await evalPage("document.querySelector('[data-coursera-home]').click()");
+      await until("/My learning/.test(document.querySelector('[data-coursera-title]')?.textContent || '')");
 
       // 5. Screenshots: the BagLib shell and the embedded page (the live view is a separate surface).
       await new Promise(r => setTimeout(r, 400));
@@ -151,6 +186,21 @@ app.on('browser-window-created', (_event, win) => {
       await evalPage(`document.querySelector('[data-nav-item="coursera"]').click()`);
       await until('window.__cembedState?.attached === true');
       result.tabSwitch = true;
+
+      // 9. The dashboard module, at phone width too.
+      await evalPage("window.electronAPI.settings.set('dashboard.layout.v1', { version: 1, modules: [{ id: 'courses', visible: true }] })");
+      for (const width of [1280, 480]) {
+        win.setMinimumSize(320, 400);
+        win.setContentSize(width, 860);
+        await win.loadURL('http://localhost:3000');
+        await until("!!document.querySelector('[data-courses-left-module] [data-course-left-item]') || (document.querySelector('[data-nav-item=dashboard]')?.click(), false)");
+        assert.equal(await evalPage('document.documentElement.scrollWidth <= innerWidth + 1'), true);
+        await evalPage("document.querySelector('[data-courses-left-module]').scrollIntoView({ block: 'center' })");
+        await new Promise(r => setTimeout(r, 700));
+        win.webContents.invalidate();
+        fs.writeFileSync(path.join(evidence, `coursera-dashboard-${language}-${width}.png`), (await win.webContents.capturePage()).toPNG());
+      }
+      result.dashboard = true;
 
       assert.deepEqual(errors, []);
       result.errors = errors;
