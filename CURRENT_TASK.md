@@ -1,3 +1,9 @@
+## Jira audit (2026-11-29). Agent: Claude Code
+14 tasks compared with their criteria, the code and the recorded evidence. Rerun today: `scripts/quran-views-live` (4 of 4) and `scripts/dictionary-empty-live`, both pass. Nothing else was rerun.
+- Status: KEY-492 to In Review; KEY-487 and KEY-488 from To Do to In Progress. KEY-485 was moved to In Review earlier today. Comments with what is left: KEY-166, 202, 204, 210, 487, 488, 492, 495.
+- Agent work left: KEY-487 Warsh in the new views; KEY-488 rights notes and six kinds not yet downloaded; KEY-166 expired QUL session, disk full, folder permission; KEY-204 the 66 Hub entries on real files; KEY-202 redaction of bookmarks and metadata, undo branching, fonts and signatures.
+- Waiting for the user: KEY-168 (reflections per translation), KEY-171 (a part-of-speech source), KEY-252 (a source for munasabah), KEY-210 (the 100 ms target), KEY-257 and KEY-461 (a real Coursera account), KEY-213 (a real microphone), KEY-230 (clean machine, code signing, AGPL/GPL sign-off), installed-build runs.
+
 ## KEY-485 (2026-11-29): Anki import and export off the main process. Agent: Claude Code
 **Built.** `src/main/anki-package-worker.ts` runs one import or export in its own process with its own database connection (`package-process.ts`, `package-job.ts`). The dialog shows the step and how far it is, with Cancel. A stopped or failed import rolls back its rows and removes the media it had stored, except files another card uses. An export is written beside the target and replaces an older file only when whole. One at a time; a second one is told it is busy. The export reads one moment of the library.
 
