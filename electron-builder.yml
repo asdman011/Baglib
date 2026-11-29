@@ -28,6 +28,9 @@ extraResources:
     filter:
       - bayan_poetry-v1.pack.json
       - bayan_poetry-v1.sqlite.gz
+  # KEY-495: the table of Shamela books (names and where each text lies in the public dataset; no text).
+  - from: assets/shamela
+    to: shamela
   - from: assets/poetry
     to: poetry
     filter:

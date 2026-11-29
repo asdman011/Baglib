@@ -24,6 +24,8 @@ import {
   FolderOpen
 } from 'lucide-react';
 import { RssFeedsPanel } from './RssFeedsPanel';
+import { ShamelaBooksPanel } from './ShamelaBooksPanel';
+import { shamelaPage, shamelaTitle, type ShamelaBook, type ShamelaDownloadResult } from '../../../shared/shamela-books';
 import { BookItem } from '../../types/library';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SourceUrlsPanel } from './SourceUrlsPanel';
@@ -163,15 +165,6 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
   ];
 
   const onlineResults = [
-    {
-      id: 'on-1',
-      title: 'زاد المعاد في هدي خير العباد',
-      author: 'ابن قيم الجوزية',
-      publisher: 'مؤسسة الرسالة',
-      source: 'Shamela',
-      format: 'PDF / Shamela',
-      url: 'https://shamela.ws/book/21714',
-    },
     {
       id: 'on-3',
       title: 'دراسات في العقل العربي والمعرفة الإسلامية',
@@ -472,6 +465,26 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
     });
     setImportedId(item.id);
     setTimeout(() => setImportedId(null), 2000);
+  };
+
+  const handleShamelaDownload = (book: ShamelaBook, section: string, result: ShamelaDownloadResult) => {
+    onImportBook({
+      title: shamelaTitle(book),
+      author: book.author,
+      publisher: result.publisher,
+      language: 'العربية',
+      digitalFormat: 'EPUB',
+      bookType: 'digital',
+      onlineSource: 'Shamela',
+      sourceUrl: shamelaPage(book.id),
+      categories: ['مستورد من الإنترنت', 'Shamela', ...(section ? [section] : [])],
+      filePath: result.filePath,
+      fileSize: result.byteSize ? `${(result.byteSize / 1048576).toFixed(1)} MB` : undefined,
+      fileHash: result.sha256,
+      tags: ['#Shamela', 'EPUB'],
+      lendingHistory: [],
+    });
+    setDownloadToast({ message: t('downloadAndImportSuccess'), path: result.filePath, isError: false });
   };
 
   if (!isOpen) return null;
@@ -868,6 +881,9 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
                   </div>
                 )}
             </div>
+          ) : activeSource === 'Shamela' ? (
+            /* KEY-495: every Shamela book, taken one at a time as an EPUB */
+            <ShamelaBooksPanel onDownloaded={handleShamelaDownload} onMessage={(message, isError, path) => setDownloadToast({ message, path, isError })} />
           ) : activeSource !== 'Inoreader' ? (
             /* Other Online Sources */
             <>

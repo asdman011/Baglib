@@ -24,6 +24,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 export interface LibraryMoreMenuProps {
   onAddNewBook?: () => void;
   onOpenImportWizard?: () => void;
+  onOpenOnlineLibrary: () => void;
   onImportFolder: () => void;
   onAddFromCover: () => void;
   onOpenWebClipper: () => void;
@@ -43,6 +44,7 @@ export interface LibraryMoreMenuProps {
 export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   onAddNewBook,
   onOpenImportWizard,
+  onOpenOnlineLibrary,
   onImportFolder,
   onAddFromCover,
   onOpenWebClipper,
@@ -139,6 +141,16 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
               <span className="truncate">{t('importWizardTitle')}</span>
             </button>
           )}
+          <button
+            type="button"
+            role="menuitem"
+            data-library-online
+            onClick={() => handleAction(onOpenOnlineLibrary)}
+            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+          >
+            <Globe className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('openLibraryHubBtn')}</span>
+          </button>
           <button
             type="button"
             role="menuitem"

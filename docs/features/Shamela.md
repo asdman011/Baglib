@@ -1,5 +1,7 @@
 # Shamela Hadith corpus and commentary investigation
 
+Downloading single books as EPUBs: see [Shamela Books EPUB](feature%20-%20Shamela%20Books%20EPUB.md) (KEY-495).
+
 Final integration checks: **971 application tests pass**, standalone TypeScript/full production build/diff pass, lint **0 errors** (369 non-blocking warnings). Native final evidence: `.baglib-data/sunnah-research-live/run-cSXHax/results.json` and captured screenshots; actual corpus, Arabic/English 480/1280, zero renderer errors. No commit/push/Jira authorization/actions.
 
 ## Visible commentary integration — 2026-10-27, Codex

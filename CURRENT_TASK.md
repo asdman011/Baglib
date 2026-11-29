@@ -1,3 +1,14 @@
+## KEY-495 (2026-11-29): all Shamela books, each downloaded alone as an EPUB. Agent: Claude Code
+**Request.** Check `MoMonir/shamela_books_text_full`; download only the wanted books as EPUB, with a table of all Shamela names and their links.
+
+**Built.** Shamela tab of the Online Library (now also opened from Library → More): table of 8,598 books (8,538 with text), search, sections, order, CSV with links, one-click EPUB into the library. Only one book's bytes are read, at a fixed dataset version; every row is checked. Design, findings and limits: `docs/features/feature - Shamela Books EPUB.md`. The made-up Zad al-Ma'ad row of the old Shamela tab is gone. No schema change, no new dependency; `electron-builder.yml` ships the catalogue (no installer built).
+
+**Files.** `assets/shamela/`, `scripts/shamela-catalogue/`, `scripts/shamela-books-live/`, `src/shared/shamela-books.ts`, `src/main/services/shamela/`, `src/main/ipc/shamela.ts`, `src/main/index.ts`, `src/preload/index.ts`, `ShamelaBooksPanel.tsx`, `OnlineLibraryHub.tsx`, `LibraryMoreMenu.tsx`, `LibraryGridView.tsx`, `translations.ts`, `electron-builder.yml`, tests and fixtures (made-up text).
+
+**Verified.** `shamela-books.test.ts` (5). 500 rows of real books equal the dataset's own row service. Live `scripts/shamela-books-live` ar and en, 1280 and 480 px: 1034 (184 pages, 1.2 s), 1621 (in a block the row service refuses), 1681 Bukhari (11,218 pages, 2.4 s, opens in 1.9 s), cancel, search, owned mark, reading; 0 renderer errors. Full suite 3062 of 3063: a 50 ms timing test of the AraMorph analyzer failed under load and passes alone. tsc, both builds and lint clean.
+
+**Not verified.** The CSV save dialog clicked by hand; the largest books end to end; an installed build.
+
 ## KEY-488 (2026-11-29): Mushaf sets, checked before matching. Agent: Claude Code
 **Request.** "yes build them, and check if they fit before matching or not on their page".
 

@@ -1036,6 +1036,7 @@ export const LibraryGridView: React.FC = () => {
       tags: partialBook.tags || ['#مستورد_رقمي'],
       lendingHistory: [],
       onlineSource: partialBook.onlineSource,
+      sourceUrl: partialBook.sourceUrl,
       filePath: partialBook.filePath,
       fileSize: partialBook.fileSize,
       fileHash: partialBook.fileHash,
@@ -1449,6 +1450,7 @@ export const LibraryGridView: React.FC = () => {
                 <LibraryMoreMenu
                   onAddNewBook={handleAddNewBook}
                   onOpenImportWizard={() => setIsImportWizardOpen(true)}
+                  onOpenOnlineLibrary={() => setIsOnlineHubOpen(true)}
                   onImportFolder={async () => {
                     try {
                       const folder = await window.electronAPI?.openDirectoryDialog?.();

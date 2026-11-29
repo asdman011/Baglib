@@ -15,6 +15,7 @@ import fs from "fs";
 import { setupSystemIPC } from "./ipc/system";
 import { setupDatabaseIPC } from "./ipc/database";
 import { setupMetadataIPC } from "./ipc/metadata";
+import { setupShamelaIPC } from './ipc/shamela';
 import { setupDigitalIPC } from "./ipc/digital";
 import { setupPhysicalIPC } from "./ipc/physical";
 import { setupLibraryViewsIPC } from "./ipc/library-views";
@@ -510,6 +511,7 @@ app.on('open-file', (event, filePath) => {
 setupSystemIPC();
 setupDatabaseIPC();
 setupMetadataIPC();
+setupShamelaIPC();
 setupDigitalIPC();
 setupPhysicalIPC();
 setupLibraryViewsIPC();

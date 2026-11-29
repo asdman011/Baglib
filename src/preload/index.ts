@@ -1,4 +1,5 @@
 import type { ResearchEditorAPI } from '../shared/research-editor';
+import type { ShamelaCatalogue, ShamelaDownloadResult, ShamelaStatus } from '../shared/shamela-books';
 import type { AnnasDownloadRequest, AnnasDownloadResult, AnnasDownloadStatus } from '../shared/annas-download';
 import type { ManuscriptsAPI } from '../shared/manuscripts';
 import type { AdvancedAPI, RebuildProgress } from '../shared/catalog-export';
@@ -372,6 +373,17 @@ export const API = {
     const sub = (_: unknown, data: AnnasDownloadStatus) => callback(data);
     ipcRenderer.on('annas:download-status', sub);
     return () => { ipcRenderer.removeListener('annas:download-status', sub); };
+  },
+  shamela: {
+    catalogue: (): Promise<ShamelaCatalogue | null> => ipcRenderer.invoke('shamela:catalogue'),
+    download: (id: number): Promise<ShamelaDownloadResult> => ipcRenderer.invoke('shamela:download', id),
+    cancel: (id: number): Promise<boolean> => ipcRenderer.invoke('shamela:cancel', id),
+    exportTable: (): Promise<{ saved: boolean; filePath?: string; error?: boolean }> => ipcRenderer.invoke('shamela:export'),
+    onStatus: (callback: (status: ShamelaStatus) => void) => {
+      const sub = (_: unknown, data: ShamelaStatus) => callback(data);
+      ipcRenderer.on('shamela:status', sub);
+      return () => { ipcRenderer.removeListener('shamela:status', sub); };
+    },
   },
   searchBibliographic: (query: unknown, maxResults?: number) =>
     ipcRenderer.invoke('library:search-bibliographic', query, maxResults),
