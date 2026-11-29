@@ -1,3 +1,14 @@
+## KEY-500 (2026-11-29): the app lock. Agent: Claude Code
+**Found** while replacing English-only texts. The lock was drawn inside the library view, counted from the last unlock, could be turned on with nothing to open it, changed while locked, opened by a call without a PIN, and had no limit on tries. It is off in the user's library.
+
+**Built.** `AppLockGate` over every window; what lies behind is inert and shortcuts do not pass. The main process refuses any change while locked, has no call that opens it without the PIN or Windows Hello, waits after five wrong PINs (30 s, doubling to 15 min, kept over a restart), and locks on the computer's inactivity, on Windows locking and on sleep. "Private shelves only" did nothing and is gone from the window (the stored value stays). About twenty English-only texts are now in both languages.
+
+**Files.** `src/main/ipc/security.ts`, `src/main/services/security/app-lock.service.ts`, `src/shared/types/app-lock.ts`, `src/preload/index.ts`, `src/renderer/components/security/{AppLockGate,AppLockModal}.tsx`, `src/renderer/components/layout/{AppLayout.tsx,settings-directory-model.ts}`, `src/renderer/components/library/LibraryGridView.tsx`, `src/renderer/components/{reader/RSVPOverlay,reader/ZenKnowledgeDrawer,clipper/WebClipperModal,audiobook/AudiobookPairingDialog,research/ResearchCanvasBar}.tsx`, `src/renderer/translations.ts`, `scripts/app-lock-live`, test `app-lock-security`. One new settings key, `app_lock:failures`.
+
+**Verified.** Tests, tsc (both), both builds; `scripts/app-lock-live` in four views, ar and en, and at the start: no point of the window reaches what lies behind, no focus, no shortcuts, 0 renderer errors.
+
+**Not verified.** Windows Hello (never called in tests), a locked second window by hand, an installed build. The lock is a cover: it does not encrypt files.
+
 ## KEY-499 (2026-11-29): reading sessions. Agent: Claude Code
 **Found** by looking for effects that read old state when they end. The reader sent `startTime`/`endTime`; the database expects `startedAt`/`endedAt`, so every session was saved without a start (302 of 302 in the user's library). Closing also recorded twice, with the page the book was opened at, and an open book counted as read.
 

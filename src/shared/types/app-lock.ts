@@ -33,5 +33,7 @@ export interface AppLockState {
   biometricsEnabled: boolean;
   hasPin: boolean;
   lastUnlockedTimestamp: number;
+  /** After several wrong PINs: no PIN is accepted before this time (0: none). */
+  retryAt?: number;
   reason?: 'app_launch' | 'idle_timeout' | 'private_shelf' | 'manual';
 }

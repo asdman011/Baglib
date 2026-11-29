@@ -6,7 +6,7 @@ import { Modal } from '../ui/Modal';
  * Implements Koodo Reader security architecture:
  * - Windows Hello & macOS Touch ID biometric authentication
  * - Master PIN fallback with PBKDF2 verification
- * - Configurable inactivity timeouts and private shelf isolation
+ * - Configurable inactivity timeouts
  */
 
 import React, { useState, useEffect } from 'react';
@@ -29,7 +29,6 @@ import { translations } from '../../translations';
 import type {
   BiometricCapability,
   AppLockConfig,
-  AppLockState,
 } from '../../../shared/types/app-lock';
 
 interface AppLockModalProps {
@@ -101,7 +100,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
       void Promise.all([security.getLockConfig(), security.getBiometricCapability()]).then(([loadedConfig, capability]) => {
         if (!alive) return;
         setConfig(loadedConfig); setBiometricCapability(capability);
-        if (isLockScreen && capability.available) void handleBiometricPrompt(capability);
+        if (isLockScreen && capability.available && loadedConfig.biometricsEnabled) void handleBiometricPrompt(capability);
       }).catch(console.warn);
       return () => { alive = false; };
 
@@ -130,10 +129,11 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
       } else if (res && res.code === 'Canceled') {
         // User canceled prompt, keep modal open for PIN entry
       } else {
-        setErrorMsg(res?.error || t.securityPinInvalid);
+        setErrorMsg(t.securityBiometricFailed);
       }
     } catch (err: unknown) {
-      setErrorMsg(errorMessage(err) || 'Biometric auth failed');
+      console.warn('[baglib:lock]', err);
+      setErrorMsg(t.securityBiometricFailed);
     } finally {
       setAuthenticating(false);
     }
@@ -151,16 +151,19 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
           onClose();
         }, 300);
       } else {
-        setErrorMsg(t.securityPinInvalid);
+        const { retryAt } = await (window).electronAPI.appLock.getLockState();
+        setPinInput('');
+        setErrorMsg(retryAt ? t.securityPinWait.replace('{time}', new Date(retryAt).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-US')) : t.securityPinInvalid);
       }
     } catch (err: unknown) {
-      setErrorMsg(errorMessage(err) || t.securityPinInvalid);
+      console.warn('[baglib:lock]', err);
+      setErrorMsg(t.securityPinInvalid);
     }
   };
 
   const handleSavePin = async () => {
     if (pinInput.length < 4) {
-      setErrorMsg('PIN must be at least 4 digits');
+      setErrorMsg(t.securityPinShort);
       return;
     }
     if (pinInput !== pinConfirmInput) {
@@ -176,7 +179,8 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
       setPinConfirmInput('');
       loadSecurityState();
     } catch (err: unknown) {
-      setErrorMsg(errorMessage(err) || 'Failed to set PIN');
+      console.warn('[baglib:lock]', err);
+      setErrorMsg(t.securityChangeFailed);
     }
   };
 
@@ -186,16 +190,17 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
       setSuccessMsg(t.securityPinRemoved);
       loadSecurityState();
     } catch (err: unknown) {
-      setErrorMsg(errorMessage(err) || 'Failed to remove PIN');
+      setErrorMsg(/last-way/u.test(errorMessage(err)) ? t.securityLastWay : t.securityChangeFailed);
     }
   };
 
   const handleToggleAppLock = async (enabled: boolean) => {
     try {
+      setErrorMsg('');
       const updated = await (window).electronAPI.appLock.setLockConfig({ enabled });
       setConfig(updated);
     } catch (err) {
-      console.error('Failed to toggle app lock:', err);
+      setErrorMsg(/no-way-to-open/u.test(errorMessage(err)) ? t.securityNoWayToOpen : t.securityChangeFailed);
     }
   };
 
@@ -221,17 +226,6 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
     }
   };
 
-  const handleTogglePrivateShelves = async (lockPrivateShelvesOnly: boolean) => {
-    try {
-      const updated = await (window).electronAPI.appLock.setLockConfig({
-        lockPrivateShelvesOnly,
-      });
-      setConfig(updated);
-    } catch (err) {
-      console.error('Failed to update private shelf lock:', err);
-    }
-  };
-
   const handleLockNow = async () => {
     try {
       await (window).electronAPI.appLock.lock('manual');
@@ -243,7 +237,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
 
   return (
     <Modal open={isOpen} onClose={() => { if (!isLockScreen && !authenticating) onClose(); }} asChild focusRef={dialogRef}><div
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in ${
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${isLockScreen ? 'bg-canvas' : 'bg-black/70 backdrop-blur-md'} animate-fade-in ${
         isLockScreen ? 'cursor-default' : ''
       }`}
       ref={dialogRef}
@@ -309,8 +303,8 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-zinc-400">
                   {biometricCapability?.available
-                    ? `${biometricCapability.provider} • Master PIN`
-                    : 'Master PIN'}
+                    ? `${biometricCapability.provider} • ${t.securityMasterPin}`
+                    : t.securityMasterPin}
                 </p>
               </div>
 
@@ -324,7 +318,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                   >
                     <Fingerprint className="w-5 h-5" />
                     <span>
-                      {authenticating ? 'Authenticating...' : t.securityPromptBiometricBtn}
+                      {authenticating ? t.securityAuthenticating : t.securityPromptBiometricBtn}
                     </span>
                   </button>
                   <div className="relative my-4">
@@ -351,7 +345,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                     placeholder={t.securityPinPlaceholder}
                     maxLength={16}
                     autoFocus
-                    className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 rounded-xl text-center text-lg tracking-widest font-mono text-gray-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 rounded-xl text-center text-lg tracking-widest font-mono placeholder:text-sm placeholder:tracking-normal placeholder:font-sans text-gray-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                   <button
                     type="button"
@@ -383,7 +377,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                       {t.securityAppLockEnabled}
                     </div>
                     <div className="text-xs text-gray-500 dark:text-zinc-400">
-                      {config.enabled ? 'Lock enabled' : 'Lock disabled'}
+                      {config.enabled ? t.securityLockOn : t.securityLockOff}
                     </div>
                   </div>
                 </div>
@@ -438,10 +432,10 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                     <Key className="w-5 h-5 text-indigo-500" />
                     <div>
                       <div className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
-                        Master PIN
+                        {t.securityMasterPin}
                       </div>
                       <div className="text-xs text-gray-500 dark:text-zinc-400">
-                        {config.hasPin ? 'PIN configured' : 'No PIN set'}
+                        {config.hasPin ? t.securityPinSet : t.securityPinNone}
                       </div>
                     </div>
                   </div>
@@ -450,7 +444,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                       onClick={() => setIsSettingPin(false)}
                       className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-zinc-200"
                     >
-                      Cancel
+                      {t.cancel}
                     </button>
                   ) : config.hasPin ? (
                     <div className="flex items-center gap-2">
@@ -499,7 +493,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                       onClick={handleSavePin}
                       className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium"
                     >
-                      Save Master PIN
+                      {t.securitySavePin}
                     </button>
                   </div>
                 )}
@@ -533,23 +527,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                 </select>
               </div>
 
-              {/* Lock Private Shelves Only */}
-              <div className="flex items-center justify-between p-4 rounded-xl border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40">
-                <div>
-                  <div className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
-                    {t.securityPrivateShelvesOnly}
-                  </div>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={config.lockPrivateShelvesOnly}
-                    onChange={(e) => handleTogglePrivateShelves(e.target.checked)}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600" />
-                </label>
-              </div>
+              <p className="px-1 text-xs leading-relaxed text-gray-500 dark:text-zinc-400">{t.securityScopeNote}</p>
 
               {/* Lock App Now Button */}
               {config.enabled && (

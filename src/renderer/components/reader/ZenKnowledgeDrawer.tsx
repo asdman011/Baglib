@@ -213,7 +213,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
                 style={{ backgroundColor: '#1E222A', color: '#D8DEE9' }}
               >
                 <span className="font-bold">{t('themeDusk')}</span>
-                <span className="text-[10px] opacity-70">Slate Dim</span>
+                <span className="text-[10px] opacity-70">{t('themeDuskHint')}</span>
               </button>
 
               <button
@@ -226,7 +226,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
                 style={{ backgroundColor: '#0B0C0E', color: '#B8C0CC' }}
               >
                 <span className="font-bold">{t('themeMidnight')}</span>
-                <span className="text-[10px] opacity-70">OLED Pure Black</span>
+                <span className="text-[10px] opacity-70">{t('themeMidnightHint')}</span>
               </button>
             </div>
           </div>
@@ -238,7 +238,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
               {t('fontFamily') || 'Font Family'}
             </span>
             <div className="space-y-1">
-              <div className="text-[11px] text-muted font-bold pt-1">Classical Arabic</div>
+              <div className="text-[11px] text-muted font-bold pt-1">{t('fontsArabicClassic')}</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {[
                   { id: 'amiri', name: 'Amiri (الأميري)' },
@@ -261,7 +261,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
                 ))}
               </div>
 
-              <div className="text-[11px] text-muted font-bold pt-2">English Academic</div>
+              <div className="text-[11px] text-muted font-bold pt-2">{t('fontsEnglishAcademic')}</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {[
                   { id: 'literata', name: 'Literata' },

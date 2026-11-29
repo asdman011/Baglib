@@ -342,7 +342,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
                 <div className="p-4 rounded-xl bg-surface-raised border border-white/10 space-y-2">
                   <div className="flex items-center gap-2 text-xs text-primary font-semibold">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Article Extracted</span>
+                    <span>{t('clipExtracted')}</span>
                   </div>
                   <h3 className="text-base font-bold text-text-primary">{previewArticle.title}</h3>
                   {previewArticle.byline && (

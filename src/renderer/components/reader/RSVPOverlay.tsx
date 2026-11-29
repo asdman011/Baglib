@@ -92,7 +92,7 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
   // Render centered ORP word display
   const renderWord = () => {
     if (!currentWord) {
-      return <span className="opacity-40 italic">Ready to start</span>;
+      return <span className="opacity-40 italic">{t('rsvpReady')}</span>;
     }
 
     const { text: wordText, orpIndex, isRTL } = currentWord;

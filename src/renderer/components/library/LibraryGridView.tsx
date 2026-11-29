@@ -364,7 +364,6 @@ export const LibraryGridView: React.FC = () => {
   const [isWebClipperOpen, setIsWebClipperOpen] = useState(false);
   const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
-  const [isLockScreenActive, setIsLockScreenActive] = useState(false);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
   const dragCounterRef = useRef(0);
@@ -394,27 +393,6 @@ export const LibraryGridView: React.FC = () => {
       alive = false;
     };
   }, [books]);
-
-  // App Lock Security check on mount and periodic idle monitoring
-  useEffect(() => {
-    if (typeof window !== 'undefined' && (window).electronAPI?.appLock) {
-      (window).electronAPI.appLock.getLockState().then((state) => {
-        if (state && state.enabled && state.isLocked) {
-          setIsLockScreenActive(true);
-        }
-      }).catch((e) => console.warn('[LibraryGridView] App lock initial check error:', e));
-
-      const interval = setInterval(() => {
-        (window).electronAPI.appLock.checkIdleTimeout().then((timedOut: boolean) => {
-          if (timedOut) {
-            setIsLockScreenActive(true);
-          }
-        }).catch((e) => console.warn('[LibraryGridView] Idle timeout check error:', e));
-      }, 30000);
-
-      return () => clearInterval(interval);
-    }
-  }, []);
 
   // Compute digital books with storage issues (missing, unmounted, corrupted, duplicate)
   const storageIssueCount = useMemo(() => {
@@ -2254,15 +2232,6 @@ export const LibraryGridView: React.FC = () => {
         isOpen={isSecurityModalOpen}
         isLockScreen={false}
         onClose={() => setIsSecurityModalOpen(false)}
-        lang={lang}
-      />
-
-      {/* App Lock Screen Active Shield (KEY-149) */}
-      <AppLockModal
-        isOpen={isLockScreenActive}
-        isLockScreen={true}
-        onClose={() => setIsLockScreenActive(false)}
-        onUnlocked={() => setIsLockScreenActive(false)}
         lang={lang}
       />
 

@@ -36,6 +36,7 @@ import { StudyDeepLinkBridge } from '../notes/StudyDeepLinkBridge';
 import { BoardMigrationBanner } from '../notes/BoardMigrationBanner';
 import { NewListDialogHost } from '../lists/PersonalListControls';
 import { DictionaryHost } from '../reader/DictionaryHost';
+import { AppLockGate } from '../security/AppLockGate';
 import { StartupSplash } from '../StartupSplash';
 import { BookRevisionHost } from '../knowledge/BookRevisionHost';
 
@@ -75,7 +76,13 @@ const PlannerMiniWidget = React.lazy(() => import('../dashboard/PlannerMiniWidge
 const serverWindowMode = () => null;
 
 /** KEY-384: the assistant's state sits above every view, so its conversation survives tab changes. */
-export const AppLayout: React.FC = () => <AssistantProvider><AppLayoutContent /></AssistantProvider>;
+export const AppLayout: React.FC = () => <AssistantProvider><AppLayoutContent /><AppLockHost /></AssistantProvider>;
+
+/** Over every window of BagLib, whatever it shows. */
+function AppLockHost() {
+  const { lang } = useWorkspace();
+  return <AppLockGate lang={lang} />;
+}
 
 const AppLayoutContent: React.FC = () => {
   const {

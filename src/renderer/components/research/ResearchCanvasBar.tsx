@@ -194,7 +194,7 @@ export function ResearchCanvasBar({
   };
 
   return (
-    <div className="research-canvas-bar" role="toolbar" aria-label="Research Canvas Controls">
+    <div className="research-canvas-bar" role="toolbar" aria-label={t('researchCanvasToolbar')}>
       {/* View Mode Toggle: Document / Canvas */}
       <div className="canvas-bar-group mode-toggle-group canvas-mode-toggle">
         <button

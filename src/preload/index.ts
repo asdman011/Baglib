@@ -786,8 +786,11 @@ export const API = {
     setLockConfig: (config: Partial<import('../shared/types/app-lock').AppLockConfig>) => ipcRenderer.invoke('security:set-lock-config', config),
     getLockState: () => ipcRenderer.invoke('security:get-lock-state'),
     lock: (reason?: string) => ipcRenderer.invoke('security:lock', reason),
-    unlock: () => ipcRenderer.invoke('security:unlock'),
-    checkIdleTimeout: () => ipcRenderer.invoke('security:check-idle-timeout'),
+    onChanged: (listener: (state: import('../shared/types/app-lock').AppLockState) => void) => {
+      const handler = (_event: unknown, state: import('../shared/types/app-lock').AppLockState) => listener(state);
+      ipcRenderer.on('security:changed', handler);
+      return () => { ipcRenderer.removeListener('security:changed', handler); };
+    },
   },
 
   // Reader Plugins & Extensibility (KEY-149)

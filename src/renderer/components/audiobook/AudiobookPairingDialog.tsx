@@ -224,7 +224,8 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
         setStep('anchor');
       }
     } catch (err: unknown) {
-      setError(errorMessage(err) || 'Failed to scan audio directory');
+      console.warn('[baglib:audiobook]', errorMessage(err));
+      setError(t('audiobookScanFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -251,7 +252,8 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
         }
       }
     } catch (err: unknown) {
-      setError(errorMessage(err) || 'Failed to query Audiobookshelf server');
+      console.warn('[baglib:audiobook]', errorMessage(err));
+      setError(t('audiobookServerFailed'));
     } finally {
       setIsSearchingAbs(false);
     }
@@ -347,7 +349,8 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
         onClose();
       }
     } catch (err: unknown) {
-      setError(errorMessage(err) || 'Failed to save audiobook pairing');
+      console.warn('[baglib:audiobook]', errorMessage(err));
+      setError(t('audiobookSaveFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -366,7 +369,8 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
         setStep('select');
       }
     } catch (err: unknown) {
-      setError(errorMessage(err) || 'Failed to delete pairing');
+      console.warn('[baglib:audiobook]', errorMessage(err));
+      setError(t('audiobookDeleteFailed'));
     } finally {
       setIsLoading(false);
     }

@@ -23,6 +23,11 @@ import type {
 const SETTING_LOCK_CONFIG = 'app_lock:config';
 const SETTING_PIN_HASH = 'app_lock:pin_hash';
 const SETTING_PIN_SALT = 'app_lock:pin_salt';
+const SETTING_FAILURES = 'app_lock:failures';
+/** Wrong PINs before a wait; each further one doubles it. Kept over restarts. */
+const FREE_TRIES = 5;
+const FIRST_WAIT_MS = 30_000;
+const LONGEST_WAIT_MS = 15 * 60_000;
 
 const DEFAULT_CONFIG: AppLockConfig = {
   enabled: false,
@@ -332,7 +337,17 @@ try {
   // Master PIN Management (PBKDF2 SHA-512)
   // --------------------------------------------------------------------------
 
+  /** Nothing about the lock changes while it is on. */
+  private refuseWhileLocked(): void {
+    if (this.getLockState().isLocked) throw new Error('locked');
+  }
+  private failures(): { count: number; until: number } {
+    const stored = this.settings.get<{ count?: number; until?: number }>(SETTING_FAILURES);
+    return { count: Number(stored?.count) || 0, until: Number(stored?.until) || 0 };
+  }
+
   setMasterPin(pin: string): boolean {
+    this.refuseWhileLocked();
     if (!pin || pin.length < 4) {
       throw new Error('Master PIN must be at least 4 digits');
     }
@@ -352,6 +367,8 @@ try {
     const salt = this.settings.get<string>(SETTING_PIN_SALT);
     const storedHash = this.settings.get<string>(SETTING_PIN_HASH);
     if (!salt || !storedHash) return false;
+    const failed = this.failures();
+    if (Date.now() < failed.until) return false;
 
     const hash = crypto.pbkdf2Sync(pin, salt, 100000, 64, 'sha512').toString('hex');
     const hashBuf = Buffer.from(hash, 'hex');
@@ -360,9 +377,32 @@ try {
     if (hashBuf.length !== storedBuf.length) return false;
     const isValid = crypto.timingSafeEqual(hashBuf, storedBuf);
     if (isValid) {
+      if (failed.count) this.settings.delete(SETTING_FAILURES);
       this.unlock();
+    } else {
+      const count = failed.count + 1;
+      this.settings.set(SETTING_FAILURES, { count, until: count >= FREE_TRIES ? Date.now() + Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** (count - FREE_TRIES)) : 0 });
     }
     return isValid;
+  }
+
+  /** Removes the PIN, unless it is the only way to open a lock that is on. */
+  async removePin(): Promise<boolean> {
+    this.refuseWhileLocked();
+    const config = this.getLockConfig();
+    if (config.enabled && !(config.biometricsEnabled && (await this.getBiometricCapability()).available)) throw new Error('last-way');
+    return this.clearMasterPin();
+  }
+
+  /** Changes the lock, never into one that nothing can open. */
+  async changeConfig(partial: Partial<AppLockConfig>): Promise<AppLockConfig> {
+    this.refuseWhileLocked();
+    const wanted: Partial<AppLockConfig> = {};
+    for (const key of ['enabled', 'biometricsEnabled', 'lockPrivateShelvesOnly'] as const) if (typeof partial[key] === 'boolean') wanted[key] = partial[key];
+    if (Number.isInteger(partial.lockTimeoutMinutes) && partial.lockTimeoutMinutes! >= 0 && partial.lockTimeoutMinutes! <= 1440) wanted.lockTimeoutMinutes = partial.lockTimeoutMinutes;
+    const next = { ...this.getLockConfig(), ...wanted };
+    if (next.enabled && !next.hasPin && !(next.biometricsEnabled && (await this.getBiometricCapability()).available)) throw new Error('no-way-to-open');
+    return this.setLockConfig(wanted);
   }
 
   clearMasterPin(): boolean {
@@ -409,6 +449,7 @@ try {
       biometricsEnabled: config.biometricsEnabled,
       hasPin: config.hasPin,
       lastUnlockedTimestamp: this.lastUnlockedTimestamp,
+      retryAt: Math.max(0, this.failures().until > Date.now() ? this.failures().until : 0),
     };
   }
 
@@ -428,18 +469,13 @@ try {
     return this.getLockState();
   }
 
-  /**
-   * Checks whether idle timeout threshold has elapsed since last user activity.
-   */
-  checkIdleTimeout(): boolean {
+  /** Locks after the chosen inactivity, or (0 minutes) when BagLib is out of sight or left for a minute. */
+  checkIdle(idleSeconds: number, away: { hidden: boolean; awaySeconds: number }): boolean {
     const config = this.getLockConfig();
-    if (!config.enabled || config.lockTimeoutMinutes <= 0) return false;
-    const elapsedMinutes = (Date.now() - this.lastUnlockedTimestamp) / (60 * 1000);
-    if (elapsedMinutes >= config.lockTimeoutMinutes) {
-      this.lock('idle_timeout');
-      return true;
-    }
-    return false;
+    if (!config.enabled || this.isLocked) return false;
+    const due = config.lockTimeoutMinutes > 0 ? idleSeconds >= config.lockTimeoutMinutes * 60 : away.hidden || away.awaySeconds >= 60;
+    if (due) this.lock('idle_timeout');
+    return due;
   }
 }
 
