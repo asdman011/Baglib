@@ -13,7 +13,7 @@ fs.mkdirSync(evidence, { recursive: true });
 const profile = fs.mkdtempSync(path.join(root, 'KEY-495-live-'));
 const log = fs.openSync(path.join(evidence, 'run.log'), 'w');
 let code = 1;
-const hard = setTimeout(() => process.exit(1), 900_000);
+const hard = setTimeout(() => process.exit(1), 450_000);
 try {
   if (!(await rendererAnswers())) {
     const renderer = next({ dev: true, quiet: true, dir: path.resolve('src/renderer'), hostname: '127.0.0.1', port: 3000 });
@@ -25,7 +25,7 @@ try {
   delete env.ELECTRON_RUN_AS_NODE;
   code = await new Promise((resolve, reject) => {
     const child = spawn(electron, ['scripts/shamela-books-live/main.cjs', `--user-data-dir=${profile}`], { env, stdio: ['ignore', log, log], windowsHide: true });
-    const timer = setTimeout(() => child.kill(), 800_000);
+    const timer = setTimeout(() => child.kill(), 400_000);
     child.once('error', reject);
     child.once('exit', value => { clearTimeout(timer); resolve(value ?? 1); });
   });

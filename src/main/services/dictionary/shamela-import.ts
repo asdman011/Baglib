@@ -43,7 +43,7 @@ export function findShamela(): string | null {
 }
 
 /** Works on a copy of one small database, so Shamela's own file is never opened for longer than the copy. */
-function withCopy<Value>(file: string, read: (db: Database.Database) => Value): Value {
+export function withCopy<Value>(file: string, read: (db: Database.Database) => Value): Value {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-shamela-'));
   try {
     const copy = path.join(directory, 'copy.db');
@@ -53,7 +53,7 @@ function withCopy<Value>(file: string, read: (db: Database.Database) => Value): 
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 }
 
-const bookFile = (database: string, id: number) => path.join(database, 'book', String(id % 1000).padStart(3, '0'), `${id}.db`);
+export const bookFile = (database: string, id: number) => path.join(database, 'book', String(id % 1000).padStart(3, '0'), `${id}.db`);
 
 /** The downloaded books that are made of many headings, biographies first. */
 export function shamelaLibrary(database: string): ShamelaLibrary {

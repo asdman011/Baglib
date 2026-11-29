@@ -4560,6 +4560,7 @@ const SourceBookReader: React.FC = () => {
                     • {t('epubMarksKeptInBaglib')}
                   </span>
                 </span>
+                {activeFormattedPage?.printedPage && <bdi data-printed-page-label className="font-bold">{activeFormattedPage.printedPage}</bdi>}
                 <span>{t('pageText').replace('{page}', readingPage.toString())}</span>
               </div>
             </div>

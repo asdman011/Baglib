@@ -1,143 +1,116 @@
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { shamelaPage, shamelaTitle, type ShamelaBook } from '../../../shared/shamela-books';
+import { arabicDigits, escapeText, renderFlatPage, spellSigns } from './shamela-markup';
 
-/** One page of a Shamela book, as the dataset gives it. */
+/** One page of a Shamela book as the dataset gives it. */
 export interface ShamelaPageText { volume: string | null; page: string | null; text: string; notes: string | null }
 
-/** Shamela puts this before every heading. It does not say where the heading ends, so no text is ever set apart as one. */
-const HEADING = /[‌‍]+(?: [‌‍]+)+/gu;
-const MAX_CONTENTS = 5000;
-const NAMES = { contents: 'المحتويات', card: 'بطاقة الكتاب', volume: 'الجزء', page: 'صفحة', pages: 'الصفحات', notes: 'الحواشي' };
+/** A page ready to be written: one printed page is one page of the EPUB. */
+export interface EpubPage { id: string; volume: string | null; page: string | null; html: string; anchors: readonly number[] }
+/** An entry of the contents. `page` is an EpubPage id; `anchor` a place inside it. */
+export interface EpubEntry { text: string; page: string; anchor?: string; inner: EpubEntry[] }
+export interface EpubBook { book: ShamelaBook; section: string; card: readonly string[]; pages: readonly EpubPage[]; contents: readonly EpubEntry[] }
 
-// Characters XML cannot hold are the only ones left out.
-const escape = (text: string): string => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/gu, '').replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;');
+const PER_FILE = 40;
+const MAX_FLAT_CONTENTS = 5000;
+const NAMES = { contents: 'المحتويات', card: 'بطاقة الكتاب', volume: 'الجزء', pages: 'الصفحات' };
 
-/** The book card: each line repeats the rest of the card after its own field, so the line after it marks where the field ends. */
+/** The dataset's book card: each line repeats the rest of the card after its own field, so the next line shows where it ends. */
 export function cardFields(text: string): string[] {
   const lines = text.split('\n').map(line => line.trim()).filter(Boolean);
   return lines.map((line, index) => { const rest = lines[index + 1]; return rest && line.endsWith(rest) ? line.slice(0, line.length - rest.length).trim() : line; }).filter(Boolean);
 }
+export const cardValue = (fields: readonly string[], name: string): string | undefined => fields.map(field => new RegExp(`^${name}\\s*:\\s*(.+)$`, 'su').exec(field)?.[1]?.trim()).find(Boolean);
 const isCard = (page: ShamelaPageText): boolean => !page.page && /^القسم\s*:/u.test(page.text);
-export const cardValue = (fields: string[], name: string): string | undefined => fields.map(field => new RegExp(`^${name}\\s*:\\s*(.+)$`, 'su').exec(field)?.[1]?.trim()).find(Boolean);
 
-const label = (text: string): string => {
+/** "ج ١ ص ١١٣", as it is cited. */
+export function printedPage(volume: string | null, page: string | null): string {
+  if (!page) return volume ? arabicDigits(volume) : '';
+  return `${volume ? `${/^\d+$/u.test(volume) ? `ج ${arabicDigits(volume)}` : arabicDigits(volume)} ` : ''}ص ${arabicDigits(page)}`;
+}
+
+const shortened = (text: string): string => {
   const flat = text.replace(/\s+/gu, ' ').trim();
   if (flat.length <= 90) return flat;
   const cut = flat.slice(0, 90);
   return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : cut) + '…';
 };
 
-interface Entry { file: string; id: string; text: string; volume: string }
+/** The dataset's rows as pages. Its cards become one, and its headings the contents by their first words. */
+export function flatBook(book: ShamelaBook, section: string, rows: readonly ShamelaPageText[]): EpubBook {
+  const many = new Set(rows.map(row => row.volume)).size > 1;
+  const pages: EpubPage[] = [];
+  const contents: EpubEntry[] = [];
+  const firsts: EpubEntry[] = [];
+  let card: string[] = [], mark = 0;
+  let volume: string | null = null, open: EpubEntry | null = null;
+  for (const row of rows) {
+    if (isCard(row)) { if (!card.length) card = cardFields(row.text).map(arabicDigits); continue; }
+    const id = String(pages.length + 1);
+    if (many && row.volume && row.volume !== volume) {
+      volume = row.volume;
+      open = { text: /^\d+$/u.test(volume) ? `${NAMES.volume} ${arabicDigits(volume)}` : volume, page: id, inner: [] };
+      contents.push(open);
+      firsts.push(open);
+    }
+    const html = renderFlatPage(row.text, row.notes, line => {
+      const anchor = `h-${++mark}`;
+      (open?.inner ?? contents).push({ text: shortened(line), page: id, anchor, inner: [] });
+      return anchor;
+    });
+    pages.push({ id, volume: many ? row.volume : null, page: row.page, html, anchors: [] });
+  }
+  return { book, section, card, pages, contents: mark > MAX_FLAT_CONTENTS ? firsts : contents };
+}
 
-export function shamelaEpub(book: ShamelaBook, section: string, pages: ShamelaPageText[], made = new Date()): { data: Uint8Array; publisher?: string } {
-  const many = book.volumes > 1;
+export function shamelaEpub({ book, section, card, pages, contents }: EpubBook, made = new Date()): { data: Uint8Array; publisher?: string } {
   const title = shamelaTitle(book);
   const files: { name: string; body: string }[] = [];
-  const contents: Entry[] = [];
-  const printed: { file: string; id: string; text: string }[] = [];
-  let card: string[] = [];
-  let body: string[] = [];
-  let held = 0, volume: string | null = null, started = false, mark = 0;
-  const fileName = () => `text-${String(files.length + 1).padStart(4, '0')}.xhtml`;
-  const close = () => {
-    if (!body.length) return;
-    files.push({ name: fileName(), body: body.join('\n') });
-    body = [];
-    held = 0;
-  };
-  const line = (text: string, kind = '', id = '') => body.push(`<p${kind && ` class="${kind}"`}${id && ` id="${id}"`}>${escape(text)}</p>`);
-  for (const page of pages) {
-    if (isCard(page)) {
-      const fields = cardFields(page.text);
-      // Every volume carries the card again; a card that says something else is kept.
-      if (!card.length) card = fields;
-      if (fields.join('\n') === card.join('\n') && started) continue;
-      if (!started) {
-        body.push(`<h1>${escape(title)}</h1>`);
-        contents.push({ file: fileName(), id: '', text: NAMES.card, volume: '' });
-      }
-      for (const field of fields) line(field);
-      started = true;
-      close();
-      continue;
-    }
-    started = true;
-    const opens = /^[‌‍]/u.test(page.text);
-    const turned = many && page.volume !== volume;
-    if (turned || held >= 120 || (held >= 40 && opens)) close();
-    if (turned) {
-      const name = page.volume && /^\d+$/u.test(page.volume) ? `${NAMES.volume} ${page.volume}` : page.volume ?? '';
-      if (name) {
-        body.push(`<h1>${escape(name)}</h1>`);
-        contents.push({ file: fileName(), id: '', text: name, volume: page.volume ?? '' });
-      }
-    }
-    volume = page.volume;
-    held++;
-    if (page.page) {
-      const name = many && page.volume ? `${page.volume}/${page.page}` : page.page;
-      const id = `p${printed.length + 1}`;
-      printed.push({ file: fileName(), id, text: name });
-      body.push(`<p class="page" id="${id}" epub:type="pagebreak" role="doc-pagebreak" aria-label="${NAMES.page} ${escape(name)}">[${many && page.volume ? `ج ${escape(page.volume)} ` : ''}ص ${escape(page.page)}]</p>`);
-    }
-    const parts = page.text.split(HEADING);
-    const headed = HEADING.test(page.text);
-    HEADING.lastIndex = 0;
-    parts.forEach((part, index) => {
-      const lines = part.split('\n').map(text => text.trim()).filter(Boolean);
-      if (!lines.length) return;
-      if (headed && index > 0) {
-        const id = `h${++mark}`;
-        contents.push({ file: fileName(), id, text: label(lines[0]), volume: many ? page.volume ?? '' : '' });
-        line(lines[0], 'section', id);
-      } else line(lines[0]);
-      for (const text of lines.slice(1)) line(text);
-    });
-    if (page.notes) {
-      body.push(`<hr class="rule"/><aside class="notes" aria-label="${NAMES.notes}">`);
-      // The dataset numbers the notes itself; the printed number in brackets says the same.
-      for (const note of page.notes.split('\n').map(text => text.trim()).filter(Boolean)) line(note.replace(/^\d+\. (?=\(\s*[\d٠-٩]+\s*\))/u, ''));
-      body.push('</aside>');
-    }
+  const fileName = (index: number) => `text-${String(index + 1).padStart(4, '0')}.xhtml`;
+  const place = new Map<string, string>();
+  const printed: { href: string; text: string }[] = [];
+  // The entry a page falls under, for the reader's page footer.
+  const running = new Map<string, string>();
+  const note = (entries: readonly EpubEntry[]) => { for (const entry of entries) { running.set(entry.page, spellSigns(entry.text)); note(entry.inner); } };
+  note(contents);
+  const block = (html: string, label: string, page: string, id: string) => `<section id="pg-${escapeText(id)}" data-printed-page="${escapeText(label)}"${page ? ` data-label="${escapeText(page)}"` : ''}>\n${html}\n</section>`;
+  files.push({ name: fileName(0), body: block([`<h1>${escapeText(title)}</h1>`, ...(book.author ? [`<p>${escapeText(book.author)}</p>`] : []), ...card.map(field => field === '—' ? '<hr/>' : `<p>${escapeText(field)}</p>`)].join('\n'), NAMES.card, NAMES.card, 'card') });
+  let body: string[] = [], under = '';
+  for (const [index, page] of pages.entries()) {
+    place.set(page.id, fileName(files.length));
+    under = running.get(page.id) ?? under;
+    const label = printedPage(page.volume, page.page);
+    if (label) printed.push({ href: `${fileName(files.length)}#pg-${page.id}`, text: label });
+    body.push(block(page.html || '<p> </p>', label, under, page.id));
+    if (body.length === PER_FILE || index === pages.length - 1) { files.push({ name: fileName(files.length), body: body.join('\n') }); body = []; }
   }
-  close();
-  const first = new Set<string>();
-  const listed = contents.length <= MAX_CONTENTS ? contents : contents.filter(entry => !first.has(entry.file) && first.add(entry.file));
-  const link = (entry: { file: string; id: string; text: string }) => `<a href="${entry.file}${entry.id && `#${entry.id}`}">${escape(entry.text)}</a>`;
-  const groups: { head: Entry; inner: Entry[] }[] = [];
-  for (const entry of listed) {
-    const open = groups[groups.length - 1];
-    if (entry.id && entry.volume && open && open.head.volume === entry.volume && !open.head.id) open.inner.push(entry);
-    else groups.push({ head: entry, inner: [] });
-  }
-  if (!groups.length && files.length) groups.push({ head: { file: files[0].name, id: '', text: title, volume: '' }, inner: [] });
-  const publisher = cardValue(card, 'الناشر');
-  const address = shamelaPage(book.id);
-  const identifier = `urn:shamela:${book.id}`;
-  const modified = made.toISOString().replace(/\.\d+Z$/u, 'Z');
+  const href = (entry: EpubEntry): string => `${place.get(entry.page) ?? fileName(0)}#${entry.anchor ?? `pg-${entry.page}`}`;
+  const all: EpubEntry[] = contents.filter(entry => place.has(entry.page));
+  const list = (entries: readonly EpubEntry[]): string => `<ol>\n${entries.map(entry => `<li><a href="${href(entry)}">${escapeText(spellSigns(entry.text))}</a>${entry.inner.length ? list(entry.inner) : ''}</li>`).join('\n')}\n</ol>`;
+  const cardEntry = `<li><a href="${fileName(0)}#pg-card">${NAMES.card}</a></li>`;
+  let order = 1;
+  const point = (entry: EpubEntry): string => { const at = ++order; return `<navPoint id="n${at}" playOrder="${at}"><navLabel><text>${escapeText(spellSigns(entry.text))}</text></navLabel><content src="${href(entry)}"/>${entry.inner.map(point).join('')}</navPoint>`; };
   const document = (name: string, inner: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ar" xml:lang="ar" dir="rtl"><head><meta charset="UTF-8"/><title>${escape(name)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ar" xml:lang="ar" dir="rtl"><head><meta charset="UTF-8"/><title>${escapeText(name)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>
 ${inner}
 </body></html>`;
+  const publisher = cardValue(card, 'الناشر');
+  const identifier = `urn:shamela:${book.id}`;
   const zip: Zippable = { mimetype: [strToU8('application/epub+zip'), { level: 0 }] };
   zip['META-INF/container.xml'] = strToU8('<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
-  zip['OEBPS/style.css'] = strToU8('body{line-height:1.9}p{margin:0 0 .6em;text-align:start}h1{text-align:center;line-height:1.7}.section{margin-top:1.4em;border-top:1px solid;padding-top:.6em}.page{margin:1.2em 0 .4em;text-align:center;font-size:.75em;opacity:.65}.notes{margin:.8em 0;font-size:.85em}.rule{width:30%;margin-inline:0 auto}');
+  zip['OEBPS/style.css'] = strToU8('body{line-height:1.9}section{break-after:page;page-break-after:always}p{margin:0 0 .5em;text-align:start}h1{text-align:center}h1,h3{line-height:1.7}h3{margin:.6em 0}sup{font-size:.7em;line-height:0}hr{border:0;border-top:1px solid;opacity:.5}small{font-size:.85em}section::after{content:attr(data-printed-page);display:block;text-align:center;font-size:.75em;opacity:.65}');
   for (const file of files) zip[`OEBPS/${file.name}`] = strToU8(document(title, file.body));
-  const list = groups.map(group => `<li>${link(group.head)}${group.inner.length ? `<ol>${group.inner.map(entry => `<li>${link(entry)}</li>`).join('')}</ol>` : ''}</li>`).join('\n');
-  zip['OEBPS/nav.xhtml'] = strToU8(document(NAMES.contents, `<nav epub:type="toc" id="toc"><h1>${NAMES.contents}</h1><ol>
-${list}
-</ol></nav>${printed.length ? `<nav epub:type="page-list" hidden="hidden"><h2>${NAMES.pages}</h2><ol>${printed.map(entry => `<li>${link(entry)}</li>`).join('')}</ol></nav>` : ''}`));
-  let order = 0;
-  const point = (entry: Entry, inner = ''): string => `<navPoint id="n${++order}" playOrder="${order}"><navLabel><text>${escape(entry.text)}</text></navLabel><content src="${entry.file}${entry.id && `#${entry.id}`}"/>${inner}</navPoint>`;
+  zip['OEBPS/nav.xhtml'] = strToU8(document(NAMES.contents, `<nav epub:type="toc" id="toc"><h1>${NAMES.contents}</h1>${list(all).replace('<ol>\n', `<ol>\n${cardEntry}\n`)}</nav>${printed.length ? `<nav epub:type="page-list" hidden="hidden"><h2>${NAMES.pages}</h2><ol>${printed.map(entry => `<li><a href="${entry.href}">${escapeText(entry.text)}</a></li>`).join('')}</ol></nav>` : ''}`));
   zip['OEBPS/toc.ncx'] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
-<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="ar" dir="rtl"><head><meta name="dtb:uid" content="${identifier}"/><meta name="dtb:depth" content="2"/></head><docTitle><text>${escape(title)}</text></docTitle><navMap>
-${groups.map(group => { const at = order + 1; order = at; const inner = group.inner.map(entry => point(entry)).join(''); return `<navPoint id="n${at}" playOrder="${at}"><navLabel><text>${escape(group.head.text)}</text></navLabel><content src="${group.head.file}${group.head.id && `#${group.head.id}`}"/>${inner}</navPoint>`; }).join('\n')}
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="ar" dir="rtl"><head><meta name="dtb:uid" content="${identifier}"/></head><docTitle><text>${escapeText(title)}</text></docTitle><navMap>
+<navPoint id="n1" playOrder="1"><navLabel><text>${NAMES.card}</text></navLabel><content src="${fileName(0)}#pg-card"/></navPoint>
+${all.map(point).join('\n')}
 </navMap></ncx>`);
   zip['OEBPS/content.opf'] = strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="ar" dir="rtl"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-<dc:identifier id="id">${identifier}</dc:identifier><dc:title>${escape(title)}</dc:title><dc:language>ar</dc:language>${book.author ? `<dc:creator>${escape(book.author)}</dc:creator>` : ''}${publisher ? `<dc:publisher>${escape(publisher)}</dc:publisher>` : ''}${section ? `<dc:subject>${escape(section)}</dc:subject>` : ''}<dc:source>${address}</dc:source>${card.length ? `<dc:description>${escape(card.join('\n'))}</dc:description>` : ''}
-<meta property="dcterms:modified">${modified}</meta></metadata><manifest>
+<dc:identifier id="id">${identifier}</dc:identifier><dc:title>${escapeText(title)}</dc:title><dc:language>ar</dc:language>${book.author ? `<dc:creator>${escapeText(book.author)}</dc:creator>` : ''}${publisher ? `<dc:publisher>${escapeText(publisher)}</dc:publisher>` : ''}${section ? `<dc:subject>${escapeText(section)}</dc:subject>` : ''}<dc:source>${shamelaPage(book.id)}</dc:source>${card.length ? `<dc:description>${escapeText(card.join('\n'))}</dc:description>` : ''}
+<meta property="dcterms:modified">${made.toISOString().replace(/\.\d+Z$/u, 'Z')}</meta></metadata><manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>
 ${files.map((file, index) => `<item id="t${index + 1}" href="${file.name}" media-type="application/xhtml+xml"/>`).join('\n')}
 </manifest><spine toc="ncx" page-progression-direction="rtl">${files.map((_, index) => `<itemref idref="t${index + 1}"/>`).join('')}</spine></package>`);

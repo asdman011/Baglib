@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ShamelaBooksService } from '../services/shamela/shamela-books.service';
@@ -6,10 +6,13 @@ import type { ShamelaDownloadResult } from '../../shared/shamela-books';
 
 /** KEY-495: the Shamela books of the Online Library. */
 export function setupShamelaIPC(): void {
-  const service = new ShamelaBooksService(app.isPackaged ? path.join(process.resourcesPath, 'shamela', 'catalogue.json.gz') : path.join(app.getAppPath(), 'assets', 'shamela', 'catalogue.json.gz'));
+  const service = new ShamelaBooksService(app.isPackaged ? path.join(process.resourcesPath, 'shamela', 'catalogue.json') : path.join(app.getAppPath(), 'assets', 'shamela', 'catalogue.json'));
   ipcMain.handle('shamela:catalogue', () => {
     try { return service.catalogue(); } catch (error) { console.error('[shamela] catalogue unavailable:', error); return null; }
   });
+  ipcMain.handle('shamela:on-disk', () => service.onDisk());
+  // Shamela itself, where the user downloads a book whose pages are wanted exactly.
+  ipcMain.handle('shamela:open-program', async () => { const program = service.program(); return program !== null && (await shell.openPath(program)) === ''; });
   ipcMain.handle('shamela:download', async (event, id: unknown): Promise<ShamelaDownloadResult> => {
     if (typeof id !== 'number' || !Number.isSafeInteger(id)) return { success: false, error: 'not-found' };
     return service.download(id, app.getPath('downloads'), status => { if (!event.sender.isDestroyed()) event.sender.send('shamela:status', status); });

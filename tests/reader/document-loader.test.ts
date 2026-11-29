@@ -119,6 +119,9 @@ describe('KEY-133 Multi-Format Document Rendering Engine Tests', () => {
 
     it('transforms classical commentary glosses (<sharh> and <warichu>) into two-line structures', () => {
       const input = '<p>قال المصنف رحمه الله <sharh>أي غفر له ذنوبه وستر عيوبه في الدارين</sharh> وجزاه عنا خيراً</p>';
+      // KEY-495: a bracket closed in another paragraph, or around half a mark, is left alone.
+      for (const crossing of ['<p>\uFD3Fأ</p><p>ب\uFD3E</p>', '<p>\uFD3Fأ<b>ب\uFD3Eج</b></p>', '<section data-label="\uFD3Fأ\uFD3E"><p>ب</p></section>']) assert.equal(transformClassicalGlosses(crossing), crossing);
+      assert.ok(transformClassicalGlosses('<p>\uFD3Fأ <sup>(1)</sup> ب\uFD3E</p>').includes('quran-verse'));
       const transformed = transformClassicalGlosses(input);
 
       assert.ok(transformed.includes('class="sharh-chunk"'));

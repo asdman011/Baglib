@@ -1,3 +1,14 @@
+## KEY-495 (2026-11-29): Shamela books page for page, as in Shamela. Agent: Claude Code
+**Request.** Compare books in Shamela and BagLib; same contents, same pages, same organisation; reverse engineer Shamela. Also: the table as plain JSON, undoing the forced add of ignored files.
+
+**Built.** Books in the user's Shamela are read from it exactly (read only); others stay on the dataset, marked as simplified text and repaired where that is certain. One printed page is one page in the reader, with its printed number. `assets/shamela/catalogue.json` replaces the `.gz`; the tests make their own data; no file that `.gitignore` excludes is tracked any more. Findings, rules and limits: `docs/features/feature - Shamela Books EPUB.md`.
+
+**Fixed for every EPUB.** A Quran bracket closed in another paragraph or inside an attribute hid the whole chapter.
+
+**Verified.** 159,253 of 159,253 pages keep every letter. Live ar and en, real Shamela library, 0 renderer errors. Full suite 3093 of 3093; tsc, both builds, lint.
+
+**Not verified.** An installed build; the CSV save dialog by hand; the 10 largest dataset books.
+
 ## KEY-64, part 2 (2026-11-29): sign-in in a small browser window for every backup provider. Agent: Claude Code
 **Request.** "when the user trying to sign into Google Drive or any other provider ... open a small browser window ... if he got any saved passwords, then he could autofill it ... Don't prompt him to enter the credentials by his own on the Baglib interface."
 

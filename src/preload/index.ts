@@ -1,5 +1,5 @@
 import type { ResearchEditorAPI } from '../shared/research-editor';
-import type { ShamelaCatalogue, ShamelaDownloadResult, ShamelaStatus } from '../shared/shamela-books';
+import type { ShamelaCatalogue, ShamelaDownloadResult, ShamelaOnDisk, ShamelaStatus } from '../shared/shamela-books';
 import type { AnnasDownloadRequest, AnnasDownloadResult, AnnasDownloadStatus } from '../shared/annas-download';
 import type { ManuscriptsAPI } from '../shared/manuscripts';
 import type { AdvancedAPI, RebuildProgress } from '../shared/catalog-export';
@@ -382,6 +382,8 @@ export const API = {
   },
   shamela: {
     catalogue: (): Promise<ShamelaCatalogue | null> => ipcRenderer.invoke('shamela:catalogue'),
+    onDisk: (): Promise<ShamelaOnDisk> => ipcRenderer.invoke('shamela:on-disk'),
+    openProgram: (): Promise<boolean> => ipcRenderer.invoke('shamela:open-program'),
     download: (id: number): Promise<ShamelaDownloadResult> => ipcRenderer.invoke('shamela:download', id),
     cancel: (id: number): Promise<boolean> => ipcRenderer.invoke('shamela:cancel', id),
     exportTable: (): Promise<{ saved: boolean; filePath?: string; error?: boolean }> => ipcRenderer.invoke('shamela:export'),
@@ -861,9 +863,9 @@ export const API = {
     configure: (provider, config) => ipcRenderer.invoke('pdf-cloud:configure', provider, config),
     connect: (provider, language) => ipcRenderer.invoke('pdf-cloud:connect', provider, language),
     cancelLogin: provider => ipcRenderer.invoke('pdf-cloud:cancel-login', provider),
+    reopenLogin: provider => ipcRenderer.invoke('pdf-cloud:reopen-login', provider),
     disconnect: provider => ipcRenderer.invoke('pdf-cloud:disconnect', provider),
     list: (provider, folder, next) => ipcRenderer.invoke('pdf-cloud:list', provider, folder, next),
-    reopenLogin: provider => ipcRenderer.invoke('pdf-cloud:reopen-login', provider),
     import: (provider, remoteId, workId) => ipcRenderer.invoke('pdf-cloud:import', provider, remoteId, workId),
     export: (provider, sessionId, folder, name) => ipcRenderer.invoke('pdf-cloud:export', provider, sessionId, folder, name),
     exportOutput: (provider, jobId, index, folder, name) => ipcRenderer.invoke('pdf-cloud:export-output', provider, jobId, index, folder, name),

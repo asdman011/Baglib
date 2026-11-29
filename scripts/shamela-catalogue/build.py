@@ -1,4 +1,4 @@
-"""KEY-495: the table of Shamela books BagLib offers (assets/shamela/catalogue.json.gz).
+"""KEY-495: the table of Shamela books BagLib offers (assets/shamela/catalogue.json).
 
 Names, authors and sections come from an installed Shamela library (master.db, read only); the place of each book's text
 comes from the public Hugging Face dataset, reading only the small columns of its 40 files (about 25 MB in all) and the
@@ -9,14 +9,14 @@ headers of its text pages, never the text itself. With the place of every page, 
 Needs pyarrow (tools/hadith-alignment/.venv has it). runs.json, footers.json and pages.json of an earlier scan of the same
 revision, in the cache folder, skip the network.
 """
-import collections, gzip, http.client, io, json, os, shutil, sqlite3, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import collections, http.client, io, json, os, shutil, sqlite3, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 DATASET = 'MoMonir/shamela_books_text_full'
 REVISION = 'd1f17336f89195f29f2cdebb4157e3c6bd6a8c26'
 FILES = 40
 HERE = os.path.dirname(os.path.abspath(sys.argv[0]))
-OUT = os.path.join(HERE, '../../assets/shamela/catalogue.json.gz')
+OUT = os.path.join(HERE, '../../assets/shamela/catalogue.json')
 NONE = {None, '', 'None'}
 LARGE = ['text', 'foot_note']
 SMALL = ['page_number', 'volume_number', 'book_id']
@@ -226,10 +226,10 @@ def main():
         books.append([book, name.strip(), '' if printed == name.strip() else printed, place.get(section, -1), known.get(person, -1), run[1] if run else -1, run[2] if run else 0, max(run[5], 1) if run else 0])
     missing = set(text) - {book[0] for book in books}
     assert not missing, f'{len(missing)} books of the dataset are not in this Shamela library'
-    body = json.dumps({'dataset': DATASET, 'revision': REVISION, 'sections': [name for _, name in sections], 'authors': authors, 'groups': groups, 'books': books}, ensure_ascii=False, separators=(',', ':')).encode('utf8')
+    body = json.dumps({'dataset': DATASET, 'revision': REVISION, 'sections': [name for _, name in sections], 'authors': authors, 'groups': groups, 'books': books}, ensure_ascii=False, separators=(',', ':')).replace('],[', '],\n[').encode('utf8')
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, 'wb') as file: file.write(gzip.compress(body, 9, mtime=0))
-    print(len(books), 'books,', sum(book[5] >= 0 for book in books), 'with text;', len(authors), 'authors;', len(groups), 'groups;', sum(len(group[3][2]) + len(group[4][2]) for group in groups), 'pages;', len(body), '->', os.path.getsize(OUT), 'bytes')
+    with open(OUT, 'wb') as file: file.write(body)
+    print(len(books), 'books,', sum(book[5] >= 0 for book in books), 'with text;', len(authors), 'authors;', len(groups), 'groups;', sum(len(group[3][2]) + len(group[4][2]) for group in groups), 'pages;', len(body), 'bytes')
 
 
 if __name__ == '__main__': main()

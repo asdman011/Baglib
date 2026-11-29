@@ -61,6 +61,17 @@ export function getDirFromLanguage(
   return 'ltr';
 }
 
+function balancedTags(html: string): boolean {
+  const open: string[] = [];
+  for (const [, close, name, self] of html.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^>]*?(\/?)>/gi)) {
+    if (/^(?:p|div|section|h[1-6]|li|ul|ol|td|tr|table|blockquote|hr)$/i.test(name)) return false;
+    if (self || /^(?:br|img|wbr)$/i.test(name)) continue;
+    if (!close) open.push(name);
+    else if (open.pop() !== name) return false;
+  }
+  return open.length === 0;
+}
+
 /**
  * Transforms classical commentary tags, Quranic verses, and poetry couplets
  * without altering underlying document semantics.
@@ -70,7 +81,10 @@ export function transformClassicalGlosses(html: string): string {
   let result = html;
 
   // 1. Quranic verses formatted with ornate brackets: ﴿ ... ﴾
-  result = result.replace(/﴿([\s\S]*?)﴾/g, (_, verse) => {
+  // One that opens in a paragraph and closes in another cannot be wrapped: the markup would no longer be valid.
+  // Marks are matched first, so nothing inside an attribute is touched.
+  result = result.replace(/<[^>]*>|﴿([^﴿﴾]*)﴾/g, (whole: string, verse?: string) => {
+    if (verse === undefined || !balancedTags(verse)) return whole;
     return `<span class="quran-verse" dir="rtl"><span class="quran-bracket">﴿</span><span class="quran-text font-serif">${verse.trim()}</span><span class="quran-bracket">﴾</span></span>`;
   });
 

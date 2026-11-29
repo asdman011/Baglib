@@ -15,6 +15,8 @@ export interface FormattedPage {
   chapterLabel: string;
   html: string;
   text: string;
+  /** The page of the printed book, when the file says it ("ج ١ ص ١١٣"). */
+  printedPage?: string;
 }
 
 export interface PaginatedBookResult {
@@ -125,6 +127,18 @@ export function extractContentBlocks(htmlOrText: string): Array<{ tag: string; h
   return blocks;
 }
 
+const attribute = (tag: string, name: string): string => {
+  const value = new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
+  return value.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+};
+
+/** The printed pages of a file whose every part is a `<section data-printed-page="…">`, or null. */
+export function printedSections(html: string): Array<{ html: string; label: string; heading: string }> | null {
+  const found = [...html.matchAll(/<section\b([^>]*\bdata-printed-page="[^"]*"[^>]*)>([\s\S]*?)<\/section>/gi)];
+  if (!found.length || html.replace(/<section\b[^>]*\bdata-printed-page="[^"]*"[^>]*>[\s\S]*?<\/section>/gi, '').trim()) return null;
+  return found.map(match => ({ html: match[0], label: attribute(match[1], 'data-printed-page'), heading: attribute(match[1], 'data-label') }));
+}
+
 /**
  * Paginates an array of BookDoc sections into screen-sized pages.
  * 
@@ -187,6 +201,23 @@ export async function paginateBookSections(
         html: `<div class="py-8 text-center text-muted italic font-serif">~ ${chapterLabel} ~</div>`,
         text: chapterLabel,
       });
+      continue;
+    }
+
+    // A file made of printed pages keeps them: one printed page is one page, whatever its length.
+    const printed = printedSections(rawContent);
+    if (printed) {
+      for (const { html, label, heading } of printed) {
+        pages.push({
+          pageNumber: overallPageNumber++,
+          sectionIndex: secIdx,
+          sectionId: section.id,
+          chapterLabel: heading || label || chapterLabel,
+          html,
+          text: html.replace(/<\/(?:p|h[1-6]|div)>/gi, '\n\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim(),
+          ...(label ? { printedPage: label } : {}),
+        });
+      }
       continue;
     }
 

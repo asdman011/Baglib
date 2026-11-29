@@ -19,11 +19,17 @@ export interface ShamelaBook {
 
 export interface ShamelaCatalogue { dataset: string; revision: string; sections: string[]; books: ShamelaBook[] }
 
-export interface ShamelaStatus { id: number; phase: 'reading' | 'making'; received: number; total: number }
+/** `shamela`: the user's own Shamela, page for page. `dataset`: the public dataset's flattened text. */
+export type ShamelaSource = 'shamela' | 'dataset';
 
-export type ShamelaError = 'not-found' | 'busy' | 'cancelled' | 'offline' | 'rate-limited' | 'changed' | 'unreadable' | 'disk' | 'failed';
+/** The books on this computer, and whether Shamela itself can be opened. */
+export interface ShamelaOnDisk { books: number[]; program: boolean }
 
-export interface ShamelaDownloadResult { success: boolean; filePath?: string; byteSize?: number; pages?: number; sha256?: string; publisher?: string; error?: ShamelaError }
+export interface ShamelaStatus { id: number; phase: 'reading' | 'shamela' | 'making'; received: number; total: number }
+
+export type ShamelaError = 'not-found' | 'busy' | 'cancelled' | 'offline' | 'rate-limited' | 'changed' | 'unreadable' | 'disk' | 'incomplete' | 'failed';
+
+export interface ShamelaDownloadResult { success: boolean; source?: ShamelaSource; filePath?: string; byteSize?: number; pages?: number; sha256?: string; publisher?: string; error?: ShamelaError }
 
 /** The printed title, unless Shamela's own name is that title with the edition added, which tells two editions apart. */
 export const shamelaTitle = (book: Pick<ShamelaBook, 'title' | 'printed'>): string => !book.printed || book.title.startsWith(book.printed) ? book.title : book.printed;

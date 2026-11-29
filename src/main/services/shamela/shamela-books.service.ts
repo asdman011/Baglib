@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { gunzipSync } from 'node:zlib';
-import { shamelaPage, type ShamelaBook, type ShamelaCatalogue, type ShamelaDownloadResult, type ShamelaError, type ShamelaStatus } from '../../../shared/shamela-books';
+import { shamelaPage, type ShamelaBook, type ShamelaCatalogue, type ShamelaDownloadResult, type ShamelaError, type ShamelaOnDisk, type ShamelaSource, type ShamelaStatus } from '../../../shared/shamela-books';
 import { readDictionary, readTextPages } from './parquet-pages';
-import { shamelaEpub, type ShamelaPageText } from './shamela-epub';
+import { flatBook, shamelaEpub, type EpubBook, type ShamelaPageText } from './shamela-epub';
+import { ShamelaLocal } from './shamela-local';
 
 /** [bytes, rows, 1 when the page points into the dictionary] */
 type PageSpan = [number, number, number];
@@ -49,12 +49,12 @@ export class ShamelaBooksService {
   private running = new Map<number, AbortController>();
   private readonly deps: ShamelaDeps;
 
-  constructor(private readonly file: string, deps: Partial<ShamelaDeps> = {}) {
+  constructor(private readonly file: string, deps: Partial<ShamelaDeps> = {}, private readonly local = new ShamelaLocal()) {
     this.deps = { fetch: (url, init) => fetch(url, init), wait: pause, origin: 'https://huggingface.co', ...deps };
   }
 
   private load(): RawCatalogue {
-    return this.raw ??= JSON.parse(gunzipSync(fs.readFileSync(this.file)).toString('utf8')) as RawCatalogue;
+    return this.raw ??= JSON.parse(fs.readFileSync(this.file, 'utf8')) as RawCatalogue;
   }
 
   private shape(raw: RawCatalogue, row: BookRow): ShamelaBook {
@@ -67,6 +67,10 @@ export class ShamelaBooksService {
     const raw = this.load();
     return { dataset: raw.dataset, revision: raw.revision, sections: raw.sections, books: raw.books.map(row => this.shape(raw, row)) };
   }
+
+  onDisk(): ShamelaOnDisk { return { books: this.local.books(), program: this.local.program() !== null }; }
+
+  program(): string | null { return this.local.program(); }
 
   fileUrl(number: number): string {
     const raw = this.load();
@@ -210,6 +214,7 @@ export class ShamelaBooksService {
     return { book: this.shape(raw, row), section: raw.sections[row[3]] ?? '', pages };
   }
 
+  /** From the user's own Shamela when it holds the book, else from the dataset. */
   async download(id: number, directory: string, onStatus: (status: ShamelaStatus) => void = () => {}): Promise<ShamelaDownloadResult> {
     if (this.running.has(id)) return { success: false, error: 'busy' };
     const controller = new AbortController();
@@ -218,16 +223,32 @@ export class ShamelaBooksService {
     try {
       const raw = this.load();
       const row = raw.books.find(book => book[0] === id);
-      if (!row || row[5] < 0) throw new Failure('not-found');
-      const total = this.shape(raw, row).bytes;
-      let received = 0, shown = 0;
-      onStatus({ id, phase: 'reading', received, total });
-      const { book, section, pages } = await this.read(id, controller.signal, count => {
-        received += count;
-        if (Date.now() - shown > 150) { shown = Date.now(); onStatus({ id, phase: 'reading', received, total }); }
-      });
+      if (!row) throw new Failure('not-found');
+      const source: ShamelaSource = this.local.books().includes(id) ? 'shamela' : 'dataset';
+      if (source === 'dataset' && row[5] < 0) throw new Failure('not-found');
+      const shape = this.shape(raw, row);
+      const total = source === 'shamela' ? 0 : shape.bytes;
+      let made: EpubBook;
+      if (source === 'shamela') {
+        onStatus({ id, phase: 'shamela', received: 0, total });
+        try { made = await this.local.read(shape, raw.sections[row[3]] ?? '', controller.signal); }
+        catch (error) {
+          if (controller.signal.aborted) throw new Failure('cancelled');
+          if (error instanceof Error && error.message === 'incomplete') throw new Failure('incomplete');
+          throw error;
+        }
+      } else {
+        let received = 0, shown = 0;
+        onStatus({ id, phase: 'reading', received, total });
+        const { book, section, pages } = await this.read(id, controller.signal, count => {
+          received += count;
+          if (Date.now() - shown > 150) { shown = Date.now(); onStatus({ id, phase: 'reading', received, total }); }
+        });
+        made = flatBook(book, section, pages);
+      }
+      const { book, pages } = made;
       onStatus({ id, phase: 'making', received: total, total });
-      const { data, publisher } = shamelaEpub(book, section, pages);
+      const { data, publisher } = shamelaEpub(made);
       if (controller.signal.aborted) throw new Failure('cancelled');
       try {
         fs.mkdirSync(directory, { recursive: true });
@@ -238,7 +259,7 @@ export class ShamelaBooksService {
         fs.writeFileSync(temporary, data);
         fs.renameSync(temporary, target);
         temporary = '';
-        return { success: true, filePath: target, byteSize: data.length, pages: pages.length, sha256: createHash('sha256').update(data).digest('hex'), publisher };
+        return { success: true, source, filePath: target, byteSize: data.length, pages: pages.length, sha256: createHash('sha256').update(data).digest('hex'), publisher };
       } catch (error) {
         console.error('[shamela] could not save the book:', error);
         throw new Failure('disk');

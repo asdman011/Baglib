@@ -20,7 +20,7 @@ app.on('browser-window-created', (_, win) => {
   if (started) return;
   started = true;
   const errors = [];
-  win.webContents.on('console-message', (_event, level, message) => { if (level >= 3) errors.push(message); });
+  win.webContents.on('console-message', (_event, level, message) => { if (level >= 3 || /Error creating doc/u.test(message)) errors.push(message); });
   const evaluate = code => win.webContents.executeJavaScript(code, true).catch(error => { throw Error(error.message + ': ' + code.slice(0, 200)); });
   const until = async (code, label = code, tries = 200) => { for (let i = 0; i < tries; i++) { try { const value = await evaluate(code); if (value) return value; } catch {} await pause(200); } throw Error('Timeout: ' + label + '\n' + await evaluate('document.body.innerText.slice(0, 600)')); };
   const shot = async name => { await pause(700); win.webContents.invalidate(); await pause(250); fs.writeFileSync(path.join(evidence, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
@@ -91,9 +91,14 @@ app.on('browser-window-created', (_, win) => {
       await evaluate("document.querySelector('[data-shamela-progress] button').click()");
       await until("!document.querySelector('[data-shamela-progress]')", 'cancelled');
       assert.equal(fs.readdirSync(downloads).length, before);
-      // Two real books: one ordinary, one from a block the dataset's own row service refuses.
-      for (const [id, pages] of lang === 'ar' ? [[1034, 184], [1621, 10]] : [[1681, 11218]]) {
+      // From the user's own Shamela (read only): exact pages. 1621 is not there, so it comes from the dataset.
+      const disk = await evaluate('window.electronAPI.shamela.onDisk()');
+      assert.ok(disk.program && disk.books.length > 50 && !disk.books.includes(1621));
+      assert.equal(await evaluate("document.querySelector('[data-shamela-exact]').dataset.shamelaExact"), String(disk.books.length));
+      for (const [id, pages, source] of lang === 'ar' ? [[1034, 183, 'shamela'], [28107, 4600, 'shamela'], [1621, 9, 'dataset']] : [[1681, 11208, 'shamela'], [22669, 9721, 'shamela'], [6907, 869, 'shamela']]) {
         await search(String(id));
+        assert.equal(await evaluate(`!!document.querySelector('[data-shamela-exact-book="${id}"]')`), source === 'shamela');
+        assert.equal(await evaluate(`!!document.querySelector('[data-shamela-flat-book="${id}"]')`), source === 'dataset');
         const from = Date.now();
         await evaluate(`document.querySelector('[data-shamela-take="${id}"]').click()`);
         await until(`!!document.querySelector('[data-shamela-owned="${id}"]')`, 'owned ' + id, 1200);
@@ -103,11 +108,8 @@ app.on('browser-window-created', (_, win) => {
         assert.ok(book && book.digitalFormat === 'EPUB' && fs.existsSync(book.filePath), 'in the library');
         const zip = unzipSync(new Uint8Array(fs.readFileSync(book.filePath)));
         const text = Object.keys(zip).filter(name => /text-\d+/u.test(name)).map(name => strFromU8(zip[name])).join('\n');
-        report[id] = { file: path.basename(book.filePath), bytes: fs.statSync(book.filePath).size, printedPages: (text.match(/doc-pagebreak/gu) ?? []).length, headings: (text.match(/class="section"/gu) ?? []).length, contents: (strFromU8(zip['OEBPS/nav.xhtml']).match(/<li>/gu) ?? []).length, title: book.title, author: book.author, publisher: book.publisher };
-        assert.ok(report[id].printedPages >= pages * 0.9 && report[id].printedPages <= pages, JSON.stringify(report[id]));
-        if (id === 1034) { assert.match(text, /أقدم مجموعة وصلتنا من الأمثال/u); assert.match(text, /الدرة الفاخرة: 332/u); }
-        const metadata = await evaluate(`window.electronAPI.extractDigitalMetadata ? window.electronAPI.extractDigitalMetadata(${JSON.stringify(book.filePath)}) : null`);
-        if (metadata) report[id].read = { title: metadata.title ?? metadata.metadata?.title, author: metadata.author ?? metadata.metadata?.author };
+        report[id] = { bytes: fs.statSync(book.filePath).size, pages: (text.match(/<section /gu) ?? []).length - 1, contents: (strFromU8(zip['OEBPS/toc.ncx']).match(/<navPoint /gu) ?? []).length, title: book.title, publisher: book.publisher };
+        assert.equal(report[id].pages, pages);
       }
       await shot(`done-${lang}`);
       await evaluate("[...document.querySelectorAll('[data-shamela-book] button')].at(-1).click()");
@@ -117,23 +119,50 @@ app.on('browser-window-created', (_, win) => {
       await shot(`narrow-${lang}`);
       assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('[data-shamela-panel] *')].every(e => e.scrollWidth <= e.clientWidth + 2 || getComputedStyle(e).display === 'inline' || e.tagName === 'SELECT' || e.tagName === 'INPUT')"), true, 'narrow');
       win.setContentSize(1280, 900);
-      // Read it.
-      const id = lang === 'ar' ? 1034 : 1681;
-      const book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.sourceUrl === `https://shamela.ws/book/${id}`);
-      await win.loadURL('http://localhost:3000');
-      await until("!!document.querySelector('[data-nav-item=library]')");
-      await evaluate("document.querySelector('[data-nav-item=library]').click()");
-      const read = lang === 'ar' ? 'قراءة' : 'Read';
-      await until(`[...document.querySelectorAll('button')].some(b => b.title === '${read}' || b.textContent.trim() === '${read}')`, 'read button');
-      await evaluate(`(() => { const isRead = b => b.title === '${read}' || b.textContent.trim() === '${read}'; for (const node of [...document.querySelectorAll('*')].filter(e => !e.children.length && e.textContent.includes(${JSON.stringify(book.title)}))) { let up = node; while (up && ![...up.querySelectorAll('button')].some(isRead)) up = up.parentElement; if (up) { [...up.querySelectorAll('button')].find(isRead).click(); return; } } throw Error('no read button'); })()`);
-      const opening = Date.now();
-      await until("!!document.querySelector('[data-epub-marks-status]') && document.querySelectorAll('.prose p').length > 2", 'reader', 400);
-      report[`${id} opens in ms`] = Date.now() - opening;
-      await pause(1500);
-      assert.equal(await evaluate("getComputedStyle(document.querySelector('.prose p')).direction"), 'rtl');
-      await shot(`reader-${lang}`);
-      for (let i = 0; i < 3; i++) { await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))"); await pause(900); }
-      await shot(`reader-next-${lang}`);
+      // Read it: each printed page is one page, with its own number, as Shamela shows it.
+      for (const id of lang === 'ar' ? [1034, 28107, 1621] : [1681, 22669, 6907]) {
+        const book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.sourceUrl === `https://shamela.ws/book/${id}`);
+        await win.loadURL('http://localhost:3000');
+        await until("!!document.querySelector('[data-nav-item=library]')");
+        await pause(1500);
+        await evaluate("document.querySelector('[data-nav-item=library]').click()");
+        const read = lang === 'ar' ? 'قراءة' : 'Read';
+        await until(`[...document.querySelectorAll('button')].some(b => b.title === '${read}' || b.textContent.trim() === '${read}')`, 'read button');
+        await pause(1500);
+        await evaluate(`(() => { const isRead = b => b.title === '${read}' || b.textContent.trim() === '${read}'; for (const node of [...document.querySelectorAll('*')].filter(e => !e.children.length && e.textContent.trim() === ${JSON.stringify(book.title)})) { let up = node; while (up && ![...up.querySelectorAll('button')].some(isRead)) up = up.parentElement; if (up) { [...up.querySelectorAll('button')].find(isRead).click(); return; } } throw Error('no read button'); })()`);
+        const opening = Date.now();
+        await until("!!document.querySelector('[data-epub-marks-status]') && !!document.querySelector('.prose section')", 'reader', 600);
+        report[`${id} opens in ms`] = Date.now() - opening;
+        await pause(1200);
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.prose p')).direction"), 'rtl');
+        for (let i = 0; i < 2; i++) { await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))"); await pause(700); }
+        report[`${id} label`] = await evaluate("document.querySelector('[data-printed-page-label]')?.textContent");
+        assert.equal(await evaluate("document.querySelectorAll('.prose section').length"), 1);
+        assert.equal(await evaluate("document.querySelector('.prose section').dataset.printedPage === document.querySelector('[data-printed-page-label]').textContent"), true);
+        await shot(`reader-${id}`);
+        if ([28107, 1681].includes(id)) {
+          const at = Date.now();
+          await evaluate("document.querySelector('[data-reader-panel-toggle]').click()");
+          await pause(1200);
+          await evaluate("[...document.querySelectorAll('[role=tab], button')].find(e => /^(Table of Contents|Contents|فهرس المحتويات|الفهرس|المحتويات)$/iu.test((e.textContent || '').trim()) || /Table of Contents|فهرس|المحتويات/iu.test(e.getAttribute('aria-label') || ''))?.click()");
+          await until("/موطأ|وقوت الصلاة|باب كيف كان بدء الوحي|بدء الوحي/u.test(document.body.innerText)", 'contents');
+          report[`${id} contents ms`] = Date.now() - at;
+          await pause(800);
+          await shot(`contents-${id}`);
+          await evaluate("document.querySelector('[data-reader-panel-toggle]').click()");
+          await pause(500);
+        }
+        // The pages photographed in Shamela itself for the comparison.
+        for (const page of { 1034: [12], 28107: [3771, 4095], 1621: [4], 1681: [10, 11], 22669: [3590], 6907: [5] }[id]) {
+          await evaluate("document.querySelector('[data-reader-go-to]').focus()");
+          await type('[data-reader-go-to]', String(page));
+          await pause(150);
+          await evaluate("document.querySelector('[data-reader-go-to]').form.requestSubmit()");
+          await until(`document.querySelector('[data-reader-page]').dataset.readerPage === '${page}'`, 'page ' + page);
+          report[`${id}/${page}`] = await evaluate("document.querySelector('[data-printed-page-label]')?.textContent");
+          await shot(`compare-${id}-${page}`);
+        }
+      }
     }
     report.opened = opened;
     report.errors = errors;
