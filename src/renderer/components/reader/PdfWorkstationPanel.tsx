@@ -301,6 +301,7 @@ export function PdfWorkstationPanel({
   }, [readerIntegration?.onPdfDocLoaded]);
   const totalPages = inspection?.totalPages || nativeTotalPages;
   const [rect, setRect] = useState([36, 36, 400, 180]);
+  const requestedPreview = useRef('');
   const [boxPage, setBoxPage] = useState<number | null>(null);
   const handleCanvasUse = useCallback((value: PdfCanvasUse) => {
     setCanvasUse(value);
@@ -552,7 +553,7 @@ export function PdfWorkstationPanel({
             if (result.data.result?.image) setPreview({ ...(result.data.result as unknown as NonNullable<typeof preview>), page: Number(result.data.result.page) || page });
             if (result.data.outputs?.length) {
               setOutput(result.data);
-              requestedPreview.current = 0;
+              requestedPreview.current = '';
             }
             if (result.data.previewUrl) {
               setWorkingFileUrl(result.data.previewUrl);
@@ -611,11 +612,11 @@ export function PdfWorkstationPanel({
         if (operation === 'edit-content' && Array.isArray(payload?.textReplacements)) replacementJob.current = result.data.id;
         setJob(result.data);
       } else {
-        if (operation === 'preview') requestedPreview.current = 0;
+        if (operation === 'preview') requestedPreview.current = '';
         setError(result.error);
       }
     } catch {
-      if (operation === 'preview') requestedPreview.current = 0;
+      if (operation === 'preview') requestedPreview.current = '';
       setError('storage');
     } finally {
       setStarting(false);
@@ -624,12 +625,12 @@ export function PdfWorkstationPanel({
 
   // Tools that draw on the page get a page image in the background; the viewer stays on screen until it arrives.
   const requestPreview = useRef(start);
-  const requestedPreview = useRef(0);
   useEffect(() => { requestPreview.current = start; });
   useEffect(() => {
     if (canvasUse === 'none' || !session || starting || jobState === 'running') return;
-    if (preview?.page === page || requestedPreview.current === page) return;
-    requestedPreview.current = page;
+    const key = `${session.id}:${session.sha256}:${page}`;
+    if (preview?.page === page || requestedPreview.current === key) return;
+    requestedPreview.current = key;
     void requestPreview.current('preview', { page });
   }, [canvasUse, session, starting, jobState, page, preview?.page]);
 

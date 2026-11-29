@@ -1560,6 +1560,8 @@ const SourceBookReader: React.FC = () => {
     let isSubscribed = true;
     (async () => {
       try {
+        // A PDF is read whole by the main process; here only the pages read so far would be known.
+        if (effectiveFormat.toUpperCase() === 'PDF') { await windowAPI.searchIndex?.request(activeBook.id); return; }
         const isIndexed = await windowAPI.isBookIndexed(activeBook.id);
         if (!isIndexed && isSubscribed) {
           const indexedPages = searchableSections.map((s) => ({
@@ -1578,7 +1580,7 @@ const SourceBookReader: React.FC = () => {
     return () => {
       isSubscribed = false;
     };
-  }, [activeBook?.id, searchableSections]);
+  }, [activeBook?.id, searchableSections, effectiveFormat]);
 
   // Where the reader is now, for the moment the book closes (the effect below only runs when the book changes).
   const koPosition = useRef<{ page: number; pages: number; locator: string | null; moved: boolean }>({ page: 1, pages: 1, locator: null, moved: false });
@@ -2932,16 +2934,8 @@ const SourceBookReader: React.FC = () => {
           return updated;
         });
 
-        if (activeBook.id && windowAPI?.indexBookContent) {
-          windowAPI.indexBookContent(activeBook.id, [
-            {
-              pageNumber: pageToScan,
-              locationCfiOrPage: `page-${pageToScan}`,
-              chapterTitle: `Page ${pageToScan}`,
-              content: res.text,
-            },
-          ]);
-        }
+        // This page only: the rest of the book stays searchable.
+        if (activeBook.id) void windowAPI?.reindexPageContent?.(activeBook.id, { pageNumber: pageToScan, content: res.text });
 
         setShowToast(
           res.fallbackReason

@@ -1,25 +1,35 @@
+import { asNodeProcess } from './utility-node';
 import { readFile } from 'node:fs/promises';
-import { parentPort, workerData } from 'node:worker_threads';
 import pdfParse from 'pdf-parse';
-import { pdfLineText, unmirrorBrackets, type PlacedText } from '../shared/utils/rtl-line-order';
+import { isArabicBackwards, isReadableText, pdfPageText, plainLetters } from '../shared/utils/pdf-page-text';
+import { unmirrorBrackets } from '../shared/utils/rtl-line-order';
+
+const PAGE_MARK = '\n---PAGE_SPLIT_MARKER---\n';
 
 // Custom page renderer to accurately capture page boundaries
 function renderPageText(pageData: import('pdf-parse').PdfParsePage) {
-  return pageData.getTextContent().then(function (textContent: import('pdf-parse').PdfTextContent) {
-    const lines: PlacedText[][] = [];
-    let lastY: number | undefined;
-    for (const item of textContent.items) {
-      const piece = { str: item.str, x: item.transform[4], width: item.width ?? 0 };
-      if (lastY === item.transform[5] && lines.length) lines[lines.length - 1].push(piece);
-      else lines.push([piece]);
-      lastY = item.transform[5];
-    }
-    const text = lines.map(pdfLineText).join('\n');
-    return '\n---PAGE_SPLIT_MARKER---\n' + text;
-  });
+  return pageData.getTextContent().then((content: import('pdf-parse').PdfTextContent) => PAGE_MARK + plainLetters(pdfPageText(content.items)));
 }
 
-/** Parsing a whole book takes seconds, so it runs here rather than on the thread that serves the viewer. */
+/** Read again with the newer reader: the older one gives some books with the letters of every word backwards. */
+async function newerPages(data: Uint8Array): Promise<string[]> {
+  asNodeProcess();
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const loading = pdfjs.getDocument({ data, isEvalSupported: false, enableXfa: false, useSystemFonts: false, verbosity: 0 });
+  try {
+    const document = await loading.promise;
+    const pages: string[] = [];
+    for (let number = 1; number <= document.numPages; number++) {
+      const page = await document.getPage(number);
+      const content = await page.getTextContent();
+      pages.push(plainLetters(pdfPageText(content.items.flatMap(item => 'str' in item ? [item] : []))));
+      page.cleanup();
+    }
+    return pages;
+  } finally { await loading.destroy(); }
+}
+
+/** Parsing a whole book takes seconds, so it runs in this process (see services/pdf-text.ts). */
 async function extract(filename: string) {
   const data = await readFile(filename);
   if (data.length < 10 || !data.subarray(0, 1024).toString('latin1').includes('%PDF-')) {
@@ -35,15 +45,21 @@ async function extract(filename: string) {
   let parsed: import('pdf-parse').PdfParseResult;
   try { parsed = await pdfParse(new Uint8Array(data), { pagerender: renderPageText }); }
   finally { console.warn = warn; }
-  const rawText = parsed.text || '';
-  const perPage = unmirrorBrackets(rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim()));
+  let rawText = parsed.text || '';
+  if (isArabicBackwards(rawText.split(PAGE_MARK.trim()))) {
+    const pages = await newerPages(new Uint8Array(data)).catch(() => null);
+    if (pages && !isArabicBackwards(pages)) rawText = pages.map(page => PAGE_MARK + page).join('');
+  }
+  const perPage = unmirrorBrackets(rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim())).map(page => /\p{L}/u.test(page) && !isReadableText(page) ? '' : page);
   const cleanText = perPage.join('').trim();
   const numPages = parsed.numpages || 1;
   const avgCharsPerPage = cleanText.length / numPages;
   const hasSubstantialPageText = perPage.some(page => page.length >= 50);
   // Treat as scanned only when neither the whole book nor any individual page has substantial text.
   const isScannedImagePdf = avgCharsPerPage < 50 && !hasSubstantialPageText;
-  return { text: isScannedImagePdf ? '' : rawText, numpages: numPages, info: parsed.info || {}, isScannedImagePdf, avgCharsPerPage, totalChars: cleanText.length };
+  return { text: isScannedImagePdf ? '' : perPage.join(PAGE_MARK), numpages: numPages, info: parsed.info || {}, isScannedImagePdf, avgCharsPerPage, totalChars: cleanText.length };
 }
 
-void extract(workerData.filename as string).then(result => parentPort?.postMessage({ result }), error => parentPort?.postMessage({ error: String(error?.message || error) }));
+process.parentPort.once('message', event => {
+  void extract((event.data as { filename: string }).filename).then(result => process.parentPort.postMessage({ result }), error => process.parentPort.postMessage({ error: String(error?.message || error) }));
+});

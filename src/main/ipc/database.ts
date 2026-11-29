@@ -1,3 +1,7 @@
+import { BookIndexer } from '../services/search/book-indexer';
+import { extractPdfText } from '../services/pdf-text';
+import { isLiveHarnessRun } from '../live-harness-window';
+import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import { deckSyncScheduler } from '../services/deck-sync-scheduler';
 import { cancelSlashJobs, slashLane } from '../services/slash-search-jobs';
 import { setupAdvancedIPC } from './advanced';
@@ -13,7 +17,7 @@ import * as ipcModule3 from '../database/repositories/content-fts.repository';
  * added in later stories (BGL-106).
  */
 
-import { ipcMain } from 'electron';
+import { BrowserWindow, ipcMain } from 'electron';
 import { getDatabase, getDatabasePath } from '../database/connection';
 import { WorkRepository } from '../database/repositories/work.repository';
 import { notifyIfBookFinished } from './book-revision';
@@ -685,6 +689,16 @@ export function setupDatabaseIPC() {
       return false;
     }
   });
+
+  const indexer = new BookIndexer(getDatabase, (filename, signal) => extractPdfText(filename, { background: true, signal }), () => {
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('search:index-changed');
+  });
+  ipcMain.handle('search:index-status', () => indexer.status());
+  ipcMain.handle('search:index-request', (_, bookId: unknown) => { if (typeof bookId === 'string' && bookId.length <= 100) indexer.request(bookId); });
+  ipcMain.handle('search:index-all', (_, on: unknown) => indexer.setAll(on === true));
+  // After the start has settled. A live test asks for what it needs.
+  if (!isLiveHarnessRun()) setTimeout(() => { try { indexer.start(); } catch (error) { console.warn('[baglib:index] start', error); } }, 60_000).unref?.();
+  confirmedQuitCleanup.register(() => indexer.close());
 
   ipcMain.handle('search:get-fts-stats', () => {
     let databaseReady = false;

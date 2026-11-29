@@ -67,6 +67,14 @@ export interface LibraryFtsResult {
   locationCfiOrPage: string;
   chapterTitle?: string;
   content?: string;
+  /** With <mark> round what was found; `parts` is the same for showing it. */
   snippet: string;
+  parts?: import('../utils/fts-query').SnippetPart[];
   rank: number;
+}
+
+/** How much of the library's PDF text can be searched. */
+export interface SearchIndexStatus {
+  books: number; searchable: number; withoutText: number; waiting: number;
+  all: boolean; running: boolean; left: number; title: string | null;
 }

@@ -4048,8 +4048,14 @@ export const translations = {
     nextMatch: "النتيجة التالية",
     prevMatch: "النتيجة السابقة",
     matchCounter: "{current} من {total}",
+    searchIndexCount: "كتب PDF التي يشملها البحث في النص: {searchable} من {books}.",
+    searchIndexNoText: "مصوّرة بلا نص (تحتاج إلى التعرف الضوئي): {count}.",
+    searchIndexRunning: "تجري الآن قراءة النص، والكتب المتبقية: {count} —",
+    searchIndexAll: "اجعل كل الكتب قابلة للبحث ({count})",
+    searchIndexStop: "أوقف القراءة",
+    searchIndexAllHint: "تُقرأ الكتب واحدًا بعد آخر في الخلفية، ويكبر ملف المكتبة والنسخ الاحتياطية بحجم نصوصها (نحو 2 إلى 8 ميجابايت للكتاب).",
     libraryFtsTitle: "البحث الشامل في نصوص المكتبة",
-    libraryFtsDesc: "بحث سريع في محتوى صفحات جميع الكتب المفهرسة باستخدام تقنية SQLite FTS5",
+    libraryFtsDesc: "ابحث في نصوص الكتب التي قُرئت. اكتب الكلمة بلا «ال» أو معها، وضع العبارة بين علامتي تنصيص للبحث عنها كما هي.",
     
     // Notes
     myNotesTitle: "سجل الملاحظات والإضاءات",
@@ -11179,8 +11185,14 @@ export const translations = {
     nextMatch: "Next Match",
     prevMatch: "Previous Match",
     matchCounter: "{current} of {total}",
+    searchIndexCount: "PDF books a search in the text reaches: {searchable} of {books}.",
+    searchIndexNoText: "Scans without text (need text recognition): {count}.",
+    searchIndexRunning: "Reading text now; books left: {count} —",
+    searchIndexAll: "Make all books searchable ({count})",
+    searchIndexStop: "Stop reading",
+    searchIndexAllHint: "Books are read one after another in the background. The library file and backups grow by their text (about 2 to 8 MB a book).",
     libraryFtsTitle: "Library Full-Text Search",
-    libraryFtsDesc: "Fast search through the content of all indexed books via SQLite FTS5",
+    libraryFtsDesc: "Search the text of the books that have been read. Put a phrase in quotation marks to find it as it is written.",
 
     // Notes
     myNotesTitle: "Notes & Highlights",

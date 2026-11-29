@@ -847,14 +847,14 @@ try {
           .map(p => ({
             pageNumber: p.pageNumber,
             locationCfiOrPage: `page-${p.pageNumber}`,
-            chapterTitle: `Page ${p.pageNumber}`,
             content: p.text,
           }));
 
         if (indexedPages.length > 0) {
           const db = getDatabase();
           const repo = new ContentFtsRepository(db);
-          repo.indexBook(bookId, indexedPages);
+          // Only these pages: the rest of the book stays searchable.
+          repo.putPages(bookId, indexedPages);
         }
       } catch (err) {
         console.warn('[OcrService] Failed to auto-index OCR text to FTS5:', err);

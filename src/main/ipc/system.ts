@@ -17,20 +17,7 @@ export const bookFileFilters = (words: ReturnType<typeof dialogWords>) => [
   { name: words.dialogFilterAll, extensions: ['*'] },
 ];
 
-import { Worker } from 'node:worker_threads';
-
-function extractPdfTextInWorker(filename: string): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(path.join(__dirname, 'pdf-text-worker.js'), { workerData: { filename } });
-    worker.once('message', (message: { result?: unknown; error?: string }) => {
-      void worker.terminate();
-      if (message.error) reject(new Error(message.error));
-      else resolve(message.result ?? null);
-    });
-    worker.once('error', reject);
-    worker.once('exit', code => reject(new Error(`pdf text worker exited with code ${code}`)));
-  });
-}
+import { extractPdfText } from '../services/pdf-text';
 
 export function setupSystemIPC() {
   ipcMain.handle('system:get-info', () => {
@@ -161,7 +148,7 @@ export function setupSystemIPC() {
         else if (fs.existsSync(candidate3)) resolvedPath = candidate3;
       }
 
-      if (resolvedPath && fs.existsSync(resolvedPath)) return await extractPdfTextInWorker(resolvedPath);
+      if (resolvedPath && fs.existsSync(resolvedPath)) return await extractPdfText(resolvedPath);
       return null;
     } catch (err: unknown) {
       console.warn('[baglib:pdf-text] Could not extract text from PDF:', errorMessage(err) || err);

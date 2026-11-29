@@ -253,6 +253,12 @@ export const API = {
   deleteBookContentIndex: (bookId: string) => ipcRenderer.invoke('search:delete-book-content', bookId),
   isBookIndexed: (bookId: string) => ipcRenderer.invoke('search:is-book-indexed', bookId),
   searchLibraryFullText: (query: string, options?: Omit<import('../shared/types/full-text-search').LibraryFtsQuery, 'query'>) => ipcRenderer.invoke('search:library-full-text', query, options),
+  searchIndex: {
+    status: (): Promise<import('../shared/types/full-text-search').SearchIndexStatus> => ipcRenderer.invoke('search:index-status'),
+    request: (bookId: string): Promise<void> => ipcRenderer.invoke('search:index-request', bookId),
+    setAll: (on: boolean): Promise<void> => ipcRenderer.invoke('search:index-all', on),
+    onChanged: (callback: () => void) => { const listener = () => callback(); ipcRenderer.on('search:index-changed', listener); return () => { ipcRenderer.removeListener('search:index-changed', listener); }; },
+  },
   getFtsStats: () => ipcRenderer.invoke('search:get-fts-stats'),
 
   // Local OCR Engine for Scanned Documents & Manuscripts (Story 3.2 / KEY-141)

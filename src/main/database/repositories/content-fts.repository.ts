@@ -9,11 +9,7 @@ interface ContentSearchRow { content: string; book_id: string; book_title: strin
 
 import type Database from 'better-sqlite3';
 import type { IndexedBookPage, LibraryFtsQuery, LibraryFtsResult } from '../../../shared/types/full-text-search';
-import {
-  normalizeArabicText,
-  formatFts5Query,
-  findMatchesInText,
-} from '../../../shared/utils/text-normalizer';
+import { foldForSearch, ftsMatch, ftsSnippet, parseFtsQuery } from '../../../shared/utils/fts-query';
 
 export class ContentFtsRepository {
   constructor(private db: Database.Database) {}
@@ -43,7 +39,7 @@ export class ContentFtsRepository {
       for (const p of pageList) {
         if (!p.content || !p.content.trim()) continue;
 
-        const normalized = normalizeArabicText(p.content);
+        const normalized = foldForSearch(p.content);
         insertStmt.run(
           bookId,
           p.pageNumber,
@@ -72,7 +68,6 @@ export class ContentFtsRepository {
     const pages: IndexedBookPage[] = [];
     let currentText: string[] = [];
     let startSeconds = valid[0].start;
-    let cueIdx = 1;
 
     for (let i = 0; i < valid.length; i++) {
       const cue = valid[i];
@@ -87,7 +82,6 @@ export class ContentFtsRepository {
         pages.push({
           pageNumber: seconds,
           locationCfiOrPage: `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`,
-          chapterTitle: `Cue ${cueIdx++}`,
           content: combined,
         });
         currentText = [];
@@ -95,6 +89,44 @@ export class ContentFtsRepository {
     }
 
     this.indexBook(lectureId, pages);
+  }
+
+  /** The rows of a book by page. */
+  public pageRows(bookId: string): Map<number, number[]> {
+    const rows = new Map<number, number[]>();
+    for (const row of this.db.prepare('SELECT rowid AS id, page_number AS page FROM book_content_fts WHERE book_id = ?').all(bookId) as { id: number; page: number | string }[]) {
+      const page = Number(row.page);
+      rows.set(page, [...rows.get(page) ?? [], row.id]);
+    }
+    return rows;
+  }
+
+  public deleteRows(ids: readonly number[]): void {
+    const drop = this.db.prepare('DELETE FROM book_content_fts WHERE rowid = ?');
+    this.db.transaction(() => { for (const id of ids) drop.run(id); })();
+  }
+
+  /** Puts these pages in the place of their old rows; every other page of the book stays. */
+  public putPages(bookId: string, pages: readonly IndexedBookPage[], rows = this.pageRows(bookId)): void {
+    const insert = this.db.prepare('INSERT INTO book_content_fts (book_id, page_number, location_cfi_or_page, chapter_title, content, normalized_content) VALUES (?, ?, ?, ?, ?, ?)');
+    const drop = this.db.prepare('DELETE FROM book_content_fts WHERE rowid = ?');
+    this.db.transaction(() => {
+      for (const page of pages) {
+        if (!page.content?.trim() || !Number.isFinite(page.pageNumber)) continue;
+        for (const id of rows.get(page.pageNumber) ?? []) drop.run(id);
+        const added = insert.run(bookId, page.pageNumber, page.locationCfiOrPage || String(page.pageNumber), page.chapterTitle || '', page.content, foldForSearch(page.content));
+        rows.set(page.pageNumber, [Number(added.lastInsertRowid)]);
+      }
+    })();
+  }
+
+  /** Folds the searched copy of the next rows again; the last row done, or null at the end. */
+  public refoldAfter(rowid: number, count: number): number | null {
+    const rows = this.db.prepare('SELECT rowid AS id, content FROM book_content_fts WHERE rowid > ? ORDER BY rowid LIMIT ?').all(rowid, count) as { id: number; content: string }[];
+    if (!rows.length) return null;
+    const update = this.db.prepare('UPDATE book_content_fts SET normalized_content = ? WHERE rowid = ?');
+    this.db.transaction(() => { for (const row of rows) update.run(foldForSearch(row.content ?? ''), row.id); })();
+    return rows[rows.length - 1].id;
   }
 
   /**
@@ -148,7 +180,7 @@ export class ContentFtsRepository {
       deleteStmt.run(bookId, pageNum, String(pageNum));
 
       if (page.content && page.content.trim()) {
-        const normalized = normalizeArabicText(page.content);
+        const normalized = foldForSearch(page.content);
         const loc = page.locationCfiOrPage || existing?.location_cfi_or_page || String(pageNum);
         const chapter = page.chapterTitle || existing?.chapter_title || '';
 
@@ -261,7 +293,8 @@ export class ContentFtsRepository {
   public searchLibrary(query: string, options: LibraryFtsQuery = { query }): LibraryFtsResult[] {
     if (!query || !query.trim()) return [];
 
-    const formattedQuery = formatFts5Query(query);
+    const terms = parseFtsQuery(query);
+    const formattedQuery = ftsMatch(terms);
     if (!formattedQuery) return [];
 
     const limit = options.limit || 50;
@@ -306,43 +339,17 @@ export class ContentFtsRepository {
     params.push(limit, offset);
 
     let rows: ContentSearchRow[] = [];
-    try {
-      rows = this.db.prepare(sql).all(...params) as ContentSearchRow[];
-    } catch {
-      // Fallback: If column specifier is not supported or query syntax error,
-      // fallback to standard FTS5 match without column filter
-      try {
-        const fallbackSql = sql.replace(
-          'WHERE book_content_fts MATCH ?',
-          'WHERE book_content_fts MATCH ?'
-        );
-        const fallbackParams: unknown[] = [formattedQuery];
-        if (options.bookId) fallbackParams.push(options.bookId);
-        fallbackParams.push(limit, offset);
-        rows = this.db.prepare(fallbackSql).all(...fallbackParams) as ContentSearchRow[];
-      } catch (e) {
-        console.warn('[baglib:fts] Search query error:', e);
-        return [];
-      }
-    }
+    try { rows = this.db.prepare(sql).all(...params) as ContentSearchRow[]; }
+    catch (error) { console.warn('[baglib:fts] Search query error:', error); return []; }
 
     return rows.map((r) => {
-      // Highlight matching snippet preserving original vowels and typography
-      const matches = findMatchesInText(r.content, query, { contextRadius: 40 });
-      let snippet = '';
-
-      if (matches.length > 0) {
-        snippet = matches[0].fullSnippet;
-      } else {
-        // Fallback: extract the first 120 characters
-        const clean = r.content.replace(/\s+/g, ' ').trim();
-        snippet = clean.substring(0, 120) + (clean.length > 120 ? '...' : '');
-      }
+      const parts = ftsSnippet(r.content, terms);
+      const snippet = parts.map(part => part.hit ? `<mark>${part.text}</mark>` : part.text).join('');
 
       const isLecture = r.work_type_id === 'wt-lecture';
       return {
         bookId: r.book_id,
-        bookTitle: r.book_title || (isLecture ? 'Untitled Lecture' : 'Untitled Book'),
+        bookTitle: r.book_title || undefined,
         bookAuthor: r.book_author || undefined,
         workType: isLecture ? 'lecture' : 'book',
         pageNumber: Number(r.page_number) || 0,
@@ -350,6 +357,7 @@ export class ContentFtsRepository {
         chapterTitle: r.chapter_title || undefined,
         content: r.content,
         snippet,
+        parts,
         rank: r.rank ?? 0,
       };
     });

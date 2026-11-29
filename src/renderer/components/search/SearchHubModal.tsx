@@ -1,10 +1,12 @@
 'use client';
+import { SearchIndexBar } from './SearchIndexBar';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
 import { Button, Skeleton } from '../ui';
 
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search,
   X,
@@ -176,7 +178,8 @@ export const SearchHubModal: React.FC = () => {
           try {
             const ftsRes = await windowAPI.searchLibraryFullText(trimmed);
             if (activeSearchIdRef.current === searchId) {
-              setFtsResults(ftsRes || []);
+              // Spoken notes are kept in the index too, without a book of their own.
+              setFtsResults((ftsRes || []).filter((row: LibraryFtsResult) => row.bookTitle));
               setSearchTimeMs(Date.now() - startTime);
             }
           } catch (e) {
@@ -309,12 +312,13 @@ export const SearchHubModal: React.FC = () => {
 
   if (!isSearchHubOpen) return null;
 
-  return (
+  // Over the whole window: inside the page the tab strip would cover the title and the close button.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 transition-all"
+      className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 transition-all"
       dir={dir}
     >
-      <Modal open={isSearchHubOpen} onClose={() => setSearchHubOpen(false)} asChild focusRef={dialogRef} initialFocus={inputRef} label={t('searchHubTitle')}><div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('searchHubTitle')} tabIndex={-1} className="w-full max-w-5xl h-[90dvh] max-h-[calc(100dvh-1.5rem)] bg-surface border border-subtle rounded-3xl shadow-2xl flex flex-col overflow-hidden relative transition-all">
+      <Modal open={isSearchHubOpen} onClose={() => setSearchHubOpen(false)} asChild focusRef={dialogRef} initialFocus={inputRef} label={t('searchHubTitle')}><div ref={dialogRef} data-search-hub role="dialog" aria-modal="true" aria-label={t('searchHubTitle')} tabIndex={-1} className="w-full max-w-5xl h-[90dvh] max-h-[calc(100dvh-1.5rem)] bg-surface border border-subtle rounded-3xl shadow-2xl flex flex-col overflow-hidden relative transition-all">
         {/* Subtle Background Pattern */}
         <div className="absolute inset-0 bg-arabesque-pattern pointer-events-none opacity-20 z-0" />
 
@@ -423,7 +427,7 @@ export const SearchHubModal: React.FC = () => {
                 {t('searchScopeSources')}
               </button>
               <button
-                onClick={() => handleScopeChange('fulltext')}
+                data-search-scope="fulltext" onClick={() => handleScopeChange('fulltext')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   scope === 'fulltext'
                     ? 'bg-pale-sky-500 text-white shadow-xs'
@@ -540,7 +544,7 @@ export const SearchHubModal: React.FC = () => {
             ) : searchTimeMs !== null ? (
               <span>
                 {t('searchCompletedIn', {
-                  count: results.length,
+                  count: scope === 'fulltext' ? ftsResults.length : results.length,
                   time: (searchTimeMs / 1000).toFixed(2),
                 })}
               </span>
@@ -594,7 +598,7 @@ export const SearchHubModal: React.FC = () => {
           {scope === 'sources' ? (
             <StudySourcesSearch query={query} onLeave={() => setSearchHubOpen(false)} />
           ) : scope === 'fulltext' ? (
-            ftsResults.length > 0 ? (
+            <><SearchIndexBar />{ftsResults.length > 0 ? (
               <div className="space-y-3">
                 {ftsResults.map((r, idx) => { const target = `book:${r.bookId}#p=${r.pageNumber}`; const onBeforeOpen = () => setSearchHubOpen(false); return (
                   <ContextMenu
@@ -615,7 +619,7 @@ export const SearchHubModal: React.FC = () => {
                         )}
                       </div>
                       <div className="flex items-center gap-1.5">
-                        {r.chapterTitle && (
+                        {r.chapterTitle && !/^(?:Page|Cue) \d+$/u.test(r.chapterTitle) && (
                           <span className="px-2 py-0.5 rounded-lg bg-surface border border-subtle text-[10px] text-muted truncate max-w-[150px]">
                             {r.chapterTitle}
                           </span>
@@ -625,15 +629,11 @@ export const SearchHubModal: React.FC = () => {
                         </span>
                       </div>
                     </div>
-                    <p
-                      className="text-xs text-muted leading-relaxed select-none"
-                      dangerouslySetInnerHTML={{
-                        __html: r.snippet.replace(
-                          /<mark>/g,
-                          '<mark class="bg-amber-400/30 text-amber-900 dark:text-amber-200 font-bold px-1 py-0.5 rounded">'
-                        ),
-                      }}
-                    />
+                    <p dir="auto" data-fts-snippet className="text-xs text-muted leading-relaxed select-none">
+                      {(r.parts ?? [{ text: r.snippet, hit: false }]).map((part, at) => part.hit
+                        ? <mark key={at} className="bg-amber-400/30 text-amber-900 dark:text-amber-200 font-bold px-0.5 rounded">{part.text}</mark>
+                        : <React.Fragment key={at}>{part.text}</React.Fragment>)}
+                    </p>
                   </ContextMenu>
                 ); })}
               </div>
@@ -654,7 +654,7 @@ export const SearchHubModal: React.FC = () => {
                 <h3 className="text-base font-bold text-main font-display">{t('libraryFtsTitle')}</h3>
                 <p className="text-xs text-muted max-w-md">{t('libraryFtsDesc')}</p>
               </div>
-            )
+            )}</>
           ) : displayedResults.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {displayedResults.map((item) => (
@@ -688,6 +688,7 @@ export const SearchHubModal: React.FC = () => {
 
 
       </div></Modal>
-    </div>
+    </div>,
+    document.body,
   );
 };
