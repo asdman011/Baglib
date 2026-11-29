@@ -36,6 +36,8 @@ import type {
 
 type SyncTab = 'koreader' | 'cloud' | 'drive' | 'snapshots';
 interface CloudSyncModalProps {
+  /** Where the open book is, as KOReader writes it; only the reader knows. */
+  koPosition?: () => { locator: string; percent: number } | null;
   isOpen: boolean;
   onClose: () => void;
   initialTab?: SyncTab;
@@ -44,7 +46,7 @@ interface CloudSyncModalProps {
 const DEFAULT_KO: KOSyncConfig = { serverUrl: 'https://sync.koreader.rocks', username: '', password: '', deviceName: 'Baglib Desktop', autoSyncOnOpenClose: true, sendMetadata: true };
 const DEFAULT_CLOUD: CloudConfig = { provider: 'webdav', enabled: false, autoBackupOnClose: false, remoteBackupFolder: 'Baglib/Backups', webdav: { url: '', username: '', password: '' }, nextcloud: { url: '', username: '', password: '' }, s3: { endpoint: '', bucket: '', accessKeyId: '', secretAccessKey: '', region: 'us-east-1' }, dropbox: { token: '' }, gdrive: { token: '' }, onedrive: { token: '' } };
 
-export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose, initialTab = 'koreader' }) => {
+export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose, initialTab = 'koreader', koPosition }) => {
   const { t, dir, activeBook, refreshBooks } = useWorkspace();
   const backupWords = useBackupError();
   const [pending, setPending] = useState<DriveBackupStatus | null>(null);
@@ -55,13 +57,13 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
   // --- KOReader State ---
   const [koConfig, setKoConfig] = useState<KOSyncConfig>(DEFAULT_KO);
   const [isTestingKo, setIsTestingKo] = useState(false);
-  const [koStatus, setKoStatus] = useState<{ success?: boolean; message?: string } | null>(null);
+  const [koStatus, setKoStatus] = useState<{ success?: boolean; message?: string; detail?: string } | null>(null);
   const [isSyncingKo, setIsSyncingKo] = useState(false);
 
   // --- Cloud Storage State ---
   const [cloudConfig, setCloudConfig] = useState<CloudConfig>(DEFAULT_CLOUD);
   const [isTestingCloud, setIsTestingCloud] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState<{ success?: boolean; message?: string } | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<{ success?: boolean; message?: string; detail?: string } | null>(null);
   const [isBackingUpCloud, setIsBackingUpCloud] = useState(false);
   const [remoteFiles, setRemoteFiles] = useState<RemoteFileInfo[]>([]);
   const [isLoadingRemoteFiles, setIsLoadingRemoteFiles] = useState(false);
@@ -165,7 +167,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       if (!await handleSaveKoConfig()) return;
       const res = await windowAPI.testKoSync(koConfig);
       if (!isCurrent(token)) return;
-      setKoStatus({ success: res.success, message: res.message });
+      setKoStatus({ success: res.success, message: t(res.success ? 'koTestOk' : 'koTestFailed'), detail: res.success ? undefined : res.message });
     } catch (e: unknown) {
       if (isCurrent(token)) setKoStatus({ success: false, message: errorMessage(e) });
     } finally {
@@ -190,14 +192,15 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       const pullRes = await windowAPI.pullKoSyncProgress(activeBook.id);
       if (!isCurrent(token)) return;
       if (pullRes.success && pullRes.data) {
-        setKoStatus({ success: true, message: pullRes.message || t('koSyncSuccess') });
+        setKoStatus({ success: true, message: t('koPulled', { percent: Math.round(pullRes.data.percentage > 1 ? pullRes.data.percentage : pullRes.data.percentage * 100) }) });
         await refreshBooks();
       } else {
         // Push current progress
-        const percent = (activeBook.readingProgress || 0) / 100;
-        const pushRes = await windowAPI.pushKoSyncProgress(activeBook.id, 'pos-1', percent);
+        const position = koPosition?.();
+        if (!position) { setKoStatus({ success: pullRes.success, message: t(pullRes.success ? 'koNothing' : 'koSyncFailed') }); return; }
+        const pushRes = await windowAPI.pushKoSyncProgress(activeBook.id, position.locator, position.percent);
         if (!isCurrent(token)) return;
-        setKoStatus({ success: pushRes.success, message: pushRes.message });
+        setKoStatus({ success: pushRes.success, message: t(pushRes.success ? 'koPushed' : 'koSyncFailed') });
       }
     } catch (e: unknown) {
       if (isCurrent(token)) setKoStatus({ success: false, message: errorMessage(e) });
@@ -228,7 +231,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       if (!await handleSaveCloudConfig()) return;
       const res = await windowAPI.testCloudConnection(cloudConfig);
       if (!isCurrent(token)) return;
-      setCloudStatus({ success: res.success, message: res.message });
+      setCloudStatus({ success: res.success, message: t(res.success ? 'cloudTestOk' : 'cloudTestFailed'), detail: res.success ? undefined : res.message });
     } catch (e: unknown) {
       if (isCurrent(token)) setCloudStatus({ success: false, message: errorMessage(e) });
     } finally {
@@ -246,7 +249,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       if (!await handleSaveCloudConfig()) return;
       const res = await windowAPI.backupToCloud();
       if (!isCurrent(token)) return;
-      setCloudStatus({ success: res.success, message: res.message });
+      setCloudStatus({ success: res.success, message: t(res.success ? 'cloudBackupDone' : 'cloudBackupFailed'), detail: res.success ? undefined : res.error ? snapshotError(res.error) : res.message });
       await loadSnapshots();
     } catch (e: unknown) {
       if (isCurrent(token)) setCloudStatus({ success: false, message: errorMessage(e) });
@@ -545,7 +548,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                     : 'bg-rose-50 dark:bg-rose-950/20 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
                 }`}>
                   {koStatus.success ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-                  <span>{koStatus.message}</span>
+                  <span>{koStatus.message}{koStatus.detail && <bdi dir="auto" className="block opacity-75">{koStatus.detail}</bdi>}</span>
                 </div>
               )}
 
@@ -773,7 +776,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                     : 'bg-rose-50 dark:bg-rose-950/20 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300'
                 }`}>
                   {cloudStatus.success ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-                  <span>{cloudStatus.message}</span>
+                  <span>{cloudStatus.message}{cloudStatus.detail && <bdi dir="auto" className="block opacity-75">{cloudStatus.detail}</bdi>}</span>
                 </div>
               )}
 

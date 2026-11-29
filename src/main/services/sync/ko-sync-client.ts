@@ -51,19 +51,27 @@ export class KOSyncClient {
   }
 
   /**
-   * Computes the standard KOReader document digest (MD5 of file content).
-   * If a file path is provided, streams the file from disk to avoid high memory usage.
-   * If a Buffer is provided, computes MD5 directly.
+   * KOReader's document digest (`util.partialMD5`): the MD5 of 1 KB pieces at 0, 1 KB, 4 KB, 16 KB ... 1 GB, up to
+   * the end of the file. A whole-file MD5 is another number, so the server would never find the book.
    */
   public static computeDocumentDigest(input: string | Buffer): string {
-    if (Buffer.isBuffer(input)) {
-      return crypto.createHash('md5').update(input).digest('hex');
-    }
+    const partial = (read: (offset: number) => Buffer): string => {
+      const hash = crypto.createHash('md5');
+      for (let i = -1; i <= 10; i++) {
+        const piece = read(i < 0 ? 0 : 1024 * 4 ** i);
+        if (!piece.length) break;
+        hash.update(piece);
+      }
+      return hash.digest('hex');
+    };
+    if (Buffer.isBuffer(input)) return partial(offset => input.subarray(offset, offset + 1024));
 
     // If input is a valid file path, compute MD5 from file contents
     if (typeof input === 'string' && fs.existsSync(input) && fs.statSync(input).isFile()) {
-      const buffer = fs.readFileSync(input);
-      return crypto.createHash('md5').update(buffer).digest('hex');
+      const descriptor = fs.openSync(input, 'r');
+      try {
+        return partial(offset => { const piece = Buffer.alloc(1024); return piece.subarray(0, fs.readSync(descriptor, piece, 0, 1024, offset)); });
+      } finally { fs.closeSync(descriptor); }
     }
 
     // Fallback if string is a raw ID or hash

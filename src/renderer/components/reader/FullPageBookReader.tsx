@@ -172,6 +172,7 @@ import { ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { useOcrEngines } from './useOcrEngines';
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
 import { HighlightActionPopover } from './HighlightActionPopover';
+import { koReaderPosition } from '../../../shared/koreader-position';
 import { segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 import { useCompanionContext } from '../../utils/companion-context';
@@ -1580,17 +1581,27 @@ const SourceBookReader: React.FC = () => {
     };
   }, [activeBook?.id, searchableSections]);
 
+  // Where the reader is now, for the moment the book closes (the effect below only runs when the book changes).
+  const koPosition = useRef<{ page: number; pages: number; locator: string | null; moved: boolean }>({ page: 1, pages: 1, locator: null, moved: false });
+  useEffect(() => {
+    const before = koPosition.current;
+    koPosition.current = { page: readingPage, pages: maxBookPages, locator: koReaderPosition(effectiveFormat, readingPage, paginatedPages[readingPage - 1]?.sectionIndex), moved: before.moved || (before.pages > 1 && before.page !== readingPage) };
+  }, [readingPage, maxBookPages, effectiveFormat, paginatedPages]);
+
   // Automatic KOReader Progress Sync on Book Load / Close (KEY-147)
   useEffect(() => {
+    koPosition.current = { page: 1, pages: 1, locator: null, moved: false };
     if (!activeBook?.id) return;
     const windowAPI = (window).electronAPI?.cloudSync;
     if (!windowAPI?.getKoSyncConfig || !windowAPI?.pullKoSyncProgress) return;
 
     let isSubscribed = true;
+    let sendOnClose = false;
     (async () => {
       try {
         const cfg = await windowAPI.getKoSyncConfig();
-        if (cfg?.autoSyncOnOpenClose && cfg?.username && isSubscribed) {
+        sendOnClose = Boolean(cfg?.autoSyncOnOpenClose && cfg?.username);
+        if (sendOnClose && isSubscribed) {
           const res = await windowAPI.pullKoSyncProgress(activeBook.id);
           if (res?.success && res?.data && typeof res.data.percentage === 'number') {
             console.log('[KOSync] Auto-pulled reading progress on open:', res.data.percentage);
@@ -1604,8 +1615,8 @@ const SourceBookReader: React.FC = () => {
     return () => {
       isSubscribed = false;
       try {
-        const percent = Math.min(1, Math.max(0, readingPage / maxBookPages));
-        windowAPI.pushKoSyncProgress?.(activeBook.id, `page-${readingPage}`, percent);
+        const { page, pages, locator, moved } = koPosition.current;
+        if (sendOnClose && moved && locator && pages > 1) void Promise.resolve(windowAPI.pushKoSyncProgress?.(activeBook.id, locator, Math.min(1, Math.max(0, page / pages)))).catch(() => {});
       } catch {}
     };
   }, [activeBook?.id]);
@@ -4121,7 +4132,7 @@ const SourceBookReader: React.FC = () => {
         />
 
         {/* Cloud Backup & KOReader Sync Modal (KEY-147) */}
-        <CloudSyncModal
+        <CloudSyncModal koPosition={() => { const { locator, page, pages } = koPosition.current; return locator && pages > 1 ? { locator, percent: Math.min(1, Math.max(0, page / pages)) } : null; }}
           isOpen={isCloudSyncModalOpen}
           onClose={() => setIsCloudSyncModalOpen(false)}
         />

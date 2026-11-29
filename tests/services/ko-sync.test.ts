@@ -9,6 +9,7 @@ import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
 import { KOSyncClient } from '../../src/main/services/sync/ko-sync-client';
+import { koReaderPosition } from '../../src/shared/koreader-position';
 import type { KOSyncConfig } from '../../src/shared/types/cloud-sync';
 
 describe('KOReader Sync Protocol Client (KEY-147)', () => {
@@ -46,6 +47,28 @@ describe('KOReader Sync Protocol Client (KEY-147)', () => {
       const digest = KOSyncClient.computeDocumentDigest(filePath);
 
       assert.strictEqual(digest, expected);
+    });
+
+    it('takes the pieces KOReader takes, not the whole file', () => {
+      // 1 KB at 0, 1 KB, 4 KB, 16 KB ...; the rest of the file does not count.
+      const bytes = Buffer.alloc(20_000, 1);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 31) % 251;
+      const expected = crypto.createHash('md5').update(Buffer.concat([0, 1024, 4096, 16384].map(at => bytes.subarray(at, at + 1024)))).digest('hex');
+      const file = path.join(tempDir, 'book.pdf');
+      fs.writeFileSync(file, bytes);
+      assert.equal(KOSyncClient.computeDocumentDigest(file), expected);
+      assert.equal(KOSyncClient.computeDocumentDigest(bytes), expected);
+      bytes[10_000] ^= 1; fs.writeFileSync(file, bytes);
+      assert.equal(KOSyncClient.computeDocumentDigest(file), expected);
+      bytes[4100] ^= 1; fs.writeFileSync(file, bytes);
+      assert.notEqual(KOSyncClient.computeDocumentDigest(file), expected);
+    });
+
+    it('positions are ones KOReader can open', () => {
+      assert.equal(koReaderPosition('PDF', 12, undefined), '12');
+      assert.equal(koReaderPosition('EPUB', 40, 3), '/body/DocFragment[4]/body');
+      assert.equal(koReaderPosition('EPUB', 40, undefined), null);
+      assert.equal(koReaderPosition('TXT', 4, undefined), null);
     });
 
     it('preserves valid 32-character hex hash strings', () => {

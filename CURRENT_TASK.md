@@ -1,3 +1,16 @@
+## KEY-498 (2026-11-29): KOReader sync. Agent: Claude Code
+**Found** while checking every fixed SQL statement against the schema (now a test, `tests/database/sql-statements.test.ts`, 869 statements; it also found a broken query for a whole manuscript as an AI study source, fixed) and reading the sync code.
+
+**Verified against KOReader's public source** (`frontend/util.lua`, `plugins/kosync.koplugin/main.lua`, read 2026-11-29): the book's identity is an MD5 of 1 KB pieces at 0, 1 KB, 4 KB ... 1 GB; a position is a page number, or an xpointer in books without pages. The piece at 0 is inferred from LuaJIT's 32-bit shift.
+
+**Built.** That identity and those positions (an EPUB position is the start of its chapter); on closing, the page the reader is really on, only after reading and only when automatic sync is on; an older position on the server never takes the reader back; messages in ar and en.
+
+**Files.** `src/shared/koreader-position.ts`, `src/main/services/sync/{ko-sync-client,ko-sync.service}.ts`, `src/main/ipc/study-assistant.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/sync/CloudSyncModal.tsx`, `src/renderer/translations.ts`, `scripts/ko-sync-live`, tests `ko-sync`, `sql-statements`.
+
+**Verified.** Full suite; tsc (both), both builds; `scripts/ko-sync-live` with a stand-in server, 0 renderer errors.
+
+**Not verified.** A real KOReader device and server. A position taken from KOReader updates the progress but does not move the open page.
+
 ## KEY-497 and follow-ups of KEY-155, 202, 204 (2026-11-29). Agent: Claude Code
 **Request.** "continue working and never stop. Do anything that doesn't require my approval."
 

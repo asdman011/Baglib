@@ -1,5 +1,11 @@
 # Feature: Cloud Backup, KOReader Sync, and Version Snapshots
 
+## Corrections — KEY-497 and KEY-498, Claude Code, 2026-11-29
+
+**Snapshots.** Made and checked in their own process (`backup-worker`); the same file as a cloud backup, without sign-ins or keys. Restoring waits for a restart and keeps the replaced library. The "atomic restore" described below, which replaced the open database, is superseded.
+
+**KOReader (verified in its public source).** Identity: MD5 of 1 KB pieces at 0, 1 KB, 4 KB ... 1 GB (`util.partialMD5`), not of the whole file. Position: a page number when the document has pages, otherwise an xpointer. BagLib sends the chapter start for an EPUB. Inferred: the first piece is at 0, from LuaJIT's 32-bit shift. Open: a real device has not been tried.
+
 ## 1. Overview & Objective
 This document outlines Baglib's unified multi-cloud storage connector architecture, KOReader reading progress synchronization protocol, and point-in-time version snapshot and atomic rollback engine (`KEY-147: Task 5.1 — Build Cloud Backup/Import Connectors, KOReader Progress Sync, and Version Snapshots`).
 

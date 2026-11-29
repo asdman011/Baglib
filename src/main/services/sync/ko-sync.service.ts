@@ -115,6 +115,9 @@ export class KOSyncService {
       const db = getDatabase();
       const progressPercent = Math.min(100, Math.max(0, Math.round(progress.percentage > 1 ? progress.percentage : progress.percentage * 100)));
       const readingStatus = progressPercent >= 98 ? 'completed' : progressPercent > 0 ? 'reading' : 'unread';
+      // An older position on the server never takes the reader back.
+      const local = (db.prepare('SELECT reading_progress AS at FROM work WHERE id = ?').get(workId) as { at: number | null } | undefined)?.at ?? 0;
+      if (progressPercent <= local) return { success: true, message: 'The position here is as far or further.', data: null };
 
       db.prepare(`
         UPDATE work

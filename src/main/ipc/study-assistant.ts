@@ -231,7 +231,7 @@ export function registerStudyAssistantIpc(): void {
           if (ms) {
             const docRow = ms[2]
               ? (db.prepare('SELECT d.title, d.snapshot FROM manuscript_document d JOIN manuscript m ON m.id = d.manuscript_id WHERE d.id = ? AND d.deleted_at IS NULL AND m.deleted_at IS NULL').get(ms[2]) as { title: string; snapshot: string } | undefined)
-              : (db.prepare('SELECT d.title, d.snapshot FROM manuscript_document d JOIN manuscript m ON m.id = d.manuscript_id WHERE m.id = ? AND d.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY d.sort_order ASC, d.created_at ASC LIMIT 1').get(ms[1]) as { title: string; snapshot: string } | undefined);
+              : (db.prepare('SELECT d.title, d.snapshot FROM manuscript_document d JOIN manuscript m ON m.id = d.manuscript_id WHERE m.id = ? AND d.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY d.position ASC, d.id ASC LIMIT 1').get(ms[1]) as { title: string; snapshot: string } | undefined);
             if (docRow) {
               try {
                 const derived = deriveManuscriptSnapshot(docRow.snapshot);
