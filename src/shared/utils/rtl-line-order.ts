@@ -41,6 +41,40 @@ function leftToRight(text: string): boolean {
   return NUMBER_OR_LATIN.test(text) && !ARABIC_LETTER.test(text);
 }
 
+const BRACKET_GROUPS = ['()[]{}', '«»'] as const;
+
+/**
+ * Some PDFs name a bracket by the shape that is drawn, which in right-to-left text is the other one: «)نص(» for «(نص)».
+ * The whole document decides, by brackets whose side is certain: round a number, or at the edge of a line. Few or
+ * mixed signs change nothing.
+ */
+export function unmirrorBrackets(pages: readonly string[]): string[] {
+  let result = [...pages];
+  for (const group of BRACKET_GROUPS) {
+    const open = [...group].filter((_, at) => at % 2 === 0).map(escaped).join('');
+    const close = [...group].filter((_, at) => at % 2 === 1).map(escaped).join('');
+    const signs = (first: string, last: string) => [
+      new RegExp(`[${first}]\\s?[0-9٠-٩۰-۹]{1,4}\\s?[${last}]`, 'gu'),
+      new RegExp(`^\\s*[${first}](?=\\S)`, 'gu'),
+      new RegExp(`\\S[${last}]\\s*[.،,؛:]?\\s*$`, 'gu'),
+    ];
+    const right = signs(open, close), wrong = signs(close, open);
+    let proper = 0, mirrored = 0;
+    const count = (line: string, patterns: RegExp[]) => patterns.reduce((sum, pattern) => sum + (line.match(pattern)?.length ?? 0), 0);
+    for (const page of result) for (const line of page.split('\n')) {
+      if (!isRtlLine(line)) continue;
+      proper += count(line, right);
+      mirrored += count(line, wrong);
+    }
+    if (mirrored < 5 || mirrored < proper * 4) continue;
+    const swap = (line: string) => line.replace(new RegExp(`[${open}${close}]`, 'gu'), sign => group[group.indexOf(sign) ^ 1]);
+    result = result.map(page => page.split('\n').map(line => isRtlLine(line) || !LETTER.test(line) ? swap(line) : line).join('\n'));
+  }
+  return result;
+}
+const escaped = (sign: string) => '()[]{}'.includes(sign) ? `\\${sign}` : sign;
+const LETTER = /\p{L}/u;
+
 /** The text of one line of PDF text items. */
 export function pdfLineText(pieces: PlacedText[]): string {
   const drawn = pieces.map(piece => piece.str).join('');

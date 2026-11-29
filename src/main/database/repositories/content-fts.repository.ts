@@ -220,6 +220,12 @@ export class ContentFtsRepository {
     return !!row;
   }
 
+  /** Whether the index can be read. Throws when it cannot. */
+  public answers(): boolean {
+    this.db.prepare('SELECT rowid FROM book_content_fts LIMIT 1').get();
+    return true;
+  }
+
   /**
    * Returns the count of distinct books indexed in FTS5.
    */

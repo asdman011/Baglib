@@ -5,6 +5,7 @@ import { installEditorContextMenu } from './services/editor-context-menu';
 import { parseDeepLink, protocolRegistrationArgs } from '../shared/deep-link';
 import { errorMessage } from '../shared/errors';
 import { confirmedQuitCleanup } from './services/quit-cleanup';
+import { appPageOrigins, guardIpc, keepOwnPages } from './ipc-guard';
 import { installLiveHarnessWindowMode, isLiveHarnessRun } from './live-harness-window';
 import { app, BrowserWindow, protocol, dialog, ipcMain, net, session } from "electron";
 import { isAllowedSessionPermission } from '../shared/voice-notes';
@@ -87,6 +88,8 @@ import {
   type SavedSecondaryWindow, type ScreenPoint, type WindowBounds,
 } from '../shared/workspace-window-transfer';
 
+// Before any handler is registered, here or in the IPC files.
+guardIpc(ipcMain, appPageOrigins());
 installPdfDiagnosticFilter();
 
 // Global process error boundary to intercept uncaught exceptions and unhandled promise rejections,
@@ -371,6 +374,7 @@ async function createWindow(options: {
     }
   });
 
+  keepOwnPages(win.webContents);
   installEditorContextMenu(win);
   if (!options.secondary) {
     studyNavigationReady = false;

@@ -1,0 +1,76 @@
+import { app, shell, type IpcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
+
+/** A page of BagLib itself: the packaged app, or the dev server while developing. */
+export function isOwnPage(address: string, devOrigins: readonly string[]): boolean {
+  try {
+    const url = new URL(address);
+    if (url.username || url.password) return false;
+    return url.protocol === 'app:' && url.host === '-' || devOrigins.includes(url.origin);
+  } catch { return false; }
+}
+
+export const devPageOrigins = (packaged: boolean, devUrl = process.env.BAGLIB_DEV_URL): string[] => {
+  if (packaged) return [];
+  const origins = ['http://localhost:3000', 'http://127.0.0.1:3000'];
+  try { if (devUrl) origins.push(new URL(devUrl).origin); } catch { /* not an address */ }
+  return origins;
+};
+
+export const appPageOrigins = (): string[] => devPageOrigins(app.isPackaged);
+
+/**
+ * Whether a call comes from BagLib's own page in the top frame of its window. A frame that is already gone (a save
+ * sent while its page closes) is judged by the page its window shows, so a last save is not lost.
+ */
+export function isOwnSender(event: Pick<IpcMainInvokeEvent | IpcMainEvent, 'sender' | 'senderFrame'>, devOrigins: readonly string[]): boolean {
+  const { sender, senderFrame: frame } = event;
+  if (!frame) return !sender.isDestroyed() && isOwnPage(sender.getURL(), devOrigins);
+  return frame.parent === null && isOwnPage(frame.url, devOrigins);
+}
+
+/**
+ * Checks the sender of every call to the main process in one place (KEY-501), for handlers with and without a check
+ * of their own. Call it before any handler is registered.
+ */
+export function guardIpc(ipc: IpcMain, devOrigins: readonly string[]): void {
+  const refuse = (channel: string, event: IpcMainInvokeEvent | IpcMainEvent): boolean => {
+    let own = false;
+    try { own = isOwnSender(event, devOrigins); } catch { /* the sender is gone */ }
+    if (!own) console.warn('[baglib:ipc] Refused a call from outside BagLib:', channel);
+    return !own;
+  };
+  const handle = ipc.handle.bind(ipc);
+  ipc.handle = (channel, listener) => handle(channel, (event, ...values) => {
+    if (refuse(channel, event)) throw new Error('invalid-request');
+    return listener(event, ...values);
+  });
+  const on = ipc.on.bind(ipc);
+  const removeListener = ipc.removeListener.bind(ipc);
+  type Listener = Parameters<IpcMain['on']>[1];
+  const wrapped = new WeakMap<Listener, Map<string, Listener[]>>();
+  ipc.on = (channel, listener) => {
+    const guarded: Listener = (event, ...values) => { if (!refuse(channel, event)) listener(event, ...values); };
+    const channels = wrapped.get(listener) ?? new Map<string, Listener[]>();
+    channels.set(channel, [...channels.get(channel) ?? [], guarded]);
+    wrapped.set(listener, channels);
+    return on(channel, guarded);
+  };
+  ipc.removeListener = (channel, listener) => {
+    const guarded = wrapped.get(listener)?.get(channel)?.pop();
+    return removeListener(channel, guarded ?? listener);
+  };
+}
+
+/**
+ * BagLib's windows never leave BagLib: a link or a dropped file must not put another page where the app was, with the
+ * app's own rights. A web link opens in the browser, as links in a new window do.
+ */
+export function keepOwnPages(contents: WebContents, devOrigins = appPageOrigins()): void {
+  const stay = (event: { preventDefault(): void }, address: string, open: boolean) => {
+    if (isOwnPage(address, devOrigins)) return;
+    event.preventDefault();
+    if (open && /^https?:\/\//iu.test(address)) void shell.openExternal(address).catch(() => undefined);
+  };
+  contents.on('will-navigate', (event, address) => stay(event, address, true));
+  contents.on('will-redirect', (event, address, _inPlace, isMainFrame) => { if (isMainFrame) stay(event, address, false); });
+}

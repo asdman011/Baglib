@@ -16,6 +16,7 @@ import { segmentMixedTextForTTS, detectDominantLanguage } from '../../shared/uti
 import type { PocketTTSLanguage, TTSProviderAudioChunk } from '../../shared/types/tts-provider';
 import { POCKET_TTS_LANGUAGES } from '../../shared/types/tts-provider';
 import { relocateSentence, segmentTextIntoSentences } from '../../shared/utils/tts-text';
+import { rescheduleSounds, type ScheduledSound } from '../../shared/audio-schedule';
 import { STUDY_PAUSE_EVENT } from '../../shared/study-rhythm';
 
 export type TTSProviderNoticeKind = 'unavailable' | 'arabicUnsupported' | 'arabicVoiceMissing' | 'playbackFallback';
@@ -107,6 +108,10 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
   const pocketContextRef = useRef<AudioContext | null>(null);
   const pocketGainRef = useRef<GainNode | null>(null);
   const pocketSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const pocketSoundsRef = useRef<Map<AudioBufferSourceNode, ScheduledSound>>(new Map());
+  /** What a system voice says now; `done` is how much of the segment it has reached. An older number is no longer heard. */
+  const speechRef = useRef<{ number: number; segments: TTSUtteranceSegment[]; index: number; sentence: number; done: number } | null>(null);
+  const speechNumberRef = useRef(0);
   const pocketJobRef = useRef<string | null>(null);
   const pocketJobCompleteRef = useRef(false);
   const pocketNextPlayTimeRef = useRef(0);
@@ -132,6 +137,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       try { source.stop(); } catch {}
     }
     pocketSourcesRef.current.clear();
+    pocketSoundsRef.current.clear();
     pocketNextPlayTimeRef.current = 0;
   }, []);
 
@@ -242,8 +248,11 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
 
   // Handle SpeechSynthesis segment execution
   const speakSegment = useCallback(
-    function speakSegment(segments: TTSUtteranceSegment[], segIdx: number, sentenceIdx: number) {
+    function speakSegment(segments: TTSUtteranceSegment[], segIdx: number, sentenceIdx: number, from = 0) {
       if (!synthRef.current || !isPlayingRef.current) return;
+      const config = configRef.current;
+      // A sentence that was cut short must not go on in the background beside the one asked for.
+      const number = ++speechNumberRef.current;
       if (segIdx >= segments.length) {
         // Move to next sentence
         // Through playTTS, so an English sentence after an Arabic one gets its own voice back.
@@ -259,7 +268,9 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
 
       setCurrentSegmentIndex(segIdx);
       const seg = segments[segIdx];
-      const utterance = new SpeechSynthesisUtterance(seg.text);
+      const text = seg.text.slice(from);
+      const utterance = new SpeechSynthesisUtterance(text);
+      speechRef.current = { number, segments, index: segIdx, sentence: sentenceIdx, done: from };
 
       utterance.rate = config.rate;
       utterance.pitch = config.pitch;
@@ -279,13 +290,14 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
 
       utterance.onboundary = (e) => {
         if (e.name === 'word') {
-          const word = seg.text.substring(e.charIndex, e.charIndex + (e.charLength || 6));
+          if (speechRef.current?.number === number) speechRef.current.done = from + e.charIndex;
+          const word = text.substring(e.charIndex, e.charIndex + (e.charLength || 6));
           setActiveWord(word.trim());
         }
       };
 
       utterance.onend = () => {
-        if (isPlayingRef.current) {
+        if (isPlayingRef.current && speechNumberRef.current === number) {
           speakSegment(segments, segIdx + 1, sentenceIdx);
         }
       };
@@ -294,14 +306,14 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
         if (e.error !== 'canceled' && e.error !== 'interrupted') {
           console.warn('[useTTSAudio] SpeechSynthesis error:', e);
         }
-        if (isPlayingRef.current) {
+        if (isPlayingRef.current && speechNumberRef.current === number) {
           speakSegment(segments, segIdx + 1, sentenceIdx);
         }
       };
 
       synthRef.current.speak(utterance);
     },
-    [config]
+    []
   );
 
   // Play TTS
@@ -309,9 +321,12 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     (sentenceIdx = currentSentenceIndex) => {
       const sentenceList = sentencesRef.current;
       if (sentenceIdx < 0 || sentenceIdx >= sentenceList.length) return;
+      speechNumberRef.current++;
+      speechRef.current = null;
       const sentenceSegments = segmentsFor(sentenceList[sentenceIdx], configRef.current.autoLanguageSwitch, language);
       const hasArabic = sentenceSegments.some((segment) => segment.lang === 'ar');
       if (!hasArabic && window.electronAPI?.audio?.tts && !pocketUnavailableRef.current) {
+        if (synthRef.current?.speaking) synthRef.current.cancel();
         pocketPlayRef.current(sentenceIdx);
         return;
       }
@@ -368,6 +383,24 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     setPlaybackState('idle');
     isPlayingRef.current = false;
   }, [onSentenceChange]);
+
+  const startSoundRef = useRef<(context: AudioContext, buffer: AudioBuffer, sound: ScheduledSound) => void>(() => undefined);
+  useEffect(() => {
+    startSoundRef.current = (context, buffer, sound) => {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = sound.rate;
+      source.connect(pocketGainRef.current || context.destination);
+      source.start(sound.startAt, sound.offset);
+      pocketSourcesRef.current.add(source);
+      pocketSoundsRef.current.set(source, sound);
+      source.onended = () => {
+        pocketSourcesRef.current.delete(source);
+        pocketSoundsRef.current.delete(source);
+        if (pocketJobCompleteRef.current && pocketSourcesRef.current.size === 0) finishPocketSentence();
+      };
+    };
+  }, [finishPocketSentence]);
 
   const playPocketSentence = useCallback(
     async (sentenceIdx: number) => {
@@ -470,20 +503,12 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
           output[frame] = samples[frame * chunk.channels + channel] / 32768;
         }
       }
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.playbackRate.value = configRef.current.rate;
-      source.connect(pocketGainRef.current || context.destination);
       const startAt = Math.max(context.currentTime + 0.02, pocketNextPlayTimeRef.current);
-      source.start(startAt);
-      pocketNextPlayTimeRef.current = startAt + buffer.duration / configRef.current.rate;
-      pocketSourcesRef.current.add(source);
+      const rate = configRef.current.rate;
+      startSoundRef.current(context, buffer, { startAt, offset: 0, duration: buffer.duration, rate });
+      pocketNextPlayTimeRef.current = startAt + buffer.duration / rate;
       if (isPlayingRef.current) setPlaybackState('playing');
-      setDuration((value) => value + buffer.duration / configRef.current.rate);
-      source.onended = () => {
-        pocketSourcesRef.current.delete(source);
-        if (pocketJobCompleteRef.current && pocketSourcesRef.current.size === 0) finishPocketSentence();
-      };
+      setDuration((value) => value + buffer.duration / rate);
     };
     pocketChunkRef.current = decodeChunk;
 
@@ -781,12 +806,34 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     (rate: number) => {
       const clamped = Math.max(0.5, Math.min(3.0, rate));
       setConfig((prev) => ({ ...prev, rate: clamped }));
+      configRef.current = { ...configRef.current, rate: clamped };
+      // The sentence being read goes on at the new speed from where it is (KEY-501).
+      const context = pocketContextRef.current;
+      if (context && pocketSoundsRef.current.size > 0) {
+        const held = [...pocketSoundsRef.current].flatMap(([source, sound]) => source.buffer ? [{ ...sound, buffer: source.buffer }] : []);
+        for (const source of pocketSourcesRef.current) {
+          source.onended = null;
+          try { source.stop(); } catch { /* already ended */ }
+        }
+        pocketSourcesRef.current.clear();
+        pocketSoundsRef.current.clear();
+        const next = rescheduleSounds(held, context.currentTime, clamped);
+        for (const { buffer, ...sound } of next.sounds) startSoundRef.current(context, buffer, sound);
+        pocketNextPlayTimeRef.current = next.end;
+        if (next.sounds.length === 0 && pocketJobCompleteRef.current) finishPocketSentence();
+      }
+      const speech = speechRef.current;
+      if (isPlayingRef.current && speech && speech.number === speechNumberRef.current && synthRef.current?.speaking) {
+        speechNumberRef.current++;
+        synthRef.current.cancel();
+        speakSegment(speech.segments, speech.index, speech.sentence, speech.done);
+      }
       if (audioRef.current) {
         audioRef.current.playbackRate = clamped;
       }
       if (pocketGainRef.current) pocketGainRef.current.gain.value = configRef.current.volume;
     },
-    []
+    [finishPocketSentence, speakSegment]
   );
 
   // Set sleep timer

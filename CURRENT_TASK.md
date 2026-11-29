@@ -1,3 +1,12 @@
+## KEY-501 (2026-11-29): agent tasks of the next-steps plan. Agent: Claude Code
+**Built (committed).** Calls to the main process are accepted only from BagLib's own page in the top frame (`src/main/ipc-guard.ts`), and BagLib's windows cannot be taken to another page by a link, a form or a dropped file (the main window had no such guard). The readiness check no longer counts the whole index (four pauses of 0.1 s at start, one every 30 s and at each focus). A new read-aloud speed starts in the current sentence; a skipped system-voice sentence no longer goes on beside the new one. Brackets named by their drawn shape in Arabic PDFs are put right (37 of 45 pages of one real book; the other three unchanged). Pictures of redacted pages are stored smaller and checked again (113.5 MB to 90 MB). The 0.8 s setting write could not be reproduced: writes take 1 ms.
+
+**UNCOMMITTED, for the next agent: auto-redaction with confirmed boxes.** `assets/pdf-editor/find_text.py`, `tests/test_find_text.py`, `src/main/services/pdf-editor/stirling.ts`, `src/shared/types/pdf-editor.ts`, `src/renderer/components/reader/PdfWorkstation{Panel,Tools}.tsx`, `pdfRedact*` keys in `src/renderer/translations.ts`. Unit tests pass and boxes were looked at on real Arabic and English pages. Next step: run the panel live in ar and en, redact the 47 pages the engine refuses, then commit.
+
+**Verified.** 3126 of 3126 (with the uncommitted work in place), tsc (both), both builds, 12 Python tests. Live: `ipc-guard-live`, `app-lock-live`, `snapshot-live`, `read-aloud-live` (en-pdf, en-epub, ar-pdf); redaction jobs `words`, `expression`, `box`, `arabic-box`, `every-page` gave the right results, but that run exited 1 because renderer files were edited during it.
+
+**Not verified.** A speed change with a system voice; the redaction panel. No Jira issue yet. KOReader: the user wants no more work on it; its uncommitted notice was removed.
+
 ## KEY-500 (2026-11-29): the app lock. Agent: Claude Code
 **Found** while replacing English-only texts. The lock was drawn inside the library view, counted from the last unlock, could be turned on with nothing to open it, changed while locked, opened by a call without a PIN, and had no limit on tries. It is off in the user's library.
 

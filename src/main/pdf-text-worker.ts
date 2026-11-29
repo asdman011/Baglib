@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { parentPort, workerData } from 'node:worker_threads';
 import pdfParse from 'pdf-parse';
-import { pdfLineText, type PlacedText } from '../shared/utils/rtl-line-order';
+import { pdfLineText, unmirrorBrackets, type PlacedText } from '../shared/utils/rtl-line-order';
 
 // Custom page renderer to accurately capture page boundaries
 function renderPageText(pageData: import('pdf-parse').PdfParsePage) {
@@ -36,7 +36,7 @@ async function extract(filename: string) {
   try { parsed = await pdfParse(new Uint8Array(data), { pagerender: renderPageText }); }
   finally { console.warn = warn; }
   const rawText = parsed.text || '';
-  const perPage = rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim());
+  const perPage = unmirrorBrackets(rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim()));
   const cleanText = perPage.join('').trim();
   const numPages = parsed.numpages || 1;
   const avgCharsPerPage = cleanText.length / numPages;

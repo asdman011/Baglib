@@ -9,9 +9,9 @@ import { readReadiness } from '../../src/renderer/hooks/useReadiness';
 import { StartupSplash } from '../../src/renderer/components/StartupSplash';
 
 // KEY-150: the splash runs the app's real readiness probes and shows a failure instead of hiding it.
-const healthy = { getFtsStats: async () => ({ databaseReady: true, indexReady: true, booksCount: 0, pagesCount: 0 }), pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured: true, status: 'stopped' } }) } };
+const healthy = { getFtsStats: async () => ({ databaseReady: true, indexReady: true }), pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured: true, status: 'stopped' } }) } };
 const noEngine = { ...healthy, pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured: false, status: 'stopped' } }) } };
-const noIndex = { ...healthy, getFtsStats: async () => ({ databaseReady: true, indexReady: false, booksCount: 0, pagesCount: 0 }) };
+const noIndex = { ...healthy, getFtsStats: async () => ({ databaseReady: true, indexReady: false }) };
 
 describe('Startup readiness (KEY-150)', () => {
   it('readReadiness reports each probe', async () => {

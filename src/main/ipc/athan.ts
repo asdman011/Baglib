@@ -1,3 +1,4 @@
+import { keepOwnPages } from '../ipc-guard';
 import { notificationLanguage, notificationService, registerNotificationIpc } from './notifications';
 import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule } from '../../shared/notifications';
 import { dhikrTitle, notificationMinutes } from '../../shared/notification-text';
@@ -203,6 +204,7 @@ export function registerAthanIpc(): void {
       },
     });
 
+    keepOwnPages(miniWidgetWindow.webContents);
     // The page marks its surface as a drag area; remember where it ends up.
     let moveTimer: NodeJS.Timeout | null = null;
     miniWidgetWindow.on('moved', () => {

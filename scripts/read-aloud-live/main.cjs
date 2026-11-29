@@ -28,10 +28,11 @@ app.on('browser-window-created', (_, win) => {
   // Windows voices play straight to the speakers, so speaking is recorded and answered instead of heard.
   const instrument = () => evaluate(`(() => {
     window.__spoken = []; window.__audio = [];
-    speechSynthesis.speak = u => { window.__spoken.push({ text: u.text.slice(0, 60), lang: u.lang, voice: u.voice?.name ?? null, rate: u.rate }); u.__t = setTimeout(() => { window.__current = null; u.onend?.({}); }, 1500); window.__current = u; };
+    Object.defineProperty(speechSynthesis, 'speaking', { configurable: true, get: () => !!window.__current });
+    speechSynthesis.speak = u => { window.__spoken.push({ full: u.text, text: u.text.slice(0, 60), lang: u.lang, voice: u.voice?.name ?? null, rate: u.rate }); u.__t = setTimeout(() => { window.__current = null; u.onend?.({}); }, 1500); window.__current = u; };
     speechSynthesis.cancel = () => { const u = window.__current; if (u) { clearTimeout(u.__t); window.__current = null; u.onerror?.({ error: 'canceled' }); } };
     const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (when) { const d = this.buffer.getChannelData(0); let peak = 0; for (let i = 0; i < d.length; i += 7) peak = Math.max(peak, Math.abs(d[i])); window.__audio.push({ at: when, length: this.buffer.duration / this.playbackRate.value, rate: this.playbackRate.value, peak, sentence: document.querySelector('[data-tts-player]')?.dataset.ttsSentence }); return start.call(this, when); };
+    AudioBufferSourceNode.prototype.start = function (when, offset) { const d = this.buffer.getChannelData(0); let peak = 0; for (let i = 0; i < d.length; i += 7) peak = Math.max(peak, Math.abs(d[i])); window.__audio.push({ at: when, offset: offset ?? 0, left: (this.buffer.duration - (offset ?? 0)) / this.playbackRate.value, length: this.buffer.duration / this.playbackRate.value, rate: this.playbackRate.value, peak, sentence: document.querySelector('[data-tts-player]')?.dataset.ttsSentence }); return start.call(this, when, offset); };
   })()`);
   const player = () => evaluate(`(() => { const p = document.querySelector('[data-tts-player]'); return p && { state: p.dataset.ttsPlayer, at: Number(p.dataset.ttsSentence), dir: getComputedStyle(p).direction, in: p.getBoundingClientRect().left >= 0 && p.getBoundingClientRect().right <= innerWidth }; })()`);
   const press = label => evaluate(`[...document.querySelectorAll('[data-tts-player] button')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(label)}).click()`);
@@ -112,9 +113,16 @@ app.on('browser-window-created', (_, win) => {
       const from = (await player()).at;
       await press(L[lang].next);
       await until(`Number(document.querySelector('[data-tts-player]').dataset.ttsSentence) >= ${from + 1}`, 'next', 100);
+      await until('window.__audio.length > 0 && document.querySelector(\'[data-tts-player]\').dataset.ttsPlayer === \'playing\'', 'sound', 300);
       await press(L[lang].speed);
+      const atChange = await evaluate('({ n: window.__audio.length, s: document.querySelector(\'[data-tts-player]\').dataset.ttsSentence })');
       await evaluate("[...document.querySelectorAll('[data-tts-player] button')].find(b => b.textContent.trim() === '2x').click()");
       await until('window.__audio.some(a => a.rate === 2)', '2x audio', 600);
+      // KEY-501: the sentence being read goes on at the new speed, in place: no repeat and no overlap.
+      const changed = (await evaluate('window.__audio')).slice(atChange.n).filter(a => a.rate === 2);
+      r.speed = { sentence: atChange.s, first: changed[0] };
+      assert.equal(changed[0].sentence, atChange.s, 'the same sentence');
+      for (let i = 1; i < changed.length; i++) assert.ok(changed[i].at >= changed[i - 1].at + changed[i - 1].left - 0.01, 'overlap');
       // The place is kept when the text is laid out again.
       const before = (await player()).at;
       win.setContentSize(900, 900); await pause(2500);

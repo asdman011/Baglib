@@ -691,16 +691,11 @@ export function setupDatabaseIPC() {
     try {
       const db = getDatabase();
       databaseReady = db.open;
-      const repo = new (ipcModule3.ContentFtsRepository)(db);
-      return {
-        databaseReady,
-        indexReady: true,
-        booksCount: repo.getIndexedBooksCount(),
-        pagesCount: repo.getIndexedPagesCount(),
-      };
+      // Asked often (every window, every 30 seconds): one row says the index answers; counting it would hold the app.
+      return { databaseReady, indexReady: new (ipcModule3.ContentFtsRepository)(db).answers() };
     } catch (err) {
       console.error('[baglib/db-ipc] Failed to get FTS stats:', err);
-      return { databaseReady, indexReady: false, booksCount: 0, pagesCount: 0 };
+      return { databaseReady, indexReady: false };
     }
   });
 }

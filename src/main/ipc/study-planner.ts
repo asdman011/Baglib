@@ -1,3 +1,4 @@
+import { keepOwnPages } from '../ipc-guard';
 import { app, BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from 'electron';
 import { placeOnScreen } from '../services/window-position';
 import fs from 'node:fs';
@@ -64,6 +65,7 @@ export function registerStudyPlannerIpc(): void {
       ...size, ...(saved ?? {}), minWidth: 280, minHeight: 240, frame: false, alwaysOnTop: true, skipTaskbar: false,
       webPreferences: { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false },
     });
+    keepOwnPages(miniWindow.webContents);
     let moveTimer: NodeJS.Timeout | null = null;
     miniWindow.on('moved', () => {
       if (moveTimer) clearTimeout(moveTimer);

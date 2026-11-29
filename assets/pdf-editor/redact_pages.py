@@ -7,11 +7,14 @@ scrub:   removes the redacted text from what a PDF keeps outside its pages (book
 Any doubt ends in a BAGLIB_ERROR, because a weaker redaction must never be returned silently.
 """
 import hashlib
+import io
 import json
 import os
 import re
 import sys
+import time
 import unicodedata
+import zlib
 
 import pikepdf
 from pikepdf import Array, Dictionary, Name, Stream, String
@@ -244,6 +247,68 @@ def replace_page(document, engine, page, redacted, boxes, removed):
         page.obj.Annots = kept
 
 
+COMPACT_SECONDS = 60
+MEAN_DIFFERENCE = 2.5
+DARKEST = 48
+
+
+def compact_images(document, page, boxes, until):
+    """Stores the picture of a redacted page smaller. It is read again: it must look the same, and the boxes stay black."""
+    try:
+        from PIL import Image, ImageChops, ImageStat
+    except ImportError:
+        return 0
+    resources = page.obj.get("/Resources")
+    images = resources.get("/XObject") if resources is not None else None
+    if images is None or len(images) != 1 or time.monotonic() > until:
+        return 0
+    name, item = next(iter(images.items()))
+    if item.get("/Subtype") != Name.Image or item.get("/BitsPerComponent") != 8 or item.get("/ColorSpace") not in (Name.DeviceRGB, Name.DeviceGray):
+        return 0
+    if any(key in item for key in ("/SMask", "/Mask", "/Decode", "/Metadata")) or item.get("/Filter") == Name.DCTDecode:
+        return 0
+    size = (int(item.Width), int(item.Height))
+    mode = "RGB" if item.ColorSpace == Name.DeviceRGB else "L"
+    data = item.read_bytes()
+    if len(data) != size[0] * size[1] * len(mode):
+        return 0
+    before = Image.frombytes(mode, size, data)
+    picture = before
+    if mode == "RGB":
+        red, green, blue = before.split()
+        if max(ImageChops.difference(red, green).getextrema()[1], ImageChops.difference(red, blue).getextrema()[1]) <= 6:
+            picture = green
+    space = Name.DeviceRGB if picture.mode == "RGB" else Name.DeviceGray
+    held = io.BytesIO()
+    picture.save(held, "JPEG", quality=88, subsampling=0, optimize=True)
+    choices = [(held.getvalue(), Name.DCTDecode)]
+    if picture.mode == "L":
+        choices.append((zlib.compress(picture.tobytes(), 6), Name.FlateDecode))
+    packed, kind = min(choices, key=lambda choice: len(choice[0]))
+    if len(packed) > len(item.read_raw_bytes()) * 0.8:
+        return 0
+    after = Image.open(io.BytesIO(packed)) if kind == Name.DCTDecode else Image.frombytes(picture.mode, size, zlib.decompress(packed))
+    after = after.convert(before.mode)
+    if max(ImageStat.Stat(ImageChops.difference(before, after)).mean) > MEAN_DIFFERENCE:
+        return 0
+    visible = visible_box(page)
+    across, down = size[0] / (visible[2] - visible[0]), size[1] / (visible[3] - visible[1])
+    grey = after.convert("L")
+    for box in boxes:
+        area = (int(box["x"] * across) + 4, int(box["y"] * down) + 4, int((box["x"] + box["width"]) * across) - 4, int((box["y"] + box["height"]) * down) - 4)
+        if area[2] > area[0] and area[3] > area[1] and grey.crop(area).getextrema()[1] > DARKEST:
+            return 0
+    stream = document.make_stream(packed)
+    stream.Type = Name.XObject
+    stream.Subtype = Name.Image
+    stream.Width, stream.Height = size
+    stream.BitsPerComponent = 8
+    stream.ColorSpace = space
+    stream.Filter = kind
+    images[name] = stream
+    return 1
+
+
 def verify(output, original, pages, rasterized, forbidden, expected):
     with open(output, "rb") as handle:
         raw = handle.read()
@@ -298,8 +363,13 @@ def merge(source, temporary, pages, boxes_json, rasterized, output, report):
         forbidden.discard(hashlib.sha256(b"").hexdigest())
         original = {"outline": outline_titles(document)}
         removed = set()
+        until = time.monotonic() + COMPACT_SECONDS
+        compacted = 0
         for position, number in enumerate(pages):
-            replace_page(document, engine, document.pages[number - 1], engine.pages[position], [box for box in boxes if box["page"] == position + 1], removed)
+            own = [box for box in boxes if box["page"] == position + 1]
+            replace_page(document, engine, document.pages[number - 1], engine.pages[position], own, removed)
+            if rasterized:
+                compacted += compact_images(document, document.pages[number - 1], own, until)
         remove_fields(document, removed)
         # Tagged content and XFA hold their own copies of page text, outside anything drawn on the page.
         for key in ("/StructTreeRoot", "/MarkInfo"):
@@ -310,6 +380,7 @@ def merge(source, temporary, pages, boxes_json, rasterized, output, report):
             del form["/XFA"]
         document.save(output, encryption=document.is_encrypted, object_stream_mode=pikepdf.ObjectStreamMode.generate)
     outcome = verify(output, original, chosen, rasterized, forbidden, expected)
+    outcome["compacted"] = compacted
     with open(report, "w", encoding="utf8") as handle:
         json.dump(outcome, handle)
 

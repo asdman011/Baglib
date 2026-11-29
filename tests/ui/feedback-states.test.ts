@@ -67,7 +67,7 @@ for (const language of ['ar', 'en'] as const) {
   test(`readiness reflects the missing PDF engine and recovers in ${language}`, async () => {
     let configured = true;
     await harness(language, StatusBar, {
-      getFtsStats: async () => ({ databaseReady: true, indexReady: true, booksCount: 0, pagesCount: 0 }),
+      getFtsStats: async () => ({ databaseReady: true, indexReady: true }),
       pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured, status: 'stopped' } }) },
     }, async window => {
       assert.equal(window.document.querySelector('[data-readiness]')?.getAttribute('data-readiness'), 'ready');
