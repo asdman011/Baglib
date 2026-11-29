@@ -82,8 +82,9 @@ export function parseResourceDetails(html: string, resource: QuranResource): { r
     if (new RegExp(`^/resources/${resource.category}/[a-f0-9]{32}/download$`).test(href)) { downloads.push(href); formats.push(anchor.textContent.trim().replace(/\s+/g, ' ')); }
     else if (/^\/resources\/[a-z-]+\/[a-zA-Z0-9_-]+$/.test(href) && href !== resource.sourcePath) related.add(href.slice('/resources/'.length));
   }
+  // Shown to the user; since 2026-11-29 (the user's decision) it no longer stops a download.
   const restricted = /This resource is\s*©?\s*copyrighted/i.test(document.body.textContent || document.documentElement.textContent);
-  return { resource: { ...resource, tags, formats: [...new Set(formats)], related: [...related].slice(0, 50), restricted, downloadAccess: signIn && !downloads.length ? 'sign-in-required' : downloads.length ? 'link-available' : 'unknown', fetchedAt: new Date().toISOString() }, downloads: restricted ? [] : downloads };
+  return { resource: { ...resource, tags, formats: [...new Set(formats)], related: [...related].slice(0, 50), restricted, downloadAccess: signIn && !downloads.length ? 'sign-in-required' : downloads.length ? 'link-available' : 'unknown', fetchedAt: new Date().toISOString() }, downloads };
 }
 
 export function validateSourceUrl(raw: string): URL {

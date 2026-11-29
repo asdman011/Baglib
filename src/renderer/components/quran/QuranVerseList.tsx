@@ -175,7 +175,7 @@ export function QuranVerseList({ mode, at, selection, translations, onTranslatio
       {!ready && failed !== key && <p role="status" className="p-8 text-center text-sm text-muted">{t('quranLoading')}</p>}
       {ready && (ready.ayahs[0]?.number ?? 1) > 1 && <button type="button" data-verses-previous onClick={() => void extend('previous')} className="mb-3 w-full rounded-xl border border-subtle p-2 text-sm hover:bg-canvas">{t('quranVersesPrevious')}</button>}
       {ready?.basmala && <p dir="rtl" lang="ar" className="py-3 text-center font-reading text-2xl leading-[2.5]">{ready.basmala}</p>}
-      {mode === 'translation' && ready && !selection.translation && <p className="p-8 text-center text-sm leading-loose text-muted">{t('quranTranslationNeeded')}</p>}
+      {mode === 'translation' && ready && !selection.translation && <p className="p-8 text-center text-sm leading-loose text-muted">{t(profile === 'warsh' && !translations.length ? 'quranCompatibleStudyUnavailable' : 'quranTranslationNeeded')}</p>}
       {mode === 'translation' && ready && selection.translation && <div lang={translationLang} dir={translationDir} className="space-y-3 text-start text-lg leading-[2.1]">
         {ready.ayahs.map(ayah => <section key={ayah.number} data-verse={ayah.number} className={`rounded-xl px-2 py-1 ${playing === ayah.number ? 'bg-emerald-500/10' : 'hover:bg-surface'}`}>
           <button type="button" data-verse-open={ayah.number} onClick={() => onOpen({ surah, ayah: ayah.number, word: 1 })} title={t('quranVerseMore')} aria-label={`${t('quranVerseMore')} ${surah}:${ayah.number}`} className="me-2 inline-flex rounded-full border border-subtle px-2 text-xs leading-relaxed text-muted hover:text-main"><bdi>{number(ayah.number)}</bdi></button>

@@ -53,7 +53,6 @@ export class QuranLibraryService {
     if (this.disposed) throw new Error('unavailable');
     const resource = this.store.resource(id);
     if (!resource) throw new Error('invalid-resource');
-    if (resource.restricted) throw new Error('restricted');
     if ((!queued && this.store.jobs().filter(job => ['awaiting-download', 'downloading', 'installing'].includes(job.state)).length >= 3) || this.controllers.size >= 500) throw new Error('busy');
     const job: QuranJob = { id: randomUUID(), resourceId: id, title: resource.title, state: queued ? 'queued' : 'awaiting-download', received: 0, total: 0, error: null, updatedAt: new Date().toISOString() };
     this.controllers.set(job.id, new AbortController());
@@ -66,7 +65,6 @@ export class QuranLibraryService {
     const active = this.store.jobs().filter(job => ['queued', 'awaiting-download', 'downloading', 'installing'].includes(job.state));
     const pending = selected.filter(id => !active.some(job => job.resourceId === id));
     if (this.controllers.size + pending.length > 500) throw new Error('busy');
-    if (pending.some(id => this.store.resource(id)?.restricted)) throw new Error('restricted');
     const jobs = pending.map(id => this.createJob(id, true));
     for (const job of jobs) {
       const controller = this.controllers.get(job.id)!;
@@ -81,7 +79,7 @@ export class QuranLibraryService {
         } catch (cause) {
           if (!this.disposed && !controller.signal.aborted) {
             const message = cause instanceof Error ? cause.message : '';
-            this.fail(job, ['restricted', 'authentication-required', 'unsupported-format', 'invalid-package', 'invalid-resource'].includes(message) ? message as QuranError : 'network');
+            this.fail(job, ['restricted', 'authentication-required', 'unsupported-format', 'invalid-package', 'invalid-resource', 'storage'].includes(message) ? message as QuranError : 'network');
           }
         } finally {
           this.controllers.delete(job.id);

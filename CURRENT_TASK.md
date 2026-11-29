@@ -1,3 +1,16 @@
+## KEY-487, KEY-488, KEY-166, KEY-496 (2026-11-29). Agent: Claude Code
+**Request.** "KEY-487 Quran views: check Warsh in the new views"; "accept every file" (KEY-488); then the rest that can be done alone.
+
+**Built.** Warsh in the Quran views (names, counts, plain messages, hadiths). QUL: nothing is refused for copyright; what QUL says is a note. Full or protected folder and ended sign-in are named as such. Deck list: each deck is read once (KEY-496).
+
+**Measured (KEY-496).** The real collection (44 decks, 6,523 cards, 46,622 reviews): deck list 7.7 to 9.3 s before, 0.20 to 0.23 s now; opening all 44 queues 10.5 to 11.6 s before, 2.7 to 3.8 s now. The whole answer (tree and every queue, at three dates) has the same SHA-256 before and after. The new test needs 11,205 statements on the old code and fails there.
+
+**Files.** `src/main/ipc/quran.ts`, `src/main/services/quran/{qul-catalog,quran-library.service,quran-reader,resource-download}.ts`, `src/main/services/srs.ts`, `src/renderer/components/quran/{QuranVerseList,QuranVerseWindow,QuranView}.tsx`, `src/renderer/translations.ts`, `src/shared/qul-licences.ts`, `src/shared/data/qul-licences.json`, `scripts/qul-catalog/licences.mjs`, `scripts/quran-views-live/{warsh,rights}.cjs`, tests `quran-download`, `quran-library`, `qul-public-catalog`, `card-decks`, the two notes in `docs/features`.
+
+**Verified.** Full suite 3099 of 3099; tsc (both), both builds, lint. Live, ar and en, 1280 and 480 px, 0 renderer errors: `scripts/quran-views-live` main, warsh and rights.
+
+**Not verified.** QUL's own current exports of six kinds (the local copies are used first; needs a signed-in account). Playing with real sound. An installed build.
+
 ## Jira audit (2026-11-29). Agent: Claude Code
 14 tasks compared with their criteria, the code and the recorded evidence. Rerun today: `scripts/quran-views-live` (4 of 4) and `scripts/dictionary-empty-live`, both pass. Nothing else was rerun.
 - Status: KEY-492 to In Review; KEY-487 and KEY-488 from To Do to In Progress. KEY-485 was moved to In Review earlier today. Comments with what is left: KEY-166, 202, 204, 210, 487, 488, 492, 495.

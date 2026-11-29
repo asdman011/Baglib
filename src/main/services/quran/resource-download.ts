@@ -5,7 +5,6 @@ import { QUL_ORIGIN, parseResourceDetails } from './qul-catalog';
 
 export function selectedExport(html: string, resource: QuranResource): string {
   const details = parseResourceDetails(html, resource);
-  if (details.resource.restricted) throw new Error('restricted');
   if (details.resource.downloadAccess === 'sign-in-required') throw new Error('authentication-required');
   if (!details.downloads.length) throw new Error('restricted');
   const { document } = parseHTML(html);
@@ -22,6 +21,11 @@ export async function downloadToFile({ url, filename, fetcher, origins, signal, 
   url: string; filename: string; fetcher: (url: string, init?: RequestInit) => Promise<Response>; origins: Set<string>; signal: AbortSignal; limit: number;
   progress?: (received: number, total: number) => void;
 }): Promise<void> {
+  // A full or protected folder is said plainly, not taken for a network problem.
+  const disk = (cause: unknown): never => {
+    const code = (cause as NodeJS.ErrnoException)?.code ?? '';
+    throw ['ENOSPC', 'EDQUOT', 'EACCES', 'EPERM', 'EROFS', 'EIO', 'ENOENT', 'EMFILE'].includes(code) ? new Error('storage', { cause }) : cause;
+  };
   const bounded = AbortSignal.any([signal, AbortSignal.timeout(300000)]);
   let current = new URL(url);
   let response: Response | undefined;
@@ -35,6 +39,8 @@ export async function downloadToFile({ url, filename, fetcher, origins, signal, 
     if (!next || redirect === 5) throw new Error('network');
     current = new URL(next, current);
   }
+  // An ended sign-in is answered with 401 or 403 as well as with the sign-in page.
+  if (response && [401, 403].includes(response.status) && current.origin === QUL_ORIGIN) { await response.body?.cancel(); throw new Error('authentication-required'); }
   if (!response?.ok || !response.body) throw new Error('network');
   const total = Number(response.headers.get('content-length')) || 0;
   if (total > limit) { await response.body.cancel(); throw new Error('invalid-package'); }
@@ -44,7 +50,7 @@ export async function downloadToFile({ url, filename, fetcher, origins, signal, 
   let created = false;
   let notified = 0;
   try {
-    handle = await open(filename, 'wx');
+    handle = await open(filename, 'wx').catch(cause => (cause as NodeJS.ErrnoException)?.code === 'EEXIST' ? Promise.reject(cause) : disk(cause));
     created = true;
     while (true) {
       bounded.throwIfAborted();
@@ -53,7 +59,7 @@ export async function downloadToFile({ url, filename, fetcher, origins, signal, 
       received += chunk.value.length;
       if (received > limit) throw new Error('invalid-package');
       let offset = 0;
-      while (offset < chunk.value.length) offset += (await handle.write(chunk.value, offset)).bytesWritten;
+      while (offset < chunk.value.length) offset += (await handle!.write(chunk.value, offset).catch(disk)).bytesWritten;
       if (Date.now() - notified > 250) { progress?.(received, total); notified = Date.now(); }
     }
     if (!received || (total && total !== received)) throw new Error('invalid-package');

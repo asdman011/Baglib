@@ -29,7 +29,7 @@ const tabs: readonly [VerseTab, TranslationKey][] = [
 const button = 'inline-flex items-center justify-center rounded-lg p-2 text-muted hover:bg-canvas hover:text-main disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary';
 const pick = 'min-w-0 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm';
 
-function TafsirTab({ script, sources, preferred, reference, t }: { script: string; sources: QuranReaderSource[]; preferred: string; reference: VerseReference; t: Translate }) {
+function TafsirTab({ script, sources, profile, preferred, reference, t }: { script: string; profile: 'hafs' | 'warsh'; sources: QuranReaderSource[]; preferred: string; reference: VerseReference; t: Translate }) {
   const [chosen, setChosen] = useState('');
   const id = sources.some(source => source.id === chosen) ? chosen : sources.some(source => source.id === preferred) ? preferred : sources[0]?.id ?? '';
   const key = JSON.stringify([script, id, reference.surah, reference.ayah]);
@@ -42,7 +42,7 @@ function TafsirTab({ script, sources, preferred, reference, t }: { script: strin
       .catch(() => { if (alive) setResult({ key, value: null }); });
     return () => { alive = false; };
   }, [key, id, script, reference.surah, reference.ayah]);
-  if (!id) return <p className="text-sm text-muted">{t('quranWordPackNotInstalled')}</p>;
+  if (!id) return <p className="text-sm text-muted">{t(profile === 'warsh' ? 'quranCompatibleStudyUnavailable' : 'quranWordPackNotInstalled')}</p>;
   const commentary = result?.key === key ? result.value : undefined;
   return <>
     <div role="group" aria-label={t('quranTafsirChoice')} className="mb-4 flex flex-wrap gap-2">{sources.map(source => <button key={source.id} type="button" aria-pressed={source.id === id} data-verse-tafsir={source.id} onClick={() => setChosen(source.id)} className="rounded-full border border-subtle px-3 py-1 text-xs leading-relaxed aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary-text"><bdi>{source.title}</bdi></button>)}</div>
@@ -51,7 +51,7 @@ function TafsirTab({ script, sources, preferred, reference, t }: { script: strin
   </>;
 }
 
-function TranslationsTab({ script, sources, reference, t }: { script: string; sources: QuranReaderSource[]; reference: VerseReference; t: Translate }) {
+function TranslationsTab({ script, sources, profile, reference, t }: { script: string; profile: 'hafs' | 'warsh'; sources: QuranReaderSource[]; reference: VerseReference; t: Translate }) {
   const key = JSON.stringify([script, sources.map(source => source.id), reference.surah, reference.ayah]);
   const [result, setResult] = useState<{ key: string; values: Record<string, QuranAyah['translation']> } | null>(null);
   useEffect(() => {
@@ -64,7 +64,7 @@ function TranslationsTab({ script, sources, reference, t }: { script: string; so
     // `key` covers the sources and the verse.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  if (!sources.length) return <p className="text-sm text-muted">{t('quranWordPackNotInstalled')}</p>;
+  if (!sources.length) return <p className="text-sm text-muted">{t(profile === 'warsh' ? 'quranCompatibleStudyUnavailable' : 'quranWordPackNotInstalled')}</p>;
   if (result?.key !== key) return <p role="status" className="text-sm">{t('quranLoading')}</p>;
   return <div className="space-y-4">{sources.map(source => {
     const translation = result.values[source.id];
@@ -82,10 +82,16 @@ function HadithTab({ script, layout, reference, t }: { script: string; layout?: 
     void (async () => {
       // Hadith books use ordinary spelling, so search with the imla'i text, not the Uthmani one.
       const details = await window.electronAPI.quran.inspectAyah({ script, layout, surah: reference.surah, ayah: reference.ayah }).catch(() => null);
-      const words = details?.ok ? (details.data.imlaey ?? details.data.canonical.replace(/ٰ/gu, 'ا')) : '';
-      const text = normalizeArabicText(words, { normalizeTaaMarbuta: false }).replace(/[^\p{L}\s]/gu, ' ').split(/\s+/u).filter(Boolean).slice(0, 5).join(' ');
-      const found = text ? await window.electronAPI.sunnah?.search?.({ text, limit: 20 }).catch(() => null) : null;
-      if (alive) setResult({ query, hits: found?.ok ? found.data : null });
+      // A reading without it (Warsh) is tried both ways, since a small alef is sometimes written in ordinary spelling and sometimes not.
+      const spellings = !details?.ok ? [] : details.data.imlaey ? [details.data.imlaey] : [details.data.canonical.replace(/ٰ/gu, 'ا'), details.data.canonical.replace(/ٰ/gu, '')];
+      let hits: SunnahSearchHit[] | null = null;
+      for (const words of spellings) {
+        const text = normalizeArabicText(words, { normalizeTaaMarbuta: false }).replace(/[^\p{L}\s]/gu, ' ').split(/\s+/u).filter(Boolean).slice(0, 5).join(' ');
+        const found = text ? await window.electronAPI.sunnah?.search?.({ text, limit: 20 }).catch(() => null) : null;
+        if (found?.ok) hits = found.data;
+        if (hits?.length) break;
+      }
+      if (alive) setResult({ query, hits });
     })();
     return () => { alive = false; };
   }, [query, script, layout, reference.surah, reference.ayah]);
@@ -187,8 +193,8 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
           buttons[target].focus();
         }}>{tabs.map(([id, label]) => <button key={id} type="button" role="tab" data-verse-window-tab={id} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => onTab(id)} className="rounded-lg px-2.5 py-1.5 text-xs leading-relaxed text-muted hover:bg-canvas aria-selected:bg-primary/10 aria-selected:text-primary-text focus-visible:outline-2 focus-visible:outline-primary">{t(label)}</button>)}</div>
         <div role="tabpanel" aria-label={t(tabs.find(([id]) => id === tab)![1])} data-verse-window-panel={tab} tabIndex={0} className="pt-4 outline-none">
-          {tab === 'tafsir' && <TafsirTab script={selection.script} sources={tafsirs} preferred={selection.tafsir} reference={verse} t={t} />}
-          {tab === 'translations' && <TranslationsTab script={selection.script} sources={translations} reference={verse} t={t} />}
+          {tab === 'tafsir' && <TafsirTab profile={profile} script={selection.script} sources={tafsirs} preferred={selection.tafsir} reference={verse} t={t} />}
+          {tab === 'translations' && <TranslationsTab profile={profile} script={selection.script} sources={translations} reference={verse} t={t} />}
           {tab === 'meanings' && <>{study('meanings', 'quranCatMeanings')}{study('transliteration', 'quranCatTransliteration')}</>}
           {tab === 'grammar' && study('morphology', 'quranCatMorphology')}
           {tab === 'topics' && <>{study('topics', 'quranTopics')}{study('themes', 'quranThemes')}</>}

@@ -1,5 +1,9 @@
 # Feature: Quran Experience — approved roadmap
 
+## Warsh in the reading views and the verse window — KEY-487, Claude Code, 2026-11-29
+
+Warsh now has surah names (the same in every reading), its own verse counts (285 in al-Baqarah, 6,214 in all), and no Hafs basmala. Tafsir, translations, meanings, grammar, topics and similar verses say that Hafs data is not applied. Hadith search tries a small alef both written and dropped, since Warsh has no plain-spelling text. Evidence: `scripts/quran-views-live/warsh.cjs`, ar and en, 1280 and 480 px. Playing and repeating with real sound has not been heard.
+
 ## Study assistant sources — KEY-276, 2026-11-09
 
 The assistant now offers Hafs/Warsh selection and installed tafsir/translation pickers beneath each selected ayah. Arabic RTL and English LTR layouts preserve original source titles and use automatic per-source text direction, wrapping metadata and extra line height for Arabic previews. At 480 px the source selection and answer share one scrollable column; at 1280 px they appear side by side.

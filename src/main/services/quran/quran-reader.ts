@@ -455,11 +455,13 @@ export class QuranReader {
     const database = await this.database(query.script, 'script');
     const surahs = database.prepare('SELECT surah AS number, COUNT(DISTINCT ayah) AS count FROM words GROUP BY surah ORDER BY surah').all() as QuranPassage['surahs'];
     let basmala: string | undefined;
-    const metadata = this.catalog().sources.find(source => source.kind === 'surahs' && source.profile === preset.profile);
+    // The surahs' names are the same in every reading; their verse counts come from this script, and the basmala from its own metadata.
+    const named = this.catalog().sources.filter(source => source.kind === 'surahs');
+    const metadata = named.find(source => source.profile === preset.profile) ?? named[0];
     if (metadata) {
       const names = (await this.database(metadata.id, 'surahs')).prepare('SELECT * FROM chapters').all() as { id: number; name_arabic: string; name_simple: string; bismillah_pre: number; revelation_place?: string; revelation_order?: number }[];
       for (const surah of surahs) { const name = names.find(value => value.id === surah.number); if (name) { surah.arabic = name.name_arabic; surah.name = name.name_simple; surah.revelationPlace = name.revelation_place; surah.revelationOrder = name.revelation_order; } }
-      if (query.from === 1 && names.find(value => value.id === query.surah)?.bismillah_pre === 1) {
+      if (metadata.profile === preset.profile && query.from === 1 && names.find(value => value.id === query.surah)?.bismillah_pre === 1) {
         const opening = database.prepare('SELECT text FROM words WHERE surah=1 AND ayah=1 ORDER BY word').all() as { text: string }[];
         basmala = opening.filter(word => !marker(word.text)).map(word => word.text).join(' ');
       }

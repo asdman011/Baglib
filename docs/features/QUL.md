@@ -1,3 +1,13 @@
+## Every file is accepted; rights are a note — KEY-488 and KEY-166, Claude Code, 2026-11-29
+
+**Decision (the user).** BagLib accepts every file. A copyright mark on a QUL page no longer stops a download, a selection or an import. Earlier statements in this note that restricted entries are refused are superseded.
+
+**Verified.** The Licence tab of all 546 catalogue pages was read (public, no account; `scripts/qul-catalog/licences.mjs` writes `src/shared/data/qul-licences.json`): 544 say QUL has no copyright information; `translation/426` (The Clear Quran) and `translation/97` (Russian word by word) state something, which is shown in QUL's words. Three entries are marked copyrighted: `translation/426`, `472`, `97`. `scripts/quran-views-live/rights.cjs` (ar, en, 1280 and 480 px): notes shown, nothing disabled.
+
+**Errors.** A full, protected or missing folder is reported as a storage problem, and a 401 or 403 from QUL as "sign in again", neither as a network failure. The public pages of the three marked entries offer no link, so a download of them says that QUL offers no file; a file the user has can be imported.
+
+**Not proven.** QUL's own current exports of quran-metadata, ayah-theme/62, ayah-topics/45, similar-ayah/74, mutashabihat/73 and morphology. The installed packs come from the local copies, which are used first. It needs a signed-in account.
+
 # QUL investigation for Baglib
 
 ## Study assistant Warsh correspondence — KEY-276, Codex, 2026-11-09

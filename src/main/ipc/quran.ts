@@ -498,7 +498,6 @@ export function registerQuranIpc(): void {
     id = canonicalResourceId(id);
     const instance = await getService();
     const { resource } = await instance.details(id);
-    if (resource.restricted) throw new Error('restricted');
     const job = instance.createJob(id);
     const browser = new BrowserWindow({ width: 1050, height: 800, parent: BrowserWindow.fromWebContents(event.sender) || undefined, autoHideMenuBar: true, webPreferences: { partition: QUL_PARTITION, sandbox: true, nodeIntegration: false, contextIsolation: true } });
     windows.set(job.id, browser);
@@ -539,7 +538,7 @@ export function registerQuranIpc(): void {
       });
       void instance.details(id).then(details => {
         const chain = item.getURLChain();
-        if (details.resource.restricted || !chain.every(url => { const target = new URL(url); return target.protocol === 'https:' && allowedDownloadOrigins.has(target.origin); }) || !chain.some(url => { const target = new URL(url); return target.origin === QUL_ORIGIN && details.downloads.includes(target.pathname); })) throw new Error('invalid-resource');
+        if (!chain.every(url => { const target = new URL(url); return target.protocol === 'https:' && allowedDownloadOrigins.has(target.origin); }) || !chain.some(url => { const target = new URL(url); return target.origin === QUL_ORIGIN && details.downloads.includes(target.pathname); })) throw new Error('invalid-resource');
         item.resume();
       }).catch(() => item.cancel());
     };

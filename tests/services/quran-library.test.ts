@@ -41,12 +41,13 @@ test('resource profiles are independent and unknown Qiraah/riwayah/tariq are not
   assert.equal(parseResourceListing('<h3><a href="https://evil.test/resources/quran-script/86">x</a></h3>', 'quran-script').length, 0);
 });
 
-test('download tokens are ephemeral and restricted source pages expose no actionable links', () => {
+test('download tokens are ephemeral, and a copyright mark is kept as a note beside the links', () => {
   const html = '<body><h1>Resource</h1><a href="/resources/quran-script/01234567890123456789012345678901/download">Download sqlite</a></body>';
   const details = parseResourceDetails(html, resource);
   assert.equal(details.downloads.length, 1);
   assert.equal(JSON.stringify(details.resource).includes('01234567890123456789012345678901'), false);
-  assert.equal(parseResourceDetails(html.replace('Resource', 'This resource is © copyrighted'), resource).downloads.length, 0);
+  const marked = parseResourceDetails(html.replace('Resource', 'This resource is © copyrighted'), resource);
+  assert.deepEqual([marked.downloads.length, marked.resource.restricted], [1, true]);
 });
 
 test('catalog SQLite supports conservative Arabic search, paging and offline reopening', async () => fixture(async root => {

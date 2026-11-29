@@ -28,7 +28,7 @@ test('logged-out format buttons preserve advertised SQLite formats but do not be
   assert.equal(details.downloads.length, 0);
   assert.equal(details.resource.downloadAccess, 'sign-in-required');
   assert.throws(() => selectedExport(html, resource), /authentication-required/);
-  assert.throws(() => selectedExport(html.replace('<body>', '<body>This resource is copyrighted'), resource), /restricted/);
+  assert.throws(() => selectedExport(html.replace('<body>', '<body>This resource is copyrighted'), resource), /authentication-required/);
 });
 
 test('known companion dependencies terminate, remain deduplicated and do not join Warsh to Hafs annotations', () => {
