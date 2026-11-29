@@ -416,3 +416,34 @@ test('Pipeline JSON import and export functions roundtrip correctly', () => {
   assert.ok(folderScanJson.includes('Test Folder'));
   assert.ok(folderScanJson.includes('inbox'));
 });
+
+test('buildHubPipelineConfig executes multi-step pipelines with singleTool=false and their own steps instead of posting handleData to itself', async () => {
+  const { buildHubPipelineConfig } = await import('../../src/renderer/components/pdf-workstation/stirling-tool-options');
+  const multiConfig = buildHubPipelineConfig(
+    {
+      id: 'pipe-pipe-ocr-archive',
+      endpoint: '/api/v1/pipeline/handleData',
+      pipelineSteps: [
+        { operation: '/api/v1/filter/filter-contains-image', parameters: { pageNumbers: 'all' } },
+        { operation: '/api/v1/misc/ocr-pdf', parameters: { languages: ['ara', 'eng'], ocrType: 'skip-text' } },
+      ],
+    },
+    'OCR Pipeline',
+    {},
+  );
+  assert.equal(multiConfig.singleTool, false);
+  assert.equal(multiConfig.name, 'OCR Pipeline');
+  assert.deepEqual(multiConfig.pipeline.map(step => step.operation), [
+    '/api/v1/filter/filter-contains-image',
+    '/api/v1/misc/ocr-pdf',
+  ]);
+
+  const singleConfig = buildHubPipelineConfig(
+    { id: 'rotate', endpoint: '/api/v1/general/rotate-pdf' },
+    'Rotate PDF',
+    { angle: 180 },
+  );
+  assert.equal(singleConfig.singleTool, true);
+  assert.equal(singleConfig.name, 'Standalone: Rotate PDF');
+  assert.deepEqual(singleConfig.pipeline, [{ operation: '/api/v1/general/rotate-pdf', parameters: { angle: 180 } }]);
+});

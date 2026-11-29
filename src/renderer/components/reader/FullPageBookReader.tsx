@@ -2428,7 +2428,7 @@ const SourceBookReader: React.FC = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const askBeforeClosing = useCallback(async (): Promise<boolean> => {
     const current = await fileSave.refresh();
-    if (!current?.pending || !current.writable || current.incident) return true;
+    if (!current?.pending || !current.writable || current.signed || current.incident) return true;
     const choice = await new Promise<'save' | 'discard' | 'cancel'>(resolve => setClosePrompt(() => resolve));
     if (choice === 'save') {
       setCloseSaving(true);

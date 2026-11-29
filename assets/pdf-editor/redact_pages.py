@@ -2,15 +2,19 @@
 
 prepare: writes a temporary PDF of the chosen pages, upright and starting at the origin, and reports their geometry.
 merge:   replaces those pages in a copy of the source, then reopens the result and verifies it.
+scrub:   removes the redacted text from what a PDF keeps outside its pages (bookmarks, properties, XMP, notes,
+         form values, tags), then reopens the result and verifies it.
 Any doubt ends in a BAGLIB_ERROR, because a weaker redaction must never be returned silently.
 """
 import hashlib
 import json
 import os
+import re
 import sys
+import unicodedata
 
 import pikepdf
-from pikepdf import Array, Dictionary, Name, Stream
+from pikepdf import Array, Dictionary, Name, Stream, String
 
 SIZE_TOLERANCE = 1.0
 
@@ -310,6 +314,125 @@ def merge(source, temporary, pages, boxes_json, rasterized, output, report):
         json.dump(outcome, handle)
 
 
+REMOVED_TITLE = "\u25a0\u25a0\u25a0"
+TEXT_KEYS = ("/Contents", "/RC", "/Subj", "/Alt", "/ActualText", "/E", "/Title", "/TU", "/V", "/DV", "/T")
+
+
+def plain(text):
+    """Letters and digits only: spacing, points and punctuation differ between a page and a bookmark."""
+    return "".join(char for char in unicodedata.normalize("NFKC", text).casefold() if char.isalnum() and char != "\u0640")
+
+
+def matcher(terms):
+    literals = {plain(item) for item in terms.get("literals", [])} - {""}
+    phrases = {plain(item) for item in terms.get("phrases", [])} - {""}
+    try:
+        patterns = [re.compile(item, re.IGNORECASE) for item in terms.get("patterns", [])]
+    except re.error as error:
+        raise RedactionError("invalid-request", str(error)) from error
+
+    def matches(text):
+        value = plain(text)
+        if not value:
+            return False
+        if any(item in value for item in literals):
+            return True
+        # Text read from under a box: short pieces ("and", a page number) must be the whole text. A bookmark that is
+        # part of a redacted passage is as revealing as one that contains it.
+        if any(item == value or (len(item) >= 6 and item in value) or (len(value) >= 6 and value in item) for item in phrases):
+            return True
+        return any(pattern.search(text) for pattern in patterns)
+
+    return matches
+
+
+def strings_of(value):
+    if isinstance(value, String):
+        yield str(value)
+    elif isinstance(value, Array):
+        for item in value:
+            if isinstance(item, String):
+                yield str(item)
+
+
+def hidden_text(document, matches):
+    """Every (container, key) outside the page contents whose text matches."""
+    found = []
+    seen = set()
+    pending = [document.trailer]
+    while pending:
+        obj = pending.pop()
+        if isinstance(obj, (Dictionary, Stream, Array)) and obj.objgen != (0, 0):
+            if obj.objgen in seen:
+                continue
+            seen.add(obj.objgen)
+        if isinstance(obj, Array):
+            pending.extend(item for item in obj if isinstance(item, (Dictionary, Stream, Array)))
+        elif isinstance(obj, (Dictionary, Stream)):
+            for key in list(obj.keys()):
+                value = obj[key]
+                if key in TEXT_KEYS and any(matches(text) for text in strings_of(value)):
+                    # A field's /T is the name the form works by; an annotation's or a tag's is text.
+                    if not (key == "/T" and (obj.get("/FT") is not None or obj.get("/Kids") is not None or obj.get("/Parent") is not None)):
+                        found.append((obj, key))
+                if isinstance(value, Stream) and key in ("/RC", "/V", "/Metadata") and matches(value.read_bytes().decode("utf-8", "replace")):
+                    found.append((obj, key))
+                elif isinstance(value, (Dictionary, Stream, Array)):
+                    pending.append(value)
+    info = document.trailer.get("/Info")
+    if info is not None:
+        for key in list(info.keys()):
+            if any(matches(text) for text in strings_of(info[key])) and (info, key) not in found:
+                found.append((info, key))
+    return found
+
+
+def scrub(source, terms_file, output, report):
+    with open(terms_file, encoding="utf8") as handle:
+        matches = matcher(json.load(handle))
+    with open_pdf(source) as document:
+        if has_applied_signature(document):
+            raise RedactionError("signed-document-locked")
+        removed = {"bookmarks": 0, "notes": 0, "fields": 0, "other": 0}
+        gone = set()
+        for obj, key in hidden_text(document, matches):
+            subtype = obj.get("/Subtype")
+            if key == "/Title" and (obj.get("/Dest") is not None or obj.get("/A") is not None or obj.get("/Parent") is not None):
+                obj.Title = String(REMOVED_TITLE)
+                removed["bookmarks"] += 1
+            elif obj.get("/FT") is not None or (subtype == Name.Widget and key in ("/V", "/DV", "/TU")):
+                if key in obj:
+                    del obj[key]
+                for widget in [obj, *(obj.get("/Kids") or [])]:
+                    for name in ("/AP", "/MK"):
+                        if name in widget:
+                            del widget[name]
+                removed["fields"] += 1
+            elif subtype is not None and obj.get("/Rect") is not None:
+                gone.add(obj.objgen)
+                popup = obj.get("/Popup")
+                if popup is not None:
+                    gone.add(popup.objgen)
+                for name in (*TEXT_KEYS, "/AP"):
+                    if name in obj:
+                        del obj[name]
+                removed["notes"] += 1
+            elif key in obj:
+                del obj[key]
+                removed["other"] += 1
+        if gone:
+            for page in document.pages:
+                annotations = page.obj.get("/Annots")
+                if annotations is not None:
+                    page.obj.Annots = Array([item for item in annotations if item.objgen == (0, 0) or item.objgen not in gone])
+        document.save(output, encryption=document.is_encrypted, object_stream_mode=pikepdf.ObjectStreamMode.generate)
+    with open_pdf(output) as result:
+        if hidden_text(result, matches):
+            raise RedactionError("redaction-unverified", "the redacted text is still kept outside the pages")
+    with open(report, "w", encoding="utf8") as handle:
+        json.dump(removed, handle)
+
+
 def main():
     action = sys.argv[1]
     try:
@@ -317,6 +440,8 @@ def main():
             prepare(sys.argv[2], page_list(sys.argv[3]), sys.argv[4], sys.argv[5])
         elif action == "merge":
             merge(sys.argv[2], sys.argv[3], page_list(sys.argv[4]), sys.argv[5], sys.argv[6] == "true", sys.argv[7], sys.argv[8])
+        elif action == "scrub":
+            scrub(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
         else:
             raise RedactionError("invalid-request")
     except RedactionError as error:

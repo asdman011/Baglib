@@ -80,6 +80,7 @@ const FILE_FORMATS = new Set<string>(['pdf', 'zip', ...OFFICE_ARCHIVES, 'ppt', '
 export const STIRLING_DISABLED_ENDPOINT = /endpoint is disabled|Cannot run program|No module named|service not found|Invalid OCR languages/iu;
 
 export function isPdfBytes(data: Uint8Array): boolean {
+  if (isZipBytes(data) || isEmptyZipBytes(data)) return false;
   const head = String.fromCharCode(...data.subarray(0, 1024));
   return head.includes('%PDF-');
 }

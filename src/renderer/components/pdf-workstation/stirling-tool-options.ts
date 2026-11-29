@@ -408,3 +408,22 @@ export function toolParameters(toolId: string, values: ToolOptionValues): Record
   }
   return parameters;
 }
+
+export function buildHubPipelineConfig(
+  tool: { id: string; endpoint: string; pipelineSteps?: { operation: string; parameters: Record<string, unknown> }[] },
+  name: string,
+  values: ToolOptionValues,
+): { name: string; singleTool: boolean; pipeline: { operation: string; parameters: Record<string, unknown> }[] } {
+  if (tool.pipelineSteps && tool.pipelineSteps.length > 0) {
+    return {
+      name,
+      singleTool: false,
+      pipeline: tool.pipelineSteps.map(step => ({ operation: step.operation, parameters: { ...step.parameters } })),
+    };
+  }
+  return {
+    name: `Standalone: ${name}`,
+    singleTool: true,
+    pipeline: [{ operation: tool.endpoint, parameters: toolParameters(tool.id, values) }],
+  };
+}

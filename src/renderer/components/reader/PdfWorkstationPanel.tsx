@@ -828,6 +828,9 @@ export function PdfWorkstationPanel({
           setTimeout(() => setQuickSaveFeedback(null), 3000);
           if (res.data.session) setSession(res.data.session);
           if (fileSave) await fileSave.onSave();
+        } else if ('error' in res) {
+          setQuickSaveFeedback(t(res.error === 'signed-document-locked' ? 'pdfSignedLocked' : 'saveFailed'));
+          setTimeout(() => setQuickSaveFeedback(null), 6000);
         }
       } catch {
         setError('storage');
@@ -975,7 +978,7 @@ export function PdfWorkstationPanel({
         },
         onSave: () => { void handleQuickSave(); },
         saveState: output?.outputs?.length ? 'staged' : fileSave?.state ?? 'saved',
-        saveLabel: t(output?.outputs?.length ? 'pdfUnsavedPill' : fileSave?.state === 'saving' ? 'saveStateSaving' : fileSave?.state === 'saved' ? 'saveStateSaved' : 'saveStateRecorded'),
+        saveLabel: t(output?.outputs?.length ? 'pdfUnsavedPill' : fileSave?.state === 'saving' ? 'saveStateSaving' : fileSave?.state === 'saved' ? 'saveStateSaved' : fileSave?.state === 'signed' ? 'saveStateSigned' : 'saveStateRecorded'),
         saveDisabled: !session || starting || job?.state === 'running',
         overflowItems: [
           { label: t('pdfNavFirst'), onClick: () => { setPage(1); if (!nativeReading) void start('preview', { page: 1 }); onPageChange?.(1); } },
@@ -1019,8 +1022,8 @@ export function PdfWorkstationPanel({
         {(() => {
           const staged = !!output?.outputs?.length;
           const state = staged ? 'staged' : fileSave?.state ?? 'saved';
-          const label = staged ? t('pdfUnsavedPill') : state === 'recorded' ? t('saveStateRecorded') : state === 'saving' ? t('saveStateSaving') : state === 'no-engine' || state === 'incident' ? t('saveStateRecorded') : t('pdfSavedPill');
-          const warm = staged || state === 'recorded' || state === 'no-engine' || state === 'incident';
+          const label = staged ? t('pdfUnsavedPill') : state === 'recorded' ? t('saveStateRecorded') : state === 'saving' ? t('saveStateSaving') : state === 'signed' ? t('saveStateSigned') : state === 'no-engine' || state === 'incident' ? t('saveStateRecorded') : t('pdfSavedPill');
+          const warm = staged || state === 'recorded' || state === 'signed' || state === 'no-engine' || state === 'incident';
           const tone = warm ? `bg-warning/15 ${workstationTheme === 'dark' ? 'text-warning' : 'text-warning'}` : state === 'saving' ? 'bg-primary/15 text-primary-text dark:text-primary-text' : `bg-primary/15 ${workstationTheme === 'dark' ? 'text-primary-text' : 'text-primary-text'}`;
           const title = state === 'no-engine' ? t('saveStateNoEngine') : state === 'saved' && fileSave?.status?.lastSavedAt ? `${t('saveStateSaved')} · ${new Date(fileSave.status.lastSavedAt).toLocaleString(lang === 'ar' ? 'ar' : 'en-GB')}` : label;
           return <span data-pdf-save-state={state} role="status" title={title} className={`flex min-w-0 shrink items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${tone}`}>

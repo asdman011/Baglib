@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AFTER_CHANGE_QUIET_MS, DEFAULT_SAVE_POLICY, type MaterialSaveStatus, type SavePolicy } from '../../shared/material-save';
 
-export type FileSaveState = 'saved' | 'recorded' | 'saving' | 'no-engine' | 'incident' | null;
-export type SaveNotice = 'saveFailed' | 'saveExternalChange' | 'saveErrorBusy' | null;
+export type FileSaveState = 'saved' | 'recorded' | 'saving' | 'signed' | 'no-engine' | 'incident' | null;
+export type SaveNotice = 'saveFailed' | 'saveSignedFile' | 'saveExternalChange' | 'saveErrorBusy' | null;
 
 /**
  * The save policy of one open material (ADR-012). `changed()` is called after each completed editing action; in
@@ -51,6 +51,7 @@ export function useMaterialSave(workId: string | null, enabled: boolean) {
     try {
       const result = await api.save(workId);
       if (!result.ok) { show(result.error === 'busy' ? 'saveErrorBusy' : 'saveFailed'); return false; }
+      if (result.data.reason === 'signed') { show('saveSignedFile'); return false; }
       if (result.data.externalChange) show('saveExternalChange');
       return true;
     } catch { show('saveFailed'); return false; }
@@ -90,13 +91,13 @@ export function useMaterialSave(workId: string | null, enabled: boolean) {
 
   useEffect(() => {
     if (policy.mode !== 'interval' || !enabled) return;
-    const timer = setInterval(() => { if (activePolicy.current?.mode !== 'interval') return; void refresh().then(current => { if (activePolicy.current?.mode === 'interval' && current?.pending && current.writable && !current.incident) void saveNow(); }); }, policy.intervalMinutes * 60_000);
+    const timer = setInterval(() => { if (activePolicy.current?.mode !== 'interval') return; void refresh().then(current => { if (activePolicy.current?.mode === 'interval' && current?.pending && current.writable && !current.signed && !current.incident) void saveNow(); }); }, policy.intervalMinutes * 60_000);
     return () => clearInterval(timer);
   }, [enabled, policy, refresh, saveNow]);
 
   useEffect(() => clearPending, [enabled, workId, clearPending]);
   useEffect(() => clearTimers, [clearTimers]);
 
-  const state: FileSaveState = !status?.supported ? null : saving ? 'saving' : status.incident ? 'incident' : !status.pending ? 'saved' : status.writable ? 'recorded' : 'no-engine';
+  const state: FileSaveState = !status?.supported ? null : saving ? 'saving' : status.incident ? 'incident' : !status.pending ? 'saved' : status.signed ? 'signed' : status.writable ? 'recorded' : 'no-engine';
   return { status, state, notice, clearNotice: () => setNotice(null), policy, saveNow, changed, refresh };
 }

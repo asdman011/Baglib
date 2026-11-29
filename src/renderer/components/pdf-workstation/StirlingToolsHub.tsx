@@ -61,7 +61,7 @@ import {
   ArrowDown,
 } from 'lucide-react';
 import { StirlingToolOptionsForm } from './StirlingToolOptionsForm';
-import { ADDITIONAL_FILES, TOOLS_WITHOUT_INPUT_FILE, TOOL_INPUT_TYPES, defaultToolValues, invalidToolOption, missingToolOption, toolParameters, type ToolOptionValues } from './stirling-tool-options';
+import { ADDITIONAL_FILES, TOOLS_WITHOUT_INPUT_FILE, TOOL_INPUT_TYPES, buildHubPipelineConfig, defaultToolValues, invalidToolOption, missingToolOption, type ToolOptionValues } from './stirling-tool-options';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { translations, type TranslationKey } from '../../translations';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
@@ -91,6 +91,7 @@ export interface StirlingToolDef {
   descKey: TranslationKey;
   /** User pipelines carry their own text instead of catalog keys. */
   custom?: { name: string; desc: string };
+  pipelineSteps?: StirlingPipelineStep[];
   endpoint: string;
   icon: React.ComponentType<{ className?: string; size?: number }>;
   isNew?: boolean;
@@ -1039,8 +1040,6 @@ export function StirlingToolsHub({
         throw new Error(t('pdfSelectFileToProcess'));
       }
 
-      const params = toolParameters(selectedTool.id, toolValues);
-
       const editor = window.electronAPI?.pdfEditor;
       if (!editor?.executePipeline) {
         throw new Error(t('pdfSuiteOperationFailed'));
@@ -1048,11 +1047,7 @@ export function StirlingToolsHub({
 
       const res = await editor.executePipeline({
         filePaths: needsNoFile ? [] : [targetPath, ...((toolValues[ADDITIONAL_FILES] as string[] | undefined) ?? [])],
-        pipelineConfig: {
-          name: `Standalone: ${toolName(selectedTool, 'en')}`,
-          singleTool: true,
-          pipeline: [{ operation: selectedTool.endpoint, parameters: params }],
-        },
+        pipelineConfig: buildHubPipelineConfig(selectedTool, toolName(selectedTool, 'en'), toolValues),
       });
 
       if (res?.ok === true && res.data.outputPath) {
@@ -1065,7 +1060,7 @@ export function StirlingToolsHub({
         void refreshData();
       } else {
         const reason = res?.ok === false ? res.error : undefined;
-        throw new Error(t(reason === 'no-output' ? 'pdfPipelineNoOutput' : reason === 'engine-missing' ? 'pdfEngineComponentMissing' : reason === 'no-tables' ? 'pdfNoTablesFound' : reason === 'no-bookmarks' ? 'pdfNoBookmarksFound' : reason === 'redaction-unverified' ? 'pdfAutoRedactUnverified' : reason === 'certificate-invalid' ? 'pdfPrivateKeyFormat' : reason === 'owner-password-required' ? 'pdfPermissionsPasswordRequired' : reason === 'encrypted' ? 'pdfWrongPassword' : reason === 'invalid-request' ? 'pdfToolNeedsInput' : 'pdfSuiteOperationFailed'));
+        throw new Error(t(reason === 'no-output' ? 'pdfPipelineNoOutput' : reason === 'engine-missing' ? 'pdfEngineComponentMissing' : reason === 'no-tables' ? 'pdfNoTablesFound' : reason === 'no-bookmarks' ? 'pdfNoBookmarksFound' : reason === 'redaction-unverified' ? 'pdfAutoRedactUnverified' : reason === 'certificate-invalid' ? 'pdfPrivateKeyFormat' : reason === 'unsupported' ? 'pdfOneScriptOnly' : reason === 'owner-password-required' ? 'pdfPermissionsPasswordRequired' : reason === 'encrypted' ? 'pdfWrongPassword' : reason === 'invalid-request' ? 'pdfToolNeedsInput' : 'pdfSuiteOperationFailed'));
       }
     } catch (err: unknown) {
       setExecutionResult({
@@ -1742,6 +1737,7 @@ export function StirlingToolsHub({
                               nameKey: 'hubToolPipelineProcessor',
                               descKey: 'hubToolPipelineProcessorDesc',
                               custom: { name: pipe.name, desc: pipe.description || '' },
+                              pipelineSteps: pipe.steps,
                               endpoint: '/api/v1/pipeline/handleData',
                               icon: Cpu,
                               colorScheme: 'orange',

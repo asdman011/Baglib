@@ -23,6 +23,7 @@ export function validateSavePolicy(input: unknown): SavePolicy {
 export interface MaterialSaveStatus {
   supported: boolean;            // a PDF file of a library book
   writable: boolean;             // the PDF engine (pikepdf) is available
+  signed?: boolean;              // carries a certificate signature, so BagLib does not write into it
   pending: boolean;              // BagLib additions differ from what was last written into the file
   lastSavedAt: string | null;
   incident: 'interrupted' | 'corrupt' | 'external-change' | null;

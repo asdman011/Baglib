@@ -46,3 +46,38 @@ export function engineRedactionBoxes(plan: RedactionPlan, geometry: RedactionPag
     return { x: left, y: top, width: right - left, height: bottom - top, page: box.temporaryPage, color: '#000000' };
   });
 }
+
+interface PlacedBlock { text: string; x: number; y: number; width: number; height: number; direction?: 'rtl' | 'ltr' }
+
+/**
+ * The words under the boxes of one upright page, as phrases per line and per box. They are looked for in what a
+ * PDF keeps outside its pages. A word counts when its middle is under the box.
+ */
+export function redactedPhrases(blocks: PlacedBlock[], boxes: { x: number; y: number; width: number; height: number }[]): string[] {
+  const phrases = new Set<string>();
+  for (const box of boxes) {
+    const lines: { y: number; words: { text: string; x: number }[]; rtl: boolean }[] = [];
+    for (const block of blocks) {
+      const middle = block.y + block.height / 2;
+      if (middle < box.y || middle > box.y + box.height || !block.text.trim()) continue;
+      const rtl = block.direction === 'rtl';
+      const unit = block.width / block.text.length;
+      const covered: string[] = [];
+      for (const match of block.text.matchAll(/\S+/gu)) {
+        const centre = match.index + match[0].length / 2;
+        const x = rtl ? block.x + block.width - centre * unit : block.x + centre * unit;
+        if (x < box.x || x > box.x + box.width) continue;
+        let line = lines.find(item => Math.abs(item.y - middle) < Math.max(2, block.height * 0.4));
+        if (!line) lines.push(line = { y: middle, words: [], rtl });
+        line.rtl ||= rtl;
+        line.words.push({ text: match[0], x });
+        covered.push(match[0]);
+      }
+      if (covered.join('').replace(/[^\p{L}\p{N}]/gu, '').length >= 3) phrases.add(covered.join(' '));
+    }
+    lines.sort((a, b) => a.y - b.y);
+    const texts = lines.map(line => line.words.sort((a, b) => (line.rtl ? b.x - a.x : a.x - b.x)).map(word => word.text).join(' '));
+    for (const text of [...texts, texts.join(' ')]) if (text.replace(/[^\p{L}\p{N}]/gu, '').length >= 3) phrases.add(text);
+  }
+  return [...phrases];
+}

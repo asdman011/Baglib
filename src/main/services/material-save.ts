@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { Database } from 'better-sqlite3';
 import { parseMaterialHistory } from './knowledge-history';
 import { publishPdfOutput } from './pdf-editor/publication';
+import { isSignedPdf } from './pdf-editor/signed';
 import { fileSha256 } from './pdf-editor/source';
 import { BACKUP_RETENTION_MS, EMBED_OCR_ON_SAVE_KEY, additionsKey, collectAdditions, filterForExport, ocrEmbedPendingKey, ocrEmbeddedPagesKey, type AdditionsPayload, type CommentRow, type ExportOptions, type MarkRow, type MaterialSaveStatus } from '../../shared/material-save';
 import { ocrPageIndexKey, ocrPageStorageKey } from '../../shared/utils/ocr-overlay-layout';
@@ -24,7 +25,7 @@ export interface MaterialSaveEnvironment {
   now?: () => Date;
 }
 interface StateRow { source_id: string; file_sha256: string | null; written_digest: string | null; last_saved_at: string | null; backup_path: string | null; backup_expires_at: string | null; incident: MaterialSaveStatus['incident']; incident_at: string | null; redo_json: string | null }
-export interface SaveResult { written: boolean; reason?: 'nothing-pending'; externalChange?: boolean; sha256?: string; ocrEmbedded?: number }
+export interface SaveResult { written: boolean; reason?: 'nothing-pending' | 'signed'; externalChange?: boolean; sha256?: string; ocrEmbedded?: number }
 
 const run = (python: string, args: string[]) => new Promise<string>((resolve, reject) => {
   execFile(python, ['-I', ...args], { windowsHide: true, timeout: 120_000, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -162,7 +163,7 @@ export class MaterialSaveService {
     // A file BagLib never wrote has nothing pending until there is something to write.
     const pending = pendingOcr || (state?.written_digest ? digest(additionsKey(payload)) !== state.written_digest : payload.items.length + payload.bookmarks.length > 0);
     return {
-      supported: true, writable: await this.writable(), pending, lastSavedAt: state?.last_saved_at ?? null, incident: state?.incident ?? null,
+      supported: true, writable: await this.writable(), signed: await isSignedPdf(file.path), pending, lastSavedAt: state?.last_saved_at ?? null, incident: state?.incident ?? null,
       backup: state?.backup_path && existsSync(state.backup_path) ? { path: state.backup_path, expiresAt: state.backup_expires_at } : null,
     };
   }
@@ -223,6 +224,8 @@ export class MaterialSaveService {
       const key = digest(additionsKey(payload));
       if (!options.force && state?.written_digest === key && ocrPages.length === 0) return { written: false, reason: 'nothing-pending' as const };
       if (!state?.written_digest && !payload.items.length && !payload.bookmarks.length && ocrPages.length === 0) return { written: false, reason: 'nothing-pending' as const };
+      // Rewriting a signed file would make its signature invalid, so the marks stay in BagLib.
+      if (await isSignedPdf(file.path)) return { written: false, reason: 'signed' as const };
       const currentSha = await fileSha256(file.path);
       const externalChange = !!state?.file_sha256 && state.file_sha256 !== currentSha;
       let staged: Awaited<ReturnType<MaterialSaveService['stage']>>;

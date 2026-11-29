@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, safeStorage, type IpcMainInvokeEvent } from 'electron';
+import { isSignedPdf } from '../services/pdf-editor/signed';
 import fs from 'node:fs';
 import { mkdir, writeFile, unlink, stat, utimes } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -186,6 +187,7 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
     const source = controller().source(owner, output.job.sessionId);
     if (input.mode === 'overwrite') {
       if (!source.path || output.format !== 'pdf') throw new Error('invalid-request');
+      if (await isSignedPdf(source.path)) throw new Error('signed-document-locked');
       await materialSave().publishFileChange(source.workId ?? null, source.path, output.filename, source.sha256);
       const publication: { backup?: string } = {};
       try {

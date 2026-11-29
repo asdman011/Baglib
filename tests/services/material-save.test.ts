@@ -629,3 +629,16 @@ test('OCR text layer embedding: queues without touching PDF, writes on save with
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('marks are not written into a digitally signed file', { skip: !engine }, async () => {
+  const { dir, file, db, service, mark } = setup();
+  try {
+    mark('m1', highlight(1));
+    // A signature dictionary is recognised by its uncompressed byte range.
+    writeFileSync(file, Buffer.concat([readFileSync(file), Buffer.from('\n% /Type /Sig /ByteRange [ 0 840 960 240 ]\n')]));
+    const before = sha(file);
+    assert.equal((await service.status('w1')).signed, true);
+    assert.deepEqual(await service.save('w1'), { written: false, reason: 'signed' });
+    assert.equal(sha(file), before);
+  } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
+});

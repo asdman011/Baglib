@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { displayRectToPageRect, engineRedactionBoxes, planRedaction, type RedactionRect } from '../../src/shared/redaction-plan';
+import { displayRectToPageRect, engineRedactionBoxes, planRedaction, redactedPhrases, type RedactionRect } from '../../src/shared/redaction-plan';
 
 const rect = (values: RedactionRect) => values.map(value => Math.round(value * 1000) / 1000);
 
@@ -60,4 +60,14 @@ test('engine boxes use remapped pages and stay on the page', () => {
 
 test('a box wholly off the page is refused', () => {
   assert.throws(() => engineRedactionBoxes(planRedaction([{ page: 1, rect: [150, 10, 170, 20] }]), [{ page: 1, width: 100, height: 200, rotation: 0 }]), /invalid-request/u);
+});
+
+test('the words under a box are read per piece, per line and together', () => {
+  const block = (text: string, x: number, y: number, direction: 'ltr' | 'rtl' = 'ltr') => ({ text, x, y, width: text.length * 5, height: 10, direction });
+  const blocks = [block('Lyric and Sonnet', 60, 100), block('24', 300, 100), block('Death', 60, 130), block('outside', 60, 300)];
+  assert.deepEqual(redactedPhrases(blocks, [{ x: 50, y: 95, width: 300, height: 50 }]), ['Lyric and Sonnet', 'Death', 'Lyric and Sonnet 24', 'Lyric and Sonnet 24 Death']);
+  // Half a line: only the words whose middle is covered.
+  assert.deepEqual(redactedPhrases(blocks, [{ x: 50, y: 95, width: 55, height: 20 }]), ['Lyric and']);
+  assert.deepEqual(redactedPhrases([block('\u0645\u0634\u0631\u0648\u0639 \u0627\u0644\u0635\u0642\u0631', 0, 0, 'rtl')], [{ x: 30, y: 0, width: 60, height: 10 }]), ['\u0645\u0634\u0631\u0648\u0639']);
+  assert.deepEqual(redactedPhrases(blocks, [{ x: 0, y: 500, width: 10, height: 10 }]), []);
 });

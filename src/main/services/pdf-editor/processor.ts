@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile, unlink, readdir, stat, copyFile, rename
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import type { PdfEngineTools } from './python';
-import { extractZipEntries, resolveStirlingEndpoint, validateStirlingLoopbackUrl } from './stirling';
+import { extractZipEntries, resolveStirlingEndpoint, scrubHiddenText, validateStirlingLoopbackUrl } from './stirling';
 import { fileSha256 } from './source';
 import { runPdfHelper } from './view-cache-runtime';
 import { renderUrlToPdf } from './weasyprint';
@@ -298,8 +298,18 @@ function appendFiles(form: FormData, files: PipelineFile[]): void {
   }
 }
 
+export async function postToEngine(url: string, form: FormData, signal: AbortSignal): Promise<Response> {
+  const post = () => fetch(url, { method: 'POST', body: form, signal, redirect: 'error' });
+  try { return await post(); } catch (error) {
+    // After a refused job the engine closes a connection this process may still hold open, so the next
+    // request fails although the engine is well. A request changes nothing in the engine: send it once more.
+    if (signal.aborted || !(await fetch(`${new URL(url).origin}/api/v1/info/status`, { signal: AbortSignal.timeout(3000) }).then(status => status.ok, () => false))) throw error;
+    return post();
+  }
+}
+
 async function readPipelineResponse(url: string, form: FormData, signal: AbortSignal): Promise<PipelineResponse> {
-  const res = await fetch(url, { method: 'POST', body: form, signal, redirect: 'error' }).catch((error: Error) => {
+  const res = await postToEngine(url, form, signal).catch((error: Error) => {
     // The native redactor takes the whole engine down on some font types; no file comes back either way.
     if (!signal.aborted && url.endsWith('/security/auto-redact')) throw new Error('redaction-unverified');
     throw error;
@@ -313,6 +323,7 @@ async function readPipelineResponse(url: string, form: FormData, signal: AbortSi
     if (/password was not provided or was incorrect|with its opening password/iu.test(detail)) throw new Error('encrypted');
     if (/Redaction could not be verified/iu.test(detail)) throw new Error('redaction-unverified');
     if (/PEMKeyPair/u.test(detail)) throw new Error('certificate-invalid');
+    if (/No glyph for/u.test(detail)) throw new Error('unsupported');
     throw new Error(res.status === 400 ? 'invalid-request' : 'engine-failed');
   }
   return { data: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get('content-type'), disposition: res.headers.get('content-disposition') };
@@ -325,7 +336,24 @@ async function postHandleData(origin: string, name: string, steps: PipelineStep[
   return readPipelineResponse(`${origin}/api/v1/pipeline/handleData`, form, signal);
 }
 
+/**
+ * Some scans grow at the high levels, and the engine then returns them unchanged although the default level
+ * makes them smaller. The smaller of the two is kept.
+ */
+export async function smallestCompression(step: PipelineStep, originalBytes: number, run: (step: PipelineStep) => Promise<PipelineResponse>): Promise<PipelineResponse> {
+  const first = await run(step);
+  const level = Number(step.parameters.optimizeLevel);
+  if (!(level > 4) || step.parameters.expectedOutputSize || first.data.length < originalBytes) return first;
+  const second = await run({ ...step, parameters: { ...step.parameters, optimizeLevel: 4 } });
+  return second.data.length < first.data.length ? second : first;
+}
+
 async function postDirectStep(origin: string, step: PipelineStep, files: PipelineFile[], signal: AbortSignal): Promise<PipelineResponse> {
+  if (step.operation !== '/api/v1/misc/compress-pdf' || files.length !== 1) return postStep(origin, step, files, signal);
+  return smallestCompression(step, files[0].data.length, attempt => postStep(origin, attempt, files, signal));
+}
+
+async function postStep(origin: string, step: PipelineStep, files: PipelineFile[], signal: AbortSignal): Promise<PipelineResponse> {
   const form = new FormData();
   appendFiles(form, files);
   for (const [name, value] of Object.entries(step.parameters)) {
@@ -359,6 +387,15 @@ async function removeAnnotationsLocally(tools: PdfEngineTools, step: PipelineSte
     await runPdfHelper(tools, 'remove_annotations.py', [input, output, ...removed], signal);
     return { data: await readFile(output), contentType: 'application/pdf', disposition: null };
   } finally { await rm(directory, { recursive: true, force: true }); }
+}
+
+/** The engine redacts pages only; the same words are then removed from bookmarks, properties, notes and the rest. */
+async function scrubAutoRedaction(tools: PdfEngineTools, step: PipelineStep, response: PipelineResponse, signal: AbortSignal): Promise<PipelineResponse> {
+  const lines = String(step.parameters.listOfText ?? '').split(/[\r\n]+/u).map(line => line.trim()).filter(Boolean);
+  const regex = String(step.parameters.useRegex) === 'true';
+  const directory = path.join(app?.isPackaged ? app.getPath('temp') : path.resolve('.baglib-data', 'pdf-engine', 'staged'));
+  await mkdir(directory, { recursive: true });
+  return { ...response, data: (await scrubHiddenText(tools, response.data, { literals: regex ? [] : lines, patterns: regex ? lines : [] }, undefined, directory, signal)).data };
 }
 
 export function exportPipelineAutomateJson(pipeline: StirlingPipeline): string {
@@ -657,6 +694,7 @@ export class StirlingProcessorService {
       if (STIRLING_LOCAL_ENDPOINTS.has(first.operation)) response = await removeAnnotationsLocally(tools, first, files, signal);
       else if (segment.direct) response = await postDirectStep(origin, first, files, signal);
       else response = await postHandleData(origin, pipelineConfig.name, segment.steps, files, signal);
+      if (segment.direct && first.operation === '/api/v1/security/auto-redact' && response.data.length) response = await scrubAutoRedaction(tools, first, response, signal);
       if (!response.data.length || isEmptyZipBytes(response.data)) {
         // handleData hides a failed step behind an empty body, so name the unavailable step instead of blaming the output.
         if (!segment.direct && !hasFilter) await assertStepsAvailable(origin, segment.steps, files, signal);

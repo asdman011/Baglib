@@ -121,6 +121,7 @@ export function PdfWorkstationTools({
   const [redactMode, setRedactMode] = useState<'manual' | 'auto'>('manual');
   const [pendingRedactionMarks, setPendingRedactionMarks] = useState<{ id: string; page: number; rect: number[] }[]>([]);
   const [convertPdfToImage, setConvertPdfToImage] = useState(true);
+  const [scrubHidden, setScrubHidden] = useState(true);
   const [selectedRegexPreset, setSelectedRegexPreset] = useState('');
   const [useRegex, setUseRegex] = useState(true);
   const [wholeWordSearchAuto, setWholeWordSearchAuto] = useState(true);
@@ -688,6 +689,11 @@ export function PdfWorkstationTools({
                     </p>
                   </div>
 
+                  <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
+                    <input type="checkbox" data-redact-scrub checked={scrubHidden} onChange={event => setScrubHidden(event.target.checked)} className="mt-0.5" />
+                    <span>{t('pdfRedactScrubHidden')}</span>
+                  </label>
+
                   <label className="flex gap-2 text-xs cursor-pointer select-none">
                     <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
                     {t('pdfRedactionConfirm')}
@@ -702,6 +708,7 @@ export function PdfWorkstationTools({
                             ? pendingRedactionMarks.map(m => ({ page: m.page, rect: m.rect }))
                             : [{ page, rect }],
                         convertPdfToImage,
+                        scrubHidden,
                       }),
                     !confirmed || (pendingRedactionMarks.length === 0 && !boxDrawn),
                     true
@@ -815,6 +822,11 @@ export function PdfWorkstationTools({
                     </p>
                   </div>
 
+                  <label className="flex items-start gap-2 text-xs cursor-pointer select-none">
+                    <input type="checkbox" data-redact-scrub checked={scrubHidden} onChange={event => setScrubHidden(event.target.checked)} className="mt-0.5" />
+                    <span>{t('pdfRedactScrubHidden')}</span>
+                  </label>
+
                   <label className="flex gap-2 text-xs cursor-pointer select-none">
                     <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
                     {t('pdfRedactionConfirm')}
@@ -828,12 +840,14 @@ export function PdfWorkstationTools({
                         : [];
                       apply('redact', {
                         pattern: pattern.trim() || undefined,
-                        words: wordsList.length > 0 ? wordsList : (pattern.trim() ? [pattern.trim()] : undefined),
+                        patternIsRegex: useRegex || REDACTION_PRESETS.some(preset => preset.pattern === pattern),
+                        words: wordsList.length ? wordsList : undefined,
                         useRegex,
                         wholeWordSearch: wholeWordSearchAuto,
                         boxColor,
                         customPadding,
                         convertPdfToImage,
+                        scrubHidden,
                       });
                     },
                     !confirmed || (!pattern.trim() && !wordsToRedact.trim()),

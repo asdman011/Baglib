@@ -497,6 +497,35 @@ test('organizer routes deletion, reorder, crop and ordered source-range merges w
   }
 });
 
+test('automatic redaction sends every word with its options, and plain words beside an expression are taken literally', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'baglib-pdf-words-'));
+  const requests: string[] = [];
+  const sourcePdf = makePagePdf(1, Buffer.alloc(0));
+  const server = http.createServer((req, res) => {
+    if (req.url === '/api/v1/info/status') { res.writeHead(200); res.end('UP'); return; }
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => { requests.push(Buffer.concat(chunks).toString('utf8')); res.writeHead(200, { 'Content-Type': 'application/pdf' }); res.end(sourcePdf); });
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const filename = path.join(directory, 'source.pdf');
+    await writeFile(filename, sourcePdf);
+    const tools: PdfEngineTools = { python: '', script: '', tessdata: '', stirlingUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}` };
+    const run = async (payload: Record<string, unknown>) => {
+      await runStirlingPdf(tools, { filename, output: path.join(directory, 'out', 'result.pdf'), operation: 'redact' as const, language: 'en' as const, expectedHash: await fileSha256(filename), payload: { scrubHidden: false, ...payload } }, new AbortController().signal, () => {});
+      return (name: string) => new RegExp(`name="${name}"\\r\\n\\r\\n([\\s\\S]*?)\\r\\n--`, 'u').exec(requests.at(-1)!)?.[1];
+    };
+    let sent = await run({ words: ['one (a)', ' two '], wholeWordSearch: true, boxColor: '#ff0000', customPadding: 4, convertPdfToImage: false });
+    assert.deepEqual(['listOfText', 'useRegex', 'wholeWordSearch', 'redactColor', 'customPadding', 'convertPDFToImage'].map(sent), ['one (a)\ntwo', 'false', 'true', '#ff0000', '4', 'false']);
+    sent = await run({ pattern: '\\d{4}', patternIsRegex: true, words: ['one (a)'] });
+    assert.deepEqual(['listOfText', 'useRegex', 'redactColor', 'convertPDFToImage'].map(sent), ['\\d{4}\none \\(a\\)', 'true', '#000000', 'true']);
+    sent = await run({ pattern: 'a.b' });
+    assert.deepEqual(['listOfText', 'useRegex'].map(sent), ['a.b', 'false']);
+    await assert.rejects(run({ words: [' '] }), /no-redactions/u);
+  } finally { server.closeAllConnections(); server.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
 test('XLSX export uses the Core Tabula endpoint and reports an empty table result', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'baglib-pdf-stirling-xlsx-'));
   const requests: string[] = [];
@@ -702,7 +731,7 @@ test('Stirling-PDF extended endpoints: chapters/size split, crop, document-prope
     assert.equal(requests[0].url, '/api/v1/analysis/basic-info');
     assert.equal((basicInfo.info as Record<string, unknown>).pageCount, 1);
 
-    // 5. Convert File to PDF
+    // 5. Convert File to PDF (HTML and native Office/file without local LibreOffice)
     requests.length = 0;
     const convertFile = await runStirlingPdf(tools, {
       filename,
@@ -714,6 +743,24 @@ test('Stirling-PDF extended endpoints: chapters/size split, crop, document-prope
     }, new AbortController().signal, () => {});
     assert.equal(requests[0].url, '/api/v1/convert/html/pdf');
     assert.equal(convertFile.outputs?.length, 1);
+
+    requests.length = 0;
+    const convertDocx = await runStirlingPdf(tools, {
+      filename,
+      output: path.join(directory, 'out', 'converted-docx.pdf'),
+      expectedHash,
+      operation: 'convert-file-pdf' as const,
+      language: 'ar' as const,
+      payload: { fileType: 'docx' },
+    }, new AbortController().signal, () => {});
+    assert.equal(requests[0].url, '/api/v1/convert/file/pdf');
+    assert.equal(convertDocx.outputs?.length, 1);
+
+    // 6. ZIP archive containing %PDF- in the first 1024 bytes is classified as zip, never pdf
+    const zipWithPdfHead = buildTestZip([{ name: 'part-1.pdf', data: Buffer.from('%PDF-1.4\nsplit chapter content'), deflate: false }]);
+    const { classifyStirlingOutput, isPdfBytes } = await import('../../src/shared/stirling-contract');
+    assert.equal(isPdfBytes(zipWithPdfHead), false);
+    assert.equal(classifyStirlingOutput(zipWithPdfHead, 'application/octet-stream', 'attachment; filename="split.zip"'), 'zip');
 
     // Verify canStirlingHandle returns true for all of them
     assert.equal(canStirlingHandle('crop'), true);

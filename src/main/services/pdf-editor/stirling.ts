@@ -650,7 +650,7 @@ export const defaultStirlingSidecar = new StirlingSidecarService();
 import { STIRLING_DISABLED_ENDPOINT, isEmptyZipBytes, isPdfBytes, isZipBytes } from '../../../shared/stirling-contract';
 import { pdfEngineRoot } from './engine-root';
 import { markdownHasText, textToHtml, textToMarkdown } from './text-export';
-import { engineRedactionBoxes, planRedaction, type RedactionPageGeometry, type RedactionRegion } from '../../../shared/redaction-plan';
+import { engineRedactionBoxes, planRedaction, redactedPhrases, type RedactionPageGeometry, type RedactionRegion } from '../../../shared/redaction-plan';
 import { runPdfHelper } from './view-cache-runtime';
 export function extractZipEntries(zipBuffer: Buffer): { name: string; data: Buffer }[] {
   let eocdOffset = -1;
@@ -938,7 +938,9 @@ async function postStirlingMultipart(
   });
   if (!response.ok) {
     const detail = (await response.text().catch(() => '')).slice(0, 400);
+    console.warn('[pdf-editor] Engine refused:', endpointPath, response.status, detail);
     if (STIRLING_DISABLED_ENDPOINT.test(detail)) throw new Error('engine-missing');
+    if (/Redaction could not be verified/iu.test(detail)) throw new Error('redaction-unverified');
     if (response.status === 401 || response.status === 403) throw new Error('permission-denied');
     if (response.status === 400 || response.status === 422) throw new Error('invalid-request');
     if (response.status === 404 || response.status === 405 || response.status === 501) throw new StirlingEndpointUnavailable('engine-missing');
@@ -980,7 +982,7 @@ async function stageSingleOutput(
  * Redacts only the pages holding boxes: they go through the engine alone, upright, and come back into their
  * original places. The helper verifies the result, and any doubt fails the job rather than weakening it.
  */
-async function redactPagesInPlace(tools: PdfEngineTools, source: string, password: string | undefined, baseUrl: string, outputDir: string, regions: RedactionRegion[], rasterize: boolean, signal: AbortSignal): Promise<Buffer> {
+async function redactPagesInPlace(tools: PdfEngineTools, source: string, password: string | undefined, baseUrl: string, outputDir: string, regions: RedactionRegion[], rasterize: boolean, signal: AbortSignal): Promise<{ data: Buffer; phrases: string[] }> {
   if (!tools.python || !fs.existsSync(tools.python)) throw new Error('engine-missing');
   const plan = planRedaction(regions);
   const work = await mkdtemp(path.join(outputDir, 'redact-'));
@@ -990,6 +992,11 @@ async function redactPagesInPlace(tools: PdfEngineTools, source: string, passwor
     await runPdfHelper(tools, 'redact_pages.py', ['prepare', source, JSON.stringify(plan.pages), temporary, geometryFile], signal, env);
     const geometry = JSON.parse(await readFile(geometryFile, 'utf8')) as { pages: RedactionPageGeometry[] };
     const boxes = engineRedactionBoxes(plan, geometry.pages);
+    const phrases: string[] = [];
+    for (let index = 0; index < plan.pages.length; index += 200) {
+      const numbers = Array.from({ length: Math.min(200, plan.pages.length - index) }, (_, offset) => index + offset + 1);
+      for (const page of (await inspectPdfFile(temporary, undefined, () => {}, numbers)).pages) phrases.push(...redactedPhrases(page.blocks, boxes.filter(box => box.page === page.page)));
+    }
     const response = await postStirlingMultipart(baseUrl, '/api/v1/security/redact', [
       { name: 'fileInput', filename: 'document.pdf', contentType: 'application/pdf', data: await readFile(temporary) },
       { name: 'redactions', value: JSON.stringify(boxes) },
@@ -1004,7 +1011,24 @@ async function redactPagesInPlace(tools: PdfEngineTools, source: string, passwor
         if (inspected.pages.some(page => page.blocks.some(block => block.text.trim()))) throw new Error('redaction-unverified');
       }
     }
-    return await readFile(output);
+    return { data: await readFile(output), phrases };
+  } finally { await rm(work, { recursive: true, force: true }); }
+}
+
+/** `literals` and `patterns` were asked for; `phrases` were read from under boxes. */
+export interface HiddenTextTerms { literals?: string[]; phrases?: string[]; patterns?: string[] }
+/** Removes redacted text from bookmarks, properties, notes, form values and tags, where a page redaction leaves it. */
+export async function scrubHiddenText(tools: PdfEngineTools, data: Buffer, terms: HiddenTextTerms, password: string | undefined, outputDir: string, signal: AbortSignal): Promise<{ data: Buffer; removed: number }> {
+  if (!terms.literals?.length && !terms.phrases?.length && !terms.patterns?.length) return { data, removed: 0 };
+  if (!tools.python || !fs.existsSync(tools.python)) throw new Error('engine-missing');
+  const work = await mkdtemp(path.join(outputDir, 'scrub-'));
+  try {
+    const input = path.join(work, 'input.pdf'), termsFile = path.join(work, 'terms.json'), output = path.join(work, 'output.pdf'), report = path.join(work, 'report.json');
+    await writeFile(input, data);
+    await writeFile(termsFile, JSON.stringify(terms), 'utf8');
+    await runPdfHelper(tools, 'redact_pages.py', ['scrub', input, termsFile, output, report], signal, password ? { BAGLIB_PDF_PASSWORD: password } : undefined);
+    const removed = Object.values(JSON.parse(await readFile(report, 'utf8')) as Record<string, number>).reduce((sum, value) => sum + value, 0);
+    return { data: await readFile(output), removed };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
@@ -1613,32 +1637,47 @@ export async function runStirlingPdf(
   if (input.operation === 'redact') {
     const regions = Array.isArray(payload.regions) ? payload.regions as Record<string, unknown>[] : [];
     const pattern = typeof payload.pattern === 'string' ? payload.pattern.trim() : '';
-    if (!regions.length && !pattern) throw new Error('no-redactions');
+    const words = Array.isArray(payload.words) ? payload.words.filter((word): word is string => typeof word === 'string').map(word => word.trim()).filter(Boolean) : [];
+    if (!regions.length && !pattern && !words.length) throw new Error('no-redactions');
+    const terms = { literals: [] as string[], phrases: [] as string[], patterns: [] as string[] };
     let currentBuffer: Buffer = sourceBytes;
     let totalCount = 0;
 
     if (regions.length > 0) {
-      currentBuffer = await redactPagesInPlace(tools, input.filename, input.password, baseUrl, outputDir, regions.map(region => ({ page: Number(region.page), rect: Array.isArray(region.rect) ? region.rect.map(Number) : [] })), payload.convertPdfToImage !== false, signal);
+      const redacted = await redactPagesInPlace(tools, input.filename, input.password, baseUrl, outputDir, regions.map(region => ({ page: Number(region.page), rect: Array.isArray(region.rect) ? region.rect.map(Number) : [] })), payload.convertPdfToImage !== false, signal);
+      currentBuffer = redacted.data;
+      terms.phrases.push(...redacted.phrases);
       totalCount += regions.length;
     }
 
-    if (pattern) {
+    if (pattern || words.length) {
       const isPreset = ['email', 'phone', 'id'].includes(pattern);
+      const patternIsRegex = isPreset || payload.patternIsRegex === true || Boolean(payload.useRegex);
+      const wordsAreRegex = Boolean(payload.useRegex);
+      // The engine reads all its lines one way, so plain text is escaped when any line is an expression.
+      const regex = (pattern && patternIsRegex) || wordsAreRegex;
+      const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
       const expression =
         pattern === 'email' ? '[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}'
         : pattern === 'phone' ? '\\+?\\d[\\d ()-]{6,}\\d'
         : pattern === 'id' ? '\\b\\d{8,18}\\b'
         : pattern;
+      const lines = [...(pattern ? [patternIsRegex || !regex ? expression : escape(expression)] : []), ...words.map(word => (wordsAreRegex || !regex ? word : escape(word)))];
+      if (pattern) (patternIsRegex ? terms.patterns : terms.literals).push(expression);
+      (wordsAreRegex ? terms.patterns : terms.literals).push(...words);
+      const color = /^#[0-9a-f]{6}$/iu.test(String(payload.boxColor)) ? String(payload.boxColor) : '#000000';
+      const padding = Math.min(30, Math.max(0, Number(payload.customPadding) || 0));
       const response = await postStirlingMultipart(
         baseUrl,
         '/api/v1/security/auto-redact',
         [
           { name: 'fileInput', filename: 'document.pdf', contentType: 'application/pdf', data: currentBuffer },
-          { name: 'listOfText', value: expression },
-          { name: 'useRegex', value: String(isPreset || Boolean(payload.useRegex)) },
-          { name: 'wholeWordSearch', value: 'false' },
-          { name: 'redactColor', value: '#000000' },
-          { name: 'convertPDFToImage', value: 'true' },
+          { name: 'listOfText', value: lines.join('\n') },
+          { name: 'useRegex', value: String(Boolean(regex)) },
+          { name: 'wholeWordSearch', value: String(payload.wholeWordSearch === true) },
+          { name: 'redactColor', value: color },
+          { name: 'customPadding', value: String(padding) },
+          { name: 'convertPDFToImage', value: String(payload.convertPdfToImage !== false) },
         ],
         signal,
       );
@@ -1646,6 +1685,7 @@ export async function runStirlingPdf(
       totalCount += 1;
     }
 
+    if (payload.scrubHidden !== false) currentBuffer = (await scrubHiddenText(tools, currentBuffer, terms, input.password, outputDir, signal)).data;
     const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', currentBuffer);
     progress(1, 1);
     return { outputs: [out], redactionsApplied: totalCount };
@@ -1993,13 +2033,6 @@ export async function runStirlingPdf(
 
   if (input.operation === 'convert-file-pdf') {
     const kind = typeof payload.fileType === 'string' ? payload.fileType.toLowerCase() : 'file';
-    const isOffice = kind === 'file' || kind === 'doc' || kind === 'docx' || kind === 'ppt' || kind === 'pptx' || kind === 'xls' || kind === 'xlsx' || kind === 'odt';
-    if (isOffice) {
-      const caps = probeExternalCapabilities();
-      if (!caps.libreoffice.available) {
-        throw new Error('engine-missing');
-      }
-    }
     const endpoint =
       kind === 'image' || kind === 'img' ? '/api/v1/convert/img/pdf'
       : kind === 'html' ? '/api/v1/convert/html/pdf'

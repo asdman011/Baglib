@@ -1,3 +1,16 @@
+## KEY-204 and KEY-202 (2026-11-29): the PDF Hub on real files, and the workstation gaps. Agents: Antigravity, then Claude Code
+**Request.** "throw some to antigravity", then "continue working on the open tasks that doesn't need my permission". Antigravity ran out of quota on every model at 16:17; Claude Code finished both.
+
+**KEY-204.** `docs/features/feature - PDF Hub Acceptance.md`: every Hub tool on real files, 0 failures; seven faults fixed.
+
+**KEY-202.** (1) Redacted text is also removed from bookmarks, properties, XMP, notes, form values and tags, by a checkbox that is on by default; the file is reopened and refused if any is left. Automatic redaction in the workstation ignored the typed words and the chosen options, and searched a preset as plain text: fixed. (2) Every page of a 69-page magazine takes 60 s and grows from 14.6 to 113.5 MB; this is the engine turning pages into images, and it was not weakened. Losing the accessibility tags is said in the dialog. (3) Undo after a restart with a new edit: already covered by two tests in `material-save.test.ts`; nothing to fix. (4) Mixed Arabic and Latin stamps: the engine refuses, now said plainly. (5) Signed files open and read; BagLib no longer writes marks into them or overwrites them, says why, and offers a copy.
+
+**Files.** `assets/pdf-editor/redact_pages.py`, `src/shared/{redaction-plan,stirling-contract,material-save}.ts`, `src/main/services/pdf-editor/{stirling,processor,signed}.ts`, `src/main/services/material-save.ts`, `src/main/ipc/pdf-editor.ts`, `src/renderer/hooks/useMaterialSave.ts`, `src/renderer/components/reader/{FullPageBookReader,PdfWorkstationPanel,PdfWorkstationTools}.tsx`, `src/renderer/components/pdf-workstation/{StirlingToolsHub.tsx,stirling-tool-options.ts}`, `src/renderer/translations.ts`, `scripts/pdf-hub-live`, `scripts/pdf-redact-live`, tests `test_redact_scrub.py`, `pdf-engine-retry`, `pdf-processor`, `pdf-stirling`, `redaction-plan`, `material-save`.
+
+**Verified.** Full suite 3107 of 3108; the one failure is the AraMorph 50 ms timing test, which passes alone. Python tests 5 of 5. tsc (both), both builds. Live: Hub 130 checks, 0 failures; `scripts/pdf-redact-live` ar and en, 0 renderer errors, screenshots looked at. The two lint errors in `FullPageBookReader.tsx` are older.
+
+**Not verified.** An installed build. A signature by a trusted authority (a self-made certificate was used). Auto-redact on an encrypted file's hidden text in the Hub.
+
 ## KEY-155 (2026-11-29): read aloud in real books. Agent: Claude Code
 **Request.** "continue working on the open tasks that doesn't need my permission".
 
