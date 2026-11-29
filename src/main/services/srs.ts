@@ -658,21 +658,10 @@ export class SrsService {
   }
 
   /**
-   * Gathers cards across the normal deck hierarchy with per-deck presets and
-   * parent deck limits capping children (Anki v3 style).
+   * What every deck of one request shares. Loaded once and only for the decks that are asked for, so the
+   * deck tree does not read every card and every daily limit again for each deck.
    */
-  private gatherNormalDeckQueue(
-    rootDeckId: string | undefined,
-    now: Date,
-    dayStart: Date,
-    dayEnd: Date
-  ): {
-    cards: JoinedCardRow[];
-    newCount: number;
-    learningCount: number;
-    dueCount: number;
-    buriedCount: number;
-  } {
+  private normalDeckSnapshot(now: Date, dayStart: Date, dayEnd: Date) {
     const nowIso = now.toISOString();
     const dayStartIso = dayStart.toISOString();
     const dayEndIso = dayEnd.toISOString();
@@ -688,62 +677,64 @@ export class SrsService {
       childrenMap.set(d.parentId, list);
     }
 
-    // Compute subtree IDs for each deck
-    const subtreeIdsMap = new Map<string, string[]>();
-    const getSubtreeIds = (id: string): string[] => {
-      if (subtreeIdsMap.has(id)) return subtreeIdsMap.get(id)!;
-      const result = [id];
-      for (const child of childrenMap.get(id) ?? []) {
-        result.push(...getSubtreeIds(child.id));
-      }
-      subtreeIdsMap.set(id, result);
-      return result;
+    const lazy = <T>(load: (id: string) => T) => {
+      const values = new Map<string, T>();
+      return (id: string): T => {
+        if (!values.has(id)) values.set(id, load(id));
+        return values.get(id)!;
+      };
     };
-    for (const d of allDecks) getSubtreeIds(d.id);
-
-    // Compute each deck's own remaining new & review budget based on its preset and subtree done today
-    const ownRemNew = new Map<string, number>();
-    const ownRemRev = new Map<string, number>();
-    for (const d of allDecks) {
-      const preset = this.deckRepo.getEffectivePresetForDeck(d.id);
-      const { newDone, reviewsDone } = this.getDoneTodayForDecks(
-        getSubtreeIds(d.id),
-        dayStartIso,
-        dayEndIso
-      );
-      ownRemNew.set(d.id, Math.max(0, preset.newPerDay - newDone));
-      ownRemRev.set(d.id, Math.max(0, preset.reviewsPerDay - reviewsDone));
-    }
+    const subtreeIds = lazy((id: string): string[] => [
+      id,
+      ...(childrenMap.get(id) ?? []).flatMap(child => subtreeIds(child.id)),
+    ]);
+    const preset = lazy(id => this.deckRepo.getEffectivePresetForDeck(id));
+    // Each deck's own remaining new & review budget based on its preset and subtree done today
+    const budget = lazy(id => {
+      const { newDone, reviewsDone } = this.getDoneTodayForDecks(subtreeIds(id), dayStartIso, dayEndIso);
+      return {
+        remNew: Math.max(0, preset(id).newPerDay - newDone),
+        remRev: Math.max(0, preset(id).reviewsPerDay - reviewsDone),
+      };
+    });
 
     const noteCols = this.hasNoteCols()
       ? 'c.note_id AS noteId, c.ord AS ord'
       : 'NULL AS noteId, NULL AS ord';
+    const activeCards = this.db.prepare(
+      `SELECT s.*, dc.deck_id AS deckId, dc.position AS deckPosition,
+         c.question_kind AS questionKind, c.payload_json AS payloadJson,
+         (SELECT COALESCE(MAX(revision),0) FROM entity_version WHERE entity_type='knowledge' AND entity_id=k.id) AS cardRevision,
+         c.front, c.back, c.source_kind AS sourceKind, c.source_ref AS sourceRef,
+         c.source_label AS sourceLabel, c.language, k.work_id AS workId, k.created_at AS createdAt,
+         ${noteCols}
+       FROM deck_card dc
+       JOIN srs_state s ON s.knowledge_id = dc.knowledge_id
+       JOIN knowledge k ON k.id = s.knowledge_id
+       JOIN card_detail c ON c.knowledge_id = k.id
+       WHERE dc.deck_id = ? AND s.state <> 'suspended' ${this.activeKnowledge()}
+       ORDER BY dc.position ASC, k.created_at ASC, k.id ASC`
+    );
+    const cards = lazy(id => activeCards.all(id) as JoinedCardRow[]);
 
-    // Load all active cards in normal decks
-    const allDeckCards = this.db
-      .prepare(
-        `SELECT s.*, dc.deck_id AS deckId, dc.position AS deckPosition,
-           c.question_kind AS questionKind, c.payload_json AS payloadJson,
-           (SELECT COALESCE(MAX(revision),0) FROM entity_version WHERE entity_type='knowledge' AND entity_id=k.id) AS cardRevision,
-           c.front, c.back, c.source_kind AS sourceKind, c.source_ref AS sourceRef,
-           c.source_label AS sourceLabel, c.language, k.work_id AS workId, k.created_at AS createdAt,
-           ${noteCols}
-         FROM deck_card dc
-         JOIN srs_state s ON s.knowledge_id = dc.knowledge_id
-         JOIN knowledge k ON k.id = s.knowledge_id
-         JOIN card_detail c ON c.knowledge_id = k.id
-         WHERE s.state <> 'suspended' ${this.activeKnowledge()}
-         ORDER BY dc.position ASC, k.created_at ASC, k.id ASC`
-      )
-      .all() as JoinedCardRow[];
+    return { nowIso, byId, childrenMap, preset, budget, cards };
+  }
 
-    const cardsByDeck = new Map<string, JoinedCardRow[]>();
-    for (const row of allDeckCards) {
-      if (!row.deckId) continue;
-      const list = cardsByDeck.get(row.deckId) ?? [];
-      list.push(row);
-      cardsByDeck.set(row.deckId, list);
-    }
+  /**
+   * Gathers cards across the normal deck hierarchy with per-deck presets and
+   * parent deck limits capping children (Anki v3 style).
+   */
+  private gatherNormalDeckQueue(
+    rootDeckId: string | undefined,
+    snapshot: ReturnType<SrsService['normalDeckSnapshot']>
+  ): {
+    cards: JoinedCardRow[];
+    newCount: number;
+    learningCount: number;
+    dueCount: number;
+    buriedCount: number;
+  } {
+    const { nowIso, byId, childrenMap, preset: presetOf, budget, cards: cardsOf } = snapshot;
 
     const seenCards = new Set<string>();
     const seenBuried = new Set<string>();
@@ -756,13 +747,13 @@ export class SrsService {
       capNew: number,
       capRev: number
     ): { usedNew: number; usedRev: number } => {
-      let remNew = Math.min(capNew, ownRemNew.get(deck.id) ?? 0);
-      let remRev = Math.min(capRev, ownRemRev.get(deck.id) ?? 0);
+      let remNew = Math.min(capNew, budget(deck.id).remNew);
+      let remRev = Math.min(capRev, budget(deck.id).remRev);
       let totalUsedNew = 0;
       let totalUsedRev = 0;
 
-      const directCards = cardsByDeck.get(deck.id) ?? [];
-      const preset = this.deckRepo.getEffectivePresetForDeck(deck.id);
+      const directCards = cardsOf(deck.id);
+      const preset = presetOf(deck.id);
 
       const directNewCandidates: JoinedCardRow[] = [];
       const directLearnCandidates: JoinedCardRow[] = [];
@@ -846,16 +837,16 @@ export class SrsService {
       const targetDeck = byId.get(rootDeckId);
       if (targetDeck) {
         // Ancestor caps still apply when studying a child deck directly
-        let ancestorCapNew = ownRemNew.get(targetDeck.id) ?? 0;
-        let ancestorCapRev = ownRemRev.get(targetDeck.id) ?? 0;
+        let ancestorCapNew = budget(targetDeck.id).remNew;
+        let ancestorCapRev = budget(targetDeck.id).remRev;
         let pId = targetDeck.parentId;
         const visited = new Set<string>([targetDeck.id]);
         while (pId && !visited.has(pId)) {
           visited.add(pId);
           const p = byId.get(pId);
           if (!p) break;
-          ancestorCapNew = Math.min(ancestorCapNew, ownRemNew.get(p.id) ?? ancestorCapNew);
-          ancestorCapRev = Math.min(ancestorCapRev, ownRemRev.get(p.id) ?? ancestorCapRev);
+          ancestorCapNew = Math.min(ancestorCapNew, budget(p.id).remNew);
+          ancestorCapRev = Math.min(ancestorCapRev, budget(p.id).remRev);
           pId = p.parentId;
         }
         gatherNode(targetDeck, ancestorCapNew, ancestorCapRev);
@@ -864,8 +855,8 @@ export class SrsService {
       for (const topDeck of childrenMap.get(null) ?? []) {
         gatherNode(
           topDeck,
-          ownRemNew.get(topDeck.id) ?? 20,
-          ownRemRev.get(topDeck.id) ?? 200
+          budget(topDeck.id).remNew,
+          budget(topDeck.id).remRev
         );
       }
     }
@@ -898,7 +889,7 @@ export class SrsService {
     const rolloverHour = this.getRolloverHour();
     const { dayStart, dayEnd } = getSrsDayBounds(now, rolloverHour);
     this.clearExpiredBurials(now, dayStart, rolloverHour);
-    this.syncOrphanSrsCardsToMemorizationDeck(now.toISOString());
+    const snapshot = this.normalDeckSnapshot(now, dayStart, dayEnd);
 
     const allDecks = this.deckRepo.listDecks();
     const directCardCounts = new Map<string, number>();
@@ -925,7 +916,7 @@ export class SrsService {
       const q =
         d.kind === 'filtered'
           ? this.evaluateFilteredDeck(d, now, dayStart, dayEnd)
-          : this.gatherNormalDeckQueue(d.id, now, dayStart, dayEnd);
+          : this.gatherNormalDeckQueue(d.id, snapshot);
 
       const directCount =
         d.kind === 'filtered' ? q.cards.length : directCardCounts.get(d.id) ?? 0;
@@ -1026,7 +1017,7 @@ export class SrsService {
     const gathered =
       targetDeck && targetDeck.kind === 'filtered'
         ? this.evaluateFilteredDeck(targetDeck, now, dayStart, dayEnd)
-        : this.gatherNormalDeckQueue(cleanDeckId, now, dayStart, dayEnd);
+        : this.gatherNormalDeckQueue(cleanDeckId, this.normalDeckSnapshot(now, dayStart, dayEnd));
 
     const totalDue = gathered.newCount + gathered.learningCount + gathered.dueCount;
     const boundedCards = gathered.cards

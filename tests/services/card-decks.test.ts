@@ -7,6 +7,7 @@ import { SqliteKnowledgeRepository } from '../../src/main/database/repositories/
 import { KnowledgeCardRepository } from '../../src/main/database/repositories/knowledge-card.repository';
 import { CardDeckService, ankiText } from '../../src/main/services/card-decks';
 import { SrsService } from '../../src/main/services/srs';
+import { DeckRepository } from '../../src/main/database/repositories/deck.repository';
 import { validateDeckInput } from '../../src/shared/types/knowledge-cards';
 
 const AYAH = 'ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ';
@@ -74,4 +75,36 @@ test('deck input is validated', () => {
   assert.throws(() => validateDeckInput({ name: 'a', sources: [] }), /invalid-request/);
   assert.throws(() => validateDeckInput({ name: 'a', sources: ['other'] }), /invalid-request/);
   assert.deepEqual(validateDeckInput({ name: ' a ', sources: ['notes', 'notes'], memorize: true }), { name: 'a', sources: ['notes'], memorize: true });
+});
+
+test('the deck tree reads each deck once, not once for every other deck', () => {
+  const { db, cards } = fixture();
+  try {
+    const srs = new SrsService(db);
+    const add = db.prepare('INSERT INTO deck_card (deck_id, knowledge_id, position, added_at) VALUES (?, ?, 0, ?)');
+    let parent: string | null = null;
+    const ids: string[] = [];
+    const grow = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        const id: string = new DeckRepository(db).createDeck({ name: `D${ids.length}`, parentId: i % 3 ? parent : null }).id;
+        parent = id; ids.push(id);
+        const card = cards.save({ front: `سؤال ${id}`, back: 'جواب', sourceKind: 'hadith', sourceRef: `hadith:${ids.length}` });
+        db.prepare('DELETE FROM deck_card WHERE knowledge_id = ?').run(card.id);
+        add.run(id, card.id, new Date().toISOString());
+      }
+    };
+    const prepare = db.prepare;
+    const statements = () => {
+      let count = 0;
+      db.prepare = ((sql: string) => { count++; return prepare.call(db, sql); }) as typeof db.prepare;
+      const tree = srs.deckTree();
+      db.prepare = prepare;
+      const total = (nodes: typeof tree): number => nodes.reduce((sum, node) => sum + node.cardsCount + total(node.children), 0);
+      assert.equal(total(tree), ids.length);
+      return count;
+    };
+    grow(12); const small = statements();
+    grow(24); const large = statements();
+    assert.ok(large < small * 4, `three times the decks took ${small} then ${large} statements`);
+  } finally { db.close(); }
 });
