@@ -163,7 +163,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     try {
       const saved = await window.electronAPI?.pdfExport?.saveHtml({
         fileName: result.fileName.replace(/\.html$/u, ''),
-        html: result.content,
+        html: typeof result.content === 'string' ? result.content : new TextDecoder().decode(result.content),
       });
       if (saved?.ok) setAnkiFeedback({ message: t('readerSavePdfDone'), isError: false });
       else if (saved?.error !== 'cancelled') {

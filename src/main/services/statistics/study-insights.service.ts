@@ -24,8 +24,10 @@ export class StudyInsightsService {
 
   summary(now = new Date()): StudyInsights {
     const sessions = this.db.prepare(`SELECT session.started_at AS started, (julianday(session.ended_at)-julianday(session.started_at))*86400 AS seconds, COALESCE(session.pages_read,0) AS pages, category.name_ar AS ar, category.name_en AS en FROM reading_session session LEFT JOIN work ON work.id=session.work_id LEFT JOIN category ON category.id=work.primary_category_id WHERE session.started_at IS NOT NULL AND session.ended_at IS NOT NULL AND julianday(session.ended_at)>julianday(session.started_at) ORDER BY session.started_at DESC LIMIT 100001`).all() as TimeRow[];
-    const dwell = sessions.length ? [] : this.db.prepare(`SELECT page.start_time AS started,page.duration AS seconds,1 AS pages,book.subject AS ar,book.subject AS en FROM reading_page_stat page JOIN reading_book_stat book ON book.id=page.id_book WHERE page.duration>0 ORDER BY page.start_time DESC LIMIT 100001`).all() as TimeRow[];
-    const source = sessions.length ? sessions : dwell;
+    // Page times a session already covers are not counted twice; older ones, from before sessions were kept, still count.
+    const dwell = this.db.prepare(`SELECT page.start_time AS started,page.duration AS seconds,1 AS pages,book.subject AS ar,book.subject AS en FROM reading_page_stat page JOIN reading_book_stat book ON book.id=page.id_book WHERE page.duration>0 AND NOT EXISTS (SELECT 1 FROM reading_session session WHERE session.work_id=page.id_book AND session.started_at IS NOT NULL AND unixepoch(session.ended_at)>unixepoch(session.started_at) AND page.start_time BETWEEN unixepoch(session.started_at)-2 AND unixepoch(session.ended_at)) ORDER BY page.start_time DESC LIMIT 100001`).all() as TimeRow[];
+    const source = [...sessions, ...dwell];
+    const sessionSeconds = sessions.slice(0, 100000).reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.seconds)) || 0), 0);
     const rows = source.slice(0, 100000);
     const days: StudyInsights['days'] = [];
     for (let offset = 6; offset >= 0; offset--) {
@@ -83,9 +85,9 @@ export class StudyInsightsService {
     }
     return {
       timeSource: sessions.length ? 'sessions' : dwell.length ? 'dwell' : 'none', seconds, pages,
-      sessionCount: sessions.length ? rows.length : null,
+      sessionCount: sessions.length ? Math.min(sessions.length, 100000) : null,
       secondsPerPage: pages ? seconds / pages : null,
-      secondsPerSession: sessions.length ? seconds / rows.length : null,
+      secondsPerSession: sessions.length ? sessionSeconds / Math.min(sessions.length, 100000) : null,
       subjects: [...subjects.values()].sort((first, second) => (second.seconds + second.revisionSeconds) - (first.seconds + first.revisionSeconds)), days,
       knowledge: count('SELECT COUNT(*) AS count FROM knowledge WHERE deleted_at IS NULL'),
       ideas: count("SELECT COUNT(*) AS count FROM knowledge WHERE knowledge_type='question' AND deleted_at IS NULL"),

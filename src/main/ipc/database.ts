@@ -467,6 +467,8 @@ export function setupDatabaseIPC() {
    */
   ipcMain.handle('reader:record-session', (_, session) => {
     try {
+      const start = Date.parse(session?.startedAt), end = Date.parse(session?.endedAt);
+      if (typeof session?.workId !== 'string' || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) throw new Error('invalid-request');
       const db = getDatabase();
       const repo = new (ipcModule0.KnowledgeRepository)(db);
       return repo.recordReadingSession(session);

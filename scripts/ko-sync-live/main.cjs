@@ -52,7 +52,7 @@ app.on('browser-window-created', (_, win) => {
     await open('pdf'); await close();
     console.log('unread', JSON.stringify(puts));
     assert.deepEqual(puts, []);
-    await open('pdf'); await goTo(12); await pause(800); await close();
+    await open('pdf'); await pause(6000); await goTo(12); await pause(800); await close();
     console.log('pdf', JSON.stringify(puts));
     assert.deepEqual([puts.length, puts[0].progress, puts[0].percentage], [1, '12', 0.05]);
     assert.equal(puts[0].document, require('node:crypto').createHash('md5').update(Buffer.concat([0, 1, 4, 16, 64, 256, 1024, 4096].map(at => require('node:fs').readFileSync(path.join(directory, 'book.pdf')).subarray(at * 1024, at * 1024 + 1024)))).digest('hex'));
@@ -60,6 +60,20 @@ app.on('browser-window-created', (_, win) => {
     console.log('epub', JSON.stringify(puts[1]));
     assert.match(puts[1].progress, /^\/body\/DocFragment\[\d+\]\/body$/u);
     assert.ok(puts[1].percentage > 0.03 && puts[1].percentage < 0.2);
+    // Reading sessions: a start and an end, once per reading, with the pages really turned; nothing while another tab is open.
+    const sessions = id => evaluate(`window.electronAPI.reader.getSessions('${id}')`);
+    const before = await sessions('pdf');
+    console.log('sessions', JSON.stringify(before));
+    assert.ok(before.length >= 1 && before.every(row => Date.parse(row.endedAt) > Date.parse(row.startedAt)));
+    await open('pdf'); await goTo(30); await pause(1200); await goTo(31); await pause(5200); await goTo(32); await pause(600);
+    await evaluate("document.querySelector('[data-nav-item=settings]').click()");
+    await pause(9000);
+    const hidden = (await sessions('pdf')).filter(row => !before.some(old => old.id === row.id));
+    console.log('hidden', JSON.stringify(hidden));
+    assert.equal(hidden.length, 1, 'ends when another tab is shown');
+    const seconds = (Date.parse(hidden[0].endedAt) - Date.parse(hidden[0].startedAt)) / 1000;
+    assert.ok(seconds > 6 && seconds < 20, seconds + ' s');
+    assert.ok(hidden[0].pagesRead >= 2 && hidden[0].pagesRead <= 3, 'pages ' + hidden[0].pagesRead);
     // An older position on the server does not take the reader back; a further one does move it on.
     const here = await progress('pdf');
     remote = { document: 'x', progress: '3', percentage: 0.01, timestamp: 1 };

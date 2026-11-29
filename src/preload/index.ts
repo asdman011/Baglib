@@ -248,11 +248,11 @@ export const API = {
   // Full-Text Search Engine (KEY-140)
   indexBookContent: (bookId: string, pages: unknown[]) => ipcRenderer.invoke('search:index-book-content', bookId, pages),
   indexLectureTranscript: (lectureId: string, cues: unknown[]) => ipcRenderer.invoke('search:index-lecture-transcript', lectureId, cues),
-  reindexPageContent: (bookId: string, page: unknown) => ipcRenderer.invoke('search:reindex-page-content', bookId, page),
+  reindexPageContent: (bookId: string, page: import('../shared/types/full-text-search').IndexedBookPage) => ipcRenderer.invoke('search:reindex-page-content', bookId, page),
   getPageContent: (bookId: string, pageNumber: number) => ipcRenderer.invoke('search:get-page-content', bookId, pageNumber),
   deleteBookContentIndex: (bookId: string) => ipcRenderer.invoke('search:delete-book-content', bookId),
   isBookIndexed: (bookId: string) => ipcRenderer.invoke('search:is-book-indexed', bookId),
-  searchLibraryFullText: (query: string, options?: unknown) => ipcRenderer.invoke('search:library-full-text', query, options),
+  searchLibraryFullText: (query: string, options?: Omit<import('../shared/types/full-text-search').LibraryFtsQuery, 'query'>) => ipcRenderer.invoke('search:library-full-text', query, options),
   getFtsStats: () => ipcRenderer.invoke('search:get-fts-stats'),
 
   // Local OCR Engine for Scanned Documents & Manuscripts (Story 3.2 / KEY-141)
@@ -329,7 +329,7 @@ export const API = {
   },
 
   // Story 9 Pagination & Bulk Operations
-  getPaginatedWorks: (options: unknown) =>
+  getPaginatedWorks: (options: import('../shared/types/library-views').WorkQueryOptions) =>
     ipcRenderer.invoke('library:get-paginated-works', options),
   bulkUpdateCategory: (input: { workIds: string[]; categoryId: string }) =>
     ipcRenderer.invoke('library:bulk-update-category', input),
@@ -345,7 +345,7 @@ export const API = {
     ipcRenderer.invoke('library:bulk-restore', input),
 
   // Lending Management
-  recordLoan: (workId: string, loanData: unknown) => ipcRenderer.invoke('library:record-loan', workId, loanData),
+  recordLoan: (workId: string, loanData: Partial<import('../shared/types/metadata').LendingRecord>) => ipcRenderer.invoke('library:record-loan', workId, loanData),
   returnLoan: (loanId: string, returnDate?: string, condition?: string) =>
     ipcRenderer.invoke('library:return-loan', loanId, returnDate, condition),
   getLendingHistory: (workId: string) => ipcRenderer.invoke('library:get-lending-history', workId),
@@ -433,7 +433,7 @@ export const API = {
     ipcRenderer.invoke('digital:validate-files', filePaths),
   getSupportedDigitalFormats: () =>
     ipcRenderer.invoke('digital:get-supported-formats'),
-  importDigitalFile: (options: unknown) =>
+  importDigitalFile: (options: import('../shared/types/digital-file').DigitalImportOptions) =>
     ipcRenderer.invoke('digital:import-file', options),
   importDigitalFiles: (optionsList: unknown[], jobId?: string) =>
     ipcRenderer.invoke('digital:import-files', optionsList, jobId),
@@ -474,16 +474,16 @@ export const API = {
     getLocations: () => ipcRenderer.invoke('physical:get-locations'),
     getLocationTree: () => ipcRenderer.invoke('physical:get-location-tree'),
     getInventoryStats: () => ipcRenderer.invoke('physical:get-inventory-stats'),
-    updateLocation: (input: unknown) => ipcRenderer.invoke('physical:update-location', input),
+    updateLocation: (input: import('../shared/types/physical-library').UpdatePhysicalLocationInput) => ipcRenderer.invoke('physical:update-location', input),
   },
 
   // Lending Lifecycle & Borrowers (Story 8 / KEY-5)
   lending: {
-    borrowBook: (input: unknown) => ipcRenderer.invoke('lending:borrow-book', input),
-    returnBook: (input: unknown) => ipcRenderer.invoke('lending:return-book', input),
+    borrowBook: (input: import('../shared/types/physical-library').BorrowBookInput) => ipcRenderer.invoke('lending:borrow-book', input),
+    returnBook: (input: import('../shared/types/physical-library').ReturnBookInput) => ipcRenderer.invoke('lending:return-book', input),
     checkOverdue: () => ipcRenderer.invoke('lending:check-overdue'),
     getHistory: (workId: string) => ipcRenderer.invoke('lending:get-history', workId),
-    getAllLoans: (filter?: unknown) => ipcRenderer.invoke('lending:get-all-loans', filter),
+    getAllLoans: (filter?: 'all' | 'active' | 'overdue' | 'returned') => ipcRenderer.invoke('lending:get-all-loans', filter),
     getBorrowers: () => ipcRenderer.invoke('lending:get-borrowers'),
   },
 
@@ -538,7 +538,7 @@ export const API = {
     getAll: () => ipcRenderer.invoke('settings:get-all'),
     delete: (key: string) => ipcRenderer.invoke('settings:delete', key),
     getViewPreferences: () => ipcRenderer.invoke('settings:get-view-preferences'),
-    saveViewPreferences: (prefs: unknown) => ipcRenderer.invoke('settings:save-view-preferences', prefs),
+    saveViewPreferences: (prefs: Partial<import('../shared/types/library-views').ViewPreferences>) => ipcRenderer.invoke('settings:save-view-preferences', prefs),
   },
 
   // Quota & Rate-Limiter Tracking
@@ -559,7 +559,7 @@ export const API = {
 
   // Unified Multi-Provider Search & Discovery (Story 11)
   search: {
-    query: (query: unknown, options?: { timeoutMs?: number; searchId?: string }) =>
+    query: (query: import('../shared/types/search').UnifiedSearchQuery, options?: { timeoutMs?: number; searchId?: string }) =>
       ipcRenderer.invoke('search:query', query, options),
     cancel: (searchId?: string) =>
       ipcRenderer.invoke('search:cancel', searchId),
@@ -567,7 +567,7 @@ export const API = {
       ipcRenderer.invoke('search:get-providers'),
     setProviderEnabled: (providerId: string, enabled: boolean) =>
       ipcRenderer.invoke('search:set-provider-enabled', providerId, enabled),
-    importResult: (input: unknown) =>
+    importResult: (input: import('../shared/types/search').ImportSearchResultInput) =>
       ipcRenderer.invoke('search:import-result', input),
     onProgress: (callback: (update: import('../shared/types/search').SearchProgressUpdate) => void) => {
       const subscription = (_: unknown, value: Parameters<typeof callback>[0]) => callback(value);
@@ -582,9 +582,9 @@ export const API = {
       ipcRenderer.invoke('enrichment:find-online-editions', input),
     computeDiffs: (input: { workId?: string; book?: unknown; candidate: unknown }) =>
       ipcRenderer.invoke('enrichment:compute-diffs', input),
-    applyMerge: (request: unknown) =>
+    applyMerge: (request: import('../shared/types/enrichment').ApplyEnrichmentRequest) =>
       ipcRenderer.invoke('enrichment:apply-merge', request),
-    fetchAndCacheCover: (request: unknown) =>
+    fetchAndCacheCover: (request: import('../shared/types/enrichment').CoverFetchRequest) =>
       ipcRenderer.invoke('enrichment:fetch-and-cache-cover', request),
     attachDigitalCopy: (input: { workId: string; downloadUrl: string; format: string; title?: string }) =>
       ipcRenderer.invoke('enrichment:attach-digital-copy', input),
@@ -624,14 +624,14 @@ export const API = {
   ai: {
     getSettings: () =>
       ipcRenderer.invoke('ai:get-settings'),
-    saveSettings: (settings: unknown) =>
+    saveSettings: (settings: Partial<import('../shared/types/ai').AISettings>) =>
       ipcRenderer.invoke('ai:save-settings', settings),
-    testConnection: (customSettings?: unknown) =>
+    testConnection: (customSettings?: import('../shared/types/ai').AISettings) =>
       ipcRenderer.invoke('ai:test-connection', customSettings),
     /** KEY-385: chat models offered by an OpenAI-compatible service (uses the draft settings being edited). */
-    listModels: (draft?: unknown) =>
+    listModels: (draft?: import('../shared/types/ai').AISettings) =>
       ipcRenderer.invoke('ai:list-models', draft) as Promise<{ ok: true; models: string[] } | { ok: false; message: string }>,
-    executeTool: (payload: unknown) =>
+    executeTool: (payload: import('../shared/types/ai').AIResearchQueryPayload) =>
       ipcRenderer.invoke('ai:execute-tool', payload),
     translate: (options: unknown) =>
       ipcRenderer.invoke('ai:translate', options),
@@ -668,10 +668,10 @@ export const API = {
   // Text-to-Speech (TTS), Audiobook Playback & SMIL Overlays (KEY-145)
   audio: {
     getPairing: (bookId: string) => ipcRenderer.invoke('audio:get-pairing', bookId),
-    savePairing: (payload: unknown) => ipcRenderer.invoke('audio:save-pairing', payload),
+    savePairing: (payload: import('../shared/types/audio').SaveAudiobookPairingPayload) => ipcRenderer.invoke('audio:save-pairing', payload),
     deletePairing: (bookId: string) => ipcRenderer.invoke('audio:delete-pairing', bookId),
     getProgress: (bookId: string) => ipcRenderer.invoke('audio:get-progress', bookId),
-    saveProgress: (progress: unknown) => ipcRenderer.invoke('audio:save-progress', progress),
+    saveProgress: (progress: import('../shared/types/audio').AudiobookPlaybackProgress) => ipcRenderer.invoke('audio:save-progress', progress),
     parseSmil: (smilXml: string, smilHref?: string) => ipcRenderer.invoke('audio:parse-smil', smilXml, smilHref),
     scanLocalAudioFiles: (folderPath: string) => ipcRenderer.invoke('audio:scan-local-files', folderPath),
     queryAudiobookshelf: (serverUrl: string, apiKey: string, query?: string) =>
@@ -708,16 +708,16 @@ export const API = {
   // Cloud Backup, KOReader Progress Sync & Version Snapshots (KEY-147)
   cloudSync: {
     getKoSyncConfig: () => ipcRenderer.invoke('sync:koreader-get-config'),
-    saveKoSyncConfig: (config: unknown) => ipcRenderer.invoke('sync:koreader-save-config', config),
-    testKoSync: (customConfig?: unknown) => ipcRenderer.invoke('sync:koreader-test', customConfig),
+    saveKoSyncConfig: (config: Partial<import('../shared/types/cloud-sync').KOSyncConfig>) => ipcRenderer.invoke('sync:koreader-save-config', config),
+    testKoSync: (customConfig?: import('../shared/types/cloud-sync').KOSyncConfig) => ipcRenderer.invoke('sync:koreader-test', customConfig),
     pullKoSyncProgress: (bookId: string, customDigest?: string) =>
       ipcRenderer.invoke('sync:koreader-pull', bookId, customDigest),
     pushKoSyncProgress: (bookId: string, progress: string, percentage: number, customDigest?: string) =>
       ipcRenderer.invoke('sync:koreader-push', bookId, progress, percentage, customDigest),
 
     getCloudConfig: () => ipcRenderer.invoke('sync:cloud-get-config'),
-    saveCloudConfig: (config: unknown) => ipcRenderer.invoke('sync:cloud-save-config', config),
-    testCloudConnection: (customConfig?: unknown) => ipcRenderer.invoke('sync:cloud-test', customConfig),
+    saveCloudConfig: (config: Partial<import('../shared/types/cloud-sync').CloudConfig>) => ipcRenderer.invoke('sync:cloud-save-config', config),
+    testCloudConnection: (customConfig?: import('../shared/types/cloud-sync').CloudConfig) => ipcRenderer.invoke('sync:cloud-test', customConfig),
     listCloudFiles: (remotePath?: string) => ipcRenderer.invoke('sync:cloud-list-files', remotePath),
     backupToCloud: (targetFileName?: string) => ipcRenderer.invoke('sync:cloud-backup', targetFileName),
     restoreFromCloud: (remoteFileName: string) => ipcRenderer.invoke('sync:cloud-restore', remoteFileName),
@@ -734,30 +734,30 @@ export const API = {
   // OPDS 1.2 / 2.0 Catalog & Local Feed Server (KEY-148)
   opds: {
     getPresets: () => ipcRenderer.invoke('opds:get-presets'),
-    browseCatalog: (url: string, catalog?: unknown) => ipcRenderer.invoke('opds:browse-catalog', url, catalog),
-    searchCatalog: (searchTemplate: string, query: string, catalog?: unknown) =>
+    browseCatalog: (url: string, catalog?: Partial<import('../shared/types/opds').OPDSCatalog>) => ipcRenderer.invoke('opds:browse-catalog', url, catalog),
+    searchCatalog: (searchTemplate: string, query: string, catalog?: Partial<import('../shared/types/opds').OPDSCatalog>) =>
       ipcRenderer.invoke('opds:search-catalog', searchTemplate, query, catalog),
-    downloadBook: (downloadUrl: string, catalog?: unknown, suggestedFileName?: string) =>
+    downloadBook: (downloadUrl: string, catalog?: Partial<import('../shared/types/opds').OPDSCatalog>, suggestedFileName?: string) =>
       ipcRenderer.invoke('opds:download-book', downloadUrl, catalog, suggestedFileName),
     startServer: (port?: number) => ipcRenderer.invoke('opds:server-start', port),
     stopServer: () => ipcRenderer.invoke('opds:server-stop'),
     getServerStatus: () => ipcRenderer.invoke('opds:server-status'),
-    setServerConfig: (config: unknown) => ipcRenderer.invoke('opds:server-set-config', config),
+    setServerConfig: (config: Partial<import('../shared/types/opds').OPDSServerConfig>) => ipcRenderer.invoke('opds:server-set-config', config),
   },
 
   // Web Clipper & Serialized Novel Ingestion (KEY-148)
   clipper: {
-    clipUrl: (options: unknown) => ipcRenderer.invoke('clipper:clip-url', options),
-    clipHtml: (options: unknown) => ipcRenderer.invoke('clipper:clip-html', options),
-    scrapeNovel: (options: unknown) => ipcRenderer.invoke('clipper:scrape-novel', options),
+    clipUrl: (options: import('../shared/types/web-clipper').ClipOptions) => ipcRenderer.invoke('clipper:clip-url', options),
+    clipHtml: (options: import('../shared/types/web-clipper').ClipOptions) => ipcRenderer.invoke('clipper:clip-html', options),
+    scrapeNovel: (options: import('../shared/types/web-clipper').SerializedNovelOptions) => ipcRenderer.invoke('clipper:scrape-novel', options),
     openBrowser: (initialUrl?: string) => ipcRenderer.invoke('clipper:open-browser', initialUrl),
     clipBrowser: (targetFormat?: string, contentsLabel?: string) => ipcRenderer.invoke('clipper:clip-browser', targetFormat, contentsLabel),
   },
 
   // WeasyPrint PDF export from the reader
   pdfExport: {
-    saveBook: (input: unknown) => ipcRenderer.invoke('pdf-export:book', input),
-    saveHtml: (input: unknown) => ipcRenderer.invoke('pdf-export:html', input),
+    saveBook: (input: import('../shared/types/web-clipper').PdfExportBookInput) => ipcRenderer.invoke('pdf-export:book', input),
+    saveHtml: (input: import('../shared/types/web-clipper').PdfExportHtmlInput) => ipcRenderer.invoke('pdf-export:html', input),
   },
 
   // Reading Statistics & Analytics Dashboard (KEY-149)
@@ -767,7 +767,7 @@ export const API = {
     turnPage: (page: number, totalPages?: number) => ipcRenderer.invoke('statistics:turn-page', page, totalPages),
     heartbeat: () => ipcRenderer.invoke('statistics:heartbeat'),
     endSession: () => ipcRenderer.invoke('statistics:end-session'),
-    recordProgress: (payload: unknown) => ipcRenderer.invoke('statistics:record-progress', payload),
+    recordProgress: (payload: import('../shared/types/reading-statistics').RecordReadingProgressPayload) => ipcRenderer.invoke('statistics:record-progress', payload),
     getBookStats: (bookId: string) => ipcRenderer.invoke('statistics:get-book-stats', bookId),
     getAllBookStats: () => ipcRenderer.invoke('statistics:get-all-book-stats'),
     getDailyHeatmap: (days?: number) => ipcRenderer.invoke('statistics:get-daily-heatmap', days),
@@ -783,7 +783,7 @@ export const API = {
     setMasterPin: (pin: string) => ipcRenderer.invoke('security:set-master-pin', pin),
     clearMasterPin: () => ipcRenderer.invoke('security:clear-master-pin'),
     getLockConfig: () => ipcRenderer.invoke('security:get-lock-config'),
-    setLockConfig: (config: unknown) => ipcRenderer.invoke('security:set-lock-config', config),
+    setLockConfig: (config: Partial<import('../shared/types/app-lock').AppLockConfig>) => ipcRenderer.invoke('security:set-lock-config', config),
     getLockState: () => ipcRenderer.invoke('security:get-lock-state'),
     lock: (reason?: string) => ipcRenderer.invoke('security:lock', reason),
     unlock: () => ipcRenderer.invoke('security:unlock'),
@@ -1363,7 +1363,7 @@ export const API = {
   // Reader Session & Continuous Location Tracking
   reader: {
     getRecentActivity: (): Promise<import('../shared/recent-books').RecentReadingActivity[]> => ipcRenderer.invoke('reader:get-recent-activity'),
-    recordSession: (session: unknown) => ipcRenderer.invoke('reader:record-session', session),
+    recordSession: (session: import('../shared/types/knowledge').RecordReadingSessionPayload) => ipcRenderer.invoke('reader:record-session', session),
     getSessions: (workId: string) => ipcRenderer.invoke('reader:get-sessions', workId),
     updateLastLocation: (workId: string, location: string) => ipcRenderer.invoke('reader:update-last-location', workId, location),
     getLastLocation: (workId: string) => ipcRenderer.invoke('reader:get-last-location', workId),

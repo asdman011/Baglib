@@ -127,7 +127,7 @@ export async function searchSlashDatasets({ scope, query, notes, books, searchCo
     if (normQ.length >= 3) {
       const searchFn = searchLibraryContent || (
         typeof window !== 'undefined' && window.electronAPI?.searchLibraryFullText
-          ? (q: string, opts: unknown) => window.electronAPI.searchLibraryFullText(q, opts) as Promise<LibraryFtsResult[]>
+          ? (q: string, opts: Parameters<typeof window.electronAPI.searchLibraryFullText>[1]) => window.electronAPI.searchLibraryFullText(q, opts) as Promise<LibraryFtsResult[]>
           : undefined
       );
       if (searchFn) {

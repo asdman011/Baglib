@@ -172,6 +172,7 @@ import { ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { useOcrEngines } from './useOcrEngines';
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
 import { HighlightActionPopover } from './HighlightActionPopover';
+import { useReadingSessions } from '../../hooks/useReadingSessions';
 import { koReaderPosition } from '../../../shared/koreader-position';
 import { segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
@@ -334,9 +335,7 @@ const SourceBookReader: React.FC = () => {
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
   const topHoverTimerRef = useRef<NodeJS.Timeout | null>(null);
   const bottomHoverTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const sessionStartTimeRef = useRef<number>(0);
   useEffect(() => {
-    sessionStartTimeRef.current = Date.now();
     return () => {
       removeTempSelectionOverlay();
       clearActiveSelectionHighlight();
@@ -346,7 +345,7 @@ const SourceBookReader: React.FC = () => {
       }
     };
   }, []);
-  const startPageRef = useRef<number>(readingPage);
+  const readerRootRef = useRef<HTMLDivElement>(null);
 
   // EPUB & Reflowable Pagination State
   const [paginatedPages, setPaginatedPages] = useState<FormattedPage[]>([]);
@@ -2341,35 +2340,7 @@ const SourceBookReader: React.FC = () => {
     return () => clearTimeout(timer);
   }, [readingPage, activeBook?.id]);
 
-  // Record Reading Session to SQLite on unmount or book switch
-  const recordCurrentReadingSession = () => {
-    if (!activeBook?.id) return;
-    const api = (window).electronAPI;
-    if (api?.reader?.recordSession) {
-      const now = Date.now();
-      const durationSeconds = Math.max(1, Math.round((now - sessionStartTimeRef.current) / 1000));
-      const pagesRead = Math.abs(readingPage - startPageRef.current);
-      api.reader
-        .recordSession({
-          workId: activeBook.id,
-          startTime: sessionStartTimeRef.current,
-          endTime: now,
-          startLocation: String(startPageRef.current),
-          endLocation: String(readingPage),
-          durationSeconds,
-          pagesRead,
-        })
-        .catch(console.warn);
-    }
-  };
-
-  useEffect(() => {
-    sessionStartTimeRef.current = Date.now();
-    startPageRef.current = readingPage;
-    return () => {
-      recordCurrentReadingSession();
-    };
-  }, [activeBook?.id]);
+  useReadingSessions(activeBook?.id ?? null, readingPage, readerRootRef, ttsAudio.isPlaying || isAutoScrolling);
 
   /**
    * ADR-012: marks are recorded in BagLib at once; the save policy decides when they are written into the PDF. A
@@ -2455,7 +2426,6 @@ const SourceBookReader: React.FC = () => {
   const handleCloseReader = () => {
     void askBeforeClosing().then(close => {
       if (!close) return;
-      recordCurrentReadingSession();
       closeReaderToLibrary();
     });
   };
@@ -3802,6 +3772,7 @@ const SourceBookReader: React.FC = () => {
       role="region"
       aria-label={t('a11yReaderLandmark')}
       data-reader-source={currentSourceId ?? undefined}
+      ref={readerRootRef}
       data-reader-page={readingPage}
       data-reader-panel-open={chrome.open && !focusMode || undefined}
       data-reader-focus-mode={focusMode || undefined}

@@ -32,7 +32,7 @@ test('session hours are grouped by subject without adding page dwell twice', () 
     db.prepare("INSERT INTO work(id,title,primary_category_id) VALUES ('qa-book','Book','qa-subject')").run();
     db.prepare("INSERT INTO reading_session(id,work_id,started_at,ended_at,pages_read) VALUES ('qa-session','qa-book','2026-11-01T10:00:00','2026-11-01T11:00:00',12)").run();
     db.prepare("INSERT INTO reading_book_stat(id,title,subject) VALUES ('qa-book','Book','Hadith')").run();
-    db.prepare("INSERT INTO reading_page_stat(id_book,page,start_time,duration) VALUES ('qa-book',1,1,100)").run();
+    db.prepare("INSERT INTO reading_page_stat(id_book,page,start_time,duration) VALUES ('qa-book',1,unixepoch('2026-11-01T10:05:00'),100)").run();
     const summary = insights.summary(new Date(2026, 10, 1, 12));
     assert.equal(summary.timeSource, 'sessions');
     assert.equal(summary.seconds, 3600);

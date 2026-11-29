@@ -205,7 +205,7 @@ test('reading measurements never add dwell to sessions and observed completion i
   const {db,repo}=fixture();
   try {
     db.prepare("INSERT INTO reading_book_stat(id,title) VALUES('book','book')").run();
-    db.prepare("INSERT INTO reading_page_stat(id_book,page,start_time,duration) VALUES('book',1,100,50)").run();
+    db.prepare("INSERT INTO reading_page_stat(id_book,page,start_time,duration) VALUES('book',1,unixepoch('2026-11-02T10:05:00Z'),50)").run();
     const log=new ReadingLogService(db);assert.equal(log.read('book').seconds,50);
     repo.recordReadingSession({workId:'book',startedAt:'2026-11-02T10:00:00Z',endedAt:'2026-11-02T11:00:00Z',pagesRead:12});
     assert.equal(log.read('book').seconds,3600);assert.equal(log.read('book').completionDate,null);

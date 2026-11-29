@@ -1,3 +1,14 @@
+## KEY-499 (2026-11-29): reading sessions. Agent: Claude Code
+**Found** by looking for effects that read old state when they end. The reader sent `startTime`/`endTime`; the database expects `startedAt`/`endedAt`, so every session was saved without a start (302 of 302 in the user's library). Closing also recorded twice, with the page the book was opened at, and an open book counted as read.
+
+**Built.** `useReadingSessions` and `ReadingSegments`: one session per stretch of reading, ended at the last sign of reading (three minutes without one, the book hidden, another tab, closing), with the pages left behind; narration and automatic scrolling count. The log and the insights add the page times no session covers (before, one session hid them all), joined into stretches. No existing row is changed. 35 calls in the preload now carry the handler's types instead of `unknown`; no other mismatch was found.
+
+**Files.** `src/shared/reading-segments.ts`, `src/renderer/hooks/useReadingSessions.ts`, `src/renderer/components/reader/{FullPageBookReader,ExportModal}.tsx`, `src/renderer/utils/slash-search.ts`, `src/preload/index.ts`, `src/main/ipc/database.ts`, `src/main/services/{reading-log.ts,statistics/study-insights.service.ts}`, `scripts/ko-sync-live`, tests `reading-segments`, `knowledge-history`, `study-insights` (the page times of two tests now lie inside their session, which is what those tests are about).
+
+**Verified.** Full suite 3115 of 3115; tsc (both), both builds; live: one session with the right length and pages, ended when another tab is shown, 0 renderer errors.
+
+**Not verified.** Narration as reading, in the window.
+
 ## KEY-498 (2026-11-29): KOReader sync. Agent: Claude Code
 **Found** while checking every fixed SQL statement against the schema (now a test, `tests/database/sql-statements.test.ts`, 869 statements; it also found a broken query for a whole manuscript as an AI study source, fixed) and reading the sync code.
 

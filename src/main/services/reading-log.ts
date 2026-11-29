@@ -5,13 +5,26 @@ import { SqliteKnowledgeRepository } from '../database/repositories/knowledge.re
 import { headRevision } from './knowledge-history';
 import { civilDate } from '../../shared/study-planner';
 
+/** Pages read one after the other, with no more than a quarter of an hour between two of them. */
+function joinPages(dwell:{id:number;start_time:number;duration:number;page:number}[]):BookReadingLog['sessions'] {
+  const joined:(BookReadingLog['sessions'][number]&{end:number;seen:Set<number>})[] = [];
+  for (const row of [...dwell].sort((a,b)=>a.start_time-b.start_time)) {
+    const open = joined.at(-1);
+    if (open && row.start_time-open.end<=900) { open.end=Math.max(open.end,row.start_time+row.duration); open.seconds+=row.duration; open.seen.add(row.page); }
+    else joined.push({id:String(row.id),startedAt:new Date(row.start_time*1000).toISOString(),endedAt:'',pages:0,seconds:row.duration,end:row.start_time+row.duration,seen:new Set([row.page])});
+  }
+  return joined.map(({end,seen,...session})=>({...session,endedAt:new Date(end*1000).toISOString(),pages:seen.size}));
+}
+
 export class ReadingLogService {
   constructor(private db:Database) {}
   read(workId:string):BookReadingLog {
     const work = this.db.prepare('SELECT title,reading_progress,last_read_location FROM work WHERE id=?').get(workId) as {title:string;reading_progress:number|null;last_read_location:string|null}|undefined;
     const rows = this.db.prepare('SELECT id,started_at AS startedAt,ended_at AS endedAt,pages_read AS pages,former_work_title AS title FROM reading_session WHERE (work_id=? OR original_work_id=?) AND started_at IS NOT NULL AND ended_at IS NOT NULL AND julianday(ended_at)>julianday(started_at) ORDER BY started_at DESC LIMIT 10001').all(workId,workId) as {id:string;startedAt:string;endedAt:string;pages:number;title:string|null}[];
-    const dwell = rows.length ? [] : this.db.prepare('SELECT id,start_time,duration,page FROM reading_page_stat WHERE id_book=? ORDER BY start_time DESC LIMIT 10001').all(workId) as {id:number;start_time:number;duration:number;page:number}[];
-    const sessions = rows.length ? rows.slice(0,10000).map(row=>({id:row.id,startedAt:row.startedAt,endedAt:row.endedAt,pages:Math.max(0,row.pages||0),seconds:Math.max(0,Math.round((Date.parse(row.endedAt)-Date.parse(row.startedAt))/1000))})) : dwell.slice(0,10000).map(row=>({id:String(row.id),startedAt:new Date(row.start_time*1000).toISOString(),endedAt:new Date((row.start_time+row.duration)*1000).toISOString(),pages:0,seconds:row.duration}));
+    // Page times a session already covers are not counted twice; older ones still count, joined into stretches of reading.
+    const dwell = this.db.prepare('SELECT id,start_time,duration,page FROM reading_page_stat page WHERE id_book=? AND duration>0 AND NOT EXISTS (SELECT 1 FROM reading_session s WHERE s.work_id=page.id_book AND s.started_at IS NOT NULL AND unixepoch(s.ended_at)>unixepoch(s.started_at) AND page.start_time BETWEEN unixepoch(s.started_at)-2 AND unixepoch(s.ended_at)) ORDER BY start_time DESC LIMIT 10001').all(workId) as {id:number;start_time:number;duration:number;page:number}[];
+    const recorded = rows.slice(0,10000).map(row=>({id:row.id,startedAt:row.startedAt,endedAt:row.endedAt,pages:Math.max(0,row.pages||0),seconds:Math.max(0,Math.round((Date.parse(row.endedAt)-Date.parse(row.startedAt))/1000))}));
+    const sessions = [...recorded,...joinPages(dwell.slice(0,10000))].sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
     const days = [...new Set(sessions.map(row=>civilDate(new Date(row.startedAt))))].sort();
     let streak=0,previous:number|null=null;
     for (const day of [...days].reverse()) { const time=Date.parse(day); if (previous!==null && previous-time!==86400000) break; streak++; previous=time; }
@@ -19,7 +32,7 @@ export class ReadingLogService {
     const reflections = this.db.prepare('SELECT k.id,r.entry_date AS entryDate,r.mood,r.difficulty,r.rating,r.review,r.recommendations,r.lessons FROM knowledge k JOIN reading_reflection_detail r ON r.knowledge_id=k.id WHERE k.deleted_at IS NULL AND (k.work_id=? OR (k.work_id IS NULL AND k.location=?)) ORDER BY r.entry_date DESC,k.id LIMIT 500').all(workId,`book:${workId}`) as BookReadingLog['reflections'];
     const completion=this.db.prepare('SELECT value FROM app_settings WHERE key=?').get(`reading.log.completed:${workId}`) as {value:string}|undefined;
     const seconds=sessions.reduce((sum,row)=>sum+row.seconds,0);
-    const pages=rows.length?sessions.reduce((sum,row)=>sum+row.pages,0):new Set(dwell.map(row=>row.page)).size;
+    const pages=recorded.reduce((sum,row)=>sum+row.pages,0)+new Set(dwell.map(row=>row.page)).size;
     const reflectionIds=this.db.prepare("SELECT 'note:'||id AS ref FROM knowledge WHERE knowledge_type='reading_reflection' AND deleted_at IS NULL AND (work_id=? OR location=?)").all(workId,`book:${workId}`) as {ref:string}[];
     const references=new Set(reflectionIds.map(row=>row.ref));
     const quotes=(this.db.prepare('SELECT k.id,k.location,q.quoted_text AS text FROM knowledge k JOIN quote_detail q ON q.knowledge_id=k.id WHERE k.deleted_at IS NULL AND (k.work_id=? OR k.work_id IS NULL) ORDER BY k.created_at DESC LIMIT 1000').all(workId) as {id:string;location:string;text:string}[]).filter(row=>references.has(row.location)).map(({id,text})=>({id,text}));
