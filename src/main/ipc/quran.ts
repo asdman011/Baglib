@@ -10,7 +10,7 @@ import { QuranLibraryService, type QuranInstaller } from '../services/quran/qura
 import { category, QUL_ORIGIN, validateSourceUrl } from '../services/quran/qul-catalog';
 import type { QuranAPI, QuranAyahAudio, QuranAyahTheme, QuranError, QuranLibrary, QuranPack, QuranResult, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic } from '../../shared/types/quran';
 import { QuranReaderProcess } from '../services/quran/quran-reader-process';
-import { canonicalResourceId, presetResource, readerPreset, readerPresets } from '../services/quran/reader-resources';
+import { canonicalResourceId, presetResource, readerPreset, readerPresets, recitationAudioOrigins } from '../services/quran/reader-resources';
 import { downloadToFile, selectedExport } from '../services/quran/resource-download';
 import { electronDownloadFetch } from '../services/quran/electron-download-fetch';
 import publicCatalog from '../../shared/data/qul-public-catalog.json';
@@ -25,7 +25,6 @@ import type { QuranMushafPage, QuranReaderCatalog, QuranFrequency, QuranFrequenc
 // KEY-488: kept on disk, so QUL's own "Remember me" lasts between runs. Signing out clears it.
 const QUL_PARTITION = 'persist:baglib-qul';
 const allowedDownloadOrigins = new Set([QUL_ORIGIN, 'https://s3.us-east-1.wasabisys.com']);
-const allowedAudioOrigins = new Set(['https://audio-cdn.tarteel.ai', QUL_ORIGIN, 'https://s3.us-east-1.wasabisys.com']);
 const qulLayout = () => ({ packaged: app.isPackaged, appPath: app.getAppPath(), resourcesPath: process.resourcesPath });
 const localResourcePackage = async (id: string): Promise<string | null> => {
   const root = qulResourceRoot(qulLayout());
@@ -54,7 +53,7 @@ const cacheSingleAudioFile = async (root: string, packId: string, surah: number,
   } catch {}
 
   const url = new URL(audioUrl);
-  if (!allowedAudioOrigins.has(url.origin) || url.protocol !== 'https:') {
+  if (!recitationAudioOrigins.has(url.origin) || url.protocol !== 'https:') {
     throw new Error('invalid-resource');
   }
 
@@ -73,7 +72,7 @@ const cacheSingleAudioFile = async (root: string, packId: string, surah: number,
         return `baglib-asset://${targetFile.replace(/\\/g, '/')}`;
       }
     }
-    await downloadToFile({ url: audioUrl, filename: tempFile, fetcher: electronDownloadFetch(session.defaultSession, 30 * 1024 * 1024), origins: allowedAudioOrigins, signal, limit: 30 * 1024 * 1024 });
+    await downloadToFile({ url: audioUrl, filename: tempFile, fetcher: electronDownloadFetch(session.defaultSession, 30 * 1024 * 1024), origins: new Set(recitationAudioOrigins), signal, limit: 30 * 1024 * 1024 });
     if ((await stat(tempFile)).size < 1000) throw new Error('invalid-package');
     await rename(tempFile, targetFile);
     return `baglib-asset://${targetFile.replace(/\\/g, '/')}`;

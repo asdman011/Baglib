@@ -1,5 +1,7 @@
 ﻿// Installed-pack acceptance for KEY-168. Each phase owns only its throwaway Electron process.
 const { app, clipboard } = require('electron');
+// Copies stay in memory, so the user's clipboard is never touched.
+require('../lib/clipboard-guard.cjs').privateClipboard(clipboard);
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');

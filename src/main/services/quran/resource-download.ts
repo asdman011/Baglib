@@ -10,7 +10,7 @@ export function selectedExport(html: string, resource: QuranResource): string {
   if (!details.downloads.length) throw new Error('restricted');
   const { document } = parseHTML(html);
   const candidates = [...document.querySelectorAll('a[href]')].filter(anchor => details.downloads.includes(anchor.getAttribute('href') || ''));
-  const formats = resource.category === 'font' ? [/woff2/i, /woff|ttf/i, /zip/i] : resource.id === 'mushaf-layout/569' ? [/svg/i, /sqlite|\.db/i, /zip/i] : [/sqlite|\.db|database/i, /json/i, /svg/i, /zip/i];
+  const formats = resource.category === 'font' ? [/woff2/i, /woff|ttf|otf/i, /zip|font pack/i] : resource.id === 'mushaf-layout/569' ? [/svg/i, /sqlite|\.db/i, /zip/i] : [/sqlite|\.db|database/i, /json/i, /svg/i, /zip/i];
   // A translation can have several SQLite exports: inline footnotes, then plain text, before tagged or split text.
   const plain = (anchor: Element) => resource.category !== 'translation' ? 0 : /inline/i.test(anchor.textContent || '') ? 0 : /simple/i.test(anchor.textContent || '') ? 1 : 2;
   const chosen = formats.flatMap(format => candidates.filter(anchor => format.test(anchor.textContent) && (resource.id !== 'translation/193' || /inline/i.test(anchor.textContent))).sort((first, second) => plain(first as Element) - plain(second as Element)))[0];

@@ -8,6 +8,8 @@ export const quranResourceBundles = [
   { id: 'warsh-reader', resources: ['quran-script/qpc-warsh-script-wbw', 'font/qpc-warsh-font', 'mushaf-layout/569'] },
 ] as const;
 
+const READABLE_CATEGORIES = new Set(['tafsir', 'translation', 'transliteration', 'surah-info', 'recitation']);
+
 export type QuranResourceBundle = typeof quranResourceBundles[number]['id'];
 export type QuranResourceFeature = 'search' | 'words' | 'footnotes' | 'tafsir' | 'glyphs' | 'vectors' | 'recitation' | 'timings' | 'morphology' | 'topics' | 'transliteration' | 'metadata';
 
@@ -32,6 +34,8 @@ export function quranResourceGuidance(resource: Pick<QuranResource, 'id' | 'form
   }
   return {
     supported: Boolean(preset),
+    // Readable when it follows QUL's usual format, which is checked after installing (see reader-resources.ts).
+    standardKind: !preset && READABLE_CATEGORIES.has(resource.id.split('/')[0]),
     profile: preset?.kind === 'mushaf-layout' ? 'shared-layout' : preset?.profile || 'unverified',
     preferredFormat: preset?.kind === 'font' ? 'WOFF2' : preset?.kind === 'mushaf-layout' ? 'SVG' : preset?.kind === 'mutashabihat' ? 'JSON' : resource.formats.some(format => /sqlite|\.db/i.test(format)) || preset ? 'SQLite' : 'source',
     requirements: [...new Set(requirements)].filter(id => id !== preset?.id),

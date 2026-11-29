@@ -1,5 +1,6 @@
 // KEY-211 (discovery), KEY-212 (reading, copy, notes) and KEY-213 (narration) in the real app, ar and en. See run.mjs.
-const { app, BrowserWindow, clipboard, dialog } = require('electron');
+const { app, BrowserWindow, dialog } = require('electron');
+const { capturePageCopies, takePageCopy } = require('../lib/clipboard-guard.cjs');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -62,22 +63,13 @@ app.on('browser-window-created', (_, win) => {
     await click(`[data-islamic-reader-panel] [data-reader-panel-tab=${tab}]`);
     await pause(200);
   };
-  // The user's clipboard is put back after each copy.
+  // Copies stay in the page, so the user's clipboard is never touched.
   const copied = async action => {
-    const kept = { text: clipboard.readText(), html: clipboard.readHTML(), image: clipboard.readImage() };
-    try {
-      clipboard.clear();
-      await action();
-      for (let i = 0; i < 25 && !clipboard.readText(); i++) await pause(100);
-      return clipboard.readText().split(String.fromCharCode(13)).join('');
-    } finally {
-      clipboard.clear();
-      const data = {};
-      if (kept.text) data.text = kept.text;
-      if (kept.html) data.html = kept.html;
-      if (!kept.image.isEmpty()) data.image = kept.image;
-      if (Object.keys(data).length) clipboard.write(data);
-    }
+    await capturePageCopies(evaluate);
+    await action();
+    let text = '';
+    for (let i = 0; i < 25 && !text; i++) { text = await takePageCopy(evaluate); if (!text) await pause(100); }
+    return text.split(String.fromCharCode(13)).join('');
   };
   const first = async () => {
     const results = {};
@@ -132,7 +124,7 @@ app.on('browser-window-created', (_, win) => {
       await click('[data-reader-settings]');
       await evaluate("document.querySelector('[data-reader-settings-popover] input[type=checkbox]').click()");
       await until(`document.querySelector('[data-poetry-source-index="0"] [data-poetry-hemistich]').textContent === ${JSON.stringify(bare(verses[0]))}`, 'marks hidden');
-      // Copy keeps the marks although they are hidden, and adds the citation; this is the real Windows clipboard.
+      // Copy keeps the marks although they are hidden, and adds the citation.
       const text = await copied(() => button('[data-reader-settings-popover]', 'bayanCopyPoem'));
       assert.ok(text.startsWith(`${verses[0]} *** ${verses[1]}\n`), JSON.stringify(text.slice(0, 200)));
       assert.ok(text.split('\n').at(-1).includes(facts.bayt.poet), 'citation');

@@ -52,12 +52,12 @@ export function QuranResourceRecommendations({ t, busy, onInstall }: { t: Transl
 }
 const empty: QuranLibrary = { resources: [], installed: [], jobs: [], directory: '', hasMore: false, catalogStatus: 'cached-partial' };
 
-export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport, onRemove, onCancel, onRetry, busy, selectedIds = [], onSelect }: {
+export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport, onRemove, onCancel, onRetry, busy, selectedIds = [], onSelect, readableIds = [] }: {
   library: QuranLibrary; t: Translate; lang: 'ar' | 'en'; tab: Tab; busy: boolean;
   onDownload: (resource: QuranResource) => void; onImport: (resource: QuranResource) => void;
   onRemove: (id: string) => void; onCancel: (id: string) => void;
   onRetry?: (resourceId: string, job?: QuranJob) => void;
-  selectedIds?: string[]; onSelect?: (id: string, checked: boolean) => void;
+  selectedIds?: string[]; readableIds?: string[]; onSelect?: (id: string, checked: boolean) => void;
 }) {
   const size = (bytes: number) => new Intl.NumberFormat(lang, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 }).format(bytes / 1048576);
   if (tab === 'downloads') return <div className="space-y-3">
@@ -86,7 +86,7 @@ export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport,
         <div className="flex items-start gap-3"><BookOpen className="size-5 text-pale-sky-500 shrink-0 mt-1" /><div className="min-w-0"><p className="text-xs text-muted mb-1">{t(quranCategoryKeys[resource.category])}</p><h3 dir="auto" className="font-semibold text-main text-base leading-relaxed break-words">{resource.title}</h3></div></div>
         <p className="text-xs text-muted leading-relaxed">{resource.restricted ? t('quranRestricted') : t('quranRightsNotice')}</p>
         <p className="text-xs font-semibold leading-relaxed">{t(local ? 'quranLocalNoAccount' : resource.downloadAccess === 'sign-in-required' ? 'quranSourceSignIn' : 'quranAccessCheck')}</p>
-        <p className="text-xs text-muted leading-relaxed">{t(guidance.supported ? 'quranReaderSupported' : 'quranStorageOnly')}</p>
+        <p className="text-xs text-muted leading-relaxed">{t(guidance.supported || (pack && readableIds.includes(pack.id)) ? (pack && readableIds.includes(pack.id) ? 'quranReaderReady' : 'quranReaderSupported') : !pack && guidance.standardKind ? 'quranReaderWhenStandard' : 'quranStorageOnly')}</p>
         <p className="text-xs text-muted leading-relaxed">{t(guidance.profile === 'hafs' ? 'quranProfileHafs' : guidance.profile === 'warsh' ? 'quranProfileWarsh' : guidance.profile === 'shared-layout' ? 'quranProfileSharedLayout' : 'quranProfileUnverified')}</p>
         <p className="text-xs text-muted">{t('quranPreferredFormat', { format: guidance.preferredFormat === 'source' ? t('quranFormatAuto') : guidance.preferredFormat })}</p>
         {resource.tags.length > 0 && <p dir="auto" className="text-xs text-muted leading-relaxed break-words">{resource.tags.join(' · ')}</p>}
@@ -109,6 +109,7 @@ export function QuranResourceView() {
   const [tab, setTab] = useState<Tab>('all');
   const [category, setCategory] = useState<QuranCategory | 'all'>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [readableIds, setReadableIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -134,6 +135,16 @@ export function QuranResourceView() {
     const unsubscribe = window.electronAPI?.quran?.onChanged(() => { void load(); });
     return () => { clearTimeout(timer); invalidate(); unsubscribe?.(); };
   }, [load, invalidate]);
+  // Which installed packs the reader can really use.
+  useEffect(() => {
+    const client = window.electronAPI?.quran;
+    if (!client?.readerCatalog) return;
+    let alive = true;
+    const check = () => { void client.readerCatalog().then(result => { if (alive && result.ok) setReadableIds(result.data.sources.map(source => source.id)); }).catch(() => {}); };
+    check();
+    const unsubscribe = client.onChanged?.(check);
+    return () => { alive = false; unsubscribe?.(); };
+  }, []);
   const perform = async (action: () => Promise<{ ok: boolean; error?: QuranError }>) => {
     setBusy(true);
     setError(null);
@@ -162,7 +173,7 @@ export function QuranResourceView() {
         <p className="w-full text-xs text-muted leading-relaxed">{t('quranBatchHint')}</p>
       </div>}
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 leading-relaxed">{t(error)}</p>}
-      {loading ? <p role="status" className="text-muted">{t('quranLoading')}</p> : <QuranLibraryPanel library={library} t={t} lang={lang} tab={tab} busy={busy} selectedIds={selectedIds} onSelect={(id, checked) => setSelectedIds(previous => checked ? [...new Set([...previous, id])] : previous.filter(value => value !== id))} onDownload={resource => { setTab('downloads'); void perform(() => api().downloadBatch([resource.id])); }} onImport={resource => { setTab('downloads'); void perform(() => api().importFile(resource.id)); }} onRemove={id => { if (window.confirm(t('quranRemoveConfirm'))) void perform(() => api().remove(id)); }} onCancel={id => { void perform(() => api().cancel(id)); }} onRetry={(id, job) => { void perform(() => job?.recitation ? api().downloadRecitation(job.recitation) : api().downloadBatch([id])); }} />}
+      {loading ? <p role="status" className="text-muted">{t('quranLoading')}</p> : <QuranLibraryPanel library={library} t={t} lang={lang} tab={tab} busy={busy} selectedIds={selectedIds} readableIds={readableIds} onSelect={(id, checked) => setSelectedIds(previous => checked ? [...new Set([...previous, id])] : previous.filter(value => value !== id))} onDownload={resource => { setTab('downloads'); void perform(() => api().downloadBatch([resource.id])); }} onImport={resource => { setTab('downloads'); void perform(() => api().importFile(resource.id)); }} onRemove={id => { if (window.confirm(t('quranRemoveConfirm'))) void perform(() => api().remove(id)); }} onCancel={id => { void perform(() => api().cancel(id)); }} onRetry={(id, job) => { void perform(() => job?.recitation ? api().downloadRecitation(job.recitation) : api().downloadBatch([id])); }} />}
       {tab !== 'downloads' && <div className="flex flex-wrap gap-3"><button type="button" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 60))} className="border border-subtle rounded-xl px-3 py-2 text-sm disabled:opacity-40">{t('quranPrevious')}</button><button type="button" disabled={!library.hasMore} onClick={() => setOffset(value => value + 60)} className="border border-subtle rounded-xl px-3 py-2 text-sm disabled:opacity-40">{t('quranNext')}</button></div>}
       <p className="text-xs text-muted break-all leading-relaxed">{t('quranLocationHint')} <bdi>{library.directory}</bdi></p>
     </div>

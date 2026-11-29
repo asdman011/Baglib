@@ -1,4 +1,5 @@
 const { app, clipboard, nativeImage } = require('electron');
+const { guardClipboard } = require('../lib/clipboard-guard.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -123,9 +124,9 @@ async function run(win, errors) {
         const pdfimages = path.resolve('.baglib-data/pdf-engine/poppler/poppler-26.09.0/Library/bin/pdfimages.exe');
         execFileSync(pdfimages, ['-f','1','-l','1','-png',path.resolve('tests/real-files',source.path),path.join(evidence,'real-image')], { windowsHide: true });
         const image = fs.readdirSync(evidence).find(name => /^real-image.*\.png$/.test(name)); assert.ok(image, 'image extracted from a real PDF');
-        const previousClipboard = { text: clipboard.readText(), html: clipboard.readHTML(), rtf: clipboard.readRTF(), image: clipboard.readImage() };
+        const kept = await guardClipboard();
         try { clipboard.writeImage(nativeImage.createFromPath(path.join(evidence,image))); await focus(); win.webContents.paste(); await pause(700); }
-        finally { clipboard.write(previousClipboard); }
+        finally { await kept.release(); }
         await pause(2500);fs.writeFileSync(path.join(evidence,'paste-probe.json'),JSON.stringify(await edit('({errors:window.__nativeErrors,text:document.body.innerText,blobs:window.__baglibResearchEditor.workspace.blobSync.sources.map(x=>x.name),html:document.querySelector("affine-editor-container").innerHTML})'),null,2));
         await until('!!document.querySelector("affine-image")', true); await pause(2000);
         const blobs = await evaluate('window.electronAPI.researchEditor.blobs.list()'); assert.ok(blobs.length > 0);

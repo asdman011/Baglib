@@ -1,4 +1,5 @@
 const { app, clipboard } = require('electron');
+const { guardClipboard } = require('../lib/clipboard-guard.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -218,10 +219,12 @@ app.on('browser-window-created', (_event, owner) => {
 
       // Verify ZenSelectionMenu appeared and copy selected OCR text via webContents.copy() (works in unfocused off-screen window)
       await until(`!!document.querySelector('[role="toolbar"], button[title*="تظليل"], button[title*="Highlight"], button[aria-label*="تظليل"], button[aria-label*="Highlight"]')`, 40);
+      const kept = await guardClipboard();
       clipboard.clear();
       owner.webContents.copy();
       await pause(300);
       const copiedText = clipboard.readText();
+      await kept.release();
       assert.ok(copiedText.includes(dragPlan.expectedWords[0]), `Clipboard "${copiedText}" missing selected word "${dragPlan.expectedWords[0]}"`);
 
       // Add a highlight via selection menu (first semantic color swatch in ZenSelectionMenu)

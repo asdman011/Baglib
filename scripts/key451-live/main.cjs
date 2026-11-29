@@ -1,5 +1,6 @@
 // KEY-451 live verification in Electron (ar & en UI, real Arabic & English audio via Chromium fake mic).
 const { app, clipboard } = require('electron');
+const { guardClipboard } = require('../lib/clipboard-guard.cjs');
 
 process.on('uncaughtException', error => {
   console.error(error);
@@ -196,6 +197,8 @@ async function run(win) {
   // Emulate Blink page focus via CDP so navigator.clipboard.writeText runs in an off-screen inactive window
   // without stealing OS focus; this still exercises the real session permission handler.
   const expectedClip = `baglib-key451-clip-${lang}-${Date.now()}`;
+  // The real clipboard is needed here; the user's content is kept and put back.
+  const kept = await guardClipboard();
   win.webContents.debugger.attach('1.3');
   try {
     await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -211,6 +214,7 @@ async function run(win) {
     if (actualClip === expectedClip) break;
     await pause(50);
   }
+  await kept.release();
   assert.equal(actualClip, expectedClip, 'navigator.clipboard.writeText must succeed and match main clipboard.readText()');
 
   const fullscreenOk = await evaluate(`(async () => {

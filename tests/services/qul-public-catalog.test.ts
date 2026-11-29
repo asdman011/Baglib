@@ -62,5 +62,7 @@ test('KEY-488: a translation with several exports downloads inline footnotes, th
   const labels = ['translation-with-footnote-tags.sqlite', 'translation-text-chunk.sqlite', 'simple.json', 'simple.sqlite'].map((label, index) => link(label, String(index)));
   assert.match(selectedExport(`<body>${labels.join('')}</body>`, resource), /3{32}/);
   assert.match(selectedExport(`<body>${labels.join('')}${link('translation-with-inline-footnote.sqlite', '4')}</body>`, resource), /4{32}/);
+  // A font published only as .otf (Digital Khatt) is downloaded too.
+  assert.match(selectedExport(`<body>${link('otf', '7').replace('translation', 'font')}</body>`, { ...presetResource('font/240'), id: 'font/247', sourcePath: '/resources/font/247' }), /7{32}/);
   assert.match(selectedExport(`<body>${link('simple.json', '5')}${link('sqlite', '6')}</body>`, resource), /6{32}/);
 });

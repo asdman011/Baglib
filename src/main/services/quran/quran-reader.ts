@@ -11,7 +11,8 @@ import { parseHTML } from 'linkedom';
 import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, QuranCommentary, QuranDivision, QuranMushafPage, QuranMushafWord, QuranPack, QuranPassage, QuranReadQuery, QuranReaderCatalog, QuranRichNode, QuranSearchQuery, QuranSearchHit, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic } from '../../../shared/types/quran';
 import { normalizeQuranSearch, quranSearchText } from './qul-catalog';
 import type { QuranFrequency, QuranFrequencyFamily, QuranFrequencyPlace, QuranFrequencyQuery, QuranRootWordStat, QuranRootWordsResult } from '../../../shared/types/quran';
-import { readerPreset, readerPresets } from './reader-resources';
+import { HAFS_SURAH_AYAH_COUNTS } from '../../../shared/quran-wird';
+import { namesOtherReading, readerPreset, readerPresets, recitationAudioOrigins } from './reader-resources';
 import { buildWarshLayout, type WarshLayout, type WarshLayoutWord } from './warsh-layout';
 
 /** Roots are stored spaced, as in "ر ح م"; a reader types them joined. */
@@ -95,10 +96,41 @@ export class QuranReader {
   private presetOf(pack: QuranPack) {
     const curated = readerPreset(pack);
     if (!curated || curated.filename) return curated;
-    return readerPreset(pack, this.tablesOf(pack) ?? []);
+    const preset = readerPreset(pack, this.tablesOf(pack) ?? []);
+    return preset?.kind === 'recitation' && !this.recitationReadable(pack) ? undefined : preset;
+  }
+  private recitations = new Map<string, boolean>();
+  /** A recitation is offered only when it covers every Hafs ayah once, and each address names its ayah at a known host. */
+  private recitationReadable(pack: QuranPack): boolean {
+    const known = this.recitations.get(pack.id);
+    if (known !== undefined) return known;
+    let readable = false;
+    try {
+      if (/^[a-f0-9-]{36}$/.test(pack.id)) {
+        const database = new Database(path.join(this.root, 'packs', pack.id, '0.sqlite'), { readonly: true, fileMustExist: true });
+        try {
+          database.pragma('trusted_schema = OFF');
+          const rows = database.prepare('SELECT surah_number, ayah_number, audio_url, segments, duration FROM verses LIMIT 6237').all() as { surah_number: number; audio_url: string }[];
+          const seen = new Set<string>();
+          readable = rows.length === 6236 && rows.every(row => {
+            const url = new URL(row.audio_url);
+            const name = url.pathname.match(/\/(\d{3})(\d{3})\.mp3$/);
+            // QUL numbers its ayahs through the whole Quran here; the address holds the ayah of the surah.
+            const key = `${row.surah_number}:${Number(name?.[2])}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return recitationAudioOrigins.has(url.origin) && Number(name?.[1]) === row.surah_number && !namesOtherReading(url.pathname);
+          }) && HAFS_SURAH_AYAH_COUNTS.every((count, index) => seen.has(`${index + 1}:${count}`) && !seen.has(`${index + 1}:${count + 1}`));
+        } finally { database.close(); }
+      }
+    } catch { readable = false; }
+    this.recitations.set(pack.id, readable);
+    return readable;
   }
   catalog(): QuranReaderCatalog {
-    return { sources: this.packs.flatMap(pack => { const preset = this.presetOf(pack); return preset ? [{ id: pack.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
+    // Curated sources come first: they are what the reader and the assistant choose by default.
+    const ordered = [...this.packs].sort((first, second) => Number(!readerPreset(first)?.filename) - Number(!readerPreset(second)?.filename));
+    return { sources: ordered.flatMap(pack => { const preset = this.presetOf(pack); return preset ? [{ id: pack.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
   }
   private source(id: string, kind: string) {
     const pack = this.packs.find(value => value.id === id);

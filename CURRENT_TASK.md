@@ -1,3 +1,18 @@
+## KEY-488, KEY-211 (2026-11-29): other QUL kinds, and live tests leave the clipboard alone. Agent: Claude Code
+**Request.** The user: fix the clipboard loss in the copy test; "download the test files and i approve of you controling the screen for my baglib". Also: no GitHub pushes, attempts or mentions until the user says the account works again.
+
+**Downloaded** in the user's BagLib (signed in, screen control): quran-script/53, translation/123, transliteration/477, mushaf-layout/15, surah-info/6, recitation/103, font/247 (failed first: `.otf` was never chosen; fixed, then installed). morphology/482 installed from the local copy. ayah-theme/62, ayah-topics/45, similar-ayah/74 and mutashabihat/73 were already installed; quran-metadata/69 was not tried.
+
+**Built.** `reader-resources.ts`: any QUL pack with the usual table is readable for tafsir, translation, word translation, both transliterations, surah information and recitations. A recitation must also cover each Hafs ayah once, name each ayah in its address, use a known host and not name another reading (Soosi, Doori, Warsh, ...). Curated packs stay first, so defaults do not change. Surah information has a source choice and a plain message when a source lacks the surah. Quran resources says which packs really work. Not readable, stored only: other scripts, layouts and fonts (they need matched sets) and ayah-level roots.
+
+**Clipboard.** `scripts/lib/clipboard-guard.{cjs,ps1}`. `poetry-acceptance-live` and `quran-personal-live` no longer touch the Windows clipboard. `key451`, `key456` and `research-editor-host` need it: every readable format is kept in memory and put back, also after a crash; newer content from another program is kept. Checked with copied files, text + HTML + RTF + image, a crash and a newer copy. During that work the user's current clipboard text was lost (Windows clipboard history is on, so Win+V may still have it).
+
+**Verified.** `scripts/quran-views-live/packs.cjs` (new) on a throwaway copy, ar and en, 1280 and 480 px, 0 renderer errors: all four new kinds, real Dosari audio (112:1) with word highlighting. tsc, both builds; full suite 3035 of 3037 (one speed limit missed by 4 ms under load, and one link in a new test, fixed); both pass when rerun; eslint 0 errors in changed files. Poetry rerun: passes, ar and en. The edited `key451`, `key456`, `quran-personal` and `research-editor-host` runs were not rerun.
+
+**Known.** A Mushaf page's surah information is that of the surah the page opens with, even after choosing another surah on it. recitation/957's QUL page answers with a server error.
+
+**Files.** `src/main/services/quran/{reader-resources,quran-reader,resource-download}.ts`, `src/main/ipc/quran.ts`, `src/shared/quran-resource-guidance.ts`, `quran/{QuranView,QuranReaderView}.tsx`, `translations.ts`, two tests, the scripts above.
+
 ## KEY-211, KEY-212, KEY-213 (2026-11-29): poetry acceptance in the real app, with fixes. Agent: Claude Code
 **Request.** The user: "then at end continue finishing the in progress poetry tasks".
 
@@ -11,7 +26,7 @@
 
 **Not verified.** A real microphone (Chromium's fake one was used, so nothing in the room was recorded); SoundCloud and Vimeo players; narration in an installed build (installer runs need the user's permission); real English poems (none installed, one was added to the copy).
 
-**Jira.** KEY-211, 212, 489 and 494 In Review, KEY-213 In Progress, comments on 488 and 493. Push refused (403); branch ahead.
+**Jira.** KEY-211, 212, 489 and 494 In Review, KEY-213 In Progress, comments on 488 and 493.
 
 **Files.** `IslamicReaderChrome.tsx`, `poetry/{BayanView,PoetryReader,PoetryNarrations,SavedPoetryNotes}.tsx`, `translations.ts`, `src/main/{poetry-worker.ts,ipc/poetry.ts,services/poetry/queries.ts}`, `src/preload/index.ts`, `src/shared/types/poetry.ts`, `tests/services/dataset-ui-coverage.test.ts`, `scripts/poetry-acceptance-live/` (new), `scripts/poetry-live/main.ts`, `docs/features/Al-Bayan acceptance audit.md`.
 
