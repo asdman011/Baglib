@@ -161,6 +161,8 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
         setIsHovered(true);
         }}
       onMouseLeave={() => setIsHovered(false)}
+      data-tts-player={playbackState}
+      data-tts-sentence={currentSentenceIndex}
       className={`fixed bottom-6 inset-x-3 mx-auto max-w-lg ${aboveWorkstation ? 'z-[120]' : 'z-50'} transition-all duration-300 ease-out motion-reduce:transition-none select-none ${
         isVisible
           ? 'opacity-100 translate-y-0 scale-100'
@@ -349,7 +351,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
               {playbackMode === 'audiobook' ? (
                 <RotateCcw className="w-4 h-4" />
               ) : (
-                <SkipBack className="w-4 h-4" />
+                <SkipBack className="w-4 h-4 rtl:-scale-x-100" />
               )}
             </button>
 
@@ -377,7 +379,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
               {playbackMode === 'audiobook' ? (
                 <RotateCw className="w-4 h-4" />
               ) : (
-                <SkipForward className="w-4 h-4" />
+                <SkipForward className="w-4 h-4 rtl:-scale-x-100" />
               )}
             </button>
           </div>

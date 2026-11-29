@@ -6,6 +6,9 @@
  * completely preventing ligature breakage, letter disconnection, and diacritic clipping.
  */
 
+import { isRtlLine, rtlReadingOrder } from '../../../shared/utils/rtl-line-order';
+
+
 
 export const HIGHLIGHT_COLORS = [
   { id: 'amber', label: 'Amber', hex: '#f59e0b', cssClass: 'baglib-highlight-amber' },
@@ -277,6 +280,77 @@ export function clearActiveSelectionHighlight(doc?: Document): void {
   if (!isCustomHighlightSupported()) return;
   const CSSObj = CSS as any;
   CSSObj.highlights?.delete?.('baglib-active-selection');
+}
+
+/** Letters compare the same however they are shaped, spaced, hyphenated or pointed. */
+const comparable = (text: string): string => text.normalize('NFKC').toLowerCase().replace(/[\s\p{M}\p{P}\u0640\u00AD]+/gu, '');
+
+/**
+ * Where a sentence stands in what is shown. A PDF text layer breaks it over lines without spaces and gives Arabic
+ * lines in drawing order, so text is compared without spaces and points, and Arabic lines are put in reading order.
+ */
+export function findSentenceRanges(root: Element, sentence: string): Range[] {
+  const wanted = comparable(sentence);
+  if (!wanted) return [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) if (walker.currentNode.nodeValue?.trim()) nodes.push(walker.currentNode as Text);
+  let full = '';
+  const owners: { node: Text; offset: number }[] = [];
+  for (const node of readingOrder(nodes)) {
+    let offset = 0;
+    for (const character of node.data) {
+      const text = comparable(character);
+      for (let i = 0; i < text.length; i++) owners.push({ node, offset });
+      full += text;
+      offset += character.length;
+    }
+  }
+  let start = full.indexOf(wanted);
+  let end = start + wanted.length;
+  if (start < 0) {
+    // A letter or two can differ between the two readings of the file: let the parts of the sentence vote for its place.
+    const size = 10;
+    const votes = new Map<number, number[]>();
+    let parts = 0;
+    for (let at = 0; at + size <= wanted.length; at += 4) {
+      parts++;
+      const found = full.indexOf(wanted.slice(at, at + size));
+      if (found < 0) continue;
+      const place = Math.round((found - at) / 8);
+      votes.set(place, [...(votes.get(place) ?? []), found - at]);
+    }
+    const best = [...votes.values()].sort((a, b) => b.length - a.length)[0];
+    if (!best || best.length < Math.max(2, parts * 0.3)) return [];
+    start = Math.max(0, best[0]);
+    end = Math.min(full.length, best[best.length - 1] + wanted.length);
+  }
+  const ranges: Range[] = [];
+  for (let at = start; at < end;) {
+    const { node, offset } = owners[at];
+    let last = at;
+    while (last + 1 < end && owners[last + 1].node === node) last++;
+    const range = document.createRange();
+    range.setStart(node, offset);
+    range.setEnd(node, Math.min(node.length, owners[last].offset + 1));
+    ranges.push(range);
+    at = last + 1;
+  }
+  return ranges;
+}
+
+/** PDF text-layer pieces of an Arabic line, in reading order; everything else as it stands in the page. */
+function readingOrder(nodes: Text[]): Text[] {
+  if (!nodes[0]?.parentElement?.closest('.textLayer, .pdf-page-container')) return nodes;
+  const lines: { str: string; x: number; width: number; y: number; node: Text }[][] = [];
+  for (const node of nodes) {
+    const box = node.parentElement!.getBoundingClientRect();
+    const piece = { str: node.data, x: box.left, width: box.width, y: box.top + box.height / 2, node };
+    const line = lines[lines.length - 1];
+    if (line && Math.abs(line[0].y - piece.y) < box.height * 0.4) line.push(piece);
+    else lines.push([piece]);
+  }
+  return lines.flatMap(line => (isRtlLine(line.map(piece => piece.str).join('')) ? rtlReadingOrder(line) : line)).map(piece => piece.node);
 }
 
 export function setActiveTtsHighlight(ranges: Range[], doc?: Document): void {

@@ -1,3 +1,14 @@
+## KEY-155 (2026-11-29): read aloud in real books. Agent: Claude Code
+**Request.** "continue working on the open tasks that doesn't need my permission".
+
+**Built.** See `docs/features/pocket-tts-integration.md`: place kept when the text changes, right voice per sentence, the language switch, three missing messages, PDF highlighting, and Arabic PDF lines in reading order. Also: planner reminders start after the migrations (a new profile logged "no such table: study_task").
+
+**Files.** `src/shared/utils/{rtl-line-order,tts-text}.ts`, `src/main/{index,pdf-text-worker}.ts`, `src/main/ipc/study-planner.ts`, `src/renderer/hooks/useTTSAudio.ts`, `src/renderer/libs/reader/highlight-manager.ts`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/tts/TTSMiniPlayer.tsx`, `src/renderer/translations.ts`, `scripts/read-aloud-live`, `tests/reader/tts-languages.test.ts`.
+
+**Verified.** Full suite 3103 of 3103; tsc (both), both builds; live ar and en, 0 renderer errors.
+
+**Not verified.** Listening. An Arabic voice (none installed). Selection playback in the window. An installed build.
+
 ## KEY-487, KEY-488, KEY-166, KEY-496 (2026-11-29). Agent: Claude Code
 **Request.** "KEY-487 Quran views: check Warsh in the new views"; "accept every file" (KEY-488); then the rest that can be done alone.
 

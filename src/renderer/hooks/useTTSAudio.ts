@@ -15,14 +15,24 @@ import type {
 import { segmentMixedTextForTTS, detectDominantLanguage } from '../../shared/utils/tts-language-segmenter';
 import type { PocketTTSLanguage, TTSProviderAudioChunk } from '../../shared/types/tts-provider';
 import { POCKET_TTS_LANGUAGES } from '../../shared/types/tts-provider';
-import { segmentTextIntoSentences } from '../../shared/utils/tts-text';
+import { relocateSentence, segmentTextIntoSentences } from '../../shared/utils/tts-text';
 import { STUDY_PAUSE_EVENT } from '../../shared/study-rhythm';
 
-export type TTSProviderNoticeKind = 'unavailable' | 'arabicUnsupported' | 'playbackFallback';
+export type TTSProviderNoticeKind = 'unavailable' | 'arabicUnsupported' | 'arabicVoiceMissing' | 'playbackFallback';
+
+/** With automatic switching off, a sentence is read whole, in the voice of its main language. */
+export function segmentsFor(text: string, autoSwitch: boolean, bookLanguage = 'en'): TTSUtteranceSegment[] {
+  // A sentence of digits or signs only is read in the book's own language.
+  const base = bookLanguage.toLowerCase().startsWith('ar') ? 'ar' : 'en';
+  if (autoSwitch) return segmentMixedTextForTTS(text, base);
+  return [{ text, lang: detectDominantLanguage(text, base) === 'ar' ? 'ar' : 'en', startIndex: 0, endIndex: text.length }];
+}
 
 export interface UseTTSAudioOptions {
   bookId?: string;
   initialText?: string;
+  /** The book's sentences, when the caller already has them; they win over `initialText`. */
+  sentences?: string[];
   language?: string;
   onSentenceChange?: (sentenceIndex: number, text: string) => void;
   onOverlayParChange?: (par: SmilPar | null) => void;
@@ -30,7 +40,7 @@ export interface UseTTSAudioOptions {
 }
 
 export function useTTSAudio(options: UseTTSAudioOptions = {}) {
-  const { bookId, initialText = '', language = 'en' } = options;
+  const { bookId, initialText = '', sentences: givenSentences, language = 'en' } = options;
   const callbacksRef = useRef({
     onSentenceChange: options.onSentenceChange,
     onOverlayParChange: options.onOverlayParChange,
@@ -102,7 +112,9 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
   const pocketNextPlayTimeRef = useRef(0);
   const pocketUnavailableRef = useRef(false);
   const pocketPlayRef = useRef<(sentenceIdx: number) => void>(() => undefined);
-  const pocketPrefetchRef = useRef<{ index: number; jobId: string; chunks: TTSProviderAudioChunk[]; complete: boolean } | null>(null);
+  const playTTSRef = useRef<(sentenceIdx: number) => void>(() => undefined);
+  const arabicNoticeRef = useRef(false);
+  const pocketPrefetchRef = useRef<{ index: number; text: string; jobId: string; chunks: TTSProviderAudioChunk[]; complete: boolean } | null>(null);
   const pocketChunkRef = useRef<(chunk: TTSProviderAudioChunk) => void>(() => undefined);
   const pocketSessionRef = useRef(0);
 
@@ -127,9 +139,9 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     const ttsApi = window.electronAPI?.audio?.tts;
     const text = sentencesRef.current[index];
     if (!ttsApi || !text || pocketPrefetchRef.current) return;
-    if (segmentMixedTextForTTS(text).some((segment) => segment.lang === 'ar')) return;
+    if (segmentsFor(text, configRef.current.autoLanguageSwitch, language).some((segment) => segment.lang === 'ar')) return;
     const jobId = crypto.randomUUID();
-    const entry = { index, jobId, chunks: [] as TTSProviderAudioChunk[], complete: false };
+    const entry = { index, text, jobId, chunks: [] as TTSProviderAudioChunk[], complete: false };
     pocketPrefetchRef.current = entry;
     void ttsApi.synthesize({
       jobId,
@@ -160,10 +172,16 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
 
   // Initialize sentences when initialText changes
   const [previousNarrationText, setPreviousNarrationText] = useState<readonly unknown[] | null>(null);
-  const inputsNarrationText = [initialText, splitSentences];
+  const inputsNarrationText = [initialText, givenSentences, splitSentences];
   if (previousNarrationText === null || inputsNarrationText.some((value, index) => !Object.is(value, previousNarrationText[index]))) {
     setPreviousNarrationText(inputsNarrationText);
-    if (initialText) { setSentences(splitSentences(initialText)); setCurrentSentenceIndex(0); }
+    const next = givenSentences ?? (initialText ? splitSentences(initialText) : []);
+    if (next.length) {
+      // The text can change while it is being read (a resized EPUB, pages just recognised): keep the place.
+      const reading = playbackState === 'playing' || playbackState === 'buffering' || playbackState === 'paused';
+      setSentences(next);
+      setCurrentSentenceIndex(reading ? relocateSentence(sentences, currentSentenceIndex, next) : 0);
+    }
   }
   useEffect(() => { sentencesRef.current = sentences; }, [sentences]);
 
@@ -228,12 +246,10 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       if (!synthRef.current || !isPlayingRef.current) return;
       if (segIdx >= segments.length) {
         // Move to next sentence
-        const nextSentenceIdx = sentenceIdx + 1;
-        if (nextSentenceIdx < sentences.length) {
-          setCurrentSentenceIndex(nextSentenceIdx);
-          onSentenceChange?.(nextSentenceIdx, sentences[nextSentenceIdx]);
-          const nextSegments = segmentMixedTextForTTS(sentences[nextSentenceIdx]);
-          speakSegment(nextSegments, 0, nextSentenceIdx);
+        // Through playTTS, so an English sentence after an Arabic one gets its own voice back.
+        const nextSentenceIdx = currentSentenceRef.current + 1;
+        if (nextSentenceIdx < sentencesRef.current.length) {
+          playTTSRef.current(nextSentenceIdx);
         } else {
           setPlaybackState('idle');
           isPlayingRef.current = false;
@@ -285,7 +301,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
 
       synthRef.current.speak(utterance);
     },
-    [config, sentences, onSentenceChange]
+    [config]
   );
 
   // Play TTS
@@ -293,32 +309,32 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     (sentenceIdx = currentSentenceIndex) => {
       const sentenceList = sentencesRef.current;
       if (sentenceIdx < 0 || sentenceIdx >= sentenceList.length) return;
-      const sentenceSegments = segmentMixedTextForTTS(sentenceList[sentenceIdx]);
+      const sentenceSegments = segmentsFor(sentenceList[sentenceIdx], configRef.current.autoLanguageSwitch, language);
       const hasArabic = sentenceSegments.some((segment) => segment.lang === 'ar');
-      const sentenceLanguage = detectDominantLanguage(sentenceList[sentenceIdx], language);
-      if (!hasArabic && sentenceLanguage !== 'ar' && window.electronAPI?.audio?.tts && !pocketUnavailableRef.current) {
+      if (!hasArabic && window.electronAPI?.audio?.tts && !pocketUnavailableRef.current) {
         pocketPlayRef.current(sentenceIdx);
         return;
       }
       if (!synthRef.current) return;
       synthRef.current.cancel();
-
-      if (sentenceIdx >= sentenceList.length) {
-        setPlaybackState('idle');
-        return;
+      if (hasArabic && !arabicNoticeRef.current) {
+        arabicNoticeRef.current = true;
+        const arabicVoice = window.speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith('ar'));
+        onProviderNotice?.(arabicVoice ? 'Arabic is read with a system voice.' : 'No Arabic system voice is installed.', arabicVoice ? 'arabicUnsupported' : 'arabicVoiceMissing');
       }
 
       isPlayingRef.current = true;
       setPlaybackState('playing');
       setPlaybackMode('tts');
       setCurrentSentenceIndex(sentenceIdx);
+      currentSentenceRef.current = sentenceIdx;
 
       onSentenceChange?.(sentenceIdx, sentenceList[sentenceIdx]);
-      const segments = segmentMixedTextForTTS(sentenceList[sentenceIdx]);
-      speakSegment(segments, 0, sentenceIdx);
+      speakSegment(sentenceSegments, 0, sentenceIdx);
     },
-    [currentSentenceIndex, language, speakSegment, onSentenceChange]
+    [currentSentenceIndex, speakSegment, onSentenceChange, onProviderNotice]
   );
+  useEffect(() => { playTTSRef.current = playTTS; }, [playTTS]);
 
   const getPocketAudioContext = useCallback(() => {
     if (typeof window === 'undefined') return null;
@@ -346,7 +362,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       currentSentenceRef.current = nextIndex;
       setCurrentSentenceIndex(nextIndex);
       onSentenceChange?.(nextIndex, sentencesRef.current[nextIndex]);
-      pocketPlayRef.current(nextIndex);
+      playTTSRef.current(nextIndex);
       return;
     }
     setPlaybackState('idle');
@@ -359,19 +375,6 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       const sentenceList = sentencesRef.current;
       if (!ttsApi || !sentenceList[sentenceIdx]) return;
       const detected = detectDominantLanguage(sentenceList[sentenceIdx], language);
-      if (detected === 'ar') {
-        onProviderNotice?.('Pocket TTS does not currently provide an official Arabic model; using the available local voice provider instead.', 'arabicUnsupported');
-        if (synthRef.current) {
-          isPlayingRef.current = true;
-          setPlaybackState('playing');
-          setPlaybackMode('tts');
-          setCurrentSentenceIndex(sentenceIdx);
-          onSentenceChange?.(sentenceIdx, sentenceList[sentenceIdx]);
-          speakSegment(segmentMixedTextForTTS(sentenceList[sentenceIdx]), 0, sentenceIdx);
-        }
-        return;
-      }
-
       const pocketLanguage = (POCKET_TTS_LANGUAGES.includes(detected as PocketTTSLanguage)
         ? detected
         : language) as PocketTTSLanguage;
@@ -384,7 +387,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
         setPlaybackMode('tts');
         setCurrentSentenceIndex(sentenceIdx);
         onSentenceChange?.(sentenceIdx, sentenceList[sentenceIdx]);
-        speakSegment(segmentMixedTextForTTS(sentenceList[sentenceIdx]), 0, sentenceIdx);
+        speakSegment(segmentsFor(sentenceList[sentenceIdx], configRef.current.autoLanguageSwitch, language), 0, sentenceIdx);
         return;
       }
       const session = pocketSessionRef.current;
@@ -404,7 +407,11 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       pocketJobCompleteRef.current = false;
 
       const prefetched = pocketPrefetchRef.current;
-      if (prefetched?.index === sentenceIdx) {
+      if (prefetched && (prefetched.index !== sentenceIdx || prefetched.text !== sentenceList[sentenceIdx])) {
+        // Prepared for a sentence that is no longer next.
+        pocketPrefetchRef.current = null;
+        ttsApi.stop(prefetched.jobId).catch(() => undefined);
+      } else if (prefetched) {
         pocketPrefetchRef.current = null;
         pocketJobRef.current = prefetched.jobId;
         for (const chunk of prefetched.chunks) pocketChunkRef.current(chunk);
@@ -515,7 +522,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
         setPlaybackMode('tts');
         setCurrentSentenceIndex(failedSentenceIndex);
         onSentenceChange?.(failedSentenceIndex, sentencesRef.current[failedSentenceIndex]);
-        speakSegment(segmentMixedTextForTTS(sentencesRef.current[failedSentenceIndex]), 0, failedSentenceIndex);
+        speakSegment(segmentsFor(sentencesRef.current[failedSentenceIndex], configRef.current.autoLanguageSwitch, language), 0, failedSentenceIndex);
       }
     };
 

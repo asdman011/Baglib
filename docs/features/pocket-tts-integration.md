@@ -1,5 +1,17 @@
 # Pocket TTS integration
 
+## Reader acceptance — KEY-155, Claude Code, 2026-11-29
+
+`scripts/read-aloud-live` on copies of real books (two English PDFs, an English EPUB, an Arabic PDF, an Arabic scan), ar and en, muted, engine offline from its cached model.
+
+**Verified.** Starts on the open page and reads on over pages; pause, resume, next, 2x speed, stop, sleep timer (refuses empty, zero, negative and fractional; stops after one real minute); another book or closing the reader silences it; sentence highlight in PDF and EPUB, also after a page turn; resizing keeps the place; Arabic notice; no engine process is left; originals unchanged. Longest gap inside a sentence 41 to 50 ms. First page 0.6 to 0.8 s, text ready about 4.2 s after opening, so the page never waits for the text.
+
+**Fixed.** The place was lost when the text changed while reading. English after an Arabic sentence stayed on the system voice. Digits alone in an English book were read as Arabic. The language switch did nothing. No Arabic voice, no text, and text still being prepared were not said. PDF highlighting mostly failed (lines joined without spaces, text drawn late). Arabic PDF lines came out with their words reversed (`src/shared/utils/rtl-line-order.ts`), which also affected search, notes and AI.
+
+**Known limits.** Changing the speed applies from the next sentence. Brackets in Arabic PDF lines can be mirrored, and a letter missing from a PDF's own font table stays missing. Other extractors (`editionExtractor`, AI `pdf-actions`, ISBN scan) still join lines in drawing order.
+
+**Not verified.** Nobody listened to the sound, Alba and Anna included. This computer has no Arabic voice, so Arabic was recorded, not heard. Installed build.
+
 ## Debugging update — 2026-10-23
 
 Pocket TTS is the intended default and starting point for future engine customization.

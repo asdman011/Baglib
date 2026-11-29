@@ -143,6 +143,7 @@ import {
   removeTempSelectionOverlay,
   injectHighlightStyles,
   findRangesForText,
+  findSentenceRanges,
   setActiveTtsHighlight,
   clearActiveTtsHighlight,
   HIGHLIGHT_COLORS,
@@ -1977,11 +1978,12 @@ const SourceBookReader: React.FC = () => {
     return activePageText ? [activePageText] : [];
   }, [activePageText, effectiveFormat, extractedPages, paginatedPages]);
 
-  const narrationText = useMemo(() => narrationPageTexts.filter(Boolean).join('\n\n'), [narrationPageTexts]);
-  const narrationSentencePages = useMemo(
-    () => narrationPageTexts.flatMap((text, pageIndex) => segmentTextIntoSentences(text).map(() => pageIndex)),
+  const narrationPages = useMemo(
+    () => narrationPageTexts.flatMap((text, pageIndex) => segmentTextIntoSentences(text).map((sentence) => ({ text: sentence.text, pageIndex }))),
     [narrationPageTexts]
   );
+  const narrationSentences = useMemo(() => narrationPages.map((sentence) => sentence.text), [narrationPages]);
+  const narrationSentencePages = useMemo(() => narrationPages.map((sentence) => sentence.pageIndex), [narrationPages]);
 
   const handleTtsSentenceChange = useCallback(
     (sentenceIndex: number) => {
@@ -1998,6 +2000,7 @@ const SourceBookReader: React.FC = () => {
     const notices = {
       unavailable: t('ttsProviderUnavailable'),
       arabicUnsupported: t('ttsArabicFallback'),
+      arabicVoiceMissing: t('ttsArabicVoiceMissing'),
       playbackFallback: t('ttsPlaybackFallback'),
     };
     setShowToast(notices[kind]);
@@ -2006,7 +2009,7 @@ const SourceBookReader: React.FC = () => {
   // TTS & Audiobook Playback Engine Hook (KEY-145)
   const ttsAudio = useTTSAudio({
     bookId: activeBook?.id,
-    initialText: narrationText || activePageText,
+    sentences: narrationSentences,
     language:
       (typeof activeBook?.language === 'string' ? activeBook.language : undefined) ||
       (typeof bookDoc?.metadata?.language === 'string' ? bookDoc.metadata.language : undefined) ||
@@ -2018,10 +2021,13 @@ const SourceBookReader: React.FC = () => {
   const startReadAloud = (selection?: string) => {
     ttsAudio.stop();
     closeAllPanelsExcept();
-    const sentences = narrationPageTexts.flatMap((text) => segmentTextIntoSentences(text).map((sentence) => sentence.text));
+    const sentences = narrationSentences;
     const pageIndex = narrationPageTexts.length > 1 ? readingPage - 1 : 0;
     let startIndex = narrationSentencePages.findIndex((page) => page >= pageIndex);
-    if (startIndex < 0) return;
+    if (startIndex < 0) {
+      setShowToast(t(isExtractingText ? 'ttsTextLoading' : 'ttsNoText'));
+      return;
+    }
     if (selection) {
       const normalizedSelection = selection.replace(/\s+/g, ' ').trim();
       const selectedIndex = sentences.findIndex((sentence, index) => index >= startIndex && narrationSentencePages[index] === pageIndex && sentence.includes(normalizedSelection));
@@ -2207,11 +2213,18 @@ const SourceBookReader: React.FC = () => {
       clearActiveTtsHighlight();
       return;
     }
-    const ranges = findRangesForText(container, sentence);
-    setActiveTtsHighlight(ranges);
-    const activeRange = ranges[0];
-    activeRange?.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return () => clearActiveTtsHighlight();
+    // A PDF page draws its text a little after it is turned to, and again when it is resized.
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const mark = () => {
+      const root = container.querySelector(`.pdf-page-container[data-page-number="${readingPage}"]`) ?? container;
+      const ranges = findSentenceRanges(root, sentence);
+      setActiveTtsHighlight(ranges);
+      ranges[0]?.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!ranges.length && tries++ < 20) timer = setTimeout(mark, 250);
+    };
+    mark();
+    return () => { clearTimeout(timer); clearActiveTtsHighlight(); };
   }, [activeFormattedPage, activePageText, currentSectionHtml, readingPage, ttsAudio.currentSentenceIndex, ttsAudio.isPlaying, ttsAudio.sentences]);
 
   // Save annotation to SQLite

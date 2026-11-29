@@ -23,15 +23,19 @@ function repository(event: IpcMainInvokeEvent): StudyPlannerRepository {
   return new StudyPlannerRepository(getDatabase());
 }
 
-export function registerStudyPlannerIpc(): void {
+/** Reminders start once the database is migrated; a new profile has no planner tables before that. */
+export function startPlannerReminders(): void {
   const reminderScheduler = new PlannerReminderScheduler(new StudyPlannerRepository(getDatabase()), notificationService,
     new SqliteSettingsRepository(getDatabase()), () => translations[notificationLanguage()].plannerReminderTitle);
   const checkReminders = () => {
     try { reminderScheduler.check(); } catch (error) { console.warn('[baglib:planner] Reminder check failed', error); }
   };
-  const reminderTimer = setInterval(checkReminders, 15_000);
   checkReminders();
+  const reminderTimer = setInterval(checkReminders, 15_000);
   confirmedQuitCleanup.register(() => clearInterval(reminderTimer));
+}
+
+export function registerStudyPlannerIpc(): void {
   const insights = (event: IpcMainInvokeEvent) => { repository(event); return new StudyInsightsService(getDatabase()); };
   ipcMain.handle('study-planner:lists', event => repository(event).lists());
   ipcMain.handle('study-planner:save-list', (event, input) => repository(event).saveList(input));

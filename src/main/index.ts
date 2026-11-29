@@ -55,7 +55,7 @@ import { registerPdfEditorIpc, shutdownPdfViewCaches } from "./ipc/pdf-editor";
 import { registerPoetryIpc } from './ipc/poetry';
 import { registerKnowledgeCardIpc } from './ipc/knowledge-cards';
 import { deckSyncScheduler } from './services/deck-sync-scheduler';
-import { registerStudyPlannerIpc } from './ipc/study-planner';
+import { registerStudyPlannerIpc, startPlannerReminders } from './ipc/study-planner';
 import { registerPathwayIpc } from './ipc/pathways';
 import { setupRssIpc } from './ipc/rss';
 import { registerLectureIpc } from './ipc/lectures';
@@ -619,6 +619,7 @@ app.whenReady().then(async () => {
     if (shutdownStarted) return;
     await initializeMaterialSave();
     if (shutdownStarted) return;
+    startPlannerReminders();
     startKhatmahReminders();
     startAthanScheduler();
     deckSyncScheduler.start();

@@ -1,17 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { parentPort, workerData } from 'node:worker_threads';
 import pdfParse from 'pdf-parse';
+import { pdfLineText, type PlacedText } from '../shared/utils/rtl-line-order';
 
 // Custom page renderer to accurately capture page boundaries
 function renderPageText(pageData: import('pdf-parse').PdfParsePage) {
   return pageData.getTextContent().then(function (textContent: import('pdf-parse').PdfTextContent) {
+    const lines: PlacedText[][] = [];
     let lastY: number | undefined;
-    let text = '';
     for (const item of textContent.items) {
-      if (lastY === item.transform[5] || lastY === undefined) text += item.str;
-      else text += '\n' + item.str;
+      const piece = { str: item.str, x: item.transform[4], width: item.width ?? 0 };
+      if (lastY === item.transform[5] && lines.length) lines[lines.length - 1].push(piece);
+      else lines.push([piece]);
       lastY = item.transform[5];
     }
+    const text = lines.map(pdfLineText).join('\n');
     return '\n---PAGE_SPLIT_MARKER---\n' + text;
   });
 }

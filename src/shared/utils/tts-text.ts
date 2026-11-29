@@ -53,3 +53,18 @@ export function segmentTextIntoSentences(input: string): TTSReadableSentence[] {
 
   return result.length > 0 ? result : [{ text, startIndex: 0, endIndex: text.length }];
 }
+
+/** Where the sentence being read stands in a new list of the same text (pages split or joined differently). */
+export function relocateSentence(previous: string[], index: number, next: string[]): number {
+  const current = previous[index];
+  if (!current || !next.length) return 0;
+  const nearest = (found: number[]) => found.sort((a, b) => Math.abs(a - index) - Math.abs(b - index))[0];
+  const matching = (test: (text: string) => boolean) => next.flatMap((text, at) => (test(text) ? [at] : []));
+  const exact = matching(text => text === current);
+  const inContext = exact.filter(at => next[at + 1] === previous[index + 1] || next[at - 1] === previous[index - 1]);
+  if (inContext.length) return nearest(inContext);
+  if (exact.length) return nearest(exact);
+  const partial = matching(text => text.length > 12 && current.length > 12 && (text.includes(current) || current.startsWith(text)));
+  if (partial.length) return nearest(partial);
+  return Math.min(index, next.length - 1);
+}
