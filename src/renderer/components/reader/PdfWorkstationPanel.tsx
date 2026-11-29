@@ -2117,6 +2117,7 @@ export function PdfWorkstationPanel({
                   ? 'pdfRedactionUnverified'
                   : 'pdfSuiteFailure',
               )}
+              {job?.error === 'redaction-unverified' && job.errorPages?.length ? ` ${t('pdfRedactionUnverifiedPages', { pages: job.errorPages.join(lang === 'ar' ? '، ' : ', ') })}` : ''}
             </p>
           )}
 

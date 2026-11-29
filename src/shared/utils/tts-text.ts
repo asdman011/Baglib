@@ -68,3 +68,21 @@ export function relocateSentence(previous: string[], index: number, next: string
   if (partial.length) return nearest(partial);
   return Math.min(index, next.length - 1);
 }
+
+const lettersOnly = (text: string): string => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * The sentence a selection begins in. A selection can hold several sentences, or half of one, and a PDF breaks
+ * it over lines, so only letters and digits are compared.
+ */
+export function sentenceOfSelection(sentences: string[], selection: string): number {
+  const wanted = lettersOnly(selection);
+  if (!wanted) return -1;
+  const parts = sentences.map(lettersOnly);
+  const all = parts.join('');
+  let at = all.indexOf(wanted);
+  if (at < 0 && wanted.length > 24) at = all.indexOf(wanted.slice(0, 24));
+  if (at < 0) return -1;
+  for (let index = 0, end = 0; index < parts.length; index++) { end += parts[index].length; if (at < end) return index; }
+  return -1;
+}

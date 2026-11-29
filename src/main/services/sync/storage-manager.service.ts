@@ -100,7 +100,7 @@ export class StorageManagerService {
     // 1. Create a fresh snapshot
     const snapResult = await librarySnapshotService.createSnapshot('Cloud Backup');
     if (!snapResult.success || !snapResult.data) {
-      return { success: false, message: `Snapshot creation failed: ${snapResult.message}` };
+      return { success: false, error: snapResult.error, message: `Snapshot creation failed: ${snapResult.error}` };
     }
 
     const snapshot = snapResult.data;

@@ -24,8 +24,8 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { CloudBackupPanel } from './CloudBackupPanel';
-import type { BackupProvider } from '../../../shared/drive-backup';
+import { CloudBackupPanel, PendingLibraryNotice, useBackupError } from './CloudBackupPanel';
+import type { BackupProvider, DriveBackupError, DriveBackupStatus } from '../../../shared/drive-backup';
 import type {
   CloudConfig,
   CloudProviderType,
@@ -46,6 +46,8 @@ const DEFAULT_CLOUD: CloudConfig = { provider: 'webdav', enabled: false, autoBac
 
 export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose, initialTab = 'koreader' }) => {
   const { t, dir, activeBook, refreshBooks } = useWorkspace();
+  const backupWords = useBackupError();
+  const [pending, setPending] = useState<DriveBackupStatus | null>(null);
   const [activeTab, setActiveTab] = useState<SyncTab>(initialTab);
   const [driveBusy, setDriveBusy] = useState(false);
   const [backupProvider, setBackupProvider] = useState<BackupProvider | undefined>();
@@ -125,6 +127,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       setLoadingConfigs(false);
     });
     if (windowAPI?.listSnapshots) void windowAPI.listSnapshots().then(list => { if (alive && isCurrent(token)) setSnapshots(list || []); }).catch(() => {});
+    void (window).electronAPI?.driveBackup?.status?.('google').then(result => { if (alive && result.ok) setPending(result.data); }, () => {});
     return () => { alive = false; };
   }, [isOpen, isCurrent]);
 
@@ -269,6 +272,11 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
     }
   };
 
+  /** A library checked and waiting for the next start. */
+  const loadPending = async () => {
+    const result = await (window).electronAPI?.driveBackup?.status?.('google').catch(() => null);
+    if (result?.ok) setPending(result.data);
+  };
   const handleRestoreFromCloud = async (fileName: string) => {
     const token = session.current;
     if (!savedCloud || dirtyCloud) throw new Error('save-first');
@@ -281,9 +289,9 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
     try {
       const res = await windowAPI.restoreFromCloud(fileName);
       if (!isCurrent(token)) return;
-      setCloudStatus({ success: res.success, message: res.message });
+      setCloudStatus({ success: res.success, message: res.success ? t('snapshotReady') : res.error ? snapshotError(res.error) : res.message });
       if (res.success) {
-        await refreshBooks();
+        await loadPending();
         await loadSnapshots();
       }
     } catch (e: unknown) {
@@ -294,6 +302,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
   };
 
   // --- Snapshot Handlers ---
+  const snapshotError = (code?: string) => (code ? backupWords(code as DriveBackupError) : t('driveBackupError_storage'));
   const handleCreateSnapshot = async () => {
     const token = session.current;
     const windowAPI = (window).electronAPI?.cloudSync;
@@ -304,7 +313,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
     try {
       const res = await windowAPI.createSnapshot(newSnapshotDesc.trim() || undefined);
       if (!isCurrent(token)) return;
-      setSnapshotStatus({ success: res.success, message: res.message });
+      setSnapshotStatus({ success: res.success, message: res.success ? t('snapshotCreated') : snapshotError(res.error) });
       if (res.success) setNewSnapshotDesc('');
       await loadSnapshots();
     } catch (e: unknown) {
@@ -325,10 +334,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
     try {
       const res = await windowAPI.restoreSnapshot(fileName);
       if (!isCurrent(token)) return;
-      setSnapshotStatus({ success: res.success, message: res.message });
-      if (res.success) {
-        await refreshBooks();
-      }
+      setSnapshotStatus(res.success ? null : { success: false, message: snapshotError(res.error) });
+      if (res.success) await loadPending();
     } catch (e: unknown) {
       if (isCurrent(token)) setSnapshotStatus({ success: false, message: errorMessage(e) });
     } finally {
@@ -844,7 +851,6 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
               <div className="p-4 rounded-xl bg-teal-50 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-900/40 text-xs text-teal-800 dark:text-teal-300 flex items-start gap-3">
                 <ShieldCheck className="w-5 h-5 shrink-0 text-teal-600 dark:text-teal-400 mt-0.5" />
                 <div className="leading-relaxed">
-                  <p className="font-semibold mb-0.5">Koodo Reader Safe Rollback Architecture</p>
                   <p>{t('snapshotSafeNotice')}</p>
                 </div>
               </div>
@@ -879,6 +885,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                 </div>
               )}
 
+              {pending && <PendingLibraryNotice status={pending} onStatus={setPending} />}
+
               {/* Snapshots List */}
               <div className="space-y-3">
                 {snapshots.length === 0 ? (
@@ -895,10 +903,10 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-xs text-stone-900 dark:text-white">
-                            {snap.description || snap.fileName}
+                            <bdi>{snap.description || snap.fileName}</bdi>
                           </span>
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-200 dark:bg-stone-700 font-mono">
-                            {(snap.sizeBytes / 1024).toFixed(1)} KB
+                            <bdi dir="ltr">{snap.sizeBytes < 1024 * 1024 ? `${Math.ceil(snap.sizeBytes / 1024)} KB` : `${(snap.sizeBytes / 1024 / 1024).toFixed(1)} MB`}</bdi>
                           </span>
                         </div>
                         <p className="text-[11px] text-stone-400 mt-0.5">

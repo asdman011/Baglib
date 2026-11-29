@@ -176,6 +176,22 @@ app.on('browser-window-created', (_, win) => {
       await press(L.ar.stop);
     });
 
+    await run('selection', async r => {
+      await open(get('en-epub'), 'en');
+      await pause(3000);
+      await goTo(9);
+      // A few words from the middle of the page, over a line break.
+      r.words = await evaluate(`(() => { const p = [...document.querySelectorAll('[data-reader-page] p')].filter(e => e.offsetParent && e.textContent.trim().length > 200 && !e.closest('[role=dialog]')).at(-1) ?? [...document.querySelectorAll('[data-reader-page] p')].filter(e => e.offsetParent && e.textContent.trim().length > 80).at(-1); const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); let n = w.nextNode(); while (n && n.length < 60) n = w.nextNode(); const range = document.createRange(); range.setStart(n, 20); range.setEnd(n, 55); p.scrollIntoView({ block: 'center' }); const s = getSelection(); s.removeAllRanges(); s.addRange(range); p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 300, clientY: 400 })); return range.toString(); })()`);
+      await until("[...document.querySelectorAll('button')].some(b => b.getAttribute('aria-label') === 'Read Aloud from Selection' || /read.*selection/i.test(b.getAttribute('aria-label') ?? ''))", 'selection menu', 60);
+      await evaluate("[...document.querySelectorAll('button')].find(b => /read.*selection/i.test(b.getAttribute('aria-label') ?? '')).click()");
+      await state('playing', 600);
+      r.first = await until("[...(CSS.highlights.get('baglib-tts-active') ?? [])].map(x => x.toString()).join(' ').replace(/\\s+/g, ' ')", 'highlight', 60);
+      r.at = (await player()).at;
+      const letters = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+      assert.ok(letters(r.first).includes(letters(r.words).slice(0, 12)), 'the sentence of the selection');
+      await press(L.en.stop);
+    });
+
     await run('scan', async r => {
       await open(get('scan'), 'en');
       await pause(4000);

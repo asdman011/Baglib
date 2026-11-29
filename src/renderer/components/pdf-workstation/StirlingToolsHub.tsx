@@ -62,6 +62,7 @@ import {
 } from 'lucide-react';
 import { StirlingToolOptionsForm } from './StirlingToolOptionsForm';
 import { ADDITIONAL_FILES, TOOLS_WITHOUT_INPUT_FILE, TOOL_INPUT_TYPES, buildHubPipelineConfig, defaultToolValues, invalidToolOption, missingToolOption, type ToolOptionValues } from './stirling-tool-options';
+import { createPortal } from 'react-dom';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { translations, type TranslationKey } from '../../translations';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
@@ -1111,11 +1112,12 @@ export function StirlingToolsHub({
 
   const isDark = theme === 'dark';
 
-  return (
+  // On the page itself: inside the content area the tab strip covered the top of the Hub.
+  return createPortal(
     <div
       dir={dir}
       data-pdf-tools-hub
-      className={`fixed inset-0 z-50 ${
+      className={`fixed inset-0 z-[100] ${
         isDark ? 'bg-canvas text-text' : 'bg-canvas text-text'
       } flex flex-col overflow-hidden font-sans select-none`}
     >
@@ -1919,7 +1921,7 @@ export function StirlingToolsHub({
 
             {/* View Mode: 6-Column Directory vs Flat Grid */}
             {viewMode === 'columns' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4 items-start">
                 {/* COLUMN 1: Organize */}
                 <div className={`p-3 rounded-2xl border ${isDark ? 'bg-canvas border-border' : 'bg-canvas/70 border-border'} space-y-3`}>
                   <div className="flex items-center gap-2 pb-2 border-b-2 border-border/30">
@@ -2591,7 +2593,8 @@ export function StirlingToolsHub({
           </form></Modal>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -2613,7 +2616,10 @@ function ToolCard({
   const Icon = tool.icon;
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onClick(); } }}
       className={`group relative p-2.5 rounded-xl border ${
         isDark
           ? 'bg-canvas hover:bg-canvas border-border text-text'
@@ -2639,21 +2645,21 @@ function ToolCard({
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-1">
-          <h4 className={`font-bold text-xs ${isDark ? 'text-white' : 'text-text'} group-hover:text-primary-text transition-colors truncate`}>
+        <div className="flex items-start justify-between gap-1">
+          <h4 className={`font-bold text-xs leading-relaxed break-words ${isDark ? 'text-white' : 'text-text'} group-hover:text-primary-text transition-colors`}>
             {toolName(tool, lang)}
           </h4>
-          <Button variant="secondary" size="sm"
+          <button
             type="button"
             onClick={onFavorite}
-            className={`p-0.5 text-text hover:text-warning transition-colors ${
-              isFavorite ? 'text-warning' : ''
-            }`}
+            aria-pressed={isFavorite}
+            title={translations[lang].toggleFavorite}
+            className={`shrink-0 rounded p-1 hover:text-warning transition-colors ${isFavorite ? 'text-warning' : 'text-text-muted'}`}
            aria-label={translations[lang].toggleFavorite}>
             <Star size={12} fill={isFavorite ? 'currentColor' : 'none'} />
-          </Button>
+          </button>
         </div>
-        <p className={`text-[10px] ${isDark ? 'text-text' : 'text-text'} line-clamp-1 mt-0.5`}>
+        <p className={`text-[10px] ${isDark ? 'text-text' : 'text-text'} line-clamp-2 leading-relaxed mt-0.5`}>
           {toolDesc(tool, lang)}
         </p>
       </div>

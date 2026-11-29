@@ -1,3 +1,4 @@
+import { isRtlLine, pdfLineText } from '../../../shared/utils/rtl-line-order';
 import { errorMessage } from '../../../shared/errors';
 /**
  * Baglib — Dedicated 5-Vector Edition Intelligence Engine
@@ -167,6 +168,19 @@ export function containsArabic(text: string): boolean {
   return /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text);
 }
 
+/** Arabic lines drawn in pieces from the left become one piece in reading order; every other line stays as it is. */
+function inReadingOrder(items: import('pdf-parse').PdfTextItem[]): import('pdf-parse').PdfTextItem[] {
+  const lines: import('pdf-parse').PdfTextItem[][] = [];
+  for (const item of items) {
+    const line = lines.at(-1);
+    if (line && item.transform && line[0].transform && item.transform[5] === line[0].transform[5]) line.push(item);
+    else lines.push([item]);
+  }
+  return lines.flatMap(line => line.length > 1 && line.every(item => item.transform) && isRtlLine(line.map(item => item.str).join(''))
+    ? [{ ...line[0], str: pdfLineText(line.map(item => ({ str: item.str, x: item.transform[4], width: item.width ?? 0 }))) }]
+    : line);
+}
+
 /**
  * Reconstructs lines from PDF textContent items using vertical Y-coordinates.
  */
@@ -174,7 +188,7 @@ export function extractTextWithLines(textContent: import('pdf-parse').PdfTextCon
   if (!textContent?.items || !Array.isArray(textContent.items)) return '';
   let pageStr = '';
   let lastY: number | null = null;
-  for (const item of textContent.items) {
+  for (const item of inReadingOrder(textContent.items)) {
     const str = item.str || '';
     if (!str) continue;
     const y = item.transform ? item.transform[5] : null;

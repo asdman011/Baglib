@@ -34,7 +34,7 @@ app.on('browser-window-created', (_, win) => {
     if (!started.ok) return started;
     let job = started.data;
     while (job.state === 'running') { await new Promise(r => setTimeout(r, 300)); job = (await window.electronAPI.pdfEditor.status(job.id)).data; }
-    return { ok: job.state === 'completed', error: job.error, ms: Date.now() - begun, id: job.id, file: job.result?.outputs?.[0]?.filename ?? job.outputs?.[0]?.filename, keys: Object.keys(job), outputs: job.outputs };
+    return { ok: job.state === 'completed', error: job.error, ms: Date.now() - begun, id: job.id, pages: job.errorPages, file: job.result?.outputs?.[0]?.filename ?? job.outputs?.[0]?.filename, keys: Object.keys(job), outputs: job.outputs };
   })()`);
   const saveCopy = async result => {
     // Outputs stay in the engine's staging folder; the newest one is this job's.
@@ -67,7 +67,7 @@ app.on('browser-window-created', (_, win) => {
     const short = path.join(directory, 'short.pdf');
     execFileSync(python, ['-c', 'import sys,pikepdf\nwith pikepdf.open(sys.argv[1]) as d:\n    del d.pages[33:]\n    del d.pages[0:23]\n    d.save(sys.argv[2])', get('lyrics').file, short]);
     await add({ id: 'short', title: 'KEY202 short', file: short });
-    await run('whole-book', async r => { const done = await job('lyrics', 'redact', { words: ['Sonnet'] }); r.error = done.error; assert.equal(done.error, 'redaction-unverified'); });
+    await run('whole-book', async r => { const done = await job('lyrics', 'redact', { words: ['Sonnet'] }); r.error = done.error; r.pages = done.pages; assert.equal(done.error, 'redaction-unverified'); assert.equal(done.pages.length, 47); });
     for (const keep of [false, true]) await run('words' + (keep ? '-kept-outside' : ''), async r => {
       const before = inspect(short, 'lyric', 'Boyd');
       r.before = { hidden: before.hidden, onPages: before.onPages, titles: before.titles.length };
@@ -174,6 +174,26 @@ app.on('browser-window-created', (_, win) => {
         assert.equal(r[lang].checked, true);
         await shot('dialog-' + lang);
       }
+    });
+    await run('hub', async r => {
+      for (const lang of ['ar', 'en']) for (const width of [1280, 480]) {
+        win.setContentSize(width, 900);
+        await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
+        await win.loadURL('http://localhost:3000');
+        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+        win.webContents.send('study:navigate', 'book:lyrics#p=8');
+        await until('!!document.querySelector("[data-pdf-width]")', 'book opens');
+        await evaluate("document.querySelector('[data-reader-tools]').click()");
+        await until("!!document.querySelector('[data-pdf-tool-item=watermark]')", 'tools');
+        await evaluate("[...document.querySelectorAll('button')].find(b => /جميع أدوات PDF|All PDF tools/i.test(b.textContent)).click()");
+        await until("!!document.querySelector('[data-pdf-tools-hub]')", 'hub');
+        await pause(800);
+        r[lang + width] = await evaluate("(() => { const close = document.querySelector('[data-stirling-hub-close]').getBoundingClientRect(); const title = document.querySelector('[data-pdf-tools-hub] h1').getBoundingClientRect(); const seen = box => !!document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('[data-pdf-tools-hub]'); return { title: seen(title), close: seen(close), top: Math.round(title.top) }; })()");
+        assert.deepEqual([r[lang + width].title, r[lang + width].close], [true, true], lang + width);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-pdf-tools-hub] h4')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)"), [], 'names are whole');
+        await shot('hub-' + lang + '-' + width);
+      }
+      win.setContentSize(1280, 900);
     });
     report.errors = errors;
     fs.writeFileSync(path.join(evidence, 'result.json'), JSON.stringify(report, null, 1));

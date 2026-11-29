@@ -921,6 +921,11 @@ export function applyRtlJsonReplacements(model: unknown, edits: { find: string; 
   return changes;
 }
 
+/** The pages the engine names when it returns nothing. */
+export function unverifiedPages(detail: string): number[] {
+  return (/on page ((?:\d+(?:, )?)+)/u.exec(detail)?.[1].match(/\d+/gu) ?? []).map(Number);
+}
+
 async function postStirlingMultipart(
   baseUrl: string,
   endpointPath: string,
@@ -937,10 +942,10 @@ async function postStirlingMultipart(
     redirect: 'error',
   });
   if (!response.ok) {
-    const detail = (await response.text().catch(() => '')).slice(0, 400);
+    const detail = (await response.text().catch(() => '')).slice(0, 4000);
     console.warn('[pdf-editor] Engine refused:', endpointPath, response.status, detail);
     if (STIRLING_DISABLED_ENDPOINT.test(detail)) throw new Error('engine-missing');
-    if (/Redaction could not be verified/iu.test(detail)) throw new Error('redaction-unverified');
+    if (/Redaction could not be verified/iu.test(detail)) throw Object.assign(new Error('redaction-unverified'), { pages: unverifiedPages(detail) });
     if (response.status === 401 || response.status === 403) throw new Error('permission-denied');
     if (response.status === 400 || response.status === 422) throw new Error('invalid-request');
     if (response.status === 404 || response.status === 405 || response.status === 501) throw new StirlingEndpointUnavailable('engine-missing');

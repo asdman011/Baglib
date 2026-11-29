@@ -1,3 +1,16 @@
+## KEY-497 and follow-ups of KEY-155, 202, 204 (2026-11-29). Agent: Claude Code
+**Request.** "continue working and never stop. Do anything that doesn't require my approval."
+
+**KEY-497 (found while reviewing KEY-64; the rest of that code read well).** Backups and snapshots said 0 notes (they counted a table that does not exist). Making one stopped the app for 5.2 s on a 110 MB library, checking a restore for 3.0 s: both now run in their own process. Restoring a snapshot replaced the file under services that hold it open: it now waits for a restart and the replaced library is kept, as in KEY-64. Snapshots are the same file as a cloud backup, so they hold no sign-ins or keys. Older snapshots still restore. Results in ar and en.
+
+**Others.** Arabic PDF lines in reading order in import and the ISBN scan too (the AI PDF actions only test whether there is text; the earlier note was wrong). Read aloud from a selection begins in its sentence, also over lines and several sentences. A refused redaction names the pages. The PDF Hub opens over the tab strip, shows whole tool names, and its cards work by keyboard.
+
+**Files.** `src/main/backup-worker.ts`, `src/main/services/sync/{backup-jobs,backup-process,backup-archive,drive-backup,library-snapshot.service,storage-manager.service}.ts`, `src/main/ipc/{cloud-sync,drive-backup}.ts`, `tsup.config.ts`, `src/renderer/components/sync/CloudSyncModal.tsx`, `src/main/services/import/editionExtractor.ts`, `src/main/services/metadata/text-isbn-scanner.service.ts`, `src/shared/utils/tts-text.ts`, `src/renderer/components/reader/{FullPageBookReader,PdfWorkstationPanel}.tsx`, `src/renderer/components/pdf-workstation/StirlingToolsHub.tsx`, `src/main/services/pdf-editor/{stirling,jobs}.ts`, `src/shared/types/pdf-editor.ts`, `src/renderer/translations.ts`, `scripts/{snapshot-live,pdf-redact-live,read-aloud-live}`, tests `library-snapshot`, `tts-languages`.
+
+**Verified.** Full suite 3110 of 3110; tsc (both), both builds. Live ar and en, 0 renderer errors: `scripts/snapshot-live` (62 MB library: longest pause 14 ms making, 46 ms restoring; in use after a real restart), `scripts/drive-backup-live` (four starts), selection in `read-aloud-live`, Hub in `pdf-redact-live`.
+
+**Not verified.** An installed build (a new worker file, `dist/main/backup-worker.js`, must be in it).
+
 ## KEY-204 and KEY-202 (2026-11-29): the PDF Hub on real files, and the workstation gaps. Agents: Antigravity, then Claude Code
 **Request.** "throw some to antigravity", then "continue working on the open tasks that doesn't need my permission". Antigravity ran out of quota on every model at 16:17; Claude Code finished both.
 

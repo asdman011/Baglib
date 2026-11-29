@@ -28,6 +28,9 @@ export interface DriveBackupEnvironment {
   tempDir(): string;
   migrations: Migration[];
   appVersion: string;
+  /** The heavy parts, in their own process in the app; here in tests. */
+  createArchive?: typeof createBackupArchive;
+  stageArchive?: typeof stageBackupArchive;
   openBrowser(url: string, serverHost?: string): Promise<void>;
   /** The advanced-user option is on: registration details may be changed. */
   advanced(): boolean;
@@ -174,7 +177,8 @@ export class CloudBackup {
       const account = await this.remotes[provider].account(signal);
       progress({ stage: 'preparing', done: 0, total: 0 });
       const now = new Date(), target = path.join(work, 'backup.zip');
-      const manifest = await createBackupArchive({ db: this.env.database(), dataDir: this.env.dataDir(), work, target, appVersion: this.env.appVersion, now, signal, progress: (done, total) => progress({ stage: 'preparing', done, total }) });
+      const manifest = await (this.env.createArchive ?? createBackupArchive)({ db: this.env.database(), dataDir: this.env.dataDir(), work, target, appVersion: this.env.appVersion, now, signal, progress: (done, total) => progress({ stage: 'preparing', done, total }) });
+      if (signal.aborted) throw new DriveError('cancelled');
       const { size } = await stat(target);
       if (account.limitBytes !== null && account.limitBytes - account.usedBytes < size) throw new DriveError('drive-full');
       progress({ stage: 'uploading', done: 0, total: size });
@@ -193,7 +197,7 @@ export class CloudBackup {
       progress({ stage: 'checking', done: 0, total: 0 });
       const dataDir = this.env.dataDir(), staging = createStagingFolder(dataDir);
       try {
-        await stageBackupArchive({ file: target, staging, current: this.env.database(), migrations: this.env.migrations, signal, progress: (done, total) => progress({ stage: 'checking', done, total }) });
+        await (this.env.stageArchive ?? stageBackupArchive)({ file: target, staging, current: this.env.database(), migrations: this.env.migrations, signal, progress: (done, total) => progress({ stage: 'checking', done, total }) });
         if (signal.aborted) throw new DriveError('cancelled');
         publishPendingDatabase(dataDir, staging, 'restore', file.createdAt);
       } finally { await rm(staging, { recursive: true, force: true, maxRetries: 3 }).catch(() => {}); }

@@ -5,7 +5,7 @@ import { createElement, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { segmentsFor, useTTSAudio } from '../../src/renderer/hooks/useTTSAudio';
-import { relocateSentence } from '../../src/shared/utils/tts-text';
+import { relocateSentence, sentenceOfSelection } from '../../src/shared/utils/tts-text';
 import { pdfLineText } from '../../src/shared/utils/rtl-line-order';
 
 it('the language switch is obeyed, and digits alone are read in the language of the book', () => {
@@ -22,6 +22,16 @@ it('keeps the sentence being read when the text is split differently', () => {
   assert.equal(relocateSentence(before, 5, ['Title.', 'A long sentence that goes', 'over two pages.']), 1);
   assert.equal(relocateSentence(before, 5, ['Nothing.', 'Alike.']), 1);
   assert.equal(relocateSentence([], 0, before), 0);
+});
+
+it('a selection is read from the sentence it begins in', () => {
+  const sentences = ['First one.', 'The second, broken over lines, ends here.', 'قالَ رسولُ الله.', 'Last.'];
+  assert.equal(sentenceOfSelection(sentences, 'broken\nover  lines'), 1);
+  assert.equal(sentenceOfSelection(sentences, 'ends here. قالَ رسول'.replace('رسول', 'رسولُ')), 1);
+  assert.equal(sentenceOfSelection(sentences, 'رسولُ'), 2);
+  assert.equal(sentenceOfSelection(sentences, 'The second, broken over lines, then something else'), 1);
+  assert.equal(sentenceOfSelection(sentences, 'nowhere'), -1);
+  assert.equal(sentenceOfSelection(sentences, ' … '), -1);
 });
 
 it('puts the pieces of an Arabic PDF line in reading order and leaves other lines alone', () => {

@@ -113,6 +113,8 @@ export type PdfJobState = 'running' | 'completed' | 'cancelled' | 'failed';
 export interface PdfJob {
   id: string; sessionId: string; operation: PdfOperation; state: PdfJobState;
   current: number; total: number; actionStep?: number; actionSteps?: number; inspection?: PdfInspection; error?: PdfError;
+  /** The pages an error is about, when the engine names them. */
+  errorPages?: number[];
   output?: PdfOutput; outputs?: PdfOutput[]; result?: PdfEngineResult;
   previewUrl?: string;
 }

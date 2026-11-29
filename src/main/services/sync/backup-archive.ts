@@ -30,6 +30,11 @@ const count = (db: Database.Database, table: string): number => {
   try { return (db.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).get() as { n: number }).n; } catch { return 0; }
 };
 
+/** What the user wrote: notes, highlights, quotes, bookmarks and questions; cards are counted elsewhere. */
+export function countNotes(db: Database.Database): number {
+  try { return (db.prepare("SELECT COUNT(*) AS n FROM knowledge WHERE deleted_at IS NULL AND knowledge_type <> 'card'").get() as { n: number }).n; } catch { return 0; }
+}
+
 /** A name from the archive is used as a path only when it is one of ours: a known folder and plain segments. */
 export function companionEntry(name: string): { folder: CompanionFolder; parts: string[] } | null {
   const [folder, ...parts] = name.split('/');
@@ -52,7 +57,7 @@ function companionSources(dataDir: string): ZipSource[] {
 
 /** Writes a checked backup of the open library. The library itself is only read. */
 export async function createBackupArchive(input: {
-  db: Database.Database; dataDir: string; work: string; target: string; appVersion: string; now?: Date; signal?: AbortSignal; progress?: (done: number, total: number) => void;
+  db: Database.Database; dataDir: string; work: string; target: string; appVersion: string; description?: string; id?: string; now?: Date; signal?: AbortSignal; progress?: (done: number, total: number) => void;
 }): Promise<BackupManifest> {
   const copy = path.join(input.work, 'copy.db');
   await input.db.backup(copy, { progress: () => { if (input.signal?.aborted) throw new Error('cancelled'); return 2000; } });
@@ -64,7 +69,7 @@ export async function createBackupArchive(input: {
     db.exec('VACUUM');
     if (db.pragma('integrity_check', { simple: true }) !== 'ok') throw new Error('storage');
     schema = schemaVersion(db);
-    stats = { booksCount: count(db, 'work'), annotationsCount: count(db, 'annotation_record'), settingsCount: count(db, 'app_settings'), databaseSizeBytes: 0 };
+    stats = { booksCount: count(db, 'work'), annotationsCount: countNotes(db), settingsCount: count(db, 'app_settings'), databaseSizeBytes: 0 };
   } finally { db.close(); }
   stats.databaseSizeBytes = fs.statSync(copy).size;
   if (input.signal?.aborted) throw new Error('cancelled');
@@ -76,7 +81,7 @@ export async function createBackupArchive(input: {
   const described = files.map(source => ({ name: source.name, bytes: fs.statSync(source.file!).size, sha256: fileSha256(source.file!) }));
   const manifest: BackupManifest = {
     format: 'baglib-backup', version: 1, createdAt: now.toISOString(), appVersion: input.appVersion, schema, checksum: described[0].sha256, files: described, stats,
-    id: `drive-${now.getTime()}`, fileName: path.basename(input.target), timestamp: now.getTime(), formattedDate: now.toISOString(), sizeBytes: 0, description: 'Google Drive', baglibVersion: '1.0',
+    id: input.id ?? `drive-${now.getTime()}`, fileName: path.basename(input.target), timestamp: now.getTime(), formattedDate: now.toISOString(), sizeBytes: 0, description: input.description ?? 'Google Drive', baglibVersion: '1.0',
   };
   const written = await writeZip(input.target, [...files, { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) }], input.signal, done => input.progress?.(Math.min(done, total), total));
   // A file changed between the two reads: the backup would not match its own description.
@@ -92,12 +97,15 @@ export async function stageBackupArchive(input: {
   const entries = await readZipEntries(input.file);
   const find = (name: string) => entries.find(entry => entry.name === name);
   const manifestEntry = find('manifest.json');
-  if (!manifestEntry || !find('baglib.db') || manifestEntry.bytes > MAX_MANIFEST) throw new Error('not-a-backup');
+  if (!find('baglib.db')) throw new Error('not-a-backup');
+  if (!manifestEntry) return stageOldSnapshot(input, entries, null);
+  if (manifestEntry.bytes > MAX_MANIFEST) throw new Error('not-a-backup');
   const manifestFile = path.join(input.staging, 'manifest.json');
   await extractZipEntry(input.file, manifestEntry, manifestFile, input.signal);
   let manifest: BackupManifest;
   try { manifest = JSON.parse(await readFile(manifestFile, 'utf8')) as BackupManifest; } catch { throw new Error('not-a-backup'); }
   await rm(manifestFile);
+  if (manifest && typeof manifest === 'object' && manifest.format === undefined) return stageOldSnapshot(input, entries, manifest);
   if (manifest?.format !== 'baglib-backup' || manifest.version !== 1 || !Array.isArray(manifest.files) || typeof manifest.checksum !== 'string' || !Number.isSafeInteger(manifest.schema)) throw new Error('not-a-backup');
   const supported = Math.max(0, ...input.migrations.map(migration => migration.id));
   if (manifest.schema > supported) throw new Error('too-new');
@@ -116,6 +124,23 @@ export async function stageBackupArchive(input: {
   }
   await rehearseDatabase(path.join(input.staging, 'baglib.db'), input.migrations, db => keepDeviceSettings(input.current, db));
   return manifest;
+}
+
+/** A local snapshot made before November 2026: the library, card images and no list of files. */
+async function stageOldSnapshot(input: Parameters<typeof stageBackupArchive>[0], entries: Awaited<ReturnType<typeof readZipEntries>>, manifest: BackupManifest | null): Promise<BackupManifest> {
+  const wanted = entries.filter(entry => entry.name === 'baglib.db' || companionEntry(entry.name)?.folder === 'card-media');
+  const total = wanted.reduce((sum, entry) => sum + entry.bytes, 0);
+  let done = 0, checksum = '';
+  for (const entry of wanted) {
+    const companion = companionEntry(entry.name);
+    const target = companion ? path.join(input.staging, 'files', companion.folder, ...companion.parts) : path.join(input.staging, 'baglib.db');
+    await mkdir(path.dirname(target), { recursive: true });
+    const sha256 = await extractZipEntry(input.file, entry, target, input.signal, bytes => { done += bytes; input.progress?.(done, total); });
+    if (!companion) checksum = sha256;
+  }
+  if (manifest?.checksum && manifest.checksum !== checksum) throw new Error('damaged');
+  await rehearseDatabase(path.join(input.staging, 'baglib.db'), input.migrations, db => keepDeviceSettings(input.current, db));
+  return { ...(manifest ?? {}), checksum, files: [] } as unknown as BackupManifest;
 }
 
 /** Opens a prepared library, brings it to this version and checks it: what the next start would do, done where a failure costs nothing. */

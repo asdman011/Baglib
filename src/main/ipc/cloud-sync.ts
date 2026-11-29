@@ -7,6 +7,7 @@
  *   - Version snapshot engine with atomic rollback guarantee
  */
 
+import path from 'node:path';
 import { ipcMain } from 'electron';
 import { getKOSyncService } from '../services/sync/ko-sync.service';
 import { storageManagerService } from '../services/sync/storage-manager.service';
@@ -77,6 +78,7 @@ export function registerCloudSyncIpc(): void {
   });
 
   ipcMain.handle('sync:snapshot-restore', async (_, snapshotFileName: string) => {
+    if (typeof snapshotFileName !== 'string' || path.basename(snapshotFileName) !== snapshotFileName) return { success: false, error: 'not-found' };
     return await librarySnapshotService.restoreSnapshot(snapshotFileName);
   });
 

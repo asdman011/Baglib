@@ -5,6 +5,7 @@ import { migrations } from '../database/migrations';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { CloudVault } from '../services/pdf-editor/cloud-vault';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
+import { runBackup } from '../services/sync/backup-process';
 import { backupFailure, backupProvider, CloudBackup } from '../services/sync/drive-backup';
 import { ADVANCED_USER_SETTING } from '../../shared/catalog-export';
 import type { BackupProvider, DriveBackupProgress, DriveBackupResult } from '../../shared/drive-backup';
@@ -17,7 +18,10 @@ export function registerDriveBackupIpc(): void {
     if (service) return service;
     const created = new CloudBackup({
       vault: new CloudVault(settingsRepository, safeStorage), database: getDatabase, dataDir: () => path.dirname(getDatabasePath()), tempDir: () => app.getPath('temp'),
-      migrations, appVersion: app.getVersion(), openBrowser: openProviderSignIn, advanced: () => settingsRepository.get(ADVANCED_USER_SETTING) === true,
+      migrations, appVersion: app.getVersion(),
+      createArchive: ({ dataDir, work, target, appVersion, signal, progress }) => runBackup({ kind: 'create', database: getDatabasePath(), dataDir, work, target, appVersion }, signal, progress),
+      stageArchive: ({ file, staging, signal, progress }) => runBackup({ kind: 'stage', database: getDatabasePath(), file, staging }, signal, progress),
+      openBrowser: openProviderSignIn, advanced: () => settingsRepository.get(ADVANCED_USER_SETTING) === true,
     });
     confirmedQuitCleanup.register(() => created.cancel());
     return service = created;

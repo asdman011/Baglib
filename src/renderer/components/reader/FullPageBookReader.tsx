@@ -172,7 +172,7 @@ import { ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { useOcrEngines } from './useOcrEngines';
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
 import { HighlightActionPopover } from './HighlightActionPopover';
-import { segmentTextIntoSentences } from '../../../shared/utils/tts-text';
+import { segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 import { useCompanionContext } from '../../utils/companion-context';
 import { addPlaceToList } from '../lists/PersonalListControls';
@@ -2029,9 +2029,9 @@ const SourceBookReader: React.FC = () => {
       return;
     }
     if (selection) {
-      const normalizedSelection = selection.replace(/\s+/g, ' ').trim();
-      const selectedIndex = sentences.findIndex((sentence, index) => index >= startIndex && narrationSentencePages[index] === pageIndex && sentence.includes(normalizedSelection));
-      if (selectedIndex >= 0) startIndex = selectedIndex;
+      // Two pages can show at once, so the next page is looked at too.
+      const selectedIndex = sentenceOfSelection(sentences.filter((_sentence, index) => index >= startIndex && narrationSentencePages[index] <= pageIndex + 1), selection);
+      if (selectedIndex >= 0) startIndex += selectedIndex;
     }
     ttsAudio.setSentences(sentences);
     setIsTTSLyricsOpen(false);

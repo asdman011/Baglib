@@ -1,3 +1,4 @@
+import { extractTextWithLines } from '../import/editionExtractor';
 import { errorMessage } from '../../../shared/errors';
 /**
  * Baglib — Text ISBN Scanner Service
@@ -210,10 +211,7 @@ export class TextIsbnScannerService {
             return '';
           }
           const textContent = await pageData.getTextContent();
-          let pageStr = '';
-          for (const item of textContent.items) {
-            pageStr += item.str + ' ';
-          }
+          const pageStr = extractTextWithLines(textContent);
           backTexts.push({ pageNum, text: pageStr });
           return pageStr;
         };

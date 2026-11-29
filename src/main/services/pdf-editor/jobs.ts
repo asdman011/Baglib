@@ -120,6 +120,8 @@ export class PdfEditorJobs {
       if (!controller.signal.aborted) job.state = 'completed';
     }).catch(error => {
       if (controller.signal.aborted) return;
+      const pages = (error as { pages?: unknown }).pages;
+      if (Array.isArray(pages)) job.errorPages = pages.filter(page => Number.isInteger(page)).slice(0, 500);
       const code = (error as Error).message; job.error = safeErrors.has(code) ? code as NonNullable<PdfJob['error']> : 'storage'; job.state = 'failed';
     });
     return structuredClone(job);
