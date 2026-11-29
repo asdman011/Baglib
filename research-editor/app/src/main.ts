@@ -608,6 +608,9 @@ async function mount() {
       const job = transformer();
       const snapshot = job.docToSnapshot(editor.doc);
       if (!snapshot) return '';
+      // A note has no page title; the adapter would write one as a heading ("# Untitled") over the note's own text.
+      const title = snapshot.blocks.props.title as { delta?: unknown[] } | undefined;
+      if (quickNoteMode && title?.delta) title.delta = [];
       const result = await new MarkdownAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot });
       return (result.file || '').replace(/\n+$/u, '');
     },

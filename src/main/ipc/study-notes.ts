@@ -59,8 +59,8 @@ export function registerStudyNotesIpc(): void {
     return note;
   });
   ipcMain.handle('study-notes:remove', (_, id: string) => {
+    // Recordings stay: the note can be restored from the trash.
     service().remove(id);
-    void getVoiceNotesService().cleanupRemovedForOwner(`note:${id}`, []).catch(() => {});
     changed();
   });
   // Every export uses a fresh folder, preserving the user's existing files.
@@ -181,7 +181,10 @@ export function registerStudyNotesIpc(): void {
     const label = attach && typeof attach === 'object' ? String((attach as { label?: unknown }).label ?? '').slice(0, 200) : '';
     const link = target && validStudyTarget(target) ? studyLinkText(target, label || target) : '';
     const notesService = service();
-    for (const note of notes) notesService.save({ id: note.id, title: note.title, content: link ? `${link}\n\n${note.content}` : note.content, tags: note.tags, aliases: note.aliases });
+    // All of them or none: a note that cannot be saved must not leave half an import behind.
+    getDatabase().transaction(() => {
+      for (const note of notes) notesService.save({ id: note.id, title: note.title, content: link ? `${link}\n\n${note.content}` : note.content, tags: note.tags, aliases: note.aliases });
+    })();
     pending.delete(token as string);
     changed();
     return { count: notes.length };

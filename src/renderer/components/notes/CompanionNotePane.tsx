@@ -467,8 +467,8 @@ export function CompanionNotePane({ onClose, overlay = false }: { onClose: () =>
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto p-2">
       <QuickNoteScratchpad
-        // Remount when the note or its revision changes, so the next save uses the current revision.
-        key={`${state.noteId ?? 'draft'}:${note?.revision ?? 'none'}`}
+        // One editor per note; it follows the note's revision itself (useNoteKeeper).
+        key={state.noteId ? `${state.noteId}:${note ? 'open' : 'loading'}` : 'draft'}
         initialNote={note}
         draftKey="companion.draft.v1"
         companion

@@ -39,11 +39,8 @@ export function registerManuscriptIpc(): void {
   ipcMain.handle('manuscripts:rename', (event, id, title) => repository(event).rename(id, title));
   ipcMain.handle('manuscripts:trash', (event, id) => {
     const repo = repository(event);
-    const docs = repo.documents(id);
+    // Recordings stay: the manuscript can be restored.
     repo.trash(id);
-    for (const doc of docs) {
-      void getVoiceNotesService().cleanupRemovedForOwner(`manuscript:${doc.id}`, []).catch(() => {});
-    }
   });
   ipcMain.handle('manuscripts:restore', (event, id) => repository(event).restore(id));
   ipcMain.handle('manuscripts:documents', (event, id, trashed) => repository(event).documents(id, trashed === true));
@@ -53,7 +50,6 @@ export function registerManuscriptIpc(): void {
   ipcMain.handle('manuscripts:moveDocument', (event, id, parentId, position) => repository(event).moveDocument(id, parentId, position));
   ipcMain.handle('manuscripts:trashDocument', (event, id) => {
     repository(event).trashDocument(id);
-    void getVoiceNotesService().cleanupRemovedForOwner(`manuscript:${id}`, []).catch(() => {});
   });
   ipcMain.handle('manuscripts:restoreDocument', (event, id) => repository(event).restoreDocument(id));
   ipcMain.handle('manuscripts:save', (event, input) => {

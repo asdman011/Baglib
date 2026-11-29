@@ -219,6 +219,7 @@ export class KnowledgeHistoryService {
       this.db.prepare('DELETE FROM history_blob WHERE hash NOT IN(SELECT snapshot_hash FROM entity_version)').run();
       this.db.prepare('DELETE FROM app_settings WHERE key=?').run(`study.note.v1:${id}`);
       this.db.prepare('DELETE FROM app_settings WHERE key=?').run(`study.note.converted:${id}`);
+      this.db.prepare('DELETE FROM app_settings WHERE key=?').run(`note.draft.v1:${id}`);
       // Drafts are shared scratch space, so only one holding this note's text goes with it.
       for (const key of ['dashboard.scratchpad.draft.v1','study.capture.draft.v1']) {
         const row = this.db.prepare('SELECT value FROM app_settings WHERE key=?').get(key) as {value:string}|undefined;

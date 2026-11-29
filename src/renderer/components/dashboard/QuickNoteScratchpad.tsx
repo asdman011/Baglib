@@ -11,6 +11,8 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
 import { StudyNoteEditor, type StudyNoteEditorHandle } from '../notes/StudyNoteEditor';
+import { NoteFramePlace } from '../notes/NoteFramePlace';
+import { useNoteKeeper } from '../../hooks/useNoteKeeper';
 import { quickNoteFrame, type QuickNoteFormatCommand, type QuickNoteFormatState } from '../notes/QuickNoteFrameHost';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { searchCorpus } from '../../utils/corpus-lookup';
@@ -64,7 +66,9 @@ export const QuickNoteScratchpad: React.FC<{
   lineStamp?: () => string | null;
 }> = ({ initialNote, initialContent, onSaved, autoFocus, draftKey: ownDraftKey, companion, lineStamp }) => {
   const { books, dir, t, lang, refreshTags, allTags, researchEditorAvailable, theme } = useWorkspace();
-  const useBlockSuite = !!researchEditorAvailable;
+  const [asMarkdown, setAsMarkdown] = useState(false);
+  const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
+  const [frameHere, setFrameHere] = useState(true);
   useOpenStudyLink();
   const slashLabels = { link: t('slashLink'), card: t('slashCard'), quran: t('slashQuran'), hadith: t('slashHadith'), poem: t('slashPoem'), heading: t('studyHeading'), quote: t('studyQuote'), list: t('studyList'), table: t('slashTable'), calloutNote: t('slashCalloutNote'), calloutTip: t('slashCalloutTip'), calloutWarning: t('slashCalloutWarning'), date: t('slashDate'), salla: t('slashSalla'), azza: t('slashAzza'), subhanahu: t('slashSubhanahu'), radiyaHu: t('slashRadiyaHu'), radiyaHa: t('slashRadiyaHa'), rahimahu: t('slashRahimahu') };
   const draftKey = ownDraftKey ?? (initialContent !== undefined ? 'study.capture.draft.v1' : DRAFT_KEY);
@@ -159,10 +163,10 @@ export const QuickNoteScratchpad: React.FC<{
     // goes in as Markdown at the end, so it becomes a real quote and link.
     const deliver = async (text: string) => {
       for (let tries = 0; alive && tries < 100; tries++) {
-        if (quickNoteFrame.isReady()) {
-          if (!text.trim().includes('\n')) { if (quickNoteFrame.insertText(text)) return; }
+        if (quickNoteFrame.isReady(slotRef.current)) {
+          if (!text.trim().includes('\n')) { if (quickNoteFrame.insertText(slotRef.current, text)) return; }
           else if (slotRef.current) {
-            const current = (await quickNoteFrame.getMarkdown()).trimEnd();
+            const current = (await quickNoteFrame.getMarkdown(slotRef.current) ?? contentRef.current).trimEnd();
             const next = `${current}${current ? '\n\n' : ''}${text.trim()}\n`;
             changeContent(next);
             await quickNoteFrame.loadMarkdown(slotRef.current, next);
@@ -184,10 +188,10 @@ export const QuickNoteScratchpad: React.FC<{
     return () => { alive = false; window.removeEventListener(COMPANION_INSERT, receive); };
   }, [companion]);
   const formatMap: Record<string, QuickNoteFormatCommand> = { '**': 'bold', '*': 'italic', '<u>': 'underline', '~~': 'strike', '`': 'code', '- ': 'bulleted', '1. ': 'numbered', '# ': 'h1', '## ': 'h2', '### ': 'h3', '> ': 'quote', '> [!note] ': 'callout', '[': 'link' };
-  const runFormat = (command: QuickNoteFormatCommand) => { if (quickNoteFrame.execFormat(command)) quickNoteFrame.focus(); };
+  const runFormat = (command: QuickNoteFormatCommand) => { if (quickNoteFrame.execFormat(slotRef.current, command)) quickNoteFrame.focus(); };
   const insert = (prefix: string, suffix = '') => {
     // KEY-482: in the AFFINE editor a formatting prefix runs the editor's own command and never types syntax.
-    if (useBlockSuite) { const cmd = formatMap[prefix]; if (cmd) { runFormat(cmd); return; } quickNoteFrame.insertText(`${prefix}${suffix}`); quickNoteFrame.focus(); return; }
+    if (useBlockSuite) { const cmd = formatMap[prefix]; if (cmd) { runFormat(cmd); return; } quickNoteFrame.insertText(slotRef.current, `${prefix}${suffix}`); quickNoteFrame.focus(); return; }
     if (!editor.current) { setContent(value => `${value}${prefix}${suffix}`); return; }
     editor.current.insert(prefix, suffix);
   };
@@ -226,26 +230,58 @@ export const QuickNoteScratchpad: React.FC<{
       return true;
     } catch { setCardMessage(t('studySaveFailed')); return false; }
   };
+  // KEY-505: an existing note in the side pane is kept while it is written, like in the Notes tab.
+  const split = (value: string) => [...new Set(value.split(/[,،]/u).map(value => value.trim()).filter(Boolean))];
+  const noteTags = (text: string) => {
+    const hashtags = noteHashtags(text);
+    const oldHashtags = new Set(noteHashtags(initialNote?.content ?? '').map(tag => tag.toLocaleLowerCase()));
+    const kept = split(tagsInput).filter(tag => !oldHashtags.has(tag.toLocaleLowerCase()));
+    return [...new Map([...kept, ...hashtags].map(tag => [tag.toLocaleLowerCase(), tag])).values()];
+  };
+  // A title the user gave the note stays; one that was its first line goes on being that.
+  const ownTitle = Boolean(initialNote?.title && initialNote.title !== studyNoteHeading(initialNote.content));
+  const keptValue = () => ({ title: ownTitle ? title.trim() : studyNoteHeading(contentRef.current) || title.trim(), content: contentRef.current, aliases: split(aliasesInput), tags: noteTags(contentRef.current), workId });
+  const keeper = useNoteKeeper(initialNote ?? null, {
+    value: keptValue,
+    dirty: content !== (initialNote?.content ?? ''),
+    onSaved: () => { void refreshTags(); window.dispatchEvent(new CustomEvent('baglib:notes-changed')); },
+    onClean: () => {},
+    onShow: shown => { changeContent(shown.content); setTitle(shown.title); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, shown.content); },
+  });
+  const keeperRef = useRef(keeper);
+  const keptRef = useRef(keptValue);
+  useEffect(() => { keeperRef.current = keeper; keptRef.current = keptValue; });
+  const shownContent = useRef(initialNote?.content ?? '');
+  useEffect(() => {
+    if (!initialNote) return;
+    if (content === shownContent.current) return;
+    shownContent.current = content;
+    keeperRef.current.change(keptValue());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content]);
   const save = async () => {
-    const liveMd = useBlockSuite ? await quickNoteFrame.getMarkdown() : '';
+    const liveMd = useBlockSuite ? await quickNoteFrame.getMarkdown(slotRef.current) : null;
     const content = liveMd || contentRef.current;
     if (liveMd) contentRef.current = liveMd;
     if (!content.trim() || savingRef.current) return;
+    if (initialNote) {
+      keeper.change(keptValue());
+      const ok = await keeper.flush();
+      setStatus(ok ? 'dashScratchpadSavedToast' : keeper.state() === 'conflict' ? 'noteConflictShort' : keeper.state() === 'too-long' ? 'noteTooLong' : 'studySaveFailed');
+      if (!ok) return;
+    }
     savingRef.current = true; setSaving(true); setStatus(null);
     try {
       const api = window.electronAPI;
       if (!api?.studyNotes?.save) throw new Error('desktop-required');
-      const split = (value: string) => [...new Set(value.split(/[,،]/u).map(value => value.trim()).filter(Boolean))];
       const id = noteId.current || crypto.randomUUID();
       noteId.current = id;
       // KEY-467: the first line is the title; hashtags are the tags. Tags from the old field that were never
       // hashtags are kept, so removing the field loses nothing.
       const hashtags = noteHashtags(content);
-      const oldHashtags = new Set(noteHashtags(initialNote?.content ?? '').map(tag => tag.toLocaleLowerCase()));
-      const kept = split(tagsInput).filter(tag => !oldHashtags.has(tag.toLocaleLowerCase()));
-      const tags = [...new Map([...kept, ...hashtags].map(tag => [tag.toLocaleLowerCase(), tag])).values()];
+      const tags = noteTags(content);
       const note = { id, title: studyNoteHeading(content) || title.trim(), content, aliases: split(aliasesInput), tags, workId: workId || undefined, expectedRevision: initialNote?.revision ?? 0 };
-      const saved = await api.studyNotes.save(note);
+      const saved = initialNote ? { ...initialNote, ...keptValue() } : await api.studyNotes.save(note);
       // A hashtag that names one of the user's lists also files the note in that list.
       if (hashtags.length && api.personalLists) {
         const key = (name: string) => name.toLocaleLowerCase().replace(/[\s_]+/gu, '_');
@@ -280,7 +316,7 @@ export const QuickNoteScratchpad: React.FC<{
     if (!ready || !useBlockSuite || !slotRef.current) return;
     const slot = slotRef.current;
     quickNoteFrame.setAppearance({ theme, lang, dir: effectiveDir, fontScale: 1 });
-    quickNoteFrame.acquire(slot, { initialMarkdown: contentRef.current, autoFocus, onChange: changeContent, onHashQuery: setHashQuery, onFormatState: setFormatState, onSaveShortcut: () => void saveRef.current() });
+    quickNoteFrame.acquire(slot, { initialMarkdown: contentRef.current, autoFocus, onChange: markdown => { changeContent(markdown); if (initialNote) { shownContent.current = markdown; keeperRef.current.change(keptRef.current()); } }, onHashQuery: setHashQuery, onFormatState: setFormatState, content: () => contentRef.current, onActive: setFrameHere, onUnsafe: () => setAsMarkdown(true), onReleased: () => keeperRef.current.released(), onSaveShortcut: () => void saveRef.current() });
     return () => quickNoteFrame.release(slot);
   }, [ready, useBlockSuite, initialNote?.id]);
   useEffect(() => { if (useBlockSuite) quickNoteFrame.setAppearance({ theme, lang, dir: effectiveDir, fontScale: 1 }); }, [useBlockSuite, theme, lang, effectiveDir]);
@@ -301,7 +337,7 @@ export const QuickNoteScratchpad: React.FC<{
     </div>}
     {/* KEY-472: one box — the text, then the toolbar and the source at its bottom. */}
     <div data-note-box className="relative rounded-lg border border-subtle bg-canvas focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25">
-      {useBlockSuite ? <div ref={slotRef} data-quicknote-editor-slot aria-label={t('dashScratchpadTitle')} dir={effectiveDir} className="min-h-[10.5rem] w-full rounded-t-lg" /> : (
+      {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot aria-label={t('dashScratchpadTitle')} dir={effectiveDir} className="min-h-[10.5rem] w-full rounded-t-lg" /></NoteFramePlace> : (
   <StudyNoteEditor ref={editor} notesMode bare tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder="" value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={autoFocus} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
         scopes: { quran: t('navQuran'), sunnah: t('navSunnah'), albayan: t('navBayan'), notes: t('notesTabNotes'), books: t('pdfTypeBook'), lectures: t('notesFolderLectures'), dictionary: t('slashScopeDictionary'), people: t('slashScopePeople'), wikipedia: t('slashScopeWikipedia') },
         loading: t('quranLoading'),
@@ -338,7 +374,7 @@ export const QuickNoteScratchpad: React.FC<{
       {useBlockSuite && filteredHashTags.length > 0 && (
         <div role="listbox" data-note-hash-menu className="absolute z-[70] bottom-full mb-1 [inset-inline-start:0] max-h-44 w-56 overflow-auto rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
           {filteredHashTags.map(tag => (
-            <button key={tag} type="button" role="option" aria-selected={false} data-note-hash-option={tag} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onMouseDown={event => event.preventDefault()} onClick={() => { quickNoteFrame.replaceHashTag(tag); setHashQuery(null); quickNoteFrame.focus(); }}>
+            <button key={tag} type="button" role="option" aria-selected={false} data-note-hash-option={tag} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onMouseDown={event => event.preventDefault()} onClick={() => { quickNoteFrame.replaceHashTag(slotRef.current, tag); setHashQuery(null); quickNoteFrame.focus(); }}>
               #{tag}
             </button>
           ))}

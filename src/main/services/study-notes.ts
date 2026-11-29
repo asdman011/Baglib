@@ -21,7 +21,7 @@ export class StudyNotesService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
   save(input: StudyNoteInput): StudyNote {
-    if (!input || typeof input.content !== 'string' || !input.content.trim() || input.content.length > 100_000 || typeof input.title !== 'string' || input.title.length > 300) throw new Error('invalid-note');
+    if (!input || typeof input.content !== 'string' || !input.content.trim() || input.content.length > 400_000 || typeof input.title !== 'string' || input.title.length > 300) throw new Error('invalid-note');
     if (input.id !== undefined && (typeof input.id !== 'string' || !/^[\w-]{1,180}$/u.test(input.id))) throw new Error('invalid-note');
     const strings = (values: string[]) => {
       if (!Array.isArray(values) || values.length > 50 || values.some(value => typeof value !== 'string' || value.length > 200)) throw new Error('invalid-note');

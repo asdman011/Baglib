@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -29,6 +29,9 @@ import { Chip } from '../ui/Chip';
 import { Menu } from '../ui/Menu';
 import { StudyNoteEditor, type StudyNoteEditorHandle } from './StudyNoteEditor';
 import { quickNoteFrame } from './QuickNoteFrameHost';
+import { NoteFramePlace } from './NoteFramePlace';
+import { useNoteKeeper } from '../../hooks/useNoteKeeper';
+import { MAX_NOTE_LENGTH } from '../../libs/note-keeper';
 import { StudyNoteContent } from './StudyNoteContent';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { VoiceNoteBlockView } from './VoiceNoteBlockView';
@@ -90,7 +93,9 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const { books, dir, t, lang, openBookForReading, refreshTags, researchEditorAvailable, theme } = useWorkspace();
   // KEY-484: notes open in BagLib's AFFINE block editor (the shared quick-note frame) whenever it is available; the
   // CodeMirror markdown editor stays only as the fallback. Notes are still stored as markdown.
-  const useBlockSuite = !!researchEditorAvailable;
+  const [asMarkdown, setAsMarkdown] = useState(false);
+  const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
+  const [frameHere, setFrameHere] = useState(true);
   const slotRef = useRef<HTMLDivElement>(null);
   const { notes: hookNotes } = useStudyNotes();
   const notes = propNotes || hookNotes;
@@ -171,57 +176,67 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     };
   }, [note, initialContent, draftKey]);
 
-  // Save draft on unmount if unsaved
+  const split = (value: string) => [...new Set(value.split(',').map(part => part.trim()).filter(Boolean))];
+  const fieldsRef = useRef({ title, tagsInput, aliasesInput, workId });
+  useEffect(() => { fieldsRef.current = { title, tagsInput, aliasesInput, workId }; });
+  const currentValue = () => {
+    const fields = fieldsRef.current;
+    return { title: fields.title.trim(), content: contentRef.current, tags: split(fields.tagsInput), aliases: split(fields.aliasesInput), workId: fields.workId };
+  };
+  const showText = (text: string) => {
+    contentRef.current = text;
+    setContent(text);
+    if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, text);
+  };
+  // KEY-505: an existing note is kept while it is written: a draft at once, the note itself at a pause or on leaving.
+  const keeper = useNoteKeeper(note ?? null, {
+    value: currentValue,
+    dirty: isDirty,
+    onSaved: () => { refreshTags(); window.dispatchEvent(new CustomEvent('baglib:notes-changed')); },
+    onClean: () => setIsDirty(false),
+    onShow: shown => { setTitle(shown.title); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); showText(shown.content); },
+  });
+  const keeperRef = useRef(keeper);
+  useEffect(() => { keeperRef.current = keeper; });
+  const inputsChange = [title, content, tagsInput, aliasesInput, workId].join('\u0000');
+  useEffect(() => { if (note && isDirty) keeperRef.current.change(currentValue()); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [inputsChange, isDirty]);
+
+  // A new note is a draft until it is saved: kept at once, so that closing BagLib loses nothing.
   useEffect(() => {
-    return () => {
-      if (!note && isDirty) {
-        void window.electronAPI?.settings
-          ?.set(draftKey, {
-            title,
-            content: contentRef.current,
-            tagsInput,
-            aliasesInput,
-            workId,
-            updatedAt: Date.now(),
-          })
-          .catch(() => {});
-      }
-    };
-  }, [note, isDirty, title, tagsInput, aliasesInput, workId, draftKey]);
+    if (note || !isDirty) return;
+    const draft = { title, content, tagsInput, aliasesInput, workId, updatedAt: Date.now() };
+    const keep = () => { void window.electronAPI?.settings?.set(draftKey, draft).catch(() => {}); };
+    const timer = setTimeout(keep, 400);
+    return () => { clearTimeout(timer); };
+  }, [note, isDirty, title, content, tagsInput, aliasesInput, workId, draftKey]);
+  const savedNewRef = useRef(false);
+  const newDraftRef = useRef<{ note: boolean; dirty: boolean }>({ note: Boolean(note), dirty: false });
+  useEffect(() => { newDraftRef.current = { note: Boolean(note), dirty: isDirty }; });
+  useEffect(() => () => {
+    if (newDraftRef.current.note || !newDraftRef.current.dirty || savedNewRef.current) return;
+    const fields = fieldsRef.current;
+    void window.electronAPI?.settings?.set(draftKey, { ...fields, content: contentRef.current, updatedAt: Date.now() }).catch(() => {});
+  }, [draftKey]);
 
   const handleSave = async (): Promise<boolean> => {
-    const trimmedTitle = title.trim();
-    const currentContent = contentRef.current;
-    if (!trimmedTitle && !currentContent.trim()) return true;
-
+    if (useBlockSuite) await quickNoteFrame.getMarkdown(slotRef.current);
+    const value = currentValue();
+    if (!value.title && !value.content.trim()) return true;
+    if (note) {
+      keeper.change(value);
+      const ok = await keeper.flush();
+      if (ok) { setIsDirty(false); onSaved?.(); }
+      else if (keeper.state() === 'failed') showToast({ message: t('studySaveFailed'), type: 'danger' });
+      return ok;
+    }
+    if (value.content.length > MAX_NOTE_LENGTH) { showToast({ message: t('noteTooLong'), type: 'danger' }); return false; }
     setSaving(true);
-    const tags = tagsInput
-      .split(',')
-      .map((tag) => tag.trim())
-      .filter(Boolean);
-    const aliases = aliasesInput
-      .split(',')
-      .map((alias) => alias.trim())
-      .filter(Boolean);
-
     try {
-      const targetId = note?.id || crypto.randomUUID();
-
       // KEY-324: studyNotes.save already stores book-attached notes (workId) and keeps a reader note's
       // location. A separate knowledge.save here wrote a malformed payload and reset that location.
-      const savedNote = await window.electronAPI.studyNotes.save({
-        id: targetId,
-        title: trimmedTitle,
-        content: currentContent.trim() ? currentContent : trimmedTitle,
-        tags,
-        aliases,
-        workId: workId || undefined,
-      });
-
-      if (!note) {
-        await window.electronAPI?.settings?.set(draftKey, null).catch(() => {});
-      }
-
+      const savedNote = await window.electronAPI.studyNotes.save({ ...value, id: crypto.randomUUID(), content: value.content.trim() ? value.content : value.title, workId: value.workId || undefined });
+      savedNewRef.current = true;
+      await window.electronAPI?.settings?.set(draftKey, null).catch(() => {});
       setIsDirty(false);
       refreshTags();
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
@@ -229,6 +244,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
       return true;
     } catch (e) {
       console.error('Failed to save study note:', e);
+      showToast({ message: t('studySaveFailed'), type: 'danger' });
       return false;
     } finally {
       setSaving(false);
@@ -269,15 +285,24 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         contentRef.current = markdown;
         setContent(markdown);
         setIsDirty(true);
+        // Told here too: the last words come when the pane is already gone.
+        if (note) keeperRef.current.change(currentValue());
       },
       onHashQuery: () => {},
       onSaveShortcut: () => void saveRef.current(),
+      content: () => contentRef.current,
+      onActive: setFrameHere,
+      onUnsafe: () => setAsMarkdown(true),
+      onReleased: () => keeperRef.current.released(),
     });
     return () => quickNoteFrame.release(slot);
     // The pane is remounted per note, so the note's markdown is loaded once per mount (and again after preview).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useBlockSuite, preview]);
   useEffect(() => { if (useBlockSuite && !preview) quickNoteFrame.setAppearance({ theme, lang, dir: effectiveFrameDir, fontScale: 1 }); }, [useBlockSuite, preview, theme, lang, effectiveFrameDir]);
+
+  // A notice above the note moves it; the editor frame is laid over it and follows.
+  useLayoutEffect(() => { quickNoteFrame.syncGeometry(); });
 
   const handleAddTag = () => {
     const trimmed = newTagVal.trim().replace(/^#/u, '');
@@ -434,7 +459,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
               onClick={onBack}
               icon={<BackIcon className="size-4" />}
               data-notes-back-button
-              className="shrink-0"
+              className="shrink-0 md:hidden"
              aria-label={t('notesBackToList')}>
               <span className="hidden sm:inline">{t('notesBackToList')}</span>
             </Button>
@@ -463,7 +488,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         <div className="flex items-center gap-2 shrink-0 ms-auto" data-note-editor-actions>
           {/* Save Status pill */}
           <span className="text-[11px] font-sans px-2 py-0.5 rounded-full bg-canvas border border-subtle text-muted tabular-nums">
-            {saving ? t('notesSaving') : isDirty ? t('notesUnsaved') : t('notesSaved')}
+            <span data-note-save-state={keeper.state()}>{saving || keeper.state() === 'saving' ? t('notesSaving') : keeper.state() === 'failed' ? t('noteSaveFailedKept') : keeper.state() === 'too-long' ? t('noteTooLong') : keeper.state() === 'conflict' ? t('noteConflictShort') : isDirty ? t('notesUnsaved') : t('notesSaved')}</span>
           </span>
 
           {/* Quick Save Button */}
@@ -642,6 +667,21 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         )}
       </div>
 
+      {keeper.state() === 'conflict' && (
+        <div role="alert" data-note-conflict className="shrink-0 flex flex-wrap items-center gap-2 border-b border-subtle bg-canvas px-4 py-2 text-xs leading-relaxed">
+          <span className="min-w-0 flex-1">{t('noteConflict')}</span>
+          <Button size="sm" variant="secondary" onClick={() => void keeper.keepMine().then(ok => { if (ok) setIsDirty(false); })}>{t('noteConflictMine')}</Button>
+          <Button size="sm" variant="secondary" onClick={() => void keeper.takeOther()}>{t('noteConflictOther')}</Button>
+        </div>
+      )}
+      {keeper.draft && (
+        <div role="status" data-note-draft className="shrink-0 flex flex-wrap items-center gap-2 border-b border-subtle bg-canvas px-4 py-2 text-xs leading-relaxed">
+          <span className="min-w-0 flex-1">{t('noteDraftFound')}</span>
+          <Button size="sm" variant="secondary" onClick={() => { keeper.useDraft(); setIsDirty(true); }}>{t('noteDraftUse')}</Button>
+          <Button size="sm" variant="secondary" onClick={() => void keeper.dropDraft()}>{t('noteDraftDrop')}</Button>
+        </div>
+      )}
+
       {/* Editor Body */}
       <main className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-surface">
         {preview ? (
@@ -685,7 +725,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                 window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
               }}
             />
-            {useBlockSuite ? <div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className="w-full h-[60vh] min-h-[16rem] rounded-lg" /> : <StudyNoteEditor
+            {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className="w-full h-[60vh] min-h-[16rem] rounded-lg" /></NoteFramePlace> : <StudyNoteEditor
               ref={editorRef}
               value={content}
               onChange={(newVal) => {

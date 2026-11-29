@@ -238,6 +238,13 @@ describe('KEY-451 VoiceNotesService storage, FTS5 indexing & orphan cleanup', ()
       [voiceId]
     );
 
+    // KEY-505: a note in the trash, or an older version of one, can come back, and its recording with it.
+    db.exec("CREATE TABLE IF NOT EXISTS history_blob(hash TEXT PRIMARY KEY, content TEXT NOT NULL, byte_length INTEGER, created_at TEXT)");
+    db.prepare("INSERT INTO history_blob(hash,content,byte_length,created_at) VALUES('h',?,1,'x')").run(`{"content":"![[voice:${voiceId}|x]]"}`);
+    assert.deepEqual(await service.cleanupRemovedForOwner(`note:${noteId}`, []), []);
+    assert.ok(fs.existsSync(audioRes.audioPath));
+    db.prepare("DELETE FROM history_blob WHERE hash='h'").run();
+
     // Orphan cleanup removes audio + metadata + FTS when note no longer references it
     const removedIds = await service.cleanupRemovedForOwner(`note:${noteId}`, []);
     assert.deepEqual(removedIds, [voiceId]);

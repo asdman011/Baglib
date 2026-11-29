@@ -2,6 +2,8 @@
 
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useToastOptional } from '../ui/Toast';
+import { fromEditorMarkdown, keptByEditor, toEditorMarkdown } from '../../../shared/note-editor-markdown';
 import type { QuickNoteFormatCommand, QuickNoteFormatState, ResearchEditorAppearance, ResearchEditorBridge, ResearchEditorSession } from '../../../shared/research-editor';
 
 export type { QuickNoteFormatCommand, QuickNoteFormatState };
@@ -15,6 +17,14 @@ export interface QuickNoteSlotCallbacks {
   onFormatState?: (state: QuickNoteFormatState) => void;
   onSaveShortcut: () => void;
   onReady?: () => void;
+  /** The note as it is now, for when the editor comes back to this place. */
+  content?: () => string;
+  /** Whether this place has the editor; only one has it at a time. */
+  onActive?: (active: boolean) => void;
+  /** The editor cannot give this note back as it is: edit it as Markdown instead (KEY-505). */
+  onUnsafe?: () => void;
+  /** The last text has been handed over and the place is free. */
+  onReleased?: () => void;
 }
 
 interface QuickNoteBridgeWindow extends Window {
@@ -42,7 +52,7 @@ class QuickNoteFrameController {
     const pending = this.pendingLoad;
     this.pendingLoad = null;
     if (pending && this.activeSlot) {
-      void this.applyLoad(pending.markdown, pending.autoFocus);
+      void this.inTurn(() => this.applyLoad(pending.markdown, pending.autoFocus));
     } else if (this.activeSlot) {
       this.callbacks?.onReady?.();
     }
@@ -66,35 +76,95 @@ class QuickNoteFrameController {
     return () => { this.appearanceListeners.delete(listener); };
   }
 
-  acquire(slot: HTMLElement, callbacks: QuickNoteSlotCallbacks) {
-    this.activeSlot = slot;
-    this.callbacks = callbacks;
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = new ResizeObserver(() => this.syncGeometry());
-    this.resizeObserver.observe(slot);
-    this.syncGeometry();
-    if (this.session) {
-      void this.applyLoad(callbacks.initialMarkdown, callbacks.autoFocus);
-    } else {
-      this.pendingLoad = { markdown: callbacks.initialMarkdown, autoFocus: callbacks.autoFocus };
-    }
+  private places = new Map<HTMLElement, QuickNoteSlotCallbacks>();
+  private queue: Promise<unknown> = Promise.resolve();
+  /** What the editor gave back right after loading: until it says something else, nothing was edited. */
+  private baseline: string | null = null;
+
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    this.queue = next.catch(error => { console.error('[baglib/quick-note-frame]', error); });
+    return next;
   }
 
-  release(slot: HTMLElement) {
-    if (this.activeSlot !== slot) return;
+  acquire(slot: HTMLElement, callbacks: QuickNoteSlotCallbacks) {
+    this.places.set(slot, callbacks);
+    this.resizeObserver ??= new ResizeObserver(() => { this.syncGeometry(); this.toVisible(); });
+    this.resizeObserver.observe(slot);
+    this.activate(slot, callbacks.initialMarkdown);
+  }
+
+  /** Gives the editor to this place. The place that had it keeps its text, and gets the editor back later. */
+  activate(slot: HTMLElement, markdown?: string) {
+    const callbacks = this.places.get(slot);
+    if (!callbacks || this.activeSlot === slot) return;
+    void this.inTurn(async () => {
+      await this.handOver();
+      if (this.places.get(slot) !== callbacks) return;
+      this.activeSlot = slot;
+      this.callbacks = callbacks;
+      callbacks.onActive?.(true);
+      this.syncGeometry();
+      const text = markdown ?? callbacks.content?.() ?? callbacks.initialMarkdown;
+      if (this.session) await this.applyLoad(text, callbacks.autoFocus);
+      else this.pendingLoad = { markdown: text, autoFocus: callbacks.autoFocus };
+    });
+  }
+
+  /** The editor goes to a place that can be seen when its own is out of sight (a tab in the background, or gone). */
+  private toVisible() {
+    const shown = (place: HTMLElement | null) => Boolean(place?.isConnected && place.getClientRects().length && place.getBoundingClientRect().width >= 10);
+    if (shown(this.activeSlot)) return;
+    const next = [...this.places.keys()].reverse().find(shown);
+    if (next) this.activate(next);
+  }
+
+  /** The last words written, to the place they were written in. */
+  private async handOver() {
+    const callbacks = this.callbacks;
+    if (!this.activeSlot || !callbacks) return;
+    if (this.session && !this.pendingLoad && this.baseline !== null) {
+      const markdown = await this.read();
+      if (markdown !== null && markdown !== this.baseline) { this.baseline = markdown; callbacks.onChange(markdown); }
+    }
     this.activeSlot = null;
     this.callbacks = null;
     this.pendingLoad = null;
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = null;
-    this.syncGeometry();
+    this.baseline = null;
+    callbacks.onActive?.(false);
+  }
+
+  release(slot: HTMLElement) {
+    const callbacks = this.places.get(slot);
+    if (!callbacks) return;
+    // Out of sight at once; the text follows.
+    if (this.activeSlot === slot && this.iframe) { this.iframe.style.visibility = 'hidden'; this.iframe.style.pointerEvents = 'none'; }
+    void this.inTurn(async () => {
+      if (this.activeSlot === slot) {
+        await this.handOver();
+        this.syncGeometry();
+      }
+      if (this.places.get(slot) === callbacks) { this.places.delete(slot); this.resizeObserver?.unobserve(slot); }
+      callbacks.onReleased?.();
+      if (this.activeSlot) return;
+      setTimeout(() => this.toVisible(), 0);
+    });
+  }
+
+  private async read(): Promise<string | null> {
+    if (!this.session?.getMarkdown) return null;
+    return fromEditorMarkdown(await this.session.getMarkdown());
   }
 
   private async applyLoad(markdown: string, autoFocus?: boolean) {
     if (!this.session) return;
     this.syncing = true;
+    this.baseline = null;
     try {
-      await this.session.loadMarkdown?.(markdown);
+      await this.session.loadMarkdown?.(toEditorMarkdown(markdown));
+      const back = await this.read() ?? '';
+      if (markdown.trim() && !keptByEditor(markdown, back)) { this.callbacks?.onUnsafe?.(); return; }
+      this.baseline = back;
       if (autoFocus) this.session.focusEditor?.();
       this.callbacks?.onReady?.();
     } finally {
@@ -103,43 +173,55 @@ class QuickNoteFrameController {
   }
 
   async loadMarkdown(slot: HTMLElement, markdown: string, autoFocus?: boolean) {
-    if (this.activeSlot !== slot) return;
-    if (!this.session) {
-      this.pendingLoad = { markdown, autoFocus };
-      return;
-    }
-    await this.applyLoad(markdown, autoFocus);
+    await this.inTurn(async () => {
+      if (this.activeSlot !== slot) return;
+      if (!this.session) { this.pendingLoad = { markdown, autoFocus }; return; }
+      await this.applyLoad(markdown, autoFocus);
+    });
   }
 
-  async getMarkdown(): Promise<string> {
-    if (!this.session?.getMarkdown) return '';
-    return this.session.getMarkdown();
+  /** The text of this place, or null when the editor is not here or its note is not loaded. */
+  async getMarkdown(slot: HTMLElement | null): Promise<string | null> {
+    return this.inTurn(async () => {
+      if (!slot || this.activeSlot !== slot || this.baseline === null) return null;
+      const markdown = await this.read();
+      // Nothing new since the last change: the place has the text already, as the note wrote it.
+      if (markdown === null || markdown === this.baseline) return null;
+      this.baseline = markdown;
+      this.callbacks?.onChange(markdown);
+      return markdown;
+    });
   }
 
   focus() {
     this.session?.focusEditor?.();
   }
 
-  execFormat(command: QuickNoteFormatCommand): boolean {
-    return this.session?.execFormat?.(command) ?? false;
+  private here(slot: HTMLElement | null): boolean { return Boolean(slot && this.activeSlot === slot); }
+
+  execFormat(slot: HTMLElement | null, command: QuickNoteFormatCommand): boolean {
+    return this.here(slot) && (this.session?.execFormat?.(command) ?? false);
   }
 
-  /** The editor is there and its note is loaded; before that, inserted text would be replaced by the load. */
-  isReady(): boolean {
-    return Boolean(this.session && this.activeSlot && !this.pendingLoad && !this.syncing);
+  /** The editor is in this place and its note is loaded; before that, inserted text would be replaced by the load. */
+  isReady(slot: HTMLElement | null): boolean {
+    return Boolean(this.session && this.here(slot) && !this.pendingLoad && !this.syncing && this.baseline !== null);
   }
 
-  insertText(text: string): boolean {
-    if (!this.isReady()) return false;
+  insertText(slot: HTMLElement | null, text: string): boolean {
+    if (!this.isReady(slot)) return false;
     return this.session?.insertText?.(text) ?? false;
   }
 
-  replaceHashTag(tag: string): boolean {
-    return this.session?.replaceHashTag?.(tag) ?? false;
+  replaceHashTag(slot: HTMLElement | null, tag: string): boolean {
+    return this.here(slot) && (this.session?.replaceHashTag?.(tag) ?? false);
   }
 
-  emitMarkdownChange(markdown: string) {
-    if (this.syncing) return;
+  emitMarkdownChange(raw: string) {
+    if (this.syncing || this.baseline === null) return;
+    const markdown = fromEditorMarkdown(raw);
+    if (markdown === this.baseline) return;
+    this.baseline = markdown;
     this.callbacks?.onChange(markdown);
   }
 
@@ -194,6 +276,9 @@ export const quickNoteFrame = new QuickNoteFrameController();
  */
 export const QuickNoteFrameHost: React.FC = () => {
   const { theme, lang, dir, t } = useWorkspace();
+  const toast = useToastOptional();
+  const warn = useRef(() => {});
+  useEffect(() => { warn.current = () => toast?.showToast({ message: t('notePicturesNotKept'), type: 'warning', duration: 8000 }); });
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -204,6 +289,7 @@ export const QuickNoteFrameHost: React.FC = () => {
     const win = window as QuickNoteBridgeWindow;
     const memoryBlobs = new Map<string, { bytes: Uint8Array; type: string }>();
     let seq = 0;
+    let pictures = 0;
     win.__baglibQuickNoteBridge = {
       appearance: () => quickNoteFrame.getAppearance(),
       subscribeAppearance: listener => quickNoteFrame.subscribeAppearance(listener),
@@ -228,7 +314,13 @@ export const QuickNoteFrameHost: React.FC = () => {
         list: async () => [...memoryBlobs.keys()],
       },
       quickNote: {
-        onMarkdownChange: md => quickNoteFrame.emitMarkdownChange(md),
+        onMarkdownChange: md => {
+          quickNoteFrame.emitMarkdownChange(md);
+          // A note is text: a picture or a file would be gone when it is opened again (KEY-505).
+          const held = iframeRef.current?.contentDocument?.querySelectorAll('affine-image, affine-attachment').length ?? 0;
+          if (held > pictures) warn.current();
+          pictures = held;
+        },
         onHashQuery: query => quickNoteFrame.emitHashQuery(query),
         onFormatState: state => quickNoteFrame.emitFormatState(state),
         onSaveShortcut: () => quickNoteFrame.emitSaveShortcut(),
@@ -253,6 +345,20 @@ export const QuickNoteFrameHost: React.FC = () => {
       data-quicknote-frame
       title={t('dashScratchpadTitle')}
       src="/research-editor/index.html?mode=quicknote"
+      onLoad={event => {
+        const frame = event.currentTarget.contentWindow;
+        if (!frame) return;
+        const refuse = (action: Event, data: DataTransfer | null) => {
+          if (!data || ![...data.items].some(item => item.kind === 'file')) return;
+          // Text copied with a picture of itself (from Word, for instance) is pasted as text.
+          if ([...data.types].some(type => type === 'text/plain' || type === 'text/html')) return;
+          action.preventDefault();
+          action.stopImmediatePropagation();
+          warn.current();
+        };
+        frame.addEventListener('paste', action => refuse(action, action.clipboardData), true);
+        frame.addEventListener('drop', action => refuse(action, action.dataTransfer), true);
+      }}
       className="border-0 bg-transparent rounded-t-lg"
       style={{
         position: 'fixed',

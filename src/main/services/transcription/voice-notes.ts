@@ -262,38 +262,22 @@ export class VoiceNotesService {
     return records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
-  private isReferencedElsewhere(voiceId: string, excludingOwnerRef?: string): boolean {
+  /**
+   * Whether a recording is named by any note or manuscript, or could come back with one: the trash and the history of
+   * changes count too, because both can be restored (KEY-505). Without an answer it is kept.
+   */
+  private isReferenced(voiceId: string): boolean {
     const db = this.getDb?.();
     if (!db) return false;
-    try {
-      const noteRows = db.prepare(`
-        SELECT k.id, s.content
-        FROM knowledge k
-        JOIN study_note_detail s ON s.knowledge_id = k.id
-        WHERE k.deleted_at IS NULL
-      `).all() as { id: string; content: string }[];
-      for (const row of noteRows) {
-        if (excludingOwnerRef === `note:${row.id}`) continue;
-        if (extractVoiceIdsFromMarkdown(row.content).includes(voiceId.toLowerCase())) {
-          return true;
-        }
-      }
-      const docRows = db.prepare(`
-        SELECT d.id, d.snapshot
-        FROM manuscript_document d
-        JOIN manuscript m ON m.id = d.manuscript_id
-        WHERE d.deleted_at IS NULL AND m.deleted_at IS NULL
-      `).all() as { id: string; snapshot: string }[];
-      for (const row of docRows) {
-        if (excludingOwnerRef === `manuscript:${row.id}`) continue;
-        if (row.snapshot.toLowerCase().includes(voiceId.toLowerCase())) {
-          return true;
-        }
-      }
-    } catch {
-      // Minimal test DBs may not have all tables.
-    }
-    return false;
+    const id = voiceId.toLowerCase();
+    const named = (sql: string): boolean => {
+      try { return Boolean(db.prepare(sql).get(id)); }
+      catch (error) { return !/no such table/u.test((error as Error).message); }
+    };
+    return named("SELECT 1 FROM study_note_detail WHERE instr(lower(content), ?) > 0 LIMIT 1")
+      || named("SELECT 1 FROM manuscript_document WHERE instr(lower(snapshot), ?) > 0 LIMIT 1")
+      || named("SELECT 1 FROM history_blob WHERE instr(lower(content), ?) > 0 LIMIT 1")
+      || named("SELECT 1 FROM app_settings WHERE key LIKE 'note.draft.v1:%' AND instr(lower(value), ?) > 0 LIMIT 1");
   }
 
   /**
@@ -317,7 +301,7 @@ export class VoiceNotesService {
 
   /**
    * Removes any voice recordings owned by `ownerRef` that are no longer in `keptVoiceIds`
-   * and are not referenced by any other active note or manuscript.
+   * and that nothing names any more, the trash and the history included.
    */
   async cleanupRemovedForOwner(ownerRef: string, keptVoiceIds: readonly string[]): Promise<string[]> {
     const kept = new Set(keptVoiceIds.map(id => id.toLowerCase()));
@@ -326,7 +310,7 @@ export class VoiceNotesService {
     for (const rec of all) {
       if (rec.ownerRef !== ownerRef) continue;
       if (kept.has(rec.id.toLowerCase())) continue;
-      if (this.isReferencedElsewhere(rec.id, ownerRef)) continue;
+      if (this.isReferenced(rec.id)) continue;
       if (await this.remove(rec.id)) {
         removed.push(rec.id);
       }

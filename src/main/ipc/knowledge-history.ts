@@ -1,3 +1,4 @@
+import { getVoiceNotesService } from './transcription';
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +42,9 @@ export function registerKnowledgeHistoryIpc():void {
           if (!fs.existsSync(directory)) continue;
           for (const file of fs.readdirSync(directory)) if (pattern.test(file) && fs.lstatSync(path.join(directory,file)).isFile()) fs.unlinkSync(path.join(directory,file));
         }
-        history.erase(target);changed();return;
+        history.erase(target);
+        void getVoiceNotesService().cleanupRemovedForOwner(`note:${target}`, []).catch(() => {});
+        changed();return;
       }
       case 'capture-enabled': return settingsRepository.get<boolean>('knowledge.questions.enabled',false)===true;
       case 'capture-set': if(typeof input.enabled!=='boolean') throw new Error('invalid-request');settingsRepository.set('knowledge.questions.enabled',input.enabled);return;
