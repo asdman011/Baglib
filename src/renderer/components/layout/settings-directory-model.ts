@@ -1,5 +1,6 @@
 import { translations, type TranslationKey } from '../../translations';
 import { normalizeSearchString } from '../../../shared/utils/text-normalizer';
+import { ADVANCED_USER_SETTING } from '../../../shared/catalog-export';
 import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
 import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 
@@ -24,7 +25,7 @@ export interface SettingEntry {
   keys: readonly string[];
 }
 export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
-  { id: 'advanced', group: 'advanced', label: 'advancedTools', description: 'advancedToolsDescription', action: 'advanced', keys: [] },
+  { id: 'advanced', group: 'advanced', label: 'advancedTools', description: 'advancedToolsDescription', action: 'advanced', keys: [ADVANCED_USER_SETTING] },
   { id: 'language', group: 'general', label: 'settingLanguage', description: 'settingLanguageDescription', action: 'language', keys: ["baglib-lang"] },
   { id: 'workspace', group: 'general', label: 'settingWorkspace', description: 'settingWorkspaceDescription', action: 'workspace', keys: [WORKSPACE_PREFS_SETTING] },
   { id: 'guide', group: 'general', label: 'settingGuide', description: 'settingGuideDescription', action: 'guide', keys: ["onboarding.v1"] },
@@ -55,6 +56,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'searchProviders', group: 'ai', label: 'settingSearchProviders', description: 'settingSearchProvidersDescription', action: 'searchProviders', keys: ['search.providers.*.enabled'] },
   { id: 'providers', group: 'ai', label: 'settingProviders', description: 'settingProvidersDescription', action: 'providers', keys: ["metadata_providers", "sources.urls.v1", "sources.urls.update.v1"] },
   { id: 'sync', group: 'sync', label: 'settingSync', description: 'settingSyncDescription', action: 'sync', keys: ["cloud_storage_config", "koreader_sync_config"] },
+  { id: 'driveBackup', group: 'sync', label: 'driveBackupTitle', description: 'settingDriveBackupDescription', action: 'driveBackup', keys: [] },
   { id: 'lock', group: 'privacy', label: 'settingLock', description: 'settingLockDescription', action: 'lock', keys: ["app_lock:config"] },
   { id: 'ocr', group: 'advanced', label: 'settingOcr', description: 'settingOcrDescription', action: 'ocr', keys: ["ocr.engine.v1", "ocr.layout.v1"] },
   { id: 'dictionary', group: 'reader', label: 'settingDictionary', description: 'settingDictionaryDescription', action: 'reader', keys: ["dictionary.sciences.v1", "dictionary.order.v1"] },

@@ -58,7 +58,8 @@ for (const language of ['ar', 'en'] as const) {
       const search = window.document.querySelector(`input[aria-label="${translations[language].settingsSearch}"]`)!;
       const props = (search as unknown as Record<string, { onChange: (event: unknown) => void }>)[Object.keys(search).find(key => key.startsWith('__reactProps$'))!];
       await act(async () => props.onChange({ target: { value: language === 'ar' ? 'مُزَامَنَة' : 'synchronization' } }));
-      assert.equal(window.document.querySelectorAll('[data-settings-entry]').length, 1);
+      // In Arabic the word is also in the group's name, so Google Drive backup (KEY-64) is found with it.
+      assert.equal(window.document.querySelectorAll('[data-settings-entry]').length, language === 'ar' ? 2 : 1);
       assert.ok(window.document.querySelector('[data-settings-entry="sync"]'));
       await act(async () => props.onChange({ target: { value: '' } }));
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-settings-entry="quran"]')!.click());

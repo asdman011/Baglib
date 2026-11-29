@@ -1,3 +1,7 @@
+## KEY-64 (2026-11-29, Claude Code): implemented and tested against a stand-in; real Google sign-in pending (user)
+
+Advanced-user option (SQL console for reading, reset, kept libraries) and Google Drive backup. See the top of CURRENT_TASK.md and `docs/features/feature - Google Drive Backup.md`. The writing SQL console was left out on purpose.
+
 ## 2026-11-20T21:19:27.801Z - Agent: Codex - KEY-442 checkpoint
 
 Jira KEY-442 In Progress (21). Implemented shared custom-loopback/local classification, persisted-consent/revocation guard before PDF/legacy source reads, direct provider guard, typed PDF/legacy errors, shared PDF/reader consent UI, sender/input validation, and sanitized connection feedback. Default useRemoteConsent contract preserved; remote display now carries safe endpoint everywhere without editing protected assistant files. First focused 42/45 pass: three old remote provider tests omitted enabled/stored consent; updating those explicit fixtures to new guard contract. Tests/builds/live pending. No KEY-439 file edits.

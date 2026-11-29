@@ -1,3 +1,16 @@
+## KEY-64 (2026-11-29): advanced-user option and Google Drive backup. Agent: Claude Code
+**Request.** "work through KEY-64: an advanced-user option. connect google drive as a way for backup" (with the client ID of a desktop OAuth client).
+
+**Built.** Settings → Sync → Google Drive: sign-in in the browser (PKCE, loopback, `drive.file` only), back up, list, restore, cancel, disconnect; every failure has its own words. Backups leave out passwords, keys, tokens and the app lock. A restore is downloaded, checked, rehearsed and then applied at the next start; the replaced library is kept. Advanced tools → Advanced user (off by default): reading-only SQL console in its own process, reset (typed confirmation, next start, old library kept, seeds again), kept libraries with Put back. Design and limits: `docs/features/feature - Google Drive Backup.md`. The old Google Drive token field in Cloud storage (it could never upload) now points to the new tab. No schema change, no new dependency.
+
+**KEY-64's criteria.** Health, export, re-index: done earlier (3682d64). Reset and re-seed: done. SQL console: done for reading; writing statements left out on purpose.
+
+**Files.** `src/shared/{drive-backup,catalog-export}.ts`, `src/main/database/{pending-database,index}.ts`, `src/main/index.ts`, `src/main/ipc/{drive-backup,advanced,app-frame}.ts`, `src/main/sql-console-worker.ts`, `src/main/services/sql-console*.ts`, `src/main/services/sync/{zip-file,backup-archive,backup-settings,drive-client,drive-backup}.ts`, `src/main/services/pdf-editor/cloud-{session,drive,oauth,vault}.ts`, `src/preload/index.ts`, `DriveBackupPanel.tsx`, `CloudSyncModal.tsx`, `AdvancedUserTools.tsx`, `AdvancedSettings.tsx`, `SettingsDirectory.tsx`, `settings-directory-model.ts`, `translations.ts`, `tsup.config.ts`, `scripts/drive-backup-live/`, tests (`drive-backup`, `sql-console`, `fake-google`, two UI tests), both feature notes.
+
+**Verified.** 12 new tests against a stand-in for Google. Live `scripts/drive-backup-live` (ar and en, 1280 and 480 px, real files): four starts of the app covering backup, restore, reset and put back; 0 renderer errors. It found that the library is opened while modules load, which first blocked the swap; fixed. Full suite 3075 of 3075. tsc, both builds and lint clean.
+
+**Not verified.** A real Google sign-in and Drive: the user must do it in their own browser, and may have to type the client secret in the panel. The restart button in an installed build. Libraries near 4 GB.
+
 ## KEY-495 (2026-11-29): all Shamela books, each downloaded alone as an EPUB. Agent: Claude Code
 **Request.** Check `MoMonir/shamela_books_text_full`; download only the wanted books as EPUB, with a table of all Shamela names and their links.
 

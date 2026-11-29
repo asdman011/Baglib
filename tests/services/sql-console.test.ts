@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import Database from 'better-sqlite3';
+import { runReadOnlyQuery } from '../../src/main/services/sql-console';
+import { SQL_CONSOLE_LIMITS } from '../../src/shared/catalog-export';
+
+test('the SQL console reads, and nothing it is given can change the file', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-sql-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'baglib.db');
+  const db = new Database(file);
+  db.exec(`CREATE TABLE work(id TEXT, title TEXT, n INTEGER, b BLOB); INSERT INTO work VALUES ('1', 'عِلْمٌ', 9007199254740993, x'0102'), ('2', NULL, 5, NULL);`);
+  db.close();
+  const hash = () => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const before = hash();
+  const rows = runReadOnlyQuery(file, '-- note\n /* x */ SELECT * FROM work ORDER BY id;');
+  assert.ok(rows.ok);
+  assert.deepEqual(rows.columns, ['id', 'title', 'n', 'b']);
+  assert.deepEqual(rows.rows, [['1', 'عِلْمٌ', '9007199254740993', { blob: 2 }], ['2', null, 5, null]]);
+  for (const sql of ['WITH a AS (SELECT 1 AS x) SELECT x FROM a', 'VALUES (1),(2)', 'EXPLAIN QUERY PLAN SELECT * FROM work', 'PRAGMA table_info(work)', 'pragma integrity_check;']) assert.ok(runReadOnlyQuery(file, sql).ok, sql);
+  const refused = (sql: string) => { const result = runReadOnlyQuery(file, sql); assert.equal(result.ok, false, sql); return result.ok ? '' : result.error; };
+  for (const sql of ['DELETE FROM work', 'DROP TABLE work', "INSERT INTO work VALUES('3','','','') RETURNING id", "UPDATE work SET title='x' RETURNING *", `ATTACH '${path.join(root, 'other.db')}' AS o`, `VACUUM INTO '${path.join(root, 'copy.db')}'`, 'PRAGMA journal_mode=DELETE', 'PRAGMA query_only=OFF', 'PRAGMA user_version=5', 'PRAGMA writable_schema=ON', '/* */ PRAGMA user_version = 5', 'BEGIN', "WITH a AS (SELECT 1) DELETE FROM work RETURNING id", 'EXPLAIN DELETE FROM work; DELETE FROM work']) assert.ok(['not-reading', 'one-statement', 'sql'].includes(refused(sql)), sql);
+  assert.equal(refused('SELECT 1; DELETE FROM work'), 'one-statement');
+  assert.equal(refused('  -- only a note'), 'empty');
+  assert.equal(refused('SELECT * FROM missing'), 'sql');
+  assert.equal(refused("SELECT load_extension('x')"), 'sql');
+  assert.equal(hash(), before);
+  assert.deepEqual(fs.readdirSync(root), ['baglib.db']);
+  const many = runReadOnlyQuery(file, 'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<100000) SELECT i, printf(\'%.*c\', 3000, \'x\') FROM n');
+  assert.ok(many.ok && many.more && many.rows.length === SQL_CONSOLE_LIMITS.rows && String(many.rows[0][1]).length === SQL_CONSOLE_LIMITS.cell + 1);
+});

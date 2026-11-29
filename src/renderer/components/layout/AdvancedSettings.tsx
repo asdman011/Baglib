@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { useToast } from '../ui/Toast';
+import { AdvancedUserTools } from './AdvancedUserTools';
 import type { DatabaseHealth, RebuildProgress } from '../../../shared/catalog-export';
 
 export function AdvancedSettings() {
@@ -60,6 +61,7 @@ export function AdvancedSettings() {
         <table className="w-full table-fixed text-start text-xs leading-loose"><thead><tr><th scope="col" className="text-start">{t('advancedTable')}</th><th scope="col" className="text-end">{t('advancedRows')}</th></tr></thead><tbody>{health.rows.map(row => <tr key={row.table}><th scope="row" className="break-all text-start font-mono font-normal" dir="ltr">{row.table}</th><td className="text-end">{number(row.count)}</td></tr>)}</tbody></table>
       </div>}
     </section>
+    <AdvancedUserTools />
     {busy && busy !== 'rebuild' && <p role="status">{t('advancedBusy')}</p>}
   </div>;
 }

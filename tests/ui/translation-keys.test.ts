@@ -7,7 +7,7 @@ import { translations } from '../../src/renderer/translations';
 // Keys composed at runtime from a value, such as `status${state}`.
 // KEY-343 replaces the transcript placeholder. Keep existing shared keys available while retiring their UI.
 const retiredKeys = new Set(['lectureTranscriptPending']);
-const dynamicPrefixes = ['status', 'stirlingOptSize', 'stirlingOptPerSheet'];
+const dynamicPrefixes = ['status', 'stirlingOptSize', 'stirlingOptPerSheet', 'driveBackupError_', 'advancedSqlError_'];
 
 const sources = (directory: string): string[] => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
   const full = path.join(directory, entry.name);

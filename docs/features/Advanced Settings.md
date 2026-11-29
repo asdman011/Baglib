@@ -30,3 +30,5 @@ A read transaction returns all integrity_check messages, page_count, page_size, 
 - Serialized real-file live matrix in scripts/advanced-live, using the shared renderer and throwaway corpus helpers.
 
 No schema changes or dependencies were introduced. Destructive maintenance remains outside this implementation.
+
+The advanced-user option, the SQL console, the reset and Google Drive backup (2026-11-29) are described in `feature - Google Drive Backup.md`.

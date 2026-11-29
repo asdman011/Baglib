@@ -406,6 +406,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
     <React.Suspense fallback={<p role="status">{t('loading')}</p>}>
       {panel === 'providers' && <Providers {...modalProps} />}
       {panel === 'sync' && <Sync {...modalProps} />}
+      {panel === 'driveBackup' && <Sync {...modalProps} initialTab="drive" />}
       {panel === 'storage' && <Storage {...modalProps} books={books} />}
       {panel === 'ai' && <AI {...modalProps} t={t} />}
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}

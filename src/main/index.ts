@@ -30,6 +30,7 @@ import { registerExplainBackIpc } from "./ipc/explain-back";
 import { registerAiActionsIpc } from "./ipc/ai-actions";
 import { registerAudioIpc, shutdownAudioIpc } from "./ipc/audio";
 import { registerCloudSyncIpc } from "./ipc/cloud-sync";
+import { registerDriveBackupIpc } from "./ipc/drive-backup";
 import { registerOpdsIpcHandlers } from "./ipc/opds";
 import { registerWebClipperIpcHandlers } from "./ipc/web-clipper";
 import { registerPdfExportIpcHandlers } from "./ipc/pdf-export";
@@ -70,7 +71,7 @@ import { pdfEngineTools } from './services/pdf-editor/tools';
 import { stirlingProcessor } from './services/pdf-editor/processor';
 import { ocrService } from './services/ocr/ocr.service';
 import { startKhatmahReminders } from './services/quran/khatmah-reminders';
-import { initializeDatabase, closeDatabase } from "./database";
+import { applyPendingDatabase, initializeDatabase, closeDatabase } from "./database";
 import { settingsRepository } from './database/repositories/settings.repository';
 import { ContentShieldService } from "./services/shield/content-shield.service";
 import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
@@ -507,6 +508,9 @@ app.on('open-file', (event, filePath) => {
   }
 });
 
+// Before any handler keeps the open database: a restored, put back or reset library takes its place here.
+applyPendingDatabase();
+
 // Setup IPC Handlers
 setupSystemIPC();
 setupDatabaseIPC();
@@ -525,6 +529,7 @@ registerExplainBackIpc();
 registerAiActionsIpc();
 registerAudioIpc();
 registerCloudSyncIpc();
+registerDriveBackupIpc();
 registerOpdsIpcHandlers();
 registerWebClipperIpcHandlers();
 registerPdfExportIpcHandlers();

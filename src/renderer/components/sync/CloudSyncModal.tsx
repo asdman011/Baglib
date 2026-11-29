@@ -24,6 +24,7 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { DriveBackupPanel } from './DriveBackupPanel';
 import type {
   CloudConfig,
   CloudProviderType,
@@ -32,17 +33,20 @@ import type {
   RemoteFileInfo,
 } from '../../../shared/types/cloud-sync';
 
+type SyncTab = 'koreader' | 'cloud' | 'drive' | 'snapshots';
 interface CloudSyncModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: SyncTab;
 }
 
 const DEFAULT_KO: KOSyncConfig = { serverUrl: 'https://sync.koreader.rocks', username: '', password: '', deviceName: 'Baglib Desktop', autoSyncOnOpenClose: true, sendMetadata: true };
 const DEFAULT_CLOUD: CloudConfig = { provider: 'webdav', enabled: false, autoBackupOnClose: false, remoteBackupFolder: 'Baglib/Backups', webdav: { url: '', username: '', password: '' }, nextcloud: { url: '', username: '', password: '' }, s3: { endpoint: '', bucket: '', accessKeyId: '', secretAccessKey: '', region: 'us-east-1' }, dropbox: { token: '' }, gdrive: { token: '' }, onedrive: { token: '' } };
 
-export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose }) => {
+export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose, initialTab = 'koreader' }) => {
   const { t, dir, activeBook, refreshBooks } = useWorkspace();
-  const [activeTab, setActiveTab] = useState<'koreader' | 'cloud' | 'snapshots'>('koreader');
+  const [activeTab, setActiveTab] = useState<SyncTab>(initialTab);
+  const [driveBusy, setDriveBusy] = useState(false);
 
   // --- KOReader State ---
   const [koConfig, setKoConfig] = useState<KOSyncConfig>(DEFAULT_KO);
@@ -79,7 +83,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
   const dirtyKo = savedKo !== null && JSON.stringify(koConfig) !== JSON.stringify(savedKo);
   const dirtyCloud = savedCloud !== null && JSON.stringify(cloudConfig) !== JSON.stringify(savedCloud);
   const closeSafely = () => {
-    if (busyRef.current) return;
+    if (busyRef.current || driveBusy) return;
     if (dirtyKo || dirtyCloud || newSnapshotDesc.trim()) setConfirmDiscard(true);
     else onClose();
   };
@@ -370,7 +374,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
           </div>
           <button
             onClick={closeSafely}
-            disabled={operationBusy}
+            disabled={operationBusy || driveBusy}
             aria-label={t('close')}
             className="p-2 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-800 text-stone-500 transition-colors"
           >
@@ -382,8 +386,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
         <div className="flex shrink-0 overflow-x-auto overscroll-x-contain border-b border-stone-200 dark:border-stone-800 px-3 sm:px-6 bg-stone-100/50 dark:bg-stone-950/40 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button
             onClick={() => setActiveTab('koreader')}
-            disabled={operationBusy}
-            className={`flex items-center gap-2 py-3 px-4 font-medium text-sm border-b-2 transition-all ${
+            disabled={operationBusy || driveBusy}
+            className={`flex items-center gap-2 py-3 px-3 font-medium text-sm border-b-2 transition-all ${
               activeTab === 'koreader'
                 ? 'border-amber-600 dark:border-amber-400 text-amber-700 dark:text-amber-300 font-semibold'
                 : 'border-transparent text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
@@ -395,8 +399,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
 
           <button
             onClick={() => setActiveTab('cloud')}
-            disabled={operationBusy}
-            className={`flex items-center gap-2 py-3 px-4 font-medium text-sm border-b-2 transition-all ${
+            disabled={operationBusy || driveBusy}
+            className={`flex items-center gap-2 py-3 px-3 font-medium text-sm border-b-2 transition-all ${
               activeTab === 'cloud'
                 ? 'border-amber-600 dark:border-amber-400 text-amber-700 dark:text-amber-300 font-semibold'
                 : 'border-transparent text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
@@ -407,9 +411,23 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
           </button>
 
           <button
+            data-sync-tab="drive"
+            onClick={() => setActiveTab('drive')}
+            disabled={operationBusy || driveBusy}
+            className={`flex items-center gap-2 py-3 px-3 font-medium text-sm border-b-2 transition-all ${
+              activeTab === 'drive'
+                ? 'border-amber-600 dark:border-amber-400 text-amber-700 dark:text-amber-300 font-semibold'
+                : 'border-transparent text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+            }`}
+          >
+            <Cloud className="w-4 h-4" />
+            {t('pdfCloudGoogle')}
+          </button>
+
+          <button
             onClick={() => setActiveTab('snapshots')}
-            disabled={operationBusy}
-            className={`flex items-center gap-2 py-3 px-4 font-medium text-sm border-b-2 transition-all ${
+            disabled={operationBusy || driveBusy}
+            className={`flex items-center gap-2 py-3 px-3 font-medium text-sm border-b-2 transition-all ${
               activeTab === 'snapshots'
                 ? 'border-amber-600 dark:border-amber-400 text-amber-700 dark:text-amber-300 font-semibold'
                 : 'border-transparent text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
@@ -424,7 +442,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
         </div>
 
         {/* Tab Content */}
-        <fieldset disabled={operationBusy || (loadingConfigs && activeTab !== 'snapshots')} className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-6">
+        <fieldset disabled={operationBusy || (loadingConfigs && activeTab !== 'snapshots' && activeTab !== 'drive')} className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-6">
           {loadingConfigs && <p role="status">{t('loading')}</p>}
           {((activeTab === 'koreader' && dirtyKo) || (activeTab === 'cloud' && dirtyCloud)) && <p role="status" className="text-xs leading-relaxed">{t('syncSaveFirst')}</p>}
 
@@ -699,16 +717,14 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
                 </div>
               )}
 
-              {(cloudConfig.provider === 'dropbox' || cloudConfig.provider === 'gdrive' || cloudConfig.provider === 'onedrive' || cloudConfig.provider === 'box') && (() => {
+              {(cloudConfig.provider === 'dropbox' || cloudConfig.provider === 'onedrive' || cloudConfig.provider === 'box') && (() => {
                 const currentToken =
                   cloudConfig.provider === 'dropbox' ? (cloudConfig.dropbox?.token || '') :
-                  cloudConfig.provider === 'gdrive' ? (cloudConfig.gdrive?.token || '') :
                   cloudConfig.provider === 'onedrive' ? (cloudConfig.onedrive?.token || '') :
                   cloudConfig.provider === 'box' ? (cloudConfig.box?.token || '') : '';
 
                 const setToken = (token: string) => {
                   if (cloudConfig.provider === 'dropbox') setCloudConfig({ ...cloudConfig, dropbox: { token } });
-                  else if (cloudConfig.provider === 'gdrive') setCloudConfig({ ...cloudConfig, gdrive: { token } });
                   else if (cloudConfig.provider === 'onedrive') setCloudConfig({ ...cloudConfig, onedrive: { token } });
                   else if (cloudConfig.provider === 'box') setCloudConfig({ ...cloudConfig, box: { token } });
                 };
@@ -729,6 +745,8 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
                 );
               })()}
 
+              {cloudConfig.provider === 'gdrive' && <p className="flex flex-wrap items-center gap-3 text-xs leading-loose">{t('driveBackupOpenTab')}<button type="button" onClick={() => setActiveTab('drive')} className="rounded-lg border border-subtle px-3 py-1.5 font-semibold">{t('driveBackupTitle')}</button></p>}
+
               {cloudStatus && (
                 <div className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 ${
                   cloudStatus.success
@@ -744,7 +762,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
                 <button type="button" data-sync-save-cloud disabled={!savedCloud} onClick={() => void perform(handleSaveCloudConfig)} className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{t('syncSaveSettings')}</button>
                 <button
                   onClick={() => void perform(handleTestCloud)}
-                  disabled={isTestingCloud || !savedCloud}
+                  disabled={isTestingCloud || !savedCloud || cloudConfig.provider === 'gdrive'}
                   className="px-4 py-2 text-xs font-semibold rounded-lg bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {isTestingCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
@@ -753,7 +771,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
 
                 <button
                   onClick={() => void perform(handleBackupToCloud)}
-                  disabled={isBackingUpCloud || !savedCloud}
+                  disabled={isBackingUpCloud || !savedCloud || cloudConfig.provider === 'gdrive'}
                   className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {isBackingUpCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
@@ -762,7 +780,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
 
                 <button
                   onClick={() => void perform(handleListRemoteFiles)}
-                  disabled={isLoadingRemoteFiles || !savedCloud || dirtyCloud}
+                  disabled={isLoadingRemoteFiles || !savedCloud || dirtyCloud || cloudConfig.provider === 'gdrive'}
                   className="px-4 py-2 text-xs font-semibold rounded-lg bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {isLoadingRemoteFiles ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FolderOpen className="w-3.5 h-3.5" />}
@@ -802,6 +820,9 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
               )}
             </div>
           )}
+
+          {/* Google Drive backups (KEY-64) */}
+          {activeTab === 'drive' && <DriveBackupPanel onBusy={setDriveBusy} />}
 
           {/* TAB 3: Snapshots & Safe Rollback */}
           {activeTab === 'snapshots' && (
@@ -916,7 +937,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose 
           </div>
           <button
             onClick={closeSafely}
-            disabled={operationBusy}
+            disabled={operationBusy || driveBusy}
             className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 transition-colors"
           >
             {t('back')}

@@ -1,17 +1,19 @@
 import { createServer } from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { PdfCloudProvider } from '../../../shared/types/pdf-cloud';
+import type { CloudSlot } from './cloud-vault';
 import { translations } from '../../../renderer/translations';
 
 export const cloudOAuth = {
   google: { authorize: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'https://www.googleapis.com/auth/drive' },
   microsoft: { authorize: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token', scope: 'offline_access https://graph.microsoft.com/Files.ReadWrite' },
 };
+export const oauthProvider = (slot: CloudSlot): PdfCloudProvider => slot === 'google-backup' ? 'google' : slot;
 export interface OAuthCode { code: string; verifier: string; redirectUri: string }
 export function pkce(verifier: string): string { return createHash('sha256').update(verifier).digest('base64url'); }
 
 /** Only the explicit Connect action calls this function. No embedded browser or credentials. */
-export async function nativeCloudLogin(provider: PdfCloudProvider, clientId: string, tenant: string, language: 'ar' | 'en', openBrowser: (url: string) => Promise<void>, signal: AbortSignal): Promise<OAuthCode> {
+export async function nativeCloudLogin(provider: PdfCloudProvider, clientId: string, tenant: string, language: 'ar' | 'en', openBrowser: (url: string) => Promise<void>, signal: AbortSignal, scope: string = cloudOAuth[provider].scope): Promise<OAuthCode> {
   const verifier = randomBytes(48).toString('base64url'), state = randomBytes(32).toString('base64url');
   const callbackPath = '/baglib-oauth';
   let redirectUri = '';
@@ -33,7 +35,8 @@ export async function nativeCloudLogin(provider: PdfCloudProvider, clientId: str
       const accepted = !!code && code.length < 4096 && url.searchParams.getAll('code').length === 1 && !url.searchParams.has('error');
       response.setHeader('Content-Type', 'text/plain; charset=utf-8');
       response.end(translations[language].pdfCloudLoginReturn);
-      finish(accepted ? undefined : 'login-failed', accepted ? code! : undefined);
+      // access_denied: the user pressed Cancel on the provider's page.
+      finish(accepted ? undefined : url.searchParams.get('error') === 'access_denied' ? 'login-cancelled' : 'login-failed', accepted ? code! : undefined);
     });
     const abort = () => finish('login-cancelled');
     const timer = setTimeout(() => finish('login-timeout'), 5 * 60_000);
@@ -47,7 +50,7 @@ export async function nativeCloudLogin(provider: PdfCloudProvider, clientId: str
       if (!address || typeof address === 'string') { finish('login-failed'); return; }
       redirectUri = `http://127.0.0.1:${address.port}${callbackPath}`;
       const url = new URL(provider === 'microsoft' ? cloudOAuth.microsoft.authorize.replace('/common/', `/${tenant}/`) : cloudOAuth.google.authorize);
-      for (const [key, value] of Object.entries({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: cloudOAuth[provider].scope, state, code_challenge: pkce(verifier), code_challenge_method: 'S256' })) url.searchParams.set(key, value);
+      for (const [key, value] of Object.entries({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope, state, code_challenge: pkce(verifier), code_challenge_method: 'S256' })) url.searchParams.set(key, value);
       if (provider === 'google') { url.searchParams.set('access_type', 'offline'); url.searchParams.set('prompt', 'consent'); }
       else url.searchParams.set('response_mode', 'query');
       void openBrowser(url.href).catch(() => finish('login-failed'));

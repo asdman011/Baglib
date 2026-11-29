@@ -11,6 +11,7 @@ import type { AthanAPI, AthanAlertPayload, PrayerStatusSnapshot } from '../share
 import type { StudyNoteInput } from '../shared/study-notes';
 import type { PdfEditorAPI } from '../shared/types/pdf-editor';
 import type { PdfCloudAPI } from '../shared/types/pdf-cloud';
+import type { DriveBackupAPI, DriveBackupProgress } from '../shared/drive-backup';
 import type { PdfCollaborationAPI } from '../shared/types/pdf-collaboration';
 
 const athan: AthanAPI = {
@@ -209,6 +210,11 @@ export const API = {
   advanced: {
     exportCatalog: (format, language) => ipcRenderer.invoke('advanced:export', format, language),
     health: () => ipcRenderer.invoke('advanced:health'),
+    query: sql => ipcRenderer.invoke('advanced:query', sql),
+    cancelQuery: () => ipcRenderer.invoke('advanced:query-cancel'),
+    prepareReset: (phrase, language) => ipcRenderer.invoke('advanced:prepare-reset', phrase, language),
+    keptLibraries: () => ipcRenderer.invoke('advanced:kept'),
+    preparePutBack: name => ipcRenderer.invoke('advanced:prepare-put-back', name),
     rebuildSearch: () => ipcRenderer.invoke('advanced:rebuild'),
     onRebuildProgress: callback => {
       const handler = (_: unknown, progress: RebuildProgress) => callback(progress);
@@ -866,6 +872,24 @@ export const API = {
     unlink: id => ipcRenderer.invoke('pdf-cloud:unlink', id),
     sync: id => ipcRenderer.invoke('pdf-cloud:sync', id),
   } satisfies PdfCloudAPI,
+  // Backups in the user's Google Drive (KEY-64)
+  driveBackup: {
+    status: () => ipcRenderer.invoke('drive-backup:status'),
+    setSecret: secret => ipcRenderer.invoke('drive-backup:set-secret', secret),
+    connect: language => ipcRenderer.invoke('drive-backup:connect', language),
+    cancel: () => ipcRenderer.invoke('drive-backup:cancel'),
+    disconnect: () => ipcRenderer.invoke('drive-backup:disconnect'),
+    list: () => ipcRenderer.invoke('drive-backup:list'),
+    backup: () => ipcRenderer.invoke('drive-backup:backup'),
+    restore: id => ipcRenderer.invoke('drive-backup:restore', id),
+    cancelPending: () => ipcRenderer.invoke('drive-backup:cancel-pending'),
+    restart: () => ipcRenderer.invoke('drive-backup:restart'),
+    onProgress: callback => {
+      const handler = (_: unknown, progress: DriveBackupProgress) => callback(progress);
+      ipcRenderer.on('drive-backup:progress', handler);
+      return () => { ipcRenderer.removeListener('drive-backup:progress', handler); };
+    },
+  } satisfies DriveBackupAPI,
   pdfCollaboration: {
     reviews: session => ipcRenderer.invoke('pdf-collab:list', session),
     saveReview: (session, input) => ipcRenderer.invoke('pdf-collab:add', session, input),

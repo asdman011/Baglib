@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { PdfCloudFile, PdfCloudPage, PdfCloudProvider } from '../../../shared/types/pdf-cloud';
 import { cloudId } from '../../../shared/types/pdf-cloud';
-import { CloudVault, type CloudTokens } from './cloud-vault';
-import { cloudOAuth, type OAuthCode } from './cloud-oauth';
+import type { CloudVault } from './cloud-vault';
+import type { OAuthCode } from './cloud-oauth';
+import { boundedBody, CloudSession } from './cloud-session';
 
+export { boundedBody };
 type Json = Record<string, unknown>;
 const MAX_PDF = 256 * 1024 * 1024;
 export function cloudDocumentMime(bytes: Buffer, name: string): string {
@@ -15,17 +17,6 @@ export function cloudDocumentMime(bytes: Buffer, name: string): string {
 }
 const googleFields = 'id,name,mimeType,size,modifiedTime,version';
 const microsoftFields = 'id,name,size,folder,file,eTag,lastModifiedDateTime';
-export async function boundedBody(response: Response, limit: number): Promise<Buffer> {
-  if (Number(response.headers.get('content-length')) > limit) { await response.body?.cancel(); throw new Error('too-large'); }
-  const reader = response.body?.getReader();
-  if (!reader) return Buffer.alloc(0);
-  const chunks: Buffer[] = []; let size = 0;
-  try {
-    for (;;) { const { value, done } = await reader.read(); if (done) break; size += value.byteLength; if (size > limit) throw new Error('too-large'); chunks.push(Buffer.from(value)); }
-  } catch (error) { await reader.cancel().catch(() => {}); throw error; }
-  finally { reader.releaseLock(); }
-  return Buffer.concat(chunks, size);
-}
 export function remoteFile(provider: PdfCloudProvider, value: Json, etag?: string | null): PdfCloudFile {
   const id = cloudId(value.id);
   if (typeof value.name !== 'string' || value.name.length > 1024) throw new Error('network');
@@ -34,48 +25,12 @@ export function remoteFile(provider: PdfCloudProvider, value: Json, etag?: strin
 
 /** Provider endpoints are fixed; renderer never supplies URLs, tokens or local paths. */
 export class CloudDrive {
-  private refreshing = new Map<PdfCloudProvider, Promise<CloudTokens>>();
-  constructor(private vault: CloudVault, private request: typeof fetch = fetch) {}
-  private async tokenRequest(provider: PdfCloudProvider, fields: Record<string, string>, signal?: AbortSignal): Promise<Json> {
-    const config = this.vault.read(provider).config;
-    const url = cloudOAuth[provider].token.replace('/common/', `/${config.tenant || 'common'}/`);
-    const response = await this.request(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: config.clientId, ...fields }), redirect: 'error', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) });
-    if (!response.ok) { await response.body?.cancel(); throw new Error('login-failed'); }
-    return JSON.parse((await boundedBody(response, 256 * 1024)).toString('utf8')) as Json;
-  }
-  private tokens(value: Json, previous?: CloudTokens): CloudTokens {
-    if (typeof value.access_token !== 'string' || value.access_token.length > 32000 || value.token_type && String(value.token_type).toLowerCase() !== 'bearer') throw new Error('login-failed');
-    if (value.refresh_token !== undefined && (typeof value.refresh_token !== 'string' || value.refresh_token.length > 32000)) throw new Error('login-failed');
-    const seconds = Number(value.expires_in);
-    if (!Number.isFinite(seconds) || seconds < 1 || seconds > 86400) throw new Error('login-failed');
-    return { access: value.access_token, refresh: value.refresh_token as string | undefined || previous?.refresh, expires: Date.now() + seconds * 1000 };
-  }
-  async exchange(provider: PdfCloudProvider, login: OAuthCode, signal: AbortSignal): Promise<void> {
-    const account = this.vault.read(provider);
-    const value = await this.tokenRequest(provider, { grant_type: 'authorization_code', code: login.code, redirect_uri: login.redirectUri, code_verifier: login.verifier }, signal);
-    if (signal.aborted) throw new Error('login-cancelled');
-    this.vault.write(provider, { config: account.config, tokens: this.tokens(value) });
-  }
-  private async access(provider: PdfCloudProvider): Promise<string> {
-    const account = this.vault.read(provider);
-    if (!account.tokens) throw new Error('not-connected');
-    if (account.tokens.expires > Date.now() + 60_000) return account.tokens.access;
-    if (!account.tokens.refresh) throw new Error('not-connected');
-    let pending = this.refreshing.get(provider);
-    if (!pending) {
-      pending = (async () => {
-        const data = await this.tokenRequest(provider, { grant_type: 'refresh_token', refresh_token: account.tokens!.refresh! });
-        const latest = this.vault.read(provider);
-        if (latest.config.clientId !== account.config.clientId || latest.tokens?.refresh !== account.tokens!.refresh) throw new Error('not-connected');
-        const tokens = this.tokens(data, account.tokens); this.vault.write(provider, { config: account.config, tokens }); return tokens;
-      })().finally(() => this.refreshing.delete(provider));
-      this.refreshing.set(provider, pending);
-    }
-    return (await pending).access;
-  }
+  private session: CloudSession;
+  constructor(vault: CloudVault, private request: typeof fetch = fetch) { this.session = new CloudSession(vault, request); }
+  exchange(provider: PdfCloudProvider, login: OAuthCode, signal: AbortSignal): Promise<void> { return this.session.exchange(provider, login, signal); }
   private async api(provider: PdfCloudProvider, route: string, init: RequestInit = {}): Promise<Response> {
     const base = provider === 'google' ? 'https://www.googleapis.com' : 'https://graph.microsoft.com';
-    const response = await this.request(base + route, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), Authorization: `Bearer ${await this.access(provider)}` }, redirect: 'manual', signal: AbortSignal.timeout(90_000) });
+    const response = await this.request(base + route, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), Authorization: `Bearer ${await this.session.access(provider)}` }, redirect: 'manual', signal: AbortSignal.timeout(90_000) });
     if (!response.ok && response.status !== 302 && response.status !== 307) {
       await response.body?.cancel();
       throw new Error(response.status === 409 || response.status === 412 ? 'conflict' : response.status === 401 ? 'not-connected' : response.status === 403 ? 'permission-denied' : 'network');

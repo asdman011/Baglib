@@ -1,3 +1,5 @@
+import type { DriveBackupResult, KeptDatabase, PendingDatabase } from './drive-backup';
+
 export const CATALOG_TABLES = [
   'work_type', 'work', 'author', 'work_author', 'edition', 'source',
   'file_source_detail', 'physical_source_detail', 'wishlist_source_detail',
@@ -19,7 +21,19 @@ export interface DatabaseHealth {
   rows: { table: string; count: number }[];
 }
 export interface RebuildProgress { completed: number; total: number }
+/** KEY-64: shows the SQL console and the library reset. Off until the user turns it on. */
+export const ADVANCED_USER_SETTING = 'advanced.user.v1';
+export const SQL_CONSOLE_LIMITS = { rows: 500, cell: 2000, bytes: 4_000_000, ms: 15_000, sql: 20_000 } as const;
+export type SqlCell = string | number | null | { blob: number };
+export type SqlQueryError = 'empty' | 'not-reading' | 'one-statement' | 'sql' | 'timeout' | 'cancelled' | 'busy' | 'failed';
+export type SqlQueryResult = { ok: true; columns: string[]; rows: SqlCell[][]; more: boolean; ms: number } | { ok: false; error: SqlQueryError; message?: string };
 export interface AdvancedAPI {
+  query(sql: string): Promise<SqlQueryResult>;
+  cancelQuery(): Promise<void>;
+  /** Prepares an empty library for the next start; `phrase` is what the user typed to confirm. */
+  prepareReset(phrase: string, language: 'ar' | 'en'): Promise<DriveBackupResult<PendingDatabase>>;
+  keptLibraries(): Promise<KeptDatabase[]>;
+  preparePutBack(name: string): Promise<DriveBackupResult<PendingDatabase>>;
   exportCatalog(format: 'json' | 'csv', language: 'ar' | 'en'): Promise<{ path: string } | null>;
   health(): Promise<DatabaseHealth>;
   rebuildSearch(): Promise<RebuildProgress>;
