@@ -26,6 +26,7 @@ import type {
 import type { DeckTreeNode } from '../../../shared/srs';
 import { TranslationKey } from '../../translations';
 import { Modal } from '../ui/Modal';
+import { WordHistory } from './WordHistory';
 import { TranslatedExamples } from './TranslatedExamples';
 import {
   OPEN_READING_PAD_EVENT,
@@ -689,6 +690,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
               )}
 
               <TranslatedExamples word={currentWord} onLeave={onClose} />
+              <WordHistory word={currentWord} onWord={openTab} onLeave={onClose} />
 
               {/* Online Wikipedia Summary Card */}
               {result?.wikipedia && (

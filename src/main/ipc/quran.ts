@@ -1,6 +1,6 @@
 import { slashLane } from '../services/slash-search-jobs';
 import { validPhraseQuery } from '../../shared/phrase-search';
-import { validRenderingQuery } from '../../shared/renderings';
+import { renderingQuery, validRenderingQuery } from '../../shared/renderings';
 import { validQuranSearchQuery } from '../../shared/quran-search';
 import type { AssistantQuranQuery, AssistantQuranSource } from '../../shared/study-assistant';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, session, utilityProcess } from 'electron';
@@ -337,6 +337,10 @@ export function registerQuranIpc(): void {
   ipcMain.handle('quran:phrase', (event, query) => result(event, async () => {
     if (!validPhraseQuery(query)) throw new Error('invalid-resource');
     return readRequest({ action: 'phrase', query: { text: query.text, language: query.language } });
+  }));
+  ipcMain.handle('quran:word-family', (event, word) => result(event, async () => {
+    if (typeof word !== 'string' || renderingQuery(word)?.language !== 'ar') throw new Error('invalid-resource');
+    return readRequest({ action: 'word-family', word });
   }));
   ipcMain.handle('quran:renderings', (event, query) => result(event, async () => {
     if (!validRenderingQuery(query)) throw new Error('invalid-resource');

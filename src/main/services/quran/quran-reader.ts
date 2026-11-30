@@ -866,6 +866,26 @@ export class QuranReader {
     }
     return [...places.values()].sort((first, second) => first.surah - second.surah || first.ayah - second.ayah);
   }
+  /** KEY-534: the words of the root a word has in the Quran; null when it is not there or the roots are not installed. */
+  async wordFamily(word: string): Promise<QuranRootWordsResult | null> {
+    const script = this.catalog().sources.find(source => source.kind === 'script' && source.profile === 'hafs');
+    if (!script) return null;
+    const roots = await this.frequencySource('root').then(found => found.database, () => null);
+    if (!roots) return null;
+    const database = await this.database(script.id, 'script');
+    const forms = new Set(arabicForms(word).map(form => normalizeQuranSearch(form)));
+    const match = [...forms].map(form => `"${form.replaceAll('"', '""')}"`).join(' OR ');
+    const ayahs = database.prepare('SELECT surah, ayah FROM baglib_search WHERE baglib_search MATCH ? LIMIT 200').all(match) as { surah: number; ayah: number }[];
+    const wordsOf = database.prepare('SELECT word, text FROM words WHERE surah=? AND ayah=?');
+    const rootOf = roots.prepare('SELECT entry.arabic_trilateral AS root FROM root_words link JOIN roots entry ON entry.id=link.root_id WHERE link.word_location=?');
+    const counts = new Map<string, number>();
+    for (const { surah, ayah } of ayahs) for (const item of wordsOf.all(surah, ayah) as { word: number; text: string }[]) {
+      if (marker(item.text) || !quranSearchForms(item.text).some(form => forms.has(form))) continue;
+      for (const { root } of rootOf.all(`${surah}:${ayah}:${item.word}`) as { root: string }[]) counts.set(root, (counts.get(root) ?? 0) + 1);
+    }
+    const root = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return root ? this.rootWords(root, 30) : null;
+  }
   async rootWords(text: string, limit = 10): Promise<QuranRootWordsResult> {
     const { database } = await this.frequencySource('root');
     const wanted = frequencyText(text);

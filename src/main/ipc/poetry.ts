@@ -82,6 +82,8 @@ export function registerPoetryIpc(): void {
     phrases++;
     try { return await phraseDatabase.query('phrase', { text: input.text, language: input.language }); } finally { phrases--; }
   });
+  // KEY-534.
+  register('poetry:word', async input => existsSync(phraseFile) ? phraseDatabase.query('word', input) : null);
   register('poetry:detail', input => getDatabase().query('detail', input));
   register('poetry:facets', input => getDatabase().query('facets', input));
   register('poetry:variants', () => getDatabase().query('variants'));

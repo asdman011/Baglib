@@ -57,6 +57,8 @@ const run = async (request: QuranReaderRequest) => {
         ? await reader!.frequencyPlaces(request.family, request.text)
         : request.action === 'root-words'
         ? await reader!.rootWords(request.text, request.limit)
+        : request.action === 'word-family'
+        ? await reader!.wordFamily(request.word)
         : request.action === 'structure'
         ? await reader!.structure()
         : await reader!.similarAyahs(request.pack, request.surah, request.ayah);

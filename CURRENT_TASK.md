@@ -1,3 +1,10 @@
+## KEY-534 (2026-11-30): word family and history. Agent: Claude Code
+**Built.** In the dictionary window, for an Arabic word, read only when opened: the words of its root in the Quran, poems by era (oldest first, undated ones counted apart) with verses of the earliest, said to be earliest in these poems only, and rhyming words of the installed dictionaries, of the same measure first. `src/shared/word-history.ts`, `poetry/queries.ts`, `quran-reader.ts`, `WordHistory.tsx`. No schema change.
+
+**Verified.** 3,182 tests, none failing; both tsc, lint, both builds. `scripts/word-history-live` 15/15 Arabic, 8/8 English on copies of the real corpora; the rhymes with a small dictionary made for the run.
+
+**Open.** Poems are dated by the poet's era only (about 107,000 have none). Rhymes look at words of the same length. Synonyms, proverbs and dated first use of the ideas note are not built.
+
 ## KEY-533 (2026-11-30): how a word was translated. Agent: Claude Code
 **Built.** In the dictionary window, for one word, read only when opened: its ayahs grouped by the word-by-word meaning with every installed English translation beside them (four at most), or, for an English word, by the Arabic word that has it; and the shortest hadiths beside their English. `src/shared/renderings.ts`, `quran-reader.ts`, `research-corpus.ts`, `TranslatedExamples.tsx`. No schema change. **Corrected in KEY-531:** installed translations carry no language, so the Quran in English was said not to be installed; the language is now told from the text.
 

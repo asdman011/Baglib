@@ -1,4 +1,6 @@
 import type Database from 'better-sqlite3';
+import { arabicForms, renderingQuery } from '../../../shared/renderings';
+import { eraRank, knownEra, type WordInPoetry, type WordVerse } from '../../../shared/word-history';
 import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, validPhraseQuery, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { matchesStudyQuery } from '../../../shared/study-notes';
 import { normalizeArabicForSearch, poetrySearchExcerpt, classifyPoetryLayout } from '../../../shared/poetry';
@@ -77,16 +79,50 @@ export function poetryPhrase(database: Database.Database, query: PhraseQuery): P
     if (Date.now() > until) { partial = true; break; }
     const row = read.get(id, query.language) as { title: string; language: PoetryDetail['language']; layout: string; meter: string | null; verses: string; name: string; era: string | null } | undefined;
     if (!row) continue;
-    let lines: unknown; try { lines = JSON.parse(row.verses); } catch { continue; }
-    if (!Array.isArray(lines) || !lines.every(line => typeof line === 'string')) continue;
-    const layout = row.layout === 'bayt' && lines.length % 2 === 0 ? classifyPoetryLayout(row.language, row.meter, lines as string[]) : row.layout;
-    const step = layout === 'bayt' ? 2 : 1;
+    const found = poemStep(row);
+    if (!found) continue;
+    const { lines, size: step } = found;
     for (let from = 0; from < lines.length; from += step) {
-      const text = (lines as string[]).slice(from, from + step).join('  ').trim();
+      const text = lines.slice(from, from + step).join('  ').trim();
       counter.add(text, textWords(text), { target: `poetry:ashaar:${id}:${from}:${Math.min(lines.length, from + step) - 1}`, place: row.era ?? '', note: [row.name, row.title].filter(Boolean).join(' — ') });
     }
   }
   return counter.result(partial);
+}
+
+/** KEY-534: how many poems of each era have an Arabic word, and verses of the earliest. */
+export function poetryWord(database: Database.Database, word: unknown): WordInPoetry {
+  const query = typeof word === 'string' ? renderingQuery(word) : null;
+  if (query?.language !== 'ar') throw new Error('invalid-poetry-query');
+  const forms = new Set(arabicForms(query.text));
+  const match = `{search_text_normalized}: (${[...new Set([...forms].map(form => normalizeArabicForSearch(form)))].map(form => `"${form.replace(/"/gu, '""')}"`).join(' OR ')})`;
+  const counts = database.prepare("SELECT a.era,count(*) AS poems FROM poems_fts f JOIN poems p ON p.id=f.rowid JOIN poets a ON a.id=p.poet_id WHERE poems_fts MATCH ? AND p.language='ar' GROUP BY a.era").all(match) as { era: string | null; poems: number }[];
+  const eras = counts.filter((row): row is { era: string; poems: number } => knownEra(row.era)).sort((a, b) => eraRank(a.era) - eraRank(b.era) || b.poems - a.poems);
+  const undated = counts.filter(row => !knownEra(row.era)).reduce((sum, row) => sum + row.poems, 0);
+  if (!eras.length) return { eras, undated, earliest: null };
+  const first = eras[0].era;
+  const rows = database.prepare("SELECT p.id,p.title,p.language,p.layout_type AS layout,p.meter,p.verses_json AS verses,a.name FROM poems_fts f JOIN poems p ON p.id=f.rowid JOIN poets a ON a.id=p.poet_id WHERE poems_fts MATCH ? AND p.language='ar' AND a.era=? ORDER BY p.id LIMIT 60").all(match, first) as { id: number; title: string; language: PoetryDetail['language']; layout: string; meter: string | null; verses: string; name: string }[];
+  const verses: WordVerse[] = [];
+  for (const row of rows) {
+    if (verses.length === 5) break;
+    const step = poemStep(row);
+    if (!step) continue;
+    for (let from = 0; from < step.lines.length; from += step.size) {
+      const text = step.lines.slice(from, from + step.size).join('  ').trim();
+      const hit = textWords(text).find(item => forms.has(item.forms[0]));
+      if (!hit) continue;
+      verses.push({ target: `poetry:ashaar:${row.id}:${from}:${Math.min(step.lines.length, from + step.size) - 1}`, text, from: hit.from, to: hit.to, poet: row.name, title: row.title });
+      break;
+    }
+  }
+  return { eras, undated, earliest: { era: first, verses } };
+}
+
+function poemStep(row: { verses: string; layout: string; language: PoetryDetail['language']; meter: string | null }): { lines: string[]; size: number } | null {
+  let lines: unknown; try { lines = JSON.parse(row.verses); } catch { return null; }
+  if (!Array.isArray(lines) || !lines.every(line => typeof line === 'string')) return null;
+  const layout = row.layout === 'bayt' && lines.length % 2 === 0 ? classifyPoetryLayout(row.language, row.meter, lines as string[]) : row.layout;
+  return { lines: lines as string[], size: layout === 'bayt' ? 2 : 1 };
 }
 
 export function poetryDetail(database: Database.Database, id: number) {
