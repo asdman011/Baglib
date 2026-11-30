@@ -1,0 +1,92 @@
+.manuscript-preview-view {
+  display: flex;
+  flex: 1 1 0%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--color-canvas, #121316);
+  color: var(--color-main, #f0f0f2);
+}
+
+.manuscript-preview-sidebar {
+  width: 20rem;
+  flex-shrink: 0;
+  border-inline-end: 1px solid var(--color-subtle, rgba(255, 255, 255, 0.08));
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.manuscript-preview-main {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding-block: 1.5rem;
+  padding-inline: 2rem;
+}
+
+.manuscript-preview-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background-color: var(--color-surface, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--color-subtle, rgba(255, 255, 255, 0.1));
+  margin-block-end: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.manuscript-preview-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.25rem;
+  background-color: rgba(234, 179, 8, 0.15);
+  color: rgb(234, 179, 8);
+  white-space: nowrap;
+}
+
+.manuscript-preview-document {
+  max-width: 48rem;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.manuscript-preview-header h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-block-end: 1rem;
+  padding-block-end: 0.5rem;
+  border-block-end: 1px solid var(--color-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.manuscript-preview-body {
+  font-size: 1rem;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: start;
+}
+
+.manuscript-preview-empty,
+.manuscript-preview-placeholder {
+  color: var(--color-muted, #8e909a);
+  font-style: italic;
+  margin-block-start: 2rem;
+  text-align: center;
+}
+
+@media (max-width: 800px) {
+  .manuscript-preview-view {
+    flex-direction: column;
+  }
+  .manuscript-preview-sidebar {
+    width: 100%;
+    max-height: 14rem;
+    border-inline-end: none;
+    border-block-end: 1px solid var(--color-subtle, rgba(255, 255, 255, 0.08));
+  }
+}

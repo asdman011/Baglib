@@ -34,6 +34,24 @@ tests/real-files/
 6. **Keep paths short.** Watch the Windows 260-character path limit; keep the throwaway profile in a short folder such as `.baglib-data/rf-<id>/`. One EPUB was renamed for this reason; its manifest note explains.
 7. **Use small samples when that's enough.** For speed, a test may use a page range or the first tracks of these files.
 
+## External course corpus (read-only)
+
+The user's university course material, for live tests of the Study features (decided 2026-11-09). It stays where it is and is **read-only**: never modify, move, OCR in place or copy it into git. Copy what a test needs into its throwaway `.baglib-data/` profile.
+
+Root: `U:\Cources\الجامعة\السنة الرابعة والأخيرة بإذن الله\الترم الأول\`
+
+| Folder (course) | File types (counted 2026-11-09) |
+|---|---|
+| `إحصاء رياضي` (mathematical statistics) | 5 PDF, 1 DOCX |
+| `اقتصاد قياسي` (econometrics) | 7 PDF, 3 DOCX, 1 JPEG |
+| `اقتصاديات المالية العامة` (public finance) | 16 PDF, 1 DOCX |
+| `رياضة بحتة متقدمة 2` (advanced pure mathematics 2) | 1 PDF, 1 DOCX, plus `Calculus Foundations and Worked Solutions.docx` beside the folders |
+| `نظرية الإحصاء 2` (statistical theory 2) | 2 PDF, 2 JPEG |
+
+The language mix, the text-layer state and the amount of math or tables per file have **not been checked yet**. The first task that uses this corpus should probe each file (text characters per page, as was done for `manifest.json`) and record the results here.
+
+The `midterm-study-site`, `output`, `pdfs`, `study_work` and `tmp` folders beside these are the user's own tools and outputs. Don't use or touch them.
+
 ## Adding files
 
 Put the file in the matching `<format>/<lang>/<state>/` folder, then regenerate `manifest.json` (path, bytes, sha256, lang, kind, textLayer, pages, notes) and commit only the manifest and this README.
