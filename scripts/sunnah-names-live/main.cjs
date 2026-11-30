@@ -1,0 +1,72 @@
+const {app}=require('electron');
+const fs=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const directory=process.env.BAGLIB_NAMES_LIVE_DIR;
+app.setPath('userData',directory);
+const pause=duration=>new Promise(resolve=>setTimeout(resolve,duration));
+const labels={ar:{sunnah:'السنة النبوية',darimi:'سنن الدارمي',muwatta:'موطأ مالك'},en:{sunnah:'Sunnah',darimi:'Sunan ad-Darimi',muwatta:'Muwatta Malik'}};
+let started=false;
+app.on('browser-window-created',(_,owner)=>{
+  if(started)return;started=true;
+  const evaluate=code=>owner.webContents.executeJavaScript(code,true).catch(error=>{throw new Error(`${error.message}: ${code.slice(0,200)}`);});
+  const until=async(code,tries=200)=>{for(let index=0;index<tries;index++){try{if(await evaluate(code))return;}catch{}await pause(300);}throw new Error(`Timed out: ${code}`);};
+  const shot=async name=>{await pause(600);owner.webContents.invalidate();await pause(300);await fs.promises.writeFile(path.join(directory,`${name}.png`),(await owner.webContents.capturePage()).toPNG());};
+  const chooseCollection=id=>evaluate(`(()=>{const select=document.querySelector('.sunnah-browser select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(id)});select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  const chapterOptions=()=>evaluate("[...document.querySelectorAll('.sunnah-chapter-select option')].map(o=>o.textContent)");
+  (async()=>{
+    const results=[];
+    await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")');
+    const catalog=(await evaluate('window.electronAPI.sunnah.catalog()')).data;
+    const darimi=catalog.collections.find(c=>c.id==='SunanDarimi');const muwatta=catalog.collections.find(c=>c.id==='MuwattaMalik');
+    assert.equal(darimi.chapters.length,24,'Darimi: Muqaddima plus 23 kitabs');
+    assert.deepEqual(darimi.chapters.map(c=>c.number),[...Array(24).keys()]);
+    assert.ok(darimi.chapters.every(c=>c.title.ar),'every Darimi kitab has an Arabic name');
+    assert.equal(darimi.chapters[0].title.ar,'المقدمة');
+    assert.equal(darimi.chapters.reduce((sum,c)=>sum+c.hadithCount,0),3562,'no Darimi record lost');
+    assert.ok(muwatta.chapters.every(c=>c.title.en),'every Muwatta kitab has an English name');
+    assert.equal(muwatta.chapters[0].title.en,'The Times of Prayer');
+    const found=(await evaluate("window.electronAPI.sunnah.search({text:'الاشربة'})")).data;
+    // Bab names filled from Shamela: Ibn Majah kitab 1 (Taharah) should now be fully sectioned.
+    const taharah=(await evaluate("window.electronAPI.sunnah.chapter('IbnMaja',1)")).data;
+    const unsectioned=taharah.hadiths.filter(h=>!h.section.title.ar).length;
+    assert.ok(unsectioned<=taharah.hadiths.length*0.1,`Ibn Majah Taharah: ${unsectioned} of ${taharah.hadiths.length} without a bab`);
+    const tirmidhi=(await evaluate("window.electronAPI.sunnah.chapter('Tirmizi',1)")).data;
+    // Musnad Ahmad takhrij notes and grades from the Arnaut edition footnotes.
+    const ahmad=(await evaluate("window.electronAPI.sunnah.chapter('MusnadAhmad',24)")).data;
+    const noted=ahmad.hadiths.filter(h=>h.comment).length,graded=ahmad.hadiths.filter(h=>h.grade.ar).length;
+    assert.ok(noted>=ahmad.hadiths.length*0.9,`Ahmad: ${noted} of ${ahmad.hadiths.length} with notes`);
+    const extra={ibnMajahTaharah:{hadiths:taharah.hadiths.length,unsectioned},tirmidhiChapter1:{hadiths:tirmidhi.hadiths.length,unsectioned:tirmidhi.hadiths.filter(h=>!h.section.title.ar).length},ahmadChapter24:{hadiths:ahmad.hadiths.length,noted,graded}};
+    console.log(JSON.stringify(extra));
+    for(const language of ['ar','en']){
+      const L=labels[language];const result={language};
+      await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.removeItem('baglib-sunnah-position')`);await owner.loadURL('http://localhost:3000');
+      await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")');
+      await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(L.sunnah)}]').click()`);
+      await until("!!document.querySelector('.sunnah-browser select')");
+      assert.equal(await evaluate("document.querySelector('[dir]').dir"),language==='ar'?'rtl':'ltr');
+      await chooseCollection('SunanDarimi');await until("document.querySelectorAll('.sunnah-chapter-select option').length===24");
+      result.darimi=await chapterOptions();
+      assert.ok(result.darimi[9].includes('الأشربة'),'kitab 9 is drinks');
+      await until("document.querySelectorAll('.sunnah-hadith, article').length>0");
+      await shot(`darimi-${language}`);
+      await chooseCollection('MuwattaMalik');await until("document.querySelectorAll('.sunnah-chapter-select option').length===61");
+      result.muwatta=(await chapterOptions()).slice(0,3);
+      if(language==='en')assert.ok(result.muwatta[0].includes('The Times of Prayer'));else assert.ok(result.muwatta[0].includes('وُقُوتِ'));
+      await shot(`muwatta-${language}`);
+      await evaluate("[...document.querySelectorAll('.sunnah-mode button')][1].click()");
+      await chooseCollection('IbnMaja');await until("document.querySelectorAll('.sunnah-chapter-select option').length>30");
+      await evaluate(`(()=>{const s=document.querySelector('.sunnah-chapter-select select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'1');s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await until("document.querySelectorAll('.sunnah-section-heading').length>3");
+      result.ibnMajahSectionHeadings=await evaluate("document.querySelectorAll('.sunnah-section-heading').length");
+      assert.ok(!(await evaluate("[...document.querySelectorAll('.sunnah-section-heading')].some(h=>/\\bnan\\b/i.test(h.textContent))")),'no literal nan in bab headings');
+      await shot(`ibnmajah-sections-${language}`);
+      await evaluate("[...document.querySelectorAll('.sunnah-mode button')][0].click()");
+      assert.ok(await evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),'no sideways overflow');
+      results.push(result);console.log(JSON.stringify({language,darimi:result.darimi.slice(0,4),muwatta:result.muwatta}));
+    }
+    fs.writeFileSync(path.join(directory,'results.json'),JSON.stringify({searchHits:found.length,extra,results},null,2));
+    console.log(JSON.stringify({directory,passed:true}));app.quit();
+  })().catch(error=>{console.error(error);fs.writeFileSync(path.join(directory,'failure.txt'),String(error.stack||error));owner.webContents.capturePage().then(image=>fs.writeFileSync(path.join(directory,'failure.png'),image.toPNG())).finally(()=>app.exit(1));});
+});
+require('../../dist/main/index.js');
