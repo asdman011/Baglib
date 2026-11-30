@@ -1,3 +1,7 @@
+## Study for a learning platform, epics KEY-524 to 527 (2026-11-30). Agent: Claude Code (side session)
+**Done.** `docs/features/feature - Learning Platform.md`: the IB, Khan Academy (course page seen live), similar platforms, Quran teaching and tutoring, what BagLib has, a staged proposal (alone, by file, local network or Drive, online service), safety and law, questions for the user. **Jira.** Four epics created, To Do, with the new label `learning` the user asked for: KEY-524 Quran teaching and tutoring (also `Quran`), KEY-525 courses, KEY-526 premade courses, KEY-527 tutor-tailored courses; KEY-525 blocks 526 and 527. Candidate tasks are inside; no child task created. **Not verified.** ibo.org (bot check, not passed), Khan's help pages (search summaries). Accounts, server, payment and schema are undecided. **Files.** That document and this entry only.
+
+
 ## KEY-522, second part (2026-11-30): the sidebar is gone; the launcher is the navigation. Agent: Claude Code
 **Built.** At the user's request `NavigationRail`, `TreeDrawer`, the pin-or-peek state, its menu buttons, its settings entry and its resizable width were removed. `AppLauncher` lists every entry of the navigation model in its groups, with counts, the Islamic studies page, the dictionary, New, the open book, Settings and Support. Ctrl+B opens and closes it. Its panel stays in the page while closed, so `[data-nav-item]` keeps working for the live scripts. The setting `shell.navPinned.v1` is no longer read.
 
