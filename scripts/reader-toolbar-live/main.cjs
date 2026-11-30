@@ -20,6 +20,7 @@ app.on('browser-window-created', (_, win) => {
     console.log(await evaluate(`document.body.innerText.slice(-1500)`));
     throw new Error(`Timed out ${code}`);
   };
+  win.webContents.on('did-finish-load', () => { win.webContents.executeJavaScript("window.electronAPI?.settings.set('onboarding.v1', { seen: true })").catch(() => {}); });
   const key = async (keyCode, modifiers = []) => {
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
     if (keyCode === 'Enter') win.webContents.sendInputEvent({ type: 'char', keyCode: '\r', modifiers });
@@ -158,6 +159,8 @@ app.on('browser-window-created', (_, win) => {
       if (file.kind === 'pdf') await key('F11');
       await evaluate("document.querySelector('[data-reader-toolbar-toggle]').click();document.activeElement?.blur()");
       win.webContents.sendInputEvent({type:'mouseMove',x:width-5,y:450});await pause(700);
+      // Escape may have left the focus mode already.
+      if (file.kind === 'pdf' && (await geometry()).opacity !== '0') { await key('F11'); await evaluate('document.activeElement?.blur()'); win.webContents.sendInputEvent({type:'mouseMove',x:width-5,y:450}); await pause(700); }
       assert.equal((await geometry()).opacity,'0');
       win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(width/2),y:20});await pause(400);
       assert.equal((await geometry()).opacity,'1',prefix+' hover unchanged');

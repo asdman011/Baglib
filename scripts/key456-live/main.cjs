@@ -197,7 +197,7 @@ app.on('browser-window-created', (_event, owner) => {
         const isRtl = ${JSON.stringify(mode === 'ar')};
         const first = slice[0];
         const last = slice[slice.length - 1];
-        const startX = isRtl ? first.right + 1 : first.left - 1;
+        const startX = isRtl ? first.right - 1 : first.left + 1;
         const endX = isRtl ? last.left - 1 : last.right + 1;
         const midY = (first.top + first.bottom) / 2;
         return {

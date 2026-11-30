@@ -1,3 +1,8 @@
+## Older live scripts after the new reader (2026-11-30). Agent: Claude Code
+**Faults found and fixed.** A selection without a pointer position (keyboard, touch) opened its bar over the reader toolbar: the bar is outside the reader and did not see the toolbar's height (`ReaderHeader.tsx`). Board migration texts showed braces around the count (c95fc2b9).
+
+**Scripts.** `context-menu-live` 8/8; `key456-live` passes in both languages. Its drag now starts inside the first word: started one pixel outside, that word is left out of the selection (not known whether it was so before). `reader-toolbar-live`: keyboard, touch and selection steps pass; its last step (F11 after Escape, then hover) does not yet. `feedback-ui-live`: passes up to the planner, whose page has been redesigned since. `book-assistant-live`, `explain-back-live` and `reader-study-live` test a panel replaced by KEY-384 and were left as they are. `a11y-ui-live` and `ux-journeys-live` not rerun.
+
 ## KEY-521 (2026-11-30): memorise by hiding words. Agent: Claude Code
 **Built.** A window from the ayah menu, the hadith menu, the poem title and each verse: nothing, some words, half, second half of verses (poems), all but first letters, all. A hidden word is pressed to be seen, and the number looked at is shown. A range can be chosen (40 lines at most). The text is only covered; nothing is stored. `src/shared/memorise.ts`, `components/knowledge/MemoriseModal.tsx`.
 

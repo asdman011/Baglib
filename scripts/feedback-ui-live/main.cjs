@@ -120,8 +120,8 @@ app.on('browser-window-created', (_, win) => {
       win.webContents.send('study:navigate', 'book:' + book.id + '#p=1');
       await until('!!document.querySelector("[data-reader-content]")');
       await until(`!!document.querySelector('[data-mark-id="${markId}"]')`);
-      await context(`[data-mark-id="${markId}"]`); await until('!!document.querySelector("[data-menu-action=delete]")');
-      await click('[data-menu-action=delete]');
+      await context(`[data-mark-id="${markId}"]`); await until('!!document.querySelector("[data-menu-action=comment-delete]")');
+      await click('[data-menu-action=comment-delete]');
       await until(`document.body.textContent.includes(${JSON.stringify(text.feedbackMarkDeleted)})`);
       assert.equal((await evaluate(`window.electronAPI.knowledge.getByWork(${JSON.stringify(book.id)})`)).some(item => item.id === markId), false);
       await shot(prefix + '-mark-undo'); await undo(text);
@@ -181,6 +181,9 @@ app.on('browser-window-created', (_, win) => {
       await shot(prefix + '-note-undo');
       await evaluate(`window.electronAPI.studyNotes.remove(${JSON.stringify(note.id)})`);
 
+      // The boards view is gone when the research editor holds the boards.
+      await navigate('notes');
+      if (await evaluate("!!document.querySelector('[data-notes-tab=boards]')")) {
       await delayedView('boards:list', 'boards', prefix, `document.body.textContent.includes(${JSON.stringify(text.boardsNone)})`);
       await shot(prefix + '-boards-empty');
       await click('[data-boards-new=blank]'); await until('!!document.querySelector("[data-boards-back]")');
@@ -191,6 +194,7 @@ app.on('browser-window-created', (_, win) => {
       await undo(text); await until('document.querySelectorAll("[data-boards-entry]").length===1');
       await shot(prefix + '-board-undo');
       await evaluate(`(async()=>{for(const row of await window.electronAPI.boards.list())await window.electronAPI.boards.remove(row.id);})()`);
+      }
 
       await delayedView('study-planner:list', 'planner', prefix, `document.body.textContent.includes(${JSON.stringify(text.plannerEmpty)})`);
       await shot(prefix + '-planner-empty');

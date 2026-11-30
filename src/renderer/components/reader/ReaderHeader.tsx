@@ -88,9 +88,11 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
     const header = headerRef.current;
     const region = header?.closest<HTMLElement>('[role="region"]');
     if (!header || !region) return;
-    const update = () => region.style.setProperty('--reader-toolbar-bottom', shown ? `${header.getBoundingClientRect().bottom}px` : '0px');
+    // The selection bar opens in a layer outside the reader, so the page itself carries the height too.
+    const holders = [region, document.documentElement];
+    const update = () => { for (const holder of holders) holder.style.setProperty('--reader-toolbar-bottom', shown ? `${header.getBoundingClientRect().bottom}px` : '0px'); };
     update(); const observer = new ResizeObserver(update); observer.observe(header);
-    return () => { observer.disconnect(); region.style.removeProperty('--reader-toolbar-bottom'); };
+    return () => { observer.disconnect(); for (const holder of holders) holder.style.removeProperty('--reader-toolbar-bottom'); };
   }, [shown]);
   const [least, most] = zoomRange;
   const zoomTo = (direction: 1 | -1) => onZoom?.(zoomStep(zoom, direction, least, most));
