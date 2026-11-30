@@ -1,5 +1,6 @@
 'use client';
 
+import { isWordPattern } from '../../../shared/dictionary-pattern';
 import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -61,6 +62,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
   const [dictFilter, setDictFilter] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [suggestActive, setSuggestActive] = useState(-1);
+  const [suggestedFor, setSuggestedFor] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [history, setHistory] = useState<LookupHistoryEntry[]>([]);
   const pending = useRef(new Set<string>());
@@ -238,6 +240,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
       if (!last || !window.electronAPI?.dictionaryFeatures) { setSuggestions([]); return; }
       void window.electronAPI.dictionaryFeatures.suggest(last).then(r => {
         setSuggestions(r.ok ? r.data : []);
+        setSuggestedFor(r.ok ? last : '');
         setSuggestActive(-1);
       }).catch(() => setSuggestions([]));
     }, SUGGEST_DELAY_MS);
@@ -246,6 +249,9 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
 
   /** Starts a new search: each word gets a tab. */
   function search(text: string) {
+    // A shape is not a word: its words are offered to choose from (KEY-518).
+    const last = text.split(/[\s,،;]+/u).pop()?.trim() ?? '';
+    if (isWordPattern(last)) { setQuery(text); setSuggestOpen(true); return; }
     setQuery(text);
     setTabs(splitLookupWords(text));
     setActive(0);
@@ -399,6 +405,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
               else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setSuggestOpen(false); }
             }}
             placeholder={t('dictionaryMultiWordPlaceholder')}
+            title={t('dictionaryPatternHint')}
             aria-label={t('dictionaryLookupTitle')}
             className="flex-1 bg-transparent text-xs text-main outline-none"
           />
@@ -409,8 +416,11 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
           >
             {t('search')}
           </button>
+          {suggestOpen && suggestions.length === 0 && isWordPattern(query) && suggestedFor === (query.split(/[\s,،;]+/u).pop()?.trim() ?? '') && (
+            <p role="status" data-dictionary-pattern-none className="absolute inset-x-4 top-full z-20 mt-1 rounded-xl border border-subtle bg-surface p-3 text-xs leading-relaxed text-muted shadow-xl">{t('dictionaryPatternNone')}</p>
+          )}
           {suggestOpen && suggestions.length > 0 && (
-            <ul id="dictionary-suggestions" role="listbox" aria-label={t('dictionarySuggestions')} data-dictionary-suggestions className="absolute inset-x-4 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-subtle bg-surface p-1 shadow-xl">
+            <ul id="dictionary-suggestions" role="listbox" aria-label={t('dictionarySuggestions')} data-dictionary-suggestions className="absolute inset-x-4 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-xl border border-subtle bg-surface p-1 shadow-xl">
               {suggestions.map((item, index) => (
                 <li
                   key={item}

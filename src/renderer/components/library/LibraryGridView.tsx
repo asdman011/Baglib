@@ -73,6 +73,8 @@ import { StirlingToolsHub } from '../pdf-workstation/StirlingToolsHub';
 import { MetadataAuditModal } from './MetadataAuditModal';
 import { LibraryBookCover } from './LibraryBookCover';
 import { FeaturedBookCard } from './FeaturedBookCard';
+import { LibraryShelves } from './LibraryShelves';
+import { shelfState } from '../../../shared/library-shelves';
 import { LibraryFilterRail } from './LibraryFilterRail';
 import { LibraryMoreMenu } from './LibraryMoreMenu';
 import { useToast } from '../ui/Toast';
@@ -1492,6 +1494,8 @@ export const LibraryGridView: React.FC = () => {
             </Button>
           ))}
         </div>
+        <LibraryShelves books={books} filters={filterState} sort={sortState} onClear={resetAllFilters}
+          onApply={shelf => { handleFilterChange(shelfState(shelf.filters)); if (shelf.sort) handleSortChange(shelf.sort); }} />
         {recentView === 'imported' && <p className="text-xs leading-relaxed text-text-muted">{t('libraryRecentImportWindow')}</p>}
       </div>
 

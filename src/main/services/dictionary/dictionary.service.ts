@@ -44,6 +44,7 @@ import {
   cleanDictionaryOrder,
   suggestionKey,
 } from '../../../shared/dictionary-features';
+import { MAX_PATTERN_RESULTS, cleanPattern, isWordPattern, matchesPattern, patternToLike } from '../../../shared/dictionary-pattern';
 
 const SCIENCES_KEY = 'dictionary.sciences.v1';
 const ARABIC_LEXICON_ORDER = new Map<string, number>(
@@ -143,6 +144,7 @@ export class DictionaryService {
   suggest(query: unknown): string[] {
     if (typeof query !== 'string' || query.length > 200) throw new Error('invalid-request');
     const typed = query.trim().slice(0, MAX_LOOKUP_WORD_LENGTH);
+    if (isWordPattern(typed)) return this.byPattern(typed);
     const key = suggestionKey(typed);
     if (!key) return [];
     const enabled = this.listDictionaries().filter(d => d.isEnabled).map(d => d.id);
@@ -164,6 +166,29 @@ export class DictionaryService {
     return [...seen.entries()]
       .sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
       .slice(0, MAX_SUGGESTIONS)
+      .map(([, form]) => form);
+  }
+
+  /** Headwords of a shape (KEY-518), shortest first. The whole index is read once, which takes tens of milliseconds. */
+  private byPattern(typed: string): string[] {
+    const pattern = cleanPattern(typed);
+    const enabled = this.listDictionaries().filter(d => d.isEnabled).map(d => d.id);
+    if (!isWordPattern(pattern) || enabled.length === 0) return [];
+    const like = patternToLike(normalizeArabicLetters(stripArabicDiacritics(pattern.toLowerCase())));
+    const rows = this.db.prepare(
+      `SELECT DISTINCT headword FROM headword_index
+       WHERE normalized_headword LIKE ? ESCAPE '\\' AND dict_id IN (${enabled.map(() => '?').join(',')})
+       LIMIT 5000`
+    ).all(like, ...enabled) as { headword: string }[];
+    const seen = new Map<string, string>();
+    for (const { headword } of rows) {
+      const form = headword.trim();
+      const formKey = suggestionKey(form);
+      if (form && !seen.has(formKey) && matchesPattern(form, pattern)) seen.set(formKey, form);
+    }
+    return [...seen.entries()]
+      .sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
+      .slice(0, MAX_PATTERN_RESULTS)
       .map(([, form]) => form);
   }
 

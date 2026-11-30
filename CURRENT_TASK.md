@@ -1,3 +1,8 @@
+## KEY-517, KEY-518 (2026-11-30): saved shelves; dictionary search by shape. Agent: Claude Code
+**Built.** KEY-517: the library's filters, search and sort can be kept as a named shelf (setting `library.shelves.v1`), with its live count, rename, update, order, delete and undo. KEY-518: the dictionary window takes `?` / `؟` for one letter and `*` for any letters and offers the words of that shape. No schema change.
+
+**Verified.** 3,167 tests; the one failure in that run was the setting key of KEY-519, under way and not in this commit. Both tsc and both builds. `scripts/shelves-pattern-live` 8/8 in Arabic and English.
+
 ## KEY-512..516 (2026-11-30): Coursera tab close, zoom and highlights, comments, page menus, one assistant. Agent: Claude Code
 **Built.** KEY-512: the last Coursera tab closing ends its page (`viewClose`), the next opens where it was. KEY-513: PDF zoom keeps the drawn page; EPUB marks drawn once and at once; PDF marks can be clicked (popover, Delete key, undo). KEY-514: `ReaderComments` (floating windows, hover note, replies, colour, status, expanded view with the scratchpad), `shared/reader-comments.ts`; the selection bar lost the four study buttons and the preview (they stay in the right-click menu of a selection). KEY-515: `ReaderPageMenu` (page menu, hand, zoom, snapshot, print, properties); pictures are chosen with the left button. KEY-516: the reader's AI drawer is gone, its tools are in `GlobalAssistant`; compact/expanded; the button can be hidden (its menu, the window, AI settings). Details: `docs/features/feature - Built-in Document Reader.md` §11.
 

@@ -29,6 +29,7 @@ import {
   suggestionKey,
   toggleHighlight,
 } from '../../src/shared/dictionary-features';
+import { cleanPattern, isWordPattern, matchesPattern } from '../../src/shared/dictionary-pattern';
 
 function fixture() {
   const db = new Database(':memory:');
@@ -161,4 +162,25 @@ test('long lexicon meanings are cut to fit a revision card', async () => {
   const cut = revisionMeaning(long);
   assert.ok(cut.length <= MAX_REVISION_MEANING + 2 && cut.endsWith('…'));
   assert.equal(revisionMeaning('  قصير \n جدا '), 'قصير جدا');
+});
+
+test('KEY-518: words are found by their shape', () => {
+  assert.equal(isWordPattern('م*وب'), true);
+  assert.equal(isWordPattern('***'), false);
+  assert.equal(isWordPattern('كتب'), false);
+  assert.equal(cleanPattern(' ك؟ب  x'), 'ك?ب');
+  assert.equal(matchesPattern('كِتَاب', 'كت?ب'), true);
+  assert.equal(matchesPattern('كتب', 'كت?ب'), false);
+  assert.equal(matchesPattern('a.c', 'a?c'), true);
+  assert.equal(matchesPattern('abc', 'a.c*'), false, 'a sign of the pattern is only itself');
+  const { service, db } = fixture();
+  assert.deepEqual(service.suggest('است*ة'), ['استغاثة']);
+  assert.deepEqual(service.suggest('؟حمة'), ['رحمة']);
+  assert.deepEqual(service.suggest('رحم؟').length, 2);
+  assert.deepEqual(service.suggest('R*a'), ['Rahma']);
+  assert.deepEqual(service.suggest('%*'), []);
+  assert.deepEqual(service.suggest('_حم*'), [], 'the signs of SQL are letters');
+  db.prepare("UPDATE dictionaries SET is_enabled = 0 WHERE id = 'd-b'").run();
+  assert.deepEqual(service.suggest('R*a'), []);
+  db.close();
 });
