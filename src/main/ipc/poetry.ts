@@ -1,4 +1,5 @@
 import { pageWord } from '../services/dialog-words';
+import { validPhraseQuery } from '../../shared/phrase-search';
 import { slashLane } from '../services/slash-search-jobs';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { addedResource } from '../services/added-resources';
@@ -68,6 +69,18 @@ export function registerPoetryIpc(): void {
     const requestId = (input as { requestId?: string }).requestId;
     if (!requestId) return getDatabase().query('search', input);
     return slashPoetry(requestId, () => slashDatabase.query('search', input));
+  });
+  // KEY-531: a worker of its own; a new phrase ends the one before it.
+  const phraseFile = path.join(app.getPath('userData'), 'partitions', 'bayan_poetry.sqlite');
+  const phraseDatabase = new PoetryQueryProcess(path.join(__dirname, 'poetry-worker.js'), phraseFile);
+  confirmedQuitCleanup.register(() => phraseDatabase.close());
+  let phrases = 0;
+  register('poetry:phrase', async input => {
+    if (!validPhraseQuery(input)) throw new Error('invalid-poetry-query');
+    if (!existsSync(phraseFile)) return null;
+    if (phrases) phraseDatabase.close();
+    phrases++;
+    try { return await phraseDatabase.query('phrase', { text: input.text, language: input.language }); } finally { phrases--; }
   });
   register('poetry:detail', input => getDatabase().query('detail', input));
   register('poetry:facets', input => getDatabase().query('facets', input));

@@ -1,3 +1,10 @@
+## KEY-531 (2026-11-30): phrase search. Agent: Claude Code
+**Built.** A "Phrases" tab in the search hub: `?` one word, `...` up to six words, `[a b]` one of these, over the Quran (Uthmani words under their ordinary spellings, the joined "ya" taken apart), hadith texts without their chains, and verses; English over the English hadiths, an installed English translation and English poems. Counts, examples that open their place, counts by surah, book or era. Hadith and poetry read for 8 seconds at most and say when that was not enough; each has a worker of its own. `src/shared/phrase-search.ts`, `quran-reader.ts`, `research-corpus.ts`, `poetry/queries.ts`, `PhraseSearch.tsx`. No schema change.
+
+**Verified.** 3,173 tests; the KEY-355 timing test failed in the full run and passed alone. Both tsc, lint on the changed files, both builds. `scripts/phrase-search-live` on copies of the real corpora: 22/22 Arabic, 8/8 English; originals unchanged.
+
+**Open.** The first hadith question after a start took 5.6 s (cold file). The Quran in English was not run: no translation is installed. Own books and notes are not searched this way yet. Comparing orders and similar words of the ideas note are not built.
+
 ## KEY-529, KEY-530 (2026-11-30): series of any material; sorting under headings. Agent: Claude Code
 **Built.** KEY-529: a series holds any work, in the existing `lecture_series` tables (no schema change; ADR-015 amended). Star, add to list (a list holds it as `book:series-<id>`), rename, add (search, import, suggested parts), reorder, take out, delete with undo; empty, from one book, from a selection, or from parts read in titles; missing parts named; volumes with the same set, author and numbers are shown as one. KEY-530: one sort control with direction; author, topics, tags, status, type, format, language, publisher, year and location show collapsible lists, open at first, in cards and table; recently read and pages are new sorts. The All books / Opened / Imported line is removed, with `recent-books-live` and its test.
 

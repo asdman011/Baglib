@@ -33,6 +33,7 @@ import {
 import type { LibraryFtsResult } from '../../../shared/types/full-text-search';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SearchResultCard } from './SearchResultCard';
+import { PhraseSearch } from './PhraseSearch';
 import { StudySourcesSearch } from './StudySourcesSearch';
 import { ManuscriptSearchHits } from './ManuscriptSearchHits';
 import { ContextMenu } from '../ui/ContextMenu';
@@ -156,7 +157,7 @@ export const SearchHubModal: React.FC = () => {
     async (searchTerm: string, targetScope: SearchScope, providers: SearchProviderId[]) => {
       const trimmed = searchTerm.trim();
       invalidateSearch();
-      if (!trimmed || targetScope === 'sources') {
+      if (!trimmed || targetScope === 'sources' || targetScope === 'phrase') {
         setResults([]);
         setFtsResults([]);
         setIsSearching(false);
@@ -428,6 +429,16 @@ export const SearchHubModal: React.FC = () => {
                 {t('searchScopeSources')}
               </button>
               <button
+                data-search-scope="phrase" onClick={() => handleScopeChange('phrase')}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                  scope === 'phrase'
+                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    : 'text-muted hover:text-main'
+                }`}
+              >
+                {t('phraseTitle')}
+              </button>
+              <button
                 data-search-scope="fulltext" onClick={() => handleScopeChange('fulltext')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   scope === 'fulltext'
@@ -441,7 +452,7 @@ export const SearchHubModal: React.FC = () => {
             </div>
 
             {/* Provider Filter Badges */}
-            {scope !== 'fulltext' && scope !== 'sources' && (
+            {scope !== 'fulltext' && scope !== 'sources' && scope !== 'phrase' && (
               <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[11px] text-muted font-bold px-1 hidden md:inline">
                 {t('providersHeader')}:
@@ -595,8 +606,10 @@ export const SearchHubModal: React.FC = () => {
 
         {/* 4. Results List Zone */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 relative z-10">
-          {scope !== 'sources' && scope !== 'online' && <ManuscriptSearchHits query={query} title={t('searchManuscripts')} onOpen={() => setSearchHubOpen(false)} />}
-          {scope === 'sources' ? (
+          {scope !== 'sources' && scope !== 'phrase' && scope !== 'online' && <ManuscriptSearchHits query={query} title={t('searchManuscripts')} onOpen={() => setSearchHubOpen(false)} />}
+          {scope === 'phrase' ? (
+            <PhraseSearch query={query} onQuery={value => { setQuery(value); executeSearch(value, 'phrase', selectedProviders); }} onLeave={() => setSearchHubOpen(false)} />
+          ) : scope === 'sources' ? (
             <StudySourcesSearch query={query} onLeave={() => setSearchHubOpen(false)} />
           ) : scope === 'fulltext' ? (
             <><SearchIndexBar />{ftsResults.length > 0 ? (

@@ -2,10 +2,12 @@ import Database from 'better-sqlite3';
 import { existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { SunnahStatistics, SunnahCatalog, SunnahChapter, SunnahCollectionId, SunnahExplanation, SunnahFieldSource, SunnahGradingJudgment, SunnahHadith, SunnahLanguage, SunnahMergedResearch, SunnahNarrator, SunnahNarratorLink, SunnahResearch, SunnahResearchNode, SunnahResearchQuery, SunnahSearchHit, SunnahVariantText } from '../../../shared/types/sunnah';
+import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 
 const collections: Record<string, SunnahCollectionId> = { Bukhari: 'Bukhari', Muslim: 'Muslim', AbuDaud: 'AbuDaud', Tirmidhi: 'Tirmizi', Nesai: 'Nesai', IbnMajah: 'IbnMaja', MuwattaMalik: 'MuwattaMalik', MusnadAhmad: 'MusnadAhmad', SunanDarimi: 'SunanDarimi', Nawawi40: 'Nawawi40', Qudsi40: 'Qudsi40', Dehlawi40: 'Dehlawi40', HadeethEnc: 'HadeethEnc', SourceOnly: 'SourceOnly', ReviewQueue: 'ReviewQueue' };
 type Row = Record<string, string | number | null>;
+const PHRASE_TIME = 8000;
 const chapterExpr = 'CAST(COALESCE(NULLIF(Chapter_Number,\'\'),\'0\') AS INTEGER)';
 const baseColumns = 'id,book_key,Chapter_Number,Chapter_Arabic,Chapter_English,Section_Number,Section_Arabic,Section_English,Hadith_number,Arabic_Hadith,Arabic_Isnad,Arabic_Matn,English_Hadith,English_Isnad,English_Matn,Arabic_Comment,Arabic_Grade,English_Grade';
 function value(value: Row[string]): string { return value == null || /^\s*(nan|null|none)?\s*$/i.test(String(value)) ? '' : String(value); }
@@ -233,6 +235,30 @@ export class SunnahResearchCorpus {
       selected.sort((a, b) => (Number(isMatnMatch(b)) - Number(isMatnMatch(a))) || (Number(hasExactPhrase(b)) - Number(hasExactPhrase(a))));
     }
     return selected.map(row => this.hit(row));
+  }
+  /** KEY-531: a phrase in the texts of the hadiths (without their chains), or in their English. Reads for PHRASE_TIME at most. */
+  phrase(query: PhraseQuery): PhraseResult {
+    const slots = parsePhrase(query.text);
+    if (!slots) throw new Error('Invalid search text');
+    const arabic = query.language === 'ar';
+    // The index has its own spelling, as in search(); what it finds is compared with the words as they are.
+    const fold = (word: string) => normalizeArabicText(word.replace(/[ؤئ]/g, 'ء')).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
+    const match = `{${arabic ? 'Arabic_Matn_Norm' : 'English_Hadith'}}: (${phraseIndexQuery(slots, arabic ? fold : word => word.replace(/['’]/gu, ' ').trim(), true)})`;
+    const ids = this.db.prepare('SELECT rowid AS id FROM hadiths_fts WHERE hadiths_fts MATCH ? ORDER BY rowid').all(match) as { id: number }[];
+    const read = this.db.prepare(`SELECT id,book_key,${chapterExpr} AS chapter,Hadith_number,${arabic ? 'Arabic_Matn AS matn,Arabic_Hadith AS full' : 'English_Matn AS matn,English_Hadith AS full'} FROM hadiths WHERE id=?`);
+    const counter = new PhraseCounter(slots);
+    const until = Date.now() + PHRASE_TIME;
+    let partial = false;
+    for (const { id } of ids) {
+      if (Date.now() > until) { partial = true; break; }
+      const row = read.get(id) as Row | undefined;
+      const collection = row && collections[String(row.book_key)];
+      if (!row || !collection) continue;
+      const text = (value(row.matn) || value(row.full)).replace(/<[^>]*>/gu, ' ').replace(/\s+/gu, ' ').trim();
+      const target = () => `sunnah:${collection}:${row.chapter}:${collection}:${row.chapter}:${(this.db.prepare(`SELECT COUNT(*) AS n FROM hadiths WHERE book_key=? AND ${chapterExpr}=? AND id<=?`).get(row.book_key, row.chapter, id) as { n: number }).n}`;
+      counter.add(text, textWords(text), { target, place: collection, note: num(row.Hadith_number) });
+    }
+    return counter.result(partial);
   }
   findHadithByNumber(collection: SunnahCollectionId, hadithNumber: string): { chapter: number; hadith: SunnahHadith } | null {
     const bookKey = Object.keys(collections).find(k => collections[k] === collection);

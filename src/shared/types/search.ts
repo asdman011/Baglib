@@ -12,7 +12,7 @@ export type SearchProviderId =
   | 'internetarchive'
   | 'gutenberg';
 
-export type SearchScope = 'all' | 'local' | 'online' | 'fulltext' | 'sources';
+export type SearchScope = 'all' | 'local' | 'online' | 'fulltext' | 'sources' | 'phrase';
 
 export type SearchFormat = 'EPUB' | 'PDF' | 'MOBI' | 'TXT' | 'AUDIO';
 

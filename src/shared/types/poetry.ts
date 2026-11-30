@@ -23,6 +23,7 @@ export interface PoetryAPI {
   facets(language?: 'ar' | 'en'): Promise<PoetryResult<PoetryFacets>>;
   variants(): Promise<PoetryResult<string[]>>;
   search(query: PoetryQuery): Promise<PoetryResult<{ items: PoetrySummary[]; next: number | null }>>;
+  phrase(query: import('../phrase-search').PhraseQuery): Promise<PoetryResult<import('../phrase-search').PhraseResult | null>>;
   detail(id: number): Promise<PoetryResult<PoetryDetail | null>>;
   narrations(poemId: number): Promise<PoetryResult<PoetryNarration[]>>;
   importNarrationFile(input: { poemId: number; label?: string }): Promise<PoetryResult<PoetryNarration | null>>;

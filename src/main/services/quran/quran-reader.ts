@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseHTML } from 'linkedom';
 import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, QuranCommentary, QuranDivision, QuranMushafPage, QuranMushafWord, QuranPack, QuranPassage, QuranReadQuery, QuranReaderCatalog, QuranRichNode, QuranSearchQuery, QuranSearchHit, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic } from '../../../shared/types/quran';
-import { normalizeQuranSearch, quranSearchText } from './qul-catalog';
+import { ayahWords, joinVocative, normalizeQuranSearch, quranSearchText } from './qul-catalog';
+import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import type { QuranFrequency, QuranFrequencyFamily, QuranFrequencyPlace, QuranFrequencyQuery, QuranRootWordStat, QuranRootWordsResult } from '../../../shared/types/quran';
 import { HAFS_SURAH_AYAH_COUNTS } from '../../../shared/quran-wird';
 import { isMushafSetPart, mushafSetOfLayout, QURAN_MUSHAF_SETS, type QuranMushafSet } from '../../../shared/quran-mushaf-sets';
@@ -551,6 +552,26 @@ export class QuranReader {
       hits.sort((a, b) => Number(normalizeQuranSearch(b.text).includes(normText)) - Number(normalizeQuranSearch(a.text).includes(normText)));
     }
     return hits;
+  }
+  /** KEY-531: a phrase in the ayahs, or in the first translation of the language. Null when that text is not installed. */
+  async phrase(query: PhraseQuery): Promise<PhraseResult | null> {
+    const slots = parsePhrase(query.text);
+    if (!slots) throw new Error('invalid-resource');
+    const { sources } = this.catalog();
+    const source = query.language === 'ar' ? sources.find(item => item.kind === 'script' && item.profile === 'hafs') ?? sources.find(item => item.kind === 'script')
+      : sources.find(item => item.kind === 'translation' && /^en/iu.test(item.language ?? '')) ?? sources.find(item => item.kind === 'translation' && /english/iu.test(`${item.language ?? ''} ${item.title}`));
+    if (!source) return null;
+    const database = await this.database(source.id, source.kind);
+    const arabic = query.language === 'ar';
+    const counter = new PhraseCounter(slots, arabic ? words => words.map(word => word.text.replace(/[\u06D6-\u06DC\u06DE-\u06E4\u06E9-\u06EC]/gu, '')).join(' ') : undefined);
+    const match = phraseIndexQuery(arabic ? joinVocative(slots) : slots, normalizeQuranSearch, false);
+    const rows = database.prepare(`SELECT surah, ayah, original AS text FROM baglib_search ${match ? 'WHERE baglib_search MATCH ?' : ''} ORDER BY CAST(surah AS INTEGER), CAST(ayah AS INTEGER)`).all(...(match ? [match] : [])) as { surah: number; ayah: number; text: string }[];
+    for (const row of rows) {
+      // Uthmani words are found under each of their ordinary spellings, as the search finds them.
+      const words = arabic ? ayahWords(row.text) : textWords(row.text);
+      counter.add(row.text, words, { target: `quran:${source.profile ?? 'hafs'}:${row.surah}:${row.ayah}`, place: String(row.surah) });
+    }
+    return counter.result(false);
   }
   async commentary(query: { script: string; pack: string; surah: number; ayah: number }): Promise<QuranCommentary> {
     const scriptSource = this.source(query.script, 'script');

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { validPhraseQuery } from '../../shared/phrase-search';
 import { slashLane } from '../services/slash-search-jobs';
 import { SunnahSearchProcess } from '../services/sunnah/search-process';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
@@ -49,6 +50,13 @@ export const resolveHadithByNumber = (collection: SunnahCollectionId, hadithNumb
 
 export function registerSunnahIpc(): void {
   let service: SunnahService | undefined;
+  let phraseSearch: SunnahSearchProcess | undefined, phraseFile: string | undefined;
+  confirmedQuitCleanup.register(() => phraseSearch?.close());
+  const corpusFile = async (): Promise<string | undefined> => {
+    let selected: string | undefined;
+    try { selected = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(app.getPath('userData'), 'sunnah', 'research-source.json'), 'utf8')).filename; } catch { /* default attached corpus */ }
+    return [selected, ...sunnahResearchPaths({ packaged: app.isPackaged, userData: app.getPath('userData'), appPath: app.getAppPath(), resourcesPath: process.resourcesPath })].find(file => file && existsSync(file));
+  };
   let slashSearch: SunnahSearchProcess | undefined;
   confirmedQuitCleanup.register(() => slashSearch?.close());
   const slashSunnah = slashLane();
@@ -128,14 +136,21 @@ export function registerSunnahIpc(): void {
   ipcMain.handle('sunnah:search', (_event, query: SunnahResearchQuery) => result(async () => {
     if (!query?.requestId) return getService().search(query);
     if (!slashSearch) {
-      let selected: string | undefined;
-      try { selected = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(app.getPath('userData'), 'sunnah', 'research-source.json'), 'utf8')).filename; } catch { /* default attached corpus */ }
-      const filename = [selected, ...sunnahResearchPaths({ packaged: app.isPackaged, userData: app.getPath('userData'), appPath: app.getAppPath(), resourcesPath: process.resourcesPath })].find(file => file && existsSync(file));
+      const filename = await corpusFile();
       if (!filename) throw new Error('read-failed');
       slashSearch = new SunnahSearchProcess(filename);
     }
     const searchWorker = slashSearch;
     return slashSunnah(query.requestId, () => searchWorker.search(query));
+  }, 'read-failed'));
+  // KEY-531: a worker of its own, so a long phrase does not hold up the search. A new phrase ends the one before it.
+  ipcMain.handle('sunnah:phrase', (_event, query: unknown) => result(async () => {
+    if (!validPhraseQuery(query)) throw new Error('Invalid search text');
+    const filename = await corpusFile();
+    if (!filename) return null;
+    if (phraseFile !== filename) { phraseSearch?.close(); phraseSearch = new SunnahSearchProcess(filename); phraseFile = filename; }
+    phraseSearch!.cancel();
+    return phraseSearch!.phrase({ text: query.text, language: query.language });
   }, 'read-failed'));
   ipcMain.handle('sunnah:statistics', () => result(() => getService().statistics(), 'read-failed'));
   ipcMain.handle('sunnah:share', (event, text: string) => result(async () => {

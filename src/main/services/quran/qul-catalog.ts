@@ -1,3 +1,4 @@
+import type { PhraseSlot, TextWord } from '../../../shared/phrase-search';
 import { parseHTML } from 'linkedom';
 import { QURAN_CATEGORIES, type QuranCategory, type QuranResource } from '../../../shared/types/quran';
 
@@ -91,4 +92,24 @@ export function validateSourceUrl(raw: string): URL {
   const url = new URL(raw, QUL_ORIGIN);
   if (url.origin !== QUL_ORIGIN || url.username || url.password) throw new Error('invalid-resource');
   return url;
+}
+
+/** The words of an ayah for phrase search (KEY-531). The Uthmani spelling writes the calling "ya" in one word with what follows it. */
+export function ayahWords(text: string): TextWord[] {
+  return [...text.matchAll(/\S+/gu)].filter(match => /\p{L}/u.test(match[0])).flatMap(match => {
+    const word = { text: match[0], from: match.index, to: match.index + match[0].length, forms: quranSearchForms(match[0]) };
+    const call = /^يَ?ٰ[ٓۤ]?(?=\p{L})/u.exec(match[0]);
+    if (!call) return [word];
+    const cut = word.from + call[0].length, rest = match[0].slice(call[0].length);
+    return [{ text: call[0], from: word.from, to: cut, forms: ['يا'] }, { text: rest, from: cut, to: word.to, forms: quranSearchForms(rest) }];
+  });
+}
+/** The same for the index, which holds the two as one word. */
+export function joinVocative(slots: readonly PhraseSlot[]): PhraseSlot[] {
+  return slots.flatMap((slot, i): PhraseSlot[] => {
+    const before = slots[i - 1];
+    const calls = (item: PhraseSlot | undefined) => item?.kind === 'word' && item.words.length === 1 && item.words[0] === 'يا';
+    if (calls(slot)) return [];
+    return slot.kind === 'word' && calls(before) ? [{ kind: 'word', words: slot.words.map(word => 'يا' + word) }] : [slot];
+  });
 }

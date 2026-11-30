@@ -1,4 +1,5 @@
 import { slashLane } from '../services/slash-search-jobs';
+import { validPhraseQuery } from '../../shared/phrase-search';
 import { validQuranSearchQuery } from '../../shared/quran-search';
 import type { AssistantQuranQuery, AssistantQuranSource } from '../../shared/study-assistant';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, session, utilityProcess } from 'electron';
@@ -331,6 +332,10 @@ export function registerQuranIpc(): void {
     if (!validQuranSearchQuery(query)) throw new Error('invalid-resource');
     if (!query.requestId) return readRequest({ action: 'search', query });
     return slashQuran(query.requestId, () => readRequest({ action: 'search', query }, slashReader));
+  }));
+  ipcMain.handle('quran:phrase', (event, query) => result(event, async () => {
+    if (!validPhraseQuery(query)) throw new Error('invalid-resource');
+    return readRequest({ action: 'phrase', query: { text: query.text, language: query.language } });
   }));
   ipcMain.handle('quran:commentary', (event, query) => result(event, async () => {
     if (!query || typeof query.script !== 'string' || typeof query.pack !== 'string') throw new Error('invalid-resource');

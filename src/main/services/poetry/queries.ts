@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, validPhraseQuery, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { matchesStudyQuery } from '../../../shared/study-notes';
 import { normalizeArabicForSearch, poetrySearchExcerpt, classifyPoetryLayout } from '../../../shared/poetry';
 import type { PoetryQuery, PoetQuery, PoetrySummary, PoetryDetail } from '../../../shared/types/poetry';
@@ -60,6 +61,32 @@ export function searchPoetry(database: Database.Database, input: PoetryQuery) {
     return { ...summary, layoutType, match: poetrySearchExcerpt(verses, layoutType, query) };
   });
   return { items, next };
+}
+
+const PHRASE_TIME = 8000;
+/** KEY-531: a phrase within a verse (its two halves read as one). Reads for PHRASE_TIME at most. */
+export function poetryPhrase(database: Database.Database, query: PhraseQuery): PhraseResult {
+  const slots = validPhraseQuery(query) ? parsePhrase(query.text) : null;
+  if (!slots) throw new Error('invalid-poetry-query');
+  const ids = database.prepare('SELECT rowid AS id FROM poems_fts WHERE poems_fts MATCH ? ORDER BY rowid').all(`{search_text_normalized}: (${phraseIndexQuery(slots, word => normalizeArabicForSearch(word).replace(/['’]/gu, ' '), true)})`) as { id: number }[];
+  const read = database.prepare('SELECT p.id,p.title,p.language,p.layout_type AS layout,p.meter,p.verses_json AS verses,a.name,a.era FROM poems p JOIN poets a ON a.id=p.poet_id WHERE p.id=? AND p.language=?');
+  const counter = new PhraseCounter(slots);
+  const until = Date.now() + PHRASE_TIME;
+  let partial = false;
+  for (const { id } of ids) {
+    if (Date.now() > until) { partial = true; break; }
+    const row = read.get(id, query.language) as { title: string; language: PoetryDetail['language']; layout: string; meter: string | null; verses: string; name: string; era: string | null } | undefined;
+    if (!row) continue;
+    let lines: unknown; try { lines = JSON.parse(row.verses); } catch { continue; }
+    if (!Array.isArray(lines) || !lines.every(line => typeof line === 'string')) continue;
+    const layout = row.layout === 'bayt' && lines.length % 2 === 0 ? classifyPoetryLayout(row.language, row.meter, lines as string[]) : row.layout;
+    const step = layout === 'bayt' ? 2 : 1;
+    for (let from = 0; from < lines.length; from += step) {
+      const text = (lines as string[]).slice(from, from + step).join('  ').trim();
+      counter.add(text, textWords(text), { target: `poetry:ashaar:${id}:${from}:${Math.min(lines.length, from + step) - 1}`, place: row.era ?? '', note: [row.name, row.title].filter(Boolean).join(' — ') });
+    }
+  }
+  return counter.result(partial);
 }
 
 export function poetryDetail(database: Database.Database, id: number) {
