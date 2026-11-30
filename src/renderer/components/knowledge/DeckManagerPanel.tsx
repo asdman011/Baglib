@@ -22,7 +22,9 @@ import {
   UserRound,
   BookA,
   Package,
+  Puzzle,
 } from 'lucide-react';
+import { DeckExercisesDialog } from './DeckExercisesDialog';
 import { AnkiPackageDialog } from './AnkiPackageDialog';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
@@ -42,6 +44,7 @@ export interface DeckManagerPanelProps {
 export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({ onStudyDeck }) => {
   const { t, dir } = useWorkspace();
   const [tree, setTree] = useState<DeckTreeNode[]>([]);
+  const [exercisesDeck, setExercisesDeck] = useState<{ id: string; name: string } | null>(null);
   const [newDeckName, setNewDeckName] = useState('');
   const [parentDeckId, setParentDeckId] = useState<string>('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -311,6 +314,8 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({ onStudyDeck 
               </Button>
             )}
 
+            <Button type="button" variant="ghost" size="sm" data-deck-exercises-open={node.id} onClick={() => setExercisesDeck({ id: node.id, name: node.name })} title={t('exerciseTitle')} aria-label={t('exerciseTitle') + ' · ' + node.name} icon={<Puzzle className="size-3.5" />} />
+
             {node.kind === 'normal' && (
               <Button
                 type="button"
@@ -575,6 +580,7 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({ onStudyDeck 
         </ul>
       )}
 
+      {exercisesDeck && <DeckExercisesDialog deck={exercisesDeck} onClose={() => setExercisesDeck(null)} />}
       <DeckSubscriptionsModal deck={subscriptionsDeck} onClose={() => setSubscriptionsDeck(null)} onChanged={() => void refresh()} />
       <SyncReviewModal open={syncReviewOpen} onClose={() => setSyncReviewOpen(false)} onChanged={() => void refresh()} />
       {personDialogOpen && <PersonDeckDialog onClose={() => setPersonDialogOpen(false)} />}

@@ -1,3 +1,10 @@
+## KEY-535 (2026-11-30): exercises from a deck. Agent: Claude Code
+**Built.** A button on each deck: match five pairs, choose one of four, true or false, the missing word. What is not possible says what it needs. A back is read after the line of its answer, without its source line, and a note and its reverse count once. Practice only: the schedule is untouched and nothing is kept (a practice attempt needs a stated confidence, which these do not ask for). `src/shared/deck-exercises.ts`, `DeckExercisesDialog.tsx`. No schema change.
+
+**Verified.** 3,185 tests, none failing; both tsc, lint, both builds. `scripts/deck-exercises-live` 20/20 in Arabic and English.
+
+**Open.** Ordering ayahs and sorting into groups of the ideas note are not built. Cards over 240 letters on a side and cloze cards are left out; the first 2,000 cards of a deck are used. Not tried with a deck of pictures.
+
 ## KEY-534 (2026-11-30): word family and history. Agent: Claude Code
 **Built.** In the dictionary window, for an Arabic word, read only when opened: the words of its root in the Quran, poems by era (oldest first, undated ones counted apart) with verses of the earliest, said to be earliest in these poems only, and rhyming words of the installed dictionaries, of the same measure first. `src/shared/word-history.ts`, `poetry/queries.ts`, `quran-reader.ts`, `WordHistory.tsx`. No schema change.
 
