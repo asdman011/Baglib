@@ -1,3 +1,22 @@
+## KEY-503 (2026-11-30): Arabic and English texts with numbers — correct count forms. Agent: Antigravity
+**Found.**
+- 133 keys in `src/renderer/translations.ts` (`ar` and `en`) placed a numeric/count placeholder next to a bare counted noun (e.g. `"وُجد {count} موضعًا في {pages} صفحة."`, `"{count} صفحة"`, `"{count} بطاقة"`, `"{count} قسم"`, and English `"{count} pages"`, `"{count} card(s)"`), producing ungrammatical Arabic or English across `0, 1, 2, 3, 11, 100`.
+- `formatVolumesCount` in `src/renderer/components/library/library-filter-model.ts` formatted Arabic volume counts as `` `${digits} مجلد` `` for every number (`1`, `2`, `3`, `11`).
+- `ResearchEditorView.tsx` rendered `{b.items} {t('boardsItems', { count: b.items })}`, duplicating the count before the translated string.
+
+**Built.**
+- `src/renderer/translations.ts`: Updated 133 keys in `ar` and `en` to use form-free wording (`"المواضع: {count} · الصفحات: {pages}."`, `"الصفحات: {count}"`, `"الأقسام: {count}"`, `"البطاقات: {count}"`, etc.) while keeping exact meaning, placeholders, and tone; left keys with no fault untouched.
+- `src/shared/count-format.ts`: Added dependency-free `selectPluralCategory` and `formatCountText` built on `Intl.PluralRules('ar')` and `Intl.PluralRules('en')` supporting all six Arabic plural categories (`zero`, `one`, `two`, `few`, `many`, `other`) and English (`zero`, `one`, `other`).
+- `src/renderer/components/library/library-filter-model.ts`: Updated `formatVolumesCount` to use `formatCountText` with all six Arabic plural forms (`لا مجلدات`, `مجلد واحد`, `مجلدان`, `{count} مجلدات`, `{count} مجلدًا`, `{count} مجلد`).
+- `src/renderer/components/research/ResearchEditorView.tsx`: Removed duplicate `{b.items}` prefix before `t('boardsItems', { count: b.items })`.
+- `tests/ui/count-texts.test.ts`: Added rule-based scanner (`findBareCountNounViolations`) over all `translations.ar` and `translations.en` keys that fails on any bare counted noun next to a count placeholder, plus unit tests covering `0, 1, 2, 3, 11, 100` in `ar` and `en`.
+- `tests/ui/pdf-tool-catalogue.test.ts`, `tests/ui/settings-directory-coverage.test.ts`: Updated OCR tooltip assertion for form-free `ocrChipDoneTooltip` (`words: 320`) and registered operational per-lecture book-link key `media.lecture-links.v1`.
+- `scripts/count-texts-live/{run.mjs,main.cjs}` & `docs/agent-ops/reports/KEY-503.md`: Live Electron verification of `0, 1, 2, 3, 11, 100` in `ar` and `en` with screenshots in `.baglib-data/KEY-503-evidence/`.
+
+**Files.** `src/shared/count-format.ts`, `src/renderer/translations.ts`, `src/renderer/components/library/library-filter-model.ts`, `src/renderer/components/research/ResearchEditorView.tsx`, `tests/ui/count-texts.test.ts`, `tests/ui/pdf-tool-catalogue.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `scripts/count-texts-live/{run.mjs,main.cjs}`, `docs/agent-ops/reports/KEY-503.md`, `CURRENT_TASK.md`.
+
+**Verified.** 3,138/3,138 tests (409 suites) pass via `node scripts/test-runner.js --test-concurrency=2`; `tsc --noEmit`, `npm run build:renderer`, `npm run build:main` pass; `node scripts/count-texts-live/run.mjs` (`0, 1, 2, 3, 11, 100` in `ar` and `en`) passes with 0 renderer errors and screenshots inspected.
+
 ## KEY-502 (2026-11-30): Lectures — end-to-end acceptance on real media and fixes. Agent: Antigravity
 **Found.**
 1. *Progress overwrite race & crash loss window*: Switching lectures or unmounting `Player` before `api.progress(lecture.id)` resolved could call `save()` while `currentTime === 0`, overwriting a saved playback position with `0`; `onSeeked` did not immediately persist progress; the periodic save interval was `5000ms` (up to 5 s lost on abrupt kill).

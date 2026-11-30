@@ -731,7 +731,7 @@ export function ResearchEditorView() {
                       >
                         <span className="board-title">{b.title}</span>
                         <span className="board-items-count">
-                          {b.items} {t('boardsItems', { count: b.items })}
+                          {t('boardsItems', { count: b.items })}
                         </span>
                       </button>
                     </li>

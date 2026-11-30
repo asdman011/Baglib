@@ -133,6 +133,8 @@ export function isRecentBook(book: BookItem, maxAgeDays = 14): boolean {
   return false;
 }
 
+import { formatCountText } from '../../../shared/count-format';
+
 /**
  * Localizes digits based on UI language.
  */
@@ -144,15 +146,27 @@ export function formatLocalizedNumber(num: number, lang: 'ar' | 'en' = 'ar'): st
   }
 }
 
+const VOLUME_COUNT_FORMS = {
+  ar: {
+    zero: 'لا مجلدات',
+    one: 'مجلد واحد',
+    two: 'مجلدان',
+    few: '{count} مجلدات',
+    many: '{count} مجلدًا',
+    other: '{count} مجلد',
+  },
+  en: {
+    zero: 'No volumes',
+    one: '{count} volume',
+    other: '{count} volumes',
+  },
+} as const;
+
 /**
- * Builds localized volumes count (e.g., "٢٨ مجلد" / "28 volumes").
+ * Builds localized volumes count across all 6 Arabic plural forms and English forms.
  */
 export function formatVolumesCount(count: number, lang: 'ar' | 'en' = 'ar'): string {
-  const digits = formatLocalizedNumber(count, lang);
-  if (lang === 'ar') {
-    return `${digits} مجلد`;
-  }
-  return `${digits} ${count === 1 ? 'volume' : 'volumes'}`;
+  return formatCountText(count, lang, VOLUME_COUNT_FORMS, { localizeDigits: true });
 }
 
 /**

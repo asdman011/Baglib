@@ -158,7 +158,7 @@ test('OCR status chip: correctly produces states for no-text-layer, text-layer, 
   assert.equal(doneEn.label, 'OCR: 94%');
   assert.equal(doneEn.confidence, 94);
   assert.equal(doneEn.wordCount, 320);
-  assert.ok(doneEn.tooltip.includes('320 words'));
+  assert.ok(doneEn.tooltip.includes('320') && doneEn.tooltip.includes('words'));
 
   const doneAr = getOcrStatusChipInfo('done', { confidence: 94, wordCount: 320 }, tAr);
   assert.equal(doneAr.state, 'done');
