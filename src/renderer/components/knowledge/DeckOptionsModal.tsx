@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, Plus, Trash2, Settings2 } from 'lucide-react';
+import { NO_BALANCE, type DayShare, type SrsBalance } from '../../../shared/srs-balance';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -20,7 +21,7 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir, lang } = useWorkspace();
   const [presets, setPresets] = useState<SrsPreset[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('default');
   const [useInherited, setUseInherited] = useState<boolean>(false);
@@ -40,6 +41,7 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
   const [leechThreshold, setLeechThreshold] = useState(8);
   const [leechAction, setLeechAction] = useState<'tag' | 'suspend'>('tag');
   const [rolloverHour, setRolloverHour] = useState<0 | 4>(4);
+  const [balance, setBalance] = useState<SrsBalance>(NO_BALANCE);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,12 +66,14 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
     if (!open) return;
     setError(null);
     try {
-      const [list, hour] = await Promise.all([
+      const [list, hour, spreading] = await Promise.all([
         window.electronAPI.knowledgeCards.listPresets(),
         window.electronAPI.knowledgeCards.getRolloverHour(),
+        window.electronAPI.knowledgeCards.getBalance(),
       ]);
       setPresets(list);
       setRolloverHour(hour);
+      setBalance(spreading);
 
       const targetId = deck?.presetId || deck?.effectivePresetId || 'default';
       setUseInherited(Boolean(deck && !deck.presetId && deck.parentId));
@@ -199,6 +203,7 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
       });
 
       await window.electronAPI.knowledgeCards.setRolloverHour(rolloverHour);
+      await window.electronAPI.knowledgeCards.setBalance(balance);
 
       if (deck && deck.kind === 'normal') {
         await window.electronAPI.knowledgeCards.assignPreset(
@@ -468,6 +473,27 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
             <option value={0}>{t('srsRolloverMidnight')}</option>
           </select>
         </label>
+
+        {/* KEY-519: for every deck */}
+        <fieldset data-srs-balance className="space-y-2 rounded-xl border border-subtle p-3 text-xs">
+          <legend className="px-1 font-semibold">{t('srsBalanceTitle')}</legend>
+          <label className="flex items-start gap-2 leading-relaxed">
+            <input type="checkbox" data-srs-spread checked={balance.spread} onChange={e => setBalance({ ...balance, spread: e.target.checked })} className="mt-1" />
+            <span>{t('srsBalanceSpread')}<span className="block text-muted">{t('srsBalanceHint')}</span></span>
+          </label>
+          {balance.spread && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {balance.days.map((share, day) => (
+              <label key={day} className="flex flex-col gap-1">
+                <span>{new Date(Date.UTC(2023, 0, 1 + day)).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', timeZone: 'UTC' })}</span>
+                <select data-srs-day={day} value={share} onChange={e => setBalance({ ...balance, days: balance.days.map((item, index) => index === day ? e.target.value as DayShare : item) })} className="rounded-lg border border-subtle bg-canvas p-1.5 text-main">
+                  <option value="normal">{t('srsDayNormal')}</option>
+                  <option value="reduced">{t('srsDayReduced')}</option>
+                  <option value="minimum">{t('srsDayMinimum')}</option>
+                </select>
+              </label>
+            ))}
+          </div>}
+        </fieldset>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-subtle">
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>

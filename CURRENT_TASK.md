@@ -1,3 +1,10 @@
+## KEY-519, KEY-520 (2026-11-30): spreading of due dates with easy days; true retention. Agent: Claude Code
+**Built.** KEY-519: Deck options can spread due dates (off by default, setting `srs.balance.v1`, for every deck). A card due in 3 days or more goes to the day with the most room in its range (Anki's ranges); each weekday is normal, reduced or minimum. The interval shown on a button is the one used. It acts on cards as they are reviewed; nothing already scheduled moves. KEY-520: Statistics, Knowledge shows true retention for the chosen range (first answer of a day, cards a day old or more, under and over 21 days). No schema change.
+
+**Verified.** 3,173 tests; only the KEY-355 timing test failed, under load. Both tsc and both builds. `scripts/srs-balance-live` 6/6 in Arabic and English.
+
+**Open.** Not run on the user's real collection. The minimum label was shortened to «الأدنى» after the live run. Workload forecast and fitting to the user's memory (a dependency) are not built.
+
 ## KEY-517, KEY-518 (2026-11-30): saved shelves; dictionary search by shape. Agent: Claude Code
 **Built.** KEY-517: the library's filters, search and sort can be kept as a named shelf (setting `library.shelves.v1`), with its live count, rename, update, order, delete and undo. KEY-518: the dictionary window takes `?` / `؟` for one letter and `*` for any letters and offers the words of that shape. No schema change.
 

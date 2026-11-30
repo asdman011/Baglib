@@ -1,3 +1,4 @@
+import { SRS_BALANCE_SETTING_KEY, readBalance, spreadInterval, type SrsBalance } from '../../shared/srs-balance';
 import type { Database } from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { createEmptyCard, fsrs, generatorParameters, State, type Card, type FSRS } from 'ts-fsrs';
@@ -77,6 +78,7 @@ export class SrsService {
   private settings: SqliteSettingsRepository;
   private schedulerCache = new Map<string, { updatedAt: string; instance: FSRS }>();
   private defaultScheduler = fsrs({ enable_fuzz: false });
+  private balance: { options: SrsBalance; loads: Map<number, number>; weekday: number } | null = null;
 
   constructor(
     private db: Database,
@@ -133,6 +135,40 @@ export class SrsService {
       if (raw === 0 || raw === '0') return 0;
     } catch {}
     return 4;
+  }
+
+  /** KEY-519: spreading of due dates and easy days; off until the user turns it on. */
+  getBalance(): SrsBalance {
+    try { return readBalance(this.settings.get<unknown>(SRS_BALANCE_SETTING_KEY, null)); } catch { return readBalance(null); }
+  }
+
+  setBalance(value: unknown): SrsBalance {
+    const balance = readBalance(value);
+    this.settings.set(SRS_BALANCE_SETTING_KEY, balance);
+    return balance;
+  }
+
+  /** How many cards are due on each day from today, and today's weekday; read once for a queue or an answer. */
+  private loadBalance(dayStart: Date): void {
+    const balance = this.getBalance();
+    this.balance = null;
+    if (!balance.spread) return;
+    const loads = new Map<number, number>();
+    const rows = this.db.prepare(`SELECT due_at FROM srs_state WHERE state = 'review' AND due_at >= ?`).all(dayStart.toISOString()) as { due_at: string }[];
+    for (const row of rows) {
+      const day = Math.floor((Date.parse(row.due_at) - dayStart.getTime()) / 86_400_000);
+      loads.set(day, (loads.get(day) ?? 0) + 1);
+    }
+    this.balance = { options: balance, loads, weekday: dayStart.getDay() };
+  }
+
+  /** The answer's card on the day with the most room. Learning steps and short intervals stay as they are. */
+  private spread(next: Card, before: Schedule, now: Date, maximum: number): Card {
+    if (!this.balance || next.state !== State.Review || next.scheduled_days < 2.5) return next;
+    const last = before.state === 'review' && before.last_review ? Math.round((Date.parse(before.due_at) - Date.parse(before.last_review)) / 86_400_000) : undefined;
+    const days = spreadInterval(next.scheduled_days, { balance: this.balance.options, maximum, loads: this.balance.loads, weekday: this.balance.weekday, floor: last });
+    if (days === next.scheduled_days) return next;
+    return { ...next, scheduled_days: days, due: new Date(next.due.getTime() + (days - next.scheduled_days) * 86_400_000) };
   }
 
   setRolloverHour(hour: 0 | 4): 0 | 4 {
@@ -286,21 +322,22 @@ export class SrsService {
   private intervals(
     row: Schedule,
     now: Date,
-    scheduler: FSRS
+    scheduler: FSRS,
+    maximum: number
   ): Partial<Record<1 | 2 | 3 | 4, number>> {
     const card = this.cardFor(row, now);
     const result: Partial<Record<1 | 2 | 3 | 4, number>> = {};
     for (const rating of [1, 2, 3, 4] as const) {
       result[rating] = Math.max(
         1,
-        Math.round((scheduler.next(card, now, rating).card.due.getTime() - now.getTime()) / 60000)
+        Math.round((this.spread(scheduler.next(card, now, rating).card, row, now, maximum).due.getTime() - now.getTime()) / 60000)
       );
     }
     return result;
   }
 
   private toReviewCard(row: JoinedCardRow, now: Date, preferredDeckId?: string | null): ReviewCard {
-    const { scheduler } = this.getSchedulerForCard(row.knowledge_id, preferredDeckId ?? row.deckId);
+    const { scheduler, preset } = this.getSchedulerForCard(row.knowledge_id, preferredDeckId ?? row.deckId);
     return {
       id: row.knowledge_id,
       questionKind: row.questionKind,
@@ -324,7 +361,7 @@ export class SrsService {
       buriedUntil: row.buried_until ?? null,
       deckId: preferredDeckId ?? row.deckId ?? null,
       revision: revision(row),
-      intervals: this.intervals(row, now, scheduler),
+      intervals: this.intervals(row, now, scheduler, preset.maximumInterval),
     };
   }
 
@@ -960,6 +997,7 @@ export class SrsService {
     const rolloverHour = this.getRolloverHour();
     const { dayStart, dayEnd } = getSrsDayBounds(now, rolloverHour);
     this.clearExpiredBurials(now, dayStart, rolloverHour);
+    this.loadBalance(dayStart);
 
     const logFilter = this.hasExtendedLogCols()
       ? ` AND r.entry_kind IN ('learn', 'review', 'relearn', 'filtered') AND r.rating >= 1`
@@ -1113,7 +1151,8 @@ export class SrsService {
 
       const { scheduler, preset } = this.getSchedulerForCard(validated.id, validated.deckId);
       const card = this.cardFor(row, now);
-      const next = scheduler.next(card, now, validated.rating).card;
+      this.loadBalance(dayStart);
+      const next = this.spread(scheduler.next(card, now, validated.rating).card, row, now, preset.maximumInterval);
 
       // Determine entry_kind, interval, last_interval, factor
       // Only preview mode (a filtered deck that does not reschedule) logs `filtered`; a rescheduling

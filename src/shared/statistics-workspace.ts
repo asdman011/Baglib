@@ -29,6 +29,17 @@ export interface StatisticsSnapshot {
   inProgress: number;
   completed: number;
   aiRetention?: AiRetentionComparison;
+  trueRetention?: TrueRetentionDay[];
+}
+
+/** KEY-520: the first review of each card in a day, of cards whose last interval was a day or more; mature is 21 days or more. */
+export interface TrueRetentionDay { date: string; young: number; youngRetained: number; mature: number; matureRetained: number }
+export const MATURE_DAYS = 21;
+
+export function trueRetentionTotals(days: TrueRetentionDay[], range: StatisticsRange, today = civilDate(new Date())) {
+  const sum = (value: (day: TrueRetentionDay) => number) => buildTimeline(days.map(day => ({ date: day.date, value: value(day) })), range, today).reduce((total, point) => total + point.value, 0);
+  const young = { total: sum(day => day.young), retained: sum(day => day.youngRetained) }, mature = { total: sum(day => day.mature), retained: sum(day => day.matureRetained) };
+  return { young, mature, all: { total: young.total + mature.total, retained: young.retained + mature.retained } };
 }
 
 export function buildTimeline(points: ChartPoint[], range: StatisticsRange, today = civilDate(new Date())): ChartPoint[] {

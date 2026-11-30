@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { runMigrations } from '../../src/main/database/migrator';
 import { migrations } from '../../src/main/database/migrations';
+import { trueRetentionTotals } from '../../src/shared/statistics-workspace';
 import { workspaceStatistics } from '../../src/main/services/statistics/workspace-statistics.service';
 
 function open() {
@@ -66,5 +67,19 @@ test('current book snapshots exclude trash while dated completion history remain
     db.exec(`INSERT INTO work(id,title,reading_status,deleted_at) VALUES ('trash','Book','reading','2026-11-10T10:00:00Z');`);
     assert.equal(workspaceStatistics(db).inProgress, 0);
     assert.deepEqual(workspaceStatistics(db).subjects, []);
+  } finally { db.close(); }
+});
+
+test('KEY-520: true retention counts the first answer of a day, of cards a day old or more, young and mature apart', () => {
+  const db = open();
+  try {
+    db.exec(`INSERT INTO knowledge(id,knowledge_type,created_at) VALUES('a','card','2026-11-01T10:00:00Z'),('b','card','2026-11-01T10:00:00Z');
+      INSERT INTO srs_review_log(id,knowledge_id,reviewed_at,rating,entry_kind,last_interval) VALUES
+      ('1','a','2026-11-10T10:00:00Z',1,'review',5),('2','a','2026-11-10T10:05:00Z',3,'review',5),('3','a','2026-11-10T10:06:00Z',3,'relearn',-600),
+      ('4','b','2026-11-10T10:00:00Z',3,'review',21),('5','b','2026-11-12T10:00:00Z',3,'review',20),('6','b','2026-11-12T11:00:00Z',3,'learn',0),('7','b','2026-11-13T11:00:00Z',3,'review',NULL);`);
+    const days = workspaceStatistics(db).trueRetention!;
+    assert.deepEqual(days, [{ date: '2026-11-10', young: 1, youngRetained: 0, mature: 1, matureRetained: 1 }, { date: '2026-11-12', young: 1, youngRetained: 1, mature: 0, matureRetained: 0 }]);
+    assert.deepEqual(trueRetentionTotals(days, 'all', '2026-11-30').all, { total: 3, retained: 2 });
+    assert.deepEqual(trueRetentionTotals(days, 'week', '2026-11-17').all, { total: 1, retained: 1 });
   } finally { db.close(); }
 });

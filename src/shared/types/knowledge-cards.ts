@@ -128,6 +128,8 @@ export interface KnowledgeCardsAPI {
   suspendCard(cardId: string, suspended: boolean, deckId?: string | null): Promise<import('../srs').ReviewQueue>;
   forgetCard(cardId: string, deckId?: string | null): Promise<import('../srs').ReviewQueue>;
   setDueDate(cardId: string, days: number, deckId?: string | null): Promise<import('../srs').ReviewQueue>;
+  getBalance(): Promise<import('../srs-balance').SrsBalance>;
+  setBalance(balance: import('../srs-balance').SrsBalance): Promise<import('../srs-balance').SrsBalance>;
   getRolloverHour(): Promise<0 | 4>;
   setRolloverHour(hour: 0 | 4): Promise<0 | 4>;
   list(query?: { search?: string; offset?: number }): Promise<KnowledgeCard[]>;

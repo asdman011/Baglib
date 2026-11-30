@@ -1,5 +1,6 @@
 import type { Database } from 'better-sqlite3';
-import type { AiRetentionComparison, AiRetentionGroupStats, StatisticsSnapshot } from '../../../shared/statistics-workspace';
+import { MATURE_DAYS } from '../../../shared/statistics-workspace';
+import type { AiRetentionComparison, AiRetentionGroupStats, StatisticsSnapshot, TrueRetentionDay } from '../../../shared/statistics-workspace';
 
 const MINIMUM_RECOMMENDED_SAMPLE = 10;
 
@@ -80,6 +81,22 @@ function computeAiRetention(db: Database, reviewWhere: string): AiRetentionCompa
   };
 }
 
+/** KEY-520: only a day's first answer to a card that was at least a day old tells whether it was still remembered. */
+function computeTrueRetention(db: Database): TrueRetentionDay[] {
+  return db.prepare(`
+    WITH first AS (
+      SELECT date(r.reviewed_at, 'localtime') AS date, r.rating, r.last_interval,
+        ROW_NUMBER() OVER (PARTITION BY r.knowledge_id, date(r.reviewed_at, 'localtime') ORDER BY r.reviewed_at, r.rowid) AS place
+      FROM srs_review_log r
+      WHERE r.entry_kind = 'review' AND r.rating >= 1 AND r.last_interval >= 1
+    )
+    SELECT date,
+      SUM(last_interval < ${MATURE_DAYS}) AS young, SUM(last_interval < ${MATURE_DAYS} AND rating > 1) AS youngRetained,
+      SUM(last_interval >= ${MATURE_DAYS}) AS mature, SUM(last_interval >= ${MATURE_DAYS} AND rating > 1) AS matureRetained
+    FROM first WHERE place = 1 GROUP BY date ORDER BY date
+  `).all() as TrueRetentionDay[];
+}
+
 /** Read-only projections of existing tables. Dates match the reading tracker civil-day convention. */
 export function workspaceStatistics(db: Database): StatisticsSnapshot {
   const hasEntryKind = Boolean(db.prepare("SELECT 1 FROM pragma_table_info('srs_review_log') WHERE name='entry_kind'").get());
@@ -106,5 +123,6 @@ export function workspaceStatistics(db: Database): StatisticsSnapshot {
     inProgress: (db.prepare("SELECT COUNT(*) AS count FROM work WHERE deleted_at IS NULL AND reading_status='reading'").get() as { count: number }).count,
     completed: (db.prepare("SELECT COUNT(*) AS count FROM work WHERE deleted_at IS NULL AND reading_status='completed'").get() as { count: number }).count,
     aiRetention: computeAiRetention(db, reviewWhere),
+    trueRetention: hasEntryKind ? computeTrueRetention(db) : [],
   }))();
 }

@@ -75,6 +75,8 @@ export function registerKnowledgeCardIpc(): void {
   ipcMain.handle('knowledge-cards:suspend-card', (event, id: unknown, suspended: unknown, deckId?: unknown) => reviewService(event).suspendCard(cardId(id), suspended === true, optionalDeckId(deckId)));
   ipcMain.handle('knowledge-cards:forget-card', (event, id: unknown, deckId?: unknown) => reviewService(event).forgetCard(cardId(id), optionalDeckId(deckId)));
   ipcMain.handle('knowledge-cards:set-due-date', (event, id: unknown, days: unknown, deckId?: unknown) => reviewService(event).setDueDate(cardId(id), Number(days), optionalDeckId(deckId)));
+  ipcMain.handle('knowledge-cards:get-balance', event => reviewService(event).getBalance());
+  ipcMain.handle('knowledge-cards:set-balance', (event, balance: unknown) => reviewService(event).setBalance(balance));
   ipcMain.handle('knowledge-cards:get-rollover-hour', event => reviewService(event).getRolloverHour());
   ipcMain.handle('knowledge-cards:set-rollover-hour', (event, hour: unknown) => reviewService(event).setRolloverHour(hour === 0 || hour === '0' ? 0 : 4));
   ipcMain.handle('knowledge-cards:decks', event => deckService(event).list());

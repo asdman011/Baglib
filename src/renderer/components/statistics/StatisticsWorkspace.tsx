@@ -3,7 +3,7 @@ import { BookOpen, ChartNoAxesCombined, GraduationCap, Layers, Moon } from 'luci
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
 import { useStatisticsSnapshot } from './useStatisticsSnapshot';
-import { buildTimeline, examCountdown, reviewForecast, type StatisticsRange } from '../../../shared/statistics-workspace';
+import { buildTimeline, examCountdown, reviewForecast, trueRetentionTotals, type StatisticsRange } from '../../../shared/statistics-workspace';
 import { civilDate, parseCivilDate } from '../../../shared/study-planner';
 import type { Pathway } from '../../../shared/pathways';
 import type { CurriculumExamConfig } from '../../../shared/curriculum-exam';
@@ -111,6 +111,30 @@ export function StatisticsWorkspace() {
           <SeriesChart title={t('statisticsForecast')} points={reviewForecast(snapshot.due, today)} unit={t('statisticsDue')} />
         </div>
         <p className="text-xs text-text-muted">{t('statisticsForecastHint')}</p>
+        {snapshot.trueRetention && (() => {
+          const totals = trueRetentionTotals(snapshot.trueRetention, range, today);
+          return (
+            <div data-true-retention className="rounded-2xl border border-border bg-canvas/50 p-4 space-y-3">
+              <h3 className="text-sm font-bold">{t('statisticsTrueRetention')}</h3>
+              {totals.all.total === 0 ? <p data-true-retention-empty className="text-xs text-text-muted">{t('statisticsTrueRetentionEmpty')}</p> : (
+                <table className="w-full text-xs">
+                  <thead><tr className="text-text-muted">
+                    {(['statisticsTrueRetentionCards', 'statisticsTrueRetentionRemembered', 'statisticsTrueRetentionForgotten', 'statisticsTrueRetentionRate'] as const).map(key => <th key={key} scope="col" className="py-1 text-start font-semibold">{t(key)}</th>)}
+                  </tr></thead>
+                  <tbody>{([['young', 'statisticsTrueRetentionYoung'], ['mature', 'statisticsTrueRetentionMature'], ['all', 'statisticsTrueRetentionAll']] as const).map(([key, label]) => (
+                    <tr key={key} data-true-retention-row={key} className="border-t border-border">
+                      <th scope="row" className="py-1.5 text-start font-normal">{t(label)}</th>
+                      <td className="tabular-nums">{number(totals[key].retained)}</td>
+                      <td className="tabular-nums">{number(totals[key].total - totals[key].retained)}</td>
+                      <td className="font-bold tabular-nums">{totals[key].total ? (totals[key].retained / totals[key].total).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 }) : '—'}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              )}
+              <p className="text-xs text-text-muted leading-relaxed">{t('statisticsTrueRetentionHint')}</p>
+            </div>
+          );
+        })()}
         {snapshot.aiRetention && (
           <div data-ai-retention-comparison className="rounded-2xl border border-border bg-canvas/50 p-4 space-y-3">
             <h3 className="text-sm font-bold">{t('statisticsAiRetentionTitle')}</h3>
