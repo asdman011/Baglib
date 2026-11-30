@@ -1,3 +1,7 @@
+## RevisionDojo's streak, XP, energy, settings and plan maker (2026-11-30). Agent: Claude Code (side session)
+**Done.** Sections 2.1b, 2.1c and 7.4 of `docs/features/feature - Onboarding and Motivation.md`, from the user's screen and screenshots. **The user's wish:** a plan maker with three ways to organise time, the third being the daily list and the calendar together, one shared planner task with a booked time; presets and sliders for activities. **Gate.** "Both" needs a booked start and planned minutes on `study_task` (schema approval, ADR-007) and an hour view. **Jira.** Comment on KEY-523 with it as candidate task 12; nothing built. **Files.** That document and this entry only.
+
+
 ## KEY-535 (2026-11-30): exercises from a deck. Agent: Claude Code
 **Built.** A button on each deck: match five pairs, choose one of four, true or false, the missing word. What is not possible says what it needs. A back is read after the line of its answer, without its source line, and a note and its reverse count once. Practice only: the schedule is untouched and nothing is kept (a practice attempt needs a stated confidence, which these do not ask for). `src/shared/deck-exercises.ts`, `DeckExercisesDialog.tsx`. No schema change.
 

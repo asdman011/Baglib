@@ -29,7 +29,7 @@ Searches, about 40 web addresses with that name and GitHub were checked. These w
 
 **RevisionDojo** was in the user's earlier link list, fits the description, and was then named by the user. It is studied here as the meant site. If another site was meant, its address is needed.
 
-**Limit.** RevisionDojo was not opened. When read earlier, it told AI agents to register first and to send environment variables and the task text. That was refused, and opening it another way would go around its rule. The first version rested on its App Store page, its supplier, reviews and search summaries; the onboarding and home screens were later shown by the user (2.1a). The agent opened its home and terms pages and its crawler files once on 2026-11-30 before reading the rule again, then stopped. Planner, practice, leagues and energy rules were not seen.
+**Limit.** RevisionDojo was not opened. When read earlier, it told AI agents to register first and to send environment variables and the task text. That was refused, and opening it another way would go around its rule. The first version rested on its App Store page, its supplier, reviews and search summaries; the onboarding and home screens were later shown by the user (2.1a). The agent opened its home and terms pages and its crawler files once on 2026-11-30 before reading the rule again, then stopped. Streak, XP, energy, settings and the plan maker followed (2.1b, 2.1c). Practice and Teach Jojo were not seen.
 
 ## 2. RevisionDojo
 
@@ -81,6 +81,47 @@ On 2026-11-30 the user signed up and moved through it; the agent only looked at 
 **Poor.** Account before any value; about sixteen screens before the first study; no screen checked what the learner knows; no work at the end, and the home page opens on a sale; the chosen hours were not seen to build a plan (it has to be asked for again); the curve is an invented picture beside a study of *other* systems; "learning best by videos" repeats the learning-style idea, which research does not support as a way to choose teaching **[memory]**.
 
 **For BagLib.** Keep: "not sure yet" everywhere; the tools shown for each aim; the summary, but editable and with reasons; a choice of first acts. Avoid: a promise curve, counting down, asking how one "learns best" (ask what they *want to do* instead).
+
+### 2.1b Streak, XP, energy and settings [shown]
+| Part | What it says |
+|---|---|
+| Streak | A day counts with practice, flashcards, lessons, exams, coursework or the plan, a chat with Jojo, the community, or 30 seconds of notes, videos or resources. Every 7 days earns a reset that refills energy. In the walk it became 1 while XP was 0 and no study was seen |
+| XP | Coursework steps 5 (two of them 3); lesson, deck, video, note, cheatsheet 3; mock exam 5, created 3; long answer 2; choice question 1; **plan created 5**, plan item 1; Teach Jojo 3; **message sent 1**. Leagues from Bronze to Master; 75 XP to the first |
+| Energy | 10, no more for a week ("+0 in 6d 23h"). Costs: Jojo session 1, answer graded 1, flashcards unlocked 3, lesson or notes unlocked 5, exam builder 5, timed exam 7, draft feedback 5, full feedback 10, oral practice 5. More by referring a friend (+10), a 7-day streak, or paying |
+| Study time | Last 7 days, today, weekly goal (**20 h, from onboarding**), 25-minute timer, friends. Sharing live activity and appearing on friends' boards are **on** at first |
+| Pets | Jojo's forms: default, Pro, limited edition, 10 friends, Ultra |
+| Gamification settings | XP, streaks and sounds can each be **switched off** |
+| Jojo settings | Personality (default, direct, playful, academic), own instructions ("don't include sensitive information"), memory |
+| Calendar | Google, Outlook or iCloud; weekly hours painted in quarter hours; "adjust schedule automatically" and "catch up missed work" both off |
+| Guardians | Up to three, invited by the student. They always see study time; with Pro also scores, plans, dates and a Monday e-mail; **never notes, files, Jojo chats or personal events**. "See what your guardian sees" |
+| Achievements | Four levels each, from 1 cheatsheet, lesson, question, plan item, flashcard, word, note |
+| Analytics | Time and goal, marks earned and dropped, accuracy by subject weighted by marks (85 and 60 %), **focus areas: lowest accuracy weighted by practice** |
+| First steps in the planner | Five items for +5 energy: video, calendar, first plan, first week planned, first session |
+| University profile | Asks sensitive things (ethnicity, income, military); "not sure yet" where it can; progress 2 of 6 |
+
+**Good:** a switch for each kind of encouragement; the guardian's view explained and previewed; focus areas; the goal carried over. **Poor:** XP for sending a message or making a plan rewards clicking; energy limits study itself and is sold; social sharing on at first; the first page is a sale.
+
+### 2.1c The plan maker, ten steps [shown, screenshots by the user]
+"What are you planning for?": **Study plan**, **Deadline** (title, description, due date, repeat), or **Import events** (calendar file, picture or PDF to 15 MB, or a pasted screenshot; finds term dates, exams and the weekly timetable).
+
+| Step | Question | Detail |
+|---|---|---|
+| 1 | What are you planning for? | The three above |
+| 2 | Which subject will you study? | Level appears under the chosen subject, already filled in |
+| 3 | What are you studying for? | **Test or exam** (opens "Which papers are in it?" and "Add full mock papers: one timed mock per paper in the last stretch") or **Weekly practice** (no exam) |
+| 4 | Which topics would you like to practise? | Units open to topics; select all |
+| 5 | Choose your study period | Start today, tomorrow, this weekend, custom. Weekly practice: "Practise until", "You have 5 days of practice planned". Exam: "Exam date", "You've got 5 days to study", and a **warning that the plan may not cover everything** |
+| 6 | How should your study time be organised? | **A daily list** (days and minutes; no booked time) or **On my calendar** (sessions booked in the study hours around busy events) |
+| 7 | When are you available to study? | Daily list: days, and 30 (suggested), 45, 60, 75, 90 or 120 minutes. Calendar: suggested 3 h a week with a slider, likely session times drawn over the study hours; drag to choose |
+| 8 | Weekly practice: "Which activities should repeat?" (tick boxes). Exam: **"Which learning activities work best for you?"** | Presets Balanced, Learning focused, Practice focused, Exam ready, Custom; seven activities in two groups (practice: questions, Teach Jojo, blurting; learn from: study guide, lessons, flashcards, cheatsheets), each with a five-step slider (Rare, Some, Often…) |
+| 9 | Would you like to personalize your study plan? | Optional. 0 to 10 confidence for each **group of the topics chosen in step 4**; skipping gives each topic equal time |
+| 10 | Review your plan | One line for each subject; "Add another exam" |
+
+Result for five days: an "active plan" with 13 tasks; each task names its source and its minutes ("Read the study guide: 1.5.1…, 8m") with a Start button.
+
+This corrects 2.2, which said from search summaries that topic ratings are required for an exam plan: the user could skip them. Confidence is asked, not difficulty.
+
+**Judgment.** The best part of RevisionDojo. Each step changes the next; defaults are ready; the plan ends in small tasks that open their source. Weak: confidence alone is a poor guide (people misjudge themselves), so BagLib should add what practice shows; ten steps are many for a quick plan; the review shows too little to judge the plan.
 
 ### 2.2 The study plan (its strongest tailoring)
 - One plan per subject. Choose an exam session or a class test, with a start and an end date **[search]**.
@@ -256,7 +297,28 @@ Nothing needs a new table or field in the database: answers can live in one sett
 
 Several aims combine: modules are added in the order chosen, five at most. A user who already arranged the dashboard is asked before it is changed.
 
-### 7.4 After the first day
+### 7.4 A plan maker for BagLib (the user's wish, 2026-11-30)
+Reached from the plan screen of onboarding, the planner, a course or a pathway. Steps that can be answered from what is known are filled in.
+
+1. **What for?** Study plan, deadline, or import events (file, picture, PDF: read on the device; every event confirmed before it is added).
+2. **What?** A book, course, pathway, Quran portion, hadith collection, poem, deck or subject; chapters as topics.
+3. **Aim:** an exam or test (with its parts, and an optional timed rehearsal), weekly practice, finishing by a date, or a wird.
+4. **Topics**, with "all".
+5. **Period**, with an honest note when the time does not fit: "about 14 of 22 topics fit; remove some, add time, or move the date". Not "happy cramming".
+6. **How it is organised, three choices:**
+   - *A daily list*: tasks for the day, no hour.
+   - *On my calendar*: booked sessions.
+   - ***Both* (the user's choice, offered first):** every task is in the daily list **and** has its booked time. It is **one planner task**, not two: ticking, moving or renaming it in My Day, in the calendar or in the plan is the same change.
+7. **When?** Days and minutes, or hours painted on the week. Prayer times and rest days are kept free (from the prayer schedule and the weekly rhythm); "after Fajr" can be chosen instead of a clock time. Missed work: one gentle proposal of new times, accepted or not.
+8. **Mix of activities**, presets and sliders as the user liked: *Balanced, Understand, Practise, Exam, Memorise, Custom*; groups: **learn from** (reading, lecture, notes), **practise** (questions, explain back, write what you remember, hide the words), **keep** (cards due). The result is shown at once: "in a week: 3 readings, 4 sets of questions, 2 explanations".
+9. **Confidence, optional**, per topic group; mixed with practice results as they come, and the plan says why a topic gets more time.
+10. **Review:** the first week as it will be, hours a week, what does not fit, and everything that will be created. Add another. Nothing is made before "Create".
+
+**What exists:** tasks with day, list, steps, repeat, reminder, My Day, time log; links to a source; exam date and replanning of a curriculum; weekly rhythm; confidence in practice.
+**What is missing for "both":** a task has days and a reminder but **no booked start and length**, and the planner's calendar shows days, not hours. Proposed: two fields on `study_task`, a booked start and planned minutes, and an hour view. That is a **schema change and needs the user's approval** (ADR-007 amendment). Until then "A daily list" can be built as it is.
+**Not taken:** XP or energy for making a plan.
+
+### 7.5 After the first day
 - **A path, not a manual.** Each tool is introduced when first useful, once, in one sentence (first highlight: "make a card from this").
 - **After 7 days:** "Does this plan fit?" Easier, same, harder. Only facts are shown (days studied, what was finished).
 - **After two weeks behind:** the plan offers new dates from where the user is, without blame (Coursera's reset).
@@ -300,7 +362,7 @@ BagLib sends no usage data, so it is judged by tests and by the user:
 5. No first-attempt miss is ever reported as correct.
 
 ## 10. Not verified
-RevisionDojo beyond its onboarding and home; Coursera after sign-in; phone screens of Duolingo; the effect figures marked [search] or [third]. The Duolingo walk was one course, in English, on one day: it runs experiments and other people see other screens.
+RevisionDojo's practice, lessons, Teach Jojo, league page and notifications; Coursera after sign-in; phone screens of Duolingo; the effect figures marked [search] or [third]. The Duolingo walk was one course, in English, on one day: it runs experiments and other people see other screens.
 
 ## 11. Sources
 Live: duolingo.com/register, /welcome, /onboarding/placement/2, /learn; coursera.org. Own: blog.duolingo.com (streak, streak and goal, leagues, friend streak, notifications, half-life, Birdbrain, score, lessons from Asia), blog.coursera.org (Coach, 2021 announcement, Project Helix, AI Series), Coursera *Drivers of Quality in Online Learning* (2020), RevisionDojo's App Store page. Vendor: trophy.so. Third: lennysnewsletter.com (2023, 2024), review.firstround.com (2017), theuxologist.com (2026), growth.design, duoplanet.com, trustpilot.com, emmardesigns.com, lerner.udel.edu. No image or text of these sites was copied into the repository.
