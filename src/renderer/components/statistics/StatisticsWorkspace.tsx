@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ChartNoAxesCombined, GraduationCap, Layers, Moon } from 'lucide-react';
+import { BookOpen, ChartNoAxesCombined, Gauge, GraduationCap, Layers, Moon } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
+import { PacePanel } from './PacePanel';
 import { useStatisticsSnapshot } from './useStatisticsSnapshot';
 import { buildTimeline, examCountdown, reviewForecast, trueRetentionTotals, type StatisticsRange } from '../../../shared/statistics-workspace';
 import { civilDate, parseCivilDate } from '../../../shared/study-planner';
@@ -81,6 +82,7 @@ export function StatisticsWorkspace() {
     </header>
     {(error || detailsError) && <div role="alert" className="rounded-xl border border-border p-3 text-sm">{t('statisticsLoadError')} <button className="underline" type="button" onClick={() => { retry(); setRevision(value => value + 1); }}>{t('statisticsRetry')}</button></div>}
     {!snapshot && !error && <p role="status">{t('plannerLoading')}</p>}
+    {detailsLoaded && <StatisticsSection id="pace" title={t('paceTitle')} icon={Gauge}><PacePanel pathways={paths} plans={plans} /></StatisticsSection>}
     {snapshot && <>
       <StatisticsSection id="reading" title={t('statisticsReading')} icon={BookOpen}>
         <div className="flex flex-wrap gap-3 items-center text-sm">

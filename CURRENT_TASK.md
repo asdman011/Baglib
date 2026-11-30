@@ -1,3 +1,10 @@
+## KEY-528 (2026-11-30): pace on the Statistics page. Agent: Claude Code
+**Built.** A book, pathway or course can have an end date (setting `study.pace.v1`); running khatmahs are listed with theirs. Ahead, on track, behind, past its date, not started or finished, within one day's share of the plan; what each day needs; where the present speed ends. Book pages are those the reading records count as read; a book of unknown length is refused with the reason. `src/shared/pace.ts`, `components/statistics/PacePanel.tsx`. No schema change.
+
+**Verified.** 3,164 tests, none failing; both tsc and both builds. `scripts/pace-live` 13/13 in Arabic and English.
+
+**Open.** Courses and khatmahs were not exercised in the live run (they need a Coursera import and a Quran layout). An older error, `pathways:get-exam-config` for a pathway that is no curriculum, comes from the dashboard calendar and is caught there. Next in the ideas note: phrase search over the Quran, hadith and poetry (3.13); their text indexes already exist.
+
 ## Study for a learning platform, epics KEY-524 to 527 (2026-11-30). Agent: Claude Code (side session)
 **Done.** `docs/features/feature - Learning Platform.md`: the IB, Khan Academy (course page seen live), similar platforms, Quran teaching and tutoring, what BagLib has, a staged proposal (alone, by file, local network or Drive, online service), safety and law, questions for the user. **Jira.** Four epics created, To Do, with the new label `learning` the user asked for: KEY-524 Quran teaching and tutoring (also `Quran`), KEY-525 courses, KEY-526 premade courses, KEY-527 tutor-tailored courses; KEY-525 blocks 526 and 527. Candidate tasks are inside; no child task created. **Not verified.** ibo.org (bot check, not passed), Khan's help pages (search summaries). Accounts, server, payment and schema are undecided. **Files.** That document and this entry only.
 
