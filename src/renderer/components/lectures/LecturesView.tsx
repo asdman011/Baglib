@@ -7,6 +7,8 @@ import { lectureListRef } from '../../../shared/personal-lists';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { isTabEventTarget } from '../../utils/study-navigation';
+import { picturesAsWords } from '../../../shared/note-pictures';
+import { lectureNoteParts } from '../../../shared/lecture-note';
 import { registerCloseGuard } from '../../utils/close-guard';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -36,12 +38,6 @@ const LECTURE_LINKS_KEY = 'media.lecture-links.v1';
 
 function extractNoteBody(content: string, lectureId: string): string {
   return content.replace(new RegExp(`!?\\[\\[(?:[^:\\]|]+::)?media:${lectureId}:[^\\]]+\\]\\]\\s*`, 'gu'), '').trim();
-}
-
-function replaceNoteBody(content: string, lectureId: string, labelText: string, newBody: string): string {
-  const linkMatch = new RegExp(`!?\\[\\[(?:[^:\\]|]+::)?media:${lectureId}:[^\\]]+\\]\\]`, 'u').exec(content);
-  const linkToken = linkMatch ? linkMatch[0] : studyLinkText(lectureTarget(lectureId, 0), labelText);
-  return `${linkToken}\n\n${newBody.trim()}`;
 }
 
 function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, series }: {
@@ -248,21 +244,26 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
     } catch { setNoteStatus('failed'); }
   };
   const startEditNote = (item: StudyNote) => {
+    const parts = lectureNoteParts(item.content, lecture.id);
+    if (!parts) return;
+    setNoteStatus(null);
     setEditingNoteId(item.id);
-    setEditingNoteText(extractNoteBody(item.content, lecture.id) || item.title);
+    setEditingNoteText(parts.words);
   };
-  const saveEditedNote = async (item: StudyNote, seconds: number) => {
+  const saveEditedNote = async (item: StudyNote) => {
+    const parts = lectureNoteParts(item.content, lecture.id);
     const text = editingNoteText.trim();
-    if (!text) return;
+    if (!parts || !text) return;
     try {
-      const updatedContent = replaceNoteBody(item.content, lecture.id, label(seconds), text);
+      // On the version shown here: a change made elsewhere meanwhile is refused, not written over.
       await window.electronAPI.studyNotes.save({
         id: item.id,
-        title: studyNoteHeading(text) || item.title,
-        content: updatedContent,
+        title: item.title && item.title !== studyNoteHeading(parts.words) ? item.title : studyNoteHeading(text) || item.title,
+        content: /\n\s*$/u.test(parts.moment) ? parts.moment + text : `${parts.moment.trimEnd()}\n\n${text}`,
         aliases: item.aliases ?? [],
         tags: item.tags ?? [],
         workId: item.workId,
+        expectedRevision: item.revision,
       });
       setEditingNoteId(null);
       setEditingNoteText('');
@@ -395,14 +396,14 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
         return <ContextMenu as="li" tabIndex={-1} key={`${item.id}-${link.start}`} data-lecture-note-item={item.id} className="space-y-1 rounded-lg border border-subtle p-1.5 text-sm" items={linkMenuItems(target)}>
           <div className="flex items-center gap-1.5 min-w-0">
             <button data-lecture-note-jump type="button" className="underline shrink-0" onClick={() => go(seconds)}><bdi>{clockTime(seconds)}</bdi></button>
-            <button data-lecture-note-open type="button" dir="auto" className="min-w-0 flex-1 truncate text-start" {...linkHandlers(target)}>{extractNoteBody(item.content, lecture.id) || item.title}</button>
-            <button data-lecture-note-edit type="button" className="p-1 rounded border border-subtle shrink-0" aria-label={t('lectureEditNote')} title={t('lectureEditNote')} onClick={() => startEditNote(item)}><Pencil className="size-3" /></button>
+            <button data-lecture-note-open type="button" dir="auto" className="min-w-0 flex-1 truncate text-start" {...linkHandlers(target)}>{picturesAsWords(extractNoteBody(item.content, lecture.id)) || item.title}</button>
+            {lectureNoteParts(item.content, lecture.id) && <button data-lecture-note-edit type="button" className="p-1 rounded border border-subtle shrink-0" aria-label={t('lectureEditNote')} title={t('lectureEditNote')} onClick={() => startEditNote(item)}><Pencil className="size-3" /></button>}
             <button data-lecture-note-delete type="button" className="p-1 rounded border border-subtle shrink-0" aria-label={t('lectureDeleteNote')} title={t('lectureDeleteNote')} onClick={() => void deleteLinkedNote(item)}><Trash2 className="size-3" /></button>
           </div>
           {isEditing && (
             <div className="flex items-center gap-1 pt-1">
-              <input data-lecture-note-edit-input dir="auto" aria-label={t('lectureEditNote')} value={editingNoteText} onChange={event => setEditingNoteText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void saveEditedNote(item, seconds); } else if (event.key === 'Escape') { setEditingNoteId(null); } }} className={`${control} flex-1 py-1 text-xs`} />
-              <button data-lecture-note-edit-save type="button" className="p-1 rounded border border-subtle" aria-label={t('save')} title={t('save')} onClick={() => void saveEditedNote(item, seconds)}><Check className="size-3" /></button>
+              <textarea data-lecture-note-edit-input dir="auto" rows={4} aria-label={t('lectureEditNote')} value={editingNoteText} onChange={event => setEditingNoteText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void saveEditedNote(item); } else if (event.key === 'Escape') { setEditingNoteId(null); } }} className={`${control} flex-1 resize-y py-1 text-xs leading-loose`} />
+              <button data-lecture-note-edit-save type="button" className="p-1 rounded border border-subtle" aria-label={t('save')} title={t('save')} onClick={() => void saveEditedNote(item)}><Check className="size-3" /></button>
               <button data-lecture-note-edit-cancel type="button" className="p-1 rounded border border-subtle" aria-label={t('cancel')} title={t('cancel')} onClick={() => setEditingNoteId(null)}><X className="size-3" /></button>
             </div>
           )}

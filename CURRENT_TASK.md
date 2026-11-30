@@ -1,3 +1,6 @@
+## KEY-502, KEY-503 review (2026-11-30). Agent: Claude Code
+KEY-503: every placeholder in the changed texts is kept; passes. KEY-502: passes after one fix. Its inline edit of a lecture note wrote the whole note again as one moment and one line of text, on no version: other moments, screenshots and line breaks were lost, and another window's change was written over. Now only a note that is one moment and its words is edited in place, in a text area, the rest of it kept as it is and on the version shown; other notes open in the notes editor (`src/shared/lecture-note.ts`, `LecturesView.tsx`, `tests/services/lecture-note.test.ts`, `scripts/lectures-acceptance-live/main.cjs`). 3,145/3,145 tests, both tsc, build:renderer and `lectures-acceptance-live` pass. Open: the delete button of a note beside a lecture moves the note to the trash without asking (it can be restored).
+
 ## KEY-506 (2026-11-30): study notes keep pictures. Agent: Claude Code
 **Asked by the user** after KEY-505 refused pictures so that they would not be lost.
 

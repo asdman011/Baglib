@@ -323,7 +323,7 @@ app.on('browser-window-created', (_, win) => {
     // Edit note inline
     await click('[data-lecture-note-edit]');
     const editedNoteText = 'ملاحظة مُعدَّلة عند 0:42 — تم التحديث بنجاح';
-    await setInputValue('[data-lecture-note-edit-input]', editedNoteText, false);
+    await setInputValue('[data-lecture-note-edit-input]', editedNoteText, true);
     await click('[data-lecture-note-edit-save]');
     await until(`document.querySelector('[data-lecture-note-open]')?.textContent?.includes('ملاحظة مُعدَّلة')`, 'edited note text displayed');
     const dbNotesAfterEdit = await evaluate('window.electronAPI.studyNotes.list()');
