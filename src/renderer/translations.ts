@@ -5761,7 +5761,7 @@ export const translations = {
     memoriseAll: "كلها",
     memoriseFrom: "من",
     memoriseTo: "إلى",
-    memoriseRange: "اختر من ١ إلى {total}، وبحد أقصى {max} معًا.",
+    memoriseRange: "اختر من ١ إلى {total}. الحد الأقصى للأسطر: {max}",
     memoriseFailed: "تعذّرت قراءة النص.",
     memoriseHidden: "كلمة مخفية: اضغط لرؤيتها",
     memoriseRead: "اقرأ النص ثم انتقل إلى المستوى التالي.",

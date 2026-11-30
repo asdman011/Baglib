@@ -1,7 +1,7 @@
 ## KEY-521 (2026-11-30): memorise by hiding words. Agent: Claude Code
 **Built.** A window from the ayah menu, the hadith menu, the poem title and each verse: nothing, some words, half, second half of verses (poems), all but first letters, all. A hidden word is pressed to be seen, and the number looked at is shown. A range can be chosen (40 lines at most). The text is only covered; nothing is stored. `src/shared/memorise.ts`, `components/knowledge/MemoriseModal.tsx`.
 
-**Verified.** 3,175 tests besides the AraMorph timing test under load and a wording rule, which was fixed and passes; both tsc and the renderer build (before that wording change). `scripts/memorise-live` 12/12 in Arabic and English on copies of the installed Quran, Sunnah and poetry.
+**Verified.** 3,175 tests besides the AraMorph timing test under load and a wording rule (count texts), fixed in the commit after and passing; both tsc and the renderer build (before that change of two texts). `scripts/memorise-live` 12/12 in Arabic and English on copies of the installed Quran, Sunnah and poetry.
 
 **Open.** No recitation beside it, and results are not saved as practice (that needs a card).
 
