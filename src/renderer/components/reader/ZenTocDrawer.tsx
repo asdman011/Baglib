@@ -349,7 +349,7 @@ export const ZenTocDrawer: React.FC<ZenTocDrawerProps> = ({
                     {thumbUrl ? (
                       <img
                         src={thumbUrl}
-                        alt={`Page ${pg}`}
+                        alt={t('uiPageOf', { page: pg })}
                         className="w-full h-full object-cover object-top select-none pointer-events-none"
                         loading="lazy"
                       />

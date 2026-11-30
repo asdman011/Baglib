@@ -196,7 +196,7 @@ export async function searchSlashDatasets({ scope, query, notes, books, searchCo
     const lookupEntries = searchDictionary
       ? await searchDictionary(text).catch(() => [])
       : typeof window !== 'undefined' && window.electronAPI?.dictionaryLookup
-        ? (await window.electronAPI.dictionaryLookup(text, { lang, includeWikipedia: false }).catch(() => null))?.entries ?? []
+        ? (await window.electronAPI.dictionaryLookup(text, { lang, uiLang: typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'ar', includeWikipedia: false }).catch(() => null))?.entries ?? []
         : [];
     if (stale()) return [];
     const groupedByDict = new Map<string, DictionaryEntryMatch[]>();

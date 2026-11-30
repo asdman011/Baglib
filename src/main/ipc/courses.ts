@@ -1,3 +1,4 @@
+import { pageWord } from '../services/dialog-words';
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { COURSERA_API, CourseraClient } from '../services/courses/coursera';
@@ -232,7 +233,7 @@ export function registerCourseIpc(): void {
       const parent = BrowserWindow.fromWebContents(event.sender) ?? undefined;
       const result = await dialog.showOpenDialog(parent as BrowserWindow, {
         properties: ['openFile'],
-        filters: [{ name: 'Coursera Export', extensions: ['json', 'csv', 'zip'] }],
+        filters: [{ name: await pageWord(event, 'dialogFilterCoursera'), extensions: ['json', 'csv', 'zip'] }],
       });
       if (result.canceled || result.filePaths.length === 0) return null;
       filePath = result.filePaths[0];

@@ -1,3 +1,4 @@
+import { pageWord } from '../services/dialog-words';
 import { slashLane } from '../services/slash-search-jobs';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { addedResource } from '../services/added-resources';
@@ -95,7 +96,7 @@ export function registerPoetryIpc(): void {
   register('poetry:narration-import-file', async (input, event) => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid-poetry-narration');
     const value = input as { poemId: unknown; label?: unknown };
-    const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters: [{ name: 'Audio', extensions: POETRY_NARRATION_AUDIO_EXTENSIONS.map(extension => extension.slice(1)) }] };
+    const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters: [{ name: await pageWord(event as never, 'dialogFilterAudio'), extensions: POETRY_NARRATION_AUDIO_EXTENSIONS.map(extension => extension.slice(1)) }] };
     const owner = BrowserWindow.fromWebContents(event.sender);
     const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
     if (result.canceled || !result.filePaths[0]) return null;

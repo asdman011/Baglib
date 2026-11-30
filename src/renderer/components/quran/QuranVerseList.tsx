@@ -1,5 +1,6 @@
 'use client';
 
+import { quranResourceName } from '../../../shared/quran-resource-names';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, BookmarkCheck, BookOpen, Copy, Info, Layers, Link2, MoreHorizontal, NotebookPen, Play, ScrollText, Shapes, Type } from 'lucide-react';
 import type { QuranPassage, QuranReaderSource } from '../../../shared/types/quran';
@@ -168,7 +169,7 @@ export function QuranVerseList({ mode, at, selection, translations, onTranslatio
           <button type="button" disabled={!actions.play} title={actions.play ? undefined : t('quranAudioRecitationRequired')} onClick={() => actions.play?.({ surah, ayah: 1, word: 1 })} className={pill}><Play className="size-4" />{t('quranListen')}</button>
           <button type="button" onClick={onIntro} className={pill}><Info className="size-4" />{t('quranSurahIntro')}</button>
           {mode === 'verse' && selection.meanings && <button type="button" data-verse-words aria-pressed={showWords} onClick={() => onShowWords(!showWords)} className={`${pill} aria-pressed:border-primary aria-pressed:text-primary-text`}><Type className="size-4" />{t('quranWordByWord')}</button>}
-          {translations.length > 0 && <select data-verse-translation aria-label={t('quranTranslationChoice')} value={selection.translation} onChange={event => onTranslation(event.target.value)} className="min-w-0 max-w-48 rounded-full border border-subtle bg-canvas px-3 py-1.5">{(mode === 'verse' || !selection.translation) && <option value="">{t('quranOff')}</option>}{translations.map(source => <option key={source.id} value={source.id}>{source.title}</option>)}</select>}
+          {translations.length > 0 && <select data-verse-translation aria-label={t('quranTranslationChoice')} value={selection.translation} onChange={event => onTranslation(event.target.value)} className="min-w-0 max-w-48 rounded-full border border-subtle bg-canvas px-3 py-1.5">{(mode === 'verse' || !selection.translation) && <option value="">{t('quranOff')}</option>}{translations.map(source => <option key={source.id} value={source.id}>{quranResourceName(source, lang)}</option>)}</select>}
         </div>
       </header>
       {failed === key && <p role="alert" className="p-4 text-sm">{t('quranReaderError')}</p>}

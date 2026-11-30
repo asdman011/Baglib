@@ -1764,9 +1764,9 @@ export function PdfWorkstationPanel({
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-[11px] text-primary-text">{c.author || 'User'}</span>
+                          <span className="font-bold text-[11px] text-primary-text">{c.author || t('uiUser')}</span>
                           <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-subtle/30 text-text-muted">
-                            p. {c.page}
+                            {t('uiPageShort', { page: c.page })}
                           </span>
                         </div>
                         <p dir="auto" className="leading-relaxed whitespace-pre-wrap">{c.text}</p>
@@ -2311,7 +2311,7 @@ export function PdfWorkstationPanel({
                 <div>
                   <h3 className="text-sm font-bold">{t('pdfVersionHistory')}</h3>
                   <p className={`text-[10px] ${workstationTheme === 'dark' ? 'text-text' : 'text-text'}`}>
-                    {session?.filename || 'PDF Document'}
+                    {session?.filename || t('uiPdfDocument')}
                   </p>
                 </div>
               </div>
@@ -2370,7 +2370,7 @@ export function PdfWorkstationPanel({
                             </span>
                             {idx === 0 && (
                               <span className="px-1.5 py-0.2 rounded-full bg-primary/20 text-primary-text text-[9px] font-bold">
-                                Current
+                                {t('uiCurrent')}
                               </span>
                             )}
                           </div>

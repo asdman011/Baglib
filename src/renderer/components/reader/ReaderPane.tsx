@@ -761,7 +761,7 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
           <div className="w-full flex items-center justify-center my-auto">
             <img
               src={comicPageUrl}
-              alt={`Page ${currentPage}`}
+              alt={t('uiPageOf', { page: currentPage })}
               className="max-w-full max-h-[75vh] object-contain rounded-xl shadow-lg border border-subtle"
             />
           </div>

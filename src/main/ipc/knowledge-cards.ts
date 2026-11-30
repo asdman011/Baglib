@@ -1,3 +1,4 @@
+import { pageWord } from '../services/dialog-words';
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -207,7 +208,7 @@ export function registerKnowledgeCardIpc(): void {
     const owner = BrowserWindow.fromWebContents(event.sender);
     const options: Electron.OpenDialogOptions = {
       properties: ['openFile'],
-      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }],
+      filters: [{ name: await pageWord(event, 'dialogFilterImages'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }],
     };
     const picked = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
     if (picked.canceled || !picked.filePaths[0]) return null;

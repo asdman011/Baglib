@@ -397,7 +397,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
                 {item.type === 'ink' && item.strokeData && (
                   <div className="flex items-center gap-1.5 text-[10px] text-pale-sky-600 dark:text-pale-sky-400 font-mono">
                     <PenTool className="w-3 h-3" />
-                    <span>{item.strokeData.length} strokes drawn</span>
+                    <span>{t('uiStrokes', { count: item.strokeData.length })}</span>
                   </div>
                 )}
 

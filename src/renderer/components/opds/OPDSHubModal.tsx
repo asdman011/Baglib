@@ -375,7 +375,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                     </button>
                   )}
                   <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
-                    {activeFeed?.title || 'Catalog'}
+                    {activeFeed?.title || t('uiCatalog')}
                   </h3>
                 </div>
                 {isLoadingFeed && (

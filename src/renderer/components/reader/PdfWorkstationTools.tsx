@@ -592,7 +592,7 @@ export function PdfWorkstationTools({
                 ['PAGE_NUMBER_WITH_TOTAL', 'pdfSuitePageCount'],
               ])}
               <label className="text-xs">
-                {t('stirlingPageNumbering')} (Start)
+                {t('stirlingPageNumbering')} {t('uiStartAt')}
                 <input type="number" min={1} value={pageNumberStart} onChange={e => setPageNumberStart(Number(e.target.value))} className={field} />
               </label>
               {button('stirlingPageNumbering', () => apply('page-numbers', { style: pageNumberStyle, position: pageNumberPosition, startNumber: pageNumberStart }), false, true)}

@@ -1,5 +1,6 @@
 'use client';
 
+import { quranResourceName } from '../../../shared/quran-resource-names';
 import React, { useEffect, useState } from 'react';
 import type { QuranCommentary, QuranReaderSource } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
@@ -87,7 +88,7 @@ export function QuranTafsirCompare({ script, profile, preferred, reference, sura
         <legend className="px-1">{t('quranTafsirChoose')}</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">{catalog.sources.map(source => {
           const checked = selected.includes(source.id);
-          return <label key={source.id} className="flex min-w-0 items-start gap-2 leading-loose"><input data-tafsir-picker={source.id} type="checkbox" checked={checked} disabled={checked ? selected.length <= Math.min(2, catalog.sources.length) : selected.length >= 4} onChange={event => choose(source.id, event.target.checked)} className="mt-2 shrink-0" /><bdi>{source.title}</bdi></label>;
+          return <label key={source.id} className="flex min-w-0 items-start gap-2 leading-loose"><input data-tafsir-picker={source.id} type="checkbox" checked={checked} disabled={checked ? selected.length <= Math.min(2, catalog.sources.length) : selected.length >= 4} onChange={event => choose(source.id, event.target.checked)} className="mt-2 shrink-0" /><bdi>{quranResourceName(source, lang)}</bdi></label>;
         })}</div>
       </fieldset>
       {catalog.sources.length < 2 && <p data-tafsir-few role="status" className="mb-3 text-sm leading-loose text-muted">{t('quranTafsirFew')}</p>}
@@ -101,7 +102,7 @@ export function QuranTafsirCompare({ script, profile, preferred, reference, sura
           const commentary = loaded ? results.columns.find(column => column.id === id)?.commentary : null;
           return <article data-tafsir-column={id} data-loaded={loaded} key={id} dir={language === 'ar' ? 'rtl' : 'ltr'} lang={language} className="min-w-0 rounded-xl border border-subtle p-4 text-start">
             <header className="mb-3 border-b border-subtle pb-3">
-              <h3 className="font-semibold leading-loose"><bdi>{source.title}</bdi></h3>
+              <h3 className="font-semibold leading-loose"><bdi>{quranResourceName(source, lang)}</bdi></h3>
               <p className="text-xs leading-loose text-muted">{t(language === 'ar' ? 'quranTafsirArabic' : 'quranTafsirEnglish')}</p>
               {commentary && <p data-tafsir-range dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} className="text-xs leading-loose text-muted">{t('quranTafsirRange', { from: '\u2066' + format(commentary.from) + '\u2069', to: '\u2066' + format(commentary.to) + '\u2069' })}</p>}
             </header>

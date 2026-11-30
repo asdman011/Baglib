@@ -170,7 +170,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
                 window.electronAPI.reindexPageContent(targetBook, {
                   pageNumber: readingPage,
                   locationCfiOrPage: `page-${readingPage}`,
-                  chapterTitle: `Page ${readingPage}`,
+                  chapterTitle: t('uiPageOf', { page: readingPage }),
                   content: check.patchedResult.text,
                 }).catch(() => {});
               }
@@ -352,7 +352,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
           await window.electronAPI.reindexPageContent(targetBook, {
             pageNumber: readingPage,
             locationCfiOrPage: `page-${readingPage}`,
-            chapterTitle: `Page ${readingPage}`,
+            chapterTitle: t('uiPageOf', { page: readingPage }),
             content: updated.text,
           }).catch((err) => console.warn('[OcrInspector] FTS re-index failed:', err));
         }
@@ -391,7 +391,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
       await window.electronAPI.reindexPageContent(targetBook, {
         pageNumber: readingPage,
         locationCfiOrPage: `page-${readingPage}`,
-        chapterTitle: `Page ${readingPage}`,
+        chapterTitle: t('uiPageOf', { page: readingPage }),
         content: restored.text,
       }).catch((err) => console.warn('[OcrInspector] FTS re-index failed on discard:', err));
     }
@@ -465,7 +465,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
             await window.electronAPI.reindexPageContent(targetBook, {
               pageNumber: readingPage,
               locationCfiOrPage: `page-${readingPage}`,
-              chapterTitle: `Page ${readingPage}`,
+              chapterTitle: t('uiPageOf', { page: readingPage }),
               content: updated.text,
             }).catch((err) => console.warn('[OcrInspector] FTS re-index failed:', err));
           }
@@ -764,7 +764,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
           </div>
           <div>
             <span className="block text-[10px] text-muted">{t('ocrMetricDuration')}</span>
-            <span className="font-bold font-mono text-main">{durationMs}ms</span>
+            <span className="font-bold font-mono text-main">{t('uiMilliseconds', { count: durationMs ?? 0 })}</span>
           </div>
           <div>
             <span className="block text-[10px] text-muted">{t('ocrMetricDimensions')}</span>
@@ -1030,9 +1030,9 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
                     <div key={`table-${tIdx}`} className="space-y-2 border border-subtle rounded-xl p-3 bg-canvas overflow-x-auto">
                       <div className="flex items-center justify-between text-[11px] text-muted mb-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-main">Table #{tIdx + 1}</span>
+                          <span className="font-bold text-main">{t('uiTableNumber', { number: tIdx + 1 })}</span>
                           <span className="font-mono text-[10px]">
-                            {table.rows.length} rows × {table.headers.length || (table.rows[0]?.length ?? 0)} cols
+                            {t('uiTableSize', { rows: table.rows.length, cols: table.headers.length || (table.rows[0]?.length ?? 0) })}
                           </span>
                         </div>
                         <button
@@ -1151,7 +1151,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
                               </button>
                             ) : (
                               <span className="text-[10px] text-muted italic">
-                                {"(Select word to re-apply)"}
+                                {t('uiOcrSelectWord')}
                               </span>
                             )}
                             <button

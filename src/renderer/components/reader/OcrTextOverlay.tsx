@@ -1,5 +1,6 @@
 'use client';
 
+import { uiText } from '../../utils/ui-text';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { OcrPageResult, OcrWord } from '../../../shared/types/ocr';
 import { isRtlOcrText, layoutOcrOverlayWords } from '../../../shared/utils/ocr-overlay-layout';
@@ -114,7 +115,7 @@ export const OcrTextOverlay: React.FC<OcrTextOverlayProps> = ({
         width: '100%',
         height: '100%',
       }}
-      aria-label="OCR Selectable Text Layer"
+      aria-label={uiText('uiOcrTextLayer')}
     >
       {positionedWords.map((item, renderIdx) => {
         const { word, originalIndex, lineIndex, isRtl, leftPct, topPct, heightPct, boxHeightPx, fontSizePx, scaleX } = item;

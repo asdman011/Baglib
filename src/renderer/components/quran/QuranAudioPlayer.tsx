@@ -1,5 +1,6 @@
 'use client';
 
+import { quranResourceName } from '../../../shared/quran-resource-names';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Play,
@@ -527,7 +528,7 @@ export function QuranAudioPlayer({
               >
                 {reciters.map(rec => (
                   <option key={rec.id} value={rec.id}>
-                    {rec.title}
+                    {quranResourceName(rec, lang)}
                   </option>
                 ))}
               </select>

@@ -150,7 +150,7 @@ export const FileQueryDiagnosticsPanel: React.FC<FileQueryDiagnosticsPanelProps>
                   <span>{t('embeddedDocInfo')}</span>
                 </div>
                 <span className="text-[10px] text-muted font-mono uppercase">
-                  DocInfo / XMP
+                  {t('uiDocInfo')}
                 </span>
               </div>
 
@@ -222,7 +222,7 @@ export const FileQueryDiagnosticsPanel: React.FC<FileQueryDiagnosticsPanelProps>
                   <span>{t('filenameBreakdown')}</span>
                 </div>
                 <span className="text-[10px] text-muted font-mono uppercase">
-                  Regex Heuristics
+                  {t('uiRegexHeuristics')}
                 </span>
               </div>
 

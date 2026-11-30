@@ -24,6 +24,7 @@
  * next sync (which is idempotent) finishes the job.
  */
 
+import { getArabicLexiconLabels } from './dictionary/arabic-lexicons';
 import crypto from 'node:crypto';
 import { SURAH_NAMES_AR } from '../../shared/quran-wird';
 import { normalizeArabicLetters, stripArabicDiacritics } from '../../shared/utils/lookup-candidates';
@@ -335,7 +336,7 @@ async function lexiconItems(db: Database, dictId: string, readers: SourceReaders
       ref: `lexicon:${dictId}:${headword}`,
       values: [
         `<div class="lexicon-headword" dir="auto">${escapeHtml(headword)}</div>`,
-        `<div class="lexicon-definition" dir="auto">${escapeHtml(meaning)}</div>\n<div class="lexicon-source" dir="auto">${escapeHtml(dict.title)}</div>`,
+        `<div class="lexicon-definition" dir="auto">${escapeHtml(meaning)}</div>\n<div class="lexicon-source" dir="auto">${escapeHtml(getArabicLexiconLabels(dictId, 'ar')?.title ?? dict.title)}</div>`,
       ],
     });
   }
@@ -686,7 +687,7 @@ export class DeckSyncService {
     }
     if (kind === 'lexicon') {
       const dict = this.db.prepare(`SELECT title FROM dictionaries WHERE id = ?`).get(ref) as { title: string } | undefined;
-      return dict ? dict.title : null;
+      return dict ? getArabicLexiconLabels(ref, 'ar')?.title ?? dict.title : null;
     }
     if (kind === 'book_highlights' || kind === 'book_comments') {
       return this.db.prepare(`SELECT 1 FROM work WHERE id = ?`).get(ref) ? workTitle(this.db, ref) : null;

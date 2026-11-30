@@ -1,4 +1,5 @@
 'use client';
+import { cloudMessage } from '../../utils/cloud-message';
 import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
 import { Modal } from '../ui/Modal';
@@ -152,7 +153,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       if (!await handleSaveCloudConfig()) return;
       const res = await windowAPI.testCloudConnection(cloudConfig);
       if (!isCurrent(token)) return;
-      setCloudStatus({ success: res.success, message: t(res.success ? 'cloudTestOk' : 'cloudTestFailed'), detail: res.success ? undefined : res.message });
+      setCloudStatus({ success: res.success, message: t(res.success ? 'cloudTestOk' : 'cloudTestFailed'), detail: res.success ? undefined : cloudMessage(res.message, t) });
     } catch (e: unknown) {
       if (isCurrent(token)) setCloudStatus({ success: false, message: errorMessage(e) });
     } finally {
@@ -170,7 +171,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
       if (!await handleSaveCloudConfig()) return;
       const res = await windowAPI.backupToCloud();
       if (!isCurrent(token)) return;
-      setCloudStatus({ success: res.success, message: t(res.success ? 'cloudBackupDone' : 'cloudBackupFailed'), detail: res.success ? undefined : res.error ? snapshotError(res.error) : res.message });
+      setCloudStatus({ success: res.success, message: t(res.success ? 'cloudBackupDone' : 'cloudBackupFailed'), detail: res.success ? undefined : res.error ? snapshotError(res.error) : cloudMessage(res.message, t) });
       await loadSnapshots();
     } catch (e: unknown) {
       if (isCurrent(token)) setCloudStatus({ success: false, message: errorMessage(e) });
@@ -213,7 +214,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
     try {
       const res = await windowAPI.restoreFromCloud(fileName);
       if (!isCurrent(token)) return;
-      setCloudStatus({ success: res.success, message: res.success ? t('snapshotReady') : res.error ? snapshotError(res.error) : res.message });
+      setCloudStatus({ success: res.success, message: res.success ? t('snapshotReady') : res.error ? snapshotError(res.error) : cloudMessage(res.message, t) });
       if (res.success) {
         await loadPending();
         await loadSnapshots();
@@ -384,15 +385,15 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                     onChange={(e) => setCloudConfig({ ...cloudConfig, provider: e.target.value as CloudProviderType })}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
                   >
-                    <option value="webdav">WebDAV (Standard)</option>
+                    <option value="webdav">{t('uiCloudWebdav')}</option>
                     <option value="nextcloud">Nextcloud / ownCloud</option>
                     <option value="s3">Amazon S3 / MinIO / Cloudflare R2</option>
                     <option value="dropbox">Dropbox</option>
                     <option value="gdrive">Google Drive</option>
                     <option value="onedrive">Microsoft OneDrive</option>
                     <option value="box">Box</option>
-                    <option value="smb">SMB (Windows Share / Samba)</option>
-                    <option value="sftp">SFTP (SSH File Transfer)</option>
+                    <option value="smb">{t('uiCloudSmb')}</option>
+                    <option value="sftp">{t('uiCloudSftp')}</option>
                   </select>
                 </div>
 
@@ -608,7 +609,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
               {remoteFiles.length > 0 && (
                 <div className="mt-4 border border-stone-200 dark:border-stone-800 rounded-xl overflow-hidden">
                   <div className="px-4 py-2.5 bg-stone-100 dark:bg-stone-800/60 font-semibold text-xs border-b border-stone-200 dark:border-stone-800">
-                    Remote Cloud Files ({remoteFiles.length})
+                    {t('uiRemoteFiles', { count: remoteFiles.length })}
                   </div>
                   <div className="divide-y divide-stone-100 dark:divide-stone-800/60 max-h-48 overflow-y-auto">
                     {remoteFiles.map((file) => (
@@ -617,7 +618,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                           {file.name.endsWith('.zip') ? <History className="w-4 h-4 text-amber-500 shrink-0" /> : <BookOpen className="w-4 h-4 text-sky-500 shrink-0" />}
                           <span className="font-medium truncate">{file.name}</span>
                           <span className="text-[11px] text-stone-400 font-mono">
-                            ({(file.size / 1024).toFixed(1)} KB)
+                            {t('uiKilobytes', { count: (file.size / 1024).toFixed(1) })}
                           </span>
                         </div>
                         {file.name.endsWith('.zip') && (

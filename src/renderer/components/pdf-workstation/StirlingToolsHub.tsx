@@ -1137,7 +1137,7 @@ export function StirlingToolsHub({
               </h1>
               <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-border/30 bg-primary/10 text-primary-text dark:text-primary-text text-[10px] font-bold">
                 <span className="inline-block size-1.5 rounded-full bg-primary animate-pulse" />
-                Ready v3.2.2
+                {t('uiReadyVersion')}
               </span>
               {/* External Tool Capability Badges */}
               <div className="hidden sm:flex items-center gap-1 font-mono text-[9px]">
@@ -1901,7 +1901,7 @@ export function StirlingToolsHub({
                           </div>
                           {tool.isNew && (
                             <span className="px-1.5 py-0.5 rounded-full bg-primary/20 text-primary-text dark:text-primary-text text-[9px] font-black uppercase tracking-wider">
-                              NEW
+                              {t('uiNewBadge')}
                             </span>
                           )}
                         </div>

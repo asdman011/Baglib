@@ -343,7 +343,7 @@ export function CurriculumExamModal({
                                   : t('pathwayExamDropProficient', { section: d.section })}
                               </span>
                               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 shrink-0">
-                                {d.stepCount} steps
+                                {t('uiStepCount', { count: d.stepCount })}
                               </span>
                             </li>
                           ))}

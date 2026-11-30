@@ -432,7 +432,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({ occl
               <Ungroup className="size-3.5" />
               {t('ioUngroup')}
             </button>
-            <button type="button" data-io-delete disabled={!selected.size} onClick={removeSelected} title="Delete" className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1.5 text-xs text-muted hover:text-danger disabled:opacity-40">
+            <button type="button" data-io-delete disabled={!selected.size} onClick={removeSelected} title={t('uiKeyDelete')} className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1.5 text-xs text-muted hover:text-danger disabled:opacity-40">
               <Trash2 className="size-3.5" />
               {t('ioDelete')}
             </button>

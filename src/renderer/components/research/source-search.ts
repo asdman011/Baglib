@@ -29,7 +29,7 @@ export function createResearchSourceSearch(api: Window['electronAPI'], books: ()
       try {
         if (kind === 'dictionary') {
           const lang = uiLang?.() ?? (/[\u0600-\u06FF]/u.test(query) ? 'ar' : 'en');
-          const res = await api.dictionaryLookup(query, { lang, includeWikipedia: false });
+          const res = await api.dictionaryLookup(query, { lang, uiLang: uiLang?.(), includeWikipedia: false });
           if (stale() || !res) return [];
           // KEY-492: nothing to search is not the same as no match.
           if (!res.entries.length && (await api.dictionaryList(lang))?.length === 0) throw new Error('no-dictionaries');

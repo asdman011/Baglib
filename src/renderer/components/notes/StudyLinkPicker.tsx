@@ -1,4 +1,5 @@
 'use client';
+import { quranResourceName } from '../../../shared/quran-resource-names';
 import { parseQuranReference } from '../../../shared/quran-reference';
 import { quranReferenceLabel } from '../../utils/quran-reference-label';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -45,7 +46,7 @@ export function StudyLinkPicker({ notes, onInsert }: { notes: StudyNote[]; onIns
           if (!response.ok && !reference) throw new Error('unavailable');
           if (response.ok) for (const hit of response.data) {
             const target = `quran:${profile}:${hit.surah}:${hit.ayah}`;
-            if (!found.some(item => item.target === target)) found.push({ target, label: `${hit.surah}:${hit.ayah} · ${hit.source?.title || ''} · ${hit.text}` });
+            if (!found.some(item => item.target === target)) found.push({ target, label: `${hit.surah}:${hit.ayah} · ${quranResourceName(hit.source, lang)} · ${hit.text}` });
           }
         } else {
           // Search the installed corpus, yielding between chapter IPC reads; stale searches stop.

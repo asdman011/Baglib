@@ -185,7 +185,7 @@ export class WikipediaService {
 
       return {
         title: data.title || term,
-        displayTitle: data.titles?.display || data.title || term,
+        displayTitle: (data.titles?.display || '').replace(/<[^>]*>/gu, '').trim() || data.title || term,
         extract: data.extract || '',
         extractHtml: data.extract_html,
         description: data.description,

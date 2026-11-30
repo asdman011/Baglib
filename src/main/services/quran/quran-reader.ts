@@ -164,7 +164,7 @@ export class QuranReader {
   catalog(): QuranReaderCatalog {
     // Curated sources come first: they are what the reader and the assistant choose by default.
     const ordered = [...this.packs].sort((first, second) => Number(!readerPreset(first)?.filename) - Number(!readerPreset(second)?.filename));
-    return { sources: ordered.flatMap(pack => { const preset = this.presetOf(pack); const set = preset?.kind === 'glyph-layout' ? mushafSetOfLayout(pack.resource.id) : undefined; return preset ? [{ id: pack.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language, ...(set ? { mushaf: { set: set.id, pages: set.pages, font: this.packOf(set.font)?.resource.title ?? '', ...(set.previewDiffers ? { previewDiffers: true } : {}) } } : {}) }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
+    return { sources: ordered.flatMap(pack => { const preset = this.presetOf(pack); const set = preset?.kind === 'glyph-layout' ? mushafSetOfLayout(pack.resource.id) : undefined; return preset ? [{ id: pack.id, resourceId: pack.resource.id, title: pack.resource.title, kind: preset.kind, profile: preset.profile, language: preset.language, ...(set ? { mushaf: { set: set.id, pages: set.pages, font: this.packOf(set.font)?.resource.title ?? '', ...(set.previewDiffers ? { previewDiffers: true } : {}) } } : {}) }] : []; }), presets: readerPresets.map(preset => ({ id: preset.id, title: preset.title, kind: preset.kind, installed: this.packs.some(pack => readerPreset(pack)?.id === preset.id), importOnly: preset.importOnly })) };
   }
   private source(id: string, kind: string) {
     const pack = this.packs.find(value => value.id === id);
@@ -427,7 +427,7 @@ export class QuranReader {
         text = preset.kind === 'word-translation' ? verse?.words.filter(word => !word.marker).map(word => word.meaning || '').join(' ') || '' : [verse?.translation?.text, ...(verse?.translation?.notes || [])].filter(Boolean).join('\n');
       }
       if (!text.trim()) throw new Error('invalid-package');
-      result.push({ kind, title: pack.resource.title, surah: query.surah, ayah, text, direction: kind === 'tafsir' ? 'rtl' : 'ltr' });
+      result.push({ kind, resourceId: pack.resource.id, title: pack.resource.title, surah: query.surah, ayah, text, direction: kind === 'tafsir' ? 'rtl' : 'ltr' });
     }
     return result;
   }
@@ -543,7 +543,7 @@ export class QuranReader {
       const database = await this.database(source.id, source.kind);
       const rows = database.prepare('SELECT surah, ayah, original AS text FROM baglib_search WHERE baglib_search MATCH ? ORDER BY rank LIMIT ? OFFSET ?').all(match, options.limit === undefined ? Math.min(30, limit) : limit - hits.length, skip) as QuranSearchHit[];
       if (skip) skip = Math.max(0, skip - (database.prepare('SELECT count(*) AS n FROM baglib_search WHERE baglib_search MATCH ?').get(match) as { n: number }).n);
-      hits.push(...rows.map(hit => ({ ...hit, source: { ...source, title: pack.resource.title, language: preset.language } })));
+      hits.push(...rows.map(hit => ({ ...hit, source: { ...source, resourceId: pack.resource.id, title: pack.resource.title, language: preset.language } })));
       if (options.limit !== undefined && hits.length >= limit) break;
     }
     const normText = normalizeQuranSearch(text).trim();

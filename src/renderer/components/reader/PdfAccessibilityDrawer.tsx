@@ -490,7 +490,7 @@ export function PdfAccessibilityDrawer({
                       <ul className="space-y-1 rounded-lg border border-subtle/50 bg-canvas p-2 text-[10px] text-muted max-h-36 overflow-y-auto">
                         {report.veraPdfReport.ruleSummaries.slice(0, 8).map((rule, idx) => (
                           <li key={idx} className="flex flex-col gap-0.5">
-                            <span className="font-semibold text-main">Clause {rule.clause}: {rule.description}</span>
+                            <span className="font-semibold text-main">{t('uiClause', { clause: rule.clause, text: rule.description })}</span>
                             {rule.errorMessage && <span>{rule.errorMessage}</span>}
                           </li>
                         ))}

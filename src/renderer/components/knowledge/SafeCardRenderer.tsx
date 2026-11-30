@@ -1,5 +1,6 @@
 'use client';
 
+import { uiText } from '../../utils/ui-text';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_IMAGE_OCCLUSION_FRAME_STRINGS,
@@ -382,7 +383,7 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
         data-card-side={side}
         sandbox="allow-scripts"
         srcDoc={srcDoc}
-        title="Card Content"
+        title={uiText('uiCardContent')}
         className="w-full border-0 transition-[height] duration-150"
         data-card-theme={theme}
         style={{ minHeight: '140px', width: '100%', display: 'block', colorScheme: theme, background: 'transparent' }}

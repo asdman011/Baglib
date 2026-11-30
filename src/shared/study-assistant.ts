@@ -33,7 +33,7 @@ export interface AssistantRequest {
 }
 export interface AssistantPassage { target: string; label: string; tafsir?: string; translation?: string; /** A quran.ai tafsir edition (KEY-489), read online when the user turned that on. */ online?: string }
 export interface AssistantQuranQuery { surah: number; from: number; to: number; profile: 'hafs' | 'warsh'; tafsir?: string; translation?: string }
-export interface AssistantQuranSource { title: string; surah: number; ayah: number; text: string; kind: 'tafsir' | 'translation'; direction: 'rtl' | 'ltr' }
+export interface AssistantQuranSource { resourceId?: string; title: string; surah: number; ayah: number; text: string; kind: 'tafsir' | 'translation'; direction: 'rtl' | 'ltr' }
 /** One source as the model sees it: `S1`, `S2` … with a study link target so a citation becomes a live link. */
 export interface AssistantSource { id: string; label: string; target: string; text: string }
 export interface AssistantCitation { source: string; target: string; label: string; quote: string }

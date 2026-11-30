@@ -4183,7 +4183,7 @@ const SourceBookReader: React.FC = () => {
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px] text-muted">
                   <span>{t('fontSize')}</span>
-                  <span className="font-mono font-bold text-main">{readerFontSize}px</span>
+                  <span className="font-mono font-bold text-main">{t('uiPixels', { count: readerFontSize })}</span>
                 </div>
                 <input
                   type="range"
@@ -4214,7 +4214,7 @@ const SourceBookReader: React.FC = () => {
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px] text-muted">
                   <span>{t('marginLabel')}</span>
-                  <span className="font-mono font-bold text-main">{margin}px</span>
+                  <span className="font-mono font-bold text-main">{t('uiPixels', { count: margin })}</span>
                 </div>
                 <input
                   type="range"
@@ -4334,13 +4334,13 @@ const SourceBookReader: React.FC = () => {
                     <div className="flex items-center justify-center gap-4 w-full">
                       <img
                         src={readerDirection === 'rtl' ? secondComicPageUrl : comicPageUrl}
-                        alt={`Page ${readingPage}`}
+                        alt={t('uiPageOf', { page: readingPage })}
                         onLoad={handleComicImageLoad}
                         className="max-w-[48%] max-h-[82vh] object-contain rounded-2xl shadow-2xl border border-subtle"
                       />
                       <img
                         src={readerDirection === 'rtl' ? comicPageUrl : secondComicPageUrl}
-                        alt={`Page ${readingPage + 1}`}
+                        alt={t('uiPageOf', { page: readingPage + 1 })}
                         className="max-w-[48%] max-h-[82vh] object-contain rounded-2xl shadow-2xl border border-subtle"
                       />
                     </div>
@@ -4349,7 +4349,7 @@ const SourceBookReader: React.FC = () => {
                     <div className="flex items-center justify-center w-full">
                       <img
                         src={comicPageUrl}
-                        alt={`Page ${readingPage}`}
+                        alt={t('uiPageOf', { page: readingPage })}
                         onLoad={handleComicImageLoad}
                         className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl border border-subtle"
                       />

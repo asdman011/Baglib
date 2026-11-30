@@ -72,7 +72,7 @@ export function LexiconDeckDialog({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void window.electronAPI.dictionaryList().then((list: DictionaryItem[]) => {
+    void window.electronAPI.dictionaryList(uiLang).then((list: DictionaryItem[]) => {
       const items = Array.isArray(list) ? list : [];
       setDicts(items);
       if (items[0]) {

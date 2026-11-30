@@ -38,7 +38,7 @@ async function quranSections({ context }: CardRequest, t: (key: TranslationKey) 
   return sections;
 }
 
-async function narratorSections({ text, context }: CardRequest, t: (key: TranslationKey) => string): Promise<CardSection[]> {
+async function narratorSections({ text, context }: CardRequest, t: (key: TranslationKey) => string, lang: string): Promise<CardSection[]> {
   const api = window.electronAPI.sunnah;
   if (!context.researchId || !api.research || !api.narrator) return [];
   const research = await api.research(context.researchId);
@@ -49,7 +49,7 @@ async function narratorSections({ text, context }: CardRequest, t: (key: Transla
   if (!narrator.ok) return [];
   const { name, grade, deathText, tabaqah, sources } = narrator.data;
   // The narrator's life from the biography dictionaries the user has, under the short profile.
-  const lives = name ? await (window.electronAPI.dictionaryLookup(name.split(/[،,]/u)[0].trim(), { lang: 'ar', includeWikipedia: false, science: BIOGRAPHY_SCIENCE }) as Promise<AggregateDictionaryLookupResult>).catch(() => null) : null;
+  const lives = name ? await (window.electronAPI.dictionaryLookup(name.split(/[،,]/u)[0].trim(), { lang: 'ar', uiLang: lang === 'en' ? 'en' : 'ar', includeWikipedia: false, science: BIOGRAPHY_SCIENCE }) as Promise<AggregateDictionaryLookupResult>).catch(() => null) : null;
   const biographies: CardSection[] = (lives?.entries ?? []).filter(entry => entry.science === BIOGRAPHY_SCIENCE).slice(0, 2).map(entry => ({ title: t('dictionaryBiography'), text: clip(entry.definitionText), source: entry.dictTitle }));
   const parts = [name, grade && `${t('knowledgeCardGrade')}: ${grade}`, deathText && `${t('knowledgeCardDeath')}: ${deathText}`, tabaqah].filter(Boolean);
   return [{ title: t('knowledgeCardNarrator'), text: parts.join('\n'), source: sources.map(item => item.source && (sourceKeys[item.source] ? t(sourceKeys[item.source]) : item.source)).filter(Boolean).join('، ') || undefined }, ...biographies];
@@ -78,7 +78,7 @@ export function KnowledgeCardPopover({ request, onClose, onPointerEnter, onPoint
     let active = true;
     const load = async () => {
       const [special, dictionary] = await Promise.all([
-        context.kind === 'quran' ? quranSections(request, t).catch(() => []) : context.kind === 'hadith' ? narratorSections(request, t).catch(() => []) : Promise.resolve([]),
+        context.kind === 'quran' ? quranSections(request, t).catch(() => []) : context.kind === 'hadith' ? narratorSections(request, t, lang).catch(() => []) : Promise.resolve([]),
         (window.electronAPI.dictionaryLookup(text, { lang, uiLang: lang === 'en' ? 'en' : 'ar', includeWikipedia: false, ...cardScience(context) }) as Promise<AggregateDictionaryLookupResult>).catch(() => null),
       ]);
       const entries: CardSection[] = (dictionary?.entries ?? []).slice(0, 3).map(entry => ({

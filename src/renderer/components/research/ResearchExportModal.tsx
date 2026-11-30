@@ -191,8 +191,8 @@ export function ResearchExportModal({
                     onChange={e => setPageSize(e.target.value as 'A4' | 'Letter')}
                     className="w-full text-sm bg-bg-panel border border-border rounded-md px-2.5 py-1.5 text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
                   >
-                    <option value="A4">A4 (210 × 297 mm)</option>
-                    <option value="Letter">Letter (8.5 × 11 in)</option>
+                    <option value="A4">{t.uiPaperA4}</option>
+                    <option value="Letter">{t.uiPaperLetter}</option>
                   </select>
                 </div>
 

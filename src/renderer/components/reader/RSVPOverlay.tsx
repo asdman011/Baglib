@@ -190,7 +190,7 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px] text-muted font-mono">
             <span>
-              {state.currentIndex + 1} / {state.words.length} words
+              {t('uiWordPosition', { current: state.currentIndex + 1, total: state.words.length })}
             </span>
             <span>
               {state.words.length > 0
@@ -246,7 +246,7 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
             className="px-6 py-2.5 rounded-2xl bg-pale-sky-500 hover:bg-pale-sky-600 text-white font-bold text-xs flex items-center gap-2 shadow-lg hover:shadow-pale-sky-500/25 transition-all cursor-pointer"
           >
             {state.isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            <span>{state.isPlaying ? 'Pause (Space)' : 'Start Reading'}</span>
+            <span>{state.isPlaying ? t('uiRsvpPause') : t('uiRsvpStart')}</span>
           </button>
 
           {/* Step Forward */}
@@ -265,7 +265,7 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
         <div className="flex items-center justify-between text-xs pt-2 border-t border-subtle/30">
           <div className="flex items-center gap-2">
             <Gauge className="w-4 h-4 text-pale-sky-500" />
-            <span className="font-bold font-mono">{state.wpm} WPM</span>
+            <span className="font-bold font-mono">{t('uiWpm', { count: state.wpm })}</span>
             <input
               type="range"
               min={100}
@@ -278,14 +278,14 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
           </div>
 
           <div className="flex items-center gap-1 text-[11px] text-muted">
-            <span className="font-bold">Text:</span>
+            <span className="font-bold">{t('uiTextSize')}</span>
             <button
               onClick={() => setFontSize((s) => Math.max(28, s - 4))}
               className="px-2 py-0.5 rounded bg-surface border border-subtle hover:text-main cursor-pointer"
              aria-label={t('readerZoomOut')}>
               A-
             </button>
-            <span className="font-mono text-[10px]">{fontSize}px</span>
+            <span className="font-mono text-[10px]">{t('uiPixels', { count: fontSize })}</span>
             <button
               onClick={() => setFontSize((s) => Math.min(64, s + 4))}
               className="px-2 py-0.5 rounded bg-surface border border-subtle hover:text-main cursor-pointer"

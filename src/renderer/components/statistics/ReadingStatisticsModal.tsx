@@ -176,7 +176,7 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
             <div className="flex flex-col items-center justify-center py-20 space-y-3">
               <RefreshCw className="w-8 h-8 text-emerald-500 animate-spin" />
               <p className="text-sm text-gray-500 dark:text-zinc-400">
-                {t.clipProgressMessage || 'Loading statistics...'}
+                {t.loading}
               </p>
             </div>
           ) : !streakStats || (streakStats.totalDaysRead === 0 && booksStats.length === 0) ? (
@@ -295,12 +295,12 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
                     </h3>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-gray-400">
-                    <span>Less</span>
+                    <span>{t.uiLess}</span>
                     <div className="w-2.5 h-2.5 rounded bg-gray-100 dark:bg-zinc-800" />
                     <div className="w-2.5 h-2.5 rounded bg-emerald-200 dark:bg-emerald-900/60" />
                     <div className="w-2.5 h-2.5 rounded bg-emerald-400 dark:bg-emerald-700" />
                     <div className="w-2.5 h-2.5 rounded bg-emerald-600 dark:bg-emerald-400" />
-                    <span>More</span>
+                    <span>{t.uiMore}</span>
                   </div>
                 </div>
 
@@ -312,7 +312,7 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
                         className={`w-3 h-3 rounded-sm transition-all hover:ring-2 hover:ring-emerald-400 cursor-pointer ${getHeatmapColor(
                           entry
                         )}`}
-                        title={`${dateStr}: ${entry ? `${Math.round(entry.totalDurationSeconds / 60)} mins, ${entry.pagesRead} pages` : 'No reading'}`}
+                        title={entry ? t.uiDayReading.replace('{date}', dateStr).replace('{minutes}', String(Math.round(entry.totalDurationSeconds / 60))).replace('{pages}', String(entry.pagesRead)) : t.uiDayNoReading.replace('{date}', dateStr)}
                       />
                     ))}
                   </div>

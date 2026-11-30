@@ -1,3 +1,4 @@
+import { pageWord } from '../services/dialog-words';
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -18,7 +19,7 @@ const authorize = (event: IpcMainInvokeEvent) => {
 export function registerCoverPhotoIpc(): void {
   ipcMain.handle('cover-photo:propose', async event => {
     authorize(event);
-    const options = { properties: ['openFile'] as 'openFile'[], filters: [{ name: 'Image', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] };
+    const options = { properties: ['openFile'] as 'openFile'[], filters: [{ name: await pageWord(event, 'dialogFilterImages'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] };
     const owner = BrowserWindow.fromWebContents(event.sender);
     const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
     if (choice.canceled || !choice.filePaths[0]) return null;

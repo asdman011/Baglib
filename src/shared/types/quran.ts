@@ -145,7 +145,7 @@ export interface QuranAPI {
 }
 
 export type QuranReaderKind = 'script' | 'translation' | 'tafsir' | 'word-translation' | 'word-transliteration' | 'surahs' | 'mushaf-layout' | 'recitation' | 'surah-info' | 'ayah-theme' | 'ayah-topics' | 'similar-ayah' | 'word-root' | 'word-lemma' | 'word-stem' | 'mutashabihat' | 'glyph-script' | 'glyph-layout' | 'font' | 'ayah-transliteration' | 'juz' | 'hizb' | 'rub' | 'ruku' | 'manzil' | 'sajda';
-export interface QuranReaderSource { id: string; title: string; kind: QuranReaderKind; profile: 'hafs' | 'warsh'; language?: 'ar' | 'en'; /** A Mushaf layout drawn with its own script and font. */ mushaf?: { set: string; pages: number; font: string; previewDiffers?: boolean }; }
+export interface QuranReaderSource { id: string; /** The catalogue's id, by which its Arabic name is known. */ resourceId?: string; title: string; kind: QuranReaderKind; profile: 'hafs' | 'warsh'; language?: 'ar' | 'en'; /** A Mushaf layout drawn with its own script and font. */ mushaf?: { set: string; pages: number; font: string; previewDiffers?: boolean }; }
 export interface QuranReaderCatalog { sources: QuranReaderSource[]; presets: { id: string; title: string; kind: QuranReaderKind; installed: boolean; importOnly?: boolean }[]; }
 export interface QuranReadQuery { script: string; surah: number; from: number; translation?: string; meanings?: string; transliteration?: string; ayahTransliteration?: string; }
 export interface QuranRichNode { tag: 'text' | 'p' | 'div' | 'br' | 'b' | 'i' | 'u' | 'sup' | 'h2' | 'h3'; text?: string; children?: QuranRichNode[]; }
@@ -154,7 +154,7 @@ export interface QuranAyah { number: number; compatibility?: 'qul-37-130'; annot
 export interface QuranTranslation { text: string; notes: string[]; anchors?: { offset: number; note: number }[]; }
 export interface QuranPassage { profile: 'hafs' | 'warsh'; surah: number; surahs: { number: number; count: number; arabic?: string; name?: string; revelationPlace?: string; revelationOrder?: number }[]; basmala?: string; ayahs: QuranAyah[]; next: number | null; }
 export interface QuranSearchQuery { script: string; text: string; translations?: string[]; includeScript?: boolean; limit?: number; offset?: number; requestId?: string; }
-export interface QuranSearchHit { surah: number; ayah: number; text: string; source?: { id: string; title: string; kind: 'script' | 'translation'; language?: string }; }
+export interface QuranSearchHit { surah: number; ayah: number; text: string; source?: { id: string; resourceId?: string; title: string; kind: 'script' | 'translation'; language?: string }; }
 export interface QuranCommentary { from: string; to: string; nodes: QuranRichNode[]; }
 export interface QuranAyahDetails { surah: number; ayah: number; profile: 'hafs' | 'warsh'; canonical: string; imlaey: string | null; }
 export interface QuranMorphology { location: string; missing?: ('root' | 'lemma' | 'stem')[]; uninstalled?: ('root' | 'lemma' | 'stem')[]; rejected?: string[]; root?: string; lemma?: string; stem?: string; }

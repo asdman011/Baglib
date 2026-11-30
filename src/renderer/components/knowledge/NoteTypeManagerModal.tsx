@@ -146,7 +146,7 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
           <div className="flex items-center gap-2.5">
             <Layers className="size-5 text-primary" />
             <h2 className="text-lg font-bold text-main">{t('noteTypeManagerTitle')}</h2>
-            {loading && <span className="text-xs text-muted animate-pulse">Loading...</span>}
+            {loading && <span className="text-xs text-muted animate-pulse">{t('loading')}</span>}
           </div>
           <button
             type="button"
@@ -166,7 +166,7 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
               <span>{error}</span>
             </div>
             <button type="button" onClick={() => setError(null)} className="text-xs hover:underline">
-              Dismiss
+              {t('uiDismiss')}
             </button>
           </div>
         )}

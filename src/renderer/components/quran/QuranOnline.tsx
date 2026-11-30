@@ -1,5 +1,6 @@
 'use client';
 
+import { quranEditionName } from '../../../shared/quran-resource-names';
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, Globe, Search } from 'lucide-react';
 import type { QuranOnlineEdition, QuranOnlineError, QuranOnlineHit, QuranOnlineKind, QuranOnlineText } from '../../../shared/quran-online';
@@ -30,7 +31,10 @@ export function QuranOnlineSwitch({ enabled, onChange, t }: { enabled: boolean; 
   </div>;
 }
 
+const editionLabel = (edition: QuranOnlineEdition, lang: string) => { const { name, author } = quranEditionName(edition, lang); return author ? `${name} — ${author}` : name; };
+
 function Passage({ kind, edition, reference, t }: { kind: QuranOnlineKind; edition: QuranOnlineEdition; reference: VerseReference; t: Translate }) {
+  const named = quranEditionName(edition, document.documentElement.lang === 'en' ? 'en' : 'ar');
   const key = JSON.stringify([kind, edition.id, reference.surah, reference.ayah]);
   const [loaded, setLoaded] = useState<{ key: string; value: QuranOnlineText | QuranOnlineError } | null>(null);
   useEffect(() => {
@@ -47,7 +51,7 @@ function Passage({ kind, edition, reference, t }: { kind: QuranOnlineKind; editi
     {value.items.map((item, index) => <section key={index}>
       <p dir="auto" lang={edition.language} className={`whitespace-pre-wrap break-words ${kind === 'tafsir' && edition.language === 'ar' ? 'font-reading text-xl leading-[2.2]' : 'text-base leading-loose'}`}>{item.text}</p>
       <footer className="mt-2 flex flex-wrap items-center gap-2 text-xs leading-relaxed text-muted">
-        <span><bdi>{edition.name}</bdi>{edition.author && <> · <bdi>{edition.author}</bdi></>} · <bdi dir="ltr">{item.range}</bdi> · <bdi dir="ltr">quran.ai</bdi></span>
+        <span><bdi>{named.name}</bdi>{named.author && <> · <bdi>{named.author}</bdi></>} · <bdi dir="ltr">{item.range}</bdi> · <bdi dir="ltr">quran.ai</bdi></span>
         {item.url && <button type="button" onClick={() => void window.electronAPI.openExternal(item.url!)} className="inline-flex items-center gap-1 rounded underline hover:text-main"><ExternalLink size={12} aria-hidden="true" />{t('quranOnlineOpen')}</button>}
       </footer>
     </section>)}
@@ -109,7 +113,7 @@ export function QuranOnlineTab({ reference, profile, onReference, t, lang }: { r
       <Globe size={16} aria-hidden="true" className="shrink-0 text-muted" />
       <div role="group" aria-label={t('quranOnlineKind')} className="flex gap-1">{(['tafsir', 'translation'] as const).map(value => <button key={value} type="button" data-quran-online-kind={value} aria-pressed={kind === value} onClick={() => setKind(value)} className="rounded-full border border-subtle px-3 py-1 text-xs leading-relaxed aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary-text">{t(value === 'tafsir' ? 'quranCatTafsir' : 'quranCatTranslation')}</button>)}</div>
       {edition && <select data-quran-online-edition aria-label={t('quranOnlineEdition')} value={edition.id} onChange={event => setChosen(previous => ({ ...previous, [kind]: event.target.value }))} className={`${field} flex-1`}>
-        {languages.map(code => <optgroup key={code} label={languageName(code, lang)}>{available.filter(item => item.language === code).map(item => <option key={item.id} value={item.id}>{item.name}{item.author ? ` — ${item.author}` : ''}</option>)}</optgroup>)}
+        {languages.map(code => <optgroup key={code} label={languageName(code, lang)}>{available.filter(item => item.language === code).map(item => <option key={item.id} value={item.id}>{editionLabel(item, lang)}</option>)}</optgroup>)}
       </select>}
     </div>
     {loaded === null ? <p role="status" className="text-sm">{t('quranLoading')}</p>

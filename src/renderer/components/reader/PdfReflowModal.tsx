@@ -276,7 +276,7 @@ export function PdfReflowModal({
             >
               <ZoomOut size={16} />
             </button>
-            <span className="text-xs font-mono text-muted">{fontSize}px</span>
+            <span className="text-xs font-mono text-muted">{t('uiPixels', { count: fontSize })}</span>
             <button
               type="button"
               tabIndex={0}

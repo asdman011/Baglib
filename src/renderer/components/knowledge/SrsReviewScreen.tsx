@@ -766,7 +766,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                   >
                     <span>{t('srsReveal')}</span>
                     <kbd className="ms-2 px-1.5 py-0.5 text-xs rounded bg-white/20 dark:bg-black/20 font-mono">
-                      Space
+                      {t('uiKeySpace')}
                     </kbd>
                   </Button>
                   <span className="text-[11px] text-muted">{t('srsSpaceToReveal')}</span>

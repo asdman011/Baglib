@@ -254,8 +254,8 @@ export const CommandPalette: React.FC = () => {
             <p className="text-center p-6 text-muted text-sm">{t('studyNoResults')}</p>
           )}
         </div>
-        <p className="px-4 py-2.5 border-t border-subtle text-xs text-muted" dir="ltr">
-          /workspaces · /books · /notes
+        <p className="px-4 py-2.5 border-t border-subtle text-xs text-muted" dir="auto">
+          {t('uiPaletteHint')}
         </p>
       </div></Modal>
     </div></Layer>

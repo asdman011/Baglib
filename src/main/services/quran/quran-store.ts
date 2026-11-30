@@ -1,3 +1,4 @@
+import { quranResourceName } from '../../../shared/quran-resource-names';
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,7 @@ export class QuranStore {
   }
   saveResources(resources: QuranResource[]): void {
     const insert = this.database.prepare('INSERT INTO resources VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET category=excluded.category, search=excluded.search, descriptor=excluded.descriptor');
-    this.database.transaction(() => { for (const resource of resources) insert.run(resource.id, resource.category, normalizeQuranSearch(resource.title), JSON.stringify(resource)); })();
+    this.database.transaction(() => { for (const resource of resources) insert.run(resource.id, resource.category, normalizeQuranSearch([...new Set([resource.title, quranResourceName(resource, 'ar')])].join(' ')), JSON.stringify(resource)); })();
   }
   saveJob(job: QuranJob): void { this.database.prepare('INSERT OR REPLACE INTO jobs VALUES (?, ?)').run(job.id, JSON.stringify(job)); }
   jobs(): QuranJob[] { return (this.database.prepare('SELECT descriptor FROM jobs ORDER BY rowid DESC LIMIT 1000').all() as { descriptor: string }[]).map(row => JSON.parse(row.descriptor)); }

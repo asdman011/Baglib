@@ -20,8 +20,19 @@ import {
   Sparkles,
   Code2,
 } from 'lucide-react';
-import { translations } from '../../translations';
+import { translations, type TranslationKey } from '../../translations';
 import type { BaglibReaderPlugin, ReaderPluginType } from '../../../shared/types/reader-plugin';
+
+/** The built-in plugins' own words, which are English in the plugin manager. */
+const BUILT_IN: Record<string, TranslationKey> = {
+  'Classical Turath Typography': 'uiPluginTurathTypography',
+  'Optimized typography for classical Arabic treatises, manuscripts, and footnotes.': 'uiPluginTurathTypographyDesc',
+  'Warm Parchment (Turath)': 'uiPluginParchment',
+  'Historical warm paper palette inspired by ancient manuscripts for reduced eye strain.': 'uiPluginParchmentDesc',
+  'Arabic Morphology Engine': 'uiPluginMorphology',
+  'Expands dictionary searches with root analysis and Tashkeel normalization.': 'uiPluginMorphologyDesc',
+};
+const TYPES: Partial<Record<ReaderPluginType, TranslationKey>> = { theme: 'uiPluginTypeTheme', dictionary: 'uiPluginTypeDictionary', tts_voice: 'uiPluginTypeVoice' };
 
 interface ReaderPluginsModalProps {
   isOpen: boolean;
@@ -123,11 +134,11 @@ export const ReaderPluginsModal: React.FC<ReaderPluginsModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-4">
           {loading ? (
             <div className="text-center py-12 text-sm text-gray-400">
-              {t.clipProgressMessage || 'Loading plugins...'}
+              {t.loading}
             </div>
           ) : plugins.length === 0 ? (
             <div className="text-center py-12 text-sm text-gray-400">
-              No plugins installed.
+              {t.uiPluginsEmpty}
             </div>
           ) : (
             plugins.map((plugin) => (
@@ -143,21 +154,21 @@ export const ReaderPluginsModal: React.FC<ReaderPluginsModalProps> = ({
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-sm font-bold text-gray-900 dark:text-zinc-100">
-                          {plugin.name}
+                          {t[BUILT_IN[plugin.name]] ?? plugin.name}
                         </h4>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 uppercase font-mono font-medium">
                           v{plugin.version}
                         </span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-medium">
-                          {plugin.type}
+                          {t[TYPES[plugin.type] ?? 'uiPluginTypeOther']}
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-                        {plugin.description}
+                        {t[BUILT_IN[plugin.description ?? '']] ?? plugin.description}
                       </p>
                       {plugin.author && (
                         <div className="text-[11px] text-gray-400 mt-1">
-                          Author: {plugin.author}
+                          {t.uiPluginAuthor.replace('{name}', plugin.author)}
                         </div>
                       )}
                     </div>

@@ -187,7 +187,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
                 style={{ backgroundColor: '#FAF8F5', color: '#1C1B18' }}
               >
                 <span className="font-bold">{t('themePaper')}</span>
-                <span className="text-[10px] opacity-70">Ivory & Ink</span>
+                <span className="text-[10px] opacity-70">{t('uiThemePaperHint')}</span>
               </button>
 
               <button
@@ -200,7 +200,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
                 style={{ backgroundColor: '#F4ECD8', color: '#2B2118' }}
               >
                 <span className="font-bold">{t('themeSepia')}</span>
-                <span className="text-[10px] opacity-70">Parchment</span>
+                <span className="text-[10px] opacity-70">{t('uiThemeSepiaHint')}</span>
               </button>
 
               <button
@@ -242,10 +242,10 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
               <div className="grid grid-cols-2 gap-1.5">
                 {[
                   { id: 'amiri', name: 'Amiri (الأميري)' },
-                  { id: 'scheherazade', name: 'Scheherazade New' },
-                  { id: 'noto_naskh', name: 'Noto Naskh Arabic' },
+                  { id: 'scheherazade', name: t('uiFontScheherazade') },
+                  { id: 'noto_naskh', name: t('uiFontNotoNaskh') },
                   { id: 'cairo', name: 'Cairo (القاهرة)' },
-                  { id: 'ibm_plex', name: 'IBM Plex Arabic' },
+                  { id: 'ibm_plex', name: t('uiFontPlex') },
                 ].map((f) => (
                   <button
                     key={f.id}
@@ -289,7 +289,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
               <span className="font-bold text-main">{t('fontSize')}</span>
-              <span className="font-mono text-muted">{readerFontSize}px</span>
+              <span className="font-mono text-muted">{t('uiPixels', { count: readerFontSize })}</span>
             </div>
             <input
               type="range"
@@ -322,7 +322,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
           <div className="space-y-1.5">
             <div className="flex justify-between items-center text-xs">
               <span className="font-bold text-main">{t('margin')}</span>
-              <span className="font-mono text-muted">{margin}px</span>
+              <span className="font-mono text-muted">{t('uiPixels', { count: margin })}</span>
             </div>
             <input
               type="range"

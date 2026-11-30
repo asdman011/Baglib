@@ -46,7 +46,7 @@ const CategoryRow: React.FC<{
   const [isExpanded, setIsExpanded] = useState(true);
   const hasChildren = node.children && node.children.length > 0;
   const name = lang === 'ar' ? node.nameAr : (node.nameEn || node.nameAr);
-  const secondaryName = lang === 'ar' ? node.nameEn : node.nameAr;
+  const secondaryName = lang === 'ar' ? '' : node.nameAr;
 
   const ArrowIcon = dir === 'rtl' ? ChevronLeft : ChevronRight;
 
@@ -252,6 +252,7 @@ export const CategoriesOverviewView: React.FC = () => {
     setViewMode,
     setActiveLibraryCategory,
   } = useWorkspace();
+  const withBooks = (tag: { name: string; workCount?: number }) => t('uiTagWithBooks', { name: tag.name, count: tag.workCount ?? 0 });
 
   const [activeTab, setActiveTab] = useState<'categories' | 'tags'>('categories');
   const [searchQuery, setSearchQuery] = useState('');
@@ -404,7 +405,7 @@ export const CategoriesOverviewView: React.FC = () => {
       await refreshBooks();
       setDeletingCategory(null);
     } catch (err: unknown) {
-      alert(errorMessage(err) || 'Failed to delete category');
+      alert(errorMessage(err) || t('uiCategoryDeleteFailed'));
     }
   };
 
@@ -462,7 +463,7 @@ export const CategoriesOverviewView: React.FC = () => {
       await refreshBooks();
       setDeletingTag(null);
     } catch (err: unknown) {
-      alert(errorMessage(err) || 'Failed to delete tag');
+      alert(errorMessage(err) || t('uiTagDeleteFailed'));
     }
   };
 
@@ -711,7 +712,7 @@ export const CategoriesOverviewView: React.FC = () => {
                   type="text"
                   value={categoryFormNameEn}
                   onChange={(e) => setCategoryFormNameEn(e.target.value)}
-                  placeholder="e.g. Fiqh & Jurisprudence"
+                  placeholder={t('uiCategoryEnExample')}
                   className="w-full bg-background border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
                 />
               </div>
@@ -925,7 +926,7 @@ export const CategoriesOverviewView: React.FC = () => {
                     .filter((t) => t.id !== mergingTag.id)
                     .map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name} ({t.workCount} books)
+                        {withBooks(t)}
                       </option>
                     ))}
                 </select>

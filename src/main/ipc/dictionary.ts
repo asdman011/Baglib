@@ -2,6 +2,7 @@
  * Baglib — Dictionary and Encyclopedia IPC Handlers (KEY-142)
  */
 
+import { pageWord } from '../services/dialog-words';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { getDatabase } from '../database/connection';
@@ -117,7 +118,7 @@ export function registerDictionaryIpc(): void {
 
   // The user picks a dictionary file they hold; nothing is fetched
   ipcMain.handle('dictionary:choose-import', async (event, science: unknown) => {
-    const options = { properties: ['openFile' as const], filters: [{ name: 'Dictionary', extensions: ['ifo', 'mdx', 'bgl', 'slob'] }] };
+    const options = { properties: ['openFile' as const], filters: [{ name: await pageWord(event, 'dialogFilterDictionary'), extensions: ['ifo', 'mdx', 'bgl', 'slob'] }] };
     const owner = BrowserWindow.fromWebContents(event.sender);
     const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
     if (choice.canceled || !choice.filePaths[0]) return null;

@@ -197,7 +197,7 @@ export const ReadingRuler: React.FC<ReadingRulerProps> = ({
            aria-label={t('rulerNarrow')}>
             <Minus className="w-3 h-3" />
           </button>
-          <span className="text-[10px] font-mono text-muted">{rulerHeight}px</span>
+          <span className="text-[10px] font-mono text-muted">{t('uiPixels', { count: rulerHeight })}</span>
           <button
             onClick={() => setRulerHeight((h) => Math.min(96, h + 6))}
             title={t('rulerExpand')}

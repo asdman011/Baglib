@@ -1,4 +1,5 @@
 'use client';
+import { placeName } from '../../utils/place-names';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 
 import React, { useState } from 'react';
@@ -163,7 +164,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                   <MapPin className="w-3.5 h-3.5 text-pale-sky-500 shrink-0" />
                 )}
                 <span>{activeSourceLabel}</span>
-                <span>· {snapshot.locationLabel}</span>
+                <span>· {placeName(snapshot.locationLabel, effectiveLang)}</span>
               </span>
               {snapshot.fallbackActive && (
                 <span
@@ -601,7 +602,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
           {/* Automatic Geolocation */}
           {settings.locationMode === 'auto' && (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted">{snapshot.locationLabel}</span>
+              <span className="text-muted">{placeName(snapshot.locationLabel, effectiveLang)}</span>
               <button
                 type="button"
                 disabled={syncing}
@@ -624,7 +625,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                     data-athan-mawaqit-input
                     value={mawaqitSlugInput}
                     onChange={(e) => setMawaqitSlugInput(e.target.value)}
-                    placeholder="e.g. mosquee-de-paris"
+                    placeholder={tr.uiMosqueExample}
                     className="flex-1 rounded-xl border border-subtle bg-surface px-3 py-1.5 text-main"
                   />
                   <button

@@ -28,12 +28,12 @@ interface InkCanvasOverlayProps {
 }
 
 export const INK_PALETTE = [
-  { id: 'charcoal', hex: '#1e293b', label: 'Charcoal' },
-  { id: 'amber', hex: '#d97706', label: 'Amber' },
-  { id: 'sky', hex: '#0284c7', label: 'Sky' },
-  { id: 'emerald', hex: '#059669', label: 'Emerald' },
-  { id: 'rose', hex: '#e11d48', label: 'Rose' },
-  { id: 'violet', hex: '#7c3aed', label: 'Violet' },
+  { id: 'charcoal', hex: '#1e293b' },
+  { id: 'amber', hex: '#d97706' },
+  { id: 'sky', hex: '#0284c7' },
+  { id: 'emerald', hex: '#059669' },
+  { id: 'rose', hex: '#e11d48' },
+  { id: 'violet', hex: '#7c3aed' },
 ];
 
 export const InkCanvasOverlay: React.FC<InkCanvasOverlayProps> = ({

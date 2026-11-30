@@ -1,3 +1,4 @@
+import { pageWord } from '../services/dialog-words';
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
@@ -68,7 +69,7 @@ export function registerLectureIpc(): void {
   ipcMain.handle('lectures:add', async (event, folder: unknown) => {
     const service = library(event);
     if (folder !== undefined && typeof folder !== 'boolean') throw new Error('invalid-request');
-    const options = { properties: (folder ? ['openDirectory'] : ['openFile', 'multiSelections']) as ('openFile' | 'multiSelections' | 'openDirectory')[], filters: [{ name: 'Media', extensions: LECTURE_EXTENSIONS.map(extension => extension.slice(1)) }] };
+    const options = { properties: (folder ? ['openDirectory'] : ['openFile', 'multiSelections']) as ('openFile' | 'multiSelections' | 'openDirectory')[], filters: [{ name: await pageWord(event, 'dialogFilterMedia'), extensions: LECTURE_EXTENSIONS.map(extension => extension.slice(1)) }] };
     const owner = BrowserWindow.fromWebContents(event.sender);
     const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
     if (choice.canceled) return [];
@@ -81,7 +82,7 @@ export function registerLectureIpc(): void {
     const targetId = lectureId(id);
     let selected = typeof newPath === 'string' && newPath ? newPath : undefined;
     if (!selected) {
-      const options = { properties: ['openFile'] as 'openFile'[], filters: [{ name: 'Media', extensions: LECTURE_EXTENSIONS.map(extension => extension.slice(1)) }] };
+      const options = { properties: ['openFile'] as 'openFile'[], filters: [{ name: await pageWord(event, 'dialogFilterMedia'), extensions: LECTURE_EXTENSIONS.map(extension => extension.slice(1)) }] };
       const owner = BrowserWindow.fromWebContents(event.sender);
       const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
       if (choice.canceled || !choice.filePaths[0]) return null;

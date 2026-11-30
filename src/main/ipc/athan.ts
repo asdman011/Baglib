@@ -1,3 +1,4 @@
+import { pageWord } from '../services/dialog-words';
 import { keepOwnPages } from '../ipc-guard';
 import { notificationLanguage, notificationService, registerNotificationIpc } from './notifications';
 import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule } from '../../shared/notifications';
@@ -116,8 +117,8 @@ export function startAthanScheduler(): void {
 
 export function registerAthanIpc(): void {
   registerNotificationIpc();
-  ipcMain.handle('athan:choose-recording', async () => {
-    const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] }] });
+  ipcMain.handle('athan:choose-recording', async event => {
+    const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: await pageWord(event, 'dialogFilterAudio'), extensions: ['mp3', 'wav', 'ogg', 'm4a'] }] });
     if (result.canceled || !result.filePaths[0]) return null;
     const service = getAthanService();
     return service.updateSettings({ audio: { ...service.getSettings().audio, enabled: true, muted: false, soundPreset: 'custom', customAudioPath: `baglib-asset://${encodeURI(result.filePaths[0].replace(/\\/g, '/')).replace(/#/g, '%23').replace(/\?/g, '%3F')}` } });

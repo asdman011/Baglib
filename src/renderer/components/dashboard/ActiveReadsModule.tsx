@@ -249,7 +249,7 @@ export const ActiveReadsModule: React.FC<ActiveReadsModuleProps> = ({
                     <div className="flex items-center justify-between text-[11px] text-muted">
                       <span>
                         {loc && loc.startsWith('epubcfi')
-                          ? `CFI · ${percent}%`
+                          ? `${percent}%`
                           : t('dashCurrentPosition', { page: currentPage, total: totalPages })}
                       </span>
                       <span className="font-mono font-bold text-main">{percent}%</span>

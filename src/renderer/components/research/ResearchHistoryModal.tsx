@@ -148,7 +148,7 @@ export function ResearchHistoryModal({ language, isOpen, onClose, document, api,
                       </span>
                     </div>
                     <p className="text-xs text-text-main font-medium">
-                      {v.action || 'Checkpoint'}
+                      {v.action || t.uiCheckpoint}
                     </p>
                     <span className="text-[10px] text-text-muted font-mono">
                       {v.snapshot_hash ? v.snapshot_hash.slice(0, 12) : ''}

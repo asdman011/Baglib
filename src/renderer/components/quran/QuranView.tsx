@@ -1,5 +1,6 @@
 'use client';
 
+import { quranResourceName, quranTagName } from '../../../shared/quran-resource-names';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Download, FolderOpen, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { QURAN_CATEGORIES, type QuranCategory, type QuranError, type QuranLibrary, type QuranResource, type QuranJob } from '../../../shared/types/quran';
@@ -67,7 +68,7 @@ export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport,
       const active = ['queued', 'awaiting-download', 'downloading', 'installing'].includes(job.state);
       const stateKeys: Record<typeof job.state, TranslationKey> = { queued: 'quranQueued', 'awaiting-download': 'quranAwaiting', downloading: 'quranDownloading', installing: 'quranInstalling', complete: 'quranComplete', failed: 'quranFailed', cancelled: 'quranCancelled' };
       return <article key={job.id} className="rounded-2xl border border-subtle bg-surface p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="min-w-0 break-words font-semibold leading-relaxed" dir="auto">{job.title}</h3>{active && <button type="button" onClick={() => onCancel(job.id)} className="rounded-lg border border-subtle px-3 py-2 text-sm inline-flex gap-2 items-center"><X className="size-4" />{t('quranCancel')}</button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="min-w-0 break-words font-semibold leading-relaxed" dir="auto">{quranResourceName({ resourceId: job.resourceId, title: job.title }, lang)}</h3>{active && <button type="button" onClick={() => onCancel(job.id)} className="rounded-lg border border-subtle px-3 py-2 text-sm inline-flex gap-2 items-center"><X className="size-4" />{t('quranCancel')}</button>}</div>
         <p className="text-sm text-muted" role="status">{t(stateKeys[job.state])}{job.error ? ` — ${t(errorKeys[job.error])}` : ''}</p>
         {job.recitation && <p className="text-sm text-muted">{job.recitation.surah ? `${t('quranSurah')} ${new Intl.NumberFormat(lang).format(job.recitation.surah)}` : t('quranAudioWholeQuran')}</p>}
         {!active && job.state !== 'complete' && onRetry && <button type="button" disabled={busy} onClick={() => onRetry(job.resourceId, job)} className="rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-50">{t('quranRetry')}</button>}
@@ -84,15 +85,15 @@ export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport,
       const local = Boolean(pack || library.localResources?.includes(resource.id));
       return <article key={pack?.id || resource.id} className="min-w-0 rounded-2xl border border-subtle bg-surface p-5 flex flex-col gap-4 shadow-xs">
         {tab === 'all' && onSelect && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedIds.includes(resource.id)} disabled={guidance.importOnly} onChange={event => onSelect(resource.id, event.target.checked)} />{t('quranSelectResource')}</label>}
-        <div className="flex items-start gap-3"><BookOpen className="size-5 text-pale-sky-500 shrink-0 mt-1" /><div className="min-w-0"><p className="text-xs text-muted mb-1">{t(quranCategoryKeys[resource.category])}</p><h3 dir="auto" className="font-semibold text-main text-base leading-relaxed break-words">{resource.title}</h3></div></div>
+        <div className="flex items-start gap-3"><BookOpen className="size-5 text-pale-sky-500 shrink-0 mt-1" /><div className="min-w-0"><p className="text-xs text-muted mb-1">{t(quranCategoryKeys[resource.category])}</p><h3 dir="auto" className="font-semibold text-main text-base leading-relaxed break-words">{quranResourceName(resource, lang)}</h3></div></div>
         <p data-quran-rights={qulRights(resource.id, resource.restricted)} className="text-xs text-muted leading-relaxed">{t(resource.restricted ? 'quranRightsCopyrighted' : qulLicence(resource.id) ? 'quranRightsStated' : qulRights(resource.id, false) === 'unstated' ? 'quranRightsUnstated' : 'quranRightsNotice')}{qulLicence(resource.id) && <> <bdi dir="auto" lang="en">{qulLicence(resource.id)}</bdi></>}</p>
         <p className="text-xs font-semibold leading-relaxed">{t(local ? 'quranLocalNoAccount' : resource.downloadAccess === 'sign-in-required' ? 'quranSourceSignIn' : 'quranAccessCheck')}</p>
         <p className="text-xs text-muted leading-relaxed">{t(guidance.supported || (pack && readableIds.includes(pack.id)) ? (pack && readableIds.includes(pack.id) ? 'quranReaderReady' : 'quranReaderSupported') : !pack && guidance.standardKind ? 'quranReaderWhenStandard' : 'quranStorageOnly')}</p>
         {guidance.unmatched && <p data-quran-unmatched={guidance.unmatched} className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">{t(guidance.unmatched === 'incomplete' ? 'quranLayoutIncomplete' : 'quranLayoutUnstated')}</p>}
         <p className="text-xs text-muted leading-relaxed">{t(guidance.profile === 'hafs' ? 'quranProfileHafs' : guidance.profile === 'warsh' ? 'quranProfileWarsh' : guidance.profile === 'shared-layout' ? 'quranProfileSharedLayout' : 'quranProfileUnverified')}</p>
         <p className="text-xs text-muted">{t('quranPreferredFormat', { format: guidance.preferredFormat === 'source' ? t('quranFormatAuto') : guidance.preferredFormat })}</p>
-        {resource.tags.length > 0 && <p dir="auto" className="text-xs text-muted leading-relaxed break-words">{resource.tags.join(' · ')}</p>}
-        {guidance.requirements.length > 0 && <p className="text-xs text-muted leading-relaxed">{t('quranRequiredResources', { resources: guidance.requirements.map(id => readerPresets.find(preset => preset.id === id)?.title || library.resources.find(item => item.id === id)?.title || library.installed.find(item => item.resource.id === id)?.resource.title || id).join(' · ') })}</p>}
+        {resource.tags.length > 0 && <p dir="auto" className="text-xs text-muted leading-relaxed break-words">{resource.tags.map(tag => quranTagName(tag, lang)).join(' · ')}</p>}
+        {guidance.requirements.length > 0 && <p className="text-xs text-muted leading-relaxed">{t('quranRequiredResources', { resources: guidance.requirements.map(id => quranResourceName({ resourceId: id, title: readerPresets.find(preset => preset.id === id)?.title || library.resources.find(item => item.id === id)?.title || library.installed.find(item => item.resource.id === id)?.resource.title }, lang) || id).join(' · ') })}</p>}
         {guidance.features.length > 0 && <ul className="flex flex-wrap gap-2">{guidance.features.map(feature => <li key={feature} className="text-xs rounded-lg bg-emerald-500/10 px-2 py-1">{t(featureLabels[feature])}</li>)}</ul>}
         {guidance.audioMetadataOnly && <p className="text-xs text-muted leading-relaxed">{t('quranAudioDatasetOnly')}</p>}
         {pack && <div className="rounded-xl bg-pale-sky-500/10 p-3 text-sm leading-relaxed"><p className="font-semibold text-pale-sky-600 dark:text-pale-sky-300">{t('quranStored')} · {size(pack.bytes)}</p><p className="text-muted mt-1">{t('quranStoredHint')}</p></div>}
@@ -197,12 +198,12 @@ export function QuranView() {
     return () => window.removeEventListener(QURAN_OPEN_EVENT, open);
   }, []);
   const navigation = <nav className="flex flex-wrap gap-2 px-4 py-3 border-b border-subtle bg-surface" aria-label={t('navQuran')}>
-      {(['reader', 'resources', 'khatmah', 'frequency'] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)} className={`rounded-xl px-4 py-2 text-sm ${view === value ? 'bg-pale-sky-600 text-white' : 'border border-subtle'}`}>{t(value === 'reader' ? 'quranRead' : value === 'resources' ? 'quranResources' : value === 'khatmah' ? 'khatmahTitle' : 'quranFrequencyTitle')}</button>)}
+      {(['reader', 'resources', 'khatmah', 'frequency'] as const).map(value => <button key={value} type="button" data-quran-view={value} aria-pressed={view === value} onClick={() => setView(value)} className={`rounded-xl px-4 py-2 text-sm ${view === value ? 'bg-pale-sky-600 text-white' : 'border border-subtle'}`}>{t(value === 'reader' ? 'quranRead' : value === 'resources' ? 'quranResources' : value === 'khatmah' ? 'khatmahTitle' : 'quranFrequencyTitle')}</button>)}
     </nav>;
   return <div dir={dir} className="flex-1 min-h-0 min-w-0 flex flex-col">
     {view !== 'reader' && navigation}
     <div className={`${view === 'reader' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranReaderView visible={view === 'reader'} navigation={navigation} /></div>
-    <div className={`${view === 'resources' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranResourceView /></div>
+    <div data-quran-resources className={`${view === 'resources' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranResourceView /></div>
     {view === 'khatmah' && <QuranKhatmah />}
     {view === 'frequency' && <QuranFrequencyPanel />}
   </div>;

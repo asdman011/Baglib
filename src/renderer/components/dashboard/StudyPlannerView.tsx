@@ -713,7 +713,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         <div className="my-1 border-t border-subtle" />
         <button type="button" role="menuitem" data-planner-ctx-delete className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start text-red-500 hover:bg-surface-hover" onClick={() => { const tsk = contextMenu.task; setContextMenu(null); deleteTaskWithConfirm(tsk); }}>
           <span>{t('plannerDeleteTask')}</span>
-          <kbd className="text-xs">Delete</kbd>
+          <kbd className="text-xs">{t('uiKeyDelete')}</kbd>
         </button>
       </div>}
     <dialog ref={calendarDialog} data-planner-calendar-dialog dir={dir} onCancel={() => setCalendarOpen(false)} onClose={event => { if (!event.currentTarget.open) setCalendarOpen(false); }} className="m-auto w-[min(64rem,calc(100vw-1rem))] max-h-[90vh] overflow-auto rounded-xl border border-subtle bg-surface p-3 text-main backdrop:bg-black/50">

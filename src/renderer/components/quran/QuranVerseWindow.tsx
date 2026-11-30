@@ -1,5 +1,6 @@
 'use client';
 
+import { quranResourceName } from '../../../shared/quran-resource-names';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Copy, NotebookPen, Play, Repeat, X } from 'lucide-react';
@@ -29,6 +30,8 @@ const tabs: readonly [VerseTab, TranslationKey][] = [
 const button = 'inline-flex items-center justify-center rounded-lg p-2 text-muted hover:bg-canvas hover:text-main disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary';
 const pick = 'min-w-0 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm';
 
+const uiLanguage = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'ar');
+
 function TafsirTab({ script, sources, profile, preferred, reference, t }: { script: string; profile: 'hafs' | 'warsh'; sources: QuranReaderSource[]; preferred: string; reference: VerseReference; t: Translate }) {
   const [chosen, setChosen] = useState('');
   const id = sources.some(source => source.id === chosen) ? chosen : sources.some(source => source.id === preferred) ? preferred : sources[0]?.id ?? '';
@@ -45,7 +48,7 @@ function TafsirTab({ script, sources, profile, preferred, reference, t }: { scri
   if (!id) return <p className="text-sm text-muted">{t(profile === 'warsh' ? 'quranCompatibleStudyUnavailable' : 'quranWordPackNotInstalled')}</p>;
   const commentary = result?.key === key ? result.value : undefined;
   return <>
-    <div role="group" aria-label={t('quranTafsirChoice')} className="mb-4 flex flex-wrap gap-2">{sources.map(source => <button key={source.id} type="button" aria-pressed={source.id === id} data-verse-tafsir={source.id} onClick={() => setChosen(source.id)} className="rounded-full border border-subtle px-3 py-1 text-xs leading-relaxed aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary-text"><bdi>{source.title}</bdi></button>)}</div>
+    <div role="group" aria-label={t('quranTafsirChoice')} className="mb-4 flex flex-wrap gap-2">{sources.map(source => <button key={source.id} type="button" aria-pressed={source.id === id} data-verse-tafsir={source.id} onClick={() => setChosen(source.id)} className="rounded-full border border-subtle px-3 py-1 text-xs leading-relaxed aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary-text"><bdi>{quranResourceName(source, uiLanguage())}</bdi></button>)}</div>
     {commentary === undefined ? <p role="status" className="text-sm">{t('quranLoading')}</p> : commentary === null ? <p className="text-sm text-muted">{t('quranNoTafsir')}</p>
       : <div dir="auto" className="space-y-3 break-words font-reading text-xl leading-[2.2]">{commentary.from !== commentary.to && <p dir="ltr" className="font-sans text-xs text-muted">{commentary.from}–{commentary.to}</p>}<QuranRichText nodes={commentary.nodes} /></div>}
   </>;
@@ -68,7 +71,7 @@ function TranslationsTab({ script, sources, profile, reference, t }: { script: s
   if (result?.key !== key) return <p role="status" className="text-sm">{t('quranLoading')}</p>;
   return <div className="space-y-4">{sources.map(source => {
     const translation = result.values[source.id];
-    return <section key={source.id}><h3 className="text-xs text-muted"><bdi>{source.title}</bdi></h3><div dir="auto" lang={source.language} className="text-base leading-loose">{translation ? <QuranTranslationText translation={translation} t={t} /> : <p className="text-sm text-muted">{t('quranWordUnavailable')}</p>}</div></section>;
+    return <section key={source.id}><h3 className="text-xs text-muted"><bdi>{quranResourceName(source, uiLanguage())}</bdi></h3><div dir="auto" lang={source.language} className="text-base leading-loose">{translation ? <QuranTranslationText translation={translation} t={t} /> : <p className="text-sm text-muted">{t('quranWordUnavailable')}</p>}</div></section>;
   })}</div>;
 }
 

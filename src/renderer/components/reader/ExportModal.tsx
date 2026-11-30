@@ -78,28 +78,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   }> = [
     {
       id: 'markdown',
-      label: 'Academic Markdown',
+      label: t('uiExportAcademic'),
       ext: '.md',
       icon: FileText,
       descKey: 'formatMarkdownDesc',
     },
     {
       id: 'obsidian',
-      label: 'Obsidian Vault',
+      label: t('uiExportObsidian'),
       ext: '.md',
       icon: Layers,
       descKey: 'formatObsidianDesc',
     },
     {
       id: 'csv',
-      label: 'Spreadsheet CSV',
+      label: t('uiExportCsv'),
       ext: '.csv',
       icon: Table,
       descKey: 'formatCsvDesc',
     },
     {
       id: 'html',
-      label: 'HTML / PDF Print',
+      label: t('uiExportHtml'),
       ext: '.html',
       icon: FileCode,
       descKey: 'formatHtmlDesc',
@@ -113,21 +113,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     },
     {
       id: 'txt',
-      label: 'Plain Text',
+      label: t('uiExportText'),
       ext: '.txt',
       icon: FileText,
       descKey: 'formatTxtDesc',
     },
     {
       id: 'anki',
-      label: 'Anki Flashcards',
+      label: t('uiExportAnki'),
       ext: '.txt',
       icon: Zap,
       descKey: 'formatAnkiDesc',
     },
     {
       id: 'json',
-      label: 'JSON Data',
+      label: t('uiExportJson'),
       ext: '.json',
       icon: Code2,
       descKey: 'formatJsonDesc',
@@ -284,7 +284,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* Scope Selector: Single Book vs All Books */}
           {allBooksWithNotes.length > 1 && (
             <div className="space-y-1.5">
-              <span className="font-bold text-muted text-[11px] uppercase tracking-wider">Scope</span>
+              <span className="font-bold text-muted text-[11px] uppercase tracking-wider">{t('uiExportScope')}</span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -358,7 +358,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {/* Export Options & Checkboxes */}
           <div className="p-3.5 rounded-2xl bg-canvas border border-subtle space-y-2.5">
-            <span className="font-bold text-muted text-[11px] uppercase tracking-wider">Options</span>
+            <span className="font-bold text-muted text-[11px] uppercase tracking-wider">{t('uiExportOptions')}</span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(selectedFormat === 'markdown' || selectedFormat === 'obsidian') && (
                 <label className="flex items-center gap-2 cursor-pointer font-medium text-main">
@@ -368,7 +368,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     onChange={(e) => setIncludeFrontmatter(e.target.checked)}
                     className="rounded border-subtle text-pale-sky-500 accent-pale-sky-500"
                   />
-                  <span>YAML Frontmatter</span>
+                  <span>{t('uiExportFrontmatter')}</span>
                 </label>
               )}
               <label className="flex items-center gap-2 cursor-pointer font-medium text-main">
@@ -414,7 +414,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               className="text-[11px] text-pale-sky-600 dark:text-pale-sky-400 font-bold flex items-center gap-1 hover:underline cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
-              <span>{showPreview ? 'Hide Preview' : t('previewExport')}</span>
+              <span>{showPreview ? t('uiHidePreview') : t('previewExport')}</span>
             </button>
             {showPreview && (
               <pre className="p-3 rounded-2xl bg-canvas border border-subtle text-[11px] font-mono text-muted max-h-48 overflow-y-auto whitespace-pre-wrap select-text">
@@ -459,7 +459,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-subtle hover:bg-canvas text-muted hover:text-main font-bold transition-colors cursor-pointer text-xs"
             >
-              Cancel
+              {t('cancel')}
             </button>
             <button
               type="button"

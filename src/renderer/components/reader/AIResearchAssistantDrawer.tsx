@@ -238,7 +238,7 @@ export const AIResearchAssistantDrawer: React.FC<AIResearchAssistantDrawerProps>
           <span>{t('aiAntiSpoilerBadge', { page: currentPage })}</span>
         </div>
         <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-mono">
-          Page {currentPage}
+          {t('uiPageOf', { page: currentPage })}
         </span>
       </div>
 
@@ -402,7 +402,7 @@ export const AIResearchAssistantDrawer: React.FC<AIResearchAssistantDrawerProps>
             {/* Result Header & Controls */}
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono text-zinc-500">
-                {result.providerUsed} · {result.durationMs}ms
+                {result.providerUsed} · {t('uiMilliseconds', { count: result.durationMs })}
               </span>
               <div className="flex items-center gap-1.5">
                 <button

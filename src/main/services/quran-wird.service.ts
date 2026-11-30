@@ -226,7 +226,7 @@ export class QuranWirdService {
       // Create new study_task for today's wird
       try {
         const title = `ورد القرآن: ${portion.label}`;
-        const description = `Daily Quran portion (${config.unit})`;
+        const description = 'الورد اليومي من القرآن الكريم';
         const created = this.plannerRepo.save({
           title,
           description,
