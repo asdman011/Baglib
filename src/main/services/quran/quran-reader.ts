@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseHTML } from 'linkedom';
 import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, QuranCommentary, QuranDivision, QuranMushafPage, QuranMushafWord, QuranPack, QuranPassage, QuranReadQuery, QuranReaderCatalog, QuranRichNode, QuranSearchQuery, QuranSearchHit, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic } from '../../../shared/types/quran';
-import { ayahWords, joinVocative, normalizeQuranSearch, quranSearchText } from './qul-catalog';
+import { RENDERING_EXAMPLES, RENDERING_GROUPS, arabicForms, englishForms, renderingLabel, type QuranRenderings, type RenderingQuery } from '../../../shared/renderings';
+import { ayahWords, joinVocative, normalizeQuranSearch, quranSearchForms, quranSearchText } from './qul-catalog';
 import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import type { QuranFrequency, QuranFrequencyFamily, QuranFrequencyPlace, QuranFrequencyQuery, QuranRootWordStat, QuranRootWordsResult } from '../../../shared/types/quran';
 import { HAFS_SURAH_AYAH_COUNTS } from '../../../shared/quran-wird';
@@ -553,13 +554,91 @@ export class QuranReader {
     }
     return hits;
   }
+  private english = new Map<string, boolean>();
+  /** Packs do not say their language, so it is told by a word no other language has so often. */
+  private async englishTranslations(): Promise<string[]> {
+    const found: string[] = [];
+    for (const source of this.catalog().sources.filter(item => item.kind === 'translation' && item.profile === 'hafs')) {
+      if (!this.english.has(source.id)) {
+        try {
+          const database = await this.database(source.id, 'translation');
+          this.english.set(source.id, (database.prepare(`SELECT count(*) AS n FROM baglib_search WHERE baglib_search MATCH '"the"'`).get() as { n: number }).n > 2000);
+        } catch { continue; }
+      }
+      if (this.english.get(source.id)) found.push(source.id);
+    }
+    return found;
+  }
+  /**
+   * KEY-533: where a word is, with the translations beside it. An Arabic word is grouped by its word-by-word meaning; an
+   * English one by the Arabic word that has it. Null when there is no translation to show.
+   */
+  async renderings(query: RenderingQuery): Promise<QuranRenderings | null> {
+    const { sources } = this.catalog();
+    const script = sources.find(item => item.kind === 'script' && item.profile === 'hafs');
+    const english = await this.englishTranslations();
+    const wordSource = sources.find(item => item.kind === 'word-translation' && item.profile === 'hafs');
+    if (!script || (!english.length && !wordSource)) return null;
+    const scriptDb = await this.database(script.id, 'script');
+    const meaningOf = wordSource ? (await this.database(wordSource.id, 'word-translation')).prepare('SELECT text FROM word_translation WHERE surah_number=? AND ayah_number=? AND word_number=? LIMIT 1') : null;
+    const meaning = (surah: number, ayah: number, word: number) => ((meaningOf?.get(surah, ayah, String(word)) as { text: string } | undefined)?.text ?? '').trim();
+    const ayahOf = scriptDb.prepare('SELECT word, text FROM words WHERE surah=? AND ayah=? ORDER BY word');
+    const wordsOf = (surah: number, ayah: number) => ayahOf.all(surah, ayah) as { word: number; text: string }[];
+    const titles = english.map(id => ({ id, title: sources.find(item => item.id === id)!.title }));
+    const shown = await Promise.all(titles.slice(0, 4).map(async ({ id, title }) => { const database = await this.database(id, 'translation'); return { title, encoding: translationEncoding(database), read: database.prepare('SELECT text FROM translation WHERE sura=? AND ayah=? LIMIT 1') }; }));
+    const translated = (surah: number, ayah: number) => shown.flatMap(({ title, read, encoding }) => { const row = read.get(surah, ayah) as { text: string } | undefined; return row?.text ? [{ title, text: inlineTranslation(row.text, encoding).text }] : []; });
+    const groups = new Map<string, { label: string; places: { surah: number; ayah: number; word: number }[] }>();
+    const put = (label: string, place: { surah: number; ayah: number; word: number }) => {
+      const key = label.toLowerCase();
+      const group = groups.get(key) ?? { label, places: [] };
+      group.places.push(place); groups.set(key, group);
+    };
+    if (query.language === 'ar') {
+      const forms = new Set(arabicForms(query.text).map(form => normalizeQuranSearch(form)));
+      const match = [...forms].map(form => `"${form.replaceAll('"', '""')}"`).join(' OR ');
+      const rows = scriptDb.prepare('SELECT surah, ayah FROM baglib_search WHERE baglib_search MATCH ? ORDER BY CAST(surah AS INTEGER), CAST(ayah AS INTEGER)').all(match) as { surah: number; ayah: number }[];
+      for (const { surah, ayah } of rows) for (const { word, text } of wordsOf(surah, ayah)) {
+        if (marker(text) || !quranSearchForms(text).some(form => forms.has(form))) continue;
+        put(renderingLabel(meaning(surah, ayah, word)), { surah, ayah, word });
+      }
+    } else {
+      const forms = new Set(englishForms(query.text));
+      const match = [...forms].map(form => `"${form.replaceAll('"', '""')}"`).join(' OR ');
+      const seen = new Set<string>();
+      for (const id of english) {
+        const rows = (await this.database(id, 'translation')).prepare('SELECT surah, ayah FROM baglib_search WHERE baglib_search MATCH ? ORDER BY CAST(surah AS INTEGER), CAST(ayah AS INTEGER)').all(match) as { surah: number; ayah: number }[];
+        for (const { surah, ayah } of rows) {
+          if (seen.has(`${surah}:${ayah}`)) continue;
+          seen.add(`${surah}:${ayah}`);
+          const words = wordsOf(surah, ayah).filter(({ text }) => !marker(text));
+          const hit = words.find(({ word }) => textWords(meaning(surah, ayah, word)).some(item => forms.has(item.forms[0])));
+          put(hit ? hit.text.replace(/[\u06D6-\u06DC\u06DE-\u06E4\u06E9-\u06ED]/gu, '') : '', { surah, ayah, word: hit?.word ?? 0 });
+        }
+      }
+    }
+    const ordered = [...groups].sort(([a, first], [b, second]) => Number(!a) - Number(!b) || second.places.length - first.places.length || a.localeCompare(b));
+    return {
+      total: ordered.reduce((sum, [, group]) => sum + group.places.length, 0),
+      more: ordered.length > RENDERING_GROUPS,
+      groups: ordered.slice(0, RENDERING_GROUPS).map(([key, group]) => ({
+        key, label: group.label, count: group.places.length,
+        examples: group.places.slice(0, RENDERING_EXAMPLES).map(({ surah, ayah, word }) => {
+          const words = wordsOf(surah, ayah).filter(({ text }) => !marker(text));
+          let text = '', from = 0, to = 0;
+          for (const item of words) { if (text) text += ' '; if (item.word === word) { from = text.length; to = from + item.text.length; } text += item.text; }
+          return { target: `quran:hafs:${surah}:${ayah}`, surah: Number(surah), ayah: Number(ayah), text, from, to, translations: translated(surah, ayah) };
+        }),
+      })),
+    };
+  }
   /** KEY-531: a phrase in the ayahs, or in the first translation of the language. Null when that text is not installed. */
   async phrase(query: PhraseQuery): Promise<PhraseResult | null> {
     const slots = parsePhrase(query.text);
     if (!slots) throw new Error('invalid-resource');
     const { sources } = this.catalog();
+    const english = query.language === 'en' ? await this.englishTranslations() : [];
     const source = query.language === 'ar' ? sources.find(item => item.kind === 'script' && item.profile === 'hafs') ?? sources.find(item => item.kind === 'script')
-      : sources.find(item => item.kind === 'translation' && /^en/iu.test(item.language ?? '')) ?? sources.find(item => item.kind === 'translation' && /english/iu.test(`${item.language ?? ''} ${item.title}`));
+      : sources.find(item => item.id === english[0]);
     if (!source) return null;
     const database = await this.database(source.id, source.kind);
     const arabic = query.language === 'ar';

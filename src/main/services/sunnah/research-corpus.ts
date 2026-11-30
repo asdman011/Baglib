@@ -2,12 +2,15 @@ import Database from 'better-sqlite3';
 import { existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { SunnahStatistics, SunnahCatalog, SunnahChapter, SunnahCollectionId, SunnahExplanation, SunnahFieldSource, SunnahGradingJudgment, SunnahHadith, SunnahLanguage, SunnahMergedResearch, SunnahNarrator, SunnahNarratorLink, SunnahResearch, SunnahResearchNode, SunnahResearchQuery, SunnahSearchHit, SunnahVariantText } from '../../../shared/types/sunnah';
-import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
+import { arabicForms, englishForms, type HadithPair, type HadithPairs, type RenderingQuery } from '../../../shared/renderings';
+import { excerpt, PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 
 const collections: Record<string, SunnahCollectionId> = { Bukhari: 'Bukhari', Muslim: 'Muslim', AbuDaud: 'AbuDaud', Tirmidhi: 'Tirmizi', Nesai: 'Nesai', IbnMajah: 'IbnMaja', MuwattaMalik: 'MuwattaMalik', MusnadAhmad: 'MusnadAhmad', SunanDarimi: 'SunanDarimi', Nawawi40: 'Nawawi40', Qudsi40: 'Qudsi40', Dehlawi40: 'Dehlawi40', HadeethEnc: 'HadeethEnc', SourceOnly: 'SourceOnly', ReviewQueue: 'ReviewQueue' };
 type Row = Record<string, string | number | null>;
 const PHRASE_TIME = 8000;
+const PAIRS_TIME = 5000;
+const cut = (text: string) => text.length > 420 ? text.slice(0, text.lastIndexOf(' ', 420)) + ' …' : text;
 const chapterExpr = 'CAST(COALESCE(NULLIF(Chapter_Number,\'\'),\'0\') AS INTEGER)';
 const baseColumns = 'id,book_key,Chapter_Number,Chapter_Arabic,Chapter_English,Section_Number,Section_Arabic,Section_English,Hadith_number,Arabic_Hadith,Arabic_Isnad,Arabic_Matn,English_Hadith,English_Isnad,English_Matn,Arabic_Comment,Arabic_Grade,English_Grade';
 function value(value: Row[string]): string { return value == null || /^\s*(nan|null|none)?\s*$/i.test(String(value)) ? '' : String(value); }
@@ -259,6 +262,41 @@ export class SunnahResearchCorpus {
       counter.add(text, textWords(text), { target, place: collection, note: num(row.Hadith_number) });
     }
     return counter.result(partial);
+  }
+  /** KEY-533: short hadiths with the word, beside their English. The shortest of what is read in a few seconds. */
+  pairs(query: RenderingQuery): HadithPairs {
+    const arabic = query.language === 'ar';
+    const forms = new Set(arabic ? arabicForms(query.text) : englishForms(query.text));
+    const fold = (word: string) => arabic ? normalizeArabicText(word.replace(/[ؤئ]/g, 'ء')).toLowerCase() : word.replace(/['’-]/gu, ' ').trim();
+    const match = `{${arabic ? 'Arabic_Matn_Norm' : 'English_Hadith'}}: (${[...new Set([...forms].map(fold))].filter(Boolean).map(form => `"${form.replace(/"/gu, '""')}"`).join(' OR ')})`;
+    const ids = this.db.prepare('SELECT rowid AS id FROM hadiths_fts WHERE hadiths_fts MATCH ? ORDER BY rowid').all(match) as { id: number }[];
+    const read = this.db.prepare(`SELECT id,book_key,${chapterExpr} AS chapter,Hadith_number,Arabic_Matn,English_Matn,English_Hadith FROM hadiths WHERE id=?`);
+    const until = Date.now() + PAIRS_TIME;
+    const found: (Omit<HadithPair, 'target'> & { id: number; key: string; chapter: number; size: number })[] = [];
+    let total = 0, partial = false;
+    for (const { id } of ids) {
+      if (Date.now() > until) { partial = true; break; }
+      const row = read.get(id) as Row | undefined;
+      const collection = row && collections[String(row.book_key)];
+      if (!row || !collection) continue;
+      const clean = (field: Row[string]) => value(field).replace(/<[^>]*>/gu, ' ').replace(/\s+/gu, ' ').trim();
+      const text = clean(row.Arabic_Matn), translation = clean(row.English_Matn) || clean(row.English_Hadith);
+      if (!text || !translation) continue;
+      const hit = textWords(arabic ? text : translation).find(word => forms.has(word.forms[0]));
+      if (!hit) continue;
+      total++;
+      const own = excerpt(arabic ? text : translation, hit.from, hit.to);
+      const other = (arabic ? translation : text);
+      found.push({ id, key: String(row.book_key), chapter: Number(row.chapter), size: text.length + translation.length, collection, number: num(row.Hadith_number),
+        ...(arabic ? { text: own.text, from: own.from, to: own.to, translation: other, tFrom: 0, tTo: 0 } : { text: other, from: 0, to: 0, translation: own.text, tFrom: own.from, tTo: own.to }) });
+      if (found.length > 400) { found.sort((a, b) => a.size - b.size); found.length = 40; }
+    }
+    found.sort((a, b) => a.size - b.size || a.id - b.id);
+    const texts = new Set<string>();
+    const pairs = found.filter(item => { const key = item.text + item.translation; if (texts.has(key)) return false; texts.add(key); return true; }).slice(0, 8).map(({ id, key, chapter, size: _size, ...pair }) => ({ ...pair,
+      text: cut(pair.text), translation: cut(pair.translation),
+      target: `sunnah:${pair.collection}:${chapter}:${pair.collection}:${chapter}:${(this.db.prepare(`SELECT COUNT(*) AS n FROM hadiths WHERE book_key=? AND ${chapterExpr}=? AND id<=?`).get(key, chapter, id) as { n: number }).n}` }));
+    return { total, pairs, partial };
   }
   findHadithByNumber(collection: SunnahCollectionId, hadithNumber: string): { chapter: number; hadith: SunnahHadith } | null {
     const bookKey = Object.keys(collections).find(k => collections[k] === collection);

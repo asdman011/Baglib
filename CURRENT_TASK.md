@@ -1,3 +1,10 @@
+## KEY-533 (2026-11-30): how a word was translated. Agent: Claude Code
+**Built.** In the dictionary window, for one word, read only when opened: its ayahs grouped by the word-by-word meaning with every installed English translation beside them (four at most), or, for an English word, by the Arabic word that has it; and the shortest hadiths beside their English. `src/shared/renderings.ts`, `quran-reader.ts`, `research-corpus.ts`, `TranslatedExamples.tsx`. No schema change. **Corrected in KEY-531:** installed translations carry no language, so the Quran in English was said not to be installed; the language is now told from the text.
+
+**Verified.** 3,179 tests; the KEY-355 timing test failed in the full run. Both tsc, lint, both builds. `scripts/translated-examples-live` 19/19 Arabic, 7/7 English on copies of the real corpora.
+
+**Open.** An Arabic word is found in its spellings with the article and the small words written onto it, not in all its inflections. English words are grouped by inflected Arabic words.
+
 ## RevisionDojo's onboarding seen (2026-11-30). Agent: Claude Code (side session)
 **Done.** The user signed up and moved through it; the agent only looked. Sixteen screens, home page, streak window (partly) and the MYP and University setups are in section 2.1a of `docs/features/feature - Onboarding and Motivation.md`. **Jira.** Comment on KEY-523 (description unchanged). **Not seen.** Planner, practice, leagues, energy rules, Teach Jojo. **Files.** That document and this entry only.
 

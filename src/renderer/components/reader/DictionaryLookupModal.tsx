@@ -26,6 +26,7 @@ import type {
 import type { DeckTreeNode } from '../../../shared/srs';
 import { TranslationKey } from '../../translations';
 import { Modal } from '../ui/Modal';
+import { TranslatedExamples } from './TranslatedExamples';
 import {
   OPEN_READING_PAD_EVENT,
   revisionMeaning,
@@ -686,6 +687,8 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                   {noDictionaries ? noDictionariesNotice : t('dictionaryNoMatches')}
                 </div>
               )}
+
+              <TranslatedExamples word={currentWord} onLeave={onClose} />
 
               {/* Online Wikipedia Summary Card */}
               {result?.wikipedia && (

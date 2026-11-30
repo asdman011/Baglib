@@ -29,6 +29,8 @@ const run = async (request: QuranReaderRequest) => {
         ? await reader!.search(request.query.script, request.query.text, request.query)
         : request.action === 'phrase'
         ? await reader!.phrase(request.query)
+        : request.action === 'renderings'
+        ? await reader!.renderings(request.query)
         : request.action === 'commentary'
         ? await reader!.commentary(request.query)
         : request.action === 'mushaf-page'

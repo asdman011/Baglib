@@ -14,6 +14,7 @@ type Action =
   | { action: 'read'; query: QuranReadQuery }
   | { action: 'search'; query: QuranSearchQuery }
   | { action: 'phrase'; query: import('../../../shared/phrase-search').PhraseQuery }
+  | { action: 'renderings'; query: import('../../../shared/renderings').RenderingQuery }
   | { action: 'commentary'; query: { script: string; pack: string; surah: number; ayah: number } }
   | { action: 'mushaf-page'; pack: string; page: number; script?: string }
   | { action: 'mushaf-page-for-ayah'; pack: string; surah: number; ayah: number; script?: string }

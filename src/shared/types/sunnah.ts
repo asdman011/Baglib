@@ -129,5 +129,6 @@ export interface SunnahAPI {
   narrator?: (id: string) => Promise<SunnahResult<SunnahNarrator>>;
   search?: (query: SunnahResearchQuery) => Promise<SunnahResult<SunnahSearchHit[]>>;
   phrase: (query: import('../phrase-search').PhraseQuery) => Promise<SunnahResult<import('../phrase-search').PhraseResult | null>>;
+  pairs: (query: import('../renderings').RenderingQuery) => Promise<SunnahResult<import('../renderings').HadithPairs | null>>;
   statistics?: () => Promise<SunnahResult<SunnahStatistics>>;
 }

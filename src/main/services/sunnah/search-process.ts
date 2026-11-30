@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import path from 'node:path';
+import type { HadithPairs, RenderingQuery } from '../../../shared/renderings';
 import type { PhraseQuery, PhraseResult } from '../../../shared/phrase-search';
 import type { SunnahResearchQuery, SunnahSearchHit } from '../../../shared/types/sunnah';
 export class SunnahSearchProcess {
@@ -11,7 +12,8 @@ export class SunnahSearchProcess {
   constructor(private filename: string) {}
   search(query: SunnahResearchQuery): Promise<SunnahSearchHit[]> { return this.ask({ query }) as Promise<SunnahSearchHit[]>; }
   phrase(phrase: PhraseQuery): Promise<PhraseResult> { return this.ask({ phrase }) as Promise<PhraseResult>; }
-  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery }): Promise<unknown> {
+  pairs(pairs: RenderingQuery): Promise<HadithPairs> { return this.ask({ pairs }) as Promise<HadithPairs>; }
+  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery; pairs?: RenderingQuery }): Promise<unknown> {
     if (this.pending.size) return Promise.reject(new Error('busy'));
     clearTimeout(this.idle);
     if (!this.worker) {

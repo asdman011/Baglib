@@ -104,7 +104,7 @@ export class PhraseCounter {
 
 const AROUND = 90;
 /** The phrase with what is around it, cut between words. */
-function excerpt(text: string, from: number, to: number): { text: string; from: number; to: number } {
+export function excerpt(text: string, from: number, to: number): { text: string; from: number; to: number } {
   let start = Math.max(0, from - AROUND), end = Math.min(text.length, to + AROUND);
   if (start > 0) { const space = text.indexOf(' ', start); start = space >= 0 && space < from ? space + 1 : from; }
   if (end < text.length) { const space = text.lastIndexOf(' ', end); end = space > to ? space : to; }

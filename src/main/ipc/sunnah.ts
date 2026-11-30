@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { validPhraseQuery } from '../../shared/phrase-search';
+import { validRenderingQuery } from '../../shared/renderings';
 import { slashLane } from '../services/slash-search-jobs';
 import { SunnahSearchProcess } from '../services/sunnah/search-process';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
@@ -56,6 +57,13 @@ export function registerSunnahIpc(): void {
     let selected: string | undefined;
     try { selected = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(app.getPath('userData'), 'sunnah', 'research-source.json'), 'utf8')).filename; } catch { /* default attached corpus */ }
     return [selected, ...sunnahResearchPaths({ packaged: app.isPackaged, userData: app.getPath('userData'), appPath: app.getAppPath(), resourcesPath: process.resourcesPath })].find(file => file && existsSync(file));
+  };
+  const phraseWorker = async (): Promise<SunnahSearchProcess | null> => {
+    const filename = await corpusFile();
+    if (!filename) return null;
+    if (phraseFile !== filename) { phraseSearch?.close(); phraseSearch = new SunnahSearchProcess(filename); phraseFile = filename; }
+    phraseSearch!.cancel();
+    return phraseSearch!;
   };
   let slashSearch: SunnahSearchProcess | undefined;
   confirmedQuitCleanup.register(() => slashSearch?.close());
@@ -146,11 +154,14 @@ export function registerSunnahIpc(): void {
   // KEY-531: a worker of its own, so a long phrase does not hold up the search. A new phrase ends the one before it.
   ipcMain.handle('sunnah:phrase', (_event, query: unknown) => result(async () => {
     if (!validPhraseQuery(query)) throw new Error('Invalid search text');
-    const filename = await corpusFile();
-    if (!filename) return null;
-    if (phraseFile !== filename) { phraseSearch?.close(); phraseSearch = new SunnahSearchProcess(filename); phraseFile = filename; }
-    phraseSearch!.cancel();
-    return phraseSearch!.phrase({ text: query.text, language: query.language });
+    const search = await phraseWorker();
+    return search && search.phrase({ text: query.text, language: query.language });
+  }, 'read-failed'));
+  // KEY-533.
+  ipcMain.handle('sunnah:pairs', (_event, query: unknown) => result(async () => {
+    if (!validRenderingQuery(query)) throw new Error('Invalid search text');
+    const search = await phraseWorker();
+    return search && search.pairs({ text: query.text, language: query.language });
   }, 'read-failed'));
   ipcMain.handle('sunnah:statistics', () => result(() => getService().statistics(), 'read-failed'));
   ipcMain.handle('sunnah:share', (event, text: string) => result(async () => {

@@ -114,6 +114,7 @@ export interface QuranAPI {
   readerCatalog: () => Promise<QuranResult<QuranReaderCatalog>>;
   read: (query: QuranReadQuery) => Promise<QuranResult<QuranPassage>>;
   phrase: (query: import('../phrase-search').PhraseQuery) => Promise<QuranResult<import('../phrase-search').PhraseResult | null>>;
+  renderings: (query: import('../renderings').RenderingQuery) => Promise<QuranResult<import('../renderings').QuranRenderings | null>>;
   searchAyahs: (query: QuranSearchQuery) => Promise<QuranResult<QuranSearchHit[]>>;
   commentary: (query: { script: string; pack: string; surah: number; ayah: number }) => Promise<QuranResult<QuranCommentary>>;
   mushafPage: (query: { pack: string; page: number; script?: string }) => Promise<QuranResult<QuranMushafPage>>;
