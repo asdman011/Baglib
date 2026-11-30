@@ -1054,6 +1054,13 @@ export const API = {
     openSignIn: () => ipcRenderer.invoke('courses:open-signin'),
     syncSession: () => ipcRenderer.invoke('courses:sync-session'),
     signOutSession: () => ipcRenderer.invoke('courses:sign-out'),
+    notes: () => ipcRenderer.invoke('courses:notes'),
+    syncNotes: (courseId, language) => ipcRenderer.invoke('courses:sync-notes', courseId, language),
+    onNotesProgress: listener => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: { done: number; total: number }) => listener(progress);
+      ipcRenderer.on('courses:notes-progress', handler);
+      return () => { ipcRenderer.removeListener('courses:notes-progress', handler); };
+    },
     snapshot: () => ipcRenderer.invoke('courses:snapshot'),
     viewShow: bounds => ipcRenderer.invoke('courses:view-show', bounds),
     viewBounds: bounds => ipcRenderer.send('courses:view-bounds', bounds),

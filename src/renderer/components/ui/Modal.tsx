@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useId, type RefObject } from 'react';
+import { Layer } from './Layer';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -29,7 +30,7 @@ const sizeStyles: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
   xl: 'max-w-2xl',
 };
 
-export const Modal: React.FC<ModalProps> = ({
+const ModalBody: React.FC<ModalProps> = ({
   asChild = false,
   focusRef,
   initialFocus,
@@ -114,4 +115,10 @@ export const Modal: React.FC<ModalProps> = ({
       </div>
     </div>
   );
+};
+
+export const Modal: React.FC<ModalProps> = props => {
+  // A panel that keeps its own markup stays where it is written.
+  if (props.asChild) return <ModalBody {...props} />;
+  return props.open ? <Layer><ModalBody {...props} /></Layer> : null;
 };

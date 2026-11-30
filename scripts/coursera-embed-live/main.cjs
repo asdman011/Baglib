@@ -15,7 +15,7 @@ app.setAppPath(path.resolve(__dirname, '../..'));
 process.env.BAGLIB_LIVE_OFFSCREEN = '1';
 
 // Stays armed until the very end.
-const hardTimeout = setTimeout(() => { console.error(`coursera-embed hard timeout (${language})`); process.exit(1); }, 150_000);
+const hardTimeout = setTimeout(() => { console.error(`coursera-embed hard timeout (${language})`); process.exit(1); }, 250_000);
 
 // Never open the user's real browser: record the request instead.
 const externalOpened = [];
@@ -25,26 +25,44 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <body style="font:16px sans-serif;margin:24px">
 <h1>Coursera Local Stand-In</h1>
 <p id="lesson">Ibn Khaldun describes asabiyyah as the bond of social cohesion.</p>
-<p><a id="outside" href="https://example.com/outside">An outside link</a> · <a id="lesson2" href="/learn/second">Next lesson</a></p>
+<p><a id="outside" href="https://example.com/outside">An outside link</a> · <a id="lesson2" href="/learn/second">Next lesson</a> · <a id="blank" target="_blank" rel="noopener" href="/learn/second">Lecture in a new window</a></p>
 </body></html>`;
+
+let coursera = { text: 'ملاحظتي على العصبية', missing: true };
+const snapshotPng = () => require('electron').nativeImage.createFromBitmap(Buffer.alloc(1280 * 720 * 4, 120), { width: 1280, height: 720 }).toPNG();
+const standInNotes = origin => [
+  { id: 'n1', userText: coursera.text, createdAt: 1764460000000, updatedAt: 1764460000000, details: { typeName: 'video', definition: { courseId: 'c-a', itemId: 'i3', itemName: 'محاضرة في العصبية', noteStartTs: 83000, noteEndTs: 101000, captureTs: 83000, snapshotUrl: `${origin}/snapshots/one.png`, transcriptText: 'The bond of social cohesion' } } },
+  { id: 'n2', userText: 'Only text', createdAt: 1764460000000, updatedAt: 1764460000000, details: { typeName: 'video', definition: { courseId: 'c-a', itemId: 'i5', itemName: 'Dynasties', noteStartTs: 5000, snapshotUrl: '' } } },
+  { id: 'n3', userText: '', createdAt: 1764460000000, updatedAt: 1764460000000, details: { typeName: 'video', definition: { courseId: 'c-a', itemId: 'i5', itemName: 'Dynasties', noteStartTs: 9000, noteEndTs: 12000, snapshotUrl: '', transcriptText: 'Marked words only' } } },
+];
 
 function startStandIn() {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     const signed = String(req.headers.cookie || '').includes('CAUTH=mock-cauth-token');
+    // As Coursera does: its data is given to its own pages only.
+    const own = req.headers['sec-fetch-site'] === 'same-origin' && String(req.headers.referer || '').startsWith('http://127.0.0.1');
     const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (url.pathname === '/' || url.pathname === '/learn/second') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'CAUTH=mock-cauth-token; Path=/; HttpOnly' });
       res.end(url.pathname === '/' ? PAGE : PAGE.replace('My learning', 'Second lesson'));
       return;
     }
+    if (url.pathname === '/api/userNotes.v1') {
+      if (!signed || !own) return json(403, { errorCode: 'Not Authorized' });
+      if (url.searchParams.get('courseId') !== 'c-a') return json(200, { elements: [], paging: {} });
+      const start = Number(url.searchParams.get('start'));
+      const all = standInNotes(`http://${req.headers.host}`);
+      return json(200, { elements: all.slice(start, start + 2), paging: start + 2 < all.length ? { next: String(start + 2), total: all.length } : { total: all.length } });
+    }
+    if (url.pathname === '/snapshots/one.png') { res.writeHead(200, { 'Content-Type': 'binary/octet-stream' }); res.end(snapshotPng()); return; }
     if (url.pathname === '/api/memberships.v1') {
-      if (!signed) return json(401, { error: 'unauthorized' });
+      if (!signed || !own) return json(403, { errorCode: 'Not Authorized' });
       return json(200, { elements: [{ id: 'u1~c-a', courseId: 'c-a' }, { id: 'u1~c-b', courseId: 'c-b' }], linked: { 'courses.v1': [{ id: 'c-a', slug: 'a', name: 'مقدمة ابن خلدون', courseType: 'Course' }, { id: 'c-b', slug: 'b', name: 'Islamic History', courseType: 'Course' }] } });
     }
     const progress = url.pathname.match(/^\/api\/onDemandCoursesProgress\.v1\/u1~(c-[ab])$/);
     if (progress) {
-      if (!signed) return json(403, { errorCode: 'Not Authorized' });
+      if (!signed || !own) return json(403, { errorCode: 'Not Authorized' });
       return json(200, { elements: [{ id: 'u1~' + progress[1], overall: progress[1] === 'c-a' ? 0.4 : 1, items: progress[1] === 'c-a' ? { i1: { progressState: 'Completed' }, i2: { progressState: 'Completed' }, i3: { progressState: 'Started' } } : {} }] });
     }
     if (url.pathname === '/api/onDemandCourseMaterials.v2/' && url.searchParams.get('slug') === 'a') {
@@ -136,7 +154,7 @@ app.on('browser-window-created', (_event, win) => {
       await until(`!!document.querySelector('[data-coursera-left-panel] [data-course-left="c-a"]')`);
       const leftText = await evalPage("document.querySelector('[data-course-left-summary]').textContent");
       result.left = leftText;
-      assert.match(leftText, language === 'ar' ? /بقي ٧ من ٩/u : /7 of 9 items left/u);
+      assert.match(leftText, language === 'ar' ? /٧ من ٩/u : /7 of 9/u);
       assert.deepEqual(await evalPage("[...document.querySelectorAll('[data-course-left-item]')].map(e => e.dataset.courseLeftItem)"), ['i3', 'i4', 'i5', 'i6', 'i7']);
       await evalPage("document.querySelector('[data-course-left-all]').click()");
       await until("document.querySelectorAll('[data-course-left-item]').length === 7");
@@ -179,6 +197,74 @@ app.on('browser-window-created', (_event, win) => {
       await evalPage("document.querySelector('[data-coursera-back]').click()");
       await until("/My learning/.test(document.querySelector('[data-coursera-title]')?.textContent || '')");
       result.navigation = true;
+
+      // 7b. A lecture Coursera opens in a new window opens here, with Back; no window appears (KEY-507).
+      const windowsBefore = require('electron').BrowserWindow.getAllWindows().length;
+      await page.executeJavaScript("document.getElementById('blank').click()", true);
+      await until("/Second lesson/.test(document.querySelector('[data-coursera-title]')?.textContent || '')");
+      assert.equal(require('electron').BrowserWindow.getAllWindows().length, windowsBefore, 'no new window');
+      await evalPage("document.querySelector('[data-coursera-back]').click()");
+      await until("/My learning/.test(document.querySelector('[data-coursera-title]')?.textContent || '')");
+      result.sameTab = true;
+
+      // 7c. Notes: brought with their snapshot, seen for one course and for all, kept in step (KEY-507).
+      await evalPage("document.querySelector('[data-coursera-course-notes]').click()");
+      await until("!!document.querySelector('[data-course-notes-sync]')");
+      await evalPage("document.querySelector('[data-course-notes-sync]').click()");
+      await until("document.querySelectorAll('[data-course-note]').length === 3 && !!document.querySelector('[data-course-notes-result]')", 20_000);
+      const notes = () => evalPage("window.electronAPI.studyNotes.list().then(all => all.filter(n => n.id.startsWith('coursera-')))");
+      const first = (await notes()).find(n => n.content.includes('العصبية') && n.content.includes('baglib-image'));
+      result.courseNote = first.content;
+      assert.match(first.content, /^\[▶ محاضرة في العصبية · 1:23–1:41\]\(https:\/\/www\.coursera\.org\/learn\/a\/lecture\/i3\?t=83\)/u);
+      assert.match(first.content, /\|1280x720\]\(baglib-image:/u, 'the snapshot as it was taken');
+      assert.ok(first.content.includes('> The bond of social cohesion') && first.content.endsWith('ملاحظتي على العصبية'));
+      assert.ok(first.tags.includes('Coursera') && first.tags.includes('مقدمة ابن خلدون'));
+      await until("document.querySelector('[data-course-note] img')?.naturalWidth === 1280");
+      await evalPage("(() => { const s = document.querySelector('[data-course-notes-course]'); s.value = 'c-a'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+      await until("document.querySelectorAll('[data-course-note]').length === 3");
+      const box = await evalPage("(() => { const r = document.querySelector('[data-ui-dialog=modal]').getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, iw: innerWidth, ih: innerHeight }; })()");
+      assert.ok(box.left >= 0 && box.right <= box.iw && box.top >= 0 && box.bottom <= box.ih, 'dialog on screen ' + JSON.stringify(box));
+      await new Promise(r => setTimeout(r, 500)); win.webContents.invalidate();
+      await new Promise(r => setTimeout(r, 300)); fs.writeFileSync(path.join(evidence, `course-notes-${language}.png`), (await win.webContents.capturePage()).toPNG());
+      // Nothing new: nothing changes. Changed there: brought up to date. Changed on both sides: both are kept.
+      const syncAgain = () => evalPage(`window.electronAPI.courses.syncNotes(null, ${JSON.stringify(language)})`);
+      assert.deepEqual(await syncAgain().then(r => [r.added, r.updated, r.merged]), [0, 0, 0]);
+      coursera = { ...coursera, text: 'نص جديد من كورسيرا' };
+      assert.deepEqual(await syncAgain().then(r => [r.added, r.updated, r.merged]), [0, 1, 0]);
+      let now = (await notes()).find(n => n.id === first.id);
+      assert.ok(now.content.endsWith('نص جديد من كورسيرا'));
+      await evalPage(`window.electronAPI.studyNotes.save(${JSON.stringify({ id: first.id, title: 'x', aliases: [], tags: now.tags, content: now.content + '\n\nكتبته هنا' })})`);
+      assert.deepEqual(await syncAgain().then(r => [r.added, r.updated, r.merged]), [0, 0, 0], 'a change made here alone stays');
+      coursera = { ...coursera, text: 'نص ثالث' };
+      assert.deepEqual(await syncAgain().then(r => [r.added, r.updated, r.merged]), [0, 0, 1]);
+      now = (await notes()).find(n => n.id === first.id);
+      assert.ok(now.content.includes('كتبته هنا') && now.content.includes('نص ثالث'));
+      const gone = (await notes()).find(n => n.content.includes('Only text'));
+      await evalPage(`window.electronAPI.studyNotes.remove(${JSON.stringify(gone.id)})`);
+      assert.equal((await syncAgain()).added, 0, 'a note deleted here does not come back');
+      await evalPage("document.querySelector('[data-course-note-moment]').click()");
+      await until("window.__cembedState?.attached === true");
+      await evalPage("document.querySelector('[data-coursera-home]').click()");
+      await until("/My learning/.test(document.querySelector('[data-coursera-title]')?.textContent || '')");
+      result.notes = true;
+
+      // 7d. From the pathways tab, as the first thing after a start: no page was browsed, and Coursera gives its data to
+      // its own pages only.
+      await evalPage("window.electronAPI.settings.set('courses.coursera.v1', null)");
+      await evalPage("document.querySelector('[data-nav-item=pathways]').click()");
+      await until("!!document.querySelector('[data-courses-sync]')");
+      await evalPage("document.querySelector('[data-online-courses]').open = true; document.querySelector('[data-courses-sync]').click()");
+      await until("document.querySelectorAll('[data-course-item]').length === 2", 20_000);
+      assert.equal(await evalPage("!!document.querySelector('[data-online-courses] [role=alert]')"), false);
+      await evalPage("document.querySelector('[data-course-item-notes]').click()");
+      await until("!!document.querySelector('[data-course-notes]')");
+      const inPathways = await evalPage("(() => { const r = document.querySelector('[data-ui-dialog=modal]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + 30)?.closest('[data-ui-dialog=modal]') !== null; })()");
+      await new Promise(r => setTimeout(r, 400)); win.webContents.invalidate(); await new Promise(r => setTimeout(r, 300)); fs.writeFileSync(path.join(evidence, `course-notes-pathways-${language}.png`), (await win.webContents.capturePage()).toPNG());
+      assert.equal(inPathways, true, 'dialog over the pathways page');
+      await evalPage("document.querySelector('[data-ui-dialog=modal] button[aria-label]').click()");
+      await evalPage(`document.querySelector('[data-nav-item="coursera"]').click()`);
+      await until('window.__cembedState?.attached === true');
+      result.pathways = true;
 
       // 8. Another workspace view hides the page; coming back shows it again.
       await evalPage(`document.querySelector('[data-nav-item="dashboard"]').click()`);

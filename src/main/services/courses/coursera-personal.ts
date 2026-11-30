@@ -8,6 +8,7 @@ export const COURSERA_PARTITION = 'persist:coursera';
 const DEFAULT_MIN_SYNC_MS = 5000;
 const MAX_OUTLINES = 20;
 const PAUSE_MS = 300;
+const MEMBERSHIPS = '/api/memberships.v1?q=me&limit=100&includes=courseId,courses.v1&fields=courseId,role,enrolledTimestamp,lastAccessedTimestamp,courses.v1(name,slug,courseType)';
 
 const ALLOWED_COURSERA_HOSTS = new Set([
   'www.coursera.org',
@@ -21,6 +22,18 @@ const ALLOWED_AUTH_PROVIDER_HOSTS = new Set([
   'www.facebook.com',
   'login.microsoftonline.com',
 ]);
+
+/**
+ * Where a page that asks for a new window goes (KEY-507). Coursera opens lectures in new windows; in BagLib they open in
+ * the same tab, with Back. Only a sign-in provider gets a window of its own, because it answers the page that opened it.
+ */
+export function courseraNewWindow(rawUrl: string, devWebBase?: string): 'same-page' | 'window' | 'external' | 'deny' {
+  const decision = classifyCourseraWindowUrl(rawUrl, devWebBase);
+  if (decision !== 'allow') return decision;
+  const url = new URL(rawUrl.trim());
+  if (ALLOWED_AUTH_PROVIDER_HOSTS.has(url.hostname.toLowerCase()) || /^(?:accounts|auth)\.coursera\.org$/iu.test(url.hostname)) return 'window';
+  return 'same-page';
+}
 
 export type CourseraWindowUrlDecision = 'allow' | 'external' | 'deny';
 
@@ -246,7 +259,7 @@ export function parseCourseraWebResponses(payloads: unknown[], baseUrl = COURSER
   return mergeCourseProgress(results);
 }
 
-interface Enrolment { userId: string; courseId: string; slug: string; last: number }
+export interface Enrolment { userId: string; courseId: string; slug: string; last: number }
 
 /** The learner's own courses, the latest first. Visits without enrolling are left out. */
 export function enrolledCourses(memberships: unknown): Enrolment[] {
@@ -278,9 +291,19 @@ export class CourseraPersonalClient {
 
   private pause(): Promise<void> { return new Promise(resolve => setTimeout(resolve, this.minIntervalMs > 0 ? PAUSE_MS : 0)); }
 
-  async sync(fetcher: FetchLike, passivePayloads: unknown[] = []): Promise<CourseSnapshot> {
+  /** The learner's enrolled courses, for what is synced beside progress. */
+  async courses(fetcher: FetchLike): Promise<(Enrolment & { name: string })[]> {
+    const response = await fetcher(`${this.base}${MEMBERSHIPS}`, { method: 'GET', headers: { Accept: 'application/json' } }).catch(() => null);
+    if (response && (response.status === 401 || response.status === 403)) throw new Error('coursera-sign-in-required');
+    if (!response?.ok || !/json/iu.test(response.headers.get('content-type') ?? '')) throw new Error('coursera-unavailable');
+    const body = await response.json() as { linked?: Record<string, unknown> };
+    const names = new Map((Array.isArray(body.linked?.['courses.v1']) ? body.linked['courses.v1'] as Record<string, unknown>[] : []).map(course => [course.id, typeof course.name === 'string' ? course.name.trim() : '']));
+    return enrolledCourses(body).map(item => ({ ...item, name: names.get(item.courseId) || item.slug || item.courseId }));
+  }
+
+  async sync(fetcher: FetchLike, passivePayloads: unknown[] = [], again = false): Promise<CourseSnapshot> {
     const now = Date.now();
-    if (this.minIntervalMs > 0 && now - this.lastSyncAt < this.minIntervalMs) {
+    if (!again && this.minIntervalMs > 0 && now - this.lastSyncAt < this.minIntervalMs) {
       throw new Error('coursera-rate-limited');
     }
     this.lastSyncAt = now;
@@ -297,7 +320,7 @@ export class CourseraPersonalClient {
       } catch { return null; }
     };
 
-    const memberships = await read('/api/memberships.v1?q=me&limit=100&includes=courseId,courses.v1&fields=courseId,role,enrolledTimestamp,lastAccessedTimestamp,courses.v1(name,slug,courseType)');
+    const memberships = await read(MEMBERSHIPS);
     const enrolments = enrolledCourses(memberships);
     let courses = parseCourseraWebResponses([...passivePayloads, ...(memberships ? [memberships] : [])], this.base);
     // Pages the learner browsed hold other courses too; only the enrolled ones count once the list is known.

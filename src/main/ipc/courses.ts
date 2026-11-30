@@ -3,11 +3,19 @@ import { settingsRepository } from '../database/repositories/settings.repository
 import { COURSERA_API, CourseraClient } from '../services/courses/coursera';
 import {
   classifyCourseraWindowUrl,
+  courseraNewWindow,
   COURSERA_PARTITION,
   COURSERA_WEB,
   CourseraPersonalClient,
 } from '../services/courses/coursera-personal';
 import { importPersonalExportFile } from '../services/courses/personal-export';
+import { CourseraWorker } from '../services/courses/coursera-worker';
+import { readCourseNotesState, syncCourseNotes } from '../services/courses/coursera-notes';
+import { researchEditorAssets } from '../services/research-editor-assets';
+import { StudyNotesService } from '../services/study-notes';
+import { getDatabase, getDatabasePath } from '../database/connection';
+import { MAX_PICTURE_BYTES } from '../../shared/note-pictures';
+import { translations } from '../../renderer/translations';
 import { CourseraEmbed } from '../services/courses/coursera-embed';
 import { allowedExternalUrl } from './external-url';
 import { validAccount, type CourseraAccount, type CourseraViewCommand, type CourseSessionStatus, type CourseSnapshot } from '../../shared/courses';
@@ -41,6 +49,7 @@ const webBase = () => (!app.isPackaged && process.env.BAGLIB_COURSERA_WEB ? proc
 
 let signInWindow: BrowserWindow | null = null;
 const capturedPayloads: unknown[] = [];
+const capturedSizes: number[] = [];
 let capturedTotalBytes = 0;
 let permissionsConfigured = false;
 const personalClient = new CourseraPersonalClient(COURSERA_WEB, 5000);
@@ -49,6 +58,11 @@ const embed = new CourseraEmbed({
   guard: contents => { ensureCourseraPartitionPermissions(); applyCourseraWindowGuards(contents, webBase()); },
   capture: contents => attachPassiveCapture(contents, new URL(webBase()).origin),
   signedIn: async () => (await getSessionStatus()).signedIn,
+  webBase,
+});
+const worker = new CourseraWorker({
+  guard: contents => { ensureCourseraPartitionPermissions(); applyCourseraWindowGuards(contents, webBase()); },
+  capture: contents => attachPassiveCapture(contents, new URL(webBase()).origin),
   webBase,
 });
 const VIEW_COMMANDS = new Set<CourseraViewCommand>(['back', 'forward', 'reload', 'stop', 'home']);
@@ -86,8 +100,12 @@ function applyCourseraWindowGuards(contents: WebContents, base: string): void {
   contents.on('will-frame-navigate', event => handleNavigation(event, event.url, event.isMainFrame));
 
   contents.setWindowOpenHandler(({ url }) => {
-    const decision = classifyCourseraWindowUrl(url, devOverride);
-    if (decision === 'allow') {
+    const decision = courseraNewWindow(url, devOverride);
+    if (decision === 'same-page') {
+      setImmediate(() => { if (!contents.isDestroyed()) void contents.loadURL(url).catch(() => undefined); });
+      return { action: 'deny' };
+    }
+    if (decision === 'window') {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
@@ -127,6 +145,22 @@ async function getSessionStatus(): Promise<CourseSessionStatus> {
   };
 }
 
+const outside = (url: string, init?: RequestInit) => session.fromPartition(COURSERA_PARTITION).fetch(url, { ...init, credentials: 'include' });
+
+/** A snapshot the learner took, as it was taken: an image of at most 25 MB from a public https address. */
+async function readSnapshot(url: string): Promise<{ bytes: Buffer; type: string } | null> {
+  try {
+    const address = new URL(url);
+    if (address.protocol !== 'https:' && !(webBase() !== COURSERA_WEB && address.origin === new URL(webBase()).origin)) return null;
+    if (address.protocol === 'https:' && (/^[\d.]+$|:|^localhost$/u.test(address.hostname) || !address.hostname.includes('.'))) return null;
+    const response = await session.fromPartition(COURSERA_PARTITION).fetch(url, { headers: { Referer: `${webBase()}/` } });
+    if (!response.ok || Number(response.headers.get('content-length') ?? 0) > MAX_PICTURE_BYTES) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const type = bytes.length > 8 && bytes.readUInt32BE(0) === 0x89504e47 ? 'image/png' : bytes.length > 3 && bytes.readUInt16BE(0) === 0xffd8 ? 'image/jpeg' : bytes.length > 12 && bytes.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null;
+    return type ? { bytes, type } : null;
+  } catch { return null; }
+}
+
 function attachPassiveCapture(contents: WebContents, allowedOrigin: string): void {
   try {
     contents.debugger.attach('1.3');
@@ -149,15 +183,16 @@ function attachPassiveCapture(contents: WebContents, allowedOrigin: string): voi
     } else if (method === 'Network.loadingFinished') {
       const requestId = String(params?.requestId ?? '');
       if (!trackedRequests.delete(requestId)) return;
-      if (capturedPayloads.length >= MAX_CAPTURED_PAYLOADS || capturedTotalBytes >= MAX_CAPTURED_TOTAL_BYTES) return;
       void contents.debugger.sendCommand('Network.getResponseBody', { requestId }).then((res: { body?: string; base64Encoded?: boolean }) => {
         if (!res?.body || res.base64Encoded) return;
         const bodyBytes = Buffer.byteLength(res.body, 'utf8');
         if (bodyBytes > MAX_CAPTURED_BODY_BYTES) return;
-        if (capturedPayloads.length >= MAX_CAPTURED_PAYLOADS || capturedTotalBytes + bodyBytes > MAX_CAPTURED_TOTAL_BYTES) return;
         const json = JSON.parse(res.body) as unknown;
         capturedPayloads.push(json);
+        capturedSizes.push(bodyBytes);
         capturedTotalBytes += bodyBytes;
+        // The latest answers are the ones that count.
+        while (capturedPayloads.length > MAX_CAPTURED_PAYLOADS || capturedTotalBytes > MAX_CAPTURED_TOTAL_BYTES) { capturedPayloads.shift(); capturedTotalBytes -= capturedSizes.shift() ?? 0; }
       }).catch(() => {});
     }
   });
@@ -253,10 +288,48 @@ export function registerCourseIpc(): void {
 
   ipcMain.handle('courses:sync-session', async event => {
     authorize(event);
-    const ses = session.fromPartition(COURSERA_PARTITION);
-    const snapshot = await getPersonalClient().sync((url, init) => ses.fetch(url, init), capturedPayloads);
+    if (!(await getSessionStatus()).signedIn && !capturedPayloads.length) throw new Error('coursera-sign-in-required');
+    const snapshot = await worker.use(outside, async (fetcher, settle) => {
+      const client = getPersonalClient();
+      try { return await client.sync(fetcher, capturedPayloads); }
+      catch (error) {
+        // The page the learner sees on Coursera names their courses too: once it has been read, they are known.
+        if (!/sign-in-required|unavailable/u.test((error as Error).message)) throw error;
+        await settle();
+        if (!capturedPayloads.length) throw error;
+        return getPersonalClient().sync(fetcher, capturedPayloads, true);
+      }
+    });
     settingsRepository.set(SNAPSHOT_KEY, snapshot);
     return snapshot;
+  });
+
+  // KEY-507: the learner's notes on Coursera, as BagLib notes. Nothing on Coursera is changed.
+  ipcMain.handle('courses:notes', event => { authorize(event); return readCourseNotesState(settingsRepository); });
+  let notesRunning: Promise<unknown> | null = null;
+  ipcMain.handle('courses:sync-notes', async (event, courseId: unknown, language: unknown) => {
+    authorize(event);
+    if (courseId !== undefined && courseId !== null && (typeof courseId !== 'string' || !/^[\w-]{1,100}$/u.test(courseId))) throw new Error('invalid-request');
+    if (!(await getSessionStatus()).signedIn) throw new Error('coursera-sign-in-required');
+    if (notesRunning) throw new Error('coursera-rate-limited');
+    const sender = event.sender;
+    const run = worker.use(outside, async fetcher => {
+      const courses = await getPersonalClient().courses(fetcher);
+      const wanted = courseId ? courses.filter(course => course.courseId === courseId) : courses;
+      if (!wanted.length) throw new Error('coursera-no-courses');
+      return syncCourseNotes(wanted, {
+        db: getDatabase(), settings: settingsRepository, notes: new StudyNotesService(settingsRepository, getDatabase()), assets: researchEditorAssets(getDatabasePath()),
+        base: webBase(), fetcher, snapshot: readSnapshot, changedLabel: translations[language === 'ar' ? 'ar' : 'en'].courseNotesChanged,
+        pause: webBase() === COURSERA_WEB ? undefined : 0,
+        progress: (done, total) => { if (!sender.isDestroyed()) sender.send('courses:notes-progress', { done, total }); },
+      });
+    });
+    notesRunning = run;
+    try { return await run; }
+    finally {
+      notesRunning = null;
+      for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('study-notes:changed');
+    }
   });
 
   ipcMain.handle('courses:sign-out', async event => {
@@ -266,7 +339,9 @@ export function registerCourseIpc(): void {
       signInWindow = null;
     }
     await embed.reset();
+    worker.close();
     capturedPayloads.length = 0;
+    capturedSizes.length = 0;
     capturedTotalBytes = 0;
     const ses = session.fromPartition(COURSERA_PARTITION);
     await ses.clearStorageData();

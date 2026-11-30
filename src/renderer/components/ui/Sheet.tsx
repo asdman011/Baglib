@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useId, type RefObject } from 'react';
+import { Layer } from './Layer';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -31,7 +32,7 @@ const sideStyles: Record<SheetSide, string> = {
   top: 'inset-x-0 top-0 max-h-[85vh] border-b border-border w-full rounded-b-2xl',
 };
 
-export const Sheet: React.FC<SheetProps> = ({
+const SheetBody: React.FC<SheetProps> = ({
   asChild = false,
   focusRef,
   initialFocus,
@@ -114,4 +115,10 @@ export const Sheet: React.FC<SheetProps> = ({
       </div>
     </div>
   );
+};
+
+export const Sheet: React.FC<SheetProps> = props => {
+  // A panel that keeps its own markup stays where it is written.
+  if (props.asChild) return <SheetBody {...props} />;
+  return props.open ? <Layer><SheetBody {...props} /></Layer> : null;
 };

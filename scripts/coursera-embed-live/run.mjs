@@ -20,7 +20,7 @@ const overall = setTimeout(() => {
   fs.writeSync(logFd, '\nCoursera embed runner hard timeout\n');
   try { activeChild?.kill(); } catch {}
   process.exit(1);
-}, 360_000);
+}, 580_000);
 
 let renderer;
 let server;
@@ -39,7 +39,7 @@ async function runPhase(mode) {
   try {
     const code = await new Promise((resolve, reject) => {
       activeChild = spawn(electron, ['scripts/coursera-embed-live/main.cjs', `--user-data-dir=${profile}`], { env, stdio: ['ignore', logFd, logFd], windowsHide: true });
-      const timer = setTimeout(() => { try { activeChild?.kill(); } catch {} }, 170_000);
+      const timer = setTimeout(() => { try { activeChild?.kill(); } catch {} }, 270_000);
       activeChild.once('error', reject);
       activeChild.once('exit', c => { clearTimeout(timer); activeChild = null; resolve(c ?? 1); });
     });

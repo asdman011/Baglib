@@ -198,6 +198,7 @@ export function studyNoteExcerpt(content: string, max = 240): string {
     let text = line;
     for (const link of studyLinks(line).reverse()) text = text.slice(0, link.start) + link.label + text.slice(link.end);
     return text
+      .replace(/(?<!!)\[([^\]\n]*)\]\(https?:[^)\s]*\)/gu, '$1')
       .replace(/[ \t]\^[A-Za-z0-9-]{1,64}[ \t]*$/u, '')
       .replace(/^\s*(?:#{1,6}\s+|>\s?|[*-]\s+|\d+\.\s+)/u, '')
       .replace(/\[!\w+\]\s*/gu, '')

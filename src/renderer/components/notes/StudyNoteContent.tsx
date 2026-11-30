@@ -12,6 +12,7 @@ import { collectionKeys } from '../../utils/sunnah-collections';
 import { PARAGRAPH_ANCHOR, findParagraph, noteParagraphs, parseNoteTarget, stripParagraphAnchors } from '../../../shared/note-paragraphs';
 import { normalizeCalloutKind } from '../../../shared/note-callouts';
 import { NOTE_PICTURE_SOURCE, readPicture, replacePictures } from '../../../shared/note-pictures';
+import { isCourseraPage } from '../../../shared/course-notes';
 import { NotePictureView } from './NotePictureView';
 import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 
@@ -67,6 +68,16 @@ const calloutKeys: Record<string, TranslationKey> = {
   note: 'calloutNote', warning: 'calloutWarning', summary: 'calloutSummary', tip: 'calloutTip',
 };
 
+/** A Coursera page opens in BagLib's Coursera tab (KEY-507); another address in the browser. */
+function WebLink({ url, label }: { url: string; label: string }) {
+  const { setViewMode } = useWorkspace();
+  return <button type="button" className="underline text-emerald-700 dark:text-emerald-300" onClick={() => {
+    if (!isCourseraPage(url)) { void window.electronAPI?.openExternal(url); return; }
+    setViewMode('coursera');
+    void window.electronAPI?.courses.viewOpen(url).catch(() => {});
+  }}>{label}</button>;
+}
+
 function formatted(text: string, t: (key: TranslationKey) => string): React.ReactNode {
   return text.split('\n').map((line, index) => {
     // Obsidian-style callout header `> [!ayah] Title`, and footnote definitions `[^1]: text`.
@@ -92,7 +103,7 @@ function formatted(text: string, t: (key: TranslationKey) => string): React.Reac
       if (found.groups?.picture) { tokens.push(<NotePictureView key={found.index} picture={readPicture(found[2], found[3])} />); continue; }
       // The groups of the rest, from 1 on.
       const match = Object.assign(found.slice(3), { index: found.index });
-      tokens.push(match[10] ? <span key={match.index} data-note-tag={match[10]} className="rounded bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-300">#{match[10]}</span> : match[7] ? <s key={match.index}>{match[7]}</s> : match[8] ? <u key={match.index}>{match[8]}</u> : match[9] ? <sup key={match.index}>{match[9]}</sup> : match[6] ? <sup key={match.index} data-footnote-ref={match[6]} className="text-emerald-700 dark:text-emerald-300">{match[6]}</sup> : match[2] ? <button type="button" key={match.index} className="underline text-emerald-700 dark:text-emerald-300" onClick={() => { void window.electronAPI?.openExternal(match[2]); }}>{match[1]}</button> : match[3] ? <strong key={match.index}>{match[3]}</strong> : match[4] ? <em key={match.index}>{match[4]}</em> : <code key={match.index} className="rounded bg-canvas px-1">{match[5]}</code>);
+      tokens.push(match[10] ? <span key={match.index} data-note-tag={match[10]} className="rounded bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-300">#{match[10]}</span> : match[7] ? <s key={match.index}>{match[7]}</s> : match[8] ? <u key={match.index}>{match[8]}</u> : match[9] ? <sup key={match.index}>{match[9]}</sup> : match[6] ? <sup key={match.index} data-footnote-ref={match[6]} className="text-emerald-700 dark:text-emerald-300">{match[6]}</sup> : match[2] ? <WebLink key={match.index} url={match[2]} label={match[1]} /> : match[3] ? <strong key={match.index}>{match[3]}</strong> : match[4] ? <em key={match.index}>{match[4]}</em> : <code key={match.index} className="rounded bg-canvas px-1">{match[5]}</code>);
     }
     tokens.push(line.slice(cursor));
     return <React.Fragment key={index}>{index > 0 && '\n'}<span className={heading ? 'font-bold text-base' : quote ? 'border-s-2 border-amber-500 ps-2 italic text-muted' : undefined}>{list && '• '}{tokens}</span></React.Fragment>;

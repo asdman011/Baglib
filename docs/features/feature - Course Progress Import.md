@@ -115,3 +115,21 @@ The user: "I want it to tell me what lecture or assignment I got left in the cou
 - **Sync** stays user-triggered and read-only: memberships, then progress and outline for up to 20 unfinished enrolled courses, one request at a time with a pause. Courses only browsed are left out.
 - **Shown** in Pathways, in a panel beside the Coursera page, and in an optional dashboard module: counts by kind, time left, the next items in course order, filters, and opening an item in BagLib's Coursera tab (Coursera addresses only).
 - No Edge feature that tracks Coursera courses was found (web search, 2026-11-29), so the user's description was followed.
+
+---
+
+## 8. Sync from any tab, same-tab links, and notes (KEY-507, 2026-11-30, Claude Code)
+
+**Verified** (Coursera's public `ondemand` web scripts and its public answers, signed out, 2026-11-30; read in the browser because REA needs a debug port that pane does not give):
+- `memberships.v1?q=me` and `userNotes.v1` answer 403 `Not Authorized` to a request without a sign-in; an unknown finder answers 405 `Routing error`, so `q=courseWithContentSort` exists.
+- The notes page (`/learn/{slug}/home/notes`) reads `UserNotesV1.courseWithContentSort(courseId, start, limit)`: `id userText createdAt updatedAt details`, with `paging`. `details.definition` holds `itemId itemName courseId languageCode noteStartTs noteEndTs captureTs` (milliseconds), `snapshotUrl` (the PNG the learner's page uploaded) and `transcriptText`.
+- A note's link is `/learn/{slug}/lecture/{itemId}?t={seconds}`, opened with `target="_blank"`, as lectures are.
+- Electron sends the session's cookies with `session.fetch` (local test).
+
+**Hypothesis:** Coursera refuses the signed-in learner's data to requests that do not come from its own pages. It fits the report: Sync failed in Pathways with a sign-in error and worked in the Coursera tab, where the answers to the page's own requests had been captured.
+
+**Built:** `coursera-worker.ts` makes the GET requests from a Coursera page nobody sees, apart from the tab (closed after a minute). `courseraNewWindow` opens what asks for a new window in the same tab; sign-in providers keep a window. `coursera-notes.ts` brings the learner's notes as BagLib notes, one each: link to the moment, snapshot at its own size, marked words, text. Synced again: a change on Coursera is brought; a change in BagLib stays, and Coursera's newer text is put under it; a note deleted in BagLib does not come back. `CourseNotes.tsx` shows the notes of one course or all, with BagLib notes that link to the course.
+
+**Unanswered (needs the user's account):** the signed-in answers of `userNotes.v1`, whether `fields` is needed, and whether a snapshot address is readable without its page. Writing back to Coursera is not built.
+
+**Terms (§2c):** only the learner's own notes and the words they marked, on their request, read-only and paced.

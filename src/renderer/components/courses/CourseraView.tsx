@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Library, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
+import { CourseNotes } from './CourseNotes';
+import { courseSlugOf } from '../../../shared/course-notes';
 import { COURSES_SYNCED, CoursesLeft, unfinishedCourses, useCourseSnapshot } from './CoursesLeft';
 import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, CoursesAPI } from '../../../shared/courses';
 
@@ -46,6 +48,7 @@ export function CourseraView() {
   const [message, setMessage] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
+  const [notesOf, setNotesOf] = useState<string | null>(null);
   const courseSnapshot = useCourseSnapshot();
   const unfinished = unfinishedCourses(courseSnapshot).length;
 
@@ -171,6 +174,9 @@ export function CourseraView() {
         <button type="button" className={tool} onClick={() => openCompanion()} title={t('courseraNotes')} aria-label={t('courseraNotes')} data-coursera-notes>
           <NotebookPen className="size-4" />
         </button>
+        <button type="button" className={tool} onClick={() => { const slug = courseSlugOf(state.url); void api.notes().then(saved => setNotesOf(Object.entries(saved.courses).find(([, course]) => course.slug === slug)?.[0] ?? ''), () => setNotesOf('')); }} title={t('courseNotesTitle')} aria-label={t('courseNotesTitle')} data-coursera-course-notes>
+          <Library className="size-4" />
+        </button>
         <button type="button" className={tool} aria-pressed={leftOpen} onClick={() => setLeftOpen(value => !value)} title={t('coursesLeftTitle')} aria-label={t('coursesLeftTitle')} data-coursera-left>
           <ListTodo className="size-4" /><span className="hidden lg:inline">{t('coursesLeftTitle')}</span>{unfinished > 0 && <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary-text">{unfinished}</span>}
         </button>
@@ -181,6 +187,7 @@ export function CourseraView() {
           <ExternalLink className="size-4 rtl:-scale-x-100" />
         </button>
       </div>
+      {notesOf !== null && <CourseNotes open onClose={() => setNotesOf(null)} initialCourse={notesOf} />}
       {message && <p role="status" className="border-b border-subtle bg-surface px-3 py-1.5 text-xs" data-coursera-message>{message}</p>}
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
       <div ref={placeholder} className="relative flex-1 min-h-0 min-w-0 bg-white" data-coursera-placeholder>

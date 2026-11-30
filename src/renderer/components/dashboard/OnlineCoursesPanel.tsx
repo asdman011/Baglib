@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, GraduationCap, LogOut, RefreshCw, Upload } from 'lucide-react';
+import { ExternalLink, GraduationCap, LogOut, NotebookPen, RefreshCw, Upload } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { CourseNotes, useOpenCoursera } from '../courses/CourseNotes';
+import { isCourseraPage } from '../../../shared/course-notes';
 import { COURSES_SYNCED, CourseLeftList } from '../courses/CoursesLeft';
 import type { CourseSessionStatus, CourseSnapshot } from '../../../shared/courses';
 
@@ -30,6 +32,8 @@ export function OnlineCoursesPanel() {
   const [snapshot, setSnapshot] = useState<CourseSnapshot | null>(null);
   const [error, setError] = useState<CourseErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notesOf, setNotesOf] = useState<string | null>(null);
+  const openCoursera = useOpenCoursera();
 
   useEffect(() => {
     void api.account().then(saved => {
@@ -101,7 +105,8 @@ export function OnlineCoursesPanel() {
 
   const date = (value: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(new Date(value));
 
-  return (
+  return (<>
+    {notesOf !== null && <CourseNotes open onClose={() => setNotesOf(null)} initialCourse={notesOf} />}
     <details className="rounded-xl border border-subtle p-3" data-online-courses>
       <summary className="cursor-pointer text-sm font-bold">{t('coursesTitle')}</summary>
       <div className="space-y-3 pt-3">
@@ -123,6 +128,9 @@ export function OnlineCoursesPanel() {
           </button>
           <button type="button" className={button} disabled={busy} data-courses-sync onClick={() => void syncSession()}>
             <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />{t('coursesSyncSession')}
+          </button>
+          <button type="button" className={button} data-courses-notes onClick={() => setNotesOf('')}>
+            <NotebookPen className="size-4" />{t('courseNotesTitle')}
           </button>
           {(sessionState?.signedIn || sessionState?.windowOpen) && (
             <button type="button" className={button} disabled={busy} data-courses-signout onClick={() => void signOut()}>
@@ -156,7 +164,7 @@ export function OnlineCoursesPanel() {
           </div>
         </details>
 
-        {error && <p role="alert" className="text-xs leading-relaxed">{t(ERROR_KEYS[error])}</p>}
+        {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs leading-relaxed"><span className="min-w-0 flex-1">{t(ERROR_KEYS[error])}</span>{error === 'coursera-sign-in-required' && <button type="button" className={button} onClick={() => setViewMode('coursera')}><GraduationCap className="size-4" />{t('coursesOpenInBaglib')}</button>}</div>}
 
         {snapshot && (
           <>
@@ -167,7 +175,7 @@ export function OnlineCoursesPanel() {
                   <div className="flex items-start justify-between gap-2">
                     <span dir="auto" className="text-sm font-bold break-words">{course.name}</span>
                     {course.url && (
-                      <button type="button" className="shrink-0" aria-label={t('coursesOpen')} title={t('coursesOpen')} onClick={() => void window.electronAPI.openExternal(course.url!)}>
+                      <button type="button" className="shrink-0" aria-label={t('coursesOpen')} title={t('coursesOpen')} onClick={() => { if (isCourseraPage(course.url!)) openCoursera(course.url!); else void window.electronAPI.openExternal(course.url!); }}>
                         <ExternalLink className="size-4 rtl:-scale-x-100" />
                       </button>
                     )}
@@ -181,6 +189,7 @@ export function OnlineCoursesPanel() {
                     {course.lastActivity && <> · <bdi>{date(course.lastActivity)}</bdi></>}
                     {course.program && <> · <span dir="auto">{course.program}</span></>}
                   </p>
+                  {snapshot.provider === 'coursera' && <button type="button" data-course-item-notes={course.id} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text hover:underline" onClick={() => setNotesOf(course.id)}><NotebookPen className="size-3.5" />{t('courseNotesOfCourse')}</button>}
                   {!course.completed && course.left && <CourseLeftList course={course} />}
                 </li>
               ))}
@@ -189,5 +198,5 @@ export function OnlineCoursesPanel() {
         )}
       </div>
     </details>
-  );
+  </>);
 }

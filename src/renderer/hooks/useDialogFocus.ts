@@ -6,6 +6,13 @@ const dialogs: HTMLElement[] = [];
 const openers = new WeakMap<HTMLElement, HTMLElement | null>();
 const selector = 'button, a[href], input, select, textarea, [tabindex], [contenteditable]:not([contenteditable="false"])';
 
+/** The layer a dialog is drawn in: its backdrop when it has one. */
+function dialogLayer(dialog: HTMLElement): HTMLElement {
+  let layer = dialog;
+  for (let node: HTMLElement | null = dialog; node && node !== document.body; node = node.parentElement) if (node.ownerDocument.defaultView?.getComputedStyle?.(node)?.position === 'fixed') layer = node;
+  return layer;
+}
+
 export function useDialogFocus(open: boolean, onEscape: () => void, initialFocus?: RefObject<HTMLElement | null>, focusRef?: RefObject<HTMLDivElement | null>, returnFocus?: RefObject<HTMLElement | null>) {
   const ownRef = useRef<HTMLDivElement>(null);
   const ref = focusRef ?? ownRef;
@@ -31,6 +38,11 @@ export function useDialogFocus(open: boolean, onEscape: () => void, initialFocus
     const focusInside = () => (focusable()[0] ?? dialog).focus({ preventScroll: true });
     if (childIndex >= 0) dialogs.splice(childIndex, 0, dialog);
     else dialogs.push(dialog);
+    // KEY-509: over the bars, and over the dialog it was opened from; menus (9000) and messages (10000) stay above.
+    const layer = dialogLayer(dialog);
+    const layerIndex = layer.style.zIndex;
+    const wanted = 1000 + dialogs.length * 10;
+    if (!(Number(layer.ownerDocument.defaultView?.getComputedStyle?.(layer)?.zIndex) >= wanted)) layer.style.zIndex = String(wanted);
     if (dialogs.at(-1) === dialog && !dialog.contains(document.activeElement)) {
       if (initialFocus?.current && dialog.contains(initialFocus.current)) initialFocus.current.focus({ preventScroll: true });
       else focusInside();
@@ -58,6 +70,7 @@ export function useDialogFocus(open: boolean, onEscape: () => void, initialFocus
     return () => {
       window.removeEventListener('keydown', keydown, true);
       document.removeEventListener('focusin', focusin);
+      layer.style.zIndex = layerIndex;
       const top = dialogs.at(-1);
       const wasTop = !!top && (top === dialog || dialog.contains(top));
       for (let index = dialogs.length - 1; index >= 0; index--) {

@@ -1,3 +1,5 @@
+import type { CourseNotesState, CourseNotesSyncResult } from './course-notes';
+
 export type CourseProviderId = 'coursera' | 'udemy' | 'edx' | 'almentor';
 export type CourseImportMode = 'personal-export' | 'personal-session' | 'organization';
 
@@ -81,6 +83,10 @@ export interface CoursesAPI {
   openSignIn(): Promise<CourseSessionStatus>;
   syncSession(): Promise<CourseSnapshot>;
   signOutSession(): Promise<CourseSessionStatus>;
+  notes(): Promise<CourseNotesState>;
+  /** One course, or every course when no id is given. */
+  syncNotes(courseId: string | null, language: 'ar' | 'en'): Promise<CourseNotesSyncResult>;
+  onNotesProgress(listener: (progress: { done: number; total: number }) => void): () => void;
   snapshot(): Promise<CourseSnapshot | null>;
   viewShow(bounds: CourseraViewBounds | null): Promise<CourseraViewState>;
   viewBounds(bounds: CourseraViewBounds | null): void;
