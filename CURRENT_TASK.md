@@ -1,3 +1,10 @@
+## KEY-522 (2026-11-30): one app launcher in the corner of the top bar. Agent: Claude Code
+**Built.** A nine-dot button in the corner replaces the Quran, Sunnah and dictionary buttons. Hovering opens the panel (a pass over it does not), leaving closes it, a press keeps it open and plays the dots. Ten apps and the dashboard; search in the Quran and the Sunnah stays beside each. Keyboard, right to left, narrow window, reduced motion. `components/layout/AppLauncher.tsx`.
+
+**Verified.** 3,177 tests, and the AraMorph timing test that failed under load passes alone; both tsc and both builds. `scripts/app-launcher-live` 21/21 in Arabic and English with real pointer input, light and dark.
+
+**Open.** `dictionary-empty-live` follows the new place of its button and passes; `quran-reader-live` was edited for it and not rerun.
+
 ## Older live scripts after the new reader (2026-11-30). Agent: Claude Code
 **Faults found and fixed.** A selection without a pointer position (keyboard, touch) opened its bar over the reader toolbar: the bar is outside the reader and did not see the toolbar's height (`ReaderHeader.tsx`). Board migration texts showed braces around the count (c95fc2b9).
 

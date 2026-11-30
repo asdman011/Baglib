@@ -105,6 +105,16 @@ test('Shell UI: Titlebar Renders Breadcrumb & Mobile Drawer Trigger Button', asy
   const mobileMenuBtn = document.querySelector('button[aria-label="فتح القائمة الرئيسية"], button[aria-label="Open main navigation"]');
   assert.ok(mobileMenuBtn, 'Mobile drawer toggle button must exist');
 
+  // KEY-522: the apps are in one launcher, closed at first; a press opens it and a second press closes it.
+  const launcher = document.querySelector('[data-app-launcher]') as unknown as HTMLButtonElement;
+  assert.equal(launcher.getAttribute('aria-expanded'), 'false');
+  await act(async () => { launcher.click(); });
+  assert.equal(launcher.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual([...document.querySelectorAll('[data-app]')].map(app => app.getAttribute('data-app')).slice(0, 4), ['quran', 'sunnah', 'bayan', 'dictionary']);
+  assert.equal(document.querySelectorAll('[data-app-search]').length, 2);
+  await act(async () => { launcher.click(); });
+  assert.equal(document.querySelectorAll('[data-app]').length, 0);
+
   // Command palette search trigger
   const searchBtn = Array.from(document.querySelectorAll('button')).find(
     (b) => b.textContent?.includes('K') || b.getAttribute('aria-label')?.includes('ابحث') || b.getAttribute('aria-label')?.includes('Search')

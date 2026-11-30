@@ -22,9 +22,9 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('did-finish-load', () => { evaluate("window.electronAPI?.settings.set('onboarding.v1', {seen: true})").catch(() => {}); });
   (async () => {
     win.show();
-    await until("!!document.querySelector('[data-titlebar-dictionary]')");
+    await until("!!document.querySelector('[data-app-launcher]')");
     const at = Date.now();
-    await evaluate("document.querySelector('[data-titlebar-dictionary]').click()");
+    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-titlebar-dictionary]')"); await evaluate("document.querySelector('[data-titlebar-dictionary]').click()");
     await until("(async () => (await window.electronAPI.dictionaryList('ar')).length === 11)()");
     await until("(async () => !document.querySelector('[data-no-dictionaries]') && (await window.electronAPI.settings.get('dictionary.lexiconPack.v1')) === 'installed')()");
     console.log(JSON.stringify({ installedAfterMs: Date.now() - at }));
@@ -32,7 +32,7 @@ app.on('browser-window-created', (_, win) => {
       win.setContentSize(1280, 900);
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-titlebar-dictionary]')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-launcher]')`);
       await pause(800);
       const counts = {};
       for (const word of ['كتاب', 'رحمة', 'استغفر', 'وبالكتاب', 'mercy']) counts[word] = (await evaluate(`window.electronAPI.dictionaryLookup('${word}', { lang: '${/[a-z]/.test(word) ? 'en' : 'ar'}', uiLang: '${lang}', includeWikipedia: false })`)).entries.length;

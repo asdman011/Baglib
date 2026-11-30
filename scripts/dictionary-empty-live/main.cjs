@@ -28,13 +28,13 @@ app.on('browser-window-created', (_, win) => {
       win.setContentSize(1280, 900);
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-titlebar-dictionary]')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-launcher]')`);
       await pause(800);
     };
     for (const lang of ['ar', 'en']) {
       await load(lang);
       assert.deepEqual(await evaluate(`window.electronAPI.dictionaryList('${lang}')`), []);
-      await evaluate("document.querySelector('[data-titlebar-dictionary]').click()");
+      await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-titlebar-dictionary]')"); await evaluate("document.querySelector('[data-titlebar-dictionary]').click()");
       await until("!!document.querySelector('[data-no-dictionaries] [data-dictionary-import-pack]')");
       const box = await evaluate("(() => { const r = document.querySelector('[data-no-dictionaries]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()");
       assert.equal(box, true, 'message inside the window');

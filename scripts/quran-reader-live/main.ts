@@ -324,7 +324,7 @@ app.whenReady().then(async () => {
     await until("document.querySelector('[data-quran-mushaf] input[type=number]')?.value==='1'");
     await evaluate("window.quranWorkspace.setViewMode('library')");
     await until("!document.querySelector('[data-quran-reader]')");
-    await evaluate("document.querySelector('header button[aria-label='+JSON.stringify(window.quranWorkspace.t('quranGlobalSearch'))+']').click()");
+    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-app-search=quran]')"); await evaluate("document.querySelector('[data-app-search=quran]').click()");
     await until("Boolean(document.querySelector('dialog[open] input[type=search]'))");
     await evaluate("(()=>{const input=document.querySelector('dialog input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'لا تأخذه سنة');input.dispatchEvent(new Event('input',{bubbles:true}));})()");
     await until("document.querySelectorAll('dialog button bdi').length>0");

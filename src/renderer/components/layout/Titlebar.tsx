@@ -16,7 +16,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { SunnahSearch, type SunnahSearchTarget } from '../sunnah/SunnahSearch';
 import { QuranSearchDialog } from '../quran/QuranSearchDialog';
 import { openQuranAyah } from '../../utils/quran-navigation';
-import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
+import { AppLauncher } from './AppLauncher';
 import { resolveBreadcrumbs } from './nav-model';
 
 export const Titlebar: React.FC = () => {
@@ -66,6 +66,7 @@ export const Titlebar: React.FC = () => {
     >
       {/* Start Group: Responsive Menu Trigger (at 480px) & Workspace Breadcrumb */}
       <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0 max-w-[45%] sm:max-w-xs md:max-w-sm">
+        <AppLauncher onSearchQuran={() => { setSunnahSearch(false); setQuranSearch(true); }} onSearchSunnah={() => setSunnahSearch(true)} />
         {/* Mobile / Narrow Screen Drawer Menu Button */}
         <button
           type="button"
@@ -139,37 +140,6 @@ export const Titlebar: React.FC = () => {
       <NotificationCenter />
       {/* Center Group: Global Search & Command Center (Cmd + K) */}
       <div className="flex-1 max-w-lg mx-1 sm:mx-3 flex items-center gap-1 sm:gap-2 min-w-0">
-        <button
-          type="button"
-          onClick={() => {
-            setSunnahSearch(false);
-            setQuranSearch(true);
-          }}
-          className="hidden sm:inline-flex shrink-0 text-xs px-2 py-1.5 rounded-lg border border-subtle text-muted hover:text-main hover:bg-canvas transition-colors"
-          title={t('quranGlobalSearch')}
-          aria-label={t('quranGlobalSearch')}
-        >
-          {t('navQuran')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setSunnahSearch(true)}
-          className="hidden sm:inline-flex shrink-0 text-xs px-2 py-1.5 rounded-lg border border-subtle text-muted hover:text-main hover:bg-canvas transition-colors"
-          title={t('sunnahSearchAll')}
-          aria-label={t('sunnahSearchAll')}
-        >
-          {t('navSunnah')}
-        </button>
-        <button
-          type="button"
-          data-titlebar-dictionary
-          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DICTIONARY_EVENT))}
-          className="hidden sm:inline-flex shrink-0 text-xs px-2 py-1.5 rounded-lg border border-subtle text-muted hover:text-main hover:bg-canvas transition-colors"
-          title={t('dictionaryLookupTitle')}
-          aria-label={t('dictionaryLookupTitle')}
-        >
-          {t('dictionaryOpen')}
-        </button>
         <div className="flex-1 min-w-8 flex items-center justify-between px-2 sm:px-3 py-1.5 rounded-xl bg-canvas border border-subtle text-muted hover:border-focus/50 hover:text-main transition-all group shadow-inner text-xs cursor-pointer">
           <button
             type="button"
