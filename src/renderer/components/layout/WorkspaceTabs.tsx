@@ -9,6 +9,7 @@
  *   tabs sleep after saving, and tabs playing audio or video never sleep.
  * - `useWorkspaceTabShortcuts`: Ctrl+T/W/Tab/1…9, Ctrl+Shift+T, Alt+Left/Right and the mouse back/forward buttons.
  */
+import { Layer } from '../ui/Layer';
 import React from 'react';
 import { AppWindow, FolderPlus, Columns2, Copy, ListPlus, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { requestAssistant } from '../ai/AssistantContext';
@@ -519,7 +520,7 @@ export const WorkspaceTabRow: React.FC = () => {
         )}
       />
       {groupDialog && (
-        <div role="dialog" aria-modal="true" aria-label={t(groupDialog.mode === 'create' ? 'workspaceGroupCreate' : 'workspaceGroupRename')} data-group-dialog className="fixed inset-0 z-[210] flex items-center justify-center bg-black/50 p-4" onClick={() => setGroupDialog(null)}>
+        <Layer><div role="dialog" aria-modal="true" aria-label={t(groupDialog.mode === 'create' ? 'workspaceGroupCreate' : 'workspaceGroupRename')} data-group-dialog className="fixed inset-0 z-[210] flex items-center justify-center bg-black/50 p-4" onClick={() => setGroupDialog(null)}>
           <form onSubmit={submitGroupDialog} onClick={event => event.stopPropagation()} className="w-full max-w-sm rounded-xl border border-border bg-surface p-4 shadow-2xl">
             <h2 className="mb-3 text-sm font-semibold text-main">{t(groupDialog.mode === 'create' ? 'workspaceGroupCreate' : 'workspaceGroupRename')}</h2>
             <input
@@ -551,10 +552,10 @@ export const WorkspaceTabRow: React.FC = () => {
               <button type="submit" data-group-submit className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-text">{t(groupDialog.mode === 'create' ? 'workspaceGroupCreate' : 'workspaceGroupSave')}</button>
             </div>
           </form>
-        </div>
+        </div></Layer>
       )}
       {newListTargets && (
-        <div role="dialog" aria-modal="true" aria-label={t('workspaceTabNewList')} className="fixed inset-0 z-[210] flex items-center justify-center bg-black/50 p-4" onClick={() => setNewListTargets(null)}>
+        <Layer><div role="dialog" aria-modal="true" aria-label={t('workspaceTabNewList')} className="fixed inset-0 z-[210] flex items-center justify-center bg-black/50 p-4" onClick={() => setNewListTargets(null)}>
           <form onSubmit={submitNewList} onClick={event => event.stopPropagation()} className="w-full max-w-sm rounded-xl border border-border bg-surface p-4 shadow-2xl">
             <h2 className="mb-3 text-sm font-semibold text-main">{t('workspaceTabNewList')}</h2>
             <input
@@ -570,7 +571,7 @@ export const WorkspaceTabRow: React.FC = () => {
               <button type="submit" disabled={!newListName.trim()} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-text disabled:opacity-50">{t('listsCreate')}</button>
             </div>
           </form>
-        </div>
+        </div></Layer>
       )}
     </div>
   );

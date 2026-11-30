@@ -25,6 +25,22 @@ function sameBounds(a: CourseraViewBounds | null, b: CourseraViewBounds | null):
   return Boolean(a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height) || (!a && !b);
 }
 
+/** True when a panel that floats (whatever its role) is drawn over the box: the live page would hide it. */
+function floatsOver(element: HTMLElement, rect: DOMRect, doc: Document): boolean {
+  const view = doc.defaultView;
+  if (!view || typeof doc.elementFromPoint !== 'function' || typeof view.getComputedStyle !== 'function') return false;
+  for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) {
+    const top = doc.elementFromPoint(rect.left + rect.width * i / 8, rect.top + rect.height * j / 8);
+    if (!top || element.contains(top) || top.contains(element) || top.closest('[role="status"], [role="alert"], nextjs-portal')) continue;
+    for (let node: Element | null = top; node && !node.contains(element); node = node.parentElement) {
+      if (!/^(fixed|absolute)$/u.test(view.getComputedStyle(node).position)) continue;
+      const box = node.getBoundingClientRect();
+      if (box.width > 120 && box.height > 60) return true;
+    }
+  }
+  return false;
+}
+
 /** The box the live page should cover, or null when the placeholder is hidden (another tab) or covered by an overlay. */
 export function placeholderBounds(element: HTMLElement | null, doc: Document = document): CourseraViewBounds | null {
   if (!element || !element.isConnected) return null;
@@ -32,7 +48,7 @@ export function placeholderBounds(element: HTMLElement | null, doc: Document = d
   if (rect.width < 2 || rect.height < 2) return null;
   if (element.closest('[hidden], [aria-hidden="true"], [inert]')) return null;
   const overlays = [...doc.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(node => !element.contains(node) && node.getClientRects().length > 0);
-  if (overlays.length) return null;
+  if (overlays.length || floatsOver(element, rect, doc)) return null;
   return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
 }
 

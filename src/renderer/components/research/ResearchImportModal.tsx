@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, Upload, FileText, FileCode, Search, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { translations } from '../../translations';
@@ -140,7 +141,7 @@ export function ResearchImportModal({
   };
 
   return (
-    <div
+    <Layer><div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in"
       role="dialog"
       aria-modal="true"
@@ -360,6 +361,6 @@ export function ResearchImportModal({
           </button>
         </div>
       </div>
-    </div>
+    </div></Layer>
   );
 }

@@ -9,6 +9,7 @@
  *   deck manager.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { BookOpenCheck, Layers, Sparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -68,7 +69,7 @@ function BookDeckDialog({ initialWorkId, onClose, onQuestions }: { initialWorkId
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="book-deck-title">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="book-deck-title">
       <div dir={dir} data-book-deck-dialog className="w-full max-w-lg space-y-4 rounded-2xl border border-subtle bg-surface p-5 shadow-2xl">
         <header className="flex items-center justify-between gap-3">
           <h3 id="book-deck-title" className="font-bold text-main">{t('bookDeckTitle')}</h3>
@@ -108,7 +109,7 @@ function BookDeckDialog({ initialWorkId, onClose, onQuestions }: { initialWorkId
         )}
         {error && <p role="alert" data-book-deck-error className="text-sm text-danger">{error}</p>}
       </div>
-    </div>
+    </div></Layer>
   );
 }
 

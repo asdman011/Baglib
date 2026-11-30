@@ -8,6 +8,7 @@
  *   mastered; the user chooses which narrator details go on the cards.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, Users, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -145,7 +146,7 @@ export function SunnahDeckDialog({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="sunnah-deck-title">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="sunnah-deck-title">
       <div dir={dir} data-sunnah-deck-dialog className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl space-y-4">
         <header className="flex items-center justify-between gap-3">
           <h3 id="sunnah-deck-title" className="font-bold text-main">{t('sunnahDeckTitle')}</h3>
@@ -256,6 +257,6 @@ export function SunnahDeckDialog({
           </p>
         )}
       </div>
-    </div>
+    </div></Layer>
   );
 }

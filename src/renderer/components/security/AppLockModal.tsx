@@ -1,3 +1,4 @@
+import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
 import { Modal } from '../ui/Modal';
 /**
@@ -236,7 +237,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
   };
 
   return (
-    <Modal open={isOpen} onClose={() => { if (!isLockScreen && !authenticating) onClose(); }} asChild focusRef={dialogRef}><div
+    <Layer><Modal open={isOpen} onClose={() => { if (!isLockScreen && !authenticating) onClose(); }} asChild focusRef={dialogRef}><div
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${isLockScreen ? 'bg-canvas' : 'bg-black/70 backdrop-blur-md'} animate-fade-in ${
         isLockScreen ? 'cursor-default' : ''
       }`}
@@ -543,6 +544,6 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
           )}
         </div>
       </div>
-    </div></Modal>
+    </div></Modal></Layer>
   );
 };

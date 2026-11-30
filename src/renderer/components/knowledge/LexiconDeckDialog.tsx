@@ -10,6 +10,7 @@
  * - Tab 3 ("tafsir"): Make a tafsir deck from the user's highlights and comments in tafsir texts.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { BookA, BookOpen, GitBranch, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -228,7 +229,7 @@ export function LexiconDeckDialog({
   );
 
   return (
-    <div
+    <Layer><div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       role="dialog"
       aria-modal="true"
@@ -547,6 +548,6 @@ export function LexiconDeckDialog({
           </p>
         )}
       </div>
-    </div>
+    </div></Layer>
   );
 }

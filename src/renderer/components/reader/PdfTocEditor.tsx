@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import React, { useState } from 'react';
 import {
   Plus,
@@ -418,7 +419,7 @@ export function PdfTocEditor({
 
       {/* Import JSON Modal */}
       {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <Modal asChild open={true} onClose={() => setShowImportModal(false)} label={t('pdfTocImportTitle')}><div className="w-full max-w-md rounded-2xl border border-subtle bg-canvas p-4 space-y-3 shadow-2xl">
             <h4 className="font-bold text-sm">{t('pdfTocImportTitle')}</h4>
             <p className="text-xs text-muted">
@@ -453,7 +454,7 @@ export function PdfTocEditor({
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
     </section>
   );

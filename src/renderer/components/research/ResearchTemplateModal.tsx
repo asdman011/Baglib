@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React from 'react';
 import { MANUSCRIPT_TEMPLATES, type ManuscriptTemplate } from '../../../shared/manuscript-templates';
 import { translations } from '../../translations';
@@ -24,7 +25,7 @@ export function ResearchTemplateModal({ language, isOpen, onClose, onSelectTempl
   const t = translations[language];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.researchTemplates}>
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.researchTemplates}>
       <div
         className="research-template-card w-full max-w-2xl bg-surface-panel border border-border-subtle rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-200"
         onClick={e => e.stopPropagation()}
@@ -95,6 +96,6 @@ export function ResearchTemplateModal({ language, isOpen, onClose, onSelectTempl
           })}
         </div>
       </div>
-    </div>
+    </div></Layer>
   );
 }

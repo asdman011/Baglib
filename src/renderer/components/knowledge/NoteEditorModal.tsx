@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Lock, RotateCcw, Split, Check, Layers, AlertTriangle } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -174,8 +175,10 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div
+        role="dialog"
+        aria-modal="true"
         dir={dir}
         data-io={isImageOcclusion ? '1' : undefined}
         className={`flex flex-col w-full ${isImageOcclusion ? 'max-w-6xl' : 'max-w-4xl'} max-h-[90vh] bg-surface rounded-2xl border border-subtle shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200`}
@@ -465,6 +468,6 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </div></Layer>
   );
 };

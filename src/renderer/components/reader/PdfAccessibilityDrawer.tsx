@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   CheckCircle2,
@@ -140,7 +141,7 @@ export function PdfAccessibilityDrawer({
   const base = report?.base;
 
   return (
-    <Sheet asChild open={true} onClose={onClose} label={t('pdfA11yTitle')}><div
+    <Layer><Sheet asChild open={true} onClose={onClose} label={t('pdfA11yTitle')}><div
       role="dialog"
       aria-modal="true"
       aria-label={t('pdfA11yTitle')}
@@ -502,6 +503,6 @@ export function PdfAccessibilityDrawer({
           </>
         )}
       </div>
-    </div></Sheet>
+    </div></Sheet></Layer>
   );
 }

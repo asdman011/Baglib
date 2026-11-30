@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import React, {useRef, useState} from 'react';
 import {useWorkspace} from '../context/WorkspaceContext';
 import {VERDICTS, verdictKey, type ExplainCheck, type VerdictStatus} from '../../../shared/explain-back';
@@ -30,7 +31,7 @@ export function ExplainBack({target,label,initialCheck,onClose,onOpen}:{target:s
   }catch{setError('engine-failed');}finally{locked.current=false;setBusy(false);}
  }
  const field='w-full rounded-lg border border-subtle bg-canvas p-2 text-start leading-loose';
- return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-2 sm:p-4" dir={dir}>
+ return <Layer><div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-2 sm:p-4" dir={dir}>
   <Modal asChild open={true} onClose={() => { if (!busy) onClose(); }} label={t('explainBackTitle')}><div role="dialog" aria-modal="true" aria-labelledby="explain-back-title" data-explain-back className="flex max-h-full w-full max-w-3xl flex-col rounded-2xl border border-subtle bg-surface text-main shadow-2xl" >
    <header className="flex items-center gap-3 border-b border-subtle p-3"><h2 id="explain-back-title" className="font-bold">{t('explainBackTitle')}</h2><button type="button" disabled={busy} onClick={onClose} className="ms-auto rounded-lg border border-subtle px-3 py-1.5">{t('close')}</button></header>
    <div className="min-h-0 space-y-4 overflow-y-auto p-4 text-sm leading-loose">
@@ -53,5 +54,5 @@ export function ExplainBack({target,label,initialCheck,onClose,onOpen}:{target:s
     </section>}
    </div>
   </div></Modal>
- </div>;
+ </div></Layer>;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   MoreHorizontal,
   Plus,
@@ -19,6 +19,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { AnchoredPopup } from '../ui/Layer';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 export interface LibraryMoreMenuProps {
@@ -64,27 +65,6 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
-
   const handleAction = (action: () => void) => {
     setIsOpen(false);
     action();
@@ -109,11 +89,11 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
       </Button>
 
       {isOpen && (
-        <div
+        <AnchoredPopup anchor={containerRef} onClose={() => setIsOpen(false)} dir={dir}
           role="menu"
           aria-orientation="vertical"
           tabIndex={-1}
-          className="absolute top-full mt-1.5 z-50 min-w-56 max-w-xs py-2 bg-surface border border-border rounded-2xl shadow-xl text-text text-xs font-sans max-h-[80vh] overflow-y-auto end-0"
+          className="min-w-56 max-w-xs py-2 bg-surface border border-border rounded-2xl shadow-xl text-text text-xs font-sans"
         >
           {/* Group 1: Import & Add */}
           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
@@ -288,7 +268,7 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
             <Globe className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
             <span className="truncate">{t('tabOpdsCatalogs')}</span>
           </button>
-        </div>
+        </AnchoredPopup>
       )}
     </div>
   );

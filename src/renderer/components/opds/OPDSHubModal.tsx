@@ -1,3 +1,4 @@
+import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
 import React, { useState, useEffect } from 'react';
 import {
@@ -211,7 +212,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <Modal asChild open={true} onClose={onClose} label={t('opdsHubTitle')}><div
         className="relative flex flex-col w-full max-w-5xl h-[85dvh] max-h-[calc(100dvh-2rem)] bg-surface rounded-2xl shadow-2xl border border-white/10 overflow-hidden"
         dir={isRtl ? 'rtl' : 'ltr'}
@@ -626,6 +627,6 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
           )}
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

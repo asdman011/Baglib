@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modal } from '../ui/Modal';
 import {
@@ -187,7 +188,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   };
 
   return (
-    <div
+    <Layer><div
       onClick={(e) => {
         if (e.target === e.currentTarget) closeSafely();
       }}
@@ -393,6 +394,6 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
           </div>
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

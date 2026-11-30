@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState } from 'react';
 import { MetadataModalLayout } from './MetadataModalLayout';
 import {
@@ -365,7 +366,7 @@ export const MetadataCandidatesModal: React.FC<MetadataCandidatesModalProps> = (
   };
 
   return (
-    <div
+    <Layer><div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -567,6 +568,6 @@ export const MetadataCandidatesModal: React.FC<MetadataCandidatesModalProps> = (
           )}
         </div>
       </MetadataModalLayout>
-    </div>
+    </div></Layer>
   );
 };

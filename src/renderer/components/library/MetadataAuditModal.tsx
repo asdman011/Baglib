@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { useProgressFeedback } from '../../hooks/useProgressFeedback';
 import { useToast } from '../ui/Toast';
 
@@ -658,7 +659,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-fade-in">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-fade-in">
       <MetadataModalLayout open={true} onClose={onClose} label={t('auditMetadataTitle')}
         header={<>
           <div className="flex items-center gap-3">
@@ -1249,6 +1250,6 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
           </div>
         )}
       </MetadataModalLayout>
-    </div>
+    </div></Layer>
   );
 };

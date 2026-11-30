@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import type { ReaderHeaderProps } from './ReaderHeader';
 import { clampZoom } from '../../libs/reader/pdf-zoom';
 import { Button } from '../ui/Button';
@@ -2288,13 +2289,15 @@ export function PdfWorkstationPanel({
 
       {/* Version History Drawer */}
       {isVersionHistoryOpen && (
-        <>
+        <Layer>
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 transition-opacity"
             onClick={() => setIsVersionHistoryOpen(false)}
           />
           <aside
             dir={dir}
+            role="dialog"
+            aria-label={t('pdfVersionHistory')}
             className={`fixed top-0 bottom-0 end-0 z-50 w-80 sm:w-96 shadow-2xl border-s flex flex-col ${
               workstationTheme === 'dark'
                 ? 'bg-canvas border-border text-text'
@@ -2405,7 +2408,7 @@ export function PdfWorkstationPanel({
               )}
             </div>
           </aside>
-        </>
+        </Layer>
       )}
 
       {tool === 'accessibility' && (

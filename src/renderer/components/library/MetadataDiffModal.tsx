@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useMemo } from 'react';
 import { MetadataDiffView } from './MetadataDiffView';
 import { MetadataModalLayout } from './MetadataModalLayout';
@@ -365,7 +366,7 @@ export const MetadataDiffModal: React.FC<MetadataDiffModalProps> = ({
   };
 
   return (
-    <div
+    <Layer><div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -482,6 +483,6 @@ export const MetadataDiffModal: React.FC<MetadataDiffModalProps> = ({
           }))} onToggle={toggleField} />
         </div>
       </MetadataModalLayout>
-    </div>
+    </div></Layer>
   );
 };

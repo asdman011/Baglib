@@ -8,6 +8,7 @@
  * highlights are kept (app setting `dictionary.readingPad.v1`, at most 50,000 characters).
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookA, BookOpenText, Highlighter, Layers, Loader2, Pencil, X } from 'lucide-react';
@@ -143,7 +144,7 @@ export function ReadingPad({ open, onClose }: { open: boolean; onClose: () => vo
 
   // Review fix: drawn on document.body so the workspace header and tab bar cannot cover its top edge.
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4">
+    <Layer><div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4">
       <Modal asChild open onClose={onClose} label={t('readingPadTitle')}>
         <div dir={dir} data-reading-pad className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-subtle bg-surface text-main shadow-2xl">
           <header className="flex items-center gap-3 border-b border-subtle bg-canvas/50 p-4">
@@ -244,6 +245,6 @@ export function ReadingPad({ open, onClose }: { open: boolean; onClose: () => vo
           )}
         </div>
       </Modal>
-    </div>
+    </div></Layer>
   , document.body);
 }

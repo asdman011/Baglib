@@ -355,7 +355,7 @@ export function GlobalAssistant() {
     </button>
 
     {open && <aside role="dialog" aria-label={t('researchAiTitle')} data-assistant-panel data-research-ai-panel dir={dir}
-      className="fixed bottom-28 end-5 z-[45] flex h-[min(74vh,660px)] w-[min(27rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-subtle bg-surface text-main shadow-2xl">
+      className="fixed bottom-28 end-5 z-[70] flex h-[min(74vh,660px)] w-[min(27rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-subtle bg-surface text-main shadow-2xl">
       <header className="flex items-center gap-2.5 border-b border-subtle px-4 py-3">
         <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-white"><Sparkles className="size-4" /></span>
         <div className="min-w-0">

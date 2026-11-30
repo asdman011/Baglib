@@ -1,3 +1,4 @@
+import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
 import React, { useState } from 'react';
 import {
@@ -225,7 +226,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <Modal asChild open={true} onClose={onClose} label={t('webClipperTitle')}><div
         className="relative flex flex-col w-full max-w-3xl max-h-[calc(100dvh-2rem)] bg-surface rounded-2xl shadow-2xl border border-white/10 overflow-hidden"
         dir={isRtl ? 'rtl' : 'ltr'}
@@ -514,6 +515,6 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
           )}
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { X, BookOpen, AlertCircle, CheckCircle2, RotateCw } from 'lucide-react';
@@ -136,7 +137,7 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
   ];
 
   return (
-    <Modal open={isOpen} onClose={() => { if (!isSaving) onClose(); }} asChild focusRef={dialogRef} label={t('quranWirdSettingsTitle')}><div
+    <Layer><Modal open={isOpen} onClose={() => { if (!isSaving) onClose(); }} asChild focusRef={dialogRef} label={t('quranWirdSettingsTitle')}><div
       ref={dialogRef}
       tabIndex={-1}
       role="dialog"
@@ -393,6 +394,6 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
           </div>
         </form>
       </div>
-    </div></Modal>
+    </div></Modal></Layer>
   );
 }

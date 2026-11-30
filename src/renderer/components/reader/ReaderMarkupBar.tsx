@@ -1,4 +1,5 @@
 'use client';
+import { AnchoredPopup, Layer } from '../ui/Layer';
 import { matchesShortcut } from '../actions/shortcuts';
 import { ShortcutList } from '../actions/ShortcutList';
 import { Modal } from '../ui/Modal';
@@ -122,14 +123,11 @@ export function ReaderMarkupBar({ color, onColor, locked, onToggleLock, onShowSh
         <span className="size-3.5 rounded-full border border-black/10" aria-hidden="true" style={{ backgroundColor: HIGHLIGHT_COLORS.find(swatch => swatch.id === color)?.hex }} />
         <Palette size={13} aria-hidden="true" />
       </button>
-      {paletteOpen && <>
-        <div className="fixed inset-0 z-40" onClick={() => setPaletteOpen(false)} />
-        <div role="dialog" aria-label={t('markupPalette')} data-markup-palette-panel className="absolute start-0 top-full z-[70] mt-2 w-72 max-w-[calc(100vw-1rem)] space-y-2 rounded-xl border border-subtle bg-surface p-2 text-main shadow-2xl">
+      {paletteOpen && <AnchoredPopup anchor={barRef} align="start" onClose={() => setPaletteOpen(false)} role="dialog" aria-label={t('markupPalette')} data-markup-palette-panel="" className="w-72 max-w-[calc(100vw-1rem)] space-y-2 rounded-xl border border-subtle bg-surface p-2 text-main shadow-2xl">
           <div className="grid grid-cols-2 gap-0.5">{availableTools.map(entry => toolButton(entry, true))}</div>
           <div className="flex items-center gap-2 border-t border-subtle px-1 pt-2">{swatches}</div>
           <div className="flex items-center justify-between gap-1 border-t border-subtle pt-2">{lockButton}{shortcutsButton}</div>
-        </div>
-      </>}
+      </AnchoredPopup>}
     </div>;
   }
   return <div ref={barRef} role="toolbar" aria-keyshortcuts="Alt+M" aria-label={t('markupBarLabel')} data-reader-markup-bar data-markup-tool={tool} className="flex shrink-0 items-center gap-1 rounded-lg border border-subtle bg-surface px-1.5 py-1">
@@ -146,11 +144,11 @@ export function ReaderMarkupBar({ color, onColor, locked, onToggleLock, onShowSh
 }
 
 export function ReaderShortcutSheet({ onClose, t }: { onClose: () => void; t: (key: TranslationKey) => string }) {
-  return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+  return <Layer><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
     <Modal open={true} onClose={onClose} asChild label={t('readerShortcutsTitle')}><div role="dialog" aria-modal="true" aria-labelledby="reader-shortcuts-title" data-reader-shortcuts className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-4 text-main shadow-2xl" onClick={event => event.stopPropagation()}>
       <h2 id="reader-shortcuts-title" className="mb-3 text-sm font-bold">{t('readerShortcutsTitle')}</h2>
       <ShortcutList t={t} />
       <button type="button" autoFocus onClick={onClose} className="mt-4 w-full rounded-lg border border-subtle py-1.5 text-xs font-semibold hover:bg-canvas">{t('close')}</button>
     </div></Modal>
-  </div>;
+  </div></Layer>;
 }

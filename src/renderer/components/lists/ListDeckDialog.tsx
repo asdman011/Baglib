@@ -7,6 +7,7 @@
  * cards are introduced. Ayahs only ever make meaning cards (no hifz).
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { Layers, RefreshCw, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -79,7 +80,7 @@ export function ListDeckDialog({ list, onClose }: { list: PersonalList; onClose:
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="list-deck-title" onMouseDown={onClose}>
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="list-deck-title" onMouseDown={onClose}>
       <div dir={dir} data-list-deck-dialog onMouseDown={e => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl">
         <header className="flex items-center justify-between gap-3">
           <h3 id="list-deck-title" className="font-bold text-main">{t('listDeckTitle')}</h3>
@@ -128,6 +129,6 @@ export function ListDeckDialog({ list, onClose }: { list: PersonalList; onClose:
         {message && <p role="status" data-list-deck-message className="text-sm text-main">{message}</p>}
         {error && <p role="alert" data-list-deck-error className="text-sm text-danger">{error}</p>}
       </div>
-    </div>
+    </div></Layer>
   );
 }

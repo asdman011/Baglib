@@ -85,7 +85,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   };
 
   return (
-    <div className="flex flex-col md:flex-row items-center justify-between gap-4 py-4 px-4 bg-surface-raised/40 backdrop-blur-md rounded-2xl border border-border/40 text-xs sm:text-sm mt-6">
+    <div className="flex flex-col md:flex-row items-center justify-between gap-4 py-4 px-4 bg-surface-raised/40 backdrop-blur-md rounded-2xl border border-border/40 text-xs sm:text-sm mt-6 mb-16">
       {/* Total & Range Display */}
       <div className="text-muted font-medium flex items-center gap-2">
         <span>

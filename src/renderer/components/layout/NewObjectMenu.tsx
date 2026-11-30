@@ -68,8 +68,7 @@ export const NewObjectMenu: React.FC<NewObjectMenuProps> = ({
 
   return (
     <div className={`relative ${className}`}>
-      <Menu
-        align="start"
+      <Menu portal align="start"
         items={menuItems}
         trigger={(triggerProps) => (
           <button

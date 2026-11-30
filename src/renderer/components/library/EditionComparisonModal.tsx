@@ -1,3 +1,4 @@
+import { Layer } from '../ui/Layer';
 import { errorMessage as getErrorMessage } from '../../../shared/errors';
 import { MetadataDiffView } from './MetadataDiffView';
 import { MetadataModalLayout } from './MetadataModalLayout';
@@ -328,7 +329,7 @@ export const EditionComparisonModal: React.FC<EditionComparisonModalProps> = ({
   };
 
   return (
-    <div
+    <Layer><div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
@@ -619,6 +620,6 @@ export const EditionComparisonModal: React.FC<EditionComparisonModalProps> = ({
           )}
         </div>
       </MetadataModalLayout>
-    </div>
+    </div></Layer>
   );
 };

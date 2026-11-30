@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Calendar,
@@ -149,7 +150,7 @@ export function CurriculumExamModal({
   const weekdayNamesEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday (Rest)', 'Saturday'];
 
   return (
-    <div
+    <Layer><div
 
 
 
@@ -420,6 +421,6 @@ export function CurriculumExamModal({
           )}
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 }

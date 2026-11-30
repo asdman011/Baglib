@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useMemo } from 'react';
 import { MetadataModalLayout } from './MetadataModalLayout';
 import {
@@ -285,7 +286,7 @@ export const GeekMetadataModal: React.FC<GeekMetadataModalProps> = ({
   const fieldEntries = Object.entries(provenance.fieldSources || {});
 
   return (
-    <div
+    <Layer><div
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -518,6 +519,6 @@ export const GeekMetadataModal: React.FC<GeekMetadataModalProps> = ({
           )}
         </div>
       </MetadataModalLayout>
-    </div>
+    </div></Layer>
   );
 };

@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookA,
@@ -318,7 +319,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
   };
 
   return (
-    <div
+    <Layer><div
 
 
 
@@ -775,6 +776,6 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
           </button>
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

@@ -48,7 +48,7 @@ export const HighlightActionPopover: React.FC<HighlightActionPopoverProps> = ({
       aria-label={t('readerHighlightOptions')}
       className="fixed z-50 animate-in fade-in zoom-in-95 duration-150 select-none"
       style={{
-        top: `${Math.max(60, position.y - 65)}px`,
+        top: `${Math.max(96, position.y - 65)}px`,
         left: `${Math.max(160, Math.min(window.innerWidth - 180, position.x))}px`,
         transform: 'translateX(-50%)',
       }}

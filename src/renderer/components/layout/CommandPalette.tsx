@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { SHORTCUTS, shortcutHint } from '../actions/shortcuts';
 import { Modal } from '../ui/Modal';
 import React, { useMemo, useRef, useState } from 'react';
@@ -167,7 +168,7 @@ export const CommandPalette: React.FC = () => {
   };
 
   return (
-    <div
+    <Layer><div
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-16 p-3"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) setCommandPaletteOpen(false);
@@ -257,6 +258,6 @@ export const CommandPalette: React.FC = () => {
           /workspaces · /books · /notes
         </p>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

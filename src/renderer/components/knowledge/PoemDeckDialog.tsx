@@ -9,6 +9,7 @@
  * - Whole poem: the title on the front, the whole poem on the back.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { BookOpenText, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -85,7 +86,7 @@ export function PoemDeckDialog({ open, source, onClose }: { open: boolean; sourc
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="poem-deck-title">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="poem-deck-title">
       <div dir={dir} data-poem-deck-dialog className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl space-y-4">
         <header className="flex items-center justify-between gap-3">
           <h3 id="poem-deck-title" className="font-bold text-main">{t(source.kind === 'poet' ? 'poemDeckTitlePoet' : 'poemDeckTitlePoem')}</h3>
@@ -159,6 +160,6 @@ export function PoemDeckDialog({ open, source, onClose }: { open: boolean; sourc
           </p>
         )}
       </div>
-    </div>
+    </div></Layer>
   );
 }

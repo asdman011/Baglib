@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { markAiGenerated } from '../../../shared/ai-principles';
 import {ExplainBack} from './ExplainBack';
 import {bookStudyTarget} from '../../../shared/study-notes';
@@ -166,7 +167,7 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
   const summary = 'flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-xs font-bold [&::-webkit-details-marker]:hidden';
   const badge = (count: number) => <span className={`ms-auto rounded-full px-2 py-0.5 text-[10px] tabular-nums ${count ? 'bg-primary/15 text-primary-text' : 'bg-canvas text-muted'}`}>{count}</span>;
 
-  return <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/50 p-2 backdrop-blur-[2px] sm:p-4" dir={dir} onClick={onClose}>
+  return <Layer><div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/50 p-2 backdrop-blur-[2px] sm:p-4" dir={dir} onClick={onClose}>
     <Modal asChild open={true} onClose={onClose} label={t('assistantTitle')}><div role="dialog" aria-modal="true" aria-labelledby="assistant-title" data-study-assistant className="flex h-[min(88vh,820px)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-subtle bg-canvas text-main shadow-2xl" onClick={event => event.stopPropagation()}>
       <header className="flex items-center gap-3 border-b border-subtle bg-surface px-4 py-3">
         <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-sm"><Sparkles size={16} aria-hidden="true" /></span>
@@ -425,5 +426,5 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
       </div>
       {explainBack && explainTarget && <ExplainBack target={explainTarget} label={explainLabel} onClose={() => setExplainBack(false)} onOpen={open} />}
     </div></Modal>
-  </div>;
+  </div></Layer>;
 }

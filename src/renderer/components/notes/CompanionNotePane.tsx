@@ -443,7 +443,7 @@ export function CompanionNotePane({ onClose, overlay = false }: { onClose: () =>
     document.documentElement.style.setProperty('--companion-width', PANE_WIDTH);
     return () => { document.documentElement.style.removeProperty('--companion-width'); };
   }, [overlay]);
-  return <aside data-companion-pane aria-label={t('companionTitle')} style={{ width: PANE_WIDTH }} className={`shrink-0 border-s border-subtle bg-canvas flex flex-col min-h-0 ${overlay ? 'fixed inset-y-0 end-0 z-[60] shadow-2xl' : ''}`}>
+  return <aside data-companion-pane aria-label={t('companionTitle')} style={{ width: PANE_WIDTH }} className={`shrink-0 border-s border-subtle bg-canvas flex flex-col min-h-0 ${overlay ? 'fixed bottom-0 end-0 top-[var(--workspace-reader-top,0px)] z-[60] shadow-2xl' : ''}`}>
     <header className="flex items-center gap-2 border-b border-subtle px-3 py-2">
       <NotebookPen size={16} aria-hidden="true" className="text-primary-text" />
       <h2 className="text-sm font-bold">{t('companionTitle')}</h2>

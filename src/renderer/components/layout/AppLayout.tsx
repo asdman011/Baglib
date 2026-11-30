@@ -296,13 +296,14 @@ const AppLayoutContent: React.FC = () => {
           <>
             <div
               data-nav-peek-backdrop
-              className="fixed inset-0 top-12 z-40 bg-black/15 backdrop-blur-[0.5px]"
+              className="fixed inset-0 top-12 z-[90] bg-black/15 backdrop-blur-[0.5px]"
               onClick={closeNavPeek}
               aria-hidden="true"
             />
             <div
               data-nav-peek-overlay
-              className="fixed top-12 bottom-0 start-0 z-50 shadow-2xl flex flex-col"
+              data-floating-overlay
+              className="fixed top-12 bottom-0 start-0 z-[91] shadow-2xl flex flex-col"
               onMouseEnter={cancelCloseNavPeek}
               onMouseLeave={scheduleCloseNavPeek}
             >

@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import type { ManuscriptDocument, ManuscriptVersion, ManuscriptsAPI } from '../../../shared/manuscripts';
 import { translations } from '../../translations';
@@ -68,7 +69,7 @@ export function ResearchHistoryModal({ language, isOpen, onClose, document, api,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.researchHistoryTitle}>
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.researchHistoryTitle}>
       <div
         className="research-history-card w-full max-w-xl bg-surface-panel border border-border-subtle rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-200"
         onClick={e => e.stopPropagation()}
@@ -168,6 +169,6 @@ export function ResearchHistoryModal({ language, isOpen, onClose, document, api,
           )}
         </div>
       </div>
-    </div>
+    </div></Layer>
   );
 }

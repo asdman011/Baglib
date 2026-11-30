@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { useProgressFeedback } from '../../hooks/useProgressFeedback';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
@@ -302,7 +303,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div
+    <Layer><div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
@@ -906,6 +907,6 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
           </div>
         )}
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

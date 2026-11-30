@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { errorMessage as getErrorMessage } from '../../../shared/errors';
 
 
@@ -108,7 +109,7 @@ const LendBookModalContent: React.FC<LendBookModalProps> = ({
     .join(' › ');
 
   return (
-    <div
+    <Layer><div
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
       dir={dir}
     >
@@ -312,7 +313,7 @@ const LendBookModalContent: React.FC<LendBookModalProps> = ({
           </div>
         </form>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };
 

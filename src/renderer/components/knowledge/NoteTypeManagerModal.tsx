@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { X, Copy, Trash2, Edit2, AlertTriangle, Layers, Check } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -134,8 +135,10 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div
+        role="dialog"
+        aria-modal="true"
         dir={dir}
         className="flex flex-col w-full max-w-3xl max-h-[85vh] bg-surface rounded-2xl border border-subtle shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
       >
@@ -350,6 +353,6 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </div></Layer>
   );
 };

@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { ReviseNextList } from '../knowledge/ReviseNextList';
 
@@ -744,7 +745,7 @@ export function TodayStudyPanel() {
 
       {/* Settings Modal */}
       {isSettingsOpen && (
-        <div
+        <Layer><div
 
           data-today-settings-modal
 
@@ -900,7 +901,7 @@ export function TodayStudyPanel() {
               </div>
             </form>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* Quran Wird Settings Modal */}

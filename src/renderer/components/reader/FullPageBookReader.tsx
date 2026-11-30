@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { useProgressFeedback } from '../../hooks/useProgressFeedback';
 import { PictureActions } from './PictureActions';
 import type { SelectedPicture } from '../../../shared/reader-picture';
@@ -4880,13 +4881,13 @@ const SourceBookReader: React.FC = () => {
         onLink={effectiveFormat === 'PDF' && pdfControlsRef.current?.editPicture ? (selected, link) => withRect(selected, rect => pdfControlsRef.current?.editPicture?.(selected.page, rect, { action: 'link', ...link })) : undefined} />
       {/* Floating Selection Action Pill */}
       {renderSelectionPopover()}
-      {studyDraft && <div className="fixed inset-0 z-[90] bg-black/40 p-3 flex items-center justify-center" onClick={() => setStudyDraft(null)}>
+      {studyDraft && <Layer><div className="fixed inset-0 z-[90] bg-black/40 p-3 flex items-center justify-center" onClick={() => setStudyDraft(null)}>
         <Modal asChild open={true} onClose={() => setStudyDraft(null)} label={t('readerStudyPractice')}><section role="dialog" aria-modal="true" aria-label={t('readerStudyPractice')} dir={workspaceDir} data-reader-study-editor className="w-full max-w-xl max-h-full overflow-y-auto rounded-xl bg-surface text-main p-4" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setStudyDraft(null); } }}>
           <button autoFocus type="button" className="mb-3 rounded-lg border border-subtle p-2" onClick={() => setStudyDraft(null)}>{t('close')}</button>
           <p dir="auto" className="mb-3 break-words leading-loose">{studyDraft.sourceLabel}</p>
           <QuestionCardEditor initial={studyDraft} onSaved={() => setStudyDraft(null)} />
         </section></Modal>
-      </div>}
+      </div></Layer>}
       {showReaderShortcuts && <ReaderShortcutSheet onClose={() => setShowReaderShortcuts(false)} t={t} />}
 
       {/* Existing Highlight Options Popover */}

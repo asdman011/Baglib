@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { useToast } from '../ui/Toast';
 
 import React, { useState } from 'react';
@@ -572,7 +573,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
   };
 
   return (
-    <Sheet asChild open={true} onClose={() => { if (isEditing) setIsEditing(false); else onClose(); }} label={t('ocrInspectorTitle')}><aside
+    <Layer><Sheet asChild open={true} onClose={() => { if (isEditing) setIsEditing(false); else onClose(); }} label={t('ocrInspectorTitle')}><aside
       role="dialog"
       aria-modal="true"
       aria-label={t('ocrInspectorTitle')}
@@ -1483,6 +1484,6 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
           </div>
         )}
       </div>
-    </aside></Sheet>
+    </aside></Sheet></Layer>
   );
 };

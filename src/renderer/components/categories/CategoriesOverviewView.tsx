@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
 
 
@@ -664,7 +665,7 @@ export const CategoriesOverviewView: React.FC = () => {
 
       {/* 1. Create / Edit Category Modal */}
       {categoryModalMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <Modal asChild open={true} onClose={() => setCategoryModalMode(null)} label={t(categoryModalMode === 'create' ? 'addCategory' : 'editCategory')}><div className="bg-surface border border-subtle rounded-3xl w-full max-w-md p-6 shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-subtle">
               <h2 className="text-lg font-display font-bold text-main flex items-center gap-2">
@@ -744,12 +745,12 @@ export const CategoriesOverviewView: React.FC = () => {
               </div>
             </form>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 2. Delete Category with Strategies Modal */}
       {deletingCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <Modal asChild open={true} onClose={() => setDeletingCategory(null)} label={t('deleteCategory')}><div className="bg-surface border border-subtle rounded-3xl w-full max-w-lg p-6 shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center gap-3 text-rose-500 pb-3 border-b border-subtle">
               <AlertTriangle className="w-6 h-6" />
@@ -841,12 +842,12 @@ export const CategoriesOverviewView: React.FC = () => {
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 3. Rename Tag Modal */}
       {renamingTag && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <Modal asChild open={true} onClose={() => setRenamingTag(null)} label={t('renameTagTitle')}><div className="bg-surface border border-subtle rounded-3xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-200">
             <h3 className="text-base font-bold text-main flex items-center gap-2 pb-3 border-b border-subtle">
               <Edit2 className="w-4 h-4 text-amber-500" />
@@ -890,12 +891,12 @@ export const CategoriesOverviewView: React.FC = () => {
               </div>
             </form>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 4. Merge Tag Modal */}
       {mergingTag && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <Modal asChild open={true} onClose={() => setMergingTag(null)} label={t('mergeTagsTitle', { name: mergingTag.name })}><div className="bg-surface border border-subtle rounded-3xl w-full max-w-md p-6 shadow-2xl animate-in zoom-in-95 duration-200">
             <h3 className="text-base font-bold text-main flex items-center gap-2 pb-3 border-b border-subtle">
               <GitMerge className="w-4 h-4 text-indigo-400" />
@@ -948,12 +949,12 @@ export const CategoriesOverviewView: React.FC = () => {
               </div>
             </form>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 5. Delete Tag Confirmation Modal */}
       {deletingTag && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <Modal asChild open={true} onClose={() => setDeletingTag(null)} label={t('delete')}><div className="bg-surface border border-subtle rounded-3xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-200">
             <h3 className="text-base font-bold text-rose-500 flex items-center gap-2 pb-3 border-b border-subtle">
               <Trash2 className="w-4 h-4" />
@@ -981,7 +982,7 @@ export const CategoriesOverviewView: React.FC = () => {
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
     </div>
   );

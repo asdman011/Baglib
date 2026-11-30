@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState } from 'react';
 import {
   X,
@@ -343,7 +344,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
 
       {/* 1. Modal: Assign Category */}
       {activeModal === 'category' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkCategoryModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <FolderPlus className="w-5 h-5 text-amber-500" />
@@ -381,12 +382,12 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* KEY-44 Modal: Assign shelf */}
       {activeModal === 'shelf' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkShelfModalTitle', { count })}><div data-bulk-shelf-dialog className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <LibraryIcon className="w-5 h-5 text-pale-sky-600 dark:text-pale-sky-300" />
@@ -405,12 +406,12 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 2. Modal: Add Tags */}
       {activeModal === 'tags' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkTagsModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <Tag className="w-5 h-5 text-emerald-500" />
@@ -447,12 +448,12 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 3. Modal: Change Reading Status */}
       {activeModal === 'status' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkStatusModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <CheckCircle className="w-5 h-5 text-blue-500" />
@@ -495,12 +496,12 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 4. Modal: Bulk Delete Confirmation */}
       {activeModal === 'delete' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkDeleteConfirmTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-red-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-semibold text-red-500 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5" />
@@ -543,12 +544,12 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               </button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* 5. Modal: Bulk Download Online Metadata */}
       {activeModal === 'enrich' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+        <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkEnrichModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-sky-400" />
@@ -625,7 +626,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               )}
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
     </>
   );

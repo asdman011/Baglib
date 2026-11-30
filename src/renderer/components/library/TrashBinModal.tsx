@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { useToast } from '../ui/Toast';
 import { bookCountLabel, restoredBookCountLabel } from '../../utils/book-count';
 
@@ -185,7 +186,7 @@ export const TrashBinModal: React.FC<TrashBinModalProps> = ({
   };
 
   return (
-    <div
+    <Layer><div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
       dir={dir}
     >
@@ -490,6 +491,6 @@ export const TrashBinModal: React.FC<TrashBinModalProps> = ({
 
         {/* Floating Success Toast */}
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

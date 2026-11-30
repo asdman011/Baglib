@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import { FeatureNotice } from '../features/FeatureNotice';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { clockTime } from '../../../shared/lectures';
@@ -199,7 +200,7 @@ export function AutoTranscribeDialog({
   const elapsedFormatted = clockTime(Math.floor(elapsedMs / 1000));
 
   return (
-    <div
+    <Layer><div
       data-auto-transcribe-dialog=""
       role="presentation"
       dir={dir}
@@ -378,6 +379,6 @@ export function AutoTranscribeDialog({
           )}
         </div>
       </div>
-    </div>
+    </div></Layer>
   );
 }

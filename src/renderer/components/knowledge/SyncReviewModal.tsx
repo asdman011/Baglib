@@ -8,6 +8,7 @@
  *   Delete (to the trash) or Keep (as ordinary cards). Anki's Empty Cards pattern.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -50,7 +51,7 @@ export function SyncReviewModal({ open, onClose, onChanged }: { open: boolean; o
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="sync-review-title">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="sync-review-title">
       <div dir={dir} data-sync-review-modal className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl space-y-5">
         <header className="flex items-center justify-between gap-3">
           <h3 id="sync-review-title" className="font-bold text-main">{t('syncReviewTitle')}</h3>
@@ -114,6 +115,6 @@ export function SyncReviewModal({ open, onClose, onChanged }: { open: boolean; o
           ))}
         </section>
       </div>
-    </div>
+    </div></Layer>
   );
 }

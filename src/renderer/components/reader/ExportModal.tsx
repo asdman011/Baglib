@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
 
 
@@ -250,7 +251,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div
+    <Layer><div
       dir={direction}
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 font-sans animate-in fade-in duration-150"
     >
@@ -472,6 +473,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

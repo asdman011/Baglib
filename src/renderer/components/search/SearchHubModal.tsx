@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { SearchIndexBar } from './SearchIndexBar';
 import { useToast } from '../ui/Toast';
 import { Modal } from '../ui/Modal';
@@ -314,7 +315,7 @@ export const SearchHubModal: React.FC = () => {
 
   // Over the whole window: inside the page the tab strip would cover the title and the close button.
   return createPortal(
-    <div
+    <Layer><div
       className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 transition-all"
       dir={dir}
     >
@@ -688,7 +689,7 @@ export const SearchHubModal: React.FC = () => {
 
 
       </div></Modal>
-    </div>,
+    </div></Layer>,
     document.body,
   );
 };

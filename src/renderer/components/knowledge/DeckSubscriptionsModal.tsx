@@ -5,6 +5,7 @@
  * book, bab or collection, a poem or a poet; choose how new cards are announced, sync now, or stop.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link2, RefreshCw, Trash2, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -83,7 +84,7 @@ export function DeckSubscriptionsModal({ deck, onClose, onChanged }: { deck: Dec
     })[k] ?? k;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="deck-sync-title">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="deck-sync-title">
       <div dir={dir} data-deck-subscriptions-modal className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl space-y-4">
         <header className="flex items-center justify-between gap-3">
           <h3 id="deck-sync-title" className="flex items-center gap-2 font-bold text-main">
@@ -208,6 +209,6 @@ export function DeckSubscriptionsModal({ deck, onClose, onChanged }: { deck: Dec
           </p>
         )}
       </div>
-    </div>
+    </div></Layer>
   );
 }

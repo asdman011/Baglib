@@ -1,3 +1,4 @@
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import {
   Play,
@@ -140,7 +141,7 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
       <Modal asChild open={true} onClose={onClose} label={t('speedReaderBtn')}><div
         className={`w-full max-w-2xl rounded-3xl overflow-hidden flex flex-col p-6 space-y-6 ${
           themeCardClasses[theme] || themeCardClasses.light
@@ -294,6 +295,6 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
           </div>
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

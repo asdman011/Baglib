@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   X,
@@ -245,7 +246,7 @@ export function PdfReflowModal({
   const needle = searchQuery.trim().toLocaleLowerCase();
 
   return (
-    <div
+    <Layer><div
 
 
 
@@ -462,6 +463,6 @@ export function PdfReflowModal({
           )}
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 }

@@ -547,7 +547,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
 
           {/* Editor Header Action Menu */}
           {menuItems.length > 0 && (
-            <Menu
+            <Menu portal
               align="end"
               trigger={({ onClick, ref, ...props }) => (
                 <IconButton

@@ -56,6 +56,6 @@ export function IslamicReaderPanel({ active, onTab, onClose, children, t, recita
       </div>
       <button type="button" aria-label={t('quranClosePanel')} onClick={onClose} className="rounded-lg p-2"><X size={16} /></button>
     </div>
-    <div role="tabpanel" id={`${id}-body`} aria-labelledby={`${id}-${active}`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-contain break-words p-4 leading-loose [scrollbar-gutter:stable]">{children}</div>
+    <div role="tabpanel" id={`${id}-body`} aria-labelledby={`${id}-${active}`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-contain break-words p-4 pb-20 leading-loose [scrollbar-gutter:stable]">{children}</div>
   </aside>;
 }

@@ -6,6 +6,7 @@
  * that Anki imports with the same notes, schedules and history.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -88,7 +89,7 @@ export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogPro
 
   const select = 'w-full rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm text-main';
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="anki-package-title">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="anki-package-title">
       <div dir={dir} data-anki-package-dialog className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl">
         <header className="flex items-center justify-between gap-3">
           <h3 id="anki-package-title" className="font-bold text-main">{t('ankiPkgTitle')}</h3>
@@ -141,6 +142,6 @@ export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogPro
         {message && <p role="status" data-anki-package-message className="text-sm text-main">{message}</p>}
         {error && <p role="alert" data-anki-package-error className="text-sm text-danger">{error}</p>}
       </div>
-    </div>
+    </div></Layer>
   );
 }

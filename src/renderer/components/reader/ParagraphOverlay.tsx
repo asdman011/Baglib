@@ -1,3 +1,4 @@
+import { Layer } from '../ui/Layer';
 import { useTabKeysActive, useWorkspace } from '../context/WorkspaceContext';
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Eye } from 'lucide-react';
@@ -132,7 +133,7 @@ export const ParagraphOverlay: React.FC<ParagraphOverlayProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
       <style>{`
         ::highlight(baglib-paragraph-focus) {
           background-color: rgba(56, 189, 248, 0.25);
@@ -232,6 +233,6 @@ export const ParagraphOverlay: React.FC<ParagraphOverlayProps> = ({
           </button>
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

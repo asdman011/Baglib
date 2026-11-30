@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import React, { useMemo, useRef, useState } from 'react';
 import { Network, X } from 'lucide-react';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
@@ -77,7 +78,7 @@ function GraphDialog({ noteId, graph, onClose }: { noteId: string; graph: Knowle
   const neighbours = shown.edges.filter(edge => edge.source === center || edge.target === center)
     .map(edge => ({ node: shown.nodes.find(node => node.id === (edge.source === center ? edge.target : edge.source))!, relation: edge.relation, incoming: edge.target === center }))
     .filter(entry => entry.node);
-  return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-3" onClick={onClose}>
+  return <Layer><div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-3" onClick={onClose}>
     <Modal asChild open={true} onClose={onClose} label={t(whole ? 'graphWholeTitle' : 'graphLocalTitle')}><div role="dialog" aria-modal="true" aria-labelledby="graph-title" data-knowledge-graph className="flex h-[min(720px,92vh)] w-[min(1000px,96vw)] flex-col overflow-hidden rounded-2xl border border-subtle bg-surface text-main shadow-2xl" onClick={event => event.stopPropagation()}>
       <header className="flex flex-wrap items-center gap-3 border-b border-subtle px-4 py-2">
         <Network size={16} aria-hidden="true" />
@@ -147,7 +148,7 @@ function GraphDialog({ noteId, graph, onClose }: { noteId: string; graph: Knowle
         })}</ul>
       </details>
     </div></Modal>
-  </div>;
+  </div></Layer>;
 }
 
 /** The local-graph button on a note: greyed out when the note has no links, tags or backlinks. */

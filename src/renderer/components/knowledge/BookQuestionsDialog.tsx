@@ -7,6 +7,7 @@
  * with its page.
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -100,7 +101,7 @@ export function BookQuestionsDialog({ workId, title, onClose }: { workId: string
   const setChoice = (i: number, c: Choice) => setChoices(list => list.map((v, j) => (j === i ? (v === c ? null : c) : v)));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="book-questions-title">
+    <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="book-questions-title">
       <div dir={dir} data-book-questions-dialog className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl">
         <header className="flex items-center justify-between gap-3">
           <h3 id="book-questions-title" className="font-bold text-main">{t('bookQuestionsTitle')}</h3>
@@ -167,6 +168,6 @@ export function BookQuestionsDialog({ workId, title, onClose }: { workId: string
         {message && <p role="status" data-book-questions-message className="text-sm text-main">{message}</p>}
         {error && <p role="alert" data-book-questions-error className="text-sm text-danger">{error}</p>}
       </div>
-    </div>
+    </div></Layer>
   );
 }

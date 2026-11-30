@@ -9,6 +9,7 @@
  * - Book reading pace and median seconds per page
  */
 
+import { Layer } from '../ui/Layer';
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import {
@@ -124,7 +125,7 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
   };
 
   return (
-    <Modal open={isOpen} onClose={onClose} asChild focusRef={dialogRef}><div
+    <Layer><Modal open={isOpen} onClose={onClose} asChild focusRef={dialogRef}><div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
       role="dialog"
       ref={dialogRef}
@@ -389,6 +390,6 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
           )}
         </div>
       </div>
-    </div></Modal>
+    </div></Modal></Layer>
   );
 };

@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { ReadingLogPanel } from '../notes/ReadingLogPanel';
 import { BookDetailOverview } from './BookDetailOverview';
 import { Modal } from '../ui/Modal';
@@ -932,7 +933,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   };
 
   return (
-    <div
+    <Layer><div
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleAttemptClose();
@@ -2739,6 +2740,6 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
           book={formData}
         />
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

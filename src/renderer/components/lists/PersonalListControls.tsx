@@ -12,6 +12,7 @@
  *                    such as a lecture's playback time or the reader's page (KEY-415)
  */
 
+import { AnchoredPopup, Layer } from '../ui/Layer';
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, BookText, Clapperboard, Feather, FileText, ListPlus, ScrollText, Star, StickyNote, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -103,7 +104,7 @@ function AddPlaceDialog({ item, onClose }: { item: ListItemInput; onClose: () =>
     }
   };
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="add-place-title" onMouseDown={onClose}>
+    <Layer><div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="add-place-title" onMouseDown={onClose}>
       <div dir={dir} data-add-place-dialog={item.kind} onMouseDown={event => event.stopPropagation()} onKeyDown={event => event.key === 'Escape' && onClose()} className="w-full max-w-sm space-y-3 rounded-2xl border border-subtle bg-surface p-4 shadow-2xl">
         <h3 id="add-place-title" className="font-bold text-main">{t('listsAddTo')}</h3>
         <p className="text-sm text-muted" dir="auto" data-add-place-label>{item.label}</p>
@@ -127,7 +128,7 @@ function AddPlaceDialog({ item, onClose }: { item: ListItemInput; onClose: () =>
           <button type="button" data-add-place-close onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-canvas">{t('close')}</button>
         </div>
       </div>
-    </div>
+    </div></Layer>
   );
 }
 
@@ -179,7 +180,7 @@ function NewListDialog() {
     }
   };
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="new-list-title" onMouseDown={() => setPending(null)}>
+    <Layer><div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="new-list-title" onMouseDown={() => setPending(null)}>
       <form dir={dir} data-new-list-dialog onMouseDown={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); void submit(); }} className="w-full max-w-sm space-y-3 rounded-2xl border border-subtle bg-surface p-4 shadow-2xl">
         <h3 id="new-list-title" className="font-bold text-main">{t('listsNew')}</h3>
         <input autoFocus dir="auto" value={name} maxLength={120} data-new-list-name placeholder={t('listsNewPrompt')} aria-label={t('listsNewPrompt')} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Escape' && setPending(null)} className="w-full rounded-lg border border-subtle bg-canvas px-3 py-2 text-sm text-main" />
@@ -189,7 +190,7 @@ function NewListDialog() {
           <button type="submit" data-new-list-create disabled={!name.trim()} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{t('listsCreate')}</button>
         </div>
       </form>
-    </div>
+    </div></Layer>
   );
 }
 
@@ -239,19 +240,6 @@ export function AddToListButton({ item, heldBy, lists, className = '' }: { item:
   const { t, dir } = useWorkspace();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [open]);
   const custom = lists.filter(l => l.kind === 'custom');
   return (
     <div ref={root} className={`relative inline-block ${className}`}>
@@ -271,7 +259,7 @@ export function AddToListButton({ item, heldBy, lists, className = '' }: { item:
         <ListPlus className="size-4" />
       </button>
       {open && (
-        <div dir={dir} role="menu" data-list-menu className="absolute end-0 top-full z-50 mt-1 w-56 rounded-xl border border-subtle bg-surface p-1 text-sm shadow-xl" onClick={event => event.stopPropagation()}>
+        <AnchoredPopup anchor={root} onClose={() => setOpen(false)} dir={dir} role="menu" data-list-menu="" className="w-56 rounded-xl border border-subtle bg-surface p-1 text-sm shadow-xl">
           {custom.length === 0 && <p className="px-2 py-1.5 text-xs text-muted">{t('listsNoneYet')}</p>}
           {custom.map(l => {
             const held = heldBy.includes(l.id);
@@ -285,7 +273,7 @@ export function AddToListButton({ item, heldBy, lists, className = '' }: { item:
           <button type="button" data-list-menu-new onClick={() => { setOpen(false); createListWith(item); }} className="mt-1 w-full rounded-lg px-2 py-1.5 text-start text-accent hover:bg-canvas">
             {t('listsNew')}
           </button>
-        </div>
+        </AnchoredPopup>
       )}
     </div>
   );

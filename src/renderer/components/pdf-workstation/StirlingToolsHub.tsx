@@ -1,4 +1,5 @@
 'use client';
+import { Layer } from '../ui/Layer';
 import { FeatureNotice } from '../features/FeatureNotice';
 import { Button } from '../ui/Button';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -1529,7 +1530,7 @@ export function StirlingToolsHub({
 
             {/* Connect Folder Inbox Modal */}
             {isConnectingFolder && (
-              <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+              <Layer><div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
                 <Modal asChild open={true} onClose={() => setIsConnectingFolder(false)} label={t('pdfWatchedFolderConnect')}><form
                   onSubmit={handleConnectFolderSubmit}
                   className={`w-full max-w-md p-5 rounded-2xl border shadow-2xl ${
@@ -1615,7 +1616,7 @@ export function StirlingToolsHub({
                     </Button>
                   </div>
                 </form></Modal>
-              </div>
+              </div></Layer>
             )}
 
             {/* Custom & Presets Pipelines Section */}
@@ -2130,7 +2131,7 @@ export function StirlingToolsHub({
 
       {/* 3. STANDALONE TOOL EXECUTION DRAWER / MODAL */}
       {selectedTool && (
-        <div data-stirling-tool-modal className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <Layer><div data-stirling-tool-modal className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <Modal asChild open={true} onClose={() => { if (!isExecuting) setSelectedTool(null); }} label={toolName(selectedTool, lang)}><div
             dir={dir}
             className={`w-full max-w-xl max-h-[90vh] rounded-2xl border ${
@@ -2320,12 +2321,12 @@ export function StirlingToolsHub({
               </Button>
             </div>
           </div></Modal>
-        </div>
+        </div></Layer>
       )}
 
       {/* Pipeline Builder Modal */}
       {isCreatingPipeline && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <Layer><div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <Modal asChild open={true} onClose={() => setIsCreatingPipeline(false)} label={t(editingPipeline ? 'hubPipelineEditShort' : 'pdfPipelineNew')}><form
             onSubmit={handleSavePipeline}
             dir={dir}
@@ -2591,7 +2592,7 @@ export function StirlingToolsHub({
               </Button>
             </div>
           </form></Modal>
-        </div>
+        </div></Layer>
       )}
     </div>,
     document.body,

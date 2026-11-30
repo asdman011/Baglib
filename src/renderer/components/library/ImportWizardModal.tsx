@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import { importErrorKey, importDuplicateReasonKey } from '../../utils/import-errors';
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -423,7 +424,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
   const ForwardArrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 font-sans">
+    <Layer><div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 font-sans">
       <Modal open={isOpen && !minimized} onClose={() => {
     if (isImporting || isScanningDuplicates || scanActive.current || importActive.current) setMinimized(true);
     else handleModalClose();
@@ -1160,6 +1161,6 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
           )}
         </div>
       </div></Modal>
-    </div>
+    </div></Layer>
   );
 };

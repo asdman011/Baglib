@@ -1,5 +1,6 @@
 'use client';
 
+import { Layer } from '../ui/Layer';
 import React from 'react';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
 import { calculateDocumentStats } from '../../../shared/manuscript-headings';
@@ -21,7 +22,7 @@ export function ResearchInfoDrawer({ language, isOpen, onClose, document, manusc
   const stats = calculateDocumentStats(document.plain_text, document.snapshot);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in duration-150" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.researchDocInfoTitle}>
+    <Layer><div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-in fade-in duration-150" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.researchDocInfoTitle}>
       <aside
         className="research-info-drawer w-full max-w-sm h-full bg-surface-panel border-s border-border-subtle shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
         onClick={e => e.stopPropagation()}
@@ -106,6 +107,6 @@ export function ResearchInfoDrawer({ language, isOpen, onClose, document, manusc
         </div>
         {manuscript && <ManuscriptEmbeddedNotes manuscriptId={manuscript.id} title={t.researchEmbeddedNotes} empty={t.researchNoEmbeddedNotes} />}
       </aside>
-    </div>
+    </div></Layer>
   );
 }
