@@ -1,6 +1,7 @@
 import { installCanvasLinks } from './canvas/links';
 import { MarkdownAdapter, HtmlAdapter, ImageProxyService } from '@blocksuite/affine/shared/adapters';
 import { getInlineEditorByModel } from '@blocksuite/affine/rich-text';
+import { addSiblingImageBlocks } from '@blocksuite/affine/blocks/image';
 import { toggleLink } from '@blocksuite/affine/inlines/link';
 import { TextSelection } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
@@ -17,6 +18,7 @@ import { apparatusSchemas, apparatusStoreExtensions, apparatusViewExtensions, lo
 // The same-origin host supplies persistence, appearance and filesystem-backed blobs (KEY-363).
 import { bridge } from './bridge';
 import { BaglibBlobSource } from './blob-source';
+import { picturesIn, picturesOut } from './note-pictures';
 import './style.css';
 import './host-style.css';
 import type { ManuscriptDocument } from '../../../src/shared/manuscripts';
@@ -565,7 +567,9 @@ async function mount() {
         } else {
           const job = transformer();
           const adapter = new MarkdownAdapter(job, editor.doc.provider);
-          const snapshot = await adapter.toDocSnapshot({ file: markdown, assets: job.assetsManager });
+          const pictures = picturesIn(markdown);
+          const snapshot = await adapter.toDocSnapshot({ file: pictures.markdown, assets: job.assetsManager });
+          pictures.place(snapshot.blocks);
           const doc = await job.snapshotToDoc(snapshot);
           if (!doc) throw new Error('markdown-import-failed');
           loaded = doc;
@@ -611,8 +615,9 @@ async function mount() {
       // A note has no page title; the adapter would write one as a heading ("# Untitled") over the note's own text.
       const title = snapshot.blocks.props.title as { delta?: unknown[] } | undefined;
       if (quickNoteMode && title?.delta) title.delta = [];
+      const withPictures = picturesOut(snapshot.blocks);
       const result = await new MarkdownAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot });
-      return (result.file || '').replace(/\n+$/u, '');
+      return withPictures(result.file || '').replace(/\n+$/u, '');
     },
     focusEditor() {
       // KEY-482: back to where the user was, when that line still exists; the first line only for a fresh note.
@@ -738,6 +743,20 @@ async function mount() {
       inline.insertText(range, text);
       placeCaret({ blockId: model.id, index: range.index + text.length, length: 0 });
       return true;
+    },
+    async insertPictures(files: File[]) {
+      const std = editorHost()?.std;
+      const note = editor.doc.root?.children.find(child => child.flavour === 'affine:note');
+      const caret = commandCaret();
+      // Under the line the user was in (a callout keeps only text), else at the end of the note.
+      let model = (caret ? editor.doc.getModelById(caret.blockId) : undefined) ?? note?.children[note.children.length - 1];
+      while (model && editor.doc.getParent(model)?.flavour === 'affine:callout') model = editor.doc.getParent(model) ?? undefined;
+      if (!std || !model) return false;
+      // Pictures added one after another stay in that order.
+      const siblings = editor.doc.getParent(model)?.children ?? [];
+      for (let next = siblings[siblings.indexOf(model) + 1]; next?.flavour === 'affine:image'; next = siblings[siblings.indexOf(model) + 1]) model = next;
+      editor.doc.captureSync();
+      return (await addSiblingImageBlocks(std, files, model)).length > 0;
     },
     replaceHashTag(tag: string) {
       const host = editor.querySelector('editor-host') as {

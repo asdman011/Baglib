@@ -59,8 +59,7 @@ export class StudyNotesService {
     if (this.db) { trashKnowledge(this.db,id); return; }
     this.settings.delete(prefix + id);
   }
-  importMarkdown(files: ExportFile[]): { count: number } {
-    const notes = importNotesFromMarkdown(files);
+  importMarkdown(files: ExportFile[], notes = importNotesFromMarkdown(files)): { count: number } {
     const apply = () => {
       const repository = this.db ? new SqliteKnowledgeRepository(this.db) : undefined;
       const knowledge = repository?.getAllKnowledge() ?? [];

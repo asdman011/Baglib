@@ -8,11 +8,14 @@ import { settingsRepository } from '../database/repositories/settings.repository
 import { StudyNotesService } from '../services/study-notes';
 import type { StudyNoteInput } from '../../shared/study-notes';
 import { exportFolderName, exportNotesAsMarkdown } from '../../shared/markdown-export';
-import { getDatabase } from '../database/connection';
+import { getDatabase, getDatabasePath } from '../database/connection';
+import { researchEditorAssets } from '../services/research-editor-assets';
+import { MAX_PICTURE_BYTES, pictureText, pictureTypeOf } from '../../shared/note-pictures';
+import { LocalPictures, keepPictures, pictureIdOf, pictureSize, picturesOfNotes, type PictureFile } from '../services/note-pictures';
 import { notesToDocx } from '../services/notes-docx';
 import { wordLayout } from '../../shared/word-export';
 import { translations } from '../../renderer/translations';
-import { exportNotesAsCsv, exportNotesAsLatex } from '../../shared/note-open-formats';
+import { exportNotesAsCsv, exportNotesAsLatex, importNotesFromMarkdown } from '../../shared/note-open-formats';
 import { importDocxXml, importNotesCsv, importPlainMarkdown, safeFolderName, type ImportedNote } from '../../shared/note-import';
 import { studyLinkText, validStudyTarget } from '../../shared/study-notes';
 import { readdir } from 'node:fs/promises';
@@ -41,6 +44,7 @@ const workTitles = (notes: { workId?: string }[]) => {
 };
 
 export function registerStudyNotesIpc(): void {
+  const assets = () => researchEditorAssets(getDatabasePath());
   const service = () => new StudyNotesService(settingsRepository,getDatabase());
   const exportNotes = () => exportableStudyNotes(service().list(), new SqliteKnowledgeRepository(getDatabase()).getAllKnowledge());
   const changed = () => {
@@ -82,9 +86,16 @@ export function registerStudyNotesIpc(): void {
     const folder = path.join(parent, exportFolderName(new Date(), name => existsSync(path.join(parent, name))));
     const books = workTitles(notes);
     await mkdir(folder, { recursive: false });
-    const files = format === 'markdown' ? exportNotesAsMarkdown(notes, books)
-      : [{ name: format === 'csv' ? 'notes.csv' : 'notes.tex', text: format === 'csv' ? exportNotesAsCsv(notes) : exportNotesAsLatex(notes) }];
     const tree = folders as Record<string, string[]> | undefined;
+    // KEY-506: pictures go into one folder, `images`; TeX reads only some kinds of them.
+    const pictures = await picturesOfNotes(notes, assets());
+    const pictureName = (id: string) => pictures.has(id) ? `images/${pictures.get(id)!.name}` : undefined;
+    const files = format === 'markdown' ? exportNotesAsMarkdown(notes, books, (id, note) => { const name = pictureName(id); return name && '../'.repeat(tree?.[note.id]?.length ?? 0) + name; })
+      : [{ name: format === 'csv' ? 'notes.csv' : 'notes.tex', text: format === 'csv' ? exportNotesAsCsv(notes) : exportNotesAsLatex(notes, id => /\.(?:png|jpg)$/u.test(pictureName(id) ?? '') ? pictureName(id) : undefined) }];
+    if (pictures.size) {
+      await mkdir(path.join(folder, 'images'));
+      for (const picture of pictures.values()) await writeFile(path.join(folder, 'images', picture.name), picture.bytes, { flag: 'wx' });
+    }
     for (const [index, file] of files.entries()) {
       const parts = tree?.[notes[index]?.id]?.map(safeFolderName) ?? [];
       const target = path.join(folder, ...parts);
@@ -111,13 +122,27 @@ export function registerStudyNotesIpc(): void {
       if (!info.isFile() || info.size > 2_000_000 || bytes > 20_000_000) throw new Error('invalid-request');
       files.push({ name: path.basename(file), text: await readFile(file, 'utf8') });
     }
-    const result = service().importMarkdown(files);
+    // Pictures exported with the notes come back under the names the notes give them.
+    const notes = importNotesFromMarkdown(files);
+    const found: PictureFile[] = [];
+    for (const directory of new Set(choice.filePaths.map(file => path.dirname(file)))) {
+      // A folder tree keeps its pictures at the top.
+      let root = directory;
+      for (let up = 0; up < 6 && !existsSync(path.join(root, 'images')); up++) root = path.dirname(root);
+      if (!existsSync(path.join(root, 'images'))) root = directory;
+      const local = new LocalPictures(root, false);
+      for (const file of files) await local.rename(file.text, directory);
+      for (const note of notes) note.content = await local.rename(note.content, directory);
+      found.push(...local.files());
+    }
+    await keepPictures(found, assets());
+    const result = service().importMarkdown(files, notes);
     changed();
     return result;
   });
   // KEY-345: import notes from any Markdown file, an Obsidian vault (a folder), a Word document or BagLib's CSV.
   // Step 1 parses and returns a count to confirm; step 2 saves, attaching each note to the open Notes folder.
-  const pending = new Map<string, ImportedNote[]>();
+  const pending = new Map<string, { notes: ImportedNote[]; pictures: PictureFile[] }>();
   ipcMain.handle('study-notes:import-prepare', async (event, kind: unknown) => {
     authorize(event);
     if (!['markdown', 'folder', 'docx', 'csv'].includes(kind as string)) throw new Error('invalid-request');
@@ -151,41 +176,67 @@ export function registerStudyNotesIpc(): void {
       if (!info.isFile() || info.size > limit || bytes > 60_000_000) throw new Error('invalid-request');
       return readFile(file);
     };
-    let notes: ImportedNote[] = [];
+    let notes: ImportedNote[] = [], pictures: PictureFile[] = [];
     if (kind === 'docx') {
       for (const file of paths) {
-        // Only the document body is unpacked, with a size cap (zip-bomb guard).
-        const entries = unzipSync(await read(file, 30_000_000), { filter: entry => entry.name === 'word/document.xml' && entry.originalSize <= 40_000_000 });
+        // Only the document body and its pictures are unpacked, with a size cap (zip-bomb guard).
+        let unpacked = 0;
+        const entries = unzipSync(await read(file, 30_000_000), { filter: entry => {
+          if (['word/document.xml', 'word/_rels/document.xml.rels'].includes(entry.name)) return entry.originalSize <= 40_000_000;
+          if (!/^word\/media\/[^/]+$/u.test(entry.name) || !pictureTypeOf(entry.name) || entry.originalSize > MAX_PICTURE_BYTES) return false;
+          unpacked += entry.originalSize;
+          return unpacked <= 100_000_000;
+        } });
         const xml = entries['word/document.xml'];
         if (!xml) throw new Error('invalid-docx');
-        notes.push(...importDocxXml(strFromU8(xml), path.basename(file).replace(/\.docx$/iu, ''), randomUUID));
+        const relations = entries['word/_rels/document.xml.rels'];
+        const targets = new Map([...(relations ? strFromU8(relations) : '').matchAll(/<Relationship\b[^>]*>/gu)].map(([tag]) => [/\bId="([^"]+)"/u.exec(tag)?.[1] ?? '', /\bTarget="([^"]+)"/u.exec(tag)?.[1] ?? ''] as const));
+        notes.push(...importDocxXml(strFromU8(xml), path.basename(file).replace(/\.docx$/iu, ''), randomUUID, relation => {
+          const name = targets.get(relation)?.replace(/^\/?(?:word\/)?/u, 'word/') ?? '';
+          const type = pictureTypeOf(name), data = entries[name];
+          if (!type || !data?.length) return null;
+          const bytes = Buffer.from(data), picture = { id: pictureIdOf(bytes), name, type, bytes, ...pictureSize(bytes) };
+          pictures.push(picture);
+          return pictureText({ ...picture, caption: '' });
+        }));
       }
     } else if (kind === 'csv') {
       for (const file of paths) notes.push(...importNotesCsv((await read(file, 20_000_000)).toString('utf8'), randomUUID));
     } else {
       const files = [];
-      for (const file of paths) files.push({ path: path.relative(kind === 'folder' ? choice.filePaths[0] : path.dirname(file), file), text: (await read(file, 2_000_000)).toString('utf8') });
+      // KEY-506: the pictures a note names come with it; from a folder they may be anywhere in it, as Obsidian has them.
+      const vault = kind === 'folder' ? new LocalPictures(choice.filePaths[0], true) : null;
+      const beside = new Map<string, LocalPictures>();
+      for (const file of paths) {
+        const directory = path.dirname(file);
+        let local = vault ?? beside.get(directory);
+        if (!local) beside.set(directory, local = new LocalPictures(directory, false));
+        files.push({ path: path.relative(kind === 'folder' ? choice.filePaths[0] : directory, file), text: await local.rename((await read(file, 2_000_000)).toString('utf8'), directory) });
+      }
+      pictures = [...vault ? [vault] : beside.values()].flatMap(local => local.files());
       notes = importPlainMarkdown(files, randomUUID);
     }
     if (notes.length > 5000) throw new Error('invalid-request');
     const token = randomUUID();
     pending.clear();
-    pending.set(token, notes);
+    pending.set(token, { notes, pictures });
     return { token, count: notes.length, titles: notes.slice(0, 5).map(note => note.title) };
   });
-  ipcMain.handle('study-notes:import-commit', (event, token: unknown, attach: unknown) => {
+  ipcMain.handle('study-notes:import-commit', async (event, token: unknown, attach: unknown) => {
     authorize(event);
-    const notes = typeof token === 'string' ? pending.get(token) : undefined;
-    if (!notes) throw new Error('invalid-request');
+    const prepared = typeof token === 'string' ? pending.get(token) : undefined;
+    if (!prepared) throw new Error('invalid-request');
+    const { notes } = prepared;
     const target = attach && typeof attach === 'object' ? String((attach as { target?: unknown }).target ?? '') : '';
     const label = attach && typeof attach === 'object' ? String((attach as { label?: unknown }).label ?? '').slice(0, 200) : '';
     const link = target && validStudyTarget(target) ? studyLinkText(target, label || target) : '';
     const notesService = service();
+    pending.delete(token as string);
+    await keepPictures(prepared.pictures, assets());
     // All of them or none: a note that cannot be saved must not leave half an import behind.
     getDatabase().transaction(() => {
       for (const note of notes) notesService.save({ id: note.id, title: note.title, content: link ? `${link}\n\n${note.content}` : note.content, tags: note.tags, aliases: note.aliases });
     })();
-    pending.delete(token as string);
     changed();
     return { count: notes.length };
   });
@@ -208,7 +259,7 @@ export function registerStudyNotesIpc(): void {
     const buffer = await notesToDocx(notes, books, {
       title: text.docxTitle, contents: text.docxContents, exported: text.docxExported, book: text.docxBook, tags: text.docxTags, aliases: text.docxAliases, updated: text.docxUpdated,
       relations: { supports: text.relationSupports, refutes: text.relationRefutes, explains: text.relationExplains, answers: text.relationAnswers, example: text.relationExample, contrasts: text.relationContrasts, questions: text.relationQuestions },
-    }, lang === 'ar', today, wordLayout(layout));
+    }, lang === 'ar', today, wordLayout(layout), await picturesOfNotes(notes, assets()));
     const file = choice.filePath.toLowerCase().endsWith('.docx') ? choice.filePath : `${choice.filePath}.docx`;
     await writeFile(file, buffer);
     return { file, count: notes.length };

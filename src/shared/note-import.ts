@@ -6,7 +6,7 @@ export interface ImportedNote { id: string; title: string; content: string; tags
 export interface ImportFile { path: string; text: string }
 
 const MAX_NOTES = 5000;
-const MAX_CONTENT = 100_000;
+const MAX_CONTENT = 400_000;
 
 function frontMatter(text: string): { fields: Record<string, string | string[]>; body: string } {
   const match = /^﻿?---\r?\n([\s\S]*?)\r?\n---\r?\n?/u.exec(text);
@@ -89,15 +89,18 @@ export function importNotesCsv(text: string, newId: () => string): ImportedNote[
 const decodeXml = (text: string) => text.replace(/&lt;/gu, '<').replace(/&gt;/gu, '>').replace(/&quot;/gu, '"').replace(/&apos;/gu, "'").replace(/&#(\d+);/gu, (_, code) => String.fromCodePoint(Number(code))).replace(/&#x([\da-f]+);/giu, (_, code) => String.fromCodePoint(parseInt(code, 16))).replace(/&amp;/gu, '&');
 
 /** A Word document's body (word/document.xml) as notes: each Heading 1/2 starts a note; no headings, one note. */
-export function importDocxXml(xml: string, fileTitle: string, newId: () => string): ImportedNote[] {
+export function importDocxXml(xml: string, fileTitle: string, newId: () => string, picture: (relation: string) => string | null = () => null): ImportedNote[] {
   const paragraphs = [...xml.matchAll(/<w:p[\s>][\s\S]*?<\/w:p>/gu)].map(([paragraph]) => ({
     heading: /<w:pStyle w:val="(?:Heading|heading|Title|عنوان)\s*([12])?"/u.test(paragraph) || /<w:outlineLvl w:val="[01]"/u.test(paragraph),
     text: decodeXml([...paragraph.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:br\/>/gu)].map(match => match[1] ?? (match[0] === '<w:tab/>' ? '\t' : '\n')).join('')).trim(),
-  })).filter(paragraph => paragraph.text);
+    // KEY-506: the pictures of a paragraph come after its words.
+    pictures: [...paragraph.matchAll(/<a:blip\b[^>]*\br:embed="([^"]+)"/gu)].map(match => picture(match[1])).filter((text): text is string => !!text),
+  })).filter(paragraph => paragraph.text || paragraph.pictures.length);
   const notes: { title: string; lines: string[] }[] = [];
   for (const paragraph of paragraphs) {
-    if (paragraph.heading || !notes.length) notes.push({ title: paragraph.heading ? paragraph.text : fileTitle, lines: paragraph.heading ? [] : [paragraph.text] });
-    else notes[notes.length - 1].lines.push(paragraph.text);
+    const heading = paragraph.heading && !!paragraph.text;
+    if (heading || !notes.length) notes.push({ title: heading ? paragraph.text : fileTitle, lines: [] });
+    notes[notes.length - 1].lines.push(...heading || !paragraph.text ? [] : [paragraph.text], ...paragraph.pictures);
   }
   return notes.slice(0, MAX_NOTES).map(note => ({ id: newId(), title: note.title.slice(0, 300), content: (note.lines.join('\n\n') || note.title).slice(0, MAX_CONTENT), tags: [], aliases: [] }));
 }

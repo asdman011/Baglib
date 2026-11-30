@@ -10,7 +10,7 @@ assert.equal(path.dirname(directory), path.resolve('.baglib-data'));
 app.setPath('userData', directory);
 app.setAppPath(path.resolve(__dirname, '../..'));
 const bridge = {};
-new Function('exports', require('esbuild').transformSync(fs.readFileSync(path.resolve('src/shared/note-editor-markdown.ts'), 'utf8'), { loader: 'ts', format: 'esm' }).code.replace(/^export \{[^}]*\};?\s*$/mu, '').replace(/^export /gmu, '') + ';Object.assign(exports, { toEditorMarkdown, fromEditorMarkdown, keptByEditor });')(bridge);
+const loaded = {}; new Function('module', require('esbuild').buildSync({ entryPoints: [path.resolve('src/shared/note-editor-markdown.ts')], bundle: true, write: false, format: 'cjs', platform: 'node' }).outputFiles[0].text + ';')(loaded); Object.assign(bridge, loaded.exports);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const SAMPLES = {
   plain: 'عنوان\n\nفقرة أولى مع English words.\n\nفقرة ثانية',
@@ -147,18 +147,97 @@ app.on('browser-window-created', (_, win) => {
       process.kill(process.pid, 'SIGKILL');
     }
     if (phase === 'picture') {
-      await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ id: 'b', title: 'B', content: 'text', aliases: [], tags: [] })})`);
-      await load('en'); await openNotes(); await openNote('b'); await frameReady(); await caret();
-      const out = await evaluate(`(async () => {
-        const f = document.querySelector('[data-quicknote-frame]'); const w = f.contentWindow; const d = f.contentDocument;
-        const c = d.createElement('canvas'); c.width = c.height = 20; c.getContext('2d').fillRect(0, 0, 20, 20);
-        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-        const data = new w.DataTransfer(); data.items.add(new w.File([blob], 'p.png', { type: 'image/png' }));
-        (d.activeElement || d.body).dispatchEvent(new w.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-        await new Promise(r => setTimeout(r, 2500));
-        return { images: d.querySelectorAll('affine-image').length, md: await window.__session.getMarkdown(), shown: [...document.querySelectorAll('[role=status],[role=alert]')].map(e => e.textContent).join('|') };
-      })()`);
-      console.log('PICTURE', JSON.stringify(out)); assert.equal(out.images, 0, 'refused, not lost later'); assert.ok(/text only/u.test(await evaluate('document.body.innerText'))); await shot('picture');
+      // KEY-506: pictures pasted, dropped, chosen, shown, exported and imported again.
+      const { dialog } = require('electron');
+      const real = fs.readdirSync(path.join(directory, 'pictures')).map(name => path.join(directory, 'pictures', name));
+      assert.ok(real.length >= 2, 'an Arabic and an English picture');
+      const blobs = () => evaluate('window.electronAPI.researchEditor.blobs.list()');
+      const inFrame = code => evaluate(`(async () => { const f = document.querySelector('[data-quicknote-frame]'); const w = f.contentWindow; const d = f.contentDocument; const wait = ms => new Promise(r => setTimeout(r, ms)); ${code} })()`);
+      const fileOf = file => `new w.File([Uint8Array.from(atob('${fs.readFileSync(file).toString('base64')}'), c => c.charCodeAt(0))], '${path.basename(file)}', { type: 'image/png' })`;
+      const images = () => inFrame(`for (const e of d.querySelectorAll('affine-image')) { if (!(e.querySelector('img')?.naturalWidth > 0)) { e.scrollIntoView(); await wait(250); } } const place = d.querySelector('.inline-editor'); place?.scrollIntoView({ block: 'center' }); return [...d.querySelectorAll('affine-image')].map(e => { const i = e.querySelector('img'); return i ? i.naturalWidth : 0; });`);
+      for (const lang of ['ar', 'en']) {
+        const id = 'pic-' + lang;
+        await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ id, title: id, content: 'قبل الصورة\n\nafter', aliases: [], tags: [] })})`);
+        await load(lang); await openNotes(); await openNote(id); await frameReady(); await caret();
+        // Pasted, as a screenshot is; then as a browser copies a picture (with its web address beside it).
+        await inFrame(`const data = new w.DataTransfer(); data.items.add(${fileOf(real[0])}); (d.activeElement || d.body).dispatchEvent(new w.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));`);
+        await until2(images, list => list.length === 1 && list[0] > 0, 'pasted');
+        await inFrame(`const data = new w.DataTransfer(); data.items.add(${fileOf(real[1])}); data.setData('text/html', '<img src="https://example.org/none.png">'); (d.activeElement || d.body).dispatchEvent(new w.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));`);
+        await until2(images, list => list.length === 2 && list.every(width => width > 0), 'copied from a page');
+        await shot(`picture-edit-${lang}`);
+        // Another kind of file is refused before it is shown, and text copied with a picture of itself is text.
+        await inFrame(`const data = new w.DataTransfer(); data.items.add(new w.File(['x'], 'a.zip', { type: 'application/zip' })); (d.activeElement || d.body).dispatchEvent(new w.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));`);
+        await until(lang === 'ar' ? "document.body.innerText.includes('تحفظ الصور فقط')" : "document.body.innerText.includes('keeps pictures only')", 'refused');
+        assert.equal((await images()).length, 2);
+        // Chosen with the button.
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-note-add-picture]')).display !== 'none'"), true);
+        await inFrame(`const c = document.createElement('canvas'); c.width = 60; c.height = 30; const g = c.getContext('2d'); g.fillStyle = '${lang === 'ar' ? 'teal' : 'maroon'}'; g.fillRect(0, 0, 60, 30); const blob = await new Promise(r => c.toBlob(r, 'image/png')); const data = new DataTransfer(); data.items.add(new File([blob], 'c.png', { type: 'image/png' })); const input = document.querySelector('[data-note-picture-input]'); input.files = data.files; input.dispatchEvent(new Event('change', { bubbles: true }));`);
+        await until2(images, list => list.length === 3 && list.every(width => width > 0), 'chosen');
+        // Dropped.
+        fs.mkdirSync(path.join(directory, 'drop'), { recursive: true });
+        const dropFile = path.join(directory, 'drop', 'd.png');
+        fs.writeFileSync(dropFile, require('electron').nativeImage.createFromPath(real[0]).resize({ width: lang === 'ar' ? 40 : 41 }).toPNG());
+        const at = await evaluate(`(() => { const f = document.querySelector('[data-quicknote-frame]'); const r = f.getBoundingClientRect(); const line = f.contentDocument.querySelector('.inline-editor').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 40), line: [line.left, line.top, line.width, line.height] }; })()`);
+        await inFrame(`w.__seen = []; for (const k of ['dragenter', 'dragover', 'drop']) w.addEventListener(k, e => w.__seen.push([k, e.target.tagName, e.dataTransfer.files.length, e.dataTransfer.effectAllowed, e.clientX, e.clientY].join(' ')), true);`);
+        win.webContents.debugger.attach('1.3');
+        for (const kind of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await win.webContents.debugger.sendCommand('Input.dispatchDragEvent', { type: kind, x: at.x, y: at.y, data: { items: [], files: [dropFile], dragOperationsMask: 1 } }); await pause(200); }
+        win.webContents.debugger.detach();
+        const dropped = await until2(images, list => list.length === 4, 'dropped').catch(async error => { console.log('DROP', String(error), JSON.stringify(at), await inFrame('return w.__seen')); return null; });
+        assert.ok(dropped, 'dropped');
+        await evaluate("document.querySelector('[data-study-note=\"b\"]')?.click(); dispatchEvent(new Event('blur'))");
+        const saved = await until2(() => get(id), note => (note.content.match(/baglib-image:/gu) ?? []).length === 4, 'four saved');
+        console.log(lang, 'saved', JSON.stringify(saved.content));
+        assert.ok(saved.content.includes('قبل الصورة') && saved.content.includes('after') && !/blob:|assets\//u.test(saved.content));
+        const before = await blobs();
+        // Opened again after a restart of the page: shown, and looking writes nothing.
+        await load(lang); await openNotes(); await openNote(id); await frameReady();
+        await until2(images, list => list.length === 4 && list.every(width => width > 0), 'shown again');
+        await pause(1500);
+        assert.equal((await get(id)).revision, saved.revision, 'looking writes nothing');
+        // Read.
+        await evaluate("document.querySelector('[data-note-preview-toggle]').click()");
+        await until("[...document.querySelectorAll('[data-note-preview] [data-note-picture] img')].filter(i => i.naturalWidth > 0).length === 4", 'read');
+        await shot(`picture-read-${lang}`);
+        assert.equal(await evaluate("document.querySelector('[data-note-preview]').scrollWidth <= document.querySelector('[data-note-preview]').clientWidth + 1"), true, 'no picture is wider than the note');
+        await evaluate("document.querySelector('[data-note-preview-toggle]').click()"); await frameReady();
+        // Edited below the pictures: they stay.
+        await pause(800); await caret(); await type(' typed'); await pause(1000);
+        await evaluate("dispatchEvent(new Event('blur'))");
+        const typed = await until2(() => get(id), note => /typed/u.test(note.content), 'typed');
+        assert.equal(typed.content.replace(' typed', ''), saved.content, 'only what was typed changed');
+        assert.deepEqual(await blobs(), before);
+        // A note edited as Markdown.
+        await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ id: 'md-' + lang, title: 'md-' + lang, content: 'نص\n\n```voice-note\n{"x":1}\n```', aliases: [], tags: [] })})`);
+        await pause(500); await openNote('md-' + lang); await until("!!document.querySelector('.cm-content')", 'Markdown editor');
+        await evaluate(`(async () => { const c = document.createElement('canvas'); c.width = 50; c.height = 20; c.getContext('2d').fillRect(0, 0, 50, 20); const blob = await new Promise(r => c.toBlob(r, 'image/png')); const data = new DataTransfer(); data.items.add(new File([blob], 'm.png', { type: 'image/png' })); document.querySelector('.cm-content').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); })()`);
+        await until("/!\\[\\|50x20\\]\\(baglib-image:/.test(document.querySelector('.cm-content').closest('[class]') ? document.querySelector('.cm-content').innerText : '')", 'pasted in Markdown');
+        await evaluate("dispatchEvent(new Event('blur'))");
+        await until2(() => get('md-' + lang), note => /50x20\]\(baglib-image:/u.test(note.content), 'Markdown saved');
+        // Out and in again.
+        const out = path.join(directory, 'out-' + lang); fs.mkdirSync(out);
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [out] });
+        const exported = await evaluate(`window.electronAPI.studyNotes.exportMarkdown(['${id}'])`);
+        const folder = exported.folder;
+        assert.equal(fs.readdirSync(path.join(folder, 'images')).length, 4);
+        const md = fs.readdirSync(folder).find(name => name.endsWith('.md'));
+        fs.writeFileSync(path.join(folder, md), fs.readFileSync(path.join(folder, md), 'utf8').replace(/^---[\s\S]*?\n---\n/u, ''));
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+        const prepared = await evaluate("window.electronAPI.studyNotes.importPrepare('folder')");
+        await evaluate(`window.electronAPI.studyNotes.importCommit('${prepared.token}')`);
+        const copy = (await evaluate('window.electronAPI.studyNotes.list()')).find(note => note.id !== id && note.content.includes('typed') && !note.title.startsWith('x'));
+        assert.deepEqual([...copy.content.matchAll(/baglib-image:[^)]*/gu)].map(m => m[0]), [...typed.content.matchAll(/baglib-image:[^)]*/gu)].map(m => m[0]), 'the same pictures');
+        await evaluate(`window.electronAPI.studyNotes.remove('${copy.id}')`);
+        // A picture that is not on this device keeps its place.
+        const gone = `![غائبة|10x10](baglib-image:${'A'.repeat(43)}=)`;
+        await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ id: 'gone-' + lang, title: 'gone-' + lang, content: 'قبل\n\n' + gone + '\n\nبعد', aliases: [], tags: [] })})`);
+        await pause(500); await openNote('gone-' + lang); await frameReady(); await caret(); await type(' x'); await pause(1000); await evaluate("dispatchEvent(new Event('blur'))");
+        const kept = await until2(() => get('gone-' + lang), note => / x/u.test(note.content), 'gone');
+        assert.ok(kept.content.includes(gone), kept.content);
+        await evaluate("document.querySelector('[data-note-preview-toggle]').click()"); await until("!!document.querySelector('[data-note-picture-missing]')", 'missing is said'); await shot(`picture-missing-${lang}`);
+        await evaluate("document.querySelector('[data-note-preview-toggle]').click()");
+        // The list shows words, not names of pictures.
+        assert.equal(await evaluate("[...document.querySelectorAll('[data-study-note]')].some(e => e.innerText.includes('baglib-image'))"), false);
+      }
     }
     if (phase === 'after') {
       assert.ok(!/KILLED/u.test((await get('b')).content));

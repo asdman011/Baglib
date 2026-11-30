@@ -510,6 +510,8 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   expandHonorifics?: boolean;
   /** Enter starts the new line with this text when it returns one (lecture timestamps). */
   newLinePrefix?: () => string | null;
+  /** KEY-506: keeps picture files and gives the Markdown that names them; without it files are left to the browser. */
+  onPictures?: (files: File[]) => Promise<string>;
   calloutLabels?: Partial<Record<CalloutKind, string>>;
   onSave?: () => void;
   /**
@@ -522,7 +524,7 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   formatLabels?: { bold: string; italic: string; underline: string; strike: string; link: string };
   /** KEY-472: no border or focus ring; the parent draws the box (quick notes put their toolbar inside it). */
   bare?: boolean;
-}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, calloutLabels, onSave, notesMode = false, tagSuggestions, formatLabels, bare = false }, ref) {
+}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, onPictures, calloutLabels, onSave, notesMode = false, tagSuggestions, formatLabels, bare = false }, ref) {
   // CodeMirror needs a real DOM (MutationObserver, ranges). Simplified DOMs used by unit tests get a plain textarea.
   const supported = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && typeof document.createRange === 'function';
   const fallback = useRef<HTMLTextAreaElement>(null);
@@ -550,8 +552,8 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
       window.removeEventListener('baglib:notes-changed', loadVoice);
     };
   }, []);
-  const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir, tagSuggestions, formatLabels });
-  latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, slashSearchLabels, dir, tagSuggestions, formatLabels };
+  const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels });
+  latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels };
   const emitted = useRef<string[]>([]);
   const editable = useRef(new Compartment());
   const honorifics = useRef(new Compartment());
@@ -697,6 +699,21 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
         .map(name => ({ label: `#${name.replace(/\s+/gu, '_')}`, displayLabel: `#${name}`, type: 'keyword', apply: `#${name.replace(/\s+/gu, '_')} ` }));
       return options.length ? { from: match.from, filter: false, options } : null;
     };
+    const takePictures = (event: Event, data: DataTransfer | null, editor: EditorView, at: number | null): boolean => {
+      const files = [...(data?.files ?? [])];
+      // Text copied with a picture of itself (from Word, for instance) is pasted as text.
+      if (!files.length || !latest.current.onPictures || data?.types.includes('text/plain')) return false;
+      event.preventDefault();
+      if (at !== null) editor.dispatch({ selection: { anchor: at } });
+      void latest.current.onPictures(files).then(text => {
+        if (!text || !view.current) return;
+        const { from, to } = editor.state.selection.main;
+        const line = editor.state.doc.lineAt(from);
+        const insert = `${editor.state.sliceDoc(line.from, from).trim() ? '\n\n' : ''}${text}\n`;
+        editor.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+      });
+      return true;
+    };
     const wrap = (prefix: string, suffix: string) => (editor: EditorView) => {
       editor.dispatch(editor.state.changeByRange(range => ({
         changes: [{ from: range.from, insert: prefix }, { from: range.to, insert: suffix }],
@@ -735,6 +752,11 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
           // "/" menu was hidden behind the next dashboard card).
           tooltips({ parent: document.body, position: 'fixed' }),
           inlineExtrasPlugin,
+          // KEY-506: a pasted or dropped picture is kept, and the text names it.
+          EditorView.domEventHandlers({
+            paste: (event, editor) => takePictures(event, event.clipboardData, editor, null),
+            drop: (event, editor) => takePictures(event, event.dataTransfer, editor, editor.posAtCoords({ x: event.clientX, y: event.clientY })),
+          }),
           ...(notesMode ? [revealMarksFacet.of('never' as const), firstLineTitlePlugin, formatBubble(() => latest.current.formatLabels, wrap)] : []),
           // Lecture timestamps: Enter opens the new line with the current time, unless a suggestion is being picked.
           Prec.highest(keymap.of([{ key: 'Enter', run: editor => {

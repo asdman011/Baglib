@@ -1,3 +1,4 @@
+import { replacePictures } from './note-pictures';
 import { parseNoteTarget, studyLinks, type StudyLink, type StudyNote } from './study-notes';
 
 /**
@@ -56,7 +57,7 @@ function frontMatter(note: ExportNote, body: string, bookTitle?: string): string
 const escapeLabel = (label: string) => label.replace(/[[\]]/gu, '\\$&');
 
 /** The note body with BagLib links rewritten for a folder of Markdown files. */
-export function exportNoteBody(content: string, names: Map<string, string>): string {
+export function exportNoteBody(content: string, names: Map<string, string>, picture: (id: string) => string | undefined = () => undefined): string {
   let output = '';
   let last = 0;
   for (const link of studyLinks(content)) {
@@ -66,7 +67,11 @@ export function exportNoteBody(content: string, names: Map<string, string>): str
     // A typed relationship becomes a Dataview inline field around the link: `[supports:: [[file|label]]]`.
     output += link.relation ? `[${link.relation}:: ${text}]` : text;
   }
-  return output + content.slice(last);
+  // KEY-506: a picture becomes an image file; one that is not here keeps its name. The size is written as Obsidian does.
+  return replacePictures(output + content.slice(last), (found, raw) => {
+    const file = picture(found.id);
+    return file ? raw.replace(/\(baglib-image:[^)]*\)$/u, `(${file})`) : raw;
+  });
 }
 
 function exportOneLink(link: StudyLink, names: Map<string, string>): string {
@@ -80,10 +85,10 @@ function exportOneLink(link: StudyLink, names: Map<string, string>): string {
 }
 
 /** Every note as a Markdown file with front matter. `books` maps a work id to its title. */
-export function exportNotesAsMarkdown(notes: ExportNote[], books: Map<string, string> = new Map()): ExportFile[] {
+export function exportNotesAsMarkdown(notes: ExportNote[], books: Map<string, string> = new Map(), picture?: (id: string, note: ExportNote) => string | undefined): ExportFile[] {
   const names = exportFileNames(notes);
   return notes.map(note => {
-    const body = `${exportNoteBody(note.content, names).replace(/\s*$/u, '')}\n`;
+    const body = `${exportNoteBody(note.content, names, id => picture?.(id, note)).replace(/\s*$/u, '')}\n`;
     return {
       name: `${names.get(note.id)}.md`,
       text: `${frontMatter(note, body, note.workId ? books.get(note.workId) : undefined)}${body}`,

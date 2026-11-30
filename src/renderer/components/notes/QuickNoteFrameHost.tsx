@@ -3,6 +3,8 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useToastOptional } from '../ui/Toast';
+import { keptPictures } from '../../libs/note-pictures';
+import { MAX_PICTURE_BYTES, PICTURE_TYPES } from '../../../shared/note-pictures';
 import { fromEditorMarkdown, keptByEditor, toEditorMarkdown } from '../../../shared/note-editor-markdown';
 import type { QuickNoteFormatCommand, QuickNoteFormatState, ResearchEditorAppearance, ResearchEditorBridge, ResearchEditorSession } from '../../../shared/research-editor';
 
@@ -213,6 +215,14 @@ class QuickNoteFrameController {
     return this.session?.insertText?.(text) ?? false;
   }
 
+  insertPicturesHere(files: File[]): Promise<boolean> { return this.insertPictures(this.activeSlot, files); }
+
+  /** KEY-506: picture files, under the caret's line. False when the editor is not here or could not take them. */
+  async insertPictures(slot: HTMLElement | null, files: File[]): Promise<boolean> {
+    if (!this.isReady(slot)) return false;
+    return await this.session?.insertPictures?.(files) ?? false;
+  }
+
   replaceHashTag(slot: HTMLElement | null, tag: string): boolean {
     return this.here(slot) && (this.session?.replaceHashTag?.(tag) ?? false);
   }
@@ -277,8 +287,8 @@ export const quickNoteFrame = new QuickNoteFrameController();
 export const QuickNoteFrameHost: React.FC = () => {
   const { theme, lang, dir, t } = useWorkspace();
   const toast = useToastOptional();
-  const warn = useRef(() => {});
-  useEffect(() => { warn.current = () => toast?.showToast({ message: t('notePicturesNotKept'), type: 'warning', duration: 8000 }); });
+  const warn = useRef((_why: 'kind' | 'size') => {});
+  useEffect(() => { warn.current = why => toast?.showToast({ message: t(why === 'size' ? 'notePictureTooLarge' : 'noteFilesNotKept'), type: 'warning', duration: 8000 }); });
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -287,9 +297,7 @@ export const QuickNoteFrameHost: React.FC = () => {
 
   useLayoutEffect(() => {
     const win = window as QuickNoteBridgeWindow;
-    const memoryBlobs = new Map<string, { bytes: Uint8Array; type: string }>();
-    let seq = 0;
-    let pictures = 0;
+    let cards = 0;
     win.__baglibQuickNoteBridge = {
       appearance: () => quickNoteFrame.getAppearance(),
       subscribeAppearance: listener => quickNoteFrame.subscribeAppearance(listener),
@@ -304,22 +312,24 @@ export const QuickNoteFrameHost: React.FC = () => {
         console.error('[baglib/quick-note-frame]', error);
       },
       blobs: {
-        get: async id => memoryBlobs.get(id) ?? null,
+        // KEY-506: pictures are kept where manuscripts keep theirs, so a backup holds them. Nothing here takes one away:
+        // another note, the trash or the history may name the same picture.
+        get: id => window.electronAPI.researchEditor.blobs.get(id),
         set: async (id, value) => {
-          const key = id || `qn-${++seq}`;
-          memoryBlobs.set(key, value);
-          return key;
+          const why = !PICTURE_TYPES[value.type] ? 'kind' : value.bytes.byteLength > MAX_PICTURE_BYTES ? 'size' : null;
+          if (why) { warn.current(why); throw new Error('picture-not-kept'); }
+          return window.electronAPI.researchEditor.blobs.set(id, value);
         },
-        delete: async id => { memoryBlobs.delete(id); },
-        list: async () => [...memoryBlobs.keys()],
+        delete: async () => {},
+        list: () => window.electronAPI.researchEditor.blobs.list(),
       },
       quickNote: {
         onMarkdownChange: md => {
           quickNoteFrame.emitMarkdownChange(md);
-          // A note is text: a picture or a file would be gone when it is opened again (KEY-505).
-          const held = iframeRef.current?.contentDocument?.querySelectorAll('affine-image, affine-attachment').length ?? 0;
-          if (held > pictures) warn.current();
-          pictures = held;
+          // Other files are not kept in a note: they would be gone when it is opened again (KEY-505).
+          const held = iframeRef.current?.contentDocument?.querySelectorAll('affine-attachment').length ?? 0;
+          if (held > cards) warn.current('kind');
+          cards = held;
         },
         onHashQuery: query => quickNoteFrame.emitHashQuery(query),
         onFormatState: state => quickNoteFrame.emitFormatState(state),
@@ -348,16 +358,25 @@ export const QuickNoteFrameHost: React.FC = () => {
       onLoad={event => {
         const frame = event.currentTarget.contentWindow;
         if (!frame) return;
-        const refuse = (action: Event, data: DataTransfer | null) => {
-          if (!data || ![...data.items].some(item => item.kind === 'file')) return;
+        // Files are put in here, so that a picture copied from a page is the picture itself and not its web address,
+        // and a file a note cannot keep is refused before it is shown.
+        const take = (action: Event, data: DataTransfer | null, dropped = false) => {
+          const files = [...data?.files ?? []];
+          if (!files.length) return;
           // Text copied with a picture of itself (from Word, for instance) is pasted as text.
-          if ([...data.types].some(type => type === 'text/plain' || type === 'text/html')) return;
+          if (data!.types.includes('text/plain')) return;
+          const html = data!.getData('text/html');
+          if (html && new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim()) return;
+          const { pictures, refused } = keptPictures(files);
+          // The editor itself puts a dropped picture where it was dropped.
+          if (dropped && !refused) return;
           action.preventDefault();
           action.stopImmediatePropagation();
-          warn.current();
+          if (refused) warn.current(refused);
+          if (pictures.length) void quickNoteFrame.insertPicturesHere(pictures).then(done => { if (!done) warn.current('kind'); }, () => warn.current('kind'));
         };
-        frame.addEventListener('paste', action => refuse(action, action.clipboardData), true);
-        frame.addEventListener('drop', action => refuse(action, action.dataTransfer), true);
+        frame.addEventListener('paste', action => take(action, action.clipboardData), true);
+        frame.addEventListener('drop', action => take(action, action.dataTransfer, true), true);
       }}
       className="border-0 bg-transparent rounded-t-lg"
       style={{

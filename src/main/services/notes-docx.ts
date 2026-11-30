@@ -1,6 +1,8 @@
-import { AlignmentType, Bookmark, Document, Footer, HeadingLevel, InternalHyperlink, Packer, PageNumber, Paragraph, TextRun, type ParagraphChild } from 'docx';
+import { AlignmentType, Bookmark, Document, Footer, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, Paragraph, TextRun, type ParagraphChild } from 'docx';
 import { DEFAULT_WORD_LAYOUT, WORD_MARGINS, WORD_PAGE_SIZES, type WordLayout } from '../../shared/word-export';
 import { parseNoteTarget, studyLinks, type StudyLink } from '../../shared/study-notes';
+import { notePictures, picturesAsWords } from '../../shared/note-pictures';
+import type { PictureFile } from './note-pictures';
 import type { ExportNote } from '../../shared/markdown-export';
 
 /**
@@ -106,14 +108,33 @@ function rightToLeft(line: string, fallback: boolean): boolean {
 
 const paragraphAnchor = /[ \t]\^[A-Za-z0-9-]{1,64}[ \t]*$/u;
 
+const WORD_PICTURES: Record<string, 'png' | 'jpg' | 'gif'> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' };
+
+/** A picture on a line of its own (KEY-506), no wider than the text; a kind Word may not read keeps its caption only. */
+function pictureParagraphs(line: string, pictures: Map<string, PictureFile>, textWidth: number): Paragraph[] | null {
+  if (!/^\s*!\[[^\n]*\]\(baglib-image:[^)\n]*\)\s*$/u.test(line)) return null;
+  const [named, ...more] = notePictures(line);
+  const file = named && pictures.get(named.id), type = file && WORD_PICTURES[file.type];
+  if (!file || !type || more.length) return null;
+  const width = named.width || file.width, height = named.height || file.height;
+  if (!width || !height) return null;
+  const scale = Math.min(1, textWidth / width);
+  const centred = (children: ParagraphChild[]) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 60, after: 60 }, children });
+  const image = new ImageRun({ type, data: file.bytes, transformation: { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }, altText: { name: named.caption || 'picture', description: named.caption, title: named.caption } });
+  return [centred([image]), ...named.caption ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, bidirectional: rightToLeft(named.caption, false), children: scriptRuns(named.caption, { italics: true, size: 20, rtl: rightToLeft(named.caption, false) }) })] : []];
+}
+
 /** A note's Markdown body as Word paragraphs: headings, lists, quotes, code blocks and text. */
-function bodyParagraphs(content: string, bookmarks: Map<string, string>, labels: DocxLabels, rtl: boolean): Paragraph[] {
+function bodyParagraphs(content: string, bookmarks: Map<string, string>, labels: DocxLabels, rtl: boolean, pictures: Map<string, PictureFile>, textWidth: number): Paragraph[] {
   const paragraphs: Paragraph[] = [];
   let code = false;
   for (const raw of content.split('\n')) {
     if (/^\s*(```|~~~)/u.test(raw)) { code = !code; continue; }
     if (code) { paragraphs.push(new Paragraph({ children: scriptRuns(raw, { code: true, size: 20 }), bidirectional: false })); continue; }
-    const line = raw.replace(paragraphAnchor, '');
+    const unanchored = raw.replace(paragraphAnchor, '');
+    const picture = pictureParagraphs(unanchored, pictures, textWidth);
+    if (picture) { paragraphs.push(...picture); continue; }
+    const line = picturesAsWords(unanchored);
     if (!line.trim()) continue;
     const bidirectional = rightToLeft(line, rtl);
     const heading = /^(#{1,6})\s+(.*)$/u.exec(line);
@@ -132,14 +153,16 @@ function bodyParagraphs(content: string, bookmarks: Map<string, string>, labels:
 }
 
 /** Builds the document for the notes, in their order. `rtl` is the interface direction, used for lines without letters. */
-export function notesDocument(notes: ExportNote[], books: Map<string, string>, labels: DocxLabels, rtl: boolean, now = new Date(), layout: WordLayout = DEFAULT_WORD_LAYOUT): Document {
+export function notesDocument(notes: ExportNote[], books: Map<string, string>, labels: DocxLabels, rtl: boolean, now = new Date(), layout: WordLayout = DEFAULT_WORD_LAYOUT, pictures: Map<string, PictureFile> = new Map()): Document {
+  // Twentieths of a point to pixels at 96 to the inch.
+  const textWidth = (WORD_PAGE_SIZES[layout.pageSize].width - 2 * WORD_MARGINS[layout.margins].side) / 15;
   // Bookmark names must be short and plain in Word: note_1, note_2 …
   const bookmarks = new Map(notes.map((note, index) => [note.id, `note_${index + 1}`]));
   const children: Paragraph[] = [
     new Paragraph({ heading: HeadingLevel.TITLE, bidirectional: rtl, children: scriptRuns(labels.title, { bold: true, size: 40, rtl }) }),
     new Paragraph({ bidirectional: rtl, spacing: { after: 360 }, children: scriptRuns(`${labels.exported} ${now.toISOString().slice(0, 10)}`, { color: '6B7280', size: 20, rtl }) }),
   ];
-  const titleOf = (note: ExportNote) => note.title || note.content.split('\n').find(line => line.trim())?.replace(/^#+\s*/u, '').slice(0, 80) || note.id;
+  const titleOf = (note: ExportNote) => note.title || picturesAsWords(note.content).split('\n').find(line => line.trim())?.replace(/^#+\s*/u, '').slice(0, 80) || note.id;
   // Table of contents: each note's title links to its heading. Built from the notes themselves rather than as a Word
   // field, so it is complete as soon as the file opens, in Word, LibreOffice or Google Docs, with no "update fields".
   if (layout.contents && notes.length > 1) {
@@ -167,7 +190,7 @@ export function notesDocument(notes: ExportNote[], books: Map<string, string>, l
       `${labels.updated}: ${note.updatedAt.slice(0, 10)}`,
     ].filter(Boolean).join(' · ');
     children.push(new Paragraph({ bidirectional: rtl, spacing: { after: 160 }, children: scriptRuns(meta, { color: '6B7280', size: 18, rtl }) }));
-    children.push(...bodyParagraphs(note.content, bookmarks, labels, rtl));
+    children.push(...bodyParagraphs(note.content, bookmarks, labels, rtl, pictures, textWidth));
   }
   const size = WORD_PAGE_SIZES[layout.pageSize], margin = WORD_MARGINS[layout.margins];
   // Page numbers in the footer (a PAGE field, which Word fills in when it lays the pages out).
@@ -182,6 +205,6 @@ export function notesDocument(notes: ExportNote[], books: Map<string, string>, l
   });
 }
 
-export async function notesToDocx(notes: ExportNote[], books: Map<string, string>, labels: DocxLabels, rtl: boolean, now = new Date(), layout: WordLayout = DEFAULT_WORD_LAYOUT): Promise<Buffer> {
-  return Packer.toBuffer(notesDocument(notes, books, labels, rtl, now, layout));
+export async function notesToDocx(notes: ExportNote[], books: Map<string, string>, labels: DocxLabels, rtl: boolean, now = new Date(), layout: WordLayout = DEFAULT_WORD_LAYOUT, pictures?: Map<string, PictureFile>): Promise<Buffer> {
+  return Packer.toBuffer(notesDocument(notes, books, labels, rtl, now, layout, pictures));
 }

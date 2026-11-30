@@ -11,6 +11,8 @@ import { previewStudyTarget, type StudyPreview } from '../../utils/corpus-lookup
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { PARAGRAPH_ANCHOR, findParagraph, noteParagraphs, parseNoteTarget, stripParagraphAnchors } from '../../../shared/note-paragraphs';
 import { normalizeCalloutKind } from '../../../shared/note-callouts';
+import { NOTE_PICTURE_SOURCE, readPicture, replacePictures } from '../../../shared/note-pictures';
+import { NotePictureView } from './NotePictureView';
 import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 
 // Corpus text does not change while the app runs; notes do, so they are never cached.
@@ -56,6 +58,10 @@ function StudyLinkButton({ target, label, relation, notes, onOpen }: { target: s
   </span>;
 }
 
+// KEY-467: also ~~strike~~, <u>underline</u>, <sup>superscript</sup> and #tags (written by the quick-note toolbar).
+// KEY-506: and pictures, which come first.
+const INLINE = new RegExp(String.raw`(?<picture>${NOTE_PICTURE_SOURCE})|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|\x60([^\x60]+)\x60|\[\^([\w-]{1,20})\]|~~([^~]+)~~|<u>([^<]+)<\/u>|<sup>([^<]+)<\/sup>|(?<=^|[\s(،,])#([\p{L}\p{N}_-]{1,60})`, 'gu');
+
 const calloutKeys: Record<string, TranslationKey> = {
   ayah: 'calloutAyah', hadith: 'calloutHadith', poem: 'calloutPoem', question: 'calloutQuestion',
   note: 'calloutNote', warning: 'calloutWarning', summary: 'calloutSummary', tip: 'calloutTip',
@@ -80,11 +86,13 @@ function formatted(text: string, t: (key: TranslationKey) => string): React.Reac
     line = line.replace(/^#{1,3}\s|^>\s|^[-*]\s/u, '');
     const tokens: React.ReactNode[] = [];
     let cursor = 0;
-    // KEY-467: also ~~strike~~, <u>underline</u>, <sup>superscript</sup> and #tags (written by the quick-note toolbar).
-    for (const match of line.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[\^([\w-]{1,20})\]|~~([^~]+)~~|<u>([^<]+)<\/u>|<sup>([^<]+)<\/sup>|(?<=^|[\s(،,])#([\p{L}\p{N}_-]{1,60})/gu)) {
-      tokens.push(line.slice(cursor, match.index));
+    for (const found of line.matchAll(INLINE)) {
+      tokens.push(line.slice(cursor, found.index));
+      cursor = found.index! + found[0].length;
+      if (found.groups?.picture) { tokens.push(<NotePictureView key={found.index} picture={readPicture(found[2], found[3])} />); continue; }
+      // The groups of the rest, from 1 on.
+      const match = Object.assign(found.slice(3), { index: found.index });
       tokens.push(match[10] ? <span key={match.index} data-note-tag={match[10]} className="rounded bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-300">#{match[10]}</span> : match[7] ? <s key={match.index}>{match[7]}</s> : match[8] ? <u key={match.index}>{match[8]}</u> : match[9] ? <sup key={match.index}>{match[9]}</sup> : match[6] ? <sup key={match.index} data-footnote-ref={match[6]} className="text-emerald-700 dark:text-emerald-300">{match[6]}</sup> : match[2] ? <button type="button" key={match.index} className="underline text-emerald-700 dark:text-emerald-300" onClick={() => { void window.electronAPI?.openExternal(match[2]); }}>{match[1]}</button> : match[3] ? <strong key={match.index}>{match[3]}</strong> : match[4] ? <em key={match.index}>{match[4]}</em> : <code key={match.index} className="rounded bg-canvas px-1">{match[5]}</code>);
-      cursor = match.index! + match[0].length;
     }
     tokens.push(line.slice(cursor));
     return <React.Fragment key={index}>{index > 0 && '\n'}<span className={heading ? 'font-bold text-base' : quote ? 'border-s-2 border-amber-500 ps-2 italic text-muted' : undefined}>{list && '• '}{tokens}</span></React.Fragment>;
@@ -106,7 +114,7 @@ function embeddedText(target: string, notes: StudyNote[]): string | null {
   const note = parsed && notes.find(item => item.id === parsed.id);
   if (!note) return null;
   const paragraph = parsed.anchor ? findParagraph(note.content, parsed.anchor) : undefined;
-  return stripParagraphAnchors(paragraph ? paragraph.text : note.content).slice(0, 1200);
+  return replacePictures(stripParagraphAnchors(paragraph ? paragraph.text : note.content), picture => picture.caption || '🖼').slice(0, 1200);
 }
 
 function renderSegment(content: string, notes: StudyNote[], onOpen: (target: string, options?: LinkOpenOptions) => void, t: (key: TranslationKey) => string, key: string): React.ReactNode[] {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
+import { notePictures, picturesAsWords } from '../../shared/note-pictures';
 import { ManuscriptRepository } from '../database/repositories/manuscript.repository';
 import type { ManuscriptDocument } from '../../shared/manuscripts';
 import type { ManuscriptImportMarkdownInput, ManuscriptImportQuickNoteInput, QuickNoteItem } from '../../shared/manuscript-export';
@@ -262,6 +263,20 @@ export function markdownToManuscriptSnapshot(docId: string, title: string, markd
       continue;
     }
 
+    // KEY-506: a note's picture; manuscripts keep theirs in the same place.
+    const [picture, ...more] = /^!\[[^\n]*\]\(baglib-image:[^)\n]*\)$/u.test(trimmed) ? notePictures(trimmed) : [];
+    if (picture && !more.length) {
+      children.push({
+        type: 'block',
+        id: randomUUID(),
+        flavour: 'affine:image',
+        version: 1,
+        props: { sourceId: picture.id, caption: picture.caption, width: picture.width ?? 0, height: picture.height ?? 0, index: 'a0', xywh: '[0,0,0,0]', lockedBySelf: false, rotate: 0, size: -1 },
+        children: []
+      });
+      continue;
+    }
+
     // Standard paragraph
     children.push({
       type: 'block',
@@ -339,7 +354,7 @@ export class ManuscriptImportService {
       return rows.map(r => ({
         id: r.id,
         title: r.title?.trim() || r.content?.split('\n').find(l => l.trim())?.replace(/^#+\s*/, '').slice(0, 60) || 'ملاحظة',
-        snippet: (r.content || '').slice(0, 160).replace(/\s+/g, ' '),
+        snippet: picturesAsWords(r.content || '').slice(0, 160).replace(/\s+/g, ' '),
         tags: (this.db.prepare('SELECT t.name FROM tag t JOIN knowledge_tag j ON j.tag_id=t.id WHERE j.knowledge_id=? ORDER BY t.name').all(r.id) as { name: string }[]).map(t => t.name),
         updatedAt: r.updatedAt
       }));

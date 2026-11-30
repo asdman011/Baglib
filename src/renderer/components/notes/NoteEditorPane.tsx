@@ -33,6 +33,8 @@ import { NoteFramePlace } from './NoteFramePlace';
 import { useNoteKeeper } from '../../hooks/useNoteKeeper';
 import { MAX_NOTE_LENGTH } from '../../libs/note-keeper';
 import { StudyNoteContent } from './StudyNoteContent';
+import { NotePictureButton } from './NotePictureButton';
+import { useNotePictures } from '../../hooks/useNotePictures';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
@@ -95,6 +97,22 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   // CodeMirror markdown editor stays only as the fallback. Notes are still stored as markdown.
   const [asMarkdown, setAsMarkdown] = useState(false);
   const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
+  const pictures = useNotePictures();
+  const addPictures = async (files: File[]) => {
+    if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
+      const kept = pictures.sift(files);
+      if (kept.length && !await quickNoteFrame.insertPictures(slotRef.current, kept).catch(() => false)) pictures.failed();
+      return;
+    }
+    const text = await pictures.asMarkdown(files);
+    if (!text) return;
+    if (!useBlockSuite && editorRef.current) { editorRef.current.insert(`\n${text}\n`, '', { spaced: true }); return; }
+    const next = [contentRef.current, text].filter(Boolean).join('\n\n');
+    contentRef.current = next;
+    setContent(next);
+    setIsDirty(true);
+    if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
+  };
   const [frameHere, setFrameHere] = useState(true);
   const slotRef = useRef<HTMLDivElement>(null);
   const { notes: hookNotes } = useStudyNotes();
@@ -725,6 +743,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                 window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
               }}
             />
+            <NotePictureButton labelled onFiles={files => void addPictures(files)} className="inline-flex items-center gap-1.5 rounded-lg border border-subtle px-2 py-1 text-xs text-muted hover:text-main hover:bg-canvas" />
             {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className="w-full h-[60vh] min-h-[16rem] rounded-lg" /></NoteFramePlace> : <StudyNoteEditor
               ref={editorRef}
               value={content}
@@ -793,6 +812,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                   dateStyle: 'long',
                 })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`;
               }}
+              onPictures={pictures.asMarkdown}
               onSave={() => void handleSave()}
             />}
             {extractVoiceIdsFromMarkdown(content).map(voiceId => (

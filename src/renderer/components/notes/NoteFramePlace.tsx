@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { picturesAsWords } from '../../../shared/note-pictures';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 /** A place for the one block editor. While the editor is in another place, the note is shown here as text (KEY-505). */
@@ -11,7 +12,7 @@ export function NoteFramePlace({ active, content, onActivate, children }: { acti
       {children}
       {!active && (
         <button type="button" data-note-frame-elsewhere onClick={onActivate} className="absolute inset-0 overflow-y-auto rounded-lg bg-canvas p-3 text-start text-sm leading-relaxed">
-          <span dir="auto" className="block whitespace-pre-wrap">{content}</span>
+          <span dir="auto" className="block whitespace-pre-wrap">{picturesAsWords(content)}</span>
           <span className="mt-2 block text-xs text-muted">{t('noteContinueHere')}</span>
         </button>
       )}

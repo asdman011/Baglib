@@ -49,6 +49,8 @@ export interface ResearchEditorSession {
   /** KEY-482: the styles and block type at the remembered caret, for the toolbar's pressed states. */
   formatState?(): QuickNoteFormatState;
   insertText?(text: string): boolean;
+  /** KEY-506: puts picture files under the caret's line; false when none could be added. */
+  insertPictures?(files: File[]): Promise<boolean>;
   replaceHashTag?(tag: string): boolean;
   dispose(): void;
 }

@@ -1,3 +1,5 @@
+import { NOTE_PICTURE_SOURCE } from './note-pictures';
+
 /**
  * Notes are kept as Markdown, and the block editor reads and writes Markdown of its own kind (KEY-505). What it would
  * drop (images, footnotes, inline HTML) is given to it as plain text, and what it escapes is put back, so that
@@ -5,14 +7,18 @@
  * when it did not, the note is edited as Markdown instead.
  */
 
-/** Runs `change` on the text outside fenced and inline code. */
+// One group around the whole picture, for `split`.
+const PICTURE = new RegExp(`(${NOTE_PICTURE_SOURCE.replace('((?:', '(?:(?:').replace('([a-z', '(?:[a-z')})`, 'u');
+const OWN_LINE = new RegExp(`^${NOTE_PICTURE_SOURCE}[ \\t]*$`, 'u');
+
+/** Runs `change` on the text outside fenced and inline code, and outside BagLib's own pictures (KEY-506). */
 function outsideCode(text: string, change: (part: string) => string): string {
   const lines = text.split('\n');
   const out: string[] = [];
   let open: string[] = [], fence = '';
   const flush = () => {
     if (!open.length) return;
-    out.push(open.join('\n').split(/(`+[^`\n]+`+)/u).map((part, at) => at % 2 ? part : change(part)).join(''));
+    out.push(open.join('\n').split(/(`+[^`\n]+`+)/u).map((part, at) => at % 2 ? part : part.split(PICTURE).map((piece, index) => index % 2 ? piece : change(piece)).join('')).join(''));
     open = [];
   };
   for (const line of lines) {
@@ -25,9 +31,20 @@ function outsideCode(text: string, change: (part: string) => string): string {
   return out.join('\n');
 }
 
+/** A picture on a line of its own is a block of its own in the editor. */
+function ownLines(markdown: string): string {
+  let fence = '';
+  return markdown.split('\n').map(line => {
+    const mark = /^\s{0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
+    if (fence) { if (mark && mark[0] === fence[0] && mark.length >= fence.length && /^\s*[`~]+\s*$/u.test(line)) fence = ''; return line; }
+    if (mark) fence = mark;
+    return OWN_LINE.test(line) ? `\n${line}\n` : line;
+  }).join('\n');
+}
+
 /** A note's Markdown as the block editor is given it. */
 export function toEditorMarkdown(markdown: string): string {
-  return outsideCode(markdown, text => text
+  return outsideCode(ownLines(markdown), text => text
     .replace(/(?<!\\)!\[(?!\[)([^\]\n]*)\]\(/gu, '!\\[$1](')
     .replace(/(?<!\\)\[\^/gu, '\\[^')
     .replace(/(?<!\\)<(?=\/?[a-zA-Z][^<>\n]*>|!--)/gu, '\\<'));

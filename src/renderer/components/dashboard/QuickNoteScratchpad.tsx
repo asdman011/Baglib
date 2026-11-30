@@ -6,11 +6,13 @@ import { relationLabels } from '../../utils/relation-labels';
 import { KnowledgeGraphButton } from '../notes/KnowledgeGraph';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ListTodo, SquareCode, SeparatorHorizontal, Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Image as ImageIcon, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X, Info } from 'lucide-react';
+import { ListTodo, SquareCode, SeparatorHorizontal, Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X, Info } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
 import { StudyNoteEditor, type StudyNoteEditorHandle } from '../notes/StudyNoteEditor';
+import { NotePictureButton } from '../notes/NotePictureButton';
+import { useNotePictures } from '../../hooks/useNotePictures';
 import { NoteFramePlace } from '../notes/NoteFramePlace';
 import { useNoteKeeper } from '../../hooks/useNoteKeeper';
 import { quickNoteFrame, type QuickNoteFormatCommand, type QuickNoteFormatState } from '../notes/QuickNoteFrameHost';
@@ -195,6 +197,20 @@ export const QuickNoteScratchpad: React.FC<{
     if (!editor.current) { setContent(value => `${value}${prefix}${suffix}`); return; }
     editor.current.insert(prefix, suffix);
   };
+  const pictures = useNotePictures();
+  const addPictures = async (files: File[]) => {
+    if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
+      const kept = pictures.sift(files);
+      if (kept.length && !await quickNoteFrame.insertPictures(slotRef.current, kept).catch(() => false)) pictures.failed();
+      return;
+    }
+    const text = await pictures.asMarkdown(files);
+    if (!text) return;
+    if (!useBlockSuite && editor.current) { editor.current.insert(`\n${text}\n`, '', { spaced: true }); return; }
+    const next = [contentRef.current.trimEnd(), text].filter(Boolean).join('\n\n');
+    changeContent(next);
+    if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
+  };
   // KEY-467: a source (a hadith, ayah, book place…) goes right under the title line, so the note reads as a comment on it.
   const addSource = (link: string) => {
     const current = contentRef.current;
@@ -301,10 +317,10 @@ export const QuickNoteScratchpad: React.FC<{
   // KEY-467: the simple toolbar (B, I, U, S, list) and the extended one, both with the ⋯ menu.
   type Tool = readonly [typeof Bold, TranslationKey, string, string];
   const simpleTools: Tool[] = [[Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Underline, 'noteUnderline', '<u>', '</u>'], [Strikethrough, 'noteStrike', '~~', '~~'], [List, 'studyList', '- ', '']];
-  const extendedTools: Tool[] = [[Link2, 'noteWebLink', '[', '](https://)'], [ImageIcon, 'noteImage', '![', '](https://)'], [Video, 'noteVideo', '[▶ ', '](https://)'], [Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Strikethrough, 'noteStrike', '~~', '~~'], [Superscript, 'noteSuperscript', '<sup>', '</sup>'], [Heading, 'studyHeading', '## ', ''], [List, 'studyList', '- ', ''], [ListOrdered, 'noteNumbered', '1. ', ''], [MessageSquareWarning, 'noteCallout', '> [!note] ', ''], [Quote, 'studyQuote', '> ', ''], [Code, 'studyCode', '`', '`'], [Braces, 'noteEmbed', '![[', ']]']];
+  const extendedTools: Tool[] = [[Link2, 'noteWebLink', '[', '](https://)'], [Video, 'noteVideo', '[▶ ', '](https://)'], [Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Strikethrough, 'noteStrike', '~~', '~~'], [Superscript, 'noteSuperscript', '<sup>', '</sup>'], [Heading, 'studyHeading', '## ', ''], [List, 'studyList', '- ', ''], [ListOrdered, 'noteNumbered', '1. ', ''], [MessageSquareWarning, 'noteCallout', '> [!note] ', ''], [Quote, 'studyQuote', '> ', ''], [Code, 'studyCode', '`', '`'], [Braces, 'noteEmbed', '![[', ']]']];
   const formats: Array<[TranslationKey, string, string]> = [['noteFormatTitle', '# ', ''], ['noteFormatHeading', '## ', ''], ['noteFormatSubheading', '### ', ''], ['noteFormatQuote', '> ', ''], ['noteFormatCode', '`', '`']];
-  // KEY-482: with the AFFINE editor every button runs one of its commands. Image, video, superscript and note embed have
-  // no toolbar command there (the / menu inserts images and note embeds), so they are not shown instead of typing syntax.
+  // KEY-482: with the AFFINE editor every button runs one of its commands (pictures: KEY-506, beside the link). Video, superscript and note embed have
+  // no toolbar command there (the / menu inserts note embeds), so they are not shown instead of typing syntax.
   type EditorTool = readonly [typeof Bold, TranslationKey, QuickNoteFormatCommand];
   const editorSimpleTools: EditorTool[] = [[Bold, 'studyBold', 'bold'], [Italic, 'studyItalic', 'italic'], [Underline, 'noteUnderline', 'underline'], [Strikethrough, 'noteStrike', 'strike'], [List, 'studyList', 'bulleted']];
   const editorExtendedTools: EditorTool[] = [[Link2, 'noteWebLink', 'link'], [Bold, 'studyBold', 'bold'], [Italic, 'studyItalic', 'italic'], [Underline, 'noteUnderline', 'underline'], [Strikethrough, 'noteStrike', 'strike'], [Code, 'studyCode', 'code'], [Heading, 'studyHeading', 'h2'], [List, 'studyList', 'bulleted'], [ListOrdered, 'noteNumbered', 'numbered'], [ListTodo, 'noteTodo', 'todo'], [Quote, 'studyQuote', 'quote'], [MessageSquareWarning, 'noteCallout', 'callout'], [SquareCode, 'noteCodeBlock', 'codeblock'], [SeparatorHorizontal, 'noteDivider', 'divider']];
@@ -369,7 +385,7 @@ export const QuickNoteScratchpad: React.FC<{
         wikiLangEn: t('slashWikiLangEn'),
         wikiLangToggle: t('slashWikiLangToggle'),
         wikiOffline: t('slashWikiOffline'),
-      }} slashLabels={slashLabels} calloutLabels={{ note: t('calloutNote'), tip: t('calloutTip'), warning: t('calloutWarning'), ayah: t('calloutAyah'), hadith: t('calloutHadith'), poem: t('calloutPoem'), question: t('calloutQuestion'), summary: t('calloutSummary') }} dateText={() => { const today = new Date(); const hijri = calculateHijriDate(today); return `${today.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long' })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`; }} onSave={() => void save()} />
+      }} slashLabels={slashLabels} calloutLabels={{ note: t('calloutNote'), tip: t('calloutTip'), warning: t('calloutWarning'), ayah: t('calloutAyah'), hadith: t('calloutHadith'), poem: t('calloutPoem'), question: t('calloutQuestion'), summary: t('calloutSummary') }} dateText={() => { const today = new Date(); const hijri = calculateHijriDate(today); return `${today.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long' })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`; }} onPictures={pictures.asMarkdown} onSave={() => void save()} />
       )}
       {useBlockSuite && filteredHashTags.length > 0 && (
         <div role="listbox" data-note-hash-menu className="absolute z-[70] bottom-full mb-1 [inset-inline-start:0] max-h-44 w-56 overflow-auto rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
@@ -391,6 +407,7 @@ export const QuickNoteScratchpad: React.FC<{
             </AboveNote>}
           </div>
           <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => setLinksOpen(value => value === 'insert' ? null : 'insert')} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
+          <NotePictureButton onFiles={files => void addPictures(files)} className="p-1.5 rounded hover:bg-canvas" />
           {/* KEY-472: the note hint, as a small popup instead of permanent text. */}
       <div className="relative ms-auto">
         <button ref={hintButton} type="button" data-note-hint aria-expanded={hintOpen} aria-label={t('noteHintLabel')} title={t('noteHashtagHint')} onClick={() => setHintOpen(value => !value)} onBlur={() => setHintOpen(false)} className="p-1.5 rounded hover:bg-canvas text-muted"><Info size={15} /></button>

@@ -1,3 +1,4 @@
+import { notePictures, picturesAsWords } from './note-pictures';
 import type { ExportFile, ExportNote } from './markdown-export';
 
 /** Quoted UTF-8 CSV cells retain commas, newlines, quotes and Arabic code points. */
@@ -19,9 +20,18 @@ export function latexText(text: string): string {
 }
 
 /** Standalone XeLaTeX/LuaLaTeX source. Body Markdown stays literal, safely escaped. */
-export function exportNotesAsLatex(notes: ExportNote[]): string {
-  const body = notes.map(note => `\\section*{${latexText(note.title)}}\n${note.content.split(/\r?\n/u).map(line => line ? `\\noindent ${latexText(line)}\\par` : '\\medskip').join('\n')}`).join('\n\n');
-  return `\\documentclass{article}\n\\usepackage{fontspec}\n\\usepackage{polyglossia}\n\\setdefaultlanguage{english}\n\\setotherlanguage{arabic}\n\\newfontfamily\\arabicfont[Script=Arabic]{Amiri}\n\\begin{document}\n${body}\n\\end{document}\n`;
+export function exportNotesAsLatex(notes: ExportNote[], picture: (id: string) => string | undefined = () => undefined): string {
+  let pictures = false;
+  // KEY-506: a picture on its own line is included when TeX can read its kind; otherwise its caption is kept.
+  const line = (text: string): string => {
+    const alone = /^\s*!\[[^\n]*\]\(baglib-image:[^)\n]*\)\s*$/u.test(text) ? notePictures(text) : [];
+    const file = alone.length === 1 ? picture(alone[0].id) : undefined;
+    if (!file) return `\\noindent ${latexText(picturesAsWords(text))}\\par`;
+    pictures = true;
+    return `\\noindent\\includegraphics[max width=\\linewidth]{${file}}\\par${alone[0].caption ? `\n\\noindent ${latexText(alone[0].caption)}\\par` : ''}`;
+  };
+  const body = notes.map(note => `\\section*{${latexText(note.title)}}\n${note.content.split(/\r?\n/u).map(text => text ? line(text) : '\\medskip').join('\n')}`).join('\n\n');
+  return `\\documentclass{article}\n\\usepackage{fontspec}\n\\usepackage{polyglossia}\n${pictures ? '\\usepackage[export]{adjustbox}\n' : ''}\\setdefaultlanguage{english}\n\\setotherlanguage{arabic}\n\\newfontfamily\\arabicfont[Script=Arabic]{Amiri}\n\\begin{document}\n${body}\n\\end{document}\n`;
 }
 
 interface ParsedNote {
@@ -78,7 +88,7 @@ export function importNotesFromMarkdown(files: ExportFile[]): ExportNote[] {
         .replace(/\[([\p{L}\p{M}\p{N}_-]{1,24}):: (!?\[\[)([^]*?)\]\]\]/gu, '$2$1::$3]]');
     }
     const title = fields.title ?? '';
-    if (typeof title !== 'string' || title.length > 300 || !content.trim() || content.length > 100_000) throw new Error('invalid-markdown');
+    if (typeof title !== 'string' || title.length > 300 || !content.trim() || content.length > 400_000) throw new Error('invalid-markdown');
     const aliases = stringArray(fields.aliases ?? []);
     let tags = stringArray(fields.tags ?? []);
     if (roundtrip?.tags) {

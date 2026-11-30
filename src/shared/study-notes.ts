@@ -1,4 +1,5 @@
 import { SUNNAH_COLLECTION_IDS, SUNNAH_SOURCE_BOOK_IDS } from './types/sunnah';
+import { picturesAsWords, replacePictures } from './note-pictures';
 import { normalizeArabicText } from './utils/text-normalizer';
 
 export function matchesStudyQuery(text: string, query: string): boolean {
@@ -179,7 +180,7 @@ export function studyBacklinks(notes: StudyNote[], target: string): StudyNote[] 
 }
 
 export function studyNoteHeading(content: string): string {
-  const lines = content.split('\n').map(line => line.trim()).filter(Boolean);
+  const lines = replacePictures(content, picture => picture.caption).split('\n').map(line => line.trim()).filter(Boolean);
   // Prefer the user's thought over a leading citation or embed.
   const line = lines.find(line => {
     let text = line;
@@ -193,7 +194,7 @@ export function studyNoteHeading(content: string): string {
 
 /** A plain-text preview for note lists: link labels instead of link markup, no paragraph anchors or Markdown marks. */
 export function studyNoteExcerpt(content: string, max = 240): string {
-  const lines = content.split('\n').map(line => {
+  const lines = picturesAsWords(content).split('\n').map(line => {
     let text = line;
     for (const link of studyLinks(line).reverse()) text = text.slice(0, link.start) + link.label + text.slice(link.end);
     return text

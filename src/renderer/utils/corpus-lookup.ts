@@ -1,6 +1,7 @@
 import { matchesStudyQuery, parseBookTarget, parseQuranTarget, studyLinkText, type StudyNote } from '../../shared/study-notes';
 import { normalizeArabicForSearch } from '../../shared/poetry';
 import type { SunnahCollectionId, SunnahIsnadScope } from '../../shared/types/sunnah';
+import { picturesAsWords } from '../../shared/note-pictures';
 import { findParagraph, parseNoteTarget, stripParagraphAnchors } from '../../shared/note-paragraphs';
 import { splitSunnahPassage } from '../libs/sunnah/text';
 import type { BookItem } from '../../shared/types/work';
@@ -158,7 +159,7 @@ export async function previewStudyTarget(target: string, notes: StudyNote[], boo
     if (!note) return null;
     // A paragraph link previews only that paragraph; a missing anchor falls back to the whole note.
     const paragraph = parsed.anchor ? findParagraph(note.content, parsed.anchor) : undefined;
-    return { title: note.title, body: stripParagraphAnchors(paragraph ? paragraph.text : note.content).slice(0, 600) };
+    return { title: note.title, body: picturesAsWords(stripParagraphAnchors(paragraph ? paragraph.text : note.content)).slice(0, 600) };
   }
   if (target.startsWith('book:')) {
     const parsed = parseBookTarget(target);

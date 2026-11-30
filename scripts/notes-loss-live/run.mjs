@@ -16,6 +16,9 @@ if (process.env.BAGLIB_KEY505_DB) {
   fs.mkdirSync(path.join(directory, 'data'));
   fs.copyFileSync(source, path.join(directory, 'data', 'baglib.db'));
 }
+// Pictures of real pages (KEY-506): one Arabic and one English, made from tests/real-files and never committed.
+fs.mkdirSync(path.join(directory, 'pictures'));
+for (const [name, file] of [['ar', process.env.BAGLIB_KEY506_AR], ['en', process.env.BAGLIB_KEY506_EN]]) if (file) fs.copyFileSync(path.resolve(file), path.join(directory, 'pictures', name + '.png'));
 let code = 0;
 for (const phase of (process.env.BAGLIB_KEY505_PHASES || 'trip,picture,edit,after').split(',')) {
   const env = { ...process.env, BAGLIB_DATA_DIR: directory, BAGLIB_KEY505_DIR: directory, BAGLIB_KEY505_EVIDENCE: evidence, BAGLIB_KEY505_PHASE: phase };
