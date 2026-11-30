@@ -64,7 +64,7 @@ export function PanelResizer() {
     let frame = 0;
     const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; apply(); }); };
     const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-sidebar-collapsed', 'data-open', 'hidden'] });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-open', 'hidden'] });
     window.addEventListener('resize', schedule);
     schedule();
 

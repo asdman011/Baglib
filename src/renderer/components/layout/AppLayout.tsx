@@ -18,8 +18,6 @@ import { CommandPalette } from './CommandPalette';
 import { KnowledgeCardLayer } from '../knowledge/KnowledgeCardLayer';
 import { StudyRhythmLayer } from '../dashboard/StudyRhythm';
 import { StatusBar } from './StatusBar';
-import { NavigationRail } from './NavigationRail';
-import { TreeDrawer } from './TreeDrawer';
 import { SupportSheet } from './SupportSheet';
 import { HomeDashboardView, CompanionMiniWidget } from '../dashboard';
 import { QuotaWarningBanner } from './QuotaWarningBanner';
@@ -95,12 +93,6 @@ const AppLayoutContent: React.FC = () => {
     t,
     theme,
     lang,
-    isNavPinned,
-    isNavPeekOpen,
-    openNavPeek,
-    closeNavPeek,
-    scheduleCloseNavPeek,
-    cancelCloseNavPeek,
   } = useWorkspace();
   const { state: tabsState, navigate: navigateTab } = useTabs();
   const activeTabId = tabsState.activeId ?? tabsState.tabs[0]?.id ?? 'tab-1';
@@ -285,45 +277,8 @@ const AppLayoutContent: React.FC = () => {
       {/* KEY-419: the workspace tab bar */}
       <WorkspaceTabRow />
 
-      {/* Invisible Hover Strip along the Start Edge to trigger Navigation Peek overlay when unpinned (KEY-310) */}
-      {!isNavPinned && (
-        <div
-          data-nav-peek-trigger-edge
-          aria-hidden="true"
-          className="fixed top-12 bottom-0 start-0 w-3 z-30 cursor-pointer pointer-events-auto"
-          onMouseEnter={openNavPeek}
-          onMouseOver={openNavPeek}
-          onPointerEnter={openNavPeek}
-          onMouseLeave={scheduleCloseNavPeek}
-        />
-      )}
-
-      {/* Main Body Layout with Collapsible / Pin-or-Peek Navigation Sidebar */}
+      {/* Main Body: the navigation is the launcher in the titlebar (KEY-522) */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
-        {/* Pinned Navigation Rail in normal flow */}
-        {isNavPinned && <NavigationRail />}
-
-        {/* Unpinned Peek Overlay (Above Content without layout shift) */}
-        {!isNavPinned && isNavPeekOpen && (
-          <>
-            <div
-              data-nav-peek-backdrop
-              className="fixed inset-0 top-12 z-[90] bg-black/15 backdrop-blur-[0.5px]"
-              onClick={closeNavPeek}
-              aria-hidden="true"
-            />
-            <div
-              data-nav-peek-overlay
-              data-floating-overlay
-              className="fixed top-12 bottom-0 start-0 z-[91] shadow-2xl flex flex-col"
-              onMouseEnter={cancelCloseNavPeek}
-              onMouseLeave={scheduleCloseNavPeek}
-            >
-              <NavigationRail isOverlay onCloseOverlay={closeNavPeek} />
-            </div>
-          </>
-        )}
-
         {/* Dynamic App Views */}
         <main aria-label={t('shortcutGlobalScope')} data-workspace-motion={viewMode === 'reader' || viewMode === 'quran' ? 'reading' : 'browse'} className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
           {/* Quota-Saver & Search Limit Banner */}
@@ -358,9 +313,6 @@ const AppLayoutContent: React.FC = () => {
 
       {/* Global Book Discovery & Search Hub (Story 11) */}
       <SearchHubModal />
-
-      {/* Responsive Navigation Drawer (at 480px / narrow screens) */}
-      <TreeDrawer />
 
       {/* System & Support Sheet */}
       <SupportSheet />

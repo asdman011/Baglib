@@ -21,7 +21,6 @@ export interface PanelSpec {
 
 /** The app's side panels. The reader's side panel and the split views have a divider of their own. */
 export const PANELS: PanelSpec[] = [
-  { id: 'navigation', selector: '[data-sidebar-collapsed="false"]:not([data-nav-rail-overlay])', edge: 'end', min: 160, max: 420 },
   { id: 'notes-tree', selector: '[data-notes-tree-pane]', edge: 'end', min: 160, max: 560 },
   { id: 'notes-list', selector: '[data-notes-list-pane]', edge: 'end', min: 200, max: 720 },
   { id: 'note-details', selector: '[data-note-details-pane]', edge: 'start', min: 220, max: 720, wrapped: true },

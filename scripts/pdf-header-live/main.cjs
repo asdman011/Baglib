@@ -39,7 +39,7 @@ app.on('browser-window-created', (_, owner) => {
     for (const language of ['ar', 'en']) {
       const result = {};
       await load(language);
-      await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(labels[language].library)}]').click()`);
+      await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(labels[language].library)}]').click()`);
       await until(`[...document.querySelectorAll('button')].some(b=>b.title===${JSON.stringify(labels[language].read)}||b.textContent.trim()===${JSON.stringify(labels[language].read)})`);
       await evaluate(`(()=>{const read=${JSON.stringify(labels[language].read)};const isRead=b=>b.title===read||b.textContent.trim()===read;const title=[...document.querySelectorAll('*')].find(e=>e.children.length===0&&e.textContent.includes('Header')&&e.textContent.includes('علم'));let node=title;while(node&&![...node.querySelectorAll('button')].some(isRead))node=node.parentElement;[...node.querySelectorAll('button')].find(isRead).click();})()`);
       await until("!!document.querySelector('[data-markup-tool-button]') && document.querySelectorAll('.textLayer span').length > 0", 100);

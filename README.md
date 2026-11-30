@@ -145,7 +145,7 @@ npm run build:research-editor
 2. **Language and theme.** Switch Arabic/English and light/dark from the top bar at any time.
 3. **Add books.** Press **+** and choose import, or drop files on the library. Add paper books by hand with their shelf.
 4. **Read.** Press **Read** on a book. Select text to highlight, comment, translate, look up a word, make a card or send it to a note. Right-click a picture for its actions.
-5. **Study the Quran and Sunnah.** Open them from the side bar. Select a word or verse for its tafsir, meanings, roots and related hadiths.
+5. **Study the Quran and Sunnah.** Open them from the apps button (nine dots). Select a word or verse for its tafsir, meanings, roots and related hadiths.
 6. **Look up a word.** Open **Dictionary** in the top bar, or select a word in any text.
 7. **Write.** Create a note from **+**, link it to a page, verse or hadith, and open it later from either side.
 8. **Remember.** Make cards from anything you read and review the due ones each day.
@@ -155,7 +155,7 @@ npm run build:research-editor
 | Shortcut | Action |
 |---|---|
 | `Ctrl+K` | Search everything |
-| `Ctrl+B` | Pin or hide the side bar |
+| `Ctrl+B` | Open or close the apps |
 | `Ctrl+S` | Save the document |
 | `Ctrl` `+` / `-` / `0` | Zoom in, out, or fit the page |
 | `F11` | Zen mode |

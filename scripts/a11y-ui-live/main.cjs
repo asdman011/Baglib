@@ -259,7 +259,7 @@ app.on('browser-window-created', (_, win) => {
       await until('!!window.electronAPI && !!document.querySelector("footer")');
       await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(language)});localStorage.setItem('baglib-theme',${JSON.stringify(theme)})`);
       await win.loadURL('http://localhost:3000');await until('!!document.querySelector("footer")');
-      await evaluate(`document.querySelector('aside button[aria-label='+${JSON.stringify(JSON.stringify(text.navLibrary))}+']').click()`);
+      await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label='+${JSON.stringify(JSON.stringify(text.navLibrary))}+']').click()`);
       await until('!!document.querySelector("[data-view-mode-toggle]")');
       await evaluate(`(()=>{const b=[...document.querySelectorAll('[data-view-mode-toggle] button')].find(e=>e.getAttribute('aria-label')===${JSON.stringify(text.viewGrid)});b.click();})()`);
       await until(`[...document.querySelectorAll('[data-library-book-card] h3')].some(e=>e.textContent.trim()===${JSON.stringify(file.title)})`);

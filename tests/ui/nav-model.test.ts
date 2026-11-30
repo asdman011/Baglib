@@ -167,7 +167,6 @@ test('Nav Model: Bilingual Translations Parity for All Keys', () => {
     'breadcrumbAllBooks',
     'breadcrumbHome',
     'breadcrumbSystem',
-    'mobileNavOpen',
     'mobileNavClose',
   ] as const;
 

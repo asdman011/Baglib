@@ -211,7 +211,7 @@ app.on('browser-window-created', (_, owner) => {
       console.log('[pdf-a11y-live] --- 6. UI Reader Verification in English LTR ---');
       await load('en', 1280, 900);
 
-      await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(labels.en.library)}]')?.click()`);
+      await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(labels.en.library)}]')?.click()`);
       await until(`[...document.querySelectorAll('button')].some(b => b.title === ${JSON.stringify(labels.en.read)} || b.textContent.trim() === ${JSON.stringify(labels.en.read)})`);
       console.log('[pdf-a11y-live] Opening English book in reader');
       await evaluate(`(() => {
@@ -281,7 +281,7 @@ app.on('browser-window-created', (_, owner) => {
       console.log('[pdf-a11y-live] --- 7. UI Verification in Arabic RTL ---');
       await load('ar', 1280, 900);
 
-      await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(labels.ar.library)}]')?.click()`);
+      await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(labels.ar.library)}]')?.click()`);
       await until(`[...document.querySelectorAll('button')].some(b => b.title === ${JSON.stringify(labels.ar.read)} || b.textContent.trim() === ${JSON.stringify(labels.ar.read)})`);
       console.log('[pdf-a11y-live] Opening Arabic book in reader');
       await evaluate(`(() => {

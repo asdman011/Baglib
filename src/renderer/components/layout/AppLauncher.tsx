@@ -1,76 +1,161 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookA, Search } from 'lucide-react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { BookA, BookOpen, Search } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { AnchoredPopup } from '../ui/Layer';
-import { NAV_ITEMS } from './nav-model';
+import { useStudyNotes } from '../../hooks/useStudyNotes';
+import { NAV_GROUPS, NAV_ITEMS, NAV_SECTIONS, navItemAvailable } from './nav-model';
+import { NewObjectMenu } from './NewObjectMenu';
+import { matchesShortcut, shortcutHint } from '../actions/shortcuts';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 
-/** The order of the launcher. Each app has its own colour, the same in both themes. */
-const APPS: { id: string; color: string }[] = [
-  { id: 'quran', color: 'bg-emerald-600' },
-  { id: 'sunnah', color: 'bg-teal-600' },
-  { id: 'bayan', color: 'bg-rose-600' },
-  { id: 'dictionary', color: 'bg-amber-600' },
-  { id: 'library', color: 'bg-sky-600' },
-  { id: 'lectures', color: 'bg-red-600' },
-  { id: 'notes', color: 'bg-violet-600' },
-  { id: 'notes-cards', color: 'bg-fuchsia-600' },
-  { id: 'planner', color: 'bg-indigo-600' },
-  { id: 'coursera', color: 'bg-blue-600' },
-];
+/** Each app has its own colour, the same in both themes. */
+const COLORS: Record<string, string> = {
+  dashboard: 'bg-slate-600', planner: 'bg-indigo-600', statistics: 'bg-cyan-700',
+  library: 'bg-sky-600', categories: 'bg-sky-800', lectures: 'bg-red-600',
+  islamic: 'bg-green-800', quran: 'bg-emerald-600', sunnah: 'bg-teal-600', bayan: 'bg-rose-600', dictionary: 'bg-amber-600',
+  'notes-editor': 'bg-purple-800', notes: 'bg-violet-600', 'notes-boards': 'bg-pink-700', 'notes-cards': 'bg-fuchsia-600',
+  pathways: 'bg-orange-700', coursera: 'bg-blue-600', search: 'bg-blue-800',
+  settings: 'bg-zinc-600', support: 'bg-zinc-600',
+};
+/** The groups of the navigation model; the Islamic one also holds its own page and the dictionary. */
+const groupItems = (id: string, items: string[]) => (id === 'islamic' ? ['islamic', ...items, 'dictionary'] : items);
+const GROUPS = NAV_SECTIONS.flatMap(section => section.groupIds).map(id => NAV_GROUPS.find(group => group.id === id)!).map(group => ({ ...group, itemIds: groupItems(group.id, group.itemIds) }));
+export const OPEN_APP_LAUNCHER_EVENT = 'baglib:open-app-launcher';
 const OPEN_DELAY = 120, CLOSE_DELAY = 280;
+const never = () => () => {};
 
-/** KEY-522: the apps in one nine-dot button, shown by hovering or pressing. A press keeps it open until pressed again. */
-export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran: () => void; onSearchSunnah: () => void }) {
-  const { t, dir, viewMode, setViewMode } = useWorkspace();
+/**
+ * KEY-522: the app's navigation (it replaced the sidebar): nine dots, shown by hovering, pressing or Ctrl+B. A press keeps
+ * it open until pressed again. The panel stays in the page while closed, so what it lists is always there to be opened.
+ */
+export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?: () => void; onSearchSunnah?: () => void }) {
+  const { t, dir, lang, viewMode, setViewMode, researchEditorAvailable, setSearchHubOpen, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
+  const { notes } = useStudyNotes();
   const [open, setOpen] = useState(false);
   const [kept, setKept] = useState(false);
   const [pressed, setPressed] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inPage = useSyncExternalStore(never, () => true, () => false);
   const wait = (run: () => void, delay: number) => { clearTimeout(timer.current); timer.current = setTimeout(run, delay); };
   useEffect(() => () => clearTimeout(timer.current), []);
-  const close = (focus = false) => {
+  const close = () => {
     clearTimeout(timer.current);
-    if (focus || panel.current?.contains(document.activeElement)) button.current?.focus();
+    if (panel.current?.contains(document.activeElement)) button.current?.focus();
     setOpen(false); setKept(false);
+  };
+  const keep = (focus: boolean) => {
+    clearTimeout(timer.current);
+    setPressed(value => value + 1);
+    setOpen(true); setKept(true);
+    if (focus) requestAnimationFrame(() => (panel.current?.querySelector<HTMLElement>('[data-nav-item][aria-current=page]') ?? panel.current?.querySelector<HTMLElement>('[data-nav-item]'))?.focus());
   };
   const enter = (event: React.PointerEvent) => { if (event.pointerType === 'touch') return; wait(() => setOpen(true), OPEN_DELAY); };
   const leave = (event: React.PointerEvent) => {
     if (event.pointerType === 'touch' || kept) { clearTimeout(timer.current); return; }
-    wait(() => { if (!panel.current?.contains(document.activeElement)) setOpen(false); }, CLOSE_DELAY);
+    wait(() => { if (!panel.current?.contains(document.activeElement) && !document.querySelector('[data-baglib-menu]')) setOpen(false); }, CLOSE_DELAY);
   };
-  const press = (event: React.MouseEvent) => {
-    clearTimeout(timer.current);
-    setPressed(value => value + 1);
-    if (open && kept) { close(); return; }
-    setOpen(true); setKept(true);
-    // From the keyboard, go on into the apps.
-    if (event.detail === 0) requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[data-app]')?.focus());
-  };
+  // From the keyboard (no click count), go on into the apps.
+  const press = (event: React.MouseEvent) => { if (open && kept) { close(); setPressed(value => value + 1); } else keep(event.detail === 0); };
+
+  const latest = useRef({ open, kept, close, keep });
+  useEffect(() => { latest.current = { open, kept, close, keep }; });
+  useEffect(() => {
+    const show = () => latest.current.keep(true);
+    const keys = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !matchesShortcut(event, 'navigation')) return;
+      event.preventDefault();
+      if (latest.current.open && latest.current.kept) latest.current.close(); else show();
+    };
+    window.addEventListener('keydown', keys);
+    window.addEventListener(OPEN_APP_LAUNCHER_EVENT, show);
+    return () => { window.removeEventListener('keydown', keys); window.removeEventListener(OPEN_APP_LAUNCHER_EVENT, show); };
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (!panel.current?.contains(target) && !button.current?.contains(target) && !target.closest?.('[data-baglib-menu],[role=menu]')) latest.current.close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('[data-baglib-menu],[role=menu]')) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      button.current?.focus();
+      latest.current.close();
+    };
+    document.addEventListener('mousedown', outside);
+    document.addEventListener('keydown', escape, true);
+    return () => { document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', escape, true); };
+  }, [open]);
+
   const go = (run: () => void) => { close(); run(); };
-  const openApp = (id: string) => go(() => {
+  const openItem = (id: string) => go(() => {
     if (id === 'dictionary') { window.dispatchEvent(new CustomEvent(OPEN_DICTIONARY_EVENT)); return; }
     const item = NAV_ITEMS[id];
-    if (item?.viewMode) setViewMode(item.viewMode);
-    if (id === 'notes-cards') window.dispatchEvent(new CustomEvent('baglib:open-cards'));
+    if (!item) return;
+    if (item.actionType === 'searchHub') setSearchHubOpen(true);
+    else if (item.actionType === 'support') setIsSupportSheetOpen(true);
+    else if (item.viewMode) {
+      setViewMode(item.viewMode);
+      if (item.actionType === 'boards') window.dispatchEvent(new CustomEvent('baglib:open-boards'));
+      if (item.actionType === 'cards') window.dispatchEvent(new CustomEvent('baglib:open-cards'));
+    }
   });
+  const count = (id: string) => id === 'library' ? books.length : id === 'categories' ? new Set(books.flatMap(book => book.categories)).size : id === 'notes' ? notes.length : 0;
+
+  /** The arrows go to the nearest app in their direction, whatever the number of columns. */
   const arrows = (event: React.KeyboardEvent) => {
-    const steps: Record<string, number> = { ArrowDown: 2, ArrowUp: -2, ArrowRight: dir === 'rtl' ? -1 : 1, ArrowLeft: dir === 'rtl' ? 1 : -1 };
-    const apps = [...(panel.current?.querySelectorAll<HTMLElement>('[data-app]') ?? [])];
-    const at = apps.indexOf(document.activeElement as HTMLElement);
-    if (!steps[event.key] || at < 0) return;
+    const step = { ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowLeft: [-1, 0] }[event.key];
+    const from = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-nav-item]');
+    if (!step || !from || !panel.current?.contains(from)) return;
     event.preventDefault();
-    apps[Math.max(0, Math.min(apps.length - 1, at + steps[event.key]))].focus();
+    const at = from.getBoundingClientRect();
+    let best: HTMLElement | null = null, least = Infinity;
+    for (const item of panel.current.querySelectorAll<HTMLElement>('[data-nav-item]')) {
+      const box = item.getBoundingClientRect();
+      const along = step[0] ? (box.left - at.left) * step[0] : (box.top - at.top) * step[1];
+      const across = Math.abs(step[0] ? box.top - at.top : box.left - at.left);
+      if (item === from || along < 8 || (step[0] && across > 12)) continue;
+      const distance = along + across * 0.5;
+      if (distance < least) { least = distance; best = item; }
+    }
+    best?.focus();
   };
-  const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
+
+  const tile = (id: string) => {
+    const item = NAV_ITEMS[id];
+    if (item && !navItemAvailable(id, researchEditorAvailable)) return null;
+    const Icon = item?.icon ?? BookA;
+    const label = item ? t(item.labelKey) : t('dictionaryOpen');
+    const current = Boolean(item?.viewMode && item.actionType === 'view' && item.viewMode === viewMode);
+    const search = id === 'quran' ? onSearchQuran : id === 'sunnah' ? onSearchSunnah : undefined;
+    const searchLabel = t(id === 'quran' ? 'quranGlobalSearch' : 'sunnahSearchAll');
+    const number = count(id);
+    return (
+      <li key={id} className={`group flex min-w-0 items-center rounded-xl transition-colors hover:bg-canvas ${current ? 'bg-primary/10 ring-1 ring-inset ring-primary-text/30' : ''}`}>
+        <button type="button" data-nav-item={id} data-titlebar-dictionary={id === 'dictionary' || undefined} aria-label={label} aria-current={current ? 'page' : undefined} title={item?.tooltipKey ? t(item.tooltipKey) : label} onClick={() => openItem(id)}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl p-1.5 text-start text-xs font-semibold leading-relaxed focus-visible:outline-2 focus-visible:outline-focus">
+          <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm transition-transform group-hover:scale-110 motion-reduce:transform-none ${COLORS[id] ?? 'bg-zinc-600'}`}><Icon className="size-4.5" aria-hidden="true" /></span>
+          <span className="line-clamp-2 min-w-0 flex-1">{label}</span>
+          {number > 0 && <span className="shrink-0 rounded-full bg-canvas px-1.5 text-[10px] text-muted tabular-nums">{number.toLocaleString(lang)}</span>}
+        </button>
+        {search && (
+          <button type="button" data-app-search={id} onClick={() => go(search)} aria-label={searchLabel} title={searchLabel}
+            className="me-1 shrink-0 cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><Search className="size-3.5" aria-hidden="true" /></button>
+        )}
+      </li>
+    );
+  };
+
+  const grid = 'grid grid-cols-2 gap-1 sm:grid-cols-3';
+  const hint = `${t('appLauncher')} (${shortcutHint('navigation')})`;
   return (
     <>
-      <button ref={button} type="button" data-app-launcher data-open={open || undefined} aria-label={t('appLauncher')} title={open ? undefined : t('appLauncher')}
-        aria-haspopup="dialog" aria-expanded={open} onPointerEnter={enter} onPointerLeave={leave} onClick={press}
+      <button ref={button} type="button" data-app-launcher data-open={open || undefined} aria-label={t('appLauncher')} title={open ? undefined : hint}
+        aria-haspopup="dialog" aria-expanded={open} aria-controls="app-launcher-panel" onPointerEnter={enter} onPointerLeave={leave} onClick={press}
         className={`app-launcher shrink-0 cursor-pointer rounded-lg p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-focus ${open ? 'bg-primary/15 text-primary-text' : 'text-muted hover:bg-canvas hover:text-main'}`}>
         {/* A new key on each press plays the dots again. */}
         <svg key={pressed} data-played={pressed > 0 || undefined} viewBox="0 0 24 24" className="pointer-events-none size-5" fill="currentColor" aria-hidden="true">
@@ -80,42 +165,38 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran: 
           })}
         </svg>
       </button>
-      {open && (
-        <AnchoredPopup anchor={button} align="start" onClose={() => close()} dir={dir} data-app-launcher-panel role="dialog" aria-label={t('appLauncher')}
+      {inPage && createPortal(
+        <div ref={panel} id="app-launcher-panel" dir={dir} data-app-launcher-panel={open ? 'open' : 'closed'} role="dialog" aria-label={t('appLauncher')} hidden={!open}
           onPointerEnter={event => { if (event.pointerType !== 'touch') clearTimeout(timer.current); }} onPointerLeave={leave} onKeyDown={arrows}
-          className="app-launcher-panel w-[23rem] max-w-[calc(100vw-1rem)] rounded-2xl border border-subtle bg-surface-raised p-4 text-main shadow-2xl">
-          <div ref={panel}>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-base font-bold leading-relaxed">{t('appLauncher')}</h2>
-              <button type="button" data-app-home onClick={() => go(() => setViewMode('dashboard'))} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm text-primary-text hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus">
-                {t('navDashboard')}<Arrow className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-            <ul className="grid grid-cols-2 gap-1">
-              {APPS.map(({ id, color }) => {
-                const item = NAV_ITEMS[id];
-                const Icon = item?.icon ?? BookA;
-                const label = item ? t(item.labelKey) : t('dictionaryOpen');
-                const current = Boolean(item?.viewMode && item.actionType === 'view' && item.viewMode === viewMode);
-                const search = id === 'quran' ? onSearchQuran : id === 'sunnah' ? onSearchSunnah : null;
-                return (
-                  <li key={id} className={`group flex items-center rounded-xl transition-colors focus-within:bg-canvas hover:bg-canvas ${current ? 'bg-primary/10' : ''}`}>
-                    <button type="button" data-app={id} data-titlebar-dictionary={id === 'dictionary' || undefined} aria-current={current ? 'page' : undefined} title={label} onClick={() => openApp(id)}
-                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl p-2 text-start text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-focus">
-                      <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm transition-transform group-hover:scale-110 motion-reduce:transform-none ${color}`}><Icon className="size-4.5" aria-hidden="true" /></span>
-                      <span className="line-clamp-2">{label}</span>
-                    </button>
-                    {search && (
-                      <button type="button" data-app-search={id} onClick={() => go(search)} aria-label={t(id === 'quran' ? 'quranGlobalSearch' : 'sunnahSearchAll')} title={t(id === 'quran' ? 'quranGlobalSearch' : 'sunnahSearchAll')}
-                        className="me-1 shrink-0 cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><Search className="size-4" aria-hidden="true" /></button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+          className="app-launcher-panel fixed start-2 top-[3.25rem] z-[8900] max-h-[calc(100dvh-4rem)] w-[37rem] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-subtle bg-surface-raised p-3 font-sans text-main shadow-2xl select-none">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <button type="button" data-app-home onClick={() => openItem('dashboard')} title={t('navDashboard')} aria-label={t('navDashboard')} className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1 text-start hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary-text/30 bg-primary/10 text-primary-text"><BookOpen className="size-4" aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block truncate font-display text-sm font-bold leading-snug">{t('brand')}</span>
+                <span className="block truncate text-[10px] leading-snug text-muted">{t('brandSubtitle')}</span>
+              </span>
+            </button>
+            <NewObjectMenu className="shrink-0" onActionComplete={close} />
           </div>
-        </AnchoredPopup>
-      )}
+          <nav id="workspace-navigation" aria-label={t('navGlobal')} className="space-y-1.5">
+            {GROUPS.map(group => (
+              <section key={group.id} aria-label={t(group.labelKey)}>
+                <h2 className="px-1.5 pb-0.5 text-[11px] font-bold leading-relaxed text-muted">{t(group.labelKey)}</h2>
+                <ul className={grid}>{group.itemIds.map(tile)}</ul>
+              </section>
+            ))}
+          </nav>
+          {activeBook && (
+            <button type="button" data-app-resume onClick={() => go(() => setViewMode('reader'))} title={t('navResumeBook')} aria-label={`${t('navResumeBook')}: ${activeBook.title}`}
+              className="mt-2 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-subtle bg-canvas p-2 text-start text-xs hover:border-primary-text focus-visible:outline-2 focus-visible:outline-focus">
+              <BookOpen className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
+              <span className="shrink-0 font-bold text-primary-text">{t('currentBook')}</span>
+              <span className="min-w-0 flex-1 truncate leading-relaxed" dir="auto">{activeBook.title}</span>
+            </button>
+          )}
+          <ul className={`${grid} sticky -bottom-3 -mb-3 mt-2 border-t border-subtle bg-surface-raised py-2`}>{['settings', 'support'].map(tile)}</ul>
+        </div>, document.body)}
     </>
   );
 }

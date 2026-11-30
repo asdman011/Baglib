@@ -69,7 +69,7 @@ app.on('browser-window-created', (_event, owner) => {
     await pause(800);
 
     console.log('[key258-live] opening Library');
-    await evaluate(`document.querySelector('aside button[aria-label="المكتبة"]').click()`);
+    await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label="المكتبة"]').click()`);
     await until(`[...document.querySelectorAll('*')].some(e => e.children.length === 0 && e.textContent.includes('تهافت الفلاسفة'))`);
     await until(`[...document.querySelectorAll('button')].some(b => b.title === 'قراءة' || b.textContent.trim() === 'قراءة')`);
     await evaluate(`(() => {

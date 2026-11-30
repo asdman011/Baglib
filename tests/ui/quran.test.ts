@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { parseHTML } from 'linkedom';
 import { QuranResourceView, QuranLibraryPanel, QuranResourceRecommendations, quranCategoryKeys } from '../../src/renderer/components/quran/QuranView';
 import { presetResource } from '../../src/main/services/quran/reader-resources';
-import { NavigationRail } from '../../src/renderer/components/layout/NavigationRail';
+import { AppLauncher } from '../../src/renderer/components/layout/AppLauncher';
 import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/context/WorkspaceContext';
 import { translations, type TranslationKey } from '../../src/renderer/translations';
 import { QURAN_CATEGORIES, type QuranLibrary, type QuranResource } from '../../src/shared/types/quran';
@@ -70,7 +70,7 @@ for (const lang of ['ar', 'en'] as const) {
         importFile: async () => { imports++; return { ok: true, data: null }; },
       },
     } });
-    function Harness() { workspace = useWorkspace(); return createElement('div', null, createElement(NavigationRail), createElement(QuranResourceView)); }
+    function Harness() { workspace = useWorkspace(); return createElement('div', null, createElement(AppLauncher), createElement(QuranResourceView)); }
     const root = createRoot(window.document.getElementById('root')!);
     const click = async (key: TranslationKey) => {
       const button = [...window.document.querySelectorAll('button')].find(node => node.textContent?.trim() === translations[lang][key]);
@@ -82,14 +82,14 @@ for (const lang of ['ar', 'en'] as const) {
       if (lang === 'en') await act(async () => workspace.toggleLanguage());
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
       assert.equal(window.document.querySelector(`section[aria-label="${translations[lang].navQuran}"]`)?.getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
-      assert.equal(window.document.querySelectorAll('#workspace-navigation section').length, 3);
-      assert.equal(window.document.querySelectorAll('aside [aria-current="page"]').length, 1);
-      for (const key of ['navRhythmGroup', 'navSourcesGroup', 'navKnowledgeGroup'] as const) {
+      assert.equal(window.document.querySelectorAll('#workspace-navigation section').length, 5);
+      assert.equal(window.document.querySelectorAll('[data-app-launcher-panel] [aria-current="page"]').length, 1);
+      for (const key of ['navHomeGroup', 'navLibraryGroup', 'navIslamicGroup', 'navNotesGroup', 'navResearchGroup'] as const) {
         assert.ok(window.document.querySelector(`#workspace-navigation section[aria-label="${translations[lang][key]}"]`));
       }
       assert.equal(window.document.querySelector(`#workspace-navigation button[aria-label="${translations[lang].navSettings}"]`), null);
-      assert.ok(window.document.querySelector(`aside button[aria-label="${translations[lang].navSettings}"]`));
-      const navigation = [...window.document.querySelectorAll('aside button')].map(node => node.getAttribute('aria-label') || node.textContent?.trim());
+      assert.ok(window.document.querySelector(`[data-app-launcher-panel] button[aria-label="${translations[lang].navSettings}"]`));
+      const navigation = [...window.document.querySelectorAll('[data-app-launcher-panel] button')].map(node => node.getAttribute('aria-label') || node.textContent?.trim());
       assert.ok(navigation.indexOf(translations[lang].navQuran) < navigation.indexOf(translations[lang].navSunnah));
       assert.equal(window.document.querySelectorAll('select option').length, 15);
       assert.equal(refreshes, 0);
@@ -104,8 +104,7 @@ for (const lang of ['ar', 'en'] as const) {
       await act(async () => workspace.openBookForReading({ id: 'layout-book', title: 'العِلْم — Study', author: 'باحث', categories: [], tags: [], lendingHistory: [], bookType: 'digital' }));
       await act(async () => workspace.setReadingPage(17));
       await act(async () => workspace.setViewMode('notes'));
-      if (workspace.isSidebarCollapsed) await act(async () => workspace.toggleSidebar());
-      const resume = window.document.querySelector(`aside button[title="${translations[lang].navResumeBook}"]`);
+      const resume = window.document.querySelector(`[data-app-launcher-panel] button[title="${translations[lang].navResumeBook}"]`);
       assert.ok(resume);
       await act(async () => (resume as HTMLElement).click());
       assert.equal(workspace.viewMode, 'reader');

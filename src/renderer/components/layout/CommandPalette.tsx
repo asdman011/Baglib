@@ -1,5 +1,6 @@
 'use client';
 import { Layer } from '../ui/Layer';
+import { OPEN_APP_LAUNCHER_EVENT } from './AppLauncher';
 import { SHORTCUTS, shortcutHint } from '../actions/shortcuts';
 import { Modal } from '../ui/Modal';
 import React, { useMemo, useRef, useState } from 'react';
@@ -42,7 +43,6 @@ interface CommandItem {
 export const CommandPalette: React.FC = () => {
   const {
     researchEditorAvailable,
-    toggleNavPinned,
     isCommandPaletteOpen,
     setCommandPaletteOpen,
     setSearchHubOpen,
@@ -86,7 +86,7 @@ export const CommandPalette: React.FC = () => {
         items.push({id:'shortcut:'+shortcut.id,title,subtitle:t('readerShortcutsTitle'),shortcut:shortcutHint(shortcut.id),icon:FileText,action:()=>{
           if(shortcut.id==='help')window.dispatchEvent(new CustomEvent('baglib:shortcut-help'));
           if(shortcut.id==='new-note')openStudyNote({content:''});
-          if(shortcut.id==='navigation')toggleNavPinned();
+          if(shortcut.id==='navigation')window.dispatchEvent(new CustomEvent(OPEN_APP_LAUNCHER_EVENT));
         }});
       }
       // KEY-414: dictionary lookup and the Reading pad, from anywhere.
@@ -158,7 +158,7 @@ export const CommandPalette: React.FC = () => {
     }
 
     return items.slice(0, 20);
-  }, [researchEditorAvailable, books, notes, scope, keyword, t, openBookForReading, setSearchHubOpen, setViewMode, toggleNavPinned]);
+  }, [researchEditorAvailable, books, notes, scope, keyword, t, openBookForReading, setSearchHubOpen, setViewMode]);
 
   if (!isCommandPaletteOpen) return null;
 

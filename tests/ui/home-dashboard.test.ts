@@ -11,7 +11,7 @@ import {
   detectTextDirection,
   resolveJuzForPage,
 } from '../../src/renderer/components/dashboard';
-import { NavigationRail } from '../../src/renderer/components/layout/NavigationRail';
+import { AppLauncher } from '../../src/renderer/components/layout/AppLauncher';
 import { translations } from '../../src/renderer/translations';
 import { localDate } from '../../src/shared/khatmah';
 import {
@@ -209,7 +209,7 @@ for (const lang of ['ar', 'en'] as const) {
     let workspace!: ReturnType<typeof useWorkspace>;
     function Harness() {
       workspace = useWorkspace();
-      return createElement('div', null, createElement(NavigationRail), createElement(HomeDashboardView));
+      return createElement('div', null, createElement(AppLauncher), createElement(HomeDashboardView));
     }
 
     const root = createRoot(window.document.getElementById('root')!);

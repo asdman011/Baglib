@@ -110,7 +110,7 @@ app.on('browser-window-created', (_event, owner) => {
     await pause(700);
 
     const libLabel = mode === 'ar' ? 'المكتبة' : 'Library';
-    await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(libLabel)}]').click()`);
+    await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(libLabel)}]').click()`);
     await until(`[...document.querySelectorAll('*')].some(e => e.children.length === 0 && e.textContent.includes(${JSON.stringify(bookTitle)}))`);
 
     const readLabel = mode === 'ar' ? 'قراءة' : 'Read';

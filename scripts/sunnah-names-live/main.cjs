@@ -42,7 +42,7 @@ app.on('browser-window-created',(_,owner)=>{
       const L=labels[language];const result={language};
       await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.removeItem('baglib-sunnah-position')`);await owner.loadURL('http://localhost:3000');
       await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")');
-      await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(L.sunnah)}]').click()`);
+      await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(L.sunnah)}]').click()`);
       await until("!!document.querySelector('.sunnah-browser select')");
       assert.equal(await evaluate("document.querySelector('[dir]').dir"),language==='ar'?'rtl':'ltr');
       await chooseCollection('SunanDarimi');await until("document.querySelectorAll('.sunnah-chapter-select option').length===24");

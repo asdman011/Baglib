@@ -70,9 +70,6 @@ export interface WorkspaceGlobalState {
   isCommandPaletteOpen: boolean;
   isSearchHubOpen: boolean;
   isZenMode: boolean;
-  isSidebarCollapsed: boolean;
-  isNavPinned: boolean;
-  isNavPeekOpen: boolean;
 
   // Real Books Library State
   books: BookItem[];
@@ -84,7 +81,6 @@ export interface WorkspaceGlobalState {
   allTags: TagWithCount[];
 
   activeLibraryCategory: string;
-  isMobileNavOpen?: boolean;
   isSupportSheetOpen?: boolean;
 }
 
@@ -108,21 +104,6 @@ export interface WorkspaceGlobalContextType extends WorkspaceGlobalState {
   toggleTheme: () => void;
   toggleLanguage: () => void;
   toggleZenMode: () => void;
-  toggleSidebar: () => void;
-  setSidebarCollapsed: (collapsed: boolean) => void;
-  collapseSidebar: () => void;
-  expandSidebar: () => void;
-  toggleNavPinned: () => void;
-  setNavPinned: (pinned: boolean) => void;
-  isNavPeekOpen: boolean;
-  setIsNavPeekOpen: (open: boolean) => void;
-  openNavPeek: () => void;
-  closeNavPeek: () => void;
-  scheduleCloseNavPeek: () => void;
-  cancelCloseNavPeek: () => void;
-  isMobileNavOpen?: boolean;
-  setIsMobileNavOpen: (open: boolean) => void;
-  toggleMobileNav: () => void;
   isSupportSheetOpen?: boolean;
   setIsSupportSheetOpen: (open: boolean) => void;
   setCommandPaletteOpen: (open: boolean) => void;
@@ -286,105 +267,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
   }, []);
 
   const [isZenMode, setIsZenMode] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
-  // Pin-or-Peek side navigation state (KEY-310)
-  const [isNavPinned, setIsNavPinnedState] = useState<boolean>(true);
-  const [isNavPeekOpen, setIsNavPeekOpen] = useState<boolean>(false);
-  const peekCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    void Promise.resolve().then(async () => {
-      try {
-        if (window.electronAPI?.settings?.get) {
-          const savedPinned = await window.electronAPI.settings.get('shell.navPinned.v1');
-          if (typeof savedPinned === 'boolean') {
-            setIsNavPinnedState(savedPinned);
-            return;
-          }
-        }
-        const local = localStorage.getItem('shell.navPinned.v1');
-        if (local !== null) {
-          setIsNavPinnedState(local === 'true');
-        }
-      } catch {}
-    });
-  }, []);
-
-  const cancelCloseNavPeek = useCallback(() => {
-    if (peekCloseTimerRef.current) {
-      clearTimeout(peekCloseTimerRef.current);
-      peekCloseTimerRef.current = null;
-    }
-  }, []);
-
-  const setNavPinned = useCallback((pinned: boolean) => {
-    cancelCloseNavPeek();
-    setIsNavPinnedState(pinned);
-    setIsNavPeekOpen(false);
-    try {
-      if (window.electronAPI?.settings?.set) {
-        void window.electronAPI.settings.set('shell.navPinned.v1', pinned);
-      }
-      localStorage.setItem('shell.navPinned.v1', String(pinned));
-    } catch {}
-  }, [cancelCloseNavPeek]);
-
-  const toggleNavPinned = useCallback(() => {
-    cancelCloseNavPeek();
-    setIsNavPinnedState((prev) => {
-      const next = !prev;
-      setIsNavPeekOpen(false);
-      try {
-        if (window.electronAPI?.settings?.set) {
-          void window.electronAPI.settings.set('shell.navPinned.v1', next);
-        }
-        localStorage.setItem('shell.navPinned.v1', String(next));
-      } catch {}
-      return next;
-    });
-  }, [cancelCloseNavPeek]);
-
-  const openNavPeek = useCallback(() => {
-    cancelCloseNavPeek();
-    if (!isNavPinned) {
-      setIsNavPeekOpen(true);
-    }
-  }, [cancelCloseNavPeek, isNavPinned]);
-
-  const closeNavPeek = useCallback(() => {
-    cancelCloseNavPeek();
-    setIsNavPeekOpen(false);
-  }, [cancelCloseNavPeek]);
-
-  const scheduleCloseNavPeek = useCallback(() => {
-    cancelCloseNavPeek();
-    peekCloseTimerRef.current = setTimeout(() => {
-      setIsNavPeekOpen(false);
-      peekCloseTimerRef.current = null;
-    }, 300);
-  }, [cancelCloseNavPeek]);
-
-  useEffect(() => {
-    const handleNavKey = (e: KeyboardEvent) => {
-      // Ctrl+B / Cmd+B toggles pinned
-      if (matchesShortcut(e, 'navigation')) {
-        e.preventDefault();
-        toggleNavPinned();
-        return;
-      }
-      // Esc closes peek if open and unpinned
-      if (e.key === 'Escape' && isNavPeekOpen && !isNavPinned) {
-        e.preventDefault();
-        closeNavPeek();
-      }
-    };
-    window.addEventListener('keydown', handleNavKey);
-    return () => window.removeEventListener('keydown', handleNavKey);
-  }, [toggleNavPinned, isNavPeekOpen, isNavPinned, closeNavPeek]);
-
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isSupportSheetOpen, setIsSupportSheetOpen] = useState(false);
-  const toggleMobileNav = useCallback(() => setIsMobileNavOpen((prev) => !prev), []);
   const [activeLibraryCategory, setActiveLibraryCategory] = useState<string>('ALL');
 
   // Pure Real Data (Zero Mock Items)
@@ -439,10 +322,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
 
   const toggleDirection = useCallback(() => setDir((prev) => (prev === 'rtl' ? 'ltr' : 'rtl')), []);
   const toggleZenMode = useCallback(() => setIsZenMode((prev) => !prev), []);
-  const toggleSidebar = useCallback(() => setIsSidebarCollapsed((prev) => !prev), []);
-  const setSidebarCollapsed = useCallback((collapsed: boolean) => setIsSidebarCollapsed(collapsed), []);
-  const collapseSidebar = useCallback(() => setIsSidebarCollapsed(true), []);
-  const expandSidebar = useCallback(() => setIsSidebarCollapsed(false), []);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -736,19 +615,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     isCommandPaletteOpen,
     isSearchHubOpen,
     isZenMode,
-    isSidebarCollapsed,
-    isNavPinned,
-    isNavPeekOpen,
-    toggleNavPinned,
-    setNavPinned,
-    setIsNavPeekOpen,
-    openNavPeek,
-    closeNavPeek,
-    scheduleCloseNavPeek,
-    cancelCloseNavPeek,
-    isMobileNavOpen,
-    setIsMobileNavOpen,
-    toggleMobileNav,
     isSupportSheetOpen,
     setIsSupportSheetOpen,
     books,
@@ -761,10 +627,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     toggleLanguage,
     t,
     toggleZenMode,
-    toggleSidebar,
-    setSidebarCollapsed,
-    collapseSidebar,
-    expandSidebar,
     setCommandPaletteOpen: setIsCommandPaletteOpen,
     setSearchHubOpen: setIsSearchHubOpen,
     isImportWizardOpen,
@@ -788,17 +650,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     isCommandPaletteOpen,
     isSearchHubOpen,
     isZenMode,
-    isSidebarCollapsed,
-    isNavPinned,
-    isNavPeekOpen,
-    toggleNavPinned,
-    setNavPinned,
-    openNavPeek,
-    closeNavPeek,
-    scheduleCloseNavPeek,
-    cancelCloseNavPeek,
-    isMobileNavOpen,
-    toggleMobileNav,
     isSupportSheetOpen,
     books,
     booksLoading,
@@ -810,10 +661,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     toggleLanguage,
     t,
     toggleZenMode,
-    toggleSidebar,
-    setSidebarCollapsed,
-    collapseSidebar,
-    expandSidebar,
     isImportWizardOpen,
     setIsImportWizardOpen,
     droppedImportPaths,
@@ -1359,14 +1206,10 @@ function useTabScopeState(tabId: string): TabScopeContextType {
   const setBookNotes = internal?.setBookNotes;
   const [highlights, setHighlights] = useState<{ id: string; pageNumber: number; text: string; color: string }[]>([]);
 
-  const setIsMobileNavOpen = global?.setIsMobileNavOpen;
-  const setIsSidebarCollapsed = global?.setSidebarCollapsed;
   const navigateTab = tabsCtx?.navigate;
 
   const setViewMode = useCallback((mode: WorkspaceViewMode) => {
     const apply = () => {
-      setIsMobileNavOpen?.(false);
-      setIsSidebarCollapsed?.(true);
       if (viewModeRef.current === 'reader' && mode !== 'reader') {
         clearReaderSelection();
       }
@@ -1382,7 +1225,7 @@ function useTabScopeState(tabId: string): TabScopeContextType {
     } else {
       apply();
     }
-  }, [tabId, navigateTab, setIsMobileNavOpen, setIsSidebarCollapsed]);
+  }, [tabId, navigateTab]);
 
   const subscribeBookSync = internal?.subscribeBookSync;
   useEffect(() => {

@@ -31,7 +31,7 @@
     animation: baglib-surface-enter var(--ui-motion-enter) var(--ui-motion-ease);
   }
 
-  #workspace-navigation [aria-current="page"] > svg {
+  #workspace-navigation [aria-current="page"] svg {
     animation: baglib-navigation-enter var(--ui-motion-enter) var(--ui-motion-ease);
   }
 

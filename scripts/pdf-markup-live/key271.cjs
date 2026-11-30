@@ -46,7 +46,7 @@ app.on('browser-window-created', (_, win) => {
     await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")');
     await key('Escape'); await pause(800);
     const library = language === 'ar' ? 'المكتبة' : 'Library';
-    await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(library)}]').click()`);
+    await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(library)}]').click()`);
     const title = `KEY271 ${bookLanguage} علم Knowledge`;
     const read = language === 'ar' ? 'قراءة' : 'Read';
     await until(`[...document.querySelectorAll('h3,h4')].some(e=>e.textContent.trim()===${JSON.stringify(title)}) && [...document.querySelectorAll('button')].some(b=>b.title===${JSON.stringify(read)}||b.textContent.trim()===${JSON.stringify(read)})`);

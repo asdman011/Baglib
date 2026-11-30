@@ -61,13 +61,10 @@ app.on('browser-window-created', (_, win) => {
     await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
     for (const [id, file] of Object.entries(files)) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: 'panel-' + id, title: 'Panel ' + id, author: 'x', workType: 'book', bookType: 'digital', digitalFormat: id.toUpperCase(), filePath: file })})`).catch(() => {});
     await evaluate("window.electronAPI.studyNotes.save({ title: 'ملاحظة', content: 'نص', aliases: [], tags: [] })");
-    await evaluate("window.electronAPI.settings.set('shell.navPinned.v1', true)");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}'); localStorage.setItem('baglib-theme', 'light')`);
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=library]')`); await pause(1500);
 
-    if (await evaluate("document.querySelector('[data-sidebar-collapsed]')?.dataset.sidebarCollapsed === 'true'")) { await evaluate("[...document.querySelectorAll('[data-sidebar-collapsed] button')].find(b => /expand|توسيع|فتح|pin/i.test((b.title || '') + (b.getAttribute('aria-label') || '')))?.click()"); await pause(700); }
-    await drag('navigation', '[data-sidebar-collapsed="false"]', 'end');
     await view('notes', 2500);
     await drag('notes tree', '[data-notes-tree-pane]', 'end');
     await drag('notes list', '[data-notes-list-pane]', 'end');

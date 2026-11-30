@@ -4,7 +4,7 @@ import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/c
 import { BayanView } from '../../src/renderer/components/poetry/BayanView';
 import { openPoetryReference } from '../../src/renderer/utils/poetry-navigation';
 import { NotesOverviewView } from '../../src/renderer/components/notes/NotesOverviewView';
-import { NavigationRail } from '../../src/renderer/components/layout/NavigationRail';
+import { AppLauncher } from '../../src/renderer/components/layout/AppLauncher';
 import { TagEditor } from '../../src/renderer/components/tags/TagEditor';
 import { TTSMiniPlayer } from '../../src/renderer/components/tts/TTSMiniPlayer';
 import { AISettingsModal } from '../../src/renderer/components/ai/AISettingsModal';
@@ -64,7 +64,7 @@ function Probe() {
   const [tags, setTags] = useState<string[]>([]);
   useEffect(() => { Object.assign(window, { poetryShowTags: setShowTags }); }, []);
   useEffect(() => { Object.assign(window, { poetryLive: workspace, poetryOpen: openPoetryReference, poetryShowNotes: setShowNotes, poetryShowNavigation: setShowNavigation }); }, [workspace]);
-  if (showNavigation) return <div dir={workspace.dir} className="flex h-full"><NavigationRail /><main className="min-w-0 flex-1">{workspace.viewMode === 'bayan' && <BayanView />}</main></div>;
+  if (showNavigation) return <div dir={workspace.dir} className="flex h-full"><AppLauncher /><main className="min-w-0 flex-1">{workspace.viewMode === 'bayan' && <BayanView />}</main></div>;
   if (dialog && ['providers', 'diff', 'candidates', 'lend', 'return', 'edition'].includes(dialog)) return <section dir={workspace.dir} data-fixture-dialog={dialog}><ReviewFixture kind={dialog} onClose={() => setDialog(null)} /></section>;
   if (dialog) return <section dir={workspace.dir} data-fixture-dialog={dialog}>{dialog === 'ai' ? <AISettingsModal isOpen onClose={() => setDialog(null)} t={workspace.t} /> : dialog === 'plugins' ? <ReaderPluginsModal isOpen onClose={() => setDialog(null)} lang={workspace.lang} /> : <AudiobookPairingDialog isOpen bookId="layout-fixture" bookTitle="عنوان طويل — Audio pairing layout fixture" onClose={() => setDialog(null)} />}</section>;
   if (showPlayer) return <section dir={workspace.dir}><TTSMiniPlayer {...playerProps} /></section>;

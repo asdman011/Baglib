@@ -329,7 +329,7 @@ function WorkspaceRestoreSettings() {
 }
 
 export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAthan> }) {
-  const { t, lang, dir, theme, toggleTheme, toggleLanguage, toggleNavPinned, setViewMode, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
+  const { t, lang, dir, theme, toggleTheme, toggleLanguage, setViewMode, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
   const [query, setQuery] = useState('');
   const [panel, setPanel] = useState<string | null>(null);
   const tab = useTabOptional();
@@ -360,7 +360,6 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
     switch (action) {
       case 'theme': toggleTheme(); return;
       case 'language': toggleLanguage(); return;
-      case 'navigation': toggleNavPinned(); return;
       case 'guide': window.dispatchEvent(new Event('baglib:first-run')); return;
       case 'about': setIsSupportSheetOpen(true); return;
       case 'library': case 'dashboard': case 'notes': case 'quran': case 'pathways': setViewMode(action); return;

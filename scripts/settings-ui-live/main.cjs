@@ -83,7 +83,6 @@ app.on('browser-window-created', (_, win) => {
       await evaluate(`window.dispatchEvent(new Event('baglib:first-run'))`);
       await until('!!document.querySelector("[data-first-run]")');
       await click('[data-guide-skip]');
-      await evaluate(`document.querySelector('[data-nav-peek-trigger-edge]').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))`);
       await until(`!!document.querySelector('button[aria-label=${JSON.stringify(text.navSettings)}]')`);
       await click(`button[aria-label="${text.navSettings}"]`);
       await until('!!document.querySelector("[data-settings-directory]")');

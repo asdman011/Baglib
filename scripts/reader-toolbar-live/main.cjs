@@ -58,7 +58,7 @@ app.on('browser-window-created', (_, win) => {
       await pause(600);
       const library = language === 'ar' ? '\u0627\u0644\u0645\u0643\u062a\u0628\u0629' : 'Library';
       const read = language === 'ar' ? '\u0642\u0631\u0627\u0621\u0629' : 'Read';
-      await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(library)}]').click()`);
+      await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(library)}]').click()`);
       await until(`[...document.querySelectorAll('h3,h4')].some(e=>e.textContent.trim()===${JSON.stringify(file.title)})`);
       await pause(500);
       await evaluate(`(()=>{const title=[...document.querySelectorAll('h3,h4')].find(e=>e.textContent.trim()===${JSON.stringify(file.title)});if(!title)throw new Error('Missing title');let e=title;while(e){const button=[...e.querySelectorAll('button')].find(b=>b.title===${JSON.stringify(read)}||b.textContent.trim()===${JSON.stringify(read)});if(button){button.click();return;}e=e.parentElement;}throw new Error('No read button '+document.querySelector('main')?.textContent.slice(-700));})()`);

@@ -1,3 +1,10 @@
+## KEY-522, second part (2026-11-30): the sidebar is gone; the launcher is the navigation. Agent: Claude Code
+**Built.** At the user's request `NavigationRail`, `TreeDrawer`, the pin-or-peek state, its menu buttons, its settings entry and its resizable width were removed. `AppLauncher` lists every entry of the navigation model in its groups, with counts, the Islamic studies page, the dictionary, New, the open book, Settings and Support. Ctrl+B opens and closes it. Its panel stays in the page while closed, so `[data-nav-item]` keeps working for the live scripts. The setting `shell.navPinned.v1` is no longer read.
+
+**Verified.** 3,160 tests (17 sidebar tests were removed or folded into the launcher tests); the KEY-355 timing test that failed under load passes alone. Both tsc and both builds. `scripts/app-launcher-live` 42/42 in Arabic and English (every entry opened, hover, press, keyboard, light, dark, narrow); `panel-resize-live` passes in both.
+
+**Open.** Scripts that tested the sidebar itself were removed (`nav-collapse-live`, `nav-expand-live`). `library-declutter-live` and `scrollbars-sidenote-live` still have sidebar steps; scripts whose selectors were changed (`aside button` to the launcher) were not all rerun (`key456-live` was and passes). `a11y-ui-live` stops at its first case, in a page of its own without the launcher; cause not looked into.
+
 ## Study for onboarding, epic KEY-523 (2026-11-30). Agent: Claude Code (side session)
 **Done.** `docs/features/feature - Onboarding and Motivation.md`: RevisionDojo, Duolingo (its onboarding walked live without an account) and Coursera, what research says, BagLib's present state, a proposed onboarding and a verdict on each gamification mechanic. **Jira.** Epic KEY-523 created (label Dashboard, To Do) with 11 candidate tasks inside; no child task created. **Not verified.** RevisionDojo's screens (its site asks AI agents to register) and Coursera after sign-in. No learning site called OpenDojo was found. **Found.** The Statistics reading streak resets after one empty day, unlike the weekly rhythm, which forgives rest days. **Files.** That document and this entry only.
 

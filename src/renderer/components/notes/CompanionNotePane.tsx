@@ -244,8 +244,7 @@ export function CompanionToggle({ open, onToggle, hasStartNavEdge = true }: Comp
       ).filter(
         (el) =>
           el !== buttonRef.current &&
-          !el.hasAttribute('data-companion-toggle') &&
-          !el.hasAttribute('data-nav-peek-trigger-edge')
+          !el.hasAttribute('data-companion-toggle')
       );
 
       const boxes: BoxRect[] = [];

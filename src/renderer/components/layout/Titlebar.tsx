@@ -10,7 +10,6 @@ import {
   Command,
   Eye,
   ChevronRight,
-  Menu as MenuIcon,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SunnahSearch, type SunnahSearchTarget } from '../sunnah/SunnahSearch';
@@ -41,11 +40,6 @@ export const Titlebar: React.FC = () => {
     setViewMode,
     activeBook,
     activeLibraryCategory,
-    toggleMobileNav,
-    isNavPinned,
-    toggleNavPinned,
-    openNavPeek,
-    scheduleCloseNavPeek,
     t,
   } = useWorkspace();
 
@@ -64,49 +58,9 @@ export const Titlebar: React.FC = () => {
       className="h-12 shrink-0 bg-surface/90 backdrop-blur-md border-b border-subtle flex items-center justify-between gap-1 sm:gap-2 px-2 sm:px-3 select-none z-30 transition-colors"
       dir={dir}
     >
-      {/* Start Group: Responsive Menu Trigger (at 480px) & Workspace Breadcrumb */}
+      {/* Start Group: App Launcher & Workspace Breadcrumb */}
       <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0 max-w-[45%] sm:max-w-xs md:max-w-sm">
         <AppLauncher onSearchQuran={() => { setSunnahSearch(false); setQuranSearch(true); }} onSearchSunnah={() => setSunnahSearch(true)} />
-        {/* Mobile / Narrow Screen Drawer Menu Button */}
-        <button
-          type="button"
-          onClick={toggleMobileNav}
-          aria-label={t('mobileNavOpen')}
-          title={t('mobileNavOpen')}
-          className="md:hidden p-1.5 rounded-lg text-muted hover:text-main hover:bg-canvas transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer shrink-0"
-        >
-          <MenuIcon className="w-4 h-4" />
-        </button>
-
-        {/* Desktop Pin-or-Peek Menu Button (KEY-310) */}
-        <button
-          type="button"
-          onClick={toggleNavPinned}
-          onMouseEnter={() => {
-            if (!isNavPinned) openNavPeek();
-          }}
-          onMouseLeave={() => {
-            if (!isNavPinned) scheduleCloseNavPeek();
-          }}
-          onKeyDown={(e) => {
-            if ((e.key === 'Enter' || e.key === ' ') && !isNavPinned) {
-              e.preventDefault();
-              openNavPeek();
-            }
-          }}
-          aria-label={isNavPinned ? t('navUnpinSidebar') : t('navPinSidebar')}
-          aria-pressed={isNavPinned}
-          title={isNavPinned ? `${t('navUnpinSidebar')} (Ctrl+B)` : `${t('navPinSidebar')} (Ctrl+B)`}
-          data-nav-menu-button
-          className={`hidden md:flex p-1.5 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer shrink-0 ${
-            isNavPinned
-              ? 'text-primary-text bg-primary/10 hover:bg-primary/20'
-              : 'text-muted hover:text-main hover:bg-canvas'
-          }`}
-        >
-          <MenuIcon className="w-4 h-4" />
-        </button>
-
         {/* Breadcrumb Navigation */}
         <nav aria-label={t('titlebarBreadcrumbs')} className="flex items-center gap-1 text-xs min-w-0">
           {breadcrumbs.parent.viewMode ? (

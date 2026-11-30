@@ -20,7 +20,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('console-message', (_event, level, message) => { if (level >= 3) errors.push(message.slice(0, 300)); });
   const results = [];
   const check = (name, value, more) => { results.push(Boolean(value)); console.log('CHECK', lang, name, value ? 'ok' : 'FAULT', more === undefined ? '' : JSON.stringify(more)); };
-  const isOpen = () => evaluate("!!document.querySelector('[data-app-launcher-panel]')");
+  const isOpen = () => evaluate("document.querySelector('[data-app-launcher-panel]')?.dataset.appLauncherPanel === 'open'");
   const at = selector => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
   const move = point => win.webContents.sendInputEvent({ type: 'mouseMove', ...point });
   const press = point => { win.webContents.sendInputEvent({ type: 'mouseDown', ...point, button: 'left', clickCount: 1 }); win.webContents.sendInputEvent({ type: 'mouseUp', ...point, button: 'left', clickCount: 1 }); };
@@ -57,26 +57,48 @@ app.on('browser-window-created', (_, win) => {
     move({ x: 650, y: 820 }); press({ x: 650, y: 820 }); await pause(400);
     check('a press elsewhere closes it', !(await isOpen()));
     await evaluate("document.querySelector('[data-app-launcher]').focus()"); await key('Enter'); await pause(300);
-    const first = await evaluate('document.activeElement?.dataset.app');
-    await key('Down'); const below = await evaluate('document.activeElement?.dataset.app');
-    check('keyboard: opens on the first app, arrows go on', first === 'quran' && below === 'bayan', [first, below]);
+    const first = await evaluate('document.activeElement?.dataset.navItem');
+    await key('Down'); const below = await evaluate('document.activeElement?.dataset.navItem');
+    check('keyboard: opens on the first app, arrows go on', first === 'dashboard' && below === 'library', [first, below]);
     await key('Escape');
     check('keyboard: Escape closes it and goes back to the button', !(await isOpen()) && (await evaluate("document.activeElement?.hasAttribute('data-app-launcher')")));
-    for (const [id, ready] of [['bayan', "document.querySelector('[data-nav-item=bayan]')?.getAttribute('aria-current') === 'page'"], ['planner', "!!document.querySelector('[data-study-planner]')"], ['notes-cards', "!!document.querySelector('[data-notes-tab=cards]')"]]) {
-      await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-app]')");
-      press(await at(`[data-app=${id}]`));
-      check('opens ' + id, (await until(ready, id, 80).catch(() => false)) && !(await isOpen())); away(); await pause(400);
+    check('no sidebar, and no menu button for it', await evaluate("!document.querySelector('aside[data-sidebar-collapsed],[data-nav-menu-button],[data-nav-rail-overlay]')"));
+    const listed = await evaluate("[...document.querySelectorAll('[data-nav-item]')].map(e => e.dataset.navItem)");
+    check('everything is in it once', ['dashboard','planner','statistics','library','categories','lectures','islamic','quran','sunnah','bayan','dictionary','notes-editor','notes','notes-cards','pathways','coursera','search','settings','support'].every(id => listed.includes(id)) && new Set(listed).size === listed.length, listed);
+    check('settings is seen without scrolling', await evaluate("(() => { document.querySelector('[data-app-launcher]').click(); const r = document.querySelector('[data-nav-item=settings]').getBoundingClientRect(); return r.height > 0 && r.bottom < innerHeight; })()") || await (async () => { await pause(300); return evaluate("(() => { const r = document.querySelector('[data-nav-item=settings]').getBoundingClientRect(); return r.height > 0 && r.bottom < innerHeight; })()"); })());
+    await key('Escape');
+    const views = { planner: "!!document.querySelector('[data-study-planner]')", statistics: "!!document.querySelector('[data-statistics-workspace]')", library: "!!document.querySelector('[data-library-recent]')", notes: "!!document.querySelector('[data-notes-tab=notes]')", 'notes-cards': "!!document.querySelector('[data-notes-tab=cards]')", settings: "!!document.querySelector('[data-settings-entry]')", dashboard: "!!document.querySelector('[data-dashboard-view]')" };
+    for (const id of ['planner','statistics','library','categories','lectures','islamic','quran','sunnah','bayan','notes-editor','notes','notes-cards','pathways','coursera','settings','dashboard']) {
+      await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("document.querySelector('[data-app-launcher-panel]').dataset.appLauncherPanel === 'open'");
+      await pause(150); press(await at(`[data-nav-item=${id}]`));
+      const ready = views[id] ?? `document.querySelector('[data-nav-item="${id}"]').getAttribute('aria-current') === 'page'`;
+      check('opens ' + id, (await until(ready, id, 100).catch(() => false)) && !(await isOpen())); away(); await pause(300);
     }
-    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-app]')"); await evaluate("document.querySelector('[data-app-search=sunnah]').click()");
+    await key('b'); await evaluate("document.activeElement?.blur()");
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'B', modifiers: ['control'] }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'B', modifiers: ['control'] }); await pause(400);
+    check('Ctrl+B opens it', await isOpen()); await shot('panel');
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'B', modifiers: ['control'] }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'B', modifiers: ['control'] }); await pause(400);
+    check('Ctrl+B closes it', !(await isOpen()));
+    await evaluate("document.querySelector('[data-app-launcher]').click()"); await pause(300);
+    await evaluate("document.querySelector('[data-app-launcher-panel] button[aria-haspopup=menu]').click()"); await until("document.querySelectorAll('[role=menuitem]').length === 6", 'new menu');
+    press(await at('[role=menuitem]:nth-of-type(1)')); await pause(600);
+    check('New works from it', await evaluate("!document.querySelector('[role=menuitem]')"));
+    await key('Escape'); await pause(300);
+    for (const [id, ready] of [['search', "!!document.querySelector('[role=dialog][aria-modal=true],[data-search-hub]')"], ['support', "!!document.querySelector('[role=dialog][aria-modal=true],[data-ui-dialog]')"]]) {
+      await key('Escape'); await pause(400);
+      await evaluate(`document.querySelector('[data-nav-item=${id}]').click()`);
+      check('opens ' + id, await until(ready, id, 40).catch(() => false)); await shot(id); await key('Escape'); await pause(500);
+    }
+    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("document.querySelector('[data-app-launcher-panel]').dataset.appLauncherPanel === 'open'"); await evaluate("document.querySelector('[data-app-search=sunnah]').click()");
     check('search in the Sunnah', await until("!!document.querySelector('dialog[open] input[type=search]')", 'sunnah search', 50).catch(() => false));
     await evaluate("document.querySelector('dialog[open] button').click()"); await pause(300);
-    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-app]')"); await evaluate("document.querySelector('[data-app=dictionary]').click()");
+    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("document.querySelector('[data-app-launcher-panel]').dataset.appLauncherPanel === 'open'"); await evaluate("document.querySelector('[data-nav-item=dictionary]').click()");
     check('opens the dictionary', await until("!!document.querySelector('[data-dictionary-search-input],[data-no-dictionaries]')", 'dictionary', 50).catch(() => false));
     await key('Escape'); await pause(400);
     await evaluate("[...document.querySelector('header').querySelectorAll('button')].at(-1).click()"); await pause(500);
-    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-app]')"); await shot('other-theme'); await key('Escape');
+    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("document.querySelector('[data-app-launcher-panel]').dataset.appLauncherPanel === 'open'"); await shot('other-theme'); await key('Escape');
     win.setContentSize(400, 800); await pause(900);
-    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("!!document.querySelector('[data-app]')"); await pause(400);
+    await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("document.querySelector('[data-app-launcher-panel]').dataset.appLauncherPanel === 'open'"); await pause(400);
     check('fits a narrow window', await inside(), await evaluate("(() => { const r = document.querySelector('[data-app-launcher-panel]').getBoundingClientRect(); return [r.left, r.right, r.bottom, innerWidth, innerHeight, document.documentElement.scrollWidth]; })()")); await shot('narrow');
     check('no errors', errors.length === 0, errors.slice(0, 3));
     console.log('DONE', lang, results.filter(Boolean).length, results.length);

@@ -105,7 +105,7 @@ app.on('browser-window-created', (_, owner) => {
     console.log('[ocr-review-live] Reloading in Arabic (RTL)');
     await load('ar');
 
-    await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(labels.ar.library)}]').click()`);
+    await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(labels.ar.library)}]').click()`);
     await until(`[...document.querySelectorAll('button')].some(b=>b.title===${JSON.stringify(labels.ar.read)}||b.textContent.trim()===${JSON.stringify(labels.ar.read)})`);
 
     console.log('[ocr-review-live] Opening Arabic scanned book in reader');
@@ -309,7 +309,7 @@ app.on('browser-window-created', (_, owner) => {
     console.log('[ocr-review-live] Reloading in English (LTR)');
     await load('en');
 
-    await evaluate(`document.querySelector('aside button[aria-label=${JSON.stringify(labels.en.library)}]').click()`);
+    await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(labels.en.library)}]').click()`);
     await until(`[...document.querySelectorAll('button')].some(b=>b.title===${JSON.stringify(labels.en.read)}||b.textContent.trim()===${JSON.stringify(labels.en.read)})`);
 
     console.log('[ocr-review-live] Opening English book in reader');
