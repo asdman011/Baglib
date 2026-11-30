@@ -244,6 +244,18 @@ export function registerCssCustomHighlights(container: HTMLElement, annotations:
   }
 }
 
+let activeSelection: Range | null = null;
+let watching = false;
+const nativeSelectionShown = (): boolean => {
+  const selection = typeof document !== 'undefined' ? document.getSelection?.() : null;
+  return Boolean(selection && selection.rangeCount > 0 && !selection.isCollapsed);
+};
+function watchSelection(): void {
+  if (watching || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+  watching = true;
+  document.addEventListener('selectionchange', () => { if (activeSelection) setActiveSelectionHighlight(activeSelection); });
+}
+
 /**
  * Locks the active transient selection range into the W3C CSS Highlight API.
  * Guarantees text remains visibly highlighted in blue when the mouse is released
@@ -259,8 +271,12 @@ export function setActiveSelectionHighlight(range: Range | null, doc?: Document)
   const CSSObj = CSS as any;
   const HighlightClass = (window as any).Highlight;
 
+  // KEY-508: it stands in for the browser's selection, and is never drawn over it (that made the blue twice as dark).
+  activeSelection = range && !range.collapsed ? range : null;
+  watchSelection();
   if (range && !range.collapsed) {
     try {
+      if (nativeSelectionShown()) { CSSObj.highlights?.delete?.('baglib-active-selection'); return; }
       const hl = new HighlightClass(range);
       CSSObj.highlights?.set?.('baglib-active-selection', hl);
     } catch (err) {
@@ -276,6 +292,7 @@ export function setActiveSelectionHighlight(range: Range | null, doc?: Document)
  * Always purges both W3C CSS Highlights and DOM temporary selection overlays.
  */
 export function clearActiveSelectionHighlight(doc?: Document): void {
+  activeSelection = null;
   removeTempSelectionOverlay(doc);
   if (!isCustomHighlightSupported()) return;
   const CSSObj = CSS as any;
@@ -402,6 +419,8 @@ export function clearCssCustomHighlights(): void {
  * Supports mounting inside a specific reader container (HTMLElement) or Document.
  */
 export function renderTempSelectionOverlay(range: Range, docOrContainer?: Document | HTMLElement | null): void {
+  // The browser draws the selection itself, and `baglib-active-selection` when it is gone (KEY-508).
+  if (isCustomHighlightSupported()) return;
   let targetDoc: Document | null = null;
   let mountParent: HTMLElement | null = null;
 

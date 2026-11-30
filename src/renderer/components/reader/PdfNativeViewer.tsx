@@ -7,7 +7,7 @@ import { textStyleOf } from '../../../shared/pdf-markup';
 import type { PdfViewPreview } from '../../../shared/types/pdf-editor';
 
 
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Loader2, AlertCircle } from 'lucide-react';
 import type { ReaderTheme, TOCItem } from '../../libs/reader/types';
@@ -21,6 +21,9 @@ import { PdfCanvasPool } from '../../../shared/pdf-canvas-pool';
 import { idlePdfTextStream } from '../../../shared/pdf-text-stream';
 import { attachTextLayerSelection, mergeNormalizedRects, selectionBlocks } from '../../libs/reader/pdf-text-selection';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { PdfPictureLayer, type PictureMenu } from './PdfPictureLayer';
+import { PdfPageDetail } from './PdfPageDetail';
+import { fitScale, pageRasterScale } from '../../libs/reader/pdf-zoom';
 import { usePdfViewSource } from '../../hooks/usePdfViewSource';
 import { waitForPdfPreview } from '../../libs/reader/pdf-preview-work';
 import { PdfViewDocument, type PdfOutlineEntry } from '../../libs/reader/pdf-view-document';
@@ -93,6 +96,8 @@ interface PdfNativeViewerProps {
   direction?: 'rtl' | 'ltr';
   highlights?: KnowledgeItemDTO[];
   activeSelectionInfo?: PdfSelectionInfo | null;
+  /** KEY-508: the menu of a picture; without it pictures are not selectable. */
+  onPictureMenu?: PictureMenu;
   onSelectionChange?: (selection: PdfSelectionInfo | null) => void;
   onHighlightClick?: (highlight: KnowledgeItemDTO, e: React.MouseEvent) => void;
   contentContainerRef?: React.RefObject<HTMLDivElement | null>;
@@ -157,6 +162,9 @@ interface PdfPageItemProps {
   onHighlightClick?: (highlight: KnowledgeItemDTO, e: React.MouseEvent) => void;
   onPageMeasured?: (pageNum: number, width: number, height: number) => void;
   onPagePainted?: (doc: PdfViewDocument, page: number) => void;
+  /** The page's own size when it is known already. */
+  naturalSize?: { width: number; height: number };
+  onPictureMenu?: PictureMenu;
   direction?: 'rtl' | 'ltr';
   ocrPageResult?: OcrPageResult | null;
   ocrShowDebug?: boolean;
@@ -175,6 +183,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
   onHighlightClick,
   onPageMeasured,
   onPagePainted,
+  naturalSize,
+  onPictureMenu,
   direction = 'ltr',
   ocrPageResult = null,
   ocrShowDebug = false,
@@ -185,7 +195,10 @@ const PdfPageItem = React.memo(function PdfPageItem({
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [isRendering, setIsRendering] = useState(true);
-  const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  // The page's own size; what is shown follows the scale at once, so zooming never waits for the drawing.
+  const [natural, setNatural] = useState<{ width: number; height: number }>(naturalSize ?? { width: 0, height: 0 });
+  const dimensions = { width: Math.round(natural.width * scale), height: Math.round(natural.height * scale) };
+  const [rasterScale, setRasterScale] = useState(scale);
 
   const isDarkTheme = ['dark', 'night', 'midnight', 'dusk'].includes(theme);
 
@@ -231,11 +244,13 @@ const PdfPageItem = React.memo(function PdfPageItem({
         const displayWidth = Math.round(info.width * scale);
         const displayHeight = Math.round(info.height * scale);
 
-        setDimensions({ width: displayWidth, height: displayHeight });
+        setNatural(previous => previous.width === info.width && previous.height === info.height ? previous : { width: info.width, height: info.height });
+        const drawScale = pageRasterScale(info.width, info.height, scale, dpr);
+        setRasterScale(drawScale);
         onPageMeasured?.(pageNumber, info.width, info.height);
 
         // 1. Layer 1: Render Canvas (HiDPI)
-        const pixelWidth = Math.floor(info.width * scale * dpr), pixelHeight = Math.floor(info.height * scale * dpr);
+        const pixelWidth = Math.floor(info.width * drawScale * dpr), pixelHeight = Math.floor(info.height * drawScale * dpr);
         if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
         if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
         canvas.style.width = `${displayWidth}px`;
@@ -243,15 +258,16 @@ const PdfPageItem = React.memo(function PdfPageItem({
 
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.imageSmoothingQuality = 'high';
 
           const cache = bitmapCache(pdfDoc);
-          const cacheKey = `${pageNumber}@${scale}@${dpr}`;
+          const cacheKey = `${pageNumber}@${drawScale}@${dpr}`;
           const cached = cache.get(cacheKey);
           const preview = cached || cache.preview(`${pageNumber}@`);
           const drawStarted = performance.now();
           if (preview) {
-            ctx.drawImage(preview, 0, 0, displayWidth, displayHeight);
+            ctx.drawImage(preview, 0, 0, pixelWidth, pixelHeight);
             canvas.dataset.pdfPreviewPaintedAt = String(performance.now());
             setIsRendering(false);
           }
@@ -260,10 +276,10 @@ const PdfPageItem = React.memo(function PdfPageItem({
           else delete canvas.dataset.pdfCacheDrawMs;
           if (!cached) {
             canvas.dataset.pdfRasterStartedAt = String(performance.now());
-            const bitmap = await pdfDoc.render(pageNumber, scale, dpr, renderingAbort.signal);
+            const bitmap = await pdfDoc.render(pageNumber, drawScale, dpr, renderingAbort.signal);
             if (isCancelled) { bitmap?.close(); return; }
             if (!bitmap) { setIsRendering(false); return; }
-            ctx.drawImage(bitmap, 0, 0, displayWidth, displayHeight);
+            ctx.drawImage(bitmap, 0, 0, pixelWidth, pixelHeight);
             cache.set(cacheKey, bitmap);
             canvas.dataset.pdfPaintSource = pdfDoc.usesRasterHost ? 'worker' : 'raster';
             canvas.dataset.pdfRasterFinishedAt = String(performance.now());
@@ -337,7 +353,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
       ref={containerRef}
       data-page-number={pageNumber}
       dir="ltr"
-      className="pdf-page-container relative mx-auto my-3 bg-white shadow-2xl transition-transform duration-200 select-text rounded-[6px] overflow-hidden"
+      className="pdf-page-container relative bg-white shadow-lg ring-1 ring-black/5 select-text rounded-[3px] overflow-hidden shrink-0"
       style={{
         direction: 'ltr',
         unicodeBidi: 'normal',
@@ -345,7 +361,6 @@ const PdfPageItem = React.memo(function PdfPageItem({
         position: 'relative',
         contain: 'layout style paint',
         display: 'block',
-        marginBottom: '24px',
         width: dimensions.width ? `${dimensions.width}px` : 'auto',
         height: dimensions.height ? `${dimensions.height}px` : 'auto',
         minHeight: dimensions.height ? `${dimensions.height}px` : '400px',
@@ -361,6 +376,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
         style={{ direction: 'ltr', unicodeBidi: 'normal', filter: canvasFilter }}
       />
 
+      {rasterScale < scale * 0.98 && dimensions.width > 0 && <PdfPageDetail pdfDoc={pdfDoc} pageNumber={pageNumber} scale={scale} width={dimensions.width} height={dimensions.height} filter={canvasFilter} />}
+
       {/* Layer 2: Persistent Highlight Overlay & Active Transient Selection */}
       <div
         className="pdf-highlight-layer absolute inset-0 pointer-events-none z-10 overflow-hidden"
@@ -373,9 +390,10 @@ const PdfPageItem = React.memo(function PdfPageItem({
           mixBlendMode: isDarkTheme ? 'screen' : 'multiply',
         }}
       >
-        {/* KEY-335: merged blocks painted while dragging (filled imperatively, see the viewer's live-selection effect) */}
+        {/* KEY-335: the selection as merged blocks, filled imperatively (see the viewer's live-selection effect). KEY-508: the
+            browser's own blue is never shown on a page, so nothing changes when the button is released. */}
         <div className="pdf-live-selection absolute inset-0 pointer-events-none" aria-hidden="true" />
-        {/* Active transient selection highlight overlay */}
+        {/* What was selected, for when the browser's selection is gone but its menu is still open */}
         {/* KEY-335 follow-up: the blocks are opaque inside one translucent group, so where two lines meet the colour
             stays the same (no darker seam) and the whole selection reads as one block, as in Acrobat. */}
         {activeSelectionRects && <div className="pdf-active-selection-group absolute inset-0 pointer-events-none" style={{ opacity: 0.35 }}>
@@ -480,6 +498,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
         />
       )}
 
+      {onPictureMenu && <PdfPictureLayer pdfDoc={pdfDoc} pageNumber={pageNumber} container={containerRef} onMenu={onPictureMenu} />}
+
       {/* Layer 4: study shapes, text boxes and comment pins, and the drawing surface for shape tools */}
       <PdfMarkupLayer pageNumber={pageNumber} items={pageHighlights} />
 
@@ -504,7 +524,7 @@ const PdfScrolledPage = React.memo(function PdfScrolledPage({ active, placeholde
     {active ? <PdfPageItem {...props} /> : <div
       data-page-number={props.pageNumber}
       dir="ltr"
-      className="pdf-page-container relative mx-auto my-3 bg-white/5 border border-subtle/30 rounded-xs flex items-center justify-center text-muted text-xs font-mono select-none"
+      className="pdf-page-container relative bg-white/5 border border-subtle/30 rounded-xs flex items-center justify-center text-muted text-xs font-mono select-none shrink-0"
       style={{ direction: 'ltr', unicodeBidi: 'normal', width: `${placeholderWidth}px`, height: `${placeholderHeight}px` }}
     />}
   </div>;
@@ -610,6 +630,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   activeSelectionInfo = null,
   onSelectionChange,
   onHighlightClick,
+  onPictureMenu,
   contentContainerRef,
   ocrPages,
   ocrShowDebug = false,
@@ -647,11 +668,12 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [calculatedScale, setCalculatedScale] = useState<number>(1.2);
-  const [isSelecting, setIsSelecting] = useState(false);
-  // KEY-335: the native selection hides only once the merged overlay for THIS selection is ready (no stale-overlay flash).
-  const [selectionLocked, setSelectionLocked] = useState(false);
-  const internalContainerRef = useRef<HTMLDivElement>(null);
-  const scrollContainerRef = contentContainerRef || internalContainerRef;
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  // The reader keeps a reference to this element too.
+  const attachScroller = useCallback((element: HTMLDivElement | null) => {
+    scrollContainerRef.current = element;
+    if (contentContainerRef) contentContainerRef.current = element;
+  }, [contentContainerRef]);
 
   // Track page heights in scrolled mode
   const [pageDimensions, setPageDimensions] = useState<Map<number, { width: number; height: number }>>(() => new Map());
@@ -799,12 +821,14 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
     const controller = new AbortController();
     const cache = bitmapCache(pdfDoc);
     const dpr = window.devicePixelRatio || 1;
-    const key = `${nextPage}@${calculatedScale}@${dpr}`;
     const preload = async () => {
       try {
         await waitForReaderIdle(document, controller.signal, 750);
-        if (cache.get(key)) return;
-        const bitmap = await pdfDoc.render(nextPage, calculatedScale, dpr, controller.signal);
+        const info = await pdfDoc.pageInfo(nextPage);
+        const drawScale = pageRasterScale(info.width, info.height, calculatedScale, dpr);
+        const key = `${nextPage}@${drawScale}@${dpr}`;
+        if (controller.signal.aborted || cache.get(key)) return;
+        const bitmap = await pdfDoc.render(nextPage, drawScale, dpr, controller.signal);
         if (controller.signal.aborted) bitmap?.close();
         else if (bitmap) cache.set(key, bitmap);
       } catch (error) {
@@ -815,47 +839,110 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
     return () => controller.abort();
   }, [pdfDoc, currentPage, calculatedScale, viewMode]);
 
-  // 2. Responsive Fit Calculation
-  const updateScale = useCallback((container: HTMLElement | null) => {
-    if (!container) return;
-    const containerWidth = container.clientWidth - (viewMode === 'two-column' ? 96 : 48);
-    const containerHeight = container.clientHeight - 80;
+  // 2. Fit to the real page. A page of another size is fitted when it is turned to; reading continuously, the first page
+  // decides, so that the scale does not change while scrolling.
+  const [fitPage, setFitPage] = useState<{ width: number; height: number }>({ width: 595, height: 842 });
+  const fitPageNumber = viewMode === 'scrolled' ? 1 : currentPage;
+  useEffect(() => {
+    if (!pdfDoc || fitPageNumber > pdfDoc.numPages || fitPageNumber < 1) return;
+    let alive = true;
+    void pdfDoc.pageInfo(fitPageNumber).then(info => {
+      if (alive) setFitPage(previous => Math.abs(previous.width - info.width) < 1 && Math.abs(previous.height - info.height) < 1 ? previous : { width: info.width, height: info.height });
+    }, () => undefined);
+    return () => { alive = false; };
+  }, [pdfDoc, fitPageNumber]);
 
-    const baseWidth = 595;
-    const baseHeight = 842;
-
-    let computedScale = 1.0;
-    if (viewMode === 'two-column') {
-      const targetWidth = containerWidth / 2;
-      const scaleByWidth = targetWidth / baseWidth;
-      const scaleByHeight = containerHeight / baseHeight;
-      computedScale = Math.min(scaleByWidth, scaleByHeight);
-    } else if (viewMode === 'single') {
-      const scaleByWidth = containerWidth / baseWidth;
-      const scaleByHeight = containerHeight / baseHeight;
-      computedScale = fitMode === 'width' ? scaleByWidth : Math.min(scaleByWidth, scaleByHeight);
-    } else {
-      // Scrolled mode
-      computedScale = containerWidth / baseWidth;
+  // KEY-508: the point under the pointer (or the middle of the view) stays where it is while zooming.
+  const zoomPoint = useRef<{ x: number; y: number; at: number } | null>(null);
+  const anchor = useRef<{ page: string; fx: number; fy: number; x: number; y: number } | null>(null);
+  const captureAnchor = useCallback((container: HTMLElement) => {
+    const view = container.getBoundingClientRect();
+    const recent = zoomPoint.current && performance.now() - zoomPoint.current.at < 600 ? zoomPoint.current : null;
+    const x = recent?.x ?? view.left + view.width / 2, y = recent?.y ?? view.top + view.height / 2;
+    let best: { element: HTMLElement; distance: number; box: DOMRect } | null = null;
+    for (const element of container.querySelectorAll<HTMLElement>('.pdf-page-container')) {
+      const box = element.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const distance = Math.max(box.left - x, 0, x - box.right) + Math.max(box.top - y, 0, y - box.bottom);
+      if (!best || distance < best.distance) best = { element, distance, box };
     }
-
-    const finalComputed = Math.min(3.0, Math.max(0.5, computedScale * zoom));
-    setCalculatedScale(finalComputed);
-  }, [viewMode, zoom, fitMode]);
+    anchor.current = best ? { page: best.element.dataset.pageNumber ?? '', fx: (x - best.box.left) / best.box.width, fy: (y - best.box.top) / best.box.height, x, y } : null;
+  }, []);
+  const updateScale = useCallback((container: HTMLElement | null) => {
+    if (!container?.clientWidth) return;
+    const next = fitScale({ viewMode, fit: fitMode, zoom, page: fitPage, view: { width: container.clientWidth, height: container.clientHeight } });
+    setCalculatedScale(previous => {
+      if (Math.abs(previous - next) < 0.0005) return previous;
+      return next;
+    });
+  }, [viewMode, zoom, fitMode, fitPage]);
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current, point = anchor.current;
+    anchor.current = null;
+    if (!container || !point) return;
+    const element = [...container.querySelectorAll<HTMLElement>('.pdf-page-container')].find(page => page.dataset.pageNumber === point.page);
+    const box = element?.getBoundingClientRect();
+    if (!box) return;
+    container.scrollLeft += box.left + point.fx * box.width - point.x;
+    container.scrollTop += box.top + point.fy * box.height - point.y;
+  }, [calculatedScale]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
+    // The layout is still the old one here: where the reader looks is taken before the scale changes.
+    if (container) captureAnchor(container);
     updateScale(container);
     if (!container || typeof ResizeObserver === 'undefined') return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Settling first keeps a sliding sidebar from re-rasterizing the page on every animation frame.
     const observer = new ResizeObserver(() => {
       clearTimeout(timer);
-      timer = setTimeout(() => updateScale(container), 120);
+      timer = setTimeout(() => { captureAnchor(container); updateScale(container); }, 120);
     });
     observer.observe(container);
     return () => { clearTimeout(timer); observer.disconnect(); };
-  }, [updateScale, scrollContainerRef]);
+  }, [updateScale, captureAnchor]);
+
+  // KEY-508: in the one- and two-page views the wheel scrolls the page, and at its end turns to the next one.
+  const turned = useRef<'top' | 'bottom' | null>(null);
+  const latestTurn = useRef({ currentPage, onPageChange, numPages: 0 });
+  useEffect(() => { latestTurn.current = { currentPage, onPageChange, numPages: pdfDoc?.numPages ?? 0 }; });
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    let carry = 0, lastWheel = 0, lastScroll = 0, lastTurn = 0;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) { zoomPoint.current = { x: event.clientX, y: event.clientY, at: performance.now() }; return; }
+      if (viewMode === 'scrolled' || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+      const now = performance.now(), down = event.deltaY > 0;
+      const room = down ? container.scrollTop + container.clientHeight < container.scrollHeight - 2 : container.scrollTop > 1;
+      if (room) { carry = 0; lastScroll = now; return; }
+      event.preventDefault();
+      // A push that only brought the page to its end does not also turn it.
+      if (now - lastScroll < 180) { lastScroll = now; return; }
+      if (now - lastWheel > 300 || Math.sign(carry) !== Math.sign(event.deltaY)) carry = 0;
+      lastWheel = now;
+      carry += event.deltaMode ? Math.sign(event.deltaY) * 100 : event.deltaY;
+      if (Math.abs(carry) < 60 || now - lastTurn < 260) return;
+      const { currentPage: page, numPages: pages, onPageChange: change } = latestTurn.current;
+      const step = viewMode === 'two-column' ? 2 : 1;
+      const next = down ? Math.min(pages, page + step) : Math.max(1, page - step);
+      carry = 0; lastTurn = now;
+      if (next === page) return;
+      turned.current = down ? 'top' : 'bottom';
+      change(next);
+    };
+    container.addEventListener('wheel', wheel, { passive: false });
+    return () => container.removeEventListener('wheel', wheel);
+  }, [viewMode]);
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || viewMode === 'scrolled') return;
+    const to = turned.current;
+    turned.current = null;
+    anchor.current = null;
+    container.scrollTop = to === 'bottom' ? container.scrollHeight : 0;
+  }, [currentPage, viewMode]);
 
   // Guard against initial IntersectionObserver callback resetting page on viewMode transition
   const isPositioningScrollRef = useRef(false);
@@ -973,24 +1060,23 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
 
     pageHolders.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [viewMode, pdfDoc, totalPages, calculatedScale, onPageChange, scrollContainerRef]);
+  }, [viewMode, pdfDoc, totalPages, calculatedScale, onPageChange]);
 
-  // KEY-335: while dragging, paint the selection as merged per-line blocks (native per-span boxes are hidden by
-  // .pdf-live-selecting). The blocks stay until the locked overlay for the finished selection takes over.
+  // KEY-335, KEY-508: the selection is painted as merged per-line blocks for as long as there is one. The browser's own blue
+  // is never shown on a page, so releasing the button changes nothing that can be seen.
   useEffect(() => {
     const root = scrollContainerRef.current;
     if (!root) return;
-    const clear = () => root.querySelectorAll('.pdf-live-selection').forEach(layer => layer.replaceChildren());
-    if (!isSelecting) { if (selectionLocked || !window.getSelection()?.toString()) clear(); return; }
     let frame = 0;
     const paint = () => {
       frame = 0;
       const selection = window.getSelection();
-      if (!selection || selection.isCollapsed || selection.rangeCount === 0) { clear(); return; }
-      const rects = Array.from(selection.getRangeAt(0).getClientRects());
+      const range = selection && !selection.isCollapsed && selection.rangeCount > 0 && root.contains(selection.anchorNode) ? selection.getRangeAt(0) : null;
+      const rects = range ? Array.from(range.getClientRects()) : [];
       root.querySelectorAll<HTMLElement>('.pdf-page-container').forEach(page => {
         const layer = page.querySelector<HTMLElement>('.pdf-live-selection');
         if (!layer) return;
+        if (!rects.length) { if (layer.firstChild) layer.replaceChildren(); return; }
         const box = page.getBoundingClientRect();
         const inside = rects.filter(r => r.top + r.height / 2 >= box.top && r.top + r.height / 2 <= box.bottom);
         layer.replaceChildren(...selectionBlocks(inside, box).map(r => {
@@ -1004,7 +1090,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
     const schedule = () => { if (!frame) frame = requestAnimationFrame(paint); };
     document.addEventListener('selectionchange', schedule);
     return () => { document.removeEventListener('selectionchange', schedule); if (frame) cancelAnimationFrame(frame); };
-  }, [isSelecting, selectionLocked, scrollContainerRef]);
+  }, []);
 
   // 3. Selection & MouseUp Text Rect Calculation
   const lastSelectionKeyRef = useRef<string>('');
@@ -1056,7 +1142,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
 
     // Skip redundant parent updates (prevents re-render flicker on repeated mouseups)
     const selectionKey = `${pageNum}|${text}|${merged.length}`;
-    if (selectionKey === lastSelectionKeyRef.current) { setSelectionLocked(true); return; }
+    if (selectionKey === lastSelectionKeyRef.current) return;
     lastSelectionKeyRef.current = selectionKey;
 
     const minTop = Math.min(...validClientRects.map((r) => r.top));
@@ -1064,7 +1150,6 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
     const minLeft = Math.min(...validClientRects.map((r) => r.left));
     const maxRight = Math.max(...validClientRects.map((r) => r.right));
 
-    setSelectionLocked(true);
     onSelectionChange({
       pageNumber: pageNum,
       text,
@@ -1096,34 +1181,35 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
 
   return (
     <div
-      ref={scrollContainerRef}
+      ref={attachScroller}
       onMouseDown={(e) => {
         // A new drag always reports its selection, even when it repeats the last one (the popover may have been closed since).
-        if (e.button === 0) { setIsSelecting(true); setSelectionLocked(false); lastSelectionKeyRef.current = ''; }
+        if (e.button === 0) lastSelectionKeyRef.current = '';
       }}
       onMouseUp={() => {
-        setIsSelecting(false);
         // Defer to next frame so the browser finalizes the Selection before we measure it
         requestAnimationFrame(handleMouseUp);
       }}
       dir="ltr"
-      className={`pdf-native-viewer-container pdf-viewer-workspace${!isSelecting && selectionLocked && activeSelectionInfo ? ' pdf-selection-locked' : ''}${isSelecting ? ' pdf-live-selecting' : ''} w-full h-full overflow-y-auto overflow-x-hidden flex flex-col items-center p-4 sm:p-6 select-text`}
+      className="pdf-native-viewer-container pdf-viewer-workspace w-full h-full overflow-auto p-4 select-text"
       style={{
         direction: 'ltr',
         unicodeBidi: 'isolate',
         textAlign: 'left',
-        scrollbarWidth: 'none',
+        scrollbarWidth: 'thin',
+        overscrollBehavior: 'contain',
+        scrollbarGutter: 'stable',
       }}
     >
       {isLoadingDoc && (instantPreview ? (
-        <div className="pdf-viewer-viewport flex flex-col items-center justify-center w-full min-h-full my-auto py-2" dir="ltr">
+        <div className="pdf-viewer-viewport flex flex-col items-center justify-center min-w-full w-max min-h-full" dir="ltr">
           <img
             src={instantPreview.image}
             alt=""
             decoding="sync"
             data-pdf-instant-preview="true"
-            className="pdf-page-container relative mx-auto my-3 bg-white shadow-2xl rounded-[6px]"
-            style={{ width: `${Math.round(instantPreview.width * calculatedScale)}px`, height: `${Math.round(instantPreview.height * calculatedScale)}px`, marginBottom: '24px' }}
+            className="pdf-page-container relative bg-white shadow-lg rounded-[3px]"
+            style={{ width: `${Math.round(instantPreview.width * calculatedScale)}px`, height: `${Math.round(instantPreview.height * calculatedScale)}px` }}
           />
         </div>
       ) : (
@@ -1144,7 +1230,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       {/* 1. Scrolled Continuous View Mode */}
       {!isLoadingDoc && !failed && pdfDoc && viewMode === 'scrolled' && (
         <div
-          className="pdf-viewer-viewport w-full flex flex-col items-center gap-4 py-2"
+          className="pdf-viewer-viewport min-w-full w-max flex flex-col items-center gap-4"
           dir="ltr"
           style={{ direction: 'ltr', unicodeBidi: 'normal' }}
         >
@@ -1166,6 +1252,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                     autoCropMargins={autoCropMargins}
                     onPageMeasured={onPageMeasured}
                     onPagePainted={onPagePainted}
+                    naturalSize={pageDimensions.get(pageNum)}
                     pageHighlights={getHighlightsForPage(pageNum)}
                     activeSelectionRects={
                       activeSelectionInfo && activeSelectionInfo.pageNumber === pageNum
@@ -1173,6 +1260,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                         : undefined
                     }
                     onHighlightClick={onHighlightClick}
+                    onPictureMenu={onPictureMenu}
                     direction={direction}
                     ocrPageResult={ocrPages?.get(pageNum) ?? null}
                     ocrShowDebug={ocrShowDebug}
@@ -1187,7 +1275,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       {/* 2. Dual-Page Book Spread Mode */}
       {!isLoadingDoc && !failed && pdfDoc && viewMode === 'two-column' && (
         <div
-          className="pdf-viewer-viewport flex items-center justify-center gap-6 max-w-full my-auto"
+          className="pdf-viewer-viewport flex items-center justify-center gap-6 min-w-full w-max min-h-full"
           dir={direction}
           style={{ direction }}
         >
@@ -1200,6 +1288,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
             theme={tintPages ? 'dark' : 'paper'}
             autoCropMargins={autoCropMargins}
             onPagePainted={onPagePainted}
+            naturalSize={fitPage}
             pageHighlights={getHighlightsForPage(currentPage)}
             activeSelectionRects={
               activeSelectionInfo && activeSelectionInfo.pageNumber === currentPage
@@ -1207,6 +1296,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                 : undefined
             }
             onHighlightClick={onHighlightClick}
+            onPictureMenu={onPictureMenu}
             direction={direction}
             ocrPageResult={ocrPages?.get(currentPage) ?? null}
             ocrShowDebug={ocrShowDebug}
@@ -1231,6 +1321,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                   : undefined
               }
               onHighlightClick={onHighlightClick}
+              onPictureMenu={onPictureMenu}
               direction={direction}
               ocrPageResult={ocrPages?.get(currentPage + 1) ?? null}
               ocrShowDebug={ocrShowDebug}
@@ -1244,7 +1335,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       {/* 3. Single Page Mode */}
       {!isLoadingDoc && !failed && pdfDoc && viewMode === 'single' && (
         <div
-          className="pdf-viewer-viewport flex flex-col items-center justify-center w-full min-h-full my-auto py-2"
+          className="pdf-viewer-viewport flex flex-col items-center justify-center min-w-full w-max min-h-full"
           dir="ltr"
           style={{ direction: 'ltr', unicodeBidi: 'normal' }}
         >
@@ -1256,6 +1347,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
             theme={tintPages ? 'dark' : 'paper'}
             autoCropMargins={autoCropMargins}
             onPagePainted={onPagePainted}
+            naturalSize={fitPage}
             pageHighlights={getHighlightsForPage(currentPage)}
             activeSelectionRects={
               activeSelectionInfo && activeSelectionInfo.pageNumber === currentPage
@@ -1263,6 +1355,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                 : undefined
             }
             onHighlightClick={onHighlightClick}
+            onPictureMenu={onPictureMenu}
             direction={direction}
             ocrPageResult={ocrPages?.get(currentPage) ?? null}
             ocrShowDebug={ocrShowDebug}

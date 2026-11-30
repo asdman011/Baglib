@@ -1,11 +1,15 @@
 'use client';
 import { useProgressFeedback } from '../../hooks/useProgressFeedback';
+import { PictureActions } from './PictureActions';
+import type { SelectedPicture } from '../../../shared/reader-picture';
+import type { PictureMenu } from './PdfPictureLayer';
+import { clampZoom, zoomNotch } from '../../libs/reader/pdf-zoom';
 import { ctrlWheelStep } from '../../hooks/useCtrlWheelZoom';
 import { useToast } from '../ui/Toast';
 import { STAMPS, measurementLabel } from '../../../shared/pdf-study-tools';
 import { translations } from '../../translations';
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useLayoutEffect, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -189,6 +193,9 @@ import { formatPassageWithAnnotations } from '../../utils/share-with-annotations
 
 const PDF_TEXT_DELAY_MS = 2500;
 
+/** Text size of a reflowing book, in pixels: from a page of text to one word filling the view (KEY-508). */
+const clampFontSize = (size: number): number => Math.min(216, Math.max(6, Math.round(size)));
+
 export const FullPageBookReader: React.FC = () => {
   const { activeBook } = useWorkspace();
   return <SourceBookReader key={`${activeBook?.id}:${activeBook?.sourceId ?? activeBook?.filePath ?? ''}`} />;
@@ -291,6 +298,7 @@ const SourceBookReader: React.FC = () => {
     'HTML',
   ].includes(effectiveFormat);
   const [readerDirection, setReaderDirection] = useState<'rtl' | 'ltr'>('ltr');
+  const chosenDirectionRef = useRef(false);
   const isTocOpen = panels.activePanel === 'toc';
   const setIsTocOpen = panels.setters['toc'];
   const [currentSectionHtml, setCurrentSectionHtml] = useState<string>('');
@@ -609,6 +617,38 @@ const SourceBookReader: React.FC = () => {
     return (mountEl.querySelector('.epub-stream-container') as HTMLElement) || (mountEl.querySelector('.epub-container') as HTMLElement) || mountEl;
   }, []);
 
+  // KEY-508: a PDF does not say which way its pages go. Its own words do, and the title when it has none (a scan).
+  useEffect(() => {
+    if (!pdfDocProxy || effectiveFormat !== 'PDF' || chosenDirectionRef.current) return;
+    let alive = true;
+    void (async () => {
+      let arabic = 0, latin = 0;
+      const count = (text: string) => { arabic += text.match(/\p{Script=Arabic}/gu)?.length ?? 0; latin += text.match(/\p{Script=Latin}/gu)?.length ?? 0; };
+      for (let page = 1; page <= Math.min(8, pdfDocProxy.numPages) && arabic + latin < 400 && alive; page++) {
+        const content = await pdfDocProxy.textContent(page).catch(() => null);
+        for (const item of content?.items ?? []) if ('str' in item) count(item.str);
+      }
+      if (arabic + latin < 40) count(activeBook?.title ?? '');
+      if (alive && !chosenDirectionRef.current) setReaderDirection(arabic > latin ? 'rtl' : 'ltr');
+    })();
+    return () => { alive = false; };
+  }, [pdfDocProxy, effectiveFormat, activeBook?.title]);
+
+  // KEY-508: the menu of a picture of the book.
+  const [pictureMenu, setPictureMenu] = useState<{ selected: SelectedPicture; at: { x: number; y: number } } | null>(null);
+  const openPictureMenu = useCallback<PictureMenu>((selected, at) => setPictureMenu({ selected, at }), []);
+  const pdfControlsRef = useRef<Parameters<NonNullable<React.ComponentProps<typeof PdfWorkstationPanel>['renderReaderHeader']>>[0] | null>(null);
+
+  // A page turned to by the wheel starts where reading goes on: at its top, or at its end going back (KEY-508).
+  const pageTurnRef = useRef<'top' | 'bottom' | null>(null);
+  useLayoutEffect(() => {
+    const container = contentContainerRef.current;
+    const to = pageTurnRef.current;
+    pageTurnRef.current = null;
+    if (!container || viewMode === 'scrolled' || container.classList.contains('pdf-native-viewer-container')) return;
+    container.scrollTop = to === 'bottom' ? container.scrollHeight : 0;
+  }, [readingPage, viewMode]);
+
   // EPUB & Reader Mouse Wheel Scrolling Interceptor
   useEffect(() => {
     const container = contentContainerRef.current;
@@ -637,6 +677,9 @@ const SourceBookReader: React.FC = () => {
         return;
       }
 
+      // A PDF page scrolls and turns by itself (KEY-508); a second scroll here made it jump.
+      if (target?.closest?.('.pdf-native-viewer-container')) return;
+
       // 2. In continuous scroll mode, ensure standard vertical scrolling functions smoothly
       if (viewMode === 'scrolled') {
         const scrollEl =
@@ -645,8 +688,9 @@ const SourceBookReader: React.FC = () => {
             : getEpubScrollElement(container) || container;
 
         if (scrollEl) {
-          scrollEl.scrollTop += e.deltaY;
+          // The browser scrolls the page itself; only a frame's wheel has to be passed on.
           if (target && target.ownerDocument !== document) {
+            scrollEl.scrollTop += e.deltaY;
             e.preventDefault();
           }
           if (e.deltaY > 0 && scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 5) {
@@ -670,10 +714,10 @@ const SourceBookReader: React.FC = () => {
 
       // 3. In pagination / column mode:
       // If a nested child element has active scroll headroom, let it scroll locally first
-      if (target && target !== container) {
-        let parent: HTMLElement | null = target;
+      if (target) {
+        let parent: HTMLElement | null = target.ownerDocument === document ? target : null;
         let hasLocalScroll = false;
-        while (parent && parent !== container) {
+        while (parent && container.contains(parent)) {
           const style = window.getComputedStyle(parent);
           if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
             const canScrollDown = e.deltaY > 0 && parent.scrollTop + parent.clientHeight < parent.scrollHeight - 1;
@@ -683,9 +727,10 @@ const SourceBookReader: React.FC = () => {
               break;
             }
           }
+          if (parent === container) break;
           parent = parent.parentElement;
         }
-        if (hasLocalScroll) return;
+        if (hasLocalScroll) { lastWheelTimeRef.current = performance.now(); return; }
       }
 
       // Ignore micro-jitter below threshold
@@ -725,11 +770,13 @@ const SourceBookReader: React.FC = () => {
         if (typeof (bookDoc)?.rendition?.next === 'function') {
           (bookDoc).rendition.next();
         }
+        pageTurnRef.current = 'top';
         handleNextPage();
       } else if (isPrev) {
         if (typeof (bookDoc)?.rendition?.prev === 'function') {
           (bookDoc).rendition.prev();
         }
+        pageTurnRef.current = 'bottom';
         handlePrevPage();
       }
     };
@@ -3614,18 +3661,20 @@ const SourceBookReader: React.FC = () => {
     setIsBottomBarVisible(false);
     if (focus) panels.close();
   };
+  const pictureRect = (selected: SelectedPicture): Promise<number[]> | null => {
+    const place = selected.picture;
+    if (!place || !pdfDocProxy) return null;
+    return pdfDocProxy.pageInfo(selected.page).then((info: { width: number; height: number }) => [place.x * info.width / 100, place.y * info.height / 100, (place.x + place.width) * info.width / 100, (place.y + place.height) * info.height / 100]);
+  };
+  const withRect = (selected: SelectedPicture, run: (rect: number[]) => void) => { void pictureRect(selected)?.then(run, () => setShowToast(t('readerPictureFailed'))); };
   const renderChrome = (pdf?: Parameters<NonNullable<React.ComponentProps<typeof PdfWorkstationPanel>['renderReaderHeader']>>[0]) => {
+    pdfControlsRef.current = pdf ?? null;
     // KEY-339: Ctrl+wheel uses the same zoom as the header buttons, keeping the point under the pointer in place.
     zoomStepRef.current = (step, event) => {
       const current = pdf?.zoom ?? Math.round(readerFontSize / 18 * 100);
-      const next = Math.max(50, Math.min(300, current + step * 10));
-      if (next === current) return;
-      (pdf?.onZoom ?? (value => setReaderFontSize(Math.max(9, Math.min(54, Math.round(value * 18 / 100))))))(next);
-      const scroller = contentContainerRef.current?.querySelector<HTMLElement>('.pdf-native-viewer-container') ?? null;
-      if (!pdf || !scroller) return;
-      const box = scroller.getBoundingClientRect();
-      const x = event.clientX - box.left, y = event.clientY - box.top, top = scroller.scrollTop, left = scroller.scrollLeft, ratio = next / current;
-      requestAnimationFrame(() => requestAnimationFrame(() => { scroller.scrollTop = (top + y) * ratio - y; scroller.scrollLeft = (left + x) * ratio - x; }));
+      void event;
+      if (pdf) { const next = zoomNotch(current, step); if (next !== current) pdf.onZoom?.(next); return; }
+      setReaderFontSize(size => clampFontSize(size * (step > 0 ? 1.08 : 1 / 1.08) + step * 0.5));
     };
     const currentPageOcr = ocrPages.get(readingPage);
     const hasOcrWords = !!currentPageOcr && ((currentPageOcr.words?.length ?? 0) > 0 || !!currentPageOcr.text);
@@ -3677,14 +3726,15 @@ const SourceBookReader: React.FC = () => {
         page={readingPage} total={maxBookPages} onPage={page => setReadingPage(page)}
         viewMode={pdf?.viewMode ?? viewMode} onViewMode={pdf?.onViewMode ?? setViewMode}
         zoom={pdf?.zoom ?? Math.round(readerFontSize / 18 * 100)}
-        onZoom={pdf?.onZoom ?? (value => setReaderFontSize(Math.max(9, Math.min(54, Math.round(value * 18 / 100)))))}
+        onZoom={pdf?.onZoom ?? (value => setReaderFontSize(clampFontSize(clampZoom(value, 33, 1200) * 18 / 100)))}
+        zoomRange={pdf ? undefined : [33, 1200]} fitMode={pdf?.fitMode} onFitMode={pdf?.onFitMode}
         onFit={pdf?.onFit ?? (() => { setReaderFontSize(18); setMargin(28); })}
         onReflow={pdf?.onReflow ?? (effectiveFormat === 'PDF' ? () => setIsReflowModalOpen(true) : undefined)}
         onClose={handleCloseReader} onPanel={() => { pdf?.closeTools(); chrome.open ? panels.close() : chrome.select(chrome.tab); }} panelOpen={chrome.open}
         onSearch={() => { pdf?.closeTools(); chrome.select('search'); }}
         onTools={() => { panels.close(); pdf ? pdf.onTools() : handleToggleSettings(); }}
         onSave={pdf?.onSave} saveState={pdf?.saveState} saveLabel={pdf?.saveLabel} saveDisabled={pdf?.saveDisabled}
-        focusMode={focusMode} onFocusMode={changeFocusMode} visible={pdf ? (!focusMode || isTopBarVisible) : (!focusMode && (isTopBarVisible || isSettingsOpen))}
+        focusMode={focusMode} onFocusMode={changeFocusMode} visible={!focusMode || isTopBarVisible || isSettingsOpen}
         onMouseEnter={() => { isTopBarHoveredRef.current = true; }} onMouseLeave={() => { isTopBarHoveredRef.current = false; }}
         markupBar={<ReaderMarkupBar color={activeHighlightColor} onColor={setActiveHighlightColor} tool={markupTool} onTool={chooseMarkupTool}
           locked={markupLocked} onToggleLock={toggleMarkupLock} allowedTools={isReflowable ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
@@ -3709,7 +3759,7 @@ const SourceBookReader: React.FC = () => {
           { label: t('typographySettings'), onClick: handleToggleSettings },
           { label: t('autoCropMargins'), onClick: () => setAutoCropMargins(previous => !previous) },
           ...(!pdf && effectiveFormat === 'PDF' ? [{ label: t('fitPage'), onClick: () => setPdfFitMode(previous => previous === 'Fit' ? 'FitH' : 'Fit') }] : []),
-          { label: t(readerDirection === 'rtl' ? 'readingDirectionRtl' : 'readingDirectionLtr'), onClick: () => setReaderDirection(readerDirection === 'rtl' ? 'ltr' : 'rtl') },
+          { label: t(readerDirection === 'rtl' ? 'readingDirectionRtl' : 'readingDirectionLtr'), onClick: () => { chosenDirectionRef.current = true; setReaderDirection(readerDirection === 'rtl' ? 'ltr' : 'rtl'); } },
           ...(!pdf ? [
             { label: t('ttsReadAloud'), onClick: () => startReadAloud() },
             { label: t(isAutoScrolling ? 'autoScrollPause' : 'autoScrollPlay'), onClick: handleToggleAutoScroll },
@@ -4220,7 +4270,7 @@ const SourceBookReader: React.FC = () => {
         <div
           ref={contentContainerRef}
           onClick={handleContentClick}
-          className={`flex-1 flex flex-col items-center justify-start relative w-full h-full select-text ${isPdfWorkstationActive ? 'p-0 overflow-hidden' : 'p-3 sm:p-6 overflow-y-auto'}`}
+          className={`flex-1 flex flex-col items-center justify-start relative w-full h-full min-h-0 select-text ${isPdfWorkstationActive ? 'p-0 overflow-hidden' : isReflowable ? 'p-0 overflow-y-auto overflow-x-hidden' : 'p-3 sm:p-6 overflow-y-auto'}`}
           style={{
             filter: `brightness(${brightness}%) contrast(${contrast}%)`,
           }}
@@ -4349,60 +4399,33 @@ const SourceBookReader: React.FC = () => {
               onMouseUp={handleMouseUp}
               onKeyUp={event => { if (event.shiftKey) handleMouseUp(); }}
               tabIndex={0}
-              className={`w-full flex flex-col border rounded-3xl p-6 sm:p-10 shadow-xl relative transition-all overflow-hidden ${
-                viewMode === 'two-column' ? 'max-w-6xl' : 'max-w-3xl'
+              data-reader-sheet
+              onClick={event => {
+                const image = (event.target as HTMLElement).closest('img');
+                event.currentTarget.querySelectorAll('img[data-picture-selected]').forEach(item => item.removeAttribute('data-picture-selected'));
+                if (image) { event.stopPropagation(); image.setAttribute('data-picture-selected', ''); }
+              }}
+              onContextMenu={event => {
+                const image = (event.target as HTMLElement).closest('img');
+                if (!image?.currentSrc) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.currentTarget.querySelectorAll('img[data-picture-selected]').forEach(item => item.removeAttribute('data-picture-selected'));
+                image.setAttribute('data-picture-selected', '');
+                const page = Number(image.closest<HTMLElement>('[data-study-epub-page]')?.dataset.studyEpubPage) || readingPage;
+                openPictureMenu({ page, picture: null, alt: image.alt.trim().slice(0, 200), read: async () => { const response = await fetch(image.currentSrc); const blob = await response.blob(); return blob.type.startsWith('image/') ? blob : new Blob([blob], { type: 'image/png' }); } }, { x: event.clientX, y: event.clientY });
+              }}
+              className={`w-full flex flex-col min-h-full shrink-0 border-x relative ${
+                viewMode === 'two-column' ? 'max-w-7xl' : 'max-w-4xl'
               } ${themeClasses[readerTheme] || themeClasses.sepia}`}
               style={{
-                paddingLeft: `${margin}px`,
-                paddingRight: `${margin}px`,
+                paddingInline: `clamp(1rem, ${margin * 2}px, 14%)`,
               }}
             >
-              {/* Header Navigation Bar */}
-              <div className="flex items-center justify-between text-xs text-muted pb-3 border-b border-subtle/50 font-serif shrink-0">
-                <span className="truncate max-w-md">
-                  {activeBook.title} - {activeBook.author}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    disabled={readingPage <= 1}
-                    onClick={() =>
-                      setReadingPage(
-                        Math.max(1, readingPage - (viewMode === 'two-column' && secondFormattedPage ? 2 : 1))
-                      )
-                    }
-                    className="p-1 rounded-lg hover:bg-canvas border border-subtle disabled:opacity-40 cursor-pointer"
-                   aria-label={t('previousCoverPage')}>
-                    <ChevronRight className="w-3.5 h-3.5 rtl:rotate-0 ltr:rotate-180" />
-                  </button>
-                  <span className="font-bold text-main font-sans">
-                    {readingPage}
-                    {viewMode === 'two-column' && secondFormattedPage
-                      ? ` - ${Math.min(maxBookPages, readingPage + 1)}`
-                      : ''}{' '}
-                    / {maxBookPages}
-                  </span>
-                  <button
-                    disabled={readingPage >= maxBookPages}
-                    onClick={() =>
-                      setReadingPage(
-                        Math.min(
-                          maxBookPages,
-                          readingPage + (viewMode === 'two-column' && secondFormattedPage ? 2 : 1)
-                        )
-                      )
-                    }
-                    className="p-1 rounded-lg hover:bg-canvas border border-subtle disabled:opacity-40 cursor-pointer"
-                   aria-label={t('nextCoverPage')}>
-                    <ChevronLeft className="w-3.5 h-3.5 rtl:rotate-0 ltr:rotate-180" />
-                  </button>
-                </div>
-              </div>
-
               {/* Rendered HTML Section Content with Discrete Screen-Sized Pagination */}
               <div
-                className={`flex-1 py-6 space-y-4 select-text leading-relaxed ${
-                  viewMode === 'scrolled' ? 'overflow-y-visible' : 'overflow-y-auto'
-                }`}
+                className="flex-1 py-8 space-y-4 select-text leading-relaxed"
+                data-reader-text
                 dir={readerDirection}
                 style={{
                   fontSize: `${readerFontSize}px`,
@@ -4499,8 +4522,8 @@ const SourceBookReader: React.FC = () => {
               </div>
 
               {/* Page Footer Navigation */}
-              <div className="pt-4 border-t border-subtle/50 flex items-center justify-between text-xs text-muted font-serif shrink-0">
-                <span className="flex items-center gap-1.5 text-[11px] text-pale-sky-600 dark:text-pale-sky-300 font-sans truncate max-w-[65%]">
+              <div className="py-3 border-t border-current/10 flex items-center justify-between gap-3 text-xs opacity-70 shrink-0">
+                <span className="flex items-center gap-1.5 text-[11px] font-sans truncate max-w-[65%]">
                   <Sparkles className="w-3 h-3 shrink-0" />
                   {activeFormattedPage?.chapterLabel || t('highlightHint')}
                   <span data-epub-marks-status className="text-[11px] text-muted ms-2 italic">
@@ -4733,6 +4756,7 @@ const SourceBookReader: React.FC = () => {
                         setPendingSelection(null);
                       }
                     },
+                    onPictureMenu: openPictureMenu,
                     onHighlightClick: (highlight, event) => {
                       setActiveHighlightPopover({ highlight, position: { x: event.clientX, y: event.clientY } });
                     },
@@ -4848,6 +4872,12 @@ const SourceBookReader: React.FC = () => {
         {splitOrientation !== 'none' && !isPdfWorkstationActive && renderNotesPanel()}
       </div>
 
+      <PictureActions open={pictureMenu} onClose={() => setPictureMenu(null)} bookTitle={activeBook.title} totalPages={maxBookPages}
+        pageLink={page => `[[${bookStudyTarget(activeBook, page)}|${activeBook.title.replace(/[[\]|]/gu, ' ')} (${page})]]`}
+        onBookmark={(page, label) => { void handleSaveKnowledge('bookmark', undefined, label, undefined, '', page); }}
+        onRedact={pictureMenu?.selected.picture && pdfControlsRef.current?.redactPicture ? selected => withRect(selected, rect => pdfControlsRef.current?.redactPicture?.(selected.page, rect)) : undefined}
+        onEdit={pictureMenu?.selected.picture && pdfControlsRef.current?.editPicture ? (selected, action) => withRect(selected, rect => pdfControlsRef.current?.editPicture?.(selected.page, rect, { action })) : undefined}
+        onLink={effectiveFormat === 'PDF' && pdfControlsRef.current?.editPicture ? (selected, link) => withRect(selected, rect => pdfControlsRef.current?.editPicture?.(selected.page, rect, { action: 'link', ...link })) : undefined} />
       {/* Floating Selection Action Pill */}
       {renderSelectionPopover()}
       {studyDraft && <div className="fixed inset-0 z-[90] bg-black/40 p-3 flex items-center justify-center" onClick={() => setStudyDraft(null)}>

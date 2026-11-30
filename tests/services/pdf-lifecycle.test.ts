@@ -134,6 +134,7 @@ test('viewer effect cleanup cancels its actual scheduled preview on unmount or s
     useRef: (current: unknown) => ({ current }),
     useState: (initial: unknown) => [typeof initial === 'function' ? initial() : initial, () => {}],
     useEffect: (run: () => (() => void) | undefined, deps: unknown[]) => effects.push({ run, deps }),
+    useLayoutEffect: () => {},
     useCallback: (fn: (...args: unknown[]) => unknown) => { callbacks.push(fn); return fn; },
     useMemo: (fn: () => unknown) => fn(),
     createElement: () => null,

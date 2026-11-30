@@ -1,5 +1,6 @@
 import * as pdfjs from 'pdfjs-dist';
 import { openPdfByteSource, type PdfByteSource } from '../src/shared/pdf-byte-source';
+import { pagePictures, type PictureSource } from '../src/shared/reader-picture';
 import { renderWithoutOwned } from '../src/shared/pdf-owned-annotations';
 
 const scope = globalThis as unknown as { fonts: FontFaceSet; postMessage: (message: unknown, transfer?: Transferable[]) => void; onmessage: ((event: MessageEvent) => void) | null };
@@ -81,7 +82,51 @@ async function outline(document: pdfjs.PDFDocumentProxy, items: RawOutline | nul
   return result;
 }
 
-async function call(document: pdfjs.PDFDocumentProxy, method: string, page: number): Promise<unknown> {
+const pictureSources = new Map<number, PictureSource[]>();
+async function pictures(document: pdfjs.PDFDocumentProxy, number: number) {
+  const page = await document.getPage(number);
+  const operators = await page.getOperatorList();
+  const found = pagePictures(operators.fnArray, operators.argsArray, pdfjs.OPS, page.getViewport({ scale: 1 }));
+  if (pictureSources.size > 50) pictureSources.clear();
+  pictureSources.set(number, found.sources);
+  return found.pictures;
+}
+
+/** A picture at its own size, or null when it can only be taken from the drawn page. */
+async function picture(document: pdfjs.PDFDocumentProxy, number: number, index: number): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+  if (!pictureSources.has(number)) await pictures(document, number);
+  const source = pictureSources.get(number)?.[index];
+  if (!source || source.kind === 'mask') return null;
+  const page = await document.getPage(number);
+  let data = source.kind === 'inline' ? source.data : null;
+  if (source.kind === 'object') {
+    await page.getOperatorList();
+    const store = (source.id.startsWith('g_') ? page.commonObjs : page.objs) as unknown as { get(id: string, callback: (value: unknown) => void): void };
+    data = await Promise.race([new Promise(resolve => store.get(source.id, resolve)), new Promise(resolve => setTimeout(() => resolve(null), 8000))]);
+  }
+  const image = data as { width: number; height: number; bitmap?: ImageBitmap; data?: Uint8Array | Uint8ClampedArray; kind?: number } | null;
+  if (!image?.width || !image.height || image.width * image.height > 120_000_000) return null;
+  const target = new OffscreenCanvas(image.width, image.height);
+  const context = target.getContext('2d');
+  if (!context) return null;
+  if (image.bitmap) context.drawImage(image.bitmap, 0, 0);
+  else if (image.data) {
+    const pixels = context.createImageData(image.width, image.height), out = pixels.data, from = image.data;
+    if (image.kind === pdfjs.ImageKind.RGBA_32BPP) out.set(from.subarray(0, out.length));
+    else if (image.kind === pdfjs.ImageKind.RGB_24BPP) for (let i = 0, j = 0; j < out.length; i += 3, j += 4) { out[j] = from[i]; out[j + 1] = from[i + 1]; out[j + 2] = from[i + 2]; out[j + 3] = 255; }
+    else if (image.kind === pdfjs.ImageKind.GRAYSCALE_1BPP) {
+      const row = (image.width + 7) >> 3;
+      for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) { const value = from[y * row + (x >> 3)] & (0x80 >> (x & 7)) ? 255 : 0, j = (y * image.width + x) * 4; out[j] = out[j + 1] = out[j + 2] = value; out[j + 3] = 255; }
+    } else return null;
+    context.putImageData(pixels, 0, 0);
+  } else return null;
+  const blob = await target.convertToBlob({ type: 'image/png' });
+  return { bytes: await blob.arrayBuffer(), type: 'image/png' };
+}
+
+async function call(document: pdfjs.PDFDocumentProxy, method: string, page: number, index = 0): Promise<unknown> {
+  if (method === 'pictures') return pictures(document, page);
+  if (method === 'picture') return picture(document, page, index);
   if (method === 'page-info') return pageInfo(document, page);
   if (method === 'text') return (await document.getPage(page)).getTextContent();
   if (method === 'outline') return outline(document, await document.getOutline());
@@ -100,7 +145,7 @@ scope.onmessage = event => {
   } else if (message.type === 'call') {
     void Promise.resolve(documentReady).then(document => {
       if (!document) throw new Error('invalid-request');
-      return call(document, message.method, message.page);
+      return call(document, message.method, message.page, message.index);
     }).then(value => scope.postMessage({ type: 'result', id: message.id, value }), error => scope.postMessage({ type: 'call-error', id: message.id, error: String(error) }));
   } else if (message.type === 'cancel') {
     if (!pending.has(message.id)) return;
@@ -115,8 +160,9 @@ scope.onmessage = event => {
         const document = await documentReady;
         const page = await document.getPage(message.page);
         if (disposed || cancelled.has(message.id)) return;
-        const viewport = page.getViewport({ scale: message.scale });
-        const width = Math.floor(viewport.width * message.dpr), height = Math.floor(viewport.height * message.dpr);
+        const region = message.region as { x: number; y: number; width: number; height: number } | undefined;
+        const viewport = page.getViewport({ scale: message.scale, offsetX: -(region?.x ?? 0), offsetY: -(region?.y ?? 0) });
+        const width = Math.floor((region?.width ?? viewport.width) * message.dpr), height = Math.floor((region?.height ?? viewport.height) * message.dpr);
         if (width < 1 || height < 1 || width * height > 32 * 1024 * 1024) throw new Error('raster-size-limit');
         canvas ||= new OffscreenCanvas(width, height);
         if (canvas.width !== width) canvas.width = width;

@@ -48,6 +48,7 @@ export interface PdfToolProps {
   boxDrawn: boolean;
   job?: PdfJob | null;
   /** The boxes waiting to be redacted, to be shown on the page. */
+  initialMarks?: { id: string; page: number; rect: number[] }[];
   onMarks?: (marks: { page: number; rect: number[] }[]) => void;
   onCanvasUse: (value: PdfCanvasUse) => void;
   text: string;
@@ -60,6 +61,8 @@ export interface PdfToolProps {
   getOrganizerPages?: () => PagePlanItem[];
 }
 
+const NO_MARKS: { id: string; page: number; rect: number[] }[] = [];
+
 export function PdfWorkstationTools({
   tool,
   session,
@@ -71,7 +74,7 @@ export function PdfWorkstationTools({
   thumbnails,
   boxDrawn,
   job,
-  onMarks,
+  initialMarks = NO_MARKS, onMarks,
   onCanvasUse,
   text,
   setText,
@@ -131,7 +134,13 @@ export function PdfWorkstationTools({
   const [activeSecuritySubtool, setActiveSecuritySubtool] = useState<'redact' | 'sanitize' | 'watermark' | 'encrypt' | 'sign' | 'validate'>(tool === 'sanitize' || tool === 'watermark' || tool === 'encrypt' || tool === 'sign' ? tool : tool === 'verify-signatures' ? 'sign' : tool === 'validate' ? 'validate' : 'redact');
   const [confirmed, setConfirmed] = useState(false);
   const [redactMode, setRedactMode] = useState<'manual' | 'auto'>('manual');
-  const [pendingRedactionMarks, setPendingRedactionMarks] = useState<{ id: string; page: number; rect: number[]; text?: string }[]>([]);
+  const [pendingRedactionMarks, setPendingRedactionMarks] = useState<{ id: string; page: number; rect: number[]; text?: string }[]>(initialMarks);
+  const [shownInitial, setShownInitial] = useState(initialMarks);
+  if (shownInitial !== initialMarks) {
+    setShownInitial(initialMarks);
+    setPendingRedactionMarks(previous => [...previous, ...initialMarks.filter(mark => !previous.some(item => item.id === mark.id))]);
+    if (initialMarks.length) { setRedactMode('manual'); setActiveSecuritySubtool('redact'); }
+  }
   const [foundText, setFoundText] = useState<PdfFoundText | null>(null);
   const [handledJob, setHandledJob] = useState<string | null>(null);
   // The places of the words found become boxes to look at; once redacted, the boxes are done with (KEY-501).
@@ -615,24 +624,20 @@ export function PdfWorkstationTools({
             <div className="space-y-3.5">
               {/* Segmented Mode Selector: Manual vs Auto */}
               <div className="flex rounded-lg border border-border bg-surface p-0.5 text-xs font-semibold">
-                <Button variant="secondary" size="sm"
+                <Button variant={redactMode === 'manual' ? 'primary' : 'secondary'} aria-pressed={redactMode === 'manual'} size="sm"
                   type="button"
                   onClick={() => setRedactMode('manual')}
                   className={`flex-1 py-1.5 rounded-md transition-all cursor-pointer ${
-                    redactMode === 'manual'
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'text-text-muted hover:text-text'
+                    redactMode === 'manual' ? '' : 'text-text-muted hover:text-text'
                   }`}
                 >
                   {t('stirlingManualRedactMode')}
                 </Button>
-                <Button variant="secondary" size="sm"
+                <Button variant={redactMode === 'auto' ? 'primary' : 'secondary'} aria-pressed={redactMode === 'auto'} size="sm"
                   type="button"
                   onClick={() => setRedactMode('auto')}
                   className={`flex-1 py-1.5 rounded-md transition-all cursor-pointer ${
-                    redactMode === 'auto'
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'text-text-muted hover:text-text'
+                    redactMode === 'auto' ? '' : 'text-text-muted hover:text-text'
                   }`}
                 >
                   {t('stirlingAutoRedactMode')}

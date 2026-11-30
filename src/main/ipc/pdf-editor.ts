@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, safeStorage, type IpcMainInvokeEvent } from 'electron';
+import { PICTURE_TYPES } from '../../shared/note-pictures';
 import { isSignedPdf } from '../services/pdf-editor/signed';
 import fs from 'node:fs';
 import { mkdir, writeFile, unlink, stat, utimes } from 'node:fs/promises';
@@ -232,6 +233,21 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
     await publishPdfOutput({ staged: output.filename, target: selection.filePath, stagedSha256: output.sha256 });
     return { saved: true };
   };
+  // KEY-508: a picture of a book, saved where the user chooses.
+  ipcMain.handle('reader:save-picture', async (event, input: unknown) => {
+    const frame = event.senderFrame;
+    if (!frame || frame !== event.sender.mainFrame) throw new Error('invalid-request');
+    const { bytes, type, name } = (input ?? {}) as { bytes?: unknown; type?: unknown; name?: unknown };
+    const extension = typeof type === 'string' ? PICTURE_TYPES[type] : undefined;
+    if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > 200 * 1024 * 1024 || !extension) throw new Error('invalid-request');
+    const stem = String(name ?? '').replace(/[\u0000-\u001f\\/:*?"<>|]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 100) || 'picture';
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const options = { defaultPath: `${stem}.${extension}`, filters: [{ name: extension.toUpperCase(), extensions: [extension] }] };
+    const selection = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
+    if (selection.canceled || !selection.filePath) return false;
+    await writeFile(path.extname(selection.filePath).toLowerCase() === `.${extension}` ? selection.filePath : `${selection.filePath}.${extension}`, bytes);
+    return true;
+  });
   ipcMain.handle('pdf-editor:save', (event, input) => result(event, owner => save(event, owner, input)));
   ipcMain.handle('pdf-editor:save-copy', (event, id) => result(event, owner => save(event, owner, { jobId: id, mode: 'copy' })));
   ipcMain.handle('pdf-editor:pipelines:list', event => result(event, () => stirlingProcessor.listPipelines()));

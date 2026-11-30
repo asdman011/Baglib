@@ -712,7 +712,7 @@ export function extractZipEntries(zipBuffer: Buffer): { name: string; data: Buff
  */
 export function canStirlingHandle(operation: PdfOperation | 'capabilities', payload?: Record<string, unknown>): boolean {
   if (operation === 'capabilities') return true;
-  if (operation === 'preview' || operation === 'find-text') return true;
+  if (operation === 'preview' || operation === 'find-text' || operation === 'edit-image') return true;
   if (operation === 'inspect' || operation === 'text') return true;
   if ([
     'split', 'ocr', 'export-docx', 'export-xlsx', 'export-pptx', 'export-html',
@@ -1068,6 +1068,39 @@ export async function scrubHiddenText(tools: PdfEngineTools, data: Buffer, terms
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
+async function editPicture(tools: PdfEngineTools, input: PythonPdfInput, outputDir: string, signal: AbortSignal): Promise<Buffer> {
+  if (!tools.python || !fs.existsSync(tools.python)) throw new Error('engine-missing');
+  if (!input.filename || !fs.existsSync(input.filename)) throw new Error('invalid-source');
+  if (input.expectedHash && (await fileSha256(input.filename)) !== input.expectedHash) throw new Error('source-changed');
+  const request = pictureEditRequest(input.payload ?? {}, input.assets ?? {});
+  const work = await mkdtemp(path.join(outputDir, 'picture-'));
+  try {
+    const requestFile = path.join(work, 'request.json'), output = path.join(work, 'output.pdf');
+    await writeFile(requestFile, JSON.stringify(request), 'utf8');
+    await runPdfHelper(tools, 'edit_image.py', [input.filename, requestFile, output], signal, input.password ? { BAGLIB_PDF_PASSWORD: input.password } : undefined);
+    return await readFile(output);
+  } finally { await rm(work, { recursive: true, force: true }); }
+}
+
+/** What the picture helper is asked, checked. */
+export function pictureEditRequest(payload: Record<string, unknown>, assets: Record<string, string>): Record<string, unknown> {
+  const page = Number(payload.page), rect = Array.isArray(payload.rect) ? payload.rect.map(Number) : [], action = String(payload.action);
+  if (!Number.isInteger(page) || page < 1 || rect.length !== 4 || !rect.every(Number.isFinite) || rect[2] <= rect[0] || rect[3] <= rect[1]) throw new Error('invalid-request');
+  if (action === 'link') {
+    const target = Number(payload.target);
+    if (typeof payload.url === 'string' && /^https?:\/\/[^\s]{1,2000}$/iu.test(payload.url)) return { page, rect, action, url: payload.url };
+    if (Number.isInteger(target) && target >= 1) return { page, rect, action, target };
+    throw new Error('invalid-request');
+  }
+  if (action === 'replace') {
+    const image = typeof payload.image === 'string' ? assets[payload.image] : undefined;
+    if (!image) throw new Error('invalid-request');
+    return { page, rect, action, image };
+  }
+  if (!['delete', 'rotate-right', 'rotate-left', 'flip-horizontal', 'flip-vertical'].includes(action)) throw new Error('invalid-request');
+  return { page, rect, action };
+}
+
 async function stirlingPageCount(data: Buffer, password?: string): Promise<number> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const loading = pdfjs.getDocument({ data: new Uint8Array(data), password, isEvalSupported: false, enableXfa: false, verbosity: 0 });
@@ -1326,6 +1359,14 @@ export async function runStirlingPdf(
       const pagesText = pages.map((p: unknown) => (typeof p === 'object' && p !== null && 'text' in p && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : ''));
       const createdPdf = createPdfDocument(pagesText);
       const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', createdPdf);
+      progress(1, 1);
+      return { outputs: [out] };
+    }
+
+    // One picture of a page (KEY-508): the helper does it alone, without the engine's server.
+    if (input.operation === 'edit-image') {
+      const edited = await editPicture(tools, input, outputDir, signal);
+      const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', edited);
       progress(1, 1);
       return { outputs: [out] };
     }

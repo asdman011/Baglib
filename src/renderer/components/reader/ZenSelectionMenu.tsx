@@ -124,7 +124,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
       }}
       className={`fixed z-50 animate-in fade-in zoom-in-95 duration-150 select-none max-w-lg w-full px-4 ${anchor ? '' : 'top-16 start-1/2 -translate-x-1/2 rtl:translate-x-1/2'}`}
     >
-      <div className="bg-surface/95 backdrop-blur-xl border border-subtle shadow-2xl rounded-2xl p-2.5 text-xs text-main">
+      <div className="bg-surface border border-subtle shadow-xl rounded-2xl p-2.5 text-xs text-main">
         {studyActions}
         {/* Default Pill Toolbar */}
         {activeTab === 'toolbar' && (

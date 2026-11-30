@@ -564,19 +564,15 @@ mark.baglib-highlight-violet, mark.baglib-highlight-purple {
 }
 
 /* KEY-335: while dragging, the selection shows as merged per-line blocks instead of per-span native boxes. */
-.pdf-live-selecting .textLayer ::selection,
-.pdf-live-selecting .ocr-text-overlay ::selection { background: transparent !important; }
+/* KEY-508: on a page the selection is only ever the merged blocks; the browser's own blue is never shown there. */
+.pdf-native-viewer-container .textLayer ::selection,
+.pdf-native-viewer-container .ocr-text-overlay ::selection { background: transparent !important; }
+.pdf-page-container[data-over-picture] .textLayer { cursor: default !important; }
+[data-reader-sheet] img { cursor: default; }
+[data-reader-sheet] img[data-picture-selected] { outline: 2px solid rgb(59, 130, 246); outline-offset: 2px; }
 .pdf-live-selection { opacity: 0.35; }
 .pdf-live-selection-rect { position: absolute; background-color: rgb(59, 130, 246); }
-.pdf-selection-locked .pdf-live-selection { display: none; }
-/* Single-layer PDF selection: live blocks while dragging, locked overlay after release (no double-blue flicker) */
-.pdf-native-viewer-container:not(.pdf-selection-locked) .pdf-active-selection-rect {
-  display: none !important;
-}
-.pdf-selection-locked .textLayer ::selection,
-.pdf-selection-locked .ocr-text-overlay ::selection {
-  background: transparent !important;
-}
+.pdf-live-selection:not(:empty) ~ .pdf-active-selection-group { display: none; }
 /* Immersive workstation chrome remains keyboard reachable. */
 [data-pdf-workstation][data-immersive] { position: fixed !important; inset: 0 !important; z-index: 100; max-width: none; border-radius: 0; }
 [data-pdf-workstation][data-immersive] > header { position: absolute; inset-block-start: 0; inset-inline: 0; z-index: 40; }

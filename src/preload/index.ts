@@ -262,6 +262,7 @@ export const API = {
   getFtsStats: () => ipcRenderer.invoke('search:get-fts-stats'),
 
   // Local OCR Engine for Scanned Documents & Manuscripts (Story 3.2 / KEY-141)
+  saveReaderPicture: (picture: { bytes: Uint8Array; type: string; name: string }): Promise<boolean> => ipcRenderer.invoke('reader:save-picture', picture),
   ocrIsSupported: () => ipcRenderer.invoke('ocr:is-supported'),
   ocrGetEngineInfo: () => ipcRenderer.invoke('ocr:get-engine-info'),
   ocrGetEngines: () => ipcRenderer.invoke('ocr:get-engines'),

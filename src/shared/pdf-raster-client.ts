@@ -72,7 +72,7 @@ export class PdfRasterClient {
 
   get ready(): boolean { return this.available && !this.closed; }
 
-  render(page: number, scale: number, dpr: number, signal: AbortSignal): Promise<ImageBitmap | null> {
+  render(page: number, scale: number, dpr: number, signal: AbortSignal, region?: { x: number; y: number; width: number; height: number }): Promise<ImageBitmap | null> {
     if (!this.ready || signal.aborted || this.pending.size >= MAX_PENDING_RENDERS) return Promise.resolve(null);
     return new Promise(resolve => {
       const id = ++this.sequence;
@@ -87,17 +87,17 @@ export class PdfRasterClient {
       const timer = setTimeout(() => { cancel(); this.dispose(); }, this.renderTimeoutMs);
       this.pending.set(id, { finish });
       signal.addEventListener('abort', abort, { once: true });
-      try { this.port.postMessage({ type: 'render', id, page, scale, dpr }); }
+      try { this.port.postMessage({ type: 'render', id, page, scale, dpr, ...(region ? { region } : {}) }); }
       catch { finish(null); }
     });
   }
 
-  call<Result>(method: 'page-info' | 'text' | 'outline', page = 1): Promise<Result> {
+  call<Result>(method: 'page-info' | 'text' | 'outline' | 'pictures' | 'picture', page = 1, index?: number): Promise<Result> {
     if (!this.ready) return Promise.reject(new Error('engine-failed'));
     return new Promise<Result>((resolve, reject) => {
       const id = ++this.sequence;
       this.calls.set(id, { resolve: resolve as (value: unknown) => void, reject });
-      try { this.port.postMessage({ type: 'call', id, method, page }); }
+      try { this.port.postMessage({ type: 'call', id, method, page, ...(index === undefined ? {} : { index }) }); }
       catch { this.settleCall(id, call => call.reject(new Error('engine-failed'))); }
     });
   }

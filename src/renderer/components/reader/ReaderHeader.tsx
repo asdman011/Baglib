@@ -7,6 +7,8 @@ import { Menu, type MenuItemProps } from '../ui/Menu';
 import { MarkupBarCompact } from './ReaderMarkupBar';
 import type { TranslationKey } from '../../translations';
 import type { ReaderViewMode } from '../../libs/reader/types';
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEPS, clampZoom, zoomStep, type PdfFit } from '../../libs/reader/pdf-zoom';
+import type { PictureEdit } from '../../../shared/reader-picture';
 import { formatReaderNumber, parseReaderPage } from './reader-chrome-state';
 
 export interface ReaderHeaderProps {
@@ -14,6 +16,10 @@ export interface ReaderHeaderProps {
   page?: number; total?: number; onPage?: (page: number) => void;
   viewMode: ReaderViewMode; onViewMode: (mode: ReaderViewMode) => void;
   zoom?: number; onZoom?: (zoom: number) => void; onFit?: () => void; onReflow?: () => void;
+  /** Least and most zoom, when they are not those of a PDF. */
+  zoomRange?: [number, number]; fitMode?: PdfFit; onFitMode?: (fit: PdfFit) => void;
+  /** KEY-508: a picture of a page; the rectangle is in points of the page as it is shown. */
+  redactPicture?: (page: number, rect: number[]) => void; editPicture?: (page: number, rect: number[], payload: { action: PictureEdit | 'link'; url?: string; target?: number }) => void;
   onClose: () => void; onPanel: () => void; panelOpen?: boolean; onSearch: () => void; onTools: () => void;
   onSave?: () => void; saveState?: string; saveLabel?: string; saveDisabled?: boolean;
   focusMode?: boolean; onFocusMode?: (focus: boolean) => void;
@@ -23,7 +29,7 @@ export interface ReaderHeaderProps {
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
 
-export function ReaderHeader({ title, author, format, dir, page, total, onPage, viewMode, onViewMode, zoom = 100, onZoom, onFit, onReflow,
+export function ReaderHeader({ title, author, format, dir, page, total, onPage, viewMode, onViewMode, zoom = 100, onZoom, onFit, onReflow, zoomRange = [MIN_ZOOM, MAX_ZOOM], fitMode, onFitMode,
   onClose, onPanel, panelOpen, onSearch, onTools, onSave, saveState = 'recorded', saveLabel, saveDisabled,
   focusMode = false, onFocusMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, t }: ReaderHeaderProps) {
   const [hasFocus, setHasFocus] = useState(false);
@@ -82,18 +88,38 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
     update(); const observer = new ResizeObserver(update); observer.observe(header);
     return () => { observer.disconnect(); region.style.removeProperty('--reader-toolbar-bottom'); };
   }, [shown]);
+  const [least, most] = zoomRange;
+  const zoomTo = (direction: 1 | -1) => onZoom?.(zoomStep(zoom, direction, least, most));
+  // Ctrl with plus, minus or zero, as in any reader; BagLib's own text does not change size.
+  const zoomKeys = useRef<(event: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    zoomKeys.current = event => {
+      if (!onZoom || !(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
+      if (event.key === '+' || event.key === '=') zoomTo(1);
+      else if (event.key === '-' || event.key === '_') zoomTo(-1);
+      else if (event.key === '0') onZoom(100);
+      else return;
+      event.preventDefault();
+    };
+  });
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => { if (headerRef.current?.getClientRects().length) zoomKeys.current(event); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   const number = (value: number) => formatReaderNumber(value, dir === 'rtl' ? 'ar' : 'en');
   const modes = [ ['single', 'viewModeSingle'], ['two-column', 'viewModeTwoColumn'], ['scrolled', 'viewModeScrolled'] ] as const;
   const overflow: MenuItemProps[] = [
     ...modes.map(([mode, label]) => ({ label: t(label), onClick: () => onViewMode(mode) })),
     ...(onReflow ? [{ label: t('pdfA11yReflowReader'), onClick: onReflow }] : []),
-    ...(onZoom ? [ { label: t('quranZoomIn'), icon: <ZoomIn className="size-4" />, onClick: () => onZoom(Math.min(300, zoom + 10)) }, { label: t('quranZoomOut'), icon: <ZoomOut className="size-4" />, onClick: () => onZoom(Math.max(50, zoom - 10)) } ] : []),
-    ...(onFit ? [{ label: t('fitPage'), onClick: onFit }] : []),
+    ...(onZoom ? [ { label: t('quranZoomIn'), icon: <ZoomIn className="size-4" />, onClick: () => zoomTo(1) }, { label: t('quranZoomOut'), icon: <ZoomOut className="size-4" />, onClick: () => zoomTo(-1) } ] : []),
+    ...(onFitMode ? [{ label: t('fitPage'), onClick: () => onFitMode('page') }, { label: t('readerFitWidth'), onClick: () => onFitMode('width') }] : onFit ? [{ label: t('fitPage'), onClick: onFit }] : []),
     ...overflowItems,
   ];
   return <>
+    {/* KEY-508: only when the toolbar is away; it stood over the page, and over the search box of the app. */}
     <Button variant="secondary" size="sm" data-reader-toolbar-toggle aria-controls={toolbarId} aria-expanded={shown} aria-keyshortcuts="Alt+M" onClick={() => setPinned(value => !value)}
-      className={`fixed ${shown ? 'top-14' : 'top-1'} start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-40 min-h-9 max-w-[calc(100vw-2rem)] text-primary-text shadow-sm motion-reduce:transition-none`}>{t(pinned ? 'readerToolbarUnpin' : 'readerToolbarShow')}</Button>
+      className={`${shown ? 'sr-only focus:not-sr-only focus:absolute focus:top-14' : 'absolute top-1 opacity-0 hover:opacity-100 focus-visible:opacity-100'} start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-40 min-h-9 max-w-[calc(100vw-2rem)] text-primary-text shadow-sm motion-reduce:transition-none`}>{t(pinned ? 'readerToolbarUnpin' : 'readerToolbarShow')}</Button>
     {focusMode && <div data-reader-focus-zone className="absolute inset-x-0 top-0 z-30 h-3" onPointerEnter={() => setPeek(true)} onPointerDown={() => setPinned(true)} />}
     <header ref={headerRef} id={toolbarId} data-reader-top-bar data-reader-shared-header data-pdf-header={format === 'PDF' ? '' : undefined} role="toolbar" aria-label={t('a11yToolbarLandmark')} dir={dir}
       onFocusCapture={() => setHasFocus(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHasFocus(false); }}
@@ -132,8 +158,11 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
           {modes.map(([mode, label]) => <option key={mode} value={mode}>{t(label)}</option>)}
           {onReflow && <option value="reflow">{t('pdfA11yReflowReader')}</option>}
         </select>
-        {onZoom && <><IconButton size="sm" label={t('quranZoomOut')} onClick={() => onZoom(Math.max(50, zoom - 10))}><ZoomOut className="size-4" /></IconButton><span data-reader-zoom={zoom} className="w-9 text-center text-[11px] tabular-nums">{number(zoom)}%</span><IconButton size="sm" label={t('quranZoomIn')} onClick={() => onZoom(Math.min(300, zoom + 10))}><ZoomIn className="size-4" /></IconButton></>}
-        {onFit && <Button size="sm" variant="secondary" onClick={onFit}>{t('fitPage')}</Button>}
+        {onZoom && <><IconButton size="sm" label={t('quranZoomOut')} data-reader-zoom-out disabled={zoom <= least} onClick={() => zoomTo(-1)}><ZoomOut className="size-4" /></IconButton><select data-reader-zoom={zoom} aria-label={t('readerZoom')} value={zoom === 100 && fitMode ? fitMode : String(zoom)} onChange={event => { const value = event.target.value; if (value === 'page' || value === 'width') onFitMode?.(value); else onZoom(clampZoom(Number(value), least, most)); }} className="w-32 rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-xs tabular-nums leading-relaxed">
+          {onFitMode && <><option value="page">{t('fitPage')}</option><option value="width">{t('readerFitWidth')}</option></>}
+          {[...new Set([...ZOOM_STEPS.filter(step => step >= least && step <= most && (!fitMode || step !== 100)), ...(zoom === 100 && fitMode ? [] : [zoom])])].sort((a, b) => a - b).map(step => <option key={step} value={String(step)}>{number(step)}%</option>)}
+        </select><IconButton size="sm" label={t('quranZoomIn')} data-reader-zoom-in disabled={zoom >= most} onClick={() => zoomTo(1)}><ZoomIn className="size-4" /></IconButton></>}
+        {onFit && !onFitMode && <Button size="sm" variant="secondary" onClick={onFit}>{t('fitPage')}</Button>}
       </div>
       <MarkupBarCompact.Provider value={true}>{markupBar}</MarkupBarCompact.Provider>
       <IconButton size="sm" label={t('readerPanelTitle')} data-reader-panel-toggle data-toggle-knowledge aria-pressed={panelOpen} onClick={onPanel} className="shrink-0"><PanelRight className="size-4 rtl:-scale-x-100" /></IconButton>

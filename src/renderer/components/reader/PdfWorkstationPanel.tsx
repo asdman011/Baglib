@@ -1,5 +1,6 @@
 'use client';
 import type { ReaderHeaderProps } from './ReaderHeader';
+import { clampZoom } from '../../libs/reader/pdf-zoom';
 import { Button } from '../ui/Button';
 import { readerEdge } from '../../../shared/reader-immersive';
 import { PdfMarksList } from './PdfMarksList';
@@ -159,7 +160,7 @@ export function PdfWorkstationPanel({
   onReviewsChange,
   ocrIntegration,
 }: {
-  renderReaderHeader?: (controls: Pick<ReaderHeaderProps, 'viewMode' | 'onViewMode' | 'zoom' | 'onZoom' | 'onFit' | 'onReflow' | 'onTools' | 'onSave' | 'saveState' | 'saveLabel' | 'saveDisabled' | 'overflowItems'> & { closeTools: () => void; openOcrTool?: () => void }) => React.ReactNode;
+  renderReaderHeader?: (controls: Pick<ReaderHeaderProps, 'viewMode' | 'onViewMode' | 'zoom' | 'onZoom' | 'fitMode' | 'onFitMode' | 'redactPicture' | 'editPicture' | 'onFit' | 'onReflow' | 'onTools' | 'onSave' | 'saveState' | 'saveLabel' | 'saveDisabled' | 'overflowItems'> & { closeTools: () => void; openOcrTool?: () => void }) => React.ReactNode;
   focusMode?: boolean;
   onReviewsChange?: (reviews: PdfReview[]) => void;
   workId?: string;
@@ -176,7 +177,7 @@ export function PdfWorkstationPanel({
   ocrIntegration?: OcrIntegrationProps;
   /** ADR-012: writing BagLib's marks into this PDF, and the selective export. */
   fileSave?: { state: FileSaveState; status: MaterialSaveStatus | null; notice: SaveNotice; onSave: () => Promise<boolean>; onClearNotice: () => void; onExport: () => void; onRestore: () => void; onKeep: () => void; onEmbedOcr?: () => void; embedOcrDisabled?: boolean };
-  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick'>;
+  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick'>;
 }) {
   const { lang, dir, t, theme: appTheme, books, openBookForReading } = useWorkspace();
   const toolbarId = useId();
@@ -301,6 +302,8 @@ export function PdfWorkstationPanel({
   }, [readerIntegration?.onPdfDocLoaded]);
   const totalPages = inspection?.totalPages || nativeTotalPages;
   const [rect, setRect] = useState([36, 36, 400, 180]);
+  // Pictures chosen in the reader to be redacted (KEY-508).
+  const [pictureMarks, setPictureMarks] = useState<{ id: string; page: number; rect: number[] }[]>([]);
   const requestedPreview = useRef('');
   const [boxPage, setBoxPage] = useState<number | null>(null);
   const handleCanvasUse = useCallback((value: PdfCanvasUse) => {
@@ -560,7 +563,8 @@ export function PdfWorkstationPanel({
               setInspection(null);
               setPreview(null);
               setThumbnails({});
-              if (result.data.operation !== 'redact') {
+              if (result.data.operation === 'redact') setPictureMarks([]);
+              else if (result.data.operation !== 'edit-image') {
                 setMode('view');
                 setToolDirectoryOpen(true);
               }
@@ -969,7 +973,26 @@ export function PdfWorkstationPanel({
       {renderReaderHeader ? renderReaderHeader({
         viewMode: viewMode === 'double' ? 'two-column' : viewMode === 'scroll' ? 'scrolled' : 'single',
         onViewMode: value => setViewMode(value === 'two-column' ? 'double' : value === 'scrolled' ? 'scroll' : 'single'),
-        zoom, onZoom: setZoom,
+        zoom, onZoom: value => setZoom(clampZoom(value)),
+        fitMode, onFitMode: value => { setFitMode(value); setZoom(100); },
+        redactPicture: (pictureAt, rect) => {
+          setPage(pictureAt);
+          setPictureMarks(previous => [...previous, { id: `picture-${Date.now()}`, page: pictureAt, rect }]);
+          setReaderToolsVisible(true); setToolDirectoryOpen(false); setDirectorySection(undefined); setMode('security'); setTool('redact');
+          setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
+        },
+        editPicture: (pictureOn, rect, payload) => {
+          void (async () => {
+            let image: string | undefined;
+            if (payload.action === 'replace') {
+              const chosen = await api().chooseAsset('image');
+              if (chosen.ok === false) { setError(chosen.error); return; }
+              if (!chosen.data) return;
+              image = chosen.data.id;
+            }
+            await start('edit-image', { page: pictureOn, rect, ...payload, ...(image ? { image } : {}) });
+          })();
+        },
         onFit: () => { setZoom(100); setFitMode(previous => previous === 'page' ? 'width' : 'page'); },
         onReflow: () => setIsReflowModalOpen(true),
         onTools: () => { setReaderToolsVisible(value => !value); setTool('inspect'); setToolDirectoryOpen(true); setDirectorySection(undefined); setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools')); },
@@ -1841,7 +1864,7 @@ export function PdfWorkstationPanel({
           )}
           <div className={mode === 'organize' && session ? 'absolute inset-0 invisible pointer-events-none flex flex-col' : 'contents'}>
           {/* Central Scrollable Canvas */}
-          <div className="relative flex-1 min-h-0 overflow-auto p-4 flex items-center justify-center">
+          <div className="relative flex-1 min-h-0 min-w-0 overflow-hidden flex items-center justify-center">
             {displayFileUrl && (
               <div className={`pdf-viewport-container w-full h-full${showPagePreview ? ' invisible' : ''}`} dir="ltr">
                 <PdfNativeViewer
@@ -2106,6 +2129,7 @@ export function PdfWorkstationPanel({
               thumbnails={thumbnails}
               boxDrawn={boxPage === page}
               job={job}
+              initialMarks={pictureMarks}
               onMarks={setRedactionMarks}
               onCanvasUse={handleCanvasUse}
               text={text}

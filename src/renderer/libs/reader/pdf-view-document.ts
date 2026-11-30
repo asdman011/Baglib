@@ -1,6 +1,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import { openPdfByteSource, type PdfByteSource } from '../../../shared/pdf-byte-source';
 import { PdfRasterClient, type PdfPageInfo } from '../../../shared/pdf-raster-client';
+import { pagePictures, type PagePicture } from '../../../shared/reader-picture';
 import { renderWithoutOwned } from '../../../shared/pdf-owned-annotations';
 
 export interface PdfOutlineEntry { title: string; page: number; items: PdfOutlineEntry[] }
@@ -185,15 +186,16 @@ export class PdfViewDocument {
     return info;
   }
 
-  async render(page: number, scale: number, dpr: number, signal: AbortSignal): Promise<ImageBitmap | null> {
+  /** A page, or only a region of it (in pixels of the page at this scale). */
+  async render(page: number, scale: number, dpr: number, signal: AbortSignal, region?: { x: number; y: number; width: number; height: number }): Promise<ImageBitmap | null> {
     if (this.destroyed || signal.aborted) return null;
-    const bitmap = this.client?.ready ? await this.client.render(page, scale, dpr, signal) : null;
+    const bitmap = this.client?.ready ? await this.client.render(page, scale, dpr, signal, region) : null;
     if (signal.aborted || this.destroyed) { bitmap?.close(); return null; }
     if (bitmap) return bitmap;
     const { document } = await this.rendererDocument();
     if (signal.aborted || this.destroyed) return null;
-    const viewport = (await document.getPage(page)).getViewport({ scale });
-    const canvas = new OffscreenCanvas(Math.max(1, Math.floor(viewport.width * dpr)), Math.max(1, Math.floor(viewport.height * dpr)));
+    const viewport = (await document.getPage(page)).getViewport({ scale, offsetX: -(region?.x ?? 0), offsetY: -(region?.y ?? 0) });
+    const canvas = new OffscreenCanvas(Math.max(1, Math.floor((region?.width ?? viewport.width) * dpr)), Math.max(1, Math.floor((region?.height ?? viewport.height) * dpr)));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('engine-failed');
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -211,6 +213,36 @@ export class PdfViewDocument {
       if ((error as Error).name === 'RenderingCancelledException') return null;
       throw error;
     } finally { signal.removeEventListener('abort', cancel); this.signal.removeEventListener('abort', cancel); }
+  }
+
+  /** The pictures a page draws and where they are (KEY-508). */
+  async pictures(page: number): Promise<PagePicture[]> {
+    if (this.destroyed) throw new Error('cancelled');
+    if (this.client?.ready) return this.client.call<PagePicture[]>('pictures', page);
+    const { document } = await this.rendererDocument();
+    const proxy = await document.getPage(page);
+    const operators = await proxy.getOperatorList();
+    return pagePictures(operators.fnArray, operators.argsArray, pdfjsLib.OPS, proxy.getViewport({ scale: 1 })).pictures;
+  }
+
+  /** A picture at its own size; one that is not kept as a picture is taken from the drawn page. */
+  async picture(page: number, index: number): Promise<Blob> {
+    if (this.client?.ready) {
+      const own = await this.client.call<{ bytes: ArrayBuffer; type: string } | null>('picture', page, index).catch(() => null);
+      if (own) return new Blob([own.bytes], { type: own.type });
+    }
+    const found = (await this.pictures(page))[index];
+    if (!found) throw new Error('no-picture');
+    const info = await this.pageInfo(page);
+    const shown = { width: info.width * found.width / 100, height: info.height * found.height / 100 };
+    const scale = Math.min(12, Math.max(2, (found.pixelWidth || shown.width * 3) / shown.width), Math.sqrt(24_000_000 / (shown.width * shown.height)));
+    const region = { x: info.width * found.x / 100 * scale, y: info.height * found.y / 100 * scale, width: Math.max(1, Math.floor(shown.width * scale)), height: Math.max(1, Math.floor(shown.height * scale)) };
+    const bitmap = await this.render(page, scale, 1, this.signal, region);
+    if (!bitmap) throw new Error('no-picture');
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return canvas.convertToBlob({ type: 'image/png' });
   }
 
   async textContent(page: number): Promise<TextContent> {

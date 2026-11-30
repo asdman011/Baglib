@@ -60,6 +60,7 @@ export const PDF_ENGINE_OPERATIONS = [
   'export-text',
   'export-csv',
   'find-text',
+  'edit-image',
   'redact',
   'encrypt',
   'sanitize',
