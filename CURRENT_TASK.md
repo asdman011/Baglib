@@ -1,3 +1,10 @@
+## KEY-521 (2026-11-30): memorise by hiding words. Agent: Claude Code
+**Built.** A window from the ayah menu, the hadith menu, the poem title and each verse: nothing, some words, half, second half of verses (poems), all but first letters, all. A hidden word is pressed to be seen, and the number looked at is shown. A range can be chosen (40 lines at most). The text is only covered; nothing is stored. `src/shared/memorise.ts`, `components/knowledge/MemoriseModal.tsx`.
+
+**Verified.** 3,175 tests besides the AraMorph timing test under load and a wording rule, which was fixed and passes; both tsc and the renderer build (before that wording change). `scripts/memorise-live` 12/12 in Arabic and English on copies of the installed Quran, Sunnah and poetry.
+
+**Open.** No recitation beside it, and results are not saved as practice (that needs a card).
+
 ## KEY-519, KEY-520 (2026-11-30): spreading of due dates with easy days; true retention. Agent: Claude Code
 **Built.** KEY-519: Deck options can spread due dates (off by default, setting `srs.balance.v1`, for every deck). A card due in 3 days or more goes to the day with the most room in its range (Anki's ranges); each weekday is normal, reduced or minimum. The interval shown on a button is the one used. It acts on cards as they are reviewed; nothing already scheduled moves. KEY-520: Statistics, Knowledge shows true retention for the chosen range (first answer of a day, cards a day old or more, under and over 21 days). No schema change.
 

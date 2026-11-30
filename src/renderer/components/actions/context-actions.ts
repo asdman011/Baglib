@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { Bookmark, BookOpen, Brain, Copy, Download, FilePenLine, FileText, Highlighter, History, Info, Languages, Layers, Lightbulb, MessageSquare, MessageSquareQuote, Play, Search, Share2, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Bookmark, BookOpen, Brain, Copy, Download, EyeOff, FilePenLine, FileText, Highlighter, History, Info, Languages, Layers, Lightbulb, MessageSquare, MessageSquareQuote, Play, Search, Share2, Sparkles, Trash2, Upload } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import type { MenuItemProps } from '../ui/Menu';
 export interface ContextActionDefinition {
@@ -11,13 +11,13 @@ export const CONTEXT_ACTIONS = {
     hadith: [
         { id: 'copy', labelKey: 'ctxCopyText' }, { id: 'copyFull', labelKey: 'ctxCopyIsnad' },
         { id: 'share', labelKey: 'sunnahShare' }, { id: 'comment', labelKey: 'markKindComments' },
-        { id: 'srs', labelKey: 'ctxAddSrs' }, { id: 'commentary', labelKey: 'ctxSharh' }, { id: 'link', labelKey: 'ctxLinkExisting' },
+        { id: 'srs', labelKey: 'ctxAddSrs' }, { id: 'memorise', labelKey: 'memoriseAction' }, { id: 'commentary', labelKey: 'ctxSharh' }, { id: 'link', labelKey: 'ctxLinkExisting' },
         { id: 'explainBack', labelKey: 'explainBackAction' }, { id: 'addToAi', labelKey: 'ctxAddToAiConversation' }, { id: 'manuscript', labelKey: 'ctxSendToManuscript' },
     ],
     quran: [
         { id: 'copy', labelKey: 'quranCopyAyah' }, { id: 'copyPlain', labelKey: 'ctxCopyPlain' }, { id: 'copyReference', labelKey: 'ctxCopyReference' },
         { id: 'share', labelKey: 'sunnahShare' }, { id: 'tafsir', labelKey: 'quranCatTafsir' }, { id: 'translation', labelKey: 'quranCatTranslation' },
-        { id: 'note', labelKey: 'studyNewNote' }, { id: 'comment', labelKey: 'markKindComments' }, { id: 'srs', labelKey: 'ctxAddSrs' },
+        { id: 'note', labelKey: 'studyNewNote' }, { id: 'comment', labelKey: 'markKindComments' }, { id: 'srs', labelKey: 'ctxAddSrs' }, { id: 'memorise', labelKey: 'memoriseAction' },
         { id: 'bookmark', labelKey: 'ctxBookmark' }, { id: 'play', labelKey: 'quranAudioPlay' }, { id: 'link', labelKey: 'ctxLinkExisting' },
         { id: 'explainBack', labelKey: 'explainBackAction' }, { id: 'addToAi', labelKey: 'ctxAddToAiConversation' },
     ],
@@ -35,7 +35,7 @@ export const CONTEXT_ACTIONS = {
 } as const satisfies Record<string, readonly ContextActionDefinition[]>;
 const ACTION_ICONS = { copy: Copy, copyFull: Copy, copyPlain: Copy, copyReference: Copy, share: Share2, comment: MessageSquare, note: FilePenLine, srs: Bookmark, bookmark: Bookmark, link: FilePenLine, colors: Highlighter, search: Search, dictionary: Languages, tafsir: BookOpen, commentary: BookOpen, translation: Languages, delete: Trash2, open: BookOpen, edit: FilePenLine,
     // KEY-308: these fell back to the placeholder Info icon.
-    manuscript: FileText, explain: Lightbulb, explainBack: MessageSquareQuote, addToAi: Sparkles, practice: Brain, review: History, play: Play, export: Download, import: Upload, card: Layers };
+    manuscript: FileText, memorise: EyeOff, explain: Lightbulb, explainBack: MessageSquareQuote, addToAi: Sparkles, practice: Brain, review: History, play: Play, export: Download, import: Upload, card: Layers };
 export type ContextSurface = keyof typeof CONTEXT_ACTIONS;
 export type ActionHandler = (() => void | Promise<unknown>) | {
     onClick?: () => void | Promise<unknown>;

@@ -5,6 +5,7 @@ import { addPassageToSrs, openPassageComment, passageNote, linkPassageToNote, sh
 import { studyLinkText } from '../../../shared/study-notes';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { openExplainBack } from '../ai/ExplainBackModal';
+import { openAyahMemorise } from '../knowledge/MemoriseModal';
 import { requestAssistant } from '../ai/AssistantContext';
 export function quranActions(input: {
     reference: {
@@ -40,6 +41,7 @@ export function quranActions(input: {
         note: async () => passageNote(target, label, await text()),
         comment: () => openPassageComment('quran:' + reference.surah + ':' + reference.ayah),
         srs: async () => addPassageToSrs({ text: await text(), sourceKind: 'quran', sourceRef: target, sourceLabel: label, language: input.language }),
+        memorise: () => openAyahMemorise({ script: input.script, surah: reference.surah, ayah: reference.ayah, language: input.language }),
         bookmark: async () => {
             await window.electronAPI.studyNotes.save({ title: label, content: studyLinkText(target, label), aliases: [], tags: ['bookmark'] });
             window.dispatchEvent(new CustomEvent('baglib:notes-changed'));

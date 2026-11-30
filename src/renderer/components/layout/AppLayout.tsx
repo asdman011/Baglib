@@ -12,6 +12,7 @@ import { SendToManuscriptDialog } from '../research/SendToManuscriptDialog';
 import { AssistantProvider } from '../ai/AssistantContext';
 import { GlobalAssistant } from '../ai/GlobalAssistant';
 import { ExplainBackHost } from '../ai/ExplainBackModal';
+import { MemoriseHost } from '../knowledge/MemoriseModal';
 import { MANUSCRIPT_OPEN_EVENT } from '../../../shared/manuscript-transfer';
 import { CommandPalette } from './CommandPalette';
 import { KnowledgeCardLayer } from '../knowledge/KnowledgeCardLayer';
@@ -351,7 +352,7 @@ const AppLayoutContent: React.FC = () => {
       <ActionOverlays />
       <SendToManuscriptDialog />
       <GlobalAssistant />
-      <ExplainBackHost />
+      <ExplainBackHost /><MemoriseHost />
       <BookRevisionHost />
       <KnowledgeCardLayer />
 

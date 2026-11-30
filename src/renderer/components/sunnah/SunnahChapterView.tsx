@@ -13,6 +13,7 @@ import { MoreHorizontal } from 'lucide-react';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { HadithActions, formatHadith } from './HadithActions';
 import { openExplainBack } from '../ai/ExplainBackModal';
+import { openMemorise } from '../knowledge/MemoriseModal';
 import { requestAssistant } from '../ai/AssistantContext';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { SunnahResearchPanel } from './SunnahResearchPanel';
@@ -135,6 +136,13 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
         share: () => void formatPassageWithAnnotations(reference, hadithCtx, hadithLang, t).then(out => sharePassage(out)),
         comment: () => hadith.researchId ? openPassageComment('hadith:'+hadith.researchId) : passageNote(target,label,reference),
         srs: () => addPassageToSrs({ text: reference, sourceKind: 'hadith', sourceRef: target, sourceLabel: label, language: showEnglish ? 'en' : 'ar' }),
+        memorise: () => {
+          const language = hadith.text.ar.full || hadith.text.ar.matn ? 'ar' : 'en';
+          const passage = hadith.text[language];
+          // The matn alone when the source tells it from its chain; otherwise the text as it stands.
+          const lines = (passage.matn && passage.isnad ? passage.matn : splitSunnahPassage(passage).matn || passage.full).split(/\n+/u).filter(line => line.trim()).map(line => ({ halves: [line] }));
+          openMemorise({ title: label, dir: language === 'ar' ? 'rtl' : 'ltr', lang: language, total: 1, from: 1, to: 1, load: () => lines });
+        },
         commentary: hadith.comment || hadith.researchId ? () => {
           if (calm) { onFocus(hadith.id); onStudy?.('commentary'); return; }
           const root = [...document.querySelectorAll<HTMLElement>('[data-hadith-id]')].find(element => element.dataset.hadithId === hadith.id);

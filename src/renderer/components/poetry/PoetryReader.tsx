@@ -29,6 +29,7 @@ import { PoetryNarrations } from './PoetryNarrations';
 import { SavedPoetryNotes } from './SavedPoetryNotes';
 import { PoetBiography } from './PoetBiography';
 import { useCompanionContext } from '../../utils/companion-context';
+import { openMemorise } from '../knowledge/MemoriseModal';
 import { PoemDeckDialog, type PoemDeckSource } from '../knowledge/PoemDeckDialog';
 
 const POEM_TABS: readonly ReaderTab[] = ['commentary', 'recitation', 'notes', 'related'];
@@ -66,7 +67,6 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const poemRef = poemListRef(poem.id);
   const poemListItem = { kind: 'poem' as const, itemRef: poemRef, label: [poem.title, poem.poet_name].filter(Boolean).join(' — ') };
   const poemMembership = useListMembership('poem', [poemRef]);
-  const titleMenu = [...deckMenu, ...listMenuItems(poemListItem, lists, poemMembership[poemRef] ?? [], t)];
   // The companion note pane links to the open poem, at the verses it was opened on.
   useCompanionContext('bayan', () => {
     const from = Math.max(0, Math.min(Number.isSafeInteger(initialVerse) ? initialVerse! : 0, Math.max(verses.length - 1, 0)));
@@ -105,6 +105,14 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const sourceButton = (url: string | null, label: 'bayanPoemSource' | 'bayanPoetSource') => url && /^https?:\/\//u.test(url) ? <button type="button" className="block max-w-full break-all text-start text-sm underline" onClick={() => { void window.electronAPI.openExternal(url).catch(() => setFailed(true)); }}>{t(label)}: {url}</button> : null;
   const rows = useMemo(() => buildPoetryRows(verses, paired), [verses, paired]);
   const rhyme = useMemo(() => poem.language === 'ar' ? poetryRhymeLetter(rows) : null, [rows, poem.language]);
+  // KEY-521: say the poem from memory, from a verse on.
+  const memorise = (from: number) => openMemorise({
+    title: [poem.title, poem.poet_name].filter(Boolean).join(' — '), dir: poem.language === 'ar' ? 'rtl' : 'ltr', lang: poem.language, fontFamily: `"Baglib Poetry ${font}", serif`,
+    total: rows.length, from: from + 1, to: Math.min(rows.length, from + 10),
+    load: (first, last) => rows.slice(first - 1, last).filter(row => row.sadr.trim() || row.ajuz?.trim()).map(row => ({ halves: [row.sadr, ...(row.ajuz === null ? [] : [row.ajuz])].map(half => poetryDisplayText(half, diacritics)) })),
+  });
+  const memoriseItem = (from: number) => ({ id: 'memorise', label: t('memoriseAction'), onClick: () => memorise(from) });
+  const titleMenu = [memoriseItem(0), ...deckMenu, ...listMenuItems(poemListItem, lists, poemMembership[poemRef] ?? [], t)];
   const selectedRows = selection ? rows.slice(selection[0], selection[1] + 1) : [];
   // KEY-340: drag across verses to select them (like selecting lines in a book), and colour highlights on verses.
   const highlights = usePassageHighlights('poetry:ashaar:' + poem.id + ':');
@@ -251,6 +259,7 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
             { id: 'copy-line', label: t('ctxCopyText'), onClick: () => copyRow({ sadr: row.sadr, ajuz: null }) },
             highlightItems(row),
             { id: 'srs', label: t('ctxAddSrs'), onClick: () => addPassageToSrs({ text: poetryCopyText([row], poem), sourceKind: 'poetry', sourceRef: 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, sourceLabel: [poem.poet_name, poem.title].filter(Boolean).join(' — '), language: poem.language }) },
+            memoriseItem(row.index),
             { id: 'add-to-ai', label: t('ctxAddToAiConversation'), onClick: () => requestAssistant({ sources: [{ target: 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, label: [poem.poet_name, poem.title].filter(Boolean).join(' — ') }] }) },
             { id: 'manuscript', label: t('ctxSendToManuscript'), onClick: () => requestSendToManuscript(versePayload()) },
           ]} key={row.index} data-poetry-row data-poetry-row-index={row.index} data-poetry-kind={row.kind} data-actions-open={actionsRow === row.index} data-card-kind="poetry" data-card-ref={`poetry:${poem.id}:${row.index}`} data-card-label={[poem.poet_name, poem.title].filter(Boolean).join(' · ')} data-poetry-source-index={row.sourceFrom} data-poetry-mark={rowMark(row)} aria-selected={selected}
