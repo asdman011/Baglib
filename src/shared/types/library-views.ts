@@ -17,7 +17,13 @@ export type LibrarySortField =
   | 'location'
   | 'newest'
   | 'rating'
-  | 'progress';
+  | 'progress'
+  | 'opened'
+  | 'tags'
+  | 'workType'
+  | 'language'
+  | 'publisher'
+  | 'pages';
 
 export type SortDirection = 'asc' | 'desc';
 

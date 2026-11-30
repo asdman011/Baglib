@@ -16,6 +16,10 @@ The existing audiobook_playback_progress.is_completed stores lecture completion.
 
 At playback end a next-lecture offer follows series order. With autoplay on a five-second countdown starts the next lecture, and the user can cancel the countdown or start immediately. Autoplay defaults off. Notes paths gain Lectures → series → lecture. Series ids use a series- prefix inside the existing folder path namespace, keeping unassigned lecture paths stable.
 
+## Amendment, 2026-11-30 (KEY-529): any material
+
+The user asked for series of books. The same two tables now hold any Work; their columns, keys and constraints are unchanged, and a Work is still in one series at most. `LibrarySeriesRepository` serves the library; `LectureSeriesRepository` still shows lectures only, and leaves out a series that holds other material only. An empty series is shown in both. The number of parts a reader states is the setting `library.seriesParts.v1`. Personal lists hold a series as a book item, `book:series-<id>`, so no item kind was added.
+
 ## Evidence and verification
 
 Inspected the approved spec, ADR-014, Work repository, existing migrations including 013 playback state, Notes folder contracts and player lifecycle. Repository/migration tests check exact columns, FK/uniqueness, transactional reorder, membership moves, deletion behavior and restart persistence. Notes-tree tests cover the added level. Native verification and fixture limitations are recorded in docs/agent-ops/reports/KEY-344.md (local report).

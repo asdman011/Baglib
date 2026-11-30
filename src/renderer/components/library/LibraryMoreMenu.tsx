@@ -17,6 +17,7 @@ import {
   Cloud,
   Globe,
   ChevronDown,
+  Layers,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { AnchoredPopup } from '../ui/Layer';
@@ -24,6 +25,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 
 export interface LibraryMoreMenuProps {
   onAddNewBook?: () => void;
+  onNewSeries?: () => void;
   onOpenImportWizard?: () => void;
   onOpenOnlineLibrary: () => void;
   onImportFolder: () => void;
@@ -44,6 +46,7 @@ export interface LibraryMoreMenuProps {
 
 export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   onAddNewBook,
+  onNewSeries,
   onOpenImportWizard,
   onOpenOnlineLibrary,
   onImportFolder,
@@ -108,6 +111,12 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
             >
               <Plus className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
               <span className="truncate">{t('addBook')}</span>
+            </button>
+          )}
+          {onNewSeries && (
+            <button type="button" role="menuitem" data-library-new-series onClick={() => handleAction(onNewSeries)} className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text">
+              <Layers className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('seriesNew')}</span>
             </button>
           )}
           {onOpenImportWizard && (

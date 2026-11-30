@@ -1210,6 +1210,16 @@ export const API = {
     invoke: <T = unknown>(action: 'all' | 'create' | 'rename' | 'remove' | 'reorder' | 'items' | 'add' | 'remove-item' | 'reorder-items' | 'toggle-star' | 'membership' | 'filter', ...args: unknown[]): Promise<{ ok: true; data: T } | { ok: false; error: string }> =>
       ipcRenderer.invoke(`personal-lists:${action}`, ...args),
   },
+  // KEY-529: series of any material in the library.
+  librarySeries: {
+    list: () => ipcRenderer.invoke('library-series:list'),
+    create: (name, workIds, id) => ipcRenderer.invoke('library-series:create', name, workIds, id),
+    rename: (id, name) => ipcRenderer.invoke('library-series:rename', id, name),
+    remove: id => ipcRenderer.invoke('library-series:remove', id),
+    add: (id, workIds) => ipcRenderer.invoke('library-series:add', id, workIds),
+    take: (id, workId) => ipcRenderer.invoke('library-series:take', id, workId),
+    reorder: (id, workIds) => ipcRenderer.invoke('library-series:reorder', id, workIds),
+  } satisfies import('../shared/library-series').LibrarySeriesAPI as import('../shared/library-series').LibrarySeriesAPI,
   // KEY-427 (WS-12): move tabs between app windows, persist secondary windows, and receive dragged/closed tabs.
   workspaceWindow: {
     isSecondary: process.argv.includes('--baglib-secondary-window'),

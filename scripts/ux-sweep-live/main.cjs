@@ -75,9 +75,8 @@ app.on('browser-window-created', (_, win) => {
         fs.writeFileSync(path.join(evidence, 'result.json'), JSON.stringify({ results, errors }, null, 2));
         console.log('CAPTURE', name);
     };
-    const library = async (view = 'grid', recent = 'all') => {
-        await navigate('library', '[data-library-recent]');
-        await click('[data-recent-view="' + recent + '"]');
+    const library = async (view = 'grid') => {
+        await navigate('library', '[data-library-view]');
         await click('[data-view-mode-toggle] button:' + (view === 'grid' ? 'first' : 'last') + '-child');
         await until('!!document.querySelector(' + JSON.stringify(view === 'grid' ? '[data-library-book-card]' : '[data-library-book-row]') + ')');
         await pause(250);
@@ -130,10 +129,6 @@ app.on('browser-window-created', (_, win) => {
                     await shot('library-grid');
                     await library('list');
                     await shot('library-list');
-                    await library('grid', 'opened');
-                    await shot('library-recent-opened');
-                    await library('grid', 'imported');
-                    await shot('library-recent-imported');
                     await library();
                     await click('[data-card-menu-button]');
                     await until('!!document.querySelector("[data-menu-action=details]")');

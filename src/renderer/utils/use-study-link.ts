@@ -3,6 +3,7 @@ import React, { useCallback } from 'react';
 import { ArrowRight, ExternalLink, Sparkles } from 'lucide-react';
 import { requestAssistant } from '../components/ai/AssistantContext';
 import { parseBookTarget, validStudyTarget } from '../../shared/study-notes';
+import { seriesOfTarget } from '../../shared/library-series';
 import { linkOpensNewTab } from '../../shared/workspace-tabs';
 import { useTabsOptional, useWorkspace } from '../components/context/WorkspaceContext';
 import type { MenuItemProps } from '../components/ui/Menu';
@@ -55,7 +56,7 @@ export function useOpenStudyLink() {
 
     const view = studyTargetView(target, books);
     if (!view) throw new Error('invalid-reference');
-    if (target.startsWith('book:')) {
+    if (target.startsWith('book:') && !seriesOfTarget(target)) {
       const parsed = parseBookTarget(target);
       if (!parsed || !books.some(book => book.id === parsed.id)) throw new Error('missing-book');
     }

@@ -1,4 +1,5 @@
 import type { LibrarySortField, SortDirection } from './types/library-views';
+import { SORT_FIELDS } from './library-groups';
 
 /**
  * Saved shelves of the library (KEY-517): a name over a set of filters and an order. A shelf holds no books: what is in
@@ -24,7 +25,7 @@ export interface LibraryShelf { id: string; name: string; filters: ShelfFilters;
 
 const TEXT = ['searchQuery', 'selectedReadingStatus', 'selectedBookType', 'selectedFormat', 'selectedStorageFilter', 'selectedLocation', 'lendingStatus', 'activeLibraryCategory', 'selectedTag'] as const;
 const LISTS = ['selectedTopics', 'selectedAuthors'] as const;
-const SORTS: readonly string[] = ['newest', 'title', 'author', 'year', 'progress', 'location', 'category', 'status', 'format'];
+const SORTS: readonly string[] = SORT_FIELDS;
 
 /** Only what narrows the library is kept: "ALL", empty texts and empty lists say nothing. */
 export function cleanShelfFilters(value: unknown): ShelfFilters {

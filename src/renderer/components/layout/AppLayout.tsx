@@ -28,6 +28,7 @@ import { WorkspaceTabPanels, WorkspaceTabRow, useWorkspaceTabShortcuts } from '.
 import { useAthan } from '../../hooks/useAthan';
 import { QURAN_OPEN_EVENT } from '../../utils/quran-navigation';
 import { LECTURE_OPEN_EVENT } from '../../utils/lecture-navigation';
+import { LIBRARY_SERIES_OPEN } from '../../libs/library-series';
 import { STUDY_NOTE_OPEN } from '../../utils/study-navigation';
 import { FirstRunGuide } from './FirstRunGuide';
 import { SettingsDirectory } from './SettingsDirectory';
@@ -215,6 +216,8 @@ const AppLayoutContent: React.FC = () => {
     window.addEventListener('baglib:sunnah-open', handleSunnahOpen);
     const handleLectureOpen = (event: Event) => openForTab('lectures', event);
     window.addEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
+    const handleSeriesOpen = (event: Event) => openForTab('library', event);
+    window.addEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
     window.addEventListener('baglib:poetry-open', handlePoetryOpen);
     return () => {
       window.removeEventListener('dragover', handleWindowDragOver);
@@ -224,6 +227,7 @@ const AppLayoutContent: React.FC = () => {
       window.removeEventListener('baglib:sunnah-open', handleSunnahOpen);
       window.removeEventListener(MANUSCRIPT_OPEN_EVENT, handleManuscriptOpen);
       window.removeEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
+      window.removeEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
       window.removeEventListener('baglib:poetry-open', handlePoetryOpen);
     };
   }, [setViewMode, navigateTab]);

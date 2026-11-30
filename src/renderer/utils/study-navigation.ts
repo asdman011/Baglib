@@ -1,4 +1,6 @@
 import type { SunnahCollectionId } from '../../shared/types/sunnah';
+import { seriesOfTarget } from '../../shared/library-series';
+import { openLibrarySeries } from '../libs/library-series';
 import type { BookItem } from '../../shared/types/work';
 import { isLectureFormat } from '../../shared/lectures';
 import { parseBoardTarget, parseBookTarget, parseNoteTarget, parseQuranTarget, validStudyTarget } from '../../shared/study-notes';
@@ -93,6 +95,7 @@ export function studyTargetView(target: string, books: BookItem[] = []): Workspa
   if (target.startsWith('person:narrator:')) return 'sunnah';
   if (target.startsWith('person:card:')) return 'notes';
   if (target.startsWith('person:')) return 'library';
+  if (seriesOfTarget(target)) return 'library';
   if (target.startsWith('book:')) {
     const parsed = parseBookTarget(target);
     const book = parsed ? books.find(item => item.id === parsed.id) : undefined;
@@ -132,6 +135,12 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
       return;
     }
     throw new Error('missing-board');
+  }
+  const series = seriesOfTarget(target);
+  if (series) {
+    if (!(await window.electronAPI.librarySeries.list()).some(item => item.id === series)) throw new Error('missing-book');
+    openLibrarySeries(series, tabId);
+    return;
   }
   if (target.startsWith('book:')) {
     const parsed = parseBookTarget(target);

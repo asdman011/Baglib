@@ -54,6 +54,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'baglib.comment-color.v1', // Colour of new comments, made the default in a comment's own menu (KEY-514).
   'baglib.assistant-button.v1', // Whether the assistant's button is shown, in the AI settings and its own menu (KEY-516).
   'study.pace.v1', // Books, pathways and courses with an end date, managed on the Statistics page (KEY-528).
+  'library.seriesParts.v1', // How many parts each series has, said in the series itself (KEY-529).
   'library.shelves.v1', // The library's saved shelves, managed in the library itself (KEY-517).
   'boards.migration.v1', // One-time idempotent study-board migration state and prompt dismissal (KEY-454).
 ]);

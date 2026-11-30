@@ -14,14 +14,10 @@ import {
   HardDrive,
   MapPin,
   UserCheck,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   Filter,
 } from 'lucide-react';
 import type { BookItem } from '../../../shared/types/work';
 import {
-  type SortField,
   type LibraryFilterState,
   type LibrarySortState,
   getAvailableTopicsWithCounts,
@@ -30,6 +26,7 @@ import {
 } from './library-filter-model';
 import { Chip } from '../ui/Chip';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { LibrarySortSelect } from './LibrarySortSelect';
 import { ColumnSelectorDropdown } from './ColumnSelectorDropdown';
 import type {
   CardDensity,
@@ -46,7 +43,6 @@ export interface LibraryFilterRailProps {
   availableLocations: string[];
   sortState: LibrarySortState;
   onSortChange: (sort: LibrarySortState) => void;
-  sortDisabled?: boolean;
   className?: string;
   isSheet?: boolean;
   onCloseSheet?: () => void;
@@ -69,7 +65,6 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
   availableLocations,
   sortState,
   onSortChange,
-  sortDisabled = false,
   className = '',
   isSheet = false,
   onCloseSheet,
@@ -468,50 +463,8 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
 
             {/* Sort Selector & Direction */}
             <div className="space-y-1">
-              <label className="text-[11px] font-medium text-text-muted flex items-center gap-1">
-                <ArrowUpDown className="size-3 text-primary-text" aria-hidden="true" />
-                <span>{t('sortLabel')}</span>
-              </label>
-              <div className="flex items-center gap-1">
-                <select
-                  value={sortState.field}
-                  disabled={sortDisabled}
-                  onChange={(e) => {
-                    const f = e.target.value as SortField;
-                    const defaultDir = f === 'newest' || f === 'year' || f === 'progress' ? 'desc' : 'asc';
-                    onSortChange({ field: f, direction: defaultDir });
-                  }}
-                  className="flex-1 bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer focus-visible:outline-focus truncate"
-                >
-                  <option value="newest">{t('sortNewest') || 'الأحدث أضيفت'}</option>
-                  <option value="title">{t('sortTitle') || 'العنوان'}</option>
-                  <option value="author">{t('sortAuthor') || 'المؤلف'}</option>
-                  <option value="year">{t('sortYear') || 'سنة النشر'}</option>
-                  <option value="progress">{t('sortReadingProgress') || 'نسبة الإنجاز'}</option>
-                  <option value="location">{t('sortLocation') || 'الموقع والرف'}</option>
-                  <option value="category">{t('sortCategory') || 'التصنيف'}</option>
-                  <option value="status">{t('colStatus') || 'حالة القراءة'}</option>
-                  <option value="format">{t('sortFormat') || 'الصيغة والنوع'}</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSortChange({
-                      field: sortState.field,
-                      direction: sortState.direction === 'asc' ? 'desc' : 'asc',
-                    })
-                  }
-                  disabled={sortDisabled}
-                  title={sortState.direction === 'asc' ? t('sortDirectionAsc') : t('sortDirectionDesc')}
-                  className="p-1.5 rounded-lg bg-surface border border-border text-primary-text hover:bg-canvas transition-colors cursor-pointer shrink-0"
-                 aria-label={sortState.direction === 'asc' ? t('sortDirectionAsc') : t('sortDirectionDesc')}>
-                  {sortState.direction === 'asc' ? (
-                    <ArrowUp className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <ArrowDown className="size-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
+              <span className="text-[11px] font-medium text-text-muted">{t('sortLabel')}</span>
+              <LibrarySortSelect sort={sortState} onChange={onSortChange} />
             </div>
           </div>
         )}

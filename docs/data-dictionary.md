@@ -662,7 +662,7 @@ Approved by the user on 2026-11-13. See ADR-015.
 | Column | Type and constraints | Meaning |
 | --- | --- | --- |
 | series_id | TEXT NOT NULL, FK lecture_series(id), ON DELETE CASCADE | Parent series |
-| work_id | TEXT NOT NULL UNIQUE, FK work(id), ON DELETE CASCADE | Lecture Work, at most one series |
+| work_id | TEXT NOT NULL UNIQUE, FK work(id), ON DELETE CASCADE | Any Work (lectures only before KEY-529), at most one series |
 | position | INTEGER NOT NULL | Ordered membership position |
 
 The primary key is (series_id, work_id). Series deletion keeps Works. The existing playback completion flag supplies completed/total progress, with new lecture saves using 95% playback as the completion threshold. No additional duration or completion columns are introduced.

@@ -1,5 +1,6 @@
 import type { BookItem } from '../../../shared/types/work';
 import type { LibrarySortField, SortDirection } from '../../../shared/types/library-views';
+import { isGrouped } from '../../../shared/library-groups';
 
 export type SortField = LibrarySortField;
 
@@ -276,7 +277,8 @@ export function getFeaturedBook(books: BookItem[]): BookItem | null {
 export function filterAndSortBooks(
   books: BookItem[],
   filters: LibraryFilterState,
-  sort: LibrarySortState
+  sort: LibrarySortState,
+  openedAt?: ReadonlyMap<string, number>
 ): BookItem[] {
   const seenIds = new Set<string>();
   const todayStr = new Date().toISOString().split('T')[0];
@@ -453,6 +455,13 @@ export function filterAndSortBooks(
       const valA = statusOrder[a.readingStatus || 'unread'] || 0;
       const valB = statusOrder[b.readingStatus || 'unread'] || 0;
       comparison = valA - valB;
+    } else if (field === 'opened') {
+      comparison = (openedAt?.get(a.id) ?? 0) - (openedAt?.get(b.id) ?? 0);
+    } else if (field === 'pages') {
+      comparison = (a.pagesCount || 0) - (b.pagesCount || 0);
+    } else if (isGrouped(field) && field !== 'format') {
+      // The lists under headings are put in order by groupBooks.
+      comparison = 0;
     } else if (field === 'format') {
       const fmtA = a.digitalFormat || (a.bookType === 'digital' ? 'PDF' : 'ورقي');
       const fmtB = b.digitalFormat || (b.bookType === 'digital' ? 'PDF' : 'ورقي');

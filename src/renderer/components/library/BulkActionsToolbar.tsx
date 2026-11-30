@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Loader2,
   Sparkles,
+  Layers,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { BookItem, ReadingStatus } from '../../types/library';
@@ -28,6 +29,7 @@ interface BulkActionsToolbarProps {
   onClearSelection: () => void;
   onOperationComplete: (message: string) => void;
   onOpenAudit?: () => void;
+  onMakeSeries?: () => void;
   onUndoToast?: (toast: { message: string; onUndo: () => Promise<void> }) => void;
 }
 
@@ -37,6 +39,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
   onClearSelection,
   onOperationComplete,
   onOpenAudit,
+  onMakeSeries,
   onUndoToast,
 }) => {
   const { t, refreshBooks } = useWorkspace();
@@ -281,6 +284,13 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               <CheckCircle className="w-4 h-4 text-blue-500 shrink-0" />
               <span className="hidden sm:inline">{t('bulkChangeStatus')}</span>
             </button>
+
+            {onMakeSeries && (
+              <button data-bulk-series onClick={onMakeSeries} title={t('seriesFromSelection')} aria-label={t('seriesFromSelection')} className="flex items-center gap-1.5 rounded-xl border border-border bg-canvas px-3 py-1.5 font-semibold text-text hover:bg-surface cursor-pointer">
+                <Layers className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">{t('seriesFromSelection')}</span>
+              </button>
+            )}
 
             {/* Library Metadata Audit & Refresh for Selection */}
             {onOpenAudit && (

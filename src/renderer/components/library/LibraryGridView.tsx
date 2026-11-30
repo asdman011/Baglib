@@ -8,8 +8,14 @@ import { ContextMenu } from '../ui/ContextMenu';
 import { Menu } from '../ui/Menu';
 import { getCardActions, type CardActionIcon } from './library-card-actions';
 import type { MenuItemProps } from '../ui/Menu';
-import { librarySeriesEntries, type LibrarySeriesEntry } from '../../../shared/library-series';
-import type { LectureSeries } from '../../../shared/lecture-series';
+import { librarySeriesEntries, seriesListRef, type LibraryEntry, type LibrarySeriesEntry } from '../../../shared/library-series';
+import { missingParts } from '../../../shared/series-parts';
+import { NO_GROUP, groupBooks, isGrouped, pageGroups } from '../../../shared/library-groups';
+import { LIBRARY_SERIES_OPEN, consumeLibrarySeries, librarySeries, useLibrarySeries } from '../../libs/library-series';
+import { isTabEventTarget } from '../../utils/study-navigation';
+import { LibrarySeriesSheet } from './LibrarySeriesSheet';
+import { NewSeriesDialog } from './NewSeriesDialog';
+import { LibrarySortSelect } from './LibrarySortSelect';
 import { wheelDensity, CARD_DENSITIES, ROW_DENSITIES } from '../../../shared/library-density';
 import { LibrarySeriesCard } from './LibrarySeriesCard';
 import { LibraryBookCard } from './LibraryBookCard';
@@ -43,8 +49,11 @@ import {
   type LucideIcon,
   Layers,
   Sparkles,
+  ChevronDown,
+  Pencil,
+  Plus,
 } from 'lucide-react';
-import { recentlyOpenedBooks, recentlyImportedBooks, type RecentReadingActivity } from '../../../shared/recent-books';
+import { lastOpened } from '../../../shared/recent-books';
 import { isTextEntry } from '../actions/context-actions';
 import { shortcutForEvent } from '../actions/shortcuts';
 import { libraryNavigationIndex } from './library-keyboard';
@@ -100,10 +109,9 @@ import {
   computeScrollHeaderState,
   type ScrollHeaderState,
 } from './library-scroll-header';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { renderPdfPage } from '../../utils/pdf-page-renderer';
 import { resolveDroppedFilePath, localAssetUrl } from '../../utils/file-path-helper';
-import { isLectureFormat } from '../../../shared/lectures';
 import { LectureSeriesPicker } from '../lectures/LectureSeriesPicker';
 import { routeBookDrop } from '../../utils/book-drop';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
@@ -135,39 +143,32 @@ export const LibraryGridView: React.FC = () => {
     activeLibraryCategory,
     setActiveLibraryCategory,
   } = useWorkspace();
-  const [librarySeries, setLibrarySeries] = useState<LectureSeries[]>([]);
-  const [openedSeriesId, setOpenedSeriesId] = useState<string | null>(null);
+  const { series: storedSeries, totals: seriesTotals } = useLibrarySeries(books);
+  const [openedSeries, setOpenedSeries] = useState<{ id: string; adding?: boolean } | null>(null);
+  const [newSeriesFrom, setNewSeriesFrom] = useState<BookItem[] | null>(null);
+  const openSeries = (id: string | null, adding = false) => setOpenedSeries(id ? { id, adding } : null);
+  const tab = useOptionalTab();
+  const tabRef = useRef(tab);
+  useEffect(() => { tabRef.current = tab; }, [tab]);
+  useEffect(() => {
+    const open = (event?: Event) => {
+      if (event && !isTabEventTarget(tabRef.current, event)) return;
+      const id = consumeLibrarySeries(tabRef.current);
+      if (id) setOpenedSeries({ id: 'lecture-series-' + id });
+    };
+    const timer = setTimeout(open, 0);
+    window.addEventListener(LIBRARY_SERIES_OPEN, open);
+    return () => { clearTimeout(timer); window.removeEventListener(LIBRARY_SERIES_OPEN, open); };
+  }, []);
+  const [seriesWork, setSeriesWork] = useState<string | null>(null);
+  const [openedAt, setOpenedAt] = useState<ReadonlyMap<string, number>>(new Map());
   useEffect(() => {
     let alive = true;
-    window.electronAPI?.lectures?.series?.list().then(groups => { if (alive) setLibrarySeries(groups); }).catch(() => {});
+    void Promise.resolve(window.electronAPI?.reader?.getRecentActivity?.() ?? []).then(activity => { if (alive) setOpenedAt(lastOpened(activity)); }, () => {});
     return () => { alive = false; };
   }, [books]);
-  const [seriesWork, setSeriesWork] = useState<string | null>(null);
-  const [recentView, setRecentView] = useState<'all' | 'opened' | 'imported'>('all');
-  const [recentActivity, setRecentActivity] = useState<RecentReadingActivity[]>([]);
-  const [recentLoading, setRecentLoading] = useState(true);
-  const [recentError, setRecentError] = useState(false);
-  const [recentRevision, setRecentRevision] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const activityRequest = window.electronAPI?.reader?.getRecentActivity?.();
-    Promise.resolve(activityRequest ?? []).then(activity => {
-      if (alive) {
-        setRecentActivity(activity);
-        setRecentError(false);
-      }
-    }).catch(() => {
-      if (alive) setRecentError(true);
-    }).finally(() => {
-      if (alive) setRecentLoading(false);
-    });
-    return () => { alive = false; };
-  }, [books, recentRevision]);
-  const changeRecentView = (view: 'all' | 'opened' | 'imported') => {
-    setRecentView(view);
-    setSelectedBookIds(new Set());
-    lastSelectedBookIdRef.current = null;
-  };
+  // Lists under headings are open until they are closed here.
+  const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [isStirlingHubOpen, setIsStirlingHubOpen] = useState(false);
 
@@ -308,7 +309,6 @@ export const LibraryGridView: React.FC = () => {
   // Reset to first page whenever any filter or search changes
   const [previousResetInputs1, setPreviousResetInputs1] = useState<readonly unknown[] | null>(null);
   const resetInputs1 = [
-    recentView,
     searchQuery,
     selectedTopics,
     selectedAuthors,
@@ -485,25 +485,20 @@ export const LibraryGridView: React.FC = () => {
     direction: sortDirection,
   }), [sortField, sortDirection]);
 
-  const recentBooks = useMemo(() => {
-    if (recentView === 'opened') return recentlyOpenedBooks(books, recentActivity);
-    if (recentView === 'imported') return recentlyImportedBooks(books);
-    return books;
-  }, [books, recentView, recentActivity]);
   // KEY-386: personal lists — star/add-to-list/chips on book cards, and the "in list" filter.
   const { lists: personalListsAll } = usePersonalLists();
   const bookListFilter = useListFilter('book');
+  const seriesOfWork = useMemo(() => new Map(storedSeries.flatMap(item => item.workIds.map(id => [id, item.id] as const))), [storedSeries]);
   const filteredAndSortedBooks = useMemo(() => {
-    const filtered = filterAndSortBooks(recentBooks, filterState, sortState);
-    const inLists = (list: BookItem[]) => bookListFilter.refs ? list.filter(book => bookListFilter.refs!.has(bookListRef(book.id))) : list;
-    if (recentView === 'all') return inLists(filtered);
-    const matchingIds = new Set(filtered.map(book => book.id));
-    return inLists(recentBooks.filter(book => matchingIds.has(book.id)));
-  }, [recentBooks, recentView, filterState, sortState, bookListFilter.refs]);
+    const filtered = filterAndSortBooks(books, filterState, sortState, openedAt);
+    const refs = bookListFilter.refs;
+    // A list that holds a series holds its parts.
+    return refs ? filtered.filter(book => refs.has(bookListRef(book.id)) || (seriesOfWork.has(book.id) && refs.has(seriesListRef(seriesOfWork.get(book.id)!)))) : filtered;
+  }, [books, filterState, sortState, openedAt, bookListFilter.refs, seriesOfWork]);
   const booksToAudit = useMemo(() => {
     if (selectedBookIds.size > 0) return books.filter(book => selectedBookIds.has(book.id));
-    return recentView === 'all' ? books : filteredAndSortedBooks;
-  }, [books, selectedBookIds, recentView, filteredAndSortedBooks]);
+    return books;
+  }, [books, selectedBookIds]);
 
   const featuredBook = useMemo(() => {
     return getFeaturedBook(books);
@@ -591,24 +586,69 @@ export const LibraryGridView: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const libraryEntries = useMemo(() => librarySeriesEntries(filteredAndSortedBooks, librarySeries, books, !!searchQuery.trim()), [filteredAndSortedBooks, librarySeries, books, searchQuery]);
-  const openedSeries = librarySeriesEntries(books, librarySeries).find(entry => entry.series?.id === openedSeriesId)?.series;
-  const openLibraryEntry = (entry: { book: BookItem; series?: LibrarySeriesEntry }) => {
-    if (entry.series) setOpenedSeriesId(entry.series.id);
+  const searching = !!searchQuery.trim();
+  const narrowed = searching || countActiveAdvancedFilters(filterState) > 0 || bookListFilter.refs !== null;
+  const grouped = isGrouped(sortField);
+  const libraryEntries = useMemo(() => librarySeriesEntries(filteredAndSortedBooks, storedSeries, books, searching, { empty: !narrowed }), [filteredAndSortedBooks, storedSeries, books, searching, narrowed]);
+  const openedEntry = useMemo(() => openedSeries ? librarySeriesEntries(books, storedSeries, books, false, { empty: true }).find(entry => entry.series?.id === openedSeries.id)?.series : undefined, [openedSeries, books, storedSeries]);
+  const openLibraryEntry = (entry: LibraryEntry) => {
+    if (entry.series) openSeries(entry.series.id);
     else void handleSafeOpenBook(entry.book);
   };
+  const groupLabel = (key: string, label: string): string => {
+    if (key === NO_GROUP) return t('groupNone');
+    if (sortField === 'status') return t(({ unread: 'statusUnread', reading: 'statusReading', completed: 'statusCompleted', paused: 'bulkStatusPaused', abandoned: 'bulkStatusAbandoned' } as const)[key as 'unread'] ?? 'groupNone');
+    if (sortField === 'format' && key === 'paper') return t('badgePhysical');
+    return label;
+  };
+  const entryGroups = useMemo(() => {
+    if (!grouped) return [{ key: '*', label: '', entries: libraryEntries }];
+    const empty = narrowed ? [] : librarySeriesEntries([], storedSeries, books, false, { empty: true });
+    const groups = groupBooks(filteredAndSortedBooks, sortField, sortDirection, lang, allCategories)
+      .map(group => ({ key: sortField + ':' + group.key, label: group.label, entries: librarySeriesEntries(group.books, storedSeries, books, searching) }));
+    return empty.length ? [{ key: sortField + ':*', label: t('seriesEmpty'), entries: empty }, ...groups] : groups;
+  }, [grouped, libraryEntries, narrowed, storedSeries, books, filteredAndSortedBooks, sortField, sortDirection, lang, allCategories, searching, t]);
+  const paged = useMemo(() => pageGroups(entryGroups, closedGroups, currentPage, pageSize), [entryGroups, closedGroups, currentPage, pageSize]);
+  const toggleGroup = (key: string) => setClosedGroups(current => { const next = new Set(current); if (!next.delete(key)) next.add(key); return next; });
 
   // Pagination Calculations (Story 9: 9.1, 9.2)
-  const totalCount = libraryEntries.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const totalCount = entryGroups.reduce((sum, group) => sum + (closedGroups.has(group.key) ? 0 : group.entries.length), 0);
+  const totalPages = paged.pages;
   const safeCurrentPage = Math.min(currentPage, totalPages);
 
-  const paginatedEntries = useMemo(() => {
-    const start = (safeCurrentPage - 1) * pageSize;
-    return libraryEntries.slice(start, start + pageSize);
-  }, [libraryEntries, safeCurrentPage, pageSize]);
-  const paginatedBooks = useMemo(() => paginatedEntries.filter(entry => !entry.series).map(entry => entry.book), [paginatedEntries]);
-  const bookMembership = useListMembership('book', paginatedBooks.map(book => bookListRef(book.id)));
+  const paginatedEntries = useMemo(() => paged.groups.flatMap(group => group.entries), [paged]);
+  const paginatedBooks = useMemo(() => [...new Map(paginatedEntries.flatMap(entry => entry.series ? [] : [[entry.book.id, entry.book] as const])).values()], [paginatedEntries]);
+  const bookMembership = useListMembership('book', [...paginatedBooks.map(book => bookListRef(book.id)), ...storedSeries.map(item => seriesListRef(item.id))]);
+  const seriesListItem = (id: string, title: string) => ({ kind: 'book' as const, itemRef: seriesListRef(id), label: title });
+  /** A series that is only in the books' details is stored before anything is kept about it. */
+  const storeSeries = async (entry: LibrarySeriesEntry): Promise<string> => entry.seriesId ?? (await librarySeries.create(entry.title, entry.items.map(item => item.id))).id;
+  const seriesControls = (entry: LibrarySeriesEntry) => {
+    if (!entry.seriesId) return <button type="button" data-series-store title={t('seriesStoreHint')} onClick={event => { event.stopPropagation(); void storeSeries(entry).catch(feedbackError); }} className="rounded-lg p-1.5 text-xs text-muted hover:bg-canvas hover:text-main">{t('seriesStore')}</button>;
+    const ref = seriesListRef(entry.seriesId);
+    return <ListItemControls item={seriesListItem(entry.seriesId, entry.title)} heldBy={bookMembership[ref] ?? []} lists={personalListsAll} onFilter={bookListFilter.only} />;
+  };
+  const removeSeries = async (entry: LibrarySeriesEntry) => {
+    const id = entry.seriesId;
+    if (!id) return;
+    const ids = entry.items.map(item => item.id);
+    try { await librarySeries.remove(id); } catch { feedbackError(); return; }
+    openSeries(null);
+    setUndoToast({ id, message: t('seriesRemoved', { name: entry.title }), onUndo: async () => { await librarySeries.create(entry.title, ids, id); } });
+  };
+  const seriesMenu = (entry: LibrarySeriesEntry): MenuItemProps[] => [
+    { id: 'series-edit', label: t('seriesEdit'), icon: createElement(Pencil, { size: 14 }), onClick: () => openSeries(entry.id) },
+    { id: 'series-add', label: t('seriesAddParts'), icon: createElement(Plus, { size: 14 }), onClick: () => openSeries(entry.id, true) },
+    ...(entry.seriesId ? listMenuItems(seriesListItem(entry.seriesId, entry.title), personalListsAll, bookMembership[seriesListRef(entry.seriesId)] ?? [], t) : [{ id: 'series-store', label: t('seriesStore'), icon: createElement(Layers, { size: 14 }), onClick: () => void storeSeries(entry).catch(feedbackError) }]),
+    ...(entry.seriesId ? [{ id: 'series-remove', label: t('seriesDelete'), icon: createElement(Trash2, { size: 14 }), danger: true, onClick: () => void removeSeries(entry) }] : []),
+  ];
+  const missingOf = (entry: LibrarySeriesEntry) => missingParts(entry.items, entry.seriesId ? seriesTotals[entry.seriesId] : undefined).length;
+  const seriesCard = (entry: LibrarySeriesEntry, key: string, row = false) => <LibrarySeriesCard key={key} series={entry} row={row} missing={missingOf(entry)} menu={() => seriesMenu(entry)} listControls={seriesControls(entry)} onOpen={() => openSeries(entry.id)} />;
+  const groupsButton = grouped && <button type="button" data-groups-all onClick={() => setClosedGroups(current => entryGroups.some(group => !current.has(group.key)) ? new Set(entryGroups.map(group => group.key)) : new Set())} className="text-xs text-primary-text hover:underline">{t(entryGroups.some(group => !closedGroups.has(group.key)) ? 'groupsClose' : 'groupsOpen')}</button>;
+  const groupHeading = (group: (typeof paged.groups)[number]) => <button type="button" data-group-toggle={group.key} aria-expanded={group.open} onClick={() => toggleGroup(group.key)} className="flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-start text-sm font-bold leading-relaxed text-text hover:bg-surface">
+    <ChevronDown className={'size-4 shrink-0 text-text-muted transition-transform motion-reduce:transition-none ' + (group.open ? '' : '-rotate-90 rtl:rotate-90')} aria-hidden="true" />
+    <bdi className="min-w-0 break-words">{group.key === sortField + ':*' ? group.label : groupLabel(group.key.slice(sortField.length + 1), group.label)}</bdi>
+    <span data-group-count className="rounded-full bg-canvas px-2 py-0.5 text-xs font-normal tabular-nums text-text-muted">{formatLocalizedNumber(group.total, lang)}</span>
+  </button>;
   const bookListItem = (book: BookItem) => ({ kind: 'book' as const, itemRef: bookListRef(book.id), label: [book.title, book.author].filter(Boolean).join(' — ') });
 
   // Batch Selection Helpers with Shift-Click Range Support (Story 9: 9.6 / KEY-44)
@@ -1033,6 +1073,7 @@ export const LibraryGridView: React.FC = () => {
     if (selectedBookIds.size > 1 && selectedBookIds.has(book.id)) {
       return [
         { id: 'bulk-category', label: t('ctxBulk') + ' · ' + t('bulkAssignCategory'), onClick: () => window.dispatchEvent(new CustomEvent('baglib:bulk-menu', { detail: 'category' })) },
+        { id: 'bulk-series', label: t('seriesFromSelection'), onClick: () => setNewSeriesFrom(books.filter(item => selectedBookIds.has(item.id))) },
         { id: 'bulk-tags', label: t('ctxTags'), onClick: () => window.dispatchEvent(new CustomEvent('baglib:bulk-menu', { detail: 'tags' })) },
         { id: 'bulk-status', label: t('readingStatus'), onClick: () => window.dispatchEvent(new CustomEvent('baglib:bulk-menu', { detail: 'status' })) },
         { id: 'bulk-export', label: t('ctxExportBooks'), onClick: () => exportBooks(books.filter(item => selectedBookIds.has(item.id))) },
@@ -1056,7 +1097,9 @@ export const LibraryGridView: React.FC = () => {
       },
     }, t);
     const items = actions.map(action => ({ id: action.id, label: action.label, icon: createElement(CARD_ACTION_ICONS[action.icon] ?? Info, { size: 14 }), danger: action.danger, disabled: !!action.disabledReason, disabledReason: action.disabledReason, onClick: action.onSelect }));
-    if (book.workType === 'lecture' && book.filePath && isLectureFormat(book.digitalFormat)) items.push({ id: 'lecture-series', label: t('lectureAddToSeries'), icon: createElement(Info, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => setSeriesWork(book.id) });
+    // KEY-529: any material can be a part of a series.
+    items.push({ id: 'series-new', label: t('seriesFromBook'), icon: createElement(Layers, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => setNewSeriesFrom([book]) });
+    if (storedSeries.length) items.push({ id: 'lecture-series', label: t('lectureAddToSeries'), icon: createElement(Plus, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => setSeriesWork(book.id) });
     // KEY-398: revise this book.
     items.push({ id: 'add-to-ai', label: t('ctxAddToAiConversation'), icon: createElement(Sparkles, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => requestAssistant({ sources: [{ target: bookStudyTarget({ id: book.id, sourceId: book.sourceId }), label: book.title }] }) });
     items.push({ id: 'revise-deck', label: t('bookReviseDeck'), icon: createElement(Layers, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => requestBookRevision({ mode: 'deck', workId: book.id }) });
@@ -1121,23 +1164,10 @@ export const LibraryGridView: React.FC = () => {
       onDrop={handleDrop}
       className="flex-1 flex flex-col h-full bg-canvas overflow-hidden font-sans select-none relative"
     >
-      <Sheet open={!!openedSeries} onClose={() => setOpenedSeriesId(null)} title={openedSeries?.title || t('lectureSeriesName')}>
-        {openedSeries && <ol className="space-y-2" data-library-series-items>
-          {openedSeries.items.map(book => (
-            <li key={book.id}>
-              <button
-                type="button"
-                data-series-item={book.id}
-                className="w-full flex items-center gap-3 rounded-xl border border-border p-3 text-start leading-relaxed hover:bg-primary/10"
-                onClick={() => { setOpenedSeriesId(null); void handleSafeOpenBook(book); }}
-              >
-                <div className="w-12 shrink-0"><LibraryBookCover url={book.coverImage} title={book.title} /></div>
-                <bdi>{book.title}</bdi>
-              </button>
-            </li>
-          ))}
-        </ol>}
-      </Sheet>
+      {openedEntry && <LibrarySeriesSheet key={openedEntry.id} entry={openedEntry} total={openedEntry.seriesId ? seriesTotals[openedEntry.seriesId] : undefined} series={storedSeries} books={books} startAdding={openedSeries?.adding}
+        listControls={seriesControls(openedEntry)} onClose={() => openSeries(null)} onOpenBook={book => { openSeries(null); void handleSafeOpenBook(book); }}
+        onStored={id => openSeries('lecture-series-' + id)} onRemoved={() => void removeSeries(openedEntry)} />}
+      {newSeriesFrom && <NewSeriesDialog from={newSeriesFrom} books={books} series={storedSeries} onClose={() => setNewSeriesFrom(null)} onMade={id => { setNewSeriesFrom(null); handleClearSelection(); openSeries('lecture-series-' + id); }} />}
       <LectureSeriesPicker workId={seriesWork} onClose={() => { setSeriesWork(null); void refreshBooks(); }} />
       {/* Drag & Drop Visual Overlay */}
       {isDragActive && (
@@ -1227,27 +1257,7 @@ export const LibraryGridView: React.FC = () => {
                 )}
               </div>
 
-              {/* Sort Dropdown */}
-              <div className="flex items-center gap-1 bg-canvas border border-border rounded-lg px-2 py-1 text-xs">
-                <ArrowUpDown className="size-3 text-primary-text shrink-0" aria-hidden="true" />
-                <select
-                  value={recentView === 'all' ? sortField : recentView}
-                  disabled={recentView !== 'all'}
-                  onChange={(e) => {
-                    const f = e.target.value as SortField;
-                    const defaultDir = f === 'newest' || f === 'progress' ? 'desc' : 'asc';
-                    handleSortChange({ field: f, direction: defaultDir });
-                  }}
-                  className="bg-transparent text-text text-xs outline-none cursor-pointer pe-1"
-                  aria-label={t('sortLabel')}
-                >
-                  {recentView !== 'all' && <option value={recentView}>{t(recentView === 'opened' ? 'libraryRecentOpened' : 'libraryRecentImported')}</option>}
-                    <option value="newest">{t('sortRecentlyAdded')}</option>
-                  <option value="title">{t('sortTitle')}</option>
-                  <option value="author">{t('sortAuthor')}</option>
-                  <option value="progress">{t('sortRecentlyRead')}</option>
-                </select>
-              </div>
+              <LibrarySortSelect sort={sortState} onChange={handleSortChange} className="max-w-[11rem]" />
 
               {/* Grid / List View Toggle */}
               <div className="flex items-center bg-canvas border border-border rounded-lg p-0.5" data-view-mode-toggle>
@@ -1347,27 +1357,7 @@ export const LibraryGridView: React.FC = () => {
                   )}
                 </div>
 
-                {/* Sort Dropdown */}
-                <div className="flex items-center gap-1.5 bg-canvas border border-border rounded-xl px-2.5 py-1.5 text-xs shadow-xs">
-                  <ArrowUpDown className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-                  <select
-                    value={recentView === 'all' ? sortField : recentView}
-                    disabled={recentView !== 'all'}
-                    onChange={(e) => {
-                      const f = e.target.value as SortField;
-                      const defaultDir = f === 'newest' || f === 'progress' ? 'desc' : 'asc';
-                      handleSortChange({ field: f, direction: defaultDir });
-                    }}
-                    className="bg-transparent text-text text-xs outline-none cursor-pointer pe-1"
-                    aria-label={t('sortLabel')}
-                  >
-                    {recentView !== 'all' && <option value={recentView}>{t(recentView === 'opened' ? 'libraryRecentOpened' : 'libraryRecentImported')}</option>}
-                    <option value="newest">{t('sortRecentlyAdded')}</option>
-                    <option value="title">{t('sortTitle')}</option>
-                    <option value="author">{t('sortAuthor')}</option>
-                    <option value="progress">{t('sortRecentlyRead')}</option>
-                  </select>
-                </div>
+                <LibrarySortSelect sort={sortState} onChange={handleSortChange} />
 
                 {/* Grid / List View Toggle */}
                 <div className="flex items-center bg-canvas border border-border rounded-xl p-0.5 shadow-xs" data-view-mode-toggle>
@@ -1429,6 +1419,7 @@ export const LibraryGridView: React.FC = () => {
                 {/* ⋯ More Actions Menu (with Add Material and Import Wizard) */}
                 <LibraryMoreMenu
                   onAddNewBook={handleAddNewBook}
+                  onNewSeries={() => setNewSeriesFrom([])}
                   onOpenImportWizard={() => setIsImportWizardOpen(true)}
                   onOpenOnlineLibrary={() => setIsOnlineHubOpen(true)}
                   onImportFolder={async () => {
@@ -1485,18 +1476,9 @@ export const LibraryGridView: React.FC = () => {
         )}
       </div>
 
-      <div className="px-3 sm:px-6 py-2 border-b border-border space-y-2" data-library-recent>
-        <div role="group" aria-label={t('libraryRecent')} className="flex flex-wrap items-center gap-1">
-          {(['all', 'opened', 'imported'] as const).map(view => (
-            <Button key={view} size="sm" variant={recentView === view ? 'primary' : 'ghost'}
-              aria-pressed={recentView === view} data-recent-view={view} onClick={() => changeRecentView(view)}>
-              {t(view === 'all' ? 'allBooksTitle' : view === 'opened' ? 'libraryRecentOpened' : 'libraryRecentImported')}
-            </Button>
-          ))}
-        </div>
+      <div className="px-3 sm:px-6 [&:not(:empty)]:border-b border-border [&:not(:empty)]:py-2" data-library-shelf-row>
         <LibraryShelves books={books} filters={filterState} sort={sortState} onClear={resetAllFilters}
           onApply={shelf => { handleFilterChange(shelfState(shelf.filters)); if (shelf.sort) handleSortChange(shelf.sort); }} />
-        {recentView === 'imported' && <p className="text-xs leading-relaxed text-text-muted">{t('libraryRecentImportWindow')}</p>}
       </div>
 
       {/* Main Workspace Layout: Filter Rail + Main Content Area */}
@@ -1509,10 +1491,9 @@ export const LibraryGridView: React.FC = () => {
               onFilterChange={handleFilterChange}
               onClearFilters={resetAllFilters}
               allCategories={allCategories}
-              books={recentBooks}
+              books={books}
               availableLocations={availableLocations}
               sortState={sortState}
-            sortDisabled={recentView !== 'all'}
               onSortChange={handleSortChange}
               cardDensity={cardDensity}
               onCardDensityChange={(d) => {
@@ -1554,10 +1535,9 @@ export const LibraryGridView: React.FC = () => {
             onFilterChange={handleFilterChange}
             onClearFilters={resetAllFilters}
             allCategories={allCategories}
-            books={recentBooks}
+            books={books}
             availableLocations={availableLocations}
             sortState={sortState}
-              sortDisabled={recentView !== 'all'}
             onSortChange={handleSortChange}
             isSheet
             onCloseSheet={() => setIsFilterSheetOpen(false)}
@@ -1602,7 +1582,7 @@ export const LibraryGridView: React.FC = () => {
           <ListFilterBar kind="book" lists={personalListsAll} filter={bookListFilter} />
           {/* Featured Card (Shown on page 1 in Grid mode when not actively searching) */}
           {/* The featured card only shows a book the active filters include (KEY-309: it showed above an empty result). */}
-          {recentView === 'all' && featuredBook && !filterState.searchQuery && currentPage === 1 && viewMode === 'grid' && featuredVisible && !libraryEntries.some(entry => entry.series?.items.some(item => item.id === featuredBook.id)) && (
+          {!grouped && featuredBook && !filterState.searchQuery && currentPage === 1 && viewMode === 'grid' && featuredVisible && !libraryEntries.some(entry => entry.series?.items.some(item => item.id === featuredBook.id)) && (
             <ContextMenu onOpenMenu={() => bookMenu(featuredBook)}><FeaturedBookCard
               book={featuredBook}
               onOpenBook={handleSafeOpenBook}
@@ -1614,22 +1594,23 @@ export const LibraryGridView: React.FC = () => {
             /></ContextMenu>
           )}
 
-          {(booksLoading || (recentView === 'opened' && recentLoading)) ? (
+          {booksLoading ? (
             <div role="status" aria-label={t('loading')} className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[0, 1, 2, 3].map(id => <Skeleton key={id} className="h-64" />)}
             </div>
-          ) : (booksError || (recentView === 'opened' && recentError)) ? (
-            <EmptyState title={t('feedbackDatabaseUnavailable')} action={<Button onClick={() => { void refreshBooks(); setRecentRevision(revision => revision + 1); }}>{t('lookupRetry')}</Button>} />
-          ) : books.length === 0 ? (
+          ) : booksError ? (
+            <EmptyState title={t('feedbackDatabaseUnavailable')} action={<Button onClick={() => void refreshBooks()}>{t('lookupRetry')}</Button>} />
+          ) : books.length === 0 && !storedSeries.length ? (
             <EmptyState title={t('emptyLibraryDesc')} icon={<FolderOpen className="size-6" />}
               action={<Button onClick={() => setIsImportWizardOpen(true)}>{t('importWizardTitle')}</Button>} />
-          ) : recentView !== 'all' && recentBooks.length === 0 ? (
-            <EmptyState title={t(recentView === 'opened' ? 'libraryRecentOpenedEmpty' : 'libraryRecentImportedEmpty')} />
-          ) : filteredAndSortedBooks.length > 0 ? (
+          ) : filteredAndSortedBooks.length > 0 || libraryEntries.length > 0 ? (
             viewMode === 'grid' ? (
             /* STATE B1: Books matching filter — CALM CARDS (KEY-310) */
             <div className="space-y-4">
-              <div
+              {groupsButton}
+              {paged.groups.map(group => <section key={group.key} data-library-group={grouped ? group.key : undefined} className="space-y-2">
+              {grouped && groupHeading(group)}
+              {group.open && <div
                 className={
                   cardDensity === 'compact'
                     ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3'
@@ -1638,9 +1619,7 @@ export const LibraryGridView: React.FC = () => {
                     : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
                 }
               >
-                {paginatedEntries.map(({book, series}) => series ? (
-                  <LibrarySeriesCard key={series.id} series={series} onOpen={() => setOpenedSeriesId(series.id)} />
-                ) : (
+                {group.entries.map(({book, series}) => series ? seriesCard(series, series.id) : (
                   <LibraryBookCard
                     key={book.id}
                     book={book}
@@ -1666,7 +1645,8 @@ export const LibraryGridView: React.FC = () => {
                     cardDensity={cardDensity}
                   />
                 ))}
-              </div>
+              </div>}
+              </section>)}
 
               {/* Pagination Bar for Grid View (Story 9: 9.2) */}
               <PaginationBar
@@ -1689,6 +1669,7 @@ export const LibraryGridView: React.FC = () => {
           ) : (
             /* STATE B2: Books matching filter — ENHANCED LIST VIEW (Story 9: 9.5) */
             <div className="space-y-4">
+              {groupsButton}
               <div className="bg-surface border border-subtle rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full text-start text-xs border-collapse">
@@ -1815,7 +1796,9 @@ export const LibraryGridView: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-subtle/60">
-                      {paginatedEntries.map(({book, series}, idx) => {
+                      {paged.groups.map(group => <React.Fragment key={group.key}>
+                      {grouped && <tr data-library-group={group.key}><td colSpan={visibleColumns.length + 2} className="bg-canvas/40 px-2">{groupHeading(group)}</td></tr>}
+                      {group.entries.map(({book, series}, idx) => {
                         if (series) return (
                           <tr
                             key={series.id}
@@ -1826,12 +1809,12 @@ export const LibraryGridView: React.FC = () => {
                             onKeyDown={event => {
                               if (event.key === 'Enter' && event.target === event.currentTarget) {
                                 event.preventDefault();
-                                setOpenedSeriesId(series.id);
+                                openSeries(series.id);
                               }
                             }}
                           >
                             <td colSpan={visibleColumns.length + 1} className={listDensity === 'compact' ? 'p-1.5' : 'p-3'}>
-                              <LibrarySeriesCard series={series} row onOpen={() => setOpenedSeriesId(series.id)} />
+                              {seriesCard(series, series.id, true)}
                             </td>
                           </tr>
                         );
@@ -2075,6 +2058,7 @@ export const LibraryGridView: React.FC = () => {
                           </ContextMenu>
                         );
                       })}
+                      </React.Fragment>)}
                     </tbody>
                   </table>
                 </div>
@@ -2141,6 +2125,7 @@ export const LibraryGridView: React.FC = () => {
         allCategories={allCategories}
         onClearSelection={handleClearSelection}
         onOpenAudit={() => setIsAuditModalOpen(true)}
+        onMakeSeries={() => setNewSeriesFrom(books.filter(item => selectedBookIds.has(item.id)))}
         onOperationComplete={(msg) => {
           setSaveToast(msg);
 

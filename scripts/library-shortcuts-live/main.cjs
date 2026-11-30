@@ -32,7 +32,7 @@ app.on('browser-window-created', (_, win) => {
   const navigateLibrary = async () => {
     await until('!!document.querySelector("[data-nav-item=library]")');
     await click('[data-nav-item=library]');
-    await until('!!document.querySelector("[data-library-recent]")');
+    await until('!!document.querySelector("[data-library-shelf-row]")');
   };
   const focusIndex = async (selector, index) => {
     await until('document.querySelectorAll(' + JSON.stringify(selector) + ').length > ' + index);
@@ -117,18 +117,14 @@ app.on('browser-window-created', (_, win) => {
           await until('document.querySelectorAll(' + JSON.stringify(selector + ' input[type=checkbox]:checked') + ').length === 0');
           results.push({ lang, width, view, columns, focus });
         }
-        // Recent Imported shares the search path, including Arabic orthographic variants.
-        await click('[data-recent-view="imported"]');
-        await until('document.querySelectorAll("[data-library-book-row]").length === 2');
+        // Search takes Arabic orthographic variants.
         await evaluate('document.querySelector("[data-simple-search-input]").focus()');
         await until('document.activeElement.hasAttribute("data-simple-search-input")');
         await win.webContents.insertText(lang === 'ar' ? 'أراضي' : 'New Scientist');
         await until('document.querySelectorAll("[data-library-book-row]").length === 1');
         press('Escape');
-        await until('document.querySelectorAll("[data-library-book-row]").length === 2');
-        await click('[data-recent-view="all"]');
         await until('document.querySelectorAll("[data-library-book-row]").length === 8');
-        console.log('Grid/list and Recent Arabic search checks passed');
+        console.log('Grid/list and Arabic search checks passed');
         // Ctrl+K, Escape and workspace switching through existing palette behavior.
         await focusIndex('[data-library-book-row]', 0);
         press('K', ['control']);
@@ -138,7 +134,7 @@ app.on('browser-window-created', (_, win) => {
         await win.webContents.insertText('/workspaces ' + translations[lang].navDashboard);
         await pause(300);
         press('Enter');
-        await until('!document.querySelector("[role=dialog]") && !document.querySelector("[data-library-recent]")');
+        await until('!document.querySelector("[role=dialog]") && !document.querySelector("[data-library-shelf-row]")');
         await evaluate('document.body.focus()');
         press('K', ['control']);
         await until('!!document.querySelector("[role=dialog] input[type=search]")');
@@ -148,7 +144,7 @@ app.on('browser-window-created', (_, win) => {
         await win.webContents.insertText('/workspaces ' + translations[lang].navLibrary);
         await pause(300);
         press('Enter');
-        await until('!!document.querySelector("[data-library-recent]")');
+        await until('!!document.querySelector("[data-library-shelf-row]")');
         await focusIndex('[data-library-book-row]', 0);
         press('K', ['control']);
         await until('!!document.querySelector("[role=dialog]")');
@@ -168,7 +164,7 @@ app.on('browser-window-created', (_, win) => {
       await until('document.querySelectorAll("[data-library-book-row]").length === 8');
       await evaluate('([...document.querySelectorAll("[data-library-book-row]")].find(row=>row.getAttribute("aria-label") === ' + JSON.stringify(title) + ')).focus()');
       press('Enter');
-      await until('!document.querySelector("[data-library-recent]")');
+      await until('!document.querySelector("[data-library-shelf-row]")');
       await until('window.electronAPI.reader.getRecentActivity().then(rows=>rows.length>0)');
       await navigateLibrary();
     }

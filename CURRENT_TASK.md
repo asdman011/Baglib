@@ -1,3 +1,12 @@
+## KEY-529, KEY-530 (2026-11-30): series of any material; sorting under headings. Agent: Claude Code
+**Built.** KEY-529: a series holds any work, in the existing `lecture_series` tables (no schema change; ADR-015 amended). Star, add to list (a list holds it as `book:series-<id>`), rename, add (search, import, suggested parts), reorder, take out, delete with undo; empty, from one book, from a selection, or from parts read in titles; missing parts named; volumes with the same set, author and numbers are shown as one. KEY-530: one sort control with direction; author, topics, tags, status, type, format, language, publisher, year and location show collapsible lists, open at first, in cards and table; recently read and pages are new sorts. The All books / Opened / Imported line is removed, with `recent-books-live` and its test.
+
+**The user's note.** A series is for parts of the same material; for anything else tags do it better. It is also a small hint in the series panel.
+
+**Verified.** 3,167 tests; one timing test (AraMorph) failed in the full run and passed alone. Both tsc, lint on the changed files, both builds. `scripts/library-series-sort-live` 53/53 in Arabic and English with the user's four volumes, read only (`BAGLIB_SERIES_FILES` names their folder). `library-series-live` passes in both (run without its wait for a closed BagLib). Files: `src/shared/{series-parts,library-groups,library-series}.ts`, `library-series.repository.ts`, `ipc/library-series.ts`, `LibrarySeriesSheet`, `NewSeriesDialog`, `LibrarySortSelect`, `LibraryGridView`.
+
+**Open.** A series without part numbers in its titles cannot name its gaps unless its number of parts is written. `library-shortcuts-live` and `ux-sweep-live` were edited, not rerun. Cards made from a list that holds a series were not run live.
+
 ## KEY-528 (2026-11-30): pace on the Statistics page. Agent: Claude Code
 **Built.** A book, pathway or course can have an end date (setting `study.pace.v1`); running khatmahs are listed with theirs. Ahead, on track, behind, past its date, not started or finished, within one day's share of the plan; what each day needs; where the present speed ends. Book pages are those the reading records count as read; a book of unknown length is refused with the reason. `src/shared/pace.ts`, `components/statistics/PacePanel.tsx`. No schema change.
 

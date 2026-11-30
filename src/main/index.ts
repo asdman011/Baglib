@@ -60,6 +60,7 @@ import { registerStudyPlannerIpc, startPlannerReminders } from './ipc/study-plan
 import { registerPathwayIpc } from './ipc/pathways';
 import { setupRssIpc } from './ipc/rss';
 import { registerLectureIpc } from './ipc/lectures';
+import { registerLibrarySeriesIpc } from './ipc/library-series';
 import { registerTranscriptionIpc } from './ipc/transcription';
 import { registerCourseIpc } from './ipc/courses';
 import { registerCoverPhotoIpc } from './ipc/cover-photo';
@@ -565,6 +566,7 @@ registerStudyPlannerIpc();
 registerPathwayIpc();
 setupRssIpc();
 registerLectureIpc();
+registerLibrarySeriesIpc();
 registerTranscriptionIpc();
 registerCourseIpc();
 registerCoverPhotoIpc();

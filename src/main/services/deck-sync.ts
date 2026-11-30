@@ -25,6 +25,8 @@
  */
 
 import { getArabicLexiconLabels } from './dictionary/arabic-lexicons';
+import { seriesOfTarget } from '../../shared/library-series';
+import { LibrarySeriesRepository } from '../database/repositories/library-series.repository';
 import crypto from 'node:crypto';
 import { SURAH_NAMES_AR } from '../../shared/quran-wird';
 import { normalizeArabicLetters, stripArabicDiacritics } from '../../shared/utils/lookup-candidates';
@@ -249,17 +251,20 @@ async function listItems(db: Database, listId: string, readers: SourceReaders, o
   for (const row of rows) {
     // KEY-415: lecture moments, notes and book pages make no cards yet; that is a later decision.
     if (row.item_kind === 'book') {
-      const workId = row.item_ref.slice(5);
-      if (!/^[A-Za-z0-9_-]{1,128}$/u.test(workId)) continue;
-      const highlights = await ADAPTERS.book_highlights.list(db, workId, readers, options);
-      if (highlights.length) {
-        items.push(...highlights.map(item => ({ ...item, noteTypeId: basic })));
-        continue;
+      const series = seriesOfTarget(row.item_ref);
+      const workIds = series ? new LibrarySeriesRepository(db).list().find(item => item.id === series)?.workIds ?? [] : [row.item_ref.slice(5)];
+      for (const workId of workIds) {
+        if (!/^[A-Za-z0-9_-]{1,128}$/u.test(workId)) continue;
+        const highlights = await ADAPTERS.book_highlights.list(db, workId, readers, options);
+        if (highlights.length) {
+          items.push(...highlights.map(item => ({ ...item, noteTypeId: basic })));
+          continue;
+        }
+        const work = db.prepare(`SELECT title FROM work WHERE id = ?`).get(workId) as { title: string } | undefined;
+        if (!work) continue;
+        const authors = (db.prepare(`SELECT a.name FROM work_author wa JOIN author a ON a.id = wa.author_id WHERE wa.work_id = ? ORDER BY a.name`).all(workId) as Array<{ name: string }>).map(a => a.name);
+        items.push({ ref: `list-book:${workId}`, noteTypeId: basic, values: [escapeHtml(work.title), escapeHtml(authors.join('، ') || work.title)] });
       }
-      const work = db.prepare(`SELECT title FROM work WHERE id = ?`).get(workId) as { title: string } | undefined;
-      if (!work) continue;
-      const authors = (db.prepare(`SELECT a.name FROM work_author wa JOIN author a ON a.id = wa.author_id WHERE wa.work_id = ? ORDER BY a.name`).all(workId) as Array<{ name: string }>).map(a => a.name);
-      items.push({ ref: `list-book:${workId}`, noteTypeId: basic, values: [escapeHtml(work.title), escapeHtml(authors.join('، ') || work.title)] });
     } else if (row.item_kind === 'hadith') {
       const parts = row.item_ref.split(':');
       const collection = parts[1];
