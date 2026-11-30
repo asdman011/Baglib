@@ -4,6 +4,7 @@ import React, { memo, useEffect, useRef, useState } from 'react';
 import { Focus, GripVertical } from 'lucide-react';
 import type { SunnahChapter, SunnahHadith, SunnahLanguage, SunnahPassage, SunnahText } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
+import { hadithLines } from '../../libs/memorise-plans';
 import { isnadTokens, splitSunnahPassage } from '../../libs/sunnah/text';
 import { ContextMenu } from '../ui/ContextMenu';
 import { contextActions } from '../actions/context-actions';
@@ -139,9 +140,8 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
         memorise: () => {
           const language = hadith.text.ar.full || hadith.text.ar.matn ? 'ar' : 'en';
           const passage = hadith.text[language];
-          // The matn alone when the source tells it from its chain; otherwise the text as it stands.
-          const lines = (passage.matn && passage.isnad ? passage.matn : splitSunnahPassage(passage).matn || passage.full).split(/\n+/u).filter(line => line.trim()).map(line => ({ halves: [line] }));
-          openMemorise({ title: label, dir: language === 'ar' ? 'rtl' : 'ltr', lang: language, total: 1, from: 1, to: 1, load: () => lines });
+          const lines = hadithLines(passage);
+          openMemorise({ source: { kind: 'hadith', target }, title: label, dir: language === 'ar' ? 'rtl' : 'ltr', lang: language, total: 1, from: 1, to: 1, load: () => lines });
         },
         commentary: hadith.comment || hadith.researchId ? () => {
           if (calm) { onFocus(hadith.id); onStudy?.('commentary'); return; }

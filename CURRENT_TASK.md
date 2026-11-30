@@ -1,3 +1,10 @@
+## KEY-532 (2026-11-30): memorising plans. Agent: Claude Code
+**Built.** "Memorising plan" in the memorising window of an ayah, hadith or poem: a portion a day, led line by line, then in groups up to six, then whole; lines looked at come again alone; the whole is said on the next day and the third, then after 7, 21 and 60 days; more than a tenth of the words looked at sends it back to the next day. Due sessions are steps of Today and stand on Statistics with results. Only the place of a text is kept (`study.memorise.v1`); it is read anew each time. `src/shared/memorise-plan.ts`, `libs/memorise-plans.ts`, `MemorisePlansPanel`, `MemoriseModal`. No schema change.
+
+**Verified.** 3,176 tests; two timing tests failed under load and pass alone, one wording test failed and passes after its fix. Both tsc, lint on the changed files, the renderer build. `scripts/memorise-plan-live` 22/22 in Arabic and English (Quran, poem); `memorise-live` 12/12 in Arabic.
+
+**Open.** Hadith plans were not run live. Plans use the Hafs text only. Recording one's own voice in a session is not built. Portions are counted in lines, so a long ayah weighs as much as a short one.
+
 ## KEY-531 (2026-11-30): phrase search. Agent: Claude Code
 **Built.** A "Phrases" tab in the search hub: `?` one word, `...` up to six words, `[a b]` one of these, over the Quran (Uthmani words under their ordinary spellings, the joined "ya" taken apart), hadith texts without their chains, and verses; English over the English hadiths, an installed English translation and English poems. Counts, examples that open their place, counts by surah, book or era. Hadith and poetry read for 8 seconds at most and say when that was not enough; each has a worker of its own. `src/shared/phrase-search.ts`, `quran-reader.ts`, `research-corpus.ts`, `poetry/queries.ts`, `PhraseSearch.tsx`. No schema change.
 

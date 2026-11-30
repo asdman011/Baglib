@@ -4,7 +4,11 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { ReviseNextList } from '../knowledge/ReviseNextList';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { openMemorise } from '../knowledge/MemoriseModal';
+import { MEMORISE_PLANS_CHANGED, loadPlans, taskText } from '../../libs/memorise-plans';
+import { planTasks, type MemoriseTask } from '../../../shared/memorise-plan';
 import {
+  Brain,
   Sparkles,
   Calendar,
   CheckCircle2,
@@ -102,6 +106,17 @@ export function TodayStudyPanel() {
         const records = await window.electronAPI?.studyInsights?.rhythmDailyActivity?.(14);
         if (alive && Array.isArray(records)) {
           setActivities(records);
+        }
+      } catch {}
+
+      // KEY-532: what the memorising plans ask for today.
+      try {
+        for (const plan of await loadPlans()) {
+          for (const task of planTasks(plan, todayStr)) candidateList.push({
+            id: `memorise:${plan.id}:${task.index}`, kind: 'memorise', title: plan.title,
+            subtitle: t(task.kind === 'learn' ? 'memorisePlanLearn' : task.kind === 'again' ? 'memorisePlanAgain' : 'memorisePlanReview') + ` ${task.portion.from}–${task.portion.to}`,
+            dueDate: task.due, priority: 1, createdAt: plan.created, target: `memorise:${plan.id}`, payload: task,
+          });
         }
       } catch {}
 
@@ -230,8 +245,11 @@ export function TodayStudyPanel() {
     };
 
     void loadData();
+    const again = () => void loadData();
+    window.addEventListener(MEMORISE_PLANS_CHANGED, again);
     return () => {
       alive = false;
+      window.removeEventListener(MEMORISE_PLANS_CHANGED, again);
     };
   }, [t, todayStr]);
 
@@ -288,6 +306,10 @@ export function TodayStudyPanel() {
 
   const handleOpenStep = async (step: TodayCandidateStep) => {
     if (!step.target) return;
+    if (step.kind === 'memorise') {
+      try { openMemorise(await taskText(step.payload as MemoriseTask, lang)); } catch {}
+      return;
+    }
     if (step.kind === 'wird' || step.target.startsWith('quran:')) {
       setViewMode('quran');
       try {
@@ -645,6 +667,9 @@ export function TodayStudyPanel() {
               } else if (step.kind === 'pathway') {
                 kindIcon = <BookOpen className="h-3.5 w-3.5 text-emerald-500" />;
                 kindLabel = t('todayStepPathway');
+              } else if (step.kind === 'memorise') {
+                kindIcon = <Brain className="h-3.5 w-3.5 text-primary-text" />;
+                kindLabel = t('memorisePlanTitle');
               } else if (step.kind === 'wird') {
                 kindIcon = <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />;
                 kindLabel = t('todayStepWird');

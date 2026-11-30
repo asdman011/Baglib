@@ -108,7 +108,7 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   // KEY-521: say the poem from memory, from a verse on.
   const memorise = (from: number) => openMemorise({
     title: [poem.title, poem.poet_name].filter(Boolean).join(' — '), dir: poem.language === 'ar' ? 'rtl' : 'ltr', lang: poem.language, fontFamily: `"Baglib Poetry ${font}", serif`,
-    total: rows.length, from: from + 1, to: Math.min(rows.length, from + 10),
+    source: { kind: 'poem', id: poem.id }, total: rows.length, from: from + 1, to: Math.min(rows.length, from + 10),
     load: (first, last) => rows.slice(first - 1, last).filter(row => row.sadr.trim() || row.ajuz?.trim()).map(row => ({ halves: [row.sadr, ...(row.ajuz === null ? [] : [row.ajuz])].map(half => poetryDisplayText(half, diacritics)) })),
   });
   const memoriseItem = (from: number) => ({ id: 'memorise', label: t('memoriseAction'), onClick: () => memorise(from) });
