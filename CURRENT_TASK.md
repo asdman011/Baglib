@@ -1,3 +1,7 @@
+## Research note, second round (2026-11-30). Agent: Claude Code (side session)
+**Done.** `docs/Ideas from Study and Research Links.md`: refused sites read in the integrated browser, 155 links of the Champagne education page added, ideas built since marked (KEY-517 to 521), new ideas 3.12 to 3.17 and a new order. Nothing built, no Jira task. **Open.** Pages that ask for proof of not being a bot were not passed; listed in section 6. **Files.** That note and this entry.
+
+
 ## KEY-522 (2026-11-30): one app launcher in the corner of the top bar. Agent: Claude Code
 **Built.** A nine-dot button in the corner replaces the Quran, Sunnah and dictionary buttons. Hovering opens the panel (a pass over it does not), leaving closes it, a press keeps it open and plays the dots. Ten apps and the dashboard; search in the Quran and the Sunnah stays beside each. Keyboard, right to left, narrow window, reduced motion. `components/layout/AppLauncher.tsx`.
 
