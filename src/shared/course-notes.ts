@@ -17,9 +17,11 @@ export interface CourseNoteRecord {
   contentHash: string;
   remoteUpdatedAt: string;
 }
+/** The certificate or specialization a course is part of, and its place there. */
+export interface CourseCertificate { id: string; name: string; position: number }
 export interface CourseNotesState {
   syncedAt: string | null;
-  courses: Record<string, { name: string; slug: string; syncedAt: string }>;
+  courses: Record<string, { name: string; slug: string; syncedAt: string; certificate?: CourseCertificate | null }>;
   /** By BagLib note id. */
   notes: Record<string, CourseNoteRecord>;
 }

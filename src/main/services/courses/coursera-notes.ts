@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import type { ISettingsRepository } from '../../database/repositories/settings.repository';
-import { COURSE_NOTES_SETTING, courseNoteMoment, type CourseNoteRecord, type CourseNotesState, type CourseNotesSyncResult } from '../../../shared/course-notes';
+import { COURSE_NOTES_SETTING, courseNoteMoment, type CourseCertificate, type CourseNoteRecord, type CourseNotesState, type CourseNotesSyncResult } from '../../../shared/course-notes';
 import { MAX_PICTURE_BYTES, pictureText } from '../../../shared/note-pictures';
 import type { ResearchEditorAssets } from '../../../shared/research-editor';
 import { pictureIdOf, pictureSize } from '../note-pictures';
@@ -89,6 +89,47 @@ export async function readCourseraNotes(fetcher: FetchLike, base: string, course
   return [...found.values()];
 }
 
+/**
+ * The certificate each course is part of. Coursera's catalogue lists the certificates of a course (`s12nIds`), often more
+ * than one: the one the learner is enrolled in is taken, else the one that holds most of the learner's courses.
+ * A course whose only tie is a guess between several is left on its own. Null when Coursera did not answer.
+ */
+export async function readCertificates(fetcher: FetchLike, base: string, courseIds: string[], pause = PAUSE_MS): Promise<Map<string, CourseCertificate> | null> {
+  const read = async (path: string): Promise<{ elements?: unknown; linked?: Record<string, unknown> } | null> => {
+    const response = await fetcher(`${base}${path}`, { method: 'GET', headers: { Accept: 'application/json' } }).catch(() => null);
+    if (!response?.ok || !/json/iu.test(response.headers.get('content-type') ?? '')) return null;
+    return await response.json().catch(() => null) as { elements?: unknown; linked?: Record<string, unknown> } | null;
+  };
+  const rows = (value: unknown) => (Array.isArray(value) ? value.filter(item => item && typeof item === 'object') as Record<string, unknown>[] : []);
+  const certificates = new Map<string, { id: string; name: string; courseIds: string[] }>();
+  const of = new Map<string, string[]>();
+  for (let start = 0; start < courseIds.length; start += 40) {
+    const body = await read(`/api/courses.v1?ids=${courseIds.slice(start, start + 40).map(encodeURIComponent).join(',')}&fields=s12nIds,onDemandSpecializations.v1(name,courseIds)&includes=s12nIds`);
+    if (!body) return null;
+    for (const course of rows(body.elements)) if (typeof course.id === 'string' && Array.isArray(course.s12nIds)) of.set(course.id, course.s12nIds.filter((id): id is string => typeof id === 'string'));
+    for (const item of rows(body.linked?.['onDemandSpecializations.v1'])) {
+      const name = typeof item.name === 'string' ? item.name.replace(/\s+/gu, ' ').trim().slice(0, 200) : '';
+      if (typeof item.id === 'string' && name) certificates.set(item.id, { id: item.id, name, courseIds: Array.isArray(item.courseIds) ? item.courseIds.filter((id): id is string => typeof id === 'string') : [] });
+    }
+    if (pause && start + 40 < courseIds.length) await new Promise(resolve => setTimeout(resolve, pause));
+  }
+  const memberships = await read('/api/onDemandSpecializationMemberships.v1?q=me&limit=100');
+  const enrolled = new Set(rows(memberships?.elements).flatMap(item => [typeof item.s12nId === 'string' ? item.s12nId : '', typeof item.id === 'string' ? item.id.slice(item.id.indexOf('~') + 1) : '']).filter(Boolean));
+  const own = new Set(courseIds);
+  const found = new Map<string, CourseCertificate>();
+  for (const course of courseIds) {
+    const candidates = (of.get(course) ?? []).flatMap(id => certificates.get(id) ?? []);
+    const score = (item: { id: string; courseIds: string[] }) => (enrolled.has(item.id) ? 1000 : 0) + item.courseIds.filter(id => own.has(id)).length;
+    const best = [...candidates].sort((a, b) => score(b) - score(a) || a.id.length - b.id.length)[0];
+    if (!best) continue;
+    // Two editions of one certificate have the same name.
+    if (score(best) < 2 && new Set(candidates.map(item => item.name)).size > 1) continue;
+    const position = best.courseIds.indexOf(course);
+    found.set(course, { id: best.id, name: best.name, position: position < 0 ? 999 : position });
+  }
+  return found;
+}
+
 export const courseNoteId = (remoteId: string): string => `coursera-${createHash('sha256').update(remoteId).digest('hex').slice(0, 32)}`;
 const hash = (value: string): string => createHash('sha256').update(value).digest('hex').slice(0, 24);
 
@@ -133,16 +174,17 @@ export interface CourseNotesDeps {
  * the user's text, and Coursera's newer text is put under it. A note deleted in BagLib does not come back, and one
  * deleted on Coursera stays in BagLib.
  */
-export async function syncCourseNotes(courses: (Enrolment & { name: string })[], deps: CourseNotesDeps): Promise<CourseNotesSyncResult> {
+export async function syncCourseNotes(courses: (Enrolment & { name: string })[], deps: CourseNotesDeps, all = courses): Promise<CourseNotesSyncResult> {
   const state = readCourseNotesState(deps.settings);
   const result: CourseNotesSyncResult = { courses: 0, found: 0, added: 0, updated: 0, merged: 0, snapshots: 0, snapshotsMissing: 0, failedCourses: 0 };
+  const certificates = await readCertificates(deps.fetcher, deps.base, all.map(course => course.courseId), deps.pause ?? PAUSE_MS).catch(() => null);
   const deleted = deps.db.prepare('SELECT deleted_at FROM knowledge WHERE id=?');
   for (const [index, course] of courses.entries()) {
     deps.progress?.(index, courses.length);
     const remote = await readCourseraNotes(deps.fetcher, deps.base, course.courseId, deps.pause ?? PAUSE_MS);
     if (!remote) { result.failedCourses++; continue; }
     result.courses++;
-    state.courses[course.courseId] = { name: course.name, slug: course.slug, syncedAt: new Date().toISOString() };
+    state.courses[course.courseId] = { name: course.name, slug: course.slug, syncedAt: new Date().toISOString(), certificate: certificates ? certificates.get(course.courseId) ?? null : state.courses[course.courseId]?.certificate };
     for (const note of remote) {
       result.found++;
       const id = courseNoteId(note.id);

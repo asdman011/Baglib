@@ -538,6 +538,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           {onTogglePanel && (
             <IconButton
               size="sm"
+              data-notes-toggle-panel
+              aria-pressed={isPanelOpen}
               label={t('notesTogglePanel')}
               onClick={onTogglePanel}
             >

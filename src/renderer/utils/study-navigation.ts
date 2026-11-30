@@ -56,6 +56,17 @@ export function openStudyNote(target: { id?: string; content?: string; anchor?: 
   pendingNote = target;
   dispatchCustomEvent(STUDY_NOTE_OPEN, { tabId: target.tabId });
 }
+/** Opens the Notes tab at a folder (`courses/…`, `quran/2`). */
+export const NOTES_FOLDER_OPEN = 'baglib:notes-folder-open';
+let pendingFolder: { path: string; tabId?: string } | null = null;
+export function openNotesFolder(path: string, tabId?: string): void {
+  pendingFolder = { path, tabId };
+  dispatchCustomEvent(NOTES_FOLDER_OPEN, { tabId });
+}
+export function consumeNotesFolder(tab?: TabEventRef): string | null {
+  if (!pendingFolder || !canConsumePendingTabTarget(pendingFolder.tabId, tab)) return null;
+  const { path } = pendingFolder; pendingFolder = null; return path;
+}
 export function consumeStudyNote(tab?: TabEventRef) {
   if (!pendingNote) return null;
   if (!canConsumePendingTabTarget(pendingNote.tabId, tab)) return null;

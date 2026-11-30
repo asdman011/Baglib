@@ -89,7 +89,7 @@ export function PersonalListsHub() {
 
   return (
     <div dir={dir} data-personal-lists-hub className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4 md:flex-row">
-      <aside className="flex min-h-0 w-full shrink-0 flex-col gap-2 md:w-72">
+      <aside data-lists-pane className="flex min-h-0 w-full shrink-0 flex-col gap-2 md:w-72">
         <div className="flex items-center gap-2">
           <label className="relative flex-1">
             <Search className="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-muted" />

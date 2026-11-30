@@ -12,7 +12,7 @@ const sources = (directory: string): string[] => fs.readdirSync(directory, { wit
   if (entry.isDirectory()) return ['.next', 'out', 'node_modules'].includes(entry.name) ? [] : sources(full);
   return /\.tsx?$/.test(entry.name) && entry.name !== 'translations.ts' ? [full] : [];
 });
-const operational = new Set([
+const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1', 
   'planner.groups.v1', // User-authored group names and display ordering, managed in Tasks (KEY-341).
   'planner.reminder-delivery.v1', // Durable per-task notification delivery ledger (KEY-341).
   'athan.mawaqit.cache.v1', // Cached mosque response.

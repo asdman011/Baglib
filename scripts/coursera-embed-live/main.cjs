@@ -56,6 +56,8 @@ function startStandIn() {
       return json(200, { elements: all.slice(start, start + 2), paging: start + 2 < all.length ? { next: String(start + 2), total: all.length } : { total: all.length } });
     }
     if (url.pathname === '/snapshots/one.png') { res.writeHead(200, { 'Content-Type': 'binary/octet-stream' }); res.end(snapshotPng()); return; }
+    if (url.pathname === '/api/courses.v1') return json(200, { elements: (url.searchParams.get('ids') || '').split(',').map(id => ({ id, s12nIds: ['s1'] })), linked: { 'onDemandSpecializations.v1': [{ id: 's1', name: 'شهادة العمران المهنية', courseIds: ['c-b', 'c-a'] }] } });
+    if (url.pathname === '/api/onDemandSpecializationMemberships.v1') return json(403, {});
     if (url.pathname === '/api/memberships.v1') {
       if (!signed || !own) return json(403, { errorCode: 'Not Authorized' });
       return json(200, { elements: [{ id: 'u1~c-a', courseId: 'c-a' }, { id: 'u1~c-b', courseId: 'c-b' }], linked: { 'courses.v1': [{ id: 'c-a', slug: 'a', name: 'مقدمة ابن خلدون', courseType: 'Course' }, { id: 'c-b', slug: 'b', name: 'Islamic History', courseType: 'Course' }] } });
@@ -242,6 +244,53 @@ app.on('browser-window-created', (_event, win) => {
       const gone = (await notes()).find(n => n.content.includes('Only text'));
       await evalPage(`window.electronAPI.studyNotes.remove(${JSON.stringify(gone.id)})`);
       assert.equal((await syncAgain()).added, 0, 'a note deleted here does not come back');
+      // 7c2. KEY-511: the notes in the notes log, under their certificate and course; the user's folders; resizable panels.
+      await evalPage("document.querySelector('[data-course-notes-log]').click()");
+      const inCourse = "courses/certificate-s1/c-a";
+      await until(`!!document.querySelector('[data-notes-tree-pane] [data-notes-folder="${inCourse}"]')`, 15_000);
+      result.folders = await evalPage("[...document.querySelectorAll('[data-notes-tree-pane] [data-notes-folder^=courses]')].map(e => [e.dataset.notesFolder, e.textContent])");
+      assert.equal(await evalPage(`document.querySelector('[data-notes-tree-pane] [data-notes-folder="${inCourse}"]').closest('[role=treeitem]').getAttribute('aria-selected')`), 'true');
+      assert.equal(await evalPage("document.querySelectorAll('[data-notes-list-pane] [data-study-note]').length"), 2);
+      assert.equal(await evalPage("!!document.querySelector('[data-note-details-pane]')"), false, 'details and links start hidden');
+      const type = text => evalPage(`(() => { const i = document.querySelector('[data-notes-folder-form] input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(text)}); i.dispatchEvent(new Event('input', { bubbles: true })); i.form.requestSubmit(); })()`);
+      await evalPage("document.querySelector('[data-notes-folder-new]').click()");
+      await until("!!document.querySelector('[data-notes-folder-form] input')"); await type('مراجعة الاختبار');
+      await until("!!document.querySelector('[data-notes-tree-pane] [data-notes-folder^=\"my/\"]')");
+      await evalPage("document.querySelector('[data-notes-folder-add]').click()");
+      await until("!!document.querySelector('[data-notes-folder-form] input')"); await type('Chapter 1');
+      await until("document.querySelectorAll('[data-notes-tree-pane] [data-notes-folder^=\"my/\"]').length === 2");
+      // A note dragged onto the inner folder.
+      await evalPage("(() => { const note = document.querySelector('[data-notes-list-pane] [data-study-note]'), row = [...document.querySelectorAll('[data-notes-tree-pane] [data-notes-folder^=\"my/\"]')].at(-1).parentElement; const data = new DataTransfer(); note.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: data })); row.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data })); row.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data })); })()");
+      await until("window.electronAPI.settings.get('notes.folders.v1').then(v => Object.values(v?.notes ?? {}).flat().length === 1)");
+      await until("[...document.querySelectorAll('[data-notes-tree-pane] [data-notes-folder^=\"my/\"]')].at(-1).textContent.match(/[1١]$/)");
+      const panelBox = selector => evalPage(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, rtl: document.documentElement.dir === 'rtl' }; })()`);
+      const dragPanel = async (selector, edge, by) => {
+        const before = await panelBox(selector);
+        const right = (edge === 'end') !== before.rtl, x = Math.round(right ? before.right + 1 : before.left - 1), y = Math.round(before.top + 60);
+        const send = (kind, at) => { win.webContents.sendInputEvent({ type: kind, x: at, y, button: 'left', clickCount: 1, ...(kind === 'mouseMove' && kind !== 'x' ? {} : {}) }); return new Promise(r => setTimeout(r, 120)); };
+        await send('mouseMove', x);
+        const cursor = await evalPage(`[document.documentElement.dataset.panelEdge, getComputedStyle(document.body).cursor, document.elementFromPoint(${x}, ${y})?.outerHTML.slice(0, 120)]`);
+        await send('mouseDown', x);
+        for (const part of [0.5, 1]) { win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(x + by * part * (right ? 1 : -1)), y, modifiers: ['leftButtonDown'] }); await new Promise(r => setTimeout(r, 120)); }
+        await send('mouseUp', Math.round(x + by * (right ? 1 : -1)));
+        const after = await panelBox(selector);
+        return { cursor, before: before.width, after: after.width };
+      };
+      result.resize = { tree: await dragPanel('[data-notes-tree-pane]', 'end', 70), list: await dragPanel('[data-notes-list-pane]', 'end', -50) };
+      await evalPage("document.querySelector('[data-notes-toggle-panel]').click()");
+      await until("!!document.querySelector('[data-note-details-pane]')");
+      await new Promise(r => setTimeout(r, 400));
+      result.resize.details = await dragPanel('[data-note-details-pane]', 'start', 60);
+      await new Promise(r => setTimeout(r, 400)); win.webContents.invalidate(); await new Promise(r => setTimeout(r, 300)); fs.writeFileSync(path.join(evidence, `notes-log-${language}.png`), (await win.webContents.capturePage()).toPNG());
+      console.log('RESIZE', JSON.stringify(result.resize), JSON.stringify(result.folders));
+      for (const [name, by] of [['tree', 70], ['list', -50], ['details', 60]]) { const r = result.resize[name]; assert.equal(r.cursor[1], 'col-resize', name); assert.ok(Math.abs(r.after - r.before - by) <= 3, name + JSON.stringify(r)); }
+      await evalPage("document.querySelector('[data-nav-item=dashboard]').click()"); await new Promise(r => setTimeout(r, 500));
+      await evalPage("document.querySelector('[data-nav-item=notes]').click()"); await until("!!document.querySelector('[data-notes-tree-pane]')?.getClientRects().length"); await new Promise(r => setTimeout(r, 600));
+      assert.ok(Math.abs((await panelBox('[data-notes-tree-pane]')).width - result.resize.tree.after) <= 1, 'the width is remembered');
+      await evalPage("document.querySelector('[data-nav-item=coursera]').click()");
+      await until("window.__cembedState?.attached === true");
+      await evalPage("document.querySelector('[data-coursera-course-notes]').click()");
+      await until("!!document.querySelector('[data-course-note-moment]')");
       await evalPage("document.querySelector('[data-course-note-moment]').click()");
       await until("window.__cembedState?.attached === true");
       await evalPage("document.querySelector('[data-coursera-home]').click()");

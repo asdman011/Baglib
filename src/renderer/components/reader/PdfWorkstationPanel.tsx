@@ -2298,6 +2298,7 @@ export function PdfWorkstationPanel({
             dir={dir}
             role="dialog"
             aria-label={t('pdfVersionHistory')}
+            data-pdf-versions-drawer
             className={`fixed top-0 bottom-0 end-0 z-50 w-80 sm:w-96 shadow-2xl border-s flex flex-col ${
               workstationTheme === 'dark'
                 ? 'bg-canvas border-border text-text'

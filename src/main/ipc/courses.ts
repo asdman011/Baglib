@@ -323,7 +323,7 @@ export function registerCourseIpc(): void {
         base: webBase(), fetcher, snapshot: readSnapshot, changedLabel: translations[language === 'ar' ? 'ar' : 'en'].courseNotesChanged,
         pause: webBase() === COURSERA_WEB ? undefined : 0,
         progress: (done, total) => { if (!sender.isDestroyed()) sender.send('courses:notes-progress', { done, total }); },
-      });
+      }, courses);
     });
     notesRunning = run;
     try { return await run; }

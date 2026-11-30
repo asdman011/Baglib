@@ -103,6 +103,8 @@ test('Notes workspace renders top tabs (Notes, Knowledge Cards, Boards)', async 
   // Verify 3-pane layout elements in Notes tab
   const listPane = rootElement.querySelector('[data-notes-list-pane]');
   const editorPane = rootElement.querySelector('[data-note-editor-pane]');
+  assert.equal(rootElement.querySelector('[data-note-details-pane]'), null, 'KEY-511: details and links are hidden until asked for');
+  await act(async () => { (rootElement.querySelector('[data-notes-toggle-panel]') as HTMLElement).click(); });
   const detailsPane = rootElement.querySelector('[data-note-details-pane]');
 
   assert.ok(listPane, 'List pane must be rendered in Notes tab');
@@ -332,6 +334,7 @@ test('Notes workspace renders open-questions entry and per-note knowledge graph 
   assert.equal(graphButton.hasAttribute('disabled'), false, 'Graph button should be enabled because note-2 has a link');
 
   // 3. Verify NoteDetailsPane has the Questions tab
+  await act(async () => { (rootElement.querySelector('[data-notes-toggle-panel]') as HTMLElement).click(); });
   const questionsTab = rootElement.querySelector('[data-note-details-pane] [data-tab-questions]') as HTMLElement;
   assert.ok(questionsTab, 'Questions tab button must exist in NoteDetailsPane');
 

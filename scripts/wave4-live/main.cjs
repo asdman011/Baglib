@@ -51,7 +51,7 @@ app.on('browser-window-created',(_,owner)=>{
       await evaluate("document.querySelector('[data-nav-item=notes]').click()");
       await until(`!!document.querySelector('[data-study-note="${note.id}"]')`);
       await evaluate(`document.querySelector('[data-study-note="${note.id}"]').click()`);
-      await until("!!document.querySelector('[data-note-details-pane]')");
+      await evaluate("if (!document.querySelector('[data-note-details-pane]')) document.querySelector('[data-notes-toggle-panel]')?.click(); 0"); await until("!!document.querySelector('[data-note-details-pane]')");
       await evaluate("document.querySelectorAll('[data-note-details-pane] > div')[1].querySelectorAll('button')[1].click()");
       await until(`!!document.querySelector('[data-note-history="${note.id}"]')`);
       await evaluate(`document.querySelector('[data-note-history="${note.id}"]').open=true`);

@@ -94,7 +94,7 @@ app.whenReady().then(async () => {
     await until("document.querySelectorAll('[data-study-note]').length===3");
     // Since KEY-304 backlinks are listed in the selected note's details pane, not counted on the list card.
     await evaluate(`document.querySelector('[data-study-note="${first.id}"]').click()`);
-    await until(`[...document.querySelectorAll('[data-note-details-pane] button')].some(b=>b.textContent.includes('روابط البحث'))`);
+    await evaluate("if (!document.querySelector('[data-note-details-pane]')) document.querySelector('[data-notes-toggle-panel]')?.click(); 0"); await until(`[...document.querySelectorAll('[data-note-details-pane] button')].some(b=>b.textContent.includes('روابط البحث'))`);
     // Since KEY-304 a capture opens a new note in the Notes editor pane (no scratchpad, no link-picker button;
     // links are typed with [[ completion, which note-editor-live covers). Save through the pane's Save button.
     const saveNote = "[...document.querySelectorAll('[data-note-editor-pane] button')].find(b=>b.textContent.trim()===window.dashboardTest.workspace.t('save')).click()";

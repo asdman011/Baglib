@@ -183,9 +183,9 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
         <button type="button" autoFocus={Boolean(readerSource)} aria-label={t('close')} title={t('close')} onClick={onClose} className="ms-auto rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main"><X size={16} /></button>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[var(--assistant-sources,minmax(260px,320px))_minmax(0,1fr)]">
         {/* Sources */}
-        <aside className="min-h-0 space-y-2.5 overflow-y-auto border-b border-subtle bg-surface/40 p-3 max-md:max-h-[34vh] md:border-b-0 md:border-e" aria-label={t('assistantSources')}>
+        <aside data-assistant-sources className="min-h-0 space-y-2.5 overflow-y-auto border-b border-subtle bg-surface/40 p-3 max-md:max-h-[34vh] md:border-b-0 md:border-e" aria-label={t('assistantSources')}>
           <div className="flex items-center gap-2 px-1 pb-1">
             <Library size={14} className="text-muted" aria-hidden="true" />
             <h3 className="text-xs font-bold">{t('assistantSources')}</h3>

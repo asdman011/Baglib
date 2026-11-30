@@ -455,7 +455,7 @@ export function PathwaysView() {
       <Tabs tabs={PATHWAY_TABS.map(id => ({ id, label: t(TAB_LABEL[id]) }))} activeTab={tab} onChange={id => { setTab(id as PathwayTab); setNotice(null); }} ariaLabel={t('pathwaysTabsLabel')} className="max-w-full flex-wrap" />
       {failed && <p role="alert" className="text-sm">{t('pathwayError')} <button type="button" className="underline" onClick={() => void load().catch(fail)}>{t('lookupRetry')}</button></p>}
       <p className="text-xs text-text-muted">{t('pathwayContextHint')}</p>
-      <TabPanel tabId={tab} activeTab={tab} className="grid gap-4 @min-[44rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)_17rem]">
+      <TabPanel tabId={tab} activeTab={tab} className="grid gap-4 @min-[44rem]:grid-cols-[var(--pathway-list,16rem)_minmax(0,1fr)] @min-[60rem]:grid-cols-[var(--pathway-list,16rem)_minmax(0,1fr)_var(--pathway-end,17rem)]">
         {startColumn}
         {tab === 'templates'
           ? <>

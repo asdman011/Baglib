@@ -1,5 +1,6 @@
 'use client';
 
+import { PanelResizer } from './PanelResizer';
 import { CompanionNotePane, CompanionToggle, isCompanionShortcut, useCompanionPane } from '../notes/CompanionNotePane';
 import { QuickNoteFrameHost } from '../notes/QuickNoteFrameHost';
 import { COMPANION_OPEN } from '../../utils/companion-context';
@@ -336,6 +337,7 @@ const AppLayoutContent: React.FC = () => {
       {/* Global Search Command Palette (Cmd + K) */}
       <CommandPalette />
       <GlobalContextMenu />
+      <PanelResizer />
       <ActionOverlays />
       <SendToManuscriptDialog />
       <GlobalAssistant />

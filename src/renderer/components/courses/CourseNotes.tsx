@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { GraduationCap, NotebookPen, PlayCircle, RefreshCw } from 'lucide-react';
+import { FolderOpen, GraduationCap, NotebookPen, PlayCircle, RefreshCw } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import { NotePictureView } from '../notes/NotePictureView';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { useOpenStudyLink } from '../../utils/use-study-link';
+import { openNotesFolder } from '../../utils/study-navigation';
+import { courseFolder } from '../../../shared/notes-filing';
 import { notePictures, replacePictures } from '../../../shared/note-pictures';
 import { matchesStudyQuery, studyNoteExcerpt } from '../../../shared/study-notes';
 import { courseNoteMoment, courseSlugOf, type CourseNotesState, type CourseNotesSyncResult } from '../../../shared/course-notes';
@@ -38,7 +40,7 @@ export function useOpenCoursera(): (url: string) => void {
 
 /** KEY-507: every note of one course or of all courses: brought from Coursera, or written in BagLib beside the course. */
 export function CourseNotes({ open, onClose, initialCourse = '' }: { open: boolean; onClose: () => void; initialCourse?: string }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang, setViewMode } = useWorkspace();
   const { notes, refresh } = useStudyNotes();
   const { linkHandlers } = useOpenStudyLink();
   const openCoursera = useOpenCoursera();
@@ -93,6 +95,7 @@ export function CourseNotes({ open, onClose, initialCourse = '' }: { open: boole
         </select>
         <input type="search" dir="auto" data-course-notes-search value={query} onChange={event => setQuery(event.target.value)} placeholder={t('courseNotesSearch')} aria-label={t('courseNotesSearch')} className="min-w-0 flex-1 rounded-lg border border-subtle bg-surface p-2 text-sm" />
         <button type="button" className={button} disabled={busy || course.startsWith('slug:')} data-course-notes-sync onClick={() => void sync()}><RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />{t(course ? 'courseNotesSyncOne' : 'courseNotesSync')}</button>
+        <button type="button" className={button} disabled={!items.length} data-course-notes-log onClick={() => { onClose(); setViewMode('notes'); openNotesFolder(course ? courseFolder(state, course.replace(/^slug:/u, 'slug-')) : 'courses'); }}><FolderOpen className="size-4" />{t('courseNotesShowInLog')}</button>
       </div>
       <p className="text-xs leading-relaxed text-muted">{t('courseNotesNotice')}</p>
       {progress && <p role="status" className="text-xs text-muted">{t('courseNotesProgress', { done: number(progress.done), total: number(progress.total) })}</p>}

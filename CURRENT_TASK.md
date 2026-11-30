@@ -1,3 +1,11 @@
+## KEY-511 (2026-11-30): course folders, the user's own note folders, hidden details panel, resizable panels. Agent: Claude Code
+**Built.** Notes log: a "Course notes" folder with a folder per course, and a certificate over its courses in the certificate's order (`src/shared/notes-filing.ts`). The sync asks Coursera's catalogue (`courses.v1` with `s12nIds`) and the learner's memberships: the certificate the learner is enrolled in, else the one that holds most of their courses; a guess between several is not made. "My folders": make, nest, rename, remove (notes stay); file a note by dragging it, from its menu, or by beginning it in the folder. Folders are kept in the setting `notes.folders.v1`; no database change. "Show in the notes log" in the course notes window opens the folder. The details and links panel starts hidden. `PanelResizer` + `panel-resize-model`: 36 side panels are resized by their free edge (pointer, double click to reset, Alt+Shift+arrows), remembered in the browser storage of this computer.
+
+**Files.** The files of this commit.
+
+**Verified.** 3,159 tests besides the KEY-355 timing test; both tsc; builds. `scripts/coursera-embed-live` (stand-in) in Arabic and English: folders, certificate, new and nested folder, drop, resizing three panels, width kept. `scripts/panel-resize-live` on copies of a real Arabic PDF and a real EPUB, both languages: 13 panels dragged and reset, embedded reader panels untouched, narrow window unchanged. **Open.** The certificate membership answer was not seen on the real signed-in site (it answers 403 without sign-in); without it the courses' overlap decides. Notes brought before need one sync to get their certificate. Panels inside the research editor's and boards' own frames, and stacked (top/bottom) parts, are not included. In the last live run the side note was not opened by the script; it passed in the runs before.
+
+
 ## KEY-510 (2026-11-30): Arabic text across the app; README in English and Arabic. Agent: Claude Code
 **Uncommitted work** of earlier sessions was committed first, at the user's request: 23acff4e (Sunnah chapter names), 2afc7dcc (ADR-013, agent notes, live runs, sketches, an unused stylesheet).
 

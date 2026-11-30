@@ -80,6 +80,7 @@ const SheetBody: React.FC<SheetProps> = ({
         role="dialog"
         aria-modal="true"
         data-ui-dialog="sheet"
+        data-sheet-side={side}
         aria-label={label}
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descId : undefined}

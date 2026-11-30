@@ -2,6 +2,7 @@
 import { useUndoFeedback } from '../../hooks/useUndoFeedback';
 
 import { ContextMenu } from '../ui/ContextMenu';
+import type { MenuItemProps } from '../ui/Menu';
 import { contextActions } from '../actions/context-actions';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { requestAssistant } from '../ai/AssistantContext';
@@ -12,6 +13,7 @@ import {
   Download,
   Upload,
   Filter,
+  FolderPlus,
   LayoutGrid,
   Plus,
   Search,
@@ -35,9 +37,11 @@ import { SrsReviewScreen } from '../knowledge/SrsReviewScreen';
 import { peekRevisionIntent, REVISION_INTENT_EVENT, takeRevisionIntent } from '../../libs/revision-intent';
 import { NoteEditorPane } from './NoteEditorPane';
 import type { LectureSeries } from '../../../shared/lecture-series';
-import { NotesFolderTree, folderName } from './NotesFolderTree';
+import { NOTE_DRAG_TYPE, NameForm, NotesFolderTree, folderName } from './NotesFolderTree';
+import { useNoteFolders } from '../../hooks/useNoteFolders';
+import { noteFolderOf, noteFolderPath } from '../../../shared/notes-filing';
 import { NotesExportDialog, NotesImportDialog } from './NotesTransferDialog';
-import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, childFolders, targetFolder, resolveLectureFolder } from '../../../shared/notes-tree';
+import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, childFolders, targetFolder, resolveLectureFolder, NOTES_ROOTS } from '../../../shared/notes-tree';
 import { NoteDetailsPane } from './NoteDetailsPane';
 import { KnowledgeTools } from './KnowledgeTools';
 import { Button } from '../ui/Button';
@@ -57,6 +61,8 @@ import {
   consumeStudyNote,
   isTabEventTarget,
   STUDY_NOTE_OPEN,
+  NOTES_FOLDER_OPEN,
+  consumeNotesFolder,
 } from '../../utils/study-navigation';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
 import {
@@ -97,7 +103,8 @@ export const NotesOverviewView: React.FC = () => {
     if (!boardsVisible && activeTab === 'boards') setActiveTab('notes');
   }, [boardsVisible, activeTab]);
   const [mobileScreen, setMobileScreen] = useState<'list' | 'editor'>('list');
-  const [isPanelOpen, setIsPanelOpen] = useState(true);
+  // KEY-511: details and links are hidden until they are asked for.
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
 
   const [query, setQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<NoteSortOrder>('recent');
@@ -121,6 +128,12 @@ export const NotesOverviewView: React.FC = () => {
     }).catch(() => {});
     return () => { alive = false; };
   }, []);
+  const noteFoldersState = useNoteFolders(notes);
+  const { filing } = noteFoldersState;
+  const [naming, setNaming] = useState<{ parent: string | null } | { rename: string } | null>(null);
+  const foldersKnown = noteFoldersState.ready;
+  // A folder that is gone is not kept open.
+  if (foldersKnown && folder?.startsWith('my/') && !filing.known.includes(folder)) setFolderState(null);
   const [showEmpty, setShowEmpty] = useState(false);
   const [transfer, setTransfer] = useState<'export' | 'import' | null>(null);
   const [tagFilter, setTagFilter] = useState('');
@@ -217,6 +230,18 @@ export const NotesOverviewView: React.FC = () => {
   const tab = useOptionalTab();
   const tabRef = React.useRef(tab);
   useEffect(() => { tabRef.current = tab; }, [tab]);
+  useEffect(() => {
+    const show = (event?: Event) => {
+      if (event && !isTabEventTarget(tabRef.current, event)) return;
+      const path = consumeNotesFolder(tabRef.current);
+      if (!path) return;
+      setActiveTab('notes'); setMobileScreen('list'); setFolder(path); setQuery(''); setSelectedId(null); setCreatingNew(false); setEditorDraft(null);
+      setTagFilter(''); setSubjectFilter(''); setAuthorFilter(''); setFilterMode('all'); setAnchor(null);
+    };
+    show();
+    window.addEventListener(NOTES_FOLDER_OPEN, show);
+    return () => window.removeEventListener(NOTES_FOLDER_OPEN, show);
+  }, []);
 
   // Handle cross-workspace events from navigation rail and elsewhere
   useEffect(() => {
@@ -349,11 +374,11 @@ export const NotesOverviewView: React.FC = () => {
   };
 
   // Filtered and sorted notes list
-  const folderNoteCounts = useMemo(() => folderCounts(notes, lectureSeries), [notes, lectureSeries]);
-  const folderNames = useMemo(() => folderLabels(notes, lectureSeries), [notes, lectureSeries]);
-  const noteBooks = (note: { id: string; content: string; workId?: string; sourceRef?: string }) => noteFolders(note, lectureSeries).filter(path => path.startsWith('library/')).map(path => books.find(book => book.id === path.slice(8))).filter((book): book is NonNullable<typeof book> => !!book);
+  const folderNoteCounts = useMemo(() => folderCounts(notes, lectureSeries, filing), [notes, lectureSeries, filing]);
+  const folderNames = useMemo(() => folderLabels(notes, lectureSeries, filing), [notes, lectureSeries, filing]);
+  const noteBooks = (note: { id: string; content: string; workId?: string; sourceRef?: string }) => noteFolders(note, lectureSeries, filing).filter(path => path.startsWith('library/')).map(path => books.find(book => book.id === path.slice(8))).filter((book): book is NonNullable<typeof book> => !!book);
   const filteredNotes = useMemo(() => {
-    const scoped = notesInFolder(notes, folder, lectureSeries);
+    const scoped = notesInFolder(notes, folder, lectureSeries, filing);
     return scoped
       .filter((note) => {
         if (tagFilter && !note.tags.includes(tagFilter)) return false;
@@ -386,27 +411,27 @@ export const NotesOverviewView: React.FC = () => {
           return a.updatedAt.localeCompare(b.updatedAt);
         }
         if (folder && folder.includes('/')) {
-          const position = notePosition(a, folder, lectureSeries) - notePosition(b, folder, lectureSeries);
+          const position = notePosition(a, folder, lectureSeries, filing) - notePosition(b, folder, lectureSeries, filing);
           if (position) return position;
         }
         return b.updatedAt.localeCompare(a.updatedAt);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes, folder, tagFilter, subjectFilter, authorFilter, filterMode, readingWork, anchor, query, books, openComments, sortOrder, lang, lectureSeries]);
-  const allTags = useMemo(() => [...new Set(notesInFolder(notes, folder, lectureSeries).flatMap(note => note.tags))].sort(), [notes, folder, lectureSeries]);
-  const folderBooks = useMemo(() => [...new Map(notesInFolder(notes, folder, lectureSeries).flatMap(noteBooks).map(book => [book.id, book])).values()],
+  }, [notes, folder, tagFilter, subjectFilter, authorFilter, filterMode, readingWork, anchor, query, books, openComments, sortOrder, lang, lectureSeries, filing]);
+  const allTags = useMemo(() => [...new Set(notesInFolder(notes, folder, lectureSeries, filing).flatMap(note => note.tags))].sort(), [notes, folder, lectureSeries, filing]);
+  const folderBooks = useMemo(() => [...new Map(notesInFolder(notes, folder, lectureSeries, filing).flatMap(noteBooks).map(book => [book.id, book])).values()],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [notes, folder, books, lectureSeries]);
+    [notes, folder, books, lectureSeries, filing]);
   const allSubjects = useMemo(() => [...new Set(folderBooks.flatMap(book => [...(book.categories ?? []), (lang === 'ar' ? book.primaryCategory?.nameAr : book.primaryCategory?.nameEn) ?? ''].filter(Boolean)))].sort(), [folderBooks, lang]);
   const allAuthors = useMemo(() => [...new Set(folderBooks.map(book => book.author).filter(Boolean))].sort(), [folderBooks]);
   const folderTitle = folder ? folderName(folder, t, lang, folderNames, books) : t('notesFolderAll');
   const crumbs = folder ? folder.split('/').map((_, index, parts) => parts.slice(0, index + 1).join('/')) : [];
   // KEY-345: for the folder-tree export, each note's full Notes path (Quran › 2. Al-Baqarah), as display names.
   const exportFolders = useMemo(() => Object.fromEntries(filteredNotes.map(note => {
-    const path = noteFolders(note, lectureSeries).find(candidate => !folder || candidate === folder || candidate.startsWith(folder + '/')) ?? 'other';
+    const path = noteFolders(note, lectureSeries, filing).find(candidate => !folder || candidate === folder || candidate.startsWith(folder + '/')) ?? 'other';
     const parts = path.split('/');
     return [note.id, parts.map((_, index) => parts.slice(0, index + 1).join('/')).map(segment => folderName(segment, t, lang, folderNames, books))];
-  })), [filteredNotes, folder, t, lang, folderNames, books, lectureSeries]);
+  })), [filteredNotes, folder, t, lang, folderNames, books, lectureSeries, filing]);
 
   // Select first note automatically if none selected on desktop
   const activeNote = useMemo(() => {
@@ -416,6 +441,20 @@ export const NotesOverviewView: React.FC = () => {
     }
     return filteredNotes[0] || null;
   }, [notes, selectedId, creatingNew, filteredNotes]);
+
+  const folderItems = (noteId: string): MenuItemProps[] => {
+    const filed = new Set(noteFoldersState.mine.notes[noteId] ?? []);
+    const here = noteFolderOf(folder);
+    const all = noteFoldersState.mine.folders.map(item => ({ item, path: noteFolderPath(noteFoldersState.mine, item.id) })).filter((entry): entry is { item: typeof entry.item; path: string } => !!entry.path)
+      .map(entry => ({ ...entry, label: entry.path.split('/').slice(1).map((_, index, parts) => filing.labels.get(`my/${parts.slice(0, index + 1).join('/')}`) ?? '').join(' › ') })).sort((a, b) => a.label.localeCompare(b.label, lang));
+    return [
+      { id: 'add-to-folder', label: t('notesFolderAddTo'), icon: <FolderPlus className="size-3.5" />, children: [
+        ...all.map(({ item, label }) => ({ id: `folder-${item.id}`, label: <bdi>{filed.has(item.id) ? `✓ ${label}` : label}</bdi>, onClick: () => noteFoldersState.file(noteId, item.id, !filed.has(item.id)) })),
+        { id: 'folder-new', label: t('notesFolderNew'), onClick: () => { setNaming({ parent: null }); } },
+      ] },
+      ...(here && filed.has(here) ? [{ id: 'take-out', label: t('notesFolderTakeOut'), onClick: () => noteFoldersState.file(noteId, here, false) }] : []),
+    ];
+  };
 
   const handleSelectNote = (noteId: string) => {
     setSelectedId(noteId);
@@ -853,8 +892,12 @@ export const NotesOverviewView: React.FC = () => {
           <aside data-notes-tree-pane className="hidden lg:flex w-64 shrink-0 flex-col border-e border-subtle bg-surface min-h-0 select-none">
             <div className="flex items-center justify-between gap-2 border-b border-subtle px-3 py-2.5">
               <h3 className="text-sm font-bold">{t('notesFoldersLabel')}</h3>
+              <button type="button" data-notes-folder-new onClick={() => setNaming({ parent: noteFolderOf(folder) })} aria-label={t('notesFolderNew')} title={t('notesFolderNew')} className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main"><FolderPlus className="size-4" /></button>
             </div>
-            <NotesFolderTree counts={folderNoteCounts} labels={folderNames} books={books} folder={folder} onSelect={next => { setFolder(next); setTagFilter(''); setSubjectFilter(''); setAuthorFilter(''); }} showEmpty={showEmpty} t={t} lang={lang} />
+            <NotesFolderTree counts={folderNoteCounts} labels={folderNames} books={books} folder={folder} onSelect={next => { setFolder(next); setTagFilter(''); setSubjectFilter(''); setAuthorFilter(''); }} showEmpty={showEmpty} t={t} lang={lang}
+              filing={filing} editing={naming} onEditing={setNaming} onCreate={(name, parent) => { noteFoldersState.create(name, parent); }} onRename={(id, name) => void noteFoldersState.rename(id, name)}
+              onRemove={(id, name) => { if (window.confirm(t('notesFolderDeleteConfirm', { name }))) void noteFoldersState.remove(id); }} onFile={(note, id) => void noteFoldersState.file(note, id, true)} />
+            {noteFoldersState.failed && <p role="alert" className="px-3 pb-2 text-xs text-danger">{t('notesFolderSaveFailed')}</p>}
           </aside>
           {/* PANE 1: NOTES LIST (Visible if desktop or mobileScreen === 'list') */}
           <aside
@@ -873,7 +916,8 @@ export const NotesOverviewView: React.FC = () => {
                   <button type="button" onClick={() => setFolder(path)} dir="auto" className={`min-w-0 truncate ${index === crumbs.length - 1 ? 'font-bold text-main' : 'text-amber-700 hover:underline dark:text-amber-300'}`}>{folderName(path, t, lang, folderNames, books)}</button></React.Fragment>)}
               </nav>
               {/* Narrow screens: the sub-folders of the current folder, so the tree can be walked without the side pane. */}
-              {(() => { const kids = folder ? (folder === 'other' ? [] : childFolders(folderNoteCounts, folder)) : (['quran', 'sunnah', 'library', 'poetry', 'lectures', 'other'] as const).filter(root => folderNoteCounts.get(root)); return kids.length ? <div data-notes-subfolders className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">{kids.map(path => <button key={path} type="button" data-notes-folder={path} onClick={() => setFolder(path)} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-subtle bg-surface px-2.5 py-1 text-xs"><span dir="auto" className="max-w-40 truncate">{folderName(path, t, lang, folderNames, books)}</span><span className="text-muted tabular-nums">{(folderNoteCounts.get(path) ?? 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span></button>)}</div> : null; })()}
+              {(() => { const kids = folder ? (folder === 'other' ? [] : childFolders(folderNoteCounts, folder, filing)) : NOTES_ROOTS.filter(root => folderNoteCounts.get(root) || (root === 'my' && filing.known.length)); return kids.length ? <div data-notes-subfolders className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">{kids.map(path => <button key={path} type="button" data-notes-folder={path} onClick={() => setFolder(path)} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-subtle bg-surface px-2.5 py-1 text-xs"><span dir="auto" className="max-w-40 truncate">{folderName(path, t, lang, folderNames, books)}</span><span className="text-muted tabular-nums">{(folderNoteCounts.get(path) ?? 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span></button>)}</div> : null; })()}
+              {naming && 'parent' in naming && <div className="lg:hidden"><NameForm depth={1} initial="" action={t('notesFolderCreate')} t={t} onDone={name => { if (name) noteFoldersState.create(name, naming.parent); setNaming(null); }} /></div>}
               <label className="flex items-center gap-2 rounded-xl border border-subtle bg-surface px-3 py-1.5 text-xs">
                 <Search className="size-3.5 text-muted shrink-0" />
                 <input
@@ -929,6 +973,7 @@ export const NotesOverviewView: React.FC = () => {
                   value ? <span key={id} data-notes-chip={id} className="inline-flex items-center gap-1 rounded-full bg-emerald-600/15 px-2.5 py-1 font-medium text-emerald-800 dark:text-emerald-200"><bdi>{t(label)}: {value}</bdi><button type="button" onClick={() => set('')} aria-label={t('notesFilterClear')} title={t('notesFilterClear')}><X className="size-3" /></button></span>
                     : <label key={id} data-notes-chip={id} className="inline-flex items-center rounded-full border border-subtle bg-surface px-2.5 py-1 text-muted"><span className="sr-only">{t(label)}</span><select value="" onChange={event => set(event.target.value)} aria-label={t(label)} className="max-w-32 bg-transparent outline-none"><option value="">{t(label)}</option>{options.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
                 ))}
+                <button type="button" onClick={() => setNaming({ parent: noteFolderOf(folder) })} className="inline-flex items-center gap-1 rounded-full border border-subtle bg-surface px-2.5 py-1 lg:hidden"><FolderPlus className="size-3" />{t('notesFolderNew')}</button>
                 <label className="ms-auto inline-flex cursor-pointer items-center gap-1.5 text-muted"><input type="checkbox" data-notes-show-empty checked={showEmpty} onChange={event => setShowEmpty(event.target.checked)} className="accent-amber-600" />{t('notesShowEmpty')}</label>
               </div>
 
@@ -997,7 +1042,7 @@ export const NotesOverviewView: React.FC = () => {
                   const commentsCount = openComments[note.id] ?? 0;
 
                   return (
-                    <ContextMenu as="article" items={contextActions('note', {
+                    <ContextMenu as="article" draggable onDragStart={event => { event.dataTransfer.setData(NOTE_DRAG_TYPE, note.id); event.dataTransfer.effectAllowed = 'copy'; }} items={[...contextActions('note', {
                         open: () => handleSelectNote(note.id),
                         copy: () => navigator.clipboard.writeText(note.content),
                         export: () => exportMarkdown([note.id]),
@@ -1005,7 +1050,7 @@ export const NotesOverviewView: React.FC = () => {
                         addToAi: () => requestAssistant({ sources: [{ target: `note:${note.id}`, label: note.title || t('dashScratchpadGeneralNote') }] }),
                         srs: () => handleMemorizeNote(note),
                         delete: () => { if(window.confirm(t('markDeleteConfirm')))return handleRemoveNote(note); },
-                      },t)}
+                      },t), ...folderItems(note.id)]}
                       key={note.id}
                       data-study-note={note.id}
                       onClick={() => handleSelectNote(note.id)}
@@ -1089,6 +1134,9 @@ export const NotesOverviewView: React.FC = () => {
                 onTogglePanel={() => setIsPanelOpen(!isPanelOpen)}
                 onSaved={(saved) => {
                   if (saved) setSelectedId(saved.id);
+                  // A note begun in one of the user's folders belongs there.
+                  const into = noteFolderOf(folder);
+                  if (saved && creatingNew && into) void noteFoldersState.file(saved.id, into, true);
                   setCreatingNew(false);
                   void refresh();
                 }}

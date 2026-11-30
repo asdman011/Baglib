@@ -133,3 +133,7 @@ The user: "I want it to tell me what lecture or assignment I got left in the cou
 **Unanswered (needs the user's account):** the signed-in answers of `userNotes.v1`, whether `fields` is needed, and whether a snapshot address is readable without its page. Writing back to Coursera is not built.
 
 **Terms (§2c):** only the learner's own notes and the words they marked, on their request, read-only and paced.
+
+## 9. Certificates of courses (KEY-511, 2026-11-30)
+
+**Verified** on the public catalogue without sign-in: `/api/courses.v1?ids=…&includes=s12nIds&fields=s12nIds,onDemandSpecializations.v1(name,courseIds)` gives the certificates of each course, their names and the order of their courses; a course can be in several, and two editions of one certificate share a name. `/api/onDemandSpecializationMemberships.v1?q=me` answers 403 without sign-in; **not seen** signed in. Read-only, as §8.

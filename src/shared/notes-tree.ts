@@ -6,9 +6,10 @@
 import { parseBookTarget, parseQuranTarget, studyLinks } from './study-notes';
 import type { LectureSeries } from './lecture-series';
 import { noteTargets } from './note-targets';
+import type { NotesFiling } from './notes-filing';
 
-export type NotesRoot = 'quran' | 'sunnah' | 'library' | 'poetry' | 'lectures' | 'other';
-export const NOTES_ROOTS: NotesRoot[] = ['quran', 'sunnah', 'library', 'poetry', 'lectures', 'other'];
+export type NotesRoot = 'my' | 'quran' | 'sunnah' | 'library' | 'poetry' | 'lectures' | 'courses' | 'other';
+export const NOTES_ROOTS: NotesRoot[] = ['my', 'quran', 'sunnah', 'library', 'poetry', 'lectures', 'courses', 'other'];
 
 export interface TreeNote { id: string; content: string; sourceRef?: string; workId?: string }
 
@@ -31,9 +32,10 @@ export function targetFolder(target: string, series: readonly LectureSeries[] = 
 }
 
 /** Every folder a note belongs in; a note about nothing in particular goes under Other. */
-export function noteFolders(note: TreeNote, series: readonly LectureSeries[] = []): string[] {
+export function noteFolders(note: TreeNote, series: readonly LectureSeries[] = [], filing?: NotesFiling): string[] {
   const folders = new Set(noteTargets(note).map(target => targetFolder(target, series)).filter((folder): folder is string => !!folder));
   if (note.workId) folders.add(`library/${note.workId}`);
+  for (const path of filing?.folders.get(note.id) ?? []) folders.add(path);
   return folders.size ? [...folders] : ['other'];
 }
 
@@ -42,28 +44,31 @@ export function inFolder(folders: string[], path: string): boolean {
 }
 
 /** Note counts for every folder and every ancestor ('quran', 'quran/2', ...); each note counts once per folder. */
-export function folderCounts(notes: TreeNote[], series: readonly LectureSeries[] = []): Map<string, number> {
+export function folderCounts(notes: TreeNote[], series: readonly LectureSeries[] = [], filing?: NotesFiling): Map<string, number> {
   const counts = new Map<string, number>();
   for (const note of notes) {
     const paths = new Set<string>();
-    for (const folder of noteFolders(note, series)) {
+    for (const folder of noteFolders(note, series, filing)) {
       const parts = folder.split('/');
       for (let depth = 1; depth <= parts.length; depth++) paths.add(parts.slice(0, depth).join('/'));
     }
     for (const path of paths) counts.set(path, (counts.get(path) ?? 0) + 1);
   }
+  for (const path of filing?.known ?? []) if (!counts.has(path)) counts.set(path, 0);
   return counts;
 }
 
-export function notesInFolder<Note extends TreeNote>(notes: Note[], path: string | null, series: readonly LectureSeries[] = []): Note[] {
+export function notesInFolder<Note extends TreeNote>(notes: Note[], path: string | null, series: readonly LectureSeries[] = [], filing?: NotesFiling): Note[] {
   if (!path) return notes;
-  return notes.filter(note => inFolder(noteFolders(note, series), path));
+  return notes.filter(note => inFolder(noteFolders(note, series, filing), path));
 }
 
 /** The child folder ids under a path that hold notes, in a natural order (surahs and chapters by number). */
-export function childFolders(counts: Map<string, number>, path: string): string[] {
+export function childFolders(counts: Map<string, number>, path: string, filing?: NotesFiling): string[] {
   const depth = path.split('/').length + 1;
   const children = [...counts.keys()].filter(key => key.startsWith(path + '/') && key.split('/').length === depth);
+  // Folders with names of their own go by the place they have, and then by name.
+  if (filing && /^(?:my|courses)(?:\/|$)/u.test(path)) return children.sort((a, b) => (filing.order.get(a) ?? 1e9) - (filing.order.get(b) ?? 1e9) || (filing.labels.get(a) ?? a).localeCompare(filing.labels.get(b) ?? b, undefined, { numeric: true }));
   return children.sort((a, b) => {
     const x = a.split('/').pop()!, y = b.split('/').pop()!;
     const nx = Number(x), ny = Number(y);
@@ -72,8 +77,8 @@ export function childFolders(counts: Map<string, number>, path: string): string[
 }
 
 /** The first link label a note gives a folder, used to name poems and lectures (titles live in other stores). */
-export function folderLabels(notes: TreeNote[], series: readonly LectureSeries[] = []): Map<string, string> {
-  const labels = new Map<string, string>();
+export function folderLabels(notes: TreeNote[], series: readonly LectureSeries[] = [], filing?: NotesFiling): Map<string, string> {
+  const labels = new Map<string, string>(filing?.labels);
   for (const group of series) {
     labels.set(`lectures/series-${group.id}`, group.name);
     for (const item of group.items) labels.set(`lectures/series-${group.id}/${item.workId}`, item.title);
@@ -86,7 +91,8 @@ export function folderLabels(notes: TreeNote[], series: readonly LectureSeries[]
 }
 
 /** Sort order inside a folder: by ayah/hadith/verse position, then newest first. */
-export function notePosition(note: TreeNote, path: string, series: readonly LectureSeries[] = []): number {
+export function notePosition(note: TreeNote, path: string, series: readonly LectureSeries[] = [], filing?: NotesFiling): number {
+  if (path.startsWith('courses/')) return filing?.position.get(note.id) ?? Number.MAX_SAFE_INTEGER;
   for (const target of noteTargets(note)) {
     const folder = targetFolder(target, series);
     if (!folder || !(folder === path || folder.startsWith(path + '/') || path.startsWith(folder))) continue;

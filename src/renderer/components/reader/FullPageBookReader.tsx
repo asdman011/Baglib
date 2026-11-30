@@ -3491,6 +3491,7 @@ const SourceBookReader: React.FC = () => {
   // Render Split Notes Panel
   const renderNotesPanel = () => (
     <aside
+      data-reader-notes-panel={splitOrientation}
       className={`bg-surface border-subtle flex flex-col z-10 shrink-0 font-sans ${
         splitOrientation === 'vertical'
           ? 'w-80 sm:w-96 border-s'

@@ -197,6 +197,7 @@ export const ZenTocDrawer: React.FC<ZenTocDrawerProps> = ({
 
   return (
     <aside
+      data-reader-toc-drawer
       role="complementary"
       aria-label={t('tableOfContents')}
       onMouseEnter={onMouseEnter}

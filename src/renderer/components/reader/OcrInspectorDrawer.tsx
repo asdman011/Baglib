@@ -574,6 +574,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
 
   return (
     <Layer><Sheet asChild open={true} onClose={() => { if (isEditing) setIsEditing(false); else onClose(); }} label={t('ocrInspectorTitle')}><aside
+      data-ocr-inspector
       role="dialog"
       aria-modal="true"
       aria-label={t('ocrInspectorTitle')}

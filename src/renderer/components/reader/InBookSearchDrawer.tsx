@@ -149,6 +149,7 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
 
   return (
     <aside
+      data-reader-search-drawer
       dir={direction}
       className={embedded ? 'relative flex h-full min-h-0 w-full flex-col bg-surface' : 'absolute top-0 bottom-0 start-0 w-84 sm:w-96 bg-surface/95 backdrop-blur-md border-e border-subtle z-30 shadow-2xl flex flex-col animate-in duration-200'}
     >

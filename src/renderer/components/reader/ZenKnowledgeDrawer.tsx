@@ -88,6 +88,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
 
   return (
     <aside
+      data-reader-knowledge-drawer
       role="complementary"
       aria-label={t('knowledgeDrawer')}
       onMouseEnter={onMouseEnter}

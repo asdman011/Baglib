@@ -193,6 +193,7 @@ export const AIResearchAssistantDrawer: React.FC<AIResearchAssistantDrawerProps>
 
   return (
     <Layer><div
+      data-reader-ai-drawer
       className="fixed inset-y-0 end-0 z-50 w-full max-w-lg bg-white dark:bg-zinc-900 border-s border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col text-start animate-in slide-in-from-right duration-250"
       dir={typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr'}
     >

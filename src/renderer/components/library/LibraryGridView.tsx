@@ -1499,7 +1499,7 @@ export const LibraryGridView: React.FC = () => {
       <div className="flex-1 flex overflow-hidden">
         {/* Desktop Side Filter Rail (shown when isAdvancedFiltersOpen on desktop) */}
         {books.length > 0 && isAdvancedFiltersOpen && (
-          <div className="hidden md:block w-64 lg:w-72 shrink-0 border-e border-border/70 bg-surface/30 p-4 overflow-y-auto overscroll-contain animate-in fade-in duration-200">
+          <div data-library-filters-pane className="hidden md:block w-64 lg:w-72 shrink-0 border-e border-border/70 bg-surface/30 p-4 overflow-y-auto overscroll-contain animate-in fade-in duration-200">
             <LibraryFilterRail
               filterState={filterState}
               onFilterChange={handleFilterChange}

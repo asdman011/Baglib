@@ -327,7 +327,7 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
         <button data-lecture-relink type="button" className={button} onClick={() => void relinkFile()}><Link2 className="size-4" />{t('lectureRelinkFile')}</button>
       </div>
     )}
-    <div className={layout === 'study' ? 'grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]' : 'space-y-4'}>
+    <div className={layout === 'study' ? 'grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_var(--lecture-tools,18rem)]' : 'space-y-4'}>
     <div className="min-w-0 space-y-3">
     <LectureMediaControls audio={lecture.kind === 'audio'} study={layout === 'study'} sections={lecture.sections} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: captions, toggle: () => setCaptions(value => !value) }}>
     {/* The player stays left-to-right so its timeline runs the way time is shown. */}
@@ -527,7 +527,7 @@ export function LecturesView() {
       {dropError && <p data-lecture-drop-error role="alert" className="text-sm leading-relaxed">{t('lectureUnsupportedDrop')}</p>}
       <p className="text-xs text-muted">{t('lectureDropHint')}</p>
       {failed && <p role="alert" className="text-sm">{t('pathwayError')}</p>}
-      <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[var(--lecture-list,18rem)_minmax(0,1fr)]">
         <LectureSeriesList lectures={lectures} series={series} selected={selected?.id} onSelect={id => setSelected({ id, seek: null })} onRemove={remove} onChanged={refreshSeries} />
         <main className="min-w-0 rounded-xl border border-subtle bg-surface p-4">
           {lecture ? <Player key={`${lecture.id}:${selected?.seek}`} lecture={lecture} series={series.find(group => group.items.some(item => item.workId === lecture.id))} seek={selected?.seek ?? null} autoplay={!!selected?.autoplay} next={nextSeriesLecture(series, lecture.id)} onNext={() => { const next = nextSeriesLecture(series, lecture.id); if (next) setSelected({ id: next.next.workId, seek: 0, autoplay: true }); }} onProgress={refreshSeries} onChanged={updated => setLectures(current => current.map(item => item.id === updated.id ? updated : item))} /> : <p className="text-sm text-muted">{t('lecturePick')}</p>}

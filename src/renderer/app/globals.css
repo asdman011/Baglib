@@ -694,3 +694,8 @@ mark.baglib-highlight-violet, mark.baglib-highlight-purple {
 [data-poetry-mark="rose"] { background-color: rgb(248 113 113 / .24); }
 [data-poetry-mark="sky"] { background-color: rgb(96 165 250 / .24); }
 [data-poetry-mark="violet"] { background-color: rgb(192 132 252 / .24); }
+
+/* KEY-511: the free edge of a side panel. */
+html[data-panel-edge], html[data-panel-edge] * { cursor: col-resize !important; }
+html[data-panel-dragging] * { user-select: none !important; transition: none !important; }
+html[data-panel-dragging] iframe { pointer-events: none !important; }

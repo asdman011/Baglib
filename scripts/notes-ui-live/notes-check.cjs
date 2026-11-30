@@ -298,7 +298,7 @@ app.on('browser-window-created', (_, win) => {
           assert.deepEqual(controls, { word:true, markdown:true, comments:true, boards:true, title:true, graph:true, editorIcons:true, width:1280, overflow:false });
           await shot('fix2-' + language + '-1280-word-options');
           await evaluate(`document.querySelector('[data-word-options] button[type="button"]').click()`);
-          await evaluate(`document.querySelector('[data-tab-questions]').click()`);
+          await evaluate("if (!document.querySelector('[data-note-details-pane]')) document.querySelector('[data-notes-toggle-panel]')?.click(); 0"); await until("!!document.querySelector('[data-tab-questions]')"); await evaluate(`document.querySelector('[data-tab-questions]').click()`);
           await until('!!document.querySelector("[data-note-details-pane] [data-knowledge-tools]")');
           const panesFit = await evaluate(`['[data-notes-list-pane]', '[data-note-editor-pane]', '[data-note-details-pane]'].every(selector => {
             const rect = document.querySelector(selector).getBoundingClientRect();
@@ -353,6 +353,7 @@ app.on('browser-window-created', (_, win) => {
       await shotFix1('02-note-graph-button-ar-1280');
 
       console.log('[live] Fix 1: Checking Open Questions tab in NoteDetailsPane (Arabic)...');
+      await evaluate("if (!document.querySelector('[data-note-details-pane]')) document.querySelector('[data-notes-toggle-panel]')?.click(); 0"); await until("!!document.querySelector('[data-tab-questions]')"); 
       await evaluate(`
         (() => {
           const qTab = document.querySelector('[data-note-details-pane] [data-tab-questions]');
