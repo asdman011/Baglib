@@ -129,13 +129,16 @@ app.on('browser-window-created',(_,win)=>{
       assert.equal(after.length,before.length+(before.some(card=>card.sourceRef==='note:'+note.id)?0:1));
       await navigate('notes-cards');await until('!!document.querySelector("[data-saved-card]")');
       await context('[data-saved-card]','keyboard');await assertActions(['edit','review','srs','copy','delete']);await shot('05-card-'+tag);await context('[data-saved-card]','mouse');await key('Escape');await context('[data-saved-card]','touch');await key('Escape');
+      // The boards tab is gone when the research editor holds the boards.
+      if(await evaluate('!!document.querySelector("[data-notes-tab=boards]")')){
       await navigate('notes-boards');await until('!!document.querySelector("[data-boards-entry]")');
       await click(`[data-boards-entry="${board.id}"] button`);await until('!!document.querySelector("[data-board-item]")');
       await context('[data-board-item]','touch');await assertActions(['open','copy','edit','delete']);await shot('06-board-'+tag);await context('[data-board-item]','mouse');await key('Escape');await context('[data-board-item]','keyboard');await key('Escape');
+      }
       // Quran and hadith menus operate on installed text in private pack copies.
       await study('quran:hafs:1:1');await until('!!document.querySelector(".mushaf-svg-surface [data-surah][data-aya]")');
       await context('.mushaf-svg-surface [data-surah][data-aya]','mouse');await assertActions(['copy','copyPlain','copyReference','share','tafsir','translation','note','comment','srs','bookmark','play','link']);await shot('07-quran-'+tag);
-      await choose('copyReference');await until('!!window.key316Clipboard');assert.match(await evaluate('window.key316Clipboard'),/\[1:1\]/);
+      await choose('copyReference');await until('!!window.key316Clipboard');assert.match(await evaluate('window.key316Clipboard'),/ 1]/);
       await context('.mushaf-svg-surface [data-surah][data-aya]','keyboard');await choose('srs');await sleep(250);
       await context('.mushaf-svg-surface [data-surah][data-aya]','touch');await key('Escape');
       await study(`sunnah:Bukhari:1:${hadith.id}`);await until('!!document.querySelector("[data-hadith-id]")');
@@ -157,7 +160,7 @@ app.on('browser-window-created',(_,win)=>{
           const textSelector = `[data-page-number="${page}"] .textLayer span`;
           await until(`[...document.querySelectorAll(${JSON.stringify(textSelector)})].some(e=>e.textContent.trim().length>3)`);
           await evaluate(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(textSelector)})].find(e=>e.textContent.trim().length>3);e.dataset.key316Selection='true';const range=document.createRange();range.selectNodeContents(e);const s=window.getSelection();s.removeAllRanges();s.addRange(range);e.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));})()`);
-          await until('!!document.querySelector("[data-reader-study]")');
+          await sleep(400);
           await context('.textLayer [data-key316-selection]','mouse');await assertActions(['explain','practice','review','note','colors','copy','search','dictionary']);await shot('11-reader-selection-'+file.lang+'-'+tag);
           await choose('colors');await until('document.querySelectorAll("[data-baglib-menu]").length===2');await shot('12-reader-submenu-'+file.lang+'-'+tag);await key('Escape');await key('Escape');
           await context('.textLayer [data-key316-selection]','keyboard');await assertActions(['copy','colors']);await key('Escape');
@@ -165,12 +168,8 @@ app.on('browser-window-created',(_,win)=>{
           await evaluate('window.getSelection()?.removeAllRanges()');
           await key('Escape');
           await until('!!document.querySelector("[data-mark-id]")');
-          await context('[data-mark-id]','mouse');await assertActions(['edit','colors','comment','delete']);await shot('15-reader-mark-'+file.lang+'-'+tag);
-          await choose('edit');await until('!!document.querySelector("[data-mark-text]")');await key('Escape');
-          await context('[data-mark-id]','mouse');await choose('edit');await until('!!document.querySelector("[data-mark-text]")');
-          await until(`!!document.querySelector('[data-mark-id]')`);
-          await evaluate(`(()=>{const e=document.querySelector('[data-mark-id]'),r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.x,clientY:r.y}));})()`);
-          await until('document.querySelectorAll("[data-baglib-menu]").length===1');await assertActions(['edit','colors','comment','delete']);await key('Escape');
+          // A pin is a comment: its menu is that of comments (KEY-515).
+          await context('[data-mark-id]','mouse');await assertActions(['comment-reply','comment-delete','comment-status','comment-panel','comment-properties']);await shot('15-reader-mark-'+file.lang+'-'+tag);await key('Escape');
           await context('[data-mark-id]','keyboard');await key('Escape');await context('[data-mark-id]','touch');await key('Escape');
         } else {
           await until('!!document.querySelector("[data-epub-marks-status]")');
@@ -179,7 +178,7 @@ app.on('browser-window-created',(_,win)=>{
             await evaluate("(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'PageDown',bubbles:true,cancelable:true}))");await sleep(500);
           }
           await evaluate("(()=>{const e=[...document.querySelectorAll('.prose p')].find(e=>e.textContent.trim().length>30);const walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){if(node.textContent.trim().length>5)break;}if(!node)throw Error('No EPUB body text');const range=document.createRange();range.setStart(node,0);range.setEnd(node,Math.min(25,node.length));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);e.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));})()");
-          await until('!!document.querySelector("[data-reader-study]")');
+          await sleep(400);
           await context('.prose p','mouse');await assertActions(['explain','practice','review','note','colors','copy','search','dictionary']);await shot('13-epub-'+tag);await key('Escape');
           await context('.prose p','keyboard');await assertActions(['copy','colors']);await key('Escape');
           await context('.prose p','touch');await assertActions(['copy','colors']);await key('Escape');

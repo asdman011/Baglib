@@ -184,4 +184,10 @@ describe('Count texts & Arabic/English grammatical number forms (KEY-503)', () =
     assert.equal(formatVolumesCount(11, 'en'), '11 volumes');
     assert.equal(formatVolumesCount(100, 'en'), '100 volumes');
   });
+
+  it('has no double braces, which would leave braces around the value', () => {
+    for (const language of ['ar', 'en'] as const) {
+      assert.deepEqual(Object.entries(translations[language]).filter(([, text]) => /\{\{\w+\}\}/u.test(text)).map(([key]) => key), []);
+    }
+  });
 });
