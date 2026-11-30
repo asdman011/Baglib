@@ -4,10 +4,11 @@ import { ActionMenu } from '../actions/ActionMenu';
 import { measurementLabel } from '../../../shared/pdf-study-tools';
 import { useWorkspace } from '../context/WorkspaceContext';
 import React, { useEffect, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Copy, MessageSquarePlus, Trash2, X } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
-import { parseShapeMark, shapeLocation, markKind, markPage, type ShapeKind } from '../../../shared/pdf-markup';
-import { parseEpubLocation, serializeEpubLocation } from '../../../shared/epub-marks';
+import { patchLocation } from '../../../shared/reader-comments';
+import { parseShapeMark, markKind, markPage, type ShapeKind } from '../../../shared/pdf-markup';
+import { parseEpubLocation } from '../../../shared/epub-marks';
 import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
 import type { TranslationKey } from '../../translations';
 import { CommentThreads } from '../notes/CommentThreads';
@@ -21,7 +22,7 @@ export const shapeKindKeys: Record<ShapeKind, TranslationKey> = {
  * A study shape, text mark, or comment pin opened on the page: its text, colour, delete and comment threads
  * (reply, resolve, reopen) through the same threads as notes (ADR-010, KEY-274).
  */
-export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onDeleted, onDelete, onThreadsChanged, t }: {
+export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onDeleted, onDelete, onThreadsChanged, onComment, t }: {
   initialContext?: boolean;
   item: KnowledgeItemDTO;
   at: { x: number; y: number };
@@ -30,6 +31,8 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
   onDeleted: (id: string) => void;
   onDelete?: (id: string) => Promise<boolean>;
   onThreadsChanged: () => void;
+  /** Begins a comment on the same words. */
+  onComment?: (item: KnowledgeItemDTO) => void;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
   const { lang } = useWorkspace();
@@ -40,6 +43,8 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
   const kind = markKind(item);
   const [text, setText] = useState(item.noteContent || item.questionText || '');
   const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const textMark = kind === 'highlight' || kind === 'underline' || kind === 'strike';
   const [tab, setTab] = useState<'content' | 'comments'>(kind === 'pin' ? 'comments' : 'content');
 
   useEffect(() => {
@@ -59,10 +64,7 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
     setFailed(false);
     try {
       if (epubLoc) {
-        const nextLoc = serializeEpubLocation({
-          ...epubLoc,
-          ...(patch.color ? { color: patch.color } : {}),
-        });
+        const nextLoc = patch.color ? patchLocation(item.location, { color: patch.color }) : item.location;
         const saved: KnowledgeItemDTO = await window.electronAPI.knowledge.save({
           actor: 'reader',
           id: item.id,
@@ -78,13 +80,12 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
         });
         onSaved(saved);
       } else if (mark) {
-        const next = { ...mark, ...(patch.color ? { color: patch.color } : {}) };
         const saved: KnowledgeItemDTO = await window.electronAPI.knowledge.save({
           actor: 'reader',
           id: item.id,
           workId: item.workId,
           type: 'note',
-          location: shapeLocation(next),
+          location: patch.color ? patchLocation(item.location, { color: patch.color }) : item.location,
           noteContent: patch.text !== undefined ? patch.text : (item.noteContent ?? ''),
         });
         onSaved(saved);
@@ -94,7 +95,7 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
           id: item.id,
           workId: item.workId,
           type: item.knowledgeType || item.type || 'highlight',
-          location: item.location,
+          location: patch.color && item.location.startsWith('{') ? patchLocation(item.location, { color: patch.color }) : item.location,
           quotedText: item.quotedText,
           noteContent: patch.text !== undefined ? patch.text : (item.noteContent ?? ''),
           color: patch.color ?? item.color,
@@ -107,7 +108,8 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
   };
 
   const remove = async () => {
-    if (!window.confirm(t('markDeleteConfirm'))) return;
+    // With an undo in the message there is no question first.
+    if (!onDelete && !window.confirm(t('markDeleteConfirm'))) return;
     try {
       if (onDelete) { if (!await onDelete(item.id)) return; }
       else await window.electronAPI.knowledge.delete(item.id, 'reader');
@@ -211,7 +213,15 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
               &quot;{item.quotedText}&quot;
             </blockquote>
           )}
-          <form
+          {textMark && <>
+            {item.noteContent && <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{item.noteContent}</p>}
+            <div className="flex flex-wrap gap-2">
+              {onComment && <button type="button" data-mark-comment onClick={() => onComment(item)} className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas"><MessageSquarePlus size={12} />{t('commentAdd')}</button>}
+              {item.quotedText && <button type="button" data-mark-copy onClick={() => { void navigator.clipboard.writeText(item.quotedText ?? '').then(() => setCopied(true)); }} className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas"><Copy size={12} />{t(copied ? 'commentCopied' : 'readerHighlightCopy')}</button>}
+            </div>
+          </>}
+          {/* A highlight has no text of its own to keep (its note is a comment). */}
+          {!textMark && <form
             onSubmit={event => {
               event.preventDefault();
               void save({ text });
@@ -236,7 +246,7 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
             >
               {t('save')}
             </button>
-          </form>
+          </form>}
         </div>
       )}
 

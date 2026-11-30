@@ -90,8 +90,12 @@ import { ZenCornerHotspots } from './ZenCornerHotspots';
 import { ReaderMarkupBar, ReaderShortcutSheet } from './ReaderMarkupBar';
 import { PdfMarkupProvider } from './PdfMarkupLayer';
 import { PdfMarkPopover } from './PdfMarkPopover';
+import { COMMENT_DRAFT, ReaderComments, commentColor, type ReaderCommentsHandle } from './ReaderComments';
+import { DocumentPropertiesDialog, PagePointerTools, PrintPagesDialog, ReaderPageMenu, type PagePointer } from './ReaderPageMenu';
+import { commentPlace, locationColor, patchLocation } from '../../../shared/reader-comments';
+import { clearTextMarks, squeeze, wordsOccurrence, wrapWords } from '../../libs/reader/text-marks';
 import { PdfCompareDialog } from './PdfCompareDialog';
-import { isTextTool, shapeLocation, type MarkupTool, type ShapeMark } from '../../../shared/pdf-markup';
+import { isTextTool, markPage, shapeLocation, textStyleOf, type MarkupTool, type ShapeMark, type TextStyle } from '../../../shared/pdf-markup';
 import {
   buildEpubCfi,
   serializeEpubLocation,
@@ -100,7 +104,7 @@ import {
   isEpubLocation,
 } from '../../../shared/epub-marks';
 import { QuestionCardEditor } from '../knowledge/QuestionCardEditor';
-import { useAssistant } from '../ai/AssistantContext';
+import { useAssistant, type AssistantReader } from '../ai/AssistantContext';
 import { readerSelectionCard, type ReaderStudySource } from '../../../shared/reader-study-selection';
 import type { SaveCardInput } from '../../../shared/types/knowledge-cards';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
@@ -126,7 +130,6 @@ import { InkCanvasOverlay } from './InkCanvasOverlay';
 import { InBookSearchDrawer } from './InBookSearchDrawer';
 import { DictionaryLookupModal } from './DictionaryLookupModal';
 import { AISettingsModal } from '../ai/AISettingsModal';
-import { AIResearchAssistantDrawer } from './AIResearchAssistantDrawer';
 import { useTTSAudio, type TTSProviderNoticeKind } from '../../hooks/useTTSAudio';
 import { TTSMiniPlayer } from '../tts/TTSMiniPlayer';
 import { TTSLyricsView } from '../tts/TTSLyricsView';
@@ -134,13 +137,11 @@ import { AudiobookPairingDialog } from '../audiobook/AudiobookPairingDialog';
 import { CloudSyncModal } from '../sync/CloudSyncModal';
 import { ReaderPluginsModal } from '../plugins/ReaderPluginsModal';
 import type { AudiobookPairingData } from '../../../shared/types/audio';
-import type { AIResearchToolType } from '../../../shared/types/ai';
 import type { OcrPageResult, OcrDocumentResult, OcrLanguage } from '../../../shared/types/ocr';
 import type { SearchableSection } from '../../libs/search/in-book-search';
 import type { AnnotationDTO, AnnotationPayload, InkStroke } from '../../../shared/types/annotation';
 import type { BookBibliographicInfo, BookWithAnnotations } from '../../../shared/types/export';
 import {
-  registerCssCustomHighlights,
   clearCssCustomHighlights,
   setActiveSelectionHighlight,
   clearActiveSelectionHighlight,
@@ -176,7 +177,6 @@ import {
 import { ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { useOcrEngines } from './useOcrEngines';
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
-import { HighlightActionPopover } from './HighlightActionPopover';
 import { useReadingSessions } from '../../hooks/useReadingSessions';
 import { segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
@@ -257,7 +257,7 @@ const SourceBookReader: React.FC = () => {
   const isDocumentPanelOpen = panels.activePanel === 'document';
   const setIsDocumentPanelOpen = panels.setters.document;
   const [selectedText, setSelectedText] = useState('');
-  const { openWith: openAssistant } = useAssistant();
+  const { openWith: openAssistant, registerReader: registerAssistantReader } = useAssistant();
   const [studyDraft, setStudyDraft] = useState<SaveCardInput | null>(null);
   const reviewSaving = useRef(false);
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -331,10 +331,6 @@ const SourceBookReader: React.FC = () => {
   const [pdfSelectionInfo, setPdfSelectionInfo] = useState<PdfSelectionInfo | null>(null);
   const [pendingSelection, setPendingSelection] = useState<PdfSelectionInfo | null>(null);
   const [pdfToc, setPdfToc] = useState<TOCItem[]>([]);
-  const [activeHighlightPopover, setActiveHighlightPopover] = useState<{
-    highlight: KnowledgeItemDTO;
-    position: { x: number; y: number };
-  } | null>(null);
   const isTopBarHoveredRef = useRef(false);
   const isBottomBarHoveredRef = useRef(false);
   const topHideTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -421,6 +417,14 @@ const SourceBookReader: React.FC = () => {
   const finishMarkup = useCallback(() => { if (!markupLocked) setMarkupTool('select'); }, [markupLocked]);
   const [compareOpen, setCompareOpen] = useState(false);
   const [openMark, setOpenMark] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number }; context?: boolean; request?: number } | null>(null);
+  const pdfControlsRef = useRef<Parameters<NonNullable<React.ComponentProps<typeof PdfWorkstationPanel>['renderReaderHeader']>>[0] | null>(null);
+  const commentsRef = useRef<ReaderCommentsHandle>(null);
+  const [commentDraft, setCommentDraft] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number } } | null>(null);
+  const [commentOnSelection, setCommentOnSelection] = useState(false);
+  const [pageMenu, setPageMenu] = useState<{ x: number; y: number; page: number; pdf: typeof pdfControlsRef.current } | null>(null);
+  const [pagePointer, setPagePointer] = useState<PagePointer>('select');
+  const [printOpen, setPrintOpen] = useState(false);
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [markThreadCounts, setMarkThreadCounts] = useState<Record<string, { open: number; total: number }>>({});
   const refreshMarkCounts = useCallback(() => { void window.electronAPI?.knowledgeHistory?.commentTotals?.().then(setMarkThreadCounts, () => {}); }, []);
   // Pin colours need the thread counts as soon as the book opens.
@@ -473,12 +477,8 @@ const SourceBookReader: React.FC = () => {
   const [dictionaryLookupWord, setDictionaryLookupWord] = useState<string>('');
 
   // BYOK AI Research Assistant & Translation State (KEY-143)
-  const isAIDrawerOpen = panels.activePanel === 'ai';
-  const setIsAIDrawerOpen = panels.setters['ai'];
   const isAISettingsOpen = panels.activePanel === 'ai-settings';
   const setIsAISettingsOpen = panels.setters['ai-settings'];
-  const [aiInitialTool, setAiInitialTool] = useState<AIResearchToolType>('chat');
-  const [aiSelectedText, setAiSelectedText] = useState<string>('');
 
   // Text-to-Speech (TTS), Audiobook & SMIL Read-Along State (KEY-145)
   const [isTTSPlayerActive, setIsTTSPlayerActive] = useState<boolean>(false);
@@ -498,7 +498,8 @@ const SourceBookReader: React.FC = () => {
   // Exclusive Panel Switching: Opening any panel automatically closes previously open panels
   const closeAllPanelsExcept = panels.close;
   const handleToggleSearch = useCallback(() => setIsSearchDrawerOpen(previous => !previous), [setIsSearchDrawerOpen]);
-  const handleToggleAIDrawer = () => setIsAIDrawerOpen(previous => !previous);
+  // KEY-516: the one assistant of the app; its window opens at the bottom with the reading tools.
+  const handleToggleAIDrawer = () => openAssistant({ selectedText: selectedText || '' });
   const handleToggleSettings = () => setIsSettingsOpen(previous => !previous);
 
   // Maximum valid pages calculation
@@ -638,7 +639,6 @@ const SourceBookReader: React.FC = () => {
   // KEY-508: the menu of a picture of the book.
   const [pictureMenu, setPictureMenu] = useState<{ selected: SelectedPicture; at: { x: number; y: number } } | null>(null);
   const openPictureMenu = useCallback<PictureMenu>((selected, at) => setPictureMenu({ selected, at }), []);
-  const pdfControlsRef = useRef<Parameters<NonNullable<React.ComponentProps<typeof PdfWorkstationPanel>['renderReaderHeader']>>[0] | null>(null);
 
   // A page turned to by the wheel starts where reading goes on: at its top, or at its end going back (KEY-508).
   const pageTurnRef = useRef<'top' | 'bottom' | null>(null);
@@ -1997,6 +1997,11 @@ const SourceBookReader: React.FC = () => {
     return activePageText ? [activePageText] : [];
   }, [activePageText, effectiveFormat, extractedPages, paginatedPages]);
 
+  // What the assistant's reading tools work on (KEY-516).
+  const assistantBookRef = useRef<() => AssistantReader | null>(() => null);
+  useEffect(() => { assistantBookRef.current = () => activeBook && keysActive.current ? { bookId: activeBook.id, bookTitle: activeBook.title, authorName: activeBook.author, page: Math.max(1, readingPage), selectedText, surroundingContext: activeFormattedPage?.text || activePageText || undefined } : null; });
+  useEffect(() => registerAssistantReader(() => assistantBookRef.current()), [registerAssistantReader]);
+
   const narrationPages = useMemo(
     () => narrationPageTexts.flatMap((text, pageIndex) => segmentTextIntoSentences(text).map((sentence) => ({ text: sentence.text, pageIndex }))),
     [narrationPageTexts]
@@ -2214,16 +2219,6 @@ const SourceBookReader: React.FC = () => {
       fetchAllNotes();
     }
   }, [isAnnotationsDrawerOpen, books, activeBook, activeBookInfo, annotations]);
-
-  // Apply W3C CSS Custom Highlights when content or annotations change
-  useEffect(() => {
-    if (contentContainerRef.current) {
-      registerCssCustomHighlights(contentContainerRef.current, annotations);
-    }
-    return () => {
-      clearCssCustomHighlights();
-    };
-  }, [annotations, readingPage, activeFormattedPage, currentSectionHtml, activePageText]);
 
   useEffect(() => {
     const container = contentContainerRef.current;
@@ -2457,6 +2452,31 @@ const SourceBookReader: React.FC = () => {
   }, [activeBook?.id]);
 
   // Unified SQLite Knowledge Item Persistence (Supports PDF Normalized Rects & EPUB CFIs)
+  /** Where the selection is: an EPUB place, the blocks of a PDF page, or the page alone. */
+  const placeOf = (safePage: number, words: string, mark: { marked: boolean; color: string; style?: TextStyle; comment?: boolean }): string => {
+    const pdfSelection = pendingSelection || pdfSelectionInfo;
+    if (isReflowable) {
+      // The page the words are on, which is not always the page that is open.
+      const root = (activeRange?.startContainer.parentElement)?.closest<HTMLElement>('[data-study-epub-page]') ?? null;
+      const page = Number(root?.dataset.studyEpubPage) || safePage;
+      const formatted = paginatedPages[page - 1] ?? activeFormattedPage;
+      const sectionIdx = typeof formatted?.sectionIndex === 'number' ? formatted.sectionIndex : Math.max(0, page - 1);
+      const cfi = buildEpubCfi(sectionIdx, activeRange?.startOffset ?? 0, activeRange?.endOffset, formatted?.sectionId);
+      return serializeEpubLocation({
+        cfi, chapter: formatted?.chapterLabel, sectionIndex: sectionIdx, sectionId: formatted?.sectionId, page, style: mark.style, color: mark.color, text: words || undefined,
+        occurrence: root && activeRange && words ? wordsOccurrence(root, activeRange, words) : undefined, comment: mark.comment,
+      });
+    }
+    if (mark.marked && pdfSelection && pdfSelection.rects.length > 0) {
+      return JSON.stringify({
+        page: pdfSelection.pageNumber, rects: pdfSelection.rects, text: words || pdfSelection.text, color: mark.color,
+        // Underline and strike-out are highlights drawn differently (Wave 9.1); a plain highlight stores no style.
+        ...(mark.style ? { style: mark.style } : {}), ...(mark.comment ? { comment: true } : {}),
+      });
+    }
+    return String(safePage);
+  };
+
   const handleSaveKnowledge = async (
     type: KnowledgeType,
     color?: string,
@@ -2471,41 +2491,9 @@ const SourceBookReader: React.FC = () => {
     const textToUse = textOverride ?? selectedText ?? '';
     const effectiveStyle = styleOverride || (markupTool === 'underline' || markupTool === 'strike' ? markupTool : undefined);
 
-    // Determine location payload: EPUB CFI JSON or PDF normalized rects JSON or page string
-    let locationToSave = String(safePage);
-    const pdfSelection = pendingSelection || pdfSelectionInfo;
-    if (isReflowable) {
-      const sectionIdx = typeof activeFormattedPage?.sectionIndex === 'number'
-        ? activeFormattedPage.sectionIndex
-        : Math.max(0, safePage - 1);
-      const sectionId = activeFormattedPage?.sectionId;
-      const chapterLabel = activeFormattedPage?.chapterLabel;
-      const cfi = buildEpubCfi(
-        sectionIdx,
-        activeRange?.startOffset ?? 0,
-        activeRange?.endOffset,
-        sectionId,
-      );
-      locationToSave = serializeEpubLocation({
-        cfi,
-        chapter: chapterLabel,
-        sectionIndex: sectionIdx,
-        sectionId,
-        page: safePage,
-        style: effectiveStyle,
-        color: color || activeHighlightColor,
-        text: textToUse || undefined,
-      });
-    } else if (type === 'highlight' && pdfSelection && pdfSelection.rects.length > 0) {
-      locationToSave = JSON.stringify({
-        page: pdfSelection.pageNumber,
-        rects: pdfSelection.rects,
-        text: textToUse || pdfSelection.text,
-        color: color || activeHighlightColor,
-        // Underline and strike-out are highlights drawn differently (Wave 9.1); a plain highlight stores no style.
-        ...(effectiveStyle ? { style: effectiveStyle } : {}),
-      });
-    }
+    const locationToSave = placeOf(safePage, textToUse, {
+      marked: type === 'highlight', color: color || activeHighlightColor, style: effectiveStyle,
+    });
 
     try {
       const saved = await saveReaderKnowledge(window.electronAPI?.knowledge, {
@@ -2539,70 +2527,7 @@ const SourceBookReader: React.FC = () => {
     setActiveRange(null);
     setSelectedText('');
     setShowToast(t(type === 'highlight' ? 'highlightSavedToast' : type === 'bookmark' ? 'bookmarkAdded' : 'knowledgeSavedToast', { page: safePage }));
-    setTimeout(() => renderSavedEpubHighlights(), 50);
     return true;
-  };
-
-  const handleChangeHighlightColor = async (highlightId: string, newColor: string) => {
-    const item = knowledgeItems.find((k) => k.id === highlightId);
-    if (!item || !activeBook?.id) return;
-
-    let updatedLocation = item.location;
-    try {
-      if (updatedLocation.startsWith('{')) {
-        const parsed = JSON.parse(updatedLocation);
-        parsed.color = newColor;
-        updatedLocation = JSON.stringify(parsed);
-      }
-    } catch {
-      // ignore
-    }
-
-    const payload = {
-      ...item,
-      color: newColor,
-      location: updatedLocation,
-    };
-
-    const api = (window).electronAPI;
-    if (api?.knowledge?.save) {
-      try {
-        const saved = await api.knowledge.save({ ...payload, actor: 'reader' });
-        if (saved) {
-          setKnowledgeItems((prev) => prev.map((k) => (k.id === highlightId ? saved : k)));
-        }
-      } catch (err) {
-        console.warn('Failed to update highlight color:', err);
-      }
-    }
-    setActiveHighlightPopover((prev) =>
-      prev ? { ...prev, highlight: { ...prev.highlight, color: newColor, location: updatedLocation } } : null
-    );
-  };
-
-  const handleSaveHighlightNote = async (highlightId: string, noteContent: string) => {
-    const item = knowledgeItems.find((k) => k.id === highlightId);
-    if (!item) return;
-
-    const payload = {
-      ...item,
-      noteContent,
-    };
-
-    const api = (window).electronAPI;
-    if (api?.knowledge?.save) {
-      try {
-        const saved = await api.knowledge.save(payload);
-        if (saved) {
-          setKnowledgeItems((prev) => prev.map((k) => (k.id === highlightId ? saved : k)));
-        }
-      } catch (err) {
-        console.warn('Failed to save highlight note:', err);
-      }
-    }
-    setActiveHighlightPopover((prev) =>
-      prev ? { ...prev, highlight: { ...prev.highlight, noteContent } } : null
-    );
   };
 
   const handleDeleteKnowledgeItem = async (id: string, message = t('feedbackMarkDeleted')) => {
@@ -2612,7 +2537,7 @@ const SourceBookReader: React.FC = () => {
       await api.knowledge.delete(id, 'reader');
       setKnowledgeItems(items => items.filter(item => item.id !== id));
       setAnnotations(items => items.filter(item => item.id !== id));
-      setActiveHighlightPopover(null);
+      setOpenMark(current => current?.item.id === id ? null : current);
       const deleted = await api.knowledgeHistory.versions(id);
       const revision = previous[0]?.revision;
       const expected = deleted[0]?.revision;
@@ -2645,14 +2570,51 @@ const SourceBookReader: React.FC = () => {
     []
   );
 
+  // The comment being written is on the page with the others.
+  const itemsOnPage = useMemo(() => commentDraft ? [...knowledgeItems, commentDraft.item] : knowledgeItems, [knowledgeItems, commentDraft]);
+  const knowledgeItemsRef = useRef(knowledgeItems);
+  useEffect(() => { knowledgeItemsRef.current = knowledgeItems; }, [knowledgeItems]);
+  const openAnyMark = useCallback((item: KnowledgeItemDTO, at: { x: number; y: number }) => {
+    if (item.id === COMMENT_DRAFT) return;
+    if (commentPlace(item) && commentsRef.current) { setOpenMark(null); commentsRef.current.open(item, at); return; }
+    setOpenMark(previous => ({ item, at, request: (previous?.request ?? 0) + 1 }));
+  }, []);
+  /** The page each mark is on now: the page it was made on, or where its words went when the text was laid out anew. */
+  const pageWords = useMemo(() => isReflowable ? paginatedPages.map(page => ({ words: squeeze(page.text ?? ''), section: page.sectionIndex })) : [], [isReflowable, paginatedPages]);
+  const markPages = useMemo(() => {
+    const places = new Map<string, number | null>();
+    if (!pageWords.length) return places;
+    const add = (id: string, location: string, quoted: string | null | undefined) => {
+      if (places.has(id)) return;
+      const place = parseEpubLocation(location);
+      const words = squeeze(quoted || place?.text || '');
+      if (!words) return;
+      const own = place?.page ?? markPage(location) ?? null;
+      const holds = (page: number) => pageWords[page - 1]?.words.includes(words);
+      if (own && holds(own)) { places.set(id, own); return; }
+      let best: number | null = null;
+      pageWords.forEach((page, index) => {
+        if (!page.words.includes(words) || (place?.sectionIndex !== undefined && page.section !== undefined && page.section !== place.sectionIndex)) return;
+        if (best === null || (own !== null && Math.abs(index + 1 - own) < Math.abs(best - own))) best = index + 1;
+      });
+      // A page whose text is not known keeps its marks.
+      places.set(id, best ?? (own && pageWords[own - 1] && !pageWords[own - 1].words ? own : null));
+    };
+    for (const item of itemsOnPage) add(item.id, item.location, item.quotedText);
+    for (const item of annotations) add(item.id, item.locationCfiOrPage, item.selectedText);
+    return places;
+  }, [pageWords, itemsOnPage, annotations]);
+
   // Render Saved EPUB & Reflowable Highlights (supports epub.js rendition SVG fill + DOM/iframe marks)
   const renderSavedEpubHighlights = useCallback(() => {
     const container = contentContainerRef.current;
     if (!container) return;
 
+    const known = new Set(itemsOnPage.map(item => item.id));
     const allItems = [
-      ...knowledgeItems.map(item => ({ ...item, locationCfiOrPage: item.location, selectedText: item.quotedText })),
-      ...annotations.map(item => ({
+      ...itemsOnPage.map(item => ({ ...item, locationCfiOrPage: item.location, selectedText: item.quotedText })),
+      // The same marks are kept in both places; each is drawn once (KEY-513).
+      ...annotations.filter(item => !known.has(item.id)).map(item => ({
         id: item.id, workId: item.bookId, knowledgeType: item.type === 'note' ? 'note' as const : 'highlight' as const, type: item.type,
         location: item.locationCfiOrPage, locationCfiOrPage: item.locationCfiOrPage,
         selectedText: item.selectedText || undefined, quotedText: item.selectedText || undefined,
@@ -2676,10 +2638,7 @@ const SourceBookReader: React.FC = () => {
               cfiRange,
               { id: item.id, color: colorKey },
               (e: MouseEvent) => {
-                setActiveHighlightPopover({
-                  highlight: { ...item, type: item.knowledgeType },
-                  position: { x: e.clientX, y: e.clientY },
-                });
+                openAnyMark({ ...item, type: item.knowledgeType }, { x: e.clientX, y: e.clientY });
               },
               `baglib-epub-highlight-${colorKey}`,
               {
@@ -2710,113 +2669,55 @@ const SourceBookReader: React.FC = () => {
 
     injectHighlightStyles(document);
 
-    // Apply W3C CSS Custom Highlights
-    rootsToProcess.forEach((root) => {
-      try {
-        registerCssCustomHighlights(root, allItems);
-      } catch {}
-    });
+    rootsToProcess.forEach(clearTextMarks);
+    // The pages of a PDF draw their own marks.
+    if (!isReflowable && viewType !== 'text_manuscript') return;
 
-    // Directly paint text marks for saved highlights
-    const highlightItems = allItems.filter(
-      (item) =>
-        (item.type === 'highlight' || (!item.type && item.knowledgeType === 'highlight')) &&
-        ((item).selectedText || (item).quotedText)
-    );
-
-    rootsToProcess.forEach((root) => {
-      // Clean previous marks cleanly without destroying text nodes
-      const previousMarks = root.querySelectorAll('mark.baglib-highlight');
-      previousMarks.forEach((mark) => {
-        const parent = mark.parentNode;
-        if (parent) {
-          while (mark.firstChild) {
-            parent.insertBefore(mark.firstChild, mark);
-          }
-          parent.removeChild(mark);
-          parent.normalize();
+    const pageRoots = [...container.querySelectorAll<HTMLElement>('[data-study-epub-page]')];
+    for (const item of allItems) {
+      const isComment = item.type === 'note' || item.knowledgeType === 'note';
+      const place = parseEpubLocation(item.location);
+      const words = (item.selectedText || item.quotedText || place?.text || '').trim();
+      if (words.length < 1 || !(item.type === 'highlight' || item.knowledgeType === 'highlight' || isComment)) continue;
+      const color = isComment ? locationColor(item.location) ?? 'violet' : place?.color || item.color || 'amber';
+      const hex = colorHexMap[color] || '#FACC15';
+      const markStyle = isComment ? 'highlight' : place?.style ?? textStyleOf(item.location);
+      const prepare = (mark: HTMLElement, first: boolean) => {
+        mark.className = `baglib-highlight baglib-highlight-${color} baglib-mark-${markStyle}${isComment ? ' baglib-comment' : ''}`;
+        mark.setAttribute('data-highlight-id', item.id);
+        mark.setAttribute('data-mark-id', item.id);
+        mark.setAttribute('data-mark-style', markStyle);
+        if (first) mark.setAttribute('data-mark-first', '');
+        mark.style.color = 'inherit';
+        mark.style.cursor = 'pointer';
+        if (markStyle === 'underline' || markStyle === 'strike') {
+          mark.style.setProperty('background-color', 'transparent', 'important');
+          mark.style.textDecoration = `${markStyle === 'underline' ? 'underline' : 'line-through'} 2px solid ${hex}`;
+          if (markStyle === 'underline') mark.style.textUnderlineOffset = '3px';
+        } else {
+          mark.style.backgroundColor = `${hex}66`;
+          mark.style.borderRadius = '2px';
+          mark.style.padding = '1px 0';
         }
-      });
-
-      // Wrap each matching text occurrence in visible colored mark
-      highlightItems.forEach((item) => {
-        const text = ((item).selectedText || (item).quotedText || '').trim();
-        if (!text || text.length < 2) return;
-        const color = item.color || 'amber';
-        const hex = colorHexMap[color] || '#FACC15';
-
-        let markStyle: 'highlight' | 'underline' | 'strike' = 'highlight';
-        try {
-          const loc = parseEpubLocation(item.location);
-          if (loc?.style) markStyle = loc.style;
-          else if (item.location?.startsWith('{')) {
-            const p = JSON.parse(item.location);
-            if (p.style) markStyle = p.style;
-          }
-        } catch {}
-
-        const applyMarkProps = (mark: HTMLElement) => {
-          mark.className = `baglib-highlight baglib-highlight-${color} baglib-mark-${markStyle}`;
-          mark.setAttribute('data-highlight-id', item.id);
-          mark.setAttribute('data-mark-id', item.id);
-          mark.setAttribute('data-mark-style', markStyle);
-          mark.style.color = 'inherit';
-          mark.style.cursor = 'pointer';
-          if (markStyle === 'underline') {
-            mark.style.backgroundColor = 'transparent';
-            mark.style.textDecoration = `underline 2px solid ${hex}`;
-            mark.style.textUnderlineOffset = '3px';
-          } else if (markStyle === 'strike') {
-            mark.style.backgroundColor = 'transparent';
-            mark.style.textDecoration = `line-through 2px solid ${hex}`;
-          } else {
-            mark.style.backgroundColor = `${hex}66`;
-            mark.style.borderRadius = '2px';
-            mark.style.padding = '1px 0';
-          }
-
-          mark.onclick = (e) => {
-            e.stopPropagation();
-            const knowledgeItem = knowledgeItems.find(k => k.id === item.id);
-            setOpenMark({
-              item: knowledgeItem || {
-                id: item.id,
-                workId: item.workId,
-                knowledgeType: ((item as { knowledgeType?: KnowledgeType }).knowledgeType) || ((item as { type?: string }).type === 'note' ? 'note' : 'highlight'),
-                location: item.location,
-                quotedText: item.quotedText || ('selectedText' in item ? item.selectedText : undefined),
-                noteContent: item.noteContent,
-                contextNote: 'contextNote' in item ? (item.contextNote as string | undefined) : undefined,
-                questionText: 'questionText' in item ? (item.questionText as string | undefined) : undefined,
-                label: 'label' in item ? (item.label as string | undefined) : undefined,
-                color: item.color,
-                createdAt: item.createdAt,
-                updatedAt: item.updatedAt,
-              },
-              at: { x: e.clientX, y: e.clientY },
-            });
-          };
+        mark.onclick = event => {
+          if (window.getSelection()?.toString().trim()) return;
+          event.stopPropagation();
+          const saved = knowledgeItemsRef.current.find(entry => entry.id === item.id);
+          openAnyMark(saved ?? {
+            id: item.id, workId: item.workId, knowledgeType: item.knowledgeType ?? (isComment ? 'note' : 'highlight'), location: item.location,
+            quotedText: words, noteContent: item.noteContent, color: item.color, createdAt: item.createdAt, updatedAt: item.updatedAt,
+          }, { x: event.clientX, y: event.clientY });
         };
-
-        const ranges = findRangesForText(root, text);
-        ranges.forEach((range) => {
-          try {
-            const mark = (root.ownerDocument || document).createElement('mark');
-            applyMarkProps(mark);
-            range.surroundContents(mark);
-          } catch {
-            try {
-              const mark = (root.ownerDocument || document).createElement('mark');
-              applyMarkProps(mark);
-              const fragment = range.extractContents();
-              mark.appendChild(fragment);
-              range.insertNode(mark);
-            } catch {}
-          }
-        });
-      });
-    });
-  }, [bookDoc, knowledgeItems, annotations, colorHexMap]);
+      };
+      const occurrence = place?.occurrence ?? 0;
+      if (!pageRoots.length) { rootsToProcess.some(root => wrapWords(root, words, occurrence, prepare) > 0); continue; }
+      const page = markPages.get(item.id) ?? null;
+      const root = page === null ? null : pageRoots.find(entry => Number(entry.dataset.studyEpubPage) === page);
+      if (root) wrapWords(root, words, page === (place?.page ?? null) ? occurrence : 0, prepare);
+      // Words that run over the end of a page are found in the whole text, when it is all there.
+      else if (page === null && viewMode === 'scrolled') wrapWords(container, words, 0, prepare);
+    }
+  }, [bookDoc, itemsOnPage, annotations, colorHexMap, isReflowable, viewType, viewMode, markPages, openAnyMark]);
 
   useEffect(() => {
     renderSavedEpubHighlights();
@@ -3080,9 +2981,8 @@ const SourceBookReader: React.FC = () => {
         finishMarkup();
       });
     } else if (markupTool === 'comment') {
-      void handleSaveKnowledge('note', activeHighlightColor, '', undefined, text, readingPage).then(saved => {
-        if (saved) finishMarkup();
-      });
+      setSelectedText(text);
+      setCommentOnSelection(true);
     } else {
       setSelectedText(text);
     }
@@ -3179,7 +3079,6 @@ const SourceBookReader: React.FC = () => {
     removeTempSelectionOverlay();
     setActiveRange(null);
     setSelectedText('');
-    setTimeout(() => renderSavedEpubHighlights(), 50);
   };
 
   const handleApplyUnderline = async (customText?: string) => {
@@ -3273,16 +3172,95 @@ const SourceBookReader: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!openMark) return;
+    const key = (event: KeyboardEvent) => {
+      if (!keysActive.current || event.defaultPrevented || event.key !== 'Delete' || isTextEntry(event.target)) return;
+      event.preventDefault();
+      void handleDeleteKnowledgeItem(openMark.item.id);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+  const pageContainer = useCallback(() => contentContainerRef.current, []);
+  const clearSelection = () => {
+    setPendingSelection(null);
+    setPdfSelectionInfo(null);
+    window.getSelection()?.removeAllRanges();
+    clearActiveSelectionHighlight();
+    removeTempSelectionOverlay();
+    setActiveRange(null);
+    setSelectedText('');
+  };
+  /** Begins a comment (KEY-514): it is on the page at once and is saved when it is posted. */
+  const beginComment = (location: string, at: { x: number; y: number }, quotedText?: string) => {
+    if (!activeBook) return;
+    const now = new Date().toISOString();
+    setOpenMark(null);
+    setCommentDraft({ at, item: { id: COMMENT_DRAFT, workId: activeBook.id, knowledgeType: 'note', type: 'note', location, quotedText, noteContent: '', color: locationColor(location) ?? undefined, createdAt: now, updatedAt: now } });
+  };
+  const commentSelection = (at: { x: number; y: number }) => {
+    const words = selectedText;
+    if (!words) return;
+    const location = placeOf(Math.min(maxBookPages, Math.max(1, readingPage)), words, { marked: true, color: commentColor(), comment: true });
+    // Words whose place on the page is not known have the page alone.
+    beginComment(location.startsWith('{') ? location : JSON.stringify({ page: Number(location) || readingPage, text: words, color: commentColor(), comment: true }), at, words);
+    clearSelection();
+  };
+  useEffect(() => {
+    if (!commentOnSelection || !selectedText) return;
+    const timer = setTimeout(() => { setCommentOnSelection(false); commentSelection(releaseAnchor ?? { x: window.innerWidth / 2, y: 200 }); finishMarkup(); }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commentOnSelection, selectedText]);
+  /** A comment at a place: a sign on a PDF page, or the word under the pointer in a book that flows. */
+  const commentAtPoint = (at: { x: number; y: number }) => {
+    const page = document.elementsFromPoint(at.x, at.y).map(element => element.closest<HTMLElement>('.pdf-page-container')).find(Boolean);
+    if (page) {
+      const box = page.getBoundingClientRect();
+      const share = (value: number) => Math.min(100, Math.max(0, Math.round(value * 10000) / 100));
+      beginComment(shapeLocation({ page: Number(page.dataset.pageNumber) || readingPage, shape: 'pin', color: commentColor(), box: { x: share((at.x - box.left) / box.width), y: share((at.y - box.top) / box.height), width: 0, height: 0 } }), at);
+      return;
+    }
+    const word = wordAtPoint(at);
+    if (!word) return;
+    setActiveRange(word.range);
+    setSelectedText(word.text);
+    setCommentOnSelection(true);
+  };
+  const wordAtPoint = (at: { x: number; y: number }): { range: Range; text: string } | null => {
+    const caret = document.caretRangeFromPoint?.(at.x, at.y);
+    const node = caret?.startContainer;
+    if (!caret || !(node instanceof Text) || !node.parentElement?.closest('[data-reader-text]')) return null;
+    const letter = (index: number) => index >= 0 && index < node.length && /[\p{L}\p{M}\p{N}\u0640]/u.test(node.data[index]);
+    let start = caret.startOffset, end = caret.startOffset;
+    while (letter(start - 1)) start--;
+    while (letter(end)) end++;
+    if (end <= start) return null;
+    const range = document.createRange();
+    range.setStart(node, start); range.setEnd(node, end);
+    return { range, text: node.data.slice(start, end) };
+  };
+  const canComment = (at: { x: number; y: number }) => Boolean(document.elementsFromPoint(at.x, at.y).some(element => element.closest('.pdf-page-container'))) || Boolean(wordAtPoint(at));
+
   // Floating Zen Selection Menu (KEY-137 / KEY-12)
   const [selectionAt, setSelectionAt] = useState<{ x: number; y: number } | null>(null);
-  const [selectionEditor, setSelectionEditor] = useState({ key: 0, tab: 'toolbar' as 'toolbar' | 'note' });
   useEffect(() => {
     const context = (event: MouseEvent) => {
       if (isTextEntry(event.target)) return;
-      const markId = (event.target as Element).closest?.('[data-mark-id]')?.getAttribute('data-mark-id');
+      // Words lie over the marks of a PDF page, so the mark is asked for by place.
+      const inPage = (event.target as Element).closest?.('[data-reader-content],.pdf-native-viewer-container,[data-reader-main],.reader-container,[data-reader-text]');
+      const markId = ((event.target as Element).closest?.('[data-mark-id]') ?? (inPage ? document.elementsFromPoint?.(event.clientX, event.clientY).find(element => element.hasAttribute('data-mark-id')) : null))?.getAttribute('data-mark-id');
       const mark = markId && knowledgeItems.find(item => item.id === markId);
-      if (mark) { event.preventDefault(); event.stopPropagation(); setOpenMark(previous => ({ item: mark, at: { x: event.clientX, y: event.clientY }, context: true, request: (previous?.request ?? 0) + 1 })); return; }
-      if (!selectedText || !(event.target as Element).closest?.('[data-reader-content],.pdf-native-viewer-container,[data-reader-main],.reader-container')) return;
+      if (mark && commentPlace(mark) && !selectedText) { event.preventDefault(); event.stopPropagation(); commentsRef.current?.menu(mark, { x: event.clientX, y: event.clientY }); return; }
+      if (mark && !selectedText) { event.preventDefault(); event.stopPropagation(); setOpenMark(previous => ({ item: mark, at: { x: event.clientX, y: event.clientY }, context: true, request: (previous?.request ?? 0) + 1 })); return; }
+      if (!inPage || (event.target as Element).closest('button,a,input,[role="dialog"],[role="toolbar"],aside:not([data-pdf-workstation])')) return;
+      if (!selectedText) {
+        event.preventDefault(); event.stopPropagation();
+        const page = Number((event.target as Element).closest<HTMLElement>('[data-page-number],[data-study-epub-page]')?.dataset.pageNumber) || Math.max(1, readingPage);
+        setPageMenu({ x: event.clientX, y: event.clientY, page, pdf: pdfControlsRef.current });
+        return;
+      }
       event.preventDefault(); event.stopPropagation(); setSelectionAt({ x: event.clientX, y: event.clientY });
     };
     const keyboard = (event: KeyboardEvent) => { if (!keysActive.current) return;
@@ -3291,6 +3269,7 @@ const SourceBookReader: React.FC = () => {
       const id = element.closest?.('[data-mark-id]')?.getAttribute('data-mark-id');
       const item = id && knowledgeItems.find(mark => mark.id === id);
       const bounds = element.getBoundingClientRect?.();
+      if (item && commentPlace(item)) { event.preventDefault(); event.stopPropagation(); commentsRef.current?.menu(item, { x: bounds?.x ?? 200, y: bounds?.bottom ?? 120 }); return; }
       if (item) { event.preventDefault(); event.stopPropagation(); setOpenMark(previous => ({item,at:{x:bounds?.x??200,y:bounds?.bottom??120},context:true,request:(previous?.request??0)+1})); return; }
       if (!selectedText) return;
       event.preventDefault(); event.stopPropagation(); const selection = window.getSelection();
@@ -3318,7 +3297,7 @@ const SourceBookReader: React.FC = () => {
     document.addEventListener('contextmenu',context); document.addEventListener('keydown',keyboard);
     document.addEventListener('pointerdown',down); document.addEventListener('pointermove',move); document.addEventListener('pointerup',cancel); document.addEventListener('pointercancel',cancel);
     return () => { cancel(); document.removeEventListener('click', touchClick, true); document.removeEventListener('contextmenu',context);document.removeEventListener('keydown',keyboard);document.removeEventListener('pointerdown',down);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',cancel);document.removeEventListener('pointercancel',cancel); };
-  },[selectedText,knowledgeItems,keysActive]);
+  },[selectedText,knowledgeItems,keysActive,readingPage]);
   const selectionHandlers = {
     explain: () => studySelection('explain'),
     explainBack: activeBook && selectedText ? () => {
@@ -3335,7 +3314,7 @@ const SourceBookReader: React.FC = () => {
       openAssistant({ sources: [{ target, label }] });
     } : undefined,
     practice: () => studySelection('practice'), review: () => studySelection('review'),
-    note: () => setSelectionEditor(current => ({ key: current.key + 1, tab: 'note' })),
+    note: () => { if (selectionAt) commentSelection(selectionAt); },
     colors: { children: HIGHLIGHT_COLORS.map(color => ({id:color.id,label:t(colorKeys[color.id]),icon:<span className="inline-block size-3 rounded-full" style={{backgroundColor:color.hex}} />,onClick:()=>handleSaveKnowledge('highlight',color.id)})) },
     copy: () => {
       const plain = selectedText + '\n[' + (activeBook?.title || '') + ' · ' + t('page') + ' ' + readingPage + ']';
@@ -3354,31 +3333,7 @@ const SourceBookReader: React.FC = () => {
   const renderSelectionPopover = () => {
     if (!activeBook || !selectedText || isInstantHighlightMode) return null;
     return (
-      <><ActionMenu portal surface="selection" handlers={selectionHandlers} t={t} anchor={selectionAt} onClose={()=>setSelectionAt(null)} />{/* KEY-308: one selection surface at a time; the floating toolbar steps aside while the right-click menu is open. */}{!selectionAt && <ZenSelectionMenu key={selectionEditor.key} anchor={releaseAnchor} initialTab={selectionEditor.tab}
-        studyActions={<div role="group" aria-label={t('readerStudyActions')} className="flex flex-wrap gap-2 border-b border-subtle pb-2 mb-2" dir={workspaceDir}>
-          {(['explain', 'practice', 'review'] as const).map(action => (
-            <button
-              key={action}
-              autoFocus={action === 'explain'}
-              type="button"
-              data-reader-study={action}
-              disabled={reviewBusy}
-              onClick={() => void studySelection(action)}
-              className="rounded-lg border border-subtle px-3 py-2 leading-loose hover:bg-canvas focus-visible:outline-2 focus-visible:outline-amber-500"
-            >
-              {t(action === 'explain' ? 'readerStudyExplain' : action === 'practice' ? 'readerStudyPractice' : 'readerStudyReviewLater')}
-            </button>
-          ))}
-          <button
-            type="button"
-            data-reader-study="explain-back"
-            disabled={reviewBusy}
-            onClick={() => selectionHandlers.explainBack?.()}
-            className="rounded-lg border border-subtle px-3 py-2 leading-loose hover:bg-canvas focus-visible:outline-2 focus-visible:outline-amber-500"
-          >
-            {t('explainBackAction')}
-          </button>
-        </div>}
+      <><ActionMenu portal surface="selection" handlers={selectionHandlers} t={t} anchor={selectionAt} onClose={()=>setSelectionAt(null)} />{/* KEY-308: one selection surface at a time; the floating toolbar steps aside while the right-click menu is open. */}{!selectionAt && <ZenSelectionMenu anchor={releaseAnchor}
         selectedText={selectedText}
         readingPage={readingPage}
         bookTitle={activeBook.title}
@@ -3387,7 +3342,7 @@ const SourceBookReader: React.FC = () => {
         onApplyHighlight={(colorId) => handleSaveKnowledge('highlight', colorId)}
         onApplyUnderline={() => handleSaveKnowledge('highlight', activeHighlightColor, undefined, undefined, undefined, undefined, 'underline')}
         onApplyStrike={() => handleSaveKnowledge('highlight', activeHighlightColor, undefined, undefined, undefined, undefined, 'strike')}
-        onSaveNote={(content) => handleSaveKnowledge('note', undefined, content)}
+        onComment={commentSelection}
         onSaveQuote={(contextNote) =>
           handleSaveKnowledge('quote', undefined, undefined, contextNote)
         }
@@ -3411,10 +3366,7 @@ const SourceBookReader: React.FC = () => {
           setIsDictionaryModalOpen(true);
         }}
         onOpenAI={() => {
-          closeAllPanelsExcept('ai');
-          setAiSelectedText(selectedText);
-          setAiInitialTool('contextual_dictionary');
-          setIsAIDrawerOpen(true);
+          openAssistant({ selectedText, readerTool: 'contextual_dictionary' });
         }}
         onPlayTTS={() => {
           closeAllPanelsExcept();
@@ -3857,7 +3809,7 @@ const SourceBookReader: React.FC = () => {
           paginatedPages={paginatedPages}
         />)}
         {chrome.tab === 'knowledge' && <PdfMarksList error={marksError} onRetry={() => { setMarksLoading(true); void reloadMarks().catch(() => setMarksError(true)).finally(() => setMarksLoading(false)); }} loading={marksLoading} onStartMark={() => { setMarkupTool('highlight'); closeChromePanel(); }} items={knowledgeItems} reviews={pdfReviews} isReflowable={isReflowable} t={t}
-          onOpenMark={(item, at) => { refreshMarkCounts(); setOpenMark({ item, at }); }}
+          onOpenMark={(item, at) => { refreshMarkCounts(); openAnyMark(item, at); }}
           onJump={(page, cfi) => {
             if (cfi && isReflowable) { try { (bookDoc?.rendition as { display?: (target: string) => void } | undefined)?.display?.(cfi); } catch {} }
             setPreviousJumpPage(readingPage); setReadingPage(Math.min(maxBookPages, Math.max(1, page)));
@@ -3918,21 +3870,6 @@ const SourceBookReader: React.FC = () => {
           onClose={() => setIsDictionaryModalOpen(false)}
           word={dictionaryLookupWord}
           bookLang={activeBook?.language || 'ar'}
-          t={t}
-        />
-
-        {/* BYOK AI Research Assistant & Translation Drawer (KEY-143) */}
-        <AIResearchAssistantDrawer
-          isOpen={isAIDrawerOpen}
-          onClose={() => setIsAIDrawerOpen(false)}
-          bookId={activeBook?.id}
-          bookTitle={activeBook?.title || ''}
-          authorName={activeBook?.author}
-          currentPage={readingPage}
-          selectedText={aiSelectedText || selectedText}
-          surroundingContext={activeFormattedPage?.text || activePageText || undefined}
-          initialTool={aiInitialTool}
-          onOpenSettings={() => setIsAISettingsOpen(true)}
           t={t}
         />
 
@@ -4409,11 +4346,10 @@ const SourceBookReader: React.FC = () => {
               }}
               onContextMenu={event => {
                 const image = (event.target as HTMLElement).closest('img');
-                if (!image?.currentSrc) return;
+                // KEY-515: the left button chooses a picture, the right one opens the menu of the chosen picture.
+                if (!image?.currentSrc || !image.hasAttribute('data-picture-selected')) return;
                 event.preventDefault();
                 event.stopPropagation();
-                event.currentTarget.querySelectorAll('img[data-picture-selected]').forEach(item => item.removeAttribute('data-picture-selected'));
-                image.setAttribute('data-picture-selected', '');
                 const page = Number(image.closest<HTMLElement>('[data-study-epub-page]')?.dataset.studyEpubPage) || readingPage;
                 openPictureMenu({ page, picture: null, alt: image.alt.trim().slice(0, 200), read: async () => { const response = await fetch(image.currentSrc); const blob = await response.blob(); return blob.type.startsWith('image/') ? blob : new Blob([blob], { type: 'image/png' }); } }, { x: event.clientX, y: event.clientY });
               }}
@@ -4690,6 +4626,12 @@ const SourceBookReader: React.FC = () => {
                   labels: { pin: t('markupToolComment'), textBox: t('markupToolText'), drawHint: t(markupTool === 'comment' ? 'markupCommentHint' : 'markupDrawHint') },
                   onCreate: (mark: ShapeMark) => {
                     if (!activeBook?.id) return;
+                    if (mark.shape === 'pin') {
+                      const page = document.querySelector(`.pdf-page-container[data-page-number="${mark.page}"]`)?.getBoundingClientRect();
+                      beginComment(shapeLocation({ ...mark, color: commentColor() }), page ? { x: page.left + (page.width * mark.box.x) / 100, y: page.top + (page.height * mark.box.y) / 100 } : { x: 200, y: 200 });
+                      finishMarkup();
+                      return;
+                    }
                     let noteContent = '';
                     if (mark.shape === 'stamp') {
                       const stamp = STAMPS.find(entry => entry.id === mark.stampId);
@@ -4699,15 +4641,15 @@ const SourceBookReader: React.FC = () => {
                     if (mark.measurement) noteContent = measurementLabel(mark, mark.measurement.language);
                     void window.electronAPI.knowledge.save({ actor: 'reader', workId: activeBook.id, type: 'note', location: shapeLocation(mark), noteContent }).then((saved: KnowledgeItemDTO) => {
                       setKnowledgeItems(previous => [saved, ...previous.filter(item => item.id !== saved.id)]);
-                      // A text box and a comment pin open at once for their text; other shapes stay as drawn.
-                      if (mark.shape === 'text' || mark.shape === 'pin') {
+                      // A text box opens at once for its text; other shapes stay as drawn.
+                      if (mark.shape === 'text') {
                         const page = document.querySelector(`[data-page-number="${mark.page}"]`)?.getBoundingClientRect();
                         setOpenMark({ item: saved, at: page ? { x: page.left + (page.width * mark.box.x) / 100, y: page.top + (page.height * mark.box.y) / 100 } : { x: 200, y: 200 } });
                       }
                       finishMarkup();
                     }, () => { setShowToast(t('feedbackActionFailed')); });
                   },
-                  onOpen: (item, at) => { refreshMarkCounts(); setOpenMark({ item, at }); },
+                  onOpen: (item, at) => { refreshMarkCounts(); openAnyMark(item, at); },
                 }}>
                 <PdfWorkstationPanel
                   key={`embedded-${activeBook.id}`}
@@ -4739,7 +4681,7 @@ const SourceBookReader: React.FC = () => {
                     t={t}
                   />}
                   readerIntegration={{
-                    highlights: knowledgeItems,
+                    highlights: itemsOnPage,
                     activeSelectionInfo: pdfSelectionInfo,
                     onTotalPagesLoaded: setPdfTotalPages,
                     onOutlineLoaded: setPdfToc,
@@ -4760,7 +4702,7 @@ const SourceBookReader: React.FC = () => {
                     },
                     onPictureMenu: openPictureMenu,
                     onHighlightClick: (highlight, event) => {
-                      setActiveHighlightPopover({ highlight, position: { x: event.clientX, y: event.clientY } });
+                      openAnyMark(highlight, { x: event.clientX, y: event.clientY });
                     },
                     ocrPages,
                     ocrShowDebug: showOcrDebug,
@@ -4827,7 +4769,7 @@ const SourceBookReader: React.FC = () => {
                     zoom={pdfFitMode === 'Fit' ? 1.0 : 1.25}
                     autoCropMargins={autoCropMargins}
                     direction={readerDirection}
-                    highlights={knowledgeItems}
+                    highlights={itemsOnPage}
                     activeSelectionInfo={pdfSelectionInfo}
                     onSelectionChange={(info) => {
                       if (info) {
@@ -4844,10 +4786,7 @@ const SourceBookReader: React.FC = () => {
                       }
                     }}
                     onHighlightClick={(highlight, e) => {
-                      setActiveHighlightPopover({
-                        highlight,
-                        position: { x: e.clientX, y: e.clientY },
-                      });
+                      openAnyMark(highlight, { x: e.clientX, y: e.clientY });
                     }}
                     contentContainerRef={contentContainerRef}
                     ocrPages={ocrPages}
@@ -4877,6 +4816,7 @@ const SourceBookReader: React.FC = () => {
       <PictureActions open={pictureMenu} onClose={() => setPictureMenu(null)} bookTitle={activeBook.title} totalPages={maxBookPages}
         pageLink={page => `[[${bookStudyTarget(activeBook, page)}|${activeBook.title.replace(/[[\]|]/gu, ' ')} (${page})]]`}
         onBookmark={(page, label) => { void handleSaveKnowledge('bookmark', undefined, label, undefined, '', page); }}
+        onComment={pictureMenu && effectiveFormat === 'PDF' ? (_selected, at) => commentAtPoint(at) : undefined}
         onRedact={pictureMenu?.selected.picture && pdfControlsRef.current?.redactPicture ? selected => withRect(selected, rect => pdfControlsRef.current?.redactPicture?.(selected.page, rect)) : undefined}
         onEdit={pictureMenu?.selected.picture && pdfControlsRef.current?.editPicture ? (selected, action) => withRect(selected, rect => pdfControlsRef.current?.editPicture?.(selected.page, rect, { action })) : undefined}
         onLink={effectiveFormat === 'PDF' && pdfControlsRef.current?.editPicture ? (selected, link) => withRect(selected, rect => pdfControlsRef.current?.editPicture?.(selected.page, rect, { action: 'link', ...link })) : undefined} />
@@ -4891,17 +4831,29 @@ const SourceBookReader: React.FC = () => {
       </div></Layer>}
       {showReaderShortcuts && <ReaderShortcutSheet onClose={() => setShowReaderShortcuts(false)} t={t} />}
 
-      {/* Existing Highlight Options Popover */}
-      {activeHighlightPopover && (
-        <HighlightActionPopover
-          highlight={activeHighlightPopover.highlight}
-          position={activeHighlightPopover.position}
-          onChangeColor={handleChangeHighlightColor}
-          onSaveNote={handleSaveHighlightNote}
-          onDelete={handleDeleteKnowledgeItem}
-          onClose={() => setActiveHighlightPopover(null)}
-        />
-      )}
+      {/* The mark that is open is seen on the page. */}
+      {openMark && <style>{`[data-mark-id="${CSS.escape(openMark.item.id)}"]{outline:2px solid #2563eb;outline-offset:1px}`}</style>}
+      <ReaderComments ref={commentsRef} items={knowledgeItems} draft={commentDraft?.item ?? null} draftAt={commentDraft?.at ?? null}
+        onDraft={item => setCommentDraft(current => item && current ? { ...current, item } : null)}
+        onSaved={saved => setKnowledgeItems(previous => previous.some(item => item.id === saved.id) ? previous.map(item => item.id === saved.id ? saved : item) : [saved, ...previous])}
+        onDelete={id => handleDeleteKnowledgeItem(id)} onThreadsChanged={refreshMarkCounts}
+        onOpenPanel={() => { pdfControlsRef.current?.closeTools(); chrome.select('knowledge'); }} />
+      <PagePointerTools pointer={pagePointer} onPointer={setPagePointer} container={pageContainer} document={pdfDocProxy} />
+      <ReaderPageMenu open={pageMenu} onClose={() => setPageMenu(null)} totalPages={maxBookPages} pointer={pagePointer} onPointer={setPagePointer}
+        pdf={pageMenu?.pdf?.openTool && pageMenu.pdf.pageOperation && effectiveFormat === 'PDF' ? { openTool: pageMenu.pdf.openTool, pageOperation: pageMenu.pdf.pageOperation, pageOperationDisabled: Boolean(pageMenu.pdf.saveDisabled) } : null}
+        onComment={pageMenu && canComment(pageMenu) ? () => commentAtPoint(pageMenu) : undefined}
+        onBookmark={() => { void handleToggleBookmark(); }} bookmarked={isCurrentPageBookmarked}
+        onAddText={() => setMarkupTool('text')}
+        onPrint={pdfDocProxy ? () => setPrintOpen(true) : undefined}
+        onExport={effectiveFormat === 'PDF' ? () => setExportOpen(true) : paginatedPages.length ? () => { void handleSaveBookAsPdf(); } : undefined}
+        onFind={() => { pdfControlsRef.current?.closeTools(); chrome.select('search'); }}
+        onTools={effectiveFormat === 'PDF' && pageMenu?.pdf ? () => { panels.close(); pdfControlsRef.current?.onTools?.(); } : undefined}
+        onProperties={() => setPropertiesOpen(true)} />
+      {printOpen && <PrintPagesDialog document={pdfDocProxy} page={Math.max(1, readingPage)} totalPages={maxBookPages} title={activeBook.title} onClose={() => setPrintOpen(false)} />}
+      {propertiesOpen && <DocumentPropertiesDialog onClose={() => setPropertiesOpen(false)} rows={[
+        ['pagePropTitle', activeBook.title], ['pagePropAuthor', activeBook.author], ['pagePropPublisher', activeBook.publisher], ['pagePropYear', activeBook.publicationYear ? String(activeBook.publicationYear) : null],
+        ['pagePropFormat', effectiveFormat], ['pagePropPages', maxBookPages.toLocaleString(workspaceLang)], ['pagePropFile', activeBook.filePath?.split(/[\\/]/u).pop()], ['pagePropFolder', activeBook.filePath?.replace(/[\\/][^\\/]*$/u, '')],
+      ]} />}
 
       {/* Unified Mark Popover (PDF & EPUB: details, colors, notes, comments, threads, delete) */}
       {openMark && (
@@ -4918,13 +4870,12 @@ const SourceBookReader: React.FC = () => {
           onSaved={(saved) => {
             setKnowledgeItems((previous) => previous.map((item) => (item.id === saved.id ? saved : item)));
             setOpenMark((current) => (current ? { ...current, item: saved } : current));
-            setTimeout(() => renderSavedEpubHighlights(), 50);
           }}
+          onComment={item => { const place = item.location.startsWith('{') ? item.location : JSON.stringify({ page: markPage(item.location) ?? readingPage, text: item.quotedText }); beginComment(patchLocation(place, { comment: true, color: commentColor(), style: undefined, text: item.quotedText || undefined }), openMark.at, item.quotedText); }}
           onDelete={handleDeleteKnowledgeItem}
           onDeleted={(id) => {
             setKnowledgeItems((previous) => previous.filter((item) => item.id !== id));
             setOpenMark(null);
-            setTimeout(() => renderSavedEpubHighlights(), 50);
           }}
           onThreadsChanged={refreshMarkCounts}
         />

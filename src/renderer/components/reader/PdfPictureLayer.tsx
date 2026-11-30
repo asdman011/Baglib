@@ -8,14 +8,15 @@ import { pictureAt, type PagePicture, type SelectedPicture } from '../../../shar
 export type PictureMenu = (selected: SelectedPicture, at: { x: number; y: number }) => void;
 
 /**
- * Pictures of a PDF page can be selected (KEY-508): a click takes the one under the pointer, the right button opens its
- * menu. Text stays selectable over a picture, and marks and drawing tools keep the pointer when they are in use.
+ * Pictures of a PDF page can be selected (KEY-508): a click takes the one under the pointer, and then the right button on
+ * it opens its menu (KEY-515); the right button elsewhere is for the page. Text stays selectable over a picture, and marks and drawing tools keep the pointer when they are in use.
  */
 export function PdfPictureLayer({ pdfDoc, pageNumber, container, onMenu }: { pdfDoc: PdfViewDocument; pageNumber: number; container: React.RefObject<HTMLDivElement | null>; onMenu: PictureMenu }) {
   const [selected, setSelected] = useState<PagePicture | null>(null);
   const pictures = useRef<PagePicture[] | null>(null);
   const latest = useRef(onMenu);
-  useEffect(() => { latest.current = onMenu; });
+  const chosen = useRef<PagePicture | null>(null);
+  useEffect(() => { latest.current = onMenu; chosen.current = selected; });
   useEffect(() => {
     const page = container.current;
     if (!page) return;
@@ -28,6 +29,7 @@ export function PdfPictureLayer({ pdfDoc, pageNumber, container, onMenu }: { pdf
     const hit = (event: MouseEvent, found: readonly PagePicture[]): PagePicture | null => {
       const target = event.target as Element | null;
       if (target?.closest('button, a, input, textarea, [data-mark-id], [data-pdf-text-mark], svg, [data-markup-surface]')) return null;
+      if (document.elementsFromPoint?.(event.clientX, event.clientY).some(element => element.hasAttribute('data-mark-id'))) return null;
       if (target?.closest('.textLayer span:not(.markedContent), .ocr-text-overlay span') && target.textContent?.trim()) return null;
       const box = page.getBoundingClientRect();
       return pictureAt(found, (event.clientX - box.left) / box.width * 100, (event.clientY - box.top) / box.height * 100);
@@ -50,12 +52,11 @@ export function PdfPictureLayer({ pdfDoc, pageNumber, container, onMenu }: { pdf
       });
     };
     const onContext = (event: MouseEvent) => {
-      const found = pictures.current;
-      const picture = found && !window.getSelection()?.toString().trim() ? hit(event, found) : null;
-      if (!picture) return;
+      const picture = chosen.current;
+      const box = page.getBoundingClientRect();
+      if (!picture || window.getSelection()?.toString().trim() || !pictureAt([picture], (event.clientX - box.left) / box.width * 100, (event.clientY - box.top) / box.height * 100)) return;
       event.preventDefault();
       event.stopPropagation();
-      setSelected(picture);
       latest.current(choose(picture), { x: event.clientX, y: event.clientY });
     };
     const outside = (event: MouseEvent) => { if (!page.contains(event.target as Node) && !(event.target as Element | null)?.closest?.('[data-baglib-menu], [role="dialog"]')) setSelected(null); };

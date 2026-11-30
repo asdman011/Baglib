@@ -322,6 +322,21 @@ app.on('browser-window-created', (_event, win) => {
       await until('window.__cembedState?.attached === true');
       result.tabSwitch = true;
 
+      // 8b. KEY-512: the page ends with its tab, so nothing is heard after it; the next tab opens where it was.
+      const live = webContents.getAllWebContents().filter(c => !c.isDestroyed() && c.getURL().startsWith(standIn.origin));
+      console.log('PAGES', live.map(c => `${c.id} ${c.getURL()}`).join(' | '));
+      const own = [...live].sort((a, b) => a.id - b.id)[0];
+      const left = own.getURL();
+      await evalPage("document.querySelector('[data-tab-new]').click()"); await new Promise(r => setTimeout(r, 800));
+      assert.ok(!own.isDestroyed(), 'a tab in the background keeps its page');
+      await evalPage("document.querySelector('[data-tab-view=coursera] [data-tab-close], [data-tab-close=\"' + document.querySelector('[data-tab-view=coursera]').dataset.tabId + '\"]').click()");
+      await until('true'); for (let i = 0; i < 40 && !own.isDestroyed(); i++) await new Promise(r => setTimeout(r, 100));
+      assert.equal(own.isDestroyed(), true, 'the page is closed with its tab: ' + live.map(c => `${c.isDestroyed()} ${c.isDestroyed() ? '' : c.getType()}`).join(' | '));
+      await evalPage(`document.querySelector('[data-nav-item="coursera"]').click()`);
+      await until('window.__cembedState?.attached === true'); await new Promise(r => setTimeout(r, 800));
+      assert.ok(webContents.getAllWebContents().some(c => !c.isDestroyed() && c !== own && !live.includes(c) && c.getURL() === left), 'the next tab opens where it was');
+      result.tabClosed = true;
+
       // 9. The dashboard module, at phone width too.
       await evalPage("window.electronAPI.settings.set('dashboard.layout.v1', { version: 1, modules: [{ id: 'courses', visible: true }] })");
       for (const width of [1280, 480]) {

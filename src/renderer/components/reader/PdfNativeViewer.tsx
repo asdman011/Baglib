@@ -4,6 +4,7 @@ import { PdfMarkupLayer } from './PdfMarkupLayer';
 import { OcrTextOverlay } from './OcrTextOverlay';
 import type { OcrPageResult, OcrWord } from '../../../shared/types/ocr';
 import { textStyleOf } from '../../../shared/pdf-markup';
+import { locationColor } from '../../../shared/reader-comments';
 import type { PdfViewPreview } from '../../../shared/types/pdf-editor';
 
 
@@ -23,6 +24,7 @@ import { attachTextLayerSelection, mergeNormalizedRects, selectionBlocks } from 
 import { useWorkspace } from '../context/WorkspaceContext';
 import { PdfPictureLayer, type PictureMenu } from './PdfPictureLayer';
 import { PdfPageDetail } from './PdfPageDetail';
+import { PdfCommentIcons } from './PdfCommentIcons';
 import { fitScale, pageRasterScale } from '../../libs/reader/pdf-zoom';
 import { usePdfViewSource } from '../../hooks/usePdfViewSource';
 import { waitForPdfPreview } from '../../libs/reader/pdf-preview-work';
@@ -198,9 +200,18 @@ const PdfPageItem = React.memo(function PdfPageItem({
   // The page's own size; what is shown follows the scale at once, so zooming never waits for the drawing.
   const [natural, setNatural] = useState<{ width: number; height: number }>(naturalSize ?? { width: 0, height: 0 });
   const dimensions = { width: Math.round(natural.width * scale), height: Math.round(natural.height * scale) };
-  const [rasterScale, setRasterScale] = useState(scale);
+  const deep = natural.width > 0 && pageRasterScale(natural.width, natural.height, scale, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) < scale * 0.98;
 
   const isDarkTheme = ['dark', 'night', 'midnight', 'dusk'].includes(theme);
+
+  // KEY-513: what is drawn stays, stretched to the new size, until the page is drawn again: zooming never shows an empty page.
+  const shown = useRef<{ doc: PdfViewDocument; canvas: HTMLCanvasElement } | null>(null);
+  const [painted, setPainted] = useState<{ doc: PdfViewDocument; page: number } | null>(null);
+  useEffect(() => () => {
+    const last = shown.current;
+    shown.current = null;
+    if (last) { last.canvas.remove(); canvasPool(last.doc).release(last.canvas); }
+  }, [pdfDoc, pageNumber]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -211,28 +222,20 @@ const PdfPageItem = React.memo(function PdfPageItem({
     canvas.dataset.pdfRenderScale = String(scale);
     for (const key of ['pdfPageRequestedAt', 'pdfPageReadyAt', 'pdfRasterStartedAt', 'pdfRasterFinishedAt', 'pdfPreviewPaintedAt']) delete canvas.dataset[key];
     canvas.className = 'pdf-canvas block absolute inset-0 w-full h-full pointer-events-none';
-    canvasHostRef.current?.appendChild(canvas);
-    let textTimer: ReturnType<typeof setTimeout> | undefined;
-    let textLayer: pdfjsLib.TextLayer | undefined;
-    let textGeneration = 0;
-    let hydrateText: (() => Promise<void>) | undefined;
-    let textReady = false;
-    let detachSelection: (() => void) | undefined;
-    const scheduleText = () => {
-      if (textReady || isCancelled) return;
-      textGeneration++;
-      textLayer?.cancel();
-      clearTimeout(textTimer);
-      textTimer = setTimeout(() => { void hydrateText?.(); }, 150);
+    // The first drawing of a page is on the page at once; a later one takes the place of the last when it is ready.
+    const replacing = shown.current !== null;
+    if (!replacing) canvasHostRef.current?.appendChild(canvas);
+    const show = () => {
+      if (shown.current?.canvas === canvas) return;
+      const last = shown.current;
+      shown.current = { doc: pdfDoc, canvas };
+      if (canvas.parentElement !== canvasHostRef.current) canvasHostRef.current?.appendChild(canvas);
+      if (last) { last.canvas.remove(); canvasPool(last.doc).release(last.canvas); }
     };
-    const handleScroll = (event: Event) => {
-      if (event.target instanceof Element && event.target.contains(containerRef.current)) scheduleText();
-    };
-    document.addEventListener('scroll', handleScroll, true);
 
     const renderPage = async () => {
       try {
-        setIsRendering(true);
+        if (!replacing) setIsRendering(true);
         canvas.dataset.pdfPageRequestedAt = String(performance.now());
         const info = await pdfDoc.pageInfo(pageNumber);
         if (isCancelled) return;
@@ -241,34 +244,32 @@ const PdfPageItem = React.memo(function PdfPageItem({
         const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
         containerRef.current!.dataset.pdfWidth = String(info.width);
         containerRef.current!.dataset.pdfHeight = String(info.height);
-        const displayWidth = Math.round(info.width * scale);
-        const displayHeight = Math.round(info.height * scale);
 
         setNatural(previous => previous.width === info.width && previous.height === info.height ? previous : { width: info.width, height: info.height });
         const drawScale = pageRasterScale(info.width, info.height, scale, dpr);
-        setRasterScale(drawScale);
         onPageMeasured?.(pageNumber, info.width, info.height);
 
         // 1. Layer 1: Render Canvas (HiDPI)
         const pixelWidth = Math.floor(info.width * drawScale * dpr), pixelHeight = Math.floor(info.height * drawScale * dpr);
+        const cache = bitmapCache(pdfDoc);
+        const cacheKey = `${pageNumber}@${drawScale}@${dpr}`;
+        const cached = cache.get(cacheKey);
+        // Several notches of the wheel are drawn once.
+        if (replacing && !cached) { await new Promise(resolve => setTimeout(resolve, 60)); if (isCancelled) return; }
         if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
         if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-        canvas.style.width = `${displayWidth}px`;
-        canvas.style.height = `${displayHeight}px`;
 
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.imageSmoothingQuality = 'high';
 
-          const cache = bitmapCache(pdfDoc);
-          const cacheKey = `${pageNumber}@${drawScale}@${dpr}`;
-          const cached = cache.get(cacheKey);
-          const preview = cached || cache.preview(`${pageNumber}@`);
+          const preview = cached || (replacing ? undefined : cache.preview(`${pageNumber}@`));
           const drawStarted = performance.now();
           if (preview) {
             ctx.drawImage(preview, 0, 0, pixelWidth, pixelHeight);
             canvas.dataset.pdfPreviewPaintedAt = String(performance.now());
+            show();
             setIsRendering(false);
           }
           canvas.dataset.pdfPaintSource = cached ? 'cache' : 'raster';
@@ -288,38 +289,10 @@ const PdfPageItem = React.memo(function PdfPageItem({
 
         if (isCancelled) return;
 
+        show();
         canvas.dataset.pdfPaintedAt = String(performance.now());
         onPagePainted?.(pdfDoc, pageNumber);
-        setIsRendering(false);
-        const textLayerDiv = textLayerRef.current;
-        if (textLayerDiv) {
-          textLayerDiv.innerHTML = '';
-          textLayerDiv.style.width = `${displayWidth}px`;
-          textLayerDiv.style.height = `${displayHeight}px`;
-          textLayerDiv.style.setProperty('--scale-factor', `${scale}`);
-          textLayerDiv.style.setProperty('--total-scale-factor', `${scale}`);
-
-          hydrateText = async () => {
-            const generation = textGeneration;
-            try {
-              const textContent = await pdfDoc.textContent(pageNumber);
-              if (isCancelled || generation !== textGeneration || textReady) return;
-              textLayerDiv.replaceChildren();
-              const viewport = { scale, rotation: info.rotation, rawDims: info.rawDims } as unknown as pdfjsLib.PageViewport;
-              textLayer = new pdfjsLib.TextLayer({ textContentSource: idlePdfTextStream(textContent as Parameters<typeof idlePdfTextStream>[0]) as ReadableStream, container: textLayerDiv, viewport });
-              await textLayer.render();
-              if (!isCancelled && generation === textGeneration) {
-                textReady = true;
-                detachSelection?.();
-                detachSelection = attachTextLayerSelection(textLayerDiv);
-              }
-            } catch (error) {
-              if (!isCancelled && generation === textGeneration) console.warn('[PdfNativeViewer] Text layer hydration failed:', error);
-            }
-          };
-          scheduleText();
-        }
-
+        setPainted(previous => previous?.doc === pdfDoc && previous.page === pageNumber ? previous : { doc: pdfDoc, page: pageNumber });
         setIsRendering(false);
       } catch (err: unknown) {
         if (isCancelled) return;
@@ -333,15 +306,77 @@ const PdfPageItem = React.memo(function PdfPageItem({
     return () => {
       isCancelled = true;
       renderingAbort.abort();
+      if (shown.current?.canvas === canvas) return;
+      canvas.remove();
+      pool.release(canvas);
+    };
+  }, [pdfDoc, pageNumber, scale, onPageMeasured, onPagePainted]);
+
+  // The words are laid once; they follow the scale by `--scale-factor`, so a selection outlives zooming.
+  const textScale = useRef(scale);
+  useEffect(() => { textScale.current = scale; }, [scale]);
+  const hasPaint = painted?.doc === pdfDoc && painted.page === pageNumber;
+  useEffect(() => {
+    const textLayerDiv = textLayerRef.current;
+    if (!hasPaint || !textLayerDiv) return;
+    let isCancelled = false;
+    let textTimer: ReturnType<typeof setTimeout> | undefined;
+    let textLayer: pdfjsLib.TextLayer | undefined;
+    let textGeneration = 0;
+    let textReady = false;
+    let detachSelection: (() => void) | undefined;
+    const hydrateText = async () => {
+      const generation = textGeneration;
+      try {
+        const info = await pdfDoc.pageInfo(pageNumber);
+        const textContent = await pdfDoc.textContent(pageNumber);
+        if (isCancelled || generation !== textGeneration || textReady) return;
+        textLayerDiv.replaceChildren();
+        const viewport = { scale: textScale.current, rotation: info.rotation, rawDims: info.rawDims } as unknown as pdfjsLib.PageViewport;
+        textLayer = new pdfjsLib.TextLayer({ textContentSource: idlePdfTextStream(textContent as Parameters<typeof idlePdfTextStream>[0]) as ReadableStream, container: textLayerDiv, viewport });
+        await textLayer.render();
+        if (!isCancelled && generation === textGeneration) {
+          textReady = true;
+          detachSelection?.();
+          detachSelection = attachTextLayerSelection(textLayerDiv);
+        }
+      } catch (error) {
+        if (!isCancelled && generation === textGeneration) console.warn('[PdfNativeViewer] Text layer hydration failed:', error);
+      }
+    };
+    const scheduleText = () => {
+      if (textReady || isCancelled) return;
+      textGeneration++;
+      textLayer?.cancel();
+      clearTimeout(textTimer);
+      textTimer = setTimeout(() => { void hydrateText(); }, 150);
+    };
+    const handleScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.contains(containerRef.current)) scheduleText();
+    };
+    document.addEventListener('scroll', handleScroll, true);
+    scheduleText();
+    return () => {
+      isCancelled = true;
       textGeneration++;
       clearTimeout(textTimer);
       textLayer?.cancel();
       detachSelection?.();
       document.removeEventListener('scroll', handleScroll, true);
-      canvas.remove();
-      pool.release(canvas);
+      textLayerDiv.replaceChildren();
     };
-  }, [pdfDoc, pageNumber, scale, onPageMeasured, onPagePainted]);
+  }, [hasPaint, pdfDoc, pageNumber]);
+
+  /** The mark under the pointer: the words of the page lie over the marks, so it is asked for by place. */
+  const markAt = (event: React.MouseEvent): KnowledgeItemDTO | null => {
+    const box = containerRef.current?.getBoundingClientRect();
+    if (!box?.width || !box.height) return null;
+    const x = (event.clientX - box.left) / box.width * 100, y = (event.clientY - box.top) / box.height * 100;
+    for (let index = pageHighlights.length - 1; index >= 0; index--) {
+      if (parseHighlightLocation(pageHighlights[index].location).rects.some(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)) return pageHighlights[index];
+    }
+    return null;
+  };
 
   // Compute theme filter for PDF canvas
   const canvasFilter = useMemo(() => {
@@ -353,6 +388,12 @@ const PdfPageItem = React.memo(function PdfPageItem({
       ref={containerRef}
       data-page-number={pageNumber}
       dir="ltr"
+      onMouseMove={event => { if (!event.buttons) event.currentTarget.toggleAttribute('data-over-mark', Boolean(onHighlightClick && pageHighlights.length && markAt(event))); }}
+      onClick={event => {
+        if (!onHighlightClick || event.detail > 1 || (event.target as Element).closest('button, a, input, textarea, [data-pdf-draw-surface]') || window.getSelection()?.toString().trim()) return;
+        const mark = markAt(event);
+        if (mark) { event.stopPropagation(); onHighlightClick(mark, event); }
+      }}
       className="pdf-page-container relative bg-white shadow-lg ring-1 ring-black/5 select-text rounded-[3px] overflow-hidden shrink-0"
       style={{
         direction: 'ltr',
@@ -376,7 +417,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
         style={{ direction: 'ltr', unicodeBidi: 'normal', filter: canvasFilter }}
       />
 
-      {rasterScale < scale * 0.98 && dimensions.width > 0 && <PdfPageDetail pdfDoc={pdfDoc} pageNumber={pageNumber} scale={scale} width={dimensions.width} height={dimensions.height} filter={canvasFilter} />}
+      {deep && <PdfPageDetail pdfDoc={pdfDoc} pageNumber={pageNumber} scale={scale} width={dimensions.width} height={dimensions.height} filter={canvasFilter} />}
 
       {/* Layer 2: Persistent Highlight Overlay & Active Transient Selection */}
       <div
@@ -418,7 +459,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
 
         {pageHighlights.map((highlight) => {
           const { rects } = parseHighlightLocation(highlight.location);
-          const colorHex = HIGHLIGHT_COLOR_HEX[highlight.color || 'amber'] || '#FACC15';
+          const colorHex = HIGHLIGHT_COLOR_HEX[locationColor(highlight.location) || highlight.color || 'amber'] || '#FACC15';
           // Underline and strike-out (Wave 9.1) draw a line under or through the words instead of a fill.
           const style = textStyleOf(highlight.location);
 
@@ -435,7 +476,6 @@ const PdfPageItem = React.memo(function PdfPageItem({
                     e.stopPropagation();
                     onHighlightClick?.(highlight, e);
                   }}
-                  title={highlight.quotedText || ''}
                   style={style === 'highlight' ? {
                     left: `${r.x}%`,
                     top: `${r.y}%`,
@@ -482,6 +522,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
           lineHeight: 1,
           contain: 'layout style paint',
           pointerEvents: ocrPageResult ? 'none' : undefined,
+          ...({ '--scale-factor': scale, '--total-scale-factor': scale } as React.CSSProperties),
         }}
       />
 
@@ -499,6 +540,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
       )}
 
       {onPictureMenu && <PdfPictureLayer pdfDoc={pdfDoc} pageNumber={pageNumber} container={containerRef} onMenu={onPictureMenu} />}
+
+      <PdfCommentIcons items={pageHighlights} onOpen={onHighlightClick} />
 
       {/* Layer 4: study shapes, text boxes and comment pins, and the drawing surface for shape tools */}
       <PdfMarkupLayer pageNumber={pageNumber} items={pageHighlights} />
@@ -870,7 +913,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   }, []);
   const updateScale = useCallback((container: HTMLElement | null) => {
     if (!container?.clientWidth) return;
-    const next = fitScale({ viewMode, fit: fitMode, zoom, page: fitPage, view: { width: container.clientWidth, height: container.clientHeight } });
+    const next = fitScale({ viewMode, fit: fitMode, zoom, page: fitPage, view: { width: container.clientWidth, height: container.offsetHeight || container.clientHeight } });
     setCalculatedScale(previous => {
       if (Math.abs(previous - next) < 0.0005) return previous;
       return next;

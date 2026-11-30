@@ -9,6 +9,8 @@ import type { TranslationKey } from '../../translations';
 import type { ReaderViewMode } from '../../libs/reader/types';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEPS, clampZoom, zoomStep, type PdfFit } from '../../libs/reader/pdf-zoom';
 import type { PictureEdit } from '../../../shared/reader-picture';
+import type { PdfFeature } from '../../../shared/types/pdf-editor';
+import type { StirlingWorkstationMode } from './PdfWorkstationTools';
 import { formatReaderNumber, parseReaderPage } from './reader-chrome-state';
 
 export interface ReaderHeaderProps {
@@ -20,6 +22,8 @@ export interface ReaderHeaderProps {
   zoomRange?: [number, number]; fitMode?: PdfFit; onFitMode?: (fit: PdfFit) => void;
   /** KEY-508: a picture of a page; the rectangle is in points of the page as it is shown. */
   redactPicture?: (page: number, rect: number[]) => void; editPicture?: (page: number, rect: number[], payload: { action: PictureEdit | 'link'; url?: string; target?: number }) => void;
+  /** KEY-515: a tool of the workstation, and changes to one page, from the menu of the page. */
+  openTool?: (tool: PdfFeature, mode: StirlingWorkstationMode) => void; pageOperation?: (kind: 'rotate' | 'delete', page: number) => void;
   onClose: () => void; onPanel: () => void; panelOpen?: boolean; onSearch: () => void; onTools: () => void;
   onSave?: () => void; saveState?: string; saveLabel?: string; saveDisabled?: boolean;
   focusMode?: boolean; onFocusMode?: (focus: boolean) => void;

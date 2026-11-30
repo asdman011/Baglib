@@ -14,8 +14,12 @@ export interface MenuItemProps {
     onClick?: () => unknown;
     disabled?: boolean;
     danger?: boolean;
+    /** A line over this item. */
+    separator?: boolean;
 }
 export interface MenuProps {
+    /** Over the items, for example a row of tools; the menu closes after a click in it. */
+    header?: React.ReactNode;
     trigger?: (props: {
         'aria-haspopup': 'menu';
         'aria-expanded': boolean;
@@ -34,7 +38,7 @@ export interface MenuProps {
     onClose?: () => void;
     returnFocus?: HTMLElement | null;
 }
-export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpenMenu, align = 'start', className = '', portal = false, anchor, onClose, returnFocus }) => {
+export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpenMenu, align = 'start', className = '', portal = false, anchor, onClose, returnFocus, header }) => {
     const { dir, t } = useWorkspace();
     const [openedItems, setOpenedItems] = useState<MenuItemProps[] | null>(null);
     const items = openedItems ?? suppliedItems;
@@ -142,7 +146,8 @@ export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpe
         return () => { window.removeEventListener('keydown', key); window.removeEventListener('pointerdown', outside); window.removeEventListener('resize', layout); window.removeEventListener('blur', layout); };
     });
     const panel = open && <div ref={menuRef} id={id} dir={dir} role="menu" data-baglib-menu aria-label={t('ctxActions')} aria-orientation="vertical" tabIndex={-1} style={portal ? { left: position.left, top: position.top, maxHeight: 'calc(100dvh - 16px)' } : undefined} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }} onClick={event => event.stopPropagation()} className={`${portal ? 'fixed z-[9000]' : `absolute top-full z-50 mt-1.5 ${align === 'end' ? 'end-0' : 'start-0'}`} w-64 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface py-1 text-xs leading-relaxed text-text shadow-2xl font-sans ${className}`}>
-    {items.map((item, index) => <button key={item.id ?? index} type="button" role="menuitem" data-menu-action={item.id} data-menu-item-index={index} aria-disabled={item.disabled || undefined} aria-haspopup={item.children?.length ? 'menu' : undefined} aria-expanded={item.children?.length ? submenu?.parent?.dataset.menuItemIndex === String(index) : undefined} title={item.disabledReason} tabIndex={index === active ? 0 : -1} disabled={item.disabled && !item.disabledReason} onMouseEnter={() => { if (submenu && submenu.parent.dataset.menuItemIndex !== String(index)) setSubmenu(null); setActive(index); }} onClick={event => run(item, event.currentTarget)} className={`flex w-full items-center gap-2 px-3 py-2 text-start outline-none ${item.disabled ? 'opacity-50 cursor-not-allowed' : item.danger ? 'text-danger hover:bg-danger/10 focus:bg-danger/10' : 'hover:bg-primary/10 focus:bg-primary/15 focus:text-primary-text'}`}>
+    {header && <div onClick={() => close(false)}>{header}</div>}
+    {items.map((item, index) => <button key={item.id ?? index} type="button" role="menuitem" data-menu-action={item.id} data-menu-item-index={index} aria-disabled={item.disabled || undefined} aria-haspopup={item.children?.length ? 'menu' : undefined} aria-expanded={item.children?.length ? submenu?.parent?.dataset.menuItemIndex === String(index) : undefined} title={item.disabledReason} tabIndex={index === active ? 0 : -1} disabled={item.disabled && !item.disabledReason} onMouseEnter={() => { if (submenu && submenu.parent.dataset.menuItemIndex !== String(index)) setSubmenu(null); setActive(index); }} onClick={event => run(item, event.currentTarget)} className={`flex w-full items-center gap-2 px-3 py-2 text-start outline-none ${item.separator ? 'border-t border-subtle ' : ''}${item.disabled ? 'opacity-50 cursor-not-allowed' : item.danger ? 'text-danger hover:bg-danger/10 focus:bg-danger/10' : 'hover:bg-primary/10 focus:bg-primary/15 focus:text-primary-text'}`}>
       {item.icon && <span aria-hidden="true" className="shrink-0">{item.icon}</span>}
       <span className="min-w-0 flex-1 whitespace-normal break-words">{item.label}{item.disabledReason && <small className="block mt-0.5 leading-relaxed text-text-muted">{item.disabledReason}</small>}</span>
       {item.shortcut && <kbd dir="ltr" className="shrink-0 text-[10px] text-text-muted">{item.shortcut}</kbd>}

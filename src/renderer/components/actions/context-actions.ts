@@ -23,7 +23,7 @@ export const CONTEXT_ACTIONS = {
     ],
     selection: [
         { id: 'explain', labelKey: 'readerStudyExplain' }, { id: 'explainBack', labelKey: 'explainBackAction' }, { id: 'addToAi', labelKey: 'ctxAddToAiConversation' }, { id: 'practice', labelKey: 'readerStudyPractice' }, { id: 'review', labelKey: 'readerStudyReviewLater' },
-        { id: 'note', labelKey: 'markKindNote' }, { id: 'colors', labelKey: 'markColor' }, { id: 'copy', labelKey: 'ctxCopyReference' },
+        { id: 'note', labelKey: 'commentAdd' }, { id: 'colors', labelKey: 'markColor' }, { id: 'copy', labelKey: 'ctxCopyReference' },
         { id: 'search', labelKey: 'ctxSearchLibrary' }, { id: 'dictionary', labelKey: 'ctxDictionary' },
         { id: 'manuscript', labelKey: 'ctxSendToManuscript' },
     ],

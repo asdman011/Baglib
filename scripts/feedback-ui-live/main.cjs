@@ -130,13 +130,11 @@ app.on('browser-window-created', (_, win) => {
       // Review comments use the same persisted knowledge revision history as the mark.
       const commentId = await evaluate(`window.electronAPI.knowledgeHistory.addComment(${JSON.stringify(markId)},'Review \u0639\u0650\u0644\u0652\u0645',{actor:'reader'})`);
       await evaluate(`document.querySelector('[data-mark-id="${markId}"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
-      await until('!!document.querySelector("[data-mark-tab=comments]")');
-      await click('[data-mark-tab=comments]');
-      await until(`!!document.querySelector('[data-comment-thread="${commentId}"]')`);
-      await evaluate(`[...document.querySelector('[data-comment-thread="${commentId}"]').querySelectorAll('button')].find(e=>e.getAttribute('aria-label')===${JSON.stringify(text.commentsDelete)}).click()`);
-      await until(`!document.querySelector('[data-comment-thread="${commentId}"]')`);
+      await until(`!!document.querySelector('[data-comment-entry="${commentId}"]')`);
+      await evaluate(`document.querySelector('[data-comment-entry="${commentId}"] [data-comment-reply-delete]').click()`);
+      await until(`!document.querySelector('[data-comment-entry="${commentId}"]')`);
       await undo(text);
-      await until(`!!document.querySelector('[data-comment-thread="${commentId}"]')`);
+      await until(`!!document.querySelector('[data-comment-entry="${commentId}"]')`);
       await shot(prefix + '-review-comment-undo');
       await key('Escape');
       // Use the existing status endpoint with deliberately missing paths in this profile.

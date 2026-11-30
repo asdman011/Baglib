@@ -1066,6 +1066,7 @@ export const API = {
     viewShow: bounds => ipcRenderer.invoke('courses:view-show', bounds),
     viewBounds: bounds => ipcRenderer.send('courses:view-bounds', bounds),
     viewHide: () => ipcRenderer.send('courses:view-hide'),
+    viewClose: () => ipcRenderer.send('courses:view-close'),
     viewCommand: command => ipcRenderer.invoke('courses:view-command', command),
     viewOpen: url => ipcRenderer.invoke('courses:view-open', url),
     viewSnapshot: () => ipcRenderer.invoke('courses:view-snapshot'),

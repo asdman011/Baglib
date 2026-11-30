@@ -268,7 +268,7 @@ class QuickNoteFrameController {
     }
     const inCompanion = !!slot.closest('[data-companion-pane]');
     iframe.style.position = 'fixed';
-    iframe.style.zIndex = inCompanion ? '61' : '20';
+    iframe.style.zIndex = slot.closest('[data-floating-note]') ? '71' : inCompanion ? '61' : '20';
     iframe.style.left = `${Math.round(rect.left)}px`;
     iframe.style.top = `${Math.round(rect.top)}px`;
     iframe.style.width = `${Math.round(rect.width)}px`;

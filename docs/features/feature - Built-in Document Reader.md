@@ -420,3 +420,20 @@ The header now displays explicit Arabic-Indic digits in Arabic and Latin digits 
 
 The 24 real-file live cases use Arabic and English text-layer PDFs in both interface languages at 1280 and 480 pixels, navigating physical pages 1, 5 and 4 through the header. Each case checks the localized input/title, numeric accessible page and matching rendered page canvas. Evidence is `.baglib-data/pages-evidence-AF1TD2/`, with Arabic-mobile and English-desktop page-five screenshots inspected. The throwaway profile was deleted. The PDFs received no Save or OCR. Current page displays are verified against physical page identity. The printed page numbering remains a property of each source document.
 
+
+## 11. Marks, comments, page menus and zooming (KEY-513, KEY-514, KEY-515)
+
+**Findings (verified in the code and by live runs).**
+- EPUB marks vanished or came back because two delayed redraws (`setTimeout(renderSavedEpubHighlights, 50)`) ran with the list of the render before. Each mark was also drawn twice: `knowledgeItems` and its `annotations` projection, and again by the CSS Custom Highlight API (over PDF words too).
+- A PDF highlight could not be clicked: the text layer (z 20) lies over the marks (z 10).
+- Zooming a PDF removed the drawn canvas before the next one was ready, and rebuilt the words.
+- `note_detail` and `highlight_detail`: a highlight keeps no text of its own, so text typed in the old highlight popover was lost.
+
+**Design.**
+- A drawn page stays, stretched, until the next size is drawn. Words are laid once and follow `--scale-factor`. The detail layer is placed in shares of the page.
+- `libs/reader/text-marks.ts` finds words without white space, wraps each text node alone, and keeps `occurrence` (which of equal words). Marks go to the page that holds their words when the text is laid out anew.
+- A comment is a `note` item. `location` holds `comment`, `text`, `color`, `status`, `noteId` beside `rects` or `cfi`, or a pin. Replies are comment threads (ADR-010). No schema change. A text comment is saved into the PDF as a highlight with the comment as its text.
+- The expanded view of a comment is the quick-note scratchpad on a study note; its text is copied back to the comment.
+- The menu of the page works through `openTool` and `pageOperation` of the workstation. Rotate and delete are staged like every change there, until Save.
+
+**Open.** Print goes through page pictures and the system print window; the window itself was not opened in the live run. Old PDF notes that have only a page number have no place on the page and stay in the list.

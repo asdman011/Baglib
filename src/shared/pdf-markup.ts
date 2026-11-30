@@ -110,6 +110,8 @@ export function markKind(item: { knowledgeType?: string; type?: string; location
   const shape = parseShapeMark(item.location);
   if (shape) return shape.shape;
   if (type === 'question' || type === 'quote' || type === 'bookmark') return type;
+  // A comment on words (KEY-514) is listed with the comments.
+  if (type === 'note' && item.location.startsWith('{')) { try { if ((JSON.parse(item.location) as { comment?: unknown }).comment === true) return 'pin'; } catch { /* a note */ } }
   return 'note';
 }
 

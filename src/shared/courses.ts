@@ -91,6 +91,8 @@ export interface CoursesAPI {
   viewShow(bounds: CourseraViewBounds | null): Promise<CourseraViewState>;
   viewBounds(bounds: CourseraViewBounds | null): void;
   viewHide(): void;
+  /** The last Coursera tab of the window was closed: its page ends (a background tab only hides it). */
+  viewClose(): void;
   viewCommand(command: CourseraViewCommand): Promise<CourseraViewState>;
   /** Opens a Coursera page in BagLib's Coursera tab. Only Coursera addresses are accepted. */
   viewOpen(url: string): Promise<CourseraViewState>;

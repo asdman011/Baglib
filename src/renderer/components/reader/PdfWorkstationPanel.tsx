@@ -161,7 +161,7 @@ export function PdfWorkstationPanel({
   onReviewsChange,
   ocrIntegration,
 }: {
-  renderReaderHeader?: (controls: Pick<ReaderHeaderProps, 'viewMode' | 'onViewMode' | 'zoom' | 'onZoom' | 'fitMode' | 'onFitMode' | 'redactPicture' | 'editPicture' | 'onFit' | 'onReflow' | 'onTools' | 'onSave' | 'saveState' | 'saveLabel' | 'saveDisabled' | 'overflowItems'> & { closeTools: () => void; openOcrTool?: () => void }) => React.ReactNode;
+  renderReaderHeader?: (controls: Pick<ReaderHeaderProps, 'viewMode' | 'onViewMode' | 'zoom' | 'onZoom' | 'fitMode' | 'onFitMode' | 'redactPicture' | 'editPicture' | 'openTool' | 'pageOperation' | 'onFit' | 'onReflow' | 'onTools' | 'onSave' | 'saveState' | 'saveLabel' | 'saveDisabled' | 'overflowItems'> & { closeTools: () => void; openOcrTool?: () => void }) => React.ReactNode;
   focusMode?: boolean;
   onReviewsChange?: (reviews: PdfReview[]) => void;
   workId?: string;
@@ -981,6 +981,15 @@ export function PdfWorkstationPanel({
           setPictureMarks(previous => [...previous, { id: `picture-${Date.now()}`, page: pictureAt, rect }]);
           setReaderToolsVisible(true); setToolDirectoryOpen(false); setDirectorySection(undefined); setMode('security'); setTool('redact');
           setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
+        },
+        openTool: (selected, selectedMode) => {
+          setReaderToolsVisible(true); setToolDirectoryOpen(false); setDirectorySection(undefined); setTool(selected); setMode(selectedMode);
+          setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
+        },
+        pageOperation: (kind, changed) => {
+          if (!session || totalPages < 1) return;
+          const pages = Array.from({ length: totalPages }, (_, index) => ({ page: index + 1, sessionId: session.id, rotation: kind === 'rotate' && index + 1 === changed ? 90 : 0, blank: false, splitAfter: false })).filter(entry => kind !== 'delete' || entry.page !== changed);
+          if (pages.length) void start('organize', { pages });
         },
         editPicture: (pictureOn, rect, payload) => {
           void (async () => {

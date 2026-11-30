@@ -57,6 +57,8 @@ export class CourseraEmbed {
   private loading = false;
   private lastBounds: CourseraViewBounds | null = null;
   private signedIn = false;
+  /** Where the page was when its tab was closed. */
+  private leftAt: string | null = null;
 
   constructor(private readonly hooks: CourseraEmbedHooks) {}
 
@@ -96,7 +98,9 @@ export class CourseraEmbed {
     contents.on('leave-html-full-screen', () => { if (this.lastBounds) this.place(this.lastBounds); });
     contents.on('render-process-gone', () => { this.loading = false; publish(); });
     this.view = view;
-    void contents.loadURL(this.home()).catch(() => undefined);
+    const start = this.leftAt ?? this.home();
+    this.leftAt = null;
+    void contents.loadURL(start).catch(() => undefined);
     return view;
   }
 
@@ -115,7 +119,7 @@ export class CourseraEmbed {
       if (this.host && !this.host.isDestroyed() && this.attached) this.host.contentView.removeChildView(view);
       this.attached = false;
       this.host = window;
-      window.once('closed', () => { if (this.host === window) { this.host = null; this.attached = false; this.owner = null; } });
+      window.once('closed', () => { if (this.host === window) { this.close(sender); this.host = null; this.attached = false; this.owner = null; } });
     }
     this.owner = sender;
     if (bounds) {
@@ -141,6 +145,18 @@ export class CourseraEmbed {
     if (this.host && !this.host.isDestroyed() && this.attached) this.host.contentView.removeChildView(this.view);
     this.attached = false;
     void this.publish();
+  }
+
+  /**
+   * The tab was closed (KEY-512): the page ends with it, so that a lecture playing in it is not heard on. The next tab
+   * opens where this one was. A tab that is only in the background keeps its page (`hide`).
+   */
+  close(sender: WebContents): void {
+    if (sender !== this.owner || !this.view) return;
+    const contents = this.view.webContents;
+    const url = contents.isDestroyed() ? '' : this.safeUrl(contents.getURL());
+    if (url && new URL(url).origin === new URL(this.hooks.webBase()).origin) this.leftAt = url;
+    this.drop();
   }
 
   async command(command: CourseraViewCommand): Promise<CourseraViewState> {
@@ -222,6 +238,11 @@ export class CourseraEmbed {
 
   /** Sign-out clears the session; the next show starts from Coursera's front page. */
   async reset(): Promise<void> {
+    this.leftAt = null;
+    this.drop();
+  }
+
+  private drop(): void {
     const view = this.view;
     this.view = null;
     if (!view) return;

@@ -51,6 +51,8 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'baglib-voice-cleanup-level', // Last transcript cleanup level chosen on voice note blocks (KEY-452).
   'search.bookIndex.v1', 'search.foldVersion', // Which books were read for the text search, and how (KEY-504).
   'search.indexAll', // Reading all books, chosen in the search hub's text search (KEY-504).
+  'baglib.comment-color.v1', // Colour of new comments, made the default in a comment's own menu (KEY-514).
+  'baglib.assistant-button.v1', // Whether the assistant's button is shown, in the AI settings and its own menu (KEY-516).
   'boards.migration.v1', // One-time idempotent study-board migration state and prompt dismissal (KEY-454).
 ]);
 

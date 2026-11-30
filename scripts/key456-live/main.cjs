@@ -229,7 +229,7 @@ app.on('browser-window-created', (_event, owner) => {
 
       // Add a highlight via selection menu (first semantic color swatch in ZenSelectionMenu)
       await evaluate(`(() => {
-        const menu = document.querySelector('[data-reader-study="explain"]')?.closest('.fixed');
+        const menu = document.querySelector('[data-selection-comment]')?.closest('.fixed');
         const hlBtn = menu?.querySelector('button.rounded-full');
         if (!hlBtn) throw new Error('Highlight button not found in selection menu');
         hlBtn.click();

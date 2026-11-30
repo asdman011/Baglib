@@ -6,10 +6,14 @@ import { markAiGenerated } from '../../../shared/ai-principles';
  * and the open chapter in the editor, and cites them. Quick actions adapt to the page; flashcards keep the checked
  * study-assistant pipeline with approval, and the full study tools stay one click away.
  */
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpenText, Bot, Check, Copy, Feather, FilePlus2, FileText, Headphones, Loader2, NotebookPen, Plus, RotateCcw, Send, Settings, Sparkles, X } from 'lucide-react';
+import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { BookA, BookOpenText, Bot, Check, Copy, Feather, FilePlus2, EyeOff, FileText, Headphones, Languages, Loader2, Maximize2, MessageSquare, Minimize2, NotebookPen, Quote, Plus, RotateCcw, Send, Settings, ShieldCheck, Sparkles, UserCheck, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { useAssistant, type AssistantMessage } from './AssistantContext';
+import { ASSISTANT_BUTTON_EVENT, assistantButtonShown, showAssistantButton, useAssistant, type AssistantMessage, type AssistantReader } from './AssistantContext';
+import { Menu } from '../ui/Menu';
+import { useToastOptional } from '../ui/Toast';
+import { aiErrorText } from './ai-error-text';
+import type { AIResearchResult, AIResearchToolType } from '../../../shared/types/ai';
 import { useRemoteConsent } from './useRemoteConsent';
 import { useLearningMode } from './useLearningMode';
 import { moduleFromWorkspaceView } from '../../../shared/ai-learning-mode';
@@ -35,6 +39,9 @@ const ExplainBack = React.lazy(() => import('../notes/ExplainBack').then(module 
 type QuickAction = ChatAction | 'cards';
 const chapterActions: [QuickAction, TranslationKey][] = [['summarize', 'researchAiPromptSummarize'], ['rewrite', 'researchAiPromptRewrite'], ['translate', 'researchAiPromptTranslate'], ['outline', 'researchAiPromptOutline'], ['review', 'researchAiPromptReview']];
 const studyActions: [QuickAction, TranslationKey][] = [['summarize', 'assistantActionSummarize'], ['explain', 'assistantActionExplain'], ['guide', 'assistantTaskGuide'], ['questions', 'assistantTaskQuestions'], ['terms', 'assistantTaskTerms'], ['cards', 'assistantTaskCards']];
+/** Reading tools, offered while a book is open (they were the reader's own side panel until KEY-516). */
+const readerTools: [AIResearchToolType, TranslationKey, typeof BookA][] = [['chat', 'aiToolChat', MessageSquare], ['contextual_dictionary', 'aiToolLexicon', BookA], ['structured_summary', 'aiToolSummary', FileText], ['biographical_tarajim', 'aiToolTarajim', UserCheck], ['inline_translation', 'aiToolTranslation', Languages]];
+const subscribeButton = (notify: () => void) => { window.addEventListener(ASSISTANT_BUTTON_EVENT, notify); return () => window.removeEventListener(ASSISTANT_BUTTON_EVENT, notify); };
 type CardsMessage = { id: number; role: 'cards'; cards: AssistantCard[]; state: Record<number, 'added' | 'skipped'> };
 type Message = AssistantMessage | CardsMessage | ActionPlanMessage | ActionUndoneMessage;
 
@@ -45,13 +52,25 @@ export function GlobalAssistant() {
   const messages = assistant.messages as Message[];
   const setMessages = assistant.setMessages as React.Dispatch<React.SetStateAction<Message[]>>;
   const consent = useRemoteConsent();
+  const translationConsent = useRemoteConsent('translation');
+  const toast = useToastOptional();
+  const buttonShown = useSyncExternalStore(subscribeButton, assistantButtonShown, () => true);
+  const [buttonMenu, setButtonMenu] = useState<{ x: number; y: number } | null>(null);
+  // The window opens small at the bottom; it can be made a panel along the side.
+  const [expanded, setExpanded] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  const [book, setBook] = useState<AssistantReader | null>(null);
+  if (wasOpen !== open) { setWasOpen(open); if (open) { setExpanded(false); setBook(assistant.reader()); } }
+  const reading = viewMode === 'reader' ? book : null;
+  const [targetLang, setTargetLang] = useState('ar');
+  const [readerConsent, setReaderConsent] = useState<AIResearchToolType | null>(null);
   const { modeFor } = useLearningMode();
   const { notes } = useStudyNotes();
   const [busy, setBusy] = useState(false);
   const [usePage, setUsePage] = useState(true);
   const [consentFor, setConsentFor] = useState<{ text: string; action?: QuickAction; label: string; revealFullAnswer?: boolean; attempt?: string; hintMessageId?: number } | null>(null);
   const [attempts, setAttempts] = useState<Record<number, string>>({});
-  const [hintMeta, setHintMeta] = useState<Record<number, { question: string; action?: QuickAction; label?: string; revealed?: boolean }>>({});
+  const [hintMeta, setHintMeta] = useState<Record<number, { question: string; action?: QuickAction; label?: string; revealed?: boolean; readerTool?: AIResearchToolType }>>({});
   const [picker, setPicker] = useState(false);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ query: string; items: CorpusOption[] }>({ query: '', items: [] });
@@ -266,6 +285,35 @@ export function GlobalAssistant() {
     }
   };
 
+  /** A reading tool on the open book: on the words that were chosen, or on what is written in the box. */
+  const runReaderTool = async (tool: AIResearchToolType, options?: { revealFullAnswer?: boolean; attempt?: string; hintMessageId?: number; query?: string }) => {
+    const now = assistant.reader() ?? book;
+    const label = t(readerTools.find(entry => entry[0] === tool)![1]);
+    if (!now || busy || (tool !== 'inline_translation' && learningMode === 'off')) return;
+    const query = options?.query ?? draft.trim();
+    const words = (assistant.readerText || now.selectedText || '').trim();
+    const asked = tool === 'inline_translation' ? translationConsent : consent;
+    const status = await asked.check().catch(() => ({ local: false, allowed: false, ready: false }));
+    if (!status.ready) { push({ id: id(), role: 'error', text: t('researchAiNotConfigured'), settings: true }); return; }
+    if (!status.local && !status.allowed) { setReaderConsent(tool); return; }
+    setReaderConsent(null);
+    if (!options?.revealFullAnswer) { push({ id: id(), role: 'user', text: [label, query, words && `«${words.length > 300 ? `${words.slice(0, 300)}…` : words}»`].filter(Boolean).join('\n') }); setDraft(''); }
+    setBusy(true);
+    try {
+      const result: AIResearchResult = await window.electronAPI.ai.executeTool({
+        bookId: now.bookId, bookTitle: now.bookTitle, authorName: now.authorName, currentPage: now.page, selectedText: words || query || undefined,
+        surroundingContext: now.surroundingContext || words || undefined, tool, userQuery: query || (tool === 'contextual_dictionary' || tool === 'biographical_tarajim' ? words : '') || undefined,
+        targetLang: tool === 'inline_translation' ? targetLang : undefined, saveAsNote: false, module: 'reader', inRevisionOrTest: assistant.inRevisionOrTest, revealFullAnswer: options?.revealFullAnswer, attempt: options?.attempt,
+      });
+      if (result.error || result.providerUsed === 'error') { push({ id: id(), role: 'error', text: result.error ? aiErrorText(result.error, t) : result.content, settings: true }); return; }
+      const msgId = id();
+      push({ id: msgId, role: 'assistant', text: result.content, citations: result.citations ?? [], sourceCount: result.citations?.length ?? 0, isTranslation: result.isTranslation || tool === 'inline_translation' });
+      if (options?.hintMessageId) setHintMeta(current => ({ ...current, [options.hintMessageId!]: { ...current[options.hintMessageId!], revealed: true } }));
+      else if (learningMode === 'hints' && tool !== 'inline_translation') setHintMeta(current => ({ ...current, [msgId]: { question: query || words, readerTool: tool } }));
+    } catch { push({ id: id(), role: 'error', text: t('assistantErrorEngine') }); }
+    finally { setBusy(false); }
+  };
+
   const { openLink, linkHandlers, linkMenuItems } = useOpenStudyLink();
   const openSource = (target: string) => void openLink(target).catch(() => {});
   const asNote = (message: Extract<Message, { role: 'assistant' }>) => [t('aiGeneratedMarker'), '', message.text, ...(message.citations.length ? ['', `## ${t('assistantSources')}`, ...message.citations.map(citation => `- [${citation.n}] [[${citation.ref}|${citation.label.replace(/[[\]|\r\n]/gu, ' ')}]]`)] : [])].join('\n') + '\n';
@@ -348,14 +396,20 @@ export function GlobalAssistant() {
     ]);
   };
 
-  return <>
-    <button type="button" onClick={() => setOpen(!open)} data-assistant-fab data-research-ai-fab aria-expanded={open} aria-label={t('researchAiButton')} title={t('researchAiButton')}
-      className="fixed bottom-12 end-5 z-[45] flex size-12 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-blue-500 to-violet-500 text-white shadow-lg shadow-blue-500/30 transition-transform hover:scale-105 active:scale-95">
-      {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
-    </button>
+  const hideButton = () => { showAssistantButton(false); toast?.showToast({ message: t('assistantButtonHidden') }); };
 
-    {open && <aside role="dialog" aria-label={t('researchAiTitle')} data-assistant-panel data-research-ai-panel dir={dir}
-      className="fixed bottom-28 end-5 z-[70] flex h-[min(74vh,660px)] w-[min(27rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-subtle bg-surface text-main shadow-2xl">
+  return <>
+    {buttonShown && <button type="button" onClick={() => setOpen(!open)} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setButtonMenu({ x: event.clientX, y: event.clientY }); }} data-assistant-fab data-in-reader={viewMode === 'reader' || undefined} data-research-ai-fab aria-expanded={open} aria-label={t('researchAiButton')} title={t('researchAiButton')}
+      style={{ insetInlineEnd: 'calc(1.25rem + var(--companion-width, 0px))' }}
+      className="fixed bottom-12 z-[58] flex size-12 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-blue-500 to-violet-500 text-white shadow-lg shadow-blue-500/30 transition-transform hover:scale-105 active:scale-95">
+      {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
+    </button>}
+    <Menu portal anchor={buttonMenu} onClose={() => setButtonMenu(null)} items={[{ id: 'assistant-hide-button', label: t('assistantHideButton'), icon: <EyeOff className="size-4" />, onClick: hideButton }]} />
+
+    {open && <aside role="dialog" aria-label={t('researchAiTitle')} data-assistant-panel={expanded ? 'expanded' : 'compact'} data-research-ai-panel dir={dir}
+      onPointerEnter={() => setBook(assistant.reader())}
+      style={{ insetInlineEnd: expanded ? 'var(--companion-width, 0px)' : 'calc(1.25rem + var(--companion-width, 0px))' }}
+      className={`fixed z-[70] flex flex-col overflow-hidden border border-subtle bg-surface text-main shadow-2xl ${expanded ? 'bottom-0 top-[var(--workspace-reader-top,3rem)] w-[min(34rem,100vw)] border-y-0 border-e-0' : `${buttonShown ? 'bottom-28' : 'bottom-12'} h-[min(74vh,660px)] w-[min(27rem,calc(100vw-2rem))] rounded-2xl`}`}>
       <header className="flex items-center gap-2.5 border-b border-subtle px-4 py-3">
         <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-white"><Sparkles className="size-4" /></span>
         <div className="min-w-0">
@@ -369,6 +423,7 @@ export function GlobalAssistant() {
         </div>
         <div className="ms-auto flex items-center gap-0.5">
           <button type="button" data-assistant-new-chat onClick={() => { setMessages([]); setConsentFor(null); }} disabled={busy || !messages.length} aria-label={t('assistantNewChat')} title={t('assistantNewChat')} className="rounded-md p-1.5 text-muted hover:bg-canvas hover:text-main disabled:opacity-30"><RotateCcw className="size-4" /></button>
+          <button type="button" data-assistant-expand aria-pressed={expanded} onClick={() => setExpanded(!expanded)} aria-label={t(expanded ? 'assistantCollapse' : 'assistantExpand')} title={t(expanded ? 'assistantCollapse' : 'assistantExpand')} className="rounded-md p-1.5 text-muted hover:bg-canvas hover:text-main">{expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</button>
           <button type="button" onClick={() => setSettingsOpen(true)} aria-label={t('researchAiOpenSettings')} title={t('researchAiOpenSettings')} className="rounded-md p-1.5 text-muted hover:bg-canvas hover:text-main"><Settings className="size-4" /></button>
           <button type="button" onClick={() => setOpen(false)} aria-label={t('researchAiClose')} title={t('researchAiClose')} className="rounded-md p-1.5 text-muted hover:bg-canvas hover:text-main"><X className="size-4" /></button>
         </div>
@@ -380,6 +435,13 @@ export function GlobalAssistant() {
           className={`inline-flex max-w-[14rem] items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${usePage ? 'border-primary/50 bg-primary/10 text-primary-text' : 'border-subtle text-muted line-through'}`}>
           <FileText className="size-3 shrink-0" /><span className="truncate" dir="auto">{t('assistantPageContext', { label: page.label })}</span>
         </button>
+      </div>}
+
+      {/* KEY-516: the open book and the words chosen in it */}
+      {reading && <div data-assistant-reader className="flex flex-wrap items-center gap-1.5 border-b border-subtle bg-canvas/50 px-3 py-2 text-[11px]">
+        <span dir="auto" className="inline-flex max-w-[14rem] items-center gap-1 truncate"><BookOpenText className="size-3 shrink-0 text-muted" /><span className="truncate">{reading.bookTitle}</span></span>
+        <span className="inline-flex items-center gap-1 text-muted"><ShieldCheck className="size-3 shrink-0" />{t('aiAntiSpoilerBadge', { page: reading.page })}</span>
+        {assistant.readerText && <span data-assistant-reader-text className="flex w-full min-w-0 items-center gap-1 rounded-lg border border-subtle bg-surface px-2 py-1"><Quote className="size-3 shrink-0 text-muted" /><span dir="auto" className="min-w-0 flex-1 truncate">{assistant.readerText}</span><button type="button" aria-label={t('close')} onClick={() => assistant.setReaderText('')} className="rounded hover:text-main"><X className="size-3" /></button></span>}
       </div>}
 
       {/* Conversation */}
@@ -478,6 +540,7 @@ export function GlobalAssistant() {
                         const meta = hintMeta[message.id];
                         const attempt = (attempts[message.id] ?? '').trim();
                         if (!meta || !attempt) return;
+                        if (meta.readerTool) { void runReaderTool(meta.readerTool, { revealFullAnswer: true, attempt, hintMessageId: message.id, query: meta.question }); return; }
                         void send(meta.question, meta.action, meta.label, {
                           revealFullAnswer: true,
                           attempt,
@@ -555,6 +618,20 @@ export function GlobalAssistant() {
             <button type="button" data-assistant-consent-cancel onClick={() => setConsentFor(null)} className="rounded-full border border-subtle px-3 py-1">{t('assistantConsentCancel')}</button>
           </div>
         </div>}
+        {readerConsent && <div data-assistant-consent role="alertdialog" className="mb-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-2 text-[11px] leading-relaxed">
+          <p dir="auto">{(() => { const asked = readerConsent === 'inline_translation' ? translationConsent : consent; return t('assistantConsentAsk', { provider: asked.customName ?? t(asked.providerLabel) }); })()}</p>
+          <div className="mt-1.5 flex gap-1.5">
+            <button type="button" data-assistant-consent-allow onClick={() => { const tool = readerConsent; void (tool === 'inline_translation' ? translationConsent : consent).allow().then(() => { setReaderConsent(null); return runReaderTool(tool); }); }} className="rounded-full bg-primary px-3 py-1 font-semibold text-white">{t('assistantConsentAllow')}</button>
+            <button type="button" data-assistant-consent-cancel onClick={() => setReaderConsent(null)} className="rounded-full border border-subtle px-3 py-1">{t('assistantConsentCancel')}</button>
+          </div>
+        </div>}
+        {reading && <div className="mb-1.5 flex flex-wrap items-center gap-1" role="group" aria-label={t('aiAssistantTitle')}>
+          {readerTools.map(([tool, labelKey, Icon]) => <button key={tool} type="button" data-assistant-reader-tool={tool} aria-pressed={assistant.readerTool === tool} disabled={busy || (tool !== 'inline_translation' && learningMode === 'off')} onMouseDown={event => event.preventDefault()} onClick={() => void runReaderTool(tool)}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] transition-colors hover:border-primary/50 hover:text-primary-text disabled:opacity-40 ${assistant.readerTool === tool ? 'border-primary/50 bg-primary/10' : 'border-subtle bg-canvas'}`}><Icon className="size-3" />{t(labelKey)}</button>)}
+          <select data-assistant-target-language aria-label={t('aiTargetLangLabel')} value={targetLang} onChange={event => setTargetLang(event.target.value)} className="rounded-full border border-subtle bg-canvas px-1.5 py-0.5 text-[11px]">
+            {([['ar', 'aiTargetLangAr'], ['en', 'aiTargetLangEn'], ['fr', 'aiTargetLangFr'], ['de', 'aiTargetLangDe'], ['tr', 'aiTargetLangTr']] as const).map(([code, name]) => <option key={code} value={code}>{t(name)}</option>)}
+          </select>
+        </div>}
         <div className="mb-1.5 flex flex-wrap gap-1" role="group" aria-label={t('researchAiQuickActions')}>
           <button type="button" disabled={learningMode === 'off'} data-assistant-actions-mode aria-pressed={actionsMode} onClick={() => setActionsMode(v => !v)} title={t('aiActionsModeHint')}
             className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors disabled:opacity-40 ${actionsMode ? 'border-primary bg-primary/15 font-semibold text-primary-text' : 'border-subtle bg-canvas hover:border-primary/50 hover:text-primary-text'}`}>{t('aiActionsMode')}</button>
@@ -575,6 +652,7 @@ export function GlobalAssistant() {
             {!consent.local && consent.allowed && <button type="button" onClick={() => void consent.revoke()} className="underline-offset-2 hover:text-main hover:underline">{t('assistantConsentRevoke')}</button>}
           </span>}
           {explainable.length === 1 && <button type="button" onClick={() => setExplain(explainable[0])} className="hover:text-main hover:underline">{t('explainBackTitle')}</button>}
+          <button type="button" data-assistant-button-toggle onClick={() => buttonShown ? hideButton() : showAssistantButton(true)} className="hover:text-main hover:underline">{t(buttonShown ? 'assistantHideButton' : 'assistantShowButton')}</button>
           <button type="button" data-assistant-study-tools onClick={() => setStudyTools(true)} className="ms-auto hover:text-main hover:underline">{t('assistantStudyTools')}</button>
         </div>
       </div>

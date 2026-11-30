@@ -31,7 +31,8 @@ export function PdfPageDetail({ pdfDoc, pageNumber, scale, width, height, filter
       canvas.width = bitmap.width; canvas.height = bitmap.height;
       canvas.dataset.pdfDetail = String(scale);
       canvas.className = 'absolute pointer-events-none';
-      Object.assign(canvas.style, { left: `${region.x}px`, top: `${region.y}px`, width: `${region.width}px`, height: `${region.height}px` });
+      // In shares of the page: it stays in its place, stretched, until the next size is drawn over it (KEY-513).
+      Object.assign(canvas.style, { left: `${region.x / width * 100}%`, top: `${region.y / height * 100}%`, width: `${region.width / width * 100}%`, height: `${region.height / height * 100}%` });
       canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
       bitmap.close();
       layer.replaceChildren(canvas);
@@ -42,7 +43,8 @@ export function PdfPageDetail({ pdfDoc, pageNumber, scale, width, height, filter
     scroller.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     schedule(60);
-    return () => { clearTimeout(timer); work?.abort(); scroller.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); layer.replaceChildren(); };
+    return () => { clearTimeout(timer); work?.abort(); scroller.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
   }, [pdfDoc, pageNumber, scale, width, height]);
+  useEffect(() => { const layer = host.current; return () => layer?.replaceChildren(); }, [pdfDoc, pageNumber]);
   return <div ref={host} aria-hidden="true" data-pdf-detail-layer className="absolute inset-0 pointer-events-none overflow-hidden" style={{ filter }} />;
 }

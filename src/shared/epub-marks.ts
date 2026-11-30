@@ -21,6 +21,10 @@ export interface EpubLocationData {
   text?: string;
   color?: string;
   style?: TextStyle;
+  /** Which of equal words on its page the mark is, from 0 (KEY-513). */
+  occurrence?: number;
+  /** A comment on the words (KEY-514). */
+  comment?: boolean;
 }
 
 /** Check if a string has the standard EPUB CFI format (e.g. `epubcfi(...)` or `cfi(...)`). */
@@ -68,6 +72,8 @@ export function parseEpubLocation(location: string): EpubLocationData | null {
           text: typeof obj.text === 'string' ? obj.text : undefined,
           color: typeof obj.color === 'string' ? obj.color : undefined,
           style,
+          ...(typeof obj.occurrence === 'number' && Number.isInteger(obj.occurrence) && obj.occurrence > 0 ? { occurrence: obj.occurrence } : {}),
+          ...(obj.comment === true ? { comment: true } : {}),
         };
       }
     } catch {
@@ -90,6 +96,8 @@ export function serializeEpubLocation(data: EpubLocationData): string {
   if (data.text) payload.text = data.text;
   if (data.color) payload.color = data.color;
   if (data.style && data.style !== 'highlight') payload.style = data.style;
+  if (data.occurrence) payload.occurrence = data.occurrence;
+  if (data.comment) payload.comment = true;
 
   return JSON.stringify(payload);
 }

@@ -1,12 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bookmark, Copy, Crop, FileImage, FlipHorizontal2, FlipVertical2, ImageDown, Link2, NotebookPen, RotateCcw, RotateCw, ScanText, Square, Trash2 } from 'lucide-react';
+import { Bookmark, Copy, Crop, FileImage, FlipHorizontal2, FlipVertical2, ImageDown, Link2, MessageSquarePlus, NotebookPen, RotateCcw, RotateCw, ScanText, Square, Trash2 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
-import { keepPicture } from '../../libs/note-pictures';
 import { PICTURE_TYPES } from '../../../shared/note-pictures';
 import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
 import type { PictureEdit, SelectedPicture } from '../../../shared/reader-picture';
@@ -43,6 +42,8 @@ export interface PictureActionsProps {
   /** A BagLib link to the page. */
   pageLink: (page: number) => string;
   onBookmark: (page: number, label: string) => void;
+  /** A comment at the place of the pointer (KEY-515). */
+  onComment?: (selected: SelectedPicture, at: { x: number; y: number }) => void;
   /** Absent where the file cannot be changed. */
   onRedact?: (selected: SelectedPicture) => void;
   onEdit?: (selected: SelectedPicture, edit: PictureEdit) => void;
@@ -51,7 +52,7 @@ export interface PictureActionsProps {
 }
 
 /** KEY-508: what can be done with a picture of a book, as in Acrobat. */
-export function PictureActions({ open, onClose, bookTitle, pageLink, onBookmark, onRedact, onEdit, onLink, totalPages = 0 }: PictureActionsProps) {
+export function PictureActions({ open, onClose, bookTitle, pageLink, onBookmark, onComment, onRedact, onEdit, onLink, totalPages = 0 }: PictureActionsProps) {
   const { t, lang } = useWorkspace();
   const { showToast } = useToast();
   const [linking, setLinking] = useState<SelectedPicture | null>(null);
@@ -80,13 +81,6 @@ export function PictureActions({ open, onClose, bookTitle, pageLink, onBookmark,
     const saved = await window.electronAPI.saveReaderPicture({ bytes: new Uint8Array(await kept.arrayBuffer()), type: kept.type, name: `${bookTitle} - ${selected.page}` });
     if (saved) done(t('readerPictureSaved'));
   });
-  const toNote = (selected: SelectedPicture) => attempt(async () => {
-    const blob = await selected.read();
-    const kept = PICTURE_TYPES[blob.type] ? blob : await asPng(blob);
-    const markdown = await keepPicture(new File([kept], 'picture', { type: kept.type }));
-    openCompanion();
-    setTimeout(() => insertIntoCompanion(`\n${markdown}\n\n${pageLink(selected.page)}\n`), 350);
-  });
   const recognize = (selected: SelectedPicture) => attempt(async () => {
     const own = ++token.current;
     setText({ value: '', busy: true, selected });
@@ -109,7 +103,7 @@ export function PictureActions({ open, onClose, bookTitle, pageLink, onBookmark,
     { id: 'picture-copy', label: t('readerPictureCopy'), icon: <Copy className={ico} />, shortcut: 'Ctrl+C', onClick: () => copy(selected) },
     { id: 'picture-copy-formatted', label: t('readerPictureCopyFormatted'), icon: <Copy className={ico} />, onClick: () => copyFormatted(selected) },
     { id: 'picture-save', label: t('readerPictureSave'), icon: <ImageDown className={ico} />, onClick: () => save(selected) },
-    { id: 'picture-note', label: t('readerPictureNote'), icon: <NotebookPen className={ico} />, onClick: () => toNote(selected) },
+    ...(onComment ? [{ id: 'picture-comment', label: t('commentAdd'), icon: <MessageSquarePlus className={ico} />, onClick: () => onComment(selected, open!.at) }] : []),
     { id: 'picture-bookmark', label: t('readerPictureBookmark'), icon: <Bookmark className={ico} />, onClick: () => onBookmark(selected.page, selected.alt || t('readerPictureBookmarkLabel', { page: selected.page })) },
     {
       id: 'picture-edit', label: t('readerPictureEdit'), icon: <Crop className={ico} />, disabled: !onEdit, disabledReason: onEdit ? undefined : locked,

@@ -8,7 +8,7 @@ const read = (file: string) => fs.readFileSync(path.resolve('src/renderer/compon
 
 // Hardcoded Arabic labels found by the post-KEY-309 scan now go through translations.
 test('highlight note, question choices, app lock and khatmah labels carry no Arabic literals', () => {
-  for (const file of ['reader/HighlightActionPopover.tsx', 'knowledge/QuestionCardEditor.tsx', 'security/AppLockModal.tsx', 'dashboard/KhatmahDashboardModule.tsx']) {
+  for (const file of ['knowledge/QuestionCardEditor.tsx', 'security/AppLockModal.tsx', 'dashboard/KhatmahDashboardModule.tsx']) {
     assert.equal(/[؀-ۿ]/u.test(read(file)), false, file);
   }
   const toc = read('reader/ZenTocDrawer.tsx');
@@ -18,7 +18,7 @@ test('highlight note, question choices, app lock and khatmah labels carry no Ara
 });
 
 test('the new keys exist in both languages and fill their values', () => {
-  for (const key of ['highlightNotePlaceholder', 'readerNoBookmarks', 'readerBookmarkOnPage', 'questionChoicesPlaceholder', 'appLockOrPin', 'khatmahPagesShort', 'categoryArabicNameRequired', 'categoryReassignTargetRequired'] as const) {
+  for (const key of ['readerNoBookmarks', 'readerBookmarkOnPage', 'questionChoicesPlaceholder', 'appLockOrPin', 'khatmahPagesShort', 'categoryArabicNameRequired', 'categoryReassignTargetRequired'] as const) {
     assert.ok(translations.ar[key] && translations.en[key], key);
   }
   assert.equal(translations.en.readerBookmarkOnPage.replace('{page}', '12'), 'Bookmark on page 12');

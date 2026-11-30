@@ -21,10 +21,8 @@ import { colorKeys } from './ReaderMarkupBar';
 import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
 
 export interface ZenSelectionMenuProps {
-  initialTab?: 'toolbar' | 'note';
   /** Where the mouse was released (viewport px). The menu opens beside that point, as in Acrobat; without it, at the top. */
   anchor?: { x: number; y: number } | null;
-  studyActions?: React.ReactNode;
   selectedText: string;
   readingPage: number;
   bookTitle: string;
@@ -33,7 +31,8 @@ export interface ZenSelectionMenuProps {
   onApplyHighlight: (colorId: string) => void;
   onApplyUnderline?: () => void;
   onApplyStrike?: () => void;
-  onSaveNote: (content: string) => void;
+  /** Opens the comment window of the selected words. */
+  onComment: (at: { x: number; y: number }) => void;
   onSaveQuote: (contextNote?: string) => void;
   onSaveQuestion: (questionText: string) => void;
   onOpenDictionary: () => void;
@@ -47,9 +46,7 @@ export interface ZenSelectionMenuProps {
 
 export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
   selectedText,
-  initialTab = 'toolbar',
   anchor = null,
-  studyActions,
   readingPage,
   bookTitle,
   bookAuthor,
@@ -57,7 +54,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
   onApplyHighlight,
   onApplyUnderline,
   onApplyStrike,
-  onSaveNote,
+  onComment,
   onSaveQuote,
   onSaveQuestion,
   onOpenDictionary,
@@ -68,8 +65,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
   onClose,
   t,
 }) => {
-  const [activeTab, setActiveTab] = useState<'toolbar' | 'note' | 'quote' | 'question'>(initialTab);
-  const [noteContent, setNoteContent] = useState('');
+  const [activeTab, setActiveTab] = useState<'toolbar' | 'quote' | 'question'>('toolbar');
   const [quoteContextNote, setQuoteContextNote] = useState('');
   const [questionText, setQuestionText] = useState('');
   const [copiedCitation, setCopiedCitation] = useState(false);
@@ -103,7 +99,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
       data-selection-menu-anchored={anchor ? 'true' : undefined}
       style={anchor ? {
         top: placed?.top ?? anchor.y + 14,
-        left: placed?.left ?? Math.max(8, anchor.x - 256),
+        left: placed?.left ?? Math.max(8, anchor.x - 200),
         maxHeight: 'calc(100dvh - 1rem)',
         overflowY: 'auto',
         visibility: placed ? 'visible' : 'hidden',
@@ -122,20 +118,14 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
           e.preventDefault();
         }
       }}
-      className={`fixed z-50 animate-in fade-in zoom-in-95 duration-150 select-none max-w-lg w-full px-4 ${anchor ? '' : 'top-16 start-1/2 -translate-x-1/2 rtl:translate-x-1/2'}`}
+      className={`fixed z-50 animate-in fade-in zoom-in-95 duration-150 select-none w-max max-w-[min(32rem,calc(100vw-1rem))] ${anchor ? '' : 'top-16 start-1/2 -translate-x-1/2 rtl:translate-x-1/2'}`}
     >
       <div className="bg-surface border border-subtle shadow-xl rounded-2xl p-2.5 text-xs text-main">
-        {studyActions}
         {/* Default Pill Toolbar */}
         {activeTab === 'toolbar' && (
-          <div className="flex flex-wrap items-center gap-1.5 justify-between">
-            {/* Snippet preview */}
-            <span className="font-serif text-muted italic max-w-[140px] sm:max-w-xs truncate px-2 border-s-2 border-pale-sky-500">
-              &quot;{selectedText}&quot;
-            </span>
-
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* 5 Semantic Highlight Colors */}
-            <div className="flex items-center gap-1 px-1 border-s border-e border-subtle/50">
+            <div className="flex items-center gap-1 pe-2 border-e border-subtle/50">
               {HIGHLIGHT_COLORS.map((c) => (
                 <button
                   key={c.id}
@@ -191,7 +181,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                 </button>
               )}
 
-              {/* Add Margin Note */}
+              {/* Comment */}
               <button
                 onMouseDown={(e) => {
                   e.stopPropagation();
@@ -199,11 +189,12 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setActiveTab('note');
+                  onComment({ x: anchor?.x ?? e.clientX, y: anchor?.y ?? e.clientY });
                 }}
-                title={t('addNoteAction')}
+                data-selection-comment
+                title={t('commentAdd')}
                 className="p-1.5 rounded-xl hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-               aria-label={t('addNoteAction')}>
+               aria-label={t('commentAdd')}>
                 <MessageSquare className="w-3.5 h-3.5" />
               </button>
 
@@ -351,63 +342,6 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                 className="p-1 rounded-lg text-muted hover:text-main hover:bg-canvas cursor-pointer"
                aria-label={t('close')}>
                 <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Add Note Sub-Card */}
-        {activeTab === 'note' && (
-          <div className="space-y-2 p-1">
-            <div className="flex items-center justify-between font-bold text-xs">
-              <span className="flex items-center gap-1.5 text-pale-sky-600">
-                <MessageSquare className="w-3.5 h-3.5" />
-                {t('addNoteAction')} ({t('zenPageRef', { page: readingPage })})
-              </span>
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={() => setActiveTab('toolbar')}
-                className="text-muted hover:text-main cursor-pointer"
-               aria-label={t('close')}>
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <textarea
-              autoFocus
-              onMouseDown={(e) => e.stopPropagation()}
-              value={noteContent}
-              onChange={(e) => setNoteContent(e.target.value)}
-              placeholder={t('zenNotePlaceholder')}
-              className="w-full h-20 p-2 rounded-xl bg-canvas border border-subtle text-main text-xs outline-none focus:border-pale-sky-500 font-sans resize-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={() => setActiveTab('toolbar')}
-                className="px-3 py-1 rounded-lg border border-subtle text-muted hover:text-main font-bold cursor-pointer"
-              >
-                {t('cancel')}
-              </button>
-              <button
-                disabled={!noteContent.trim()}
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={() => {
-                  onSaveNote(noteContent);
-                  setActiveTab('toolbar');
-                  onClose();
-                }}
-                className="px-3 py-1 rounded-lg bg-pale-sky-500 text-white font-bold hover:bg-pale-sky-600 disabled:opacity-40 cursor-pointer"
-              >
-                {t('zenSaveNote')}
               </button>
             </div>
           </div>

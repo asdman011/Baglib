@@ -31,6 +31,7 @@ import {
 import { translationDestination } from '../../../shared/translation-privacy';
 import { TranslationKey } from '../../translations';
 import { CustomProviderFields } from './CustomProviderFields';
+import { ASSISTANT_BUTTON_EVENT, assistantButtonShown, showAssistantButton } from './AssistantContext';
 
 interface AISettingsModalProps {
   isOpen: boolean;
@@ -43,6 +44,13 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
   onClose,
   t,
 }) => {
+  const [buttonShown, setButtonShown] = useState(true);
+  useEffect(() => {
+    const read = () => setButtonShown(assistantButtonShown());
+    const timer = setTimeout(read, 0);
+    window.addEventListener(ASSISTANT_BUTTON_EVENT, read);
+    return () => { clearTimeout(timer); window.removeEventListener(ASSISTANT_BUTTON_EVENT, read); };
+  }, []);
   const [settings, setSettings] = useState<AISettings>({
     enabled: true,
     provider: 'ollama',
@@ -414,6 +422,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
             {settings.translationProvider === 'google' && <label className="flex items-start gap-2"><input data-google-public type="checkbox" checked={settings.googlePublicTranslation === true} onChange={event => setSettings({ ...settings, googlePublicTranslation: event.target.checked, translationConsent: undefined })} />{t('aiTranslationPublicGoogle')}</label>}
             {translationDestination(settings) && <><p dir="auto">{translationDestination(settings)!.provider} · {translationDestination(settings)!.endpoint}</p><p>{t('aiTranslationConsentNotice')}</p>{settings.translationConsent && <button data-translation-revoke type="button" className="underline" onClick={async () => { const saved = await window.electronAPI.ai.saveSettings({ translationConsent: undefined }); setSettings(current => ({ ...current, translationConsent: saved.translationConsent })); window.dispatchEvent(new Event('baglib:ai-settings-changed')); }}>{t('assistantConsentRevoke')}</button>}</>}
           </div>
+          <label className="flex items-center gap-2 text-sm"><input data-assistant-button-setting type="checkbox" checked={buttonShown} onChange={event => showAssistantButton(event.target.checked)} />{t('assistantShowButton')}</label>
           {/* Learning Mode per Module (KEY-436) */}
           <div
             data-learning-modes-section

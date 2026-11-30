@@ -3,6 +3,7 @@
  * export) and the renderer (settings, export dialog); the PDF writing itself is `assets/pdf-editor/baglib_marks.py`.
  */
 import { parseShapeMark, textStyleOf } from './pdf-markup';
+import { commentPlace } from './reader-comments';
 
 export const SAVE_MODES = ['after-change', 'interval', 'manual'] as const;
 export type SaveMode = typeof SAVE_MODES[number];
@@ -97,6 +98,12 @@ export function collectAdditions(rows: MarkRow[], comments: CommentRow[]): Addit
       const text = row.note ?? '';
       items.push({ ...common, kind: shape.shape, ...(shape.shape === 'stamp' ? { stampId: shape.stampId, language: shape.language } : {}), ...(shape.measurement ? { measurement: shape.measurement } : {}), box: shape.box, colorId: shape.color, color: COLOR_HEX[shape.color] ?? COLOR_HEX.amber, ...(shape.from && shape.to ? { from: shape.from, to: shape.to } : {}), ...(text ? { text, rtl: RTL.test(text) } : {}) });
       continue;
+    }
+    // A comment on words (KEY-514): the words are marked in its colour and the comment is the mark's text, as in Acrobat.
+    const place = row.type === 'note' ? commentPlace({ type: 'note', location: row.location }) : null;
+    if (place?.kind === 'text' && place.rects.length) {
+      const rects = rectsOf(row.location);
+      if (rects.length) { items.push({ ...common, kind: 'highlight', rects, colorId: place.color, color: COLOR_HEX[place.color] ?? COLOR_HEX.violet, ...(place.text ? { quote: place.text } : {}), ...(row.note ? { text: row.note, rtl: RTL.test(row.note) } : {}) }); continue; }
     }
     if (row.type === 'question') { items.push({ ...common, kind: 'question', text: row.question ?? row.note ?? '' }); continue; }
     if (row.type === 'note' || row.type === 'quote') items.push({ ...common, kind: 'note', text: row.note ?? row.quote ?? '' });

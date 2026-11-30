@@ -109,6 +109,16 @@ const AppLayoutContent: React.FC = () => {
     activeTabIdRef.current = activeTabId;
     tabsStateRef.current = tabsState;
   }, [activeTabId, tabsState]);
+  // KEY-512: a lecture playing in a Coursera tab ends when the tab is closed; a tab in the background plays on.
+  const courseraTab = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const showing = tabsState.tabs.find(tab => currentLocation(tab).view === 'coursera');
+    if (showing) courseraTab.current = showing.id;
+    else if (courseraTab.current && !tabsState.tabs.some(tab => tab.id === courseraTab.current)) {
+      courseraTab.current = null;
+      window.electronAPI?.courses?.viewClose?.();
+    }
+  }, [tabsState.tabs]);
   useAppCloseBridge();
   // KEY-419/420: browser tab shortcuts and back/forward for the focused tab.
   useWorkspaceTabShortcuts();

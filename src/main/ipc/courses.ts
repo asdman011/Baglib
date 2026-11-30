@@ -353,6 +353,7 @@ export function registerCourseIpc(): void {
   // KEY-461: Coursera inside a BagLib tab.
   ipcMain.handle('courses:view-show', (event, bounds: unknown) => { authorize(event); return embed.show(event.sender, bounds); });
   ipcMain.on('courses:view-bounds', (event, bounds: unknown) => { try { authorize(event); embed.setBounds(event.sender, bounds); } catch { /* ignore foreign senders */ } });
+  ipcMain.on('courses:view-close', event => { try { authorize(event); embed.close(event.sender); } catch { /* ignore foreign senders */ } });
   ipcMain.on('courses:view-hide', event => { try { authorize(event); embed.hide(event.sender); } catch { /* ignore foreign senders */ } });
   ipcMain.handle('courses:view-command', (event, command: unknown) => {
     authorize(event);
