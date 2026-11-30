@@ -1,5 +1,5 @@
 ## RevisionDojo's onboarding seen (2026-11-30). Agent: Claude Code (side session)
-**Done.** The user signed up and moved through it; the agent only looked. Sixteen screens, home page, streak window (partly) and the MYP and University setups are in section 2.1a of `docs/features/feature - Onboarding and Motivation.md`. **Jira.** KEY-523 description updated. **Not seen.** Planner, practice, leagues, energy rules, Teach Jojo. **Files.** That document and this entry only.
+**Done.** The user signed up and moved through it; the agent only looked. Sixteen screens, home page, streak window (partly) and the MYP and University setups are in section 2.1a of `docs/features/feature - Onboarding and Motivation.md`. **Jira.** Comment on KEY-523 (description unchanged). **Not seen.** Planner, practice, leagues, energy rules, Teach Jojo. **Files.** That document and this entry only.
 
 
 ## KEY-532 (2026-11-30): memorising plans. Agent: Claude Code
