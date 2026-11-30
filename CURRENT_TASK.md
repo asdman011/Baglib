@@ -1,3 +1,7 @@
+## Study for onboarding, epic KEY-523 (2026-11-30). Agent: Claude Code (side session)
+**Done.** `docs/features/feature - Onboarding and Motivation.md`: RevisionDojo, Duolingo (its onboarding walked live without an account) and Coursera, what research says, BagLib's present state, a proposed onboarding and a verdict on each gamification mechanic. **Jira.** Epic KEY-523 created (label Dashboard, To Do) with 11 candidate tasks inside; no child task created. **Not verified.** RevisionDojo's screens (its site asks AI agents to register) and Coursera after sign-in. No learning site called OpenDojo was found. **Found.** The Statistics reading streak resets after one empty day, unlike the weekly rhythm, which forgives rest days. **Files.** That document and this entry only.
+
+
 ## Research note, second round (2026-11-30). Agent: Claude Code (side session)
 **Done.** `docs/Ideas from Study and Research Links.md`: refused sites read in the integrated browser, 155 links of the Champagne education page added, ideas built since marked (KEY-517 to 521), new ideas 3.12 to 3.17 and a new order. Nothing built, no Jira task. **Open.** Pages that ask for proof of not being a bot were not passed; listed in section 6. **Files.** That note and this entry.
 

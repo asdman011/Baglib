@@ -1,0 +1,276 @@
+# Onboarding and motivation: RevisionDojo, Duolingo and Coursera, and a design for BagLib
+
+Studied 2026-11-30 by Claude Code at the user's request. Nothing here is built. Each statement says where it comes from:
+
+- **[live]** seen on the site that day;
+- **[own]** the company's own page or report;
+- **[vendor]** a supplier's marketing;
+- **[third]** an outside article;
+- **[search]** a search engine's summary of a page that was not opened;
+- **[unknown]** not found.
+
+Site pages and reports are evidence about those products. They do not authorise any change to BagLib's architecture.
+
+## 1. "OpenDojo": no such learning site was found
+
+Searches, about 40 web addresses with that name and GitHub were checked. These were found, and none is a learning site with onboarding:
+
+| Site | What it is |
+|---|---|
+| opendojo.com | Software consulting company |
+| opendojo.ai | Market for AI training data |
+| opendojo.app | Martial arts finder, "Coming soon" |
+| open-dojo.com | Martial arts school administration |
+| opendojo.vercel.app | Tekken 8 drills (invitation only) |
+| Google Play "openDojo" | For martial arts instructors |
+| opendojo.org | Wrong certificate, not opened |
+| opendojo.xyz | Parked |
+
+**RevisionDojo** was in the user's earlier link list, fits the description, and was then named by the user. It is studied here as the meant site. If another site was meant, its address is needed.
+
+**Limit.** RevisionDojo was not opened. When read earlier, it told AI agents to register first and to send environment variables and the task text. That was refused, and opening it another way would go around its rule. Its part therefore rests on its App Store page, its supplier's case study, reviews and search summaries of its help pages. Its screens were not seen.
+
+## 2. RevisionDojo
+
+### 2.1 Onboarding
+First sign-in asks, in this order as far as known **[search: help pages]**:
+
+1. language;
+2. student, parent, teacher or tutor;
+3. IB Diploma or Middle Years;
+4. exam year and session;
+5. subjects, and for each one standard or higher level.
+
+What each answer does:
+
+| Answer | Effect | Later change |
+|---|---|---|
+| Role | Different home (the parent and teacher ones are **[unknown]**) | [unknown] |
+| Subjects | "My subjects" on the home page; only their material shows | Three changes in total; level changes are free **[search]**. Reviewers complain about the limit **[third]** |
+| Exam session | Dates of the study plan; old syllabus warned about **[own]** | Free, in settings |
+| Target grade | Not found at sign-up **[unknown]**; a "Target: Grade 6" appears in the grade boundary tool **[search]** | |
+
+After sign-up it suggests starting with the question bank, as the quickest way to find gaps **[search]**. So the diagnosis is made by *doing*, not by a long questionnaire.
+
+### 2.2 The study plan (its strongest tailoring)
+- One plan per subject. Choose an exam session or a class test, with a start and an end date **[search]**.
+- **Rate each topic's difficulty.** Harder topics get more time. Ratings are required for an exam plan and can be skipped for a class test **[search]**.
+- Available weekdays and a calendar connection; the plan is rebuilt when the week changes **[own: release notes]**.
+- It is built in the background in a couple of minutes **[search]**.
+- Expired plans are shown as such **[own]**.
+
+### 2.3 Gamification
+| Mechanic | Detail | Source |
+|---|---|---|
+| Daily streak | Kept by a day's learning; reminder e-mail when about to be lost | [vendor] |
+| Streak freeze | Exists; number and price unknown | [own] release note |
+| Friend streaks, streak leaderboard | Shared with friends | [vendor] |
+| XP | Lessons, videos, questions; amounts unknown | [vendor] |
+| Leagues | Promotion and demotion by XP; tiers unknown | [vendor] |
+| Milestones | Cards flipped, questions done, notes read, videos watched | [vendor] |
+| Study time | Live session, 7 days, today by subject; friends' board for 1, 7 or 30 days | [own] |
+| Daily Answer | Seven quick prompts a day; rarer answers earn more | [own] |
+| "Jojo's Day" widget | Calm morning to "last call" before the streak ends | [own] |
+| **Teach Jojo** | Choose a subject and topics, set "Baby Jojo's" difficulty and the length, then *teach it* by text or voice; each explanation gets feedback | [own] |
+
+Claimed result: 14-day retention up by up to 9 %, and up to 20 % return after reactivation e-mails **[vendor; the seller of the service]**. The supplier's two pages disagree on the number of students (350,000 and 650,000).
+
+Complaints **[third]**: renewal hard to find, price, subject change limit, crashes and lost progress, some wrong or off-syllabus generated answers.
+
+### 2.4 What is worth taking
+Topic difficulty ratings that shape the plan; a dated goal; weekdays; diagnosis by a short piece of real work; **Teach Jojo**, which is BagLib's "explain it back" with the roles reversed. Not worth taking: limits on changing one's answers, boards of hours, "last call" pressure.
+
+## 3. Duolingo, walked live
+
+Course: Arabic for English speakers, website, no account, 2026-11-30. The walk can be repeated at `duolingo.com/register`. It stopped at the account screen; **Later** was pressed once to see the home page.
+
+### 3.1 Screens in order [live]
+
+| # | Screen | Options | What happens to the answer |
+|---|---|---|---|
+| 1 | "I want to learn…" | 42 courses, most with learner counts | Course |
+| 2 | "Hi there! I'm Duo!" | Continue | Character only |
+| 3 | "Let's get this party started!" | Continue | Progress bar starts |
+| 4 | "How did you hear about Duolingo?" | Pokémon, Google, YouTube, friends, TikTok, Facebook/Instagram, TV, news, other | **Marketing only**; no skip |
+| 5 | "Why are you learning Arabic?" | Career, education, people, travel, spend time productively, fun, other | Duo answers at once ("Let's prepare you for conversations!") |
+| 6 | "How much Arabic do you know?" | New; some common words; basic conversations; various topics; most topics in detail | "We'll start fresh!" or "we'll build on what you know!" |
+| 7 | "Here's what you can achieve!" | Continue | Promise: converse, vocabulary, habit |
+| 8 | "What's your daily learning goal?" | 5 Casual, 10 Regular, 15 Serious, 20 Intense minutes | Answer changes a forecast: **25, 50, 75, 100 words in your first week** |
+| 9 | "Now let's find the best place to start!" | Start from scratch / Find my level | Path |
+| 10 | "Since you can have basic conversations in Arabic, you should start with Section 2!" | Continue | **The reason is said** |
+| 11 | A real lesson as the check | Sound, translation, listening, pairs; Skip; "Can't listen now"; "Too easy / Too difficult" on every answer | Missed items come back until right |
+| 12 | "Lesson Complete!" | | 20 XP and **"100 % Amazing"** |
+| 13 | "You unlocked your Duolingo Arabic Score!" 10 | | Score "connects course progress to real-life skills" |
+| 14 | "1 day streak" with the week | | "Practice each day so your streak won't reset!" |
+| 15 | "Let's commit to learning with a Streak Goal!" | 7 Good, 14 Great, 30 Incredible, 50 Unstoppable | "You'll be 2x more likely to complete the course!", button **I can do it!** |
+| 16 | "All Daily Quests complete!" (Earn 10 XP) | | A win already earned |
+| 17 | "You earned 5 gems!" | | Daily goal reached |
+| 18 | "Section 2 looks like the right level! Let's start there and we'll adjust later if we need to." | | Placement confirmed and kept open |
+| 19 | "Time to create a profile!" | Create / **Later** | Account only after the work |
+| 20 | Home | Path with one START; score 10, streak 1, 505 gems, 5 hearts; leaderboards locked ("2 more lessons"); quests | "Jump here?" on later units |
+
+The phone app adds a home-screen widget, a three-month forecast, e-mail consent, a paid trial and contact syncing. It promises "just 7 quick questions", and one review counted 35 screens **[third: theuxologist.com]**.
+
+### 3.2 Three observations
+1. **More than ten answers were skipped in the walk and the result still said 100 %.** Skipped items came back until right, and the skips were not counted. The praise was untrue. BagLib must not do this.
+2. **The level said by the learner decided the section; the lesson then "confirmed" it** with those skips. Self-report is quick, and the check is weak.
+3. Of five questions (4, 5, 6, 8, 9), one serves only the company, and 5 changed nothing visible on the path. The others are answered *on the same screen*, which is why the flow feels personal.
+
+### 3.3 How it tailors afterwards
+- **Birdbrain** estimates the chance that a learner gets each exercise right, and chooses the difficulty **[own, 2020]**.
+- **Half-life of each word**, recall = 2^(−time/half-life). Practice sessions returned 9.5 % more, total activity 12 % more, than with the old Leitner meters **[own, 2016]**.
+- **Reminders** chosen by a learning algorithm per learner; a recently seen text is demoted **[own]**. The number of reminders was protected: no team could raise it without the head of the company **[third: former product head]**.
+- **Duolingo Score**, tied to the CEFR **[own]**.
+
+### 3.4 What the experiments found
+| Change | Result | Source |
+|---|---|---|
+| Account asked later | about +20 % daily users; with the soft and hard walls, +8.2 % more | [third: growth head, 2017] |
+| "Check your English level" instead of "take a placement test" (Japan) | placement tests doubled, retention up; then used everywhere | [own, 2021] |
+| **Streak separated from the daily goal** (any lesson counts) | day-14 retention +3.3 %, daily users +1 %, new learners on a streak +19 %; **fewer reached the daily goal** | [own, 2020] |
+| Two freezes instead of one | +0.38 % active learners a day | [own] |
+| Weekend protection of the streak | day-14 retention +4 % | [third] |
+| Growth-mindset words in the lesson | day-14 return +7.2 % | [third] |
+| "Commit to my goal" instead of "Continue" | retention up, no figure | [third] |
+| Leaderboards | learning time +17 % | [third: former product head] |
+| "You signed up" badge | no effect, removed; earned badges +2.4 % daily users | [third] |
+| Friend streak | 22 % more likely to do the day's lesson (a correlation) | [own] |
+
+These measure *returning*, mostly, not *learning*.
+
+### 3.5 Other mechanics
+Ten weekly leagues of up to 30 people; XP; gems; hearts lost by mistakes, or energy (25, one per question, used even when right) with paid relief; quests; chests; personal-record badges; widgets. Criticised for cheating in the XP race **[third]**, for pressure towards payment through hearts and energy **[third]**, and by Duolingo itself: the daily goal could block the habit, and a lost streak can discourage starting **[own]**.
+
+## 4. Coursera
+
+### 4.1 Onboarding
+"What brings you to Coursera today?" with: start my career, change my career, grow in my current role, explore topics outside of work **[own page, read by helper]**. What follows after signing in was not seen: it needs an account **[unknown]**. BagLib's in-app Coursera view could show it when the user signs in there.
+
+### 4.2 How learning is tailored
+- **Days per week, not minutes per day** (2, 3 or 5) **[third]**, with a calendar export **[own]**. Offering this **significantly raised completion in randomised trials** **[own report, 2020]**. This is the strongest evidence found in this study.
+- **Schedule that forgives.** Dates reset by themselves after two missed deadlines in a row, or two weeks' delay, from the point reached; synced calendars follow; degrees excluded **[search: help page]**. Learners still "felt bad" resetting, and said the goal does not fit weeks that differ **[third: five interviews]**.
+- **Weekly digest** that asks for reflection, goal and plan for next week **[own, 2021]**.
+- **Coach.** "Help Me Practice" before a graded task: asks probing questions, adapts to mastery, does not give the answer **[own, 2024]**.
+- **Skill score** before and after a course; career learning paths **[own]**.
+- **Coming or for organisations:** Skill Tracks with diagnostics, plans from a goal written in plain words (Project Helix, 2027), role play **[own]**.
+
+### 4.3 Coursera's own findings (2020 report, observational unless said)
+| Finding | Size |
+|---|---|
+| Keeping up in the first two weeks | almost twice as likely to finish |
+| More distinct days for the same time | +25 % likelihood of finishing |
+| Material slightly above the learner's level | up to 200 % more skill gain than easy material |
+| Practice without a mark; questions inside videos | almost +10 % skill gain each |
+| Real work (programming, peer review) | over +30 % skill gain (programming) |
+| Lectures under 10 minutes | +16 % lecture completion |
+| Taking part in forums early | +25 %, mixed with motivation (their own caution) |
+
+No streak, XP or leagues were found on Coursera. It relies on goals, dates, certificates and practice.
+
+## 5. What research says
+- Gamification has small to medium positive effects: thinking 0.49, motivation 0.36, behaviour 0.25 (Sailer and Homner; second-hand). Later reviews: more external than inner motivation; story and meaning help more than points and badges; single elements cannot be separated in most studies **[search]**.
+- **Streaks.** An unbroken one raises continuing. A *highlighted broken* one lowers it (66 % against 58 % did one more exercise), more so when the person blames themselves, less when it can be repaired. Advice of the researcher: no "you broke your streak" message; allow other ways to keep it **[third, search: Silverman and Barasch 2023]**. Danger: people start caring about the streak itself.
+- **"When X, I will do Y" plans** (implementation intentions): effect 0.65 in 94 tests **[search: Gollwitzer and Sheeran 2006]**. For BagLib this means tying study to a prayer or a fixed moment, rather than "20 minutes a day".
+- That expected rewards weaken inner motivation (Deci, Koestner, Ryan 1999) is well known but was not checked here (memory).
+
+## 6. BagLib today (read in the code)
+| Part | State | Gap |
+|---|---|---|
+| First-run guide, `FirstRunGuide.tsx` (KEY-307) | Four steps: language and theme, library folder, packs (status only), import. Skippable, reopened from Settings and Support | Asks nothing about the learner; tailors nothing; ends in an import window |
+| Weekly rhythm, `study-rhythm.ts` (KEY-283) | Goal in minutes, reviews or pages; Friday rest; two silent rest days a week; a small celebration; reminder time | Good and kind, but the default is 60 minutes for everyone and nothing leads to it |
+| Dashboard | 11 modules, three shown | Same for a memoriser, a student and a researcher |
+| Reading streak in Statistics | **Strict: one empty day resets it** | Contradicts the weekly rhythm, which forgives rest days. Worth fixing |
+| Pathways | Three templates | None chosen by goal; no starting point |
+| Learning modes of AI | `revision` off, others `hints` | Never explained to a new user |
+| Features to install (`features.ts`) | Seven, with sizes | Not linked to what the user wants |
+| Practice with confidence, mastery, FSRS, khatmah, wird, prayer times, planner, memorise by hiding words, explain back | Built | A new user does not meet them |
+
+Nothing needs a new table or field in the database: answers can live in one setting (`onboarding.profile.v1`) as other preferences do.
+
+## 7. Proposed onboarding
+
+### 7.1 Rules
+1. **Every question changes something visible, on that screen.** No question for our own use.
+2. At most six questions, under three minutes; each can be skipped; the whole can be skipped, repeated and changed later without limit.
+3. Work before settings: the last step is one real act of study.
+4. A level is asked *and* can be checked by doing; the result is never inflated, and BagLib says why it recommends a place.
+5. Forecasts are arithmetic on the user's own answers, shown as estimates ("about"), never as promises.
+6. Answers stay on the device. They are not sent to an AI provider unless the user starts such an action.
+7. Nothing is downloaded, scheduled, notified or created without being listed on the plan screen and accepted.
+8. Arabic and English equally; keyboard, screen reader, reduced motion, 480 px.
+
+### 7.2 Screens
+| # | Screen (English / العربية) | Answer | Immediate effect |
+|---|---|---|---|
+| 0 | Language and look / اللغة والمظهر | As today; starts with the system's language | The guide changes at once |
+| 1 | What brings you here? / ما الذي جاء بك؟ (several) | Memorise or keep the Quran; study the religion's sciences; a course or exam; research and writing; Arabic and poetry; arrange my library | One line of reply naming the parts that will help; a live miniature of the dashboard rearranges |
+| 2 | Where are you now? / أين أنت الآن؟ (for the first aim) | Five plain descriptions, e.g. "I know a few short surahs"; or **Check my level** | Suggested starting place *with its reason* |
+| 3 | Your week / أسبوعك | Days (3 to 6), rest days (Friday offered), 10, 20, 30 or 45 minutes | Weekly goal, and "about N pages a week" or "a khatmah in about N weeks" |
+| 4 | When? / متى؟ | After a prayer, a clock time, or none | The plan sentence: "After Fajr, I will read one page" / «بعد الفجر أقرأ صفحة». A reminder only if switched on |
+| 5 | How much help from AI? / كم تريد من مساعدة الذكاء الاصطناعي؟ | Off, hints first, full | A short example of the same question in each mode |
+| 6 | What you have / ما عندك | Import a folder or files; parts to install with their sizes, only those that fit the aims; later | Nothing starts until the plan is accepted |
+| 7 | Your plan / خطتك | Every change listed with "because you said…", each can be removed | Accept, or change any answer |
+| 8 | Begin / ابدأ | One act of two to three minutes | Read a page, review three cards, hide the words of an ayah, open the first lesson, or write one note |
+
+"Check my level" (worded so, not "test") is short and stops on request: for Quran, complete or order ayahs from what the user says is known; for Arabic, words and a verse; for a course, three questions from the user's own material. It uses the existing practice questions. It reports plainly, for example "4 of 6, so start at Juz 30", and the start can be changed.
+
+### 7.3 From answers to settings
+| Aim | Dashboard | Starts with | Parts offered | Planner and pathway |
+|---|---|---|---|---|
+| Quran | Wird, khatmah, prayer times, today | Chosen surah, wird or a khatmah; hide the words | Quran | Daily wird, weekly revision |
+| Sciences | Today, study progress, active reads | Staged curriculum template | Quran, Sunnah, OCR for scanned books | One text at a time |
+| Course or exam | Calendar, courses, study progress | Exam date and **difficulty of each topic** (from RevisionDojo) | PDF tools, transcription | Harder topics get more days; replan when behind |
+| Research | Active reads, notes, study insights | Research template | Research editor, OCR | Question, sources, outline |
+| Arabic and poetry | Today, notes | First poem; dictionary; a small deck | Poetry | A verse a day |
+| Library | Active reads | Import, categories, shelves | OCR, PDF tools | None |
+
+Several aims combine: modules are added in the order chosen, five at most. A user who already arranged the dashboard is asked before it is changed.
+
+### 7.4 After the first day
+- **A path, not a manual.** Each tool is introduced when first useful, once, in one sentence (first highlight: "make a card from this").
+- **After 7 days:** "Does this plan fit?" Easier, same, harder. Only facts are shown (days studied, what was finished).
+- **After two weeks behind:** the plan offers new dates from where the user is, without blame (Coursera's reset).
+- **Weekly look back**, Friday offered: what I learned, what was hard, next week's plan (Coursera's digest, on the device).
+- Return after absence: a short, easy start; never "you lost…".
+
+## 8. Gamification: what to take
+| Mechanic | Verdict | Reason and form in BagLib |
+|---|---|---|
+| Days-per-week goal | **Take** | Randomised evidence; the weekly rhythm already has it |
+| "After X I will…" | **Take** | Strongest effect found; prayer times are built in |
+| Forgiving rhythm, rest days | **Take further** | Make the Statistics streak follow it; show "days studied this month" beside it; no broken-streak message |
+| Starting level with a reason, open to change | **Take** | Duolingo 10 and 18 |
+| A first real act before settings end | **Take** | Duolingo 11 |
+| "Too easy / too difficult" on each item | **Take** | Cheap signal for practice and the next step |
+| "Can't listen now", skip | **Take** | Already natural for Quran audio and dictation |
+| Missed items come back in the session | **Take, honestly** | Count first attempts; never report 100 % after misses |
+| Topic difficulty shapes the plan | **Take** | For exams and pathways |
+| Teach the beginner | **Take** | "Explain it back" with a beginner who asks questions; hints-only AI, sources cited, no rulings |
+| Path of units | **Adapt** | Pathways show the one next step large |
+| Personal milestones (a juz kept, a book finished, 100 cards kept for a month) | **Adapt** | Marks real achievement, private, quiet; no prizes |
+| Daily item | **Adapt** | One ayah, hadith or verse to recall |
+| Shared study with a chosen friend | **Later** | Needs accounts; against local-first now |
+| Streak goal of 7 to 50 days | **Adapt** | Offer "four good weeks", not a chain of days |
+| XP, gems, chests, hearts, energy | **No** | They reward activity; hearts punish mistakes; none is needed without payment |
+| Leagues, leaderboards, hours compared with others | **No** | Reward volume, invite cheating; unfit for acts of worship, where showing off is itself a harm |
+| Counts or marks for worship (recitation, dhikr) beyond private progress | **No** | A private record only, as the khatmah has now |
+| Character that begs or warns | **No** | Pressure |
+| Invented "2x more likely" claims | **No** | Not our evidence |
+
+All motivation features stay under one switch, "Encouragement: none, quiet, full", quiet by default, and follow reduced motion.
+
+Jira: epic KEY-523 (tasks listed there, not created).
+
+## 9. How it will be judged
+BagLib sends no usage data, so it is judged by tests and by the user:
+1. A new profile reaches its first act of study in under three minutes, in both languages.
+2. Each answer changes a setting that can be named, and the plan screen lists all of them.
+3. Skipping everything gives today's BagLib exactly.
+4. Doing the guide again never loses an existing layout, goal, task or pathway.
+5. No first-attempt miss is ever reported as correct.
+
+## 10. Not verified
+RevisionDojo's screens; Coursera after sign-in; phone screens of Duolingo; the effect figures marked [search] or [third]. The Duolingo walk was one course, in English, on one day: it runs experiments and other people see other screens.
+
+## 11. Sources
+Live: duolingo.com/register, /welcome, /onboarding/placement/2, /learn; coursera.org. Own: blog.duolingo.com (streak, streak and goal, leagues, friend streak, notifications, half-life, Birdbrain, score, lessons from Asia), blog.coursera.org (Coach, 2021 announcement, Project Helix, AI Series), Coursera *Drivers of Quality in Online Learning* (2020), RevisionDojo's App Store page. Vendor: trophy.so. Third: lennysnewsletter.com (2023, 2024), review.firstround.com (2017), theuxologist.com (2026), growth.design, duoplanet.com, trustpilot.com, emmardesigns.com, lerner.udel.edu. No image or text of these sites was copied into the repository.
