@@ -1,3 +1,7 @@
+## RevisionDojo's onboarding seen (2026-11-30). Agent: Claude Code (side session)
+**Done.** The user signed up and moved through it; the agent only looked. Sixteen screens, home page, streak window (partly) and the MYP and University setups are in section 2.1a of `docs/features/feature - Onboarding and Motivation.md`. **Jira.** KEY-523 description updated. **Not seen.** Planner, practice, leagues, energy rules, Teach Jojo. **Files.** That document and this entry only.
+
+
 ## KEY-532 (2026-11-30): memorising plans. Agent: Claude Code
 **Built.** "Memorising plan" in the memorising window of an ayah, hadith or poem: a portion a day, led line by line, then in groups up to six, then whole; lines looked at come again alone; the whole is said on the next day and the third, then after 7, 21 and 60 days; more than a tenth of the words looked at sends it back to the next day. Due sessions are steps of Today and stand on Statistics with results. Only the place of a text is kept (`study.memorise.v1`); it is read anew each time. `src/shared/memorise-plan.ts`, `libs/memorise-plans.ts`, `MemorisePlansPanel`, `MemoriseModal`. No schema change.
 

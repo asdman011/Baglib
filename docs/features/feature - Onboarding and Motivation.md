@@ -7,6 +7,7 @@ Studied 2026-11-30 by Claude Code at the user's request. Nothing here is built. 
 - **[vendor]** a supplier's marketing;
 - **[third]** an outside article;
 - **[search]** a search engine's summary of a page that was not opened;
+- **[shown]** on the user's own screen, moved by the user;
 - **[unknown]** not found.
 
 Site pages and reports are evidence about those products. They do not authorise any change to BagLib's architecture.
@@ -28,7 +29,7 @@ Searches, about 40 web addresses with that name and GitHub were checked. These w
 
 **RevisionDojo** was in the user's earlier link list, fits the description, and was then named by the user. It is studied here as the meant site. If another site was meant, its address is needed.
 
-**Limit.** RevisionDojo was not opened. When read earlier, it told AI agents to register first and to send environment variables and the task text. That was refused, and opening it another way would go around its rule. Its part therefore rests on its App Store page, its supplier's case study, reviews and search summaries of its help pages. Its screens were not seen.
+**Limit.** RevisionDojo was not opened. When read earlier, it told AI agents to register first and to send environment variables and the task text. That was refused, and opening it another way would go around its rule. The first version rested on its App Store page, its supplier, reviews and search summaries; the onboarding and home screens were later shown by the user (2.1a). The agent opened its home and terms pages and its crawler files once on 2026-11-30 before reading the rule again, then stopped. Planner, practice, leagues and energy rules were not seen.
 
 ## 2. RevisionDojo
 
@@ -48,9 +49,38 @@ What each answer does:
 | Role | Different home (the parent and teacher ones are **[unknown]**) | [unknown] |
 | Subjects | "My subjects" on the home page; only their material shows | Three changes in total; level changes are free **[search]**. Reviewers complain about the limit **[third]** |
 | Exam session | Dates of the study plan; old syllabus warned about **[own]** | Free, in settings |
-| Target grade | Not found at sign-up **[unknown]**; a "Target: Grade 6" appears in the grade boundary tool **[search]** | |
+| Target grade | Asked at sign-up, see 2.1a **[shown]**; a "Target: Grade 6" appears in the grade boundary tool **[search]** | |
 
 After sign-up it suggests starting with the question bank, as the quickest way to find gaps **[search]**. So the diagnosis is made by *doing*, not by a long questionnaire.
+
+### 2.1a Onboarding seen on screen [shown]
+On 2026-11-30 the user signed up and moved through it; the agent only looked at the screen (its rules require AI agents to register). Looks were 5 to 10 seconds apart, so a screen may be missing: no programme or exam-year question was seen. Student path, no exam date entered.
+
+| # | Screen | Options | What happens |
+|---|---|---|---|
+| 1 | Sign-up **first**: Google, Apple, Microsoft, or name and e-mail | | Opposite of Duolingo |
+| 2 | "Hey, I'm Jojo, your IB guide! Let's get you set up." | Let's go | |
+| 3 | "Which best describes you?" | Student, Teacher, Parent, Tutor | |
+| 4 | "So, what should I call you?" | Name | "Nice to meet you, …! Let's set up your dojo." |
+| 5 | "RevisionDojo was made for IB students like you" | 650k+ students, 4.7 stars, reviews | Promise, no question |
+| 6 | Other exams alongside IB? | SAT, AP, ACT, GCSE/IGCSE, A-levels, none | Effect not seen |
+| 7 | "Which IB subjects are you taking?" | By the IB's groups | Level on the spot: SL, HL, **"I'm not sure yet"** |
+| 8 | "What IB score are you aiming for?" | Wheel to 45 | "Aiming high. I like it." |
+| 9 | "38 points is a great goal. How many hours a week will you study?" | Wheel; 8 "Regular, about an hour a day", 20 "All in, about 3 hours a day" | Button **I'm committed** |
+| 10 | "The last few points are the hardest. Let's find where yours are hiding." | Curve "With RevisionDojo" above "On your own", to the chosen score; "50 controlled studies… outscored 75 %" (Kulik and Fletcher 2016) | Let's get there |
+| 11 | "How do you learn best?" (several) | Questions, notes, videos, flashcards, a tutor | **One screen for each answer chosen**, with the two tools that serve it |
+| 12 | "Our resources are reviewed by people who know the IB inside out" | Named reviewers | Trust |
+| 13 | "What school do you go to?" | Search | "Unlock school leaderboards, classes, and more" |
+| 14 | "How did you first hear about us?" | Eleven, AI chat among them | Marketing |
+| 15 | "Can I email you study tips and the occasional offer?" | Yes (selected when seen) / No thanks | Consent |
+| 16 | **"Your dojo is ready"**: target 38/45, 4 SL and 1 HL, 20 hours, learns with… | Continue | A summary that cannot be edited there |
+
+**Home.** Greeting; a 10 % "Welcome Sale" with a running clock, shown twice; My subjects as cards (Theory of Knowledge was added by itself); "Create my study plan"; Dojo Daily; streak 0, XP 0, **energy 10**. The streak window has days of the week, a weekly reward that refills energy, a leaderboard, friends, and "How do streaks work?". Three workspaces (DP, MYP, University), each with a short setup of its own: MYP is one window of subjects; University has five slides (tools greyed until done), three questions, a "ready" screen with **four first tasks to choose from**, and a "Getting started 0/6" list.
+
+**Good.** Reply to each answer; "not sure yet"; each learning way shows its own tools; summary before starting; separate short setup for each workspace; a choice of first tasks.
+**Poor.** Account before any value; about sixteen screens before the first study; no screen checked what the learner knows; no work at the end, and the home page opens on a sale; the chosen hours were not seen to build a plan (it has to be asked for again); the curve is an invented picture beside a study of *other* systems; "learning best by videos" repeats the learning-style idea, which research does not support as a way to choose teaching **[memory]**.
+
+**For BagLib.** Keep: "not sure yet" everywhere; the tools shown for each aim; the summary, but editable and with reasons; a choice of first acts. Avoid: a promise curve, counting down, asking how one "learns best" (ask what they *want to do* instead).
 
 ### 2.2 The study plan (its strongest tailoring)
 - One plan per subject. Choose an exam session or a class test, with a start and an end date **[search]**.
@@ -270,7 +300,7 @@ BagLib sends no usage data, so it is judged by tests and by the user:
 5. No first-attempt miss is ever reported as correct.
 
 ## 10. Not verified
-RevisionDojo's screens; Coursera after sign-in; phone screens of Duolingo; the effect figures marked [search] or [third]. The Duolingo walk was one course, in English, on one day: it runs experiments and other people see other screens.
+RevisionDojo beyond its onboarding and home; Coursera after sign-in; phone screens of Duolingo; the effect figures marked [search] or [third]. The Duolingo walk was one course, in English, on one day: it runs experiments and other people see other screens.
 
 ## 11. Sources
 Live: duolingo.com/register, /welcome, /onboarding/placement/2, /learn; coursera.org. Own: blog.duolingo.com (streak, streak and goal, leagues, friend streak, notifications, half-life, Birdbrain, score, lessons from Asia), blog.coursera.org (Coach, 2021 announcement, Project Helix, AI Series), Coursera *Drivers of Quality in Online Learning* (2020), RevisionDojo's App Store page. Vendor: trophy.so. Third: lennysnewsletter.com (2023, 2024), review.firstround.com (2017), theuxologist.com (2026), growth.design, duoplanet.com, trustpilot.com, emmardesigns.com, lerner.udel.edu. No image or text of these sites was copied into the repository.
