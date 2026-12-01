@@ -3,7 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { SunnahStatistics, SunnahCatalog, SunnahChapter, SunnahCollectionId, SunnahExplanation, SunnahFieldSource, SunnahGradingJudgment, SunnahHadith, SunnahLanguage, SunnahMergedResearch, SunnahNarrator, SunnahNarratorLink, SunnahResearch, SunnahResearchNode, SunnahResearchQuery, SunnahSearchHit, SunnahVariantText } from '../../../shared/types/sunnah';
 import { arabicForms, englishForms, type HadithPair, type HadithPairs, type RenderingQuery } from '../../../shared/renderings';
-import { narratorPath, narratorRelation, plausibleEdge, type NarratorConnection, type NarratorPerson, type NarratorStep, type Neighbours } from '../../../shared/narrator-path';
+import { narratorPath, narratorRelation, plausibleEdge, plausibleShared, type NarratorConnection, type NarratorPerson, type NarratorStep, type Neighbours } from '../../../shared/narrator-path';
 import { excerpt, PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 
@@ -445,7 +445,7 @@ export class SunnahResearchCorpus {
       const both = read(from)[kind].filter(id => {
         if (!theirs.has(id)) return false;
         const info = read(id);
-        if (!info.exists) return false;
+        if (!info.exists || !plausibleShared(first, second, info)) return false;
         return kind === 'teachers'
           ? plausibleEdge(id, info, from, read(from)) === 'a-teaches-b' && plausibleEdge(id, info, to, read(to)) === 'a-teaches-b'
           : plausibleEdge(from, read(from), id, info) === 'a-teaches-b' && plausibleEdge(to, read(to), id, info) === 'a-teaches-b';

@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { livedTogether, narratorPath, narratorRelation, plausibleEdge, plausibleTeacher, tabaqahClass, type Neighbours } from '../../src/shared/narrator-path';
+import { livedTogether, narratorPath, narratorRelation, plausibleEdge, plausibleShared, plausibleTeacher, tabaqahClass, type Neighbours } from '../../src/shared/narrator-path';
 
 const graph: Record<string, Neighbours> = {
-  a: { teachers: ['b', 'x'], students: [] }, b: { teachers: ['c'], students: ['a'] }, c: { teachers: [], students: ['b', 'd'] },
-  d: { teachers: ['c'], students: [] }, x: { teachers: ['y'], students: ['a'] }, y: { teachers: ['z'], students: ['x'] }, z: { teachers: ['d'], students: [] }, alone: { teachers: [], students: [] },
-  oneSided: { teachers: ['d'], students: [] },
+  a: { teachers: ['b', 'x'], students: [], deathYear: 100 }, b: { teachers: ['c'], students: ['a'], deathYear: 80 }, c: { teachers: [], students: ['b', 'd'], deathYear: 60 },
+  d: { teachers: ['c'], students: [], deathYear: 90 }, x: { teachers: ['y'], students: ['a'], deathYear: 90 }, y: { teachers: ['z'], students: ['x'], deathYear: 80 }, z: { teachers: ['d'], students: [], deathYear: 70 }, alone: { teachers: [], students: [], deathYear: 100 },
+  oneSided: { teachers: ['d'], students: [], deathYear: 110 },
 };
 const read = (id: string): Neighbours => graph[id] ?? { teachers: [], students: [] };
 
@@ -80,4 +80,32 @@ test('KEY-536: path goes the long way round a rejected link, or returns none', (
   assert.deepEqual(narratorPath('s', 't', r).ids, ['s', 'm1', 'm2', 't']);
   assert.deepEqual(narratorPath('t', 's', r).ids, ['t', 'm2', 'm1', 's']);
   assert.deepEqual(narratorPath('isolated', 't', r), { ids: [], partial: false });
+});
+
+test('KEY-536 Review 2: no completely unknown bridge, ends may be unknown, and mixed class/year spans', () => {
+  // Mixed class + deathYear: Companion [0..110] teaching someone d. 201 -> 201 - 110 = 91 > 90 -> false
+  assert.equal(plausibleTeacher({ tabaqah: 'صحابي', deathYear: null }, { tabaqah: null, deathYear: 201 }), false);
+  assert.equal(plausibleTeacher({ tabaqah: 'صحابي', deathYear: null }, { tabaqah: null, deathYear: 200 }), true);
+  // Class 10 [200..310] teaching someone d. 139 -> 200 - 139 = 61 > 60 -> false
+  assert.equal(plausibleTeacher({ tabaqah: 'العاشرة', deathYear: null }, { tabaqah: null, deathYear: 139 }), false);
+  assert.equal(plausibleTeacher({ tabaqah: 'العاشرة', deathYear: null }, { tabaqah: null, deathYear: 140 }), true);
+  // Student class 7 [130..190], teacher d. 39 -> 130 - 39 = 91 > 90 -> false
+  assert.equal(plausibleTeacher({ tabaqah: null, deathYear: 39 }, { tabaqah: 'السابعة', deathYear: null }), false);
+  assert.equal(plausibleTeacher({ tabaqah: null, deathYear: 40 }, { tabaqah: 'السابعة', deathYear: null }), true);
+
+  // Completely unknown intermediate node is skipped so path goes the long way round; unknown ends are allowed.
+  const g: Record<string, Neighbours> = {
+    startUnknown: { teachers: ['unknownBridge', 'known1'], students: [] },
+    unknownBridge: { teachers: ['endUnknown'], students: ['startUnknown'] }, // both class & deathYear unknown
+    known1: { teachers: ['known2'], students: ['startUnknown'], tabaqah: 'الثالثة', deathYear: 110 },
+    known2: { teachers: ['endUnknown'], students: ['known1'], tabaqah: 'الثانية', deathYear: 90 },
+    endUnknown: { teachers: [], students: ['unknownBridge', 'known2'] },
+  };
+  const r = (id: string): Neighbours => g[id] ?? { teachers: [], students: [] };
+  assert.deepEqual(narratorPath('startUnknown', 'endUnknown', r).ids, ['startUnknown', 'known1', 'known2', 'endUnknown']);
+
+  // Shared teachers/students: leave out unknown when classes differ by >6.
+  assert.equal(plausibleShared({ tabaqah: 'صحابي' }, { tabaqah: 'الثامنة' }, { tabaqah: null, deathYear: null }), false);
+  assert.equal(plausibleShared({ tabaqah: 'صحابي' }, { tabaqah: 'الثامنة' }, { tabaqah: 'الرابعة', deathYear: null }), true);
+  assert.equal(plausibleShared({ tabaqah: 'صحابي' }, { tabaqah: 'السابعة' }, { tabaqah: null, deathYear: null }), true); // diff === 6 allowed
 });

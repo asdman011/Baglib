@@ -51,6 +51,30 @@ export function tabaqahClass(tabaqah: string | null | undefined): number | null 
 
 export interface NarratorChronology { tabaqah?: string | null; deathYear?: number | null }
 
+// Rough and deliberately wide death-year spans (AH) per tabaqah class 1..12 for mixed comparisons.
+const TABAQAH_YEAR_SPAN: Readonly<Record<number, readonly [number, number]>> = {
+  1: [0, 110],
+  2: [60, 110],
+  3: [80, 150],
+  4: [80, 150],
+  5: [80, 150],
+  6: [100, 160],
+  7: [130, 190],
+  8: [160, 210],
+  9: [180, 230],
+  10: [200, 310],
+  11: [200, 310],
+  12: [200, 310],
+};
+
+function deathYearsPlausible(tDeath: number, sDeath: number): boolean {
+  // Student died more than 90 years after teacher: too late to have heard from them.
+  if (sDeath - tDeath > 90) return false;
+  // Teacher died more than 60 years after student: unborn or too young before student died.
+  if (tDeath - sDeath > 60) return false;
+  return true;
+}
+
 /** Whether `teacher` teaching `student` is chronologically and generationally plausible. */
 export function plausibleTeacher(teacher: NarratorChronology, student: NarratorChronology): boolean {
   const tClass = tabaqahClass(teacher.tabaqah);
@@ -66,10 +90,29 @@ export function plausibleTeacher(teacher: NarratorChronology, student: NarratorC
   const tDeath = teacher.deathYear ?? null;
   const sDeath = student.deathYear ?? null;
   if (tDeath !== null && sDeath !== null) {
-    // Student died more than 90 years after teacher: too late to have heard from them.
-    if (sDeath - tDeath > 90) return false;
-    // Teacher died more than 60 years after student: unborn or too young before student died.
-    if (tDeath - sDeath > 60) return false;
+    return deathYearsPlausible(tDeath, sDeath);
+  }
+  // When the two can be compared only mixed (one has class only, the other has death year only),
+  // apply rule 2(c) to the nearest year of the rough class span.
+  if (tClass === null || sClass === null) {
+    if (tDeath === null && tClass !== null && sDeath !== null) {
+      const [minY, maxY] = TABAQAH_YEAR_SPAN[tClass];
+      return deathYearsPlausible(Math.min(maxY, Math.max(minY, sDeath)), sDeath);
+    }
+    if (sDeath === null && sClass !== null && tDeath !== null) {
+      const [minY, maxY] = TABAQAH_YEAR_SPAN[sClass];
+      return deathYearsPlausible(tDeath, Math.min(maxY, Math.max(minY, tDeath)));
+    }
+  }
+  return true;
+}
+
+/** Leaves out a shared teacher/student who has neither class nor year when the two chosen narrators differ by more than 6 classes. */
+export function plausibleShared(first: NarratorChronology, second: NarratorChronology, candidate: NarratorChronology): boolean {
+  const c1 = tabaqahClass(first.tabaqah);
+  const c2 = tabaqahClass(second.tabaqah);
+  if (c1 !== null && c2 !== null && Math.abs(c1 - c2) > 6) {
+    return tabaqahClass(candidate.tabaqah) !== null || (candidate.deathYear ?? null) !== null;
   }
   return true;
 }
@@ -102,7 +145,10 @@ export function narratorPath(from: string, to: string, read: (id: string) => Nei
       const idInfo = read(id);
       for (const each of [...idInfo.teachers, ...idInfo.students]) {
         if (side.before.has(each)) continue;
-        if (!plausibleEdge(id, idInfo, each, read(each))) continue;
+        const eachInfo = read(each);
+        // Nobody whose class and death year are both unknown may be an intermediate step.
+        if (each !== from && each !== to && tabaqahClass(eachInfo.tabaqah) === null && (eachInfo.deathYear ?? null) === null) continue;
+        if (!plausibleEdge(id, idInfo, each, eachInfo)) continue;
         side.before.set(each, id);
         if (other.before.has(each)) {
           const half = (map: Map<string, string | null>): string[] => { const ids: string[] = []; for (let at: string | null | undefined = each; at; at = map.get(at)) ids.push(at); return ids; };

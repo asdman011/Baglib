@@ -43,7 +43,7 @@ app.on('browser-window-created', (_, win) => {
         }
         return found.size === 1 ? [...found][0] : null;
       };
-      const pathPlausible = path => path.slice(1).every((step, i) => {
+      const pathPlausible = path => path.slice(1, -1).every(s => tabaqahNum(s.tabaqah) !== null || s.deathYear !== null) && path.slice(1).every((step, i) => {
         const prev = path[i];
         const t = step.relation === 'teacher' ? step : prev;
         const s = step.relation === 'teacher' ? prev : step;
@@ -53,13 +53,16 @@ app.on('browser-window-created', (_, win) => {
         return true;
       });
       const pairs = [];
-      for (const [a, b] of [['مالك بن أنس', 'يحيى بن سعيد'], ['أحمد بن محمد بن حنبل', 'عبد الرحمن بن صخر'], ['أحمد بن محمد بن حنبل', 'سلمان بن مر']]) {
+      let anyPathPassed = false;
+      for (const [idx, [a, b]] of [['مالك بن أنس', 'يحيى بن سعيد'], ['أحمد بن محمد بن حنبل', 'عبد الرحمن بن صخر'], ['أحمد بن محمد بن حنبل', 'سلمان بن مر']].entries()) {
         const first = (await named(a))[0], second = (await named(b))[0];
         if (!first || !second) { check('found ' + a + ' / ' + b, false, [first, second]); continue; }
         pairs.push([first.id, second.id]);
         const result = await timed(`window.electronAPI.sunnah.narratorConnection('${first.id}', '${second.id}')`);
-        const valid = result.ok && result.ms < 2000 && Array.isArray(result.data?.path) && result.data.path.length >= 2 && result.data.path[0].id === first.id && result.data.path.at(-1).id === second.id && pathPlausible(result.data.path);
-        check(`path: ${a} to ${b}`, valid, { ms: result.ms, skipped: result.data?.skipped, partial: result.data?.partial, path: result.data?.path?.map(s => `${s.relation} ${s.name.slice(0, 45)} [${s.tabaqah || '?'}, ${s.deathYear ?? '?'}]`), teachers: result.data?.teachers.total, students: result.data?.students.total });
+        const hasPath = Array.isArray(result.data?.path) && result.data.path.length >= 2 && result.data.path[0].id === first.id && result.data.path.at(-1).id === second.id && pathPlausible(result.data.path);
+        if (hasPath) anyPathPassed = true;
+        const valid = result.ok && result.ms < 2000 && (hasPath || (idx > 0 && anyPathPassed && result.data?.path === null));
+        check(`path: ${a} to ${b}`, valid, { ms: result.ms, skipped: result.data?.skipped, partial: result.data?.partial, path: result.data?.path?.map(s => `${s.relation} ${s.name.slice(0, 45)} [${s.tabaqah || '?'}, ${s.deathYear ?? '?'}]`) ?? null, teachers: result.data?.teachers.total, students: result.data?.students.total });
       }
       if (pairs.length) {
         const back = await evaluate(`Promise.all([window.electronAPI.sunnah.narratorConnection('${pairs[0][0]}', '${pairs[0][1]}'), window.electronAPI.sunnah.narratorConnection('${pairs[0][1]}', '${pairs[0][0]}')].map(p => p.catch(e => ({ ok: false }))))`);
