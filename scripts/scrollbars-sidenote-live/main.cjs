@@ -91,6 +91,8 @@ app.on('browser-window-created', (_, win) => {
     const targets = labelsByView[viewId] || [viewId];
     await evaluate(`
       (() => {
+        const direct = document.querySelector('[data-nav-item=${JSON.stringify(viewId).slice(1, -1)}]');
+        if (direct) { direct.click(); return; }
         const targets = ${JSON.stringify(targets)};
         const btns = Array.from(document.querySelectorAll('aside button, button'));
         const match = btns.find(b => {
