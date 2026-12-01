@@ -29,13 +29,37 @@ app.on('browser-window-created', (_, win) => {
     if (lang === 'ar') {
       const named = async text => (await evaluate(`window.electronAPI.sunnah.narratorSearch(${JSON.stringify(text)})`)).data ?? [];
       const some = await named('مالك بن أنس'); check('search by name', some.length > 0, some.slice(0, 3));
+      const tabaqahNum = s => {
+        if (!s) return null;
+        const n = s.replace(/[\u064B-\u065F\u0670\u0640]/gu, '').replace(/[أإآ]/gu, 'ا').replace(/ة/gu, 'ه');
+        const map = [[/^(?:ال)?ثاني(?:ه)?\s+عشر(?:ه)?$/u, 12], [/^(?:(?:ال)?حادي(?:ه)?|احدى)\s+عشر(?:ه)?$/u, 11], [/^(?:ال)?(?:ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع)(?:ه)?\s+عشر(?:ه)?$/u, null], [/^(?:ال)?عاشر(?:ه)?$/u, 10], [/^(?:ال)?تاسع(?:ه)?$/u, 9], [/^(?:ال)?ثامن(?:ه)?$/u, 8], [/^(?:ال)?سابع(?:ه)?$/u, 7], [/^(?:ال)?سادس(?:ه)?$/u, 6], [/^(?:ال)?خامس(?:ه)?$/u, 5], [/^(?:ال)?رابع(?:ه)?$/u, 4], [/^(?:ال)?ثالث(?:ه)?$/u, 3], [/^(?:ال)?ثاني(?:ه)?$/u, 2], [/^(?:(?:ال)?صحاب(?:يه|ي|ه)|(?:ال)?اول(?:ى|ي)?)$/u, 1]];
+        const scan = /(?:ال)?(?:ثاني(?:ه)?|حادي(?:ه)?|احدى|ثالث(?:ه)?|رابع(?:ه)?|خامس(?:ه)?|سادس(?:ه)?|سابع(?:ه)?|ثامن(?:ه)?|تاسع(?:ه)?)\s+عشر(?:ه)?|(?:ال)?(?:صحاب(?:يه|ي|ه)|اول(?:ى|ي)?|ثاني(?:ه)?|ثالث(?:ه)?|رابع(?:ه)?|خامس(?:ه)?|سادس(?:ه)?|سابع(?:ه)?|ثامن(?:ه)?|تاسع(?:ه)?|عاشر(?:ه)?)/gu;
+        const found = new Set();
+        for (const m of n.matchAll(scan)) {
+          const i = m.index ?? 0, e = i + m[0].length;
+          if ((i > 0 && /\p{L}/u.test(n[i - 1])) || (e < n.length && /\p{L}/u.test(n[e]))) continue;
+          const tok = m[0].replace(/\s+/gu, ' ');
+          for (const [re, v] of map) if (re.test(tok)) { if (v === null) return null; found.add(v); break; }
+        }
+        return found.size === 1 ? [...found][0] : null;
+      };
+      const pathPlausible = path => path.slice(1).every((step, i) => {
+        const prev = path[i];
+        const t = step.relation === 'teacher' ? step : prev;
+        const s = step.relation === 'teacher' ? prev : step;
+        const tc = tabaqahNum(t.tabaqah), sc = tabaqahNum(s.tabaqah);
+        if (tc !== null && sc !== null && (tc - sc > 1 || sc - tc > 5 || (tc === 1 && sc >= 6))) return false;
+        if (t.deathYear !== null && s.deathYear !== null && (s.deathYear - t.deathYear > 90 || t.deathYear - s.deathYear > 60)) return false;
+        return true;
+      });
       const pairs = [];
       for (const [a, b] of [['مالك بن أنس', 'يحيى بن سعيد'], ['أحمد بن محمد بن حنبل', 'عبد الرحمن بن صخر'], ['أحمد بن محمد بن حنبل', 'سلمان بن مر']]) {
         const first = (await named(a))[0], second = (await named(b))[0];
         if (!first || !second) { check('found ' + a + ' / ' + b, false, [first, second]); continue; }
         pairs.push([first.id, second.id]);
         const result = await timed(`window.electronAPI.sunnah.narratorConnection('${first.id}', '${second.id}')`);
-        check(`path: ${a} to ${b}`, result.ok && result.ms < 15000 && Array.isArray(result.data?.path) && result.data.path.length >= 2 && result.data.path[0].id === first.id && result.data.path.at(-1).id === second.id, { ms: result.ms, first, second, partial: result.data?.partial, path: result.data?.path?.map(s => s.relation + ' ' + s.name.slice(0, 40) + ' ' + s.deathYear), teachers: result.data?.teachers.total, students: result.data?.students.total });
+        const valid = result.ok && result.ms < 2000 && Array.isArray(result.data?.path) && result.data.path.length >= 2 && result.data.path[0].id === first.id && result.data.path.at(-1).id === second.id && pathPlausible(result.data.path);
+        check(`path: ${a} to ${b}`, valid, { ms: result.ms, skipped: result.data?.skipped, partial: result.data?.partial, path: result.data?.path?.map(s => `${s.relation} ${s.name.slice(0, 45)} [${s.tabaqah || '?'}, ${s.deathYear ?? '?'}]`), teachers: result.data?.teachers.total, students: result.data?.students.total });
       }
       if (pairs.length) {
         const back = await evaluate(`Promise.all([window.electronAPI.sunnah.narratorConnection('${pairs[0][0]}', '${pairs[0][1]}'), window.electronAPI.sunnah.narratorConnection('${pairs[0][1]}', '${pairs[0][0]}')].map(p => p.catch(e => ({ ok: false }))))`);
@@ -64,7 +88,7 @@ app.on('browser-window-created', (_, win) => {
     await click('[data-connection-choice]'); await until("!!document.querySelector('[data-connection-ready]')", 'connection', 300); await pause(400);
     const relationTexts = lang === 'ar' ? ['روى عن', 'روى عنه'] : ['narrated from', 'narrated to'];
     check('the way, from one to the other', await evaluate(`((steps, rels) => steps.length > 1 && steps[0].dataset.connectionStep === 'start' && steps.slice(1).every(e => (e.dataset.connectionStep === 'teacher' || e.dataset.connectionStep === 'student') && rels.some(r => e.textContent.includes(r))))([...document.querySelectorAll('[data-connection-step]')], ${JSON.stringify(relationTexts)})`), await evaluate("[...document.querySelectorAll('[data-connection-step]')].map(e => e.textContent)"));
-    check('shared teachers or students shown', await evaluate("document.querySelectorAll('[data-connection-shared]').length > 0"), await evaluate("[...document.querySelectorAll('[data-connection-shared]')].map(e => e.dataset.connectionShared)"));
+    check('left-out links note shown', await evaluate("!!document.querySelector('[data-connection-skipped]')"), await evaluate("document.querySelector('[data-connection-skipped]')?.textContent"));
     await evaluate("document.querySelector('[data-narrator-connection]').scrollIntoView()"); await shot('connection');
     win.setContentSize(420, 800); await pause(800);
     check('fits a narrow window', await evaluate("(e => e.scrollWidth <= e.clientWidth + 1)(document.querySelector('[data-narrator-connection]'))"));

@@ -5,6 +5,7 @@ import { ArrowDown } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { formatLocalizedNumber } from '../library/library-filter-model';
+import { selectPluralCategory } from '../../../shared/count-format';
 import { livedTogether, type NarratorConnection, type NarratorPerson, type NarratorShared } from '../../../shared/narrator-path';
 
 const DELAY_MS = 350;
@@ -37,6 +38,11 @@ export function NarratorConnectionPanel({ id, onNarrator }: { id: string; onNarr
   const sharedList = (title: string, shared: NarratorShared, kind: string) => shared.total === 0 ? null : <section data-connection-shared={kind}><h5>{title} <span>({number(shared.total)})</span></h5><div className="sunnah-root-chips">{shared.items.map(person => <button type="button" key={person.id} dir="rtl" lang="ar" title={person.name} onClick={() => onNarrator(person.id)}>{person.name}</button>)}</div></section>;
   const value = shown?.value;
   const met = value ? livedTogether(value.first.deathYear, value.second.deathYear) : null;
+  const skippedKey = value && value.skipped > 0 ? (() => {
+    const category = selectPluralCategory(value.skipped, lang);
+    const suffix = category === 'zero' ? 'Other' : category[0].toUpperCase() + category.slice(1);
+    return `narratorLinksLeftOut${suffix}` as 'narratorLinksLeftOutOne' | 'narratorLinksLeftOutTwo' | 'narratorLinksLeftOutFew' | 'narratorLinksLeftOutMany' | 'narratorLinksLeftOutOther';
+  })() : null;
   return <details data-narrator-connection>
     <summary className="cursor-pointer text-sm font-semibold">{t('narratorConnection')}</summary>
     <div className="space-y-3 pt-2">
@@ -53,6 +59,7 @@ export function NarratorConnectionPanel({ id, onNarrator }: { id: string; onNarr
         {met === false && <p data-connection-apart className="text-xs text-muted">{t('narratorApart')}</p>}
         {sharedList(t('narratorSharedTeachers'), value.teachers, 'teachers')}
         {sharedList(t('narratorSharedStudents'), value.students, 'students')}
+        {value.skipped > 0 && skippedKey && <p data-connection-skipped className="text-xs text-muted">{t(skippedKey, { count: number(value.skipped) })}</p>}
         <p className="text-xs leading-relaxed text-muted">{t('narratorConnectionHint')}</p>
       </div>)}
     </div>

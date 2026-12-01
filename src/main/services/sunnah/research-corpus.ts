@@ -3,7 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { SunnahStatistics, SunnahCatalog, SunnahChapter, SunnahCollectionId, SunnahExplanation, SunnahFieldSource, SunnahGradingJudgment, SunnahHadith, SunnahLanguage, SunnahMergedResearch, SunnahNarrator, SunnahNarratorLink, SunnahResearch, SunnahResearchNode, SunnahResearchQuery, SunnahSearchHit, SunnahVariantText } from '../../../shared/types/sunnah';
 import { arabicForms, englishForms, type HadithPair, type HadithPairs, type RenderingQuery } from '../../../shared/renderings';
-import { narratorPath, narratorRelation, type NarratorConnection, type NarratorPerson, type NarratorStep, type Neighbours } from '../../../shared/narrator-path';
+import { narratorPath, narratorRelation, plausibleEdge, type NarratorConnection, type NarratorPerson, type NarratorStep, type Neighbours } from '../../../shared/narrator-path';
 import { excerpt, PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 
@@ -423,14 +423,16 @@ export class SunnahResearchCorpus {
   /** KEY-536: the shortest way between two narrators by teacher and student, and those they share. */
   narratorConnection(from: string, to: string): NarratorConnection {
     if (![from, to].every(id => typeof id === 'string' && /^\d{1,20}$/.test(id)) || from === to) throw new Error('Invalid narrator');
-    const entry = this.db.prepare('SELECT teachers_json,students_json FROM rijal_narrators WHERE rijal_id=?');
-    const cache = new Map<string, Neighbours>();
+    const entry = this.db.prepare('SELECT teachers_json,students_json,tabaqah,death_year_ah FROM rijal_narrators WHERE rijal_id=?');
+    const cache = new Map<string, Neighbours & { exists: boolean }>();
     const ids = (field: Row[string]): string[] => { try { const list: unknown = JSON.parse(value(field) || '[]'); return Array.isArray(list) ? list.map(String) : []; } catch { return []; } };
-    const read = (id: string): Neighbours => {
+    const read = (id: string): Neighbours & { exists: boolean } => {
       const known = cache.get(id);
       if (known) return known;
       const row = entry.get(id) as Row | undefined;
-      const next = { teachers: row ? ids(row.teachers_json) : [], students: row ? ids(row.students_json) : [] };
+      const next = row
+        ? { exists: true, teachers: ids(row.teachers_json), students: ids(row.students_json), tabaqah: detail(row.tabaqah), deathYear: row.death_year_ah == null ? null : Number(row.death_year_ah) }
+        : { exists: false, teachers: [], students: [], tabaqah: null, deathYear: null };
       cache.set(id, next);
       return next;
     };
@@ -440,16 +442,33 @@ export class SunnahResearchCorpus {
     if (!first || !second) throw new Error('Missing narrator');
     const shared = (kind: 'teachers' | 'students') => {
       const theirs = new Set(read(to)[kind]);
-      const both = read(from)[kind].filter(id => theirs.has(id));
+      const both = read(from)[kind].filter(id => {
+        if (!theirs.has(id)) return false;
+        const info = read(id);
+        if (!info.exists) return false;
+        return kind === 'teachers'
+          ? plausibleEdge(id, info, from, read(from)) === 'a-teaches-b' && plausibleEdge(id, info, to, read(to)) === 'a-teaches-b'
+          : plausibleEdge(from, read(from), id, info) === 'a-teaches-b' && plausibleEdge(to, read(to), id, info) === 'a-teaches-b';
+      });
       // Those with the most students are the best known.
       const items = both.flatMap(id => person(id) ?? []).sort((a, b) => read(b.id).students.length - read(a.id).students.length);
       return { total: items.length, items: items.slice(0, narratorLinkLimit) };
     };
+    const rejected = new Set<string>();
+    for (const anchor of [from, to]) {
+      const info = read(anchor);
+      for (const otherId of new Set([...info.teachers, ...info.students])) {
+        const otherInfo = read(otherId);
+        if (!otherInfo.exists) continue;
+        if (!plausibleEdge(anchor, info, otherId, otherInfo)) {
+          rejected.add(anchor < otherId ? `${anchor}:${otherId}` : `${otherId}:${anchor}`);
+        }
+      }
+    }
     // A person the books name but have no entry for cannot be shown, so the way does not pass through them.
-    const exists = this.db.prepare('SELECT 1 FROM rijal_narrators WHERE rijal_id=?');
-    const found = narratorPath(from, to, id => exists.get(id) ? read(id) : { teachers: [], students: [] });
+    const found = narratorPath(from, to, id => { const info = read(id); return info.exists ? info : { teachers: [], students: [] }; });
     const path = found.ids.length ? found.ids.map((id, i): NarratorStep | null => { const each = person(id); return each && { ...each, relation: i === 0 ? 'start' : narratorRelation(found.ids[i - 1], id, read) }; }) : null;
-    return { path: path && path.every((step): step is NarratorStep => step !== null) ? path : null, partial: found.partial, teachers: shared('teachers'), students: shared('students'), first, second };
+    return { path: path && path.every((step): step is NarratorStep => step !== null) ? path : null, partial: found.partial, skipped: rejected.size, teachers: shared('teachers'), students: shared('students'), first, second };
   }
   narrator(id: string): SunnahNarrator {
     if (typeof id !== 'string' || !/^\d{1,20}$/.test(id)) throw new Error('Invalid narrator');
