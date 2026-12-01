@@ -48,7 +48,7 @@ app.on('browser-window-created', (_, win) => {
         const t = step.relation === 'teacher' ? step : prev;
         const s = step.relation === 'teacher' ? prev : step;
         const tc = tabaqahNum(t.tabaqah), sc = tabaqahNum(s.tabaqah);
-        if (tc !== null && sc !== null && (tc - sc > 1 || sc - tc > 5 || (tc === 1 && sc >= 6))) return false;
+        if (tc !== null && sc !== null && (tc - sc > 1 || sc - tc > 4 || (tc === 1 && sc >= 6) || (tc <= 5 && sc >= 10))) return false;
         if (t.deathYear !== null && s.deathYear !== null && (s.deathYear - t.deathYear > 90 || t.deathYear - s.deathYear > 60)) return false;
         return true;
       });

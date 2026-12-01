@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { livedTogether, narratorPath, narratorRelation, plausibleEdge, plausibleShared, plausibleTeacher, tabaqahClass, type Neighbours } from '../../src/shared/narrator-path';
 
 const graph: Record<string, Neighbours> = {
-  a: { teachers: ['b', 'x'], students: [], deathYear: 100 }, b: { teachers: ['c'], students: ['a'], deathYear: 80 }, c: { teachers: [], students: ['b', 'd'], deathYear: 60 },
-  d: { teachers: ['c'], students: [], deathYear: 90 }, x: { teachers: ['y'], students: ['a'], deathYear: 90 }, y: { teachers: ['z'], students: ['x'], deathYear: 80 }, z: { teachers: ['d'], students: [], deathYear: 70 }, alone: { teachers: [], students: [], deathYear: 100 },
-  oneSided: { teachers: ['d'], students: [], deathYear: 110 },
+  a: { teachers: ['b', 'x'], students: [], tabaqah: 'الخامسة', deathYear: 100 }, b: { teachers: ['c'], students: ['a'], tabaqah: 'الخامسة', deathYear: 80 }, c: { teachers: [], students: ['b', 'd'], tabaqah: 'الخامسة', deathYear: 60 },
+  d: { teachers: ['c'], students: [], tabaqah: 'الخامسة', deathYear: 90 }, x: { teachers: ['y'], students: ['a'], tabaqah: 'الخامسة', deathYear: 90 }, y: { teachers: ['z'], students: ['x'], tabaqah: 'الخامسة', deathYear: 80 }, z: { teachers: ['d'], students: [], tabaqah: 'الخامسة', deathYear: 70 }, alone: { teachers: [], students: [], tabaqah: 'الخامسة', deathYear: 100 },
+  oneSided: { teachers: ['d'], students: [], tabaqah: 'الخامسة', deathYear: 110 },
 };
 const read = (id: string): Neighbours => graph[id] ?? { teachers: [], students: [] };
 
@@ -47,10 +47,13 @@ test('KEY-536: plausibleTeacher and plausibleEdge enforce each rule', () => {
   // Rule (b): class ordering & Companion -> class >= 6
   assert.equal(plausibleTeacher({ tabaqah: 'الرابعة' }, { tabaqah: 'الثالثة' }), true); // 1 class later allowed
   assert.equal(plausibleTeacher({ tabaqah: 'الخامسة' }, { tabaqah: 'الثالثة' }), false); // >1 class later rejected
-  assert.equal(plausibleTeacher({ tabaqah: 'الثانية' }, { tabaqah: 'السابعة' }), true); // +5 allowed
-  assert.equal(plausibleTeacher({ tabaqah: 'الثانية' }, { tabaqah: 'الثامنة' }), false); // >5 later rejected
+  assert.equal(plausibleTeacher({ tabaqah: 'الثانية' }, { tabaqah: 'السادسة' }), true); // +4 allowed
+  assert.equal(plausibleTeacher({ tabaqah: 'الثانية' }, { tabaqah: 'السابعة' }), false); // >4 later rejected
   assert.equal(plausibleTeacher({ tabaqah: 'صحابي' }, { tabaqah: 'السادسة' }), false); // Companion -> class 6 rejected
   assert.equal(plausibleTeacher({ tabaqah: 'صحابي' }, { tabaqah: 'الخامسة' }), true); // Companion -> class 5 allowed
+  assert.equal(plausibleTeacher({ tabaqah: 'الخامسة' }, { tabaqah: 'التاسعة' }), true); // +4 allowed
+  assert.equal(plausibleTeacher({ tabaqah: 'الخامسة' }, { tabaqah: 'العاشرة' }), false); // the tenth class met no Successor
+  assert.equal(plausibleTeacher({ tabaqah: 'السابعة' }, { tabaqah: 'العاشرة' }), true);
   // Rule (c): death years
   assert.equal(plausibleTeacher({ deathYear: 100 }, { deathYear: 190 }), true);
   assert.equal(plausibleTeacher({ deathYear: 100 }, { deathYear: 191 }), false); // T died >90y before S
@@ -96,7 +99,7 @@ test('KEY-536 Review 2: no completely unknown bridge, ends may be unknown, and m
   // Completely unknown intermediate node is skipped so path goes the long way round; unknown ends are allowed.
   const g: Record<string, Neighbours> = {
     startUnknown: { teachers: ['unknownBridge', 'known1'], students: [] },
-    unknownBridge: { teachers: ['endUnknown'], students: ['startUnknown'] }, // both class & deathYear unknown
+    unknownBridge: { teachers: ['endUnknown'], students: ['startUnknown'], deathYear: 100 }, // class unknown: a year alone is not enough
     known1: { teachers: ['known2'], students: ['startUnknown'], tabaqah: 'الثالثة', deathYear: 110 },
     known2: { teachers: ['endUnknown'], students: ['known1'], tabaqah: 'الثانية', deathYear: 90 },
     endUnknown: { teachers: [], students: ['unknownBridge', 'known2'] },

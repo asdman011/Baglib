@@ -34,6 +34,18 @@ Sources: [Delgado 2018](https://cris.haifa.ac.il/en/publications/dont-throw-away
 - Zen mode (F11) and "Pure page (zero distraction)".
 - **To check:** whether a two-page view leaves the cover alone (so that the same pages always face each other); starting the hands-free auto-scroll changes the mode to scrolled; whether notifications are held back in Zen mode.
 
+## What the back of the turning leaf shows (user, 2026-12-01)
+
+| | One page view | Two page view |
+|---|---|---|
+| Back of the leaf | The **same page seen through the paper**: its text mirrored and faded, with its highlights, mirrored and paler | A **real page**: the next page, readable, not mirrored |
+| English (LTR), turning forward from the right-hand page n | The back is the reflection of page n; page n+1 shows underneath | The back is page n+1 and comes to rest on the left; page n+2 shows underneath on the right |
+| Arabic (RTL) | The same, mirrored | The leaf is the left-hand page; its back comes to rest on the right |
+| Turning backward | The previous page comes back over the present one, with its own reflection on its back | The left-hand page (LTR) turns right; its back is the page before it, which comes to rest on the right |
+| Cover | One page | The cover's back is the first inside page (blank when the book has none) |
+
+Highlights are part of the leaf's picture on both faces, at the same places as on the page. Changing the view changes the back of the leaf at once, also with the window made narrow enough to fall back to one page.
+
 ## Proposed shape (for approval)
 
 - **A (KEY-537).** A quiet message the first time scrolled mode is chosen in a reading session: one line, "Read by pages" and "Keep scrolling", with "do not show again". No modal. Not for web pages, notes or comics.
@@ -51,4 +63,4 @@ Sources: [Delgado 2018](https://cris.haifa.ac.il/en/publications/dont-throw-away
 
 ## References
 
-None received yet. Put the user's screenshots' descriptions here.
+1. **Single page curl (user, 2026-12-01; screenshot not kept in the repository).** A phone reader, one page, English. The leaf is lifted from the right edge and rolls as a slim, slightly slanted cylinder, wider at the top than at the bottom; it follows a finger, not a fixed hinge. The back is near white with the page's own text mirrored in light grey; the yellow highlights are there too, mirrored and paler. A soft shadow falls on both sides of the roll; the fold has a faint grey gradient. The next page is already fully drawn underneath, with its highlights. No frame, buttons or bars. The user points out the captured highlights, and that the back must differ in two page view (table above).

@@ -82,10 +82,12 @@ export function plausibleTeacher(teacher: NarratorChronology, student: NarratorC
   if (tClass !== null && sClass !== null) {
     // A teacher cannot be more than one class later than their student.
     if (tClass - sClass > 1) return false;
-    // Direct transmission across more than five classes is implausible.
-    if (sClass - tClass > 5) return false;
+    // Direct transmission across more than four classes is implausible.
+    if (sClass - tClass > 4) return false;
     // Ibn Hajar's sixth class met no Companion.
     if (tClass === 1 && sClass >= 6) return false;
+    // Ibn Hajar's tenth class is the first that met none of the Successors (classes 2 to 5).
+    if (tClass <= 5 && sClass >= 10) return false;
   }
   const tDeath = teacher.deathYear ?? null;
   const sDeath = student.deathYear ?? null;
@@ -146,8 +148,8 @@ export function narratorPath(from: string, to: string, read: (id: string) => Nei
       for (const each of [...idInfo.teachers, ...idInfo.students]) {
         if (side.before.has(each)) continue;
         const eachInfo = read(each);
-        // Nobody whose class and death year are both unknown may be an intermediate step.
-        if (each !== from && each !== to && tabaqahClass(eachInfo.tabaqah) === null && (eachInfo.deathYear ?? null) === null) continue;
+        // Nobody of unknown class may be an intermediate step: a year alone is too wide a test to tell generations apart.
+        if (each !== from && each !== to && tabaqahClass(eachInfo.tabaqah) === null) continue;
         if (!plausibleEdge(id, idInfo, each, eachInfo)) continue;
         side.before.set(each, id);
         if (other.before.has(each)) {
