@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import type { SunnahNarrator, SunnahNarratorLink } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
+import { NarratorConnectionPanel } from './NarratorConnectionPanel';
 import type { SunnahTranslate } from './SunnahChapterView';
 
 export const tierKeys: Record<string, TranslationKey> = { Sahabi: 'sunnahTierSahabi', 'Thiqah Thabt': 'sunnahTierThabt', Thiqah: 'sunnahTierThiqah', Saduq: 'sunnahTierSaduq', 'Saduq Yahim': 'sunnahTierYahim', 'Maqbul / Layyin': 'sunnahTierLayyin', 'Majhul al-Hal': 'sunnahTierMajhulHal', Majhul: 'sunnahTierMajhul', "Da'if": 'sunnahTierDaif', "Da'if Jiddan": 'sunnahTierDaifJiddan', Matruk: 'sunnahTierMatruk', Kadhdhab: 'sunnahTierKadhdhab', Ungraded: 'sunnahTierUngraded' };
@@ -45,6 +46,7 @@ export function SunnahNarratorCard({ id, t, onHadiths }: { id: string; t: Sunnah
     {profile.sources.length > 0 && <section><h5>{t('sunnahNarratorSources')}</h5><dl>{profile.sources.map(entry => <React.Fragment key={entry.source}><dt>{sourceKeys[entry.source] ? t(sourceKeys[entry.source]) : entry.source}</dt><dd dir={entry.gradeAr ? 'auto' : undefined} lang={entry.gradeAr ? 'ar' : undefined}>{entry.gradeAr || t(sourceGradeKeys[entry.gradeEn] || 'sunnahTierUngraded')}</dd></React.Fragment>)}</dl></section>}
     <NarratorLinks title="sunnahNarratorTeachers" total={profile.teacherCount} links={profile.teachers} t={t} onNarrator={next => { setProfile(null); setSelected(next); }} />
     <NarratorLinks title="sunnahNarratorStudents" total={profile.studentCount} links={profile.students} t={t} onNarrator={next => { setProfile(null); setSelected(next); }} />
+    <NarratorConnectionPanel id={profile.id} onNarrator={next => { setProfile(null); setSelected(next); }} />
     <p><button type="button" className="sunnah-button" disabled={!profile.hadithCount} onClick={() => onHadiths(profile.id, profile.name)}>{t('sunnahNarratorHadiths', { count: profile.hadithCount })}</button></p>
   </div>;
 }

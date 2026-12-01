@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import path from 'node:path';
+import type { NarratorConnection } from '../../../shared/narrator-path';
 import type { HadithPairs, RenderingQuery } from '../../../shared/renderings';
 import type { PhraseQuery, PhraseResult } from '../../../shared/phrase-search';
 import type { SunnahResearchQuery, SunnahSearchHit } from '../../../shared/types/sunnah';
@@ -13,7 +14,9 @@ export class SunnahSearchProcess {
   search(query: SunnahResearchQuery): Promise<SunnahSearchHit[]> { return this.ask({ query }) as Promise<SunnahSearchHit[]>; }
   phrase(phrase: PhraseQuery): Promise<PhraseResult> { return this.ask({ phrase }) as Promise<PhraseResult>; }
   pairs(pairs: RenderingQuery): Promise<HadithPairs> { return this.ask({ pairs }) as Promise<HadithPairs>; }
-  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery; pairs?: RenderingQuery }): Promise<unknown> {
+  narrators(text: string): Promise<{ id: string; name: string; detail?: string }[]> { return this.ask({ narrators: text }) as Promise<{ id: string; name: string; detail?: string }[]>; }
+  connect(from: string, to: string): Promise<NarratorConnection> { return this.ask({ connect: [from, to] }) as Promise<NarratorConnection>; }
+  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery; pairs?: RenderingQuery; narrators?: string; connect?: [string, string] }): Promise<unknown> {
     if (this.pending.size) return Promise.reject(new Error('busy'));
     clearTimeout(this.idle);
     if (!this.worker) {

@@ -130,5 +130,7 @@ export interface SunnahAPI {
   search?: (query: SunnahResearchQuery) => Promise<SunnahResult<SunnahSearchHit[]>>;
   phrase: (query: import('../phrase-search').PhraseQuery) => Promise<SunnahResult<import('../phrase-search').PhraseResult | null>>;
   pairs: (query: import('../renderings').RenderingQuery) => Promise<SunnahResult<import('../renderings').HadithPairs | null>>;
+  narratorSearch: (text: string) => Promise<SunnahResult<{ id: string; name: string; detail?: string }[] | null>>;
+  narratorConnection: (from: string, to: string) => Promise<SunnahResult<import('../narrator-path').NarratorConnection | null>>;
   statistics?: () => Promise<SunnahResult<SunnahStatistics>>;
 }

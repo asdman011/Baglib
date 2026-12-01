@@ -3,6 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { SunnahStatistics, SunnahCatalog, SunnahChapter, SunnahCollectionId, SunnahExplanation, SunnahFieldSource, SunnahGradingJudgment, SunnahHadith, SunnahLanguage, SunnahMergedResearch, SunnahNarrator, SunnahNarratorLink, SunnahResearch, SunnahResearchNode, SunnahResearchQuery, SunnahSearchHit, SunnahVariantText } from '../../../shared/types/sunnah';
 import { arabicForms, englishForms, type HadithPair, type HadithPairs, type RenderingQuery } from '../../../shared/renderings';
+import { narratorPath, narratorRelation, type NarratorConnection, type NarratorPerson, type NarratorStep, type Neighbours } from '../../../shared/narrator-path';
 import { excerpt, PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 
@@ -365,7 +366,7 @@ export class SunnahResearchCorpus {
     return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id]) => id);
   }
   /** KEY-432: search narrators in rijal_narrators with Arabic normalization. */
-  searchNarrators(query: string, limit = 20): Array<{ id: string; name: string; detail?: string }> {
+  searchNarrators(query: string, limit = 20, preferConnected = false): Array<{ id: string; name: string; detail?: string }> {
     const trimmed = query.trim().slice(0, 200);
     if (!trimmed) return [];
     const cap = Math.max(1, Math.min(30, Math.trunc(limit)));
@@ -373,7 +374,7 @@ export class SunnahResearchCorpus {
     const terms = normQuery.split(/\s+/u).filter(Boolean);
     if (!terms.length) return [];
     const rows = this.db.prepare(
-      `SELECT rijal_id, primary_name_ar, kunya_ar, tabaqah, death_year_ah, jarh_tadil_tier FROM rijal_narrators`
+      `SELECT rijal_id, primary_name_ar, kunya_ar, tabaqah, death_year_ah, jarh_tadil_tier${preferConnected ? ', teachers_json, students_json' : ''} FROM rijal_narrators`
     ).all() as Array<{
       rijal_id: string | number;
       primary_name_ar: string | null;
@@ -381,8 +382,14 @@ export class SunnahResearchCorpus {
       tabaqah: string | null;
       death_year_ah: number | null;
       jarh_tadil_tier: string | null;
+      teachers_json?: string | null;
+      students_json?: string | null;
     }>;
-    const scored: Array<{ id: string; name: string; detail?: string; score: number }> = [];
+    const countLinks = (raw: string | null | undefined): number => {
+      if (!raw) return 0;
+      try { const list: unknown = JSON.parse(raw); return Array.isArray(list) ? list.length : 0; } catch { return 0; }
+    };
+    const scored: Array<{ id: string; name: string; detail?: string; score: number; hasLinks: number; students: number }> = [];
     for (const row of rows) {
       const name = (row.primary_name_ar ?? '').trim();
       if (!name) continue;
@@ -396,18 +403,54 @@ export class SunnahResearchCorpus {
       else if (normName.includes(normQuery)) score += 300;
       else score += 100;
       score += Math.max(0, 50 - Math.abs(normName.length - normQuery.length));
+      const teachers = preferConnected ? countLinks(row.teachers_json) : 0;
+      const students = preferConnected ? countLinks(row.students_json) : 0;
+      const hasLinks = teachers + students > 0 ? 1 : 0;
       const parts = [row.kunya_ar, row.jarh_tadil_tier, row.death_year_ah != null ? `${row.death_year_ah}هـ` : ''].filter(Boolean);
       scored.push({
         id: String(row.rijal_id),
         name,
         ...(parts.length ? { detail: parts.join(' · ') } : {}),
         score,
+        hasLinks,
+        students,
       });
     }
-    scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    scored.sort((a, b) => (preferConnected ? (b.hasLinks - a.hasLinks) || (Math.floor(b.score / 300) - Math.floor(a.score / 300)) || (b.students - a.students) : 0) || b.score - a.score || a.name.localeCompare(b.name));
     return scored.slice(0, cap).map(({ id, name, detail }) => ({ id, name, ...(detail ? { detail } : {}) }));
   }
 
+  /** KEY-536: the shortest way between two narrators by teacher and student, and those they share. */
+  narratorConnection(from: string, to: string): NarratorConnection {
+    if (![from, to].every(id => typeof id === 'string' && /^\d{1,20}$/.test(id)) || from === to) throw new Error('Invalid narrator');
+    const entry = this.db.prepare('SELECT teachers_json,students_json FROM rijal_narrators WHERE rijal_id=?');
+    const cache = new Map<string, Neighbours>();
+    const ids = (field: Row[string]): string[] => { try { const list: unknown = JSON.parse(value(field) || '[]'); return Array.isArray(list) ? list.map(String) : []; } catch { return []; } };
+    const read = (id: string): Neighbours => {
+      const known = cache.get(id);
+      if (known) return known;
+      const row = entry.get(id) as Row | undefined;
+      const next = { teachers: row ? ids(row.teachers_json) : [], students: row ? ids(row.students_json) : [] };
+      cache.set(id, next);
+      return next;
+    };
+    const personRow = this.db.prepare('SELECT rijal_id,primary_name_ar,jarh_tadil_tier,death_year_ah,tabaqah FROM rijal_narrators WHERE rijal_id=?');
+    const person = (id: string): NarratorPerson | null => { const row = personRow.get(id) as Row | undefined; return row ? { id, name: value(row.primary_name_ar), tier: value(row.jarh_tadil_tier), deathYear: row.death_year_ah == null ? null : Number(row.death_year_ah), tabaqah: detail(row.tabaqah) } : null; };
+    const first = person(from), second = person(to);
+    if (!first || !second) throw new Error('Missing narrator');
+    const shared = (kind: 'teachers' | 'students') => {
+      const theirs = new Set(read(to)[kind]);
+      const both = read(from)[kind].filter(id => theirs.has(id));
+      // Those with the most students are the best known.
+      const items = both.flatMap(id => person(id) ?? []).sort((a, b) => read(b.id).students.length - read(a.id).students.length);
+      return { total: items.length, items: items.slice(0, narratorLinkLimit) };
+    };
+    // A person the books name but have no entry for cannot be shown, so the way does not pass through them.
+    const exists = this.db.prepare('SELECT 1 FROM rijal_narrators WHERE rijal_id=?');
+    const found = narratorPath(from, to, id => exists.get(id) ? read(id) : { teachers: [], students: [] });
+    const path = found.ids.length ? found.ids.map((id, i): NarratorStep | null => { const each = person(id); return each && { ...each, relation: i === 0 ? 'start' : narratorRelation(found.ids[i - 1], id, read) }; }) : null;
+    return { path: path && path.every((step): step is NarratorStep => step !== null) ? path : null, partial: found.partial, teachers: shared('teachers'), students: shared('students'), first, second };
+  }
   narrator(id: string): SunnahNarrator {
     if (typeof id !== 'string' || !/^\d{1,20}$/.test(id)) throw new Error('Invalid narrator');
     const row = this.db.prepare('SELECT * FROM rijal_narrators WHERE rijal_id=?').get(id) as Row | undefined;

@@ -163,6 +163,17 @@ export function registerSunnahIpc(): void {
     const search = await phraseWorker();
     return search && search.pairs({ text: query.text, language: query.language });
   }, 'read-failed'));
+  // KEY-536.
+  ipcMain.handle('sunnah:narrator-search', (_event, text: unknown) => result(async () => {
+    if (typeof text !== 'string' || !text.trim() || text.length > 200) throw new Error('Invalid search text');
+    const search = await phraseWorker();
+    return search && search.narrators(text);
+  }, 'read-failed'));
+  ipcMain.handle('sunnah:narrator-connection', (_event, from: unknown, to: unknown) => result(async () => {
+    if (![from, to].every(id => typeof id === 'string' && /^\d{1,20}$/.test(id))) throw new Error('Invalid narrator');
+    const search = await phraseWorker();
+    return search && search.connect(from as string, to as string);
+  }, 'read-failed'));
   ipcMain.handle('sunnah:statistics', () => result(() => getService().statistics(), 'read-failed'));
   ipcMain.handle('sunnah:share', (event, text: string) => result(async () => {
     const window = BrowserWindow.fromWebContents(event.sender);
