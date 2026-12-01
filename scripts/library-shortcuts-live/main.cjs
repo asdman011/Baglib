@@ -47,6 +47,7 @@ app.on('browser-window-created', (_, win) => {
     await pause(700);
     await win.loadURL('http://localhost:3000');
     await until('!!window.electronAPI && !!document.querySelector("footer")');
+    win.webContents.focus();
     await evaluate('window.electronAPI.getAllBooks().then(async books => { for (const book of books) await window.electronAPI.deleteBook(book.id); })');
     const manifest = JSON.parse(fs.readFileSync('tests/real-files/manifest.json', 'utf8'));
     const files = ['ar', 'en'].map(lang => manifest.files.find(file => file.kind === 'pdf' && file.lang === lang && file.path.includes('/text-layer/')));
@@ -62,6 +63,7 @@ app.on('browser-window-created', (_, win) => {
       await evaluate('localStorage.setItem("baglib-lang",' + JSON.stringify(lang) + ')');
       await win.loadURL('http://localhost:3000');
       await until('!!window.electronAPI && !!document.querySelector("footer")');
+      win.webContents.focus();
       await navigateLibrary();
       assert.equal(await evaluate('document.documentElement.dir'), lang === 'ar' ? 'rtl' : 'ltr');
       for (const width of [1280, 480]) {
@@ -132,9 +134,10 @@ app.on('browser-window-created', (_, win) => {
         await until('document.activeElement.matches("[role=dialog] input[type=search]")');
         await evaluate('document.activeElement.select()');
         await win.webContents.insertText('/workspaces ' + translations[lang].navDashboard);
+        await until('document.querySelector("[role=dialog] input[type=search]").value.includes("/workspaces")');
         await pause(300);
         press('Enter');
-        await until('!document.querySelector("[role=dialog]") && !document.querySelector("[data-library-shelf-row]")');
+        await until('!document.querySelector("[role=dialog] input[type=search]") && !document.querySelector("[data-library-shelf-row]")');
         await evaluate('document.body.focus()');
         press('K', ['control']);
         await until('!!document.querySelector("[role=dialog] input[type=search]")');
@@ -147,16 +150,16 @@ app.on('browser-window-created', (_, win) => {
         await until('!!document.querySelector("[data-library-shelf-row]")');
         await focusIndex('[data-library-book-row]', 0);
         press('K', ['control']);
-        await until('!!document.querySelector("[role=dialog]")');
+        await until('!!document.querySelector("[role=dialog] input[type=search]")');
         press('Escape');
-        await until('!document.querySelector("[role=dialog]")');
+        await until('!document.querySelector("[role=dialog] input[type=search]")');
         await evaluate("window.dispatchEvent(new CustomEvent('baglib:shortcut-help'))");
         await until('!!document.querySelector("[data-shortcut-scope=library]")');
         assert.equal(await evaluate('document.querySelectorAll("[data-shortcut-scope=library] [data-shortcut-id]").length'), 8);
         await evaluate('document.querySelector("[data-shortcut-scope=library]").scrollIntoView({block:"start"})');
         await shot(lang + '-' + width + '-help');
         press('Escape');
-        await until('!document.querySelector("[role=dialog]")');
+        await until('!document.querySelector("[data-shortcut-scope=library]")');
       }
       // Enter on a list row opens an actual imported real PDF.
       const titles = await evaluate('window.electronAPI.getAllBooks().then(books=>books.filter(book=>!!book.filePath).map(book=>book.title))');

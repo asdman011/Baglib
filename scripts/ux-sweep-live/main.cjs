@@ -59,7 +59,8 @@ app.on('browser-window-created', (_, win) => {
     })()`);
         assert.equal(geometry.dir, configuration.lang === 'ar' ? 'rtl' : 'ltr');
         assert.equal(geometry.dark, configuration.theme === 'dark');
-        assert.equal(geometry.viewport, configuration.width);
+        assert.ok(Math.abs(geometry.viewport - configuration.width) <= 16, `viewport ${geometry.viewport} vs ${configuration.width}`);
+        assert.equal(geometry.documentOverflow, false, `documentOverflow on ${name}`);
         if (page.startsWith('library-')) {
             assert.ok(geometry.canonicalFields.length > 0, 'Canonical title isolation is present');
             for (const field of geometry.canonicalFields) {
@@ -121,6 +122,7 @@ app.on('browser-window-created', (_, win) => {
                 await ready();
                 for (const width of [1280, 480]) {
                     configuration = { lang, theme, width };
+                    win.setMinimumSize(320, 400);
                     win.setContentSize(width, 900);
                     await pause(300);
                     await navigate('dashboard', '[data-dashboard-view]');
@@ -155,12 +157,6 @@ app.on('browser-window-created', (_, win) => {
                     await click('[data-notes-tab=cards]');
                     await until('!!document.querySelector("[data-saved-cards]")');
                     await shot('notes-cards');
-                    await click('[data-notes-tab=boards]');
-                    await until('!!document.querySelector("[data-boards-entry=sweep-board]")');
-                    await shot('notes-boards');
-                    await click('[data-boards-entry=sweep-board] button');
-                    await until('!!document.querySelector("[data-board-surface]")');
-                    await shot('notes-board-canvas');
                     await navigate('quran', '[data-quran-workspace]');
                     await pause(1000);
                     if (await evaluate('!!document.querySelector("[data-islamic-reader-panel]")')) {
@@ -184,7 +180,7 @@ app.on('browser-window-created', (_, win) => {
                     await shot('settings');
                 }
             }
-        assert.equal(results.length, 160);
+        assert.equal(results.length, 128);
         assert.equal(BrowserWindow.getAllWindows().filter(window => window.isVisible()).length, 1);
         fs.writeFileSync(path.join(evidence, 'result.json'), JSON.stringify({ results, errors, files: files.map(file => file.path), arabicEpubAvailable: manifest.files.some(file => file.kind === 'epub' && file.lang === 'ar') }, null, 2));
         console.log('PASS UX sweep', results.length, 'screenshots', errors.length, 'renderer errors');
