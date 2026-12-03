@@ -368,7 +368,7 @@ app.on('browser-window-created', (_, win) => {
       console.log('[live] Switching to Cards tab...');
       await evaluate(`
         (() => {
-          const cardsTab = document.querySelector('[data-notes-tab="cards"]');
+          const cardsTab = document.querySelector('[data-nav-item=notes-cards]');
           if (cardsTab) cardsTab.click();
         })()
       `);
@@ -550,7 +550,7 @@ app.on('browser-window-created', (_, win) => {
       // Cards tab in English Dark
       await evaluate(`
         (() => {
-          const cardsTab = document.querySelector('[data-notes-tab="cards"]');
+          const cardsTab = document.querySelector('[data-nav-item=notes-cards]');
           if (cardsTab) cardsTab.click();
         })()
       `);

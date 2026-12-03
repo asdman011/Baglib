@@ -54,8 +54,8 @@ app.on('browser-window-created', (_, win) => {
       await evaluate(`window.electronAPI.knowledgeCards.setMemorizing(${JSON.stringify(card.id)},true)`);
       const before = await evaluate('window.electronAPI.studyInsights.summary()');
       await click('[data-nav-item=notes]');
-      await until("!!document.querySelector('[data-notes-tab=cards]')");
-      await click('[data-notes-tab=cards]');
+      await until("!!document.querySelector('[data-nav-item=notes-cards]')");
+      await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
       await until("!!document.querySelector('[data-start-review-button]')");
       await click('[data-start-review-button]');
       await until(`!!document.querySelector('[data-srs-card="${card.id}"]')`);

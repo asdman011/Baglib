@@ -104,7 +104,7 @@ app.on('browser-window-created',(_,win)=>{
   // Resume a still-pending comparison from the visible practice history.
   await notesAssistant();await closeAssistant();
   // Since KEY-304 practice history sits in the Notes page's Cards tab.
-  await click('[data-notes-tab="cards"]');
+  await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
   await until('!!document.querySelector("[data-practice-history] button[data-explain-resume]")');
   await click('[data-explain-resume]');await until('!!document.querySelector("[data-explain-back] [data-explain-claim]")');await shot('history-resumed-480');
   assert.ok(!await evaluate('document.querySelector("[data-explain-check]")'));

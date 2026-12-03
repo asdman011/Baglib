@@ -34,7 +34,7 @@ app.on('browser-window-created', (_, win) => {
       await win.loadURL('http://localhost:3000');
       await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=notes]')`);
       await pause(600);
-      const open = async () => { await until("(() => { const d = document.querySelector('details[data-dictionaries]'); if (d) { d.open = true; return true; } for (const e of document.querySelectorAll('[data-nav-item=notes]')) e.click(); for (const e of document.querySelectorAll('button[data-notes-tab=cards]')) e.click(); return false; })()"); await until("!!document.querySelector('[data-shamela]')"); };
+      const open = async () => { await until("(() => { const d = document.querySelector('details[data-dictionaries]'); if (d) { d.open = true; return true; } for (const e of document.querySelectorAll('[data-nav-item=notes]')) e.click(); for (const e of document.querySelectorAll('[data-nav-item=notes-cards]')) e.click(); return false; })()"); await until("!!document.querySelector('[data-shamela]')"); };
       await open();
       await evaluate("document.querySelector('[data-shamela-find]').click()");
       await until("document.querySelectorAll('[data-shamela-books] li').length > 3");

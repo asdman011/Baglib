@@ -184,8 +184,8 @@ async function run(win, errors) {
 
       // 2. Enter Revision session (SrsReviewScreen) and test all 3 modes (off -> hints -> full)
       await evaluate(`document.querySelector("[data-nav-item=notes]")?.click()`);
-      await until('!!document.querySelector("[data-notes-tab=cards]")');
-      await evaluate(`document.querySelector("[data-notes-tab=cards]").click()`);
+      await until('!!document.querySelector("[data-nav-item=notes-cards]")');
+      await evaluate(`document.querySelector("[data-nav-item=notes-cards]").click()`);
       await until('!!document.querySelector("[data-start-review-header]")');
       await evaluate(`document.querySelector("[data-start-review-header]").click()`);
       await until('!!document.querySelector("[data-srs-review-screen]")');

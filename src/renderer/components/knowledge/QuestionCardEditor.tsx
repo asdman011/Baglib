@@ -129,7 +129,7 @@ export function QuestionCardEditor({ card, initial, onSaved, onCancel }: Questio
 
       {/* Front / Question */}
       <label className="block space-y-1.5 text-xs font-semibold text-main">
-        <span>{t('practiceQuestion')}</span>
+        <span>{t('practiceQuestion')}<span data-field-side="front" className="ms-2 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-relaxed bg-primary/10 text-primary-text">{t('cardFieldSideFront')}</span></span>
         <textarea
           required
           dir="auto"
@@ -145,7 +145,7 @@ export function QuestionCardEditor({ card, initial, onSaved, onCancel }: Questio
 
       {/* Back / Answer */}
       <label className="block space-y-1.5 text-xs font-semibold text-main">
-        <span>{t('practiceBack')}</span>
+        <span>{t('practiceBack')}<span data-field-side="back" className="ms-2 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-relaxed bg-amber-500/15 text-amber-800 dark:text-amber-300">{t('cardFieldSideBack')}</span></span>
         <textarea
           dir="auto"
           maxLength={20000}

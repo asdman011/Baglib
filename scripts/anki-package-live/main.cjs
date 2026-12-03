@@ -65,8 +65,8 @@ app.on('browser-window-created', (_, owner) => {
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const goDecks = async () => {
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-deck-manager]')`);
   };
 

@@ -45,7 +45,10 @@ for (const language of ['ar', 'en'] as const) {
       assert.ok(window.document.querySelector('[data-study-note="open"]'));
       assert.equal(window.document.querySelector('[data-study-note="closed"]'), null);
       assert.ok(filter.textContent?.includes(translations[language].commentsOnlyOpen.replace('{count}', '2')));
-      await click('[data-notes-export-markdown]');
+      // One Export and one Import in the header (2026-12-03); a note's own Markdown export is in its ⋯ menu.
+      await click('[data-study-note="open"]');
+      await click('[data-note-editor-pane] button[aria-haspopup="menu"]');
+      await act(async () => [...window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === translations[language].noteExportMarkdown)!.click());
       assert.equal(window.document.querySelector('[data-notes-format-loss]')?.textContent, translations[language].notesMarkdownLoss);
       await click('[data-notes-format-go]');
       assert.ok(window.document.querySelector('[role="alert"]')?.textContent?.includes(translations[language].studyActionFailed));
@@ -54,7 +57,9 @@ for (const language of ['ar', 'en'] as const) {
       await click('[data-notes-format-go]');
       assert.deepEqual(markdown, [['open'], ['open']]);
       assert.ok(window.document.querySelector('[data-notes-exported]'));
-      await click('[data-notes-export-word]');
+      await click('[data-notes-export]');
+      await act(async () => props(window.document.querySelector('[data-notes-export-layout="file"]')!).onChange({ target: { checked: true } }));
+      await click('[data-notes-export-go]');
       await act(async () => props(window.document.querySelector('[data-word-options]')!).onSubmit({ preventDefault() {} }));
       assert.deepEqual(word[0].ids, ['open']);
       assert.equal(word[0].lang, language);
@@ -68,6 +73,7 @@ for (const language of ['ar', 'en'] as const) {
       await act(async () => item.click());
       await click('[data-notes-format-go]');
       assert.deepEqual(markdown.at(-1), ['closed']);
+      await click('[data-notes-import]');
       await click('[data-notes-import-markdown]');
       assert.equal(window.document.querySelector('[data-notes-imported]')?.textContent, translations[language].notesImportDone.replace('{count}', '2'));
       assert.equal(window.document.documentElement.getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');

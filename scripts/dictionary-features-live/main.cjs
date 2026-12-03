@@ -83,8 +83,8 @@ app.on('browser-window-created', (_, owner) => {
     const imported = await evaluate(`window.electronAPI.dictionaryImportArabicLexicons({ sourcePath: ${JSON.stringify(packZipPath)}, lang: ${JSON.stringify(language)} })`);
     assert.ok(Array.isArray(imported) && imported.length === 11, '11 dictionaries imported');
     await click('[data-nav-item="notes"]');
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-dictionaries]')`);
     await evaluate(`document.querySelector('[data-dictionaries]').open = true`);
     await until(`document.querySelectorAll('[data-dictionary^="arlex-"]').length === 11`);

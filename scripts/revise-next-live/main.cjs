@@ -186,7 +186,7 @@ app.on('browser-window-created', (_, owner) => {
 
     // 6. The empty review screen shows the list.
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
     await evaluate(`window.dispatchEvent(new CustomEvent('baglib:start-review', { detail: { deckId: 'live-empty' } }))`);
     await until(`!!document.querySelector('[data-srs-return-button]') && !!document.querySelector('[data-revise-next] [data-revise-next-item]')`, 200);
     results.emptyReviewItems = await evaluate(`document.querySelectorAll('[data-revise-next] [data-revise-next-item]').length`);

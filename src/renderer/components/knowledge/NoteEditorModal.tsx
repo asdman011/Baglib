@@ -8,6 +8,7 @@ import { SafeCardRenderer } from './SafeCardRenderer';
 import { noteFieldLabel, noteTypeLabel } from './note-type-labels';
 import { ImageOcclusionEditor } from './ImageOcclusionEditor';
 import { generateCards } from '../../../shared/revision/template-engine';
+import { fieldSides, type FieldSide } from '../../../shared/revision/field-sides';
 import type { CardNote, CardNoteType, SaveNoteInput } from '../../../shared/types/card-notes';
 
 export interface NoteEditorModalProps {
@@ -108,6 +109,11 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     setFields(updatedFields);
     setPreviewOrd(0);
   };
+
+  // Every field says which side of the card it shows on, built-in note types too (2026-12-03).
+  const sides = useMemo(() => (selectedType ? fieldSides(selectedType) : {}), [selectedType]);
+  const sideKey = { front: 'cardFieldSideFront', back: 'cardFieldSideBack', both: 'cardFieldSideBoth', cloze: 'cardFieldSideCloze', none: 'cardFieldSideNone' } as const satisfies Record<FieldSide, string>;
+  const sideTone: Record<FieldSide, string> = { front: 'bg-primary/10 text-primary-text', back: 'bg-amber-500/15 text-amber-800 dark:text-amber-300', both: 'bg-violet-500/15 text-violet-800 dark:text-violet-300', cloze: 'bg-primary/10 text-primary-text', none: 'bg-canvas text-muted' };
 
   const handleFieldChange = (name: string, value: string) => {
     setFields(prev => ({ ...prev, [name]: value }));
@@ -259,6 +265,11 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                     <div className="flex items-center justify-between">
                       <label className="text-sm font-medium text-main flex items-center gap-1.5">
                         <span>{selectedType ? noteFieldLabel(selectedType, f.name, t) : f.name}</span>
+                        {sides[f.name] && (
+                          <span data-field-side={sides[f.name]} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold leading-relaxed ${sideTone[sides[f.name]]}`}>
+                            {t(sideKey[sides[f.name]])}
+                          </span>
+                        )}
                         {f.sourceText && (
                           <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono">
                             {t('sourceTextProtected')}

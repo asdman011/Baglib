@@ -9,7 +9,6 @@ import { requestAssistant } from '../ai/AssistantContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText,
-  FileType,
   Download,
   Upload,
   Filter,
@@ -83,7 +82,7 @@ export type NoteFilter = 'all' | 'comments' | 'questions' | 'book';
 
 const NOTES_FOLDER_KEY = 'baglib.notes.folder';
 export const NotesOverviewView: React.FC = () => {
-  const { books, dir, t, lang, researchEditorAvailable, setViewMode } = useWorkspace();
+  const { books, dir, t, lang, researchEditorAvailable } = useWorkspace();
   const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const [lectureSeries, setLectureSeries] = useState<LectureSeries[]>([]);
 
@@ -490,21 +489,6 @@ export const NotesOverviewView: React.FC = () => {
     }
   };
 
-  const importMarkdown = async () => {
-    if (formatBusy) return;
-    setFormatBusy(true);
-    setActionError(false);
-    setImported(null);
-    try {
-      const result = await window.electronAPI.studyNotes.importMarkdown();
-      if (result) { setImported(result.count); await refresh(); }
-    } catch {
-      setActionError(true);
-    } finally {
-      setFormatBusy(false);
-    }
-  };
-
   const exportWord = async (layout: WordLayout) => {
     setActionError(false);
     setWordExported(null);
@@ -560,17 +544,6 @@ export const NotesOverviewView: React.FC = () => {
               </span>
             </button>
 
-            {/* Knowledge cards have a view of their own (2026-12-03): this only goes there. */}
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              data-notes-tab="cards"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-muted hover:text-main hover:bg-canvas"
-            >
-              <Sparkles className="size-4" />
-              <span>{t('notesTabCards')}</span>
-            </button>
-
             {/* Boards Tab (visible only when boards are not retired or Research Editor is unavailable) */}
             {boardsVisible && (
               <button
@@ -622,40 +595,9 @@ export const NotesOverviewView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             {activeTab === 'notes' && (
               <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-notes-export-word
-                  disabled={!filteredNotes.length}
-                  title={t('notesExportWordHint')}
-                  aria-label={t('notesExportWord', { count: filteredNotes.length })}
-                  aria-expanded={Boolean(wordOptions)}
-                  onClick={() => {
-                    setWordNoteId(null);
-                    setWordOptions((current) => (current ? null : savedWordLayout()));
-                  }}
-                  icon={<FileType className="size-3.5" />}
-                >
-                  <span className="hidden lg:inline">{t('notesExportWord', { count: filteredNotes.length })}</span>
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-notes-export-markdown
-                  disabled={!filteredNotes.length}
-                  title={t('notesExportMarkdownHint')}
-                  aria-label={t('notesExportMarkdown', { count: filteredNotes.length })}
-                  onClick={() => void exportMarkdown()}
-                  icon={<Download className="size-3.5" />}
-                >
-                  <span className="hidden lg:inline">{t('notesExportMarkdown', { count: filteredNotes.length })}</span>
-                </Button>
+                {/* One Export and one Import (KEY-345); Word, Markdown and BagLib Markdown are inside them (2026-12-03). */}
                 <Button variant="secondary" size="sm" data-notes-export disabled={!filteredNotes.length} onClick={() => setTransfer('export')} icon={<Download className="size-3.5" />}>{t('notesExport')}</Button>
                 <Button variant="secondary" size="sm" data-notes-import onClick={() => setTransfer('import')} icon={<Upload className="size-3.5" />}>{t('notesImport')}</Button>
-                <Button variant="ghost" size="sm" data-notes-import-markdown disabled={formatBusy} onClick={() => void importMarkdown()} title={t('notesImportMarkdown')}>
-                  {t('notesImportMarkdown')}
-                </Button>
 
                 <Button
                   variant="ghost"
@@ -990,7 +932,8 @@ export const NotesOverviewView: React.FC = () => {
                       onClick={() => handleSelectNote(note.id)}
                       className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
                         isSelected
-                          ? 'bg-primary/10 border-primary-text/40 shadow-xs ring-1 ring-primary-text/20'
+                          // Light theme: the chosen note stays white with a clear border, not a grey-green fill (2026-12-03).
+                          ? 'bg-surface border-primary-text/60 shadow-sm ring-1 ring-primary-text/30'
                           : 'bg-surface hover:bg-canvas border-subtle/80'
                       }`}
                     >
@@ -1019,7 +962,7 @@ export const NotesOverviewView: React.FC = () => {
 
                       <p
                         dir="auto"
-                        className="text-xs text-muted line-clamp-2 leading-relaxed"
+                        className="text-[13px] text-main/80 line-clamp-2 leading-relaxed"
                         style={{
                           fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
                         }}

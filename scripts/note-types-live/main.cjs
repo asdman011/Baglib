@@ -294,7 +294,7 @@ app.on('browser-window-created', (_, owner) => {
     await pause(800);
 
     // Switch to Cards tab
-    await evaluate("document.querySelector('button[data-notes-tab=\"cards\"]')?.click()");
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]')?.click()");
     await until('!!document.querySelector("[data-saved-cards]")');
     await pause(600);
     await shot(`note-types-cards-tab-${language}`);

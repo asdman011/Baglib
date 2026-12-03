@@ -24,7 +24,7 @@ app.on('browser-window-created', (_, win) => {
   const start = async () => {
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=notes]')`); await until("!document.querySelector('[data-splash-brand]')"); await pause(1200);
-    await click('[data-nav-item=notes]'); await click('[data-notes-tab=cards]'); await until("!!document.querySelector('[data-deck-manager]')", 'decks'); await pause(600);
+    await click('[data-nav-item=notes]'); await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()"); await until("!!document.querySelector('[data-deck-manager]')", 'decks'); await pause(600);
   };
   (async () => {
     win.setContentSize(1200, 900); win.show();

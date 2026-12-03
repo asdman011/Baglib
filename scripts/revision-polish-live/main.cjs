@@ -122,8 +122,8 @@ app.on('browser-window-created', (_, owner) => {
 
     // Knowledge Cards area.
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await evaluate(`document.querySelector('button[data-notes-tab="cards"]').click()`);
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate(`document.querySelector('[data-nav-item=notes-cards]').click()`);
     await until(`!!document.querySelector('[data-saved-cards]') && !!document.querySelector('[data-deck-manager]')`);
 
     // 1. Deck name placeholder is localised.

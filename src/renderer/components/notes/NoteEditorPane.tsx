@@ -723,6 +723,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
               fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
             }}
           >
+            {/* Voice and picture sit on one quiet row above the text (2026-12-03). */}
+            <div className="flex flex-wrap items-start gap-2" data-note-insert-row>
             <VoiceNoteRecorder
               compact
               ownerRef={note?.id ? `note:${note.id}` : undefined}
@@ -741,7 +743,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                 window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
               }}
             />
-            <NotePictureButton labelled onFiles={files => void addPictures(files)} className="inline-flex items-center gap-1.5 rounded-lg border border-subtle px-2 py-1 text-xs text-muted hover:text-main hover:bg-canvas" />
+            <NotePictureButton labelled onFiles={files => void addPictures(files)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted hover:text-main hover:bg-canvas" />
+            </div>
             {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className="w-full h-[60vh] min-h-[16rem] rounded-lg" /></NoteFramePlace> : <StudyNoteEditor
               ref={editorRef}
               value={content}

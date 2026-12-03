@@ -136,7 +136,7 @@ app.on('browser-window-created',(_,owner)=>{
       await evaluate(`window.electronAPI.knowledgeHistory.erase('${tagged.id}',true)`);
       assert.ok(planted.every(file=>!fs.existsSync(file)));
       assert.deepEqual(await evaluate(`window.electronAPI.settings.get('study.capture.draft.v1')`),{content:'unrelated draft'});
-      await evaluate("document.querySelector('[data-notes-tab=cards]').click()");
+      await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
       await until("!!document.querySelector('[data-personal-commentary]')");
       await evaluate(`window.electronAPI.commentary.save({reference:'quran:2:255',kind:'insight',text:'الرَّحْمَٰن — ${language}'})`);
       await evaluate("document.querySelector('[data-personal-commentary]').open=true");

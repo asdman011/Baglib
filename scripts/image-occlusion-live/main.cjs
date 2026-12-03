@@ -141,8 +141,8 @@ app.on('browser-window-created', (_, owner) => {
     await pause(800);
 
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await evaluate(`document.querySelector('button[data-notes-tab="cards"]').click()`);
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate(`document.querySelector('[data-nav-item=notes-cards]').click()`);
     await until(`!!document.querySelector('button[data-new-note-btn]')`);
 
     // --- Note 1: hide all, guess one ---
@@ -219,7 +219,7 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`window.electronAPI.cardNotes.linkDeck(${JSON.stringify(note1.id)}, ${JSON.stringify(deck.id)})`);
     await evaluate(`window.dispatchEvent(new Event('baglib:knowledge-card-saved'))`);
     await until(`!!document.querySelector('[data-deck-study=${JSON.stringify(deck.id)}]')`, 100).catch(async () => {
-      await evaluate(`document.querySelector('button[data-notes-tab="cards"]').click()`);
+      await evaluate(`document.querySelector('[data-nav-item=notes-cards]').click()`);
     });
     await until(`!!document.querySelector('[data-deck-study=${JSON.stringify(deck.id)}]')`);
     await evaluate(`document.querySelector('[data-deck-study=${JSON.stringify(deck.id)}]').click()`);

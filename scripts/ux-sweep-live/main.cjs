@@ -154,7 +154,7 @@ app.on('browser-window-created', (_, win) => {
                     await shot('notes-editor');
                     if (await evaluate('!!document.querySelector("[data-notes-back-button]")'))
                         await click('[data-notes-back-button]');
-                    await click('[data-notes-tab=cards]');
+                    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
                     await until('!!document.querySelector("[data-saved-cards]")');
                     await shot('notes-cards');
                     await navigate('quran', '[data-quran-workspace]');

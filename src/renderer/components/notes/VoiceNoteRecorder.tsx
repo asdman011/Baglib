@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, Pause, Play, Square } from 'lucide-react';
+import { Mic, Pause, Play, Settings2, Square } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { clockTime } from '../../../shared/lectures';
@@ -36,6 +36,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   const [transcribeUnavailable, setTranscribeUnavailable] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [showOptions, setShowOptions] = useState(false);
   const sessionRef = useRef<VoiceRecorderSession | null>(null);
 
   useEffect(() => {
@@ -119,18 +120,21 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
     }
   };
 
+  // In the notes editor (compact), an idle recorder is one small button; the rest shows while recording or on request (2026-12-03).
+  const quiet = compact && state === 'idle';
+  const options = !quiet || showOptions;
   return (
     <div
       data-voice-recorder
       data-voice-state={state}
       dir={dir}
-      className={`rounded-xl border border-subtle bg-canvas/80 ${compact ? 'p-2.5' : 'p-3'} space-y-2`}
+      className={quiet ? 'inline-flex flex-col gap-2' : `rounded-xl border border-subtle bg-canvas/80 ${compact ? 'p-2.5' : 'p-3'} space-y-2`}
     >
       <div className="flex flex-wrap items-center gap-2">
         {state === 'idle' ? (
           <Button
             type="button"
-            variant="secondary"
+            variant={quiet ? 'ghost' : 'secondary'}
             size="sm"
             data-voice-record-btn
             onClick={() => void handleStart()}
@@ -166,16 +170,20 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
           </>
         )}
 
+        {quiet && (
+          <button type="button" data-voice-options aria-expanded={showOptions} aria-label={t('voiceRecordMicLabel')} title={t('voiceRecordMicLabel')} onClick={() => setShowOptions(v => !v)}
+            className="rounded-lg p-1 text-muted hover:bg-canvas hover:text-main"><Settings2 className="size-3.5" aria-hidden="true" /></button>
+        )}
         {/* Elapsed timer */}
-        <span
+        {!quiet && <span
           data-voice-elapsed
           className="text-xs font-mono tabular-nums px-2 py-0.5 rounded bg-surface border border-subtle text-main"
         >
           {clockTime(Math.floor(elapsedMs / 1000))}
-        </span>
+        </span>}
 
         {/* Input level meter */}
-        <div
+        {!quiet && <div
           role="meter"
           aria-label={t('voiceRecordLevel')}
           aria-valuemin={0}
@@ -188,10 +196,10 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
             className="h-full bg-emerald-500 transition-[width] duration-75"
             style={{ width: `${Math.round(level * 100)}%` }}
           />
-        </div>
+        </div>}
 
         {/* Language choice */}
-        <select
+        {options && <select
           aria-label={t('transcribeLanguageLabel')}
           data-voice-lang-select
           disabled={state !== 'idle'}
@@ -202,10 +210,10 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
           <option value="auto">{t('transcribeLangAuto')}</option>
           <option value="ar">{t('transcribeLangAr')}</option>
           <option value="en">{t('transcribeLangEn')}</option>
-        </select>
+        </select>}
 
         {/* Microphone picker */}
-        <select
+        {options && <select
           aria-label={t('voiceRecordMicLabel')}
           data-voice-mic-select
           disabled={state !== 'idle'}
@@ -219,7 +227,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
               {d.label}
             </option>
           ))}
-        </select>
+        </select>}
 
         {state !== 'idle' && (
           <span className="text-xs text-muted ms-auto" role="status">
@@ -238,7 +246,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
         </p>
       )}
 
-      {transcribeUnavailable && (
+      {transcribeUnavailable && options && (
         <p data-voice-transcribe-unavailable className="text-xs text-muted">
           {t('transcribeUnavailableTitle')} — {t('transcribeUnavailableDesc')}
         </p>

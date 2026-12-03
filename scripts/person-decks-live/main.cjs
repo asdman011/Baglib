@@ -85,8 +85,8 @@ app.on('browser-window-created', (_, owner) => {
 
     // 1. Biography deck from the deck manager.
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-open-person-deck-btn]')`);
     await click('[data-open-person-deck-btn]');
     await until(`!!document.querySelector('[data-person-deck-dialog]')`);

@@ -18,8 +18,8 @@ app.on('browser-window-created', (_, win) => {
   const notes = async () => {
     if (await evaluate('!!document.querySelector("[data-srs-exit-button]")')) await click('[data-srs-exit-button]');
     await click('[data-nav-item="notes"]');
-    await until('!!document.querySelector("[data-notes-tab=cards]")');
-    await click('[data-notes-tab="cards"]');
+    await until('!!document.querySelector("[data-nav-item=notes-cards]")');
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until('!!document.querySelector("[data-saved-cards]")');
   };
   const open = async (book, page) => {

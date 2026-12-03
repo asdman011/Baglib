@@ -221,7 +221,7 @@ app.on('browser-window-created', (_, win) => {
         await ui.click('make a review card ("Review")', '[data-menu-action=review]');
         await until('window.electronAPI.knowledgeCards.list().then(c=>c.length>' + cards + ')');
         await ui.nav('notes', '[data-notes-overview]');
-        await ui.click('open the cards tab', '[data-notes-tab=cards]');
+        await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
         await ui.click('start a review', '[data-start-review-button]');
         await ui.click('choose a confidence before revealing', '[data-srs-review] input[type=radio][value="3"]');
         await ui.click('reveal the answer', '[data-srs-reveal]:not(:disabled)');
@@ -368,7 +368,7 @@ app.on('browser-window-created', (_, win) => {
           await until('(' + `Number(document.querySelector('input[aria-label="انتقال إلى صفحة..."],input[aria-label="Jump to page..."]')?.value)` + ')!==' + savedPage, 200);
         });
         await ui.nav('notes', '[data-notes-overview]');
-        await ui.click('open the cards tab', '[data-notes-tab=cards]');
+        await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
         await step('open "My personal commentary"', async () => { await evaluate('(()=>{const i=document.querySelector("input[aria-label=' + JSON.stringify(tr('commentarySearch')).replace(/"/g, '\\"') + ']");i.closest("details").open=true;i.scrollIntoView({block:"center"});})()'); });
         await ui.type('search the comment', 'input[aria-label=' + JSON.stringify(tr('commentarySearch')) + ']', words.split(' ').slice(0, 2).join(' '));
         await until('!!document.querySelector(\'[data-commentary-open]\')');

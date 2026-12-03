@@ -314,7 +314,7 @@ function CommentWindow({ item, place, save, onClose, onExpand, onPosted, onThrea
     </header>
     <div className="min-h-0 space-y-2 overflow-y-auto px-3 pb-3 pt-1">
       {expanded ? (note ? <React.Suspense fallback={null}><QuickNoteScratchpad key={note.id} initialNote={note} /></React.Suspense> : <p role="status" className="text-muted">{t('studyLoadingNotes')}</p>)
-        : editing ? <form data-comment-form onSubmit={event => { event.preventDefault(); void post(); }} className="rounded-md border border-primary p-1.5">
+        : editing ? <form data-comment-form onSubmit={event => { event.preventDefault(); void post(); }} className="rounded-md border border-subtle p-1.5">
           <textarea autoFocus dir="auto" rows={3} maxLength={4000} data-comment-text aria-label={t('commentOne')} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); void post(); } }} className="block w-full resize-y bg-transparent text-sm leading-relaxed outline-none" />
           <p className="flex justify-end gap-1">
             <button type="button" data-comment-cancel onClick={() => { if (isDraft || !item.noteContent) onClose(); else { setText(item.noteContent); setEditing(false); } }} className="rounded px-2 py-1 font-semibold text-muted hover:bg-canvas">{t('cancel')}</button>
@@ -323,7 +323,7 @@ function CommentWindow({ item, place, save, onClose, onExpand, onPosted, onThrea
         </form> : <>
           <p data-comment-entry={item.id} dir="auto" onDoubleClick={beginEdit} className="whitespace-pre-wrap break-words text-sm leading-relaxed">{item.noteContent || t('commentEmpty')}</p>
           {entries.map(entry => writer(entry.id, entry.createdAt, entry.content, <button type="button" data-comment-reply-delete aria-label={t('commentsDelete')} title={t('commentsDelete')} onClick={() => void run(() => removeWithUndo(item.id, () => window.electronAPI.knowledgeHistory.removeComment(entry.id, 'reader'), async () => { await load(); onThreadsChanged(); }))} className={icon}><Trash2 className="size-3" /></button>))}
-          <form data-comment-reply-form onSubmit={event => { event.preventDefault(); void sendReply(); }} className="rounded-md border border-subtle p-1.5 focus-within:border-primary">
+          <form data-comment-reply-form onSubmit={event => { event.preventDefault(); void sendReply(); }} className="rounded-md border border-subtle p-1.5">
             <textarea ref={replyBox} dir="auto" rows={1} maxLength={4000} data-comment-reply-text placeholder={t('commentAddReply')} aria-label={t('commentAddReply')} value={reply} onChange={event => setReply(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} className="block w-full resize-none bg-transparent leading-relaxed outline-none" />
             {reply.trim() && <p className="flex justify-end gap-1"><button type="button" onClick={() => setReply('')} className="rounded px-2 py-1 font-semibold text-muted hover:bg-canvas">{t('cancel')}</button><button type="submit" data-comment-reply-post disabled={busy} className="rounded px-2 py-1 font-semibold text-primary-text hover:bg-primary/10">{t('commentPost')}</button></p>}
           </form>

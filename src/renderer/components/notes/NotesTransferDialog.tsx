@@ -81,10 +81,19 @@ export function NotesImportDialog({ open, onClose, t, folder, folderTitle, onDon
       onDone(result.count); setFound(null); onClose();
     } catch { setFailed(true); } finally { setBusy(false); }
   };
+  /** BagLib's own Markdown keeps each note's links and sources, so it is read as it was written (2026-12-03). */
+  const importBaglib = async () => {
+    setBusy(true); setFailed(false);
+    try {
+      const result = await window.electronAPI.studyNotes.importMarkdown();
+      if (result) { onDone(result.count); onClose(); }
+    } catch { setFailed(true); } finally { setBusy(false); }
+  };
   const sources = [['markdown', 'notesImportMarkdownAny'], ['folder', 'notesImportObsidian'], ['docx', 'notesImportWord'], ['csv', 'notesImportCsv']] as const;
   return <Modal open={open} onClose={close} title={t('notesImport')}>
     <div className="space-y-4 p-4 text-sm leading-relaxed" data-notes-import-dialog>
-      {!found ? <div className="grid grid-cols-2 gap-2">{sources.map(([kind, label]) => <Button key={kind} variant="secondary" disabled={busy} data-notes-import-kind={kind} onClick={() => void prepare(kind)}>{t(label)}</Button>)}</div>
+      {!found ? <div className="grid grid-cols-2 gap-2">{sources.map(([kind, label]) => <Button key={kind} variant="secondary" disabled={busy} data-notes-import-kind={kind} onClick={() => void prepare(kind)}>{t(label)}</Button>)}
+        <Button variant="secondary" disabled={busy} data-notes-import-kind="baglib" data-notes-import-markdown onClick={() => void importBaglib()}>{t('notesImportMarkdown')}</Button></div>
         : <>
           <p data-notes-import-found>{t('notesImportFound', { count: found.count })}</p>
           {found.titles.length > 0 && <ul className="list-disc ps-5 text-muted">{found.titles.map((title, index) => <li key={index} dir="auto" className="truncate">{title}</li>)}</ul>}

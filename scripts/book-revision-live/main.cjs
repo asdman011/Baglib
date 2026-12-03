@@ -156,8 +156,8 @@ app.on('browser-window-created', (_, owner) => {
 
     // 3. The deck manager's book/category dialog (reuses the book's deck).
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-open-book-deck-btn]')`);
     await click('[data-open-book-deck-btn]');
     await until(`!!document.querySelector('[data-book-deck-dialog]') && !!document.querySelector('[data-book-deck-book] option[value=${JSON.stringify(book.id)}]')`);

@@ -1,3 +1,13 @@
+## Notes log, card sides, comment box, light theme (2026-12-03, user request). Agent: Claude Code
+**Implemented and verified.**
+- **Card editor:** every field now says which side of the card it shows on (Front, Back, Front and back, Front with the hidden part on the back, or Not shown). The rule is read from the note type's own templates (`src/shared/revision/field-sides.ts`), so built-in types (Quran, poems, hadith, narrators) are labelled too; a typed answer counts as the back. The question editor labels its two boxes Front and Back.
+- **Notes log:** the Knowledge Cards tab is gone (cards open from the app launcher). The header keeps one Export and one Import (KEY-345); Export Word, Export notes and Import BagLib Markdown were repeats. BagLib Markdown moved into the Import window. The voice recorder is one small button until it records; microphone and language sit behind a settings button. Voice and picture share one row.
+- **Comment box:** no blue focus line (the app-wide focus ring is off for `[data-comment-window] textarea`), and its border is the plain one.
+- **Light theme:** the chosen note in the list is white with a clear border instead of a grey-green fill; the preview text under each note title is larger and darker.
+- **Tests:** `tests/shared/field-sides.test.ts` (new); `notes-workspace-actions` and `notes-workspace-layout` follow the new header; `shell-navigation` reads the version from package.json (it still expected 0.1.0 after the 0.2.0 bump). Five unused translation keys removed. 31 live scripts open cards through the launcher tile instead of the removed tab.
+- **Verified:** tsc, build:main, build:renderer; full suite 3,206/3,206; new live run `scripts/notes-polish-live` 11/11 in Arabic and English, light theme, off-screen, throwaway profiles.
+- **Not done:** the plain note editor still shows links as written (`[[quran:hafs:1:4|1:4]]`); the 31 edited live scripts were not each re-run.
+
 ## Push, Jira and review build (2026-12-03). Agent: Claude Code
 - **Push:** the user asked to commit and push. `f3253293` (Anki UX + KEY-541) pushed to origin/feature/library-domain (`6a3463ac..f3253293`); the GitHub account works again.
 - **Jira:** Done with a comment each: KEY-386, 392, 399, 400, 410, 413, 414, 415 (commits 112d6815 and 3c2aad1c, approved 2026-11-28, now pushed), KEY-541 (f3253293) and KEY-536 (review 3 passed, 04ebe1ea and earlier). Still to ask the user: Done for KEY-211, 212, 487, 488, 489, 492, 494.

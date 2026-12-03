@@ -690,6 +690,8 @@ mark.baglib-comment[data-mark-first]::before { content: ''; position: absolute; 
 /* KEY-472: a CodeMirror editor's typing area is a contenteditable inside a box that has its own focus ring; the outline
    above drew as a blue line across the note (its top and sides hidden by the box). */
 .cm-editor .cm-content:focus-visible { outline: none !important; }
+/* 2026-12-03: a comment window's text box is the only thing in it to type in; the ring drew a blue line round it. */
+[data-comment-window] textarea:focus-visible { outline: none !important; }
 
 /* KEY-340: passage highlights on hadith text (CSS Custom Highlight API). */
 ::highlight(baglib-sunnah-amber) { background-color: rgb(250 204 21 / .45); }

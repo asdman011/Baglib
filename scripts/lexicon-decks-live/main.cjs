@@ -146,8 +146,8 @@ app.on('browser-window-created', (_, owner) => {
     // Stage 1 & 2: Lexicon deck import + reversed translation cards
     // -------------------------------------------------------------------------
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-open-lexicon-deck-btn]')`);
     await click('[data-open-lexicon-deck-btn]');
     await until(`!!document.querySelector('[data-lexicon-deck-dialog]') && !!document.querySelector('[data-lexicon-dict-select]')`);
@@ -364,8 +364,8 @@ app.on('browser-window-created', (_, owner) => {
     // Review one card from each deck in SrsReviewScreen
     // -------------------------------------------------------------------------
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-deck-manager]')`);
     await shot('06-deck-manager-all-decks');
 

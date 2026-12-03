@@ -123,7 +123,7 @@ app.on('browser-window-created', (_, owner) => {
     results.cardsAfterAdd = deck.newCount;
 
     // 4. Study the deck: the first new card is the first list item.
-    await click('button[data-notes-tab="cards"]');
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-deck-study=${JSON.stringify(sub.deckId)}]')`);
     await shot('03-deck-in-manager');
     await click(`[data-deck-study=${JSON.stringify(sub.deckId)}]`);

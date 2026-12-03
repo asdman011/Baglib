@@ -142,8 +142,8 @@ app.on('browser-window-created', (_, win) => {
 
     // Navigate to Knowledge Cards -> Anki Decks view
     await evaluate("document.querySelector('[data-nav-item=notes]').click()");
-    await until('!!document.querySelector("[data-notes-tab=cards]")');
-    await evaluate("document.querySelector('[data-notes-tab=cards]').click()");
+    await until('!!document.querySelector("[data-nav-item=notes-cards]")');
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-deck-manager]') && !!document.querySelector('[data-deck-node=${JSON.stringify(childDeck.id)}]')`);
 
     assert.equal(await evaluate('!!document.querySelector("[data-anki-topbar]")'), true);

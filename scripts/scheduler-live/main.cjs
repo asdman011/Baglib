@@ -95,8 +95,8 @@ app.on('browser-window-created', (_, owner) => {
     // Open Notes -> Knowledge Cards tab
     console.log(`[scheduler-live:${language}] Navigating to Knowledge Cards & Deck Manager`);
     await evaluate(`document.querySelector('[data-nav-item="notes"]').click()`);
-    await until(`!!document.querySelector('[data-notes-tab="cards"]')`);
-    await evaluate(`document.querySelector('[data-notes-tab="cards"]').click()`);
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate(`document.querySelector('[data-nav-item=notes-cards]').click()`);
     await until(`!!document.querySelector('[data-deck-manager]')`);
 
     // 1. Create a deck tree through the UI (Parent -> Child)

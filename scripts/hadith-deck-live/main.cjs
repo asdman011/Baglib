@@ -33,8 +33,8 @@ app.on('browser-window-created', (_, owner) => {
       const result = {};
       await load(language);
       await evaluate("document.querySelector('[data-nav-item=\"notes\"]').click()");
-      await until("!!document.querySelector('[data-notes-tab=\"cards\"]')");
-      await evaluate("document.querySelector('[data-notes-tab=\"cards\"]').click()");
+      await until("!!document.querySelector('[data-nav-item=notes-cards]')");
+      await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
       await until("!!document.querySelector('[data-card-decks]')");
       await evaluate("(()=>{const d=document.querySelector('[data-card-decks]');d.open=true;d.scrollIntoView({block:'start'});})()");
       await setValue('[data-card-decks] input[dir="auto"]', language === 'ar' ? 'بدء الوحي' : 'Revelation');

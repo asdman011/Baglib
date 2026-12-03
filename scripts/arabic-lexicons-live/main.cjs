@@ -111,8 +111,8 @@ app.on('browser-window-created', (_, owner) => {
     // Step 1: Import the REAL repos/arabic_lexicons-main.zip through UI IPC path
     // -------------------------------------------------------------------------
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-dictionaries]')`);
     await evaluate(`document.querySelector('[data-dictionaries]').open = true`);
     await until(`!!document.querySelector('[data-import-arabic-lexicons-btn]')`);
@@ -128,7 +128,7 @@ app.on('browser-window-created', (_, owner) => {
     // Refresh DictionariesPanel by re-opening or re-entering cards tab
     await click('button[data-notes-tab="notes"]');
     await pause(200);
-    await click('button[data-notes-tab="cards"]');
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-dictionaries]')`);
     await evaluate(`document.querySelector('[data-dictionaries]').open = true`);
     await until(`document.querySelectorAll('[data-dictionary^="arlex-"]').length === 11`, 150);
@@ -348,8 +348,8 @@ app.on('browser-window-created', (_, owner) => {
 
     // Make a vocabulary deck of 30 words from al-Ghani via LexiconDeckDialog UI
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await click('button[data-notes-tab="cards"]');
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-open-lexicon-deck-btn]')`);
     await click('[data-open-lexicon-deck-btn]');
     await until(

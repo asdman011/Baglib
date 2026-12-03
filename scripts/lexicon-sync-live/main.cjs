@@ -63,7 +63,7 @@ app.on('browser-window-created', (_, owner) => {
     evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const proto=e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,${JSON.stringify(String(value))});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);
   const deckNode = id => evaluate(`(async()=>{const walk=(ns)=>{for(const n of ns){if(n.id===${JSON.stringify(id)})return n;const f=walk(n.children||[]);if(f)return f;}return null;};return walk(await window.electronAPI.knowledgeCards.deckTree());})()`);
   const openFollow = async deckId => {
-    await click('button[data-notes-tab="cards"]');
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until(`!!document.querySelector('[data-deck-subscriptions=${JSON.stringify(deckId)}]')`);
     await click(`[data-deck-subscriptions=${JSON.stringify(deckId)}]`);
     await until(`!!document.querySelector('[data-deck-subscriptions-modal] [data-deck-sync-kind]')`);
@@ -90,7 +90,7 @@ app.on('browser-window-created', (_, owner) => {
 
     // 1. A deck follows al-Wasīṭ, words starting with كت, at most 20.
     await click('[data-nav-item="notes"]');
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
     await openFollow(wordsDeck.id);
     results.modalDir = await evaluate(`getComputedStyle(document.querySelector('[data-deck-subscriptions-modal]')).direction`);
     assert.equal(results.modalDir, language === 'ar' ? 'rtl' : 'ltr');

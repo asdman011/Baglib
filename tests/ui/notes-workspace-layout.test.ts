@@ -98,7 +98,8 @@ test('Notes workspace renders top tabs (Notes, Knowledge Cards, Boards)', async 
   const boardsTab = rootElement.querySelector('[data-notes-tab="boards"]');
 
   assert.ok(notesTab, 'Notes tab must exist');
-  assert.ok(cardsTab, 'The knowledge cards link must exist (it opens their own view)');
+  assert.equal(cardsTab, null, 'Knowledge cards open from the app launcher, not from the notes page (2026-12-03)');
+  assert.equal(rootElement.querySelector('[data-notes-export-word], [data-notes-export-markdown], [data-notes-import-markdown]'), null, 'one Export and one Import');
   assert.ok(boardsTab, 'Boards tab must exist');
 
   // Verify 3-pane layout elements in Notes tab

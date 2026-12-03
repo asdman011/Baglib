@@ -25,7 +25,7 @@ app.on('browser-window-created',(_,win)=>{
   await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1000);
   // Since KEY-304 the review screen opens from the Notes page (baglib:start-review); history lives in the Cards tab.
   await evaluate("document.querySelector('[data-nav-item=\"notes\"]')?.click()");
-  await until("!!document.querySelector('[data-notes-tab=\"cards\"]')");
+  await until("!!document.querySelector('[data-nav-item=notes-cards]')");
   await evaluate("window.dispatchEvent(new CustomEvent('baglib:start-review'))");
   await until('!!document.querySelector("[data-srs-review]")');
   const input={front:(lang==='ar'?'اختر النص المطابق للمقتطف: ':'Choose the matching passage: ')+file.passage,back:file.passage,sourceKind:'book',sourceRef,workId:id};
@@ -72,8 +72,8 @@ app.on('browser-window-created',(_,win)=>{
   await evaluate("window.dispatchEvent(new CustomEvent('baglib:knowledge-card-saved'))");
   // Leave the review screen (it returns to the Cards tab), where practice history lives.
   await evaluate("document.querySelector('[data-srs-exit-button]')?.click()");
-  await until("!!document.querySelector('[data-notes-tab=\"cards\"]')");
-  await click('[data-notes-tab="cards"]');
+  await until("!!document.querySelector('[data-nav-item=notes-cards]')");
+  await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
   await until('!!document.querySelector("[data-practice-history]")');
   await evaluate("document.querySelector('[data-practice-history]').scrollIntoView({block:'start'})");await shot('history-480');
   // Drive the real saved-card editor, including kind-specific fields.

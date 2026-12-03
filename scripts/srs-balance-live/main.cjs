@@ -25,8 +25,8 @@ app.on('browser-window-created', (_, win) => {
   };
   const options = async () => {
     await evaluate("document.querySelector('[data-nav-item=notes]').click()");
-    await until("!!document.querySelector('button[data-notes-tab=cards]')");
-    await evaluate("document.querySelector('button[data-notes-tab=cards]').click()");
+    await until("!!document.querySelector('[data-nav-item=notes-cards]')");
+    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     await until("!!document.querySelector('[data-deck-gear]')", 'deck gear');
     await evaluate("document.querySelector('[data-deck-gear]').click()");
     await until("!!document.querySelector('[data-deck-options]')", 'deck options');

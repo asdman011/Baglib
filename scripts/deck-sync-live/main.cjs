@@ -62,8 +62,8 @@ app.on('browser-window-created', (_, owner) => {
     evaluate(`(()=>{const s=document.querySelector(${JSON.stringify(selector)});const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;set.call(s,${JSON.stringify(value)});s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const openCards = async () => {
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
-    await until(`!!document.querySelector('button[data-notes-tab="cards"]')`);
-    await evaluate(`document.querySelector('button[data-notes-tab="cards"]').click()`);
+    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
+    await evaluate(`document.querySelector('[data-nav-item=notes-cards]').click()`);
     await until(`!!document.querySelector('[data-deck-manager]')`);
   };
 

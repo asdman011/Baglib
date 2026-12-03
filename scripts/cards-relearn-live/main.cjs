@@ -40,7 +40,7 @@ app.on('browser-window-created', (_, win) => {
     const opened = await evaluate(`(() => { const item = document.querySelector('[data-nav-item="notes-cards"]'); if (item) { item.click(); return 'launcher'; } return null; })()`);
     if (!opened) {
       // The launcher may be closed; the Notes page's own link goes to the same view.
-      await click('[data-nav-item=notes]'); await click('[data-notes-tab=cards]');
+      await click('[data-nav-item=notes]'); await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
     }
     await until("!!document.querySelector('[data-knowledge-cards-view]')", 'cards view');
     check('knowledge cards open in their own view', await evaluate("!!document.querySelector('[data-knowledge-cards-view]') && !document.querySelector('[data-notes-list-pane]')"), opened ?? 'notes link');

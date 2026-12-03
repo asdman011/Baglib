@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
@@ -168,7 +169,7 @@ test('Shell UI: SupportSheet Renders System Info & Local Storage Guarantee', asy
 
   const dialog = document.querySelector('[role="dialog"]');
   assert.ok(dialog, 'Support Sheet must be open');
-  assert.ok(dialog.textContent?.includes('v0.1.0-alpha'), 'Must display version');
+  assert.ok(dialog.textContent?.includes(`v${JSON.parse(readFileSync('package.json', 'utf8')).version}-alpha`), 'Must display version');
   assert.ok(dialog.textContent?.includes('Electron'), 'Must display runtime environment');
 
   root.unmount();
