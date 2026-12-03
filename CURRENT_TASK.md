@@ -27,7 +27,7 @@
 
 ## The Forty is a Sunnah dataset only, not a book (2026-12-03, user correction). Agent: Claude Code
 - The user meant an-Nawawi's Forty as Sunnah data that a reviewer sees on opening the Sunnah tab, not as a book. It was already in the Sunnah sample; the generated Arabic PDF and English EPUB of it are now removed from `samples/books`, `books.json` and `scripts/samples/build.mjs`.
-- The library sample is now the two classical scanned Arabic PDFs, with covers. Public-domain English books could not be fetched: Project Gutenberg and Standard Ebooks refuse automated downloads. Asked the user for replacements.
+- The library sample is now the two classical scanned Arabic PDFs, with covers. Public-domain English books could not be fetched: Project Gutenberg and Standard Ebooks refuse automated downloads. Asked the user for replacements. **Decision (user, 2026-12-03): keep the two books; no more sample books are added.**
 - `scripts/samples-live` checks the Forty is not in the library, that the Sunnah screen shows it, and opens both books: 13/13 in Arabic and English. README updated.
 
 ## Quran V4 text in the dark theme; covers for the sample books (2026-12-03). Agent: Claude Code
