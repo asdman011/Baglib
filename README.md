@@ -6,11 +6,81 @@
 
 **A local-first platform for Islamic and academic reading, study and research.**
 
-[العربية](README.ar.md) · [Vision](#vision) · [What it does](#what-it-does) · [Setup](#setup) · [Using BagLib](#using-baglib) · [Development](#development)
+[العربية](README.ar.md) · [For reviewers](#for-reviewers) · [Vision](#vision) · [What it does](#what-it-does) · [Setup](#setup) · [Using BagLib](#using-baglib) · [Development](#development)
 
 </div>
 
 ![The dashboard](assets/readme/dashboard.png)
+
+## For reviewers
+
+**Version 0.2.0 (alpha), December 2026.** This branch, `feature/library-domain`, is the working branch; `main` is behind it. BagLib is built by one developer working with AI coding agents (Claude Code, Codex, Antigravity), so the repository also holds the agents' rules and hand-off files.
+
+Feedback that helps most: architecture and boundaries, data model, security of the Electron bridge, performance on large libraries, test quality, and the user experience in both Arabic and English.
+
+### Where to start reading
+
+| File or folder | Why |
+|---|---|
+| [AGENTS.md](AGENTS.md) | The project's rules: architecture, i18n, Git and verification gates. |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), [CURRENT_TASK.md](CURRENT_TASK.md) | What is built, what is pending, and dated notes of each change with its tests. |
+| [docs/](docs) | 18 architecture decisions (`ADR-*.md`), the [data dictionary](docs/data-dictionary.md), the [design system](docs/DesignSystem.md). |
+| [docs/features/](docs/features) | About 100 feature notes: research, decisions, and what was verified. |
+| [src/main/index.ts](src/main/index.ts) | Electron entry: window, `app://` protocol, content security, IPC registration. |
+| [src/preload/index.ts](src/preload/index.ts) | Everything the interface may ask of the main process (`window.electronAPI`). |
+| [src/main/ipc](src/main/ipc), [src/main/services](src/main/services), [src/main/database](src/main/database) | Handlers, services, SQLite repositories and migrations. |
+| [src/shared](src/shared) | Pure logic shared by both sides, e.g. spaced repetition in [src/shared/revision](src/shared/revision). |
+| [src/renderer/components](src/renderer/components) | The interface, by area; all visible text is in [translations.ts](src/renderer/translations.ts). |
+| [tests](tests) | About 490 test files (3,206 tests): unit, database and interface tests. |
+| [scripts/*-live](scripts) | About 200 live checks that drive the real app off-screen with a throwaway profile. |
+
+### Running it
+
+Follow [Setup](#setup). Two things to know:
+
+- **Datasets are not in Git** (several GB, see the table under *Optional parts*). The app runs without them; their screens say what is missing. The installer shared with you alongside this link has all of them except Quran recitation audio. Use it to see the app with real content, and this repository to read the code.
+- **Tests:** `npm test` runs the whole suite in a few minutes. `KEY-355 Large Library FTS` is a timing test that can fail on a busy or slow machine; it passes when run alone.
+
+### A live walkthrough by your coding agent
+
+To have an agent (Claude Code, Codex or similar) show you every part of the app, give it this prompt on the Windows machine where BagLib is installed:
+
+```text
+Do a complete live walkthrough of BagLib, an installed Windows desktop app (Electron), so that I can review every part of it. Do not change any files of the app.
+
+Setup
+1. Find Baglib.exe: "%LOCALAPPDATA%ProgramsBaglibBaglib.exe", "C:Program FilesBaglibBaglib.exe", or the unzipped folder.
+   (From source instead: in the repository run "npm run dev:next", then in a second terminal "npm run build:main" and
+   "npx electron . --remote-debugging-port=9222" with BAGLIB_DATA_DIR set to an empty folder.)
+2. Close BagLib if it is running, then start it with: "<path>Baglib.exe" --remote-debugging-port=9222
+3. Drive it with Playwright: chromium.connectOverCDP('http://127.0.0.1:9222') and use the page whose URL starts with app:// (or http://localhost:3000 from source).
+   If Playwright is missing, run "npm init -y" and "npm i playwright-core" in an empty folder and keep your scripts there.
+4. Sample books: "<install folder>esourcessample-books" (two Arabic PDFs, one of them scanned, an English PDF and an English EPUB).
+5. Save a screenshot of every screen to "baglib-review" on the Desktop, named <number>-<area>-<language>.png.
+
+Do everything twice, once in English and once in Arabic (Settings → Language). In Arabic, check the layout is right to left, nothing is clipped and diacritics read well.
+1. First run: splash, dashboard, app launcher (Ctrl+B), command palette (Ctrl+K).
+2. Library: import the sample books; grid and list, filters, categories, search, book details, a physical book.
+3. Reader: PDF one page, two pages, scrolled, zoom, highlights, comments, search, contents, Zen mode (F11); EPUB pages, font size, highlights; OCR one page of the scanned Arabic PDF and check it becomes selectable.
+4. Notes: create, link to another note and to a book passage, tags, voice and pictures, the ⋯ menu (details and references), export and import.
+5. Knowledge cards (from the launcher): add a card and check each field says Front or Back, deck options, review: a new card answered "Again" must come back in the same session; "Good" twice graduates it. Browse and statistics.
+6. Research: a project with sources; the research and book editor.
+7. Planner and statistics.
+8. Quran (pages, tafsir, translation, search, word morphology), Sunnah (search, narrator chains, gradings), Al-Bayan poetry (poet and poem search), dictionaries.
+9. Global search with an Arabic word, with and without diacritics.
+10. PDF tools (merge, split, OCR), lectures, offline transcription of a short audio file if available.
+11. Settings: every section.
+12. Watch for errors, blank screens, untranslated text, slow screens (note seconds), freezes or lost data; read DevTools console errors after each area.
+
+Write "baglib-reviewREPORT.md": per area, what works, what is broken (steps, expected, actual, screenshot), what was slow; your top 10 suggestions for the code and the user experience, by importance; and what you could not test and why.
+```
+
+### Known unfinished work
+
+- Filtered (custom study) decks do not use the learn-ahead limit yet.
+- The plain note editor shows links as written, e.g. `[[quran:hafs:1:4|1:4]]`.
+- The installer is not code-signed, so Windows SmartScreen warns ("More info" → "Run anyway"). Recitation audio is an in-app download.
+- No licence has been published yet (see [Rights](#rights)).
 
 ## Vision
 
