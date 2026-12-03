@@ -86,11 +86,22 @@ extraResources:
       - "bin/**/whisper.dll"
       - "bin/**/ggml*.dll"
       - "models/ggml-small-q8_0.bin"
+  # Review build (2026-12-03): four of the user's real test books, so a reviewer has something to open.
+  # Local files only (tests/real-files is git-ignored); never committed.
+  - from: tests/real-files
+    to: sample-books
+    filter:
+      - "pdf/ar/text-layer/مآلات الخطاب المدني _إبراهيم السكران.pdf"
+      - "pdf/ar/scanned-image-only/تفسير الموعذتين لابن تيمية.pdf"
+      - "pdf/en/text-layer/Why lyrics last_ evolution, cognition, and Shakesp.pdf"
+      - "epub/en/Why Would Feminists Trust the Police -- Leah Cowan -- Verso 2024 -- Anna’s Archive.epub"
 directories:
   output: release
 files:
   - dist/**/*
   - out/**/*
+  # The dev server keeps its live cache in out/dev; packing it made the archive shift while files changed.
+  - "!out/dev/**"
   - package.json
   - node_modules/better-sqlite3/**/*
   - node_modules/pdfjs-dist/**/*
