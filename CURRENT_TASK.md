@@ -8,7 +8,8 @@
 - **Files:** `src/renderer/components/dashboard/DashboardCalendarModule.tsx`, `src/renderer/components/dashboard/PathwaysView.tsx`, `tests/ui/dashboard-calendar.test.ts`.
 - **Verified:** tsc (root and renderer), build:main, build:renderer, eslint; full suite 3,212/3,212.
 - **Not done:** no live run with a research pathway. The user's dev app was stopped before it reloaded with the fix.
-- **Jira:** created KEY-544 (Bug, label Dashboard, epic KEY-221).
+- **Jira:** created KEY-544 (Bug, label Dashboard, epic KEY-221); after the push, commented with the verification and moved it to Done.
+- **Commit:** 265e025a, pushed normally to origin/feature/library-domain.
 
 ## KEY-543 Sunnah: narrator card on hover in the isnad (2026-12-03, user request). Agent: Claude Code
 - **Before:** a name in an Arabic isnad (e.g. شعبة) opened the dictionary or knowledge card with its root (ش ع ب). The user found that useless.
