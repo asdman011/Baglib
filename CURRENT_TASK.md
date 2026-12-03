@@ -1,3 +1,15 @@
+## KEY-544 Dashboard calendar asked for exam dates of research pathways (2026-12-03, user report). Agent: Claude Code
+- **Symptom:** the user's dev terminal showed `Error occurred in handler for 'pathways:get-exam-config': Error: invalid-request` (from `CurriculumExamService.assertPathway`).
+- **Cause:** only curriculum pathways have an exam (KEY-285), but `DashboardCalendarModule.tsx` asked for the exam config of every pathway, research ones included. The renderer swallowed the rejection, but the main process logged it.
+- **Fix:**
+  - the calendar asks only for curriculum pathways;
+  - `PathwaysView.tsx` renders `CurriculumExamModal` only for a curriculum pathway (its button already was curriculum-only).
+- **Test:** `tests/ui/dashboard-calendar.test.ts` checks that every renderer `pathwayExam.getConfig(...)` call has a curriculum check before it. It fails with the calendar fix removed and passes with it.
+- **Files:** `src/renderer/components/dashboard/DashboardCalendarModule.tsx`, `src/renderer/components/dashboard/PathwaysView.tsx`, `tests/ui/dashboard-calendar.test.ts`.
+- **Verified:** tsc (root and renderer), build:main, build:renderer, eslint; full suite 3,212/3,212.
+- **Not done:** no live run with a research pathway. The user's dev app was stopped before it reloaded with the fix.
+- **Jira:** created KEY-544 (Bug, label Dashboard, epic KEY-221).
+
 ## KEY-543 Sunnah: narrator card on hover in the isnad (2026-12-03, user request). Agent: Claude Code
 - **Before:** a name in an Arabic isnad (e.g. شعبة) opened the dictionary or knowledge card with its root (ش ع ب). The user found that useless.
 - **Now:** after 450 ms, a hover shows a small narrator card. The card is read from the hadith's own resolved chain (Itqan chain JSON, then the rijal id, then the narrator record). It shows:

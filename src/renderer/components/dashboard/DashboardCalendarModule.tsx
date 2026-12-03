@@ -129,7 +129,8 @@ export const DashboardCalendarModule: React.FC = () => {
 
         if (Array.isArray(loadedPathways) && api?.pathwayExam?.getConfig) {
           const examResults: CalendarExamItem[] = [];
-          for (const p of loadedPathways) {
+          // Only curriculum pathways have an exam; asking for a research pathway's config is an invalid request.
+          for (const p of loadedPathways.filter(row => row?.kind === 'curriculum')) {
             try {
               const config: CurriculumExamConfig = await api.pathwayExam.getConfig(p.id);
               if (config && config.examDate) {

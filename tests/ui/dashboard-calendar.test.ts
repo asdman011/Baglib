@@ -25,3 +25,16 @@ test('Dashboard calendar formats Arabic Hijri day digits without errors', () => 
   assert.ok(hijriAr.dayStr.length > 0);
   assert.ok(hijriAr.label.includes('جمادى') || hijriAr.label.includes('١٤٤٨') || hijriAr.label.length > 0);
 });
+
+test('Dashboard calendar asks for exam dates of curriculum pathways only (research pathways have no exam)', async () => {
+  const { readFileSync } = await import('node:fs');
+  // The exam service rejects a research pathway with "invalid-request", which the main process logs as a handler error.
+  const callers = ['dashboard/DashboardCalendarModule.tsx', 'statistics/StatisticsWorkspace.tsx', 'dashboard/PathwaysView.tsx'];
+  for (const file of callers) {
+    const source = readFileSync(new URL(`../../src/renderer/components/${file}`, import.meta.url), 'utf8');
+    for (const match of source.matchAll(/pathwayExam\??\.getConfig(?:\?\.)?\(/gu)) {
+      const before = source.slice(Math.max(0, match.index - 600), match.index);
+      assert.match(before, /kind\s*===\s*'curriculum'/u, `${file}: exam config requested without a curriculum check`);
+    }
+  }
+});

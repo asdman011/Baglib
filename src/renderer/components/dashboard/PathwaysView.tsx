@@ -331,7 +331,7 @@ function Detail({ pathway, onChange, onRemoved, onError, onOpen, onSaveTemplate 
       </Card>
     </aside>
 
-    <CurriculumExamModal
+    {pathway.kind === 'curriculum' && <CurriculumExamModal
       pathwayId={pathway.id}
       pathwayName={pathway.name}
       isOpen={isExamModalOpen}
@@ -340,7 +340,7 @@ function Detail({ pathway, onChange, onRemoved, onError, onOpen, onSaveTemplate 
         onChange();
         window.electronAPI.pathwayExam?.getConfig?.(pathway.id).then(cfg => setExamConfig(cfg)).catch(() => {});
       }}
-    />
+    />}
   </>;
 }
 
