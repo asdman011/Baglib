@@ -29,7 +29,9 @@ export function splitSunnahPassage(passage: SunnahPassage): { isnad: string; mat
   return { isnad: passage.full.slice(0, boundary), matn: passage.full.slice(boundary), segmented: true };
 }
 
-const transmissionWords = new Set(['حدثنا', 'حدثني', 'حدث', 'حدثه', 'اخبرنا', 'اخبرني', 'اخبره', 'انبانا', 'انباني', 'عن', 'قال', 'قالت', 'قالا', 'قالوا', 'يقول', 'سمع', 'سمعت', 'سمعنا', 'انه', 'انها', 'ان', 'ح']);
+const transmissionWords = new Set(['حدثنا', 'حدثني', 'حدث', 'حدثه', 'حدثناه', 'حدثنيه', 'حدثهم', 'اخبرنا', 'اخبرني', 'اخبره', 'اخبرناه', 'اخبرنيه', 'انبانا', 'انباني', 'عن', 'قال', 'قالت', 'قالا', 'قالوا', 'يقول', 'سمع', 'سمعت', 'سمعنا', 'انه', 'انها', 'ان', 'ح']);
+// Words of the story or of the chain's wording that are never part of a name, and after which no name follows.
+const narrativeWords = new Set(['فقال', 'فقالت', 'فقالوا', 'فقلت', 'قلت', 'قلنا', 'فقلنا', 'ثم', 'ف', 'او', 'يحدث', 'جميعا', 'كلاهما', 'كلهم']);
 
 export function shortenArabicChain(passage: SunnahPassage): string {
   const full = passage.full || [passage.isnad, passage.matn].filter(Boolean).join(' ');
@@ -51,8 +53,8 @@ export function isnadTokens(text: string): { text: string; narrator: boolean }[]
   const tokens = text.split(/(\s+|[،,:;؛]+)/u).filter(Boolean).map(token => {
     const normalized = normalizeSunnahSearch(token);
     // A tatweel (ـ) alone is a separator, not part of a name.
-    const word = normalized.replace(/ـ/gu, '').replace(/^و(?=حدث|اخبر|انبا|قال|عن|سمع)/u, '');
-    return { text: token, narrator: /\p{L}/u.test(word) && !transmissionWords.has(word) };
+    const word = chainWord(normalized);
+    return { text: token, narrator: /\p{L}/u.test(word) && !transmissionWords.has(word) && !narrativeWords.has(word) };
   });
   const groups: { text: string; narrator: boolean }[] = [];
   for (let index = 0; index < tokens.length; index++) {
@@ -64,8 +66,20 @@ export function isnadTokens(text: string): { text: string; narrator: boolean }[]
   }
   // An honorific after a name (رضي الله عنه, صلى الله عليه وسلم, عليه السلام) is not a narrator.
   for (const group of groups) if (group.narrator && honorific.test(normalizeSunnahSearch(group.text))) group.narrator = false;
+  // A name comes first, after a transmission word (حدثنا، عن…), or right after another name (a second name for the
+  // same man, "يعني ابن زيد", "مولى ابن عباس"). Words after an honorific or the story's words, such as «على المنبر»
+  // in "عمر بن الخطاب رضي الله عنه على المنبر قال", are not a name.
+  let previous: { text: string; narrator: boolean } | null = null;
+  for (const group of groups) {
+    const word = chainWord(normalizeSunnahSearch(group.text));
+    if (!/\p{L}/u.test(word)) continue;
+    if (group.narrator && previous && !previous.narrator && !transmissionWords.has(chainWord(normalizeSunnahSearch(previous.text)))) group.narrator = false;
+    previous = group;
+  }
   return groups;
 }
+/** A chain word without tatweel and without a leading "و" (and) before a transmission word. */
+const chainWord = (normalized: string) => normalized.replace(/ـ/gu, '').replace(/^و(?=حدث|اخبر|انبا|قال|عن|سمع)/u, '');
 const honorific = /^(?:(?:رضي|رضى) الله (?:عنه|عنها|عنهما|عنهم)|صلى الله عليه وسلم|عليه السلام|عليها السلام)$/u;
 
 /**

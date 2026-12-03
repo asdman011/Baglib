@@ -1,3 +1,23 @@
+## KEY-545 Sunnah: words after an honorific were marked as a narrator name (2026-12-03, found in KEY-543). Agent: Claude Code
+- **Bug:** in Bukhari 1, «عَلَى الْمِنْبَرِ» (after «عمر بن الخطاب ـ رضى الله عنه ـ») was coloured and hoverable as a narrator. `isnadTokens` counted every word that is not a transmission word as part of a name.
+- **Fix (`src/renderer/libs/sunnah/text.ts`):**
+  - A group is a name only if it comes first, after a transmission word, or right after another name. The last case keeps clarifiers and second names for the same man: «يعني ابن زيد», «مولى ابن عباس», «أبو كريب، محمد بن العلاء».
+  - Story and chain words are never names: فقال، قلت، ثم، يحدث، جميعا، كلاهما، كلهم…
+  - Transmission forms that were missing: حدثناه، حدثنيه، أخبرناه، أخبرنيه، حدثهم. «وحدثناه» was glued to the next name.
+- **Measured on 30,000 real isnads (rowid 5,001 to 35,000):**
+  - 3,050 change; names go from 187,857 to 185,094.
+  - The top removals are يحدث (502), جميعا (353), كلاهما (306), كلهم, حدثهم and فقال.
+  - «وحدثناه X» becomes a clean «X».
+  - Bukhari 1 now shows exactly its six narrators.
+  - A known small loss: a description after an honorific, such as «زوج النبي صلى الله عليه وسلم» after «عائشة رضي الله عنها», is no longer hoverable (7 cases). It is a description, not a separate narrator.
+- **Tests:** `tests/ui/narrator-hover.test.ts` has three new cases: Bukhari 1, clarifiers and second names, and story words with «وحدثناه». `scripts/narrator-hover-live` checks that «المنبر» is not a name.
+- **Files:** `src/renderer/libs/sunnah/text.ts`, `tests/ui/narrator-hover.test.ts`, `scripts/narrator-hover-live/main.cjs`.
+- **Verified:**
+  - tsc (root and renderer), build:main, build:renderer and eslint pass.
+  - Full suite: 3,214/3,215. The one failure is the AraMorph "under 50 ms" timing test, which passes 5/5 alone.
+  - Live `scripts/narrator-hover-live`: 5/5 in Arabic and in English. The screenshot shows «على المنبر» as plain text and the six narrators highlighted.
+- **Jira:** created KEY-545 (Bug, label Sunnah, epic KEY-294).
+
 ## KEY-544 Dashboard calendar asked for exam dates of research pathways (2026-12-03, user report). Agent: Claude Code
 - **Symptom:** the user's dev terminal showed `Error occurred in handler for 'pathways:get-exam-config': Error: invalid-request` (from `CurriculumExamService.assertPathway`).
 - **Cause:** only curriculum pathways have an exam (KEY-285), but `DashboardCalendarModule.tsx` asked for the exam config of every pathway, research ones included. The renderer swallowed the rejection, but the main process logged it.

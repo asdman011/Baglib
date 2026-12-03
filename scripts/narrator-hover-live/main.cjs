@@ -27,6 +27,8 @@ app.on('browser-window-created', (_, win) => {
     await evaluate("document.querySelector('[data-nav-item=sunnah]').click()");
     await until("document.querySelectorAll('[data-hadith-research] [data-narrator-name]').length > 0", 'isnad names', 300);
     check('isnad names carry no dictionary hover', await evaluate("document.querySelectorAll('[data-isnad] [data-card-hover]').length === 0"));
+    // Bukhari 1: «عَلَى الْمِنْبَرِ» comes after the honorific and is not a narrator.
+    check('words after an honorific are not a name', await evaluate("(() => { const names = [...document.querySelectorAll('[data-hadith-research] [data-narrator-name]')].map(name => name.textContent.replace(/[\\u064B-\\u0652]/gu, '')); return names.length > 0 && !names.some(name => name.includes('المنبر')); })()"));
     // Rest the pointer on isnad names until one is identified in its chain.
     let card = null, tried = 0;
     const count = await evaluate("document.querySelectorAll('[data-hadith-research] [data-narrator-name]').length");
