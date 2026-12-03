@@ -18,6 +18,7 @@ import { openMemorise } from '../knowledge/MemoriseModal';
 import { requestAssistant } from '../ai/AssistantContext';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { SunnahResearchPanel } from './SunnahResearchPanel';
+import { NarratorHover } from './NarratorHover';
 import { NoteMarker } from '../notes/NoteMarker';
 import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/usePassageHighlights';
 import { PASSAGE_HIGHLIGHT_COLORS } from '../../../shared/passage-highlights';
@@ -40,12 +41,13 @@ function ParallelRow({ showEnglish, arabic, english, className = '' }: {
   </div>;
 }
 
-const Passage = memo(function Passage({ passage, language, t }: { passage: SunnahPassage; language: SunnahLanguage; t: SunnahTranslate }) {
+const Passage = memo(function Passage({ passage, language, t, researchId }: { passage: SunnahPassage; language: SunnahLanguage; t: SunnahTranslate; researchId?: number }) {
   const { isnad, matn, segmented } = splitSunnahPassage(passage);
   if (!isnad && !matn) return <p className="text-muted text-sm italic leading-relaxed">{t(language === 'ar' ? 'sunnahMissingArabic' : 'sunnahMissingEnglish')}</p>;
-  return <p className="sunnah-passage">
+  // A name in the Arabic isnad opens its narrator's card (NarratorHover), not the word's dictionary card.
+  return <p className="sunnah-passage" data-hadith-research={researchId}>
     {isnad && <span className="text-muted" data-isnad="true">{language === 'ar'
-      ? isnadTokens(isnad).map((token, index) => <span key={index} data-card-hover={token.narrator || undefined} className={token.narrator ? 'sunnah-narrator' : undefined}>{token.text}</span>)
+      ? isnadTokens(isnad).map((token, index) => <span key={index} data-narrator-name={token.narrator || undefined} className={token.narrator ? 'sunnah-narrator' : undefined}>{token.text}</span>)
       : <span className="sunnah-narrator">{isnad}</span>}</span>}
     {!passage.full && isnad && matn && ' '}
     <span className="font-semibold text-main" data-matn="true">{matn}</span>
@@ -114,6 +116,7 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
     return hadith?.dataset.hadithId === id ? selection.toString().trim() : '';
   };
   return <div ref={chapterRoot} className="sunnah-chapter select-text" data-testid="sunnah-chapter">
+    <NarratorHover t={t} />
     <ContextMenu items={deckItems()} data-sunnah-chapter-heading>
     <ParallelRow showEnglish={showEnglish} className="sunnah-chapter-heading"
       arabic={<h2><NumberedTitle number={String(chapter.number)} title={chapter.title} language="ar" fallback={t('sunnahUntitledChapter')} /></h2>}
@@ -186,7 +189,7 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
             {!single && <button type="button" onClick={() => onFocus(hadith.id)} className="sunnah-icon-button" title={t('sunnahOpenHadith')} aria-label={t('sunnahOpenHadith')}><Focus size={17} /></button>}
           </div>
           <ParallelRow showEnglish={showEnglish}
-            arabic={<Passage passage={hadith.text.ar} language="ar" t={t} />}
+            arabic={<Passage passage={hadith.text.ar} language="ar" t={t} researchId={hadith.researchId} />}
             english={<Passage passage={hadith.text.en} language="en" t={t} />} />
           {!['Bukhari', 'Muslim'].includes(chapter.collection) && (hadith.grade.ar || (showEnglish && hadith.grade.en)) && <ParallelRow showEnglish={showEnglish} className="sunnah-grade"
             arabic={hadith.grade.ar && <p><span className="text-muted">{t('sunnahGrade')}: </span>{hadith.grade.ar}</p>}

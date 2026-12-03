@@ -155,3 +155,16 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
   .sunnah-search { flex-basis:100%; }
   .sunnah-chapter-heading h2, .sunnah-section-heading h3 { overflow-wrap:anywhere; }
 }
+
+/* Narrator hover card and window (2026-12-03). */
+.sunnah-passage [data-narrator-name] { cursor: help; }
+.sunnah-passage [data-narrator-name]:hover { text-decoration: underline dotted; text-underline-offset: .3em; }
+.sunnah-narrator-hover { position: fixed; z-index: 85; display: grid; gap: .3rem; padding: .75rem .9rem; border: 1px solid var(--border-subtle); border-radius: .75rem; background: var(--bg-surface); color: var(--text-main); box-shadow: 0 12px 32px rgb(0 0 0 / .28); font-size: .8rem; line-height: 1.7; }
+.sunnah-narrator-hover strong { font-family: var(--font-amiri), serif; font-size: 1.15rem; line-height: 1.8; }
+.sunnah-narrator-hover span { color: var(--text-muted); }
+.sunnah-narrator-hover-links bdi { font-family: var(--font-amiri), serif; font-size: .95rem; }
+.sunnah-narrator-hover .sunnah-button { justify-self: start; margin-block-start: .2rem; }
+.sunnah-narrator-window { display: grid; gap: .75rem; max-block-size: 70vh; overflow: auto; }
+.sunnah-narrator-choices, .sunnah-narrator-hits { display: grid; gap: .4rem; }
+.sunnah-narrator-hits li { font-size: .85rem; line-height: 1.9; }
+.sunnah-narrator-hits bdi { font-family: var(--font-amiri), serif; }

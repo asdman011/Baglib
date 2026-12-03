@@ -50,7 +50,8 @@ export function shortenArabicChain(passage: SunnahPassage): string {
 export function isnadTokens(text: string): { text: string; narrator: boolean }[] {
   const tokens = text.split(/(\s+|[،,:;؛]+)/u).filter(Boolean).map(token => {
     const normalized = normalizeSunnahSearch(token);
-    const word = normalized.replace(/^و(?=حدث|اخبر|انبا|قال|عن|سمع)/u, '');
+    // A tatweel (ـ) alone is a separator, not part of a name.
+    const word = normalized.replace(/ـ/gu, '').replace(/^و(?=حدث|اخبر|انبا|قال|عن|سمع)/u, '');
     return { text: token, narrator: /\p{L}/u.test(word) && !transmissionWords.has(word) };
   });
   const groups: { text: string; narrator: boolean }[] = [];
@@ -61,5 +62,31 @@ export function isnadTokens(text: string): { text: string; narrator: boolean }[]
     if (previous?.narrator && (token.narrator || joiningSpace)) previous.text += token.text;
     else groups.push({ ...token });
   }
+  // An honorific after a name (رضي الله عنه, صلى الله عليه وسلم, عليه السلام) is not a narrator.
+  for (const group of groups) if (group.narrator && honorific.test(normalizeSunnahSearch(group.text))) group.narrator = false;
   return groups;
+}
+const honorific = /^(?:(?:رضي|رضى) الله (?:عنه|عنها|عنهما|عنهم)|صلى الله عليه وسلم|عليه السلام|عليها السلام)$/u;
+
+/**
+ * The chain entry a hovered name in the isnad stands for (2026-12-03): the hadith's own resolved chain, matched by its
+ * written form. An exact form wins; then the longest form that holds the other and is at least half its length (an
+ * entry that wrongly holds several names does not match one of them); a leading "و" (and) is tried off as
+ * well, since a name such as "وكيع" also starts with it. Null when nothing matches.
+ */
+export function isnadNodeFor<T extends { surface: string; resolved_name: string }>(token: string, nodes: T[]): T | null {
+  const forms = (text: string) => { const plain = normalizeSunnahSearch(text); return plain.startsWith('و') && plain.length > 3 ? [plain, plain.slice(1)] : [plain]; };
+  const keys = forms(token).filter(key => key.length >= 2);
+  let best: T | null = null, score = 0;
+  for (const node of nodes) {
+    for (const written of [node.surface, node.resolved_name]) {
+      const name = normalizeSunnahSearch(written ?? '');
+      if (name.length < 2) continue;
+      for (const key of keys) {
+        const value = name === key ? 1000 + key.length : (name.includes(key) || key.includes(name)) && Math.min(name.length, key.length) >= 3 && Math.min(name.length, key.length) >= Math.max(name.length, key.length) / 2 ? Math.min(name.length, key.length) : 0;
+        if (value > score) { score = value; best = node; }
+      }
+    }
+  }
+  return best;
 }

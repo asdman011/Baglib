@@ -1,3 +1,29 @@
+## KEY-543 Sunnah: narrator card on hover in the isnad (2026-12-03, user request). Agent: Claude Code
+- **Before:** a name in an Arabic isnad (e.g. شعبة) opened the dictionary or knowledge card with its root (ش ع ب). The user found that useless.
+- **Now:** after 450 ms, a hover shows a small narrator card. The card is read from the hadith's own resolved chain (Itqan chain JSON, then the rijal id, then the narrator record). It shows:
+  - the full name;
+  - the death, if recorded;
+  - the tier and tabaqah;
+  - the first 3 teachers and students, then "and others (N)".
+- **View more** opens a window with the full narrator card (sources, all teachers and students, the path between two narrators) and his hadiths in the corpus.
+- **A name the chain does not resolve** says "not identified" or "Possible narrators: N". Its button opens a search by name, and the user picks the narrator. Nothing is guessed.
+- Honorifics (رضي الله عنه, صلى الله عليه وسلم…) and tatweel are no longer hoverable names.
+- **Files:**
+  - new: `src/renderer/components/sunnah/NarratorHover.tsx`, `tests/ui/narrator-hover.test.ts`, `scripts/narrator-hover-live/run.mjs`, `scripts/narrator-hover-live/main.cjs`;
+  - changed: `src/renderer/libs/sunnah/text.ts` (`isnadNodeFor`, the honorific and tatweel filter), `src/renderer/components/sunnah/SunnahChapterView.tsx`, `src/renderer/components/sunnah/sunnah.css`, `src/renderer/translations.ts` (nine keys in each language).
+- **Verified:**
+  - tsc (root and renderer), build:main, build:renderer, eslint on the changed files.
+  - Full suite: 3,209/3,211 on the first run. The two failures:
+    - count-texts flagged my new `{count}` strings; reworded without a noun after the count, and it now passes.
+    - KEY-355 FTS timing failed under load; it passes 5/5 alone.
+  - Live `scripts/narrator-hover-live` in Arabic and English (full local data): hovering يحيى بن سعيد الأنصاري in Bukhari 1 shows his card, no dictionary card opens, and View more opens the window with "Hadiths in this corpus (18)".
+- **Limits (data, not code):**
+  - many chain nodes have no rijal id;
+  - some narrator records have no death, teachers or students;
+  - Yahya al-Ansari's other names wrongly include al-Qattan;
+  - the Nawawi40 sample has no chain data, so its hovers say "not identified".
+- **Jira:** created KEY-543 (label Sunnah, epic KEY-294).
+
 ## The Forty is a Sunnah dataset only, not a book (2026-12-03, user correction). Agent: Claude Code
 - The user meant an-Nawawi's Forty as Sunnah data that a reviewer sees on opening the Sunnah tab, not as a book. It was already in the Sunnah sample; the generated Arabic PDF and English EPUB of it are now removed from `samples/books`, `books.json` and `scripts/samples/build.mjs`.
 - The library sample is now the two classical scanned Arabic PDFs, with covers. Public-domain English books could not be fetched: Project Gutenberg and Standard Ebooks refuse automated downloads. Asked the user for replacements.
