@@ -1,6 +1,68 @@
 import { civilDate, addCivilDays, parseCivilDate } from './study-planner';
 
 export type StatisticsRange = 'week' | 'month' | 'year' | 'all';
+export type StatisticsViewMode = 'simple' | 'advanced';
+export type StatisticsSectionId = 'pace' | 'memorise' | 'reading' | 'books' | 'knowledge' | 'study' | 'quran';
+export type StatisticsCategoryFilter = 'all' | 'reading-books' | 'knowledge' | 'pace-plans' | 'study-quran';
+
+export interface StatisticsPreferences {
+  mode: StatisticsViewMode;
+  sections: Record<StatisticsSectionId, boolean>;
+}
+
+export const STATISTICS_SECTION_IDS: readonly StatisticsSectionId[] = [
+  'reading',
+  'knowledge',
+  'books',
+  'pace',
+  'memorise',
+  'study',
+  'quran',
+];
+
+export const DEFAULT_STATISTICS_PREFERENCES: StatisticsPreferences = {
+  mode: 'simple',
+  sections: {
+    pace: true,
+    memorise: true,
+    reading: true,
+    books: true,
+    knowledge: true,
+    study: true,
+    quran: true,
+  },
+};
+
+export function parseStatisticsPreferences(raw: unknown): StatisticsPreferences {
+  if (!raw || typeof raw !== 'object') {
+    return { mode: DEFAULT_STATISTICS_PREFERENCES.mode, sections: { ...DEFAULT_STATISTICS_PREFERENCES.sections } };
+  }
+  const obj = raw as Record<string, unknown>;
+  const mode: StatisticsViewMode = obj.mode === 'advanced' ? 'advanced' : 'simple';
+  const rawSections = obj.sections && typeof obj.sections === 'object' ? (obj.sections as Record<string, unknown>) : {};
+  const sections = { ...DEFAULT_STATISTICS_PREFERENCES.sections };
+  for (const id of STATISTICS_SECTION_IDS) {
+    if (typeof rawSections[id] === 'boolean') {
+      sections[id] = rawSections[id] as boolean;
+    }
+  }
+  return { mode, sections };
+}
+
+const CATEGORY_SECTIONS: Record<StatisticsCategoryFilter, readonly StatisticsSectionId[]> = {
+  all: ['pace', 'memorise', 'reading', 'books', 'knowledge', 'study', 'quran'],
+  'reading-books': ['reading', 'books'],
+  knowledge: ['knowledge'],
+  'pace-plans': ['pace', 'memorise'],
+  'study-quran': ['study', 'quran'],
+};
+
+export function sectionsForCategory(
+  category: StatisticsCategoryFilter,
+  visible: Record<StatisticsSectionId, boolean>,
+): StatisticsSectionId[] {
+  return CATEGORY_SECTIONS[category].filter(id => visible[id]);
+}
 export interface ChartPoint { date: string; value: number }
 export interface AiRetentionGroupStats {
   cards: number;

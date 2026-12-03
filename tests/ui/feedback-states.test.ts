@@ -83,20 +83,37 @@ for (const language of ['ar', 'en'] as const) {
   });
 
   test(`cards ignore delayed older search successes and failures after typing/clear in ${language}`, async () => {
-    const pending: { resolve: (cards: unknown[]) => void; reject: (error: Error) => void }[] = [];
+    const pending: { resolve: (res: unknown) => void; reject: (error: Error) => void }[] = [];
     await harness(language, SavedCardsPanel, {
-      knowledgeCards: { list: () => new Promise((resolve, reject) => pending.push({ resolve, reject })), listPreserved: async () => [], listAttempts: async () => [], decks: async () => [], reviewQueue: async () => ({ due: 0 }) },
+      knowledgeCards: {
+        browse: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
+        deckTree: async () => [],
+        studiedToday: async () => ({ cards: 0, timeSeconds: 0, secondsPerCard: 0, againCount: 0 }),
+        listPreserved: async () => [],
+        reviewQueue: async () => ({ due: 0 }),
+      },
     }, async window => {
-      const input = window.document.querySelector('input[placeholder]')!;
-      assert.ok(window.document.querySelector('.animate-pulse'));
+      const browseBtn = window.document.querySelector('[data-anki-nav="browse"]') as HTMLButtonElement;
+      await act(async () => browseBtn.click());
+      await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
+      const input = window.document.querySelector('[data-revision-browser] input[placeholder]')!;
+      assert.ok(window.document.body.textContent?.includes(translations[language].loading));
       await act(async () => properties(input).onChange({ target: { value: 'عِلْم Knowledge' } }));
+      await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
       await act(async () => properties(input).onChange({ target: { value: '' } }));
-      await act(async () => pending.at(-1)!.resolve([]));
+      await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
+      await act(async () => pending.at(-1)!.resolve({ items: [], total: 0, limit: 50, offset: 0, facets: { sciences: [], lists: [] } }));
       await act(async () => pending[1].reject(new Error('OLD_FAILURE')));
-      await act(async () => pending[0].resolve([{ id: 'old', front: 'STALE_CARD', sourceKind: 'question', back: '' }]));
+      await act(async () => pending[0].resolve({
+        items: [{ id: 'old', front: 'STALE_CARD', back: '', sourceKind: 'question', state: 'new', lapses: 0, reps: 0, retrievability: null, deckNames: [] }],
+        total: 1,
+        limit: 50,
+        offset: 0,
+        facets: { sciences: [], lists: [] },
+      }));
       assert.ok(!window.document.body.textContent?.includes('STALE_CARD'));
-      assert.ok(!window.document.querySelector('[data-saved-cards] > [role=alert]'));
-      assert.ok(window.document.body.textContent?.includes(translations[language].savedCardsEmpty));
+      assert.ok(!window.document.querySelector('[data-revision-browser] [role=alert]'));
+      assert.ok(window.document.body.textContent?.includes(translations[language].revisionBrowserEmpty));
     });
   });
 

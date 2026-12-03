@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Eye,
   FileEdit,
   FolderMinus,
   MoreVertical,
@@ -39,7 +38,6 @@ import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
 import type { LinkOpenOptions } from '../../utils/use-study-link';
-import { KnowledgeGraphButton } from './KnowledgeGraph';
 import { ItemListButtons } from '../lists/PersonalListControls';
 import { noteListRef } from '../../../shared/personal-lists';
 import { detectTextDirection } from '../dashboard/QuickNoteScratchpad';
@@ -394,6 +392,16 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   };
 
   const menuItems = [
+    // Details and references open as a small window from this menu, not as a side panel (2026-12-03).
+    ...(note && onTogglePanel
+      ? [
+          {
+            label: t('notesPanelDetails'),
+            icon: <PanelToggleIcon className="size-4" />,
+            onClick: onTogglePanel,
+          },
+        ]
+      : []),
     ...(onOpenAssistant
       ? [
           {
@@ -521,29 +529,16 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
             {t('save')}
           </Button>
 
-          {/* Per-note Knowledge Graph Button */}
-          {note && <KnowledgeGraphButton noteId={note.id} notes={notes} />}
-
-          {/* Preview Toggle */}
-          <IconButton
-            size="sm"
-            label={preview ? t('dashScratchpadEdit') : t('dashScratchpadPreview')}
-            data-note-preview-toggle={preview ? 'preview' : 'edit'}
-            onClick={() => setPreview(!preview)}
-          >
-            {preview ? <FileEdit className="size-3.5" /> : <Eye className="size-3.5" />}
-          </IconButton>
-
-          {/* Collapsible Panel Toggle */}
-          {onTogglePanel && (
+          {/* The map of links and the Markdown preview were taken out (2026-12-03): notes are written in the block
+              editor. A link to one paragraph still shows the note read-only, and this goes back to editing. */}
+          {preview && (
             <IconButton
               size="sm"
-              data-notes-toggle-panel
-              aria-pressed={isPanelOpen}
-              label={t('notesTogglePanel')}
-              onClick={onTogglePanel}
+              label={t('dashScratchpadEdit')}
+              data-note-preview-toggle="preview"
+              onClick={() => setPreview(false)}
             >
-              <PanelToggleIcon className="size-3.5" />
+              <FileEdit className="size-3.5" />
             </IconButton>
           )}
 
@@ -556,6 +551,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                   ref={ref}
                   size="sm"
                   label={t('noteExportMenu')}
+                  data-note-menu
                   onClick={onClick}
                   {...props}
                 >

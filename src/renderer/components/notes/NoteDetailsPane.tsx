@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CornerDownRight,
   History,
@@ -42,7 +42,7 @@ export const NoteDetailsPane: React.FC<NoteDetailsPaneProps> = ({
   return (
     <aside
       data-note-details-pane
-      className="w-72 lg:w-80 shrink-0 border-s border-subtle bg-surface flex flex-col min-h-0 select-text overflow-hidden"
+      className="w-full flex-1 bg-surface flex flex-col min-h-0 select-text overflow-hidden"
       dir={dir}
     >
       {/* Pane Header */}
@@ -213,3 +213,46 @@ export const NoteDetailsPane: React.FC<NoteDetailsPaneProps> = ({
     </aside>
   );
 };
+
+/**
+ * A small window over the note, opened from the note's ⋯ menu (2026-12-03): it replaces the side panel.
+ * Escape or a click outside closes it.
+ */
+export function NoteDetailsPopover({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close.current(); };
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      // A menu or dialog opened from inside the window is portalled outside it; leave those alone.
+      if (!target || ref.current?.contains(target) || (target instanceof Element && target.closest('[role=menu],[role=dialog]'))) return;
+      close.current();
+    };
+    // Capture, so a handler that stops Escape further down cannot keep the window open.
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('mousedown', onDown);
+    // Focus moves into the window, so Escape reaches it even when the note's editor had the keyboard. The menu that
+    // opened it gives focus back to its button as it closes, so this waits for that first.
+    // The note's editor can also take focus as it settles, so it is taken again a few times in the first moments,
+    // unless the user has already moved it somewhere inside the window.
+    const focus = () => { if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true }); };
+    focus();
+    const timers = [0, 60, 180, 400].map(ms => window.setTimeout(focus, ms));
+    return () => { timers.forEach(t => window.clearTimeout(t)); window.removeEventListener('keydown', onKey, true); window.removeEventListener('mousedown', onDown); };
+  }, []);
+  return (
+    <div
+      ref={ref}
+      data-note-details-popover
+      role="dialog"
+      aria-modal="false"
+      tabIndex={-1}
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close.current(); } }}
+      className="absolute top-12 end-3 z-40 flex w-[min(22rem,calc(100%-1.5rem))] max-h-[min(34rem,calc(100%-4rem))] flex-col overflow-hidden rounded-xl border border-subtle bg-surface shadow-xl outline-none"
+    >
+      {children}
+    </div>
+  );
+}

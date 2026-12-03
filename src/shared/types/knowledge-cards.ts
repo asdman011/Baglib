@@ -130,8 +130,23 @@ export interface KnowledgeCardsAPI {
   setDueDate(cardId: string, days: number, deckId?: string | null): Promise<import('../srs').ReviewQueue>;
   getBalance(): Promise<import('../srs-balance').SrsBalance>;
   setBalance(balance: import('../srs-balance').SrsBalance): Promise<import('../srs-balance').SrsBalance>;
-  getRolloverHour(): Promise<0 | 4>;
-  setRolloverHour(hour: 0 | 4): Promise<0 | 4>;
+  getRolloverHour(): Promise<number>;
+  setRolloverHour(hour: number): Promise<number>;
+  deckOverview(deckId: string): Promise<import('../srs').DeckOverviewData>;
+  studiedToday(deckId?: string | null): Promise<import('../srs').StudiedTodayStats>;
+  updateDeckMeta(input: import('../srs').UpdateDeckMetaInput): Promise<import('../srs').DeckItem>;
+  assignPresetToSubtree(deckId: string, presetId: string | null): Promise<number>;
+  getCollectionOptions(): Promise<import('../srs-options').SrsCollectionOptions>;
+  setCollectionOptions(
+    patch: Partial<import('../srs-options').SrsCollectionOptions>,
+  ): Promise<import('../srs-options').SrsCollectionOptions>;
+  customStudy(
+    input: import('../srs').CustomStudyInput,
+  ): Promise<{ deckId: string; createdFiltered: boolean; count: number }>;
+  rebuildFilteredDeck(deckId: string): Promise<import('../srs').DeckItem>;
+  emptyFilteredDeck(deckId: string): Promise<import('../srs').DeckItem>;
+  reschedulePreset(presetId: string): Promise<{ updated: number }>;
+  cardInfo(cardId: string): Promise<import('../srs').CardInfoData | null>;
   list(query?: { search?: string; offset?: number }): Promise<KnowledgeCard[]>;
   browse(query?: import('../revision-browser').RevisionBrowseQuery): Promise<import('../revision-browser').RevisionBrowseResult>;
   bulkAction(input: import('../revision-browser').RevisionBulkAction): Promise<import('../revision-browser').RevisionBulkResult>;

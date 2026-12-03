@@ -1,611 +1,750 @@
-'use client';
-
-import { requestBookRevision } from './BookRevisionHost';
-import { PersonDeckDialog } from './PersonDeckDialog';
-import { LexiconDeckDialog } from './LexiconDeckDialog';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  FolderTree,
-  Plus,
+  ChevronDown,
+  ChevronRight,
+  FolderPlus,
   Filter,
-  Play,
-  Settings2,
-  Edit3,
-  Trash2,
-  Download,
-  Eye,
-  FolderInput,
-  Link2,
-  AlertTriangle,
-  Users,
-  BookOpenCheck,
-  UserRound,
-  BookA,
-  Package,
-  Puzzle,
+  Settings,
+  Upload,
 } from 'lucide-react';
-import { DeckExercisesDialog } from './DeckExercisesDialog';
-import { AnkiPackageDialog } from './AnkiPackageDialog';
 import { useWorkspace } from '../context/WorkspaceContext';
+import type { TranslationKey } from '../../translations';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { AnchoredPopup } from '../ui/Layer';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { REVISION_INTENT_EVENT, takeRevisionIntent } from '../../libs/revision-intent';
-import { Button } from '../ui/Button';
 import { DeckOptionsModal } from './DeckOptionsModal';
 import { FilteredDeckModal } from './FilteredDeckModal';
+import { DeckExercisesDialog } from './DeckExercisesDialog';
 import { DeckSubscriptionsModal } from './DeckSubscriptionsModal';
 import { SyncReviewModal } from './SyncReviewModal';
+import { AnkiPackageDialog } from './AnkiPackageDialog';
+import { PersonDeckDialog } from './PersonDeckDialog';
+import { LexiconDeckDialog } from './LexiconDeckDialog';
 import { SunnahDeckDialog } from './SunnahDeckDialog';
-import type { DeckTreeNode } from '../../../shared/srs';
+import type { DeckTreeNode, StudiedTodayStats } from '../../../shared/srs';
 
 export interface DeckManagerPanelProps {
+  onSelectDeck?: (deck: DeckTreeNode) => void;
   onStudyDeck?: (deckId: string) => void;
 }
 
-export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({ onStudyDeck }) => {
+interface FlatDeckRow {
+  node: DeckTreeNode;
+  depth: number;
+  hasChildren: boolean;
+}
+
+function flattenVisibleDecks(
+  nodes: DeckTreeNode[],
+  collapsedIds: Set<string>,
+  depth = 0,
+): FlatDeckRow[] {
+  const out: FlatDeckRow[] = [];
+  for (const node of nodes) {
+    const hasChildren = node.children.length > 0;
+    out.push({ node, depth, hasChildren });
+    if (hasChildren && !collapsedIds.has(node.id)) {
+      out.push(...flattenVisibleDecks(node.children, collapsedIds, depth + 1));
+    }
+  }
+  return out;
+}
+
+function collectAllNodes(nodes: DeckTreeNode[]): DeckTreeNode[] {
+  const out: DeckTreeNode[] = [];
+  for (const n of nodes) {
+    out.push(n);
+    out.push(...collectAllNodes(n.children));
+  }
+  return out;
+}
+
+function formatStudiedDuration(
+  seconds: number,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+): string {
+  const safe = Math.max(0, Math.round(seconds));
+  if (safe < 60) {
+    return t('ankiDurationSec', { count: safe });
+  }
+  const mins = Math.round(safe / 60);
+  return t('ankiDurationMin', { count: mins });
+}
+
+export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
+  onSelectDeck,
+  onStudyDeck,
+}) => {
   const { t, dir } = useWorkspace();
   const [tree, setTree] = useState<DeckTreeNode[]>([]);
-  const [exercisesDeck, setExercisesDeck] = useState<{ id: string; name: string } | null>(null);
-  const [newDeckName, setNewDeckName] = useState('');
-  const [parentDeckId, setParentDeckId] = useState<string>('');
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [movingId, setMovingId] = useState<string | null>(null);
-  const [moveTargetParentId, setMoveTargetParentId] = useState<string>('');
-  const [optionsDeck, setOptionsDeck] = useState<DeckTreeNode | null>(null);
+  const [studied, setStudied] = useState<StudiedTodayStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+
+  // Modals & Popups
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newParentId, setNewParentId] = useState<string>('');
+  const [createBusy, setCreateBusy] = useState(false);
+
   const [filteredModalOpen, setFilteredModalOpen] = useState(false);
+  const [optionsDeck, setOptionsDeck] = useState<DeckTreeNode | null>(null);
+  const [renameDeck, setRenameDeck] = useState<DeckTreeNode | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [moveDeck, setMoveDeck] = useState<DeckTreeNode | null>(null);
+  const [moveParentId, setMoveParentId] = useState<string>('');
+  const [deleteDeck, setDeleteDeck] = useState<DeckTreeNode | null>(null);
+
+  const [ankiDialog, setAnkiDialog] = useState<{ deck: { id: string; name: string } | null } | null>(
+    null,
+  );
+  const [exercisesDeck, setExercisesDeck] = useState<DeckTreeNode | null>(null);
   const [subscriptionsDeck, setSubscriptionsDeck] = useState<DeckTreeNode | null>(null);
   const [syncReviewOpen, setSyncReviewOpen] = useState(false);
-  const [narratorDialogOpen, setNarratorDialogOpen] = useState(false);
-  // KEY-412: "Revise next" can ask for the narrator deck dialog.
-  useEffect(() => {
-    const open = () => { if (takeRevisionIntent('narrators')) setNarratorDialogOpen(true); };
-    open();
-    window.addEventListener(REVISION_INTENT_EVENT, open);
-    return () => window.removeEventListener(REVISION_INTENT_EVENT, open);
-  }, []);
   const [personDialogOpen, setPersonDialogOpen] = useState(false);
   const [lexiconDialogOpen, setLexiconDialogOpen] = useState(false);
-  // KEY-392: null = closed; { deck: null } = import or export everything; { deck } = export that deck.
-  const [ankiDialog, setAnkiDialog] = useState<{ deck: { id: string; name: string } | null } | null>(null);
-  const [pendingSync, setPendingSync] = useState({ changed: 0, orphaned: 0 });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [narratorDialogOpen, setNarratorDialogOpen] = useState(false);
+
+  // Gear menu state per row
+  const [gearDeck, setGearDeck] = useState<DeckTreeNode | null>(null);
+  const gearAnchorRef = useRef<HTMLButtonElement | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const nodes = await window.electronAPI.knowledgeCards.deckTree();
-      setTree(nodes);
-      setError(null);
-      const pending = await window.electronAPI.deckSync?.pending();
-      if (pending) setPendingSync({ changed: pending.changed.length, orphaned: pending.orphaned.length });
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
+      const api = window.electronAPI?.knowledgeCards;
+      if (!api?.deckTree) {
+        setTree([]);
+        return;
+      }
+      const [rows, stats] = await Promise.all([
+        api.deckTree(),
+        api.studiedToday ? api.studiedToday() : Promise.resolve(null),
+      ]);
+      setTree(rows);
+      setStudied(stats);
+      const nextCollapsed = new Set<string>();
+      for (const n of collectAllNodes(rows)) {
+        if (n.collapsed) nextCollapsed.add(n.id);
+      }
+      setCollapsedIds(nextCollapsed);
+    } finally {
+      setLoading(false);
     }
-  }, [t]);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   useEffect(() => {
     const onChanged = () => void refresh();
-    queueMicrotask(onChanged);
     window.addEventListener(KNOWLEDGE_CARD_SAVED, onChanged);
     window.addEventListener('baglib:srs-reviewed', onChanged);
-    // A sync changed cards: refresh this panel and tell the card lists (KEY-393).
-    const offSync = window.electronAPI.deckSync?.onChanged(() => window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED)));
     return () => {
-      offSync?.();
       window.removeEventListener(KNOWLEDGE_CARD_SAVED, onChanged);
       window.removeEventListener('baglib:srs-reviewed', onChanged);
     };
   }, [refresh]);
 
-  const flattenNormalDecks = (nodes: DeckTreeNode[]): DeckTreeNode[] => {
-    const out: DeckTreeNode[] = [];
-    const walk = (list: DeckTreeNode[]) => {
-      for (const n of list) {
-        if (n.kind === 'normal') {
-          out.push(n);
-          walk(n.children);
-        }
+  // Honor pending revision intents (matching prior DeckManagerPanel behavior)
+  useEffect(() => {
+    const applyIntent = () => {
+      const narr = takeRevisionIntent('narrators');
+      if (narr) {
+        setNarratorDialogOpen(true);
+        return;
+      }
+      const rev = takeRevisionIntent('review');
+      if (rev && rev.deckId && onStudyDeck) {
+        onStudyDeck(rev.deckId);
       }
     };
-    walk(nodes);
-    return out;
+    applyIntent();
+    window.addEventListener(REVISION_INTENT_EVENT, applyIntent);
+    return () => window.removeEventListener(REVISION_INTENT_EVENT, applyIntent);
+  }, [onStudyDeck]);
+
+  const toggleCollapse = async (node: DeckTreeNode) => {
+    const nextCollapsed = !collapsedIds.has(node.id);
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (nextCollapsed) next.add(node.id);
+      else next.delete(node.id);
+      return next;
+    });
+    await window.electronAPI?.knowledgeCards
+      ?.updateDeckMeta?.({ deckId: node.id, collapsed: nextCollapsed })
+      ?.catch(() => {});
   };
 
-  const normalDecks = flattenNormalDecks(tree);
-
-  const handleCreateDeck = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newDeckName.trim()) return;
-    setBusy(true);
-    setError(null);
+  const handleCreateDeck = async () => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setCreateBusy(true);
     try {
-      await window.electronAPI.knowledgeCards.createDeck({
-        name: newDeckName.trim(),
-        parentId: parentDeckId || null,
+      await window.electronAPI?.knowledgeCards?.createDeck?.({
+        name: trimmed,
+        parentId: newParentId || null,
       });
-      setNewDeckName('');
+      setNewName('');
+      setNewParentId('');
+      setCreateOpen(false);
       await refresh();
-      window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
     } finally {
-      setBusy(false);
+      setCreateBusy(false);
     }
   };
 
-  const handleRenameSubmit = async (id: string) => {
-    if (!renameValue.trim()) {
-      setRenamingId(null);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await window.electronAPI.knowledgeCards.renameDeck(id, renameValue.trim());
-      setRenamingId(null);
-      await refresh();
-      window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
-    } finally {
-      setBusy(false);
-    }
+  const handleRenameSubmit = async () => {
+    if (!renameDeck || !renameText.trim()) return;
+    await window.electronAPI?.knowledgeCards?.renameDeck?.(renameDeck.id, renameText.trim());
+    setRenameDeck(null);
+    await refresh();
   };
 
-  const handleMoveSubmit = async (id: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await window.electronAPI.knowledgeCards.moveDeck(id, moveTargetParentId || null);
-      setMovingId(null);
-      await refresh();
-      window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
-    } finally {
-      setBusy(false);
-    }
+  const handleMoveSubmit = async () => {
+    if (!moveDeck) return;
+    await window.electronAPI?.knowledgeCards?.moveDeck?.(moveDeck.id, moveParentId || null);
+    setMoveDeck(null);
+    await refresh();
   };
 
-  const handleDeleteDeck = async (node: DeckTreeNode) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await window.electronAPI.knowledgeCards.deleteDeck(node.id, false);
-      await refresh();
-      window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
-    } catch (err) {
-      const msg = String((err as Error)?.message || '');
-      if (msg.includes('deck-has-cards')) {
-        if (window.confirm(t('deckDeleteConfirmCards'))) {
-          try {
-            await window.electronAPI.knowledgeCards.deleteDeck(node.id, true);
-            await refresh();
-            window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
-          } catch (innerErr) {
-            setError((innerErr as Error)?.message || t('knowledgeCardFailed'));
-          }
-        }
-      } else {
-        setError(msg || t('knowledgeCardFailed'));
-      }
-    } finally {
-      setBusy(false);
-    }
+  const handleDeleteConfirm = async () => {
+    if (!deleteDeck) return;
+    await window.electronAPI?.knowledgeCards?.deleteDeck?.(deleteDeck.id, true);
+    setDeleteDeck(null);
+    await refresh();
   };
 
-  const handleUnburyDeck = async (deckId: string) => {
-    setBusy(true);
-    try {
-      await window.electronAPI.knowledgeCards.unbury(deckId);
-      await refresh();
-      window.dispatchEvent(new CustomEvent('baglib:srs-reviewed'));
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const flatRows = flattenVisibleDecks(tree, collapsedIds);
+  const allNormalDecks = collectAllNodes(tree).filter((d) => d.kind === 'normal');
 
-  const handleStudy = (deckId: string) => {
-    if (onStudyDeck) {
-      onStudyDeck(deckId);
-    } else {
-      window.dispatchEvent(new CustomEvent('baglib:start-review', { detail: { deckId } }));
-    }
-  };
-
-  const renderNode = (node: DeckTreeNode, depth = 0): React.ReactNode => {
-    const isBuiltIn = node.id === 'memorization';
-    const displayName = isBuiltIn ? t('deckMemorizationBuiltIn') : node.name;
-
-    return (
-      <li
-        key={node.id}
-        data-deck-node={node.id}
-        data-deck-fullname={node.fullName}
-        className="space-y-1.5"
-      >
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-subtle bg-canvas/70 px-3 py-2.5 hover:border-subtle/90 transition-colors"
-          style={{ marginInlineStart: `${depth * 1.25}rem` }}
-        >
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            {node.kind === 'filtered' ? (
-              <Filter className="size-4 text-amber-500 shrink-0" />
-            ) : (
-              <FolderTree className="size-4 text-primary-text shrink-0" />
-            )}
-
-            {renamingId === node.id ? (
-              <div className="flex items-center gap-1.5">
-                <input
-                  dir="auto"
-                  data-deck-rename-input={node.id}
-                  value={renameValue}
-                  onChange={e => setRenameValue(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') void handleRenameSubmit(node.id);
-                    if (e.key === 'Escape') setRenamingId(null);
-                  }}
-                  className="rounded border border-subtle bg-surface px-2 py-1 text-xs text-main"
-                  autoFocus
-                />
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  data-deck-rename-save={node.id}
-                  onClick={() => void handleRenameSubmit(node.id)}
-                >
-                  {t('save')}
-                </Button>
-              </div>
-            ) : (
-              <span dir="auto" className="font-semibold text-sm text-main truncate">
-                {displayName}
-              </span>
-            )}
-
-            <span
-              className="text-xs px-2 py-0.5 rounded-full bg-surface border border-subtle tabular-nums text-muted"
-              title={t('deckCountsBadge', {
-                newCount: node.newCount,
-                learningCount: node.learningCount,
-                dueCount: node.dueCount,
-              })}
-            >
-              <span data-deck-new={node.id} className="text-blue-600 dark:text-blue-400 font-semibold">
-                {node.newCount}
-              </span>
-              {' / '}
-              <span data-deck-learn={node.id} className="text-amber-600 dark:text-amber-400 font-semibold">
-                {node.learningCount}
-              </span>
-              {' / '}
-              <span data-deck-due={node.id} className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                {node.dueCount}
-              </span>
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              data-deck-study={node.id}
-              onClick={() => handleStudy(node.id)}
-              icon={<Play className="size-3" />}
-            >
-              {t('deckStudyThis')}
-            </Button>
-
-            {node.buriedCount > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-deck-unbury={node.id}
-                onClick={() => void handleUnburyDeck(node.id)}
-                icon={<Eye className="size-3" />}
-              >
-                {t('deckUnburyBtn', { count: node.buriedCount })}
-              </Button>
-            )}
-
-            <Button type="button" variant="ghost" size="sm" data-deck-exercises-open={node.id} onClick={() => setExercisesDeck({ id: node.id, name: node.name })} title={t('exerciseTitle')} aria-label={t('exerciseTitle') + ' · ' + node.name} icon={<Puzzle className="size-3.5" />} />
-
-            {node.kind === 'normal' && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-deck-options={node.id}
-                onClick={() => setOptionsDeck(node)}
-                title={t('deckOptionsBtn')}
-                aria-label={t('deckOptionsBtn')}
-                icon={<Settings2 className="size-3.5" />}
-              />
-            )}
-
-            {node.kind === 'normal' && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-deck-subscriptions={node.id}
-                onClick={() => setSubscriptionsDeck(node)}
-                title={t('deckSyncOpen')}
-                aria-label={t('deckSyncOpen')}
-                icon={<Link2 className="size-3.5" />}
-              />
-            )}
-
-            {node.kind === 'normal' && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-deck-export={node.id}
-                onClick={() => void window.electronAPI.knowledgeCards.exportDeck(node.id)}
-                title={t('cardDeckExport')}
-                aria-label={t('cardDeckExport')}
-                icon={<Download className="size-3.5" />}
-              />
-            )}
-
-            {node.kind === 'normal' && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-deck-export-apkg={node.id}
-                onClick={() => setAnkiDialog({ deck: { id: node.id, name: node.name } })}
-                title={t('ankiPkgExportDeckButton')}
-                aria-label={t('ankiPkgExportDeckButton')}
-                icon={<Package className="size-3.5" />}
-              />
-            )}
-
-            {!isBuiltIn && (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-deck-rename={node.id}
-                  onClick={() => {
-                    setRenamingId(node.id);
-                    setRenameValue(node.name);
-                  }}
-                  title={t('deckRenameBtn')}
-                  aria-label={t('deckRenameBtn')}
-                  icon={<Edit3 className="size-3.5" />}
-                />
-                {node.kind === 'normal' && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    data-deck-move={node.id}
-                    onClick={() => {
-                      setMovingId(movingId === node.id ? null : node.id);
-                      setMoveTargetParentId(node.parentId || '');
-                    }}
-                    title={t('deckMoveBtn')}
-                    aria-label={t('deckMoveBtn')}
-                    icon={<FolderInput className="size-3.5" />}
-                  />
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-deck-delete={node.id}
-                  onClick={() => void handleDeleteDeck(node)}
-                  title={t('deckDeleteBtn')}
-                  aria-label={t('deckDeleteBtn')}
-                  icon={<Trash2 className="size-3.5 text-danger" />}
-                />
-              </>
-            )}
-          </div>
-        </div>
-
-        {movingId === node.id && (
-          <div
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-subtle bg-surface p-2 text-xs"
-            style={{ marginInlineStart: `${(depth + 1) * 1.25}rem` }}
-          >
-            <span>{t('deckParentLabel')}:</span>
-            <select
-              data-deck-move-select={node.id}
-              value={moveTargetParentId}
-              onChange={e => setMoveTargetParentId(e.target.value)}
-              className="rounded border border-subtle bg-canvas p-1 text-xs text-main"
-            >
-              <option value="">{t('deckTopLevel')}</option>
-              {normalDecks
-                .filter(d => d.id !== node.id && d.id !== 'memorization')
-                .map(d => (
-                  <option key={d.id} value={d.id}>
-                    {d.fullName}
-                  </option>
-                ))}
-            </select>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              data-deck-move-save={node.id}
-              onClick={() => void handleMoveSubmit(node.id)}
-            >
-              {t('save')}
-            </Button>
-          </div>
-        )}
-
-        {node.children.length > 0 && (
-          <ul className="space-y-1.5">
-            {node.children.map(child => renderNode(child, depth + 1))}
-          </ul>
-        )}
-      </li>
-    );
-  };
+  const countCell = (value: number, cls: string, attr: string, deckId: string) => (
+    <span
+      {...{ [attr]: deckId }}
+      className={`text-sm font-medium tabular-nums text-end w-14 sm:w-16 shrink-0 ${
+        value > 0 ? cls : 'text-text-muted/45'
+      }`}
+    >
+      {value}
+    </span>
+  );
 
   return (
-    <section
-      dir={dir}
-      data-deck-manager
-      className="rounded-xl border border-subtle bg-surface p-4 space-y-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <FolderTree className="size-4 text-primary-text" />
-          <h4 className="font-display font-bold text-sm text-main">{t('deckManagerTitle')}</h4>
+    <div dir={dir} data-deck-manager className="max-w-[700px] mx-auto w-full space-y-5">
+      <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
+        {/* Table Column Header */}
+        <div className="flex items-center px-4 py-2.5 border-b border-border bg-canvas/55 text-xs font-semibold text-text-muted">
+          <div className="flex-1 min-w-0 text-start">{t('ankiColDeck')}</div>
+          <div className="w-14 sm:w-16 text-end shrink-0">{t('ankiColNew')}</div>
+          <div className="w-14 sm:w-16 text-end shrink-0">{t('ankiColLearn')}</div>
+          <div className="w-14 sm:w-16 text-end shrink-0">{t('ankiColDue')}</div>
+          <div className="w-9 shrink-0" />
         </div>
-        {pendingSync.changed + pendingSync.orphaned > 0 && (
-          <button
-            type="button"
-            data-sync-review-banner
-            onClick={() => setSyncReviewOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-700 dark:text-amber-300"
-          >
-            <AlertTriangle className="size-3.5" />
-            {t('syncReviewBanner', { changed: pendingSync.changed, orphaned: pendingSync.orphaned })}
-          </button>
-        )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-open-narrator-deck-btn
-            onClick={() => setNarratorDialogOpen(true)}
-            icon={<Users className="size-3.5" />}
-          >
-            {t('narratorDeckOpen')}
-          </Button>
-          <Button type="button" variant="secondary" size="sm" data-open-book-deck-btn onClick={() => requestBookRevision({ mode: 'deck' })} icon={<BookOpenCheck className="size-3.5" />}>
-            {t('bookDeckOpen')}
-          </Button>
-          <Button type="button" variant="secondary" size="sm" data-open-person-deck-btn onClick={() => setPersonDialogOpen(true)} icon={<UserRound className="size-3.5" />}>
-            {t('personDeckOpen')}
-          </Button>
-          <Button type="button" variant="secondary" size="sm" data-open-lexicon-deck-btn onClick={() => setLexiconDialogOpen(true)} icon={<BookA className="size-3.5" />}>
-            {t('lexiconDeckOpen')}
-          </Button>
-          <Button type="button" variant="secondary" size="sm" data-open-anki-package onClick={() => setAnkiDialog({ deck: null })} icon={<Package className="size-3.5" />}>
-            {t('ankiPkgOpen')}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-open-filtered-deck-btn
-            onClick={() => setFilteredModalOpen(true)}
-            icon={<Filter className="size-3.5" />}
-          >
-            {t('deckCreateFiltered')}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-open-default-options-btn
-            onClick={() => setOptionsDeck(tree[0] || null)}
-            icon={<Settings2 className="size-3.5" />}
-          >
-            {t('deckOptionsBtn')}
-          </Button>
-        </div>
+        {/* Rows */}
+        {loading ? (
+          <div className="p-5 space-y-2.5">
+            <div className="h-7 rounded-lg bg-canvas animate-pulse" />
+            <div className="h-7 rounded-lg bg-canvas animate-pulse" />
+          </div>
+        ) : flatRows.length === 0 ? (
+          <div className="px-6 py-10 text-center space-y-3">
+            <p className="text-sm text-text-muted leading-relaxed">{t('ankiEmptyDecksHint')}</p>
+          </div>
+        ) : (
+          <div role="list" className="divide-y divide-border/50">
+            {flatRows.map(({ node, depth, hasChildren }) => {
+              const isCollapsed = collapsedIds.has(node.id);
+              const isFiltered = node.kind === 'filtered';
+              return (
+                <div
+                  key={node.id}
+                  role="listitem"
+                  data-deck-node={node.id}
+                  data-deck-fullname={node.fullName}
+                  className="group flex items-center px-4 py-2.5 hover:bg-canvas/70 transition-colors"
+                >
+                  <div
+                    className="flex-1 min-w-0 flex items-center gap-1.5"
+                    style={{ paddingInlineStart: `${depth * 20}px` }}
+                  >
+                    {hasChildren ? (
+                      <button
+                        type="button"
+                        aria-label={t('ankiDeckCollapse')}
+                        data-deck-collapse={node.id}
+                        onClick={() => void toggleCollapse(node)}
+                        className="size-5 inline-flex items-center justify-center rounded-md text-text-muted hover:text-text hover:bg-surface cursor-pointer shrink-0"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="size-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="size-5 shrink-0" aria-hidden="true" />
+                    )}
+
+                    <button
+                      type="button"
+                      dir="auto"
+                      data-deck-open={node.id}
+                      onClick={() => {
+                        if (onSelectDeck) onSelectDeck(node);
+                        else onStudyDeck?.(node.id);
+                      }}
+                      className={`text-start truncate text-sm font-medium leading-[2.0] hover:underline cursor-pointer ${
+                        isFiltered ? 'text-sky-600 dark:text-sky-400' : 'text-text'
+                      }`}
+                    >
+                      {node.name}
+                    </button>
+                  </div>
+
+                  {countCell(node.newCount, 'text-blue-600 dark:text-blue-400', 'data-deck-new', node.id)}
+                  {countCell(node.learningCount, 'text-rose-600 dark:text-rose-400', 'data-deck-learn', node.id)}
+                  {countCell(node.dueCount, 'text-emerald-600 dark:text-emerald-400', 'data-deck-due', node.id)}
+
+                  <div className="w-9 flex justify-end shrink-0">
+                    <button
+                      type="button"
+                      data-deck-gear={node.id}
+                      aria-label={`${t('deckOptionsBtn')} — ${node.name}`}
+                      onClick={(e) => {
+                        gearAnchorRef.current = e.currentTarget;
+                        setGearDeck(node);
+                      }}
+                      className="size-7 inline-flex items-center justify-center rounded-lg text-text-muted opacity-75 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-surface hover:text-text cursor-pointer"
+                    >
+                      <Settings className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {error && (
-        <p role="alert" className="rounded-lg bg-danger/10 border border-danger/30 p-2 text-xs text-danger">
-          {error}
+      {/* Studied Today Summary */}
+      {studied && (
+        <p className="text-center text-xs text-text-muted tabular-nums">
+          {t('ankiStudiedTodayLine', {
+            cards: studied.cards,
+            duration: formatStudiedDuration(studied.timeSeconds, t),
+          })}
         </p>
       )}
 
-      {/* Create Deck Form */}
-      <form onSubmit={e => void handleCreateDeck(e)} className="flex flex-wrap items-end gap-2">
-        <label className="flex-1 min-w-[180px] flex flex-col gap-1 text-xs">
-          <span className="text-muted">{t('cardDeckName')}</span>
+      {/* Centered Bottom Action Bar (Anki Style) */}
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <Button
+          variant="secondary"
+          size="sm"
+          data-create-deck-btn
+          icon={<FolderPlus className="size-3.5" />}
+          onClick={() => setCreateOpen(true)}
+        >
+          {t('ankiCreateDeck')}
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          data-import-file-btn
+          icon={<Upload className="size-3.5" />}
+          onClick={() => setAnkiDialog({ deck: null })}
+        >
+          {t('ankiImportFile')}
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          data-create-filtered-btn
+          icon={<Filter className="size-3.5" />}
+          onClick={() => setFilteredModalOpen(true)}
+        >
+          {t('ankiCreateFiltered')}
+        </Button>
+      </div>
+
+      {/* Single Per-Row Gear Popup */}
+      {gearDeck && (
+        <AnchoredPopup
+          anchor={gearAnchorRef}
+          align="end"
+          onClose={() => setGearDeck(null)}
+          className="w-52 rounded-xl border border-border bg-surface p-1.5 shadow-lg z-50"
+        >
+          <div role="menu" className="flex flex-col gap-0.5 text-sm">
+            {gearDeck.kind === 'normal' ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-deck-options={gearDeck.id}
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setOptionsDeck(target);
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('ankiOverviewOptions')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-deck-rename={gearDeck.id}
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setRenameText(target.name);
+                    setRenameDeck(target);
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('deckRenameBtn')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-deck-move={gearDeck.id}
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setMoveParentId(target.parentId ?? '');
+                    setMoveDeck(target);
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('deckMoveBtn')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-deck-export={gearDeck.id}
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setAnkiDialog({ deck: { id: target.id, name: target.name } });
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('ankiDeckGearExport')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setExercisesDeck(target);
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('ankiToolExercises')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setSubscriptionsDeck(target);
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('deckSyncOpen')}
+                </button>
+                {gearDeck.buriedCount > 0 && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={async () => {
+                      const target = gearDeck;
+                      setGearDeck(null);
+                      await window.electronAPI?.knowledgeCards?.unbury?.(target.id);
+                      await refresh();
+                    }}
+                    className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    {t('ankiOverviewUnbury')}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    await window.electronAPI?.knowledgeCards?.rebuildFilteredDeck?.(target.id);
+                    await refresh();
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('ankiDeckGearRebuild')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    await window.electronAPI?.knowledgeCards?.emptyFilteredDeck?.(target.id);
+                    await refresh();
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('ankiDeckGearEmpty')}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setRenameText(target.name);
+                    setRenameDeck(target);
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                >
+                  {t('deckRenameBtn')}
+                </button>
+              </>
+            )}
+
+            <div className="my-1 border-t border-border/60" />
+            <button
+              type="button"
+              role="menuitem"
+              data-deck-delete={gearDeck.id}
+              onClick={() => {
+                const target = gearDeck;
+                setGearDeck(null);
+                setDeleteDeck(target);
+              }}
+              className="text-start px-3 py-2 rounded-lg hover:bg-danger/10 text-danger cursor-pointer"
+            >
+              {t('deckDeleteBtn')}
+            </button>
+          </div>
+        </AnchoredPopup>
+      )}
+
+      {/* Create Deck Modal */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t('ankiCreateDeck')}
+        size="sm"
+      >
+        <div dir={dir} className="space-y-4">
+          <label className="block space-y-1.5 text-sm">
+            <span className="text-text-muted">{t('ankiColDeck')}</span>
+            <input
+              type="text"
+              data-deck-create-name
+              value={newName}
+              dir="auto"
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleCreateDeck();
+              }}
+              autoFocus
+              className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
+            />
+          </label>
+          <label className="block space-y-1.5 text-sm">
+            <span className="text-text-muted">{t('deckTopLevel')}</span>
+            <select
+              data-deck-create-parent
+              value={newParentId}
+              onChange={(e) => setNewParentId(e.target.value)}
+              className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
+            >
+              <option value="">{t('deckTopLevel')}</option>
+              {allNormalDecks.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fullName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setCreateOpen(false)}>
+              {t('cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              data-deck-create-btn
+              loading={createBusy}
+              onClick={() => void handleCreateDeck()}
+            >
+              {t('ankiOptSave')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Rename Modal */}
+      <Modal
+        open={renameDeck !== null}
+        onClose={() => setRenameDeck(null)}
+        title={t('deckRenameBtn')}
+        size="sm"
+      >
+        <div dir={dir} className="space-y-4">
           <input
+            type="text"
+            value={renameText}
             dir="auto"
-            data-deck-create-name
-            value={newDeckName}
-            onChange={e => setNewDeckName(e.target.value)}
-            placeholder={t('deckNamePlaceholder')}
-            className="rounded-lg border border-subtle bg-canvas px-3 py-1.5 text-sm text-main"
+            onChange={(e) => setRenameText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleRenameSubmit();
+            }}
+            autoFocus
+            className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
           />
-        </label>
-        <label className="min-w-[160px] flex flex-col gap-1 text-xs">
-          <span className="text-muted">{t('deckParentLabel')}</span>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setRenameDeck(null)}>
+              {t('cancel')}
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => void handleRenameSubmit()}>
+              {t('ankiOptSave')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Move Modal */}
+      <Modal
+        open={moveDeck !== null}
+        onClose={() => setMoveDeck(null)}
+        title={t('deckMoveBtn')}
+        size="sm"
+      >
+        <div dir={dir} className="space-y-4">
           <select
-            data-deck-create-parent
-            value={parentDeckId}
-            onChange={e => setParentDeckId(e.target.value)}
-            className="rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-sm text-main"
+            value={moveParentId}
+            onChange={(e) => setMoveParentId(e.target.value)}
+            className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
           >
             <option value="">{t('deckTopLevel')}</option>
-            {normalDecks
-              .filter(d => d.id !== 'memorization')
-              .map(d => (
+            {allNormalDecks
+              .filter((d) => d.id !== moveDeck?.id)
+              .map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.fullName}
                 </option>
               ))}
           </select>
-        </label>
-        <Button
-          type="submit"
-          variant="primary"
-          size="sm"
-          disabled={busy || !newDeckName.trim()}
-          data-deck-create-btn
-          icon={<Plus className="size-3.5" />}
-        >
-          {t('deckCreateNew')}
-        </Button>
-      </form>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setMoveDeck(null)}>
+              {t('cancel')}
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => void handleMoveSubmit()}>
+              {t('ankiOptSave')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
-      {/* Deck Tree List */}
-      {tree.length > 0 && (
-        <ul data-deck-tree-list className="space-y-2">
-          {tree.map(node => renderNode(node, 0))}
-        </ul>
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={deleteDeck !== null}
+        onClose={() => setDeleteDeck(null)}
+        title={t('deckDeleteBtn')}
+        size="sm"
+      >
+        <div dir={dir} className="space-y-4">
+          <p className="text-sm text-text leading-relaxed">{t('deckDeleteConfirmCards')}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setDeleteDeck(null)}>
+              {t('cancel')}
+            </Button>
+            <Button variant="danger" size="sm" onClick={() => void handleDeleteConfirm()}>
+              {t('deckDeleteBtn')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Integrated Sub-Modals */}
+      {exercisesDeck && (
+        <DeckExercisesDialog deck={exercisesDeck} onClose={() => setExercisesDeck(null)} />
       )}
-
-      {exercisesDeck && <DeckExercisesDialog deck={exercisesDeck} onClose={() => setExercisesDeck(null)} />}
-      <DeckSubscriptionsModal deck={subscriptionsDeck} onClose={() => setSubscriptionsDeck(null)} onChanged={() => void refresh()} />
-      <SyncReviewModal open={syncReviewOpen} onClose={() => setSyncReviewOpen(false)} onChanged={() => void refresh()} />
-      {personDialogOpen && <PersonDeckDialog onClose={() => setPersonDialogOpen(false)} />}
-      {lexiconDialogOpen && <LexiconDeckDialog onClose={() => setLexiconDialogOpen(false)} />}
-      {ankiDialog && <AnkiPackageDialog deck={ankiDialog.deck} onClose={() => setAnkiDialog(null)} />}
-      {narratorDialogOpen && <SunnahDeckDialog open source={null} initialMode="narrator" onClose={() => setNarratorDialogOpen(false)} />}
+      <DeckSubscriptionsModal
+        deck={subscriptionsDeck}
+        onClose={() => setSubscriptionsDeck(null)}
+        onChanged={() => void refresh()}
+      />
+      <SyncReviewModal
+        open={syncReviewOpen}
+        onClose={() => setSyncReviewOpen(false)}
+        onChanged={() => void refresh()}
+      />
+      {personDialogOpen && (
+        <PersonDeckDialog
+          onClose={() => {
+            setPersonDialogOpen(false);
+            void refresh();
+          }}
+        />
+      )}
+      {lexiconDialogOpen && (
+        <LexiconDeckDialog
+          onClose={() => {
+            setLexiconDialogOpen(false);
+            void refresh();
+          }}
+        />
+      )}
+      {narratorDialogOpen && (
+        <SunnahDeckDialog
+          open
+          source={null}
+          initialMode="narrator"
+          onClose={() => {
+            setNarratorDialogOpen(false);
+            void refresh();
+          }}
+        />
+      )}
+      {ankiDialog && (
+        <AnkiPackageDialog
+          deck={ankiDialog.deck}
+          onClose={() => {
+            setAnkiDialog(null);
+            void refresh();
+          }}
+        />
+      )}
 
       <DeckOptionsModal
         open={optionsDeck !== null}
         deck={optionsDeck}
         onClose={() => setOptionsDeck(null)}
-        onSaved={() => {
-          void refresh();
-          window.dispatchEvent(new CustomEvent('baglib:srs-reviewed'));
-        }}
+        onSaved={() => void refresh()}
       />
 
       <FilteredDeckModal
         open={filteredModalOpen}
         onClose={() => setFilteredModalOpen(false)}
-        onCreated={deckId => {
+        onCreated={(deckId) => {
           void refresh();
-          handleStudy(deckId);
+          if (onStudyDeck) onStudyDeck(deckId);
         }}
       />
-    </section>
+    </div>
   );
 };

@@ -21,7 +21,7 @@ export function runNewObjectAction(id: string, { setViewMode, setIsImportWizardO
         setViewMode('notes');
         break;
       case 'new-card':
-        setViewMode('notes');
+        setViewMode('cards');
         window.dispatchEvent(new CustomEvent('baglib:new-card'));
         break;
       case 'new-task':

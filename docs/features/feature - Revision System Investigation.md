@@ -321,3 +321,6 @@ Task 1 is split into five, because it's too big for one agent to deliver and rev
   - Anki's rating-0 entries are "reset to new" markers.
   - Shared cards stay shared until edited, with a choice of "this deck only" or "everywhere". Live sync flags copies instead of overwriting them.
   - See `docs/ADR-017-revision-data-model.md`.
+- **Anki 26.09.4 Desktop UX & Deck Options Replication (2026-12-03):**
+  - Replicated Anki 26.09.4's top bar (`Decks | Add | Browse | Stats | Tools`), collapsible Decks table, Deck Overview + Congratulations + 6-mode Custom Study, Reviewer (`Edit | counts + Show Answer / intervals | More ▾` with immediate Space/Enter reveal and opt-in self-assessment), and full 11-section `DeckOptionsModal` with zero DB migrations.
+  - See [Anki.md](docs/features/Anki.md).

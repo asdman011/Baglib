@@ -9,12 +9,18 @@ import { randomUUID } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import {
   validateSrsPresetInput,
+  mergeAnkiPresetExtra,
+  parseAnkiPresetExtra,
+  mergeDeckExtra,
+  parseDeckExtra,
+  srsDayKey,
   type DeckItem,
   type DeckKind,
   type FilteredDeckOrder,
   type SaveDeckInput,
   type SaveFilteredDeckInput,
   type SrsPreset,
+  type UpdateDeckMetaInput,
 } from '../../../shared/srs';
 import { DEFAULT_PRESET_ID, MEMORIZATION_DECK_ID } from '../migrations/031_decks_and_scheduler';
 
@@ -121,6 +127,13 @@ export class DeckRepository {
       fsrsParams,
       ankiId: row.anki_id,
       ankiExtra: row.anki_extra,
+      extra: {
+        ...parseAnkiPresetExtra(row.anki_extra),
+        buryNew: Boolean(row.bury_new),
+        buryReviews: Boolean(row.bury_reviews),
+        buryInterdayLearning: Boolean(row.bury_interday),
+        newInsertionOrder: row.new_order === 'random' ? 1 : 0,
+      },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -131,7 +144,16 @@ export class DeckRepository {
     const rows = this.db
       .prepare(`SELECT * FROM srs_preset ORDER BY CASE WHEN id = 'default' THEN 0 ELSE 1 END, name ASC`)
       .all() as PresetRow[];
-    return rows.map(r => this.hydratePreset(r));
+    const decks = this.listDecks();
+    const counts = new Map<string, number>();
+    for (const d of decks) {
+      if (d.kind === 'filtered') continue;
+      counts.set(d.effectivePresetId, (counts.get(d.effectivePresetId) ?? 0) + 1);
+    }
+    return rows.map((r) => ({
+      ...this.hydratePreset(r),
+      deckCount: counts.get(r.id) ?? 0,
+    }));
   }
 
   getPreset(id: string): SrsPreset | null {
@@ -153,18 +175,52 @@ export class DeckRepository {
     return this.db.transaction(() => {
       let id = input.id;
       const existing = id
-        ? (this.db.prepare(`SELECT id FROM srs_preset WHERE id = ?`).get(id) as { id: string } | undefined)
+        ? (this.db.prepare(`SELECT id, anki_extra FROM srs_preset WHERE id = ?`).get(id) as
+            | { id: string; anki_extra: string | null }
+            | undefined)
         : undefined;
+
+      const coreSync = {
+        newPerDay: input.newPerDay,
+        reviewsPerDay: input.reviewsPerDay,
+        maxInterval: input.maximumInterval,
+        learnSteps: input.learnSteps,
+        relearnSteps: input.relearnSteps,
+        leechThreshold: input.leechThreshold,
+        leechAction: input.leechAction,
+        desiredRetention: input.desiredRetention,
+        fsrsParams: input.fsrsParams ?? null,
+      };
+
+      const mergedExtraPatch = {
+        newInsertionOrder: input.newOrder === 'random' ? (1 as const) : (0 as const),
+        ...input.extra,
+        buryNew: input.buryNew,
+        buryReviews: input.buryReviews,
+        buryInterdayLearning: input.buryInterday,
+      };
+      const effectiveNewOrder =
+        mergedExtraPatch.newInsertionOrder === 1 ? 'random' : 'position';
 
       if (!existing) {
         id = id ?? randomUUID();
+        const rawAnkiExtra =
+          input.extra || (rawInput as Record<string, unknown>)?.ankiExtra
+            ? mergeAnkiPresetExtra(
+                typeof (rawInput as Record<string, unknown>)?.ankiExtra === 'string'
+                  ? ((rawInput as Record<string, unknown>).ankiExtra as string)
+                  : null,
+                mergedExtraPatch,
+                coreSync,
+              )
+            : null;
         this.db
           .prepare(
             `INSERT INTO srs_preset (
               id, name, learn_steps, relearn_steps, new_per_day, reviews_per_day,
               desired_retention, maximum_interval, bury_new, bury_reviews, bury_interday,
-              leech_threshold, leech_action, new_order, fsrs_params, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              leech_threshold, leech_action, new_order, fsrs_params, anki_extra, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             id,
@@ -180,18 +236,23 @@ export class DeckRepository {
             input.buryInterday ? 1 : 0,
             input.leechThreshold,
             input.leechAction,
-            input.newOrder,
+            effectiveNewOrder,
             input.fsrsParams ? JSON.stringify(input.fsrsParams) : null,
+            rawAnkiExtra,
             now,
             now
           );
       } else {
+        const mergedAnkiExtra =
+          input.extra || existing.anki_extra
+            ? mergeAnkiPresetExtra(existing.anki_extra, mergedExtraPatch, coreSync)
+            : null;
         this.db
           .prepare(
             `UPDATE srs_preset SET
               name = ?, learn_steps = ?, relearn_steps = ?, new_per_day = ?, reviews_per_day = ?,
               desired_retention = ?, maximum_interval = ?, bury_new = ?, bury_reviews = ?, bury_interday = ?,
-              leech_threshold = ?, leech_action = ?, new_order = ?, fsrs_params = ?, updated_at = ?
+              leech_threshold = ?, leech_action = ?, new_order = ?, fsrs_params = ?, anki_extra = ?, updated_at = ?
              WHERE id = ?`
           )
           .run(
@@ -207,8 +268,9 @@ export class DeckRepository {
             input.buryInterday ? 1 : 0,
             input.leechThreshold,
             input.leechAction,
-            input.newOrder,
+            effectiveNewOrder,
             input.fsrsParams ? JSON.stringify(input.fsrsParams) : null,
+            mergedAnkiExtra,
             now,
             id!
           );
@@ -236,6 +298,7 @@ export class DeckRepository {
       leechAction: source.leechAction,
       newOrder: source.newOrder,
       fsrsParams: source.fsrsParams,
+      ...(source.extra ? { extra: source.extra } : {}),
     });
   }
 
@@ -309,6 +372,7 @@ export class DeckRepository {
 
   private hydrateDeck(row: DeckRow, byId: Map<string, DeckRow>): DeckItem {
     const { fullName, effectivePresetId } = this.buildFullNameAndPreset(row, byId);
+    const limitsOverride = parseDeckExtra(row.anki_extra);
     return {
       id: row.id,
       name: row.name,
@@ -324,6 +388,8 @@ export class DeckRepository {
       description: row.description,
       ankiId: row.anki_id,
       ankiExtra: row.anki_extra,
+      collapsed: limitsOverride.collapsed,
+      limitsOverride,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -553,6 +619,72 @@ export class DeckRepository {
     const now = new Date().toISOString();
     this.db.prepare(`UPDATE deck SET preset_id = ?, updated_at = ? WHERE id = ?`).run(cleanPresetId, now, deckId);
     return this.getDeck(deckId)!;
+  }
+
+  assignPresetToSubtree(deckId: string, presetId: string | null): number {
+    this.ensureDefaultPreset();
+    const root = this.getDeck(deckId);
+    if (!root) {
+      throw new Error(`Deck not found: ${deckId}`);
+    }
+    const cleanPresetId = presetId ? presetId.trim() : null;
+    if (cleanPresetId && !this.getPreset(cleanPresetId)) {
+      throw new Error(`Preset not found: ${cleanPresetId}`);
+    }
+    const prefix = `${root.fullName}::`;
+    const targets = this.listDecks().filter(
+      (d) => d.id === root.id || d.fullName.startsWith(prefix),
+    );
+    const now = new Date().toISOString();
+    const stmt = this.db.prepare(`UPDATE deck SET preset_id = ?, updated_at = ? WHERE id = ?`);
+    const tx = this.db.transaction(() => {
+      for (const d of targets) {
+        stmt.run(cleanPresetId, now, d.id);
+      }
+    });
+    tx();
+    return targets.length;
+  }
+
+  updateDeckMeta(input: UpdateDeckMetaInput, rolloverHour = 4): DeckItem {
+    this.ensureDefaultPreset();
+    const row = this.db
+      .prepare(`SELECT * FROM deck WHERE id = ?`)
+      .get(input.deckId) as DeckRow | undefined;
+    if (!row) {
+      throw new Error(`Deck not found: ${input.deckId}`);
+    }
+    const todayKey = srsDayKey(Date.now(), rolloverHour);
+    const nextExtra = mergeDeckExtra(row.anki_extra, {
+      ...(input.collapsed !== undefined ? { collapsed: input.collapsed } : {}),
+      ...(input.newLimit !== undefined ? { newLimit: input.newLimit } : {}),
+      ...(input.reviewLimit !== undefined ? { reviewLimit: input.reviewLimit } : {}),
+      ...(input.newLimitToday !== undefined
+        ? {
+            newLimitToday:
+              input.newLimitToday === null
+                ? null
+                : { dayKey: todayKey, value: input.newLimitToday },
+          }
+        : {}),
+      ...(input.reviewLimitToday !== undefined
+        ? {
+            reviewLimitToday:
+              input.reviewLimitToday === null
+                ? null
+                : { dayKey: todayKey, value: input.reviewLimitToday },
+          }
+        : {}),
+      ...(input.desiredRetention !== undefined ? { desiredRetention: input.desiredRetention } : {}),
+      ...(input.emptied !== undefined ? { emptied: input.emptied } : {}),
+    });
+    const nextDescription =
+      input.description !== undefined ? input.description : row.description;
+    const now = new Date().toISOString();
+    this.db
+      .prepare(`UPDATE deck SET anki_extra = ?, description = ?, updated_at = ? WHERE id = ?`)
+      .run(nextExtra, nextDescription, now, input.deckId);
+    return this.getDeck(input.deckId)!;
   }
 
   getDescendantIds(deckId: string): string[] {

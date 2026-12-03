@@ -27,11 +27,8 @@ app.on('browser-window-created', (_, win) => {
     await evaluate("document.querySelector('[data-nav-item=notes]').click()");
     await until("!!document.querySelector('button[data-notes-tab=cards]')");
     await evaluate("document.querySelector('button[data-notes-tab=cards]').click()");
-    await until("!!document.querySelector('[data-revision-subtab]')");
-    for (const id of await evaluate("[...document.querySelectorAll('[data-revision-subtab]')].map(b => b.dataset.revisionSubtab)")) {
-      if (await evaluate("!!document.querySelector('[data-deck-options]')")) break;
-      await evaluate(`document.querySelector('[data-revision-subtab="${id}"]').click()`); await pause(1200);
-    }
+    await until("!!document.querySelector('[data-deck-gear]')", 'deck gear');
+    await evaluate("document.querySelector('[data-deck-gear]').click()");
     await until("!!document.querySelector('[data-deck-options]')", 'deck options');
     await evaluate("document.querySelector('[data-deck-options]').click()");
     await until("!!document.querySelector('[data-srs-balance]')", 'balance'); await pause(500);
@@ -50,16 +47,18 @@ app.on('browser-window-created', (_, win) => {
     await start();
     check('off: the reviewed cards return together', (await grade(4), later().length <= 2), later());
     await options();
-    check('options: off at first, with no days shown', await evaluate("!document.querySelector('[data-srs-spread]').checked && !document.querySelector('[data-srs-day]')"));
-    await evaluate("document.querySelector('[data-srs-spread]').click()");
+    check('options: shows all 7 Easy Day sliders', await evaluate("document.querySelectorAll('[data-srs-day]').length === 7"));
+    if (await evaluate("!document.querySelector('[data-srs-spread]').checked")) {
+      await evaluate("document.querySelector('[data-srs-spread]').click()");
+    }
     await until("document.querySelectorAll('[data-srs-day]').length === 7");
     const easy = later()[0].weekday;
-    await evaluate(`(() => { const s = document.querySelector('[data-srs-day="${easy}"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'minimum'); s.dispatchEvent(new Event('change', { bubbles: true })); s.scrollIntoView({ block: 'center' }); })()`);
+    await evaluate(`(() => { const s = document.querySelector('[data-srs-day="${easy}"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, '0'); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); s.scrollIntoView({ block: 'center' }); })()`);
     await pause(400);
-    check('options: the weekdays are named in the language', /[؀-ۿ]/.test(await evaluate("document.querySelector('[data-srs-day]').closest('label').querySelector('span').textContent")) === (lang === 'ar'));
+    check('options: the weekdays are named in the language', /[؀-ۿ]/.test(await evaluate(`document.querySelector('[data-srs-day="${easy}"]').parentElement.querySelector('span').textContent`)) === (lang === 'ar'));
     await shot('options');
     const before = later();
-    await evaluate("document.querySelector('[data-srs-balance]').closest('form').requestSubmit()"); await pause(1500);
+    await evaluate("document.querySelector('[data-preset-save-btn]').click()"); await pause(1500);
     check('options: kept', JSON.stringify(await evaluate('window.electronAPI.knowledgeCards.getBalance()')) === JSON.stringify({ spread: true, days: [0, 1, 2, 3, 4, 5, 6].map(d => d === easy ? 'minimum' : 'normal') }));
     await grade(10);
     const after = later();

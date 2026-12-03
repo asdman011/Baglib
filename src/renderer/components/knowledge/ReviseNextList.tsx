@@ -58,7 +58,7 @@ export function ReviseNextList({ onReviewDeck, hideWhenEmpty = false }: ReviseNe
 
   const review = (deckId: string | null) => {
     if (onReviewDeck) return onReviewDeck(deckId);
-    setViewMode('notes');
+    setViewMode('cards');
     requestRevisionIntent({ kind: 'review', deckId });
   };
 
@@ -100,7 +100,7 @@ export function ReviseNextList({ onReviewDeck, hideWhenEmpty = false }: ReviseNe
           label: 'reviseNextNarratorDeck',
           icon: <Users className="size-3.5" />,
           run: () => {
-            setViewMode('notes');
+            setViewMode('cards');
             requestRevisionIntent({ kind: 'narrators' });
           },
         };

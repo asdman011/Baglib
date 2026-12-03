@@ -29,13 +29,61 @@ for (const rating of [1, 2, 3, 4] as const) test(`rating ${rating} persists FSRS
     const first = service.queue().cards[0];
     const result = service.grade({ id: first.id, revision: first.revision, rating, durationMs: 1234 });
     assert.equal(result.reviewedToday, 1);
-    assert.equal(result.due, 0);
+    // Again, Hard and Good keep a new card in a learning step (1 or 10 minutes), so it stays in today's session; Easy graduates it.
+    assert.equal(result.due, rating === 4 ? 0 : 1);
     assert.equal(cards.list()[0].front, card.front);
     const state = db.prepare('SELECT * FROM srs_state').get() as { reps: number; due_at: string; stability: number };
     assert.equal(state.reps, 1); assert.ok(state.stability > 0);
     assert.ok(state.due_at > '2026-11-02T12:00:00.000Z');
     assert.equal((db.prepare('SELECT rating FROM srs_review_log').get() as { rating: number }).rating, rating);
     assert.throws(() => service.grade({ id: first.id, revision: first.revision, rating, durationMs: 0 }), /review-changed/);
+  } finally { db.close(); }
+});
+
+test('a card answered Again stays in the session, as in Anki (learn ahead limit)', () => {
+  const { db, service, advance } = fixture();
+  try {
+    let queue = service.queue();
+    assert.equal(queue.newCount, 1);
+    for (let time = 1; time <= 6; time += 1) {
+      const card = queue.cards[0];
+      assert.ok(card, `the card is still there after ${time - 1} Again answers`);
+      queue = service.grade({ id: card.id, revision: card.revision, rating: 1, durationMs: 1 });
+      assert.equal(queue.learningCount, 1, 'it is counted as learning at once, not after its minute');
+      assert.equal(queue.cards.length, 1, 'with nothing else left it is shown again early');
+    }
+    // Good moves it to the 10 minute step, still inside the learn ahead limit; the second Good graduates it to another day.
+    let card = queue.cards[0];
+    queue = service.grade({ id: card.id, revision: card.revision, rating: 3, durationMs: 1 });
+    assert.equal(queue.learningCount, 1);
+    card = queue.cards[0];
+    queue = service.grade({ id: card.id, revision: card.revision, rating: 3, durationMs: 1 });
+    assert.equal(queue.cards.length, 0);
+    assert.equal(queue.learningCount, 0);
+    assert.ok(queue.nextDue && queue.nextDue > '2026-11-03T00:00:00.000Z', 'graduated to a later day');
+    assert.equal((db.prepare('SELECT COUNT(*) AS count FROM srs_review_log').get() as { count: number }).count, 8);
+    advance('2026-11-02T12:30:00Z');
+  } finally { db.close(); }
+});
+
+test('learning cards due soon come after the cards due now, and a learn ahead limit of 0 waits for them', () => {
+  const { db, service, cards } = fixture();
+  try {
+    const other = cards.save({ front: 'second', back: 'b', sourceKind: 'note', sourceRef: 'note:test2' });
+    cards.setMemorizing(other.id, true);
+    db.prepare('UPDATE srs_state SET due_at=?').run('2026-11-02T12:00:00.000Z');
+    let queue = service.queue();
+    assert.equal(queue.cards.length, 2);
+    const first = queue.cards[0];
+    queue = service.grade({ id: first.id, revision: first.revision, rating: 1, durationMs: 1 });
+    assert.deepEqual(queue.cards.map(card => card.id), [queue.cards.find(card => card.id !== first.id)!.id, first.id], 'the other card first, the one just failed last');
+    assert.equal(queue.learningCount, 1);
+    assert.equal(queue.newCount, 1);
+    service.setCollectionOptions({ learnAheadMinutes: 0 });
+    queue = service.queue();
+    assert.deepEqual(queue.cards.map(card => card.id), [queue.cards[0].id]);
+    assert.notEqual(queue.cards[0].id, first.id);
+    assert.equal(queue.learningCount, 0);
   } finally { db.close(); }
 });
 

@@ -167,12 +167,13 @@ export const NAV_ITEMS: Record<string, NavItemConfig> = {
     icon: LayoutGrid,
     actionType: 'boards',
   },
+  // Knowledge cards are a view of their own, not a tab of the notes log (2026-12-03).
   'notes-cards': {
     id: 'notes-cards',
-    viewMode: 'notes',
+    viewMode: 'cards',
     labelKey: 'navNotesCards',
     icon: Sparkles,
-    actionType: 'cards',
+    actionType: 'view',
   },
   pathways: {
     id: 'pathways',
@@ -322,6 +323,8 @@ export function resolveBreadcrumbs(
       };
     case 'notes-editor':
       return { parent: { labelKey: 'navNotesGroup', viewMode: 'notes' }, current: { labelKey: 'navEditor' } };
+    case 'cards':
+      return { parent: { labelKey: 'navNotesGroup', viewMode: 'notes' }, current: { labelKey: 'navNotesCards' } };
     case 'notes':
       return {
         parent: { labelKey: 'navNotesGroup', viewMode: 'notes' },

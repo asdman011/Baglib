@@ -8,6 +8,13 @@ export type FilteredDeckOrder = 'due' | 'retrievability_asc' | 'lapses_desc' | '
 
 export const SRS_ROLLOVER_SETTING_KEY = 'srs.rolloverHour';
 
+import type {
+  AnkiPresetExtra,
+  DeckExtraMeta,
+  SrsCollectionOptions,
+} from './srs-options';
+export * from './srs-options';
+
 export interface SrsPreset {
   id: string;
   name: string;
@@ -26,6 +33,8 @@ export interface SrsPreset {
   fsrsParams: number[] | null;
   ankiId: number | null;
   ankiExtra: string | null;
+  extra?: AnkiPresetExtra;
+  deckCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -46,6 +55,7 @@ export interface SaveSrsPresetInput {
   leechAction?: 'tag' | 'suspend';
   newOrder?: 'position' | 'random';
   fsrsParams?: number[] | null;
+  extra?: Partial<AnkiPresetExtra>;
 }
 
 export interface DeckItem {
@@ -63,6 +73,8 @@ export interface DeckItem {
   description: string | null;
   ankiId: number | null;
   ankiExtra: string | null;
+  collapsed?: boolean;
+  limitsOverride?: DeckExtraMeta;
   createdAt: string;
   updatedAt: string;
 }
@@ -129,6 +141,9 @@ export interface ReviewQueue {
   isFiltered?: boolean;
   filterReschedule?: boolean;
   leechAlert?: LeechAlert | null;
+  activePresetExtra?: AnkiPresetExtra;
+  collectionOptions?: SrsCollectionOptions;
+  fsrsEnabled?: boolean;
 }
 
 export interface GradeReviewInput {
@@ -181,7 +196,12 @@ export function validateStepsArray(steps: unknown, fieldName: string): number[] 
   });
 }
 
-export function validateSrsPresetInput(input: unknown): Required<Omit<SaveSrsPresetInput, 'id'>> & { id?: string } {
+export function validateSrsPresetInput(
+  input: unknown,
+): Required<Omit<SaveSrsPresetInput, 'id' | 'extra'>> & {
+  id?: string;
+  extra?: Partial<AnkiPresetExtra>;
+} {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('invalid-request: preset input must be an object');
   }
@@ -263,6 +283,7 @@ export function validateSrsPresetInput(input: unknown): Required<Omit<SaveSrsPre
     leechAction,
     newOrder,
     fsrsParams,
+    ...(val.extra && typeof val.extra === 'object' ? { extra: val.extra as Partial<AnkiPresetExtra> } : {}),
   };
 }
 
@@ -279,12 +300,16 @@ export interface ParsedFilterClause {
     | 'is_lapsed'
     | 'prop_r'
     | 'prop_d'
+    | 'prop_due'
+    | 'added'
+    | 'rated'
     | 'deck'
     | 'tag'
     | 'source'
     | 'text';
   op?: PropOperator;
   numValue?: number;
+  gradeFilter?: 1 | 2 | 3 | 4;
   strValue?: string;
 }
 
@@ -336,7 +361,7 @@ export function parseFilteredSearch(search: string): ParsedFilterClause[] {
       continue;
     }
 
-    const propMatch = /^prop:(r|d)(<=|>=|<|>|=)(-?\d+(?:\.\d+)?)$/iu.exec(token);
+    const propMatch = /^prop:(r|d|due)(<=|>=|<|>|=)(-?\d+(?:\.\d+)?)$/iu.exec(token);
     if (propMatch) {
       const prop = propMatch[1].toLowerCase();
       const op = propMatch[2] as PropOperator;
@@ -345,9 +370,26 @@ export function parseFilteredSearch(search: string): ParsedFilterClause[] {
         numValue = numValue / 100;
       }
       clauses.push({
-        kind: prop === 'r' ? 'prop_r' : 'prop_d',
+        kind: prop === 'r' ? 'prop_r' : prop === 'due' ? 'prop_due' : 'prop_d',
         op,
         numValue,
+      });
+      continue;
+    }
+
+    const addedMatch = /^added:(\d+)$/iu.exec(token);
+    if (addedMatch) {
+      clauses.push({ kind: 'added', numValue: Math.max(0, Number(addedMatch[1])) });
+      continue;
+    }
+
+    const ratedMatch = /^rated:(\d+)(?::([1-4]))?$/iu.exec(token);
+    if (ratedMatch) {
+      const grade = ratedMatch[2] ? (Number(ratedMatch[2]) as 1 | 2 | 3 | 4) : undefined;
+      clauses.push({
+        kind: 'rated',
+        numValue: Math.max(1, Number(ratedMatch[1])),
+        ...(grade ? { gradeFilter: grade } : {}),
       });
       continue;
     }
@@ -384,14 +426,96 @@ export function parseFilteredSearch(search: string): ParsedFilterClause[] {
 }
 
 /**
- * Computes local day start and next day rollover (dayEnd) for a given Date and rolloverHour (0 or 4).
+ * Computes local day start and next day rollover (dayEnd) for a given Date and rolloverHour (0..23, default 4).
  */
-export function getSrsDayBounds(now: Date, rolloverHour: 0 | 4 = 4): { dayStart: Date; dayEnd: Date } {
-  const hour = rolloverHour === 0 ? 0 : 4;
+export function getSrsDayBounds(now: Date, rolloverHour = 4): { dayStart: Date; dayEnd: Date } {
+  const hour = Number.isFinite(rolloverHour) ? Math.min(23, Math.max(0, Math.floor(rolloverHour))) : 4;
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
   if (now.getTime() < start.getTime()) {
     start.setDate(start.getDate() - 1);
   }
   const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1, hour, 0, 0, 0);
   return { dayStart: start, dayEnd: end };
+}
+
+export interface UpdateDeckMetaInput {
+  deckId: string;
+  collapsed?: boolean;
+  description?: string;
+  newLimit?: number | null;
+  reviewLimit?: number | null;
+  newLimitToday?: number | null;
+  reviewLimitToday?: number | null;
+  desiredRetention?: number | null;
+  emptied?: boolean;
+}
+
+export interface StudiedTodayStats {
+  cards: number;
+  timeSeconds: number;
+  secondsPerCard: number;
+  againCount: number;
+}
+
+export interface DeckOverviewData {
+  deck: DeckTreeNode;
+  preset: SrsPreset | null;
+  newCount: number;
+  learnCount: number;
+  dueCount: number;
+  buriedNewCount: number;
+  buriedLearnCount: number;
+  buriedDueCount: number;
+  totalInDeck: number;
+  suspendedCount: number;
+  learnedCardsCount: number;
+  studiedToday: StudiedTodayStats;
+  congratsReason: 'finished' | 'empty' | 'none';
+}
+
+export type CustomStudyAction =
+  | 'increase_new'
+  | 'increase_review'
+  | 'review_forgotten'
+  | 'review_ahead'
+  | 'preview_new'
+  | 'study_by_state';
+
+export interface CustomStudyInput {
+  deckId: string;
+  action: CustomStudyAction;
+  /** Number of extra cards or days depending on action. */
+  amount: number;
+  /** Tag filter (used for `study_by_state`). */
+  tag?: string;
+  /** Selection mode for `study_by_state`: `'new' | 'due' | 'all' | 'random'`. */
+  mode?: 'new' | 'due' | 'all' | 'random';
+}
+
+export interface CardInfoData {
+  cardId: string;
+  deckName: string;
+  noteTypeName: string;
+  createdAt: string;
+  firstReviewAt: string | null;
+  lastReviewAt: string | null;
+  dueAt: string;
+  state: 'new' | 'learning' | 'review' | 'relearning';
+  reps: number;
+  lapses: number;
+  scheduledDays: number;
+  stability: number;
+  difficulty: number;
+  suspended: boolean;
+  buriedUntil: string | null;
+  flagged: number;
+  reviews: Array<{
+    id: string;
+    reviewedAt: string;
+    rating: 1 | 2 | 3 | 4;
+    durationMs: number;
+    stateBefore: string;
+    stateAfter: string;
+    scheduledDays: number;
+  }>;
 }

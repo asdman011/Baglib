@@ -78,7 +78,116 @@ export function registerKnowledgeCardIpc(): void {
   ipcMain.handle('knowledge-cards:get-balance', event => reviewService(event).getBalance());
   ipcMain.handle('knowledge-cards:set-balance', (event, balance: unknown) => reviewService(event).setBalance(balance));
   ipcMain.handle('knowledge-cards:get-rollover-hour', event => reviewService(event).getRolloverHour());
-  ipcMain.handle('knowledge-cards:set-rollover-hour', (event, hour: unknown) => reviewService(event).setRolloverHour(hour === 0 || hour === '0' ? 0 : 4));
+  ipcMain.handle('knowledge-cards:set-rollover-hour', (event, hour: unknown) => {
+    const raw = typeof hour === 'string' && !hour.trim() ? Number.NaN : Number(hour);
+    const clamped = Number.isFinite(raw) ? Math.min(23, Math.max(0, Math.floor(raw))) : 4;
+    return reviewService(event).setRolloverHour(clamped);
+  });
+  ipcMain.handle('knowledge-cards:deck-overview', (event, deckId: unknown) =>
+    reviewService(event).deckOverview(cardId(deckId)),
+  );
+  ipcMain.handle('knowledge-cards:studied-today', (event, deckId?: unknown) =>
+    reviewService(event).studiedToday(optionalDeckId(deckId)),
+  );
+  ipcMain.handle('knowledge-cards:update-deck-meta', (event, rawInput: unknown) => {
+    if (!rawInput || typeof rawInput !== 'object') {
+      throw new Error('invalid-request: deck meta must be an object');
+    }
+    const obj = rawInput as Record<string, unknown>;
+    const deckId = cardId(obj.deckId);
+    const rollover = reviewService(event).getRolloverHour();
+    const toLimit = (v: unknown): number | null | undefined => {
+      if (v === undefined) return undefined;
+      if (v === null) return null;
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw new Error('invalid-request: limit must be numeric');
+      return Math.min(9999, Math.max(0, Math.floor(n)));
+    };
+    const toRet = (v: unknown): number | null | undefined => {
+      if (v === undefined) return undefined;
+      if (v === null) return null;
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw new Error('invalid-request: desiredRetention must be numeric');
+      return Math.min(0.99, Math.max(0.7, n));
+    };
+    return deckRepo(event).updateDeckMeta(
+      {
+        deckId,
+        ...(typeof obj.collapsed === 'boolean' ? { collapsed: obj.collapsed } : {}),
+        ...(typeof obj.description === 'string' ? { description: obj.description } : {}),
+        ...(obj.newLimit !== undefined ? { newLimit: toLimit(obj.newLimit) } : {}),
+        ...(obj.reviewLimit !== undefined ? { reviewLimit: toLimit(obj.reviewLimit) } : {}),
+        ...(obj.newLimitToday !== undefined ? { newLimitToday: toLimit(obj.newLimitToday) } : {}),
+        ...(obj.reviewLimitToday !== undefined
+          ? { reviewLimitToday: toLimit(obj.reviewLimitToday) }
+          : {}),
+        ...(obj.desiredRetention !== undefined
+          ? { desiredRetention: toRet(obj.desiredRetention) }
+          : {}),
+        ...(typeof obj.emptied === 'boolean' ? { emptied: obj.emptied } : {}),
+      },
+      rollover,
+    );
+  });
+  ipcMain.handle(
+    'knowledge-cards:assign-preset-subtree',
+    (event, deckId: unknown, presetId: unknown) =>
+      deckRepo(event).assignPresetToSubtree(
+        cardId(deckId),
+        presetId === null || presetId === undefined || presetId === '' ? null : cardId(presetId),
+      ),
+  );
+  ipcMain.handle('knowledge-cards:get-collection-options', (event) =>
+    reviewService(event).getCollectionOptions(),
+  );
+  ipcMain.handle('knowledge-cards:set-collection-options', (event, patch: unknown) => {
+    if (!patch || typeof patch !== 'object') {
+      throw new Error('invalid-request: options patch must be an object');
+    }
+    return reviewService(event).setCollectionOptions(patch as Record<string, unknown>);
+  });
+  ipcMain.handle('knowledge-cards:custom-study', (event, rawInput: unknown) => {
+    if (!rawInput || typeof rawInput !== 'object') {
+      throw new Error('invalid-request: customStudy input must be an object');
+    }
+    const obj = rawInput as Record<string, unknown>;
+    const allowedActions = new Set([
+      'increase_new',
+      'increase_review',
+      'review_forgotten',
+      'review_ahead',
+      'preview_new',
+      'study_by_state',
+    ]);
+    const action = typeof obj.action === 'string' ? obj.action : '';
+    if (!allowedActions.has(action)) {
+      throw new Error('invalid-request: unknown customStudy action');
+    }
+    const amount = Number.isFinite(Number(obj.amount)) ? Math.floor(Number(obj.amount)) : 0;
+    const mode =
+      obj.mode === 'new' || obj.mode === 'due' || obj.mode === 'all' || obj.mode === 'random'
+        ? obj.mode
+        : undefined;
+    return reviewService(event).customStudy({
+      deckId: cardId(obj.deckId),
+      action: action as import('../../shared/srs').CustomStudyAction,
+      amount,
+      ...(typeof obj.tag === 'string' ? { tag: obj.tag } : {}),
+      ...(mode ? { mode } : {}),
+    });
+  });
+  ipcMain.handle('knowledge-cards:rebuild-filtered-deck', (event, deckId: unknown) =>
+    reviewService(event).rebuildFilteredDeck(cardId(deckId)),
+  );
+  ipcMain.handle('knowledge-cards:empty-filtered-deck', (event, deckId: unknown) =>
+    reviewService(event).emptyFilteredDeck(cardId(deckId)),
+  );
+  ipcMain.handle('knowledge-cards:reschedule-preset', (event, presetId: unknown) =>
+    reviewService(event).reschedulePreset(cardId(presetId)),
+  );
+  ipcMain.handle('knowledge-cards:card-info', (event, id: unknown) =>
+    reviewService(event).cardInfo(cardId(id)),
+  );
   ipcMain.handle('knowledge-cards:decks', event => deckService(event).list());
   ipcMain.handle('knowledge-cards:generate-deck', (event, input: unknown) => deckService(event).generate(validateDeckInput(input)));
   // KEY-318: sacred text is copied from the installed pack, never reworded; a partial read is refused.

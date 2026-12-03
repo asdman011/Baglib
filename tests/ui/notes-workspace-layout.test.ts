@@ -6,6 +6,7 @@ import { parseHTML } from 'linkedom';
 import { WorkspaceProvider } from '../../src/renderer/components/context/WorkspaceContext';
 import { NotesOverviewView } from '../../src/renderer/components/notes/NotesOverviewView';
 import type { StudyNote } from '../../src/shared/study-notes';
+import { translations } from '../../src/renderer/translations';
 
 function setupDOM() {
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
@@ -97,15 +98,22 @@ test('Notes workspace renders top tabs (Notes, Knowledge Cards, Boards)', async 
   const boardsTab = rootElement.querySelector('[data-notes-tab="boards"]');
 
   assert.ok(notesTab, 'Notes tab must exist');
-  assert.ok(cardsTab, 'Cards tab must exist');
+  assert.ok(cardsTab, 'The knowledge cards link must exist (it opens their own view)');
   assert.ok(boardsTab, 'Boards tab must exist');
 
   // Verify 3-pane layout elements in Notes tab
   const listPane = rootElement.querySelector('[data-notes-list-pane]');
   const editorPane = rootElement.querySelector('[data-note-editor-pane]');
   assert.equal(rootElement.querySelector('[data-note-details-pane]'), null, 'KEY-511: details and links are hidden until asked for');
-  await act(async () => { (rootElement.querySelector('[data-notes-toggle-panel]') as HTMLElement).click(); });
-  const detailsPane = rootElement.querySelector('[data-note-details-pane]');
+  // Details and references open from the note's ⋯ menu as a small window over the note (2026-12-03).
+  assert.equal(rootElement.querySelector('[data-notes-toggle-panel]'), null, 'no side panel button');
+  const menuButton = [...rootElement.querySelectorAll<HTMLElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-haspopup') === 'menu' || button.getAttribute('aria-expanded') !== null);
+  assert.ok(menuButton, 'the ⋯ menu');
+  await act(async () => { menuButton!.click(); });
+  const detailsItem = [...win.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.includes(translations.ar.notesPanelDetails));
+  assert.ok(detailsItem, 'Details and references are in the menu');
+  await act(async () => { detailsItem!.click(); });
+  const detailsPane = rootElement.querySelector('[data-note-details-popover] [data-note-details-pane]');
 
   assert.ok(listPane, 'List pane must be rendered in Notes tab');
   assert.ok(editorPane, 'Editor pane must be rendered in Notes tab');
@@ -155,14 +163,11 @@ test('Workspace navigation switching: tabs and custom events', async () => {
     );
   });
 
-  // Dispatch baglib:open-cards event
+  // Knowledge cards are no longer a tab of the notes log (2026-12-03): the event leaves this view as it is.
   await act(async () => {
     win.dispatchEvent(new (win as unknown as { CustomEvent: typeof CustomEvent }).CustomEvent('baglib:open-cards'));
   });
-
-  // Verify Cards panel is now visible
-  const savedCards = rootElement.querySelector('[data-saved-cards]');
-  assert.ok(savedCards, 'SavedCardsPanel must be rendered when baglib:open-cards is dispatched');
+  assert.equal(rootElement.querySelector('[data-saved-cards]'), null, 'the cards are not shown inside the notes log');
 
   // Dispatch baglib:open-boards event
   await act(async () => {
@@ -173,14 +178,11 @@ test('Workspace navigation switching: tabs and custom events', async () => {
   const boardsWorkspace = rootElement.querySelector('[data-boards]');
   assert.ok(boardsWorkspace, 'BoardsWorkspace must be rendered when baglib:open-boards is dispatched');
 
-  // Dispatch baglib:start-review event
+  // Reviewing belongs to the knowledge cards view now.
   await act(async () => {
     win.dispatchEvent(new (win as unknown as { CustomEvent: typeof CustomEvent }).CustomEvent('baglib:start-review'));
   });
-
-  // Verify dedicated review screen is visible
-  const reviewScreen = rootElement.querySelector('[data-srs-review-screen]');
-  assert.ok(reviewScreen, 'SrsReviewScreen must be rendered when baglib:start-review is dispatched');
+  assert.equal(rootElement.querySelector('[data-srs-review-screen]'), null);
 });
 
 test('Notes selection and stacked screen navigation (480px model)', async () => {
@@ -247,7 +249,7 @@ test('Notes selection and stacked screen navigation (480px model)', async () => 
   assert.ok(listPane, 'List pane should be visible after back button click');
 });
 
-test('Notes workspace renders open-questions entry and per-note knowledge graph button', async () => {
+test('Notes workspace renders open-questions entry, and no knowledge graph button', async () => {
   const win = setupDOM();
   const rootElement = win.document.getElementById('root')!;
   const root = createRoot(rootElement as unknown as HTMLElement);
@@ -328,13 +330,13 @@ test('Notes workspace renders open-questions entry and per-note knowledge graph 
     noteItem2.click();
   });
 
-  // Verify per-note knowledge graph button exists in NoteEditorPane header
-  const graphButton = rootElement.querySelector('[data-note-editor-pane] [data-graph-button]') as HTMLElement;
-  assert.ok(graphButton, 'KnowledgeGraphButton must be present in NoteEditorPane header');
-  assert.equal(graphButton.hasAttribute('disabled'), false, 'Graph button should be enabled because note-2 has a link');
+  // The map of links around a note was taken out (2026-12-03), until it has a better use.
+  assert.equal(rootElement.querySelector('[data-note-editor-pane] [data-graph-button]'), null, 'no knowledge graph button');
 
-  // 3. Verify NoteDetailsPane has the Questions tab
-  await act(async () => { (rootElement.querySelector('[data-notes-toggle-panel]') as HTMLElement).click(); });
+  // 3. Verify NoteDetailsPane has the Questions tab (opened from the ⋯ menu)
+  const menuButton = [...rootElement.querySelectorAll<HTMLElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-haspopup') === 'menu' || button.getAttribute('aria-expanded') !== null);
+  await act(async () => { menuButton!.click(); });
+  await act(async () => { [...win.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.includes(translations.ar.notesPanelDetails))!.click(); });
   const questionsTab = rootElement.querySelector('[data-note-details-pane] [data-tab-questions]') as HTMLElement;
   assert.ok(questionsTab, 'Questions tab button must exist in NoteDetailsPane');
 

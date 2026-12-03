@@ -266,6 +266,8 @@ test('3. Preset validation and custom learning steps from the card deck preset',
     // Rating 3 (Good) -> second learning step = 15 minutes
     assert.equal(item1.intervals?.[3], 15);
 
+    // These checks time the steps exactly, so Anki's learn ahead limit (tested in srs.test.ts) is turned off.
+    srs.setCollectionOptions({ learnAheadMinutes: 0 });
     // Grade Good (3): enters learning_step = 1, due in 15m
     const afterStep1 = srs.grade({
       id: item1.id,

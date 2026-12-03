@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -79,10 +79,14 @@ function flattenDecks(nodes: DeckTreeNode[]): { id: string; name: string }[] {
   return out;
 }
 
-export const RevisionBrowserPanel: React.FC = () => {
+export interface RevisionBrowserPanelProps {
+  initialSearch?: string;
+}
+
+export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ initialSearch = '' }) => {
   const { t, dir, lang } = useWorkspace();
   const [query, setQuery] = useState<RevisionBrowseQuery>({
-    search: '',
+    search: initialSearch,
     sourceType: 'all',
     science: null,
     listIds: [],
@@ -109,27 +113,41 @@ export const RevisionBrowserPanel: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const reqSeqRef = useRef(0);
+
   const load = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
       const [res, tree] = await Promise.all([
         window.electronAPI.knowledgeCards.browse(query),
         window.electronAPI.knowledgeCards.deckTree().catch(() => [] as DeckTreeNode[]),
       ]);
+      if (seq !== reqSeqRef.current) return;
       setResult(res);
       const flat = flattenDecks(tree);
       setDecks(flat);
       if (!moveDeckId && flat.length > 0) setMoveDeckId(flat[0].id);
       setError(null);
     } catch (err) {
+      if (seq !== reqSeqRef.current) return;
       setError((err as Error)?.message || t('knowledgeCardFailed'));
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [query, moveDeckId, t]);
 
   useEffect(() => {
-    void load();
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      if (alive) void load();
+    }, 0);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -140,12 +158,14 @@ export const RevisionBrowserPanel: React.FC = () => {
 
   useEffect(() => {
     let alive = true;
-    void window.electronAPI.settings
-      .get(REVISION_SAVED_SEARCHES_SETTING)
-      .then(raw => {
-        if (alive) setSavedSearches(parseSavedSearches(raw));
-      })
-      .catch(() => {});
+    const getSettings = window.electronAPI?.settings?.get;
+    if (getSettings) {
+      void getSettings(REVISION_SAVED_SEARCHES_SETTING)
+        .then(raw => {
+          if (alive) setSavedSearches(parseSavedSearches(raw));
+        })
+        .catch(() => {});
+    }
     return () => {
       alive = false;
     };
@@ -153,7 +173,7 @@ export const RevisionBrowserPanel: React.FC = () => {
 
   const persistSavedSearches = async (next: SavedRevisionSearch[]) => {
     setSavedSearches(next);
-    await window.electronAPI.settings.set(REVISION_SAVED_SEARCHES_SETTING, next);
+    await window.electronAPI?.settings?.set?.(REVISION_SAVED_SEARCHES_SETTING, next);
   };
 
   const handleSaveSearch = async (e: React.FormEvent) => {
@@ -259,7 +279,7 @@ export const RevisionBrowserPanel: React.FC = () => {
             className="rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-xs text-main"
           >
             <option value="">{t('revisionScienceAll')}</option>
-            {result.facets.sciences.map(s => (
+            {(result.facets?.sciences ?? []).map(s => (
               <option key={s.id} value={s.id}>{s.label}</option>
             ))}
           </select>

@@ -32,9 +32,6 @@ import { useAssistant } from '../ai/AssistantContext';
 import { BoardsWorkspace } from './BoardsWorkspace';
 import { areStudyBoardsVisible } from '../../../shared/boards';
 import { PersonalListsHub } from '../lists/PersonalListsHub';
-import { SavedCardsPanel } from '../knowledge/SavedCardsPanel';
-import { SrsReviewScreen } from '../knowledge/SrsReviewScreen';
-import { peekRevisionIntent, REVISION_INTENT_EVENT, takeRevisionIntent } from '../../libs/revision-intent';
 import { NoteEditorPane } from './NoteEditorPane';
 import type { LectureSeries } from '../../../shared/lecture-series';
 import { NOTE_DRAG_TYPE, NameForm, NotesFolderTree, folderName } from './NotesFolderTree';
@@ -42,7 +39,7 @@ import { useNoteFolders } from '../../hooks/useNoteFolders';
 import { noteFolderOf, noteFolderPath } from '../../../shared/notes-filing';
 import { NotesExportDialog, NotesImportDialog } from './NotesTransferDialog';
 import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, childFolders, targetFolder, resolveLectureFolder, NOTES_ROOTS } from '../../../shared/notes-tree';
-import { NoteDetailsPane } from './NoteDetailsPane';
+import { NoteDetailsPane, NoteDetailsPopover } from './NoteDetailsPane';
 import { KnowledgeTools } from './KnowledgeTools';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -80,13 +77,13 @@ const savedWordLayout = (): WordLayout => {
   }
 };
 
-export type WorkspaceTab = 'notes' | 'cards' | 'boards' | 'lists' | 'review';
+export type WorkspaceTab = 'notes' | 'boards' | 'lists';
 export type NoteSortOrder = 'recent' | 'title' | 'oldest';
 export type NoteFilter = 'all' | 'comments' | 'questions' | 'book';
 
 const NOTES_FOLDER_KEY = 'baglib.notes.folder';
 export const NotesOverviewView: React.FC = () => {
-  const { books, dir, t, lang, openBookForReading, researchEditorAvailable } = useWorkspace();
+  const { books, dir, t, lang, researchEditorAvailable, setViewMode } = useWorkspace();
   const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const [lectureSeries, setLectureSeries] = useState<LectureSeries[]>([]);
 
@@ -100,7 +97,11 @@ export const NotesOverviewView: React.FC = () => {
     return 'notes';
   });
   useEffect(() => {
-    if (!boardsVisible && activeTab === 'boards') setActiveTab('notes');
+    if (!boardsVisible && activeTab === 'boards') {
+      const tmr = window.setTimeout(() => setActiveTab('notes'), 0);
+      return () => window.clearTimeout(tmr);
+    }
+    return undefined;
   }, [boardsVisible, activeTab]);
   const [mobileScreen, setMobileScreen] = useState<'list' | 'editor'>('list');
   // KEY-511: details and links are hidden until they are asked for.
@@ -144,9 +145,6 @@ export const NotesOverviewView: React.FC = () => {
   const [creatingNew, setCreatingNew] = useState(false);
   const [editorDraft, setEditorDraft] = useState<{ content?: string; key: number } | null>(null);
 
-  const [dueCardsCount, setDueCardsCount] = useState<number>(0);
-  const [reviewDeckId, setReviewDeckId] = useState<string | null>(null);
-  const [cardsInitialSearch, setCardsInitialSearch] = useState<string>('');
   const [boardsCount, setBoardsCount] = useState<number>(0);
   const [openComments, setOpenComments] = useState<Record<string, number>>({});
   const [actionError, setActionError] = useState(false);
@@ -194,14 +192,12 @@ export const NotesOverviewView: React.FC = () => {
     let alive = true;
     const loadCounts = async () => {
       try {
-        const [counts, queue, boardList] = await Promise.all([
+        const [counts, boardList] = await Promise.all([
           window.electronAPI?.knowledgeHistory?.commentCounts?.().catch(() => ({})),
-          window.electronAPI?.knowledgeCards?.reviewQueue?.().catch(() => null),
           window.electronAPI?.boards?.list?.().catch(() => []),
         ]);
         if (!alive) return;
         if (counts) setOpenComments(counts);
-        if (queue) setDueCardsCount(queue.due);
         if (boardList) setBoardsCount(boardList.length);
       } catch {}
     };
@@ -248,13 +244,6 @@ export const NotesOverviewView: React.FC = () => {
     const handleOpenBoards = (e: Event) => {
       if (boardsVisible && isTabEventTarget(tabRef.current, e)) setActiveTab('boards');
     };
-    const handleOpenCards = (e: Event) => { if (isTabEventTarget(tabRef.current, e)) setActiveTab('cards'); };
-    const handleStartReview = (e: Event) => {
-      if (!isTabEventTarget(tabRef.current, e)) return;
-      const custom = e as CustomEvent<{ deckId?: string | null }>;
-      setReviewDeckId(custom.detail?.deckId ?? null);
-      setActiveTab('review');
-    };
     const handleNewNote = (e: Event) => {
       if (!isTabEventTarget(tabRef.current, e)) return;
       setActiveTab('notes');
@@ -263,38 +252,12 @@ export const NotesOverviewView: React.FC = () => {
       setEditorDraft({ content: '', key: Date.now() });
       setMobileScreen('editor');
     };
-    const handleNewCard = (e: Event) => {
-      if (!isTabEventTarget(tabRef.current, e)) return;
-      setActiveTab('cards');
-    };
-
-    // KEY-412: "Revise next" asks to review a deck, or to open the narrator deck dialog (in the cards tab).
-    const handleRevisionIntent = (e?: Event) => {
-      if (e && !isTabEventTarget(tabRef.current, e)) return;
-      const review = takeRevisionIntent('review');
-      if (review) {
-        setReviewDeckId(review.deckId);
-        setActiveTab('review');
-      } else if (peekRevisionIntent()?.kind === 'narrators') {
-        setActiveTab('cards');
-      }
-    };
-    handleRevisionIntent();
-
-    window.addEventListener(REVISION_INTENT_EVENT, handleRevisionIntent);
     window.addEventListener('baglib:open-boards', handleOpenBoards);
-    window.addEventListener('baglib:open-cards', handleOpenCards);
-    window.addEventListener('baglib:start-review', handleStartReview);
     window.addEventListener('baglib:new-note', handleNewNote);
-    window.addEventListener('baglib:new-card', handleNewCard);
 
     return () => {
-      window.removeEventListener(REVISION_INTENT_EVENT, handleRevisionIntent);
       window.removeEventListener('baglib:open-boards', handleOpenBoards);
-      window.removeEventListener('baglib:open-cards', handleOpenCards);
-      window.removeEventListener('baglib:start-review', handleStartReview);
       window.removeEventListener('baglib:new-note', handleNewNote);
-      window.removeEventListener('baglib:new-card', handleNewCard);
     };
   }, []);
 
@@ -567,7 +530,7 @@ export const NotesOverviewView: React.FC = () => {
       dir={dir}
     >
       {/* Workspace Header Tabs Bar (hidden in focused Review mode) */}
-      {activeTab !== 'review' && (
+      {(
         <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b border-subtle bg-surface">
           <div className="flex items-center gap-1 sm:gap-2">
             <h1 className="sr-only" title={t('notesWorkspaceTitle')}>
@@ -597,30 +560,15 @@ export const NotesOverviewView: React.FC = () => {
               </span>
             </button>
 
-            {/* Knowledge Cards Tab */}
+            {/* Knowledge cards have a view of their own (2026-12-03): this only goes there. */}
             <button
               type="button"
-              onClick={() => setActiveTab('cards')}
+              onClick={() => setViewMode('cards')}
               data-notes-tab="cards"
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                activeTab === 'cards'
-                  ? 'bg-primary text-primary-contrast shadow-xs'
-                  : 'text-muted hover:text-main hover:bg-canvas'
-              }`}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-muted hover:text-main hover:bg-canvas"
             >
               <Sparkles className="size-4" />
               <span>{t('notesTabCards')}</span>
-              {dueCardsCount > 0 && (
-                <span
-                  className={`text-[11px] px-1.5 py-0.2 rounded-full font-bold tabular-nums ${
-                    activeTab === 'cards'
-                      ? 'bg-amber-400 text-stone-900'
-                      : 'bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400'
-                  }`}
-                >
-                  {dueCardsCount}
-                </span>
-              )}
             </button>
 
             {/* Boards Tab (visible only when boards are not retired or Research Editor is unavailable) */}
@@ -729,20 +677,6 @@ export const NotesOverviewView: React.FC = () => {
                   {t('studyNewNote')}
                 </Button>
               </>
-            )}
-
-            {activeTab === 'cards' && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setActiveTab('review')}
-                icon={<Sparkles className="size-3.5" />}
-                data-start-review-header
-              >
-                {dueCardsCount > 0
-                  ? t('srsReviewDue', { count: dueCardsCount })
-                  : t('srsStartReview')}
-              </Button>
             )}
           </div>
         </header>
@@ -1116,10 +1050,22 @@ export const NotesOverviewView: React.FC = () => {
 
           {/* PANE 2: NOTE EDITOR (Visible if desktop or mobileScreen === 'editor') */}
           <main
-            className={`flex-1 min-w-0 min-h-0 flex flex-col bg-surface ${
+            className={`relative flex-1 min-w-0 min-h-0 flex flex-col bg-surface ${
               mobileScreen === 'list' ? 'hidden md:flex' : 'flex'
             }`}
           >
+            {/* Details and references: a small window over the note, opened from its ⋯ menu (2026-12-03). */}
+            {isPanelOpen && activeNote && (
+              <NoteDetailsPopover onClose={() => setIsPanelOpen(false)}>
+                <NoteDetailsPane
+                  note={activeNote}
+                  notes={notes}
+                  onOpenTarget={openTarget}
+                  onRefresh={() => void refresh()}
+                  onClose={() => setIsPanelOpen(false)}
+                />
+              </NoteDetailsPopover>
+            )}
             {activeNote || creatingNew ? (
               <NoteEditorPane
                 key={activeNote ? activeNote.id : `new-${editorDraft?.key ?? 0}`}
@@ -1164,50 +1110,7 @@ export const NotesOverviewView: React.FC = () => {
             )}
           </main>
 
-          {/* PANE 3: COLLAPSIBLE BACKLINKS & HISTORY PANEL (Desktop only when open, and note active) */}
-          {isPanelOpen && activeNote && (
-            <div className="hidden lg:flex min-h-0">
-              <NoteDetailsPane
-                note={activeNote}
-                notes={notes}
-                onOpenTarget={openTarget}
-                onRefresh={() => void refresh()}
-                onClose={() => setIsPanelOpen(false)}
-              />
-            </div>
-          )}
         </div>
-      )}
-
-      {/* TAB 2: SAVED KNOWLEDGE CARDS */}
-      {activeTab === 'cards' && (
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <SavedCardsPanel
-            key={cardsInitialSearch}
-            initialSearch={cardsInitialSearch}
-            onStartReview={(deckId) => {
-              setReviewDeckId(deckId ?? null);
-              setActiveTab('review');
-            }}
-          />
-        </div>
-      )}
-
-      {/* TAB 3: DEDICATED REVIEW SCREEN */}
-      {activeTab === 'review' && (
-        <SrsReviewScreen
-          deckId={reviewDeckId}
-          onClose={() => {
-            setReviewDeckId(null);
-            setActiveTab('cards');
-          }}
-          onCompareSimilar={(term) => {
-            setReviewDeckId(null);
-            setCardsInitialSearch(term);
-            setActiveTab('cards');
-          }}
-          onNavigateSource={openTarget}
-        />
       )}
 
       {/* TAB 4: BOARDS WORKSPACE (First-class view) */}

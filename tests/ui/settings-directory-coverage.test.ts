@@ -58,6 +58,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'study.memorise.v1', // Memorising plans, managed on the Statistics page and in the memorising window (KEY-532).
   'library.shelves.v1', // The library's saved shelves, managed in the library itself (KEY-517).
   'boards.migration.v1', // One-time idempotent study-board migration state and prompt dismissal (KEY-454).
+  'baglib.statistics.prefs.v1', // The Statistics page's own layout choices, kept in the page's local storage and changed on the page itself.
 ]);
 
 test('every registered setting key appears in the settings directory', () => {

@@ -41,6 +41,7 @@ app.on('browser-window-created', (_, owner) => {
       await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
       await pause(1500);
       const front = `نَصٌّ محفوظ — Review ${language}`;
+      await evaluate(`window.electronAPI.knowledgeCards.setCollectionOptions({ trackSelfAssessment: true })`);
       const card = await evaluate(`window.electronAPI.knowledgeCards.save({front:${JSON.stringify(front)},back:'إجابة — Answer',sourceKind:'note',sourceRef:'note:srs-live-${language}'})`);
       await evaluate(`window.electronAPI.knowledgeCards.setMemorizing(${JSON.stringify(card.id)},true)`);
       // Since KEY-304 reviews open in the dedicated review screen inside Notes.

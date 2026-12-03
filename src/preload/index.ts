@@ -1163,8 +1163,27 @@ export const API = {
     setDueDate: (cardId: string, days: number, deckId?: string | null) => ipcRenderer.invoke('knowledge-cards:set-due-date', cardId, days, deckId),
     getBalance: (): Promise<import('../shared/srs-balance').SrsBalance> => ipcRenderer.invoke('knowledge-cards:get-balance'),
     setBalance: (balance: import('../shared/srs-balance').SrsBalance): Promise<import('../shared/srs-balance').SrsBalance> => ipcRenderer.invoke('knowledge-cards:set-balance', balance),
-    getRolloverHour: (): Promise<0 | 4> => ipcRenderer.invoke('knowledge-cards:get-rollover-hour'),
-    setRolloverHour: (hour: 0 | 4): Promise<0 | 4> => ipcRenderer.invoke('knowledge-cards:set-rollover-hour', hour),
+    getRolloverHour: (): Promise<number> => ipcRenderer.invoke('knowledge-cards:get-rollover-hour'),
+    setRolloverHour: (hour: number): Promise<number> => ipcRenderer.invoke('knowledge-cards:set-rollover-hour', hour),
+    deckOverview: (deckId: string) => ipcRenderer.invoke('knowledge-cards:deck-overview', deckId),
+    studiedToday: (deckId?: string | null) => ipcRenderer.invoke('knowledge-cards:studied-today', deckId),
+    updateDeckMeta: (input: import('../shared/srs').UpdateDeckMetaInput) =>
+      ipcRenderer.invoke('knowledge-cards:update-deck-meta', input),
+    assignPresetToSubtree: (deckId: string, presetId: string | null): Promise<number> =>
+      ipcRenderer.invoke('knowledge-cards:assign-preset-subtree', deckId, presetId),
+    getCollectionOptions: () => ipcRenderer.invoke('knowledge-cards:get-collection-options'),
+    setCollectionOptions: (
+      patch: Partial<import('../shared/srs-options').SrsCollectionOptions>,
+    ) => ipcRenderer.invoke('knowledge-cards:set-collection-options', patch),
+    customStudy: (input: import('../shared/srs').CustomStudyInput) =>
+      ipcRenderer.invoke('knowledge-cards:custom-study', input),
+    rebuildFilteredDeck: (deckId: string) =>
+      ipcRenderer.invoke('knowledge-cards:rebuild-filtered-deck', deckId),
+    emptyFilteredDeck: (deckId: string) =>
+      ipcRenderer.invoke('knowledge-cards:empty-filtered-deck', deckId),
+    reschedulePreset: (presetId: string) =>
+      ipcRenderer.invoke('knowledge-cards:reschedule-preset', presetId),
+    cardInfo: (cardId: string) => ipcRenderer.invoke('knowledge-cards:card-info', cardId),
     list: query => ipcRenderer.invoke('knowledge-cards:list', query),
     save: input => ipcRenderer.invoke('knowledge-cards:save', input),
     listPreserved: () => ipcRenderer.invoke('knowledge-cards:preserved'),

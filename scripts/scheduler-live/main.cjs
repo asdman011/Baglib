@@ -105,6 +105,8 @@ app.on('browser-window-created', (_, owner) => {
     const childName = language === 'ar' ? 'تفسير وحفظ' : 'Quran Study';
     const fullChildName = `${parentName}::${childName}`;
 
+    await evaluate(`document.querySelector('[data-create-deck-btn]').click()`);
+    await until(`!!document.querySelector('[data-deck-create-name]')`);
     await setValue('[data-deck-create-name]', parentName);
     await evaluate(`document.querySelector('[data-deck-create-btn]').click()`);
     await until(`!!document.querySelector('[data-deck-fullname=${JSON.stringify(parentName)}]')`);
@@ -114,6 +116,8 @@ app.on('browser-window-created', (_, owner) => {
     );
     assert.ok(parentId, 'Parent deck node created');
 
+    await evaluate(`document.querySelector('[data-create-deck-btn]').click()`);
+    await until(`!!document.querySelector('[data-deck-create-name]')`);
     await setValue('[data-deck-create-parent]', parentId);
     await setValue('[data-deck-create-name]', childName);
     await evaluate(`document.querySelector('[data-deck-create-btn]').click()`);
@@ -128,11 +132,18 @@ app.on('browser-window-created', (_, owner) => {
 
     // 2. Set a preset with steps of 1m 10m and 5 new cards per day through the UI
     console.log(`[scheduler-live:${language}] 2. Configuring preset (1m 10m, 5 new/day)`);
+    await evaluate(`document.querySelector('[data-deck-gear=${JSON.stringify(childId)}]').click()`);
+    await until(`!!document.querySelector('[data-deck-options=${JSON.stringify(childId)}]')`);
     await evaluate(`document.querySelector('[data-deck-options=${JSON.stringify(childId)}]').click()`);
     await until(`!!document.querySelector('[data-deck-options-modal]')`);
+    await evaluate(`document.querySelector('[data-preset-menu-btn]').click()`);
+    await until(`!!document.querySelector('[data-preset-new-btn]')`);
     await evaluate(`document.querySelector('[data-preset-new-btn]').click()`);
-    await pause(300);
+    await until(`!!document.querySelector('[data-preset-name-input]')`);
+    await pause(200);
     await setValue('[data-preset-name-input]', language === 'ar' ? 'إعداد ٥ يوميا' : '5 New Per Day');
+    await evaluate(`document.querySelector('[data-preset-add-confirm]').click()`);
+    await until(`!document.querySelector('[data-preset-add-confirm]')`);
     await setValue('[data-preset-learn-steps]', '1 10');
     await setValue('[data-preset-new-per-day]', 5);
     await shot(`02-deck-options-${language}`);
@@ -141,12 +152,19 @@ app.on('browser-window-created', (_, owner) => {
 
     // 3. Add a range of ayahs (Al-Baqarah 255-261 = 7 ayahs) and see New = 5
     console.log(`[scheduler-live:${language}] 3. Adding range of ayahs (2:255-261) and checking New = 5`);
+    await evaluate(`document.querySelector('[data-anki-nav="tools"]').click()`);
+    await until(`!!document.querySelector('[data-anki-tool="book-revision"]')`);
+    await evaluate(`document.querySelector('[data-anki-tool="book-revision"]').click()`);
+    await until(`!!document.querySelector('[data-card-decks]')`);
     await evaluate(`(()=>{const d=document.querySelector('[data-card-decks]');d.open=true;d.scrollIntoView({block:'start'});})()`);
     await setValue('[data-card-decks] input[dir="auto"]', fullChildName);
     await setValue('[data-ayah-deck-surah]', 2);
     await setValue('[data-ayah-deck-from]', 255);
     await setValue('[data-ayah-deck-to]', 261);
     await evaluate(`document.querySelector('[data-ayah-deck-generate]').click()`);
+    await until(`!!document.querySelector('[data-card-decks] [role="status"]')`);
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await until(`!document.querySelector('[data-card-decks]')`);
     await until(`document.querySelector('[data-deck-new=${JSON.stringify(childId)}]')?.textContent?.trim() === '5'`, 100);
 
     const newCountBefore = Number(
@@ -158,7 +176,9 @@ app.on('browser-window-created', (_, owner) => {
 
     // 4. Review a card and see a learning card come back
     console.log(`[scheduler-live:${language}] 4. Studying child deck, grading Again (1m step), and seeing learning card come back`);
-    await evaluate(`document.querySelector('[data-deck-study=${JSON.stringify(childId)}]').click()`);
+    await evaluate(`document.querySelector('[data-deck-open=${JSON.stringify(childId)}]').click()`);
+    await until(`!!document.querySelector('[data-deck-study-now=${JSON.stringify(childId)}]')`);
+    await evaluate(`document.querySelector('[data-deck-study-now=${JSON.stringify(childId)}]').click()`);
     await until(`!!document.querySelector('[data-srs-review-screen]') && !!document.querySelector('[data-srs-card]')`);
 
     const reviewNewCount = Number(await evaluate(`document.querySelector('[data-srs-new-count]').textContent.trim()`));
@@ -166,8 +186,7 @@ app.on('browser-window-created', (_, owner) => {
     const firstCardId = await evaluate(`document.querySelector('[data-srs-card]').getAttribute('data-srs-card')`);
     await shot(`04-review-screen-${language}`);
 
-    // Select confidence 2, reveal, and rate 1 (Again -> 1m learning step)
-    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2',bubbles:true}))`);
+    // Reveal immediately and rate 1 (Again -> 1m learning step)
     await until(`!document.querySelector('[data-srs-reveal]').disabled`);
     await evaluate(`document.querySelector('[data-srs-reveal]').click()`);
     await until(`!!document.querySelector('[data-srs-rating="1"]')`);
@@ -238,15 +257,17 @@ app.on('browser-window-created', (_, owner) => {
     assert.equal(otherNoteSameAyah.cards.length, 1);
 
     await evaluate(`window.dispatchEvent(new Event('baglib:srs-reviewed'))`);
-    await until(`!!document.querySelector('[data-deck-study=${JSON.stringify(buryDeck.id)}]')`);
-    await evaluate(`document.querySelector('[data-deck-study=${JSON.stringify(buryDeck.id)}]').click()`);
+    await until(`!!document.querySelector('[data-deck-open=${JSON.stringify(buryDeck.id)}]')`);
+    await evaluate(`document.querySelector('[data-deck-open=${JSON.stringify(buryDeck.id)}]').click()`);
+    await until(`!!document.querySelector('[data-deck-study-now=${JSON.stringify(buryDeck.id)}]')`);
+    await evaluate(`document.querySelector('[data-deck-study-now=${JSON.stringify(buryDeck.id)}]').click()`);
     await until(`!!document.querySelector('[data-srs-review-screen]') && !!document.querySelector('[data-srs-card]')`);
 
     // Bury siblings of the reversed note via the card menu
     await evaluate(`document.querySelector('[data-srs-card-menu-trigger]').click()`);
     await until(`!!document.querySelector('[data-srs-bury-siblings]')`);
     await evaluate(`document.querySelector('[data-srs-bury-siblings]').click()`);
-    await until(`!!document.querySelector('[data-srs-unbury]')`);
+    await until(`window.electronAPI.knowledgeCards.reviewQueue(${JSON.stringify(buryDeck.id)}).then(q => q.buriedCount === 1)`);
 
     const buryQueue = await evaluate(`window.electronAPI.knowledgeCards.reviewQueue(${JSON.stringify(buryDeck.id)})`);
     assert.equal(buryQueue.buriedCount, 1, 'Exactly 1 sibling card of the reversed note is buried');
@@ -258,9 +279,7 @@ app.on('browser-window-created', (_, owner) => {
     report.otherNoteSameAyahUnburied = true;
     await shot(`07-sibling-bury-${language}`);
 
-    // Also grade the other note's card with Again (rating 1) and advance its last_review by 2 days in DB or set due
-    // so prop:r<0.85 has a card with retrievability < 0.85!
-    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2',bubbles:true}))`);
+    // Reveal immediately and rate 1 (Again)
     await until(`!document.querySelector('[data-srs-reveal]').disabled`);
     await evaluate(`document.querySelector('[data-srs-reveal]').click()`);
     await until(`!!document.querySelector('[data-srs-rating="1"]')`);
@@ -273,7 +292,7 @@ app.on('browser-window-created', (_, owner) => {
 
     // 7. Create a filtered deck "prop:r<0.85" through the UI
     console.log(`[scheduler-live:${language}] 7. Creating filtered deck "prop:r<0.85" through UI`);
-    await evaluate(`document.querySelector('[data-open-filtered-deck-btn]').click()`);
+    await evaluate(`document.querySelector('[data-create-filtered-btn]').click()`);
     await until(`!!document.querySelector('[data-filtered-deck-modal]')`);
     await evaluate(`document.querySelector('[data-filtered-preset="weakest"]').click()`);
     await setValue('[data-filtered-deck-name]', language === 'ar' ? 'مراجعة الأضعف' : 'Weakest Cards');

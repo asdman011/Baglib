@@ -57,6 +57,7 @@ const SunnahView = React.lazy(() =>
 const IslamicStudiesHub = React.lazy(() => import('../islamic/IslamicStudiesHub').then(module => ({ default: module.IslamicStudiesHub })));
 const BayanView = React.lazy(() => import('../poetry/BayanView').then(module => ({ default: module.BayanView })));
 const CourseraView = React.lazy(() => import('../courses/CourseraView').then(module => ({ default: module.CourseraView })));
+const KnowledgeCardsView = React.lazy(() => import('../knowledge/KnowledgeCardsView').then(module => ({ default: module.KnowledgeCardsView })));
 const LecturesView = React.lazy(() => import('../lectures/LecturesView').then(module => ({ default: module.LecturesView })));
 const PathwaysView = React.lazy(() => import('../dashboard/PathwaysView').then(module => ({ default: module.PathwaysView })));
 const StudyPlannerView = React.lazy(() => import('../dashboard/StudyPlannerView').then(module => ({ default: module.StudyPlannerView })));
@@ -172,6 +173,7 @@ const AppLayoutContent: React.FC = () => {
       {view === 'reader' && <FullPageBookReader />}
       {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}
       {view === 'notes' && <NotesOverviewView />}
+      {view === 'cards' && <KnowledgeCardsView />}
       {view === 'settings' && <SettingsDirectory athan={athanState} />}
     </React.Suspense>
   ), [athanState, researchEditorAvailable]);

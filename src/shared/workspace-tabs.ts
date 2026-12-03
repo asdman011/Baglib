@@ -11,7 +11,7 @@ import { validStudyTarget } from './study-notes';
 /** The workspace's views. Mirrors `WorkspaceViewMode` in the renderer, kept here so the model stays shared. */
 export const WORKSPACE_VIEWS = [
   'islamic', 'statistics', 'dashboard', 'planner', 'pathways', 'lectures', 'quran', 'sunnah', 'bayan',
-  'library', 'categories', 'reader', 'notes', 'notes-editor', 'settings', 'coursera',
+  'library', 'categories', 'reader', 'notes', 'notes-editor', 'cards', 'settings', 'coursera',
 ] as const;
 export type WorkspaceView = typeof WORKSPACE_VIEWS[number];
 

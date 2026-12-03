@@ -1,4 +1,16 @@
 import { SRS_BALANCE_SETTING_KEY, readBalance, spreadInterval, type SrsBalance } from '../../shared/srs-balance';
+import {
+  DEFAULT_COLLECTION_OPTIONS,
+  SRS_OPTIONS_SETTING_KEY,
+  easyDaysToBalance,
+  mixQueues,
+  parseCollectionOptions,
+  scheduleSm2,
+  srsDayKey,
+  learnAheadCutoff,
+  type AnkiPresetExtra,
+  type SrsCollectionOptions,
+} from '../../shared/srs-options';
 import type { Database } from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { createEmptyCard, fsrs, generatorParameters, State, type Card, type FSRS } from 'ts-fsrs';
@@ -7,10 +19,14 @@ import {
   parseFilteredSearch,
   SRS_ROLLOVER_SETTING_KEY,
   validateReview,
+  type CardInfoData,
+  type CustomStudyInput,
   type DeckItem,
+  type DeckOverviewData,
   type DeckTreeNode,
   type GradeReviewInput,
   type LeechAlert,
+  type StudiedTodayStats,
   type PropOperator,
   type ReviewCard,
   type ReviewQueue,
@@ -76,9 +92,10 @@ function compareProp(actual: number, op: PropOperator, expected: number): boolea
 export class SrsService {
   private deckRepo: DeckRepository;
   private settings: SqliteSettingsRepository;
-  private schedulerCache = new Map<string, { updatedAt: string; instance: FSRS }>();
+  private schedulerCache = new Map<string, { key: string; instance: FSRS }>();
   private defaultScheduler = fsrs({ enable_fuzz: false });
   private balance: { options: SrsBalance; loads: Map<number, number>; weekday: number } | null = null;
+  private balanceLoads: { dayStartMs: number; loads: Map<number, number>; weekday: number } | null = null;
 
   constructor(
     private db: Database,
@@ -129,12 +146,27 @@ export class SrsService {
     return columns.some(column => column.name === 'deleted_at') ? ' AND k.deleted_at IS NULL' : '';
   }
 
-  getRolloverHour(): 0 | 4 {
+  getRolloverHour(): number {
     try {
       const raw = this.settings.get<number | string>(SRS_ROLLOVER_SETTING_KEY, 4);
-      if (raw === 0 || raw === '0') return 0;
+      const n = Number(raw);
+      if (Number.isFinite(n)) return Math.min(23, Math.max(0, Math.floor(n)));
     } catch {}
     return 4;
+  }
+
+  getCollectionOptions(): SrsCollectionOptions {
+    try {
+      return parseCollectionOptions(this.settings.get<unknown>(SRS_OPTIONS_SETTING_KEY, null));
+    } catch {
+      return { ...DEFAULT_COLLECTION_OPTIONS };
+    }
+  }
+
+  setCollectionOptions(patch: Partial<SrsCollectionOptions>): SrsCollectionOptions {
+    const next = parseCollectionOptions({ ...this.getCollectionOptions(), ...(patch ?? {}) });
+    this.settings.set(SRS_OPTIONS_SETTING_KEY, next);
+    return next;
   }
 
   /** KEY-519: spreading of due dates and easy days; off until the user turns it on. */
@@ -148,31 +180,78 @@ export class SrsService {
     return balance;
   }
 
+  private getReviewLoads(dayStart: Date): { loads: Map<number, number>; weekday: number } {
+    const dayStartMs = dayStart.getTime();
+    if (this.balanceLoads && this.balanceLoads.dayStartMs === dayStartMs) {
+      return { loads: this.balanceLoads.loads, weekday: this.balanceLoads.weekday };
+    }
+    const loads = new Map<number, number>();
+    const rows = this.db
+      .prepare(`SELECT due_at FROM srs_state WHERE state = 'review' AND due_at >= ?`)
+      .all(dayStart.toISOString()) as { due_at: string }[];
+    for (const row of rows) {
+      const day = Math.floor((Date.parse(row.due_at) - dayStartMs) / 86_400_000);
+      loads.set(day, (loads.get(day) ?? 0) + 1);
+    }
+    this.balanceLoads = { dayStartMs, loads, weekday: dayStart.getDay() };
+    return { loads, weekday: dayStart.getDay() };
+  }
+
   /** How many cards are due on each day from today, and today's weekday; read once for a queue or an answer. */
   private loadBalance(dayStart: Date): void {
+    this.balanceLoads = null;
     const balance = this.getBalance();
     this.balance = null;
     if (!balance.spread) return;
-    const loads = new Map<number, number>();
-    const rows = this.db.prepare(`SELECT due_at FROM srs_state WHERE state = 'review' AND due_at >= ?`).all(dayStart.toISOString()) as { due_at: string }[];
-    for (const row of rows) {
-      const day = Math.floor((Date.parse(row.due_at) - dayStart.getTime()) / 86_400_000);
-      loads.set(day, (loads.get(day) ?? 0) + 1);
-    }
-    this.balance = { options: balance, loads, weekday: dayStart.getDay() };
+    const { loads, weekday } = this.getReviewLoads(dayStart);
+    this.balance = { options: balance, loads, weekday };
   }
 
   /** The answer's card on the day with the most room. Learning steps and short intervals stay as they are. */
-  private spread(next: Card, before: Schedule, now: Date, maximum: number): Card {
-    if (!this.balance || next.state !== State.Review || next.scheduled_days < 2.5) return next;
-    const last = before.state === 'review' && before.last_review ? Math.round((Date.parse(before.due_at) - Date.parse(before.last_review)) / 86_400_000) : undefined;
-    const days = spreadInterval(next.scheduled_days, { balance: this.balance.options, maximum, loads: this.balance.loads, weekday: this.balance.weekday, floor: last });
+  private spread(
+    next: Card,
+    before: Schedule,
+    maximum: number,
+    easyDaysPercentages?: readonly number[] | null,
+    spreadEasyDays = true,
+    dayStart?: Date,
+  ): Card {
+    const presetBalance = easyDaysToBalance(easyDaysPercentages, spreadEasyDays);
+    let activeOptions: SrsBalance | null = null;
+    let loads: Map<number, number> | null = null;
+    let weekday = 0;
+
+    if (presetBalance && presetBalance.spread && dayStart) {
+      activeOptions = presetBalance;
+      const computed = this.getReviewLoads(dayStart);
+      loads = computed.loads;
+      weekday = computed.weekday;
+    } else if (this.balance) {
+      activeOptions = this.balance.options;
+      loads = this.balance.loads;
+      weekday = this.balance.weekday;
+    }
+
+    if (!activeOptions || !activeOptions.spread || !loads || next.state !== State.Review || next.scheduled_days < 2.5) {
+      return next;
+    }
+    const last =
+      before.state === 'review' && before.last_review
+        ? Math.round((Date.parse(before.due_at) - Date.parse(before.last_review)) / 86_400_000)
+        : undefined;
+    const days = spreadInterval(next.scheduled_days, {
+      balance: activeOptions,
+      maximum,
+      loads,
+      weekday,
+      floor: last,
+    });
     if (days === next.scheduled_days) return next;
     return { ...next, scheduled_days: days, due: new Date(next.due.getTime() + (days - next.scheduled_days) * 86_400_000) };
   }
 
-  setRolloverHour(hour: 0 | 4): 0 | 4 {
-    const valid: 0 | 4 = hour === 0 ? 0 : 4;
+  setRolloverHour(hour: number): number {
+    const valid = Number.isFinite(Number(hour)) ? Math.min(23, Math.max(0, Math.floor(Number(hour)))) : 4;
     this.settings.set(SRS_ROLLOVER_SETTING_KEY, valid);
     return valid;
   }
@@ -180,7 +259,7 @@ export class SrsService {
   /**
    * Clears expired burials when a day rollover has passed.
    */
-  private clearExpiredBurials(now: Date, dayStart: Date, rolloverHour: 0 | 4): void {
+  private clearExpiredBurials(now: Date, dayStart: Date, rolloverHour: number): void {
     if (!this.hasExtendedStateCols()) return;
     const nowIso = now.toISOString();
     this.db
@@ -197,9 +276,29 @@ export class SrsService {
     }
   }
 
-  private getSchedulerForPreset(preset: SrsPreset): FSRS {
-    const cached = this.schedulerCache.get(preset.id);
-    if (cached && cached.updatedAt === preset.updatedAt) {
+  private getEffectiveRetentionForDeck(deckId: string | null | undefined, preset: SrsPreset): number {
+    if (!this.hasDeckTables() || !deckId) return preset.desiredRetention;
+    const allDecks = this.deckRepo.listDecks();
+    const byId = new Map(allDecks.map((d) => [d.id, d]));
+    let curId: string | null = deckId;
+    const seen = new Set<string>();
+    while (curId && !seen.has(curId)) {
+      seen.add(curId);
+      const d = byId.get(curId);
+      if (!d) break;
+      if (d.limitsOverride?.desiredRetention !== null && d.limitsOverride?.desiredRetention !== undefined) {
+        return d.limitsOverride.desiredRetention;
+      }
+      curId = d.parentId;
+    }
+    return preset.desiredRetention;
+  }
+
+  private getSchedulerForPreset(preset: SrsPreset, retentionOverride?: number): FSRS {
+    const retention = retentionOverride ?? preset.desiredRetention;
+    const cacheKey = `${preset.id}:${retention.toFixed(4)}:${preset.updatedAt}`;
+    const cached = this.schedulerCache.get(cacheKey);
+    if (cached && cached.key === cacheKey) {
       return cached.instance;
     }
 
@@ -211,13 +310,13 @@ export class SrsService {
       enable_short_term: learnSteps.length > 0 || relearnSteps.length > 0,
       learning_steps: learnSteps,
       relearning_steps: relearnSteps,
-      request_retention: preset.desiredRetention,
+      request_retention: retention,
       maximum_interval: preset.maximumInterval,
       ...(preset.fsrsParams && preset.fsrsParams.length === 21 ? { w: preset.fsrsParams } : {}),
     });
 
     const instance = fsrs(params);
-    this.schedulerCache.set(preset.id, { updatedAt: preset.updatedAt, instance });
+    this.schedulerCache.set(cacheKey, { key: cacheKey, instance });
     return instance;
   }
 
@@ -246,6 +345,7 @@ export class SrsService {
   private getSchedulerForCard(cardId: string, preferredDeckId?: string | null): {
     scheduler: FSRS;
     preset: SrsPreset;
+    effectiveRetention: number;
   } {
     if (!this.hasDeckTables()) {
       const fallbackPreset: SrsPreset = {
@@ -269,11 +369,120 @@ export class SrsService {
         createdAt: '',
         updatedAt: '',
       };
-      return { scheduler: this.defaultScheduler, preset: fallbackPreset };
+      return { scheduler: this.defaultScheduler, preset: fallbackPreset, effectiveRetention: 0.9 };
     }
     const deckId = this.getPrimaryDeckForCard(cardId, preferredDeckId);
     const preset = this.deckRepo.getEffectivePresetForDeck(deckId);
-    return { scheduler: this.getSchedulerForPreset(preset), preset };
+    const effectiveRetention = this.getEffectiveRetentionForDeck(deckId, preset);
+    return {
+      scheduler: this.getSchedulerForPreset(preset, effectiveRetention),
+      preset,
+      effectiveRetention,
+    };
+  }
+
+  private computeNextCard(
+    row: Schedule,
+    card: Card,
+    rating: 1 | 2 | 3 | 4,
+    now: Date,
+    dayStart: Date,
+    rolloverHour: number,
+    scheduler: FSRS,
+    preset: SrsPreset,
+    collectionOptions: SrsCollectionOptions,
+  ): Card {
+    const extra: AnkiPresetExtra = preset.extra ?? {
+      maxTaken: 60,
+      showTimer: false,
+      stopTimerOnAnswer: false,
+      disableAutoplay: false,
+      skipQuestionWhenReplayingAnswer: false,
+      waitForAudio: true,
+      secondsToShowQuestion: 0,
+      secondsToShowAnswer: 0,
+      questionAction: 0,
+      answerAction: 0,
+      buryNew: preset.buryNew,
+      buryReviews: preset.buryReviews,
+      buryInterdayLearning: preset.buryInterday,
+      newInsertionOrder: preset.newOrder === 'random' ? 1 : 0,
+      graduatingIntervalGood: 1,
+      graduatingIntervalEasy: 4,
+      initialEase: 2.5,
+      minimumLapseInterval: 1,
+      lapseMultiplier: 0,
+      newGatherPriority: 0,
+      newSortOrder: 0,
+      newMix: 1,
+      interdayLearningMix: 0,
+      reviewOrder: 0,
+      easyMultiplier: 1.3,
+      hardMultiplier: 1.2,
+      intervalMultiplier: 1.0,
+      historicalRetention: 0.9,
+      ignoreRevlogsBeforeDate: '',
+      easyDaysPercentages: [1, 1, 1, 1, 1, 1, 1],
+      paramSearch: '',
+    };
+
+    let rawNext: Card;
+    if (collectionOptions.fsrsEnabled) {
+      rawNext = scheduler.next(card, now, rating).card;
+    } else {
+      const prevScheduledDays =
+        row.state === 'relearning'
+          ? Math.max(1, Math.round(row.stability ?? 1))
+          : row.state === 'review' && row.last_review
+          ? Math.max(1, Math.round((Date.parse(row.due_at) - Date.parse(row.last_review)) / 86_400_000))
+          : 0;
+      const easeFactor =
+        row.state === 'new' || !row.difficulty || row.difficulty < 1.3
+          ? extra.initialEase
+          : row.difficulty;
+      const sm2Res = scheduleSm2({
+        snapshot: {
+          state: (row.state === 'suspended' ? 'review' : row.state) as 'new' | 'learning' | 'review' | 'relearning',
+          scheduledDays: prevScheduledDays,
+          elapsedDays: 0,
+          reps: row.reps,
+          lapses: row.lapses,
+          stepIndex: row.learning_step ?? 0,
+          easeFactor,
+          lastReviewAt: row.last_review,
+          dueAt: row.due_at,
+        },
+        rating,
+        extra,
+        learningSteps: preset.learnSteps,
+        relearningSteps: preset.relearnSteps,
+        maxInterval: preset.maximumInterval,
+        nowMs: now.getTime(),
+        rolloverHour,
+      });
+      rawNext = {
+        ...card,
+        state: Math.max(0, states.indexOf(sm2Res.state)) as State,
+        due: new Date(sm2Res.dueAt),
+        scheduled_days: sm2Res.scheduledDays,
+        elapsed_days: sm2Res.elapsedDays,
+        reps: sm2Res.reps,
+        lapses: sm2Res.lapses,
+        learning_steps: sm2Res.stepIndex,
+        stability: sm2Res.scheduledDays,
+        difficulty: sm2Res.easeFactor,
+        last_review: now,
+      };
+    }
+
+    return this.spread(
+      rawNext,
+      row,
+      preset.maximumInterval,
+      extra.easyDaysPercentages,
+      collectionOptions.easyDaysSpreadingEnabled,
+      dayStart,
+    );
   }
 
   /**
@@ -322,21 +531,45 @@ export class SrsService {
   private intervals(
     row: Schedule,
     now: Date,
+    dayStart: Date,
+    rolloverHour: number,
     scheduler: FSRS,
-    maximum: number
+    preset: SrsPreset,
+    collectionOptions: SrsCollectionOptions,
   ): Partial<Record<1 | 2 | 3 | 4, number>> {
     const card = this.cardFor(row, now);
     const result: Partial<Record<1 | 2 | 3 | 4, number>> = {};
     for (const rating of [1, 2, 3, 4] as const) {
+      const next = this.computeNextCard(
+        row,
+        card,
+        rating,
+        now,
+        dayStart,
+        rolloverHour,
+        scheduler,
+        preset,
+        collectionOptions,
+      );
       result[rating] = Math.max(
         1,
-        Math.round((this.spread(scheduler.next(card, now, rating).card, row, now, maximum).due.getTime() - now.getTime()) / 60000)
+        Math.round((next.due.getTime() - now.getTime()) / 60000),
       );
     }
     return result;
   }
 
-  private toReviewCard(row: JoinedCardRow, now: Date, preferredDeckId?: string | null): ReviewCard {
+  private toReviewCard(
+    row: JoinedCardRow,
+    now: Date,
+    preferredDeckId?: string | null,
+    dayStart?: Date,
+    rolloverHour?: number,
+    collectionOptions?: SrsCollectionOptions,
+  ): ReviewCard {
+    const rh = rolloverHour ?? this.getRolloverHour();
+    const ds = dayStart ?? getSrsDayBounds(now, rh).dayStart;
+    const opts = collectionOptions ?? this.getCollectionOptions();
     const { scheduler, preset } = this.getSchedulerForCard(row.knowledge_id, preferredDeckId ?? row.deckId);
     return {
       id: row.knowledge_id,
@@ -361,7 +594,7 @@ export class SrsService {
       buriedUntil: row.buried_until ?? null,
       deckId: preferredDeckId ?? row.deckId ?? null,
       revision: revision(row),
-      intervals: this.intervals(row, now, scheduler, preset.maximumInterval),
+      intervals: this.intervals(row, now, ds, rh, scheduler, preset, opts),
     };
   }
 
@@ -464,7 +697,22 @@ export class SrsService {
     learningCount: number;
     dueCount: number;
     buriedCount: number;
+    buriedNewCount: number;
+    buriedLearnCount: number;
+    buriedDueCount: number;
   } {
+    if (deck.limitsOverride?.emptied) {
+      return {
+        cards: [],
+        newCount: 0,
+        learningCount: 0,
+        dueCount: 0,
+        buriedCount: 0,
+        buriedNewCount: 0,
+        buriedLearnCount: 0,
+        buriedDueCount: 0,
+      };
+    }
     const clauses = parseFilteredSearch(deck.filterSearch || '');
     const includeSuspended = clauses.some(c => c.kind === 'is_suspended');
     const includeBuried = clauses.some(c => c.kind === 'is_buried');
@@ -532,6 +780,31 @@ export class SrsService {
           for (const r of rows) cardSet.add(r.knowledge_id);
         }
         matchingDeckCardIds.set(targetName, cardSet);
+      }
+    }
+
+    // Preload recent review logs if any `rated:` clause is present
+    const ratedClauses = clauses.filter((c) => c.kind === 'rated');
+    const ratedCardIds = new Map<string, Set<string>>();
+    if (ratedClauses.length > 0) {
+      for (const rc of ratedClauses) {
+        const days = Math.max(1, Math.floor(rc.numValue ?? 1));
+        const cutoffIso = new Date(now.getTime() - days * 86_400_000).toISOString();
+        const key = `${days}:${rc.gradeFilter ?? 0}`;
+        if (!ratedCardIds.has(key)) {
+          const rows = (
+            rc.gradeFilter
+              ? this.db
+                  .prepare(
+                    `SELECT DISTINCT knowledge_id FROM srs_review_log WHERE reviewed_at >= ? AND rating = ?`,
+                  )
+                  .all(cutoffIso, rc.gradeFilter)
+              : this.db
+                  .prepare(`SELECT DISTINCT knowledge_id FROM srs_review_log WHERE reviewed_at >= ?`)
+                  .all(cutoffIso)
+          ) as Array<{ knowledge_id: string }>;
+          ratedCardIds.set(key, new Set(rows.map((r) => r.knowledge_id)));
+        }
       }
     }
 
@@ -610,6 +883,24 @@ export class SrsService {
           case 'prop_d': {
             if (row.difficulty === null || row.difficulty === undefined) return false;
             if (!compareProp(row.difficulty, clause.op!, clause.numValue!)) return false;
+            break;
+          }
+          case 'prop_due': {
+            if (row.state === 'new') return false;
+            const daysUntilDue = (Date.parse(row.due_at) - dayStart.getTime()) / 86_400_000;
+            if (!compareProp(daysUntilDue, clause.op!, clause.numValue!)) return false;
+            break;
+          }
+          case 'added': {
+            const days = Math.max(0, clause.numValue ?? 1);
+            const cutoffMs = now.getTime() - days * 86_400_000;
+            if (Date.parse(row.createdAt) < cutoffMs) return false;
+            break;
+          }
+          case 'rated': {
+            const key = `${Math.max(1, Math.floor(clause.numValue ?? 1))}:${clause.gradeFilter ?? 0}`;
+            const set = ratedCardIds.get(key);
+            if (!set || !set.has(row.knowledge_id)) return false;
             break;
           }
           case 'deck': {
@@ -691,6 +982,9 @@ export class SrsService {
       learningCount,
       dueCount,
       buriedCount: 0,
+      buriedNewCount: 0,
+      buriedLearnCount: 0,
+      buriedDueCount: 0,
     };
   }
 
@@ -702,6 +996,9 @@ export class SrsService {
     const nowIso = now.toISOString();
     const dayStartIso = dayStart.toISOString();
     const dayEndIso = dayEnd.toISOString();
+    const rolloverHour = this.getRolloverHour();
+    const todayKey = srsDayKey(now.getTime(), rolloverHour);
+    const collectionOptions = this.getCollectionOptions();
 
     this.syncOrphanSrsCardsToMemorizationDeck(nowIso);
 
@@ -726,13 +1023,26 @@ export class SrsService {
       ...(childrenMap.get(id) ?? []).flatMap(child => subtreeIds(child.id)),
     ]);
     const preset = lazy(id => this.deckRepo.getEffectivePresetForDeck(id));
-    // Each deck's own remaining new & review budget based on its preset and subtree done today
+    // Each deck's own remaining new & review budget based on its preset, deck overrides, today-only overrides, and subtree done today
     const budget = lazy(id => {
       const { newDone, reviewsDone } = this.getDoneTodayForDecks(subtreeIds(id), dayStartIso, dayEndIso);
-      return {
-        remNew: Math.max(0, preset(id).newPerDay - newDone),
-        remRev: Math.max(0, preset(id).reviewsPerDay - reviewsDone),
-      };
+      const deckItem = byId.get(id);
+      const p = preset(id);
+      const meta = deckItem?.limitsOverride;
+      const effNewLimit =
+        (meta?.newLimitToday?.dayKey === todayKey ? meta.newLimitToday.value : null) ??
+        meta?.newLimit ??
+        p.newPerDay;
+      const effRevLimit =
+        (meta?.reviewLimitToday?.dayKey === todayKey ? meta.reviewLimitToday.value : null) ??
+        meta?.reviewLimit ??
+        p.reviewsPerDay;
+      const remRev = Math.max(0, effRevLimit - reviewsDone);
+      let remNew = Math.max(0, effNewLimit - newDone);
+      if (!collectionOptions.newCardsIgnoreReviewLimit) {
+        remNew = Math.min(remNew, remRev);
+      }
+      return { remNew, remRev };
     });
 
     const noteCols = this.hasNoteCols()
@@ -754,12 +1064,21 @@ export class SrsService {
     );
     const cards = lazy(id => activeCards.all(id) as JoinedCardRow[]);
 
-    return { nowIso, byId, childrenMap, preset, budget, cards };
+    return { nowIso, nowMs: now.getTime(), todayKey, collectionOptions, byId, childrenMap, preset, budget, cards };
+  }
+
+  private deterministicHash(seed: string): number {
+    let h = 2166136261;
+    for (let i = 0; i < seed.length; i++) {
+      h ^= seed.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
   }
 
   /**
-   * Gathers cards across the normal deck hierarchy with per-deck presets and
-   * parent deck limits capping children (Anki v3 style).
+   * Gathers cards across the normal deck hierarchy with per-deck presets, overrides,
+   * Display Order rules, and parent deck limits capping children (Anki v3 style).
    */
   private gatherNormalDeckQueue(
     rootDeckId: string | undefined,
@@ -770,14 +1089,59 @@ export class SrsService {
     learningCount: number;
     dueCount: number;
     buriedCount: number;
+    buriedNewCount: number;
+    buriedLearnCount: number;
+    buriedDueCount: number;
   } {
-    const { nowIso, byId, childrenMap, preset: presetOf, budget, cards: cardsOf } = snapshot;
+    const { nowIso, nowMs, todayKey, collectionOptions, byId, childrenMap, preset: presetOf, budget, cards: cardsOf } = snapshot;
+    // Anki's learn ahead limit: a card in a learning step that falls due soon stays in the session (and in the count).
+    const aheadIso = new Date(learnAheadCutoff(nowMs, collectionOptions)).toISOString();
+
+    const rootPreset = rootDeckId ? presetOf(rootDeckId) : this.deckRepo.getDefaultPreset();
+    const rootExtra: AnkiPresetExtra = rootPreset.extra ?? {
+      maxTaken: 60,
+      showTimer: false,
+      stopTimerOnAnswer: false,
+      disableAutoplay: false,
+      skipQuestionWhenReplayingAnswer: false,
+      waitForAudio: true,
+      secondsToShowQuestion: 0,
+      secondsToShowAnswer: 0,
+      questionAction: 0,
+      answerAction: 0,
+      buryNew: rootPreset.buryNew,
+      buryReviews: rootPreset.buryReviews,
+      buryInterdayLearning: rootPreset.buryInterday,
+      newInsertionOrder: rootPreset.newOrder === 'random' ? 1 : 0,
+      graduatingIntervalGood: 1,
+      graduatingIntervalEasy: 4,
+      initialEase: 2.5,
+      minimumLapseInterval: 1,
+      lapseMultiplier: 0,
+      newGatherPriority: 0,
+      newSortOrder: 0,
+      newMix: 1,
+      interdayLearningMix: 0,
+      reviewOrder: 0,
+      easyMultiplier: 1.3,
+      hardMultiplier: 1.2,
+      intervalMultiplier: 1.0,
+      historicalRetention: 0.9,
+      ignoreRevlogsBeforeDate: '',
+      easyDaysPercentages: [1, 1, 1, 1, 1, 1, 1],
+      paramSearch: '',
+    };
 
     const seenCards = new Set<string>();
     const seenBuried = new Set<string>();
+    const seenBuriedNew = new Set<string>();
+    const seenBuriedLearn = new Set<string>();
+    const seenBuriedDue = new Set<string>();
     const gatheredLearning: JoinedCardRow[] = [];
     const gatheredReviews: JoinedCardRow[] = [];
     const gatheredNew: JoinedCardRow[] = [];
+    const cardDeckName = new Map<string, string>();
+    const cardGatherIndex = new Map<string, number>();
 
     const gatherNode = (
       deck: DeckItem,
@@ -786,19 +1150,29 @@ export class SrsService {
     ): { usedNew: number; usedRev: number } => {
       let remNew = Math.min(capNew, budget(deck.id).remNew);
       let remRev = Math.min(capRev, budget(deck.id).remRev);
+      if (!collectionOptions.newCardsIgnoreReviewLimit) {
+        remNew = Math.min(remNew, remRev);
+      }
       let totalUsedNew = 0;
       let totalUsedRev = 0;
 
       const directCards = cardsOf(deck.id);
       const preset = presetOf(deck.id);
+      const nodeGather = preset.extra?.newGatherPriority ?? rootExtra.newGatherPriority;
 
       const directNewCandidates: JoinedCardRow[] = [];
       const directLearnCandidates: JoinedCardRow[] = [];
       const directRevCandidates: JoinedCardRow[] = [];
 
       for (const row of directCards) {
+        if (!cardDeckName.has(row.knowledge_id)) {
+          cardDeckName.set(row.knowledge_id, deck.fullName);
+        }
         if (row.buried_until && row.buried_until > nowIso) {
           seenBuried.add(row.knowledge_id);
+          if (row.state === 'new') seenBuriedNew.add(row.knowledge_id);
+          else if (row.state === 'learning' || row.state === 'relearning') seenBuriedLearn.add(row.knowledge_id);
+          else seenBuriedDue.add(row.knowledge_id);
           continue;
         }
         if (seenCards.has(row.knowledge_id)) continue;
@@ -807,7 +1181,7 @@ export class SrsService {
           directNewCandidates.push(row);
         } else if (
           (row.state === 'learning' || row.state === 'relearning') &&
-          row.due_at <= nowIso
+          row.due_at <= aheadIso
         ) {
           directLearnCandidates.push(row);
         } else if (row.state === 'review' && row.due_at <= nowIso) {
@@ -839,20 +1213,39 @@ export class SrsService {
       }
 
       // New cards (up to remNew)
-      if (preset.newOrder === 'random') {
-        directNewCandidates.sort((a, b) => a.knowledge_id.localeCompare(b.knowledge_id));
+      if (nodeGather === 2) {
+        directNewCandidates.sort(
+          (a, b) =>
+            (b.new_position ?? b.deckPosition ?? 0) - (a.new_position ?? a.deckPosition ?? 0) ||
+            a.createdAt.localeCompare(b.createdAt) ||
+            a.knowledge_id.localeCompare(b.knowledge_id),
+        );
+      } else if (nodeGather === 3 || nodeGather === 5) {
+        directNewCandidates.sort(
+          (a, b) =>
+            this.deterministicHash(`${todayKey}:${a.noteId ?? a.knowledge_id}`) -
+              this.deterministicHash(`${todayKey}:${b.noteId ?? b.knowledge_id}`) ||
+            (a.ord ?? 0) - (b.ord ?? 0),
+        );
+      } else if (nodeGather === 4 || preset.newOrder === 'random') {
+        directNewCandidates.sort(
+          (a, b) =>
+            this.deterministicHash(`${todayKey}:${a.knowledge_id}`) -
+            this.deterministicHash(`${todayKey}:${b.knowledge_id}`),
+        );
       } else {
         directNewCandidates.sort(
           (a, b) =>
             (a.new_position ?? a.deckPosition ?? 0) - (b.new_position ?? b.deckPosition ?? 0) ||
             a.createdAt.localeCompare(b.createdAt) ||
-            a.knowledge_id.localeCompare(b.knowledge_id)
+            a.knowledge_id.localeCompare(b.knowledge_id),
         );
       }
       for (const c of directNewCandidates) {
         if (remNew <= 0) break;
         if (seenCards.has(c.knowledge_id)) continue;
         seenCards.add(c.knowledge_id);
+        cardGatherIndex.set(c.knowledge_id, gatheredNew.length);
         gatheredNew.push(c);
         remNew -= 1;
         totalUsedNew += 1;
@@ -873,18 +1266,19 @@ export class SrsService {
     if (rootDeckId) {
       const targetDeck = byId.get(rootDeckId);
       if (targetDeck) {
-        // Ancestor caps still apply when studying a child deck directly
         let ancestorCapNew = budget(targetDeck.id).remNew;
         let ancestorCapRev = budget(targetDeck.id).remRev;
-        let pId = targetDeck.parentId;
-        const visited = new Set<string>([targetDeck.id]);
-        while (pId && !visited.has(pId)) {
-          visited.add(pId);
-          const p = byId.get(pId);
-          if (!p) break;
-          ancestorCapNew = Math.min(ancestorCapNew, budget(p.id).remNew);
-          ancestorCapRev = Math.min(ancestorCapRev, budget(p.id).remRev);
-          pId = p.parentId;
+        if (collectionOptions.limitsStartFromTop) {
+          let pId = targetDeck.parentId;
+          const visited = new Set<string>([targetDeck.id]);
+          while (pId && !visited.has(pId)) {
+            visited.add(pId);
+            const p = byId.get(pId);
+            if (!p) break;
+            ancestorCapNew = Math.min(ancestorCapNew, budget(p.id).remNew);
+            ancestorCapRev = Math.min(ancestorCapRev, budget(p.id).remRev);
+            pId = p.parentId;
+          }
         }
         gatherNode(targetDeck, ancestorCapNew, ancestorCapRev);
       }
@@ -898,15 +1292,127 @@ export class SrsService {
       }
     }
 
-    // Order queue: intraday learning first, then due reviews, then new cards
-    gatheredLearning.sort(
+    // Apply Display Order sorting to gatheredNew
+    if (rootExtra.newSortOrder === 2) {
+      gatheredNew.sort(
+        (a, b) =>
+          (a.ord ?? 0) - (b.ord ?? 0) ||
+          this.deterministicHash(`${todayKey}:${a.knowledge_id}`) -
+            this.deterministicHash(`${todayKey}:${b.knowledge_id}`),
+      );
+    } else if (rootExtra.newSortOrder === 3) {
+      gatheredNew.sort(
+        (a, b) =>
+          this.deterministicHash(`${todayKey}:${a.noteId ?? a.knowledge_id}`) -
+            this.deterministicHash(`${todayKey}:${b.noteId ?? b.knowledge_id}`) ||
+          (a.ord ?? 0) - (b.ord ?? 0),
+      );
+    } else if (rootExtra.newSortOrder === 4) {
+      gatheredNew.sort(
+        (a, b) =>
+          this.deterministicHash(`${todayKey}:${a.knowledge_id}`) -
+          this.deterministicHash(`${todayKey}:${b.knowledge_id}`),
+      );
+    } else if (rootExtra.newSortOrder === 0) {
+      gatheredNew.sort(
+        (a, b) =>
+          (a.ord ?? 0) - (b.ord ?? 0) ||
+          (cardGatherIndex.get(a.knowledge_id) ?? 0) - (cardGatherIndex.get(b.knowledge_id) ?? 0),
+      );
+    }
+
+    // Split learning cards into intraday (stay first) vs interday (mixed with reviews per preset)
+    const intradayLearning: JoinedCardRow[] = [];
+    const interdayLearning: JoinedCardRow[] = [];
+    // Due within the learn ahead limit but not yet: shown only when nothing else is left, as Anki does.
+    const learningAhead: JoinedCardRow[] = [];
+    for (const c of gatheredLearning) {
+      const span = c.last_review ? Date.parse(c.due_at) - Date.parse(c.last_review) : 0;
+      if (c.due_at > nowIso) learningAhead.push(c);
+      else if (span >= 86_400_000) interdayLearning.push(c);
+      else intradayLearning.push(c);
+    }
+    learningAhead.sort((a, b) => a.due_at.localeCompare(b.due_at) || a.knowledge_id.localeCompare(b.knowledge_id));
+    intradayLearning.sort(
       (a, b) => a.due_at.localeCompare(b.due_at) || a.knowledge_id.localeCompare(b.knowledge_id)
     );
-    gatheredReviews.sort(
+    interdayLearning.sort(
       (a, b) => a.due_at.localeCompare(b.due_at) || a.knowledge_id.localeCompare(b.knowledge_id)
     );
 
-    const combined = [...gatheredLearning, ...gatheredReviews, ...gatheredNew];
+    // Apply Display Order sorting to gatheredReviews
+    const ivlMs = (c: JoinedCardRow) =>
+      c.last_review ? Math.max(86_400_000, Date.parse(c.due_at) - Date.parse(c.last_review)) : 86_400_000;
+    const retOf = (c: JoinedCardRow) =>
+      c.stability && c.stability > 0 && c.last_review
+        ? this.defaultScheduler.forgetting_curve(Math.max(0, (nowMs - Date.parse(c.last_review)) / 86_400_000), c.stability)
+        : 1;
+
+    switch (rootExtra.reviewOrder) {
+      case 1: // DAY_THEN_DECK
+        gatheredReviews.sort(
+          (a, b) =>
+            Math.floor(Date.parse(a.due_at) / 86_400_000) - Math.floor(Date.parse(b.due_at) / 86_400_000) ||
+            (cardDeckName.get(a.knowledge_id) ?? '').localeCompare(cardDeckName.get(b.knowledge_id) ?? '') ||
+            a.due_at.localeCompare(b.due_at),
+        );
+        break;
+      case 2: // DECK_THEN_DAY
+        gatheredReviews.sort(
+          (a, b) =>
+            (cardDeckName.get(a.knowledge_id) ?? '').localeCompare(cardDeckName.get(b.knowledge_id) ?? '') ||
+            Math.floor(Date.parse(a.due_at) / 86_400_000) - Math.floor(Date.parse(b.due_at) / 86_400_000) ||
+            a.due_at.localeCompare(b.due_at),
+        );
+        break;
+      case 3: // INTERVALS_ASCENDING
+        gatheredReviews.sort((a, b) => ivlMs(a) - ivlMs(b) || a.due_at.localeCompare(b.due_at));
+        break;
+      case 4: // INTERVALS_DESCENDING
+        gatheredReviews.sort((a, b) => ivlMs(b) - ivlMs(a) || a.due_at.localeCompare(b.due_at));
+        break;
+      case 5: // EASE_ASCENDING / DIFFICULTY DESCENDING
+        gatheredReviews.sort((a, b) => (a.difficulty ?? 5) - (b.difficulty ?? 5) || a.due_at.localeCompare(b.due_at));
+        break;
+      case 6: // EASE_DESCENDING / DIFFICULTY ASCENDING
+        gatheredReviews.sort((a, b) => (b.difficulty ?? 5) - (a.difficulty ?? 5) || a.due_at.localeCompare(b.due_at));
+        break;
+      case 7: // RETRIEVABILITY_ASCENDING
+        gatheredReviews.sort((a, b) => retOf(a) - retOf(b) || a.due_at.localeCompare(b.due_at));
+        break;
+      case 11: // RETRIEVABILITY_DESCENDING
+        gatheredReviews.sort((a, b) => retOf(b) - retOf(a) || a.due_at.localeCompare(b.due_at));
+        break;
+      case 12: // RELATIVE_OVERDUENESS
+        gatheredReviews.sort((a, b) => {
+          const oa = (nowMs - Date.parse(a.due_at)) / ivlMs(a);
+          const ob = (nowMs - Date.parse(b.due_at)) / ivlMs(b);
+          return ob - oa || a.due_at.localeCompare(b.due_at);
+        });
+        break;
+      case 8: // RANDOM
+        gatheredReviews.sort(
+          (a, b) =>
+            this.deterministicHash(`${todayKey}:r:${a.knowledge_id}`) -
+            this.deterministicHash(`${todayKey}:r:${b.knowledge_id}`),
+        );
+        break;
+      case 9: // ADDED
+        gatheredReviews.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.knowledge_id.localeCompare(b.knowledge_id));
+        break;
+      case 10: // REVERSE_ADDED
+        gatheredReviews.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.knowledge_id.localeCompare(b.knowledge_id));
+        break;
+      default: // 0: DAY (Due date, then deterministic)
+        gatheredReviews.sort(
+          (a, b) => a.due_at.localeCompare(b.due_at) || a.knowledge_id.localeCompare(b.knowledge_id),
+        );
+        break;
+    }
+
+    const mixedReviews = mixQueues(gatheredReviews, interdayLearning, rootExtra.interdayLearningMix);
+    const mixedMain = mixQueues(mixedReviews, gatheredNew, rootExtra.newMix);
+    const combined = [...intradayLearning, ...mixedMain, ...learningAhead];
 
     return {
       cards: combined,
@@ -914,6 +1420,9 @@ export class SrsService {
       learningCount: gatheredLearning.length,
       dueCount: gatheredReviews.length,
       buriedCount: seenBuried.size,
+      buriedNewCount: seenBuriedNew.size,
+      buriedLearnCount: seenBuriedLearn.size,
+      buriedDueCount: seenBuriedDue.size,
     };
   }
 
@@ -1051,6 +1560,11 @@ export class SrsService {
 
     const cleanDeckId = deckId ? deckId.trim() : undefined;
     const targetDeck = cleanDeckId ? this.deckRepo.getDeck(cleanDeckId) : null;
+    const collectionOptions = this.getCollectionOptions();
+    const rootPreset =
+      targetDeck && targetDeck.kind === 'normal'
+        ? this.deckRepo.getEffectivePresetForDeck(targetDeck.id)
+        : this.deckRepo.getDefaultPreset();
 
     const gathered =
       targetDeck && targetDeck.kind === 'filtered'
@@ -1060,7 +1574,7 @@ export class SrsService {
     const totalDue = gathered.newCount + gathered.learningCount + gathered.dueCount;
     const boundedCards = gathered.cards
       .slice(0, 50)
-      .map(row => this.toReviewCard(row, now, cleanDeckId));
+      .map(row => this.toReviewCard(row, now, cleanDeckId, dayStart, rolloverHour, collectionOptions));
 
     // Next due timestamp for cards scheduled in the future
     let nextDue: string | null = null;
@@ -1109,6 +1623,9 @@ export class SrsService {
       deckName: targetDeck?.fullName ?? null,
       isFiltered: targetDeck?.kind === 'filtered',
       filterReschedule: targetDeck?.kind === 'filtered' ? targetDeck.filterReschedule : true,
+      activePresetExtra: rootPreset.extra,
+      collectionOptions,
+      fsrsEnabled: collectionOptions.fsrsEnabled,
       ...(leechAlert ? { leechAlert } : {}),
     };
   }
@@ -1143,16 +1660,29 @@ export class SrsService {
         (!isFiltered && row.state === 'suspended') ||
         (!isFiltered && row.buried_until && row.buried_until > now.toISOString()) ||
         revision(row) !== validated.revision ||
-        (!isFiltered && row.state !== 'new' && row.due_at > now.toISOString()) ||
+        (!isFiltered && row.state !== 'new' && row.due_at > (row.state === 'learning' || row.state === 'relearning' ? new Date(learnAheadCutoff(now.getTime(), this.getCollectionOptions()) + 60_000).toISOString() : now.toISOString())) ||
         (row.last_review && Date.parse(row.last_review) > now.getTime())
       ) {
         throw new Error('review-changed');
       }
 
-      const { scheduler, preset } = this.getSchedulerForCard(validated.id, validated.deckId);
+      const { scheduler, preset, effectiveRetention } = this.getSchedulerForCard(validated.id, validated.deckId);
+      const collectionOptions = this.getCollectionOptions();
       const card = this.cardFor(row, now);
       this.loadBalance(dayStart);
-      const next = this.spread(scheduler.next(card, now, validated.rating).card, row, now, preset.maximumInterval);
+      const next = this.computeNextCard(
+        row,
+        card,
+        validated.rating,
+        now,
+        dayStart,
+        rolloverHour,
+        scheduler,
+        preset,
+        collectionOptions,
+      );
+      const maxTakenMs = (preset.extra?.maxTaken ?? 60) * 1000;
+      const cappedDurationMs = Math.max(0, Math.min(validated.durationMs, maxTakenMs));
 
       // Determine entry_kind, interval, last_interval, factor
       // Only preview mode (a filtered deck that does not reschedule) logs `filtered`; a rescheduling
@@ -1193,7 +1723,7 @@ export class SrsService {
             validated.id,
             now.toISOString(),
             validated.rating,
-            validated.durationMs,
+            cappedDurationMs,
             JSON.stringify({ version: 1, before: card, after: next }),
             entryKind,
             interval,
@@ -1211,7 +1741,7 @@ export class SrsService {
             validated.id,
             now.toISOString(),
             validated.rating,
-            validated.durationMs,
+            cappedDurationMs,
             JSON.stringify({ version: 1, before: card, after: next })
           );
       }
@@ -1265,7 +1795,7 @@ export class SrsService {
             next.lapses,
             now.toISOString(),
             next.learning_steps ?? 0,
-            preset.desiredRetention,
+            effectiveRetention,
             validated.id
           );
       } else {
@@ -1505,5 +2035,460 @@ export class SrsService {
     })();
 
     return this.queue(deckId);
+  }
+
+  studiedToday(deckId?: string | null): StudiedTodayStats {
+    const now = this.clock();
+    const rolloverHour = this.getRolloverHour();
+    const { dayStart, dayEnd } = getSrsDayBounds(now, rolloverHour);
+    const dayStartIso = dayStart.toISOString();
+    const dayEndIso = dayEnd.toISOString();
+    const logFilter = this.hasExtendedLogCols()
+      ? ` AND r.entry_kind IN ('learn', 'review', 'relearn', 'filtered') AND r.rating >= 1`
+      : ` AND r.rating >= 1`;
+
+    let deckJoin = '';
+    const params: unknown[] = [dayStartIso, dayEndIso];
+    if (deckId && this.hasDeckTables()) {
+      const target = this.deckRepo.getDeck(deckId);
+      if (target && target.kind === 'normal') {
+        const subIds = [target.id, ...this.deckRepo.getDescendantIds(target.id)];
+        const ph = subIds.map(() => '?').join(',');
+        deckJoin = ` JOIN deck_card dc ON dc.knowledge_id = r.knowledge_id AND dc.deck_id IN (${ph})`;
+        params.push(...subIds);
+      }
+    }
+
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS cards,
+                COALESCE(SUM(r.duration_ms), 0) AS totalMs,
+                COALESCE(SUM(CASE WHEN r.rating = 1 THEN 1 ELSE 0 END), 0) AS againCount
+         FROM srs_review_log r
+         JOIN knowledge k ON k.id = r.knowledge_id
+         ${deckJoin}
+         WHERE r.reviewed_at >= ? AND r.reviewed_at < ?${logFilter}${this.activeKnowledge()}`
+      )
+      .get(...params) as { cards: number; totalMs: number; againCount: number };
+
+    const timeSeconds = Math.round((row.totalMs ?? 0) / 1000);
+    const cards = row.cards ?? 0;
+    return {
+      cards,
+      timeSeconds,
+      secondsPerCard: cards > 0 ? Number((timeSeconds / cards).toFixed(1)) : 0,
+      againCount: row.againCount ?? 0,
+    };
+  }
+
+  deckOverview(deckId: string): DeckOverviewData {
+    const now = this.clock();
+    const rolloverHour = this.getRolloverHour();
+    const { dayStart, dayEnd } = getSrsDayBounds(now, rolloverHour);
+    this.clearExpiredBurials(now, dayStart, rolloverHour);
+
+    const tree = this.deckTree();
+    const findInTree = (nodes: DeckTreeNode[]): DeckTreeNode | null => {
+      for (const n of nodes) {
+        if (n.id === deckId) return n;
+        const childHit = findInTree(n.children);
+        if (childHit) return childHit;
+      }
+      return null;
+    };
+
+    const rawDeck = this.deckRepo.getDeck(deckId);
+    if (!rawDeck) {
+      throw new Error(`Deck not found: ${deckId}`);
+    }
+
+    const foundNode = findInTree(tree);
+    let node: DeckTreeNode = foundNode ?? {
+      ...rawDeck,
+      cardsCount: 0,
+      totalCardsCount: 0,
+      newCount: 0,
+      learningCount: 0,
+      dueCount: 0,
+      buriedCount: 0,
+      children: [],
+    };
+
+    let buriedNewCount = 0;
+    let buriedLearnCount = 0;
+    let buriedDueCount = 0;
+
+    if (rawDeck.kind === 'normal') {
+      const q = this.gatherNormalDeckQueue(deckId, this.normalDeckSnapshot(now, dayStart, dayEnd));
+      buriedNewCount = q.buriedNewCount;
+      buriedLearnCount = q.buriedLearnCount;
+      buriedDueCount = q.buriedDueCount;
+      node = {
+        ...node,
+        newCount: q.newCount,
+        learningCount: q.learningCount,
+        dueCount: q.dueCount,
+        buriedCount: q.buriedCount,
+      };
+    } else {
+      const q = this.evaluateFilteredDeck(rawDeck, now, dayStart, dayEnd);
+      node = {
+        ...node,
+        cardsCount: q.cards.length,
+        totalCardsCount: q.cards.length,
+        newCount: q.newCount,
+        learningCount: q.learningCount,
+        dueCount: q.dueCount,
+        buriedCount: q.buriedCount,
+      };
+    }
+
+    const subIds =
+      rawDeck.kind === 'normal'
+        ? [rawDeck.id, ...this.deckRepo.getDescendantIds(rawDeck.id)]
+        : [];
+    let suspendedCount = 0;
+    let learnedCardsCount = 0;
+    if (subIds.length > 0) {
+      const ph = subIds.map(() => '?').join(',');
+      const statsRow = this.db
+        .prepare(
+          `SELECT
+             COALESCE(SUM(CASE WHEN s.state = 'suspended' THEN 1 ELSE 0 END), 0) AS suspendedCount,
+             COALESCE(SUM(CASE WHEN s.state <> 'new' AND s.state <> 'suspended' THEN 1 ELSE 0 END), 0) AS learnedCount
+           FROM srs_state s
+           JOIN deck_card dc ON dc.knowledge_id = s.knowledge_id
+           JOIN knowledge k ON k.id = s.knowledge_id
+           WHERE dc.deck_id IN (${ph})${this.activeKnowledge()}`
+        )
+        .get(...subIds) as { suspendedCount: number; learnedCount: number };
+      suspendedCount = statsRow.suspendedCount ?? 0;
+      learnedCardsCount = statsRow.learnedCount ?? 0;
+    }
+
+    const preset =
+      rawDeck.kind === 'normal' ? this.deckRepo.getEffectivePresetForDeck(rawDeck.id) : null;
+    const studiedToday = this.studiedToday(rawDeck.kind === 'normal' ? rawDeck.id : undefined);
+    const hasDue = node.newCount + node.learningCount + node.dueCount > 0;
+    const congratsReason: DeckOverviewData['congratsReason'] = hasDue
+      ? 'none'
+      : rawDeck.kind === 'normal' && node.totalCardsCount === 0
+      ? 'empty'
+      : 'finished';
+
+    return {
+      deck: node,
+      preset,
+      newCount: node.newCount,
+      learnCount: node.learningCount,
+      dueCount: node.dueCount,
+      buriedNewCount,
+      buriedLearnCount,
+      buriedDueCount,
+      totalInDeck: node.totalCardsCount,
+      suspendedCount,
+      learnedCardsCount,
+      studiedToday,
+      congratsReason,
+    };
+  }
+
+  rebuildFilteredDeck(deckId: string): DeckItem {
+    const deck = this.deckRepo.getDeck(deckId);
+    if (!deck || deck.kind !== 'filtered') {
+      throw new Error(`Filtered deck not found: ${deckId}`);
+    }
+    const rolloverHour = this.getRolloverHour();
+    const now = this.clock().toISOString();
+    this.deckRepo.updateDeckMeta({ deckId, emptied: false }, rolloverHour);
+    this.db.prepare(`UPDATE deck SET updated_at = ? WHERE id = ?`).run(now, deckId);
+    return this.deckRepo.getDeck(deckId)!;
+  }
+
+  emptyFilteredDeck(deckId: string): DeckItem {
+    const deck = this.deckRepo.getDeck(deckId);
+    if (!deck || deck.kind !== 'filtered') {
+      throw new Error(`Filtered deck not found: ${deckId}`);
+    }
+    const rolloverHour = this.getRolloverHour();
+    return this.deckRepo.updateDeckMeta({ deckId, emptied: true }, rolloverHour);
+  }
+
+  customStudy(input: CustomStudyInput): { deckId: string; createdFiltered: boolean; count: number } {
+    const target = this.deckRepo.getDeck(input.deckId);
+    if (!target) {
+      throw new Error(`Deck not found: ${input.deckId}`);
+    }
+    const now = this.clock();
+    const rolloverHour = this.getRolloverHour();
+    const todayKey = srsDayKey(now.getTime(), rolloverHour);
+    const amount = Math.max(0, Math.floor(Number(input.amount) || 0));
+
+    if (input.action === 'increase_new' || input.action === 'increase_review') {
+      const preset = this.deckRepo.getEffectivePresetForDeck(target.id);
+      const meta = target.limitsOverride;
+      if (input.action === 'increase_new') {
+        const base =
+          (meta?.newLimitToday?.dayKey === todayKey ? meta.newLimitToday.value : null) ??
+          meta?.newLimit ??
+          preset.newPerDay;
+        const nextLimit = Math.min(9999, base + amount);
+        this.deckRepo.updateDeckMeta({ deckId: target.id, newLimitToday: nextLimit }, rolloverHour);
+        return { deckId: target.id, createdFiltered: false, count: nextLimit };
+      }
+      const base =
+        (meta?.reviewLimitToday?.dayKey === todayKey ? meta.reviewLimitToday.value : null) ??
+        meta?.reviewLimit ??
+        preset.reviewsPerDay;
+      const nextLimit = Math.min(9999, base + amount);
+      this.deckRepo.updateDeckMeta({ deckId: target.id, reviewLimitToday: nextLimit }, rolloverHour);
+      return { deckId: target.id, createdFiltered: false, count: nextLimit };
+    }
+
+    const deckClause = `deck:"${target.fullName}"`;
+    let filterSearch = deckClause;
+    let filterLimit = 9999;
+    let filterOrder: 'due' | 'retrievability_asc' | 'lapses_desc' | 'added' = 'due';
+    let filterReschedule = true;
+
+    if (input.action === 'review_forgotten') {
+      const days = Math.max(1, amount || 1);
+      filterSearch = `${deckClause} rated:${days}:1`;
+      filterReschedule = true;
+    } else if (input.action === 'review_ahead') {
+      const days = Math.max(1, amount || 1);
+      filterSearch = `${deckClause} prop:due<=${days}`;
+      filterReschedule = true;
+    } else if (input.action === 'preview_new') {
+      const days = Math.max(1, amount || 1);
+      filterSearch = `${deckClause} is:new added:${days}`;
+      filterReschedule = false;
+    } else if (input.action === 'study_by_state') {
+      filterLimit = Math.max(1, Math.min(9999, amount || 100));
+      const modeClause =
+        input.mode === 'new'
+          ? 'is:new'
+          : input.mode === 'due'
+          ? 'is:due'
+          : '';
+      const tagClause = input.tag && input.tag.trim() ? `tag:"${input.tag.trim()}"` : '';
+      filterSearch = [deckClause, modeClause, tagClause].filter(Boolean).join(' ');
+      filterOrder = input.mode === 'random' ? 'lapses_desc' : 'due';
+      filterReschedule = input.mode !== 'new';
+    }
+
+    const sessionName = 'Custom Study Session';
+    const existing = this.deckRepo
+      .listDecks()
+      .find((d) => d.kind === 'filtered' && d.fullName === sessionName);
+
+    let sessionDeck: DeckItem;
+    const nowIso = now.toISOString();
+    if (existing) {
+      this.db
+        .prepare(
+          `UPDATE deck
+           SET filter_search = ?, filter_limit = ?, filter_order = ?, filter_reschedule = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(
+          filterSearch,
+          filterLimit,
+          filterOrder,
+          filterReschedule ? 1 : 0,
+          nowIso,
+          existing.id,
+        );
+      this.deckRepo.updateDeckMeta({ deckId: existing.id, emptied: false }, rolloverHour);
+      sessionDeck = this.deckRepo.getDeck(existing.id)!;
+    } else {
+      sessionDeck = this.deckRepo.createFilteredDeck({
+        name: sessionName,
+        filterSearch,
+        filterLimit,
+        filterOrder,
+        filterReschedule,
+      });
+    }
+
+    const { dayStart, dayEnd } = getSrsDayBounds(now, rolloverHour);
+    const evaluated = this.evaluateFilteredDeck(sessionDeck, now, dayStart, dayEnd);
+    return {
+      deckId: sessionDeck.id,
+      createdFiltered: true,
+      count: evaluated.cards.length,
+    };
+  }
+
+  reschedulePreset(presetId: string): { updated: number } {
+    if (!this.hasDeckTables()) return { updated: 0 };
+    const preset = this.deckRepo.getPreset(presetId);
+    if (!preset) {
+      throw new Error(`Preset not found: ${presetId}`);
+    }
+    const decks = this.deckRepo
+      .listDecks()
+      .filter((d) => d.kind === 'normal' && d.effectivePresetId === preset.id);
+    if (decks.length === 0) return { updated: 0 };
+
+    const deckIds = decks.map((d) => d.id);
+    const ph = deckIds.map(() => '?').join(',');
+    const cutoffStr = preset.extra?.ignoreRevlogsBeforeDate?.trim() || '';
+    const cutoffMs = cutoffStr ? Date.parse(`${cutoffStr}T00:00:00.000Z`) : 0;
+
+    const cards = this.db
+      .prepare(
+        `SELECT s.*, dc.deck_id AS deckId
+         FROM srs_state s
+         JOIN deck_card dc ON dc.knowledge_id = s.knowledge_id
+         JOIN knowledge k ON k.id = s.knowledge_id
+         WHERE dc.deck_id IN (${ph})
+           AND s.state IN ('review', 'learning', 'relearning')
+           AND s.last_review IS NOT NULL${this.activeKnowledge()}`
+      )
+      .all(...deckIds) as Array<Schedule & { deckId: string }>;
+
+    const lastLogStmt = this.db.prepare(
+      `SELECT reviewed_at, rating, state_before
+       FROM srs_review_log
+       WHERE knowledge_id = ? AND rating >= 1
+       ORDER BY reviewed_at DESC, rowid DESC LIMIT 1`
+    );
+    const updateStmt = this.db.prepare(
+      `UPDATE srs_state SET due_at = ?, stability = ?, difficulty = ?, desired_retention = ? WHERE knowledge_id = ?`
+    );
+
+    let updated = 0;
+    const seen = new Set<string>();
+    const tx = this.db.transaction(() => {
+      for (const row of cards) {
+        if (seen.has(row.knowledge_id)) continue;
+        seen.add(row.knowledge_id);
+        const log = lastLogStmt.get(row.knowledge_id) as
+          | { reviewed_at: string; rating: 1 | 2 | 3 | 4; state_before: string | null }
+          | undefined;
+        if (!log || !log.state_before) continue;
+        if (cutoffMs && Number.isFinite(cutoffMs) && Date.parse(log.reviewed_at) < cutoffMs) {
+          continue;
+        }
+        try {
+          const parsed = JSON.parse(log.state_before) as { before?: Card };
+          if (!parsed?.before) continue;
+          const beforeCard: Card = {
+            ...parsed.before,
+            due: new Date(parsed.before.due),
+            last_review: parsed.before.last_review ? new Date(parsed.before.last_review) : undefined,
+          };
+          const retention = this.getEffectiveRetentionForDeck(row.deckId, preset);
+          const scheduler = this.getSchedulerForPreset(preset, retention);
+          const next = scheduler.next(beforeCard, new Date(log.reviewed_at), log.rating).card;
+          updateStmt.run(
+            next.due.toISOString(),
+            next.stability,
+            next.difficulty,
+            retention,
+            row.knowledge_id,
+          );
+          updated += 1;
+        } catch {
+          // skip malformed log
+        }
+      }
+    });
+    tx();
+    return { updated };
+  }
+
+  cardInfo(cardId: string): CardInfoData | null {
+    const noteJoin = this.hasNoteCols()
+      ? `LEFT JOIN card_note cn ON cn.id = c.note_id LEFT JOIN card_note_type cnt ON cnt.id = cn.note_type_id`
+      : '';
+    const typeSelect = this.hasNoteCols()
+      ? `, COALESCE(cnt.name, 'Basic') AS noteTypeName`
+      : `, 'Basic' AS noteTypeName`;
+
+    const row = this.db
+      .prepare(
+        `SELECT s.*, k.created_at AS createdAt${typeSelect}
+         FROM srs_state s
+         JOIN knowledge k ON k.id = s.knowledge_id
+         JOIN card_detail c ON c.knowledge_id = k.id
+         ${noteJoin}
+         WHERE s.knowledge_id = ?${this.activeKnowledge()}`
+      )
+      .get(cardId) as (Schedule & { createdAt: string; noteTypeName: string }) | undefined;
+    if (!row) return null;
+
+    const primaryDeckId = this.getPrimaryDeckForCard(cardId);
+    const deck = primaryDeckId ? this.deckRepo.getDeck(primaryDeckId) : null;
+
+    const logs = this.db
+      .prepare(
+        `SELECT id, reviewed_at, rating, duration_ms, entry_kind, interval, state_before
+         FROM srs_review_log
+         WHERE knowledge_id = ? AND rating >= 1
+         ORDER BY reviewed_at DESC, rowid DESC LIMIT 50`
+      )
+      .all(cardId) as Array<{
+      id: string;
+      reviewed_at: string;
+      rating: 1 | 2 | 3 | 4;
+      duration_ms: number;
+      entry_kind?: string | null;
+      interval?: number | null;
+      state_before?: string | null;
+    }>;
+
+    const firstReviewAt = logs.length > 0 ? logs[logs.length - 1].reviewed_at : null;
+    const scheduledDays =
+      row.state === 'review' && row.last_review
+        ? Math.max(0, Math.round((Date.parse(row.due_at) - Date.parse(row.last_review)) / 86_400_000))
+        : Math.max(0, Math.round(row.stability ?? 0));
+
+    return {
+      cardId,
+      deckName: deck?.fullName ?? 'Default',
+      noteTypeName: row.noteTypeName,
+      createdAt: row.createdAt,
+      firstReviewAt,
+      lastReviewAt: row.last_review,
+      dueAt: row.due_at,
+      state: (row.state === 'suspended' ? 'review' : row.state) as CardInfoData['state'],
+      reps: row.reps,
+      lapses: row.lapses,
+      scheduledDays,
+      stability: row.stability ?? 0,
+      difficulty: row.difficulty ?? 0,
+      suspended: row.state === 'suspended',
+      buriedUntil: row.buried_until ?? null,
+      flagged: 0,
+      reviews: logs.map((l) => {
+        let stateBefore = l.entry_kind ?? 'review';
+        let stateAfter = row.state;
+        try {
+          if (l.state_before) {
+            const parsed = JSON.parse(l.state_before) as {
+              before?: { state?: number };
+              after?: { state?: number };
+            };
+            if (typeof parsed.before?.state === 'number') {
+              stateBefore = states[parsed.before.state] ?? stateBefore;
+            }
+            if (typeof parsed.after?.state === 'number') {
+              stateAfter = states[parsed.after.state] ?? stateAfter;
+            }
+          }
+        } catch {}
+        return {
+          id: l.id,
+          reviewedAt: l.reviewed_at,
+          rating: l.rating,
+          durationMs: l.duration_ms,
+          stateBefore,
+          stateAfter,
+          scheduledDays: l.interval ?? 0,
+        };
+      }),
+    };
   }
 }

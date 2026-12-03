@@ -38,11 +38,8 @@ for (const language of ['ar', 'en'] as const) {
       await act(async () => root.render(createElement(WorkspaceProvider, null, createElement(Harness))));
       await act(async () => new Promise(resolve => setTimeout(resolve, 20)));
       if (language === 'en') await act(async () => workspace.toggleLanguage());
-      const previewButton = [...window.document.querySelectorAll<HTMLButtonElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-label') === translations[language].dashScratchpadPreview)!;
-      assert.equal(previewButton.textContent?.trim(), '', 'Preview control displays its icon');
-      await act(async () => previewButton.click());
-      assert.equal(previewButton.getAttribute('aria-label'), translations[language].dashScratchpadEdit);
-      await act(async () => previewButton.click());
+      // The Markdown preview button was taken out (2026-12-03).
+      assert.equal([...window.document.querySelectorAll<HTMLButtonElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-label') === translations[language].dashScratchpadPreview), undefined);
       const filter = window.document.querySelector('[data-notes-list-pane] select')!;
       await act(async () => props(filter).onChange({ target: { value: 'comments' } }));
       assert.ok(window.document.querySelector('[data-study-note="open"]'));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_DASHBOARD_MODULES, validateDashboardLayout } from '../../src/renderer/components/dashboard/dashboard-layout-config';
-import { areaCoordinates, buildTimeline, bucketSeries, calendarCells, donutSegments, progressRatio, reviewForecast, examCountdown } from '../../src/shared/statistics-workspace';
+import { areaCoordinates, buildTimeline, bucketSeries, calendarCells, DEFAULT_STATISTICS_PREFERENCES, donutSegments, parseStatisticsPreferences, progressRatio, reviewForecast, examCountdown, sectionsForCategory } from '../../src/shared/statistics-workspace';
 
 test('fresh dashboard enables only Today, calendar and prayer with details available to customize', () => {
   assert.deepEqual(DEFAULT_DASHBOARD_MODULES.filter(item => item.visible).map(item => item.id), ['today', 'calendar', 'athan']);
@@ -71,4 +71,15 @@ test('area chart coordinates preserve chronology and mirror the time axis in RTL
   assert.equal(ltr[0].x + rtl[0].x,400);
   assert.equal(ltr[1].x + rtl[1].x,400);
   assert.deepEqual(areaCoordinates([]), []);
+});
+
+test('statistics preferences default to simple mode with all sections and parse safely', () => {
+  assert.equal(DEFAULT_STATISTICS_PREFERENCES.mode, 'simple');
+  assert.deepEqual(parseStatisticsPreferences(null), DEFAULT_STATISTICS_PREFERENCES);
+  const parsed = parseStatisticsPreferences({ mode: 'advanced', sections: { pace: false, quran: 'invalid' } });
+  assert.equal(parsed.mode, 'advanced');
+  assert.equal(parsed.sections.pace, false);
+  assert.equal(parsed.sections.quran, true);
+  assert.deepEqual(sectionsForCategory('pace-plans', parsed.sections), ['memorise']);
+  assert.deepEqual(sectionsForCategory('knowledge', parsed.sections), ['knowledge']);
 });

@@ -110,6 +110,8 @@ export function moduleFromWorkspaceView(
       return 'notes';
     case 'notes-editor':
       return 'researchEditor';
+    case 'cards':
+      return 'revision';
     default:
       return undefined;
   }

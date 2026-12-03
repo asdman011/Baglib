@@ -79,6 +79,8 @@ test('SRS day rollover with learning step: card due before midnight stays due af
   const localEvening = new Date(2026, 10, 2, 22, 0, 0);
   const fixture = createSrsFixture(localEvening.toISOString());
   try {
+    // This test times the step exactly, so Anki's learn ahead limit (tested in srs.test.ts) is turned off.
+    fixture.service.setCollectionOptions({ learnAheadMinutes: 0 });
     const cardItem = fixture.service.queue().cards[0];
     // Rating 3 (Good) on new card sets learning step due 10 minutes later (22:10)
     fixture.service.grade({ id: cardItem.id, revision: cardItem.revision, rating: 3, durationMs: 1000 });
