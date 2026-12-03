@@ -22,7 +22,8 @@
   - some narrator records have no death, teachers or students;
   - Yahya al-Ansari's other names wrongly include al-Qattan;
   - the Nawawi40 sample has no chain data, so its hovers say "not identified".
-- **Jira:** created KEY-543 (label Sunnah, epic KEY-294).
+- **Jira:** created KEY-543 (label Sunnah, epic KEY-294); after the push, added a verification comment and moved it to In Review for the user.
+- **Commit:** a32941a2, pushed normally to origin/feature/library-domain (29f1f3ea..a32941a2). Live run note: English failed once (no card within the wait), then passed in two later runs; Arabic passed every run.
 
 ## The Forty is a Sunnah dataset only, not a book (2026-12-03, user correction). Agent: Claude Code
 - The user meant an-Nawawi's Forty as Sunnah data that a reviewer sees on opening the Sunnah tab, not as a book. It was already in the Sunnah sample; the generated Arabic PDF and English EPUB of it are now removed from `samples/books`, `books.json` and `scripts/samples/build.mjs`.
