@@ -7,9 +7,10 @@ import publishersData from './seed/publishers.json';
 import booksData from './seed/books.json';
 import fs from 'node:fs';
 import path from 'node:path';
+import { EpubCoverExtractor } from '../services/metadata/epub-cover-extractor.service';
 
 /** One entry of samples/books/books.json (2026-12-03): a public-domain book committed for a fresh clone. */
-interface SampleBook { file: string; title: string; author: string; language: string; digitalFormat: string; categories?: string[] }
+interface SampleBook { file: string; title: string; author: string; language: string; digitalFormat: string; categories?: string[]; cover?: string }
 
 export class SeedService {
   /** @param sampleBooks the samples/books folder of a development run, whose books join the seed; null otherwise. */
@@ -74,7 +75,11 @@ export class SeedService {
         const samples = JSON.parse(fs.readFileSync(manifest, 'utf8')) as SampleBook[];
         for (const book of samples) {
           const filePath = path.join(this.sampleBooks!, book.file);
-          if (fs.existsSync(filePath)) repo.addBook({ title: book.title, author: book.author, language: book.language, categories: book.categories ?? [], bookType: 'digital', workType: 'book', digitalFormat: book.digitalFormat, filePath } as import('../../shared/types/work').BookItemInput);
+          if (!fs.existsSync(filePath)) continue;
+          // The cover is copied into the profile's covers folder, as an imported book's would be.
+          const cover = book.cover ? path.join(this.sampleBooks!, book.cover) : null;
+          const coverImage = cover && fs.existsSync(cover) ? EpubCoverExtractor.persistCoverBuffer(fs.readFileSync(cover), 'image/jpeg') : undefined;
+          repo.addBook({ title: book.title, author: book.author, language: book.language, categories: book.categories ?? [], bookType: 'digital', workType: 'book', digitalFormat: book.digitalFormat, filePath, coverImage } as import('../../shared/types/work').BookItemInput);
         }
         console.log(`[baglib/seed] Added ${samples.length} sample books.`);
       }

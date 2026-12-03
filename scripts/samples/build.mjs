@@ -114,6 +114,29 @@ fs.writeFileSync(htmlFile, html);
 execFileSync(path.join(root, '.baglib-data', 'pdf-engine', 'weasyprint', 'weasyprint.exe'), [htmlFile, path.join(books, 'الأربعون النووية.pdf')], { stdio: 'inherit' });
 fs.rmSync(htmlFile);
 
+// Covers (covers/*.jpg, named in books.json): the first page of each PDF, and a drawn cover for the English EPUB,
+// which the EPUB also carries as its cover image.
+const engine = path.join(root, '.baglib-data', 'pdf-engine');
+const pdftoppm = path.join(engine, 'poppler', 'poppler-26.09.0', 'Library', 'bin', 'pdftoppm.exe');
+const covers = path.join(books, 'covers');
+fs.mkdirSync(covers, { recursive: true });
+const firstPage = (pdf, name) => execFileSync(pdftoppm, ['-jpeg', '-jpegopt', 'quality=82', '-scale-to', '480', '-f', '1', '-l', '1', '-singlefile', pdf, path.join(covers, name)]);
+firstPage(path.join(books, 'الأربعون النووية.pdf'), 'forty-ar');
+firstPage(path.join(books, 'تفسير الموعذتين لابن تيمية.pdf'), 'muawwidhatayn');
+firstPage(path.join(books, 'تهافت الفلاسفة.pdf'), 'tahafut');
+const coverHtml = path.join(books, '.cover.html'), coverPdf = path.join(books, '.cover.pdf');
+fs.writeFileSync(coverHtml, `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+@font-face { font-family: Amiri; src: url("file:///${font}"); }
+@page { size: 120mm 180mm; margin: 0; }
+body { margin: 0; width: 120mm; height: 180mm; background: #123b33; color: #f3ead2; font-family: Amiri, serif; text-align: center; }
+.frame { position: absolute; inset: 8mm; border: 1.2mm double #c9a85a; }
+.ar { margin-top: 30mm; font-size: 30pt; direction: rtl; } h1 { font-size: 23pt; font-weight: normal; margin: 8mm 10mm 0; line-height: 1.25; }
+.by { margin-top: 12mm; font-size: 12pt; color: #d9c79a; } .note { position: absolute; bottom: 20mm; width: 100%; font-size: 10pt; color: #b9c9bf; }
+</style></head><body><div class="frame"></div><div class="ar">الأربعون النووية</div><h1>An-Nawawi&#8217;s<br/>Forty Hadith</h1><div class="by">Imam Yahya ibn Sharaf an-Nawawi</div><div class="note">Arabic text with an English translation</div></body></html>`);
+execFileSync(path.join(engine, 'weasyprint', 'weasyprint.exe'), [coverHtml, coverPdf], { stdio: 'inherit' });
+firstPage(coverPdf, 'forty-en');
+fs.rmSync(coverHtml); fs.rmSync(coverPdf);
+
 // The Forty in English with the Arabic, as an EPUB 3 (one chapter per hadith).
 const xhtml = (title, body, lang = 'en') => `<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
@@ -125,9 +148,10 @@ const files = {
   'OEBPS/style.css': strToU8('body { font-family: serif; line-height: 1.6; } h1, h2 { text-align: center; } .ar { font-size: 1.25em; line-height: 2; text-align: right; } .by { text-align: center; font-style: italic; }'),
   'OEBPS/title.xhtml': strToU8(xhtml("An-Nawawi's Forty Hadith", '<h1>An-Nawawi&#8217;s Forty Hadith</h1><p class="by">Imam Yahya ibn Sharaf an-Nawawi (d. 676 AH)</p><p class="by">Arabic text with an English translation</p>')),
   'OEBPS/nav.xhtml': strToU8(xhtml('Contents', `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>${chapters.map(c => `<li><a href="${c.id}.xhtml">${c.title}</a></li>`).join('')}</ol></nav>`)),
-  'OEBPS/content.opf': strToU8(`<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="en"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:baglib:sample:nawawi-forty-en</dc:identifier><dc:title>An-Nawawi's Forty Hadith</dc:title><dc:creator>Yahya ibn Sharaf an-Nawawi</dc:creator><dc:language>en</dc:language><meta property="dcterms:modified">2026-12-03T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/><item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>${chapters.map(c => `<item id="${c.id}" href="${c.id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine><itemref idref="title"/><itemref idref="nav"/>${chapters.map(c => `<itemref idref="${c.id}"/>`).join('')}</spine></package>`),
+  'OEBPS/content.opf': strToU8(`<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="en"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:baglib:sample:nawawi-forty-en</dc:identifier><dc:title>An-Nawawi's Forty Hadith</dc:title><dc:creator>Yahya ibn Sharaf an-Nawawi</dc:creator><dc:language>en</dc:language><meta name="cover" content="cover"/><meta property="dcterms:modified">2026-12-03T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/><item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>${chapters.map(c => `<item id="${c.id}" href="${c.id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine><itemref idref="title"/><itemref idref="nav"/>${chapters.map(c => `<itemref idref="${c.id}"/>`).join('')}</spine></package>`),
 };
 for (const c of chapters) files[`OEBPS/${c.id}.xhtml`] = strToU8(xhtml(c.title, c.body));
+files['OEBPS/cover.jpg'] = [fs.readFileSync(path.join(covers, 'forty-en.jpg')), { level: 0 }];
 fs.writeFileSync(path.join(books, "An-Nawawi's Forty Hadith (Arabic and English).epub"), zipSync(files, { level: 9 }));
 
 const size = dir => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).reduce((sum, e) => sum + fs.statSync(path.join(e.parentPath, e.name)).size, 0);

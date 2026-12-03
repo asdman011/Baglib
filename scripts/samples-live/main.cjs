@@ -57,9 +57,10 @@ app.on('browser-window-created', (_, win) => {
 
     // Books: a fresh profile seeds the four sample books with their files.
     const folder = path.resolve('samples/books');
-    const books = await evaluate('window.electronAPI.getAllBooks().then(b => (b.data ?? b).map(x => ({ title: x.title, path: x.filePath ?? x.sources?.[0]?.filePath ?? null })))');
+    const books = await evaluate('window.electronAPI.getAllBooks().then(b => (b.data ?? b).map(x => ({ title: x.title, path: x.filePath ?? x.sources?.[0]?.filePath ?? null, cover: x.coverImage ?? null })))');
     const wanted = JSON.parse(fs.readFileSync(path.join(folder, 'books.json'), 'utf8')).map(b => b.title);
     check('the four sample books are in the library', wanted.every(title => books.some(b => b.title === title)), books.map(b => b.title));
+    check('each sample book has its cover', wanted.every(title => books.find(b => b.title === title)?.cover), books.map(b => [b.title, b.cover]));
     await evaluate("document.querySelector('[data-nav-item=library]').click()"); await pause(3000);
     await shot('library');
     // Open the English EPUB and the Arabic PDF in the reader.

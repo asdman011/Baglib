@@ -1,3 +1,27 @@
+## Quran V4 text in the dark theme; covers for the sample books (2026-12-03). Agent: Claude Code
+Fixes found along the way while building the samples; the user asked for such fixes to be done before the review list.
+- **Quran (bug):** the V4 page fonts are colour fonts whose first palette draws the letters black, so in the dark theme the mushaf text was nearly invisible on the dark page.
+  - A probe of the font's palettes showed palette 1 is its own dark one: light letters, the same tajweed colours.
+  - `QuranMushafView.tsx` now applies it to the V4 set in the dark theme (`@font-palette-values --baglib-quran-dark`). The light theme is unchanged.
+  - New live check `scripts/quran-dark-live` passed 3/3 in Arabic and English.
+- **Sample books:**
+  - `scripts/samples/build.mjs` makes `samples/books/covers/*.jpg`: the first page of each PDF (poppler) and a drawn cover for the English EPUB, which the EPUB also carries as its cover image.
+  - `books.json` names each cover. The seeder copies it into the profile's covers folder (`EpubCoverExtractor.persistCoverBuffer`).
+  - `scripts/samples-live` now checks covers: 11/11 in Arabic and English.
+- **Verified:** tsc, build:main, build:renderer; full suite 3,206/3,206.
+
+## Jira: KEY-542 "Imagine it" image action (2026-12-03, user request). Agent: Claude Code
+**Planning only, no code.**
+- Created KEY-542 under the AI epic KEY-434 (label AI) and linked it to KEY-439 (AI actions) as Relates. It asks for an AI action that pictures a character, scene, animal or object from what the user is reading. **Fiction only for now**; phrases from the Quran are a later phase that follows the cited tafsir.
+- **Fixed limits, enforced in code before the request and again on the result:**
+  - Allah is never pictured in any form;
+  - no angels, prophets or messengers, Companions, or the Prophet's family ﷺ;
+  - no women or girls at all, not even in the background;
+  - nothing from the unseen;
+  - no real people;
+  - nothing indecent or gory.
+- **Open hard gates:** which image provider (and any dependency), how images are stored, and which model runs the vision check.
+
 ## Sample datasets for a fresh clone (2026-12-03, user request). Agent: Claude Code
 **Implemented and verified.** The user asked that whoever clones feature/library-domain sees the whole experience: 3–4 books, an-Nawawi's Forty for the Sunnah, the Quran scripts without Warsh and without recitations, and the ten Mu'allaqat.
 - **`samples/` (about 76 MB, committed):**

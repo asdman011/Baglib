@@ -61,6 +61,9 @@ export function QuranMushafView({ surahs, controlsHost, page, t, lang, dir, sele
   const [fontLoaded, setFontLoaded] = useState('');
   const [fontError, setFontError] = useState('');
   const fontName = page.profile === 'warsh' ? `QuranWarshPage${page.pageNumber}` : page.textFont ? `QuranText-${page.mushafSet}` : `QuranPage${page.mushafSet ?? ''}${page.pageNumber}`;
+  // The V4 page fonts are colour fonts whose letters are black in their first palette; their second palette is the font's
+  // own dark one (light letters, the same tajweed colours), so the dark theme uses it.
+  const darkPalette = page.mushafSet === 'v4' ? `@font-palette-values --baglib-quran-dark { font-family: ${fontName}; base-palette: 1; } .dark .mushaf-svg-surface { font-palette: --baglib-quran-dark; }` : '';
   const markup = useMemo(() => ({ __html: page.svg.replace(/^<\?xml[\s\S]*?\?>/i, '').trim() }), [page.svg]);
   useEffect(() => {
     if (!page.fontUrl) return;
@@ -249,6 +252,7 @@ export function QuranMushafView({ surahs, controlsHost, page, t, lang, dir, sele
       .mushaf-svg-surface [data-baglib-mark="sky"] > [data-baglib-hitbox], .mushaf-svg-surface span[data-baglib-mark="sky"] { fill: rgb(96 165 250 / .38); background-color: rgb(96 165 250 / .38); }
       .mushaf-svg-surface [data-baglib-mark="violet"] > [data-baglib-hitbox], .mushaf-svg-surface span[data-baglib-mark="violet"] { fill: rgb(192 132 252 / .38); background-color: rgb(192 132 252 / .38); }
       .dark .mushaf-svg-surface [data-baglib-selected] path,.dark .mushaf-svg-surface [data-baglib-hover-word] path { fill:#34d399 !important; }
+      ${darkPalette}
     `}</style>
     {controlsHost ? createPortal(<div className="flex flex-wrap items-center gap-2">{controls}</div>, controlsHost) : <div className="absolute left-0 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-2 rounded-2xl bg-surface/95 border border-subtle p-2 shadow-lg max-h-[70dvh] overflow-auto">{controls}</div>}
     {/* KEY-308: with the controls in the shared header (KEY-305) the floating rail is gone, so the page no longer needs its wide gutters. */}
