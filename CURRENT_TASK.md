@@ -15,6 +15,7 @@
 - **Verified:**
   - tsc, build:main, build:renderer; full suite 3,206/3,206.
   - New live run `scripts/samples-live` passed 10/10 in Arabic and English, with samples only, off-screen, on a throwaway profile. It covered: features found, the Forty in the Sunnah catalog and search, the poetry pack installing with 10 poems, Al-Fatihah from the Hafs packs, no Warsh or recitation kinds, the four books in the library, and the EPUB and PDF opening in the reader. Screenshots were checked.
+- **Pushed:** 96c56d06 to origin/feature/library-domain (82990995..96c56d06), under the standing push authorization.
 - **Not done or noticed:**
   - Seeded sample books have no cover.
   - In the dark theme the Quran V4 page text looks very dark (not investigated).
