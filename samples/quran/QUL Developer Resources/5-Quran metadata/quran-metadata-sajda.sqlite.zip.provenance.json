@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/64",
+  "format": "Download sqlite",
+  "filename": "metadata-sajda.zip",
+  "bytes": 523,
+  "sha256": "88494739b12a246077c0369ec5b00bf2460a1df30ceb97fe6aca107480afd86d",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"5a6b8b3b999133ad2848a2ef05b48d06\"",
+  "fetchedAt": "2026-10-25T23:17:00.403Z"
+}

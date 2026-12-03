@@ -1,3 +1,26 @@
+## Sample datasets for a fresh clone (2026-12-03, user request). Agent: Claude Code
+**Implemented and verified.** The user asked that whoever clones feature/library-domain sees the whole experience: 3–4 books, an-Nawawi's Forty for the Sunnah, the Quran scripts without Warsh and without recitations, and the ten Mu'allaqat.
+- **`samples/` (about 76 MB, committed):**
+  - `quran/QUL Developer Resources`: the Hafs packs (fonts `woff2.zip` 51 MB, text, tafsir, translations, morphology). No Warsh, no `3-Recitations and segments data`, no `ttf.zip` or ligature SVGs.
+  - `sunnah/sunnah_merged_quranlab_v1.sqlite`: Nawawi40 only, 42 hadiths, same schema, with FTS.
+  - `poetry-pack/`: the ten Mu'allaqat as a bayan_poetry pack.
+  - `books/`: an Arabic PDF and an English EPUB of the Forty (both generated), and two classical scanned PDFs (Ibn Taymiyya, al-Ghazali). The repo is public, so no modern copyrighted books.
+- **Build:** `scripts/samples/build.mjs` rebuilds everything from the full local copies in about 4 s.
+- **Code:**
+  - `src/main/services/samples.ts` (`developmentData`): a development run uses the full copy if present, otherwise `samples/`. `BAGLIB_SAMPLES_ONLY=1` forces the samples; installed builds never use them.
+  - Used by `quran/qul-paths.ts`, `sunnah/research-paths.ts`, `ipc/poetry.ts` and `services/features.ts`.
+  - `database/seed.service.ts` and `database/index.ts`: the first seed of a development profile adds the four sample books with their files. Off for installed builds and live harness profiles, unless `BAGLIB_SAMPLES_ONLY=1`.
+  - `.gitignore` lets the sample archives and databases in.
+- **README** "For reviewers" describes the samples. It also fixes the agent prompt's Windows paths, which had lost their backslashes in `82990995`.
+- **Verified:**
+  - tsc, build:main, build:renderer; full suite 3,206/3,206.
+  - New live run `scripts/samples-live` passed 10/10 in Arabic and English, with samples only, off-screen, on a throwaway profile. It covered: features found, the Forty in the Sunnah catalog and search, the poetry pack installing with 10 poems, Al-Fatihah from the Hafs packs, no Warsh or recitation kinds, the four books in the library, and the EPUB and PDF opening in the reader. Screenshots were checked.
+- **Not done or noticed:**
+  - Seeded sample books have no cover.
+  - In the dark theme the Quran V4 page text looks very dark (not investigated).
+  - Sample books are only added to a new, empty profile.
+  - Not run: the Jira listing and live runs for KEY-211, 212, 487, 488, 489, 492 and 494 (the user set these aside).
+
 ## Notes log, card sides, comment box, light theme (2026-12-03, user request). Agent: Claude Code
 **Implemented and verified.**
 - **Card editor:** every field now says which side of the card it shows on (Front, Back, Front and back, Front with the hidden part on the back, or Not shown). The rule is read from the note type's own templates (`src/shared/revision/field-sides.ts`), so built-in types (Quran, poems, hadith, narrators) are labelled too; a typed answer counts as the back. The question editor labels its two boxes Front and Back.

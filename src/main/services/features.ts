@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isLinkedPart } from './added-resources';
+import { developmentData } from './samples';
 import { FEATURES, featureSpec, type FeatureError, type FeatureId, type FeaturePackage, type FeaturePhase, type FeatureSpec, type FeatureStatus } from '../../shared/features';
 
 const HEADROOM = 512 * 1024 ** 2;
@@ -18,6 +19,13 @@ const developmentProbe: Record<FeatureId, string> = {
   ocr: '.baglib-data/pdf-engine/tesseract',
   transcription: '.baglib-data/whisper',
   researchEditor: 'research-editor/dist/index.html',
+};
+
+/** The samples a fresh clone has instead (samples/, see samples.ts). */
+const sampleProbe: Partial<Record<FeatureId, string>> = {
+  quran: 'quran/QUL Developer Resources',
+  sunnah: 'sunnah/sunnah_merged_quranlab_v1.sqlite',
+  poetry: 'poetry-pack/bayan_poetry-v1.pack.json',
 };
 
 /** Development only: parts to treat as left out, for live checks. */
@@ -88,7 +96,7 @@ export class FeatureService {
   installed(spec: FeatureSpec): boolean {
     if (missingForTest(this.layout.packaged).has(spec.id)) return fs.existsSync(path.join(this.root(), spec.probe));
     if (resourcePart(this.layout, spec.probe)) return true;
-    return this.hooks.inUse(spec.id) || (!this.layout.packaged && fs.existsSync(path.join(this.layout.appPath, developmentProbe[spec.id])));
+    return this.hooks.inUse(spec.id) || (!this.layout.packaged && fs.existsSync(sampleProbe[spec.id] ? developmentData(this.layout.appPath, developmentProbe[spec.id], sampleProbe[spec.id]!) : path.join(this.layout.appPath, developmentProbe[spec.id])));
   }
 
   list(language: 'ar' | 'en'): FeatureStatus[] {

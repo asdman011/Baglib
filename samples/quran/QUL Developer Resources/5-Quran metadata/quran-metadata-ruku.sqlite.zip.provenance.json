@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/65",
+  "format": "Download sqlite",
+  "filename": "metadata-ruku.zip",
+  "bytes": 10011,
+  "sha256": "27d9327382455ead95d8f7c1f3c09e89174e83967b7794c0ea02a6bd2699abdd",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"e4b3ebbc958604b59fc37ef17f7d06e5\"",
+  "fetchedAt": "2026-10-25T23:20:36.864Z"
+}

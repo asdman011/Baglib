@@ -105,3 +105,9 @@ src/renderer/out/
 tests/real-files/**
 !tests/real-files/README.md
 !tests/real-files/manifest.json
+
+# Sample datasets committed for a fresh clone (built by scripts/samples/build.mjs)
+!samples/**/*.zip
+!samples/**/*.gz
+!samples/**/*.db
+!samples/**/*.sqlite

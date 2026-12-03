@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/68",
+  "format": "Download sqlite",
+  "filename": "metadata-juz.zip",
+  "bytes": 1493,
+  "sha256": "32412ac4395b3a7dbca4d32ecf0d87c2d51a9feb8e83204a976bc994bb4b3ea9",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"b020c4674b23d51b6a3f50280201e65b\"",
+  "fetchedAt": "2026-10-25T23:18:56.489Z"
+}

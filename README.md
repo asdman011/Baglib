@@ -38,7 +38,13 @@ Feedback that helps most: architecture and boundaries, data model, security of t
 
 Follow [Setup](#setup). Two things to know:
 
-- **Datasets are not in Git** (several GB, see the table under *Optional parts*). The app runs without them; their screens say what is missing. The installer shared with you alongside this link has all of them except Quran recitation audio. Use it to see the app with real content, and this repository to read the code.
+- **Full datasets are not in Git** (several GB, see the table under *Optional parts*), but a **sample of each is**, in [samples/](samples) (about 78 MB). A run from a fresh clone (`npm run dev`) uses them by itself, so every part has real content:
+  - **Quran:** all the Hafs script packs: page fonts, text, tafsir, translations, word morphology. No Warsh, no recitation audio.
+  - **Sunnah:** an-Nawawi's Forty (42 hadiths, Arabic and English).
+  - **Poetry:** the ten Mu'allaqat (open Al-Bayan and install the bundled pack).
+  - **Books:** four books already in the library: an-Nawawi's Forty as an Arabic PDF and as an English EPUB, and two classical scanned Arabic PDFs (Ibn Taymiyya's *Tafsir al-Mu'awwidhatayn*, al-Ghazali's *Tahafut al-Falasifa*) to try OCR.
+
+  When the full copy is present the app uses it instead; `BAGLIB_SAMPLES_ONLY=1` forces the samples. [scripts/samples/build.mjs](scripts/samples/build.mjs) rebuilds them from the full copies, and `node scripts/samples-live/run.mjs` checks them in the running app. The installer shared with you alongside this link has all the full datasets except Quran recitation audio.
 - **Tests:** `npm test` runs the whole suite in a few minutes. `KEY-355 Large Library FTS` is a timing test that can fail on a busy or slow machine; it passes when run alone.
 
 ### A live walkthrough by your coding agent
@@ -49,13 +55,14 @@ To have an agent (Claude Code, Codex or similar) show you every part of the app,
 Do a complete live walkthrough of BagLib, an installed Windows desktop app (Electron), so that I can review every part of it. Do not change any files of the app.
 
 Setup
-1. Find Baglib.exe: "%LOCALAPPDATA%ProgramsBaglibBaglib.exe", "C:Program FilesBaglibBaglib.exe", or the unzipped folder.
+1. Find Baglib.exe: "%LOCALAPPDATA%\Programs\Baglib\Baglib.exe", "C:\Program Files\Baglib\Baglib.exe", or the unzipped folder.
    (From source instead: in the repository run "npm run dev:next", then in a second terminal "npm run build:main" and
    "npx electron . --remote-debugging-port=9222" with BAGLIB_DATA_DIR set to an empty folder.)
-2. Close BagLib if it is running, then start it with: "<path>Baglib.exe" --remote-debugging-port=9222
+2. Close BagLib if it is running, then start it with: "<path>\Baglib.exe" --remote-debugging-port=9222
 3. Drive it with Playwright: chromium.connectOverCDP('http://127.0.0.1:9222') and use the page whose URL starts with app:// (or http://localhost:3000 from source).
    If Playwright is missing, run "npm init -y" and "npm i playwright-core" in an empty folder and keep your scripts there.
-4. Sample books: "<install folder>esourcessample-books" (two Arabic PDFs, one of them scanned, an English PDF and an English EPUB).
+4. Sample books: "<install folder>\resources\sample-books" (two Arabic PDFs, one of them scanned, an English PDF and an English EPUB).
+   From source, the library already holds the four books in "samples\books", and the Quran, Sunnah and poetry screens use the samples in "samples".
 5. Save a screenshot of every screen to "baglib-review" on the Desktop, named <number>-<area>-<language>.png.
 
 Do everything twice, once in English and once in Arabic (Settings → Language). In Arabic, check the layout is right to left, nothing is clipped and diacritics read well.
@@ -72,7 +79,7 @@ Do everything twice, once in English and once in Arabic (Settings → Language).
 11. Settings: every section.
 12. Watch for errors, blank screens, untranslated text, slow screens (note seconds), freezes or lost data; read DevTools console errors after each area.
 
-Write "baglib-reviewREPORT.md": per area, what works, what is broken (steps, expected, actual, screenshot), what was slow; your top 10 suggestions for the code and the user experience, by importance; and what you could not test and why.
+Write "baglib-review\REPORT.md": per area, what works, what is broken (steps, expected, actual, screenshot), what was slow; your top 10 suggestions for the code and the user experience, by importance; and what you could not test and why.
 ```
 
 ### Known unfinished work

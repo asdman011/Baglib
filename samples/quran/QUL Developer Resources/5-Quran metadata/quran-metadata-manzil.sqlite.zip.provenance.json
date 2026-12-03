@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/66",
+  "format": "Download sqlite",
+  "filename": "metadata-manzil.zip",
+  "bytes": 998,
+  "sha256": "549ef56223df1fe73fdd045f7a480b50ca382dc1132de6c63c6da8a39b2efded",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"8ea658e33c1cfe4cec572f80a143c7da\"",
+  "fetchedAt": "2026-10-25T23:46:31.369Z"
+}

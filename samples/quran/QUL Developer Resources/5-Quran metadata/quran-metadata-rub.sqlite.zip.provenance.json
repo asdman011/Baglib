@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/63",
+  "format": "Download sqlite",
+  "filename": "metadata-rub.zip",
+  "bytes": 5026,
+  "sha256": "950334c31f819b1afe2cccc2aec7a73ca23aab8012433c4da1cdcd224c397805",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"67f2953f918a16c3dd55e79f48ce0829\"",
+  "fetchedAt": "2026-10-25T23:20:05.812Z"
+}

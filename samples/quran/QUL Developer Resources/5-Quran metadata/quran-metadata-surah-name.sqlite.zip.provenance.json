@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/70",
+  "format": "Download sqlite",
+  "filename": "metadata-surah-names.zip",
+  "bytes": 3597,
+  "sha256": "067e108eaf97283ccf56fc23d866024e7da48bc19a84b58ce5e60bfce7665a6e",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"4c89884449b9902746934f6ca0619bc4\"",
+  "fetchedAt": "2026-10-25T23:16:15.133Z"
+}

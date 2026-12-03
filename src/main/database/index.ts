@@ -53,7 +53,10 @@ export async function initializeDatabase() {
   }
   
   // Seed the database if it's empty
-  const seeder = new SeedService(db);
+  // Development runs (not inside app.asar) also seed the committed sample books; live harnesses only when they ask.
+  const live = Boolean(process.env.BAGLIB_LIVE_DIR) && process.env.BAGLIB_SAMPLES_ONLY !== '1';
+  const sampleBooks = __dirname.includes('app.asar') || live ? null : path.join(process.cwd(), 'samples', 'books');
+  const seeder = new SeedService(db, sampleBooks);
   await seeder.seedIfEmpty();
 
   return db;

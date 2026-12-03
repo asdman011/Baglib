@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/67",
+  "format": "Download sqlite",
+  "filename": "metadata-hizb.zip",
+  "bytes": 2025,
+  "sha256": "890c3aecccd8840d2d7724975157eefe1a12d8e8c790b933dc84bea43c00a601",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"e68fcd2cb2b7cbd6434208813886425c\"",
+  "fetchedAt": "2026-10-25T23:19:43.050Z"
+}

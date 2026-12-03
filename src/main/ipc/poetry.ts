@@ -15,6 +15,7 @@ import { poetryOriginAllowed } from '../services/poetry/access';
 import { PoetryNarrationService } from '../services/poetry/narration';
 import { POETRY_NARRATION_AUDIO_EXTENSIONS } from '../../shared/poetry-narration';
 import { translations } from '../../renderer/translations';
+import { developmentData } from '../services/samples';
 
 let poetryQuery: ((operation: 'detail' | 'search', input: unknown) => Promise<unknown>) | null = null;
 /** KEY-409: one poem's title, poet and verses, for live deck sync. */
@@ -44,7 +45,7 @@ export async function readPoetPoemIds(poetId: number): Promise<number[]> {
 export function registerPoetryIpc(): void {
   let provisioner: PoetryProvisioner | undefined;
   // The installer ships a verified poetry pack in resources/poetry-pack (development builds have none).
-  const provisioning = () => provisioner ??= new PoetryProvisioner(app.getAppPath(), app.getPath('userData'), app.isPackaged ? path.join(process.resourcesPath, 'poetry/parquet_rows.py') : path.join(app.getAppPath(), 'assets/poetry/parquet_rows.py'), () => [app.isPackaged ? path.join(process.resourcesPath, 'poetry-pack', 'bayan_poetry-v1.pack.json') : null, addedResource('poetry-pack/bayan_poetry-v1.pack.json')].find(file => file && existsSync(file)) ?? null);
+  const provisioning = () => provisioner ??= new PoetryProvisioner(app.getAppPath(), app.getPath('userData'), app.isPackaged ? path.join(process.resourcesPath, 'poetry/parquet_rows.py') : path.join(app.getAppPath(), 'assets/poetry/parquet_rows.py'), () => [app.isPackaged ? path.join(process.resourcesPath, 'poetry-pack', 'bayan_poetry-v1.pack.json') : null, addedResource('poetry-pack/bayan_poetry-v1.pack.json'), app.isPackaged ? null : developmentData(app.getAppPath(), path.join('.baglib-data', 'poetry-pack', 'bayan_poetry-v1.pack.json'), path.join('poetry-pack', 'bayan_poetry-v1.pack.json'))].find(file => file && existsSync(file)) ?? null);
   let database: PoetryQueryProcess | undefined;
   const slashDatabase = new PoetryQueryProcess(path.join(__dirname, 'poetry-worker.js'), path.join(app.getPath('userData'), 'partitions', 'bayan_poetry.sqlite'));
   confirmedQuitCleanup.register(() => slashDatabase.close());

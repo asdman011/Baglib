@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { addedResource } from '../added-resources';
 import { missingForTest } from '../features';
+import { developmentData } from '../samples';
 
 /**
  * KEY-264: where the bundled QUL resources live.
@@ -20,7 +21,8 @@ export function qulResourceRoot(layout: QulLayout): string | null {
     return own && existsSync(own) ? own : addedResource(`quran/${QUL_FOLDER}`) ?? own;
   }
   if (missingForTest(false).has('quran')) return addedResource(`quran/${QUL_FOLDER}`);
-  return path.join(layout.appPath, 'repos', 'Quran', QUL_FOLDER);
+  // A fresh clone has no developer copy; it uses the Hafs sample in samples/quran.
+  return developmentData(layout.appPath, path.join('repos', 'Quran', QUL_FOLDER), path.join('quran', QUL_FOLDER));
 }
 
 /**

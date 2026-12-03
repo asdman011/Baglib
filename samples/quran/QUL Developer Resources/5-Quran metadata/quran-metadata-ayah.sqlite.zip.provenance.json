@@ -1,0 +1,11 @@
+{
+  "resource": "/resources/quran-metadata/69",
+  "format": "Download sqlite",
+  "filename": "metadata-ayah.zip",
+  "bytes": 413279,
+  "sha256": "cbe824efb65136ac558c67e76fdbfcb3e2c2ad1d506fceece5e3dbef68f0e99e",
+  "storageOrigin": "https://s3.us-east-1.wasabisys.com",
+  "contentType": "application/zip",
+  "etag": "\"259c9af72377f570b00992d6b9ac574f\"",
+  "fetchedAt": "2026-10-25T23:18:23.495Z"
+}

@@ -5,9 +5,15 @@ import authorsData from './seed/authors.json';
 import categoriesData from './seed/categories.json';
 import publishersData from './seed/publishers.json';
 import booksData from './seed/books.json';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** One entry of samples/books/books.json (2026-12-03): a public-domain book committed for a fresh clone. */
+interface SampleBook { file: string; title: string; author: string; language: string; digitalFormat: string; categories?: string[] }
 
 export class SeedService {
-  constructor(private db: Database) {}
+  /** @param sampleBooks the samples/books folder of a development run, whose books join the seed; null otherwise. */
+  constructor(private db: Database, private sampleBooks: string | null = null) {}
 
   /**
    * Run the seed script to populate realistic default data if the DB is empty.
@@ -59,6 +65,18 @@ export class SeedService {
           repo.addBook({ ...book, bookType: book.bookType as import('../../shared/types/work').BookItemInput['bookType'] });
         }
         console.log(`[baglib/seed] Seeded ${booksData.length} works.`);
+      }
+
+      // A development run from a fresh clone also gets the sample books, with their files (samples/books).
+      const manifest = this.sampleBooks ? path.join(this.sampleBooks, 'books.json') : null;
+      if (manifest && fs.existsSync(manifest)) {
+        const repo = new WorkRepository(this.db);
+        const samples = JSON.parse(fs.readFileSync(manifest, 'utf8')) as SampleBook[];
+        for (const book of samples) {
+          const filePath = path.join(this.sampleBooks!, book.file);
+          if (fs.existsSync(filePath)) repo.addBook({ title: book.title, author: book.author, language: book.language, categories: book.categories ?? [], bookType: 'digital', workType: 'book', digitalFormat: book.digitalFormat, filePath } as import('../../shared/types/work').BookItemInput);
+        }
+        console.log(`[baglib/seed] Added ${samples.length} sample books.`);
       }
 
       console.log('[baglib/seed] Seeding completed successfully.');

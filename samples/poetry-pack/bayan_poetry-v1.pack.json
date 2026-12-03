@@ -1,0 +1,11 @@
+{
+  "format": "baglib-poetry-pack",
+  "version": 1,
+  "dataset": "bayan_poetry",
+  "file": "bayan_poetry-v1.sqlite.gz",
+  "compression": "gzip",
+  "bytes": 409600,
+  "sha256": "f678991311bef77d8231efd66efd935417b6ff29f7ea599af97517137e8f706c",
+  "rows": 10,
+  "createdAt": "2026-12-03T18:04:21.202Z"
+}
