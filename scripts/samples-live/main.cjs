@@ -63,8 +63,10 @@ app.on('browser-window-created', (_, win) => {
     check('each sample book has its cover', wanted.every(title => books.find(b => b.title === title)?.cover), books.map(b => [b.title, b.cover]));
     await evaluate("document.querySelector('[data-nav-item=library]').click()"); await pause(3000);
     await shot('library');
-    // Open the English EPUB and the Arabic PDF in the reader.
-    for (const [title, name] of [["An-Nawawi's Forty Hadith", 'epub'], ['الأربعون النووية', 'pdf']]) {
+    // The Forty is a Sunnah dataset, not a book.
+    check('the Forty is not in the library', !books.some(b => /Forty|الأربعون/u.test(b.title)), books.map(b => b.title));
+    // Open each sample book in the reader.
+    for (const [title, name] of [['تفسير المعوذتين', 'muawwidhatayn'], ['تهافت الفلاسفة', 'tahafut']]) {
       // Click the card's own title, which opens that book (the first Read button belongs to the featured banner).
       const opened = await evaluate(`(() => { const card = [...document.querySelectorAll('[data-library-book-card]')].find(el => el.querySelector('h3')?.textContent.includes(${JSON.stringify(title)})); if (!card) return false; card.querySelector('h3').click(); return true; })()`);
       await pause(7000);
@@ -74,6 +76,8 @@ app.on('browser-window-created', (_, win) => {
       await evaluate("document.querySelector('[data-nav-item=library]').click()"); await pause(2500);
     }
     await evaluate("document.querySelector('[data-nav-item=sunnah]').click()"); await pause(4000);
+    const sunnahText = await evaluate('document.body.innerText');
+    check('the Sunnah screen shows the Forty', /النووية|Nawawi/u.test(sunnahText), sunnahText.slice(0, 200));
     await shot('sunnah');
     await evaluate("document.querySelector('[data-nav-item=bayan]').click()"); await pause(4000);
     await shot('poetry');

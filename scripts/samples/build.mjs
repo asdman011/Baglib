@@ -3,8 +3,7 @@
 //   - Quran: every local QUL resource for Hafs, without Warsh, recitations, the TTF copy of the fonts or the SVG mushaf.
 //   - Sunnah: an-Nawawi's Forty from the merged research database (same schema, same file name).
 //   - Poetry: the ten Mu'allaqat from Al-Bayan, as a version-1 poetry pack.
-//   - Books: two scanned classical Arabic books (from tests/real-files), the Forty as an Arabic PDF with a text layer,
-//     and the Forty as an English EPUB with the Arabic beside each hadith. All public domain.
+//   - Books: two scanned classical Arabic books (from tests/real-files), public domain. The Forty is in the Sunnah only.
 // Uses Node's built-in node:sqlite, so no dependency is added.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +11,6 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { zipSync, strToU8 } from 'fflate';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const out = path.join(root, 'samples');
@@ -94,65 +92,19 @@ fs.writeFileSync(path.join(packDir, 'bayan_poetry-v1.pack.json'), `${JSON.string
 fs.rmSync(poetryDb);
 
 // ---- Books -------------------------------------------------------------------------------------------------------
+// The Forty is a Sunnah dataset (above), not a book. The books are two classical scanned Arabic books, with covers
+// (covers/*.jpg, named in books.json) from their first page.
 step('Books');
 const books = path.join(out, 'books');
-fs.mkdirSync(books, { recursive: true });
-for (const file of ['تفسير الموعذتين لابن تيمية.pdf', 'تهافت الفلاسفة.pdf']) fs.copyFileSync(path.join(root, 'tests', 'real-files', 'pdf', 'ar', 'scanned-image-only', file), path.join(books, file));
-const escape = text => String(text ?? '').replace(/[&<>]/gu, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-const font = path.join(root, 'src', 'renderer', 'public', 'assets', 'poetry-fonts', 'amiri.ttf').replaceAll('\\', '/');
-const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>الأربعون النووية</title><style>
-@font-face { font-family: Amiri; src: url("file:///${font}"); }
-@page { size: A5; margin: 18mm 16mm; @bottom-center { content: counter(page); font-family: Amiri; } }
-body { font-family: Amiri, serif; font-size: 13pt; line-height: 2; text-align: justify; }
-h1 { text-align: center; font-size: 24pt; margin-top: 40mm; } .by { text-align: center; } h2 { font-size: 15pt; break-after: avoid; margin-top: 8mm; }
-section { break-inside: auto; } .title { break-after: page; }
-</style></head><body><div class="title"><h1>الأربعون النووية</h1><p class="by">للإمام يحيى بن شرف النووي (ت ٦٧٦ هـ)</p></div>
-${forty.map(h => `<section><h2>الحديث ${escape(h.number)}${h.chapter && !h.chapter.includes('الأربعون') ? ` — ${escape(h.chapter)}` : ''}</h2><p>${escape(h.text).replace(/\n/gu, '<br>')}</p></section>`).join('\n')}
-</body></html>`;
-const htmlFile = path.join(books, '.forty.html');
-fs.writeFileSync(htmlFile, html);
-execFileSync(path.join(root, '.baglib-data', 'pdf-engine', 'weasyprint', 'weasyprint.exe'), [htmlFile, path.join(books, 'الأربعون النووية.pdf')], { stdio: 'inherit' });
-fs.rmSync(htmlFile);
-
-// Covers (covers/*.jpg, named in books.json): the first page of each PDF, and a drawn cover for the English EPUB,
-// which the EPUB also carries as its cover image.
-const engine = path.join(root, '.baglib-data', 'pdf-engine');
-const pdftoppm = path.join(engine, 'poppler', 'poppler-26.09.0', 'Library', 'bin', 'pdftoppm.exe');
-const covers = path.join(books, 'covers');
-fs.mkdirSync(covers, { recursive: true });
-const firstPage = (pdf, name) => execFileSync(pdftoppm, ['-jpeg', '-jpegopt', 'quality=82', '-scale-to', '480', '-f', '1', '-l', '1', '-singlefile', pdf, path.join(covers, name)]);
-firstPage(path.join(books, 'الأربعون النووية.pdf'), 'forty-ar');
-firstPage(path.join(books, 'تفسير الموعذتين لابن تيمية.pdf'), 'muawwidhatayn');
-firstPage(path.join(books, 'تهافت الفلاسفة.pdf'), 'tahafut');
-const coverHtml = path.join(books, '.cover.html'), coverPdf = path.join(books, '.cover.pdf');
-fs.writeFileSync(coverHtml, `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
-@font-face { font-family: Amiri; src: url("file:///${font}"); }
-@page { size: 120mm 180mm; margin: 0; }
-body { margin: 0; width: 120mm; height: 180mm; background: #123b33; color: #f3ead2; font-family: Amiri, serif; text-align: center; }
-.frame { position: absolute; inset: 8mm; border: 1.2mm double #c9a85a; }
-.ar { margin-top: 30mm; font-size: 30pt; direction: rtl; } h1 { font-size: 23pt; font-weight: normal; margin: 8mm 10mm 0; line-height: 1.25; }
-.by { margin-top: 12mm; font-size: 12pt; color: #d9c79a; } .note { position: absolute; bottom: 20mm; width: 100%; font-size: 10pt; color: #b9c9bf; }
-</style></head><body><div class="frame"></div><div class="ar">الأربعون النووية</div><h1>An-Nawawi&#8217;s<br/>Forty Hadith</h1><div class="by">Imam Yahya ibn Sharaf an-Nawawi</div><div class="note">Arabic text with an English translation</div></body></html>`);
-execFileSync(path.join(engine, 'weasyprint', 'weasyprint.exe'), [coverHtml, coverPdf], { stdio: 'inherit' });
-firstPage(coverPdf, 'forty-en');
-fs.rmSync(coverHtml); fs.rmSync(coverPdf);
-
-// The Forty in English with the Arabic, as an EPUB 3 (one chapter per hadith).
-const xhtml = (title, body, lang = 'en') => `<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${lang}" xml:lang="${lang}"><head><title>${escape(title)}</title><link rel="stylesheet" href="style.css"/></head><body>${body}</body></html>`;
-const chapters = forty.map(h => ({ id: `h${h.number}`, title: `Hadith ${h.number}`, body: `<h2>Hadith ${escape(h.number)}</h2><p class="ar" lang="ar" dir="rtl">${escape(h.text).replace(/\n/gu, '<br/>')}</p>${String(h.english ?? '').split(/\n+/u).filter(Boolean).map(p => `<p>${escape(p)}</p>`).join('')}` }));
-const files = {
-  mimetype: [strToU8('application/epub+zip'), { level: 0 }],
-  'META-INF/container.xml': strToU8('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
-  'OEBPS/style.css': strToU8('body { font-family: serif; line-height: 1.6; } h1, h2 { text-align: center; } .ar { font-size: 1.25em; line-height: 2; text-align: right; } .by { text-align: center; font-style: italic; }'),
-  'OEBPS/title.xhtml': strToU8(xhtml("An-Nawawi's Forty Hadith", '<h1>An-Nawawi&#8217;s Forty Hadith</h1><p class="by">Imam Yahya ibn Sharaf an-Nawawi (d. 676 AH)</p><p class="by">Arabic text with an English translation</p>')),
-  'OEBPS/nav.xhtml': strToU8(xhtml('Contents', `<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>${chapters.map(c => `<li><a href="${c.id}.xhtml">${c.title}</a></li>`).join('')}</ol></nav>`)),
-  'OEBPS/content.opf': strToU8(`<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="en"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:baglib:sample:nawawi-forty-en</dc:identifier><dc:title>An-Nawawi's Forty Hadith</dc:title><dc:creator>Yahya ibn Sharaf an-Nawawi</dc:creator><dc:language>en</dc:language><meta name="cover" content="cover"/><meta property="dcterms:modified">2026-12-03T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="style.css" media-type="text/css"/><item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/><item id="title" href="title.xhtml" media-type="application/xhtml+xml"/>${chapters.map(c => `<item id="${c.id}" href="${c.id}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine><itemref idref="title"/><itemref idref="nav"/>${chapters.map(c => `<itemref idref="${c.id}"/>`).join('')}</spine></package>`),
-};
-for (const c of chapters) files[`OEBPS/${c.id}.xhtml`] = strToU8(xhtml(c.title, c.body));
-files['OEBPS/cover.jpg'] = [fs.readFileSync(path.join(covers, 'forty-en.jpg')), { level: 0 }];
-fs.writeFileSync(path.join(books, "An-Nawawi's Forty Hadith (Arabic and English).epub"), zipSync(files, { level: 9 }));
+const manifest = fs.readFileSync(path.join(books, 'books.json'));
+fs.rmSync(books, { recursive: true, force: true });
+fs.mkdirSync(path.join(books, 'covers'), { recursive: true });
+fs.writeFileSync(path.join(books, 'books.json'), manifest);
+const pdftoppm = path.join(root, '.baglib-data', 'pdf-engine', 'poppler', 'poppler-26.09.0', 'Library', 'bin', 'pdftoppm.exe');
+for (const [file, cover] of [['تفسير الموعذتين لابن تيمية.pdf', 'muawwidhatayn'], ['تهافت الفلاسفة.pdf', 'tahafut']]) {
+  fs.copyFileSync(path.join(root, 'tests', 'real-files', 'pdf', 'ar', 'scanned-image-only', file), path.join(books, file));
+  execFileSync(pdftoppm, ['-jpeg', '-jpegopt', 'quality=82', '-scale-to', '480', '-f', '1', '-l', '1', '-singlefile', path.join(books, file), path.join(books, 'covers', cover)]);
+}
 
 const size = dir => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).reduce((sum, e) => sum + fs.statSync(path.join(e.parentPath, e.name)).size, 0);
 console.log(JSON.stringify({ quranMB: +(size(qulTarget) / 1e6).toFixed(1), sunnahKB: Math.round(fs.statSync(sunnahTarget).size / 1024), poetryKB: Math.round(size(packDir) / 1024), booksMB: +(size(books) / 1e6).toFixed(1), hadiths: forty.length }));

@@ -42,7 +42,7 @@ Follow [Setup](#setup). Two things to know:
   - **Quran:** all the Hafs script packs: page fonts, text, tafsir, translations, word morphology. No Warsh, no recitation audio.
   - **Sunnah:** an-Nawawi's Forty (42 hadiths, Arabic and English).
   - **Poetry:** the ten Mu'allaqat (open Al-Bayan and install the bundled pack).
-  - **Books:** four books already in the library: an-Nawawi's Forty as an Arabic PDF and as an English EPUB, and two classical scanned Arabic PDFs (Ibn Taymiyya's *Tafsir al-Mu'awwidhatayn*, al-Ghazali's *Tahafut al-Falasifa*) to try OCR.
+  - **Books:** two classical scanned Arabic PDFs already in the library (Ibn Taymiyya's *Tafsir al-Mu'awwidhatayn*, al-Ghazali's *Tahafut al-Falasifa*), to try the reader and OCR.
 
   When the full copy is present the app uses it instead; `BAGLIB_SAMPLES_ONLY=1` forces the samples. [scripts/samples/build.mjs](scripts/samples/build.mjs) rebuilds them from the full copies, and `node scripts/samples-live/run.mjs` checks them in the running app. The installer shared with you alongside this link has all the full datasets except Quran recitation audio.
 - **Tests:** `npm test` runs the whole suite in a few minutes. `KEY-355 Large Library FTS` is a timing test that can fail on a busy or slow machine; it passes when run alone.
@@ -62,7 +62,7 @@ Setup
 3. Drive it with Playwright: chromium.connectOverCDP('http://127.0.0.1:9222') and use the page whose URL starts with app:// (or http://localhost:3000 from source).
    If Playwright is missing, run "npm init -y" and "npm i playwright-core" in an empty folder and keep your scripts there.
 4. Sample books: "<install folder>\resources\sample-books" (two Arabic PDFs, one of them scanned, an English PDF and an English EPUB).
-   From source, the library already holds the four books in "samples\books", and the Quran, Sunnah and poetry screens use the samples in "samples".
+   From source, the library already holds the two books in "samples\books", and the Quran, Sunnah and poetry screens use the samples in "samples".
 5. Save a screenshot of every screen to "baglib-review" on the Desktop, named <number>-<area>-<language>.png.
 
 Do everything twice, once in English and once in Arabic (Settings → Language). In Arabic, check the layout is right to left, nothing is clipped and diacritics read well.
