@@ -3,6 +3,7 @@ import { normalizeSearchString } from '../../../shared/utils/text-normalizer';
 import { ADVANCED_USER_SETTING } from '../../../shared/catalog-export';
 import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
 import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
+import { BROWSER_EXTENSIONS_SETTING } from '../../../shared/browser-extensions';
 
 export const SETTINGS_GROUPS = [
   { id: 'general', label: 'settingsGroupGeneral' },
@@ -62,6 +63,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'companion', group: 'reader', label: 'settingCompanion', description: 'settingCompanionDescription', action: 'reader', keys: ["baglib.companion.v1"] },
   { id: 'actions', group: 'advanced', label: 'settingActions', description: 'settingActionsDescription', action: 'ocr', keys: ["pdf.actions.v1", "baglib_stirling_favorites"] },
   { id: 'courses', group: 'advanced', label: 'settingCourses', description: 'settingCoursesDescription', action: 'pathways', keys: ["courses.coursera.account.v1"] },
+  { id: 'browserExtensions', group: 'advanced', label: 'settingBrowserExtensions', description: 'settingBrowserExtensionsDescription', action: 'browserExtensions', keys: [BROWSER_EXTENSIONS_SETTING] },
   { id: 'about', group: 'advanced', label: 'settingAbout', description: 'settingAboutDescription', action: 'about', keys: [] },
 ];
 export function searchSettings(query: string): readonly SettingEntry[] {

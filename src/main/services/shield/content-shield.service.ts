@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { libgenDownloadService } from '../digital/libgen-download.service';
+import { BrowserExtensionService } from '../extensions/browser-extension.service';
 
 // Comprehensive pattern list of known intrusive ad networks, popunders, and tracking domains
 export const BLOCKED_HOST_PATTERNS = [
@@ -217,6 +218,7 @@ export class ContentShieldService {
 
     // 3. Check and load any unpacked extension (e.g. uBlock Origin) if present
     this.tryLoadExtension(targetSession);
+    BrowserExtensionService.getInstance().attachToSession(targetSession);
   }
 
   /**

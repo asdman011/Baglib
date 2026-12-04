@@ -811,6 +811,24 @@ export const API = {
     getTtsVoices: () => ipcRenderer.invoke('plugins:get-tts-voices'),
   },
 
+  // General-purpose unpacked browser extension loader
+  browserExtensions: {
+    list: (): Promise<import('../shared/browser-extensions').BrowserExtensionStatus[]> =>
+      ipcRenderer.invoke('browser-extensions:list'),
+    pickAndAdd: (): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus | null>> =>
+      ipcRenderer.invoke('browser-extensions:pick-and-add'),
+    addPath: (dirPath: string): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus>> =>
+      ipcRenderer.invoke('browser-extensions:add-path', dirPath),
+    setEnabled: (id: string, enabled: boolean): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus>> =>
+      ipcRenderer.invoke('browser-extensions:set-enabled', id, enabled),
+    reload: (id: string): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus>> =>
+      ipcRenderer.invoke('browser-extensions:reload', id),
+    remove: (id: string): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<void>> =>
+      ipcRenderer.invoke('browser-extensions:remove', id),
+    openFolder: (id: string): Promise<boolean> =>
+      ipcRenderer.invoke('browser-extensions:open-folder', id),
+  },
+
   // Core Knowledge Layer (highlights, notes, quotes, bookmarks, questions)
   pdfEditor: {
     viewSource: input => ipcRenderer.invoke('pdf-editor:view-source', input),

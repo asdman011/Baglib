@@ -6,6 +6,7 @@ import { readSnapshot } from '../../../shared/workspace-tabs';
 import { Button, Modal } from '../ui';
 import { SearchProviderSettings } from './SearchProviderSettings';
 import { AdvancedSettings } from './AdvancedSettings';
+import { BrowserExtensionsSettings } from './BrowserExtensionsSettings';
 import { SaveSettings } from './SaveSettings';
 import { PackStatus, ONBOARDING_KEY, type OnboardingPreferences } from './FirstRunGuide';
 import { SETTINGS_GROUPS, searchSettings } from './settings-directory-model';
@@ -411,13 +412,14 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['advanced', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
+      {['advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
         {panel === 'workspace' && <WorkspaceRestoreSettings />}
         {panel === 'quranOnline' && <QuranOnlineSettings />}
         {panel === 'features' && <FeaturesSettings />}
         {panel === 'searchProviders' && <SearchProviderSettings />}
         {panel === 'srsRollover' && <SrsRolloverPreference />}
         {panel === 'advanced' && <AdvancedSettings />}
+        {panel === 'browserExtensions' && <BrowserExtensionsSettings />}
         {panel === 'saving' && <SaveSettings />}
         {panel === 'rhythm' && <StudyRhythmSettings />}
         {panel === 'packs' && <PackStatus />}
