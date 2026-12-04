@@ -1,3 +1,15 @@
+## KEY-548 Anki "study more today" was dated by the real clock, not the scheduler's (2026-12-04, found by KEY-546's suite run). Agent: Claude Code
+- **Bug:** `DeckRepository.updateDeckMeta` stamped today-only limits with `Date.now()`, while `SrsService` reads them with its own clock. The `anki-options` test pins the scheduler to 2026-12-03, so it passed only on that day. In the app both clocks are the real time, so users were not affected, but any scheduler run on a supplied clock (tests, previews) disagreed about which day it is.
+- **Fix:** `updateDeckMeta(input, rolloverHour, at = Date.now())`. `SrsService.customStudy` passes its own clock for "increase new / review today". The test passes its pinned time.
+- **Tests:** `tests/services/anki-options.test.ts` has a new case: a scheduler pinned to 2020-01-15 raises today's new-card limit from 2 to 5. It fails without the scheduler change and passes with it (11/11).
+- **Files:** `src/main/database/repositories/deck.repository.ts`, `src/main/services/srs.ts`, `tests/services/anki-options.test.ts`.
+- **Full suite:** 3,220/3,223. The anki-options case now passes. Three timing tests failed under full-suite load and pass alone: AraMorph under 50 ms, KEY-355 FTS, and bulk-import "reports stalled/crashed parsers" (6/6 alone). An earlier full run stopped silently near that bulk-import test; the rerun completed. tsc, build:main and eslint pass.
+
+## Jira: KEY-548 and KEY-549 future learning/gamification ideas (2026-12-04, user request). Agent: Antigravity
+**Planning only, no code; blocked for the future until the user says they are fit to implement.**
+- Created **KEY-548** (`[FUTURE - blocked until user approves] Path mastery badges: piece-by-piece Islamic heritage image reveal & authoring milestone`, label `Research`, parent epic `KEY-224`, priority `Lowest`): piece-by-piece path mastery images revealing an Islamic heritage figure/reference, with a final Arabic authoring/translation milestone block and encouraging animation.
+- Created **KEY-549** (`[FUTURE - blocked until user approves] Subject-locked game-based learning & conservative gamification`, label `learning`, parent epic `KEY-525`, priority `Lowest`): subject-linked games locked by student progress (referencing the gamification-in-education video), distinct from conservative gamification of the learning process itself.
+
 ## KEY-547 Library by language: one group per language, named in that language (2026-12-04, user report). Agent: Claude Code
 - **Bug:** sorting the library by language showed AR and العربية as two groups, and EN, ENG and English as three. Values came in different spellings from embedded metadata, filenames, online catalogues and the language detector. The detector also stored other languages under Arabic names (الفرنسية, الفارسية…).
 - **User decision:** each language is named in its own language: English, العربية, Français, فارسی, Türkçe, Deutsch, Español, Русский, اردو, Italiano.

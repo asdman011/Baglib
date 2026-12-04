@@ -646,7 +646,8 @@ export class DeckRepository {
     return targets.length;
   }
 
-  updateDeckMeta(input: UpdateDeckMetaInput, rolloverHour = 4): DeckItem {
+  /** `at` dates the today-only limits; the scheduler passes its own clock so both agree on which day it is. */
+  updateDeckMeta(input: UpdateDeckMetaInput, rolloverHour = 4, at: number = Date.now()): DeckItem {
     this.ensureDefaultPreset();
     const row = this.db
       .prepare(`SELECT * FROM deck WHERE id = ?`)
@@ -654,7 +655,7 @@ export class DeckRepository {
     if (!row) {
       throw new Error(`Deck not found: ${input.deckId}`);
     }
-    const todayKey = srsDayKey(Date.now(), rolloverHour);
+    const todayKey = srsDayKey(at, rolloverHour);
     const nextExtra = mergeDeckExtra(row.anki_extra, {
       ...(input.collapsed !== undefined ? { collapsed: input.collapsed } : {}),
       ...(input.newLimit !== undefined ? { newLimit: input.newLimit } : {}),

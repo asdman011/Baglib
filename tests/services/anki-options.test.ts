@@ -187,6 +187,23 @@ describe('Anki options, scheduler parity & Deck Overview', () => {
     assert.equal(grad.scheduledDays, 3);
   });
 
+  it('"study more today" is dated by the scheduler\'s own clock, not the real date (2026-12-04)', () => {
+    const { db, cleanup } = createDb();
+    try {
+      const now = new Date('2020-01-15T12:00:00.000Z');
+      const srs = new SrsService(db, () => now);
+      const repo = new DeckRepository(db);
+      const deck = repo.createDeck({ name: 'Clock' });
+      repo.assignPreset(deck.id, repo.savePreset({ name: 'Two', newPerDay: 2, reviewsPerDay: 2 }).id);
+      for (let i = 0; i < 6; i++) insertCard(db, { id: `k-${i}`, deckId: deck.id, state: 'new', position: i });
+      assert.equal(srs.queue(deck.id).newCount, 2);
+      assert.equal(srs.customStudy({ deckId: deck.id, action: 'increase_new', amount: 3 }).count, 5);
+      assert.equal(srs.queue(deck.id).newCount, 5);
+    } finally {
+      cleanup();
+    }
+  });
+
   it('enforces per-deck limits, today-only limits, ignore-review-limit, and limitsStartFromTop in SrsService', () => {
     const { db, cleanup } = createDb();
     try {
@@ -221,7 +238,7 @@ describe('Anki options, scheduler parity & Deck Overview', () => {
       assert.equal(srs.queue(child.id).newCount, 5);
 
       // Today-only override takes precedence over deck limit
-      repo.updateDeckMeta({ deckId: child.id, newLimitToday: 3 }, 4);
+      repo.updateDeckMeta({ deckId: child.id, newLimitToday: 3 }, 4, now.getTime());
       assert.equal(srs.queue(child.id).newCount, 3);
 
       // Disable newCardsIgnoreReviewLimit when reviewsDone exhausts review cap

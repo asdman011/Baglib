@@ -2233,7 +2233,7 @@ export class SrsService {
           meta?.newLimit ??
           preset.newPerDay;
         const nextLimit = Math.min(9999, base + amount);
-        this.deckRepo.updateDeckMeta({ deckId: target.id, newLimitToday: nextLimit }, rolloverHour);
+        this.deckRepo.updateDeckMeta({ deckId: target.id, newLimitToday: nextLimit }, rolloverHour, now.getTime());
         return { deckId: target.id, createdFiltered: false, count: nextLimit };
       }
       const base =
@@ -2241,7 +2241,7 @@ export class SrsService {
         meta?.reviewLimit ??
         preset.reviewsPerDay;
       const nextLimit = Math.min(9999, base + amount);
-      this.deckRepo.updateDeckMeta({ deckId: target.id, reviewLimitToday: nextLimit }, rolloverHour);
+      this.deckRepo.updateDeckMeta({ deckId: target.id, reviewLimitToday: nextLimit }, rolloverHour, now.getTime());
       return { deckId: target.id, createdFiltered: false, count: nextLimit };
     }
 
