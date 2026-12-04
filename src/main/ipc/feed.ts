@@ -1,0 +1,568 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import {
+  isValidHttpUrl,
+  shouldShowRaqaiqNudge,
+  type FeedBootstrapPayload,
+  type FeedBrowserBounds,
+  type FeedBrowserState,
+  type FeedCountsSnapshot,
+  type FeedDomainPillar,
+  type FeedItem,
+  type FeedKnowledgeAnchor,
+  type FeedList,
+  type FeedOnboardingState,
+  type FeedPromoteResult,
+  type FeedQueryFilter,
+  type FeedRefreshRequest,
+  type FeedResolveResult,
+  type FeedRule,
+  type FeedSource,
+  type FeedSourceType,
+  type FeedSyncResult,
+  type ScholarlyInterestTag,
+  type SelectorConfig,
+} from '../../shared/feed';
+import {
+  parseOpml,
+  parseFeedPack,
+  serializeFeedPack,
+  serializeOpml,
+} from '../../shared/feed-transfer';
+import { closeFeedDatabase, getFeedRepository, type FeedItemInput } from '../services/feed/feed-db';
+import {
+  applyOnboardingInterests,
+  getDirectoryCatalog,
+  loadBundledManifests,
+  subscribeCatalogEntryById,
+  toggleRaqaiqWirdSource,
+} from '../services/feed/registry';
+import { previewWebSelector, resolveFeedSource } from '../services/feed/resolver';
+import { extractArticleContent } from '../services/feed/reader-extract';
+import {
+  deleteFeedKnowledge,
+  listFeedKnowledge,
+  promoteFeedItemToLibrary,
+  saveFeedKnowledge,
+  type SaveFeedKnowledgeInput,
+} from '../services/feed/knowledge-bridge';
+import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
+import { getFeedBrowserService } from '../services/feed/feed-browser';
+
+function authorize(event: IpcMainInvokeEvent): void {
+  const frame = event.senderFrame;
+  if (!frame || frame !== event.sender.mainFrame) throw new Error('invalid-request');
+  const url = new URL(frame.url);
+  if (
+    url.username ||
+    url.password ||
+    !(
+      (url.protocol === 'app:' && url.hostname === '-') ||
+      (url.protocol === 'file:' && !url.hostname) ||
+      url.origin === 'http://localhost:3000'
+    )
+  ) {
+    throw new Error('invalid-request');
+  }
+}
+
+let schedulerInstance: FeedSyncScheduler | null = null;
+let sessionCountedThisLaunch = false;
+let currentLanguage: 'ar' | 'en' = 'ar';
+
+function getScheduler(): FeedSyncScheduler {
+  if (!schedulerInstance) {
+    const repo = getFeedRepository();
+    schedulerInstance = createFeedSyncScheduler(repo, {
+      getLang: () => currentLanguage,
+    });
+  }
+  return schedulerInstance;
+}
+
+/** Arms the idle queue (10 min delay, zero network calls at boot). */
+export function startFeedIdleSync(): void {
+  getScheduler().startIdleSync();
+}
+
+export function shutdownFeedServices(): void {
+  if (schedulerInstance) {
+    schedulerInstance.stop();
+    schedulerInstance = null;
+  }
+  getFeedBrowserService().close();
+  closeFeedDatabase();
+}
+
+function buildBootstrap(repo = getFeedRepository()): FeedBootstrapPayload {
+  const onboarding = repo.getOnboardingState();
+  return {
+    onboarding,
+    sources: repo.listSources(false),
+    lists: repo.listLists(),
+    rules: repo.listRules(),
+    counts: repo.getCounts(),
+    directory: getDirectoryCatalog(repo),
+    showRaqaiqNudge: shouldShowRaqaiqNudge(onboarding),
+  };
+}
+
+export function registerFeedIpc(): void {
+  // 1. Bootstrap & Onboarding (zero startup network calls)
+  ipcMain.handle('feed:get-bootstrap', (event, lang?: 'ar' | 'en'): FeedBootstrapPayload => {
+    authorize(event);
+    if (lang === 'ar' || lang === 'en') currentLanguage = lang;
+    const repo = getFeedRepository();
+    if (!sessionCountedThisLaunch) {
+      sessionCountedThisLaunch = true;
+      repo.bumpSessionCount();
+    }
+    return buildBootstrap(repo);
+  });
+
+  ipcMain.handle(
+    'feed:complete-onboarding',
+    (
+      event,
+      payload: {
+        interests: ScholarlyInterestTag[];
+        enableRaqaiqWird: boolean;
+        lang?: 'ar' | 'en';
+      },
+    ): FeedBootstrapPayload => {
+      authorize(event);
+      const repo = getFeedRepository();
+      const lang = payload.lang === 'en' ? 'en' : 'ar';
+      currentLanguage = lang;
+      applyOnboardingInterests(repo, payload.interests || [], Boolean(payload.enableRaqaiqWird), lang);
+      return buildBootstrap(repo);
+    },
+  );
+
+  ipcMain.handle(
+    'feed:update-onboarding',
+    (event, patch: Partial<FeedOnboardingState>): FeedOnboardingState => {
+      authorize(event);
+      return getFeedRepository().saveOnboardingState(patch || {});
+    },
+  );
+
+  ipcMain.handle(
+    'feed:toggle-raqaiq',
+    (event, payload: { enabled: boolean; lang?: 'ar' | 'en' }): FeedBootstrapPayload => {
+      authorize(event);
+      const repo = getFeedRepository();
+      const lang = payload.lang === 'en' ? 'en' : 'ar';
+      currentLanguage = lang;
+      toggleRaqaiqWirdSource(repo, Boolean(payload.enabled), lang);
+      return buildBootstrap(repo);
+    },
+  );
+
+  // 2. Directory & Universal URL Resolution
+  ipcMain.handle('feed:list-directory', (event) => {
+    authorize(event);
+    return getDirectoryCatalog(getFeedRepository());
+  });
+
+  ipcMain.handle(
+    'feed:subscribe-catalog',
+    (event, payload: { catalogId: string; lang?: 'ar' | 'en' }): FeedSource | null => {
+      authorize(event);
+      const lang = payload.lang === 'en' ? 'en' : 'ar';
+      currentLanguage = lang;
+      return subscribeCatalogEntryById(getFeedRepository(), payload.catalogId, lang);
+    },
+  );
+
+  ipcMain.handle('feed:resolve-url', async (event, url: string): Promise<FeedResolveResult> => {
+    authorize(event);
+    return resolveFeedSource(String(url || ''));
+  });
+
+  ipcMain.handle(
+    'feed:preview-selector',
+    async (
+      event,
+      payload: { url: string; selectorConfig: SelectorConfig },
+    ): Promise<{ items: FeedItemInput[]; count: number }> => {
+      authorize(event);
+      return previewWebSelector(payload.url, payload.selectorConfig);
+    },
+  );
+
+  // 3. Sources CRUD
+  ipcMain.handle(
+    'feed:add-source',
+    (
+      event,
+      input: {
+        title: string;
+        url: string;
+        feedUrl: string;
+        sourceType: FeedSourceType;
+        domainPillar: FeedDomainPillar;
+        categorySlug?: string;
+        selectorConfig?: SelectorConfig | null;
+        isRaqaiqWird?: boolean;
+      },
+    ): FeedSource => {
+      authorize(event);
+      if (!isValidHttpUrl(input.url) || !isValidHttpUrl(input.feedUrl)) {
+        throw new Error('invalid-url');
+      }
+      const repo = getFeedRepository();
+      return repo.upsertSource({
+        title: String(input.title || input.url).trim(),
+        url: input.url.trim(),
+        feedUrl: input.feedUrl.trim(),
+        sourceType: input.sourceType,
+        domainPillar: input.domainPillar,
+        categorySlug: input.categorySlug || input.domainPillar,
+        selectorConfigJson: input.selectorConfig ? JSON.stringify(input.selectorConfig) : null,
+        isRaqaiqWird: Boolean(input.isRaqaiqWird || input.domainPillar === 'raqaiq'),
+        origin: 'user_custom',
+        enabled: true,
+        isDismissed: false,
+      });
+    },
+  );
+
+  ipcMain.handle(
+    'feed:update-source',
+    (
+      event,
+      payload: {
+        id: string;
+        patch: Partial<{
+          title: string;
+          domainPillar: FeedDomainPillar;
+          categorySlug: string;
+          selectorConfigJson: string | null;
+          enabled: boolean;
+          isRaqaiqWird: boolean;
+        }>;
+      },
+    ): FeedSource | null => {
+      authorize(event);
+      return getFeedRepository().updateSourceMeta(payload.id, payload.patch || {});
+    },
+  );
+
+  ipcMain.handle('feed:remove-source', (event, sourceId: string): boolean => {
+    authorize(event);
+    getFeedRepository().removeSource(sourceId);
+    return true;
+  });
+
+  // 4. Items & Counts
+  ipcMain.handle('feed:list-items', (event, filter?: FeedQueryFilter): FeedItem[] => {
+    authorize(event);
+    return getFeedRepository().listItems(filter || {});
+  });
+
+  ipcMain.handle('feed:get-item', (event, itemId: string): FeedItem | null => {
+    authorize(event);
+    return getFeedRepository().getItem(itemId);
+  });
+
+  ipcMain.handle('feed:get-counts', (event): FeedCountsSnapshot => {
+    authorize(event);
+    return getFeedRepository().getCounts();
+  });
+
+  ipcMain.handle(
+    'feed:update-item-flags',
+    (
+      event,
+      payload: {
+        itemId: string;
+        patch: { isRead?: boolean; isFavorite?: boolean; isSavedLater?: boolean; isHidden?: boolean };
+      },
+    ): FeedItem | null => {
+      authorize(event);
+      return getFeedRepository().updateItemFlags(payload.itemId, payload.patch || {});
+    },
+  );
+
+  ipcMain.handle(
+    'feed:mark-all-read',
+    (
+      event,
+      scope?: { sourceId?: string; pillar?: FeedDomainPillar; categorySlug?: string },
+    ): number => {
+      authorize(event);
+      return getFeedRepository().markAllRead(scope);
+    },
+  );
+
+  // 5. Defuddle Reader Extraction & Throttled Sync
+  ipcMain.handle(
+    'feed:extract-reader',
+    async (event, payload: { itemId: string; forceRefresh?: boolean }) => {
+      authorize(event);
+      const repo = getFeedRepository();
+      const item = repo.getItem(payload.itemId);
+      if (!item) throw new Error('feed-item-not-found');
+      return extractArticleContent(repo, item, { forceRefresh: payload.forceRefresh });
+    },
+  );
+
+  ipcMain.handle(
+    'feed:refresh',
+    async (event, req?: FeedRefreshRequest): Promise<FeedSyncResult> => {
+      authorize(event);
+      const scheduler = getScheduler();
+      const scope = req?.scope || 'all';
+      if (scope === 'pillar' && req?.value) {
+        return scheduler.refreshPillar(req.value as FeedDomainPillar);
+      }
+      if (scope === 'category' && req?.value) {
+        return scheduler.refreshCategory(req.value);
+      }
+      if (scope === 'source' && req?.value) {
+        return scheduler.refreshSourceById(req.value);
+      }
+      return scheduler.refreshAll();
+    },
+  );
+
+  // 6. Custom Lists
+  ipcMain.handle('feed:list-lists', (event): FeedList[] => {
+    authorize(event);
+    return getFeedRepository().listLists();
+  });
+
+  ipcMain.handle('feed:create-list', (event, name: string): FeedList => {
+    authorize(event);
+    const trimmed = String(name || '').trim();
+    if (!trimmed) throw new Error('list-name-required');
+    return getFeedRepository().createList(trimmed);
+  });
+
+  ipcMain.handle('feed:delete-list', (event, listId: string): boolean => {
+    authorize(event);
+    getFeedRepository().deleteList(listId);
+    return true;
+  });
+
+  ipcMain.handle(
+    'feed:set-item-list',
+    (event, payload: { itemId: string; listId: string; include: boolean }): boolean => {
+      authorize(event);
+      getFeedRepository().setItemInList(payload.itemId, payload.listId, Boolean(payload.include));
+      return true;
+    },
+  );
+
+  // 7. Automation Rules
+  ipcMain.handle('feed:list-rules', (event): FeedRule[] => {
+    authorize(event);
+    return getFeedRepository().listRules();
+  });
+
+  ipcMain.handle('feed:save-rule', (event, input: Omit<FeedRule, 'createdAt'>): FeedRule => {
+    authorize(event);
+    return getFeedRepository().saveRule(input);
+  });
+
+  ipcMain.handle('feed:delete-rule', (event, ruleId: string): boolean => {
+    authorize(event);
+    getFeedRepository().deleteRule(ruleId);
+    return true;
+  });
+
+  // 8. OPML & .baglib-feeds.json Transfer (Stage 4)
+  ipcMain.handle('feed:export-opml', (event): string => {
+    authorize(event);
+    const repo = getFeedRepository();
+    return serializeOpml(repo.listSources(false));
+  });
+
+  ipcMain.handle('feed:import-opml', (event, xmlText: string): { importedCount: number } => {
+    authorize(event);
+    const repo = getFeedRepository();
+    const parsed = parseOpml(String(xmlText || ''));
+    let importedCount = 0;
+    for (const entry of parsed) {
+      if (!isValidHttpUrl(entry.feedUrl)) continue;
+      repo.upsertSource({
+        title: entry.title || entry.feedUrl,
+        url: isValidHttpUrl(entry.url) ? entry.url : entry.feedUrl,
+        feedUrl: entry.feedUrl,
+        sourceType: entry.feedUrl.includes('youtube.com/feeds/videos.xml') ? 'youtube_playlist' : 'rss',
+        domainPillar: entry.domainPillar || 'dunya',
+        categorySlug: entry.categorySlug || 'general',
+        origin: 'user_custom',
+        enabled: true,
+        isDismissed: false,
+      });
+      importedCount += 1;
+    }
+    return { importedCount };
+  });
+
+  ipcMain.handle('feed:export-pack', (event, title?: string): string => {
+    authorize(event);
+    const repo = getFeedRepository();
+    return serializeFeedPack(repo.listSources(false), repo.listLists(), repo.listRules(), title);
+  });
+
+  ipcMain.handle('feed:import-pack', (event, jsonText: string): { importedCount: number } => {
+    authorize(event);
+    const repo = getFeedRepository();
+    const pack = parseFeedPack(String(jsonText || ''));
+    const listMap = new Map<string, string>();
+    for (const list of repo.listLists()) {
+      listMap.set(list.name, list.id);
+    }
+    for (const listDef of pack.lists || []) {
+      const name = String(listDef.name || '').trim();
+      if (name && !listMap.has(name)) {
+        const created = repo.createList(name);
+        listMap.set(name, created.id);
+      }
+    }
+
+    let importedCount = 0;
+    const { recipes } = loadBundledManifests();
+    for (const entry of pack.sources) {
+      if (!isValidHttpUrl(entry.feedUrl)) continue;
+      const fallbackRecipe = recipes.recipes.find((r) => entry.url.includes(r.domain_pattern));
+      repo.upsertSource({
+        title: entry.title,
+        url: isValidHttpUrl(entry.url) ? entry.url : entry.feedUrl,
+        feedUrl: entry.feedUrl,
+        sourceType: entry.sourceType,
+        domainPillar: entry.domainPillar,
+        categorySlug: entry.categorySlug,
+        selectorConfigJson: entry.selectorConfig
+          ? JSON.stringify(entry.selectorConfig)
+          : fallbackRecipe
+            ? JSON.stringify(fallbackRecipe.selector_config)
+            : null,
+        isRaqaiqWird: Boolean(entry.isRaqaiqWird),
+        origin: 'community_pack',
+        enabled: true,
+        isDismissed: false,
+      });
+      importedCount += 1;
+    }
+
+    for (const ruleDef of pack.rules || []) {
+      repo.saveRule({
+        id: '',
+        name: ruleDef.name,
+        sourceId: null,
+        matchField: ruleDef.matchField,
+        pattern: ruleDef.pattern,
+        isRegex: Boolean(ruleDef.isRegex),
+        action: ruleDef.action,
+        targetListId: ruleDef.listName ? listMap.get(ruleDef.listName) ?? null : null,
+        enabled: ruleDef.enabled !== false,
+      });
+    }
+
+    return { importedCount };
+  });
+
+  // 9. Knowledge Layer & Promote to Library
+  ipcMain.handle(
+    'feed:knowledge-save',
+    (event, input: SaveFeedKnowledgeInput): FeedKnowledgeAnchor => {
+      authorize(event);
+      return saveFeedKnowledge(input);
+    },
+  );
+
+  ipcMain.handle(
+    'feed:knowledge-list',
+    (event, feedItemId?: string): FeedKnowledgeAnchor[] => {
+      authorize(event);
+      return listFeedKnowledge(feedItemId);
+    },
+  );
+
+  ipcMain.handle('feed:knowledge-delete', (event, knowledgeId: string): boolean => {
+    authorize(event);
+    deleteFeedKnowledge(knowledgeId);
+    return true;
+  });
+
+  ipcMain.handle(
+    'feed:promote-to-library',
+    async (
+      event,
+      payload: { itemId: string; preferPdf?: boolean },
+    ): Promise<FeedPromoteResult> => {
+      authorize(event);
+      const repo = getFeedRepository();
+      const item = repo.getItem(payload.itemId);
+      if (!item) {
+        return { success: false, error: 'feed-item-not-found' };
+      }
+      return promoteFeedItemToLibrary(repo, item, { preferPdf: payload.preferPdf });
+    },
+  );
+
+  // 10. Integrated Sandboxed Browser & Visual Selector Picker
+  ipcMain.handle(
+    'feed:browser-open',
+    (event, payload: { url: string; bounds?: FeedBrowserBounds }): FeedBrowserState => {
+      authorize(event);
+      return getFeedBrowserService().open(payload.url, payload.bounds);
+    },
+  );
+
+  ipcMain.handle(
+    'feed:browser-bounds',
+    (event, bounds: FeedBrowserBounds): FeedBrowserState => {
+      authorize(event);
+      return getFeedBrowserService().setBounds(bounds);
+    },
+  );
+
+  ipcMain.handle('feed:browser-hide', (event, hidden: boolean): FeedBrowserState => {
+    authorize(event);
+    return getFeedBrowserService().setHidden(Boolean(hidden));
+  });
+
+  ipcMain.handle(
+    'feed:browser-nav',
+    (event, action: 'back' | 'forward' | 'reload'): FeedBrowserState => {
+      authorize(event);
+      const svc = getFeedBrowserService();
+      if (action === 'back') return svc.goBack();
+      if (action === 'forward') return svc.goForward();
+      return svc.reload();
+    },
+  );
+
+  ipcMain.handle('feed:browser-state', (event): FeedBrowserState => {
+    authorize(event);
+    return getFeedBrowserService().getState();
+  });
+
+  ipcMain.handle(
+    'feed:browser-picker',
+    async (event, active: boolean): Promise<FeedBrowserState> => {
+      authorize(event);
+      return getFeedBrowserService().setPickerMode(Boolean(active));
+    },
+  );
+
+  ipcMain.handle('feed:browser-consume-pick', (event): SelectorConfig | null => {
+    authorize(event);
+    return getFeedBrowserService().consumePickedSelector();
+  });
+
+  ipcMain.handle('feed:browser-selection', async (event): Promise<string> => {
+    authorize(event);
+    return getFeedBrowserService().extractCurrentPageText();
+  });
+
+  ipcMain.handle('feed:browser-close', (event): boolean => {
+    authorize(event);
+    getFeedBrowserService().close();
+    return true;
+  });
+}

@@ -20,7 +20,7 @@ test('Nav Model: Groups Structure & Items', () => {
 
   const library = NAV_GROUPS.find((g) => g.id === 'library');
   assert.ok(library);
-  assert.deepEqual(library.itemIds, ['library', 'categories', 'lectures']);
+  assert.deepEqual(library.itemIds, ['library', 'feed', 'categories', 'lectures']);
 
   const notes = NAV_GROUPS.find((g) => g.id === 'notes');
   assert.ok(notes);

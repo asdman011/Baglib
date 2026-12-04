@@ -1,0 +1,131 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Database from 'better-sqlite3';
+import { FeedRepository } from '../../src/main/services/feed/feed-db';
+import {
+  applyCatalogAndRecipesMerge,
+  loadBundledManifests,
+} from '../../src/main/services/feed/registry';
+import { previewWebSelector, resolveFeedSource } from '../../src/main/services/feed/resolver';
+import { sanitizeReaderHtml } from '../../src/main/services/feed/reader-extract';
+
+test('Registry non-destructive merge upgrades recipes without clobbering custom sources or dismissed entries', () => {
+  const db = new Database(':memory:');
+  try {
+    const repo = new FeedRepository(db);
+    const { catalog, recipes } = loadBundledManifests();
+    assert.ok(catalog.sources.length >= 5);
+    assert.ok(recipes.recipes.some((r) => r.recipe_id === 'tafsir-articles'));
+
+    repo.saveOnboardingState({ completed: true, raqaiqWirdEnabled: false });
+
+    const customSource = repo.upsertSource({
+      title: 'My Custom Tafsir Title',
+      url: 'https://tafsir.net/articles',
+      feedUrl: 'https://tafsir.net/articles',
+      sourceType: 'web_selector',
+      domainPillar: 'akhirah',
+      categorySlug: 'custom-quran',
+      origin: 'user_custom',
+      recipeId: 'tafsir-articles',
+      recipeVersion: 1,
+      selectorConfigJson: JSON.stringify({
+        itemSelector: '.old',
+        titleSelector: 'a',
+        linkSelector: 'a',
+      }),
+    });
+
+    const dismissed = repo.upsertSource({
+      title: 'New Scientist',
+      url: 'https://www.newscientist.com/',
+      feedUrl: 'https://www.newscientist.com/feed/home/',
+      sourceType: 'rss',
+      domainPillar: 'dunya',
+      categorySlug: 'science-news',
+      catalogId: 'newscientist-home',
+      origin: 'developer_default',
+      isDismissed: true,
+    });
+
+    const upgradedRecipes = {
+      ...recipes,
+      recipes: recipes.recipes.map((r) =>
+        r.recipe_id === 'tafsir-articles'
+          ? {
+              ...r,
+              version: 2,
+              selector_config: {
+                itemSelector: 'article.new-v2',
+                titleSelector: 'h2 a',
+                linkSelector: 'h2 a',
+              },
+            }
+          : r,
+      ),
+    };
+
+    const mergeRes = applyCatalogAndRecipesMerge(repo, catalog, upgradedRecipes, 'ar');
+    assert.equal(mergeRes.updatedRecipes, 1);
+
+    const updatedCustom = repo.getSource(customSource.id)!;
+    assert.equal(updatedCustom.title, 'My Custom Tafsir Title');
+    assert.equal(updatedCustom.recipeVersion, 2);
+    assert.ok(updatedCustom.selectorConfigJson?.includes('article.new-v2'));
+
+    // Dismissed default source stays dismissed
+    assert.equal(repo.getSource(dismissed.id)!.isDismissed, true);
+  } finally {
+    db.close();
+  }
+});
+
+test('4-stage resolveFeedSource handles platforms, HTML <link> discovery, probe fallback, and custom selector preview', async () => {
+  // Stage 1: arXiv
+  const arxiv = await resolveFeedSource('https://arxiv.org/list/math.NT/recent');
+  assert.equal(arxiv.candidates[0]?.feedUrl, 'https://rss.arxiv.org/rss/math.NT');
+
+  // Stage 1: YouTube playlist
+  const yt = await resolveFeedSource(
+    'https://www.youtube.com/playlist?list=PLnpYU8_AiEPct7B-VmBrWJWifYEcb2TtC',
+  );
+  assert.equal(yt.candidates[0]?.sourceType, 'youtube_playlist');
+
+  // Stage 2: HTML <link rel="alternate">
+  const htmlDisc = await resolveFeedSource('https://scholar-blog.example.com/', {
+    fetcher: async () =>
+      new Response(
+        '<html><head><title>Scholar Blog</title><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body></body></html>',
+        { status: 200, headers: { 'content-type': 'text/html' } },
+      ),
+  });
+  assert.equal(htmlDisc.candidates[0]?.feedUrl, 'https://scholar-blog.example.com/feed.xml');
+
+  // Stage 3: Custom selector preview on non-RSS site
+  const preview = await previewWebSelector(
+    'https://nonrss.example.com/essays',
+    {
+      itemSelector: '.essay-card',
+      titleSelector: 'h3 a',
+      linkSelector: 'h3 a',
+    },
+    async () =>
+      new Response(
+        '<html><body><div class="essay-card"><h3><a href="/essays/1">Essay One</a></h3></div></body></html>',
+        { status: 200, headers: { 'content-type': 'text/html' } },
+      ),
+  );
+  assert.equal(preview.count, 1);
+  assert.equal(preview.items[0].title, 'Essay One');
+});
+
+test('sanitizeReaderHtml strips script tags, inline event handlers, and javascript URIs', () => {
+  const dirty =
+    '<article><p onclick="alert(1)">Clean Paragraph</p><script>evil()</script><a href="javascript:steal()">Bad Link</a><a href="https://example.com">Good</a></article>';
+  const clean = sanitizeReaderHtml(dirty);
+  assert.ok(!clean.includes('<script'));
+  assert.ok(!clean.includes('onclick'));
+  assert.ok(!clean.includes('javascript:'));
+  assert.ok(clean.includes('Clean Paragraph'));
+  assert.ok(clean.includes('https://example.com'));
+});

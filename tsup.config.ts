@@ -6,7 +6,7 @@ export default defineConfig({
   format: ['cjs'],
   target: 'es2022',
   external: ['electron', 'better-sqlite3'],
-  noExternal: ['electron-serve'],
+  noExternal: ['electron-serve', 'defuddle'],
   clean: true,
   ignoreWatch: [
     'out',

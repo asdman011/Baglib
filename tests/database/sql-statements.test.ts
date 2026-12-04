@@ -10,7 +10,7 @@ import { migrations } from '../../src/main/database/migrations';
 import { runMigrations } from '../../src/main/database/migrator';
 
 // Code that reads other databases (packs, imported files), and the migrations themselves.
-const OTHER = /[\\/](?:migrations|anki)[\\/]|shamela|quran|sunnah|poetry|lexicon|hadith|dictionary/iu;
+const OTHER = /[\\/](?:migrations|anki|feed)[\\/]|shamela|quran|sunnah|poetry|lexicon|hadith|dictionary/iu;
 
 test('prepared statements fit the schema', () => {
   const db = new Database(':memory:');

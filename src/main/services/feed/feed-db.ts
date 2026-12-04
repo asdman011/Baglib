@@ -1,0 +1,1009 @@
+import Database from 'better-sqlite3';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { app } from 'electron';
+import {
+  evaluateFeedRules,
+  FEED_RETENTION_CAP,
+  normalizeFeedTextForSearch,
+  type FeedCountsSnapshot,
+  type FeedDomainPillar,
+  type FeedHealthStatus,
+  type FeedItem,
+  type FeedList,
+  type FeedMediaType,
+  type FeedOnboardingState,
+  type FeedQueryFilter,
+  type FeedRule,
+  type FeedSource,
+  type FeedSourceOrigin,
+  type FeedSourceType,
+} from '../../../shared/feed';
+
+export interface FeedItemInput {
+  guid: string;
+  title: string;
+  author?: string | null;
+  publishedAt?: string | null;
+  url: string;
+  summary?: string;
+  contentHtml?: string | null;
+  contentMarkdown?: string | null;
+  mediaUrl?: string | null;
+  mediaType?: FeedMediaType;
+  thumbnailUrl?: string | null;
+}
+
+export interface UpsertFeedSourceInput {
+  id?: string;
+  title: string;
+  url: string;
+  feedUrl: string;
+  sourceType: FeedSourceType;
+  domainPillar: FeedDomainPillar;
+  categorySlug?: string;
+  selectorConfigJson?: string | null;
+  enabled?: boolean;
+  isRaqaiqWird?: boolean;
+  catalogId?: string | null;
+  origin?: FeedSourceOrigin;
+  recipeId?: string | null;
+  recipeVersion?: number;
+  isDismissed?: boolean;
+}
+
+let singletonDb: Database.Database | null = null;
+let singletonRepo: FeedRepository | null = null;
+
+export function getFeedDatabasePath(): string {
+  let userDataDir = '';
+  try {
+    if (app && typeof app.getPath === 'function') {
+      userDataDir = app.getPath('userData');
+    }
+  } catch {
+    // Running outside Electron main process
+  }
+  if (!userDataDir) {
+    userDataDir = process.env.BAGLIB_DATA_DIR || path.join(process.cwd(), '.baglib-data');
+  }
+  const partDir = path.join(userDataDir, 'partitions');
+  if (!fs.existsSync(partDir)) {
+    fs.mkdirSync(partDir, { recursive: true });
+  }
+  return path.join(partDir, 'baglib_feed.sqlite');
+}
+
+export function initFeedSchema(db: Database.Database): void {
+  db.pragma('journal_mode = WAL');
+  db.pragma('synchronous = NORMAL');
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS feed_sources (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      feed_url TEXT NOT NULL,
+      source_type TEXT NOT NULL,
+      domain_pillar TEXT NOT NULL DEFAULT 'akhirah',
+      category_slug TEXT NOT NULL DEFAULT 'general',
+      selector_config_json TEXT,
+      etag TEXT,
+      last_modified TEXT,
+      last_fetched_at TEXT,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      is_raqaiq_wird INTEGER NOT NULL DEFAULT 0,
+      catalog_id TEXT,
+      origin TEXT NOT NULL DEFAULT 'user_custom',
+      recipe_id TEXT,
+      recipe_version INTEGER NOT NULL DEFAULT 0,
+      is_dismissed INTEGER NOT NULL DEFAULT 0,
+      health_status TEXT NOT NULL DEFAULT 'ok',
+      last_error TEXT,
+      consecutive_failures INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_feed_sources_feed_url ON feed_sources(feed_url);
+    CREATE INDEX IF NOT EXISTS idx_feed_sources_catalog_id ON feed_sources(catalog_id);
+
+    CREATE TABLE IF NOT EXISTS feed_items (
+      id TEXT PRIMARY KEY,
+      source_id TEXT NOT NULL REFERENCES feed_sources(id) ON DELETE CASCADE,
+      guid TEXT NOT NULL,
+      title TEXT NOT NULL,
+      author TEXT,
+      published_at TEXT,
+      url TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      content_html TEXT,
+      content_markdown TEXT,
+      media_url TEXT,
+      media_type TEXT NOT NULL DEFAULT 'article',
+      thumbnail_url TEXT,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      is_favorite INTEGER NOT NULL DEFAULT 0,
+      is_saved_later INTEGER NOT NULL DEFAULT 0,
+      is_hidden INTEGER NOT NULL DEFAULT 0,
+      fetched_at TEXT NOT NULL,
+      UNIQUE(source_id, guid)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_items_source_pub ON feed_items(source_id, published_at DESC, fetched_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_items_unread ON feed_items(is_read, is_hidden, published_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feed_items_saved ON feed_items(is_saved_later, is_favorite);
+
+    CREATE TABLE IF NOT EXISTS feed_lists (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS feed_item_lists (
+      item_id TEXT NOT NULL REFERENCES feed_items(id) ON DELETE CASCADE,
+      list_id TEXT NOT NULL REFERENCES feed_lists(id) ON DELETE CASCADE,
+      PRIMARY KEY(item_id, list_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS feed_rules (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      source_id TEXT REFERENCES feed_sources(id) ON DELETE CASCADE,
+      match_field TEXT NOT NULL DEFAULT 'any',
+      pattern TEXT NOT NULL,
+      is_regex INTEGER NOT NULL DEFAULT 0,
+      action TEXT NOT NULL,
+      target_list_id TEXT REFERENCES feed_lists(id) ON DELETE SET NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS feed_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS feed_items_fts USING fts5(
+      item_id UNINDEXED,
+      title_norm,
+      summary_norm,
+      content_norm
+    );
+  `);
+}
+
+interface RawFeedSourceRow {
+  id: string;
+  title: string;
+  url: string;
+  feed_url: string;
+  source_type: FeedSourceType;
+  domain_pillar: FeedDomainPillar;
+  category_slug: string;
+  selector_config_json: string | null;
+  etag: string | null;
+  last_modified: string | null;
+  last_fetched_at: string | null;
+  enabled: number;
+  is_raqaiq_wird: number;
+  catalog_id: string | null;
+  origin: FeedSourceOrigin;
+  recipe_id: string | null;
+  recipe_version: number;
+  is_dismissed: number;
+  health_status: FeedHealthStatus;
+  last_error: string | null;
+  consecutive_failures: number;
+  created_at: string;
+  updated_at: string;
+  unread_count?: number;
+}
+
+interface RawFeedItemRow {
+  id: string;
+  source_id: string;
+  guid: string;
+  title: string;
+  author: string | null;
+  published_at: string | null;
+  url: string;
+  summary: string;
+  content_html: string | null;
+  content_markdown: string | null;
+  media_url: string | null;
+  media_type: FeedMediaType;
+  thumbnail_url: string | null;
+  is_read: number;
+  is_favorite: number;
+  is_saved_later: number;
+  is_hidden: number;
+  fetched_at: string;
+  source_title?: string;
+  source_type?: FeedSourceType;
+  domain_pillar?: FeedDomainPillar;
+  is_raqaiq_wird?: number;
+}
+
+function mapSource(row: RawFeedSourceRow): FeedSource {
+  return {
+    id: row.id,
+    title: row.title,
+    url: row.url,
+    feedUrl: row.feed_url,
+    sourceType: row.source_type,
+    domainPillar: row.domain_pillar,
+    categorySlug: row.category_slug,
+    selectorConfigJson: row.selector_config_json,
+    etag: row.etag,
+    lastModified: row.last_modified,
+    lastFetchedAt: row.last_fetched_at,
+    enabled: row.enabled === 1,
+    isRaqaiqWird: row.is_raqaiq_wird === 1,
+    catalogId: row.catalog_id,
+    origin: row.origin,
+    recipeId: row.recipe_id,
+    recipeVersion: row.recipe_version ?? 0,
+    isDismissed: row.is_dismissed === 1,
+    healthStatus: row.health_status,
+    lastError: row.last_error,
+    consecutiveFailures: row.consecutive_failures ?? 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    unreadCount: row.unread_count ?? 0,
+  };
+}
+
+function mapItem(row: RawFeedItemRow, listIds?: string[]): FeedItem {
+  return {
+    id: row.id,
+    sourceId: row.source_id,
+    guid: row.guid,
+    title: row.title,
+    author: row.author,
+    publishedAt: row.published_at,
+    url: row.url,
+    summary: row.summary,
+    contentHtml: row.content_html,
+    contentMarkdown: row.content_markdown,
+    mediaUrl: row.media_url,
+    mediaType: row.media_type,
+    thumbnailUrl: row.thumbnail_url,
+    isRead: row.is_read === 1,
+    isFavorite: row.is_favorite === 1,
+    isSavedLater: row.is_saved_later === 1,
+    isHidden: row.is_hidden === 1,
+    fetchedAt: row.fetched_at,
+    sourceTitle: row.source_title,
+    sourceType: row.source_type,
+    domainPillar: row.domain_pillar,
+    isRaqaiqWird: row.is_raqaiq_wird === 1,
+    listIds,
+  };
+}
+
+function buildFtsMatchQuery(rawQuery: string): string {
+  const norm = normalizeFeedTextForSearch(rawQuery);
+  const tokens = norm.match(/[\p{L}\p{N}_]+/gu) ?? [];
+  if (!tokens.length) return '';
+  return tokens.map(t => `"${t.replace(/"/g, '')}"*`).join(' AND ');
+}
+
+export class FeedRepository {
+  constructor(public readonly db: Database.Database) {
+    initFeedSchema(this.db);
+  }
+
+  getMeta<T>(key: string, fallback: T): T {
+    const row = this.db.prepare('SELECT value FROM feed_meta WHERE key = ?').get(key) as { value: string } | undefined;
+    if (!row) return fallback;
+    try {
+      return JSON.parse(row.value) as T;
+    } catch {
+      return fallback;
+    }
+  }
+
+  setMeta(key: string, value: unknown): void {
+    this.db.prepare('INSERT INTO feed_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(
+      key,
+      JSON.stringify(value),
+    );
+  }
+
+  getOnboardingState(): FeedOnboardingState {
+    return this.getMeta<FeedOnboardingState>('onboarding', {
+      completed: false,
+      selectedInterests: [],
+      raqaiqWirdEnabled: false,
+      raqaiqPromptShown: false,
+      raqaiqPromptDismissed: false,
+      sessionCount: 0,
+      remoteRegistryUrl: null,
+      lastRegistrySyncAt: null,
+    });
+  }
+
+  saveOnboardingState(patch: Partial<FeedOnboardingState>): FeedOnboardingState {
+    const next: FeedOnboardingState = { ...this.getOnboardingState(), ...patch };
+    this.setMeta('onboarding', next);
+    return next;
+  }
+
+  bumpSessionCount(): FeedOnboardingState {
+    const current = this.getOnboardingState();
+    return this.saveOnboardingState({ sessionCount: (current.sessionCount || 0) + 1 });
+  }
+
+  listSources(includeDismissed = false): FeedSource[] {
+    const rows = this.db.prepare(`
+      SELECT s.*, (
+        SELECT COUNT(*) FROM feed_items i
+        WHERE i.source_id = s.id AND i.is_read = 0 AND i.is_hidden = 0
+      ) AS unread_count
+      FROM feed_sources s
+      ${includeDismissed ? '' : 'WHERE s.is_dismissed = 0'}
+      ORDER BY s.domain_pillar ASC, s.title ASC
+    `).all() as RawFeedSourceRow[];
+    return rows.map(mapSource);
+  }
+
+  getSource(id: string): FeedSource | null {
+    const row = this.db.prepare('SELECT * FROM feed_sources WHERE id = ?').get(id) as RawFeedSourceRow | undefined;
+    return row ? mapSource(row) : null;
+  }
+
+  getSourceByFeedUrl(feedUrl: string): FeedSource | null {
+    const row = this.db.prepare('SELECT * FROM feed_sources WHERE feed_url = ?').get(feedUrl) as RawFeedSourceRow | undefined;
+    return row ? mapSource(row) : null;
+  }
+
+  getSourceByCatalogId(catalogId: string): FeedSource | null {
+    const row = this.db.prepare('SELECT * FROM feed_sources WHERE catalog_id = ?').get(catalogId) as RawFeedSourceRow | undefined;
+    return row ? mapSource(row) : null;
+  }
+
+  upsertSource(input: UpsertFeedSourceInput): FeedSource {
+    const now = new Date().toISOString();
+    const existing = input.id
+      ? this.getSource(input.id)
+      : (input.catalogId ? this.getSourceByCatalogId(input.catalogId) : null) ?? this.getSourceByFeedUrl(input.feedUrl);
+
+    if (existing) {
+      this.db.prepare(`
+        UPDATE feed_sources SET
+          title = ?,
+          url = ?,
+          feed_url = ?,
+          source_type = ?,
+          domain_pillar = ?,
+          category_slug = ?,
+          selector_config_json = ?,
+          enabled = ?,
+          is_raqaiq_wird = ?,
+          catalog_id = COALESCE(?, catalog_id),
+          recipe_id = COALESCE(?, recipe_id),
+          recipe_version = COALESCE(?, recipe_version),
+          is_dismissed = ?,
+          updated_at = ?
+        WHERE id = ?
+      `).run(
+        input.title,
+        input.url,
+        input.feedUrl,
+        input.sourceType,
+        input.domainPillar,
+        input.categorySlug ?? existing.categorySlug,
+        input.selectorConfigJson !== undefined ? input.selectorConfigJson : existing.selectorConfigJson,
+        input.enabled !== undefined ? (input.enabled ? 1 : 0) : (existing.enabled ? 1 : 0),
+        input.isRaqaiqWird !== undefined ? (input.isRaqaiqWird ? 1 : 0) : (existing.isRaqaiqWird ? 1 : 0),
+        input.catalogId ?? null,
+        input.recipeId ?? null,
+        input.recipeVersion ?? existing.recipeVersion,
+        input.isDismissed !== undefined ? (input.isDismissed ? 1 : 0) : (existing.isDismissed ? 1 : 0),
+        now,
+        existing.id,
+      );
+      return this.getSource(existing.id)!;
+    }
+
+    const id = input.id || randomUUID();
+    this.db.prepare(`
+      INSERT INTO feed_sources (
+        id, title, url, feed_url, source_type, domain_pillar, category_slug,
+        selector_config_json, enabled, is_raqaiq_wird, catalog_id, origin,
+        recipe_id, recipe_version, is_dismissed, health_status, consecutive_failures,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, ?, ?)
+    `).run(
+      id,
+      input.title,
+      input.url,
+      input.feedUrl,
+      input.sourceType,
+      input.domainPillar,
+      input.categorySlug ?? input.domainPillar,
+      input.selectorConfigJson ?? null,
+      input.enabled === false ? 0 : 1,
+      input.isRaqaiqWird ? 1 : 0,
+      input.catalogId ?? null,
+      input.origin ?? 'user_custom',
+      input.recipeId ?? null,
+      input.recipeVersion ?? 0,
+      input.isDismissed ? 1 : 0,
+      now,
+      now,
+    );
+    return this.getSource(id)!;
+  }
+
+  updateSourceMeta(
+    id: string,
+    patch: Partial<{
+      title: string;
+      url: string;
+      feedUrl: string;
+      domainPillar: FeedDomainPillar;
+      categorySlug: string;
+      selectorConfigJson: string | null;
+      enabled: boolean;
+      isRaqaiqWird: boolean;
+      isDismissed: boolean;
+      recipeId: string | null;
+      recipeVersion: number;
+    }>,
+  ): FeedSource | null {
+    const existing = this.getSource(id);
+    if (!existing) return null;
+    const now = new Date().toISOString();
+    this.db.prepare(`
+      UPDATE feed_sources SET
+        title = ?,
+        url = ?,
+        feed_url = ?,
+        domain_pillar = ?,
+        category_slug = ?,
+        selector_config_json = ?,
+        enabled = ?,
+        is_raqaiq_wird = ?,
+        is_dismissed = ?,
+        recipe_id = ?,
+        recipe_version = ?,
+        updated_at = ?
+      WHERE id = ?
+    `).run(
+      patch.title ?? existing.title,
+      patch.url ?? existing.url,
+      patch.feedUrl ?? existing.feedUrl,
+      patch.domainPillar ?? existing.domainPillar,
+      patch.categorySlug ?? existing.categorySlug,
+      patch.selectorConfigJson !== undefined ? patch.selectorConfigJson : existing.selectorConfigJson,
+      patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : (existing.enabled ? 1 : 0),
+      patch.isRaqaiqWird !== undefined ? (patch.isRaqaiqWird ? 1 : 0) : (existing.isRaqaiqWird ? 1 : 0),
+      patch.isDismissed !== undefined ? (patch.isDismissed ? 1 : 0) : (existing.isDismissed ? 1 : 0),
+      patch.recipeId !== undefined ? patch.recipeId : existing.recipeId,
+      patch.recipeVersion ?? existing.recipeVersion,
+      now,
+      id,
+    );
+    return this.getSource(id);
+  }
+
+  recordFetchSuccess(sourceId: string, meta: { etag?: string | null; lastModified?: string | null; redirectFeedUrl?: string | null }): void {
+    const now = new Date().toISOString();
+    if (meta.redirectFeedUrl) {
+      const collision = this.getSourceByFeedUrl(meta.redirectFeedUrl);
+      if (!collision || collision.id === sourceId) {
+        this.db.prepare('UPDATE feed_sources SET feed_url = ? WHERE id = ?').run(meta.redirectFeedUrl, sourceId);
+      }
+    }
+    this.db.prepare(`
+      UPDATE feed_sources SET
+        etag = COALESCE(?, etag),
+        last_modified = COALESCE(?, last_modified),
+        last_fetched_at = ?,
+        health_status = 'ok',
+        last_error = NULL,
+        consecutive_failures = 0,
+        updated_at = ?
+      WHERE id = ?
+    `).run(meta.etag ?? null, meta.lastModified ?? null, now, now, sourceId);
+  }
+
+  recordFetchError(sourceId: string, errorMsg: string): void {
+    const current = this.getSource(sourceId);
+    if (!current) return;
+    const failures = current.consecutiveFailures + 1;
+    const health: FeedHealthStatus = failures >= 3 ? 'error' : 'warning';
+    const now = new Date().toISOString();
+    this.db.prepare(`
+      UPDATE feed_sources SET
+        last_fetched_at = ?,
+        health_status = ?,
+        last_error = ?,
+        consecutive_failures = ?,
+        updated_at = ?
+      WHERE id = ?
+    `).run(now, health, errorMsg.slice(0, 500), failures, now, sourceId);
+  }
+
+  /**
+   * Remove a source. For developer catalog sources, soft-dismiss so future catalog syncs
+   * never force-resubscribe a source the user intentionally removed.
+   */
+  removeSource(id: string): boolean {
+    const src = this.getSource(id);
+    if (!src) return false;
+    if (src.catalogId || src.origin === 'developer_default' || src.origin === 'developer_directory') {
+      const res = this.db.prepare('UPDATE feed_sources SET is_dismissed = 1, enabled = 0, updated_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        id,
+      );
+      return res.changes > 0;
+    }
+    const res = this.db.prepare('DELETE FROM feed_sources WHERE id = ?').run(id);
+    return res.changes > 0;
+  }
+
+  upsertItems(sourceId: string, incoming: readonly FeedItemInput[]): { inserted: number; updated: number; pruned: number } {
+    if (!incoming.length) return { inserted: 0, updated: 0, pruned: 0 };
+    const rules = this.listRules();
+    const now = new Date().toISOString();
+
+    const findExisting = this.db.prepare('SELECT id, content_html, content_markdown FROM feed_items WHERE source_id = ? AND guid = ?');
+    const insertItem = this.db.prepare(`
+      INSERT INTO feed_items (
+        id, source_id, guid, title, author, published_at, url, summary,
+        content_html, content_markdown, media_url, media_type, thumbnail_url,
+        is_read, is_favorite, is_saved_later, is_hidden, fetched_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const updateItem = this.db.prepare(`
+      UPDATE feed_items SET
+        title = ?,
+        author = COALESCE(?, author),
+        published_at = COALESCE(?, published_at),
+        url = ?,
+        summary = CASE WHEN length(?) > length(summary) THEN ? ELSE summary END,
+        media_url = COALESCE(?, media_url),
+        media_type = ?,
+        thumbnail_url = COALESCE(?, thumbnail_url),
+        content_html = COALESCE(?, content_html),
+        content_markdown = COALESCE(?, content_markdown),
+        fetched_at = ?
+      WHERE id = ?
+    `);
+    const deleteFts = this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?');
+    const insertFts = this.db.prepare('INSERT INTO feed_items_fts (item_id, title_norm, summary_norm, content_norm) VALUES (?, ?, ?, ?)');
+    const attachList = this.db.prepare('INSERT OR IGNORE INTO feed_item_lists (item_id, list_id) VALUES (?, ?)');
+
+    let inserted = 0;
+    let updated = 0;
+
+    const tx = this.db.transaction(() => {
+      for (const item of incoming) {
+        const guid = (item.guid || item.url || item.title).slice(0, 500);
+        if (!guid) continue;
+        const summary = item.summary ?? '';
+        const mediaType: FeedMediaType = item.mediaType ?? 'article';
+
+        const existing = findExisting.get(sourceId, guid) as
+          | { id: string; content_html: string | null; content_markdown: string | null }
+          | undefined;
+
+        if (existing) {
+          updateItem.run(
+            item.title,
+            item.author ?? null,
+            item.publishedAt ?? null,
+            item.url,
+            summary,
+            summary,
+            item.mediaUrl ?? null,
+            mediaType,
+            item.thumbnailUrl ?? null,
+            item.contentHtml ?? null,
+            item.contentMarkdown ?? null,
+            now,
+            existing.id,
+          );
+          const contentPlain = item.contentMarkdown ?? existing.content_markdown ?? '';
+          deleteFts.run(existing.id);
+          insertFts.run(
+            existing.id,
+            normalizeFeedTextForSearch(item.title),
+            normalizeFeedTextForSearch(summary),
+            normalizeFeedTextForSearch(contentPlain),
+          );
+          updated++;
+        } else {
+          const id = randomUUID();
+          const effects = evaluateFeedRules(
+            {
+              sourceId,
+              title: item.title,
+              summary,
+              author: item.author ?? null,
+              url: item.url,
+            },
+            rules,
+          );
+          insertItem.run(
+            id,
+            sourceId,
+            guid,
+            item.title,
+            item.author ?? null,
+            item.publishedAt ?? null,
+            item.url,
+            summary,
+            item.contentHtml ?? null,
+            item.contentMarkdown ?? null,
+            item.mediaUrl ?? null,
+            mediaType,
+            item.thumbnailUrl ?? null,
+            effects.isRead ? 1 : 0,
+            effects.isFavorite ? 1 : 0,
+            effects.isSavedLater ? 1 : 0,
+            effects.isHidden ? 1 : 0,
+            now,
+          );
+          insertFts.run(
+            id,
+            normalizeFeedTextForSearch(item.title),
+            normalizeFeedTextForSearch(summary),
+            normalizeFeedTextForSearch(item.contentMarkdown ?? ''),
+          );
+          for (const listId of effects.listIds) {
+            attachList.run(id, listId);
+          }
+          inserted++;
+        }
+      }
+    });
+    tx();
+
+    const pruned = this.pruneSourceItems(sourceId, FEED_RETENTION_CAP);
+    return { inserted, updated, pruned };
+  }
+
+  /** Keep at most `cap` non-starred, non-saved-later, non-listed items per source (lowkey-rss retention cap). */
+  pruneSourceItems(sourceId: string, cap = FEED_RETENTION_CAP): number {
+    const staleRows = this.db.prepare(`
+      SELECT id FROM feed_items
+      WHERE source_id = ?
+        AND is_favorite = 0
+        AND is_saved_later = 0
+        AND NOT EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = feed_items.id)
+      ORDER BY COALESCE(published_at, fetched_at) DESC, fetched_at DESC
+      LIMIT -1 OFFSET ?
+    `).all(sourceId, cap) as { id: string }[];
+
+    if (!staleRows.length) return 0;
+    const delItem = this.db.prepare('DELETE FROM feed_items WHERE id = ?');
+    const delFts = this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?');
+    const tx = this.db.transaction(() => {
+      for (const row of staleRows) {
+        delFts.run(row.id);
+        delItem.run(row.id);
+      }
+    });
+    tx();
+    return staleRows.length;
+  }
+
+  getItem(id: string): FeedItem | null {
+    const row = this.db.prepare(`
+      SELECT i.*, s.title AS source_title, s.source_type, s.domain_pillar, s.is_raqaiq_wird
+      FROM feed_items i
+      JOIN feed_sources s ON s.id = i.source_id
+      WHERE i.id = ?
+    `).get(id) as RawFeedItemRow | undefined;
+    if (!row) return null;
+    const listRows = this.db.prepare('SELECT list_id FROM feed_item_lists WHERE item_id = ?').all(id) as { list_id: string }[];
+    return mapItem(row, listRows.map(r => r.list_id));
+  }
+
+  listItems(filter: FeedQueryFilter = {}): FeedItem[] {
+    const where: string[] = ['s.is_dismissed = 0', 'i.is_hidden = 0'];
+    const params: unknown[] = [];
+
+    if (filter.smartView === 'all_unread' || filter.unreadOnly) {
+      where.push('i.is_read = 0');
+    } else if (filter.smartView === 'raqaiq') {
+      where.push('(s.is_raqaiq_wird = 1 OR s.domain_pillar = ?)');
+      params.push('raqaiq');
+    } else if (filter.smartView === 'saved_later') {
+      where.push('i.is_saved_later = 1');
+    } else if (filter.smartView === 'favorites') {
+      where.push('i.is_favorite = 1');
+    }
+
+    if (filter.pillar) {
+      where.push('s.domain_pillar = ?');
+      params.push(filter.pillar);
+    }
+    if (filter.categorySlug) {
+      where.push('s.category_slug = ?');
+      params.push(filter.categorySlug);
+    }
+    if (filter.sourceId) {
+      where.push('i.source_id = ?');
+      params.push(filter.sourceId);
+    }
+    if (filter.listId) {
+      where.push('EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = i.id AND fil.list_id = ?)');
+      params.push(filter.listId);
+    }
+    if (filter.mediaType) {
+      where.push('i.media_type = ?');
+      params.push(filter.mediaType);
+    }
+
+    const ftsQuery = filter.search ? buildFtsMatchQuery(filter.search) : '';
+    if (ftsQuery) {
+      where.push('i.id IN (SELECT item_id FROM feed_items_fts WHERE feed_items_fts MATCH ?)');
+      params.push(ftsQuery);
+    }
+
+    const limit = Math.min(200, Math.max(1, filter.limit ?? 100));
+    const offset = Math.max(0, filter.offset ?? 0);
+    params.push(limit, offset);
+
+    const rows = this.db.prepare(`
+      SELECT i.*, s.title AS source_title, s.source_type, s.domain_pillar, s.is_raqaiq_wird
+      FROM feed_items i
+      JOIN feed_sources s ON s.id = i.source_id
+      WHERE ${where.join(' AND ')}
+      ORDER BY COALESCE(i.published_at, i.fetched_at) DESC, i.fetched_at DESC
+      LIMIT ? OFFSET ?
+    `).all(...params) as RawFeedItemRow[];
+
+    const listMap = new Map<string, string[]>();
+    if (rows.length > 0) {
+      const ids = rows.map(r => r.id);
+      const placeholders = ids.map(() => '?').join(',');
+      const links = this.db
+        .prepare(`SELECT item_id, list_id FROM feed_item_lists WHERE item_id IN (${placeholders})`)
+        .all(...ids) as { item_id: string; list_id: string }[];
+      for (const link of links) {
+        const arr = listMap.get(link.item_id) ?? [];
+        arr.push(link.list_id);
+        listMap.set(link.item_id, arr);
+      }
+    }
+
+    return rows.map(row => mapItem(row, listMap.get(row.id) ?? []));
+  }
+
+  saveExtractedContent(itemId: string, contentHtml: string, contentMarkdown: string): FeedItem | null {
+    const existing = this.getItem(itemId);
+    if (!existing) return null;
+    this.db.prepare('UPDATE feed_items SET content_html = ?, content_markdown = ? WHERE id = ?').run(
+      contentHtml,
+      contentMarkdown,
+      itemId,
+    );
+    this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?').run(itemId);
+    this.db.prepare('INSERT INTO feed_items_fts (item_id, title_norm, summary_norm, content_norm) VALUES (?, ?, ?, ?)').run(
+      itemId,
+      normalizeFeedTextForSearch(existing.title),
+      normalizeFeedTextForSearch(existing.summary),
+      normalizeFeedTextForSearch(contentMarkdown),
+    );
+    return this.getItem(itemId);
+  }
+
+  updateItemFlags(
+    itemId: string,
+    patch: Partial<{ isRead: boolean; isFavorite: boolean; isSavedLater: boolean; isHidden: boolean }>,
+  ): FeedItem | null {
+    const existing = this.getItem(itemId);
+    if (!existing) return null;
+    this.db.prepare(`
+      UPDATE feed_items SET
+        is_read = ?,
+        is_favorite = ?,
+        is_saved_later = ?,
+        is_hidden = ?
+      WHERE id = ?
+    `).run(
+      patch.isRead !== undefined ? (patch.isRead ? 1 : 0) : (existing.isRead ? 1 : 0),
+      patch.isFavorite !== undefined ? (patch.isFavorite ? 1 : 0) : (existing.isFavorite ? 1 : 0),
+      patch.isSavedLater !== undefined ? (patch.isSavedLater ? 1 : 0) : (existing.isSavedLater ? 1 : 0),
+      patch.isHidden !== undefined ? (patch.isHidden ? 1 : 0) : (existing.isHidden ? 1 : 0),
+      itemId,
+    );
+    return this.getItem(itemId);
+  }
+
+  markAllRead(scope?: { sourceId?: string; pillar?: FeedDomainPillar }): number {
+    if (scope?.sourceId) {
+      return this.db.prepare('UPDATE feed_items SET is_read = 1 WHERE source_id = ? AND is_read = 0').run(scope.sourceId).changes;
+    }
+    if (scope?.pillar) {
+      return this.db
+        .prepare('UPDATE feed_items SET is_read = 1 WHERE is_read = 0 AND source_id IN (SELECT id FROM feed_sources WHERE domain_pillar = ?)')
+        .run(scope.pillar).changes;
+    }
+    return this.db.prepare('UPDATE feed_items SET is_read = 1 WHERE is_read = 0').run().changes;
+  }
+
+  getCounts(): FeedCountsSnapshot {
+    const rows = this.db.prepare(`
+      SELECT
+        s.id AS source_id,
+        s.domain_pillar,
+        s.is_raqaiq_wird,
+        SUM(CASE WHEN i.is_read = 0 AND i.is_hidden = 0 THEN 1 ELSE 0 END) AS unread_count,
+        SUM(CASE WHEN i.is_saved_later = 1 AND i.is_hidden = 0 THEN 1 ELSE 0 END) AS saved_count,
+        SUM(CASE WHEN i.is_favorite = 1 AND i.is_hidden = 0 THEN 1 ELSE 0 END) AS fav_count
+      FROM feed_sources s
+      LEFT JOIN feed_items i ON i.source_id = s.id
+      WHERE s.is_dismissed = 0
+      GROUP BY s.id
+    `).all() as {
+      source_id: string;
+      domain_pillar: FeedDomainPillar;
+      is_raqaiq_wird: number;
+      unread_count: number | null;
+      saved_count: number | null;
+      fav_count: number | null;
+    }[];
+
+    const snapshot: FeedCountsSnapshot = {
+      totalUnread: 0,
+      raqaiqUnread: 0,
+      savedCount: 0,
+      favoritesCount: 0,
+      bySource: {},
+      byPillar: { akhirah: 0, dunya: 0, raqaiq: 0 },
+    };
+
+    for (const r of rows) {
+      const unread = r.unread_count ?? 0;
+      snapshot.totalUnread += unread;
+      snapshot.savedCount += r.saved_count ?? 0;
+      snapshot.favoritesCount += r.fav_count ?? 0;
+      snapshot.bySource[r.source_id] = unread;
+      snapshot.byPillar[r.domain_pillar] = (snapshot.byPillar[r.domain_pillar] ?? 0) + unread;
+      if (r.is_raqaiq_wird === 1 || r.domain_pillar === 'raqaiq') {
+        snapshot.raqaiqUnread += unread;
+      }
+    }
+    return snapshot;
+  }
+
+  listLists(): FeedList[] {
+    const rows = this.db.prepare(`
+      SELECT l.id, l.name, l.created_at, COUNT(fil.item_id) AS item_count
+      FROM feed_lists l
+      LEFT JOIN feed_item_lists fil ON fil.list_id = l.id
+      GROUP BY l.id
+      ORDER BY l.name ASC
+    `).all() as { id: string; name: string; created_at: string; item_count: number }[];
+    return rows.map(r => ({ id: r.id, name: r.name, createdAt: r.created_at, itemCount: r.item_count }));
+  }
+
+  createList(name: string): FeedList {
+    const clean = name.trim().slice(0, 120);
+    if (!clean) throw new Error('invalid-request');
+    const existing = this.db.prepare('SELECT id, name, created_at FROM feed_lists WHERE name = ?').get(clean) as
+      | { id: string; name: string; created_at: string }
+      | undefined;
+    if (existing) return { id: existing.id, name: existing.name, createdAt: existing.created_at };
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    this.db.prepare('INSERT INTO feed_lists (id, name, created_at) VALUES (?, ?, ?)').run(id, clean, now);
+    return { id, name: clean, createdAt: now, itemCount: 0 };
+  }
+
+  deleteList(id: string): boolean {
+    return this.db.prepare('DELETE FROM feed_lists WHERE id = ?').run(id).changes > 0;
+  }
+
+  setItemInList(itemId: string, listId: string, include: boolean): void {
+    if (include) {
+      this.db.prepare('INSERT OR IGNORE INTO feed_item_lists (item_id, list_id) VALUES (?, ?)').run(itemId, listId);
+    } else {
+      this.db.prepare('DELETE FROM feed_item_lists WHERE item_id = ? AND list_id = ?').run(itemId, listId);
+    }
+  }
+
+  listRules(): FeedRule[] {
+    const rows = this.db.prepare('SELECT * FROM feed_rules ORDER BY created_at DESC').all() as {
+      id: string;
+      name: string;
+      source_id: string | null;
+      match_field: FeedRule['matchField'];
+      pattern: string;
+      is_regex: number;
+      action: FeedRule['action'];
+      target_list_id: string | null;
+      enabled: number;
+      created_at: string;
+    }[];
+    return rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      sourceId: r.source_id,
+      matchField: r.match_field,
+      pattern: r.pattern,
+      isRegex: r.is_regex === 1,
+      action: r.action,
+      targetListId: r.target_list_id,
+      enabled: r.enabled === 1,
+      createdAt: r.created_at,
+    }));
+  }
+
+  saveRule(input: Omit<FeedRule, 'id' | 'createdAt'> & { id?: string }): FeedRule {
+    const id = input.id || randomUUID();
+    const now = new Date().toISOString();
+    const existing = this.db.prepare('SELECT id FROM feed_rules WHERE id = ?').get(id);
+    if (existing) {
+      this.db.prepare(`
+        UPDATE feed_rules SET
+          name = ?, source_id = ?, match_field = ?, pattern = ?,
+          is_regex = ?, action = ?, target_list_id = ?, enabled = ?
+        WHERE id = ?
+      `).run(
+        input.name,
+        input.sourceId ?? null,
+        input.matchField,
+        input.pattern,
+        input.isRegex ? 1 : 0,
+        input.action,
+        input.targetListId ?? null,
+        input.enabled ? 1 : 0,
+        id,
+      );
+    } else {
+      this.db.prepare(`
+        INSERT INTO feed_rules (
+          id, name, source_id, match_field, pattern, is_regex, action, target_list_id, enabled, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        input.name,
+        input.sourceId ?? null,
+        input.matchField,
+        input.pattern,
+        input.isRegex ? 1 : 0,
+        input.action,
+        input.targetListId ?? null,
+        input.enabled !== false ? 1 : 0,
+        now,
+      );
+    }
+    return this.listRules().find(r => r.id === id)!;
+  }
+
+  deleteRule(id: string): boolean {
+    return this.db.prepare('DELETE FROM feed_rules WHERE id = ?').run(id).changes > 0;
+  }
+}
+
+export function getFeedDatabase(): Database.Database {
+  if (singletonDb) return singletonDb;
+  singletonDb = new Database(getFeedDatabasePath());
+  initFeedSchema(singletonDb);
+  return singletonDb;
+}
+
+export function getFeedRepository(): FeedRepository {
+  if (singletonRepo) return singletonRepo;
+  singletonRepo = new FeedRepository(getFeedDatabase());
+  return singletonRepo;
+}
+
+export function closeFeedDatabase(): void {
+  singletonRepo = null;
+  if (singletonDb) {
+    singletonDb.close();
+    singletonDb = null;
+  }
+}

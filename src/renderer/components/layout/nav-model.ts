@@ -6,6 +6,7 @@ import {
   Library,
   Layers,
   Clapperboard,
+  Rss,
   BookOpen,
   FileText,
   LayoutGrid,
@@ -59,7 +60,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   {
     id: 'library',
     labelKey: 'navLibraryGroup',
-    itemIds: ['library', 'categories', 'lectures'],
+    itemIds: ['library', 'feed', 'categories', 'lectures'],
   },
   {
     id: 'notes',
@@ -130,6 +131,13 @@ export const NAV_ITEMS: Record<string, NavItemConfig> = {
     viewMode: 'library',
     labelKey: 'navLibrary',
     icon: Library,
+    actionType: 'view',
+  },
+  feed: {
+    id: 'feed',
+    viewMode: 'feed',
+    labelKey: 'navFeed',
+    icon: Rss,
     actionType: 'view',
   },
   categories: {
@@ -313,6 +321,11 @@ export function resolveBreadcrumbs(
       return {
         parent: { labelKey: 'navLibraryGroup', viewMode: 'library' },
         current: { labelKey: 'lecturesTitle' },
+      };
+    case 'feed':
+      return {
+        parent: { labelKey: 'navLibraryGroup', viewMode: 'feed' },
+        current: { labelKey: 'navFeed' },
       };
     case 'reader':
       return {

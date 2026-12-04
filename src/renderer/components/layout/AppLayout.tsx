@@ -57,6 +57,7 @@ const SunnahView = React.lazy(() =>
 const IslamicStudiesHub = React.lazy(() => import('../islamic/IslamicStudiesHub').then(module => ({ default: module.IslamicStudiesHub })));
 const BayanView = React.lazy(() => import('../poetry/BayanView').then(module => ({ default: module.BayanView })));
 const CourseraView = React.lazy(() => import('../courses/CourseraView').then(module => ({ default: module.CourseraView })));
+const FeedView = React.lazy(() => import('../feed/FeedView').then(module => ({ default: module.FeedView })));
 const KnowledgeCardsView = React.lazy(() => import('../knowledge/KnowledgeCardsView').then(module => ({ default: module.KnowledgeCardsView })));
 const LecturesView = React.lazy(() => import('../lectures/LecturesView').then(module => ({ default: module.LecturesView })));
 const PathwaysView = React.lazy(() => import('../dashboard/PathwaysView').then(module => ({ default: module.PathwaysView })));
@@ -112,6 +113,10 @@ const AppLayoutContent: React.FC = () => {
     else if (courseraTab.current && !tabsState.tabs.some(tab => tab.id === courseraTab.current)) {
       courseraTab.current = null;
       window.electronAPI?.courses?.viewClose?.();
+    }
+    const showingFeed = tabsState.tabs.find(tab => currentLocation(tab).view === 'feed');
+    if (!showingFeed) {
+      window.electronAPI?.feed?.browserClose?.();
     }
   }, [tabsState.tabs]);
   useAppCloseBridge();
@@ -169,6 +174,7 @@ const AppLayoutContent: React.FC = () => {
       {view === 'sunnah' && <SunnahView />}
       {view === 'bayan' && <BayanView />}
       {view === 'library' && <LibraryGridView />}
+      {view === 'feed' && <FeedView />}
       {view === 'categories' && <CategoriesOverviewView />}
       {view === 'reader' && <FullPageBookReader />}
       {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-04T00:00:00.000Z",
+  "recipes": [
+    {
+      "recipe_id": "tafsir-articles",
+      "version": 1,
+      "domain_pattern": "tafsir.net",
+      "source_type": "web_selector",
+      "selector_config": {
+        "itemSelector": ".card, article, .article-item",
+        "titleSelector": "a[href*='/articles/'], h2 a, h3 a",
+        "linkSelector": "a[href*='/articles/']",
+        "dateSelector": "time, .date, .published, .created-at, [datetime]",
+        "authorSelector": "a[href*='/authors/'], .author, .writer, .byline",
+        "summarySelector": "p, .excerpt, .summary, .description",
+        "thumbnailSelector": "img"
+      }
+    },
+    {
+      "recipe_id": "ojs-issue-archive",
+      "version": 1,
+      "domain_pattern": "/issue/archive",
+      "source_type": "ojs_journal",
+      "selector_config": {
+        "itemSelector": ".obj_article_summary, .article-summary, li.article_summary",
+        "titleSelector": ".title a, h3 a, h4 a, a",
+        "linkSelector": ".title a, h3 a, a[href*='/article/view/']",
+        "dateSelector": ".published, .date, time",
+        "authorSelector": ".authors, .meta .authors",
+        "summarySelector": ".abstract, p",
+        "pdfLinkSelector": "a.obj_galley_link.pdf, a.galley-link[href*='/article/view/'], a[href$='.pdf']"
+      }
+    }
+  ]
+}

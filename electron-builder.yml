@@ -95,6 +95,8 @@ extraResources:
       - "pdf/ar/scanned-image-only/تفسير الموعذتين لابن تيمية.pdf"
       - "pdf/en/text-layer/Why lyrics last_ evolution, cognition, and Shakesp.pdf"
       - "epub/en/Why Would Feminists Trust the Police -- Leah Cowan -- Verso 2024 -- Anna’s Archive.epub"
+  - from: resources/feed-registry
+    to: feed-registry
 directories:
   output: release
 files:

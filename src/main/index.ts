@@ -59,6 +59,7 @@ import { registerKnowledgeCardIpc } from './ipc/knowledge-cards';
 import { deckSyncScheduler } from './services/deck-sync-scheduler';
 import { registerStudyPlannerIpc, startPlannerReminders } from './ipc/study-planner';
 import { registerPathwayIpc } from './ipc/pathways';
+import { registerFeedIpc, shutdownFeedServices, startFeedIdleSync } from './ipc/feed';
 import { setupRssIpc } from './ipc/rss';
 import { registerLectureIpc } from './ipc/lectures';
 import { registerLibrarySeriesIpc } from './ipc/library-series';
@@ -568,6 +569,8 @@ registerResearchEditorIpc();
 registerStudyPlannerIpc();
 registerPathwayIpc();
 setupRssIpc();
+registerFeedIpc();
+startFeedIdleSync();
 registerLectureIpc();
 registerLibrarySeriesIpc();
 registerTranscriptionIpc();
@@ -719,6 +722,7 @@ app.on('before-quit', event => {
   shutdownStarted = true;
   ocrService.shutdown();
   void shutdownMaterialSave().then(() => Promise.allSettled([confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()])).finally(() => {
+    shutdownFeedServices();
     closeDatabase();
     shutdownComplete = true;
     app.quit();

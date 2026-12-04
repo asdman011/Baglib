@@ -9,8 +9,11 @@ import {
   SlidersHorizontal,
   Moon,
   CalendarDays,
+  Heart,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { FEED_OPEN_SCOPE_EVENT } from '../feed/FeedView';
+import type { FeedItem } from '../../../shared/feed';
 import { useAthan } from '../../hooks/useAthan';
 import { ActiveReadsModule } from './ActiveReadsModule';
 import { KhatmahDashboardModule, CompanionMiniWidget } from './KhatmahDashboardModule';
@@ -59,6 +62,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
   const [isRhythmModalOpen, setIsRhythmModalOpen] = useState<boolean>(false);
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [modules, setModules] = useState<DashboardModuleItem[]>(DEFAULT_DASHBOARD_MODULES);
+  const [raqaiqPreview, setRaqaiqPreview] = useState<FeedItem | null>(null);
 
   // Load layout preferences from settings store under 'dashboard.layout.v1'
   useEffect(() => {
@@ -90,6 +94,16 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
         .then((stats) => {
           if (alive && stats) {
             setCurrentStreak(stats.currentStreakDays || 0);
+          }
+        })
+        .catch(() => {});
+    }
+    if (api?.feed?.listItems) {
+      api.feed
+        .listItems({ smartView: 'raqaiq', unreadOnly: true, limit: 1 })
+        .then((rows) => {
+          if (alive && rows.length > 0) {
+            setRaqaiqPreview(rows[0]);
           }
         })
         .catch(() => {});
@@ -360,6 +374,36 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
       )}
 
       <DashboardEssentialStats />
+
+      {raqaiqPreview && (
+        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Heart className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div className="min-w-0 text-start">
+              <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                {t('feedRaqaiqDashboardTitle')}
+              </div>
+              <div className="text-xs font-semibold text-text truncate" dir="auto">
+                {raqaiqPreview.title}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setViewMode('feed');
+              window.setTimeout(() => {
+                window.dispatchEvent(
+                  new CustomEvent(FEED_OPEN_SCOPE_EVENT, { detail: { smartView: 'raqaiq' } }),
+                );
+              }, 80);
+            }}
+            className="rounded-xl border border-amber-500/30 bg-surface px-3 py-1.5 text-xs font-bold text-text hover:border-amber-500 transition-colors cursor-pointer shrink-0"
+          >
+            {t('feedRaqaiqDashboardAction')}
+          </button>
+        </div>
+      )}
 
       {/* Reorderable & Customizable Module Grid (Stacks in 1 column at 480px) */}
       <div

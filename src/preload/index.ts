@@ -935,6 +935,147 @@ export const API = {
     items: (): Promise<{ items: import('../shared/rss').RssItem[]; failed: { feedId: string; error: string }[] }> => ipcRenderer.invoke('rss:items'),
     checkNow: (): Promise<number> => ipcRenderer.invoke('rss:check-now'),
   },
+  feed: {
+    getBootstrap: (lang?: 'ar' | 'en'): Promise<import('../shared/feed').FeedBootstrapPayload> =>
+      ipcRenderer.invoke('feed:get-bootstrap', lang),
+    completeOnboarding: (payload: {
+      interests: import('../shared/feed').ScholarlyInterestTag[];
+      enableRaqaiqWird: boolean;
+      lang?: 'ar' | 'en';
+    }): Promise<import('../shared/feed').FeedBootstrapPayload> =>
+      ipcRenderer.invoke('feed:complete-onboarding', payload),
+    updateOnboarding: (
+      patch: Partial<import('../shared/feed').FeedOnboardingState>,
+    ): Promise<import('../shared/feed').FeedOnboardingState> =>
+      ipcRenderer.invoke('feed:update-onboarding', patch),
+    toggleRaqaiq: (payload: {
+      enabled: boolean;
+      lang?: 'ar' | 'en';
+    }): Promise<import('../shared/feed').FeedBootstrapPayload> =>
+      ipcRenderer.invoke('feed:toggle-raqaiq', payload),
+    listDirectory: (): Promise<import('../shared/feed').FeedDirectoryEntry[]> =>
+      ipcRenderer.invoke('feed:list-directory'),
+    subscribeCatalog: (payload: {
+      catalogId: string;
+      lang?: 'ar' | 'en';
+    }): Promise<import('../shared/feed').FeedSource | null> =>
+      ipcRenderer.invoke('feed:subscribe-catalog', payload),
+    resolveUrl: (url: string): Promise<import('../shared/feed').FeedResolveResult> =>
+      ipcRenderer.invoke('feed:resolve-url', url),
+    previewSelector: (payload: {
+      url: string;
+      selectorConfig: import('../shared/feed').SelectorConfig;
+    }): Promise<{ items: unknown[]; count: number }> =>
+      ipcRenderer.invoke('feed:preview-selector', payload),
+    addSource: (input: {
+      title: string;
+      url: string;
+      feedUrl: string;
+      sourceType: import('../shared/feed').FeedSourceType;
+      domainPillar: import('../shared/feed').FeedDomainPillar;
+      categorySlug?: string;
+      selectorConfig?: import('../shared/feed').SelectorConfig | null;
+      isRaqaiqWird?: boolean;
+    }): Promise<import('../shared/feed').FeedSource> =>
+      ipcRenderer.invoke('feed:add-source', input),
+    updateSource: (payload: {
+      id: string;
+      patch: Partial<{
+        title: string;
+        domainPillar: import('../shared/feed').FeedDomainPillar;
+        categorySlug: string;
+        selectorConfigJson: string | null;
+        enabled: boolean;
+        isRaqaiqWird: boolean;
+      }>;
+    }): Promise<import('../shared/feed').FeedSource | null> =>
+      ipcRenderer.invoke('feed:update-source', payload),
+    removeSource: (sourceId: string): Promise<boolean> =>
+      ipcRenderer.invoke('feed:remove-source', sourceId),
+    listItems: (filter?: import('../shared/feed').FeedQueryFilter): Promise<import('../shared/feed').FeedItem[]> =>
+      ipcRenderer.invoke('feed:list-items', filter),
+    getItem: (itemId: string): Promise<import('../shared/feed').FeedItem | null> =>
+      ipcRenderer.invoke('feed:get-item', itemId),
+    getCounts: (): Promise<import('../shared/feed').FeedCountsSnapshot> =>
+      ipcRenderer.invoke('feed:get-counts'),
+    updateItemFlags: (payload: {
+      itemId: string;
+      patch: { isRead?: boolean; isFavorite?: boolean; isSavedLater?: boolean; isHidden?: boolean };
+    }): Promise<import('../shared/feed').FeedItem | null> =>
+      ipcRenderer.invoke('feed:update-item-flags', payload),
+    markAllRead: (scope?: {
+      sourceId?: string;
+      pillar?: import('../shared/feed').FeedDomainPillar;
+      categorySlug?: string;
+    }): Promise<number> =>
+      ipcRenderer.invoke('feed:mark-all-read', scope),
+    extractReader: (payload: {
+      itemId: string;
+      forceRefresh?: boolean;
+    }): Promise<{ contentHtml: string; contentMarkdown: string; title?: string; author?: string; cached: boolean }> =>
+      ipcRenderer.invoke('feed:extract-reader', payload),
+    refresh: (req?: import('../shared/feed').FeedRefreshRequest): Promise<import('../shared/feed').FeedSyncResult> =>
+      ipcRenderer.invoke('feed:refresh', req),
+    listLists: (): Promise<import('../shared/feed').FeedList[]> =>
+      ipcRenderer.invoke('feed:list-lists'),
+    createList: (name: string): Promise<import('../shared/feed').FeedList> =>
+      ipcRenderer.invoke('feed:create-list', name),
+    deleteList: (listId: string): Promise<boolean> =>
+      ipcRenderer.invoke('feed:delete-list', listId),
+    setItemList: (payload: { itemId: string; listId: string; include: boolean }): Promise<boolean> =>
+      ipcRenderer.invoke('feed:set-item-list', payload),
+    listRules: (): Promise<import('../shared/feed').FeedRule[]> =>
+      ipcRenderer.invoke('feed:list-rules'),
+    saveRule: (input: Omit<import('../shared/feed').FeedRule, 'createdAt'>): Promise<import('../shared/feed').FeedRule> =>
+      ipcRenderer.invoke('feed:save-rule', input),
+    deleteRule: (ruleId: string): Promise<boolean> =>
+      ipcRenderer.invoke('feed:delete-rule', ruleId),
+    exportOpml: (): Promise<string> => ipcRenderer.invoke('feed:export-opml'),
+    importOpml: (xmlText: string): Promise<{ importedCount: number }> =>
+      ipcRenderer.invoke('feed:import-opml', xmlText),
+    exportPack: (title?: string): Promise<string> =>
+      ipcRenderer.invoke('feed:export-pack', title),
+    importPack: (jsonText: string): Promise<{ importedCount: number }> =>
+      ipcRenderer.invoke('feed:import-pack', jsonText),
+    knowledgeSave: (input: {
+      feedItemId: string;
+      feedItemUrl: string;
+      feedItemTitle: string;
+      knowledgeType: 'highlight' | 'quote' | 'note';
+      quotedText?: string;
+      noteContent?: string;
+      color?: string;
+    }): Promise<import('../shared/feed').FeedKnowledgeAnchor> =>
+      ipcRenderer.invoke('feed:knowledge-save', input),
+    knowledgeList: (feedItemId?: string): Promise<import('../shared/feed').FeedKnowledgeAnchor[]> =>
+      ipcRenderer.invoke('feed:knowledge-list', feedItemId),
+    knowledgeDelete: (knowledgeId: string): Promise<boolean> =>
+      ipcRenderer.invoke('feed:knowledge-delete', knowledgeId),
+    promoteToLibrary: (payload: {
+      itemId: string;
+      preferPdf?: boolean;
+    }): Promise<import('../shared/feed').FeedPromoteResult> =>
+      ipcRenderer.invoke('feed:promote-to-library', payload),
+    browserOpen: (payload: {
+      url: string;
+      bounds?: import('../shared/feed').FeedBrowserBounds;
+    }): Promise<import('../shared/feed').FeedBrowserState> =>
+      ipcRenderer.invoke('feed:browser-open', payload),
+    browserBounds: (bounds: import('../shared/feed').FeedBrowserBounds): Promise<import('../shared/feed').FeedBrowserState> =>
+      ipcRenderer.invoke('feed:browser-bounds', bounds),
+    browserHide: (hidden: boolean): Promise<import('../shared/feed').FeedBrowserState> =>
+      ipcRenderer.invoke('feed:browser-hide', hidden),
+    browserNav: (action: 'back' | 'forward' | 'reload'): Promise<import('../shared/feed').FeedBrowserState> =>
+      ipcRenderer.invoke('feed:browser-nav', action),
+    browserState: (): Promise<import('../shared/feed').FeedBrowserState> =>
+      ipcRenderer.invoke('feed:browser-state'),
+    browserPicker: (active: boolean): Promise<import('../shared/feed').FeedBrowserState> =>
+      ipcRenderer.invoke('feed:browser-picker', active),
+    browserConsumePick: (): Promise<import('../shared/feed').SelectorConfig | null> =>
+      ipcRenderer.invoke('feed:browser-consume-pick'),
+    browserSelection: (): Promise<string> => ipcRenderer.invoke('feed:browser-selection'),
+    browserClose: (): Promise<boolean> => ipcRenderer.invoke('feed:browser-close'),
+  },
   pathways: {
     list: () => ipcRenderer.invoke('pathways:list'),
     get: id => ipcRenderer.invoke('pathways:get', id),

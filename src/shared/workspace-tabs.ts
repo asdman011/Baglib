@@ -11,13 +11,13 @@ import { validStudyTarget } from './study-notes';
 /** The workspace's views. Mirrors `WorkspaceViewMode` in the renderer, kept here so the model stays shared. */
 export const WORKSPACE_VIEWS = [
   'islamic', 'statistics', 'dashboard', 'planner', 'pathways', 'lectures', 'quran', 'sunnah', 'bayan',
-  'library', 'categories', 'reader', 'notes', 'notes-editor', 'cards', 'settings', 'coursera',
+  'library', 'feed', 'categories', 'reader', 'notes', 'notes-editor', 'cards', 'settings', 'coursera',
 ] as const;
 export type WorkspaceView = typeof WORKSPACE_VIEWS[number];
 
 /** Opening one of these again focuses the tab that already shows it. */
 // Coursera has one live browser view (KEY-461), so it lives in one tab.
-export const SINGLE_INSTANCE_VIEWS: readonly WorkspaceView[] = ['settings', 'statistics', 'coursera'];
+export const SINGLE_INSTANCE_VIEWS: readonly WorkspaceView[] = ['settings', 'statistics', 'coursera', 'feed'];
 /** A new tab, and "start fresh", open on this view. */
 export const HOME_VIEW: WorkspaceView = 'dashboard';
 
