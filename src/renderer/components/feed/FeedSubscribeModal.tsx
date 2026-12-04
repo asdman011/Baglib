@@ -160,9 +160,19 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
       selectorConfig: cand.selectorConfig ?? null,
       isRaqaiqWird: pillar === 'raqaiq',
     });
-    await feedApi.refresh({ scope: 'source', value: added.id }).catch(() => {});
+    const syncRes = await feedApi.refresh({ scope: 'source', value: added.id }).catch(() => null);
     await onRefreshBootstrap();
-    setMessage(t('feedSubscribedBadge'));
+    if (syncRes && syncRes.failedSources.length > 0) {
+      setMessage(syncRes.failedSources[0].error || t('feedSubscribedBadge'));
+    } else if (syncRes && syncRes.newItemsCount > 0) {
+      setMessage(
+        `${t('feedSubscribedBadge')} — ${t('feedSyncSummary')
+          .replace('{synced}', String(syncRes.syncedCount))
+          .replace('{added}', String(syncRes.newItemsCount))}`,
+      );
+    } else {
+      setMessage(t('feedSubscribedBadge'));
+    }
   };
 
   const handleSubscribeCatalog = async (catalogId: string) => {

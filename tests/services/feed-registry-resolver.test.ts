@@ -175,8 +175,19 @@ test('Reader pipeline detects truncated 1-paragraph RSS snippets, resolves lazy/
 
 test('Autonomous resolver supports Economist RSS sections, Medium, comment-feed deprioritization, and non-RSS article list detection', async () => {
   const ecoHome = await resolveFeedSource('https://www.economist.com/');
+  assert.equal(ecoHome.candidates[0]?.feedUrl, 'https://www.economist.com/latest/rss.xml');
   assert.ok(ecoHome.candidates.some((c) => c.feedUrl === 'https://www.economist.com/the-world-this-week/rss.xml'));
   assert.ok(ecoHome.candidates.some((c) => c.feedUrl === 'https://www.economist.com/science-and-technology/rss.xml'));
+
+  const ecoRssAlias = await resolveFeedSource('https://www.economist.com/rss');
+  assert.equal(ecoRssAlias.candidates[0]?.feedUrl, 'https://www.economist.com/latest/rss.xml');
+  assert.ok(!ecoRssAlias.candidates.some((c) => c.feedUrl.includes('/rss/rss.xml')));
+
+  const ecoHelpAlias = await resolveFeedSource('https://www.economist.com/help/rss');
+  assert.equal(ecoHelpAlias.candidates[0]?.feedUrl, 'https://www.economist.com/latest/rss.xml');
+
+  const ecoBusiness = await resolveFeedSource('https://www.economist.com/business');
+  assert.equal(ecoBusiness.candidates[0]?.feedUrl, 'https://www.economist.com/business/rss.xml');
 
   const ecoSection = await resolveFeedSource('https://www.economist.com/leaders');
   assert.equal(ecoSection.candidates[0]?.feedUrl, 'https://www.economist.com/leaders/rss.xml');

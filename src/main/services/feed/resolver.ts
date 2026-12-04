@@ -26,12 +26,39 @@ const COMMON_PROBE_PATHS = [
   '/feed.json',
 ];
 
+const ECONOMIST_KNOWN_SECTIONS = new Set([
+  'latest',
+  'the-world-this-week',
+  'leaders',
+  'briefing',
+  'united-states',
+  'the-americas',
+  'asia',
+  'china',
+  'middle-east-and-africa',
+  'europe',
+  'britain',
+  'international',
+  'business',
+  'finance-and-economics',
+  'science-and-technology',
+  'culture',
+  'graphic-detail',
+  'obituary',
+  'economic-and-financial-indicators',
+  'special-report',
+  'technology-quarterly',
+]);
+
 const ECONOMIST_DEFAULT_SECTIONS: { slug: string; title: string }[] = [
+  { slug: 'latest', title: 'The Economist — Latest' },
   { slug: 'the-world-this-week', title: 'The Economist — The World This Week' },
   { slug: 'leaders', title: 'The Economist — Leaders' },
   { slug: 'science-and-technology', title: 'The Economist — Science & Technology' },
   { slug: 'international', title: 'The Economist — International' },
   { slug: 'finance-and-economics', title: 'The Economist — Finance & Economics' },
+  { slug: 'business', title: 'The Economist — Business' },
+  { slug: 'middle-east-and-africa', title: 'The Economist — Middle East & Africa' },
 ];
 
 function normalizeInputUrl(raw: string): string {
@@ -195,9 +222,19 @@ async function resolvePlatformCandidates(
 
   // 1c. The Economist official section/edition RSS feeds
   if (/(^|\.)economist\.com$/i.test(host)) {
-    if (pathSegments.length >= 1 && !/\.xml$/i.test(parsed.pathname)) {
+    if (/\.xml$/i.test(parsed.pathname)) {
+      candidates.push({
+        title: `The Economist (${pathSegments[0] || 'RSS'})`,
+        url: normalizedUrl,
+        feedUrl: normalizedUrl,
+        sourceType: 'rss',
+        via: 'platform',
+      });
+      return candidates;
+    }
+    if (pathSegments.length >= 1) {
       const section = pathSegments[0].toLowerCase();
-      if (/^[a-z0-9-]+$/i.test(section) && section !== 'sections' && section !== 'topics') {
+      if (ECONOMIST_KNOWN_SECTIONS.has(section)) {
         candidates.push({
           title: `The Economist — ${section.replace(/-/g, ' ')}`,
           url: `https://www.economist.com/${section}`,
@@ -207,7 +244,7 @@ async function resolvePlatformCandidates(
         });
       }
     }
-    if (candidates.length === 0 && !/\.xml$/i.test(parsed.pathname)) {
+    if (candidates.length === 0) {
       for (const sec of ECONOMIST_DEFAULT_SECTIONS) {
         candidates.push({
           title: sec.title,
