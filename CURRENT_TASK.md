@@ -1,4 +1,5 @@
-## KEY-548 Anki "study more today" was dated by the real clock, not the scheduler's (2026-12-04, found by KEY-546's suite run). Agent: Claude Code
+## KEY-550 Anki "study more today" was dated by the real clock, not the scheduler's (2026-12-04, found by KEY-546's suite run). Agent: Claude Code
+- **Key note:** the commit 192da4d8 message says KEY-548 by mistake; Antigravity had already created KEY-548 (path mastery badges). The Jira issue for this fix is **KEY-550**, Done.
 - **Bug:** `DeckRepository.updateDeckMeta` stamped today-only limits with `Date.now()`, while `SrsService` reads them with its own clock. The `anki-options` test pins the scheduler to 2026-12-03, so it passed only on that day. In the app both clocks are the real time, so users were not affected, but any scheduler run on a supplied clock (tests, previews) disagreed about which day it is.
 - **Fix:** `updateDeckMeta(input, rolloverHour, at = Date.now())`. `SrsService.customStudy` passes its own clock for "increase new / review today". The test passes its pinned time.
 - **Tests:** `tests/services/anki-options.test.ts` has a new case: a scheduler pinned to 2020-01-15 raises today's new-card limit from 2 to 5. It fails without the scheduler change and passes with it (11/11).
