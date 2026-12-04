@@ -150,6 +150,7 @@ export class BrowserExtensionService {
       version: inspected.metadata.version,
       manifestVersion: inspected.metadata.manifestVersion,
       description: inspected.metadata.description,
+      unsupportedPermissions: inspected.metadata.unsupportedPermissions,
       enabled: true,
       addedAt: new Date().toISOString(),
     };
@@ -205,6 +206,7 @@ export class BrowserExtensionService {
       version: inspected.metadata.version,
       manifestVersion: inspected.metadata.manifestVersion,
       description: inspected.metadata.description,
+      unsupportedPermissions: inspected.metadata.unsupportedPermissions,
     };
     const next = [...records];
     next[index] = updated;

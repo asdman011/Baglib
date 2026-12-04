@@ -261,6 +261,11 @@ export function BrowserExtensionsSettings() {
                         {item.lastError}
                       </p>
                     )}
+                    {item.unsupportedPermissions && item.unsupportedPermissions.length > 0 && (
+                      <p dir="auto" className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                        {t('browserExtensionsUnsupportedPerms', { list: item.unsupportedPermissions.join(', ') })}
+                      </p>
+                    )}
                   </div>
                 </div>
 

@@ -1,5 +1,20 @@
 export const BROWSER_EXTENSIONS_SETTING = 'browser.extensions.v1';
 
+export const ELECTRON_UNSUPPORTED_PERMISSIONS = new Set([
+  'cookies',
+  'offscreen',
+  'sidePanel',
+  'tabGroups',
+  'bookmarks',
+  'history',
+  'topSites',
+  'identity',
+  'management',
+  'proxy',
+  'declarativeNetRequest',
+  'declarativeNetRequestWithHostAccess',
+]);
+
 export interface BrowserExtensionRecord {
   id: string;
   path: string;
@@ -7,6 +22,7 @@ export interface BrowserExtensionRecord {
   version: string;
   manifestVersion?: number;
   description?: string;
+  unsupportedPermissions?: string[];
   enabled: boolean;
   addedAt: string;
 }
@@ -36,6 +52,7 @@ export interface ParsedManifestMetadata {
   manifestVersion: number;
   description?: string;
   defaultLocale?: string;
+  unsupportedPermissions?: string[];
 }
 
 /**
@@ -117,6 +134,12 @@ export function parseBrowserExtensionsSetting(raw: unknown): BrowserExtensionRec
     if (typeof obj.description === 'string' && obj.description.trim()) {
       record.description = obj.description.trim();
     }
+    if (Array.isArray(obj.unsupportedPermissions)) {
+      const perms = obj.unsupportedPermissions.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
+      if (perms.length > 0) {
+        record.unsupportedPermissions = perms;
+      }
+    }
     records.push(record);
   }
 
@@ -197,6 +220,21 @@ export function parseManifestMetadata(
 
   if (typeof manifest.default_locale === 'string' && manifest.default_locale.trim()) {
     result.defaultLocale = manifest.default_locale.trim();
+  }
+
+  const rawPerms: unknown[] = [
+    ...(Array.isArray(manifest.permissions) ? manifest.permissions : []),
+    ...(Array.isArray(manifest.optional_permissions) ? manifest.optional_permissions : []),
+  ];
+  const unsupported = Array.from(
+    new Set(
+      rawPerms.filter(
+        (p): p is string => typeof p === 'string' && ELECTRON_UNSUPPORTED_PERMISSIONS.has(p)
+      )
+    )
+  ).sort();
+  if (unsupported.length > 0) {
+    result.unsupportedPermissions = unsupported;
   }
 
   return { ok: true, data: result };

@@ -115,6 +115,21 @@ describe('browser-extensions shared helpers', () => {
     assert.equal(parseManifestMetadata('not json', 'x').ok, false);
     assert.equal(parseManifestMetadata(JSON.stringify({ manifest_version: 1, name: 'Old' }), 'x').ok, false);
     assert.equal(parseManifestMetadata(JSON.stringify({ manifest_version: 3, name: '' }), 'x').ok, false);
+
+    const withPerms = parseManifestMetadata(
+      JSON.stringify({
+        manifest_version: 3,
+        name: 'Perm Test',
+        version: '1.0',
+        permissions: ['storage', 'cookies', 'activeTab'],
+        optional_permissions: ['sidePanel'],
+      }),
+      'perm-test'
+    );
+    assert.equal(withPerms.ok, true);
+    if (withPerms.ok) {
+      assert.deepEqual(withPerms.data.unsupportedPermissions, ['cookies', 'sidePanel']);
+    }
   });
 
   it('defensively parses persisted records and deduplicates invalid entries', () => {
