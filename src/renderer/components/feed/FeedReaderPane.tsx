@@ -8,6 +8,7 @@ import {
   BookOpen,
   BookPlus,
   Check,
+  Clock,
   Copy,
   ExternalLink,
   FileDown,
@@ -15,6 +16,7 @@ import {
   ListPlus,
   Loader2,
   Maximize2,
+  MessageSquare,
   MessageSquareText,
   Minimize2,
   Quote,
@@ -34,17 +36,11 @@ import {
 import { useWorkspace } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui/Menu';
-import { FeedKnowledgeDrawer } from './FeedKnowledgeDrawer';
+import { FeedKnowledgeDrawer, formatFeedTimestamp } from './FeedKnowledgeDrawer';
+import { FeedSelectionMenu } from './FeedSelectionMenu';
 
 const OVERLAY_SELECTOR =
   '[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"], dialog[open], [data-floating-overlay]';
-
-const HIGHLIGHT_SWATCHES = [
-  { key: 'amber', hex: '#f59e0b' },
-  { key: 'emerald', hex: '#10b981' },
-  { key: 'sky', hex: '#38bdf8' },
-  { key: 'rose', hex: '#f43f5e' },
-] as const;
 
 function getVisibleBounds(el: HTMLElement | null, doc: Document = document): FeedBrowserBounds | null {
   if (!el || !el.isConnected) return null;
@@ -103,7 +99,9 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   // Knowledge Layer stays collapsed by default to maximize clean reading room
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
 
-  const [extracting, setExtracting] = useState(() => Boolean(item));
+  const [extracting, setExtracting] = useState(() =>
+    Boolean(item && !extractYouTubeVideoId(item.url) && (!item.contentHtml || !item.contentMarkdown)),
+  );
   const [readerHtml, setReaderHtml] = useState(item?.contentHtml || '');
   const [readerTitle, setReaderTitle] = useState(item?.title || '');
   const [readerAuthor, setReaderAuthor] = useState(item?.author || '');
@@ -117,7 +115,12 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   const [noteDraft, setNoteDraft] = useState('');
   const [savingKnowledge, setSavingKnowledge] = useState(false);
 
-  // Floating text-selection popover state for Clean Reader
+  // Inline YouTube quick-note/quote bar (saves without forcing Knowledge sidebar open)
+  const [videoComposer, setVideoComposer] = useState<'comment' | 'quote' | null>(null);
+  const [videoNoteText, setVideoNoteText] = useState('');
+  const [videoCurrentSec, setVideoCurrentSec] = useState(0);
+
+  // Floating text-selection mini-bar state for Clean Reader
   const articleRef = useRef<HTMLDivElement | null>(null);
   const [selectionPopup, setSelectionPopup] = useState<{
     text: string;
@@ -213,6 +216,13 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     [feedApi, item, readerTitle, readerAuthor],
   );
 
+  const flashStatus = useCallback((msg: string) => {
+    setStatusMsg(msg);
+    setTimeout(() => {
+      setStatusMsg((curr) => (curr === msg ? null : curr));
+    }, 2600);
+  }, []);
+
   useEffect(() => {
     if (!feedApi?.onBrowserState || !feedApi?.onBrowserAction) return;
     const unsubState = feedApi.onBrowserState((next) => {
@@ -224,24 +234,31 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
         void handleSaveKnowledge({
           knowledgeType: 'highlight',
           quotedText: action.text,
-          color: action.color || 'amber',
-        });
+          color: action.color || '#f59e0b',
+        }).then(() => flashStatus(t('feedKnowledgeSaved')));
       } else if (action.type === 'quote') {
         void handleSaveKnowledge({
           knowledgeType: 'quote',
           quotedText: action.text,
-          color: action.color || 'amber',
-        });
+          noteContent: action.noteContent,
+          color: action.color || '#f59e0b',
+        }).then(() => flashStatus(t('feedKnowledgeSaved')));
+      } else if (action.noteContent && action.noteContent.trim()) {
+        void handleSaveKnowledge({
+          knowledgeType: 'note',
+          quotedText: action.text,
+          noteContent: action.noteContent.trim(),
+        }).then(() => flashStatus(t('feedKnowledgeSaved')));
       } else {
+        // Fallback if inline note text was omitted: prefill draft without popping sidebar
         setQuoteDraft(action.text);
-        setKnowledgeOpen(true);
       }
     });
     return () => {
       unsubState();
       unsubAction();
     };
-  }, [feedApi, item, handleSaveKnowledge]);
+  }, [feedApi, item, handleSaveKnowledge, flashStatus, t]);
 
   // Listen for YouTube embed currentTime telemetry when watching inside Clean Reader
   useEffect(() => {
@@ -251,7 +268,9 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
       try {
         const parsed = JSON.parse(ev.data) as { event?: string; info?: { currentTime?: number } };
         if (typeof parsed?.info?.currentTime === 'number') {
-          youtubeTimeRef.current = Math.floor(parsed.info.currentTime);
+          const secs = Math.floor(parsed.info.currentTime);
+          youtubeTimeRef.current = secs;
+          setVideoCurrentSec(secs);
         }
       } catch {
         // Ignore non-JSON frames
@@ -261,40 +280,75 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Synchronize integrated WebContentsView bounds with LRU cacheKey
+  // Synchronize integrated WebContentsView bounds with LRU cacheKey without spamming IPC on DOM mutations
   const activeBrowserUrl = browserUrl || standaloneBrowserUrl || item?.url || '';
-  const syncBrowserBounds = useCallback(() => {
-    if (!feedApi || mode !== 'browser' || !isValidHttpUrl(activeBrowserUrl)) return;
-    const bounds = getVisibleBounds(browserHostRef.current);
-    if (!bounds) {
-      void feedApi.browserHide(true).then(setBrowserState).catch(() => {});
-      return;
-    }
-    const cacheKey = item && sameFeedUrl(activeBrowserUrl, item.url) ? item.id : activeBrowserUrl;
-    void feedApi
-      .browserOpen({ url: activeBrowserUrl, bounds, cacheKey })
-      .then(setBrowserState)
-      .catch(() => {});
-  }, [feedApi, mode, item, activeBrowserUrl]);
+  const lastSyncedBoundsRef = useRef<string>('');
+  const syncRafRef = useRef<number | null>(null);
+
+  const syncBrowserBounds = useCallback(
+    (forceOpen = false) => {
+      if (!feedApi || mode !== 'browser' || !isValidHttpUrl(activeBrowserUrl)) return;
+      const bounds = getVisibleBounds(browserHostRef.current);
+      if (!bounds) {
+        if (lastSyncedBoundsRef.current !== 'hidden') {
+          lastSyncedBoundsRef.current = 'hidden';
+          void feedApi.browserHide(true).then(setBrowserState).catch(() => {});
+        }
+        return;
+      }
+      const cacheKey = item && sameFeedUrl(activeBrowserUrl, item.url) ? item.id : activeBrowserUrl;
+      const sig = `${bounds.x},${bounds.y},${bounds.width},${bounds.height}:${cacheKey}`;
+      if (!forceOpen && lastSyncedBoundsRef.current === sig) return;
+
+      const wasHiddenOrNew =
+        forceOpen || !lastSyncedBoundsRef.current || lastSyncedBoundsRef.current === 'hidden';
+      lastSyncedBoundsRef.current = sig;
+
+      if (wasHiddenOrNew) {
+        void feedApi
+          .browserOpen({ url: activeBrowserUrl, bounds, cacheKey })
+          .then(setBrowserState)
+          .catch(() => {});
+      } else {
+        void feedApi.browserBounds(bounds).then(setBrowserState).catch(() => {});
+      }
+    },
+    [feedApi, mode, item, activeBrowserUrl],
+  );
 
   useEffect(() => {
     if (!feedApi) return;
     if (mode !== 'browser' || !isValidHttpUrl(activeBrowserUrl)) {
+      lastSyncedBoundsRef.current = '';
       void feedApi.browserHide(true).catch(() => {});
       return;
     }
 
-    syncBrowserBounds();
-    const ro = new ResizeObserver(() => syncBrowserBounds());
+    syncBrowserBounds(true);
+
+    const scheduleBoundsSync = () => {
+      if (syncRafRef.current !== null) return;
+      syncRafRef.current = window.requestAnimationFrame(() => {
+        syncRafRef.current = null;
+        syncBrowserBounds(false);
+      });
+    };
+
+    const ro = new ResizeObserver(scheduleBoundsSync);
     if (browserHostRef.current) ro.observe(browserHostRef.current);
-    const mo = new MutationObserver(() => syncBrowserBounds());
-    mo.observe(document.body, { childList: true, subtree: true, attributes: true });
-    window.addEventListener('resize', syncBrowserBounds);
+    // Only observe direct body children for modal/menu portals so WebContentsView yields cleanly to dialogs
+    const mo = new MutationObserver(scheduleBoundsSync);
+    mo.observe(document.body, { childList: true });
+    window.addEventListener('resize', scheduleBoundsSync);
 
     return () => {
+      if (syncRafRef.current !== null) {
+        cancelAnimationFrame(syncRafRef.current);
+        syncRafRef.current = null;
+      }
       ro.disconnect();
       mo.disconnect();
-      window.removeEventListener('resize', syncBrowserBounds);
+      window.removeEventListener('resize', scheduleBoundsSync);
     };
   }, [feedApi, mode, item, activeBrowserUrl, immersive, knowledgeOpen, syncBrowserBounds]);
 
@@ -379,9 +433,27 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     }
     setSelectionPopup({
       text: txt,
-      x: Math.max(16, Math.min(window.innerWidth - 260, rect.left + rect.width / 2 - 120)),
-      y: Math.max(16, rect.top - 48),
+      x: rect.left + rect.width / 2,
+      y: rect.bottom,
     });
+  };
+
+  const applyInlineVisualMark = (colorHex: string) => {
+    try {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if (range.startContainer === range.endContainer && range.startContainer.nodeType === Node.TEXT_NODE) {
+        const mark = document.createElement('mark');
+        mark.style.backgroundColor = `${colorHex}44`;
+        mark.style.color = 'inherit';
+        mark.style.borderRadius = '3px';
+        mark.style.padding = '0 2px';
+        range.surroundContents(mark);
+      }
+    } catch {
+      // Safe fallback when selection spans multiple DOM nodes
+    }
   };
 
   if (!item && standaloneBrowserUrl) {
@@ -841,21 +913,138 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
               </header>
 
               {youtubeVideoId && (
-                <div className="rounded-2xl overflow-hidden border border-border bg-black aspect-video">
-                  <iframe
-                    ref={youtubeIframeRef}
-                    src={`https://www.youtube-nocookie.com/embed/${youtubeVideoId}?enablejsapi=1${effectiveOrigin}`}
-                    title={item.title}
-                    onLoad={() => {
-                      youtubeIframeRef.current?.contentWindow?.postMessage(
-                        JSON.stringify({ event: 'listening' }),
-                        '*',
-                      );
-                    }}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
+                <div className="space-y-2.5">
+                  <div className="rounded-2xl overflow-hidden border border-border bg-black aspect-video">
+                    <iframe
+                      ref={youtubeIframeRef}
+                      src={`https://www.youtube-nocookie.com/embed/${youtubeVideoId}?enablejsapi=1${effectiveOrigin}`}
+                      title={item.title}
+                      onLoad={() => {
+                        youtubeIframeRef.current?.contentWindow?.postMessage(
+                          JSON.stringify({ event: 'listening' }),
+                          '*',
+                        );
+                      }}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+
+                  {/* Inline YouTube floating-style timestamp action bar (saves directly without opening sidebar) */}
+                  <div className="rounded-xl border border-border bg-surface/80 px-3 py-2 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs text-text-muted">
+                        <Clock className="w-3.5 h-3.5 text-primary-text" />
+                        <span className="font-mono font-bold text-text">
+                          {formatFeedTimestamp(videoCurrentSec)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setVideoComposer((prev) => (prev === 'comment' ? null : 'comment'))}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                            videoComposer === 'comment'
+                              ? 'border-primary bg-primary/15 text-primary-text'
+                              : 'border-border bg-canvas text-text hover:border-primary'
+                          }`}
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>{t('commentAdd')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setVideoComposer((prev) => (prev === 'quote' ? null : 'quote'))}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                            videoComposer === 'quote'
+                              ? 'border-primary bg-primary/15 text-primary-text'
+                              : 'border-border bg-canvas text-text hover:border-primary'
+                          }`}
+                        >
+                          <Quote className="w-3.5 h-3.5" />
+                          <span>{t('saveQuoteAction')}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {videoComposer && (
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          autoFocus
+                          dir="auto"
+                          value={videoNoteText}
+                          onChange={(e) => setVideoNoteText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && videoNoteText.trim()) {
+                              e.preventDefault();
+                              const val = videoNoteText.trim();
+                              const isQuote = videoComposer === 'quote';
+                              setVideoNoteText('');
+                              setVideoComposer(null);
+                              void handleSaveKnowledge({
+                                knowledgeType: isQuote ? 'quote' : 'note',
+                                quotedText: isQuote ? val : undefined,
+                                noteContent: isQuote ? undefined : val,
+                                anchorKind: 'timestamp',
+                                timestampSeconds: videoCurrentSec,
+                              }).then(() => flashStatus(t('feedKnowledgeSaved')));
+                            }
+                          }}
+                          placeholder={
+                            videoComposer === 'quote'
+                              ? t('feedKnowledgeQuotePlaceholder')
+                              : t('feedKnowledgeNotePlaceholder')
+                          }
+                          className="flex-1 rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-text focus:outline-none focus:border-primary"
+                        />
+                        <button
+                          type="button"
+                          disabled={!videoNoteText.trim()}
+                          onClick={() => {
+                            const val = videoNoteText.trim();
+                            if (!val) return;
+                            const isQuote = videoComposer === 'quote';
+                            setVideoNoteText('');
+                            setVideoComposer(null);
+                            void handleSaveKnowledge({
+                              knowledgeType: isQuote ? 'quote' : 'note',
+                              quotedText: isQuote ? val : undefined,
+                              noteContent: isQuote ? undefined : val,
+                              anchorKind: 'timestamp',
+                              timestampSeconds: videoCurrentSec,
+                            }).then(() => flashStatus(t('feedKnowledgeSaved')));
+                          }}
+                          className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          {videoComposer === 'quote' ? t('zenSaveQuote') : t('feedKnowledgeSaveNote')}
+                        </button>
+                      </div>
+                    )}
+
+                    {knowledgeItems.some((k) => typeof k.timestampSeconds === 'number') && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {knowledgeItems
+                          .filter((k) => typeof k.timestampSeconds === 'number')
+                          .slice(0, 6)
+                          .map((k) => (
+                            <button
+                              key={k.id}
+                              type="button"
+                              onClick={() => handleSeekVideoTimestamp(k.timestampSeconds!)}
+                              title={t('feedSeekTimestamp')}
+                              className="inline-flex items-center gap-1 rounded-full bg-canvas border border-border px-2 py-0.5 text-[11px] font-mono text-primary-text hover:border-primary cursor-pointer max-w-xs truncate"
+                            >
+                              <span>[{formatFeedTimestamp(k.timestampSeconds!)}]</span>
+                              <span dir="auto" className="truncate font-sans text-text">
+                                {k.noteContent || k.quotedText}
+                              </span>
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -878,65 +1067,48 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
           </ContextMenu>
         )}
 
-        {/* Instant Floating Selection Toolbar for Clean Reader */}
+        {/* Inline Floating Selection Mini-Bar for Clean Reader (matches PDF/EPUB ZenSelectionMenu UX) */}
         {selectionPopup && (
-          <div
-            data-floating-overlay
-            style={{ left: `${selectionPopup.x}px`, top: `${selectionPopup.y}px` }}
-            onMouseDown={(e) => e.preventDefault()}
-            className="fixed z-[80] flex items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 py-1.5 shadow-xl"
-          >
-            {HIGHLIGHT_SWATCHES.map((sw) => (
-              <button
-                key={sw.key}
-                type="button"
-                aria-label={`${t('feedKnowledgeSaveHighlight')} (${sw.key})`}
-                onClick={() => {
-                  const text = selectionPopup.text;
-                  setSelectionPopup(null);
-                  window.getSelection()?.removeAllRanges();
-                  void handleSaveKnowledge({
-                    knowledgeType: 'highlight',
-                    quotedText: text,
-                    color: sw.hex,
-                  });
-                }}
-                style={{ backgroundColor: sw.hex }}
-                className="w-4 h-4 rounded-full border border-white/60 hover:scale-110 transition-transform cursor-pointer"
-              />
-            ))}
-
-            <span className="w-px h-4 bg-border mx-0.5" />
-
-            <button
-              type="button"
-              onClick={() => {
-                const text = selectionPopup.text;
-                setSelectionPopup(null);
-                window.getSelection()?.removeAllRanges();
-                void handleSaveKnowledge({
-                  knowledgeType: 'quote',
-                  quotedText: text,
-                });
-              }}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-semibold text-text hover:bg-surface-raised cursor-pointer"
-            >
-              <Quote className="w-3 h-3" />
-              <span>{t('feedKnowledgeSaveQuote')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setQuoteDraft(selectionPopup.text);
-                setSelectionPopup(null);
-                setKnowledgeOpen(true);
-              }}
-              className="rounded-lg bg-primary px-2 py-0.5 text-xs font-bold text-white cursor-pointer"
-            >
-              {t('feedKnowledgeSaveNote')}
-            </button>
-          </div>
+          <FeedSelectionMenu
+            key={selectionPopup.text}
+            anchor={{ x: selectionPopup.x, y: selectionPopup.y }}
+            selectedText={selectionPopup.text}
+            onHighlight={(colorHex) => {
+              const text = selectionPopup.text;
+              applyInlineVisualMark(colorHex);
+              setSelectionPopup(null);
+              window.getSelection()?.removeAllRanges();
+              void handleSaveKnowledge({
+                knowledgeType: 'highlight',
+                quotedText: text,
+                color: colorHex,
+              }).then(() => flashStatus(t('feedKnowledgeSaved')));
+            }}
+            onSaveComment={(noteContent) => {
+              const text = selectionPopup.text;
+              setSelectionPopup(null);
+              window.getSelection()?.removeAllRanges();
+              void handleSaveKnowledge({
+                knowledgeType: 'note',
+                quotedText: text,
+                noteContent,
+              }).then(() => flashStatus(t('feedKnowledgeSaved')));
+            }}
+            onSaveQuote={(contextNote) => {
+              const text = selectionPopup.text;
+              setSelectionPopup(null);
+              window.getSelection()?.removeAllRanges();
+              void handleSaveKnowledge({
+                knowledgeType: 'quote',
+                quotedText: text,
+                noteContent: contextNote,
+              }).then(() => flashStatus(t('feedKnowledgeSaved')));
+            }}
+            onClose={() => {
+              setSelectionPopup(null);
+              window.getSelection()?.removeAllRanges();
+            }}
+          />
         )}
 
         {knowledgeOpen && (

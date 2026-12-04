@@ -14,7 +14,25 @@ import { extractItemsWithSelector } from './adapters/web-selector.adapter';
 import type { FeedItemInput } from './feed-db';
 import { findRecipeForUrl, loadBundledManifests } from './registry';
 
-const COMMON_PROBE_PATHS = ['/feed', '/rss', '/rss.xml', '/atom.xml', '/index.xml', '/feed.json'];
+const COMMON_PROBE_PATHS = [
+  '/feed',
+  '/feed/',
+  '/rss',
+  '/rss/',
+  '/rss.xml',
+  '/atom.xml',
+  '/feed.xml',
+  '/index.xml',
+  '/feed.json',
+];
+
+const ECONOMIST_DEFAULT_SECTIONS: { slug: string; title: string }[] = [
+  { slug: 'the-world-this-week', title: 'The Economist — The World This Week' },
+  { slug: 'leaders', title: 'The Economist — Leaders' },
+  { slug: 'science-and-technology', title: 'The Economist — Science & Technology' },
+  { slug: 'international', title: 'The Economist — International' },
+  { slug: 'finance-and-economics', title: 'The Economist — Finance & Economics' },
+];
 
 function normalizeInputUrl(raw: string): string {
   const trimmed = raw.trim();
@@ -37,6 +55,83 @@ function dedupeCandidates(candidates: FeedDiscoveryCandidate[]): FeedDiscoveryCa
   return unique;
 }
 
+function isCommentsFeedCandidate(cand: FeedDiscoveryCandidate): boolean {
+  const text = `${cand.feedUrl} ${cand.title}`.toLowerCase();
+  return /\/comments\/feed\b|\bcomments\s+feed\b|\/comments\.xml\b/.test(text);
+}
+
+/**
+ * Autonomous Stage 2.5 non-RSS article list detector: scans repeating containers (`article`, `li`, `tr`, or card lists)
+ * and emits a validated multi-article `SelectorConfig` when a site genuinely lacks RSS/Atom/JSON feeds.
+ */
+export function detectArticleListSelector(
+  html: string,
+  baseUrl: string,
+): { selectorConfig: SelectorConfig; sampleCount: number } | null {
+  if (!html || !isValidHttpUrl(baseUrl)) return null;
+  const $ = cheerio.load(html);
+  const baseHost = (() => {
+    try {
+      return new URL(baseUrl).hostname.toLowerCase();
+    } catch {
+      return '';
+    }
+  })();
+
+  const navNoiseRegex = /^(home|about|contact|login|sign\s?in|sign\s?up|subscribe|search|privacy|terms|menu|rss|feed|archive|tags?|categories?)$/i;
+
+  const tryConfig = (cfg: SelectorConfig): { selectorConfig: SelectorConfig; sampleCount: number } | null => {
+    const res = extractItemsWithSelector(html, baseUrl, cfg);
+    const valid = res.items.filter((item) => {
+      if (!item.url || item.title.trim().length < 10 || navNoiseRegex.test(item.title.trim())) return false;
+      try {
+        const u = new URL(item.url);
+        if (u.pathname === '/' || u.href === baseUrl) return false;
+        return !baseHost || u.hostname.toLowerCase() === baseHost || u.hostname.toLowerCase().endsWith(`.${baseHost}`);
+      } catch {
+        return false;
+      }
+    });
+    if (valid.length >= 3) {
+      return { selectorConfig: cfg, sampleCount: valid.length };
+    }
+    return null;
+  };
+
+  // 1. Standard semantic article / card containers inside main content first
+  const presetSelectors: SelectorConfig[] = [
+    { itemSelector: 'main article', titleSelector: 'h1, h2, h3, h4, a[href]', linkSelector: 'a[href]', summarySelector: 'p' },
+    { itemSelector: 'article', titleSelector: 'h1, h2, h3, h4, a[href]', linkSelector: 'a[href]', summarySelector: 'p' },
+    { itemSelector: 'main ul li', titleSelector: 'a[href], h2, h3, h4', linkSelector: 'a[href]' },
+    { itemSelector: 'main ol li', titleSelector: 'a[href], h2, h3, h4', linkSelector: 'a[href]' },
+  ];
+
+  let best: { selectorConfig: SelectorConfig; sampleCount: number } | null = null;
+  for (const preset of presetSelectors) {
+    const hit = tryConfig(preset);
+    if (hit && (!best || hit.sampleCount > best.sampleCount)) {
+      best = hit;
+    }
+  }
+  if (best && best.sampleCount >= 4) return best;
+
+  // 2. Fallback scan for classic HTML archives / table lists (e.g., paulgraham.com/articles.html)
+  const genericListSelectors: SelectorConfig[] = [
+    { itemSelector: 'table tr', titleSelector: 'a[href]', linkSelector: 'a[href]' },
+    { itemSelector: 'ul li', titleSelector: 'a[href]', linkSelector: 'a[href]' },
+    { itemSelector: 'ol li', titleSelector: 'a[href]', linkSelector: 'a[href]' },
+  ];
+  for (const cfg of genericListSelectors) {
+    if ($('header, nav, footer').find(cfg.itemSelector).length === $(cfg.itemSelector).length) continue;
+    const hit = tryConfig(cfg);
+    if (hit && (!best || hit.sampleCount > best.sampleCount)) {
+      best = hit;
+    }
+  }
+
+  return best;
+}
+
 /** Stage 1: Fast platform URL normalizers before network HTML discovery. */
 async function resolvePlatformCandidates(
   normalizedUrl: string,
@@ -45,6 +140,7 @@ async function resolvePlatformCandidates(
   const candidates: FeedDiscoveryCandidate[] = [];
   const parsed = new URL(normalizedUrl);
   const host = parsed.hostname.toLowerCase();
+  const pathSegments = parsed.pathname.split('/').filter(Boolean);
 
   // 1a. YouTube playlists, channels, @handles
   if (/(^|\.)youtube\.com$|(^|\.)youtu\.be$/i.test(host)) {
@@ -97,7 +193,57 @@ async function resolvePlatformCandidates(
     }
   }
 
-  // 1c. arXiv subject listings (e.g. arxiv.org/list/math.NT/recent)
+  // 1c. The Economist official section/edition RSS feeds
+  if (/(^|\.)economist\.com$/i.test(host)) {
+    if (pathSegments.length >= 1 && !/\.xml$/i.test(parsed.pathname)) {
+      const section = pathSegments[0].toLowerCase();
+      if (/^[a-z0-9-]+$/i.test(section) && section !== 'sections' && section !== 'topics') {
+        candidates.push({
+          title: `The Economist — ${section.replace(/-/g, ' ')}`,
+          url: `https://www.economist.com/${section}`,
+          feedUrl: `https://www.economist.com/${section}/rss.xml`,
+          sourceType: 'rss',
+          via: 'platform',
+        });
+      }
+    }
+    if (candidates.length === 0 && !/\.xml$/i.test(parsed.pathname)) {
+      for (const sec of ECONOMIST_DEFAULT_SECTIONS) {
+        candidates.push({
+          title: sec.title,
+          url: `https://www.economist.com/${sec.slug}`,
+          feedUrl: `https://www.economist.com/${sec.slug}/rss.xml`,
+          sourceType: 'rss',
+          via: 'platform',
+        });
+      }
+    }
+    return candidates;
+  }
+
+  // 1d. Medium profiles, publications & custom subdomains
+  if (host === 'medium.com') {
+    if (pathSegments.length >= 1 && pathSegments[0] !== 'feed') {
+      const slug = pathSegments[0];
+      candidates.push({
+        title: `Medium (${slug})`,
+        url: `${parsed.origin}/${slug}`,
+        feedUrl: `${parsed.origin}/feed/${slug}`,
+        sourceType: 'rss',
+        via: 'platform',
+      });
+    }
+  } else if (/\.medium\.com$/i.test(host)) {
+    candidates.push({
+      title: parsed.hostname,
+      url: parsed.origin,
+      feedUrl: `${parsed.origin}/feed`,
+      sourceType: 'rss',
+      via: 'platform',
+    });
+  }
+
+  // 1e. arXiv subject listings
   const arxivMatch = parsed.pathname.match(/^\/list\/([^/]+)\//i);
   if (/(^|\.)arxiv\.org$/i.test(host) && arxivMatch) {
     const category = arxivMatch[1];
@@ -110,7 +256,7 @@ async function resolvePlatformCandidates(
     });
   }
 
-  // 1d. Substack blogs
+  // 1f. Newsletter & blogging platforms (Substack, Beehiiv, Ghost, WordPress, Blogspot)
   if (/\.substack\.com$/i.test(host)) {
     candidates.push({
       title: parsed.hostname,
@@ -119,9 +265,41 @@ async function resolvePlatformCandidates(
       sourceType: 'rss',
       via: 'platform',
     });
+  } else if (/\.beehiiv\.com$/i.test(host)) {
+    candidates.push({
+      title: parsed.hostname,
+      url: parsed.origin,
+      feedUrl: `${parsed.origin}/feed`,
+      sourceType: 'rss',
+      via: 'platform',
+    });
+  } else if (/\.ghost\.io$/i.test(host)) {
+    candidates.push({
+      title: parsed.hostname,
+      url: parsed.origin,
+      feedUrl: `${parsed.origin}/rss/`,
+      sourceType: 'rss',
+      via: 'platform',
+    });
+  } else if (/\.wordpress\.com$/i.test(host)) {
+    candidates.push({
+      title: parsed.hostname,
+      url: parsed.origin,
+      feedUrl: `${parsed.origin}/feed/`,
+      sourceType: 'rss',
+      via: 'platform',
+    });
+  } else if (/\.blogspot\.com$/i.test(host)) {
+    candidates.push({
+      title: parsed.hostname,
+      url: parsed.origin,
+      feedUrl: `${parsed.origin}/feeds/posts/default`,
+      sourceType: 'rss',
+      via: 'platform',
+    });
   }
 
-  // 1e. GitHub repository releases
+  // 1g. GitHub repository releases
   const ghMatch = parsed.pathname.match(/^\/([^/]+)\/([^/]+)\/?$/);
   if (host === 'github.com' && ghMatch) {
     candidates.push({
@@ -133,7 +311,7 @@ async function resolvePlatformCandidates(
     });
   }
 
-  // 1f. Reddit subreddit
+  // 1h. Reddit subreddit
   const redditMatch = parsed.pathname.match(/^\/r\/([^/]+)/i);
   if (/(^|\.)reddit\.com$/i.test(host) && redditMatch) {
     candidates.push({
@@ -149,10 +327,11 @@ async function resolvePlatformCandidates(
 }
 
 /**
- * 4-Stage Universal Feed Source Resolver:
- * Stage 1: Platform URL normalizers (YouTube, OJS, arXiv, Substack, GitHub, Reddit)
- * Stage 2: Direct feed parse OR HTML <link rel="alternate"> + recipe match + path probing
- * Stage 3: Custom CSS selector fallback preview (`previewWebSelector`)
+ * Autonomous 4-Stage Universal Feed Source Resolver:
+ * Stage 1: Platform URL normalizers (YouTube, Economist, Medium, Substack, Beehiiv, Ghost, OJS, arXiv, GitHub, Reddit)
+ * Stage 2: Direct feed parse OR HTML `<link rel="alternate">` + anchor RSS links + recipe match (ranking articles ahead of comments)
+ * Stage 3: Fast parallel path probing across common RSS/Atom/JSON endpoints
+ * Stage 4: Autonomous article-list CSS detector (`detectArticleListSelector`) before manual visual picker fallback
  */
 export async function resolveFeedSource(
   inputUrl: string,
@@ -172,6 +351,9 @@ export async function resolveFeedSource(
   const fetcher = options?.fetcher;
   const candidates: FeedDiscoveryCandidate[] = [];
   const { recipes } = loadBundledManifests();
+  let lastHtmlText = '';
+  let lastFinalUrl = normalizedUrl;
+  let lastPageTitle = new URL(normalizedUrl).hostname;
 
   // Stage 1
   const platformCands = await resolvePlatformCandidates(normalizedUrl, fetcher);
@@ -181,7 +363,7 @@ export async function resolveFeedSource(
   const matchedRecipe = findRecipeForUrl(recipes, normalizedUrl);
   if (matchedRecipe && matchedRecipe.source_type === 'web_selector') {
     candidates.push({
-      title: new URL(normalizedUrl).hostname,
+      title: lastPageTitle,
       url: normalizedUrl,
       feedUrl: normalizedUrl,
       sourceType: 'web_selector',
@@ -190,13 +372,14 @@ export async function resolveFeedSource(
     });
   }
 
-  // Stage 2: Fetch target URL (could already be XML/JSON feed OR an HTML page with alternate links)
+  // Stage 2: Fetch target URL (could already be XML/JSON feed OR an HTML page with alternate/anchor links)
   if (candidates.length === 0 || platformCands.every((c) => c.sourceType === 'ojs_journal')) {
     try {
-      const response = await conditionalFetchText(normalizedUrl, { fetcher, timeoutMs: 12000 });
+      const response = await conditionalFetchText(normalizedUrl, { fetcher, timeoutMs: 8_000 });
       const fetchedText = response.status === 200 ? response.text : '';
       const contentType = (response.status === 200 ? response.contentType || '' : '').toLowerCase();
       const trimmed = fetchedText.trim();
+      lastFinalUrl = response.finalUrl || normalizedUrl;
 
       const looksLikeDirectFeed =
         contentType.includes('xml') ||
@@ -218,9 +401,9 @@ export async function resolveFeedSource(
               }),
           });
           candidates.unshift({
-            title: parsedDirect.feedTitle || new URL(normalizedUrl).hostname,
+            title: parsedDirect.feedTitle || lastPageTitle,
             url: normalizedUrl,
-            feedUrl: response.finalUrl || normalizedUrl,
+            feedUrl: lastFinalUrl,
             sourceType: 'rss',
             via: 'html_link',
           });
@@ -229,26 +412,29 @@ export async function resolveFeedSource(
         }
       }
 
-      if (trimmed.length > 0 && !trimmed.startsWith('<?xml')) {
+      if (trimmed.length > 0 && !trimmed.startsWith('<?xml') && !trimmed.startsWith('<rss') && !trimmed.startsWith('<feed')) {
+        lastHtmlText = trimmed;
         const $ = cheerio.load(trimmed);
-        const pageTitle = $('title').first().text().trim() || new URL(normalizedUrl).hostname;
+        lastPageTitle = $('title').first().text().trim() || lastPageTitle;
         const generator = $('meta[name="generator"]').attr('content') || '';
         const isOjsPage = /open journal systems/i.test(generator);
 
         $('link[rel~="alternate"]').each((_, el) => {
           const type = ($(el).attr('type') || '').toLowerCase();
           const href = ($(el).attr('href') || '').trim();
+          const title = ($(el).attr('title') || '').trim();
           if (!href) return;
-          if (
+          const isFeedLink =
             type.includes('rss+xml') ||
             type.includes('atom+xml') ||
             type.includes('feed+json') ||
-            type.includes('rdf+xml')
-          ) {
+            type.includes('rdf+xml') ||
+            (type.includes('application/xml') && /feed|rss|atom/i.test(`${href} ${title}`));
+          if (isFeedLink) {
             try {
-              const resolvedFeed = new URL(href, response.finalUrl || normalizedUrl).toString();
+              const resolvedFeed = new URL(href, lastFinalUrl).toString();
               candidates.push({
-                title: ($(el).attr('title') || pageTitle).trim(),
+                title: title || lastPageTitle,
                 url: normalizedUrl,
                 feedUrl: resolvedFeed,
                 sourceType: isOjsPage ? 'ojs_journal' : 'rss',
@@ -260,12 +446,35 @@ export async function resolveFeedSource(
           }
         });
 
+        // Also detect explicit RSS/Atom anchor links when newsletters expose <a href="...rss...">
+        if (candidates.length === 0) {
+          $(
+            'a[href*="rss.beehiiv.com/feeds/"], a[href$="/feed"], a[href$="/feed/"], a[href$="/rss"], a[href$="/rss/"], a[href$=".rss"], a[href$="/rss.xml"], a[href$="/feed.xml"], a[href$="/atom.xml"]',
+          ).each((_, el) => {
+            const href = ($(el).attr('href') || '').trim();
+            if (!href) return;
+            try {
+              const resolvedFeed = new URL(href, lastFinalUrl).toString();
+              if (!isValidHttpUrl(resolvedFeed)) return;
+              candidates.push({
+                title: lastPageTitle,
+                url: normalizedUrl,
+                feedUrl: resolvedFeed,
+                sourceType: 'rss',
+                via: 'html_link',
+              });
+            } catch {
+              // Ignore invalid href
+            }
+          });
+        }
+
         if (isOjsPage && !candidates.some((c) => c.sourceType === 'ojs_journal')) {
-          const ojsInfo = normalizeOjsRssUrl(response.finalUrl || normalizedUrl);
+          const ojsInfo = normalizeOjsRssUrl(lastFinalUrl);
           const ojsRecipe = recipes.recipes.find((r) => r.recipe_id === 'ojs-issue-archive');
           if (ojsInfo) {
             candidates.push({
-              title: pageTitle,
+              title: lastPageTitle,
               url: normalizedUrl,
               feedUrl: ojsInfo.rssUrl,
               sourceType: 'ojs_journal',
@@ -276,18 +485,22 @@ export async function resolveFeedSource(
         }
       }
     } catch {
-      // Allow fallback probing below
+      // Allow parallel fallback probing below
     }
   }
 
-  // Probe common feed paths only when no feed candidates were found yet
-  if (candidates.length === 0) {
+  // Stage 3: Fast parallel path probing when no non-comment feed candidates were found yet
+  if (candidates.length === 0 || candidates.every(isCommentsFeedCandidate)) {
     const origin = new URL(normalizedUrl).origin;
-    for (const suffix of COMMON_PROBE_PATHS) {
-      const probeUrl = `${origin}${suffix}`;
-      try {
-        const probeRes = await conditionalFetchText(probeUrl, { fetcher, timeoutMs: 7000 });
-        if (probeRes.status !== 200 || !probeRes.text) continue;
+    const probeResults = await Promise.allSettled(
+      COMMON_PROBE_PATHS.map(async (suffix) => {
+        const probeUrl = `${origin}${suffix}`;
+        const probeRes = await conditionalFetchText(probeUrl, {
+          fetcher,
+          timeoutMs: 4_500,
+          allowHiddenBrowserFallback: false,
+        });
+        if (probeRes.status !== 200 || !probeRes.text) return null;
         const probeBody = probeRes.text;
         const probeType = probeRes.contentType || 'application/xml';
         const parsedProbe = await fetchRssAdapter(probeUrl, {
@@ -298,27 +511,50 @@ export async function resolveFeedSource(
             }),
         });
         if (parsedProbe.items.length > 0 || parsedProbe.feedTitle) {
-          candidates.push({
-            title: parsedProbe.feedTitle || new URL(origin).hostname,
+          return {
+            title: parsedProbe.feedTitle || lastPageTitle,
             url: origin,
             feedUrl: probeRes.finalUrl || probeUrl,
-            sourceType: 'rss',
-            via: 'probe',
-          });
-          break;
+            sourceType: 'rss' as const,
+            via: 'probe' as const,
+          };
         }
-      } catch {
-        // Try next common path
+        return null;
+      }),
+    );
+
+    for (const res of probeResults) {
+      if (res.status === 'fulfilled' && res.value) {
+        candidates.push(res.value);
       }
     }
   }
 
-  const deduped = dedupeCandidates(candidates);
+  // Stage 4: Autonomous article-list selector detection for non-RSS blogs/archives (no manual picker needed)
+  if (candidates.length === 0 && lastHtmlText) {
+    const autoList = detectArticleListSelector(lastHtmlText, lastFinalUrl);
+    if (autoList) {
+      candidates.push({
+        title: lastPageTitle,
+        url: lastFinalUrl,
+        feedUrl: lastFinalUrl,
+        sourceType: 'web_selector',
+        via: 'web_selector',
+        selectorConfig: autoList.selectorConfig,
+      });
+    }
+  }
+
+  // Drop WordPress comment feeds whenever at least one real content feed exists, and rank primary feeds first
+  const dedupedRaw = dedupeCandidates(candidates);
+  const nonComment = dedupedRaw.filter((c) => !isCommentsFeedCandidate(c));
+  const finalCandidates = nonComment.length > 0 ? nonComment : dedupedRaw;
+
   return {
     inputUrl,
     normalizedUrl,
-    candidates: deduped,
-    requiresCustomSelector: deduped.length === 0,
+    candidates: finalCandidates,
+    requiresCustomSelector: finalCandidates.length === 0,
   };
 }
 
@@ -332,7 +568,7 @@ export async function previewWebSelector(
   if (!isValidHttpUrl(normalizedUrl)) {
     return { items: [], count: 0 };
   }
-  const res = await conditionalFetchText(normalizedUrl, { fetcher, timeoutMs: 15000 });
+  const res = await conditionalFetchText(normalizedUrl, { fetcher, timeoutMs: 8_000 });
   if (res.status !== 200 || !res.text) {
     return { items: [], count: 0 };
   }

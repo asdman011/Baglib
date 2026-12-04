@@ -81,6 +81,32 @@ export const BLOCKED_HOST_PATTERNS = [
   'youtube.com/pagead/',
 ];
 
+const HOST_PREFIX_BLOCKLIST = ['track.', 'telemetry.', 'adclick.', 'adtracker.', 'zeroredirect.'];
+
+/** Checks hostname boundaries cleanly so path segments like `/track/article` are never accidentally canceled. */
+export function isBlockedShieldUrl(rawUrl: string): boolean {
+  const urlLower = rawUrl.toLowerCase();
+  let hostname = '';
+  try {
+    hostname = new URL(urlLower).hostname;
+  } catch {
+    hostname = '';
+  }
+
+  for (const pattern of BLOCKED_HOST_PATTERNS) {
+    if (HOST_PREFIX_BLOCKLIST.includes(pattern)) {
+      if (hostname && (hostname.startsWith(pattern) || hostname.includes(`.${pattern}`))) {
+        return true;
+      }
+      continue;
+    }
+    if (urlLower.includes(pattern)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export class ContentShieldService {
   private static instance: ContentShieldService | null = null;
   private isInitialized = false;
@@ -133,11 +159,8 @@ export class ContentShieldService {
       targetSession.webRequest.onBeforeRequest(
         { urls: ['http://*/*', 'https://*/*'] },
         (details, callback) => {
-          const urlLower = details.url.toLowerCase();
-
-          // Check if destination hostname matches ad/tracker blacklist
-          const isBlocked = BLOCKED_HOST_PATTERNS.some((pattern) => urlLower.includes(pattern));
-          if (isBlocked) {
+          // Check if destination hostname/path matches ad/tracker blacklist without false-positive path hits
+          if (isBlockedShieldUrl(details.url)) {
             callback({ cancel: true });
             return;
           }

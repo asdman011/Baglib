@@ -10,6 +10,8 @@ import { createFeedSyncScheduler } from '../../src/main/services/feed/sync-sched
 import { buildDesktopHeaders, conditionalFetchText } from '../../src/main/services/feed/http-fetch';
 import { COOKIE_AUTOCONSENT_SCRIPT } from '../../src/main/services/feed/cookie-autoconsent';
 import { FEED_BROWSER_MAX_CACHED_VIEWS } from '../../src/main/services/feed/feed-browser';
+import { FEED_FAST_FETCH_PARTITION } from '../../src/main/services/feed/hidden-fetch-window';
+import { isBlockedShieldUrl } from '../../src/main/services/shield/content-shield.service';
 
 const SAMPLE_RSS_XML = `<?xml version="1.0" encoding="UTF-8" ?>
 <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -273,4 +275,8 @@ test('HTTP fetch hardening sends desktop Chromium headers, follows 301/302/307 r
   assert.ok(COOKIE_AUTOCONSENT_SCRIPT.includes('CybotCookiebotDialogBodyButtonDecline'));
   assert.ok(COOKIE_AUTOCONSENT_SCRIPT.includes('didomi-notice-disagree-button'));
   assert.ok(COOKIE_AUTOCONSENT_SCRIPT.includes('consent.youtube.com'));
+  assert.equal(FEED_FAST_FETCH_PARTITION, 'persist:baglib-feed-fastfetch');
+  assert.equal(isBlockedShieldUrl('https://www.example.com/track/article-title'), false);
+  assert.equal(isBlockedShieldUrl('https://track.example.com/pixel.js'), true);
+  assert.equal(isBlockedShieldUrl('https://doubleclick.net/ad.js'), true);
 });

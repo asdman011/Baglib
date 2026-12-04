@@ -55,6 +55,8 @@ export const COOKIE_AUTOCONSENT_SCRIPT = `(() => {
     return rect.width > 4 && rect.height > 4;
   }
 
+  let observer = null;
+
   function runPass() {
     let clicked = false;
 
@@ -95,8 +97,9 @@ export const COOKIE_AUTOCONSENT_SCRIPT = `(() => {
       } catch {}
     }
 
-    // Dismiss leftover stubborn overlay wrappers and unlock scroll
+    // Dismiss leftover stubborn overlay wrappers, unlock scroll, and stop observing once handled
     if (clicked) {
+      try { observer?.disconnect(); } catch {}
       setTimeout(() => {
         for (const sel of HIDE_SELECTORS) {
           for (const node of document.querySelectorAll(sel)) {
@@ -114,7 +117,7 @@ export const COOKIE_AUTOCONSENT_SCRIPT = `(() => {
   setTimeout(runPass, 1800);
 
   let timer = 0;
-  const observer = new MutationObserver(() => {
+  observer = new MutationObserver(() => {
     if (timer) return;
     timer = setTimeout(() => {
       timer = 0;
@@ -123,6 +126,6 @@ export const COOKIE_AUTOCONSENT_SCRIPT = `(() => {
   });
   if (document.documentElement) {
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    setTimeout(() => observer.disconnect(), 10000);
+    setTimeout(() => observer?.disconnect(), 6000);
   }
 })();`;

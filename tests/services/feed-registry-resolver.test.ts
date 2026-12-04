@@ -6,7 +6,11 @@ import {
   applyCatalogAndRecipesMerge,
   loadBundledManifests,
 } from '../../src/main/services/feed/registry';
-import { previewWebSelector, resolveFeedSource } from '../../src/main/services/feed/resolver';
+import {
+  detectArticleListSelector,
+  previewWebSelector,
+  resolveFeedSource,
+} from '../../src/main/services/feed/resolver';
 import {
   extractCoverImageUrl,
   isLikelyTruncatedContent,
@@ -167,4 +171,58 @@ test('Reader pipeline detects truncated 1-paragraph RSS snippets, resolves lazy/
 
   const coverFromYt = extractCoverImageUrl('', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   assert.equal(coverFromYt, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+});
+
+test('Autonomous resolver supports Economist RSS sections, Medium, comment-feed deprioritization, and non-RSS article list detection', async () => {
+  const ecoHome = await resolveFeedSource('https://www.economist.com/');
+  assert.ok(ecoHome.candidates.some((c) => c.feedUrl === 'https://www.economist.com/the-world-this-week/rss.xml'));
+  assert.ok(ecoHome.candidates.some((c) => c.feedUrl === 'https://www.economist.com/science-and-technology/rss.xml'));
+
+  const ecoSection = await resolveFeedSource('https://www.economist.com/leaders');
+  assert.equal(ecoSection.candidates[0]?.feedUrl, 'https://www.economist.com/leaders/rss.xml');
+
+  const medium = await resolveFeedSource('https://medium.com/@scholarly_writer');
+  assert.equal(medium.candidates[0]?.feedUrl, 'https://medium.com/feed/@scholarly_writer');
+
+  // WordPress comments feed appears first in HTML, but primary content feed must outrank/replace it
+  const wpSite = await resolveFeedSource('https://wp-journal.example.org/', {
+    fetcher: async () =>
+      new Response(
+        `<html><head>
+          <title>WP Scholarly Journal</title>
+          <link rel="alternate" type="application/rss+xml" title="WP Journal Comments Feed" href="https://wp-journal.example.org/comments/feed/" />
+          <link rel="alternate" type="application/rss+xml" title="WP Journal Feed" href="https://wp-journal.example.org/feed/" />
+        </head><body></body></html>`,
+        { status: 200, headers: { 'content-type': 'text/html' } },
+      ),
+  });
+  assert.equal(wpSite.candidates.length, 1);
+  assert.equal(wpSite.candidates[0].feedUrl, 'https://wp-journal.example.org/feed/');
+
+  // Non-RSS archive page without <link rel="alternate"> or /feed endpoints auto-detects repeating articles
+  const archiveHtml = `
+    <html><head><title>Essays Archive</title></head><body>
+      <main>
+        <ul>
+          <li><a href="/essays/first-scholarly-essay">On Classical Rhetoric and Method</a></li>
+          <li><a href="/essays/second-scholarly-essay">Notes on Manuscript Preservation</a></li>
+          <li><a href="/essays/third-scholarly-essay">Comparative Historiography Today</a></li>
+          <li><a href="/essays/fourth-scholarly-essay">Syntax and Semantic Structure</a></li>
+        </ul>
+      </main>
+    </body></html>`;
+  const detected = detectArticleListSelector(archiveHtml, 'https://archive.example.org/essays');
+  assert.ok(detected);
+  assert.ok(detected.sampleCount >= 4);
+
+  const nonRssResolved = await resolveFeedSource('https://archive.example.org/essays', {
+    fetcher: async (u) => {
+      if (u === 'https://archive.example.org/essays') {
+        return new Response(archiveHtml, { status: 200, headers: { 'content-type': 'text/html' } });
+      }
+      return new Response('Not Found', { status: 404 });
+    },
+  });
+  assert.equal(nonRssResolved.requiresCustomSelector, false);
+  assert.equal(nonRssResolved.candidates[0]?.sourceType, 'web_selector');
 });

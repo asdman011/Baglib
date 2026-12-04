@@ -204,17 +204,45 @@ export interface ReaderExtractionResult {
   cached: boolean;
 }
 
+const EXTRACTION_ATTEMPT_TTL_MS = 10 * 60 * 1000;
+const inFlightExtractions = new Map<string, Promise<ReaderExtractionResult>>();
+const attemptedExtractionTimestamps = new Map<string, number>();
+
 /**
  * Extracts distraction-free full article HTML + Markdown via `defuddle/node` (`linkedom`),
  * preserving and resolving images and caching the complete body + hero cover in `baglib_feed.sqlite`.
+ * Deduplicates concurrent clicks, short-circuits YouTube watch URLs, and caches failed/short retries for 10 min.
  */
 export async function extractArticleContent(
   repo: FeedRepository,
   item: FeedItem,
   options?: { fetcher?: FeedFetcher; forceRefresh?: boolean },
 ): Promise<ReaderExtractionResult> {
+  // Fast short-circuit for YouTube items: embed player renders video directly; avoid fetching YouTube HTML
+  const ytVideoId = extractYouTubeVideoId(item.url);
+  if (ytVideoId) {
+    const cleanExisting = sanitizeReaderHtml(
+      item.contentHtml ||
+        (item.summary
+          ? `<p>${item.summary.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] || c))}</p>`
+          : ''),
+      item.url,
+    );
+    return {
+      contentHtml: cleanExisting,
+      contentMarkdown: item.contentMarkdown || item.summary || '',
+      title: item.title,
+      author: item.author ?? undefined,
+      coverImageUrl: item.thumbnailUrl || `https://i.ytimg.com/vi/${ytVideoId}/hqdefault.jpg`,
+      cached: true,
+    };
+  }
+
+  const lastAttempt = attemptedExtractionTimestamps.get(item.id) ?? 0;
+  const recentlyAttempted = !options?.forceRefresh && Date.now() - lastAttempt < EXTRACTION_ATTEMPT_TTL_MS;
   const needsFullFetch =
-    Boolean(options?.forceRefresh) || isLikelyTruncatedContent(item.contentHtml, item.contentMarkdown);
+    Boolean(options?.forceRefresh) ||
+    (!recentlyAttempted && isLikelyTruncatedContent(item.contentHtml, item.contentMarkdown));
 
   if (!needsFullFetch && item.contentHtml) {
     const cleanCached = sanitizeReaderHtml(item.contentHtml, item.url);
@@ -228,13 +256,36 @@ export async function extractArticleContent(
     };
   }
 
+  if (!options?.forceRefresh && !options?.fetcher) {
+    const existingFlight = inFlightExtractions.get(item.id);
+    if (existingFlight) return existingFlight;
+  }
+
+  const work = runArticleExtraction(repo, item, options);
+  if (!options?.fetcher) {
+    inFlightExtractions.set(item.id, work);
+    void work.finally(() => {
+      if (inFlightExtractions.get(item.id) === work) {
+        inFlightExtractions.delete(item.id);
+      }
+    });
+  }
+  return work;
+}
+
+async function runArticleExtraction(
+  repo: FeedRepository,
+  item: FeedItem,
+  options?: { fetcher?: FeedFetcher; forceRefresh?: boolean },
+): Promise<ReaderExtractionResult> {
+  attemptedExtractionTimestamps.set(item.id, Date.now());
   let htmlToParse = '';
   let resolvedUrl = item.url;
   if (item.url) {
     try {
       const fetched = await conditionalFetchText(item.url, {
         fetcher: options?.fetcher,
-        timeoutMs: 20_000,
+        timeoutMs: 8_000,
       });
       if (fetched.status === 200 && fetched.text) {
         htmlToParse = fetched.text;

@@ -113,6 +113,11 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
           setLinkSelector(picked.linkSelector);
           if (picked.summarySelector) setSummarySelector(picked.summarySelector);
           setVisualPickerOpen(false);
+          setPreviewing(true);
+          void feedApi
+            .previewSelector({ url: selUrl.trim(), selectorConfig: picked })
+            .then((res) => setPreviewItems((res.items as { title: string; url: string }[]).slice(0, 6)))
+            .finally(() => setPreviewing(false));
         })
         .catch(() => {});
     }, 350);
@@ -145,7 +150,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
 
   const handleSubscribeCandidate = async (cand: FeedDiscoveryCandidate) => {
     if (!feedApi) return;
-    await feedApi.addSource({
+    const added = await feedApi.addSource({
       title: cand.title,
       url: cand.url,
       feedUrl: cand.feedUrl,
@@ -155,6 +160,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
       selectorConfig: cand.selectorConfig ?? null,
       isRaqaiqWird: pillar === 'raqaiq',
     });
+    await feedApi.refresh({ scope: 'source', value: added.id }).catch(() => {});
     await onRefreshBootstrap();
     setMessage(t('feedSubscribedBadge'));
   };
@@ -162,6 +168,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
   const handleSubscribeCatalog = async (catalogId: string) => {
     if (!feedApi) return;
     await feedApi.subscribeCatalog({ catalogId, lang });
+    await feedApi.refresh({ scope: 'all' }).catch(() => {});
     await onRefreshBootstrap();
   };
 
@@ -190,7 +197,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
       linkSelector,
       summarySelector: summarySelector.trim() || undefined,
     };
-    await feedApi.addSource({
+    const added = await feedApi.addSource({
       title: selTitle.trim() || selUrl.trim(),
       url: selUrl.trim(),
       feedUrl: selUrl.trim(),
@@ -200,6 +207,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
       selectorConfig: cfg,
       isRaqaiqWird: pillar === 'raqaiq',
     });
+    await feedApi.refresh({ scope: 'source', value: added.id }).catch(() => {});
     await onRefreshBootstrap();
     onClose();
   };

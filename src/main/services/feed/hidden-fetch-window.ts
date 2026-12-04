@@ -1,17 +1,38 @@
-import { app, BrowserWindow } from 'electron';
-import { FEED_PARTITION, isValidHttpUrl } from '../../../shared/feed';
-import { COOKIE_AUTOCONSENT_SCRIPT } from './cookie-autoconsent';
+import { app, BrowserWindow, session } from 'electron';
+import { isValidHttpUrl } from '../../../shared/feed';
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+export const FEED_FAST_FETCH_PARTITION = 'persist:baglib-feed-fastfetch';
+
+const DEFAULT_TIMEOUT_MS = 8_000;
+const BLOCKED_FETCH_RESOURCE_TYPES = new Set(['image', 'media', 'font', 'stylesheet']);
 
 let sharedWindow: BrowserWindow | null = null;
+let fastFilterAttached = false;
 let queue: Promise<unknown> = Promise.resolve();
 let disposed = false;
+
+function ensureFastFetchFilter(): void {
+  if (fastFilterAttached || typeof session?.fromPartition !== 'function') return;
+  try {
+    const fastSession = session.fromPartition(FEED_FAST_FETCH_PARTITION);
+    fastSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+      if (BLOCKED_FETCH_RESOURCE_TYPES.has(details.resourceType)) {
+        callback({ cancel: true });
+        return;
+      }
+      callback({ cancel: false });
+    });
+    fastFilterAttached = true;
+  } catch {
+    // Non-fatal if session filtering unavailable in test harness
+  }
+}
 
 function getHiddenWindow(): BrowserWindow {
   if (disposed) throw new Error('hidden-fetch-disposed');
   if (sharedWindow && !sharedWindow.isDestroyed()) return sharedWindow;
 
+  ensureFastFetchFilter();
   const owner = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
   const win = new BrowserWindow({
     show: false,
@@ -20,12 +41,13 @@ function getHiddenWindow(): BrowserWindow {
     parent: owner,
     skipTaskbar: true,
     webPreferences: {
-      partition: FEED_PARTITION,
+      partition: FEED_FAST_FETCH_PARTITION,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
       backgroundThrottling: false,
+      images: false,
       webgl: false,
     },
   });
@@ -58,7 +80,8 @@ const CHALLENGE_REGEX =
 
 /**
  * Fetches rendered HTML or RSS/Atom XML via an isolated hidden Chromium BrowserWindow when bare HTTP fetches
- * fail with 403/bot checks. Never attempts to bypass CAPTCHAs or login paywalls — surfaces those clearly.
+ * fail with 403/406/bot checks. Blocks images/CSS/fonts/media and extracts at dom-ready for sub-2s completion.
+ * Never attempts to bypass CAPTCHAs or login paywalls — surfaces those clearly.
  */
 export function fetchViaHiddenBrowserWindow(
   targetUrl: string,
@@ -67,7 +90,6 @@ export function fetchViaHiddenBrowserWindow(
   if (!isValidHttpUrl(targetUrl)) return Promise.reject(new Error('invalid-url'));
   if (!app?.isReady?.()) return Promise.reject(new Error('app-not-ready'));
 
-  // Reset disposed flag if app restarted in tests
   disposed = false;
 
   const task = queue.then(() => runHiddenFetch(targetUrl, timeoutMs));
@@ -91,41 +113,55 @@ async function runHiddenFetch(
 
     const cleanup = () => {
       clearTimeout(timer);
-      wc.removeListener('did-finish-load', onFinish);
+      wc.removeListener('dom-ready', onDomReady);
       wc.removeListener('did-fail-load', onFail);
     };
 
-    const onFail = (_ev: Electron.Event, errorCode: number, errorDescription: string, _validatedUrl: string, isMainFrame: boolean) => {
+    const onFail = (
+      _ev: Electron.Event,
+      errorCode: number,
+      errorDescription: string,
+      _validatedUrl: string,
+      isMainFrame: boolean,
+    ) => {
       if (!isMainFrame || errorCode === -3 || settled) return;
       settled = true;
       cleanup();
       reject(new Error(`hidden-fetch-failed:${errorDescription || errorCode}`));
     };
 
-    const onFinish = async () => {
+    const readDomSnapshot = async () =>
+      (await wc.executeJavaScript(`(() => {
+        const xmlRoot = document.querySelector('#webkit-xml-viewer-source-xml');
+        if (xmlRoot) {
+          return { isXml: true, ready: true, body: xmlRoot.innerHTML, url: window.location.href };
+        }
+        const pre = document.body && document.body.children.length === 1 && document.body.firstElementChild?.tagName === 'PRE'
+          ? document.body.firstElementChild.textContent || ''
+          : '';
+        if (pre && /^\\s*(<\\?xml|<rss|<feed|\\{)/i.test(pre)) {
+          return { isXml: true, ready: true, body: pre, url: window.location.href };
+        }
+        const textLen = (document.body?.innerText || '').trim().length;
+        return {
+          isXml: false,
+          ready: textLen >= 200,
+          body: document.documentElement ? document.documentElement.outerHTML : '',
+          url: window.location.href,
+        };
+      })()`)) as { isXml: boolean; ready: boolean; body: string; url: string };
+
+    const onDomReady = async () => {
       if (settled) return;
       try {
-        await wc.executeJavaScript(COOKIE_AUTOCONSENT_SCRIPT).catch(() => {});
-        // Allow short settle for dynamic JS article hydration / CMP dismissal
-        await new Promise((r) => setTimeout(r, 450));
-
-        const extracted = (await wc.executeJavaScript(`(() => {
-          const xmlRoot = document.querySelector('#webkit-xml-viewer-source-xml');
-          if (xmlRoot) {
-            return { isXml: true, body: xmlRoot.innerHTML, url: window.location.href };
-          }
-          const pre = document.body && document.body.children.length === 1 && document.body.firstElementChild?.tagName === 'PRE'
-            ? document.body.firstElementChild.textContent || ''
-            : '';
-          if (pre && /^\\s*(<\\?xml|<rss|<feed|\\{)/i.test(pre)) {
-            return { isXml: true, body: pre, url: window.location.href };
-          }
-          return {
-            isXml: false,
-            body: document.documentElement ? document.documentElement.outerHTML : '',
-            url: window.location.href,
-          };
-        })()`)) as { isXml: boolean; body: string; url: string };
+        let extracted = await readDomSnapshot();
+        // Poll up to 1,200ms only when SPA body has not yet hydrated meaningful text
+        const settleDeadline = Date.now() + 1200;
+        while (!extracted.ready && Date.now() < settleDeadline && !settled) {
+          await new Promise((r) => setTimeout(r, 200));
+          if (settled || wc.isDestroyed()) return;
+          extracted = await readDomSnapshot();
+        }
 
         settled = true;
         cleanup();
@@ -146,13 +182,14 @@ async function runHiddenFetch(
           isXml: extracted.isXml,
         });
       } catch (err) {
+        if (settled) return;
         settled = true;
         cleanup();
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     };
 
-    wc.on('did-finish-load', onFinish);
+    wc.on('dom-ready', onDomReady);
     wc.on('did-fail-load', onFail);
     void wc.loadURL(targetUrl).catch((err) => {
       if (settled) return;

@@ -16,41 +16,84 @@ export const FEED_BROWSER_MAX_CACHED_VIEWS = 3;
 const SELECTOR_PICKER_SCRIPT = `(() => {
   if (window.__baglibPickerInstalled) return true;
   window.__baglibPickerInstalled = true;
-  let lastOutline = null;
-  let lastTarget = null;
+  let lastMarked = [];
+
+  const countPill = document.createElement('div');
+  countPill.id = '__baglib_picker_pill';
+  countPill.style.cssText = 'position:fixed;z-index:2147483647;display:none;pointer-events:none;background:#b45309;color:#fff;font:700 11px system-ui,sans-serif;padding:3px 8px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+  if (document.documentElement) document.documentElement.appendChild(countPill);
 
   function clearHighlight() {
-    if (lastTarget && lastOutline !== null) {
-      lastTarget.style.outline = lastOutline;
-      lastTarget = null;
-      lastOutline = null;
+    for (const item of lastMarked) {
+      try { item.el.style.outline = item.outline; } catch {}
     }
+    lastMarked = [];
+    countPill.style.display = 'none';
   }
 
-  function cssToken(el) {
-    if (!el || el.nodeType !== 1) return '';
-    const tag = el.tagName.toLowerCase();
-    const cls = typeof el.className === 'string'
-      ? el.className.trim().split(/\\s+/).filter(c => c && !/^[0-9]/.test(c) && !c.includes(':')).slice(0, 2)
-      : [];
-    return cls.length ? tag + '.' + cls.join('.') : tag;
+  function cleanClasses(el) {
+    if (!el || typeof el.className !== 'string') return [];
+    return el.className
+      .trim()
+      .split(/\\s+/)
+      .filter((c) =>
+        c &&
+        c.length >= 2 &&
+        !/^[0-9]/.test(c) &&
+        !/[:\\[\\]/!]/.test(c) &&
+        !/(active|selected|hover|focus|first|last|featured|current|open|closed|\\d{3,})/i.test(c)
+      );
+  }
+
+  function buildSharedItemSelector(container) {
+    const parent = container.parentElement;
+    if (!parent) return container.tagName.toLowerCase();
+    const tag = container.tagName.toLowerCase();
+    const sameTagSiblings = [...parent.children].filter((c) => c.tagName === container.tagName && c.querySelector('a[href]'));
+    if (sameTagSiblings.length >= 2) {
+      let common = cleanClasses(container);
+      for (const sib of sameTagSiblings) {
+        const sibSet = new Set(cleanClasses(sib));
+        common = common.filter((cls) => sibSet.has(cls));
+      }
+      if (common.length > 0) {
+        const candidate = tag + '.' + common.slice(0, 2).join('.');
+        try {
+          if (document.querySelectorAll(candidate).length >= 2) return candidate;
+        } catch {}
+      }
+      const parentClasses = cleanClasses(parent);
+      if (parentClasses.length > 0) {
+        const scoped = parent.tagName.toLowerCase() + '.' + parentClasses[0] + ' > ' + tag;
+        try {
+          if (document.querySelectorAll(scoped).length >= 2) return scoped;
+        } catch {}
+      }
+    }
+    return tag === 'article' ? 'article' : (parent.tagName.toLowerCase() + ' > ' + tag);
   }
 
   function findRepeatingContainer(start) {
-    let cur = start;
+    let cur = start && start.nodeType === 1 ? start : null;
     while (cur && cur.parentElement && cur.tagName.toLowerCase() !== 'body') {
       const parent = cur.parentElement;
-      const tag = cur.tagName;
-      let sameCount = 0;
+      const hrefs = new Set();
+      let withLinks = 0;
       for (const child of parent.children) {
-        if (child.tagName === tag) sameCount += 1;
+        if (child.tagName === cur.tagName) {
+          const a = child.querySelector('a[href]');
+          if (a && a.getAttribute('href')) {
+            withLinks += 1;
+            hrefs.add(a.href || a.getAttribute('href'));
+          }
+        }
       }
-      if (sameCount >= 2 && cur.querySelector('a[href]')) {
+      if (withLinks >= 2 && hrefs.size >= 2) {
         return cur;
       }
       cur = parent;
     }
-    return start.closest('article, li, .card, .post, div') || start;
+    return start.closest?.('article, li, .card, .post, section > div') || start;
   }
 
   window.__baglibPickerActive = false;
@@ -58,13 +101,26 @@ const SELECTOR_PICKER_SCRIPT = `(() => {
   document.addEventListener('mousemove', (e) => {
     if (!window.__baglibPickerActive) return;
     const container = findRepeatingContainer(e.target);
-    if (container === lastTarget) return;
-    clearHighlight();
-    if (container) {
-      lastTarget = container;
-      lastOutline = container.style.outline || '';
-      container.style.outline = '2px solid #d97706';
+    if (!container) return;
+    const selector = buildSharedItemSelector(container);
+    let matches = [];
+    try {
+      matches = [...document.querySelectorAll(selector)].filter((m) => m.querySelector('a[href]'));
+    } catch {
+      matches = [container];
     }
+    if (matches.length === 0) matches = [container];
+
+    clearHighlight();
+    for (const el of matches.slice(0, 40)) {
+      lastMarked.push({ el, outline: el.style.outline || '' });
+      el.style.outline = '2px solid #d97706';
+    }
+    const rect = container.getBoundingClientRect();
+    countPill.textContent = matches.length + ' articles';
+    countPill.style.left = Math.max(8, Math.min(window.innerWidth - 110, rect.left)) + 'px';
+    countPill.style.top = Math.max(8, rect.top - 24) + 'px';
+    countPill.style.display = 'block';
   }, true);
 
   document.addEventListener('click', (e) => {
@@ -72,12 +128,11 @@ const SELECTOR_PICKER_SCRIPT = `(() => {
     e.preventDefault();
     e.stopPropagation();
     const container = findRepeatingContainer(e.target);
-    const link = container.querySelector('h1 a, h2 a, h3 a, h4 a, a[href]') || e.target.closest('a[href]');
-    const heading = container.querySelector('h1, h2, h3, h4') || link;
+    const selector = buildSharedItemSelector(container);
     const config = {
-      itemSelector: cssToken(container) || 'article',
-      titleSelector: heading ? cssToken(heading) : 'a[href]',
-      linkSelector: link ? cssToken(link) : 'a[href]',
+      itemSelector: selector || 'article',
+      titleSelector: 'h1, h2, h3, h4, a[href]',
+      linkSelector: 'a[href]',
       summarySelector: container.querySelector('p') ? 'p' : undefined,
       thumbnailSelector: container.querySelector('img') ? 'img' : undefined,
     };
@@ -89,7 +144,8 @@ const SELECTOR_PICKER_SCRIPT = `(() => {
 })();`;
 
 /**
- * In-page Shadow DOM floating selection popover (built via safe DOM APIs with zero innerHTML for Trusted Types compatibility).
+ * In-page Shadow DOM floating mini-bar matching Baglib's PDF/EPUB ZenSelectionMenu UX
+ * (built strictly via safe DOM APIs with zero innerHTML for Trusted Types compatibility).
  */
 const BROWSER_SELECTION_SCRIPT = `(() => {
   if (window.__baglibSelectionInstalled) return;
@@ -101,26 +157,65 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
   const shadow = host.attachShadow({ mode: 'open' });
 
   const box = document.createElement('div');
-  box.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:#1e1b18;color:#f8f5f0;border:1px solid rgba(255,255,255,0.16);box-shadow:0 10px 25px rgba(0,0,0,0.35);font-family:system-ui,-apple-system,sans-serif;font-size:12px;';
+  box.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:14px;background:#1e1b18;color:#f8f5f0;border:1px solid rgba(255,255,255,0.16);box-shadow:0 12px 28px rgba(0,0,0,0.42);font-family:system-ui,-apple-system,sans-serif;font-size:12px;max-width:300px;';
+
+  const toolbarRow = document.createElement('div');
+  toolbarRow.style.cssText = 'display:flex;align-items:center;gap:6px;';
 
   const colors = [
     { key: 'amber', hex: '#f59e0b' },
     { key: 'emerald', hex: '#10b981' },
-    { key: 'sky', hex: '#38bdf8' },
     { key: 'rose', hex: '#f43f5e' },
+    { key: 'sky', hex: '#0ea5e9' },
+    { key: 'violet', hex: '#8b5cf6' },
   ];
 
   let activeText = '';
+  let composing = false;
+
+  const composerBox = document.createElement('div');
+  composerBox.style.cssText = 'display:none;flex-direction:column;gap:6px;width:268px;';
+
+  const previewLine = document.createElement('div');
+  previewLine.style.cssText = 'font-size:11px;opacity:0.75;border-inline-start:2px solid #f59e0b;padding-inline-start:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+
+  const noteInput = document.createElement('textarea');
+  noteInput.rows = 2;
+  noteInput.style.cssText = 'width:100%;box-sizing:border-box;border-radius:8px;border:1px solid rgba(255,255,255,0.22);background:#12100e;color:#f8f5f0;padding:6px 8px;font:inherit;font-size:12px;resize:none;outline:none;';
+
+  const composerActions = document.createElement('div');
+  composerActions.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;';
+
+  const cancelComposerBtn = document.createElement('button');
+  cancelComposerBtn.type = 'button';
+  cancelComposerBtn.textContent = 'Back';
+  cancelComposerBtn.style.cssText = 'background:transparent;color:#d6d3d1;border:1px solid rgba(255,255,255,0.18);cursor:pointer;font-size:11px;padding:3px 8px;border-radius:7px;';
+
+  const saveComposerBtn = document.createElement('button');
+  saveComposerBtn.type = 'button';
+  saveComposerBtn.textContent = 'Save';
+  saveComposerBtn.style.cssText = 'background:#b45309;color:#fff;border:none;cursor:pointer;font-weight:700;font-size:11px;padding:4px 10px;border-radius:7px;';
+
+  let composerKind = 'note';
+
+  function resetViews() {
+    composing = false;
+    toolbarRow.style.display = 'flex';
+    composerBox.style.display = 'none';
+    noteInput.value = '';
+  }
 
   function hidePopover() {
+    resetViews();
     host.style.display = 'none';
   }
 
-  function emitAction(type, color) {
+  function emitAction(type, color, noteContent) {
     if (!activeText) return;
     console.log('${CONSOLE_ACTION_PREFIX}' + JSON.stringify({
       type,
       text: activeText,
+      noteContent: noteContent || undefined,
       color,
       url: window.location.href,
       title: document.title || '',
@@ -129,41 +224,95 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
     hidePopover();
   }
 
+  function openComposer(kind) {
+    composerKind = kind;
+    composing = true;
+    toolbarRow.style.display = 'none';
+    composerBox.style.display = 'flex';
+    previewLine.textContent = activeText;
+    noteInput.placeholder = kind === 'quote' ? 'Optional quote context...' : 'Add comment / note...';
+    saveComposerBtn.textContent = kind === 'quote' ? 'Save Quote' : 'Save Note';
+    noteInput.focus();
+  }
+
   for (const c of colors) {
     const swatch = document.createElement('button');
     swatch.type = 'button';
     swatch.title = c.key;
-    swatch.style.cssText = 'width:16px;height:16px;border-radius:999px;border:2px solid rgba(255,255,255,0.45);cursor:pointer;padding:0;background:' + c.hex;
+    swatch.style.cssText = 'width:15px;height:15px;border-radius:999px;border:2px solid rgba(255,255,255,0.45);cursor:pointer;padding:0;background:' + c.hex;
     swatch.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
     swatch.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); emitAction('highlight', c.hex); });
-    box.appendChild(swatch);
+    toolbarRow.appendChild(swatch);
   }
 
   const sep = document.createElement('span');
-  sep.style.cssText = 'width:1px;height:14px;background:rgba(255,255,255,0.2);';
-  box.appendChild(sep);
-
-  const quoteBtn = document.createElement('button');
-  quoteBtn.type = 'button';
-  quoteBtn.textContent = 'Quote';
-  quoteBtn.style.cssText = 'background:transparent;color:#f8f5f0;border:none;cursor:pointer;font-weight:600;font-size:12px;padding:2px 6px;border-radius:6px;';
-  quoteBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
-  quoteBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); emitAction('quote', '#f59e0b'); });
-  box.appendChild(quoteBtn);
+  sep.style.cssText = 'width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 2px;';
+  toolbarRow.appendChild(sep);
 
   const noteBtn = document.createElement('button');
   noteBtn.type = 'button';
   noteBtn.textContent = 'Note';
-  noteBtn.style.cssText = 'background:#b45309;color:#fff;border:none;cursor:pointer;font-weight:700;font-size:12px;padding:3px 8px;border-radius:8px;';
+  noteBtn.style.cssText = 'background:#b45309;color:#fff;border:none;cursor:pointer;font-weight:700;font-size:11px;padding:3px 8px;border-radius:8px;';
   noteBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
-  noteBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); emitAction('note', '#b45309'); });
-  box.appendChild(noteBtn);
+  noteBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openComposer('note'); });
+  toolbarRow.appendChild(noteBtn);
 
+  const quoteBtn = document.createElement('button');
+  quoteBtn.type = 'button';
+  quoteBtn.textContent = 'Quote';
+  quoteBtn.style.cssText = 'background:transparent;color:#f8f5f0;border:1px solid rgba(255,255,255,0.2);cursor:pointer;font-weight:600;font-size:11px;padding:3px 7px;border-radius:8px;';
+  quoteBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+  quoteBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openComposer('quote'); });
+  toolbarRow.appendChild(quoteBtn);
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.textContent = 'Copy';
+  copyBtn.style.cssText = 'background:transparent;color:#d6d3d1;border:none;cursor:pointer;font-size:11px;padding:3px 6px;border-radius:6px;';
+  copyBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+  copyBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (activeText) navigator.clipboard?.writeText?.(activeText).catch(() => {});
+    hidePopover();
+  });
+  toolbarRow.appendChild(copyBtn);
+
+  cancelComposerBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    resetViews();
+  });
+  saveComposerBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const val = noteInput.value.trim();
+    if (composerKind === 'note' && !val) return;
+    emitAction(composerKind, '#f59e0b', val);
+  });
+  noteInput.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      const val = noteInput.value.trim();
+      if (composerKind === 'note' && !val) return;
+      emitAction(composerKind, '#f59e0b', val);
+    }
+  });
+
+  composerActions.appendChild(cancelComposerBtn);
+  composerActions.appendChild(saveComposerBtn);
+  composerBox.appendChild(previewLine);
+  composerBox.appendChild(noteInput);
+  composerBox.appendChild(composerActions);
+
+  box.appendChild(toolbarRow);
+  box.appendChild(composerBox);
   shadow.appendChild(box);
   document.documentElement.appendChild(host);
 
   function updatePopover() {
     if (window.__baglibPickerActive) { hidePopover(); return; }
+    if (composing) return;
     const sel = window.getSelection();
     const txt = sel ? sel.toString().trim() : '';
     if (!txt || txt.length < 2 || !sel.rangeCount) {
@@ -176,8 +325,8 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
       return;
     }
     activeText = txt;
-    const left = Math.max(8, Math.min(window.innerWidth - 230, rect.left + rect.width / 2 - 110));
-    const top = Math.max(8, rect.top - 44);
+    const left = Math.max(8, Math.min(window.innerWidth - 310, rect.left + rect.width / 2 - 140));
+    const top = rect.bottom + 12 > window.innerHeight - 60 ? Math.max(8, rect.top - 48) : Math.max(8, rect.bottom + 10);
     host.style.left = left + 'px';
     host.style.top = top + 'px';
     host.style.display = 'block';
@@ -185,7 +334,7 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
 
   document.addEventListener('mouseup', () => setTimeout(updatePopover, 15));
   document.addEventListener('keyup', () => setTimeout(updatePopover, 15));
-  document.addEventListener('scroll', hidePopover, true);
+  document.addEventListener('scroll', () => { if (!composing) hidePopover(); }, true);
 })();`;
 
 interface CachedBrowserEntry {
@@ -197,6 +346,7 @@ interface CachedBrowserEntry {
   loading: boolean;
   ready: boolean;
   lastUsedAt: number;
+  readyTimer?: ReturnType<typeof setTimeout> | null;
 }
 
 export class FeedBrowserService {
@@ -269,6 +419,10 @@ export class FeedBrowserService {
   private destroyEntry(key: string): void {
     const entry = this.pool.get(key);
     if (!entry) return;
+    if (entry.readyTimer) {
+      clearTimeout(entry.readyTimer);
+      entry.readyTimer = null;
+    }
     this.pool.delete(key);
     try {
       if (!entry.hostWindow.isDestroyed()) {
@@ -315,7 +469,21 @@ export class FeedBrowserService {
 
     const wc = view.webContents;
 
-    const injectEnhancements = () => {
+    const armReadyFailsafe = () => {
+      if (entry.readyTimer) clearTimeout(entry.readyTimer);
+      entry.readyTimer = setTimeout(() => {
+        entry.readyTimer = null;
+        if (wc.isDestroyed()) return;
+        entry.ready = true;
+        entry.loading = false;
+        if (this.activeKey === cacheKey) {
+          this.applyBounds();
+          this.emitToRenderer('feed:browser-state', this.getState());
+        }
+      }, 2500);
+    };
+
+    const injectEnhancementsOnce = () => {
       if (wc.isDestroyed()) return;
       void wc.executeJavaScript(COOKIE_AUTOCONSENT_SCRIPT).catch(() => {});
       void wc.executeJavaScript(BROWSER_SELECTION_SCRIPT).catch(() => {});
@@ -323,14 +491,29 @@ export class FeedBrowserService {
 
     wc.on('did-start-loading', () => {
       entry.loading = true;
+      armReadyFailsafe();
       this.emitToRenderer('feed:browser-state', this.getState());
     });
 
-    wc.on('dom-ready', () => {
+    wc.on('did-navigate', (_ev, navUrl) => {
+      entry.url = navUrl || entry.url;
       entry.ready = true;
+      if (this.activeKey === cacheKey) {
+        this.applyBounds();
+        this.emitToRenderer('feed:browser-state', this.getState());
+      }
+    });
+
+    wc.on('dom-ready', () => {
+      if (entry.readyTimer) {
+        clearTimeout(entry.readyTimer);
+        entry.readyTimer = null;
+      }
+      entry.ready = true;
+      entry.loading = false;
       entry.url = wc.getURL() || entry.url;
       entry.title = wc.getTitle() || entry.title;
-      injectEnhancements();
+      injectEnhancementsOnce();
       if (this.activeKey === cacheKey) {
         this.applyBounds();
         this.emitToRenderer('feed:browser-state', this.getState());
@@ -338,11 +521,14 @@ export class FeedBrowserService {
     });
 
     wc.on('did-finish-load', () => {
+      if (entry.readyTimer) {
+        clearTimeout(entry.readyTimer);
+        entry.readyTimer = null;
+      }
       entry.loading = false;
       entry.ready = true;
       entry.url = wc.getURL() || entry.url;
       entry.title = wc.getTitle() || entry.title;
-      injectEnhancements();
       if (this.activeKey === cacheKey) {
         this.applyBounds();
         this.emitToRenderer('feed:browser-state', this.getState());
@@ -351,6 +537,10 @@ export class FeedBrowserService {
 
     wc.on('did-fail-load', (_e, errorCode) => {
       if (errorCode === -3) return; // ERR_ABORTED
+      if (entry.readyTimer) {
+        clearTimeout(entry.readyTimer);
+        entry.readyTimer = null;
+      }
       entry.loading = false;
       entry.ready = true;
       if (this.activeKey === cacheKey) {
@@ -575,7 +765,7 @@ export class FeedBrowserService {
     const wc = active.view.webContents;
     return {
       attached: true,
-      loading: active.loading || wc.isLoading(),
+      loading: active.loading && !active.ready,
       url: wc.getURL() || active.url || '',
       title: wc.getTitle() || active.title || '',
       canGoBack: wc.navigationHistory.canGoBack(),

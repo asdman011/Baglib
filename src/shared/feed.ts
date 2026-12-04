@@ -276,6 +276,7 @@ export interface FeedBrowserState {
 export interface FeedBrowserActionEvent {
   type: 'highlight' | 'quote' | 'note';
   text: string;
+  noteContent?: string;
   color?: string;
   url: string;
   title: string;
