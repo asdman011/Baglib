@@ -33,6 +33,7 @@ import {
   getViewportCssVariables,
 } from '../../libs/reader/typography';
 import { translations, TranslationKey } from '../../translations';
+import { openUrlInFeedBrowser } from '../../utils/feed-navigation';
 
 interface ReaderPaneProps {
   paneId: 'A' | 'B';
@@ -484,7 +485,12 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
       const rawHref = anchor.getAttribute('href') || anchor.getAttribute('xlink:href') || '';
       if (!rawHref) return;
 
-      if (/^(https?:|mailto:|tel:)/i.test(rawHref)) {
+      if (/^https?:/i.test(rawHref)) {
+        openUrlInFeedBrowser(rawHref);
+        return;
+      }
+
+      if (/^(mailto:|tel:)/i.test(rawHref)) {
         const winAPI = (window).electronAPI;
         if (winAPI?.openExternal) {
           winAPI.openExternal(rawHref);

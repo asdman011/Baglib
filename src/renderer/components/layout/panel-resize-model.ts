@@ -56,6 +56,8 @@ export const PANELS: PanelSpec[] = [
   { id: 'research-info', selector: '.research-info-drawer', edge: 'start', min: 280, max: 800, floats: true },
   { id: 'sheet-start', selector: '[data-sheet-side="start"]', edge: 'end', min: 260, max: 1000, floats: true },
   { id: 'sheet-end', selector: '[data-sheet-side="end"]', edge: 'start', min: 260, max: 1000, floats: true },
+  { id: 'feed-sidebar', selector: '[data-feed-sidebar-pane]', edge: 'end', min: 180, max: 480 },
+  { id: 'feed-stream', selector: '[data-feed-stream-pane]', edge: 'end', min: 240, max: 640 },
 ];
 
 export function clampPanelWidth(spec: Pick<PanelSpec, 'min' | 'max' | 'floats'>, width: number, viewport: number): number {

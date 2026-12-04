@@ -70,6 +70,15 @@ export const BLOCKED_HOST_PATTERNS = [
   'crypto-loot.com',
   'pushwoosh.com',
   'onesignal.com',
+  'scorecardresearch.com',
+  'quantserve.com',
+  'chartbeat.',
+  'hotjar.com',
+  'mixpanel.com',
+  'segment.io',
+  'taboola.com',
+  'youtube.com/api/stats/ads',
+  'youtube.com/pagead/',
 ];
 
 export class ContentShieldService {

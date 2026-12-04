@@ -94,7 +94,14 @@ export function createFeedSyncScheduler(
       const res = await fetchSingleSource(source, fetcher);
 
       if (res.permanentRedirectUrl && res.permanentRedirectUrl !== source.feedUrl) {
-        repo.updateSourceMeta(source.id, { feedUrl: res.permanentRedirectUrl });
+        try {
+          const collision = repo.getSourceByFeedUrl(res.permanentRedirectUrl);
+          if (!collision || collision.id === source.id) {
+            repo.updateSourceMeta(source.id, { feedUrl: res.permanentRedirectUrl });
+          }
+        } catch {
+          // Ignore unique index collisions on redirected destinations
+        }
       }
 
       if (res.notModified) {

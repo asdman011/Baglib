@@ -9,6 +9,7 @@ import { ctrlWheelStep } from '../../hooks/useCtrlWheelZoom';
 import { useToast } from '../ui/Toast';
 import { STAMPS, measurementLabel } from '../../../shared/pdf-study-tools';
 import { translations } from '../../translations';
+import { openUrlInFeedBrowser } from '../../utils/feed-navigation';
 
 import React, { useState, useLayoutEffect, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
@@ -1400,7 +1401,12 @@ const SourceBookReader: React.FC = () => {
     const rawHref = anchor.getAttribute('href') || anchor.getAttribute('xlink:href') || '';
     if (!rawHref) return;
 
-    if (/^(https?:|mailto:|tel:)/i.test(rawHref)) {
+    if (/^https?:/i.test(rawHref)) {
+      openUrlInFeedBrowser(rawHref);
+      return;
+    }
+
+    if (/^(mailto:|tel:)/i.test(rawHref)) {
       const winAPI = (window).electronAPI;
       if (winAPI?.openExternal) {
         winAPI.openExternal(rawHref);
@@ -1432,7 +1438,12 @@ const SourceBookReader: React.FC = () => {
       const rawHref = anchor.getAttribute('href') || anchor.getAttribute('xlink:href') || '';
       if (!rawHref) return;
 
-      if (/^(https?:|mailto:|tel:)/i.test(rawHref)) {
+      if (/^https?:/i.test(rawHref)) {
+        openUrlInFeedBrowser(rawHref);
+        return;
+      }
+
+      if (/^(mailto:|tel:)/i.test(rawHref)) {
         const winAPI = (window).electronAPI;
         if (winAPI?.openExternal) {
           winAPI.openExternal(rawHref);

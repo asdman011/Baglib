@@ -3,6 +3,8 @@
 import { Layer } from '../ui/Layer';
 import React, { useState, useMemo } from 'react';
 import { MetadataModalLayout } from './MetadataModalLayout';
+import { ContextMenu } from '../ui/ContextMenu';
+import { openUrlInFeedBrowser } from '../../utils/feed-navigation';
 import {
   X,
   Terminal,
@@ -452,15 +454,50 @@ export const GeekMetadataModal: React.FC<GeekMetadataModalProps> = ({
                       {provenance.sourceUrl || book.sourceUrl}
                     </span>
                   </div>
-                  <a
-                    href={provenance.sourceUrl || book.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1 text-pale-sky-600 dark:text-pale-sky-400 font-bold hover:underline shrink-0"
+                  <ContextMenu
+                    as="div"
+                    items={[
+                      {
+                        id: 'open-internal',
+                        label: t('feedOpenInInternalBrowser'),
+                        icon: <Globe className="w-3.5 h-3.5" />,
+                        onClick: () => {
+                          openUrlInFeedBrowser(provenance.sourceUrl || book.sourceUrl || '');
+                          onClose();
+                        },
+                      },
+                      {
+                        id: 'open-external',
+                        label: t('feedOpenInExternalBrowser'),
+                        icon: <ExternalLink className="w-3.5 h-3.5" />,
+                        onClick: () => {
+                          void window.electronAPI?.openExternal?.(provenance.sourceUrl || book.sourceUrl || '');
+                        },
+                      },
+                      {
+                        id: 'copy-url',
+                        label: t('feedCopyLink'),
+                        icon: <Copy className="w-3.5 h-3.5" />,
+                        separator: true,
+                        onClick: () => {
+                          void navigator.clipboard?.writeText?.(provenance.sourceUrl || book.sourceUrl || '').catch(() => {});
+                        },
+                      },
+                    ]}
+                    className="shrink-0"
                   >
-                    <span>{t('ctxOpen')}</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openUrlInFeedBrowser(provenance.sourceUrl || book.sourceUrl || '');
+                        onClose();
+                      }}
+                      className="flex items-center gap-1 text-pale-sky-600 dark:text-pale-sky-400 font-bold hover:underline shrink-0 cursor-pointer"
+                    >
+                      <span>{t('ctxOpen')}</span>
+                      <Globe className="w-3.5 h-3.5" />
+                    </button>
+                  </ContextMenu>
                 </div>
               )}
             </div>

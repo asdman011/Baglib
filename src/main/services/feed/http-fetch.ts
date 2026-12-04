@@ -1,5 +1,6 @@
-import { net } from 'electron';
+import { app, net } from 'electron';
 import { isValidHttpUrl } from '../../../shared/feed';
+import { fetchViaHiddenBrowserWindow } from './hidden-fetch-window';
 
 export type FeedFetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -10,6 +11,7 @@ export interface ConditionalFetchOptions {
   timeoutMs?: number;
   maxBytes?: number;
   fetcher?: FeedFetcher;
+  allowHiddenBrowserFallback?: boolean;
 }
 
 export type ConditionalFetchResult =
@@ -25,7 +27,30 @@ export type ConditionalFetchResult =
     };
 
 export const DEFAULT_FEED_ACCEPT =
-  'application/rss+xml, application/atom+xml, application/feed+json, application/xml, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5';
+  'text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,application/feed+json,application/xml;q=0.9,*/*;q=0.8';
+
+export const DESKTOP_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+
+export function buildDesktopHeaders(
+  accept: string,
+  extra?: { etag?: string | null; lastModified?: string | null; referer?: string },
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    'User-Agent': DESKTOP_USER_AGENT,
+    Accept: accept,
+    'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
+    'Cache-Control': 'no-cache',
+    'Sec-Fetch-Dest': 'document',
+    'Sec-Fetch-Mode': 'navigate',
+    'Sec-Fetch-Site': 'none',
+    'Upgrade-Insecure-Requests': '1',
+  };
+  if (extra?.referer) headers['Referer'] = extra.referer;
+  if (extra?.etag) headers['If-None-Match'] = extra.etag;
+  if (extra?.lastModified) headers['If-Modified-Since'] = extra.lastModified;
+  return headers;
+}
 
 export function defaultFeedFetcher(url: string, init?: RequestInit): Promise<Response> {
   if (net && typeof net.fetch === 'function') {
@@ -34,6 +59,19 @@ export function defaultFeedFetcher(url: string, init?: RequestInit): Promise<Res
   return globalThis.fetch(url, init);
 }
 
+function isBotChallengeResponse(status: number, bodyText: string): boolean {
+  if (status === 403 || status === 406 || status === 429 || status === 503) return true;
+  const head = bodyText.slice(0, 8000);
+  return /(Just a moment\.\.\.|cf-browser-verification|Checking your browser before accessing|Attention Required! \| Cloudflare)/i.test(
+    head,
+  );
+}
+
+/**
+ * Fetches URL text with full HTTP redirect handling (`redirect: 'follow'` for Electron `net.fetch`
+ * to prevent `Redirect was cancelled` errors), realistic Chromium headers, conditional caching,
+ * and hidden Chromium BrowserWindow fallback on HTTP 403 / JS bot challenges.
+ */
 export async function conditionalFetchText(
   url: string,
   options: ConditionalFetchOptions = {},
@@ -41,14 +79,13 @@ export async function conditionalFetchText(
   if (!isValidHttpUrl(url)) throw new Error('invalid-url');
   const timeoutMs = options.timeoutMs ?? 20_000;
   const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
+  const hasCustomFetcher = typeof options.fetcher === 'function';
   const fetcher = options.fetcher ?? defaultFeedFetcher;
 
-  const headers: Record<string, string> = {
-    Accept: options.accept ?? DEFAULT_FEED_ACCEPT,
-    'User-Agent': 'BagLib/0.2 (+https://baglib.app; Scholarly Feed Reader)',
-  };
-  if (options.etag) headers['If-None-Match'] = options.etag;
-  if (options.lastModified) headers['If-Modified-Since'] = options.lastModified;
+  const headers = buildDesktopHeaders(options.accept ?? DEFAULT_FEED_ACCEPT, {
+    etag: options.etag,
+    lastModified: options.lastModified,
+  });
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -59,34 +96,66 @@ export async function conditionalFetchText(
 
   try {
     let response: Response | null = null;
-    for (let hop = 0; hop <= maxHops; hop++) {
-      response = await fetcher(currentUrl, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-        redirect: 'manual',
-      });
 
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get('location');
-        if (!location) break;
-        const resolved = new URL(location, currentUrl).href;
-        if (!isValidHttpUrl(resolved)) throw new Error('invalid-redirect-url');
-        if (response.status === 301 || response.status === 308) {
-          permanentRedirectUrl = resolved;
+    if (!hasCustomFetcher) {
+      // Electron net.fetch rejects `redirect: 'manual'` with "Redirect was cancelled";
+      // use `redirect: 'follow'` and normalize the resulting final URL cleanly.
+      try {
+        response = await fetcher(currentUrl, {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+          redirect: 'follow',
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/redirect was cancelled|err_too_many_redirects/i.test(msg)) {
+          response = await globalThis.fetch(currentUrl, {
+            method: 'GET',
+            headers,
+            signal: controller.signal,
+            redirect: 'follow',
+          });
+        } else {
+          throw err;
         }
-        currentUrl = resolved;
-        continue;
       }
-      break;
+
+      if (response.url && isValidHttpUrl(response.url) && response.url !== currentUrl) {
+        // Persist protocol/www canonicalization or moved feed destination safely
+        if (response.redirected || new URL(response.url).hostname !== new URL(currentUrl).hostname) {
+          permanentRedirectUrl = response.url;
+        }
+        currentUrl = response.url;
+      }
+    } else {
+      // Custom injected fetcher (tests): follow 3xx explicitly up to maxHops so 301/308 redirects stay observable
+      for (let hop = 0; hop <= maxHops; hop++) {
+        response = await fetcher(currentUrl, {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+          redirect: 'manual',
+        });
+
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get('location');
+          if (!location) break;
+          const resolved = new URL(location, currentUrl).href;
+          if (!isValidHttpUrl(resolved)) throw new Error('invalid-redirect-url');
+          if (response.status === 301 || response.status === 308) {
+            permanentRedirectUrl = resolved;
+          }
+          currentUrl = resolved;
+          continue;
+        }
+        break;
+      }
     }
 
     if (!response) throw new Error('fetch-failed');
     if (response.status === 304) {
       return { status: 304, finalUrl: currentUrl, permanentRedirectUrl };
-    }
-    if (!response.ok) {
-      throw new Error(`http-${response.status}`);
     }
 
     const declaredLen = Number(response.headers.get('content-length') || 0);
@@ -94,8 +163,36 @@ export async function conditionalFetchText(
 
     const buf = new Uint8Array(await response.arrayBuffer());
     if (buf.byteLength > maxBytes) throw new Error('response-too-large');
-
     const text = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+
+    // Fallback to hidden Chromium session on 403 / JS bot challenges when Electron runtime is active
+    if (
+      !hasCustomFetcher &&
+      options.allowHiddenBrowserFallback !== false &&
+      app?.isReady?.() &&
+      isBotChallengeResponse(response.status, text)
+    ) {
+      try {
+        const rendered = await fetchViaHiddenBrowserWindow(currentUrl, Math.min(timeoutMs, 15_000));
+        return {
+          status: 200,
+          text: rendered.htmlOrXml,
+          contentType: rendered.isXml ? 'application/xml; charset=utf-8' : 'text/html; charset=utf-8',
+          etag: null,
+          lastModified: null,
+          finalUrl: rendered.finalUrl,
+          permanentRedirectUrl,
+        };
+      } catch (fallbackErr) {
+        const detail = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+        throw new Error(`http-${response.status}:${detail}`);
+      }
+    }
+
+    if (!response.ok) {
+      throw new Error(`http-${response.status}`);
+    }
+
     return {
       status: 200,
       text,

@@ -249,6 +249,9 @@ export interface FeedKnowledgeAnchor {
   feedItemId: string;
   feedItemUrl: string;
   feedItemTitle: string;
+  anchorKind?: 'selection' | 'overview' | 'timestamp';
+  timestampSeconds?: number | null;
+  author?: string | null;
   createdAt: string;
 }
 
@@ -267,6 +270,15 @@ export interface FeedBrowserState {
   canGoBack: boolean;
   canGoForward: boolean;
   pickerActive: boolean;
+  cacheKey?: string;
+}
+
+export interface FeedBrowserActionEvent {
+  type: 'highlight' | 'quote' | 'note';
+  text: string;
+  color?: string;
+  url: string;
+  title: string;
 }
 
 export interface FeedCountsSnapshot {
@@ -468,3 +480,5 @@ export interface FeedPromoteResult {
   format?: 'PDF' | 'EPUB' | 'HTML';
   error?: string;
 }
+
+export const FEED_OPEN_URL_EVENT = 'baglib:feed-open-url';

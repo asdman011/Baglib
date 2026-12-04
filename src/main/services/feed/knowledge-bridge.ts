@@ -1,36 +1,56 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { app, net } from 'electron';
 import { getDatabase } from '../../database/connection';
 import { SqliteKnowledgeRepository } from '../../database/repositories/knowledge.repository';
+import { WorkRepository } from '../../database/repositories/work.repository';
 import { EpubPackagerService } from '../clipper/epub-packager.service';
 import { DigitalImportPipelineService } from '../digital/digital-import-pipeline.service';
-import type { FeedItem, FeedKnowledgeAnchor } from '../../../shared/feed';
+import {
+  extractYouTubeVideoId,
+  isValidHttpUrl,
+  type FeedItem,
+  type FeedKnowledgeAnchor,
+} from '../../../shared/feed';
 import type { FeedRepository } from './feed-db';
-import { extractArticleContent } from './reader-extract';
+import { buildDesktopHeaders } from './http-fetch';
+import { extractArticleContent, isLikelyTruncatedContent } from './reader-extract';
 
 interface StoredFeedLocationAnchor {
   kind: 'feed';
   feedItemId: string;
   feedItemUrl: string;
   feedItemTitle: string;
+  anchorKind?: 'selection' | 'overview' | 'timestamp';
+  timestampSeconds?: number | null;
+  author?: string | null;
 }
 
-function serializeFeedAnchor(item: {
+export function serializeFeedAnchor(item: {
   feedItemId: string;
   feedItemUrl: string;
   feedItemTitle: string;
+  anchorKind?: 'selection' | 'overview' | 'timestamp';
+  timestampSeconds?: number | null;
+  author?: string | null;
 }): string {
   const payload: StoredFeedLocationAnchor = {
     kind: 'feed',
     feedItemId: item.feedItemId,
     feedItemUrl: item.feedItemUrl,
     feedItemTitle: item.feedItemTitle,
+    anchorKind: item.anchorKind || 'selection',
+    timestampSeconds:
+      typeof item.timestampSeconds === 'number' && Number.isFinite(item.timestampSeconds)
+        ? Math.max(0, Math.floor(item.timestampSeconds))
+        : null,
+    author: item.author ?? null,
   };
   return JSON.stringify(payload);
 }
 
-function parseFeedAnchor(rawLocation: string | null | undefined): StoredFeedLocationAnchor | null {
+export function parseFeedAnchor(rawLocation: string | null | undefined): StoredFeedLocationAnchor | null {
   if (!rawLocation || !rawLocation.startsWith('{')) return null;
   try {
     const parsed = JSON.parse(rawLocation) as Partial<StoredFeedLocationAnchor>;
@@ -40,6 +60,12 @@ function parseFeedAnchor(rawLocation: string | null | undefined): StoredFeedLoca
       feedItemId: parsed.feedItemId,
       feedItemUrl: parsed.feedItemUrl || '',
       feedItemTitle: parsed.feedItemTitle || '',
+      anchorKind: parsed.anchorKind || 'selection',
+      timestampSeconds:
+        typeof parsed.timestampSeconds === 'number' && Number.isFinite(parsed.timestampSeconds)
+          ? parsed.timestampSeconds
+          : null,
+      author: parsed.author ?? null,
     };
   } catch {
     return null;
@@ -62,6 +88,9 @@ export interface SaveFeedKnowledgeInput {
   quotedText?: string;
   noteContent?: string;
   color?: string;
+  anchorKind?: 'selection' | 'overview' | 'timestamp';
+  timestampSeconds?: number | null;
+  author?: string | null;
 }
 
 export function saveFeedKnowledge(input: SaveFeedKnowledgeInput): FeedKnowledgeAnchor {
@@ -87,6 +116,12 @@ export function saveFeedKnowledge(input: SaveFeedKnowledgeInput): FeedKnowledgeA
     feedItemId: input.feedItemId,
     feedItemUrl: input.feedItemUrl,
     feedItemTitle: input.feedItemTitle,
+    anchorKind: input.anchorKind || 'selection',
+    timestampSeconds:
+      typeof input.timestampSeconds === 'number' && Number.isFinite(input.timestampSeconds)
+        ? Math.max(0, Math.floor(input.timestampSeconds))
+        : null,
+    author: input.author ?? null,
     createdAt: saved.createdAt,
   };
 }
@@ -115,6 +150,9 @@ export function listFeedKnowledge(feedItemId?: string): FeedKnowledgeAnchor[] {
       feedItemId: anchor.feedItemId,
       feedItemUrl: anchor.feedItemUrl,
       feedItemTitle: anchor.feedItemTitle,
+      anchorKind: anchor.anchorKind || 'selection',
+      timestampSeconds: anchor.timestampSeconds ?? null,
+      author: anchor.author ?? null,
       createdAt: row.createdAt,
     });
   }
@@ -143,12 +181,10 @@ function getPromotedDir(): string {
 
 async function fetchPdfBytes(url: string): Promise<Buffer | null> {
   try {
-    const res = await net.fetch(url, {
+    const fetcher = net && typeof net.fetch === 'function' ? net.fetch : fetch;
+    const res = await fetcher(url, {
       redirect: 'follow',
-      headers: {
-        'user-agent': 'BagLib-Desktop/1.0',
-        accept: 'application/pdf,application/octet-stream;q=0.9,*/*;q=0.8',
-      },
+      headers: buildDesktopHeaders('application/pdf,application/octet-stream;q=0.9,*/*;q=0.8'),
     });
     if (!res.ok) return null;
     const ab = await res.arrayBuffer();
@@ -162,17 +198,102 @@ async function fetchPdfBytes(url: string): Promise<Buffer | null> {
   }
 }
 
+function detectImageExt(buf: Buffer, contentType: string): string | null {
+  if (buf.byteLength < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp';
+  if (contentType.includes('image/jpeg')) return 'jpg';
+  if (contentType.includes('image/png')) return 'png';
+  if (contentType.includes('image/webp')) return 'webp';
+  return null;
+}
+
+export async function downloadAndCacheCover(
+  candidates: string[],
+  itemId: string,
+  outDir = getPromotedDir(),
+): Promise<string | null> {
+  const coversDir = path.join(outDir, 'covers');
+  fs.mkdirSync(coversDir, { recursive: true });
+  const fetcher = net && typeof net.fetch === 'function' ? net.fetch : fetch;
+
+  for (const rawUrl of candidates) {
+    if (!rawUrl || !isValidHttpUrl(rawUrl)) continue;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      const res = await fetcher(rawUrl, {
+        redirect: 'follow',
+        signal: controller.signal,
+        headers: buildDesktopHeaders('image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8'),
+      }).finally(() => clearTimeout(timer));
+      if (!res.ok) continue;
+      const ab = await res.arrayBuffer();
+      const buf = Buffer.from(ab);
+      const ext = detectImageExt(buf, (res.headers.get('content-type') || '').toLowerCase());
+      if (!ext) continue;
+      const coverPath = path.join(coversDir, `${sanitizeFilename(itemId)}.${ext}`);
+      fs.writeFileSync(coverPath, buf);
+      return pathToFileURL(coverPath).href;
+    } catch {
+      // Try next cover candidate
+    }
+  }
+  return null;
+}
+
+function buildCoverCandidateUrls(item: FeedItem, extractedCoverUrl?: string | null): string[] {
+  const candidates: string[] = [];
+  const ytId = extractYouTubeVideoId(item.url);
+  if (ytId) {
+    candidates.push(
+      `https://i.ytimg.com/vi/${ytId}/maxresdefault.jpg`,
+      `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
+    );
+  }
+  if (extractedCoverUrl) candidates.push(extractedCoverUrl);
+  if (item.thumbnailUrl && !candidates.includes(item.thumbnailUrl)) {
+    candidates.push(item.thumbnailUrl);
+  }
+  return candidates;
+}
+
+function persistWorkCoverAndSource(workId: string | undefined, coverUrl: string | null, item: FeedItem): void {
+  if (!workId) return;
+  try {
+    const db = getDatabase();
+    const workRepo = new WorkRepository(db);
+    const existing = workRepo.getById(workId);
+    if (!existing) return;
+    workRepo.updateBook({
+      ...existing,
+      id: existing.id,
+      title: existing.title,
+      author: existing.author || item.author || '',
+      coverImage: coverUrl || existing.coverImage,
+      sourceUrl: existing.sourceUrl || item.url,
+      onlineSource: existing.onlineSource || item.sourceTitle || undefined,
+      recordingUrl: item.mediaType === 'video' ? existing.recordingUrl || item.url : existing.recordingUrl,
+    });
+  } catch {
+    // Non-fatal if metadata enhancement fails
+  }
+}
+
 export interface PromoteFeedItemResult {
   success: boolean;
   workId?: string;
   filePath?: string;
   format?: 'PDF' | 'EPUB' | 'HTML';
+  coverUrl?: string | null;
   error?: string;
 }
 
 /**
- * Promotes a Feed article or academic paper PDF into Baglib's canonical Library
- * (`Work -> Edition -> Source`) via `DigitalImportPipelineService`.
+ * Promotes a Feed article, video summary, or academic paper PDF into Baglib's canonical Library
+ * (`Work -> Edition -> Source`) via `DigitalImportPipelineService`, ensuring full article extraction
+ * and cached cover thumbnails on the created Work record.
  */
 export async function promoteFeedItemToLibrary(
   feedRepo: FeedRepository,
@@ -207,21 +328,38 @@ export async function promoteFeedItemToLibrary(
         tags: ['feed-promoted'],
         duplicateAction: 'skip',
       });
+      const cachedCover = item.thumbnailUrl
+        ? await downloadAndCacheCover([item.thumbnailUrl], item.id, outDir)
+        : null;
+      persistWorkCoverAndSource(imported.workId, cachedCover, item);
       return {
         success: imported.success,
         workId: imported.workId,
         filePath: pdfPath,
         format: 'PDF',
+        coverUrl: cachedCover,
         error: imported.error,
       };
     }
   }
 
-  // 2. Article EPUB promotion via Defuddle extraction + EpubPackagerService
-  const extracted = await extractArticleContent(feedRepo, item);
-  const contentHtml =
+  // 2. Full Clean Reader extraction (never settle for a 1-paragraph RSS snippet!)
+  const forceFull = isLikelyTruncatedContent(item.contentHtml, item.contentMarkdown);
+  const extracted = await extractArticleContent(feedRepo, item, { forceRefresh: forceFull });
+  const coverCandidates = buildCoverCandidateUrls(item, extracted.coverImageUrl);
+  const cachedCover = await downloadAndCacheCover(coverCandidates, item.id, outDir);
+
+  const ytId = extractYouTubeVideoId(item.url);
+  const videoBlock = ytId
+    ? `<figure>${coverCandidates[0] ? `<img src="${coverCandidates[0].replace(/"/g, '&quot;')}" alt="" />` : ''}<figcaption><a href="${item.url.replace(/"/g, '&quot;')}">${item.url.replace(/</g, '&lt;')}</a></figcaption></figure>`
+    : '';
+  const bodyContent =
     extracted.contentHtml ||
     `<p>${(item.summary || item.title).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] || c))}</p>`;
+  const canonicalFooter = item.url
+    ? `<hr /><p><a href="${item.url.replace(/"/g, '&quot;')}">${item.url.replace(/</g, '&lt;')}</a></p>`
+    : '';
+  const contentHtml = `${videoBlock}${bodyContent}${canonicalFooter}`;
 
   try {
     const epubBuffer = EpubPackagerService.getInstance().packageArticleToEpub(
@@ -233,6 +371,7 @@ export async function promoteFeedItemToLibrary(
         textContent: extracted.contentMarkdown || item.summary || item.title,
         length: contentHtml.length,
         publishedTime: item.publishedAt || undefined,
+        coverImage: cachedCover || undefined,
         images: [],
       },
       contentHtml,
@@ -242,7 +381,7 @@ export async function promoteFeedItemToLibrary(
     fs.writeFileSync(epubPath, epubBuffer);
 
     if (options?.importToLibrary === false) {
-      return { success: true, filePath: epubPath, format: 'EPUB' };
+      return { success: true, filePath: epubPath, format: 'EPUB', coverUrl: cachedCover };
     }
 
     const imported = await pipeline.importFile({
@@ -253,11 +392,13 @@ export async function promoteFeedItemToLibrary(
       tags: ['feed-promoted'],
       duplicateAction: 'skip',
     });
+    persistWorkCoverAndSource(imported.workId, cachedCover, item);
     return {
       success: imported.success,
       workId: imported.workId,
       filePath: epubPath,
       format: 'EPUB',
+      coverUrl: cachedCover,
       error: imported.error,
     };
   } catch (err) {
@@ -274,11 +415,13 @@ export async function promoteFeedItemToLibrary(
       tags: ['feed-promoted'],
       duplicateAction: 'skip',
     });
+    persistWorkCoverAndSource(imported.workId, cachedCover, item);
     return {
       success: imported.success,
       workId: imported.workId,
       filePath: htmlPath,
       format: 'HTML',
+      coverUrl: cachedCover,
       error: imported.error || (err instanceof Error ? err.message : String(err)),
     };
   }

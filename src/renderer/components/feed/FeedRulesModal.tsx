@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 import type {
   FeedList,
   FeedRule,
@@ -59,7 +59,18 @@ export const FeedRulesModal: React.FC<FeedRulesModalProps> = ({
   return (
     <Modal open={open} onClose={onClose} size="lg" title={t('feedRulesTitle')}>
       <div dir={dir} className="flex flex-col max-h-[75vh]">
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs space-y-1 text-start">
+            <div className="flex items-start gap-2 font-semibold text-text">
+              <Info className="w-4 h-4 text-primary-text shrink-0 mt-0.5" />
+              <span>{t('feedRulesInfoIntro')}</span>
+            </div>
+            <div className="ps-6 space-y-0.5 text-[11px] text-text-muted leading-relaxed">
+              <div className="font-bold text-text">{t('feedRulesExamplesTitle')}</div>
+              <div>{t('feedRulesExample1')}</div>
+              <div>{t('feedRulesExample2')}</div>
+            </div>
+          </div>
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 rounded-xl border border-border bg-canvas/60 p-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input

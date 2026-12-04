@@ -779,14 +779,23 @@ export class FeedRepository {
     return rows.map(row => mapItem(row, listMap.get(row.id) ?? []));
   }
 
-  saveExtractedContent(itemId: string, contentHtml: string, contentMarkdown: string): FeedItem | null {
+  saveExtractedContent(
+    itemId: string,
+    contentHtml: string,
+    contentMarkdown: string,
+    thumbnailUrl?: string | null,
+  ): FeedItem | null {
     const existing = this.getItem(itemId);
     if (!existing) return null;
-    this.db.prepare('UPDATE feed_items SET content_html = ?, content_markdown = ? WHERE id = ?').run(
-      contentHtml,
-      contentMarkdown,
-      itemId,
-    );
+    this.db
+      .prepare(
+        `UPDATE feed_items SET
+           content_html = ?,
+           content_markdown = ?,
+           thumbnail_url = COALESCE(NULLIF(thumbnail_url, ''), ?)
+         WHERE id = ?`,
+      )
+      .run(contentHtml, contentMarkdown, thumbnailUrl ?? null, itemId);
     this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?').run(itemId);
     this.db.prepare('INSERT INTO feed_items_fts (item_id, title_norm, summary_norm, content_norm) VALUES (?, ?, ?, ?)').run(
       itemId,

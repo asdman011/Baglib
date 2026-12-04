@@ -1,3 +1,7 @@
+## Feed (`الرافد`) Second-Pass Hardening, Clean Reader & Integrated Browser (2026-12-04, Antigravity): COMPLETED on `feature/library-domain`
+
+Implemented HTTP redirect/`403`/`406` hardening (`net.fetch` `redirect: 'follow'`, desktop Chromium headers, hidden `BrowserWindow` fallback without CAPTCHA bypass), full-article `defuddle/node` extraction for truncated RSS snippets (Quanta Magazine), relative/lazy image resolution, `select-text` floating highlight/quote/note toolbar, bounded 3-view LRU Integrated Browser with cookie auto-rejection (`COOKIE_AUTOCONSENT_SCRIPT`), right-click external browser menu, internal routing of Reader/Library `http(s):` links, collapsed-by-default `FeedKnowledgeDrawer` (Wikipedia Author Bio, Whole-Source Overview, YouTube `[mm:ss]` notes, `/quran`/`/sunnah`/`/albayan`/`/books`/`/notes` corpus linking), cover preservation on Promote to Library, resizable `feed-sidebar`/`feed-stream` panels, and Immersive Mode (`F11`/`Esc`). Verified via `tsc` (root + renderer), `eslint` (29 non-legacy files), `check:vendor`, `build:main`, `build:renderer`, 12-file suite (`60/60` pass), full suite (`3,240/3,242` pass; 2 pre-existing `.docx` assertions in `digital-file-validator.test.ts`), and live Electron/Node checks on New Scientist, Quanta Magazine, Economist RSS, and YouTube playlist.
+
 ## KEY-64, part 2 (2026-11-29, Claude Code): browser-window sign-in for Google, OneDrive, Dropbox and Nextcloud; tested against stand-ins
 
 Pending (user): real sign-ins; Microsoft and Dropbox registrations. See the top of CURRENT_TASK.md.

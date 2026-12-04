@@ -3,9 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Crosshair,
   Download,
   Globe,
+  Info,
   Loader2,
   Plus,
   Search,
@@ -45,6 +47,15 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
 
   const [pillar, setPillar] = useState<FeedDomainPillar>('dunya');
   const [categorySlug, setCategorySlug] = useState('general');
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [advancedSelectorsOpen, setAdvancedSelectorsOpen] = useState(false);
+
+  const toSlug = (raw: string) =>
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'general';
 
   // Stage 3 custom CSS selector builder
   const [selUrl, setSelUrl] = useState('');
@@ -300,11 +311,23 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
               </label>
 
               <label className="space-y-1 text-start">
-                <span className="text-xs font-bold text-text-muted">{t('feedCategoryPlaceholder')}</span>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-text-muted">
+                  <span>{t('feedCategoryPlaceholder')}</span>
+                  <span title={t('feedCategorySlugTooltip')} className="cursor-help text-primary-text">
+                    <Info className="w-3.5 h-3.5" />
+                  </span>
+                </span>
                 <input
                   type="text"
                   value={categorySlug}
-                  onChange={(e) => setCategorySlug(e.target.value)}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    setCategorySlug(e.target.value);
+                  }}
+                  onBlur={() => {
+                    if (categorySlug.trim()) setCategorySlug(toSlug(categorySlug));
+                  }}
+                  title={t('feedCategorySlugTooltip')}
                   className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text"
                 />
               </label>
@@ -434,59 +457,84 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
                   <input
                     type="text"
                     value={selTitle}
-                    onChange={(e) => setSelTitle(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelTitle(val);
+                      if (!slugTouched && val.trim()) setCategorySlug(toSlug(val));
+                    }}
                     className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text"
                   />
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="space-y-1 text-start">
-                  <span className="text-xs font-bold text-text-muted">{t('feedSelectorItem')}</span>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={itemSelector}
-                    onChange={(e) => setItemSelector(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
+              {/* Collapsed by default: hide geeky CSS selectors unless requested */}
+              <div className="rounded-xl border border-border bg-canvas/40 overflow-hidden">
+                <button
+                  type="button"
+                  aria-expanded={advancedSelectorsOpen}
+                  onClick={() => setAdvancedSelectorsOpen((prev) => !prev)}
+                  className="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-bold text-text-muted hover:text-text cursor-pointer"
+                >
+                  <span>{t('feedAdvancedSelectorsToggle')}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform ${advancedSelectorsOpen ? 'rotate-180' : ''}`}
                   />
-                </label>
-                <label className="space-y-1 text-start">
-                  <span className="text-xs font-bold text-text-muted">{t('feedSelectorTitle')}</span>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={titleSelector}
-                    onChange={(e) => setTitleSelector(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
-                  />
-                </label>
-                <label className="space-y-1 text-start">
-                  <span className="text-xs font-bold text-text-muted">{t('feedSelectorLink')}</span>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={linkSelector}
-                    onChange={(e) => setLinkSelector(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
-                  />
-                </label>
-                <label className="space-y-1 text-start">
-                  <span className="text-xs font-bold text-text-muted">{t('feedSelectorSummary')}</span>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={summarySelector}
-                    onChange={(e) => setSummarySelector(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
-                  />
-                </label>
+                </button>
+                {advancedSelectorsOpen && (
+                  <div className="p-3.5 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-border">
+                    <label className="space-y-1 text-start">
+                      <span className="text-xs font-bold text-text-muted">{t('feedSelectorItem')}</span>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={itemSelector}
+                        onChange={(e) => setItemSelector(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
+                      />
+                    </label>
+                    <label className="space-y-1 text-start">
+                      <span className="text-xs font-bold text-text-muted">{t('feedSelectorTitle')}</span>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={titleSelector}
+                        onChange={(e) => setTitleSelector(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
+                      />
+                    </label>
+                    <label className="space-y-1 text-start">
+                      <span className="text-xs font-bold text-text-muted">{t('feedSelectorLink')}</span>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={linkSelector}
+                        onChange={(e) => setLinkSelector(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
+                      />
+                    </label>
+                    <label className="space-y-1 text-start">
+                      <span className="text-xs font-bold text-text-muted">{t('feedSelectorSummary')}</span>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={summarySelector}
+                        onChange={(e) => setSummarySelector(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text font-mono"
+                      />
+                    </label>
+                  </div>
+                )}
               </div>
+
+              <p className="text-[11px] text-text-muted leading-relaxed text-start">
+                {t('feedVisualPickerHint')}
+              </p>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={!selUrl.trim()}
+                  title={t('feedVisualPickerHint')}
                   onClick={() => setVisualPickerOpen((prev) => !prev)}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold cursor-pointer ${
                     visualPickerOpen
@@ -496,6 +544,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
                 >
                   <Crosshair className="w-3.5 h-3.5" />
                   <span>{t('feedSelectorVisualPick')}</span>
+                  <Info className="w-3 h-3 opacity-70" />
                 </button>
                 <button
                   type="button"

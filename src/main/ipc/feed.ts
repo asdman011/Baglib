@@ -47,6 +47,7 @@ import {
 } from '../services/feed/knowledge-bridge';
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
+import { disposeHiddenFetchWindow } from '../services/feed/hidden-fetch-window';
 
 function authorize(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -90,6 +91,7 @@ export function shutdownFeedServices(): void {
     schedulerInstance = null;
   }
   getFeedBrowserService().close();
+  disposeHiddenFetchWindow();
   closeFeedDatabase();
 }
 
@@ -507,9 +509,9 @@ export function registerFeedIpc(): void {
   // 10. Integrated Sandboxed Browser & Visual Selector Picker
   ipcMain.handle(
     'feed:browser-open',
-    (event, payload: { url: string; bounds?: FeedBrowserBounds }): FeedBrowserState => {
+    (event, payload: { url: string; bounds?: FeedBrowserBounds; cacheKey?: string }): FeedBrowserState => {
       authorize(event);
-      return getFeedBrowserService().open(payload.url, payload.bounds);
+      return getFeedBrowserService().open(payload.url, payload.bounds, payload.cacheKey);
     },
   );
 
@@ -558,6 +560,16 @@ export function registerFeedIpc(): void {
   ipcMain.handle('feed:browser-selection', async (event): Promise<string> => {
     authorize(event);
     return getFeedBrowserService().extractCurrentPageText();
+  });
+
+  ipcMain.handle('feed:browser-media-time', async (event): Promise<number | null> => {
+    authorize(event);
+    return getFeedBrowserService().getMediaTimestamp();
+  });
+
+  ipcMain.handle('feed:browser-media-seek', async (event, seconds: number): Promise<boolean> => {
+    authorize(event);
+    return getFeedBrowserService().seekMedia(Number(seconds));
   });
 
   ipcMain.handle('feed:browser-close', (event): boolean => {

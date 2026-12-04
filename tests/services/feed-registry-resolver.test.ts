@@ -7,7 +7,11 @@ import {
   loadBundledManifests,
 } from '../../src/main/services/feed/registry';
 import { previewWebSelector, resolveFeedSource } from '../../src/main/services/feed/resolver';
-import { sanitizeReaderHtml } from '../../src/main/services/feed/reader-extract';
+import {
+  extractCoverImageUrl,
+  isLikelyTruncatedContent,
+  sanitizeReaderHtml,
+} from '../../src/main/services/feed/reader-extract';
 
 test('Registry non-destructive merge upgrades recipes without clobbering custom sources or dismissed entries', () => {
   const db = new Database(':memory:');
@@ -128,4 +132,39 @@ test('sanitizeReaderHtml strips script tags, inline event handlers, and javascri
   assert.ok(!clean.includes('javascript:'));
   assert.ok(clean.includes('Clean Paragraph'));
   assert.ok(clean.includes('https://example.com'));
+});
+
+test('Reader pipeline detects truncated 1-paragraph RSS snippets, resolves lazy/relative images, and extracts cover images', () => {
+  assert.equal(
+    isLikelyTruncatedContent('<p>One short intro paragraph.</p><p><a href="https://example.com">Source</a></p>', 'One short intro paragraph.\nSource'),
+    true,
+  );
+  const longText = 'Scholarly analysis paragraph with deep quantitative context and citation details. '.repeat(20);
+  assert.equal(
+    isLikelyTruncatedContent(`<p>${longText}</p>`, longText),
+    false,
+  );
+
+  const lazyHtml = `
+    <article>
+      <picture>
+        <source srcset="/img/hero-400.webp 400w, /img/hero-1200.webp 1200w" />
+        <img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" alt="Hero" />
+      </picture>
+      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-lazy-src="media/diagram.png" />
+      <img data-src="https://cdn.example.com/chart.png" />
+    </article>`;
+  const cleaned = sanitizeReaderHtml(lazyHtml, 'https://www.quantamagazine.org/story-one/');
+  assert.ok(cleaned.includes('https://www.quantamagazine.org/img/hero-1200.webp'));
+  assert.ok(cleaned.includes('https://www.quantamagazine.org/story-one/media/diagram.png'));
+  assert.ok(cleaned.includes('https://cdn.example.com/chart.png'));
+
+  const coverFromOg = extractCoverImageUrl(
+    '<html><head><meta property="og:image" content="/assets/og-cover.jpg" /></head></html>',
+    'https://www.quantamagazine.org/story-one/',
+  );
+  assert.equal(coverFromOg, 'https://www.quantamagazine.org/assets/og-cover.jpg');
+
+  const coverFromYt = extractCoverImageUrl('', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(coverFromYt, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
 });

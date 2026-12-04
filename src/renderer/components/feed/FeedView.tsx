@@ -2,13 +2,16 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import type {
-  FeedBootstrapPayload,
-  FeedItem,
-  FeedMediaType,
-  FeedQueryFilter,
-  ScholarlyInterestTag,
+import {
+  FEED_OPEN_URL_EVENT,
+  isValidHttpUrl,
+  type FeedBootstrapPayload,
+  type FeedItem,
+  type FeedMediaType,
+  type FeedQueryFilter,
+  type ScholarlyInterestTag,
 } from '../../../shared/feed';
+import { consumePendingFeedUrl } from '../../utils/feed-navigation';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { FeedOnboarding } from './FeedOnboarding';
 import { RaqaiqWirdBanner } from './RaqaiqWirdBanner';
@@ -28,6 +31,7 @@ export const FeedView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<FeedItem[]>([]);
   const [selectedItem, setSelectedItem] = useState<FeedItem | null>(null);
+  const [standaloneBrowserUrl, setStandaloneBrowserUrl] = useState<string | null>(() => consumePendingFeedUrl());
 
   const [selection, setSelection] = useState<FeedSelectionScope>({ smartView: 'all_unread' });
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,7 +110,7 @@ export const FeedView: React.FC = () => {
     };
   }, [bootstrap?.onboarding.completed, feedApi, selection, mediaFilter, unreadOnly, searchQuery]);
 
-  // Listen for dashboard/internal navigation directly to a Feed smartView (e.g. 'raqaiq')
+  // Listen for dashboard/internal navigation directly to a Feed smartView (e.g. 'raqaiq') or external HTTP URL
   useEffect(() => {
     const onScopeEvent = (ev: Event) => {
       const detail = (ev as CustomEvent<FeedSelectionScope>).detail;
@@ -114,8 +118,20 @@ export const FeedView: React.FC = () => {
         setSelection(detail);
       }
     };
+    const onUrlEvent = (ev: Event) => {
+      const url = (ev as CustomEvent<{ url?: string }>).detail?.url;
+      if (url && isValidHttpUrl(url)) {
+        consumePendingFeedUrl();
+        setSelectedItem(null);
+        setStandaloneBrowserUrl(url);
+      }
+    };
     window.addEventListener(FEED_OPEN_SCOPE_EVENT, onScopeEvent);
-    return () => window.removeEventListener(FEED_OPEN_SCOPE_EVENT, onScopeEvent);
+    window.addEventListener(FEED_OPEN_URL_EVENT, onUrlEvent);
+    return () => {
+      window.removeEventListener(FEED_OPEN_SCOPE_EVENT, onScopeEvent);
+      window.removeEventListener(FEED_OPEN_URL_EVENT, onUrlEvent);
+    };
   }, []);
 
   const handleCompleteOnboarding = async (
@@ -164,6 +180,7 @@ export const FeedView: React.FC = () => {
   };
 
   const handleSelectItem = async (item: FeedItem) => {
+    setStandaloneBrowserUrl(null);
     setSelectedItem(item);
     if (!item.isRead && feedApi) {
       const updated = await feedApi.updateItemFlags({ itemId: item.id, patch: { isRead: true } });
@@ -274,8 +291,10 @@ export const FeedView: React.FC = () => {
         />
 
         <FeedReaderPane
-          key={selectedItem?.id || 'empty'}
+          key={selectedItem?.id || (standaloneBrowserUrl ? `url:${standaloneBrowserUrl}` : 'empty')}
           item={selectedItem}
+          standaloneBrowserUrl={standaloneBrowserUrl}
+          onCloseStandaloneBrowser={() => setStandaloneBrowserUrl(null)}
           lists={bootstrap.lists}
           onToggleRead={handleToggleRead}
           onToggleFavorite={handleToggleFavorite}

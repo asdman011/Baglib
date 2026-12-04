@@ -114,7 +114,10 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
   ];
 
   return (
-    <aside className="w-64 shrink-0 border-ie border-border bg-surface/70 flex flex-col min-h-0">
+    <aside
+      data-feed-sidebar-pane
+      className="w-64 shrink-0 border-ie border-border hover:border-primary/40 bg-surface/70 flex flex-col min-h-0 transition-colors"
+    >
       <div className="p-3 border-b border-border flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0" title={t('feedSubtitle')}>
           <Rss className="w-4 h-4 text-primary-text shrink-0" />

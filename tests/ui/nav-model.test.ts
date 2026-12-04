@@ -7,6 +7,7 @@ import {
   resolveBreadcrumbs,
 } from '../../src/renderer/components/layout/nav-model';
 import { translations } from '../../src/renderer/translations';
+import { PANELS } from '../../src/renderer/components/layout/panel-resize-model';
 
 test('Nav Model: Groups Structure & Items', () => {
   // Must have the 5 groups specified by the Figma vision mockup & D4
@@ -176,4 +177,15 @@ test('Nav Model: Bilingual Translations Parity for All Keys', () => {
     assert.ok(translations.ar[key].length > 0, `translations.ar[${key}] must not be empty`);
     assert.ok(translations.en[key].length > 0, `translations.en[${key}] must not be empty`);
   }
+});
+
+test('PanelResizer: Feed sidebar and stream panes are registered with valid constraints', () => {
+  const feedSidebar = PANELS.find((p) => p.id === 'feed-sidebar');
+  const feedStream = PANELS.find((p) => p.id === 'feed-stream');
+  assert.ok(feedSidebar);
+  assert.equal(feedSidebar.selector, '[data-feed-sidebar-pane]');
+  assert.equal(feedSidebar.edge, 'end');
+  assert.ok(feedStream);
+  assert.equal(feedStream.selector, '[data-feed-stream-pane]');
+  assert.equal(feedStream.edge, 'end');
 });

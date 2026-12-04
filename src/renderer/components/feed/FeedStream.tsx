@@ -70,7 +70,10 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
   ];
 
   return (
-    <section className="w-80 xl:w-96 shrink-0 border-ie border-border bg-canvas/40 flex flex-col min-h-0">
+    <section
+      data-feed-stream-pane
+      className="w-80 xl:w-96 shrink-0 border-ie border-border hover:border-primary/40 bg-canvas/40 flex flex-col min-h-0 transition-colors"
+    >
       <div className="p-3 border-b border-border space-y-2.5 bg-surface/50">
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1 min-w-0">

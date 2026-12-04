@@ -1012,7 +1012,14 @@ export const API = {
     extractReader: (payload: {
       itemId: string;
       forceRefresh?: boolean;
-    }): Promise<{ contentHtml: string; contentMarkdown: string; title?: string; author?: string; cached: boolean }> =>
+    }): Promise<{
+      contentHtml: string;
+      contentMarkdown: string;
+      title?: string;
+      author?: string;
+      coverImageUrl?: string | null;
+      cached: boolean;
+    }> =>
       ipcRenderer.invoke('feed:extract-reader', payload),
     refresh: (req?: import('../shared/feed').FeedRefreshRequest): Promise<import('../shared/feed').FeedSyncResult> =>
       ipcRenderer.invoke('feed:refresh', req),
@@ -1045,6 +1052,9 @@ export const API = {
       quotedText?: string;
       noteContent?: string;
       color?: string;
+      anchorKind?: 'selection' | 'overview' | 'timestamp';
+      timestampSeconds?: number | null;
+      author?: string | null;
     }): Promise<import('../shared/feed').FeedKnowledgeAnchor> =>
       ipcRenderer.invoke('feed:knowledge-save', input),
     knowledgeList: (feedItemId?: string): Promise<import('../shared/feed').FeedKnowledgeAnchor[]> =>
@@ -1059,6 +1069,7 @@ export const API = {
     browserOpen: (payload: {
       url: string;
       bounds?: import('../shared/feed').FeedBrowserBounds;
+      cacheKey?: string;
     }): Promise<import('../shared/feed').FeedBrowserState> =>
       ipcRenderer.invoke('feed:browser-open', payload),
     browserBounds: (bounds: import('../shared/feed').FeedBrowserBounds): Promise<import('../shared/feed').FeedBrowserState> =>
@@ -1074,6 +1085,19 @@ export const API = {
     browserConsumePick: (): Promise<import('../shared/feed').SelectorConfig | null> =>
       ipcRenderer.invoke('feed:browser-consume-pick'),
     browserSelection: (): Promise<string> => ipcRenderer.invoke('feed:browser-selection'),
+    browserMediaTime: (): Promise<number | null> => ipcRenderer.invoke('feed:browser-media-time'),
+    browserMediaSeek: (seconds: number): Promise<boolean> =>
+      ipcRenderer.invoke('feed:browser-media-seek', seconds),
+    onBrowserState: (callback: (state: import('../shared/feed').FeedBrowserState) => void): (() => void) => {
+      const handler = (_ev: unknown, state: import('../shared/feed').FeedBrowserState) => callback(state);
+      ipcRenderer.on('feed:browser-state', handler);
+      return () => { ipcRenderer.removeListener('feed:browser-state', handler); };
+    },
+    onBrowserAction: (callback: (action: import('../shared/feed').FeedBrowserActionEvent) => void): (() => void) => {
+      const handler = (_ev: unknown, action: import('../shared/feed').FeedBrowserActionEvent) => callback(action);
+      ipcRenderer.on('feed:browser-action', handler);
+      return () => { ipcRenderer.removeListener('feed:browser-action', handler); };
+    },
     browserClose: (): Promise<boolean> => ipcRenderer.invoke('feed:browser-close'),
   },
   pathways: {

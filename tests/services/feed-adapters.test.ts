@@ -7,6 +7,9 @@ import { normalizeYouTubeUrl, fetchYouTubeAdapter } from '../../src/main/service
 import { fetchOjsAdapter } from '../../src/main/services/feed/adapters/ojs.adapter';
 import { extractItemsWithSelector } from '../../src/main/services/feed/adapters/web-selector.adapter';
 import { createFeedSyncScheduler } from '../../src/main/services/feed/sync-scheduler';
+import { buildDesktopHeaders, conditionalFetchText } from '../../src/main/services/feed/http-fetch';
+import { COOKIE_AUTOCONSENT_SCRIPT } from '../../src/main/services/feed/cookie-autoconsent';
+import { FEED_BROWSER_MAX_CACHED_VIEWS } from '../../src/main/services/feed/feed-browser';
 
 const SAMPLE_RSS_XML = `<?xml version="1.0" encoding="UTF-8" ?>
 <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -220,4 +223,54 @@ test('createFeedSyncScheduler makes zero startup fetches and respects concurrenc
   } finally {
     db.close();
   }
+});
+
+test('HTTP fetch hardening sends desktop Chromium headers, follows 301/302/307 redirects, and reports HTTP 403 cleanly', async () => {
+  const headers = buildDesktopHeaders('application/rss+xml', { etag: '"v1"' });
+  assert.ok(headers['User-Agent'].includes('Chrome/'));
+  assert.equal(headers['Sec-Fetch-Dest'], 'document');
+  assert.equal(headers['If-None-Match'], '"v1"');
+
+  let hops = 0;
+  const redirectRes = await conditionalFetchText('http://example.com/old-feed', {
+    allowHiddenBrowserFallback: false,
+    fetcher: async (url) => {
+      hops += 1;
+      if (url === 'http://example.com/old-feed') {
+        return new Response(null, {
+          status: 301,
+          headers: { location: 'https://www.example.com/new-feed' },
+        });
+      }
+      if (url === 'https://www.example.com/new-feed') {
+        return new Response(null, {
+          status: 307,
+          headers: { location: '/final-feed.xml' },
+        });
+      }
+      return new Response('<rss/>', {
+        status: 200,
+        headers: { 'content-type': 'application/rss+xml' },
+      });
+    },
+  });
+  assert.equal(redirectRes.status, 200);
+  assert.equal(hops, 3);
+  assert.equal(redirectRes.permanentRedirectUrl, 'https://www.example.com/new-feed');
+  assert.equal(redirectRes.finalUrl, 'https://www.example.com/final-feed.xml');
+
+  await assert.rejects(
+    () =>
+      conditionalFetchText('https://paywalled.example.com/rss.xml', {
+        allowHiddenBrowserFallback: false,
+        fetcher: async () => new Response('Forbidden', { status: 403 }),
+      }),
+    /http-403/,
+  );
+
+  assert.equal(FEED_BROWSER_MAX_CACHED_VIEWS, 3);
+  assert.ok(COOKIE_AUTOCONSENT_SCRIPT.includes('onetrust-reject-all-handler'));
+  assert.ok(COOKIE_AUTOCONSENT_SCRIPT.includes('CybotCookiebotDialogBodyButtonDecline'));
+  assert.ok(COOKIE_AUTOCONSENT_SCRIPT.includes('didomi-notice-disagree-button'));
+  assert.ok(COOKIE_AUTOCONSENT_SCRIPT.includes('consent.youtube.com'));
 });

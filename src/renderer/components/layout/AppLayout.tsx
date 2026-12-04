@@ -30,6 +30,7 @@ import { QURAN_OPEN_EVENT } from '../../utils/quran-navigation';
 import { LECTURE_OPEN_EVENT } from '../../utils/lecture-navigation';
 import { LIBRARY_SERIES_OPEN } from '../../libs/library-series';
 import { STUDY_NOTE_OPEN } from '../../utils/study-navigation';
+import { FEED_OPEN_URL_EVENT } from '../../../shared/feed';
 import { FirstRunGuide } from './FirstRunGuide';
 import { SettingsDirectory } from './SettingsDirectory';
 import { useAppCloseBridge } from '../../utils/close-guard';
@@ -226,6 +227,8 @@ const AppLayoutContent: React.FC = () => {
     window.addEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
     const handleSeriesOpen = (event: Event) => openForTab('library', event);
     window.addEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
+    const handleFeedUrlOpen = (event: Event) => openForTab('feed', event);
+    window.addEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
     window.addEventListener('baglib:poetry-open', handlePoetryOpen);
     return () => {
       window.removeEventListener('dragover', handleWindowDragOver);
@@ -236,6 +239,7 @@ const AppLayoutContent: React.FC = () => {
       window.removeEventListener(MANUSCRIPT_OPEN_EVENT, handleManuscriptOpen);
       window.removeEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
       window.removeEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
+      window.removeEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
       window.removeEventListener('baglib:poetry-open', handlePoetryOpen);
     };
   }, [setViewMode, navigateTab]);

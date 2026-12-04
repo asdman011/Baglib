@@ -19,6 +19,10 @@ import {
   FeedRepository,
   initFeedSchema,
 } from '../../src/main/services/feed/feed-db';
+import {
+  parseFeedAnchor,
+  serializeFeedAnchor,
+} from '../../src/main/services/feed/knowledge-bridge';
 
 test('initFeedSchema enables WAL mode & synchronous=NORMAL on dedicated partition file', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-feed-db-'));
@@ -275,6 +279,88 @@ test('OPML & .baglib-feeds.json round-trip and Raqaiq Wird session 3-4 nudge gat
     assert.equal(shouldShowRaqaiqNudge({ ...baseOnboarding, sessionCount: 5 }), false);
     assert.equal(shouldShowRaqaiqNudge({ ...baseOnboarding, sessionCount: 3, raqaiqWirdEnabled: true }), false);
     assert.equal(shouldShowRaqaiqNudge({ ...baseOnboarding, sessionCount: 3, raqaiqPromptDismissed: true }), false);
+  } finally {
+    db.close();
+  }
+});
+
+test('saveExtractedContent enriches thumbnailUrl without overwriting existing cover and knowledge anchors round-trip', () => {
+  const db = new Database(':memory:');
+  try {
+    const repo = new FeedRepository(db);
+    const source = repo.upsertSource({
+      title: 'Quanta',
+      url: 'https://www.quantamagazine.org/',
+      feedUrl: 'https://www.quantamagazine.org/feed/',
+      sourceType: 'rss',
+      domainPillar: 'dunya',
+      categorySlug: 'science',
+    });
+
+    repo.upsertItems(source.id, [
+      {
+        guid: 'q-no-thumb',
+        title: 'Quantum Proofs',
+        url: 'https://www.quantamagazine.org/quantum-proofs/',
+        summary: 'Summary',
+        mediaType: 'article',
+      },
+      {
+        guid: 'q-has-thumb',
+        title: 'Existing Thumb',
+        url: 'https://www.quantamagazine.org/existing/',
+        summary: 'Summary',
+        mediaType: 'article',
+        thumbnailUrl: 'https://cdn.example.com/original-cover.jpg',
+      },
+    ]);
+
+    const all = repo.listItems({ smartView: 'all' });
+    const noThumb = all.find((i) => i.guid === 'q-no-thumb')!;
+    const hasThumb = all.find((i) => i.guid === 'q-has-thumb')!;
+
+    const updatedNoThumb = repo.saveExtractedContent(
+      noThumb.id,
+      '<p>Extracted body</p>',
+      'Extracted body',
+      'https://cdn.example.com/extracted-cover.jpg',
+    )!;
+    assert.equal(updatedNoThumb.thumbnailUrl, 'https://cdn.example.com/extracted-cover.jpg');
+
+    const updatedHasThumb = repo.saveExtractedContent(
+      hasThumb.id,
+      '<p>Extracted body</p>',
+      'Extracted body',
+      'https://cdn.example.com/replacement.jpg',
+    )!;
+    assert.equal(updatedHasThumb.thumbnailUrl, 'https://cdn.example.com/original-cover.jpg');
+
+    const overviewRaw = serializeFeedAnchor({
+      feedItemId: noThumb.id,
+      feedItemUrl: noThumb.url,
+      feedItemTitle: noThumb.title,
+      anchorKind: 'overview',
+      author: 'Kevin Hartnett',
+    });
+    const overviewParsed = parseFeedAnchor(overviewRaw);
+    assert.ok(overviewParsed);
+    assert.equal(overviewParsed.anchorKind, 'overview');
+    assert.equal(overviewParsed.author, 'Kevin Hartnett');
+    assert.equal(overviewParsed.timestampSeconds, null);
+
+    const timestampRaw = serializeFeedAnchor({
+      feedItemId: hasThumb.id,
+      feedItemUrl: hasThumb.url,
+      feedItemTitle: hasThumb.title,
+      anchorKind: 'timestamp',
+      timestampSeconds: 185.9,
+      author: 'Channel Host',
+    });
+    const tsParsed = parseFeedAnchor(timestampRaw);
+    assert.ok(tsParsed);
+    assert.equal(tsParsed.anchorKind, 'timestamp');
+    assert.equal(tsParsed.timestampSeconds, 185);
+    assert.equal(tsParsed.author, 'Channel Host');
   } finally {
     db.close();
   }
