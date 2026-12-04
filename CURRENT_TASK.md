@@ -1,3 +1,10 @@
+## KEY-546 npm run dev from Antigravity's terminal: the window stayed hidden (2026-12-04, user report). Agent: Claude Code
+- **Bug:** `npm run dev` in Antigravity's integrated terminal logged "Successfully connected to dev server on attempt 1", but no window appeared. The same command in Claude's terminal showed the window.
+- **Cause (reproduced):** Antigravity starts its terminal hidden, and that start-hidden flag reaches Electron. Windows applies a process's start-up show flag to its first ShowWindow call, so the main window's first `show()` is swallowed. A tiny Electron app spawned with `windowsHide: true` stayed hidden after `show()`; a second `show()` made it visible.
+- **Fix:** `src/main/window-visibility.ts` (new). Outside live test harnesses, every window's `show()` shows again if the window is still hidden. It is installed from `src/main/index.ts`. Live harnesses keep their windows off-screen and unfocused (KEY-408); that is for tests only, not for a direct start by the user.
+- **Verified:** the real BagLib (`dist/main`, throwaway profile, not as a harness) started with `windowsHide: true` now has a visible main window. `tests/main/window-visibility.test.ts` is new. tsc and build:main pass; eslint is clean on the new files. Full suite 3,216/3,218: KEY-355 FTS timing (known flake, 15.07 ms vs 15 ms) and `anki-options` "today-only limits", which pins its clock to 2026-12-03 and fails on any other day (unrelated; follow-up).
+- **Files:** `src/main/window-visibility.ts`, `src/main/index.ts`, `tests/main/window-visibility.test.ts`.
+
 ## KEY-545 Sunnah: words after an honorific were marked as a narrator name (2026-12-03, found in KEY-543). Agent: Claude Code
 - **Bug:** in Bukhari 1, «عَلَى الْمِنْبَرِ» (after «عمر بن الخطاب ـ رضى الله عنه ـ») was coloured and hoverable as a narrator. `isnadTokens` counted every word that is not a transmission word as part of a name.
 - **Fix (`src/renderer/libs/sunnah/text.ts`):**

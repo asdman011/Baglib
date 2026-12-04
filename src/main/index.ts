@@ -7,6 +7,7 @@ import { errorMessage } from '../shared/errors';
 import { confirmedQuitCleanup } from './services/quit-cleanup';
 import { appPageOrigins, guardIpc, keepOwnPages } from './ipc-guard';
 import { installLiveHarnessWindowMode, isLiveHarnessRun } from './live-harness-window';
+import { installVisibleWindows } from './window-visibility';
 import { app, BrowserWindow, protocol, dialog, ipcMain, net, session } from "electron";
 import { isAllowedSessionPermission } from '../shared/voice-notes';
 import { translations } from '../renderer/translations';
@@ -105,8 +106,10 @@ process.on('uncaughtException', (error: Error) => {
 });
 
 const isDev = !app.isPackaged;
-// Live test harnesses run minimised and never take focus (BAGLIB_LIVE_VISIBLE=1 to watch).
-if (isDev) installLiveHarnessWindowMode(app);
+// Live test harnesses keep their windows off-screen and unfocused (BAGLIB_LIVE_VISIBLE=1 to watch).
+const liveHarness = isDev && installLiveHarnessWindowMode(app);
+// A direct `npm run dev` or app start shows its windows even when the terminal started the process hidden.
+if (!liveHarness) installVisibleWindows(app);
 const rendererDirectory = path.join(__dirname, '../../out');
 const loadApp = (window: BrowserWindow) => window.loadURL('app://-/');
 
