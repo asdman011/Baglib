@@ -28,6 +28,7 @@ You are working collaboratively with another AI coding agent on this local proje
 - Resolve problems caused or discovered by the current task before declaring the task complete.
 - Never claim an action, test, investigation, verification, or result occurred unless it actually occurred.
 - Report failures, limitations, missing access, and unresolved problems honestly.
+- In final summaries to the user after finishing work, use plain, everyday words—avoid listing lots of technical identifiers, function or parameter names, or programming jargon unless the user asks for them.
 
 ## Continuous work (standing instruction from the user, 2026-11-09)
 
