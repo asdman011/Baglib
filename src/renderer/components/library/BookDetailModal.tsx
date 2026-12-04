@@ -77,6 +77,7 @@ import { GeekMetadataModal } from './GeekMetadataModal';
 import { EditionInput } from './EditionInput';
 import { BookVolumesPanel } from './BookVolumesPanel';
 import { bookVolumeIssue } from '../../../shared/book-volumes';
+import { languageName } from '../../../shared/language-names';
 
 
 interface BookDetailModalProps {
@@ -1603,21 +1604,21 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                     )}
                   </div>
                   <select
-                    value={formData.language || ''}
+                    value={languageName(formData.language)}
                     onChange={(e) => handleInputChange('language', e.target.value)}
                     className="w-full p-2.5 rounded-xl bg-canvas border border-subtle text-main outline-none focus:border-pale-sky-500"
                   >
                     <option value="">{t('langUnspecified')}</option>
-                    <option value="العربية">{t('langArabic')}</option>
-                    <option value="English">{t('langEnglish')}</option>
-                    <option value="الفرنسية">{t('langFrench')}</option>
-                    <option value="الفارسية">{t('langPersian')}</option>
-                    <option value="التركية">{t('langTurkish')}</option>
-                    <option value="الألمانية">{t('langGerman')}</option>
-                    <option value="الإسبانية">{t('langSpanish')}</option>
-                    <option value="الروسية">{t('langRussian')}</option>
-                    <option value="الأردية">{t('langUrdu')}</option>
-                    <option value="الإيطالية">{t('langItalian')}</option>
+                    <option value={languageName('ar')}>{t('langArabic')}</option>
+                    <option value={languageName('en')}>{t('langEnglish')}</option>
+                    <option value={languageName('fr')}>{t('langFrench')}</option>
+                    <option value={languageName('fa')}>{t('langPersian')}</option>
+                    <option value={languageName('tr')}>{t('langTurkish')}</option>
+                    <option value={languageName('de')}>{t('langGerman')}</option>
+                    <option value={languageName('es')}>{t('langSpanish')}</option>
+                    <option value={languageName('ru')}>{t('langRussian')}</option>
+                    <option value={languageName('ur')}>{t('langUrdu')}</option>
+                    <option value={languageName('it')}>{t('langItalian')}</option>
                   </select>
                 </div>
 

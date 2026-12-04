@@ -11,8 +11,10 @@
  * assigning arbitrary defaults.
  */
 
+import { knownLanguage, languageName } from '../../../shared/language-names';
+
 export interface LanguageDetectionResult {
-  language?: string; // Canonical Baglib display name (e.g., 'العربية', 'English', 'الفرنسية', etc.)
+  language?: string; // Canonical Baglib display name (e.g., 'العربية', 'English', 'Français': each language in its own name)
   languageCode?: string; // ISO 639-1 code (e.g., 'ar', 'en', 'fr', 'fa', 'tr', 'de', 'es', 'ru', 'ur', 'it')
   confidence: number; // 0.0 to 1.0
   isReliable: boolean; // true if confidence >= threshold and clear separation
@@ -28,6 +30,8 @@ export interface DetectLanguageOptions {
   tags?: string[];
   embeddedLanguage?: string;
 }
+
+const NATIVE_NAME = Object.fromEntries(['ar', 'en', 'fr', 'fa', 'tr', 'de', 'es', 'ru', 'ur', 'it'].map(code => [code, languageName(code)])) as Record<'ar' | 'en' | 'fr' | 'fa' | 'tr' | 'de' | 'es' | 'ru' | 'ur' | 'it', string>;
 
 export class LanguageDetectorService {
   private static instance: LanguageDetectorService;
@@ -46,49 +50,49 @@ export class LanguageDetectorService {
 
   // Canonical mapping of ISO 639 codes and names to Baglib standard language names
   private static readonly ISO_CODE_MAP: Record<string, { name: string; code: string }> = {
-    ar: { name: 'العربية', code: 'ar' },
-    ara: { name: 'العربية', code: 'ar' },
-    arabic: { name: 'العربية', code: 'ar' },
+    ar: { name: NATIVE_NAME.ar, code: 'ar' },
+    ara: { name: NATIVE_NAME.ar, code: 'ar' },
+    arabic: { name: NATIVE_NAME.ar, code: 'ar' },
 
-    en: { name: 'English', code: 'en' },
-    eng: { name: 'English', code: 'en' },
-    english: { name: 'English', code: 'en' },
+    en: { name: NATIVE_NAME.en, code: 'en' },
+    eng: { name: NATIVE_NAME.en, code: 'en' },
+    english: { name: NATIVE_NAME.en, code: 'en' },
 
-    fr: { name: 'الفرنسية', code: 'fr' },
-    fra: { name: 'الفرنسية', code: 'fr' },
-    fre: { name: 'الفرنسية', code: 'fr' },
-    french: { name: 'الفرنسية', code: 'fr' },
+    fr: { name: NATIVE_NAME.fr, code: 'fr' },
+    fra: { name: NATIVE_NAME.fr, code: 'fr' },
+    fre: { name: NATIVE_NAME.fr, code: 'fr' },
+    french: { name: NATIVE_NAME.fr, code: 'fr' },
 
-    fa: { name: 'الفارسية', code: 'fa' },
-    fas: { name: 'الفارسية', code: 'fa' },
-    per: { name: 'الفارسية', code: 'fa' },
-    farsi: { name: 'الفارسية', code: 'fa' },
-    persian: { name: 'الفارسية', code: 'fa' },
+    fa: { name: NATIVE_NAME.fa, code: 'fa' },
+    fas: { name: NATIVE_NAME.fa, code: 'fa' },
+    per: { name: NATIVE_NAME.fa, code: 'fa' },
+    farsi: { name: NATIVE_NAME.fa, code: 'fa' },
+    persian: { name: NATIVE_NAME.fa, code: 'fa' },
 
-    tr: { name: 'التركية', code: 'tr' },
-    tur: { name: 'التركية', code: 'tr' },
-    turkish: { name: 'التركية', code: 'tr' },
+    tr: { name: NATIVE_NAME.tr, code: 'tr' },
+    tur: { name: NATIVE_NAME.tr, code: 'tr' },
+    turkish: { name: NATIVE_NAME.tr, code: 'tr' },
 
-    de: { name: 'الألمانية', code: 'de' },
-    deu: { name: 'الألمانية', code: 'de' },
-    ger: { name: 'الألمانية', code: 'de' },
-    german: { name: 'الألمانية', code: 'de' },
+    de: { name: NATIVE_NAME.de, code: 'de' },
+    deu: { name: NATIVE_NAME.de, code: 'de' },
+    ger: { name: NATIVE_NAME.de, code: 'de' },
+    german: { name: NATIVE_NAME.de, code: 'de' },
 
-    es: { name: 'الإسبانية', code: 'es' },
-    spa: { name: 'الإسبانية', code: 'es' },
-    spanish: { name: 'الإسبانية', code: 'es' },
+    es: { name: NATIVE_NAME.es, code: 'es' },
+    spa: { name: NATIVE_NAME.es, code: 'es' },
+    spanish: { name: NATIVE_NAME.es, code: 'es' },
 
-    ru: { name: 'الروسية', code: 'ru' },
-    rus: { name: 'الروسية', code: 'ru' },
-    russian: { name: 'الروسية', code: 'ru' },
+    ru: { name: NATIVE_NAME.ru, code: 'ru' },
+    rus: { name: NATIVE_NAME.ru, code: 'ru' },
+    russian: { name: NATIVE_NAME.ru, code: 'ru' },
 
-    ur: { name: 'الأردية', code: 'ur' },
-    urd: { name: 'الأردية', code: 'ur' },
-    urdu: { name: 'الأردية', code: 'ur' },
+    ur: { name: NATIVE_NAME.ur, code: 'ur' },
+    urd: { name: NATIVE_NAME.ur, code: 'ur' },
+    urdu: { name: NATIVE_NAME.ur, code: 'ur' },
 
-    it: { name: 'الإيطالية', code: 'it' },
-    ita: { name: 'الإيطالية', code: 'it' },
-    italian: { name: 'الإيطالية', code: 'it' },
+    it: { name: NATIVE_NAME.it, code: 'it' },
+    ita: { name: NATIVE_NAME.it, code: 'it' },
+    italian: { name: NATIVE_NAME.it, code: 'it' },
   };
 
   // High-frequency, distinctive stopwords per language
@@ -226,6 +230,8 @@ export class LanguageDetectorService {
    */
   public normalizeLanguageCode(rawCode: string): { name: string; code: string } | undefined {
     if (!rawCode || typeof rawCode !== 'string') return undefined;
+    const known = knownLanguage(rawCode);
+    if (known) return known;
 
     const cleaned = rawCode
       .toLowerCase()
@@ -298,7 +304,7 @@ export class LanguageDetectorService {
     // Branch B: Cyrillic Script Dominates
     if (cyrillicCount / totalAlpha >= 0.6) {
       return {
-        language: 'الروسية',
+        language: NATIVE_NAME.ru,
         languageCode: 'ru',
         confidence: Math.min(1.0, 0.7 + (cyrillicCount / totalAlpha) * 0.3),
         isReliable: true,
@@ -337,7 +343,7 @@ export class LanguageDetectorService {
     if (hasUrduLetters || urStopScore > Math.max(arStopScore, faStopScore) * 1.5) {
       const confidence = Math.min(0.98, 0.6 + urStopScore * 0.4 + (hasUrduLetters ? 0.3 : 0));
       return {
-        language: 'الأردية',
+        language: NATIVE_NAME.ur,
         languageCode: 'ur',
         confidence,
         isReliable: confidence >= LanguageDetectorService.RELIABILITY_THRESHOLD,
@@ -347,7 +353,7 @@ export class LanguageDetectorService {
     if (hasPersianLetters || faStopScore > Math.max(arStopScore, urStopScore) * 1.5) {
       const confidence = Math.min(0.98, 0.6 + faStopScore * 0.4 + (hasPersianLetters ? 0.3 : 0));
       return {
-        language: 'الفارسية',
+        language: NATIVE_NAME.fa,
         languageCode: 'fa',
         confidence,
         isReliable: confidence >= LanguageDetectorService.RELIABILITY_THRESHOLD,
@@ -363,7 +369,7 @@ export class LanguageDetectorService {
       : 0.6;
 
     return {
-      language: 'العربية',
+      language: NATIVE_NAME.ar,
       languageCode: 'ar',
       confidence,
       isReliable: confidence >= LanguageDetectorService.RELIABILITY_THRESHOLD,
@@ -413,7 +419,7 @@ export class LanguageDetectorService {
     // If text is predominantly English words with general vocabulary
     if (scores.en > 0) {
       return {
-        language: 'English',
+        language: NATIVE_NAME.en,
         languageCode: 'en',
         confidence: 0.7,
         isReliable: true,

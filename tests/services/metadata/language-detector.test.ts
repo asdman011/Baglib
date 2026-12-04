@@ -17,35 +17,35 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
         code: 'en',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('fr'), {
-        name: 'الفرنسية',
+        name: 'Français',
         code: 'fr',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('fa'), {
-        name: 'الفارسية',
+        name: 'فارسی',
         code: 'fa',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('tr'), {
-        name: 'التركية',
+        name: 'Türkçe',
         code: 'tr',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('de'), {
-        name: 'الألمانية',
+        name: 'Deutsch',
         code: 'de',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('es'), {
-        name: 'الإسبانية',
+        name: 'Español',
         code: 'es',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('ru'), {
-        name: 'الروسية',
+        name: 'Русский',
         code: 'ru',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('ur'), {
-        name: 'الأردية',
+        name: 'اردو',
         code: 'ur',
       });
       assert.deepStrictEqual(languageDetectorService.normalizeLanguageCode('it'), {
-        name: 'الإيطالية',
+        name: 'Italiano',
         code: 'it',
       });
     });
@@ -53,24 +53,24 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
     it('normalizes 3-letter bibliographic codes (ISO 639-2)', () => {
       assert.strictEqual(languageDetectorService.normalizeLanguageCode('ara')?.name, 'العربية');
       assert.strictEqual(languageDetectorService.normalizeLanguageCode('eng')?.name, 'English');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fra')?.name, 'الفرنسية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fre')?.name, 'الفرنسية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fas')?.name, 'الفارسية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('per')?.name, 'الفارسية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('tur')?.name, 'التركية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('deu')?.name, 'الألمانية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('ger')?.name, 'الألمانية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('spa')?.name, 'الإسبانية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('rus')?.name, 'الروسية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('urd')?.name, 'الأردية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('ita')?.name, 'الإيطالية');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fra')?.name, 'Français');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fre')?.name, 'Français');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fas')?.name, 'فارسی');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('per')?.name, 'فارسی');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('tur')?.name, 'Türkçe');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('deu')?.name, 'Deutsch');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('ger')?.name, 'Deutsch');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('spa')?.name, 'Español');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('rus')?.name, 'Русский');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('urd')?.name, 'اردو');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('ita')?.name, 'Italiano');
     });
 
     it('normalizes codes with regional sub-tags like en-US, ar-EG, fr-FR', () => {
       assert.strictEqual(languageDetectorService.normalizeLanguageCode('en-US')?.name, 'English');
       assert.strictEqual(languageDetectorService.normalizeLanguageCode('en_GB')?.name, 'English');
       assert.strictEqual(languageDetectorService.normalizeLanguageCode('ar-EG')?.name, 'العربية');
-      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fr-CA')?.name, 'الفرنسية');
+      assert.strictEqual(languageDetectorService.normalizeLanguageCode('fr-CA')?.name, 'Français');
     });
 
     it('returns undefined gracefully for unknown or placeholder codes', () => {
@@ -101,7 +101,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       const result = languageDetectorService.detectLanguage({ contentSample: sample });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'الفارسية');
+      assert.strictEqual(result.language, 'فارسی');
       assert.strictEqual(result.languageCode, 'fa');
       assert.strictEqual(result.detectedFrom, 'content');
     });
@@ -112,7 +112,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       const result = languageDetectorService.detectLanguage({ contentSample: sample });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'الأردية');
+      assert.strictEqual(result.language, 'اردو');
       assert.strictEqual(result.languageCode, 'ur');
       assert.strictEqual(result.detectedFrom, 'content');
     });
@@ -135,7 +135,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       const result = languageDetectorService.detectLanguage({ contentSample: sample });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'الفرنسية');
+      assert.strictEqual(result.language, 'Français');
       assert.strictEqual(result.languageCode, 'fr');
       assert.strictEqual(result.detectedFrom, 'content');
     });
@@ -146,7 +146,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       const result = languageDetectorService.detectLanguage({ contentSample: sample });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'الألمانية');
+      assert.strictEqual(result.language, 'Deutsch');
       assert.strictEqual(result.languageCode, 'de');
       assert.strictEqual(result.detectedFrom, 'content');
     });
@@ -157,7 +157,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       const result = languageDetectorService.detectLanguage({ contentSample: sample });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'الإسبانية');
+      assert.strictEqual(result.language, 'Español');
       assert.strictEqual(result.languageCode, 'es');
       assert.strictEqual(result.detectedFrom, 'content');
     });
@@ -168,7 +168,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       const result = languageDetectorService.detectLanguage({ contentSample: sample });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'التركية');
+      assert.strictEqual(result.language, 'Türkçe');
       assert.strictEqual(result.languageCode, 'tr');
       assert.strictEqual(result.detectedFrom, 'content');
     });
@@ -179,7 +179,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       const result = languageDetectorService.detectLanguage({ contentSample: sample });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'الروسية');
+      assert.strictEqual(result.language, 'Русский');
       assert.strictEqual(result.languageCode, 'ru');
       assert.strictEqual(result.detectedFrom, 'content');
     });
@@ -219,7 +219,7 @@ describe('LanguageDetectorService (Material Language Auto-Detection)', () => {
       });
 
       assert.strictEqual(result.isReliable, true);
-      assert.strictEqual(result.language, 'الفرنسية');
+      assert.strictEqual(result.language, 'Français');
       assert.strictEqual(result.languageCode, 'fr');
       assert.strictEqual(result.detectedFrom, 'embedded_tag');
     });

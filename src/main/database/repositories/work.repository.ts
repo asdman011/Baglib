@@ -20,6 +20,7 @@ import type {
 } from '../../../shared/types/digital-file';
 import type { DigitalFormat, MetadataProvenance } from '../../../shared/types/work';
 import { bookVolumeIssue } from '../../../shared/book-volumes';
+import { languageName } from '../../../shared/language-names';
 
 type WorkRow = Omit<Partial<BookItem>, 'categories' | 'readingProgress'> & Pick<BookItem, 'id' | 'title'> & {
   deletedAt?: string;
@@ -634,7 +635,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         workId,
         workTypeId,
         data.title || 'بدون عنوان',
-        data.language || 'العربية',
+        languageName(data.language) || 'العربية',
         description,
         primaryCategoryId,
         readingStatus,
@@ -687,7 +688,7 @@ export class SqliteWorkRepository implements IWorkRepository {
       this.db.prepare(`
         INSERT INTO edition (id, work_id, label, publisher, publication_year, language, isbn)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(editionId, workId, data.edition || null, data.publisher || null, pubYear, data.language || 'العربية', data.isbn || null);
+      `).run(editionId, workId, data.edition || null, data.publisher || null, pubYear, languageName(data.language) || 'العربية', data.isbn || null);
 
       // 4. Insert Source
       const bookType = data.bookType || (data.filePath ? 'digital' : 'physical');
@@ -854,7 +855,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         workTypeId,
         data.title || 'بدون عنوان',
         description,
-        data.language || 'العربية',
+        languageName(data.language) || 'العربية',
         primaryCategoryId,
         readingStatus,
         readingProgress,
@@ -915,13 +916,13 @@ export class SqliteWorkRepository implements IWorkRepository {
         this.db.prepare(`
           INSERT INTO edition (id, work_id, label, publisher, publication_year, language, isbn)
           VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).run(editionId, data.id, data.edition || null, data.publisher || null, pubYear, data.language || 'العربية', data.isbn || null);
+        `).run(editionId, data.id, data.edition || null, data.publisher || null, pubYear, languageName(data.language) || 'العربية', data.isbn || null);
       } else {
         this.db.prepare(`
           UPDATE edition 
           SET label = ?, publisher = ?, publication_year = ?, language = ?, isbn = ?
           WHERE id = ?
-        `).run(data.edition || null, data.publisher || null, pubYear, data.language || 'العربية', data.isbn || null, editionId);
+        `).run(data.edition || null, data.publisher || null, pubYear, languageName(data.language) || 'العربية', data.isbn || null, editionId);
       }
 
       let source = this.db.prepare('SELECT id FROM source WHERE edition_id = ? LIMIT 1').get(editionId) as { id: string } | undefined;
@@ -1546,7 +1547,7 @@ export class SqliteWorkRepository implements IWorkRepository {
       this.db.prepare(`
         INSERT INTO edition (id, work_id, label, publisher, publication_year, language, isbn)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(editionId, workId, data.edition || null, data.publisher || null, pubYear, data.language || 'العربية', data.isbn || null);
+      `).run(editionId, workId, data.edition || null, data.publisher || null, pubYear, languageName(data.language) || 'العربية', data.isbn || null);
 
       this.db.prepare(`
         INSERT INTO source (id, edition_id, source_type, status, added_at)

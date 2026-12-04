@@ -1,4 +1,5 @@
 import { errorMessage } from '../../../shared/errors';
+import { knownLanguage } from '../../../shared/language-names';
 /**
  * Baglib — Online Wikipedia Encyclopedia Service (KEY-142)
  *
@@ -66,6 +67,8 @@ function isOfflineError(err: unknown): boolean {
  */
 export function normalizeWikipediaLang(lang?: string, isArabicText?: boolean): string {
   if (!lang) return isArabicText ? 'ar' : 'en';
+  const known = knownLanguage(lang);
+  if (known) return known.code;
   const clean = lang.trim().toLowerCase();
 
   if (

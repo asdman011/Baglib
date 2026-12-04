@@ -1,6 +1,7 @@
 import type { BookItem, ReadingStatus } from './types/work';
 import type { LibrarySortField, SortDirection } from './types/library-views';
 import { getWorkTypeInfo } from './types/metadata';
+import { languageName } from './language-names';
 
 /** The library under headings (KEY-530): sorting by something that many books share puts them in a list for each. */
 export const GROUPED_SORTS: readonly LibrarySortField[] = ['author', 'category', 'tags', 'status', 'workType', 'format', 'language', 'publisher', 'year', 'location'];
@@ -33,7 +34,7 @@ function headings(book: BookItem, field: LibrarySortField, lang: 'ar' | 'en', ca
     case 'status': return [[book.readingStatus || 'unread', book.readingStatus || 'unread']];
     case 'workType': { const type = getWorkTypeInfo(book.workTypeId || book.workType); return [[type.key, lang === 'ar' ? type.nameAr : type.nameEn]]; }
     case 'format': return book.digitalFormat ? one(clean(book.digitalFormat).toUpperCase()) : book.bookType === 'physical' ? [['paper', '']] : [];
-    case 'language': return one(clean(book.language));
+    case 'language': return one(languageName(book.language));
     case 'publisher': return one(clean(book.publisher));
     case 'year': return one(/\d{3,4}/u.exec(clean(book.publicationYear))?.[0] ?? '');
     case 'location': return one([book.room, book.bookcase, book.shelf].map(clean).filter(Boolean).join(' › '));
