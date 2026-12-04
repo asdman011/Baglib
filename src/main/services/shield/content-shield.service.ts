@@ -218,7 +218,10 @@ export class ContentShieldService {
 
     // 3. Check and load any unpacked extension (e.g. uBlock Origin) if present
     this.tryLoadExtension(targetSession);
-    BrowserExtensionService.getInstance().attachToSession(targetSession);
+    // Do not load user browser extensions into defaultSession (BagLib's own app UI).
+    if (typeof session === 'undefined' || targetSession !== session.defaultSession) {
+      BrowserExtensionService.getInstance().attachToSession(targetSession);
+    }
   }
 
   /**

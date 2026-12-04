@@ -80,6 +80,7 @@ import { applyPendingDatabase, initializeDatabase, closeDatabase } from "./datab
 import { settingsRepository } from './database/repositories/settings.repository';
 import { ContentShieldService } from "./services/shield/content-shield.service";
 import { BrowserExtensionService } from "./services/extensions/browser-extension.service";
+import { FEED_PARTITION } from "../shared/feed";
 import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
 import { streamAssetResponse } from './services/digital/asset-range';
 import { createWindowRegistry } from './window-registry';
@@ -632,6 +633,9 @@ app.whenReady().then(async () => {
   try {
     await initializeDatabase();
     if (shutdownStarted) return;
+    if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
+      BrowserExtensionService.getInstance().attachToSession(session.fromPartition(FEED_PARTITION));
+    }
     await BrowserExtensionService.getInstance().loadAllEnabled();
     await initializeMaterialSave();
     if (shutdownStarted) return;
