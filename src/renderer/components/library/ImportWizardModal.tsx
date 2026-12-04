@@ -545,7 +545,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
                   multiple
                   ref={fileInputRef}
                   onChange={handleFallbackInputChange}
-                  accept=".fb2,.cbz,.pdf,.epub,.mobi,.prc,.azw3,.azw,.txt,.html,.htm,.xhtml"
+                  accept=".fb2,.cbz,.pdf,.epub,.mobi,.prc,.azw3,.azw,.txt,.html,.htm,.xhtml,.docx"
                   className="hidden"
                 />
 

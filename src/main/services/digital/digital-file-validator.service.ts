@@ -30,6 +30,7 @@ const SUPPORTED_EXTENSIONS_MAP: Record<string, { format: DigitalFormat; mimeType
   '.htm': { format: 'HTML', mimeType: 'text/html' },
   '.xhtml': { format: 'HTML', mimeType: 'application/xhtml+xml' },
   '.txt': { format: 'TXT', mimeType: 'text/plain' },
+  '.docx': { format: 'DOCX', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
 };
 
 export class DigitalFileValidatorService {
@@ -46,7 +47,7 @@ export class DigitalFileValidatorService {
    * Returns list of all supported canonical digital formats.
    */
   public getSupportedFormats(): DigitalFormat[] {
-    return ['CBZ', 'FB2', 'PDF', 'EPUB', 'MOBI', 'AZW3', 'HTML', 'TXT', ...LECTURE_EXTENSIONS.map(extension => extension.slice(1) as DigitalFormat)];
+    return ['CBZ', 'FB2', 'PDF', 'EPUB', 'MOBI', 'AZW3', 'HTML', 'TXT', 'DOCX', ...LECTURE_EXTENSIONS.map(extension => extension.slice(1) as DigitalFormat)];
   }
 
   /**
@@ -285,7 +286,14 @@ export class DigitalFileValidatorService {
     // ZIP local file header signature: 0x50 0x4B 0x03 0x04
     if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
       if (hintExtension === '.cbz') return { ...SUPPORTED_EXTENSIONS_MAP['.cbz'], signature: 'PK/ZIP (CBZ container)' };
-      const probeStr = buf.toString('latin1', 0, Math.min(buf.length, 256));
+      const probeStr = buf.toString('latin1', 0, Math.min(buf.length, 512));
+      const hasDocxEntry = probeStr.includes('word/') || probeStr.includes('[Content_Types].xml');
+      if (hintExtension === '.docx' || hasDocxEntry) {
+        return {
+          ...SUPPORTED_EXTENSIONS_MAP['.docx'],
+          signature: hasDocxEntry ? 'PK/ZIP (DOCX container)' : 'PK/ZIP (DOCX)',
+        };
+      }
       const hasEpubMime = probeStr.includes('application/epub+zip');
       const hasMimetypeEntry = probeStr.includes('mimetype');
 

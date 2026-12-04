@@ -255,7 +255,7 @@ describe('UI Material Import & Metadata Actions Tests', () => {
   describe('Supported Digital Book File Formats', () => {
     const isSupportedBookExtension = (filename: string): boolean => {
       const ext = filename.split('.').pop()?.toLowerCase();
-      const valid = ['pdf', 'epub', 'mobi', 'azw', 'azw3', 'txt', 'html', 'htm', 'djvu', 'fb2'];
+      const valid = ['pdf', 'epub', 'mobi', 'azw', 'azw3', 'txt', 'html', 'htm', 'djvu', 'fb2', 'docx'];
       return Boolean(ext && valid.includes(ext));
     };
 
@@ -266,6 +266,7 @@ describe('UI Material Import & Metadata Actions Tests', () => {
       assert.strictEqual(isSupportedBookExtension('document.azw3'), true);
       assert.strictEqual(isSupportedBookExtension('text.txt'), true);
       assert.strictEqual(isSupportedBookExtension('scan.djvu'), true);
+      assert.strictEqual(isSupportedBookExtension('notes.docx'), true);
     });
 
     it('rejects non-book files', () => {

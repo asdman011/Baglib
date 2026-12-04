@@ -284,7 +284,9 @@ const SourceBookReader: React.FC = () => {
     return activeBook?.filePath ? detectFormat(activeBook.filePath) : 'PDF';
   });
   const effectiveFormat = activeBook?.filePath ? detectFormat(activeBook.filePath) : detectedFormat;
+  const isDocx = effectiveFormat === 'DOCX';
   const isPdfWorkstationActive = effectiveFormat === 'PDF' && legacyPdfWork !== activeBook?.id;
+  const isPdfLikeReader = (effectiveFormat === 'PDF' || isDocx) && legacyPdfWork !== activeBook?.id;
   const isComic = ['CBZ', 'CBR', 'CBT', 'CB7'].includes(effectiveFormat);
   const isReflowable = [
     'EPUB',
@@ -295,7 +297,6 @@ const SourceBookReader: React.FC = () => {
     'FBZ',
     'TXT',
     'MD',
-    'DOCX',
     'HTML',
   ].includes(effectiveFormat);
   const [readerDirection, setReaderDirection] = useState<'rtl' | 'ltr'>('ltr');
@@ -621,7 +622,7 @@ const SourceBookReader: React.FC = () => {
 
   // KEY-508: a PDF does not say which way its pages go. Its own words do, and the title when it has none (a scan).
   useEffect(() => {
-    if (!pdfDocProxy || effectiveFormat !== 'PDF' || chosenDirectionRef.current) return;
+    if (!pdfDocProxy || (effectiveFormat !== 'PDF' && !isDocx) || chosenDirectionRef.current) return;
     let alive = true;
     void (async () => {
       let arabic = 0, latin = 0;
@@ -837,7 +838,7 @@ const SourceBookReader: React.FC = () => {
       const root = contentContainerRef.current;
 
       // 1. PDF scroll container
-      if (effectiveFormat === 'PDF' && viewType === 'native_pdf') {
+      if ((effectiveFormat === 'PDF' || isDocx) && viewType === 'native_pdf') {
         const pdfEl = (root.classList.contains('pdf-native-viewer-container')
           ? root
           : root.querySelector('.pdf-native-viewer-container')) as HTMLElement | null;
@@ -1565,14 +1566,14 @@ const SourceBookReader: React.FC = () => {
 
   // Single-key markup shortcuts for the PDF workstation and EPUB reflowable reader: H keeps highlighter on, 1-5 pick a colour, ? lists shortcuts.
   useEffect(() => {
-    if (!isPdfWorkstationActive && !isReflowable) return;
+    if (!isPdfLikeReader && !isReflowable) return;
     const handleKeyDown = (e: KeyboardEvent) => { if (!keysActive.current) return;
       const action = readerShortcut(e, markupTool !== 'select');
       if (!action) return;
       if (action.kind === 'toggle-highlighter') toggleMarkupLock();
       else if (action.kind === 'stop-highlighter') stopMarkup();
       else if (action.kind === 'tool') {
-        if (!isReflowable || action.tool === 'select' || action.tool === 'highlight' || action.tool === 'underline' || action.tool === 'strike' || action.tool === 'comment') {
+        if ((!isReflowable && !isDocx) || action.tool === 'select' || action.tool === 'highlight' || action.tool === 'underline' || action.tool === 'strike' || action.tool === 'comment') {
           chooseMarkupTool(action.tool);
         }
       }
@@ -1581,7 +1582,7 @@ const SourceBookReader: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isPdfWorkstationActive, isReflowable, markupTool, toggleMarkupLock, stopMarkup, chooseMarkupTool, keysActive]);
+  }, [isPdfLikeReader, isReflowable, isDocx, markupTool, toggleMarkupLock, stopMarkup, chooseMarkupTool, keysActive]);
 
   // The companion note pane links to the page being read.
   useCompanionContext('reader', () => activeBook ? { kind: 'book', target: bookStudyTarget(activeBook, Math.max(1, readingPage)), label: `${activeBook.title} (${Math.max(1, readingPage)})` } : null, [activeBook?.id, activeBook?.sourceId, activeBook?.title, readingPage]);
@@ -1672,10 +1673,31 @@ const SourceBookReader: React.FC = () => {
 
       const windowAPI = (window).electronAPI;
 
+      let pdfTextSourcePath: string | null = format === 'PDF' ? filePath : null;
+
       if (format === 'PDF') {
         setPdfBlobUrl(streamUrl);
         setViewType('native_pdf');
         setIsLoadingFile(false);
+      } else if (format === 'DOCX') {
+        try {
+          const rendered = await windowAPI?.renderDocxViewPdf?.(filePath);
+          if (isCancelled) return;
+          if (rendered?.pdfPath) {
+            pdfTextSourcePath = rendered.pdfPath;
+            setPdfBlobUrl(`${readerAssetUrl(rendered.pdfPath)}?revision=${pdfSourceRevision}`);
+            setViewType('native_pdf');
+          } else {
+            setExtractionFailed(true);
+          }
+        } catch (err) {
+          if (!isCancelled) {
+            console.warn('[baglib:reader] DOCX view render failed:', err);
+            setExtractionFailed(true);
+          }
+        } finally {
+          if (!isCancelled) setIsLoadingFile(false);
+        }
       } else try {
         // Fetch raw bytes for parser engine
         let bytes: Uint8Array | null = null;
@@ -1748,14 +1770,14 @@ const SourceBookReader: React.FC = () => {
         console.warn('[baglib:reader] DocumentLoader parsing fallback:', err);
       }
 
-      // If PDF, also run native text extraction for manuscript and search
+      // If PDF (or DOCX rendered to view-only PDF), run native text extraction for search and read-aloud
       if (isCancelled) return;
-      if (format === 'PDF' && windowAPI?.extractPdfText) {
+      if (pdfTextSourcePath && windowAPI?.extractPdfText) {
         try {
           // Search and read-aloud use this text; the page itself never waits for it.
           await new Promise(resolve => setTimeout(resolve, PDF_TEXT_DELAY_MS));
           if (isCancelled) return;
-          const result = await windowAPI.extractPdfText(filePath);
+          const result = await windowAPI.extractPdfText(pdfTextSourcePath);
           if (!isCancelled) {
             if (result && result.numpages) {
               setPdfTotalPages(result.numpages);
@@ -1992,10 +2014,10 @@ const SourceBookReader: React.FC = () => {
     extractedFullText;
 
   const narrationPageTexts = useMemo(() => {
-    if (effectiveFormat === 'PDF' && extractedPages.length > 0) return extractedPages;
+    if ((effectiveFormat === 'PDF' || isDocx) && extractedPages.length > 0) return extractedPages;
     if (paginatedPages.length > 0) return paginatedPages.map((page) => page.text);
     return activePageText ? [activePageText] : [];
-  }, [activePageText, effectiveFormat, extractedPages, paginatedPages]);
+  }, [activePageText, effectiveFormat, isDocx, extractedPages, paginatedPages]);
 
   // What the assistant's reading tools work on (KEY-516).
   const assistantBookRef = useRef<() => AssistantReader | null>(() => null);
@@ -2956,12 +2978,12 @@ const SourceBookReader: React.FC = () => {
 
   // Keep-highlighter-on for PDFs: the viewer reports the selection, then it is saved in the chosen colour without the menu.
   useEffect(() => {
-    if (!isInstantHighlightMode || !isPdfWorkstationActive || !pendingSelection?.rects?.length || !selectedText) return;
+    if (!isInstantHighlightMode || !isPdfLikeReader || !pendingSelection?.rects?.length || !selectedText) return;
     // Saved on the next tick, outside the effect body, so the save's state updates do not cascade renders.
     const timer = setTimeout(() => { void handleSaveKnowledge('highlight', activeHighlightColor).then(saved => { if (saved) finishMarkup(); }); }, 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInstantHighlightMode, isPdfWorkstationActive, pendingSelection, selectedText]);
+  }, [isInstantHighlightMode, isPdfLikeReader, pendingSelection, selectedText]);
 
   // Handle Text Selection in Manuscript / Reflowable View (Supports Instant Mode & Standard Mode)
   const handleMouseUp = () => {
@@ -3686,12 +3708,12 @@ const SourceBookReader: React.FC = () => {
         onReflow={pdf?.onReflow ?? (effectiveFormat === 'PDF' ? () => setIsReflowModalOpen(true) : undefined)}
         onClose={handleCloseReader} onPanel={() => { pdf?.closeTools(); chrome.open ? panels.close() : chrome.select(chrome.tab); }} panelOpen={chrome.open}
         onSearch={() => { pdf?.closeTools(); chrome.select('search'); }}
-        onTools={() => { panels.close(); pdf ? pdf.onTools() : handleToggleSettings(); }}
+        onTools={isDocx ? undefined : () => { panels.close(); if (pdf?.onTools) pdf.onTools(); else if (!pdf) handleToggleSettings(); }}
         onSave={pdf?.onSave} saveState={pdf?.saveState} saveLabel={pdf?.saveLabel} saveDisabled={pdf?.saveDisabled}
         focusMode={focusMode} onFocusMode={changeFocusMode} visible={!focusMode || isTopBarVisible || isSettingsOpen}
         onMouseEnter={() => { isTopBarHoveredRef.current = true; }} onMouseLeave={() => { isTopBarHoveredRef.current = false; }}
         markupBar={<ReaderMarkupBar color={activeHighlightColor} onColor={setActiveHighlightColor} tool={markupTool} onTool={chooseMarkupTool}
-          locked={markupLocked} onToggleLock={toggleMarkupLock} allowedTools={isReflowable ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
+          locked={markupLocked} onToggleLock={toggleMarkupLock} allowedTools={isReflowable || isDocx ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
           onShowShortcuts={() => setShowReaderShortcuts(true)} t={t} />}
         ocrChip={ocrChip}
         overflowItems={[
@@ -3764,10 +3786,10 @@ const SourceBookReader: React.FC = () => {
 
       {/* Floating Zen Top Bar */}
       {isDocumentPanelOpen && effectiveFormat === 'PDF' && legacyPdfWork === activeBook.id && <PdfWorkstationPanel key={activeBook.id} workId={activeBook.id} sourceId={currentSourceId ?? undefined} onClose={() => setIsDocumentPanelOpen(false)} />}
-      {!isPdfWorkstationActive && renderChrome()}
+      {!isPdfLikeReader && renderChrome()}
 
       {/* Zen Corner Hotspots */}
-      {!isPdfWorkstationActive && !focusMode && (
+      {!isPdfLikeReader && !focusMode && (
       <ZenCornerHotspots
         isCurrentPageBookmarked={isCurrentPageBookmarked}
         onToggleBookmark={handleToggleBookmark}
@@ -3971,7 +3993,7 @@ const SourceBookReader: React.FC = () => {
         {/* TTS & Audiobook Mini Player (KEY-145) */}
         {isTTSPlayerActive && (
           <TTSMiniPlayer
-            aboveWorkstation={isPdfWorkstationActive}
+            aboveWorkstation={isPdfLikeReader}
             bookTitle={activeBook?.title}
             playbackState={ttsAudio.playbackState}
             playbackMode={ttsAudio.playbackMode}
@@ -4021,7 +4043,7 @@ const SourceBookReader: React.FC = () => {
 
         {/* Synchronized Read-Along Karaoke Lyrics Overlay (KEY-145) */}
         <TTSLyricsView
-          aboveWorkstation={isPdfWorkstationActive}
+          aboveWorkstation={isPdfLikeReader}
           isOpen={isTTSLyricsOpen}
           onClose={() => setIsTTSLyricsOpen(false)}
           sentences={ttsAudio.sentences}
@@ -4209,7 +4231,7 @@ const SourceBookReader: React.FC = () => {
         <div
           ref={contentContainerRef}
           onClick={handleContentClick}
-          className={`flex-1 flex flex-col items-center justify-start relative w-full h-full min-h-0 select-text ${isPdfWorkstationActive ? 'p-0 overflow-hidden' : isReflowable ? 'p-0 overflow-y-auto overflow-x-hidden' : 'p-3 sm:p-6 overflow-y-auto'}`}
+          className={`flex-1 flex flex-col items-center justify-start relative w-full h-full min-h-0 select-text ${isPdfLikeReader ? 'p-0 overflow-hidden' : isReflowable ? 'p-0 overflow-y-auto overflow-x-hidden' : 'p-3 sm:p-6 overflow-y-auto'}`}
           style={{
             filter: `brightness(${brightness}%) contrast(${contrast}%)`,
           }}
@@ -4609,16 +4631,16 @@ const SourceBookReader: React.FC = () => {
           ) : (
             /* NATIVE PRIVILEGED ASSET STREAMING PDF VIEW VIA PDFJS-DIST */
             <div
-              className={`pdf-viewer-workspace w-full h-full relative flex flex-col justify-center items-center overflow-hidden ${isPdfWorkstationActive ? '' : 'bg-surface border border-subtle rounded-2xl shadow-2xl'}`}
+              className={`pdf-viewer-workspace w-full h-full relative flex flex-col justify-center items-center overflow-hidden ${isPdfLikeReader ? '' : 'bg-surface border border-subtle rounded-2xl shadow-2xl'}`}
               dir="ltr"
               style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
             >
-              {isLoadingFile || (!pdfBlobUrl && effectiveFormat === 'PDF' && activeBook?.filePath) ? (
+              {isLoadingFile || (!pdfBlobUrl && (effectiveFormat === 'PDF' || isDocx) && activeBook?.filePath) ? (
                 <div className="w-full h-full bg-surface flex flex-col items-center justify-center text-muted gap-2" role="status">
                   <Loader2 className="w-6 h-6 animate-spin text-pale-sky-500" />
-                  <span className="text-xs font-bold">{t('loadingNativePdf')}</span>
+                  <span className="text-xs font-bold">{t(isDocx ? 'loadingDocxPreview' : 'loadingNativePdf')}</span>
                 </div>
-              ) : effectiveFormat === 'PDF' && legacyPdfWork !== activeBook.id ? (
+              ) : (effectiveFormat === 'PDF' || isDocx) && legacyPdfWork !== activeBook.id ? (
                 <PdfMarkupProvider value={{
                   tool: markupTool,
                   color: activeHighlightColor,
@@ -4654,9 +4676,10 @@ const SourceBookReader: React.FC = () => {
                 <PdfWorkstationPanel
                   key={`embedded-${activeBook.id}`}
                   embedded
+                  readOnly={isDocx}
                   renderReaderHeader={renderChrome}
                   focusMode={focusMode}
-                  onReviewsChange={setPdfReviews}
+                  onReviewsChange={isDocx ? undefined : setPdfReviews}
                   workId={activeBook.id}
                   filePath={activeBook.filePath}
                   sourceId={currentSourceId ?? undefined}
@@ -4664,7 +4687,7 @@ const SourceBookReader: React.FC = () => {
                   initialPage={readingPage}
                   onPageChange={setReadingPage}
                   onClose={handleCloseReader}
-                  fileSave={{ state: fileSave.state, status: fileSave.status, notice: fileSave.notice, onSave: fileSave.saveNow, onClearNotice: fileSave.clearNotice, onExport: () => setExportOpen(true),
+                  fileSave={isDocx ? undefined : { state: fileSave.state, status: fileSave.status, notice: fileSave.notice, onSave: fileSave.saveNow, onClearNotice: fileSave.clearNotice, onExport: () => setExportOpen(true),
                     onRestore: () => { if (activeBook) void window.electronAPI.materialSave.restoreEmergency(activeBook.id).then(() => fileSave.refresh()); },
                     onKeep: () => { if (activeBook) void window.electronAPI.materialSave.resolveIncident(activeBook.id).then(() => fileSave.refresh()); },
                     onEmbedOcr: () => void handleEmbedOcrTextLayer(),
@@ -4713,7 +4736,7 @@ const SourceBookReader: React.FC = () => {
                       if (!isOcrMenuOpen) setIsOcrMenuOpen(true);
                     },
                   }}
-                  ocrIntegration={{
+                  ocrIntegration={isDocx ? undefined : {
                     pageResult: ocrPages.get(readingPage) || null,
                     readingPage,
                     isOcrRunning,
@@ -4810,7 +4833,7 @@ const SourceBookReader: React.FC = () => {
         </div>
 
         {/* Optional Split-Screen Notes Panel */}
-        {splitOrientation !== 'none' && !isPdfWorkstationActive && renderNotesPanel()}
+        {splitOrientation !== 'none' && !isPdfLikeReader && renderNotesPanel()}
       </div>
 
       <PictureActions open={pictureMenu} onClose={() => setPictureMenu(null)} bookTitle={activeBook.title} totalPages={maxBookPages}

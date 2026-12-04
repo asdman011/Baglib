@@ -378,7 +378,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
       }
       if (res && res.success && res.path) {
           const pathExt = (res.path.split('.').pop() || '').toUpperCase();
-          const digitalFormat = ['PDF', 'EPUB', 'MOBI', 'AZW3', 'DJVU', 'CBZ', 'CBR', 'FB2', 'TXT'].includes(pathExt)
+          const digitalFormat = ['PDF', 'EPUB', 'MOBI', 'AZW3', 'DJVU', 'CBZ', 'CBR', 'FB2', 'TXT', 'DOCX'].includes(pathExt)
             ? pathExt
             : (item.format || 'PDF').toUpperCase();
           let coverImage = item.coverUrl;

@@ -21,6 +21,7 @@ import type { OcrPageResult } from '../../../shared/types/ocr';
 import { BookItem } from '../../types/library';
 import { DocumentLoader, detectFormat } from '../../libs/reader/document-loader';
 import { PdfNativeViewer } from './PdfNativeViewer';
+import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 import type { BookDoc, BookFormat, TOCItem, ReaderTheme } from '../../libs/reader/types';
 import {
   paginateBookSections,
@@ -95,14 +96,13 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
     'FBZ',
     'TXT',
     'MD',
-    'DOCX',
     'HTML',
   ].includes(detectedFormat);
 
   // Maximum pages calculation
   const maxPages = Math.max(
     1,
-    detectedFormat === 'PDF'
+    detectedFormat === 'PDF' || detectedFormat === 'DOCX'
       ? (pdfTotalPages || scannedInfo?.numPages || (bookDoc?.sections?.length || book.pagesCount || 1))
       : isComic
       ? (bookDoc?.sections?.length || 1)
@@ -155,6 +155,21 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
       setAssetUrl(streamUrl);
 
       const windowAPI = (window).electronAPI;
+
+      if (format === 'DOCX' && windowAPI?.renderDocxViewPdf) {
+        try {
+          const rendered = await windowAPI.renderDocxViewPdf(filePath);
+          if (!isCancelled && rendered?.pdfPath) {
+            setPdfBlobUrl(readerAssetUrl(rendered.pdfPath));
+            setViewType('native_pdf');
+            setIsExtractingText(false);
+            setIsLoadingFile(false);
+            return;
+          }
+        } catch (e) {
+          console.warn(`[baglib:pane-${paneId}] DOCX view render error:`, e);
+        }
+      }
 
       try {
         let bytes: Uint8Array | null = null;

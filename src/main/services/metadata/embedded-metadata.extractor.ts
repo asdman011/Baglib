@@ -14,6 +14,7 @@ import { languageDetectorService } from './language-detector.service';
 import { FilenameParser } from './filename-parser';
 import { textIsbnScannerService } from './text-isbn-scanner.service';
 import { EpubCoverExtractor } from './epub-cover-extractor.service';
+import { extractDocxCoreMetadata } from '../../../shared/docx-view';
 
 // Use require for pdf-parse and yauzl
 import pdfParse from 'pdf-parse';
@@ -63,6 +64,8 @@ export class EmbeddedMetadataExtractor {
         return await this.extractFromPdf(filePath);
       } else if (ext === '.epub') {
         return await this.extractFromEpub(filePath);
+      } else if (ext === '.docx') {
+        return await this.extractFromDocx(filePath);
       }
     } catch (err) {
       console.warn(`[EmbeddedMetadataExtractor] Failed to extract metadata from ${filePath}:`, err);
@@ -783,6 +786,23 @@ export class EmbeddedMetadataExtractor {
   /**
    * Public static helper for direct EPUB cover extraction
    */
+  private static async extractFromDocx(filePath: string): Promise<EmbeddedBookMetadata | null> {
+    const bytes = new Uint8Array(await fs.promises.readFile(filePath));
+    const core = extractDocxCoreMetadata(bytes);
+    const langDetect = languageDetectorService.detectLanguage({
+      title: core.title,
+      author: core.creator,
+      contentSample: core.plainTextPreview || '',
+      embeddedLanguage: core.language,
+    });
+    return {
+      title: core.title,
+      authors: core.creator ? [core.creator] : [],
+      description: core.description,
+      language: langDetect.language,
+    };
+  }
+
   public static async extractEpubCover(filePath: string) {
     return EpubCoverExtractor.extractCover(filePath);
   }

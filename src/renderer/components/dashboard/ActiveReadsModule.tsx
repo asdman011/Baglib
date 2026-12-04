@@ -207,7 +207,11 @@ export const ActiveReadsModule: React.FC<ActiveReadsModuleProps> = ({
             const remainingMinutes = Math.max(1, Math.round((remainingPages * secsPerPage) / 60));
             const formatBadge =
               book.digitalFormat ||
-              (book.filePath?.toLowerCase().endsWith('.epub') ? 'EPUB' : 'PDF');
+              (book.filePath?.toLowerCase().endsWith('.epub')
+                ? 'EPUB'
+                : book.filePath?.toLowerCase().endsWith('.docx')
+                  ? 'DOCX'
+                  : 'PDF');
 
             return (
               <article

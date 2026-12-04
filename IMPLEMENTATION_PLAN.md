@@ -68,6 +68,8 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 
 ## Recent Agent Updates
 
+- [2026-12-04, Agent: Antigravity] Added `.docx` library import, validation, and embedded metadata support plus read-only PDF-reader viewing (`src/shared/docx-view.ts`, `src/main/services/digital/docx-view.service.ts`, `system:render-docx-view-pdf`, `PdfWorkstationPanel readOnly`, `FullPageBookReader`, `ReaderPane`, `ReaderHeader`, AR/EN `translations.ts`, `tests/services/docx-view.test.ts`). Verified `tsc --noEmit`, `tsc --noEmit -p src/renderer`, `eslint --quiet` (18 files), `build:main`, `build:renderer`, and 37/37 focused tests (no DB changes).
+
 - [2026-12-03, Agent: Claude Code] Sample datasets in `samples/` for a fresh clone: the Hafs Quran packs (no Warsh, no recitations), an-Nawawi's Forty, the ten Mu'allaqat, and four books seeded into a new development profile. Development runs fall back to them when the full copies are missing (`src/main/services/samples.ts`, `BAGLIB_SAMPLES_ONLY=1`). Built by `scripts/samples/build.mjs`. Verified: full suite 3,206/3,206, and `scripts/samples-live` 10/10 in Arabic and English.
 
 - [2026-12-03, Agent: Antigravity] Simplified `StatisticsWorkspace.tsx` (`src/shared/statistics-workspace.ts`, `translations.ts`, `tests/ui/statistics-workspace.test.ts`): added `Simple` (default 4-KPI + Reading Minutes + True Retention view) vs `More statistics` (category-filtered full sections) toggle and collapsible `Options` section-visibility panel (`localStorage` persisted); verified `tsc --noEmit`, `tsc --noEmit -p src/renderer`, `eslint --quiet`, `build:main`, `build:renderer`, 17/17 focused tests, and `srs-balance-live` (EN/AR 6/6, screenshots inspected).

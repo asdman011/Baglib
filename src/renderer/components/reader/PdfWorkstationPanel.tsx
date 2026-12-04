@@ -148,6 +148,7 @@ export function PdfWorkstationPanel({
   filePath,
   onClose,
   embedded = false,
+  readOnly = false,
   initialPage = 1,
   onPageChange,
   fileUrl,
@@ -169,6 +170,7 @@ export function PdfWorkstationPanel({
   filePath?: string;
   onClose: () => void;
   embedded?: boolean;
+  readOnly?: boolean;
   initialPage?: number;
   onPageChange?: (page: number) => void;
   fileUrl?: string;
@@ -369,6 +371,7 @@ export function PdfWorkstationPanel({
 
   // Subscribe to engine status
   useEffect(() => {
+    if (readOnly) return;
     const editor = window.electronAPI?.pdfEditor;
     if (!editor) return;
     void editor.engineStatus?.().then(res => {
@@ -380,10 +383,11 @@ export function PdfWorkstationPanel({
     return () => {
       unsub?.();
     };
-  }, []);
+  }, [readOnly]);
 
   // Listen to source change for hot reloading
   useEffect(() => {
+    if (readOnly) return;
     let alive = true;
     const refresh = async () => {
       const editor = window.electronAPI?.pdfEditor;
@@ -397,13 +401,14 @@ export function PdfWorkstationPanel({
     void refresh();
     const timer = isToolsHubOpen ? setInterval(() => { void refresh(); }, 5000) : undefined;
     return () => { alive = false; clearInterval(timer); };
-  }, [isToolsHubOpen]);
+  }, [isToolsHubOpen, readOnly]);
 
   useEffect(() => {
-    if (mode !== 'view' || isToolsHubOpen) void window.electronAPI?.pdfEditor?.warmEngine?.();
-  }, [mode, isToolsHubOpen]);
+    if (!readOnly && (mode !== 'view' || isToolsHubOpen)) void window.electronAPI?.pdfEditor?.warmEngine?.();
+  }, [mode, isToolsHubOpen, readOnly]);
 
   useEffect(() => {
+    if (readOnly) return;
     const editor = window.electronAPI?.pdfEditor;
     if (!editor?.onSourceChanged) return;
     let alive = true;
@@ -471,6 +476,7 @@ export function PdfWorkstationPanel({
   }, [preview, page, initialPage, session?.id, onPageChange]);
 
   useEffect(() => {
+    if (readOnly) return;
     let alive = true;
     let opened: PdfSession | null = null;
     const editorApi = window.electronAPI?.pdfEditor;
@@ -531,7 +537,7 @@ export function PdfWorkstationPanel({
       for (const id of extraSessions.current) void editorApi?.close(id);
       extraSessions.current = [];
     };
-  }, [workId, sourceId]);
+  }, [workId, sourceId, readOnly]);
 
   useEffect(() => {
     if (!jobId || jobState !== 'running') return;
@@ -862,6 +868,7 @@ export function PdfWorkstationPanel({
   const saveNoticeText = fileSave?.notice ? t(fileSave.notice) : null;
 
   useEffect(() => {
+    if (readOnly) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (matchesShortcut(e, 'reader-save', 'reader')) {
         e.preventDefault();
@@ -870,7 +877,7 @@ export function PdfWorkstationPanel({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [session, output, fileSave]);
+  }, [session, output, fileSave, readOnly]);
 
   const toggleAnnotations = () => {
     if (!annotationPanel) return;
@@ -976,22 +983,22 @@ export function PdfWorkstationPanel({
         onViewMode: value => setViewMode(value === 'two-column' ? 'double' : value === 'scrolled' ? 'scroll' : 'single'),
         zoom, onZoom: value => setZoom(clampZoom(value)),
         fitMode, onFitMode: value => { setFitMode(value); setZoom(100); },
-        redactPicture: (pictureAt, rect) => {
+        redactPicture: readOnly ? undefined : (pictureAt, rect) => {
           setPage(pictureAt);
           setPictureMarks(previous => [...previous, { id: `picture-${Date.now()}`, page: pictureAt, rect }]);
           setReaderToolsVisible(true); setToolDirectoryOpen(false); setDirectorySection(undefined); setMode('security'); setTool('redact');
           setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
         },
-        openTool: (selected, selectedMode) => {
+        openTool: readOnly ? undefined : (selected, selectedMode) => {
           setReaderToolsVisible(true); setToolDirectoryOpen(false); setDirectorySection(undefined); setTool(selected); setMode(selectedMode);
           setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
         },
-        pageOperation: (kind, changed) => {
+        pageOperation: readOnly ? undefined : (kind, changed) => {
           if (!session || totalPages < 1) return;
           const pages = Array.from({ length: totalPages }, (_, index) => ({ page: index + 1, sessionId: session.id, rotation: kind === 'rotate' && index + 1 === changed ? 90 : 0, blank: false, splitAfter: false })).filter(entry => kind !== 'delete' || entry.page !== changed);
           if (pages.length) void start('organize', { pages });
         },
-        editPicture: (pictureOn, rect, payload) => {
+        editPicture: readOnly ? undefined : (pictureOn, rect, payload) => {
           void (async () => {
             let image: string | undefined;
             if (payload.action === 'replace') {
@@ -1004,10 +1011,10 @@ export function PdfWorkstationPanel({
           })();
         },
         onFit: () => { setZoom(100); setFitMode(previous => previous === 'page' ? 'width' : 'page'); },
-        onReflow: () => setIsReflowModalOpen(true),
-        onTools: () => { setReaderToolsVisible(value => !value); setTool('inspect'); setToolDirectoryOpen(true); setDirectorySection(undefined); setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools')); },
+        onReflow: readOnly ? undefined : () => setIsReflowModalOpen(true),
+        onTools: readOnly ? undefined : () => { setReaderToolsVisible(value => !value); setTool('inspect'); setToolDirectoryOpen(true); setDirectorySection(undefined); setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools')); },
         closeTools: () => { setReaderToolsVisible(false); setTool('inspect'); },
-        openOcrTool: () => {
+        openOcrTool: readOnly ? undefined : () => {
           setReaderToolsVisible(true);
           setToolDirectoryOpen(true);
           setDirectorySection('ocr');
@@ -1019,10 +1026,10 @@ export function PdfWorkstationPanel({
           setTool('inspect');
           setMode('convert');
         },
-        onSave: () => { void handleQuickSave(); },
-        saveState: output?.outputs?.length ? 'staged' : fileSave?.state ?? 'saved',
-        saveLabel: t(output?.outputs?.length ? 'pdfUnsavedPill' : fileSave?.state === 'saving' ? 'saveStateSaving' : fileSave?.state === 'saved' ? 'saveStateSaved' : fileSave?.state === 'signed' ? 'saveStateSigned' : 'saveStateRecorded'),
-        saveDisabled: !session || starting || job?.state === 'running',
+        onSave: readOnly ? undefined : () => { void handleQuickSave(); },
+        saveState: readOnly ? 'readonly' : output?.outputs?.length ? 'staged' : fileSave?.state ?? 'saved',
+        saveLabel: readOnly ? t('docxViewOnlyBadge') : t(output?.outputs?.length ? 'pdfUnsavedPill' : fileSave?.state === 'saving' ? 'saveStateSaving' : fileSave?.state === 'saved' ? 'saveStateSaved' : fileSave?.state === 'signed' ? 'saveStateSigned' : 'saveStateRecorded'),
+        saveDisabled: readOnly || !session || starting || job?.state === 'running',
         overflowItems: [
           { label: t('pdfNavFirst'), onClick: () => { setPage(1); if (!nativeReading) void start('preview', { page: 1 }); onPageChange?.(1); } },
           { label: t('pdfNavPrevious'), disabled: page <= 1, onClick: () => { const previous = Math.max(1, page - 1); setPage(previous); if (!nativeReading) void start('preview', { page: previous }); onPageChange?.(previous); } },
@@ -1034,12 +1041,14 @@ export function PdfWorkstationPanel({
             { label: t('addBookmarkBtn'), onClick: readingActions.onBookmark },
           ] : []),
           ...(readingActions?.onCompare ? [{ label: t('compareTitle'), onClick: readingActions.onCompare }] : []),
-          ...(fileSave ? [{ label: t('exportPdfMenu'), onClick: fileSave.onExport }] : []),
-          ...(fileSave?.onEmbedOcr ? [{ label: t('ocrEmbedTextLayer'), disabled: fileSave.embedOcrDisabled, onClick: fileSave.onEmbedOcr }] : []),
-          { label: t('pdfUndo'), disabled: !session || starting || job?.state === 'running', onClick: () => { void handleUndo(); } },
-          { label: t('pdfVersionHistory'), disabled: !session, onClick: () => { setIsVersionHistoryOpen(true); void loadVersions(); } },
-          { label: t('pdfA11yCheck'), icon: <ShieldCheck size={14} />, onClick: () => setTool('accessibility') },
-          { label: t('pdfMoreToolsLink'), icon: <Cpu size={14} />, onClick: () => setIsToolsHubOpen(true) },
+          ...(!readOnly && fileSave ? [{ label: t('exportPdfMenu'), onClick: fileSave.onExport }] : []),
+          ...(!readOnly && fileSave?.onEmbedOcr ? [{ label: t('ocrEmbedTextLayer'), disabled: fileSave.embedOcrDisabled, onClick: fileSave.onEmbedOcr }] : []),
+          ...(!readOnly ? [
+            { label: t('pdfUndo'), disabled: !session || starting || job?.state === 'running', onClick: () => { void handleUndo(); } },
+            { label: t('pdfVersionHistory'), disabled: !session, onClick: () => { setIsVersionHistoryOpen(true); void loadVersions(); } },
+            { label: t('pdfA11yCheck'), icon: <ShieldCheck size={14} />, onClick: () => setTool('accessibility') },
+            { label: t('pdfMoreToolsLink'), icon: <Cpu size={14} />, onClick: () => setIsToolsHubOpen(true) },
+          ] : []),
           { label: t('pdfOriginalPageColors'), icon: <Moon size={14} />, onClick: () => setTintPdfPages(value => !value) },
         ],
       }) : (
@@ -2058,7 +2067,7 @@ export function PdfWorkstationPanel({
           </div>
         </div>
 
-        {(!renderReaderHeader || readerToolsVisible || tool !== 'inspect') && <aside data-reader-chrome="tools" className={`w-[290px] shrink-0 border-s border-border bg-surface text-text ${
+        {!readOnly && (!renderReaderHeader || readerToolsVisible || tool !== 'inspect') && <aside data-reader-chrome="tools" className={`w-[290px] shrink-0 border-s border-border bg-surface text-text ${
           renderReaderHeader ? 'absolute end-0 top-14 bottom-0 z-40 max-w-full flex' : mode === 'organize' ? 'hidden md:flex' : 'flex'
         } flex-col min-h-0 overflow-y-auto p-3 space-y-3.5 text-sm select-none backdrop-blur-md`}>
           {renderReaderHeader ? <Button variant="ghost" size="sm" className="self-end" onClick={() => { setReaderToolsVisible(false); setTool('inspect'); }}>{t('close')}<X size={14} /></Button> : pinChrome('tools')}
@@ -2297,7 +2306,7 @@ export function PdfWorkstationPanel({
       )}
 
       {/* Version History Drawer */}
-      {isVersionHistoryOpen && (
+      {!readOnly && isVersionHistoryOpen && (
         <Layer>
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 transition-opacity"

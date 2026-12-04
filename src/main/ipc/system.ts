@@ -18,6 +18,7 @@ export const bookFileFilters = (words: ReturnType<typeof dialogWords>) => [
 ];
 
 import { extractPdfText } from '../services/pdf-text';
+import { renderDocxToViewPdf } from '../services/digital/docx-view.service';
 
 export function setupSystemIPC() {
   ipcMain.handle('system:get-info', () => {
@@ -130,6 +131,25 @@ export function setupSystemIPC() {
       return null;
     } catch (err) {
       console.error('Error reading file in IPC:', err);
+      return null;
+    }
+  });
+
+  ipcMain.handle('system:render-docx-view-pdf', async (_, filePath: string) => {
+    try {
+      let resolvedPath = filePath;
+      if (!fs.existsSync(resolvedPath)) {
+        const candidate1 = path.resolve(process.cwd(), '..', filePath);
+        const candidate2 = path.resolve(process.cwd(), filePath);
+        const candidate3 = path.join(app.getPath('userData'), 'imports', path.basename(filePath));
+        if (fs.existsSync(candidate1)) resolvedPath = candidate1;
+        else if (fs.existsSync(candidate2)) resolvedPath = candidate2;
+        else if (fs.existsSync(candidate3)) resolvedPath = candidate3;
+      }
+      if (!resolvedPath || !fs.existsSync(resolvedPath)) return null;
+      return await renderDocxToViewPdf(resolvedPath);
+    } catch (err) {
+      console.error('[baglib/system-ipc] render-docx-view-pdf error:', err);
       return null;
     }
   });

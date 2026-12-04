@@ -1375,7 +1375,7 @@ export async function extractEditionFromEbook(
   }
 
   const ext = path.extname(filePathOrText).toLowerCase();
-  const isBookExtension = ['.pdf', '.epub', '.mobi', '.azw3', '.azw', '.prc', '.html', '.htm', '.txt'].includes(ext);
+  const isBookExtension = ['.pdf', '.epub', '.mobi', '.azw3', '.azw', '.prc', '.html', '.htm', '.txt', '.docx'].includes(ext);
   const existsOnDisk = fs.existsSync(filePathOrText);
 
   // If input is raw multiline text or a text snippet without book extension that doesn't exist on disk

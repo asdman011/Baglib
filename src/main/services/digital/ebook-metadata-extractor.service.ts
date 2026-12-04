@@ -14,6 +14,7 @@ import { languageDetectorService } from '../metadata/language-detector.service';
 import { textIsbnScannerService } from '../metadata/text-isbn-scanner.service';
 import { extractEditionFromEbook } from '../import/editionExtractor';
 import { EpubCoverExtractor } from '../metadata/epub-cover-extractor.service';
+import { extractDocxCoreMetadata } from '../../../shared/docx-view';
 
 import pdfParse from 'pdf-parse';
 import yauzl from 'yauzl';
@@ -63,6 +64,9 @@ export class EbookMetadataExtractorService {
         case 'TXT':
           meta = await this.extractFromTxt(filePath);
           break;
+        case 'DOCX':
+          meta = await this.extractFromDocx(filePath);
+          break;
       }
     } catch (err) {
       console.warn(`[EbookMetadataExtractor] Warning while parsing ${filePath}:`, err);
@@ -93,6 +97,8 @@ export class EbookMetadataExtractorService {
         return 'HTML';
       case '.txt':
         return 'TXT';
+      case '.docx':
+        return 'DOCX';
       case '.pdf':
       default:
         return 'PDF';
@@ -621,6 +627,29 @@ export class EbookMetadataExtractorService {
       isbn,
       identifiers,
       format: 'HTML',
+    };
+  }
+
+  /**
+   * 5. Plain Text (.txt)
+   */
+  private async extractFromDocx(filePath: string): Promise<Partial<ExtractedEbookMetadata>> {
+    const bytes = new Uint8Array(await fs.promises.readFile(filePath));
+    const core = extractDocxCoreMetadata(bytes);
+    const contentSample = core.plainTextPreview || '';
+    const langDetect = languageDetectorService.detectLanguage({
+      title: core.title,
+      author: core.creator,
+      contentSample,
+      embeddedLanguage: core.language,
+    });
+    return {
+      title: core.title,
+      authors: core.creator ? [core.creator] : undefined,
+      description: core.description,
+      language: langDetect.language,
+      tags: core.subject ? [core.subject] : undefined,
+      format: 'DOCX',
     };
   }
 

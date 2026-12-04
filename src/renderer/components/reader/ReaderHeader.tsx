@@ -24,7 +24,7 @@ export interface ReaderHeaderProps {
   redactPicture?: (page: number, rect: number[]) => void; editPicture?: (page: number, rect: number[], payload: { action: PictureEdit | 'link'; url?: string; target?: number }) => void;
   /** KEY-515: a tool of the workstation, and changes to one page, from the menu of the page. */
   openTool?: (tool: PdfFeature, mode: StirlingWorkstationMode) => void; pageOperation?: (kind: 'rotate' | 'delete', page: number) => void;
-  onClose: () => void; onPanel: () => void; panelOpen?: boolean; onSearch: () => void; onTools: () => void;
+  onClose: () => void; onPanel: () => void; panelOpen?: boolean; onSearch: () => void; onTools?: () => void;
   onSave?: () => void; saveState?: string; saveLabel?: string; saveDisabled?: boolean;
   focusMode?: boolean; onFocusMode?: (focus: boolean) => void;
   visible?: boolean; onMouseEnter?: () => void; onMouseLeave?: () => void;
@@ -173,7 +173,7 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
       <MarkupBarCompact.Provider value={true}>{markupBar}</MarkupBarCompact.Provider>
       <IconButton size="sm" label={t('readerPanelTitle')} data-reader-panel-toggle data-toggle-knowledge aria-pressed={panelOpen} onClick={onPanel} className="shrink-0"><PanelRight className="size-4 rtl:-scale-x-100" /></IconButton>
       <IconButton size="sm" label={t('searchInBook')} data-reader-search onClick={onSearch} className="shrink-0"><Search className="size-4" /></IconButton>
-      <IconButton size="sm" label={t(format === 'PDF' ? 'pdfCompactToolsBtn' : 'typographySettings')} data-reader-tools onClick={onTools} className="shrink-0"><Wrench className="size-4" /></IconButton>
+      {onTools && <IconButton size="sm" label={t(format === 'PDF' ? 'pdfCompactToolsBtn' : 'typographySettings')} data-reader-tools onClick={onTools} className="shrink-0"><Wrench className="size-4" /></IconButton>}
       <span data-reader-ocr-status-slot className="inline-flex shrink-0 empty:hidden">{ocrChip}</span>
       <span data-pdf-save-state={saveState} role="status" title={saveLabel ?? t('readerMarksRecorded')} className="hidden @min-[1100px]:inline-flex shrink-0 items-center gap-1 text-[10px] text-text-muted"><Check className="size-3" />{saveLabel ?? t('readerMarksRecorded')}</span>
       {onSave && <IconButton size="sm" label={t('pdfSaveDocument')} data-reader-save disabled={saveDisabled} onClick={onSave} className="shrink-0"><Save className="size-4" /></IconButton>}
