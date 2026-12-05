@@ -58,6 +58,12 @@ export function openStudyNote(target: { id?: string; content?: string; anchor?: 
   pendingNote = target;
   dispatchCustomEvent(STUDY_NOTE_OPEN, { tabId: target.tabId });
 }
+
+export const QUICK_NOTE_OPEN = 'baglib:quick-note-open';
+/** Opens a distraction-free, empty popup dialog to capture a new note without navigating to the Notes log. */
+export function openQuickNoteModal(): void {
+  dispatchCustomEvent(QUICK_NOTE_OPEN);
+}
 /** Opens the Notes tab at a folder (`courses/…`, `quran/2`). */
 export const NOTES_FOLDER_OPEN = 'baglib:notes-folder-open';
 let pendingFolder: { path: string; tabId?: string } | null = null;

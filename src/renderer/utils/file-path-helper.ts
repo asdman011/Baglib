@@ -23,7 +23,7 @@ export async function resolveDroppedFilePath(file: File): Promise<string> {
 
   // 2. Fallback to older Electron / direct file.path
   if (!resolvedPath) {
-    resolvedPath = (file).path || '';
+    resolvedPath = (file as File & { path?: string }).path || '';
   }
 
   // 3. If resolvedPath is an authentic absolute path (contains / or \), return it immediately

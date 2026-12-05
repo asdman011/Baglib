@@ -1086,7 +1086,7 @@ export class ManuscriptExportService {
       const pdfBuffer = await win.webContents.printToPDF({
         pageSize,
         printBackground: true,
-        margins: { marginType: 'none' }
+        margins: { top: 0, bottom: 0, left: 0, right: 0 }
       });
 
       return Buffer.from(pdfBuffer);
@@ -1124,10 +1124,7 @@ export class ManuscriptExportService {
 
       const pdfBuffer = await win.webContents.printToPDF({
         pageSize,
-        margins: {
-          marginType: 'custom',
-          ...margins
-        },
+        margins,
         printBackground: true,
         displayHeaderFooter: true,
         headerTemplate: '<div style="font-size:9px;color:#9ca3af;width:100%;text-align:center;"><span class="title"></span></div>',

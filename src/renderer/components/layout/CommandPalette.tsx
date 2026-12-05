@@ -30,7 +30,7 @@ import { OPEN_DICTIONARY_EVENT, OPEN_READING_PAD_EVENT } from '../../../shared/d
 import { useWorkspace, type WorkspaceViewMode } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { matchesStudyQuery } from '../../../shared/study-notes';
-import { openStudyNote } from '../../utils/study-navigation';
+import { openQuickNoteModal, openStudyNote } from '../../utils/study-navigation';
 
 interface CommandItem {
   shortcut?: string;
@@ -87,7 +87,7 @@ export const CommandPalette: React.FC = () => {
         if(keyword && !matchesStudyQuery(title,keyword))continue;
         items.push({id:'shortcut:'+shortcut.id,title,subtitle:t('readerShortcutsTitle'),shortcut:shortcutHint(shortcut.id),icon:FileText,action:()=>{
           if(shortcut.id==='help')window.dispatchEvent(new CustomEvent('baglib:shortcut-help'));
-          if(shortcut.id==='new-note')openStudyNote({content:''});
+          if(shortcut.id==='new-note')openQuickNoteModal();
           if(shortcut.id==='navigation')window.dispatchEvent(new CustomEvent(OPEN_APP_LAUNCHER_EVENT));
         }});
       }

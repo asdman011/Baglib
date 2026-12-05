@@ -29,10 +29,10 @@ import { consumeLecture, LECTURE_OPEN_EVENT, openLecture } from '../../src/rende
 
 function setupDom() {
   const { window } = parseHTML('<!doctype html><html><body><div id="root"></div></body></html>');
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const prev = {
     window: globalThis.window,
     document: globalThis.document,
-    navigator: globalThis.navigator,
     CustomEvent: globalThis.CustomEvent,
     Event: globalThis.Event,
   };
@@ -40,13 +40,22 @@ function setupDom() {
     IS_REACT_ACT_ENVIRONMENT: true,
     window,
     document: window.document,
-    navigator: window.navigator,
     CustomEvent: window.CustomEvent,
     Event: window.Event,
   });
+  Object.defineProperty(globalThis, 'navigator', {
+    value: window.navigator,
+    configurable: true,
+    writable: true,
+  });
   return {
     container: window.document.getElementById('root')!,
-    cleanup: () => Object.assign(globalThis, prev),
+    cleanup: () => {
+      Object.assign(globalThis, prev);
+      if (prevNavDesc) {
+        Object.defineProperty(globalThis, 'navigator', prevNavDesc);
+      }
+    },
   };
 }
 

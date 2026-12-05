@@ -317,7 +317,7 @@ Use the reverse-engineering documentation skill for the complete documentation w
 
 Jira represents completed project work and must accurately reflect reality.
 
-**Standing permission (granted by the user, 2026-11-09):** Agents may create, edit, comment on, link and transition Jira issues without asking the user first. This permission covers Jira only; it does not approve Git commits, pushes, schema changes, dependencies or downloads.
+**Standing permission (granted by the user, updated 2026-12-05):** All agents may always create, edit, comment on, link, and transition Jira issues without asking the user first. This permission covers Jira only; it does not approve schema changes, dependencies, or downloads.
 
 Before any Jira change, read `CURRENT_TASK.md` and `IMPLEMENTATION_PLAN.md` so that ticket numbers, issue links and comments accurately reflect the recorded collaborative context.
 

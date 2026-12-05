@@ -175,8 +175,9 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
     return selection.canceled ? [] : selection.filePaths;
   }));
   ipcMain.handle('pdf-editor:clipboard', event => result(event, async owner => {
-    const image = clipboard.readImage();
-    if (image.isEmpty()) return { text: clipboard.readText().slice(0, 100000) };
+    const nativeClipboard = clipboard as unknown as { readImage(): Electron.NativeImage; readText(): string };
+    const image = nativeClipboard.readImage();
+    if (image.isEmpty()) return { text: nativeClipboard.readText().slice(0, 100000) };
     const directory = path.join(app.getPath('userData'), 'pdf-editor', 'clipboard'); await mkdir(directory, { recursive: true });
     const temporary = path.join(directory, `${randomUUID()}.png`);
     try { await writeFile(temporary, image.toPNG(), { flag: 'wx', mode: 0o600 }); return { asset: await controller().asset(owner, temporary, 'image') }; }

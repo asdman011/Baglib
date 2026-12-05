@@ -6,7 +6,7 @@ import { QuickNoteFrameHost } from '../notes/QuickNoteFrameHost';
 import { COMPANION_OPEN } from '../../utils/companion-context';
 import React from 'react';
 import { Titlebar } from './Titlebar';
-import { GlobalContextMenu } from '../actions/GlobalContextMenu';
+import { QuickNoteModal } from '../notes/QuickNoteModal';
 import { ActionOverlays } from '../actions/ActionOverlays';
 import { SendToManuscriptDialog } from '../research/SendToManuscriptDialog';
 import { AssistantProvider } from '../ai/AssistantContext';
@@ -229,6 +229,18 @@ const AppLayoutContent: React.FC = () => {
     window.addEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
     const handleFeedUrlOpen = (event: Event) => openForTab('feed', event);
     window.addEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
+    const handleOpenSettingsPanel = (event: Event) => {
+      const panel = (event as CustomEvent<string>).detail;
+      if (typeof panel === 'string' && panel) {
+        try {
+          sessionStorage.setItem('baglib:pending-settings-panel', panel);
+        } catch {
+          // Ignore storage error
+        }
+      }
+      openForTab('settings');
+    };
+    window.addEventListener('baglib:open-settings-panel', handleOpenSettingsPanel);
     window.addEventListener('baglib:poetry-open', handlePoetryOpen);
     return () => {
       window.removeEventListener('dragover', handleWindowDragOver);
@@ -240,6 +252,7 @@ const AppLayoutContent: React.FC = () => {
       window.removeEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
       window.removeEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
       window.removeEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
+      window.removeEventListener('baglib:open-settings-panel', handleOpenSettingsPanel);
       window.removeEventListener('baglib:poetry-open', handlePoetryOpen);
     };
   }, [setViewMode, navigateTab]);
@@ -318,7 +331,7 @@ const AppLayoutContent: React.FC = () => {
 
       {/* Global Search Command Palette (Cmd + K) */}
       <CommandPalette />
-      <GlobalContextMenu />
+      <QuickNoteModal />
       <PanelResizer />
       <ActionOverlays />
       <SendToManuscriptDialog />

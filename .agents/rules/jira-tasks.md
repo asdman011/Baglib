@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: When the agent completes a task and after it has permission to commit and push changes to GitHub
+description: When the agent plans, updates, or completes a task in Jira
 ---
 
 # Rule: Reverse-Engineering Documentation and Jira Management
@@ -17,7 +17,10 @@ Store documentation in `docs\features\`.
 
 ## 2. Jira Task Management
 
-**Only manage Jira tasks after a feature has been implemented, verified, committed, and successfully pushed to GitHub—and only when I have explicitly authorized the commit and push.** Never assume that authorization.
+**Standing permission:** All agents may create, edit, comment on, link, and transition Jira issues at any time without asking for user permission first. This permission covers Jira only; it does not approve Git commits, pushes, schema changes, dependencies, or downloads.
+
+- Planning work (creating tasks, editing descriptions, adding links, comments about decisions or progress) may happen at any time.
+- Moving an issue to **Done**, or writing a comment that claims work is complete, requires that the implementation is complete, relevant verification/tests have succeeded, and the work is committed and pushed (with the commit hash referenced).
 
 ### Identify and manage tasks at your discretion
 

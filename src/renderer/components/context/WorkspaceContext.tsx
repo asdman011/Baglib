@@ -6,7 +6,7 @@ import { MediaCoverBackfill } from '../library/MediaCoverBackfill';
 import { ToastProvider } from '../ui/Toast';
 import { isLectureFormat } from '../../../shared/lectures';
 import { openLecture } from '../../utils/lecture-navigation';
-import { openStudyNote } from '../../utils/study-navigation';
+import { openQuickNoteModal } from '../../utils/study-navigation';
 import { parseBookTarget } from '../../../shared/study-notes';
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -194,12 +194,39 @@ interface TabsInternalApi {
   setBookNotes: React.Dispatch<React.SetStateAction<PageNote[]>>;
 }
 
-const WorkspaceGlobalContext = createContext<WorkspaceGlobalContextType | undefined>(undefined);
-const TabScopeContext = createContext<TabScopeContextType | undefined>(undefined);
-const FocusedTabScopeContext = createContext<TabScopeContextType | undefined>(undefined);
-const TabContext = createContext<UseTabResult | undefined>(undefined);
-const TabsContext = createContext<UseTabsResult | undefined>(undefined);
-const TabsInternalContext = createContext<TabsInternalApi | undefined>(undefined);
+type WorkspaceContextsStore = {
+  WorkspaceGlobalContext: React.Context<WorkspaceGlobalContextType | undefined>;
+  TabScopeContext: React.Context<TabScopeContextType | undefined>;
+  FocusedTabScopeContext: React.Context<TabScopeContextType | undefined>;
+  TabContext: React.Context<UseTabResult | undefined>;
+  TabsContext: React.Context<UseTabsResult | undefined>;
+  TabsInternalContext: React.Context<TabsInternalApi | undefined>;
+};
+
+const WORKSPACE_CONTEXTS_KEY = '__baglib_workspace_contexts__';
+const workspaceContextsStore: WorkspaceContextsStore = (() => {
+  const g = globalThis as unknown as Record<string, WorkspaceContextsStore | undefined>;
+  if (!g[WORKSPACE_CONTEXTS_KEY]) {
+    g[WORKSPACE_CONTEXTS_KEY] = {
+      WorkspaceGlobalContext: createContext<WorkspaceGlobalContextType | undefined>(undefined),
+      TabScopeContext: createContext<TabScopeContextType | undefined>(undefined),
+      FocusedTabScopeContext: createContext<TabScopeContextType | undefined>(undefined),
+      TabContext: createContext<UseTabResult | undefined>(undefined),
+      TabsContext: createContext<UseTabsResult | undefined>(undefined),
+      TabsInternalContext: createContext<TabsInternalApi | undefined>(undefined),
+    };
+  }
+  return g[WORKSPACE_CONTEXTS_KEY];
+})();
+
+const {
+  WorkspaceGlobalContext,
+  TabScopeContext,
+  FocusedTabScopeContext,
+  TabContext,
+  TabsContext,
+  TabsInternalContext,
+} = workspaceContextsStore;
 
 const GlobalImportWizard = React.lazy(() => import('../library/ImportWizardModal').then(module => ({ default: module.ImportWizardModal })));
 
@@ -584,10 +611,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+Shift+N anywhere: a new note, ready to type.
+      // Ctrl+Shift+N anywhere: a new empty quick note modal, without leaving the current view.
       if (matchesShortcut(e, 'new-note')) {
         e.preventDefault();
-        openStudyNote({ content: '' });
+        openQuickNoteModal();
         return;
       }
       if (matchesShortcut(e, 'palette')) {
