@@ -1,0 +1,999 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { app, BrowserWindow, session, type MenuItem, type Session, type WebContents } from 'electron';
+import { unzipSync } from 'fflate';
+import {
+  BROWSER_EXTENSIONS_SETTING,
+  extensionPathKey,
+  isElectronSessionIsolationPatched,
+  normalizeExtensionPath,
+  parseBrowserExtensionsSetting,
+  parseManifestMetadata,
+  type BrowserExtensionActionResult,
+  type BrowserExtensionErrorCode,
+  type BrowserExtensionReadyState,
+  type BrowserExtensionRecord,
+  type BrowserExtensionScope,
+  type BrowserExtensionStatus,
+  type BrowserExtensionSystemInfo,
+  type ParsedManifestMetadata,
+} from '../../../shared/browser-extensions';
+import { errorMessage } from '../../../shared/errors';
+import { FEED_PARTITION } from '../../../shared/feed';
+import { settingsRepository, type ISettingsRepository } from '../../database/repositories/settings.repository';
+import { dnrRuleEngine } from './dnr-shim';
+
+export interface ExtensionSessionLike {
+  loadExtension?(extensionPath: string, options?: { allowFileAccess?: boolean }): Promise<{ id: string; name: string }>;
+  removeExtension?(extensionId: string): void;
+  getAllExtensions?(): Array<{ id: string; name: string }>;
+  extensions?: {
+    loadExtension(extensionPath: string, options?: { allowFileAccess?: boolean }): Promise<{ id: string; name: string }>;
+    removeExtension(extensionId: string): void;
+    getAllExtensions(): Array<{ id: string; name: string }>;
+  };
+  registerPreloadScript?(script: { id?: string; type: 'frame' | 'service-worker'; filePath: string }): void;
+}
+
+export interface BrowserTabBridge {
+  createTab?: (details: { url?: string; active?: boolean }) => Promise<[WebContents, BrowserWindow]>;
+  selectTab?: (tab: WebContents, win: BrowserWindow) => void;
+  removeTab?: (tab: WebContents, win: BrowserWindow) => void;
+  getHostWindow?: () => BrowserWindow | null;
+}
+
+interface CoreBootGuardState {
+  consecutiveCrashes: number;
+  active: boolean;
+}
+
+type InspectResult =
+  | { ok: true; path: string; metadata: ParsedManifestMetadata }
+  | { ok: false; error: BrowserExtensionErrorCode; detail?: string };
+
+const EXTENSION_READY_TIMEOUT_MS = 5_000;
+
+function resolvePreloadAssetPath(filename: string): string | null {
+  const candidates = [
+    path.join(__dirname, filename),
+    path.join(__dirname, 'services', 'browser', filename),
+    path.resolve(process.cwd(), 'dist', 'main', filename),
+    path.resolve(process.cwd(), 'dist', 'main', 'services', 'browser', filename),
+    path.resolve(process.cwd(), 'dist', filename),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function resolveElectronChromeModulePath(): string | undefined {
+  const candidates = [
+    __dirname,
+    path.resolve(process.cwd(), 'dist', 'main'),
+    path.resolve(process.cwd(), 'node_modules', 'electron-chrome-extensions'),
+  ];
+  for (const candidate of candidates) {
+    if (
+      fs.existsSync(path.join(candidate, 'dist', 'chrome-extension-api.preload.js')) ||
+      fs.existsSync(path.join(candidate, 'chrome-extension-api.preload.js'))
+    ) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+function stripCrxHeaderIfNeeded(buf: Uint8Array): Uint8Array {
+  // CRX magic: "Cr24" (0x43 0x72 0x32 0x34)
+  if (buf.length >= 16 && buf[0] === 0x43 && buf[1] === 0x72 && buf[2] === 0x32 && buf[3] === 0x34) {
+    const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const version = view.getUint32(4, true);
+    if (version === 2) {
+      const pubKeyLen = view.getUint32(8, true);
+      const sigLen = view.getUint32(12, true);
+      const offset = 16 + pubKeyLen + sigLen;
+      if (offset < buf.length) return buf.subarray(offset);
+    } else if (version === 3) {
+      const headerLen = view.getUint32(8, true);
+      const offset = 12 + headerLen;
+      if (offset < buf.length) return buf.subarray(offset);
+    }
+  }
+  return buf;
+}
+
+/**
+ * Advanced 4-Layer Browser-Grade Chrome Extension Loader for BagLib.
+ *
+ * Two-Tier Scope Policy:
+ * - `feed_browser` (default): ON in `persist:baglib-feed`, lazily initialized via `ensureFeedExtensionsReady()`.
+ * - `whole_app` (opt-in): loads in both `persist:baglib-feed` AND `session.defaultSession` with Safe Mode guard.
+ */
+export class BrowserExtensionLoader {
+  private static instance: BrowserExtensionLoader | null = null;
+
+  private readonly attachedFeedSessions = new Set<ExtensionSessionLike>();
+  private readonly attachedCoreSessions = new Set<ExtensionSessionLike>();
+  private readonly runtimeIdsBySession = new Map<string, Map<ExtensionSessionLike, string>>();
+  private readonly readyStates = new Map<string, BrowserExtensionReadyState>();
+  private readonly lastErrors = new Map<string, string | null>();
+  private readonly chromeExtHosts = new WeakMap<ExtensionSessionLike, unknown>();
+  private readonly layer2PreInstalled = new WeakSet<ExtensionSessionLike>();
+  private readonly layer2PostInstalled = new WeakSet<ExtensionSessionLike>();
+
+  private feedReadyPromise: Promise<void> | null = null;
+  private feedReadyComplete = false;
+  private coreInitialized = false;
+  private safeModeTriggered = false;
+  private tabBridge: BrowserTabBridge = {};
+
+  constructor(private readonly settingsRepo: ISettingsRepository = settingsRepository) {}
+
+  public static getInstance(): BrowserExtensionLoader {
+    if (!BrowserExtensionLoader.instance) {
+      BrowserExtensionLoader.instance = new BrowserExtensionLoader();
+    }
+    return BrowserExtensionLoader.instance;
+  }
+
+  public setTabBridge(bridge: BrowserTabBridge): void {
+    this.tabBridge = bridge;
+  }
+
+  public getExtensionsBaseDir(): string {
+    let userDataDir = '';
+    try {
+      if (app && typeof app.getPath === 'function') {
+        userDataDir = app.getPath('userData');
+      }
+    } catch {
+      // Fallback outside Electron
+    }
+    if (!userDataDir) {
+      userDataDir = process.env.BAGLIB_DATA_DIR || path.join(process.cwd(), '.baglib-data');
+    }
+    return path.join(userDataDir, 'extensions');
+  }
+
+  private getCoreBootGuardPath(): string {
+    return path.join(this.getExtensionsBaseDir(), 'core-boot-guard.json');
+  }
+
+  public getSystemInfo(): BrowserExtensionSystemInfo {
+    const electronVersion =
+      (typeof process !== 'undefined' && process.versions?.electron) || '0.0.0';
+    const records = this.readRecords();
+    return {
+      electronVersion,
+      sessionIsolationPatched: isElectronSessionIsolationPatched(electronVersion),
+      safeModeTriggered: this.safeModeTriggered,
+      wholeAppCount: records.filter((r) => r.enabled && r.scope === 'whole_app').length,
+      feedReady: this.feedReadyComplete,
+    };
+  }
+
+  public dismissSafeModeNotice(): void {
+    this.safeModeTriggered = false;
+  }
+
+  /**
+   * Backward-compatible helper used by unit tests and session registration.
+   */
+  public attachToSession(targetSession: ExtensionSessionLike): void {
+    if (!targetSession || this.attachedFeedSessions.has(targetSession)) return;
+    this.attachedFeedSessions.add(targetSession);
+    if (this.feedReadyComplete) {
+      for (const record of this.readRecords()) {
+        if (record.enabled) {
+          void this.loadRecordIntoSession(record, targetSession);
+        }
+      }
+    }
+  }
+
+  /**
+   * Backward-compatible alias for `ensureFeedExtensionsReady()` used in existing unit tests.
+   */
+  public async loadAllEnabled(): Promise<void> {
+    this.feedReadyComplete = true;
+    for (const record of this.readRecords()) {
+      if (!record.enabled) continue;
+      for (const ses of this.attachedFeedSessions) {
+        await this.loadRecordIntoSession(record, ses);
+      }
+    }
+  }
+
+  /**
+   * Layer 4 Deterministic Pre-Feed Readiness Barrier.
+   * Lazily initializes `persist:baglib-feed` (Layer 1 + Layer 2 + Layer 3 + extensions)
+   * strictly once before any Feed fetch, Clean Reader extraction, or Integrated Browser navigation.
+   */
+  public async ensureFeedExtensionsReady(): Promise<void> {
+    if (this.feedReadyComplete) return;
+    if (this.feedReadyPromise) return this.feedReadyPromise;
+
+    this.feedReadyPromise = (async () => {
+      try {
+        dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
+        dnrRuleEngine.registerIpcHandlers();
+
+        let feedSes: ExtensionSessionLike | null = null;
+        if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
+          feedSes = session.fromPartition(FEED_PARTITION) as unknown as ExtensionSessionLike;
+        } else if (this.attachedFeedSessions.size > 0) {
+          feedSes = Array.from(this.attachedFeedSessions)[0];
+        }
+
+        if (feedSes) {
+          this.attachedFeedSessions.add(feedSes);
+          this.ensureSessionStack(feedSes, true);
+          await this.loadEnabledForScope(feedSes, 'feed');
+        }
+        this.feedReadyComplete = true;
+      } finally {
+        this.feedReadyPromise = null;
+      }
+    })();
+
+    return this.feedReadyPromise;
+  }
+
+  /**
+   * Initializes `session.defaultSession` ONLY when at least one enabled extension has `scope === 'whole_app'`.
+   * Includes Crash-Loop Safe Mode guard (`--disable-core-extensions` or 2 consecutive abnormal exits).
+   */
+  public async initializeCoreAppIfNeeded(): Promise<void> {
+    if (this.coreInitialized) return;
+    this.coreInitialized = true;
+
+    const records = this.readRecords();
+    const wholeAppEnabled = records.filter((r) => r.enabled && r.scope === 'whole_app');
+    if (wholeAppEnabled.length === 0) return;
+
+    const disableFlag = typeof process !== 'undefined' && process.argv.includes('--disable-core-extensions');
+    const guard = this.readCoreBootGuard();
+    if (disableFlag || (guard.active && guard.consecutiveCrashes >= 2)) {
+      this.revertWholeAppToFeedScope();
+      this.safeModeTriggered = true;
+      this.writeCoreBootGuard({ consecutiveCrashes: 0, active: false });
+      return;
+    }
+
+    this.writeCoreBootGuard({ consecutiveCrashes: guard.consecutiveCrashes + 1, active: true });
+
+    if (typeof session !== 'undefined' && session.defaultSession) {
+      const coreSes = session.defaultSession as unknown as ExtensionSessionLike;
+      this.attachedCoreSessions.add(coreSes);
+      dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
+      dnrRuleEngine.registerIpcHandlers();
+      this.ensureSessionStack(coreSes, false);
+      await this.loadEnabledForScope(coreSes, 'core');
+    }
+  }
+
+  /**
+   * Called once the main window renders cleanly to disarm the crash-loop boot guard.
+   */
+  public markCoreBootClean(): void {
+    const guard = this.readCoreBootGuard();
+    if (guard.active || guard.consecutiveCrashes > 0) {
+      this.writeCoreBootGuard({ consecutiveCrashes: 0, active: false });
+    }
+  }
+
+  public getRecordById(id: string): BrowserExtensionRecord | undefined {
+    return this.readRecords().find((r) => r.id === id);
+  }
+
+  public list(): BrowserExtensionStatus[] {
+    return this.readRecords().map((record) => this.toStatus(record));
+  }
+
+  public getContextMenuItems(webContents: WebContents, params: Electron.ContextMenuParams): MenuItem[] {
+    try {
+      const host = this.chromeExtHosts.get(webContents.session as unknown as ExtensionSessionLike) as
+        | { getContextMenuItems?: (wc: WebContents, p: Electron.ContextMenuParams) => MenuItem[] }
+        | undefined;
+      if (host && typeof host.getContextMenuItems === 'function') {
+        return host.getContextMenuItems(webContents, params) || [];
+      }
+    } catch {
+      // Safe fallback
+    }
+    return [];
+  }
+
+  public inspectDirectory(rawPath: string): InspectResult {
+    if (typeof rawPath !== 'string') {
+      return { ok: false, error: 'invalid-path' };
+    }
+    const normalized = normalizeExtensionPath(rawPath);
+    if (!normalized) {
+      return { ok: false, error: 'invalid-path' };
+    }
+
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(normalized);
+    } catch {
+      return { ok: false, error: 'invalid-path' };
+    }
+    if (!stat.isDirectory()) {
+      return { ok: false, error: 'invalid-path' };
+    }
+
+    const manifestPath = path.join(normalized, 'manifest.json');
+    if (!fs.existsSync(manifestPath)) {
+      return { ok: false, error: 'missing-manifest' };
+    }
+
+    let rawManifest: string;
+    try {
+      rawManifest = fs.readFileSync(manifestPath, 'utf8');
+    } catch (err) {
+      return { ok: false, error: 'invalid-manifest', detail: errorMessage(err) };
+    }
+
+    const fallbackName = path.basename(normalized) || 'Extension';
+    const initial = parseManifestMetadata(rawManifest, fallbackName);
+    if (!initial.ok) {
+      return { ok: false, error: 'invalid-manifest' };
+    }
+
+    const messages = this.readLocaleMessages(normalized, initial.data.defaultLocale);
+    const parsed = messages ? parseManifestMetadata(rawManifest, fallbackName, messages) : initial;
+    if (!parsed.ok) {
+      return { ok: false, error: 'invalid-manifest' };
+    }
+
+    return { ok: true, path: normalized, metadata: parsed.data };
+  }
+
+  public async addFromPath(
+    rawPath: string,
+    opts?: { installedCopy?: boolean },
+  ): Promise<BrowserExtensionActionResult<BrowserExtensionStatus>> {
+    const inspected = this.inspectDirectory(rawPath);
+    if (!inspected.ok) {
+      return { ok: false, error: inspected.error, detail: inspected.detail };
+    }
+
+    const records = this.readRecords();
+    const targetKey = extensionPathKey(inspected.path);
+    if (records.some((r) => extensionPathKey(r.path) === targetKey)) {
+      return { ok: false, error: 'already-added' };
+    }
+
+    const record: BrowserExtensionRecord = {
+      id: crypto.randomUUID(),
+      path: inspected.path,
+      name: inspected.metadata.name,
+      version: inspected.metadata.version,
+      manifestVersion: inspected.metadata.manifestVersion,
+      description: inspected.metadata.description,
+      unsupportedPermissions: inspected.metadata.unsupportedPermissions,
+      scope: 'feed_browser',
+      optionsPage: inspected.metadata.optionsPage ?? null,
+      hasDeclarativeNetRequest: inspected.metadata.hasDeclarativeNetRequest,
+      hasWebRequest: inspected.metadata.hasWebRequest,
+      installedCopy: opts?.installedCopy,
+      enabled: true,
+      addedAt: new Date().toISOString(),
+    };
+
+    this.writeRecords([...records, record]);
+    if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
+      await this.ensureFeedExtensionsReady();
+    }
+    await this.loadRecordIntoTargetSessions(record);
+
+    return { ok: true, data: this.toStatus(record) };
+  }
+
+  /**
+   * Installs a `.zip` or `.crx` extension archive into `<userData>/extensions/<id>/` with Zip-Slip protection.
+   */
+  public async installFromArchive(archivePath: string): Promise<BrowserExtensionActionResult<BrowserExtensionStatus>> {
+    if (typeof archivePath !== 'string' || !fs.existsSync(archivePath)) {
+      return { ok: false, error: 'invalid-path' };
+    }
+
+    const tempId = crypto.randomUUID();
+    const targetDir = path.join(this.getExtensionsBaseDir(), tempId);
+
+    try {
+      const rawBytes = new Uint8Array(fs.readFileSync(archivePath));
+      const zipBytes = stripCrxHeaderIfNeeded(rawBytes);
+      const entries = unzipSync(zipBytes);
+      const entryNames = Object.keys(entries);
+      if (entryNames.length === 0) {
+        return { ok: false, error: 'archive-failed', detail: 'Empty archive' };
+      }
+
+      // Support archives wrapped in a single top-level directory if manifest.json sits one level deep
+      let stripPrefix = '';
+      if (!entryNames.includes('manifest.json')) {
+        const nestedManifest = entryNames.find((name) => /^[^/\\]+\/manifest\.json$/i.test(name));
+        if (nestedManifest) {
+          stripPrefix = nestedManifest.slice(0, nestedManifest.indexOf('/') + 1);
+        }
+      }
+
+      fs.mkdirSync(targetDir, { recursive: true });
+      const resolvedRoot = path.resolve(targetDir);
+
+      for (const [rawName, data] of Object.entries(entries)) {
+        const rel = stripPrefix && rawName.startsWith(stripPrefix) ? rawName.slice(stripPrefix.length) : rawName;
+        if (!rel || rel.endsWith('/')) continue;
+        const dest = path.resolve(resolvedRoot, rel);
+        if (!dest.startsWith(resolvedRoot + path.sep) && dest !== resolvedRoot) {
+          throw new Error(`Unsafe archive path: ${rawName}`);
+        }
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, data);
+      }
+
+      const result = await this.addFromPath(targetDir, { installedCopy: true });
+      if (!result.ok) {
+        fs.rmSync(targetDir, { recursive: true, force: true });
+      }
+      return result;
+    } catch (err) {
+      fs.rmSync(targetDir, { recursive: true, force: true });
+      return { ok: false, error: 'archive-failed', detail: errorMessage(err) };
+    }
+  }
+
+  public async setEnabled(id: string, enabled: boolean): Promise<BrowserExtensionActionResult<BrowserExtensionStatus>> {
+    const records = this.readRecords();
+    const index = records.findIndex((r) => r.id === id);
+    if (index === -1) {
+      return { ok: false, error: 'not-found' };
+    }
+
+    const updated: BrowserExtensionRecord = { ...records[index], enabled };
+    const next = [...records];
+    next[index] = updated;
+    this.writeRecords(next);
+
+    if (enabled) {
+      if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
+        await this.ensureFeedExtensionsReady();
+      }
+      await this.loadRecordIntoTargetSessions(updated);
+    } else {
+      this.unloadRecordFromAllSessions(id);
+      this.readyStates.set(id, 'idle');
+      this.lastErrors.set(id, null);
+    }
+
+    return { ok: true, data: this.toStatus(updated) };
+  }
+
+  public async setScope(
+    id: string,
+    scope: BrowserExtensionScope,
+  ): Promise<BrowserExtensionActionResult<BrowserExtensionStatus>> {
+    const records = this.readRecords();
+    const index = records.findIndex((r) => r.id === id);
+    if (index === -1) {
+      return { ok: false, error: 'not-found' };
+    }
+
+    const updated: BrowserExtensionRecord = { ...records[index], scope };
+    const next = [...records];
+    next[index] = updated;
+    this.writeRecords(next);
+
+    if (scope === 'feed_browser') {
+      // Cleanly unload from core defaultSession while keeping in feed_browser
+      for (const coreSes of this.attachedCoreSessions) {
+        this.unloadRecordFromSession(id, coreSes);
+      }
+    } else if (updated.enabled) {
+      // Opt-in to whole_app: initialize core host on defaultSession if needed and load
+      await this.ensureCoreHostActive();
+      for (const coreSes of this.attachedCoreSessions) {
+        await this.loadRecordIntoSession(updated, coreSes);
+      }
+    }
+
+    return { ok: true, data: this.toStatus(updated) };
+  }
+
+  public async reload(id: string): Promise<BrowserExtensionActionResult<BrowserExtensionStatus>> {
+    const records = this.readRecords();
+    const index = records.findIndex((r) => r.id === id);
+    if (index === -1) {
+      return { ok: false, error: 'not-found' };
+    }
+
+    const existing = records[index];
+    this.unloadRecordFromAllSessions(id);
+
+    const inspected = this.inspectDirectory(existing.path);
+    if (!inspected.ok) {
+      this.readyStates.set(id, 'error');
+      this.lastErrors.set(id, inspected.detail || inspected.error);
+      return { ok: false, error: inspected.error, detail: inspected.detail };
+    }
+
+    const updated: BrowserExtensionRecord = {
+      ...existing,
+      name: inspected.metadata.name,
+      version: inspected.metadata.version,
+      manifestVersion: inspected.metadata.manifestVersion,
+      description: inspected.metadata.description,
+      unsupportedPermissions: inspected.metadata.unsupportedPermissions,
+      optionsPage: inspected.metadata.optionsPage ?? null,
+      hasDeclarativeNetRequest: inspected.metadata.hasDeclarativeNetRequest,
+      hasWebRequest: inspected.metadata.hasWebRequest,
+    };
+    const next = [...records];
+    next[index] = updated;
+    this.writeRecords(next);
+
+    if (updated.enabled) {
+      if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
+        await this.ensureFeedExtensionsReady();
+      }
+      await this.loadRecordIntoTargetSessions(updated);
+    } else {
+      this.readyStates.set(id, 'idle');
+      this.lastErrors.set(id, null);
+    }
+
+    return { ok: true, data: this.toStatus(updated) };
+  }
+
+  public async remove(id: string): Promise<BrowserExtensionActionResult<void>> {
+    const records = this.readRecords();
+    const index = records.findIndex((r) => r.id === id);
+    if (index === -1) {
+      return { ok: false, error: 'not-found' };
+    }
+
+    const target = records[index];
+    this.unloadRecordFromAllSessions(id);
+    this.runtimeIdsBySession.delete(id);
+    this.readyStates.delete(id);
+    this.lastErrors.delete(id);
+
+    const next = records.filter((r) => r.id !== id);
+    this.writeRecords(next);
+
+    if (target.installedCopy && target.path.startsWith(this.getExtensionsBaseDir())) {
+      try {
+        fs.rmSync(target.path, { recursive: true, force: true });
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+
+    return { ok: true, data: undefined };
+  }
+
+  public getOptionsUrl(id: string): string | null {
+    const record = this.getRecordById(id);
+    if (!record || !record.optionsPage) return null;
+    const status = this.toStatus(record);
+    if (!status.loadedExtensionId) return null;
+    return `chrome-extension://${status.loadedExtensionId}/${record.optionsPage.replace(/^\/+/, '')}`;
+  }
+
+  private async ensureCoreHostActive(): Promise<void> {
+    if (typeof session === 'undefined' || !session.defaultSession) return;
+    const coreSes = session.defaultSession as unknown as ExtensionSessionLike;
+    this.attachedCoreSessions.add(coreSes);
+    dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
+    dnrRuleEngine.registerIpcHandlers();
+    this.ensureSessionStack(coreSes, false);
+  }
+
+  private registerPreloadPair(
+    targetSession: ExtensionSessionLike,
+    idPrefix: string,
+    filename: string,
+  ): void {
+    if (typeof targetSession.registerPreloadScript !== 'function') return;
+    const preloadPath = resolvePreloadAssetPath(filename);
+    if (!preloadPath) return;
+    targetSession.registerPreloadScript({
+      id: `${idPrefix}-frame`,
+      type: 'frame',
+      filePath: preloadPath,
+    });
+    targetSession.registerPreloadScript({
+      id: `${idPrefix}-sw`,
+      type: 'service-worker',
+      filePath: preloadPath,
+    });
+  }
+
+  private getHostForWebContents(wc: WebContents):
+    | {
+        addTab?: (tab: WebContents, win: BrowserWindow) => void;
+        selectTab?: (tab: WebContents) => void;
+        removeTab?: (tab: WebContents) => void;
+      }
+    | undefined {
+    try {
+      if (!wc || wc.isDestroyed()) return undefined;
+      return this.chromeExtHosts.get(wc.session as unknown as ExtensionSessionLike) as
+        | {
+            addTab?: (tab: WebContents, win: BrowserWindow) => void;
+            selectTab?: (tab: WebContents) => void;
+            removeTab?: (tab: WebContents) => void;
+          }
+        | undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  public registerBrowserTab(wc: WebContents, win: BrowserWindow): void {
+    const host = this.getHostForWebContents(wc);
+    if (!host || typeof host.addTab !== 'function' || !win || win.isDestroyed()) return;
+    try {
+      host.addTab(wc, win);
+    } catch {
+      // Safe fallback if already added or view closing
+    }
+  }
+
+  public selectBrowserTab(wc: WebContents): void {
+    const host = this.getHostForWebContents(wc);
+    if (!host || typeof host.selectTab !== 'function') return;
+    try {
+      host.selectTab(wc);
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  public unregisterBrowserTab(wc: WebContents): void {
+    const host = this.getHostForWebContents(wc);
+    if (!host || typeof host.removeTab !== 'function') return;
+    try {
+      host.removeTab(wc);
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  private ensureSessionStack(targetSession: ExtensionSessionLike, isFeedSession: boolean): void {
+    const scopeKey = isFeedSession ? 'feed' : 'core';
+
+    // Layer 2+3 Pre-Freeze Preload: preserve native chrome.webRequest & install chrome.declarativeNetRequest before Layer 1 freezes chrome
+    if (!this.layer2PreInstalled.has(targetSession) && typeof targetSession.registerPreloadScript === 'function') {
+      try {
+        this.registerPreloadPair(targetSession, `baglib-ext-pre-${scopeKey}`, 'browser-namespace.preload.js');
+        this.layer2PreInstalled.add(targetSession);
+      } catch (err) {
+        console.warn('[BrowserExtensionLoader] Layer 2 pre-preload notice:', errorMessage(err));
+      }
+    }
+
+    // Layer 1: ElectronChromeExtensions
+    if (!this.chromeExtHosts.has(targetSession)) {
+      try {
+        // Guard dynamic require so Node-only test runners without full Electron runtime still succeed
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const ece = require('electron-chrome-extensions') as {
+          ElectronChromeExtensions?: new (opts: Record<string, unknown>) => unknown;
+        };
+        if (ece?.ElectronChromeExtensions) {
+          const ElectronChromeExtensionsClass = ece.ElectronChromeExtensions as (new (
+            opts: Record<string, unknown>,
+          ) => unknown) & { handleCRXProtocol?: (s: Session) => void };
+          if (typeof ElectronChromeExtensionsClass.handleCRXProtocol === 'function') {
+            try {
+              ElectronChromeExtensionsClass.handleCRXProtocol(targetSession as unknown as Session);
+            } catch {
+              // Protocol may already be registered
+            }
+          }
+          const host = new ElectronChromeExtensionsClass({
+            session: targetSession as unknown as Session,
+            modulePath: resolveElectronChromeModulePath(),
+            createTab: isFeedSession
+              ? async (details: { url?: string; active?: boolean }) => {
+                  if (this.tabBridge.createTab) return this.tabBridge.createTab(details);
+                  const win = this.tabBridge.getHostWindow?.() ?? BrowserWindow.getAllWindows()[0];
+                  return [win.webContents, win];
+                }
+              : undefined,
+            selectTab: isFeedSession
+              ? (tab: WebContents, win: BrowserWindow) => {
+                  this.tabBridge.selectTab?.(tab, win);
+                }
+              : undefined,
+            removeTab: isFeedSession
+              ? (tab: WebContents, win: BrowserWindow) => {
+                  this.tabBridge.removeTab?.(tab, win);
+                }
+              : undefined,
+          });
+          this.chromeExtHosts.set(targetSession, host);
+        }
+      } catch (err) {
+        console.warn('[BrowserExtensionLoader] Layer 1 notice:', errorMessage(err));
+      }
+    }
+
+    // Layer 2 Post-Init Preload: restore native chrome.webRequest.onHeadersReceived & alias globalThis.browser = globalThis.chrome in main world
+    if (!this.layer2PostInstalled.has(targetSession) && typeof targetSession.registerPreloadScript === 'function') {
+      try {
+        this.registerPreloadPair(targetSession, `baglib-ext-post-${scopeKey}`, 'browser-namespace-post.preload.js');
+        this.layer2PostInstalled.add(targetSession);
+      } catch (err) {
+        console.warn('[BrowserExtensionLoader] Layer 2 post-preload notice:', errorMessage(err));
+      }
+    }
+
+    // Layer 3: DNR rule engine (attaches webRequest dynamically only when active DNR rules exist)
+    dnrRuleEngine.attachToSession(targetSession as unknown as Session);
+  }
+
+  private async loadEnabledForScope(targetSession: ExtensionSessionLike, mode: 'feed' | 'core'): Promise<void> {
+    const records = this.readRecords().filter((r) =>
+      mode === 'feed' ? r.enabled : r.enabled && r.scope === 'whole_app',
+    );
+    await Promise.all(records.map((record) => this.loadRecordIntoSessionWithTimeout(record, targetSession)));
+  }
+
+  private async loadRecordIntoTargetSessions(record: BrowserExtensionRecord): Promise<void> {
+    const targets: ExtensionSessionLike[] = [];
+    if (this.feedReadyComplete) {
+      targets.push(...this.attachedFeedSessions);
+    }
+    if (record.scope === 'whole_app') {
+      await this.ensureCoreHostActive();
+      targets.push(...this.attachedCoreSessions);
+    }
+    for (const ses of targets) {
+      await this.loadRecordIntoSessionWithTimeout(record, ses);
+    }
+  }
+
+  private async loadRecordIntoSessionWithTimeout(
+    record: BrowserExtensionRecord,
+    targetSession: ExtensionSessionLike,
+  ): Promise<void> {
+    this.readyStates.set(record.id, 'loading');
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      await Promise.race([
+        this.loadRecordIntoSession(record, targetSession),
+        new Promise<void>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('extension-ready-timeout')), EXTENSION_READY_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (err) {
+      const msg = errorMessage(err);
+      if (msg === 'extension-ready-timeout') {
+        this.readyStates.set(record.id, 'timeout');
+        this.lastErrors.set(record.id, `Timed out waiting for extension readiness (${EXTENSION_READY_TIMEOUT_MS}ms)`);
+      } else {
+        this.readyStates.set(record.id, 'error');
+        this.lastErrors.set(record.id, msg || 'load-failed');
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  private async loadRecordIntoSession(record: BrowserExtensionRecord, targetSession: ExtensionSessionLike): Promise<void> {
+    if (!fs.existsSync(path.join(record.path, 'manifest.json'))) {
+      this.readyStates.set(record.id, 'error');
+      this.lastErrors.set(record.id, 'missing-manifest');
+      return;
+    }
+
+    const sessionMap = this.runtimeIdsBySession.get(record.id) ?? new Map<ExtensionSessionLike, string>();
+    if (!this.runtimeIdsBySession.has(record.id)) {
+      this.runtimeIdsBySession.set(record.id, sessionMap);
+    }
+
+    const existingId = sessionMap.get(targetSession);
+    if (existingId && this.getExtensionsFromSession(targetSession).some((e) => e.id === existingId)) {
+      this.readyStates.set(record.id, 'ready');
+      return;
+    }
+
+    const loaded = await this.loadIntoSessionApi(targetSession, record.path);
+    sessionMap.set(targetSession, loaded.id);
+
+    const inspected = this.inspectDirectory(record.path);
+    if (inspected.ok && inspected.metadata.hasDeclarativeNetRequest) {
+      dnrRuleEngine.registerExtension(
+        loaded.id,
+        record.path,
+        inspected.metadata.ruleResources ?? [],
+        targetSession as unknown as Session,
+      );
+    }
+
+    this.readyStates.set(record.id, 'ready');
+    this.lastErrors.set(record.id, null);
+  }
+
+  private async loadIntoSessionApi(
+    targetSession: ExtensionSessionLike,
+    extPath: string,
+  ): Promise<{ id: string; name: string }> {
+    if (targetSession.extensions && typeof targetSession.extensions.loadExtension === 'function') {
+      return targetSession.extensions.loadExtension(extPath, { allowFileAccess: true });
+    }
+    if (typeof targetSession.loadExtension === 'function') {
+      return targetSession.loadExtension(extPath, { allowFileAccess: true });
+    }
+    throw new Error('session-extensions-api-unavailable');
+  }
+
+  private removeFromSessionApi(targetSession: ExtensionSessionLike, runtimeId: string): void {
+    if (targetSession.extensions && typeof targetSession.extensions.removeExtension === 'function') {
+      targetSession.extensions.removeExtension(runtimeId);
+      return;
+    }
+    if (typeof targetSession.removeExtension === 'function') {
+      targetSession.removeExtension(runtimeId);
+    }
+  }
+
+  private getExtensionsFromSession(targetSession: ExtensionSessionLike): Array<{ id: string; name: string }> {
+    try {
+      if (targetSession.extensions && typeof targetSession.extensions.getAllExtensions === 'function') {
+        return targetSession.extensions.getAllExtensions();
+      }
+      if (typeof targetSession.getAllExtensions === 'function') {
+        return targetSession.getAllExtensions();
+      }
+    } catch {
+      // Ignore destroyed session
+    }
+    return [];
+  }
+
+  private unloadRecordFromSession(recordId: string, targetSession: ExtensionSessionLike): void {
+    const sessionMap = this.runtimeIdsBySession.get(recordId);
+    if (!sessionMap) return;
+    const runtimeId = sessionMap.get(targetSession);
+    if (!runtimeId) return;
+    try {
+      this.removeFromSessionApi(targetSession, runtimeId);
+      dnrRuleEngine.unregisterExtension(runtimeId, targetSession as unknown as Session);
+    } catch {
+      // Safe fallback
+    }
+    sessionMap.delete(targetSession);
+  }
+
+  private unloadRecordFromAllSessions(recordId: string): void {
+    const sessionMap = this.runtimeIdsBySession.get(recordId);
+    if (!sessionMap) return;
+    for (const [ses, runtimeId] of sessionMap.entries()) {
+      try {
+        this.removeFromSessionApi(ses, runtimeId);
+        dnrRuleEngine.unregisterExtension(runtimeId, ses as unknown as Session);
+      } catch {
+        // Ignore
+      }
+    }
+    sessionMap.clear();
+  }
+
+  private readRecords(): BrowserExtensionRecord[] {
+    try {
+      return parseBrowserExtensionsSetting(this.settingsRepo.get(BROWSER_EXTENSIONS_SETTING, []));
+    } catch {
+      return [];
+    }
+  }
+
+  private writeRecords(records: BrowserExtensionRecord[]): void {
+    this.settingsRepo.set(BROWSER_EXTENSIONS_SETTING, records);
+  }
+
+  private readLocaleMessages(
+    dirPath: string,
+    defaultLocale?: string,
+  ): Record<string, { message?: string }> | undefined {
+    const candidates = [defaultLocale, 'en'].filter((v): v is string => Boolean(v && v.trim()));
+    for (const locale of candidates) {
+      const msgPath = path.join(dirPath, '_locales', locale, 'messages.json');
+      if (!fs.existsSync(msgPath)) continue;
+      try {
+        const parsed = JSON.parse(fs.readFileSync(msgPath, 'utf8'));
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, { message?: string }>;
+        }
+      } catch {
+        // Ignore malformed optional locale files
+      }
+    }
+    return undefined;
+  }
+
+  private readCoreBootGuard(): CoreBootGuardState {
+    try {
+      const p = this.getCoreBootGuardPath();
+      if (!fs.existsSync(p)) return { consecutiveCrashes: 0, active: false };
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8')) as Partial<CoreBootGuardState>;
+      return {
+        consecutiveCrashes: typeof parsed.consecutiveCrashes === 'number' ? parsed.consecutiveCrashes : 0,
+        active: parsed.active === true,
+      };
+    } catch {
+      return { consecutiveCrashes: 0, active: false };
+    }
+  }
+
+  private writeCoreBootGuard(state: CoreBootGuardState): void {
+    try {
+      const p = this.getCoreBootGuardPath();
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, JSON.stringify(state), 'utf8');
+    } catch {
+      // Ignore write error
+    }
+  }
+
+  private revertWholeAppToFeedScope(): void {
+    const records = this.readRecords();
+    let changed = false;
+    const next = records.map((r) => {
+      if (r.scope === 'whole_app') {
+        changed = true;
+        return { ...r, scope: 'feed_browser' as const };
+      }
+      return r;
+    });
+    if (changed) {
+      this.writeRecords(next);
+    }
+  }
+
+  private toStatus(record: BrowserExtensionRecord): BrowserExtensionStatus {
+    const existsOnDisk = fs.existsSync(path.join(record.path, 'manifest.json'));
+    const sessionMap = this.runtimeIdsBySession.get(record.id);
+    let loadedExtensionId: string | null = null;
+    let loadedInFeed = false;
+    let loadedInCore = false;
+
+    if (sessionMap) {
+      for (const [ses, runtimeId] of sessionMap.entries()) {
+        if (this.getExtensionsFromSession(ses).some((ext) => ext.id === runtimeId)) {
+          loadedExtensionId = loadedExtensionId ?? runtimeId;
+          if (this.attachedCoreSessions.has(ses)) loadedInCore = true;
+          else loadedInFeed = true;
+        }
+      }
+    }
+
+    const loaded = loadedInFeed || loadedInCore;
+    const optionsUrl =
+      loadedExtensionId && record.optionsPage
+        ? `chrome-extension://${loadedExtensionId}/${record.optionsPage.replace(/^\/+/, '')}`
+        : null;
+
+    return {
+      ...record,
+      existsOnDisk,
+      loadedExtensionId,
+      loaded,
+      loadedInFeed,
+      loadedInCore,
+      readyState: this.readyStates.get(record.id) ?? (loaded ? 'ready' : 'idle'),
+      optionsUrl,
+      lastError: this.lastErrors.get(record.id) ?? null,
+    };
+  }
+}
+
+export async function ensureFeedExtensionsReady(): Promise<void> {
+  return BrowserExtensionLoader.getInstance().ensureFeedExtensionsReady();
+}

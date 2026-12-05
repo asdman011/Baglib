@@ -1,7 +1,9 @@
 export const BROWSER_EXTENSIONS_SETTING = 'browser.extensions.v1';
 
+export type BrowserExtensionScope = 'feed_browser' | 'whole_app';
+export type BrowserExtensionReadyState = 'idle' | 'loading' | 'ready' | 'timeout' | 'error';
+
 export const ELECTRON_UNSUPPORTED_PERMISSIONS = new Set([
-  'cookies',
   'offscreen',
   'sidePanel',
   'tabGroups',
@@ -11,9 +13,13 @@ export const ELECTRON_UNSUPPORTED_PERMISSIONS = new Set([
   'identity',
   'management',
   'proxy',
-  'declarativeNetRequest',
-  'declarativeNetRequestWithHostAccess',
 ]);
+
+export interface DnrRuleResourceEntry {
+  id: string;
+  enabled: boolean;
+  path: string;
+}
 
 export interface BrowserExtensionRecord {
   id: string;
@@ -23,6 +29,11 @@ export interface BrowserExtensionRecord {
   manifestVersion?: number;
   description?: string;
   unsupportedPermissions?: string[];
+  scope: BrowserExtensionScope;
+  optionsPage?: string | null;
+  hasDeclarativeNetRequest?: boolean;
+  hasWebRequest?: boolean;
+  installedCopy?: boolean;
   enabled: boolean;
   addedAt: string;
 }
@@ -31,7 +42,19 @@ export interface BrowserExtensionStatus extends BrowserExtensionRecord {
   existsOnDisk: boolean;
   loadedExtensionId: string | null;
   loaded: boolean;
+  loadedInFeed: boolean;
+  loadedInCore: boolean;
+  readyState: BrowserExtensionReadyState;
+  optionsUrl: string | null;
   lastError: string | null;
+}
+
+export interface BrowserExtensionSystemInfo {
+  electronVersion: string;
+  sessionIsolationPatched: boolean;
+  safeModeTriggered: boolean;
+  wholeAppCount: number;
+  feedReady: boolean;
 }
 
 export type BrowserExtensionErrorCode =
@@ -40,7 +63,8 @@ export type BrowserExtensionErrorCode =
   | 'invalid-manifest'
   | 'already-added'
   | 'not-found'
-  | 'load-failed';
+  | 'load-failed'
+  | 'archive-failed';
 
 export type BrowserExtensionActionResult<T = BrowserExtensionStatus[]> =
   | { ok: true; data: T }
@@ -53,6 +77,68 @@ export interface ParsedManifestMetadata {
   description?: string;
   defaultLocale?: string;
   unsupportedPermissions?: string[];
+  optionsPage?: string | null;
+  hasDeclarativeNetRequest?: boolean;
+  hasWebRequest?: boolean;
+  ruleResources?: DnrRuleResourceEntry[];
+}
+
+const ISOLATION_PATCHED_MIN_VERSIONS: Array<[number, number, number]> = [
+  [39, 8, 8],
+  [40, 9, 0],
+  [41, 2, 1],
+  [42, 11, 1],
+  [43, 5, 1],
+  [44, 1, 1],
+];
+
+/**
+ * Checks whether an Electron version string includes the cross-session extension isolation patches
+ * (39.8.8, 40.9.0, 41.2.1, 42.11.1, 43.5.1, or 44.1.1+).
+ */
+export function isElectronSessionIsolationPatched(version: string): boolean {
+  const match = version.trim().match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!match) return false;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  if (major > 44) return true;
+  for (const [reqMajor, reqMinor, reqPatch] of ISOLATION_PATCHED_MIN_VERSIONS) {
+    if (major === reqMajor) {
+      if (minor !== reqMinor) return minor > reqMinor;
+      return patch >= reqPatch;
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true for BagLib internal, asset, local file, and local loopback (e.g. Stirling-PDF) URLs
+ * so extension DNR/request interceptors never interfere with core BagLib operations.
+ */
+export function isInternalBaglibUrl(rawUrl: string): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith('baglib-asset://') ||
+    lower.startsWith('app://') ||
+    lower.startsWith('file://') ||
+    lower.startsWith('chrome-extension://') ||
+    lower.startsWith('devtools://') ||
+    lower.startsWith('chrome://') ||
+    lower.startsWith('about:') ||
+    lower.startsWith('data:')
+  ) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -120,11 +206,14 @@ export function parseBrowserExtensionsSetting(raw: unknown): BrowserExtensionRec
     seenIds.add(id);
     seenPaths.add(pathKey);
 
+    const scope: BrowserExtensionScope = obj.scope === 'whole_app' ? 'whole_app' : 'feed_browser';
+
     const record: BrowserExtensionRecord = {
       id,
       path: rawPath,
       name,
       version: version || '0.0.0',
+      scope,
       enabled: obj.enabled !== false,
       addedAt: typeof obj.addedAt === 'string' && obj.addedAt.trim() ? obj.addedAt : new Date(0).toISOString(),
     };
@@ -139,6 +228,18 @@ export function parseBrowserExtensionsSetting(raw: unknown): BrowserExtensionRec
       if (perms.length > 0) {
         record.unsupportedPermissions = perms;
       }
+    }
+    if (typeof obj.optionsPage === 'string' && obj.optionsPage.trim()) {
+      record.optionsPage = obj.optionsPage.trim().replace(/^\/+/, '');
+    }
+    if (obj.hasDeclarativeNetRequest === true) {
+      record.hasDeclarativeNetRequest = true;
+    }
+    if (obj.hasWebRequest === true) {
+      record.hasWebRequest = true;
+    }
+    if (obj.installedCopy === true) {
+      record.installedCopy = true;
     }
     records.push(record);
   }
@@ -222,16 +323,60 @@ export function parseManifestMetadata(
     result.defaultLocale = manifest.default_locale.trim();
   }
 
+  // Options page (options_ui.page takes precedence in MV3, fallback to options_page)
+  const optionsUi = manifest.options_ui;
+  if (optionsUi && typeof optionsUi === 'object' && !Array.isArray(optionsUi)) {
+    const page = (optionsUi as Record<string, unknown>).page;
+    if (typeof page === 'string' && page.trim()) {
+      result.optionsPage = page.trim().replace(/^\/+/, '');
+    }
+  }
+  if (!result.optionsPage && typeof manifest.options_page === 'string' && manifest.options_page.trim()) {
+    result.optionsPage = manifest.options_page.trim().replace(/^\/+/, '');
+  }
+
   const rawPerms: unknown[] = [
     ...(Array.isArray(manifest.permissions) ? manifest.permissions : []),
     ...(Array.isArray(manifest.optional_permissions) ? manifest.optional_permissions : []),
   ];
+  const stringPerms = rawPerms.filter((p): p is string => typeof p === 'string');
+
+  if (stringPerms.includes('webRequest') || stringPerms.includes('webRequestBlocking')) {
+    result.hasWebRequest = true;
+  }
+
+  // Static DNR rulesets
+  const dnrSection = manifest.declarative_net_request;
+  if (
+    stringPerms.includes('declarativeNetRequest') ||
+    stringPerms.includes('declarativeNetRequestWithHostAccess') ||
+    (dnrSection && typeof dnrSection === 'object')
+  ) {
+    result.hasDeclarativeNetRequest = true;
+  }
+  if (dnrSection && typeof dnrSection === 'object' && !Array.isArray(dnrSection)) {
+    const resources = (dnrSection as Record<string, unknown>).rule_resources;
+    if (Array.isArray(resources)) {
+      const parsedResources: DnrRuleResourceEntry[] = [];
+      for (const entry of resources) {
+        if (!entry || typeof entry !== 'object') continue;
+        const r = entry as Record<string, unknown>;
+        if (typeof r.id === 'string' && r.id.trim() && typeof r.path === 'string' && r.path.trim()) {
+          parsedResources.push({
+            id: r.id.trim(),
+            enabled: r.enabled !== false,
+            path: r.path.trim().replace(/^\/+/, ''),
+          });
+        }
+      }
+      if (parsedResources.length > 0) {
+        result.ruleResources = parsedResources;
+      }
+    }
+  }
+
   const unsupported = Array.from(
-    new Set(
-      rawPerms.filter(
-        (p): p is string => typeof p === 'string' && ELECTRON_UNSUPPORTED_PERMISSIONS.has(p)
-      )
-    )
+    new Set(stringPerms.filter((p) => ELECTRON_UNSUPPORTED_PERMISSIONS.has(p)))
   ).sort();
   if (unsupported.length > 0) {
     result.unsupportedPermissions = unsupported;

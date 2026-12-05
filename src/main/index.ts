@@ -79,8 +79,7 @@ import { startKhatmahReminders } from './services/quran/khatmah-reminders';
 import { applyPendingDatabase, initializeDatabase, closeDatabase } from "./database";
 import { settingsRepository } from './database/repositories/settings.repository';
 import { ContentShieldService } from "./services/shield/content-shield.service";
-import { BrowserExtensionService } from "./services/extensions/browser-extension.service";
-import { FEED_PARTITION } from "../shared/feed";
+import { BrowserExtensionLoader } from "./services/browser/extension-loader";
 import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
 import { streamAssetResponse } from './services/digital/asset-range';
 import { createWindowRegistry } from './window-registry';
@@ -153,6 +152,16 @@ queueMicrotask(() => protocol.registerSchemesAsPrivileged([
       stream: true,
       corsEnabled: true,
       bypassCSP: true,
+    },
+  },
+  {
+    scheme: 'crx',
+    privileges: {
+      standard: true,
+      secure: true,
+      bypassCSP: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
     },
   },
 ]));
@@ -387,7 +396,10 @@ async function createWindow(options: {
   if (!options.secondary) {
     studyNavigationReady = false;
     win.webContents.on('did-start-loading', () => { studyNavigationReady = false; });
-    win.webContents.on('did-finish-load', flushStudyTargets);
+    win.webContents.on('did-finish-load', () => {
+      flushStudyTargets();
+      BrowserExtensionLoader.getInstance().markCoreBootClean();
+    });
   }
 
   // ADR-012 retains the stuck-renderer fallback. A responding manuscript guard can hold it
@@ -633,10 +645,18 @@ app.whenReady().then(async () => {
   try {
     await initializeDatabase();
     if (shutdownStarted) return;
-    if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
-      BrowserExtensionService.getInstance().attachToSession(session.fromPartition(FEED_PARTITION));
+    if (typeof session !== 'undefined' && session.defaultSession) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const ece = require('electron-chrome-extensions') as {
+          ElectronChromeExtensions?: { handleCRXProtocol?: (s: Electron.Session) => void };
+        };
+        ece?.ElectronChromeExtensions?.handleCRXProtocol?.(session.defaultSession);
+      } catch {
+        // Safe fallback if protocol already registered
+      }
     }
-    await BrowserExtensionService.getInstance().loadAllEnabled();
+    await BrowserExtensionLoader.getInstance().initializeCoreAppIfNeeded();
     await initializeMaterialSave();
     if (shutdownStarted) return;
     startPlannerReminders();

@@ -1,3 +1,5 @@
+import { isInternalBaglibUrl } from '../../../shared/browser-extensions';
+import { FEED_PARTITION } from '../../../shared/feed';
 import { errorMessage } from '../../../shared/errors';
 import { isMirrorUrl, mirrorReferer, mirrorRequestPatterns, primaryLibgenOrigin } from '../../../shared/source-urls';
 import { sourceUrls } from '../source-urls';
@@ -152,6 +154,20 @@ export class ContentShieldService {
   public attachToSession(targetSession: Session): void {
     if (!targetSession || this.attachedSessions.has(targetSession)) return;
     this.attachedSessions.add(targetSession);
+
+    // Do NOT attach ContentShield's session.webRequest listeners onto persist:baglib-feed:
+    // Electron only permits one webRequest handler per session, so attaching here would override
+    // MV2 chrome.webRequest extensions and Layer 3 DNR rules on the Integrated Browser session.
+    if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
+      try {
+        if (targetSession === session.fromPartition(FEED_PARTITION)) {
+          return;
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+
     const file = sourceUrls.file();
 
     // 1. Block ad & tracker network requests
@@ -159,6 +175,10 @@ export class ContentShieldService {
       targetSession.webRequest.onBeforeRequest(
         { urls: ['http://*/*', 'https://*/*'] },
         (details, callback) => {
+          if (isInternalBaglibUrl(details.url)) {
+            callback({ cancel: false });
+            return;
+          }
           // Check if destination hostname/path matches ad/tracker blacklist without false-positive path hits
           if (isBlockedShieldUrl(details.url)) {
             callback({ cancel: true });

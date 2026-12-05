@@ -332,7 +332,31 @@ function WorkspaceRestoreSettings() {
 export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAthan> }) {
   const { t, lang, dir, theme, toggleTheme, toggleLanguage, setViewMode, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
   const [query, setQuery] = useState('');
-  const [panel, setPanel] = useState<string | null>(null);
+  const [panel, setPanel] = useState<string | null>(() => {
+    try {
+      const pending = sessionStorage.getItem('baglib:pending-settings-panel');
+      if (pending) {
+        sessionStorage.removeItem('baglib:pending-settings-panel');
+        return pending;
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return null;
+  });
+  useEffect(() => {
+    const onOpenPanel = (ev: Event) => {
+      const next = (ev as CustomEvent<string>).detail;
+      if (typeof next === 'string' && next) {
+        try {
+          sessionStorage.removeItem('baglib:pending-settings-panel');
+        } catch {}
+        setPanel(next);
+      }
+    };
+    window.addEventListener('baglib:open-settings-panel', onOpenPanel);
+    return () => window.removeEventListener('baglib:open-settings-panel', onOpenPanel);
+  }, []);
   const tab = useTabOptional();
   const registerSnapshot = tab?.registerSnapshot;
   const snapshotRef = useRef({ query, panel });

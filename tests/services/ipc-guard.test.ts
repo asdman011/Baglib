@@ -57,3 +57,36 @@ test('KEY-501: the guard is in place before the first handler, and every window 
     assert.equal(source.match(/preload\/index\.js/gu)?.length, source.match(/keepOwnPages\(\w/gu)?.length, file);
   }
 });
+
+test('KEY-558: extension senders are allowed ONLY on extension runtime channels', () => {
+  const handlers = new Map<string, (...values: unknown[]) => unknown>();
+  const listeners = new Map<string, ((...values: unknown[]) => void)[]>();
+  const ipc = {
+    handle: (channel: string, listener: never) => { handlers.set(channel, listener); },
+    on: (channel: string, listener: never) => { listeners.set(channel, [...listeners.get(channel) ?? [], listener]); },
+    removeListener: (channel: string, listener: never) => {
+      listeners.set(channel, (listeners.get(channel) ?? []).filter(value => value !== listener));
+    },
+  } as unknown as IpcMain;
+  guardIpc(ipc, []);
+
+  ipc.handle('crx-msg', (_ev, method: string) => `ok:${method}`);
+  ipc.handle('baglib-dnr:get-dynamic-rules', () => ['rule-1']);
+  ipc.handle('library:get-all-books', () => ['secret']);
+  let heardExtEvent = 0;
+  ipc.on('crx-add-listener', () => { heardExtEvent++; });
+
+  const extBgEvent = event('chrome-extension://abcdefghijklmnop/background.html');
+  assert.equal(handlers.get('crx-msg')!(extBgEvent, 'tabs.query'), 'ok:tabs.query');
+  assert.deepEqual(handlers.get('baglib-dnr:get-dynamic-rules')!(extBgEvent), ['rule-1']);
+  listeners.get('crx-add-listener')![0](extBgEvent);
+  assert.equal(heardExtEvent, 1);
+
+  // Extension origins must remain strictly blocked from BagLib application channels
+  assert.throws(() => handlers.get('library:get-all-books')!(extBgEvent), /invalid-request/u);
+
+  // Untrusted web pages must remain blocked from extension channels as well
+  const webEvent = event('https://example.com/');
+  assert.throws(() => handlers.get('crx-msg')!(webEvent, 'tabs.query'), /invalid-request/u);
+  assert.throws(() => handlers.get('baglib-dnr:get-dynamic-rules')!(webEvent), /invalid-request/u);
+});

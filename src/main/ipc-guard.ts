@@ -22,10 +22,39 @@ export const appPageOrigins = (): string[] => devPageOrigins(app.isPackaged);
  * Whether a call comes from BagLib's own page in the top frame of its window. A frame that is already gone (a save
  * sent while its page closes) is judged by the page its window shows, so a last save is not lost.
  */
-export function isOwnSender(event: Pick<IpcMainInvokeEvent | IpcMainEvent, 'sender' | 'senderFrame'>, devOrigins: readonly string[]): boolean {
+export function isOwnSender(event: Pick<IpcMainInvokeEvent | IpcMainEvent, 'sender' | 'senderFrame'> | null | undefined, devOrigins: readonly string[]): boolean {
+  if (!event) return false;
   const { sender, senderFrame: frame } = event;
-  if (!frame) return !sender.isDestroyed() && isOwnPage(sender.getURL(), devOrigins);
+  if (!frame) return Boolean(sender) && !sender.isDestroyed() && isOwnPage(sender.getURL(), devOrigins);
   return frame.parent === null && isOwnPage(frame.url, devOrigins);
+}
+
+/**
+ * Channels belonging exclusively to the Chromium extension runtime (`electron-chrome-extensions`
+ * and BagLib's declarativeNetRequest compatibility bridge). Never opened to BagLib's own IPCs.
+ */
+export function isExtensionChannel(channel: string): boolean {
+  return (
+    channel === 'crx-msg' ||
+    channel === 'crx-add-listener' ||
+    channel === 'crx-remove-listener' ||
+    channel.startsWith('baglib-dnr:')
+  );
+}
+
+/**
+ * Whether a call comes from a loaded `chrome-extension://` page/frame.
+ */
+export function isExtensionSender(event: Pick<IpcMainInvokeEvent | IpcMainEvent, 'sender' | 'senderFrame'> | null | undefined): boolean {
+  if (!event) return false;
+  const { sender, senderFrame: frame } = event;
+  const rawUrl = frame ? frame.url : sender && !sender.isDestroyed() ? sender.getURL() : '';
+  if (!rawUrl) return false;
+  try {
+    return new URL(rawUrl).protocol === 'chrome-extension:';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -34,10 +63,12 @@ export function isOwnSender(event: Pick<IpcMainInvokeEvent | IpcMainEvent, 'send
  */
 export function guardIpc(ipc: IpcMain, devOrigins: readonly string[]): void {
   const refuse = (channel: string, event: IpcMainInvokeEvent | IpcMainEvent): boolean => {
-    let own = false;
-    try { own = isOwnSender(event, devOrigins); } catch { /* the sender is gone */ }
-    if (!own) console.warn('[baglib:ipc] Refused a call from outside BagLib:', channel);
-    return !own;
+    let allowed = false;
+    try {
+      allowed = isOwnSender(event, devOrigins) || (isExtensionChannel(channel) && isExtensionSender(event));
+    } catch { /* the sender is gone */ }
+    if (!allowed) console.warn('[baglib:ipc] Refused a call from outside BagLib:', channel);
+    return !allowed;
   };
   const handle = ipc.handle.bind(ipc);
   ipc.handle = (channel, listener) => handle(channel, (event, ...values) => {

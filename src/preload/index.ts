@@ -815,18 +815,30 @@ export const API = {
   browserExtensions: {
     list: (): Promise<import('../shared/browser-extensions').BrowserExtensionStatus[]> =>
       ipcRenderer.invoke('browser-extensions:list'),
+    systemInfo: (): Promise<import('../shared/browser-extensions').BrowserExtensionSystemInfo> =>
+      ipcRenderer.invoke('browser-extensions:system-info'),
+    waitUntilReady: (): Promise<boolean> =>
+      ipcRenderer.invoke('browser-extensions:wait-until-ready'),
+    dismissSafeMode: (): Promise<boolean> =>
+      ipcRenderer.invoke('browser-extensions:dismiss-safe-mode'),
     pickAndAdd: (): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus | null>> =>
       ipcRenderer.invoke('browser-extensions:pick-and-add'),
+    pickAndInstallArchive: (): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus | null>> =>
+      ipcRenderer.invoke('browser-extensions:pick-and-install-archive'),
     addPath: (dirPath: string): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus>> =>
       ipcRenderer.invoke('browser-extensions:add-path', dirPath),
     setEnabled: (id: string, enabled: boolean): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus>> =>
       ipcRenderer.invoke('browser-extensions:set-enabled', id, enabled),
+    setScope: (id: string, scope: import('../shared/browser-extensions').BrowserExtensionScope): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus>> =>
+      ipcRenderer.invoke('browser-extensions:set-scope', id, scope),
     reload: (id: string): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<import('../shared/browser-extensions').BrowserExtensionStatus>> =>
       ipcRenderer.invoke('browser-extensions:reload', id),
     remove: (id: string): Promise<import('../shared/browser-extensions').BrowserExtensionActionResult<void>> =>
       ipcRenderer.invoke('browser-extensions:remove', id),
     openFolder: (id: string): Promise<boolean> =>
       ipcRenderer.invoke('browser-extensions:open-folder', id),
+    openOptions: (id: string): Promise<boolean> =>
+      ipcRenderer.invoke('browser-extensions:open-options', id),
   },
 
   // Core Knowledge Layer (highlights, notes, quotes, bookmarks, questions)
@@ -1000,11 +1012,15 @@ export const API = {
       id: string;
       patch: Partial<{
         title: string;
+        url: string;
+        feedUrl: string;
+        sourceType: import('../shared/feed').FeedSourceType;
         domainPillar: import('../shared/feed').FeedDomainPillar;
         categorySlug: string;
         selectorConfigJson: string | null;
         enabled: boolean;
         isRaqaiqWird: boolean;
+        bypassExtensions: boolean;
       }>;
     }): Promise<import('../shared/feed').FeedSource | null> =>
       ipcRenderer.invoke('feed:update-source', payload),
@@ -1605,8 +1621,23 @@ export const API = {
   },
 };
 
+if (typeof window !== 'undefined' && typeof customElements !== 'undefined') {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const browserActionMod = require('electron-chrome-extensions/browser-action') as {
+      injectBrowserAction?: () => void;
+    };
+    browserActionMod?.injectBrowserAction?.();
+  } catch (err) {
+    console.warn('[baglib:preload] Failed to inject <browser-action-list> custom element:', err);
+  }
+}
+
 if (typeof contextBridge !== 'undefined' && contextBridge?.exposeInMainWorld) {
   contextBridge.exposeInMainWorld('electronAPI', API);
+  contextBridge.exposeInMainWorld('baglib', {
+    extensions: API.browserExtensions,
+  });
 }
 
 export type ElectronAPI = typeof API;

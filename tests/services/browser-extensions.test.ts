@@ -6,6 +6,8 @@ import path from 'path';
 import {
   BROWSER_EXTENSIONS_SETTING,
   extensionPathKey,
+  isElectronSessionIsolationPatched,
+  isInternalBaglibUrl,
   normalizeExtensionPath,
   parseBrowserExtensionsSetting,
   parseManifestMetadata,
@@ -14,6 +16,7 @@ import {
   BrowserExtensionService,
   type ExtensionSessionLike,
 } from '../../src/main/services/extensions/browser-extension.service';
+import { DnrRuleEngine } from '../../src/main/services/browser/dnr-shim';
 import type { ISettingsRepository } from '../../src/main/database/repositories/settings.repository';
 
 function createMemorySettingsRepo(): ISettingsRepository {
@@ -121,15 +124,34 @@ describe('browser-extensions shared helpers', () => {
         manifest_version: 3,
         name: 'Perm Test',
         version: '1.0',
-        permissions: ['storage', 'cookies', 'activeTab'],
+        permissions: ['storage', 'cookies', 'declarativeNetRequest', 'activeTab', 'identity'],
         optional_permissions: ['sidePanel'],
+        options_ui: { page: '/options.html' },
+        declarative_net_request: {
+          rule_resources: [{ id: 'ruleset_1', enabled: true, path: 'rules.json' }],
+        },
       }),
       'perm-test'
     );
     assert.equal(withPerms.ok, true);
     if (withPerms.ok) {
-      assert.deepEqual(withPerms.data.unsupportedPermissions, ['cookies', 'sidePanel']);
+      assert.deepEqual(withPerms.data.unsupportedPermissions, ['identity', 'sidePanel']);
+      assert.equal(withPerms.data.optionsPage, 'options.html');
+      assert.equal(withPerms.data.hasDeclarativeNetRequest, true);
+      assert.equal(withPerms.data.ruleResources?.length, 1);
     }
+
+    assert.equal(isElectronSessionIsolationPatched('32.2.0'), false);
+    assert.equal(isElectronSessionIsolationPatched('39.8.8'), true);
+    assert.equal(isElectronSessionIsolationPatched('44.1.0'), false);
+    assert.equal(isElectronSessionIsolationPatched('44.1.1'), true);
+    assert.equal(isElectronSessionIsolationPatched('44.12.1'), true);
+
+    assert.equal(isInternalBaglibUrl('http://127.0.0.1:8080/api/v1/info'), true);
+    assert.equal(isInternalBaglibUrl('http://localhost:3000/'), true);
+    assert.equal(isInternalBaglibUrl('baglib-asset://library/cover.jpg'), true);
+    assert.equal(isInternalBaglibUrl('file:///C:/books/test.pdf'), true);
+    assert.equal(isInternalBaglibUrl('https://www.economist.com/latest'), false);
   });
 
   it('defensively parses persisted records and deduplicates invalid entries', () => {
@@ -167,6 +189,7 @@ describe('BrowserExtensionService', () => {
   });
 
   it('adds, persists, loads, disables, re-enables, reloads, and removes an unpacked extension', async () => {
+    await service.loadAllEnabled();
     const extDir = path.join(tempRoot, 'sample-ext');
     writeManifest(
       extDir,
@@ -280,5 +303,87 @@ describe('BrowserExtensionService', () => {
     const entry = list.find((x) => x.id === 'e1');
     assert.ok(entry);
     assert.equal(entry.existsOnDisk, false);
+  });
+
+  it('defaults new extensions to feed_browser scope and supports switching scope cleanly', async () => {
+    const extDir = path.join(tempRoot, 'scoped-ext');
+    writeManifest(extDir, {
+      manifest_version: 3,
+      name: 'Scoped Extension',
+      version: '1.0',
+      options_page: 'opts.html',
+    });
+
+    const added = await service.addFromPath(extDir);
+    assert.equal(added.ok, true);
+    if (!added.ok) return;
+    assert.equal(added.data.scope, 'feed_browser');
+    assert.equal(added.data.optionsPage, 'opts.html');
+
+    const promoted = await service.setScope(added.data.id, 'whole_app');
+    assert.equal(promoted.ok, true);
+    if (promoted.ok) assert.equal(promoted.data.scope, 'whole_app');
+
+    const reverted = await service.setScope(added.data.id, 'feed_browser');
+    assert.equal(reverted.ok, true);
+    if (reverted.ok) assert.equal(reverted.data.scope, 'feed_browser');
+  });
+});
+
+describe('DnrRuleEngine (Layer 3)', () => {
+  it('evaluates block, redirect, upgradeScheme, modifyHeaders, allow, and skips internal BagLib URLs', () => {
+    const engine = new DnrRuleEngine();
+    engine.updateSessionRules('ext-1', {
+      addRules: [
+        {
+          id: 1,
+          priority: 1,
+          action: { type: 'block' },
+          condition: { urlFilter: '||ads.example.com^', resourceTypes: ['script', 'xmlhttprequest'] },
+        },
+        {
+          id: 2,
+          priority: 2,
+          action: { type: 'allow' },
+          condition: { urlFilter: '||ads.example.com/allowed.js', resourceTypes: ['script'] },
+        },
+        {
+          id: 3,
+          priority: 1,
+          action: { type: 'upgradeScheme' },
+          condition: { urlFilter: '|http://secure-me.example.org/' },
+        },
+        {
+          id: 4,
+          priority: 1,
+          action: {
+            type: 'modifyHeaders',
+            requestHeaders: [{ header: 'X-Custom-Ext', operation: 'set', value: 'active' }],
+          },
+          condition: { requestDomains: ['headers.example.net'] },
+        },
+        {
+          id: 5,
+          priority: 10,
+          action: { type: 'block' },
+          condition: { urlFilter: '127.0.0.1' },
+        },
+      ],
+    });
+
+    assert.deepEqual(engine.evaluateBeforeRequest('https://ads.example.com/tracker.js', 'script'), { cancel: true });
+    assert.equal(engine.evaluateBeforeRequest('https://ads.example.com/allowed.js', 'script'), null);
+    assert.deepEqual(engine.evaluateBeforeRequest('http://secure-me.example.org/page', 'main_frame'), {
+      redirectURL: 'https://secure-me.example.org/page',
+    });
+
+    // Internal BagLib / Stirling-PDF loopback must NEVER be blocked or modified
+    assert.equal(engine.evaluateBeforeRequest('http://127.0.0.1:8080/api/v1/info', 'xmlhttprequest'), null);
+    assert.equal(engine.evaluateBeforeRequest('baglib-asset://library/doc.pdf', 'other'), null);
+
+    const modified = engine.evaluateBeforeSendHeaders('https://headers.example.net/article', 'main_frame', {
+      Accept: 'text/html',
+    });
+    assert.equal(modified['X-Custom-Ext'], 'active');
   });
 });
