@@ -657,7 +657,9 @@ export class FeedBrowserService {
       }
     });
 
-    wc.on('console-message', (_event, _level, message) => {
+    wc.on('console-message', (event) => {
+      const message = typeof event?.message === 'string' ? event.message : '';
+      if (!message) return;
       if (message.startsWith(CONSOLE_PICK_PREFIX)) {
         try {
           const parsed = JSON.parse(message.slice(CONSOLE_PICK_PREFIX.length)) as SelectorConfig;

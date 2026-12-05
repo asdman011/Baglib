@@ -65,12 +65,8 @@ function normalizeResourceType(electronType: string): string {
   }
 }
 
-function domainMatches(host: string, list: string[]): boolean {
-  const lower = host.toLowerCase();
-  return list.some((d) => {
-    const candidate = d.toLowerCase();
-    return lower === candidate || lower.endsWith(`.${candidate}`);
-  });
+function domainMatches(host: string, lowerDomains: readonly string[]): boolean {
+  return lowerDomains.some((candidate) => host === candidate || host.endsWith(`.${candidate}`));
 }
 
 function compileUrlFilter(filter: string, caseSensitive: boolean): RegExp | null {
@@ -105,68 +101,119 @@ function compileUrlFilter(filter: string, caseSensitive: boolean): RegExp | null
   }
 }
 
+interface CompiledDnrCondition {
+  resourceTypes: Set<string> | null;
+  excludedResourceTypes: Set<string> | null;
+  requestDomains: string[] | null;
+  excludedRequestDomains: string[] | null;
+  initiatorDomains: string[] | null;
+  excludedInitiatorDomains: string[] | null;
+  urlRegex: RegExp | null;
+  hasInvalidUrlFilter: boolean;
+  regexFilterRe: RegExp | null;
+  hasInvalidRegexFilter: boolean;
+}
+
+const compiledConditionCache = new WeakMap<DnrRule, CompiledDnrCondition>();
+
+function getCompiledCondition(rule: DnrRule): CompiledDnrCondition | null {
+  const cond = rule.condition;
+  if (!cond) return null;
+
+  const cached = compiledConditionCache.get(rule);
+  if (cached) return cached;
+
+  const caseSensitive = cond.isUrlFilterCaseSensitive === true;
+  let urlRegex: RegExp | null = null;
+  let hasInvalidUrlFilter = false;
+  if (cond.urlFilter) {
+    urlRegex = compileUrlFilter(cond.urlFilter, caseSensitive);
+    if (!urlRegex) hasInvalidUrlFilter = true;
+  }
+
+  let regexFilterRe: RegExp | null = null;
+  let hasInvalidRegexFilter = false;
+  if (cond.regexFilter) {
+    try {
+      regexFilterRe = new RegExp(cond.regexFilter, caseSensitive ? '' : 'i');
+    } catch {
+      hasInvalidRegexFilter = true;
+    }
+  }
+
+  const compiled: CompiledDnrCondition = {
+    resourceTypes: cond.resourceTypes && cond.resourceTypes.length > 0 ? new Set(cond.resourceTypes) : null,
+    excludedResourceTypes:
+      cond.excludedResourceTypes && cond.excludedResourceTypes.length > 0
+        ? new Set(cond.excludedResourceTypes)
+        : null,
+    requestDomains:
+      cond.requestDomains && cond.requestDomains.length > 0
+        ? cond.requestDomains.map((d) => d.toLowerCase())
+        : null,
+    excludedRequestDomains:
+      cond.excludedRequestDomains && cond.excludedRequestDomains.length > 0
+        ? cond.excludedRequestDomains.map((d) => d.toLowerCase())
+        : null,
+    initiatorDomains:
+      cond.initiatorDomains && cond.initiatorDomains.length > 0
+        ? cond.initiatorDomains.map((d) => d.toLowerCase())
+        : null,
+    excludedInitiatorDomains:
+      cond.excludedInitiatorDomains && cond.excludedInitiatorDomains.length > 0
+        ? cond.excludedInitiatorDomains.map((d) => d.toLowerCase())
+        : null,
+    urlRegex,
+    hasInvalidUrlFilter,
+    regexFilterRe,
+    hasInvalidRegexFilter,
+  };
+
+  compiledConditionCache.set(rule, compiled);
+  return compiled;
+}
+
 function matchesCondition(
   rule: DnrRule,
   rawUrl: string,
-  resourceType: string,
-  initiator?: string,
+  normType: string,
+  urlHost: string,
+  initHost: string,
 ): boolean {
-  const cond = rule.condition;
-  if (!cond) return false;
+  const compiled = getCompiledCondition(rule);
+  if (!compiled || compiled.hasInvalidUrlFilter || compiled.hasInvalidRegexFilter) return false;
 
-  const normType = normalizeResourceType(resourceType);
-  if (cond.resourceTypes && cond.resourceTypes.length > 0 && !cond.resourceTypes.includes(normType)) {
+  if (compiled.resourceTypes && !compiled.resourceTypes.has(normType)) {
     return false;
   }
-  if (cond.excludedResourceTypes && cond.excludedResourceTypes.includes(normType)) {
+  if (compiled.excludedResourceTypes && compiled.excludedResourceTypes.has(normType)) {
     return false;
   }
 
-  let parsedUrl: URL | null = null;
-  try {
-    parsedUrl = new URL(rawUrl);
-  } catch {
-    parsedUrl = null;
-  }
-
-  if (parsedUrl) {
-    if (cond.requestDomains && cond.requestDomains.length > 0 && !domainMatches(parsedUrl.hostname, cond.requestDomains)) {
+  if (urlHost) {
+    if (compiled.requestDomains && !domainMatches(urlHost, compiled.requestDomains)) {
       return false;
     }
-    if (cond.excludedRequestDomains && domainMatches(parsedUrl.hostname, cond.excludedRequestDomains)) {
+    if (compiled.excludedRequestDomains && domainMatches(urlHost, compiled.excludedRequestDomains)) {
       return false;
     }
   }
 
-  if (initiator) {
-    let initHost = '';
-    try {
-      initHost = new URL(initiator).hostname;
-    } catch {
-      initHost = '';
-    }
-    if (initHost) {
-      if (cond.initiatorDomains && cond.initiatorDomains.length > 0 && !domainMatches(initHost, cond.initiatorDomains)) {
-        return false;
-      }
-      if (cond.excludedInitiatorDomains && domainMatches(initHost, cond.excludedInitiatorDomains)) {
-        return false;
-      }
-    }
-  }
-
-  if (cond.urlFilter) {
-    const re = compileUrlFilter(cond.urlFilter, cond.isUrlFilterCaseSensitive === true);
-    if (!re || !re.test(rawUrl)) return false;
-  }
-
-  if (cond.regexFilter) {
-    try {
-      const re = new RegExp(cond.regexFilter, cond.isUrlFilterCaseSensitive === true ? '' : 'i');
-      if (!re.test(rawUrl)) return false;
-    } catch {
+  if (initHost) {
+    if (compiled.initiatorDomains && !domainMatches(initHost, compiled.initiatorDomains)) {
       return false;
     }
+    if (compiled.excludedInitiatorDomains && domainMatches(initHost, compiled.excludedInitiatorDomains)) {
+      return false;
+    }
+  }
+
+  if (compiled.urlRegex && !compiled.urlRegex.test(rawUrl)) {
+    return false;
+  }
+
+  if (compiled.regexFilterRe && !compiled.regexFilterRe.test(rawUrl)) {
+    return false;
   }
 
   return true;
@@ -603,14 +650,7 @@ export class DnrRuleEngine {
   ): DnrBeforeRequestDecision | null {
     if (isInternalBaglibUrl(rawUrl)) return null;
 
-    const matching = this.collectMatchingRules(rawUrl, resourceType, initiator, allowedExtIds).filter(
-      (r) =>
-        r.action.type === 'allow' ||
-        r.action.type === 'allowAllRequests' ||
-        r.action.type === 'block' ||
-        r.action.type === 'redirect' ||
-        r.action.type === 'upgradeScheme',
-    );
+    const matching = this.collectMatchingRules('beforeRequest', rawUrl, resourceType, initiator, allowedExtIds);
     if (matching.length === 0) return null;
 
     matching.sort((a, b) => {
@@ -668,9 +708,7 @@ export class DnrRuleEngine {
   ): Record<string, string> {
     if (isInternalBaglibUrl(rawUrl)) return requestHeaders;
 
-    const matching = this.collectMatchingRules(rawUrl, resourceType, initiator, allowedExtIds).filter(
-      (r) => r.action.type === 'modifyHeaders' && Array.isArray(r.action.requestHeaders),
-    );
+    const matching = this.collectMatchingRules('requestHeaders', rawUrl, resourceType, initiator, allowedExtIds);
     if (matching.length === 0) return requestHeaders;
 
     let next: Record<string, string | string[]> = { ...requestHeaders };
@@ -689,9 +727,7 @@ export class DnrRuleEngine {
   ): Record<string, string[]> {
     if (isInternalBaglibUrl(rawUrl)) return responseHeaders;
 
-    const matching = this.collectMatchingRules(rawUrl, resourceType, initiator, allowedExtIds).filter(
-      (r) => r.action.type === 'modifyHeaders' && Array.isArray(r.action.responseHeaders),
-    );
+    const matching = this.collectMatchingRules('responseHeaders', rawUrl, resourceType, initiator, allowedExtIds);
     if (matching.length === 0) return responseHeaders;
 
     let next: Record<string, string | string[]> = { ...responseHeaders };
@@ -711,25 +747,68 @@ export class DnrRuleEngine {
     return false;
   }
 
+  private matchesStageAction(
+    rule: DnrRule,
+    stage: 'beforeRequest' | 'requestHeaders' | 'responseHeaders',
+  ): boolean {
+    const type = rule.action.type;
+    if (stage === 'beforeRequest') {
+      return (
+        type === 'allow' ||
+        type === 'allowAllRequests' ||
+        type === 'block' ||
+        type === 'redirect' ||
+        type === 'upgradeScheme'
+      );
+    }
+    if (stage === 'requestHeaders') {
+      return type === 'modifyHeaders' && Array.isArray(rule.action.requestHeaders);
+    }
+    return type === 'modifyHeaders' && Array.isArray(rule.action.responseHeaders);
+  }
+
   private collectMatchingRules(
+    stage: 'beforeRequest' | 'requestHeaders' | 'responseHeaders',
     rawUrl: string,
     resourceType: string,
     initiator?: string,
     allowedExtIds?: Set<string>,
   ): DnrRule[] {
+    const normType = normalizeResourceType(resourceType);
+    let urlHost = '';
+    try {
+      urlHost = new URL(rawUrl).hostname.toLowerCase();
+    } catch {
+      urlHost = '';
+    }
+    let initHost = '';
+    if (initiator) {
+      try {
+        initHost = new URL(initiator).hostname.toLowerCase();
+      } catch {
+        initHost = '';
+      }
+    }
+
     const matched: DnrRule[] = [];
     for (const [extId, state] of this.extensions.entries()) {
       if (allowedExtIds && !allowedExtIds.has(extId)) continue;
       for (const id of state.enabledRulesetIds) {
         for (const rule of state.staticRulesets.get(id) ?? []) {
-          if (matchesCondition(rule, rawUrl, resourceType, initiator)) matched.push(rule);
+          if (this.matchesStageAction(rule, stage) && matchesCondition(rule, rawUrl, normType, urlHost, initHost)) {
+            matched.push(rule);
+          }
         }
       }
       for (const rule of state.dynamicRules) {
-        if (matchesCondition(rule, rawUrl, resourceType, initiator)) matched.push(rule);
+        if (this.matchesStageAction(rule, stage) && matchesCondition(rule, rawUrl, normType, urlHost, initHost)) {
+          matched.push(rule);
+        }
       }
       for (const rule of state.sessionRules) {
-        if (matchesCondition(rule, rawUrl, resourceType, initiator)) matched.push(rule);
+        if (this.matchesStageAction(rule, stage) && matchesCondition(rule, rawUrl, normType, urlHost, initHost)) {
+          matched.push(rule);
+        }
       }
     }
     return matched;

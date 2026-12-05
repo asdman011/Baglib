@@ -23,6 +23,7 @@ import { errorMessage } from '../../../shared/errors';
 import { FEED_PARTITION } from '../../../shared/feed';
 import { settingsRepository, type ISettingsRepository } from '../../database/repositories/settings.repository';
 import { dnrRuleEngine } from './dnr-shim';
+import { offscreenShim } from './offscreen-shim';
 
 export interface ExtensionSessionLike {
   loadExtension?(extensionPath: string, options?: { allowFileAccess?: boolean }): Promise<{ id: string; name: string }>;
@@ -52,7 +53,7 @@ type InspectResult =
   | { ok: true; path: string; metadata: ParsedManifestMetadata }
   | { ok: false; error: BrowserExtensionErrorCode; detail?: string };
 
-const EXTENSION_READY_TIMEOUT_MS = 5_000;
+const EXTENSION_READY_TIMEOUT_MS = 15_000;
 
 function resolvePreloadAssetPath(filename: string): string | null {
   const candidates = [
@@ -219,6 +220,7 @@ export class BrowserExtensionLoader {
       try {
         dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
         dnrRuleEngine.registerIpcHandlers();
+        offscreenShim.registerIpcHandlers();
 
         let feedSes: ExtensionSessionLike | null = null;
         if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
@@ -269,6 +271,7 @@ export class BrowserExtensionLoader {
       this.attachedCoreSessions.add(coreSes);
       dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
       dnrRuleEngine.registerIpcHandlers();
+      offscreenShim.registerIpcHandlers();
       this.ensureSessionStack(coreSes, false);
       await this.loadEnabledForScope(coreSes, 'core');
     }
@@ -590,6 +593,7 @@ export class BrowserExtensionLoader {
     this.attachedCoreSessions.add(coreSes);
     dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
     dnrRuleEngine.registerIpcHandlers();
+    offscreenShim.registerIpcHandlers();
     this.ensureSessionStack(coreSes, false);
   }
 
@@ -734,8 +738,9 @@ export class BrowserExtensionLoader {
       }
     }
 
-    // Layer 3: DNR rule engine (attaches webRequest dynamically only when active DNR rules exist)
+    // Layer 3: DNR rule engine & MV3 offscreen document shim
     dnrRuleEngine.attachToSession(targetSession as unknown as Session);
+    offscreenShim.attachToSession(targetSession as unknown as Session);
   }
 
   private async loadEnabledForScope(targetSession: ExtensionSessionLike, mode: 'feed' | 'core'): Promise<void> {
@@ -866,6 +871,7 @@ export class BrowserExtensionLoader {
     try {
       this.removeFromSessionApi(targetSession, runtimeId);
       dnrRuleEngine.unregisterExtension(runtimeId, targetSession as unknown as Session);
+      offscreenShim.closeDocument(runtimeId);
     } catch {
       // Safe fallback
     }
@@ -879,6 +885,7 @@ export class BrowserExtensionLoader {
       try {
         this.removeFromSessionApi(ses, runtimeId);
         dnrRuleEngine.unregisterExtension(runtimeId, ses as unknown as Session);
+        offscreenShim.closeDocument(runtimeId);
       } catch {
         // Ignore
       }

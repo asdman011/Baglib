@@ -38,7 +38,8 @@ export function isExtensionChannel(channel: string): boolean {
     channel === 'crx-msg' ||
     channel === 'crx-add-listener' ||
     channel === 'crx-remove-listener' ||
-    channel.startsWith('baglib-dnr:')
+    channel.startsWith('baglib-dnr:') ||
+    channel.startsWith('baglib-offscreen:')
   );
 }
 

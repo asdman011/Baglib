@@ -158,6 +158,67 @@ function mainWorldPre(): void {
         },
       };
     }
+
+    if (!chromeObj.offscreen && bridge && typeof bridge.invokeDnr === 'function') {
+      const invokeExt = bridge.invokeDnr.bind(bridge);
+      const getExtensionId = (): string => {
+        const runtimeObj = chromeObj.runtime as { id?: string } | undefined;
+        if (runtimeObj && typeof runtimeObj.id === 'string' && runtimeObj.id) return runtimeObj.id;
+        try {
+          if (typeof location !== 'undefined' && location.hostname) return location.hostname;
+        } catch {
+          // Ignore
+        }
+        return '';
+      };
+
+      const callOffscreen = <T>(channel: string, payload?: unknown): Promise<T> =>
+        invokeExt(channel, getExtensionId(), payload) as Promise<T>;
+
+      chromeObj.offscreen = {
+        Reason: {
+          TESTING: 'TESTING',
+          AUDIO_PLAYBACK: 'AUDIO_PLAYBACK',
+          IFRAME_SCRIPTING: 'IFRAME_SCRIPTING',
+          DOM_SCRAPING: 'DOM_SCRAPING',
+          BLOBS: 'BLOBS',
+          DOM_PARSER: 'DOM_PARSER',
+          USER_MEDIA: 'USER_MEDIA',
+          DISPLAY_MEDIA: 'DISPLAY_MEDIA',
+          WEB_RTC: 'WEB_RTC',
+          CLIPBOARD: 'CLIPBOARD',
+          LOCAL_STORAGE: 'LOCAL_STORAGE',
+          WORKERS: 'WORKERS',
+          BATTERY_STATUS: 'BATTERY_STATUS',
+          MATCH_MEDIA: 'MATCH_MEDIA',
+          GEOLOCATION: 'GEOLOCATION',
+        },
+        createDocument(
+          parameters: { url: string; reasons?: string[]; justification?: string },
+          callback?: () => void,
+        ): Promise<void> {
+          const promise = callOffscreen<void>('baglib-offscreen:create-document', parameters);
+          if (typeof callback === 'function') {
+            promise.then(() => callback(), () => callback());
+          }
+          return promise;
+        },
+        closeDocument(callback?: () => void): Promise<void> {
+          const promise = callOffscreen<void>('baglib-offscreen:close-document');
+          if (typeof callback === 'function') {
+            promise.then(() => callback(), () => callback());
+          }
+          return promise;
+        },
+        hasDocument(callback?: (hasDoc: boolean) => void): Promise<boolean> {
+          const promise = callOffscreen<boolean>('baglib-offscreen:has-document');
+          if (typeof callback === 'function') {
+            promise.then((hasDoc) => callback(Boolean(hasDoc)), () => callback(false));
+          }
+          return promise;
+        },
+      };
+    }
   } catch {
     // Non-fatal in restricted extension contexts
   }

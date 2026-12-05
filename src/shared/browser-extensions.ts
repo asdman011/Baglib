@@ -4,7 +4,6 @@ export type BrowserExtensionScope = 'feed_browser' | 'whole_app';
 export type BrowserExtensionReadyState = 'idle' | 'loading' | 'ready' | 'timeout' | 'error';
 
 export const ELECTRON_UNSUPPORTED_PERMISSIONS = new Set([
-  'offscreen',
   'sidePanel',
   'tabGroups',
   'bookmarks',

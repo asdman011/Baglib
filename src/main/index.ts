@@ -80,6 +80,7 @@ import { applyPendingDatabase, initializeDatabase, closeDatabase } from "./datab
 import { settingsRepository } from './database/repositories/settings.repository';
 import { ContentShieldService } from "./services/shield/content-shield.service";
 import { BrowserExtensionLoader } from "./services/browser/extension-loader";
+import { offscreenShim } from "./services/browser/offscreen-shim";
 import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
 import { streamAssetResponse } from './services/digital/asset-range';
 import { createWindowRegistry } from './window-registry';
@@ -748,6 +749,7 @@ app.on('before-quit', event => {
     return;
   }
   shutdownStarted = true;
+  offscreenShim.closeAll();
   ocrService.shutdown();
   void shutdownMaterialSave().then(() => Promise.allSettled([confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()])).finally(() => {
     shutdownFeedServices();

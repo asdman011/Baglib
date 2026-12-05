@@ -223,6 +223,20 @@ function mainWorldPost(): void {
       }
     }
 
+    if (chromeObj && chromeObj.runtime && typeof chromeObj.runtime === 'object') {
+      const runtimeObj = chromeObj.runtime as Record<string, unknown>;
+      if (typeof runtimeObj.setUninstallURL !== 'function') {
+        try {
+          runtimeObj.setUninstallURL = (_url: string, cb?: () => void) => {
+            if (typeof cb === 'function') cb();
+            return Promise.resolve();
+          };
+        } catch {
+          // Ignore if runtime is frozen/non-writable
+        }
+      }
+    }
+
     if (chromeObj && g.browser !== chromeObj) {
       try {
         Object.defineProperty(g, 'browser', {
