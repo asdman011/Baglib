@@ -19,6 +19,7 @@ import {
   MessageSquare,
   MessageSquareText,
   Minimize2,
+  Puzzle,
   Quote,
   RotateCw,
   Star,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   extractYouTubeVideoId,
+  FEED_PARTITION,
   isValidHttpUrl,
   type FeedBrowserBounds,
   type FeedBrowserState,
@@ -95,6 +97,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
 
   const [mode, setMode] = useState<'reader' | 'browser'>(() => (standaloneBrowserUrl && !item ? 'browser' : 'reader'));
   const [browserUrl, setBrowserUrl] = useState(() => standaloneBrowserUrl || item?.url || '');
+  const [extensionsReady, setExtensionsReady] = useState(false);
   const [immersive, setImmersive] = useState(false);
   // Knowledge Layer stays collapsed by default to maximize clean reading room
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
@@ -280,6 +283,20 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  useEffect(() => {
+    if (mode !== 'browser' || extensionsReady) return;
+    let cancelled = false;
+    const waitReady =
+      window.baglib?.extensions?.waitUntilReady ??
+      window.electronAPI?.browserExtensions?.waitUntilReady;
+    void Promise.resolve(waitReady ? waitReady().catch(() => {}) : undefined).finally(() => {
+      if (!cancelled) setExtensionsReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, extensionsReady]);
+
   // Synchronize integrated WebContentsView bounds with LRU cacheKey without spamming IPC on DOM mutations
   const activeBrowserUrl = browserUrl || standaloneBrowserUrl || item?.url || '';
   const lastSyncedBoundsRef = useRef<string>('');
@@ -305,8 +322,18 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
       lastSyncedBoundsRef.current = sig;
 
       if (wasHiddenOrNew) {
-        void feedApi
-          .browserOpen({ url: activeBrowserUrl, bounds, cacheKey })
+        const waitReady = window.baglib?.extensions?.waitUntilReady ?? window.electronAPI?.browserExtensions?.waitUntilReady;
+        const openBrowser = async () => {
+          if (waitReady) {
+            try {
+              await waitReady();
+            } catch {
+              // Non-fatal fallback
+            }
+          }
+          return feedApi.browserOpen({ url: activeBrowserUrl, bounds, cacheKey });
+        };
+        void openBrowser()
           .then(setBrowserState)
           .catch(() => {});
       } else {
@@ -456,6 +483,26 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     }
   };
 
+  const extensionStrip = (
+    <div className="flex items-center gap-1 shrink-0" data-feed-browser-extensions-strip>
+      {extensionsReady && (
+        <browser-action-list partition={FEED_PARTITION} tab={browserState.tabId} />
+      )}
+      <button
+        type="button"
+        data-feed-manage-extensions
+        aria-label={t('browserExtensionsManageShortcut')}
+        title={t('browserExtensionsManageShortcut')}
+        onClick={() =>
+          window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'browserExtensions' }))
+        }
+        className="rounded-lg p-1 text-text-muted hover:bg-surface-raised hover:text-text cursor-pointer"
+      >
+        <Puzzle className="w-4 h-4" />
+      </button>
+    </div>
+  );
+
   if (!item && standaloneBrowserUrl) {
     const BackNavIcon = dir === 'rtl' ? ArrowRight : ArrowLeft;
     const ForwardNavIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
@@ -519,6 +566,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
           >
             <span dir="ltr">{browserState.url || activeBrowserUrl}</span>
           </ContextMenu>
+          {extensionStrip}
           <button
             type="button"
             aria-pressed={immersive}
@@ -846,6 +894,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
               >
                 <span dir="ltr">{browserState.url || activeBrowserUrl}</span>
               </ContextMenu>
+              {extensionStrip}
             </div>
 
             <div className="relative flex-1 min-h-64 bg-surface/30">

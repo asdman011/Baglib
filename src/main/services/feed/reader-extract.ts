@@ -6,6 +6,7 @@ import {
 } from '../../../shared/feed';
 import type { FeedRepository } from './feed-db';
 import { conditionalFetchText, type FeedFetcher } from './http-fetch';
+import { ensureFeedExtensionsReady } from '../browser/extension-loader';
 
 function resolveMaybeRelativeUrl(raw: string | undefined, baseUrl?: string): string | null {
   if (!raw) return null;
@@ -283,8 +284,14 @@ async function runArticleExtraction(
   let resolvedUrl = item.url;
   if (item.url) {
     try {
+      const source = repo.getSource(item.sourceId);
+      const bypassExtensions = Boolean(source?.bypassExtensions);
+      if (!options?.fetcher && !bypassExtensions) {
+        await ensureFeedExtensionsReady();
+      }
       const fetched = await conditionalFetchText(item.url, {
         fetcher: options?.fetcher,
+        bypassExtensions,
         timeoutMs: 8_000,
       });
       if (fetched.status === 200 && fetched.text) {

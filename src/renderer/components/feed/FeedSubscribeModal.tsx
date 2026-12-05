@@ -19,6 +19,7 @@ import type {
   FeedDiscoveryCandidate,
   FeedDomainPillar,
   FeedResolveResult,
+  FeedSource,
   SelectorConfig,
 } from '../../../shared/feed';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -29,6 +30,7 @@ interface FeedSubscribeModalProps {
   directory: FeedDirectoryEntry[];
   onClose: () => void;
   onRefreshBootstrap: () => Promise<void>;
+  onSourceAdded?: (source: FeedSource) => void;
 }
 
 export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
@@ -36,6 +38,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
   directory,
   onClose,
   onRefreshBootstrap,
+  onSourceAdded,
 }) => {
   const { t, lang, dir } = useWorkspace();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
@@ -160,26 +163,18 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
       selectorConfig: cand.selectorConfig ?? null,
       isRaqaiqWird: pillar === 'raqaiq',
     });
-    const syncRes = await feedApi.refresh({ scope: 'source', value: added.id }).catch(() => null);
+    await feedApi.refresh({ scope: 'source', value: added.id }).catch(() => {});
     await onRefreshBootstrap();
-    if (syncRes && syncRes.failedSources.length > 0) {
-      setMessage(syncRes.failedSources[0].error || t('feedSubscribedBadge'));
-    } else if (syncRes && syncRes.newItemsCount > 0) {
-      setMessage(
-        `${t('feedSubscribedBadge')} — ${t('feedSyncSummary')
-          .replace('{synced}', String(syncRes.syncedCount))
-          .replace('{added}', String(syncRes.newItemsCount))}`,
-      );
-    } else {
-      setMessage(t('feedSubscribedBadge'));
-    }
+    onSourceAdded?.(added);
+    onClose();
   };
 
   const handleSubscribeCatalog = async (catalogId: string) => {
     if (!feedApi) return;
-    await feedApi.subscribeCatalog({ catalogId, lang });
+    const added = await feedApi.subscribeCatalog({ catalogId, lang });
     await feedApi.refresh({ scope: 'all' }).catch(() => {});
     await onRefreshBootstrap();
+    if (added) onSourceAdded?.(added);
   };
 
   const handlePreviewSelector = async () => {
@@ -219,6 +214,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
     });
     await feedApi.refresh({ scope: 'source', value: added.id }).catch(() => {});
     await onRefreshBootstrap();
+    onSourceAdded?.(added);
     onClose();
   };
 

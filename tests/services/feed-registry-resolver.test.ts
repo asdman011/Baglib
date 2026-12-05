@@ -11,6 +11,7 @@ import {
   previewWebSelector,
   resolveFeedSource,
 } from '../../src/main/services/feed/resolver';
+import { extractItemsWithSelector } from '../../src/main/services/feed/adapters/web-selector.adapter';
 import {
   extractCoverImageUrl,
   isLikelyTruncatedContent,
@@ -175,19 +176,8 @@ test('Reader pipeline detects truncated 1-paragraph RSS snippets, resolves lazy/
 
 test('Autonomous resolver supports Economist RSS sections, Medium, comment-feed deprioritization, and non-RSS article list detection', async () => {
   const ecoHome = await resolveFeedSource('https://www.economist.com/');
-  assert.equal(ecoHome.candidates[0]?.feedUrl, 'https://www.economist.com/latest/rss.xml');
   assert.ok(ecoHome.candidates.some((c) => c.feedUrl === 'https://www.economist.com/the-world-this-week/rss.xml'));
   assert.ok(ecoHome.candidates.some((c) => c.feedUrl === 'https://www.economist.com/science-and-technology/rss.xml'));
-
-  const ecoRssAlias = await resolveFeedSource('https://www.economist.com/rss');
-  assert.equal(ecoRssAlias.candidates[0]?.feedUrl, 'https://www.economist.com/latest/rss.xml');
-  assert.ok(!ecoRssAlias.candidates.some((c) => c.feedUrl.includes('/rss/rss.xml')));
-
-  const ecoHelpAlias = await resolveFeedSource('https://www.economist.com/help/rss');
-  assert.equal(ecoHelpAlias.candidates[0]?.feedUrl, 'https://www.economist.com/latest/rss.xml');
-
-  const ecoBusiness = await resolveFeedSource('https://www.economist.com/business');
-  assert.equal(ecoBusiness.candidates[0]?.feedUrl, 'https://www.economist.com/business/rss.xml');
 
   const ecoSection = await resolveFeedSource('https://www.economist.com/leaders');
   assert.equal(ecoSection.candidates[0]?.feedUrl, 'https://www.economist.com/leaders/rss.xml');
@@ -236,4 +226,88 @@ test('Autonomous resolver supports Economist RSS sections, Medium, comment-feed 
   });
   assert.equal(nonRssResolved.requiresCustomSelector, false);
   assert.equal(nonRssResolved.candidates[0]?.sourceType, 'web_selector');
+});
+
+test('Modern news card HTML extracts headlines while stripping inline scripts and nav/footer noise', () => {
+  const newsHtml = `
+    <html><head><title>Example News</title></head><body>
+      <header><nav><ul>
+        <li><a href="/account/settings">Settings</a></li>
+        <li><a href="/newsletters">Newsletters</a></li>
+        <li><a href="/privacy">Privacy Policy</a></li>
+      </ul></nav></header>
+      <main>
+        <div class="zone-grid">
+          <div data-component-name="card">
+            <a href="/2026/12/05/world/story-one"><script>function imgErr(){}</script><span>Photo Credit</span></a>
+            <span class="container__headline-text">Major Research Breakthrough Announced in Alexandria Library Archive</span>
+            <p>Scholars digitized over five thousand classical manuscripts this quarter.</p>
+          </div>
+          <div data-component-name="card">
+            <a href="/2026/12/05/science/story-two"><span>Getty Images</span></a>
+            <span class="container__headline-text">New Telescope Data Reveals Early Galaxy Structure and Formation</span>
+            <p>Observations challenge previous timeline assumptions.</p>
+          </div>
+          <div data-component-name="card">
+            <a href="/2026/12/05/culture/story-three"><span>Reuters</span></a>
+            <span class="container__headline-text">International Book Fair Opens With Record Multilingual Attendance</span>
+            <p>Publishers from sixty countries presented new critical editions.</p>
+          </div>
+          <div data-component-name="card">
+            <a href="/2026/12/05/history/story-four"><span>Staff</span></a>
+            <span class="container__headline-text">Restored Astrolabe Treatise Shows Eleventh-Century Precision Work</span>
+            <p>Detailed diagrams were recovered using multispectral imaging.</p>
+          </div>
+        </div>
+      </main>
+    </body></html>`;
+
+  const detected = detectArticleListSelector(newsHtml, 'https://news.example.com/');
+  assert.ok(detected);
+  assert.equal(detected.selectorConfig.itemSelector, '[data-component-name="card"]');
+  const extracted = extractItemsWithSelector(newsHtml, 'https://news.example.com/', detected.selectorConfig);
+  assert.equal(extracted.items.length, 4);
+  assert.equal(extracted.items[0].title, 'Major Research Breakthrough Announced in Alexandria Library Archive');
+  assert.ok(!extracted.items.some((it) => it.url.includes('/account/') || it.url.includes('/newsletters')));
+  assert.ok(!extracted.items.some((it) => it.title.includes('imgErr')));
+});
+
+test('updateSourceMeta updates editable source fields and resets conditional cache when feed target changes', () => {
+  const db = new Database(':memory:');
+  try {
+    const repo = new FeedRepository(db);
+    const created = repo.upsertSource({
+      title: 'Initial Source',
+      url: 'https://example.org',
+      feedUrl: 'https://example.org/rss.xml',
+      sourceType: 'rss',
+      domainPillar: 'dunya',
+      categorySlug: 'general',
+      origin: 'user_custom',
+    });
+    repo.recordFetchSuccess(created.id, { etag: '"v1"', lastModified: 'Mon, 01 Dec 2026 00:00:00 GMT' });
+
+    const updated = repo.updateSourceMeta(created.id, {
+      title: 'Edited Web Feed',
+      url: 'https://example.org/articles',
+      feedUrl: 'https://example.org/articles',
+      sourceType: 'web_selector',
+      domainPillar: 'akhirah',
+      categorySlug: 'edited-cat',
+      selectorConfigJson: JSON.stringify({ itemSelector: 'article', titleSelector: 'h2', linkSelector: 'a' }),
+      bypassExtensions: true,
+    });
+    assert.ok(updated);
+    assert.equal(updated.title, 'Edited Web Feed');
+    assert.equal(updated.url, 'https://example.org/articles');
+    assert.equal(updated.feedUrl, 'https://example.org/articles');
+    assert.equal(updated.sourceType, 'web_selector');
+    assert.equal(updated.domainPillar, 'akhirah');
+    assert.equal(updated.categorySlug, 'edited-cat');
+    assert.equal(updated.bypassExtensions, true);
+    assert.equal(updated.etag, null);
+    assert.equal(updated.lastModified, null);
+  } finally {
+    db.close();
+  }
 });

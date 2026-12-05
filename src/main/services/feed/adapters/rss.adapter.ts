@@ -146,7 +146,7 @@ export function parseFeedPayload(bodyText: string, baseUrl: string, contentType 
 
 export async function fetchRssAdapter(
   feedUrl: string,
-  options: { etag?: string | null; lastModified?: string | null; fetcher?: FeedFetcher } = {},
+  options: { etag?: string | null; lastModified?: string | null; fetcher?: FeedFetcher; bypassExtensions?: boolean } = {},
 ): Promise<AdapterFetchResult> {
   const res = await conditionalFetchText(feedUrl, options);
   if (res.status === 304) {

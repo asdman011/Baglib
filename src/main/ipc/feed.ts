@@ -237,16 +237,41 @@ export function registerFeedIpc(): void {
         id: string;
         patch: Partial<{
           title: string;
+          url: string;
+          feedUrl: string;
+          sourceType: FeedSourceType;
           domainPillar: FeedDomainPillar;
           categorySlug: string;
           selectorConfigJson: string | null;
           enabled: boolean;
           isRaqaiqWird: boolean;
+          bypassExtensions: boolean;
         }>;
       },
     ): FeedSource | null => {
       authorize(event);
-      return getFeedRepository().updateSourceMeta(payload.id, payload.patch || {});
+      const repo = getFeedRepository();
+      const rawPatch = { ...(payload.patch || {}) };
+      if (rawPatch.title !== undefined) rawPatch.title = String(rawPatch.title).trim();
+      if (rawPatch.url !== undefined) {
+        rawPatch.url = String(rawPatch.url).trim();
+        if (!isValidHttpUrl(rawPatch.url)) throw new Error('invalid-url');
+      }
+      if (rawPatch.feedUrl !== undefined) {
+        rawPatch.feedUrl = String(rawPatch.feedUrl).trim();
+        if (!isValidHttpUrl(rawPatch.feedUrl)) throw new Error('invalid-url');
+        const collision = repo.getSourceByFeedUrl(rawPatch.feedUrl);
+        if (collision && collision.id !== payload.id) {
+          throw new Error('duplicate-feed-url');
+        }
+      }
+      if (rawPatch.sourceType !== undefined) {
+        const validTypes: FeedSourceType[] = ['rss', 'youtube_playlist', 'ojs_journal', 'web_selector'];
+        if (!validTypes.includes(rawPatch.sourceType)) {
+          throw new Error('invalid-source-type');
+        }
+      }
+      return repo.updateSourceMeta(payload.id, rawPatch);
     },
   );
 
@@ -509,9 +534,25 @@ export function registerFeedIpc(): void {
   // 10. Integrated Sandboxed Browser & Visual Selector Picker
   ipcMain.handle(
     'feed:browser-open',
-    (event, payload: { url: string; bounds?: FeedBrowserBounds; cacheKey?: string }): FeedBrowserState => {
+    async (
+      event,
+      payload: { url: string; bounds?: FeedBrowserBounds; cacheKey?: string },
+    ): Promise<FeedBrowserState> => {
       authorize(event);
-      return getFeedBrowserService().open(payload.url, payload.bounds, payload.cacheKey);
+      let bypassExtensions = false;
+      if (payload.cacheKey) {
+        try {
+          const repo = getFeedRepository();
+          const item = repo.getItem(payload.cacheKey);
+          if (item) {
+            const source = repo.getSource(item.sourceId);
+            bypassExtensions = Boolean(source?.bypassExtensions);
+          }
+        } catch {
+          // Ignore lookup error
+        }
+      }
+      return getFeedBrowserService().open(payload.url, payload.bounds, payload.cacheKey, bypassExtensions);
     },
   );
 

@@ -113,7 +113,7 @@ export async function normalizeYouTubeUrl(
 
 export async function fetchYouTubeAdapter(
   feedUrl: string,
-  options: { etag?: string | null; lastModified?: string | null; fetcher?: FeedFetcher } = {},
+  options: { etag?: string | null; lastModified?: string | null; fetcher?: FeedFetcher; bypassExtensions?: boolean } = {},
 ): Promise<AdapterFetchResult> {
   let targetFeedUrl = feedUrl;
   if (!feedUrl.includes('/feeds/videos.xml')) {

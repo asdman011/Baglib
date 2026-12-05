@@ -46,6 +46,7 @@ export interface UpsertFeedSourceInput {
   selectorConfigJson?: string | null;
   enabled?: boolean;
   isRaqaiqWird?: boolean;
+  bypassExtensions?: boolean;
   catalogId?: string | null;
   origin?: FeedSourceOrigin;
   recipeId?: string | null;
@@ -96,6 +97,7 @@ export function initFeedSchema(db: Database.Database): void {
       last_fetched_at TEXT,
       enabled INTEGER NOT NULL DEFAULT 1,
       is_raqaiq_wird INTEGER NOT NULL DEFAULT 0,
+      bypass_extensions INTEGER NOT NULL DEFAULT 0,
       catalog_id TEXT,
       origin TEXT NOT NULL DEFAULT 'user_custom',
       recipe_id TEXT,
@@ -174,6 +176,12 @@ export function initFeedSchema(db: Database.Database): void {
       content_norm
     );
   `);
+
+  // Idempotent migration for existing feed_sources tables
+  const cols = db.prepare('PRAGMA table_info(feed_sources)').all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === 'bypass_extensions')) {
+    db.exec('ALTER TABLE feed_sources ADD COLUMN bypass_extensions INTEGER NOT NULL DEFAULT 0');
+  }
 }
 
 interface RawFeedSourceRow {
@@ -190,6 +198,7 @@ interface RawFeedSourceRow {
   last_fetched_at: string | null;
   enabled: number;
   is_raqaiq_wird: number;
+  bypass_extensions?: number;
   catalog_id: string | null;
   origin: FeedSourceOrigin;
   recipe_id: string | null;
@@ -243,6 +252,7 @@ function mapSource(row: RawFeedSourceRow): FeedSource {
     lastFetchedAt: row.last_fetched_at,
     enabled: row.enabled === 1,
     isRaqaiqWird: row.is_raqaiq_wird === 1,
+    bypassExtensions: row.bypass_extensions === 1,
     catalogId: row.catalog_id,
     origin: row.origin,
     recipeId: row.recipe_id,
@@ -384,6 +394,7 @@ export class FeedRepository {
           selector_config_json = ?,
           enabled = ?,
           is_raqaiq_wird = ?,
+          bypass_extensions = ?,
           catalog_id = COALESCE(?, catalog_id),
           recipe_id = COALESCE(?, recipe_id),
           recipe_version = COALESCE(?, recipe_version),
@@ -400,6 +411,7 @@ export class FeedRepository {
         input.selectorConfigJson !== undefined ? input.selectorConfigJson : existing.selectorConfigJson,
         input.enabled !== undefined ? (input.enabled ? 1 : 0) : (existing.enabled ? 1 : 0),
         input.isRaqaiqWird !== undefined ? (input.isRaqaiqWird ? 1 : 0) : (existing.isRaqaiqWird ? 1 : 0),
+        input.bypassExtensions !== undefined ? (input.bypassExtensions ? 1 : 0) : (existing.bypassExtensions ? 1 : 0),
         input.catalogId ?? null,
         input.recipeId ?? null,
         input.recipeVersion ?? existing.recipeVersion,
@@ -414,10 +426,10 @@ export class FeedRepository {
     this.db.prepare(`
       INSERT INTO feed_sources (
         id, title, url, feed_url, source_type, domain_pillar, category_slug,
-        selector_config_json, enabled, is_raqaiq_wird, catalog_id, origin,
+        selector_config_json, enabled, is_raqaiq_wird, bypass_extensions, catalog_id, origin,
         recipe_id, recipe_version, is_dismissed, health_status, consecutive_failures,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, ?, ?)
     `).run(
       id,
       input.title,
@@ -429,6 +441,7 @@ export class FeedRepository {
       input.selectorConfigJson ?? null,
       input.enabled === false ? 0 : 1,
       input.isRaqaiqWird ? 1 : 0,
+      input.bypassExtensions ? 1 : 0,
       input.catalogId ?? null,
       input.origin ?? 'user_custom',
       input.recipeId ?? null,
@@ -446,11 +459,13 @@ export class FeedRepository {
       title: string;
       url: string;
       feedUrl: string;
+      sourceType: FeedSourceType;
       domainPillar: FeedDomainPillar;
       categorySlug: string;
       selectorConfigJson: string | null;
       enabled: boolean;
       isRaqaiqWird: boolean;
+      bypassExtensions: boolean;
       isDismissed: boolean;
       recipeId: string | null;
       recipeVersion: number;
@@ -458,34 +473,57 @@ export class FeedRepository {
   ): FeedSource | null {
     const existing = this.getSource(id);
     if (!existing) return null;
+    const nextUrl = patch.url ?? existing.url;
+    const nextFeedUrl = patch.feedUrl ?? existing.feedUrl;
+    const nextSourceType = patch.sourceType ?? existing.sourceType;
+    const nextSelectorConfig =
+      patch.selectorConfigJson !== undefined ? patch.selectorConfigJson : existing.selectorConfigJson;
+    const fetchConfigChanged =
+      nextFeedUrl !== existing.feedUrl ||
+      nextSourceType !== existing.sourceType ||
+      nextSelectorConfig !== existing.selectorConfigJson;
     const now = new Date().toISOString();
     this.db.prepare(`
       UPDATE feed_sources SET
         title = ?,
         url = ?,
         feed_url = ?,
+        source_type = ?,
         domain_pillar = ?,
         category_slug = ?,
         selector_config_json = ?,
         enabled = ?,
         is_raqaiq_wird = ?,
+        bypass_extensions = ?,
         is_dismissed = ?,
         recipe_id = ?,
         recipe_version = ?,
+        etag = CASE WHEN ? = 1 THEN NULL ELSE etag END,
+        last_modified = CASE WHEN ? = 1 THEN NULL ELSE last_modified END,
+        health_status = CASE WHEN ? = 1 THEN 'ok' ELSE health_status END,
+        last_error = CASE WHEN ? = 1 THEN NULL ELSE last_error END,
+        consecutive_failures = CASE WHEN ? = 1 THEN 0 ELSE consecutive_failures END,
         updated_at = ?
       WHERE id = ?
     `).run(
       patch.title ?? existing.title,
-      patch.url ?? existing.url,
-      patch.feedUrl ?? existing.feedUrl,
+      nextUrl,
+      nextFeedUrl,
+      nextSourceType,
       patch.domainPillar ?? existing.domainPillar,
       patch.categorySlug ?? existing.categorySlug,
-      patch.selectorConfigJson !== undefined ? patch.selectorConfigJson : existing.selectorConfigJson,
+      nextSelectorConfig,
       patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : (existing.enabled ? 1 : 0),
       patch.isRaqaiqWird !== undefined ? (patch.isRaqaiqWird ? 1 : 0) : (existing.isRaqaiqWird ? 1 : 0),
+      patch.bypassExtensions !== undefined ? (patch.bypassExtensions ? 1 : 0) : (existing.bypassExtensions ? 1 : 0),
       patch.isDismissed !== undefined ? (patch.isDismissed ? 1 : 0) : (existing.isDismissed ? 1 : 0),
       patch.recipeId !== undefined ? patch.recipeId : existing.recipeId,
       patch.recipeVersion ?? existing.recipeVersion,
+      fetchConfigChanged ? 1 : 0,
+      fetchConfigChanged ? 1 : 0,
+      fetchConfigChanged ? 1 : 0,
+      fetchConfigChanged ? 1 : 0,
+      fetchConfigChanged ? 1 : 0,
       now,
       id,
     );

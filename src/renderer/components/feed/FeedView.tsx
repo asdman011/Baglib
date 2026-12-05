@@ -9,6 +9,7 @@ import {
   type FeedItem,
   type FeedMediaType,
   type FeedQueryFilter,
+  type FeedSource,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
 import { consumePendingFeedUrl } from '../../utils/feed-navigation';
@@ -19,6 +20,7 @@ import { FeedSidebar, type FeedSelectionScope } from './FeedSidebar';
 import { FeedStream } from './FeedStream';
 import { FeedReaderPane } from './FeedReaderPane';
 import { FeedSubscribeModal } from './FeedSubscribeModal';
+import { FeedEditSourceModal } from './FeedEditSourceModal';
 import { FeedRulesModal } from './FeedRulesModal';
 
 export const FEED_OPEN_SCOPE_EVENT = 'baglib:feed-open-scope';
@@ -41,6 +43,7 @@ export const FeedView: React.FC = () => {
   const [syncing, setSyncing] = useState(false);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const [editingSource, setEditingSource] = useState<FeedSource | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
 
   const refreshBootstrap = useCallback(async () => {
@@ -270,6 +273,15 @@ export const FeedView: React.FC = () => {
             await refreshBootstrap();
             await loadItems();
           }}
+          onEditSource={(src) => setEditingSource(src)}
+          onToggleBypassExtensions={async (source) => {
+            if (!feedApi) return;
+            await feedApi.updateSource({
+              id: source.id,
+              patch: { bypassExtensions: !source.bypassExtensions },
+            });
+            await refreshBootstrap();
+          }}
         />
 
         <FeedStream
@@ -308,15 +320,32 @@ export const FeedView: React.FC = () => {
         />
       </div>
 
-      <FeedSubscribeModal
-        open={subscribeOpen}
-        directory={bootstrap.directory}
-        onClose={() => setSubscribeOpen(false)}
-        onRefreshBootstrap={async () => {
-          await refreshBootstrap();
-          await loadItems();
-        }}
-      />
+      {subscribeOpen && (
+        <FeedSubscribeModal
+          open
+          directory={bootstrap.directory}
+          onClose={() => setSubscribeOpen(false)}
+          onSourceAdded={(added) => setSelection({ sourceId: added.id })}
+          onRefreshBootstrap={async () => {
+            await refreshBootstrap();
+            await loadItems();
+          }}
+        />
+      )}
+
+      {editingSource && (
+        <FeedEditSourceModal
+          source={editingSource}
+          onClose={() => setEditingSource(null)}
+          onSaved={async (updated, shouldRefresh) => {
+            if (shouldRefresh && feedApi) {
+              await feedApi.refresh({ scope: 'source', value: updated.id }).catch(() => {});
+            }
+            await refreshBootstrap();
+            await loadItems();
+          }}
+        />
+      )}
 
       <FeedRulesModal
         open={rulesOpen}

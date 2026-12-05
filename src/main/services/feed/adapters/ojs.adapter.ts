@@ -75,7 +75,7 @@ export async function fetchOjsAdapter(
   sourceUrl: string,
   feedUrl: string,
   selectorConfig?: SelectorConfig | null,
-  options: { etag?: string | null; lastModified?: string | null; fetcher?: FeedFetcher } = {},
+  options: { etag?: string | null; lastModified?: string | null; fetcher?: FeedFetcher; bypassExtensions?: boolean } = {},
 ): Promise<AdapterFetchResult> {
   // 1. Try native OJS RSS gateway first
   try {
@@ -98,6 +98,7 @@ export async function fetchOjsAdapter(
   const archiveUrl = normalizeOjsRssUrl(sourceUrl)?.archiveUrl || sourceUrl;
   const archiveRes = await conditionalFetchText(archiveUrl, {
     fetcher: options.fetcher,
+    bypassExtensions: options.bypassExtensions,
     accept: 'text/html,application/xhtml+xml',
   });
   if (archiveRes.status === 304) {
@@ -131,6 +132,7 @@ export async function fetchOjsAdapter(
     try {
       const issueRes = await conditionalFetchText(issueUrl, {
         fetcher: options.fetcher,
+        bypassExtensions: options.bypassExtensions,
         accept: 'text/html,application/xhtml+xml',
       });
       if (issueRes.status === 200) {

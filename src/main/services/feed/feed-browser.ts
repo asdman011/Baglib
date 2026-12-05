@@ -7,6 +7,7 @@ import {
   type FeedBrowserState,
   type SelectorConfig,
 } from '../../../shared/feed';
+import { BrowserExtensionLoader, ensureFeedExtensionsReady } from '../browser/extension-loader';
 import { COOKIE_AUTOCONSENT_SCRIPT } from './cookie-autoconsent';
 
 const CONSOLE_PICK_PREFIX = '__BAGLIB_SELECTOR_PICK__:';
@@ -357,6 +358,70 @@ export class FeedBrowserService {
   private pickerActive = false;
   private lastPickedSelector: SelectorConfig | null = null;
 
+  constructor() {
+    BrowserExtensionLoader.getInstance().setTabBridge({
+      getHostWindow: () => this.getWindow(),
+      createTab: async (details) => {
+        const win = this.getWindow();
+        if (!win) throw new Error('no-host-window');
+        const rawUrl = typeof details?.url === 'string' ? details.url : '';
+        if (rawUrl.startsWith('chrome-extension://')) {
+          const extWin = new BrowserWindow({
+            width: 960,
+            height: 680,
+            parent: win,
+            title: 'Extension',
+            autoHideMenuBar: true,
+            webPreferences: {
+              partition: FEED_PARTITION,
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+            },
+          });
+          const extWc = extWin.webContents;
+          const extLoader = BrowserExtensionLoader.getInstance();
+          extLoader.registerBrowserTab(extWc, extWin);
+          extWin.once('closed', () => {
+            extLoader.unregisterBrowserTab(extWc);
+          });
+          void extWin.loadURL(rawUrl);
+          return [extWc, extWin];
+        }
+        const targetUrl = isValidHttpUrl(rawUrl) ? rawUrl : 'about:blank';
+        const key = `ext-tab:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`;
+        const entry = this.createEntry(key, targetUrl, win, false);
+        this.activeKey = key;
+        this.applyBounds();
+        this.emitToRenderer('feed:browser-state', this.getState());
+        return [entry.view.webContents, win];
+      },
+      selectTab: (tab) => {
+        for (const [k, entry] of this.pool.entries()) {
+          if (entry.view.webContents === tab) {
+            this.activeKey = k;
+            entry.lastUsedAt = Date.now();
+            this.applyBounds();
+            this.emitToRenderer('feed:browser-state', this.getState());
+            break;
+          }
+        }
+      },
+      removeTab: (tab) => {
+        for (const [k, entry] of this.pool.entries()) {
+          if (entry.view.webContents === tab) {
+            this.destroyEntry(k);
+            if (this.activeKey === k) {
+              this.activeKey = null;
+              this.emitToRenderer('feed:browser-state', this.getState());
+            }
+            break;
+          }
+        }
+      },
+    });
+  }
+
   private getWindow(): BrowserWindow | null {
     const focused = BrowserWindow.getFocusedWindow();
     if (focused && !focused.isDestroyed()) return focused;
@@ -425,6 +490,9 @@ export class FeedBrowserService {
     }
     this.pool.delete(key);
     try {
+      if (!entry.view.webContents.isDestroyed()) {
+        BrowserExtensionLoader.getInstance().unregisterBrowserTab(entry.view.webContents);
+      }
       if (!entry.hostWindow.isDestroyed()) {
         entry.hostWindow.contentView.removeChildView(entry.view);
       }
@@ -443,12 +511,12 @@ export class FeedBrowserService {
     }
   }
 
-  private createEntry(cacheKey: string, url: string, win: BrowserWindow): CachedBrowserEntry {
+  private createEntry(cacheKey: string, url: string, win: BrowserWindow, bypassExtensions = false): CachedBrowserEntry {
     this.evictIfNeeded();
 
     const view = new WebContentsView({
       webPreferences: {
-        partition: FEED_PARTITION,
+        ...(bypassExtensions ? {} : { partition: FEED_PARTITION }),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -577,6 +645,13 @@ export class FeedBrowserService {
           },
         });
       }
+      const extItems = BrowserExtensionLoader.getInstance().getContextMenuItems(wc, params);
+      if (extItems.length > 0) {
+        if (template.length > 0) template.push({ type: 'separator' });
+        for (const item of extItems) {
+          template.push(item as unknown as Electron.MenuItemConstructorOptions);
+        }
+      }
       if (template.length > 0) {
         Menu.buildFromTemplate(template).popup({ window: win });
       }
@@ -610,11 +685,24 @@ export class FeedBrowserService {
 
     win.contentView.addChildView(view);
     this.pool.set(cacheKey, entry);
+    if (!bypassExtensions) {
+      const extLoader = BrowserExtensionLoader.getInstance();
+      extLoader.registerBrowserTab(wc, win);
+      extLoader.selectBrowserTab(wc);
+    }
     void wc.loadURL(url);
     return entry;
   }
 
-  public open(url: string, rawBounds?: FeedBrowserBounds, cacheKey?: string): FeedBrowserState {
+  public async open(
+    url: string,
+    rawBounds?: FeedBrowserBounds,
+    cacheKey?: string,
+    bypassExtensions = false,
+  ): Promise<FeedBrowserState> {
+    if (!bypassExtensions) {
+      await ensureFeedExtensionsReady();
+    }
     const win = this.getWindow();
     if (!win) return this.getState();
 
@@ -634,12 +722,15 @@ export class FeedBrowserService {
     let entry = this.pool.get(key);
     if (!entry || entry.view.webContents.isDestroyed()) {
       if (isValidHttpUrl(url)) {
-        entry = this.createEntry(key, url, win);
+        entry = this.createEntry(key, url, win, bypassExtensions);
       } else {
         return this.getState();
       }
     } else {
       entry.lastUsedAt = Date.now();
+      if (!bypassExtensions) {
+        BrowserExtensionLoader.getInstance().selectBrowserTab(entry.view.webContents);
+      }
       // Refresh URL only if user navigated to a brand-new external URL on an unkeyed call
       if (!cacheKey && isValidHttpUrl(url) && entry.url !== url && entry.view.webContents.getURL() !== url) {
         entry.loading = true;
@@ -772,6 +863,7 @@ export class FeedBrowserService {
       canGoForward: wc.navigationHistory.canGoForward(),
       pickerActive: this.pickerActive,
       cacheKey: active.cacheKey,
+      tabId: wc.id,
     };
   }
 

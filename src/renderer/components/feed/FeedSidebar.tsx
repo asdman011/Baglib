@@ -12,9 +12,13 @@ import {
   Inbox,
   Layers,
   ListChecks,
+  MoreHorizontal,
+  Pencil,
   Plus,
+  Puzzle,
   RefreshCw,
   Rss,
+  ShieldOff,
   Sliders,
   Sparkles,
   Star,
@@ -28,6 +32,7 @@ import type {
   FeedSource,
 } from '../../../shared/feed';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { Menu, type MenuItemProps } from '../ui/Menu';
 
 export interface FeedSelectionScope {
   smartView?: FeedQueryFilter['smartView'];
@@ -49,6 +54,8 @@ interface FeedSidebarProps {
   onCreateList: (name: string) => Promise<void>;
   onDeleteList: (listId: string) => Promise<void>;
   onRemoveSource: (sourceId: string) => Promise<void>;
+  onEditSource?: (source: FeedSource) => void;
+  onToggleBypassExtensions?: (source: FeedSource) => Promise<void>;
 }
 
 export const FeedSidebar: React.FC<FeedSidebarProps> = ({
@@ -64,6 +71,8 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
   onCreateList,
   onDeleteList,
   onRemoveSource,
+  onEditSource,
+  onToggleBypassExtensions,
 }) => {
   const { t, dir } = useWorkspace();
   const [openPillars, setOpenPillars] = useState<Record<FeedDomainPillar, boolean>>({
@@ -263,25 +272,83 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
                             {srcUnread > 0 && (
                               <span className="text-[11px] font-bold">{srcUnread}</span>
                             )}
-                            <button
-                              type="button"
-                              disabled={syncing}
-                              title={t('feedRefreshSource')}
-                              aria-label={t('feedRefreshSource')}
-                              onClick={() => onRefreshScope('source', src.id)}
-                              className="opacity-0 group-hover:opacity-100 rounded p-0.5 hover:bg-surface cursor-pointer"
-                            >
-                              <RefreshCw className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              title={t('feedDeleteConfirm')}
-                              aria-label={t('feedDeleteConfirm')}
-                              onClick={() => void onRemoveSource(src.id)}
-                              className="opacity-0 group-hover:opacity-100 rounded p-0.5 hover:bg-surface hover:text-red-500 cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
+                            {src.bypassExtensions && (
+                              <span
+                                title={t('feedBypassExtensionsActive')}
+                                aria-label={t('feedBypassExtensionsActive')}
+                                className="text-amber-500 p-0.5"
+                              >
+                                <ShieldOff className="w-3 h-3" />
+                              </span>
+                            )}
+                            <Menu
+                              portal
+                              align="end"
+                              items={(() => {
+                                const menuItems: MenuItemProps[] = [
+                                  {
+                                    id: 'refresh',
+                                    label: t('feedRefreshSource'),
+                                    icon: <RefreshCw className="w-3.5 h-3.5" />,
+                                    disabled: syncing,
+                                    onClick: () => onRefreshScope('source', src.id),
+                                  },
+                                ];
+                                if (onEditSource) {
+                                  menuItems.push({
+                                    id: 'edit',
+                                    label: t('feedEditSource'),
+                                    icon: <Pencil className="w-3.5 h-3.5" />,
+                                    onClick: () => onEditSource(src),
+                                  });
+                                }
+                                if (onToggleBypassExtensions) {
+                                  menuItems.push({
+                                    id: 'extensions',
+                                    label: src.bypassExtensions
+                                      ? t('feedExtensionsMenuOff')
+                                      : t('feedExtensionsMenuOn'),
+                                    icon: src.bypassExtensions ? (
+                                      <ShieldOff className="w-3.5 h-3.5 text-amber-500" />
+                                    ) : (
+                                      <Puzzle className="w-3.5 h-3.5" />
+                                    ),
+                                    onClick: () => void onToggleBypassExtensions(src),
+                                  });
+                                }
+                                menuItems.push({
+                                  id: 'remove',
+                                  label: t('feedDeleteConfirm'),
+                                  icon: <Trash2 className="w-3.5 h-3.5" />,
+                                  danger: true,
+                                  separator: true,
+                                  onClick: () => void onRemoveSource(src.id),
+                                });
+                                return menuItems;
+                              })()}
+                              trigger={(triggerProps) => (
+                                <button
+                                  ref={triggerProps.ref}
+                                  type="button"
+                                  data-feed-source-menu={src.id}
+                                  aria-haspopup={triggerProps['aria-haspopup']}
+                                  aria-expanded={triggerProps['aria-expanded']}
+                                  title={t('feedSourceActionsMenu')}
+                                  aria-label={t('feedSourceActionsMenu')}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    triggerProps.onClick();
+                                  }}
+                                  className={`rounded p-0.5 hover:bg-surface hover:text-text cursor-pointer transition-opacity ${
+                                    triggerProps['aria-expanded']
+                                      ? 'opacity-100 bg-surface text-text'
+                                      : 'opacity-0 group-hover:opacity-100 focus:opacity-100'
+                                  }`}
+                                >
+                                  <MoreHorizontal className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            />
                           </div>
                         </div>
                       );

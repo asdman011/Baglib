@@ -1,5 +1,6 @@
-import { app, net } from 'electron';
-import { isValidHttpUrl } from '../../../shared/feed';
+import { app, net, session } from 'electron';
+import { FEED_PARTITION, isValidHttpUrl } from '../../../shared/feed';
+import { ensureFeedExtensionsReady } from '../browser/extension-loader';
 import { fetchViaHiddenBrowserWindow } from './hidden-fetch-window';
 
 export type FeedFetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -12,6 +13,7 @@ export interface ConditionalFetchOptions {
   maxBytes?: number;
   fetcher?: FeedFetcher;
   allowHiddenBrowserFallback?: boolean;
+  bypassExtensions?: boolean;
 }
 
 export type ConditionalFetchResult =
@@ -53,6 +55,23 @@ export function buildDesktopHeaders(
 }
 
 export function defaultFeedFetcher(url: string, init?: RequestInit): Promise<Response> {
+  if (typeof session?.fromPartition === 'function' && app?.isReady?.()) {
+    try {
+      return session.fromPartition(FEED_PARTITION).fetch(url, init);
+    } catch {
+      // Fallback if session is unavailable
+    }
+  }
+  if (net && typeof net.fetch === 'function') {
+    return net.fetch(url, init);
+  }
+  return globalThis.fetch(url, init);
+}
+
+function bypassExtensionsFetcher(url: string, init?: RequestInit): Promise<Response> {
+  if (typeof session !== 'undefined' && session.defaultSession && typeof session.defaultSession.fetch === 'function') {
+    return session.defaultSession.fetch(url, init);
+  }
   if (net && typeof net.fetch === 'function') {
     return net.fetch(url, init);
   }
@@ -80,7 +99,10 @@ export async function conditionalFetchText(
   const timeoutMs = options.timeoutMs ?? 20_000;
   const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
   const hasCustomFetcher = typeof options.fetcher === 'function';
-  const fetcher = options.fetcher ?? defaultFeedFetcher;
+  if (!hasCustomFetcher && !options.bypassExtensions && app?.isReady?.()) {
+    await ensureFeedExtensionsReady();
+  }
+  const fetcher = options.fetcher ?? (options.bypassExtensions ? bypassExtensionsFetcher : defaultFeedFetcher);
 
   const headers = buildDesktopHeaders(options.accept ?? DEFAULT_FEED_ACCEPT, {
     etag: options.etag,
@@ -173,7 +195,9 @@ export async function conditionalFetchText(
       isBotChallengeResponse(response.status, text)
     ) {
       try {
-        const rendered = await fetchViaHiddenBrowserWindow(currentUrl, Math.min(timeoutMs, 15_000));
+        const rendered = await fetchViaHiddenBrowserWindow(currentUrl, Math.min(timeoutMs, 15_000), {
+          bypassExtensions: options.bypassExtensions,
+        });
         return {
           status: 200,
           text: rendered.htmlOrXml,

@@ -7,12 +7,15 @@ import {
   type SelectorConfig,
 } from '../../../shared/feed';
 import { conditionalFetchText, type FeedFetcher } from './http-fetch';
+import { ensureFeedExtensionsReady } from '../browser/extension-loader';
 import { fetchRssAdapter } from './adapters/rss.adapter';
 import { normalizeYouTubeUrl } from './adapters/youtube.adapter';
 import { normalizeOjsRssUrl } from './adapters/ojs.adapter';
-import { extractItemsWithSelector } from './adapters/web-selector.adapter';
+import { detectArticleListSelector, extractItemsWithSelector } from './adapters/web-selector.adapter';
 import type { FeedItemInput } from './feed-db';
 import { findRecipeForUrl, loadBundledManifests } from './registry';
+
+export { detectArticleListSelector };
 
 const COMMON_PROBE_PATHS = [
   '/feed',
@@ -26,39 +29,12 @@ const COMMON_PROBE_PATHS = [
   '/feed.json',
 ];
 
-const ECONOMIST_KNOWN_SECTIONS = new Set([
-  'latest',
-  'the-world-this-week',
-  'leaders',
-  'briefing',
-  'united-states',
-  'the-americas',
-  'asia',
-  'china',
-  'middle-east-and-africa',
-  'europe',
-  'britain',
-  'international',
-  'business',
-  'finance-and-economics',
-  'science-and-technology',
-  'culture',
-  'graphic-detail',
-  'obituary',
-  'economic-and-financial-indicators',
-  'special-report',
-  'technology-quarterly',
-]);
-
 const ECONOMIST_DEFAULT_SECTIONS: { slug: string; title: string }[] = [
-  { slug: 'latest', title: 'The Economist — Latest' },
   { slug: 'the-world-this-week', title: 'The Economist — The World This Week' },
   { slug: 'leaders', title: 'The Economist — Leaders' },
   { slug: 'science-and-technology', title: 'The Economist — Science & Technology' },
   { slug: 'international', title: 'The Economist — International' },
   { slug: 'finance-and-economics', title: 'The Economist — Finance & Economics' },
-  { slug: 'business', title: 'The Economist — Business' },
-  { slug: 'middle-east-and-africa', title: 'The Economist — Middle East & Africa' },
 ];
 
 function normalizeInputUrl(raw: string): string {
@@ -85,78 +61,6 @@ function dedupeCandidates(candidates: FeedDiscoveryCandidate[]): FeedDiscoveryCa
 function isCommentsFeedCandidate(cand: FeedDiscoveryCandidate): boolean {
   const text = `${cand.feedUrl} ${cand.title}`.toLowerCase();
   return /\/comments\/feed\b|\bcomments\s+feed\b|\/comments\.xml\b/.test(text);
-}
-
-/**
- * Autonomous Stage 2.5 non-RSS article list detector: scans repeating containers (`article`, `li`, `tr`, or card lists)
- * and emits a validated multi-article `SelectorConfig` when a site genuinely lacks RSS/Atom/JSON feeds.
- */
-export function detectArticleListSelector(
-  html: string,
-  baseUrl: string,
-): { selectorConfig: SelectorConfig; sampleCount: number } | null {
-  if (!html || !isValidHttpUrl(baseUrl)) return null;
-  const $ = cheerio.load(html);
-  const baseHost = (() => {
-    try {
-      return new URL(baseUrl).hostname.toLowerCase();
-    } catch {
-      return '';
-    }
-  })();
-
-  const navNoiseRegex = /^(home|about|contact|login|sign\s?in|sign\s?up|subscribe|search|privacy|terms|menu|rss|feed|archive|tags?|categories?)$/i;
-
-  const tryConfig = (cfg: SelectorConfig): { selectorConfig: SelectorConfig; sampleCount: number } | null => {
-    const res = extractItemsWithSelector(html, baseUrl, cfg);
-    const valid = res.items.filter((item) => {
-      if (!item.url || item.title.trim().length < 10 || navNoiseRegex.test(item.title.trim())) return false;
-      try {
-        const u = new URL(item.url);
-        if (u.pathname === '/' || u.href === baseUrl) return false;
-        return !baseHost || u.hostname.toLowerCase() === baseHost || u.hostname.toLowerCase().endsWith(`.${baseHost}`);
-      } catch {
-        return false;
-      }
-    });
-    if (valid.length >= 3) {
-      return { selectorConfig: cfg, sampleCount: valid.length };
-    }
-    return null;
-  };
-
-  // 1. Standard semantic article / card containers inside main content first
-  const presetSelectors: SelectorConfig[] = [
-    { itemSelector: 'main article', titleSelector: 'h1, h2, h3, h4, a[href]', linkSelector: 'a[href]', summarySelector: 'p' },
-    { itemSelector: 'article', titleSelector: 'h1, h2, h3, h4, a[href]', linkSelector: 'a[href]', summarySelector: 'p' },
-    { itemSelector: 'main ul li', titleSelector: 'a[href], h2, h3, h4', linkSelector: 'a[href]' },
-    { itemSelector: 'main ol li', titleSelector: 'a[href], h2, h3, h4', linkSelector: 'a[href]' },
-  ];
-
-  let best: { selectorConfig: SelectorConfig; sampleCount: number } | null = null;
-  for (const preset of presetSelectors) {
-    const hit = tryConfig(preset);
-    if (hit && (!best || hit.sampleCount > best.sampleCount)) {
-      best = hit;
-    }
-  }
-  if (best && best.sampleCount >= 4) return best;
-
-  // 2. Fallback scan for classic HTML archives / table lists (e.g., paulgraham.com/articles.html)
-  const genericListSelectors: SelectorConfig[] = [
-    { itemSelector: 'table tr', titleSelector: 'a[href]', linkSelector: 'a[href]' },
-    { itemSelector: 'ul li', titleSelector: 'a[href]', linkSelector: 'a[href]' },
-    { itemSelector: 'ol li', titleSelector: 'a[href]', linkSelector: 'a[href]' },
-  ];
-  for (const cfg of genericListSelectors) {
-    if ($('header, nav, footer').find(cfg.itemSelector).length === $(cfg.itemSelector).length) continue;
-    const hit = tryConfig(cfg);
-    if (hit && (!best || hit.sampleCount > best.sampleCount)) {
-      best = hit;
-    }
-  }
-
-  return best;
 }
 
 /** Stage 1: Fast platform URL normalizers before network HTML discovery. */
@@ -222,19 +126,9 @@ async function resolvePlatformCandidates(
 
   // 1c. The Economist official section/edition RSS feeds
   if (/(^|\.)economist\.com$/i.test(host)) {
-    if (/\.xml$/i.test(parsed.pathname)) {
-      candidates.push({
-        title: `The Economist (${pathSegments[0] || 'RSS'})`,
-        url: normalizedUrl,
-        feedUrl: normalizedUrl,
-        sourceType: 'rss',
-        via: 'platform',
-      });
-      return candidates;
-    }
-    if (pathSegments.length >= 1) {
+    if (pathSegments.length >= 1 && !/\.xml$/i.test(parsed.pathname)) {
       const section = pathSegments[0].toLowerCase();
-      if (ECONOMIST_KNOWN_SECTIONS.has(section)) {
+      if (/^[a-z0-9-]+$/i.test(section) && section !== 'sections' && section !== 'topics') {
         candidates.push({
           title: `The Economist — ${section.replace(/-/g, ' ')}`,
           url: `https://www.economist.com/${section}`,
@@ -244,7 +138,7 @@ async function resolvePlatformCandidates(
         });
       }
     }
-    if (candidates.length === 0) {
+    if (candidates.length === 0 && !/\.xml$/i.test(parsed.pathname)) {
       for (const sec of ECONOMIST_DEFAULT_SECTIONS) {
         candidates.push({
           title: sec.title,
@@ -386,6 +280,9 @@ export async function resolveFeedSource(
   }
 
   const fetcher = options?.fetcher;
+  if (!fetcher) {
+    await ensureFeedExtensionsReady();
+  }
   const candidates: FeedDiscoveryCandidate[] = [];
   const { recipes } = loadBundledManifests();
   let lastHtmlText = '';
@@ -604,6 +501,9 @@ export async function previewWebSelector(
   const normalizedUrl = normalizeInputUrl(pageUrl);
   if (!isValidHttpUrl(normalizedUrl)) {
     return { items: [], count: 0 };
+  }
+  if (!fetcher) {
+    await ensureFeedExtensionsReady();
   }
   const res = await conditionalFetchText(normalizedUrl, { fetcher, timeoutMs: 8_000 });
   if (res.status !== 200 || !res.text) {

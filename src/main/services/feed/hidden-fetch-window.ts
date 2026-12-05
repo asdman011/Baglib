@@ -1,12 +1,14 @@
 import { app, BrowserWindow, session } from 'electron';
-import { isValidHttpUrl } from '../../../shared/feed';
+import { FEED_PARTITION, isValidHttpUrl } from '../../../shared/feed';
+import { ensureFeedExtensionsReady } from '../browser/extension-loader';
 
 export const FEED_FAST_FETCH_PARTITION = 'persist:baglib-feed-fastfetch';
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 const BLOCKED_FETCH_RESOURCE_TYPES = new Set(['image', 'media', 'font', 'stylesheet']);
 
-let sharedWindow: BrowserWindow | null = null;
+let sharedFeedWindow: BrowserWindow | null = null;
+let sharedBypassWindow: BrowserWindow | null = null;
 let fastFilterAttached = false;
 let queue: Promise<unknown> = Promise.resolve();
 let disposed = false;
@@ -28,11 +30,16 @@ function ensureFastFetchFilter(): void {
   }
 }
 
-function getHiddenWindow(): BrowserWindow {
+function getHiddenWindow(bypassExtensions = false): BrowserWindow {
   if (disposed) throw new Error('hidden-fetch-disposed');
-  if (sharedWindow && !sharedWindow.isDestroyed()) return sharedWindow;
+  if (bypassExtensions) {
+    if (sharedBypassWindow && !sharedBypassWindow.isDestroyed()) return sharedBypassWindow;
+    ensureFastFetchFilter();
+  } else {
+    if (sharedFeedWindow && !sharedFeedWindow.isDestroyed()) return sharedFeedWindow;
+  }
 
-  ensureFastFetchFilter();
+  const partition = bypassExtensions ? FEED_FAST_FETCH_PARTITION : FEED_PARTITION;
   const owner = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
   const win = new BrowserWindow({
     show: false,
@@ -41,7 +48,7 @@ function getHiddenWindow(): BrowserWindow {
     parent: owner,
     skipTaskbar: true,
     webPreferences: {
-      partition: FEED_FAST_FETCH_PARTITION,
+      partition,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -53,20 +60,24 @@ function getHiddenWindow(): BrowserWindow {
   });
   win.webContents.setAudioMuted(true);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  sharedWindow = win;
+  if (bypassExtensions) sharedBypassWindow = win;
+  else sharedFeedWindow = win;
   return win;
 }
 
 export function disposeHiddenFetchWindow(): void {
   disposed = true;
-  if (sharedWindow && !sharedWindow.isDestroyed()) {
-    try {
-      sharedWindow.destroy();
-    } catch {
-      // Safe teardown
+  for (const win of [sharedFeedWindow, sharedBypassWindow]) {
+    if (win && !win.isDestroyed()) {
+      try {
+        win.destroy();
+      } catch {
+        // Safe teardown
+      }
     }
   }
-  sharedWindow = null;
+  sharedFeedWindow = null;
+  sharedBypassWindow = null;
 }
 
 export interface HiddenBrowserFetchResult {
@@ -86,13 +97,20 @@ const CHALLENGE_REGEX =
 export function fetchViaHiddenBrowserWindow(
   targetUrl: string,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  options?: { bypassExtensions?: boolean },
 ): Promise<HiddenBrowserFetchResult> {
   if (!isValidHttpUrl(targetUrl)) return Promise.reject(new Error('invalid-url'));
   if (!app?.isReady?.()) return Promise.reject(new Error('app-not-ready'));
 
   disposed = false;
+  const bypassExtensions = Boolean(options?.bypassExtensions);
 
-  const task = queue.then(() => runHiddenFetch(targetUrl, timeoutMs));
+  const task = queue.then(async () => {
+    if (!bypassExtensions) {
+      await ensureFeedExtensionsReady();
+    }
+    return runHiddenFetch(targetUrl, timeoutMs, bypassExtensions);
+  });
   queue = task.catch(() => {});
   return task;
 }
@@ -100,8 +118,9 @@ export function fetchViaHiddenBrowserWindow(
 async function runHiddenFetch(
   targetUrl: string,
   timeoutMs: number,
+  bypassExtensions: boolean,
 ): Promise<HiddenBrowserFetchResult> {
-  const win = getHiddenWindow();
+  const win = getHiddenWindow(bypassExtensions);
   const wc = win.webContents;
 
   return new Promise<HiddenBrowserFetchResult>((resolve, reject) => {

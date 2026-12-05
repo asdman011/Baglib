@@ -73,6 +73,7 @@ export interface FeedSource {
   lastFetchedAt: string | null;
   enabled: boolean;
   isRaqaiqWird: boolean;
+  bypassExtensions: boolean;
   catalogId: string | null;
   origin: FeedSourceOrigin;
   recipeId: string | null;
@@ -271,6 +272,7 @@ export interface FeedBrowserState {
   canGoForward: boolean;
   pickerActive: boolean;
   cacheKey?: string;
+  tabId?: number;
 }
 
 export interface FeedBrowserActionEvent {

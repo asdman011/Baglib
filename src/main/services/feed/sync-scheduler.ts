@@ -12,6 +12,7 @@ import { fetchRssAdapter, type AdapterFetchResult } from './adapters/rss.adapter
 import { fetchYouTubeAdapter } from './adapters/youtube.adapter';
 import { fetchOjsAdapter } from './adapters/ojs.adapter';
 import { fetchWebSelectorAdapter } from './adapters/web-selector.adapter';
+import { ensureFeedExtensionsReady } from '../browser/extension-loader';
 import { syncRemoteRegistryIfDue } from './registry';
 
 function parseSelectorConfig(raw: string | null): SelectorConfig | null {
@@ -33,6 +34,7 @@ export async function fetchSingleSource(
     etag: source.etag,
     lastModified: source.lastModified,
     fetcher,
+    bypassExtensions: source.bypassExtensions,
   };
 
   switch (source.sourceType) {
@@ -136,6 +138,9 @@ export function createFeedSyncScheduler(
 
     const targets = sources.filter((s) => s.enabled && !s.isDismissed);
     const runner = (async (): Promise<FeedSyncResult> => {
+      if (!fetcher && targets.some((s) => !s.bypassExtensions)) {
+        await ensureFeedExtensionsReady();
+      }
       let cursor = 0;
       let syncedCount = 0;
       let newItemsCount = 0;
