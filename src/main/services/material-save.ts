@@ -360,15 +360,18 @@ export class MaterialSaveService {
 
   redoStack(workId: string): string[] {
     const file = this.materialSource(workId);
-    const raw = file ? this.state(file.sourceId)?.redo_json : null;
+    const raw = file ? this.state(file.sourceId)?.redo_json : this.readSetting<string | null>(`mark.history.state.v1:${workId}`, null);
     return parseMaterialHistory(raw).redo;
   }
   discardedBatches(workId: string): string[] {
     const file = this.materialSource(workId);
-    return parseMaterialHistory(file ? this.state(file.sourceId)?.redo_json : null).discarded;
+    const raw = file ? this.state(file.sourceId)?.redo_json : this.readSetting<string | null>(`mark.history.state.v1:${workId}`, null);
+    return parseMaterialHistory(raw).discarded;
   }
   setRedoStack(workId: string, stack: string[]): void {
+    const payload = JSON.stringify({ redo: stack, discarded: this.discardedBatches(workId) });
     const file = this.materialSource(workId);
-    if (file) this.upsert(file.sourceId, { redo_json: JSON.stringify({ redo: stack, discarded: this.discardedBatches(workId) }) });
+    if (file) this.upsert(file.sourceId, { redo_json: payload });
+    else this.writeSetting(`mark.history.state.v1:${workId}`, payload);
   }
 }

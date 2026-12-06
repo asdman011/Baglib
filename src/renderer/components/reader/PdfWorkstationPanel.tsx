@@ -17,6 +17,7 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
+  RotateCw,
   History,
   Bookmark,
   MessageSquare,
@@ -179,7 +180,21 @@ export function PdfWorkstationPanel({
   markupBar?: React.ReactNode;
   ocrIntegration?: OcrIntegrationProps;
   /** ADR-012: writing BagLib's marks into this PDF, and the selective export. */
-  fileSave?: { state: FileSaveState; status: MaterialSaveStatus | null; notice: SaveNotice; onSave: () => Promise<boolean>; onClearNotice: () => void; onExport: () => void; onRestore: () => void; onKeep: () => void; onEmbedOcr?: () => void; embedOcrDisabled?: boolean };
+  fileSave?: {
+    state: FileSaveState;
+    status: MaterialSaveStatus | null;
+    notice: SaveNotice;
+    onSave: () => Promise<boolean>;
+    onClearNotice: () => void;
+    onExport: () => void;
+    onRestore: () => void;
+    onKeep: () => void;
+    onEmbedOcr?: () => void;
+    embedOcrDisabled?: boolean;
+    onUndoMark?: (options?: { silentEmpty?: boolean }) => Promise<boolean>;
+    onRedoMark?: () => Promise<boolean>;
+    onReloadMarks?: () => Promise<void>;
+  };
   readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick'>;
 }) {
   const { lang, dir, t, theme: appTheme, books, openBookForReading } = useWorkspace();
@@ -322,6 +337,8 @@ export function PdfWorkstationPanel({
   const isVersionHistoryOpen = activeOverlay === 'versions';
   const setIsVersionHistoryOpen = (open: boolean) => setActiveOverlay(current => setReaderOverlay(current, 'versions', open));
   const [versions, setVersions] = useState<PdfVersionItem[]>([]);
+  const [markHistory, setMarkHistory] = useState<Array<{ batch: string; at: string; action: string; kind: string; shape: string | null; page: number | null; preview: string; origin: 'reader' | 'notes'; items: number; status: 'active' | 'undone' | 'branch'; undone: boolean }>>([]);
+  const [revertingBatch, setRevertingBatch] = useState<string | null>(null);
   const [loadingVersions, setLoadingVersions] = useState(false);
   const [versionActionMessage, setVersionActionMessage] = useState<string | null>(null);
   const [zone2Tab, setZone2Tab] = useState<'thumbnails' | 'bookmarks' | 'comments' | 'marks'>('thumbnails');
@@ -665,12 +682,22 @@ export function PdfWorkstationPanel({
   };
 
   const loadVersions = async () => {
-    if (!session?.id) return;
+    if (!session?.id && !workId) return;
     setLoadingVersions(true);
     try {
-      const res = await window.electronAPI.pdfEditor.listVersions(session.id);
-      if (res?.ok && Array.isArray(res.data)) {
-        setVersions(res.data);
+      const [fileRes, markRes] = await Promise.all([
+        session?.id ? window.electronAPI.pdfEditor.listVersions(session.id).catch(() => null) : Promise.resolve(null),
+        workId && window.electronAPI?.materialSave?.history ? window.electronAPI.materialSave.history(workId, 50).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (fileRes?.ok && Array.isArray(fileRes.data)) {
+        setVersions(fileRes.data);
+      } else if (!session?.id) {
+        setVersions([]);
+      }
+      if (markRes?.ok && Array.isArray(markRes.data)) {
+        setMarkHistory(markRes.data);
+      } else if (!workId) {
+        setMarkHistory([]);
       }
     } catch {
       /* ignore */
@@ -680,7 +707,16 @@ export function PdfWorkstationPanel({
   };
 
   const handleUndo = async () => {
-    if (!session || starting || job?.state === 'running') return;
+    if (starting || job?.state === 'running') return;
+    if (fileSave?.onUndoMark) {
+      const undone = await fileSave.onUndoMark({ silentEmpty: Boolean(session) });
+      if (undone) {
+        if (isVersionHistoryOpen) void loadVersions();
+        return;
+      }
+      if (!session) return;
+    }
+    if (!session) return;
     setStarting(true);
     try {
       const res = await window.electronAPI.pdfEditor.undoVersion(session.id);
@@ -695,6 +731,7 @@ export function PdfWorkstationPanel({
         setMode('view');
         setQuickSaveFeedback(t('pdfUndoSuccess'));
         setTimeout(() => setQuickSaveFeedback(null), 3500);
+        if (isVersionHistoryOpen) void loadVersions();
       } else {
         setError(res?.error || 'failure');
       }
@@ -704,6 +741,58 @@ export function PdfWorkstationPanel({
       setStarting(false);
     }
   };
+
+  const handleRedo = async () => {
+    if (!fileSave?.onRedoMark || starting || job?.state === 'running') return;
+    const redone = await fileSave.onRedoMark();
+    if (redone && isVersionHistoryOpen) void loadVersions();
+  };
+
+  const loadVersionsRef = useRef(loadVersions);
+  useEffect(() => { loadVersionsRef.current = loadVersions; });
+  useEffect(() => {
+    if (!isVersionHistoryOpen) return;
+    const onChanged = () => { void loadVersionsRef.current(); };
+    window.addEventListener('baglib:mark-history-changed', onChanged);
+    window.addEventListener('baglib:notes-changed', onChanged);
+    return () => {
+      window.removeEventListener('baglib:mark-history-changed', onChanged);
+      window.removeEventListener('baglib:notes-changed', onChanged);
+    };
+  }, [isVersionHistoryOpen]);
+
+  const runMarkBatchAction = async (
+    batch: string,
+    action: (targetWorkId: string, targetBatch: string) => Promise<{ ok: boolean; error?: string }>,
+    successKey: TranslationKey,
+  ) => {
+    if (!workId || revertingBatch) return;
+    setRevertingBatch(batch);
+    try {
+      const res = await action(workId, batch);
+      if (res?.ok) {
+        await fileSave?.onReloadMarks?.();
+        setVersionActionMessage(t(successKey));
+        setTimeout(() => setVersionActionMessage(null), 3000);
+        await loadVersions();
+      } else {
+        setVersionActionMessage(t(res?.error === 'history-unappliable' ? 'historyUnappliable' : 'studyActionFailed'));
+        setTimeout(() => setVersionActionMessage(null), 3500);
+      }
+    } catch {
+      setVersionActionMessage(t('studyActionFailed'));
+      setTimeout(() => setVersionActionMessage(null), 3500);
+    } finally {
+      setRevertingBatch(null);
+    }
+  };
+
+  const handleRevertMarkBatch = (batch: string) =>
+    runMarkBatchAction(batch, (id, b) => window.electronAPI.materialSave.revertBatch(id, b), 'pdfMarkHistoryReverted');
+  const handleRedoMarkBatch = (batch: string) =>
+    runMarkBatchAction(batch, (id, b) => window.electronAPI.materialSave.redoBatch(id, b), 'pdfMarkHistoryRedone');
+  const handleRestoreMarkBatch = (batch: string) =>
+    runMarkBatchAction(batch, (id, b) => window.electronAPI.materialSave.restoreBatch(id, b), 'pdfMarkHistoryRestored');
 
   const handleRestoreVersion = async (versionFilename: string) => {
     if (!session || starting || job?.state === 'running') return;
@@ -898,8 +987,9 @@ export function PdfWorkstationPanel({
     ] : []),
     ...(fileSave ? [{ id: 'export', label: t('exportPdfMenu'), icon: <FileDown size={14} /> }] : []),
     ...(fileSave?.onEmbedOcr ? [{ id: 'embed-ocr', label: t('ocrEmbedTextLayer'), icon: <Layers size={14} />, disabled: fileSave.embedOcrDisabled }] : []),
-    { id: 'undo', label: t('pdfUndo'), icon: <RotateCcw size={14} />, disabled: !session || starting || job?.state === 'running' },
-    { id: 'history', label: t('pdfVersionHistory'), icon: <History size={14} />, disabled: !session },
+    { id: 'undo', label: t('pdfUndo'), icon: <RotateCcw size={14} />, disabled: (!session && !workId) || starting || job?.state === 'running' },
+    ...(fileSave?.onRedoMark ? [{ id: 'redo', label: t('pdfPageEditorRedo'), icon: <RotateCw size={14} />, disabled: !workId || starting || job?.state === 'running' }] : []),
+    { id: 'history', label: t('pdfVersionHistory'), icon: <History size={14} />, disabled: !session && !workId },
     { id: 'page-only', label: t('zenModePurePage'), icon: <Maximize2 size={14} />, checked: immersive },
     { id: 'pin-top', label: t('pdfPinTopBar'), icon: <Pin size={14} />, checked: pinnedChrome.includes('top') },
     { id: 'hide-top', label: t('pdfChromeHide', { region: t(chromeLabels.top) }), icon: <X size={14} /> },
@@ -915,6 +1005,7 @@ export function PdfWorkstationPanel({
     else if (id === 'export') fileSave?.onExport();
     else if (id === 'embed-ocr') fileSave?.onEmbedOcr?.();
     else if (id === 'undo') void handleUndo();
+    else if (id === 'redo') void handleRedo();
     else if (id === 'history') { setIsVersionHistoryOpen(true); void loadVersions(); }
     else if (id === 'page-only') { setRevealedEdge(''); setImmersive(value => !value); }
     else if (id === 'pin-top') setPinnedChrome(previous => previous.includes('top') ? previous.filter(item => item !== 'top') : [...previous, 'top']);
@@ -1031,25 +1122,36 @@ export function PdfWorkstationPanel({
         saveLabel: readOnly ? t('docxViewOnlyBadge') : t(output?.outputs?.length ? 'pdfUnsavedPill' : fileSave?.state === 'saving' ? 'saveStateSaving' : fileSave?.state === 'saved' ? 'saveStateSaved' : fileSave?.state === 'signed' ? 'saveStateSigned' : 'saveStateRecorded'),
         saveDisabled: readOnly || !session || starting || job?.state === 'running',
         overflowItems: [
-          { label: t('pdfNavFirst'), onClick: () => { setPage(1); if (!nativeReading) void start('preview', { page: 1 }); onPageChange?.(1); } },
-          { label: t('pdfNavPrevious'), disabled: page <= 1, onClick: () => { const previous = Math.max(1, page - 1); setPage(previous); if (!nativeReading) void start('preview', { page: previous }); onPageChange?.(previous); } },
-          { label: t('pdfNavNext'), disabled: page >= totalPages, onClick: () => { const next = Math.min(totalPages, page + 1); setPage(next); if (!nativeReading) void start('preview', { page: next }); onPageChange?.(next); } },
-          { label: t('pdfNavLast'), onClick: () => { setPage(totalPages); if (!nativeReading) void start('preview', { page: totalPages }); onPageChange?.(totalPages); } },
-          ...(readingActions ? [
-            { label: t('ttsReadAloud'), onClick: readingActions.onReadAloud },
-            { label: t('autoScrollPlay'), onClick: readingActions.onAutoScroll },
-            { label: t('addBookmarkBtn'), onClick: readingActions.onBookmark },
-          ] : []),
-          ...(readingActions?.onCompare ? [{ label: t('compareTitle'), onClick: readingActions.onCompare }] : []),
-          ...(!readOnly && fileSave ? [{ label: t('exportPdfMenu'), onClick: fileSave.onExport }] : []),
-          ...(!readOnly && fileSave?.onEmbedOcr ? [{ label: t('ocrEmbedTextLayer'), disabled: fileSave.embedOcrDisabled, onClick: fileSave.onEmbedOcr }] : []),
-          ...(!readOnly ? [
-            { label: t('pdfUndo'), disabled: !session || starting || job?.state === 'running', onClick: () => { void handleUndo(); } },
-            { label: t('pdfVersionHistory'), disabled: !session, onClick: () => { setIsVersionHistoryOpen(true); void loadVersions(); } },
-            { label: t('pdfA11yCheck'), icon: <ShieldCheck size={14} />, onClick: () => setTool('accessibility') },
-            { label: t('pdfMoreToolsLink'), icon: <Cpu size={14} />, onClick: () => setIsToolsHubOpen(true) },
-          ] : []),
-          { label: t('pdfOriginalPageColors'), icon: <Moon size={14} />, onClick: () => setTintPdfPages(value => !value) },
+          {
+            id: 'menu-navigate',
+            label: t('readerMenuNavigate'),
+            icon: <BookOpen size={14} />,
+            children: [
+              { label: t('pdfNavFirst'), onClick: () => { setPage(1); if (!nativeReading) void start('preview', { page: 1 }); onPageChange?.(1); } },
+              { label: t('pdfNavPrevious'), disabled: page <= 1, onClick: () => { const previous = Math.max(1, page - 1); setPage(previous); if (!nativeReading) void start('preview', { page: previous }); onPageChange?.(previous); } },
+              { label: t('pdfNavNext'), disabled: page >= totalPages, onClick: () => { const next = Math.min(totalPages, page + 1); setPage(next); if (!nativeReading) void start('preview', { page: next }); onPageChange?.(next); } },
+              { label: t('pdfNavLast'), onClick: () => { setPage(totalPages); if (!nativeReading) void start('preview', { page: totalPages }); onPageChange?.(totalPages); } },
+            ],
+          },
+          {
+            id: 'menu-document',
+            label: t('readerMenuDocument'),
+            icon: <FileDown size={14} />,
+            separator: true,
+            children: [
+              ...(!readOnly && fileSave ? [{ label: t('exportPdfMenu'), onClick: fileSave.onExport }] : []),
+              ...(readingActions?.onCompare ? [{ label: t('compareTitle'), icon: <GitCompare size={14} />, onClick: readingActions.onCompare }] : []),
+              ...(!readOnly && fileSave?.onEmbedOcr ? [{ label: t('ocrEmbedTextLayer'), disabled: fileSave.embedOcrDisabled, onClick: fileSave.onEmbedOcr }] : []),
+              ...(!readOnly ? [
+                { label: t('pdfUndo'), icon: <RotateCcw size={14} />, separator: true, disabled: (!session && !workId) || starting || job?.state === 'running', onClick: () => { void handleUndo(); } },
+                ...(fileSave?.onRedoMark ? [{ label: t('pdfPageEditorRedo'), icon: <RotateCw size={14} />, disabled: !workId || starting || job?.state === 'running', onClick: () => { void handleRedo(); } }] : []),
+                { label: t('pdfVersionHistory'), icon: <History size={14} />, disabled: !session && !workId, onClick: () => { setIsVersionHistoryOpen(true); void loadVersions(); } },
+                { label: t('pdfA11yCheck'), icon: <ShieldCheck size={14} />, separator: true, onClick: () => setTool('accessibility') },
+                { label: t('pdfMoreToolsLink'), icon: <Cpu size={14} />, onClick: () => setIsToolsHubOpen(true) },
+              ] : []),
+              { label: t('pdfOriginalPageColors'), icon: <Moon size={14} />, separator: true, onClick: () => setTintPdfPages(value => !value) },
+            ],
+          },
         ],
       }) : (
       <header id={toolbarId} ref={headerRef} data-pdf-header data-density={headerDensity} className="flex h-11 min-h-11 flex-nowrap items-center gap-1.5 border-b border-border px-2 bg-canvas/60 shrink-0">
@@ -1230,7 +1332,7 @@ export function PdfWorkstationPanel({
           {headerDensity === 0 && fileSave && <button type="button" data-export-open aria-label={t('exportPdfMenu')} title={t('exportPdfMenu')} onClick={fileSave.onExport} className="rounded-lg border border-border p-1.5 text-text hover:bg-surface"><FileDown size={14} aria-hidden="true" /></button>}
           {headerDensity === 0 && <><button
             type="button"
-            disabled={!session || starting || job?.state === 'running'}
+            disabled={(!session && !workId) || starting || job?.state === 'running'}
             onClick={() => void handleUndo()}
             className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-text-muted hover:text-text hover:bg-surface disabled:opacity-40 transition-all cursor-pointer"
             title={t('pdfUndo')}
@@ -1241,7 +1343,7 @@ export function PdfWorkstationPanel({
 
           <button
             type="button"
-            disabled={!session}
+            disabled={!session && !workId}
             onClick={() => {
               setIsVersionHistoryOpen(true);
               void loadVersions();
@@ -1849,7 +1951,7 @@ export function PdfWorkstationPanel({
         )}
 
         {/* CENTER HIGH-DPI CANVAS VIEWPORT OR MULTI-TOOL PAGE EDITOR */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden relative" style={{ backgroundColor: workstationTheme === 'dark' ? '#0b0c0e' : workstationTheme === 'sepia' ? '#efece4' : '#f1f5f9' }}>
+        <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden relative" style={{ backgroundColor: workstationTheme === 'dark' ? '#111317' : workstationTheme === 'sepia' ? '#eae5db' : '#eef1f5' }}>
           {session && (mode === 'organize' || organizerOpenedFor === session.id) && (
             <div aria-hidden={mode !== 'organize' || undefined} style={{ display: mode === 'organize' ? 'flex' : 'none' }} className="w-full h-full overflow-hidden flex-col">
               <PdfPageEditor
@@ -2068,33 +2170,42 @@ export function PdfWorkstationPanel({
         </div>
 
         {!readOnly && (!renderReaderHeader || readerToolsVisible || tool !== 'inspect') && <aside data-reader-chrome="tools" className={`w-[290px] shrink-0 border-s border-border bg-surface text-text ${
-          renderReaderHeader ? 'absolute end-0 top-14 bottom-0 z-40 max-w-full flex' : mode === 'organize' ? 'hidden md:flex' : 'flex'
+          renderReaderHeader ? 'absolute end-0 top-14 bottom-0 z-40 max-w-full flex shadow-2xl' : mode === 'organize' ? 'hidden md:flex' : 'flex'
         } flex-col min-h-0 overflow-y-auto p-3 space-y-3.5 text-sm select-none backdrop-blur-md`}>
-          {renderReaderHeader ? <Button variant="ghost" size="sm" className="self-end" onClick={() => { setReaderToolsVisible(false); setTool('inspect'); }}>{t('close')}<X size={14} /></Button> : pinChrome('tools')}
-          {annotationPanel?.open ? <div data-pdf-annotations-panel className="flex-1 min-h-0 overflow-hidden">{annotationPanel.content}</div> : <>
-          {/* PDF Processor Status Bar */}
-          <div className="p-3 rounded-xl border border-border bg-surface-raised space-y-1.5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-xs text-text flex items-center gap-1.5">
-                <Cpu size={14} className="text-primary-text" />
-                {t('pdfProcessorLiveTitle')}
-              </span>
-              <span role="status" className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                engineStatus.status === 'ready' || engineStatus.status === 'processing'
-                  ? 'bg-primary/10 text-primary-text dark:text-primary-text border border-border/20'
-                  : 'bg-warning/10 text-warning dark:text-warning border border-warning/20'
-              }`}>
-                {t(engineStatus.status === 'ready' || engineStatus.status === 'processing' ? 'pdfEngineLive' : engineStatus.status === 'starting' ? 'stirlingEngineStarting' : 'pdfEngineOffline')}
-              </span>
+          {renderReaderHeader ? (
+            <div className="flex items-center justify-between border-b border-border pb-2">
+              <span className="text-xs font-bold text-text">{t('pdfDirectoryTitle')}</span>
+              <Button variant="ghost" size="sm" onClick={() => { setReaderToolsVisible(false); setTool('inspect'); }} aria-label={t('close')}>
+                <X size={14} />
+              </Button>
             </div>
-            <p className="text-[10px] text-text-muted font-mono">
-              {t('pdfProcessorTelemetry', {
-                pipelines: processorTelemetry.activePipelines,
-                today: processorTelemetry.processedToday,
-                folders: processorTelemetry.watchedFolders ?? watchedFoldersList.length,
-              })}
-            </p>
-          </div>
+          ) : pinChrome('tools')}
+          {annotationPanel?.open ? <div data-pdf-annotations-panel className="flex-1 min-h-0 overflow-hidden">{annotationPanel.content}</div> : <>
+          {/* PDF Processor Status Bar (shown only in standalone Workstation) */}
+          {!renderReaderHeader && (
+            <div className="p-3 rounded-xl border border-border bg-surface-raised space-y-1.5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-xs text-text flex items-center gap-1.5">
+                  <Cpu size={14} className="text-primary-text" />
+                  {t('pdfProcessorLiveTitle')}
+                </span>
+                <span role="status" className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  engineStatus.status === 'ready' || engineStatus.status === 'processing'
+                    ? 'bg-primary/10 text-primary-text dark:text-primary-text border border-border/20'
+                    : 'bg-warning/10 text-warning dark:text-warning border border-warning/20'
+                }`}>
+                  {t(engineStatus.status === 'ready' || engineStatus.status === 'processing' ? 'pdfEngineLive' : engineStatus.status === 'starting' ? 'stirlingEngineStarting' : 'pdfEngineOffline')}
+                </span>
+              </div>
+              <p className="text-[10px] text-text-muted font-mono">
+                {t('pdfProcessorTelemetry', {
+                  pipelines: processorTelemetry.activePipelines,
+                  today: processorTelemetry.processedToday,
+                  folders: processorTelemetry.watchedFolders ?? watchedFoldersList.length,
+                })}
+              </p>
+            </div>
+          )}
 
           {/* Tool Directory / Tools View */}
           {toolDirectoryOpen ? (
@@ -2351,79 +2462,225 @@ export function PdfWorkstationPanel({
               </div>
             )}
 
-            <div className="p-4 text-[11px] text-text-muted">
-              {t('pdfVersionHistoryDesc')}
+            <div className="p-4 text-[11px] text-text-muted space-y-2.5">
+              <p>{t('pdfVersionHistoryDesc')}</p>
+              {(fileSave?.onUndoMark || fileSave?.onRedoMark) && (
+                <div className="flex items-center gap-2">
+                  {fileSave?.onUndoMark && (
+                    <button
+                      type="button"
+                      data-history-undo-btn
+                      disabled={revertingBatch !== null}
+                      onClick={() => void handleUndo()}
+                      className="flex-1 py-1.5 px-2.5 rounded-lg border border-border bg-surface hover:bg-primary/10 text-text text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    >
+                      <RotateCcw size={12} />
+                      <span>{t('undo')}</span>
+                    </button>
+                  )}
+                  {fileSave?.onRedoMark && (
+                    <button
+                      type="button"
+                      data-history-redo-btn
+                      disabled={revertingBatch !== null}
+                      onClick={() => void handleRedo()}
+                      className="flex-1 py-1.5 px-2.5 rounded-lg border border-border bg-surface hover:bg-primary/10 text-text text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    >
+                      <RotateCw size={12} />
+                      <span>{t('pdfPageEditorRedo')}</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Versions List */}
-            <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-3">
+            <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
               {loadingVersions ? (
                 <div className="text-center py-10 text-xs text-text-muted">
                   <div className="inline-block size-5 border-2 border-border border-t-transparent rounded-full animate-spin mb-2" />
                   <p>{t('pdfVersionsLoading')}</p>
                 </div>
-              ) : versions.length === 0 ? (
+              ) : markHistory.length === 0 && versions.length === 0 ? (
                 <div className="text-center py-12 px-4 rounded-xl border border-dashed border-border space-y-2">
                   <History className="size-8 mx-auto text-text-muted/50" />
                   <p className="text-xs text-text-muted">{t('pdfVersionEmpty')}</p>
                 </div>
               ) : (
-                versions.map((ver, idx) => {
-                  const sizeFormatted = ver.size > 1024 * 1024
-                    ? `${(ver.size / (1024 * 1024)).toFixed(2)} MB`
-                    : `${Math.round(ver.size / 1024)} KB`;
-                  return (
-                    <div
-                      key={ver.filename}
-                      className={`p-3 rounded-xl border transition-all ${
-                        workstationTheme === 'dark'
-                          ? 'bg-canvas border-border hover:border-border'
-                          : 'bg-canvas border-border hover:border-border'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-xs">
-                              {idx === 0 ? t('pdfVersionLatest') : t('pdfVersionNumber', { number: versions.length - idx })}
-                            </span>
-                            {idx === 0 && (
-                              <span className="px-1.5 py-0.2 rounded-full bg-primary/20 text-primary-text text-[9px] font-bold">
-                                {t('uiCurrent')}
-                              </span>
-                            )}
+                <>
+                  {markHistory.length > 0 && (() => {
+                    const newestActiveBatch = markHistory.find(item => item.status === 'active')?.batch ?? null;
+                    const kindKey = { highlight: 'historyKindHighlight', note: 'historyKindNote', question: 'historyKindQuestion', bookmark: 'historyKindBookmark', quote: 'historyKindQuote' } as const;
+                    const shapeKey = {
+                      text: 'markupToolText', pin: 'markupToolComment', highlight: 'historyKindHighlight',
+                      underline: 'markupToolUnderline', strike: 'markupToolStrike', rect: 'markupToolRect',
+                      oval: 'markupToolOval', arrow: 'markupToolArrow', area: 'markupToolArea',
+                      stamp: 'markupToolStamp', measure: 'markupToolMeasure',
+                    } as const;
+                    const actionKey = { save: 'historyActionSave', trash: 'historyActionTrash', restore: 'historyActionRestore' } as const;
+                    return (
+                    <section data-mark-history-list className="space-y-2">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wide text-text-muted">
+                        {t('pdfMarkHistoryHeading')}
+                      </h4>
+                      {markHistory.map(entry => {
+                        const kindLabel = entry.shape && shapeKey[entry.shape as keyof typeof shapeKey]
+                          ? t(shapeKey[entry.shape as keyof typeof shapeKey])
+                          : t(kindKey[entry.kind as keyof typeof kindKey] || 'historyKindNote');
+                        const actionLabel = t(entry.action?.startsWith('comment') ? 'historyActionComment' : actionKey[entry.action as keyof typeof actionKey] || 'historyActionOther');
+                        const originLabel = t(entry.origin === 'reader' ? 'historyOriginReader' : 'historyOriginNotes');
+                        const isLatestActive = entry.status === 'active' && entry.batch === newestActiveBatch;
+                        return (
+                          <div
+                            key={entry.batch}
+                            data-mark-history-entry={entry.batch}
+                            data-mark-history-status={entry.status}
+                            className="p-3 rounded-xl border bg-canvas border-border space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-bold text-xs">{kindLabel} — {actionLabel}</span>
+                                  {entry.page !== null && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-surface border border-border text-text-muted text-[9px] font-semibold">
+                                      {t('page')} {entry.page}
+                                    </span>
+                                  )}
+                                  {isLatestActive && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-primary/20 text-primary-text text-[9px] font-bold">
+                                      {t('uiCurrent')}
+                                    </span>
+                                  )}
+                                  {entry.status === 'undone' && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-subtle/30 text-text-muted text-[9px] font-semibold">
+                                      {t('pdfMarkHistoryUndone')}
+                                    </span>
+                                  )}
+                                  {entry.status === 'branch' && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[9px] font-semibold">
+                                      {t('pdfMarkHistoryBranch')}
+                                    </span>
+                                  )}
+                                </div>
+                                {entry.preview && (
+                                  <p dir="auto" className="text-[11px] text-text-muted line-clamp-2 break-words bg-surface/70 rounded px-2 py-1">
+                                    {entry.preview}
+                                  </p>
+                                )}
+                                <span className="text-[10px] text-text-muted block">
+                                  {originLabel} · {new Date(entry.at).toLocaleString(lang)}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="pt-2 border-t border-border/40 flex flex-wrap items-center gap-1.5">
+                              {entry.status === 'active' && (
+                                <button
+                                  type="button"
+                                  data-revert-mark-batch={entry.batch}
+                                  disabled={revertingBatch !== null}
+                                  onClick={() => void handleRevertMarkBatch(entry.batch)}
+                                  className="flex-1 py-1.5 px-2 rounded-lg border border-border bg-surface hover:bg-primary/10 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-40"
+                                >
+                                  <RotateCcw size={12} />
+                                  <span>{t('pdfMarkHistoryRevert')}</span>
+                                </button>
+                              )}
+                              {entry.status === 'undone' && (
+                                <button
+                                  type="button"
+                                  data-redo-mark-batch={entry.batch}
+                                  disabled={revertingBatch !== null}
+                                  onClick={() => void handleRedoMarkBatch(entry.batch)}
+                                  className="flex-1 py-1.5 px-2 rounded-lg bg-primary/15 border border-primary/30 text-primary-text hover:bg-primary/25 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-40"
+                                >
+                                  <RotateCw size={12} />
+                                  <span>{t('pdfMarkHistoryRedoTo')}</span>
+                                </button>
+                              )}
+                              {(entry.status === 'branch' || (entry.status === 'active' && !isLatestActive && entry.action !== 'trash')) && (
+                                <button
+                                  type="button"
+                                  data-restore-mark-batch={entry.batch}
+                                  disabled={revertingBatch !== null}
+                                  onClick={() => void handleRestoreMarkBatch(entry.batch)}
+                                  className="flex-1 py-1.5 px-2 rounded-lg border border-border bg-surface hover:bg-primary/10 text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-40"
+                                >
+                                  <History size={12} />
+                                  <span>{t('pdfMarkHistoryRestore')}</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
-                          <span className={`text-[10px] ${workstationTheme === 'dark' ? 'text-text' : 'text-text'} block font-mono mt-0.5`}>
-                            {ver.dateStr || new Date(ver.timestamp).toLocaleString(lang)}
-                          </span>
-                        </div>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-subtle/20 text-text-muted">
-                          {sizeFormatted}
-                        </span>
-                      </div>
+                        );
+                      })}
+                    </section>
+                    );
+                  })()}
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-border/40">
-                        <button
-                          type="button"
-                          disabled={starting}
-                          onClick={() => void handleRestoreVersion(ver.filename)}
-                          className="flex-1 py-1.5 rounded-lg bg-primary hover:bg-primary text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-40"
-                        >
-                          <RotateCcw size={12} />
-                          <span>{t('pdfVersionRestore')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteVersion(ver.filename)}
-                          className={`p-1.5 rounded-lg border border-danger/30 text-danger hover:bg-danger/10 transition-colors cursor-pointer`}
-                          title={t('pdfVersionDelete')}
-                         aria-label={t('pdfVersionDelete')}>
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
+                  {versions.length > 0 && (
+                    <section data-file-versions-list className="space-y-2">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wide text-text-muted">
+                        {t('pdfFileVersionsHeading')}
+                      </h4>
+                      {versions.map((ver, idx) => {
+                        const sizeFormatted = ver.size > 1024 * 1024
+                          ? `${(ver.size / (1024 * 1024)).toFixed(2)} MB`
+                          : `${Math.round(ver.size / 1024)} KB`;
+                        return (
+                          <div
+                            key={ver.filename}
+                            className={`p-3 rounded-xl border transition-all ${
+                              workstationTheme === 'dark'
+                                ? 'bg-canvas border-border hover:border-border'
+                                : 'bg-canvas border-border hover:border-border'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-bold text-xs">
+                                    {idx === 0 ? t('pdfVersionLatest') : t('pdfVersionNumber', { number: versions.length - idx })}
+                                  </span>
+                                  {idx === 0 && (
+                                    <span className="px-1.5 py-0.2 rounded-full bg-primary/20 text-primary-text text-[9px] font-bold">
+                                      {t('uiCurrent')}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className={`text-[10px] ${workstationTheme === 'dark' ? 'text-text' : 'text-text'} block font-mono mt-0.5`}>
+                                  {ver.dateStr || new Date(ver.timestamp).toLocaleString(lang)}
+                                </span>
+                              </div>
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-subtle/20 text-text-muted">
+                                {sizeFormatted}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-2 border-t border-border/40">
+                              <button
+                                type="button"
+                                disabled={starting}
+                                onClick={() => void handleRestoreVersion(ver.filename)}
+                                className="flex-1 py-1.5 rounded-lg bg-primary hover:bg-primary text-white text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-40"
+                              >
+                                <RotateCcw size={12} />
+                                <span>{t('pdfVersionRestore')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteVersion(ver.filename)}
+                                className={`p-1.5 rounded-lg border border-danger/30 text-danger hover:bg-danger/10 transition-colors cursor-pointer`}
+                                title={t('pdfVersionDelete')}
+                               aria-label={t('pdfVersionDelete')}>
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </section>
+                  )}
+                </>
               )}
             </div>
           </aside>

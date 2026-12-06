@@ -1578,6 +1578,10 @@ export const API = {
       resolveIncident: (workId: string) => ipcRenderer.invoke('material-save:resolve', workId) as R<void>,
       undo: (workId: string) => ipcRenderer.invoke('material-save:undo', workId) as R<{ batch: string; items: number; action: string }>,
       redo: (workId: string) => ipcRenderer.invoke('material-save:redo', workId) as R<{ batch: string; items: number; action: string }>,
+      history: (workId: string, limit?: number) => ipcRenderer.invoke('material-save:history', workId, limit) as R<Array<{ batch: string; at: string; action: string; kind: string; shape: string | null; page: number | null; preview: string; origin: 'reader' | 'notes'; items: number; status: 'active' | 'undone' | 'branch'; undone: boolean }>>,
+      revertBatch: (workId: string, batch: string) => ipcRenderer.invoke('material-save:revert-batch', workId, batch) as R<{ reverted: number }>,
+      redoBatch: (workId: string, batch: string) => ipcRenderer.invoke('material-save:redo-batch', workId, batch) as R<{ redone: number }>,
+      restoreBatch: (workId: string, batch: string) => ipcRenderer.invoke('material-save:restore-batch', workId, batch) as R<{ restored: number }>,
     };
   })(),
   studyAssistant: {

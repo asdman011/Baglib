@@ -642,3 +642,148 @@ test('marks are not written into a digitally signed file', { skip: !engine }, as
     assert.equal(sha(file), before);
   } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('MarkHistoryService listHistory and revertToBatch undo back to a selected edit atomically', () => {
+  const f = historyFixture();
+  try {
+    const repo = new SqliteKnowledgeRepository(f.db);
+    repo.saveKnowledge({ id: 'h1', workId: 'one', type: 'highlight', location: JSON.stringify({ page: 1 }), quotedText: 'first', actor: 'reader' });
+    repo.saveKnowledge({ id: 'n1', workId: 'one', type: 'note', location: JSON.stringify({ page: 2 }), noteContent: 'comment two', actor: 'reader' });
+    repo.saveKnowledge({ id: 'h2', workId: 'one', type: 'highlight', location: JSON.stringify({ page: 3 }), quotedText: 'third', actor: 'reader' });
+
+    const history = f.history();
+    const entries = history.listHistory('one');
+    assert.equal(entries.length, 3);
+    assert.equal(entries[0].undone, false);
+    assert.equal(entries[0].origin, 'reader');
+
+    // Revert back to (and including) the second edit ('n1'), leaving only 'h1'.
+    const targetBatch = entries[1].batch;
+    const result = history.revertToBatch('one', targetBatch);
+    assert.equal(result.reverted, 2);
+    assert.deepEqual(f.live(), ['h1']);
+
+    const after = history.listHistory('one');
+    assert.equal(after[0].undone, true);
+    assert.equal(after[1].undone, true);
+    assert.equal(after[2].undone, false);
+
+    assert.throws(() => history.revertToBatch('one', targetBatch), /history-unappliable/u);
+    assert.throws(() => history.revertToBatch('one', 'missing-batch'), /history-unappliable/u);
+  } finally { f.cleanup(); }
+});
+
+test('adopting an Acrobat FreeText box with baselineNoteContent never deletes it on Ctrl+Z undo', () => {
+  const f = historyFixture();
+  try {
+    const repo = new SqliteKnowledgeRepository(f.db);
+    const saved = repo.saveKnowledge({
+      id: 'acro-ft-1',
+      workId: 'one',
+      type: 'note',
+      location: JSON.stringify({ page: 1, shape: 'text', color: 'rose', box: { x: 10, y: 10, width: 40, height: 12 }, embeddedId: '670R', replacesPdfAnnotationId: '670R' }),
+      noteContent: 'Edited Acrobat box',
+      baselineNoteContent: 'Original Acrobat text',
+      actor: 'reader',
+    });
+    assert.equal(saved.noteContent, 'Edited Acrobat box');
+
+    const history = f.history();
+    const step = history.undo('one');
+    assert.ok(step.batch);
+    const afterUndo = repo.getKnowledgeByWork('one').find(k => k.id === 'acro-ft-1');
+    assert.ok(afterUndo, 'Acrobat text box must NOT be deleted when undoing first edit');
+    assert.equal(afterUndo.noteContent, 'Original Acrobat text');
+
+    assert.throws(() => history.undo('one'), /nothing-to-undo/u);
+    const stillAlive = repo.getKnowledgeByWork('one').find(k => k.id === 'acro-ft-1');
+    assert.equal(stillAlive?.noteContent, 'Original Acrobat text');
+
+    history.redo('one');
+    const afterRedo = repo.getKnowledgeByWork('one').find(k => k.id === 'acro-ft-1');
+    assert.equal(afterRedo?.noteContent, 'Edited Acrobat box');
+  } finally { f.cleanup(); }
+});
+
+test('redoToBatch, restoreBatch on earlier branches, rich history metadata, and app_settings redo fallback work reliably', () => {
+  const db = createTestDatabase();
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'baglib-bulletproof-'));
+  try {
+    // Deliberately omit a file_source_detail row so MaterialSaveService uses app_settings fallback for redo stack
+    db.exec("INSERT INTO work(id,title) VALUES('nofile','كتاب')");
+    const service = new MaterialSaveService({ db, python: () => null, helper, staging: dir, backupFolder: () => dir });
+    const history = new MarkHistoryService(db, service);
+    const repo = new SqliteKnowledgeRepository(db);
+
+    const loc = JSON.stringify({ page: 4, shape: 'text', color: 'amber', box: { x: 10, y: 15, width: 35, height: 10 } });
+    repo.saveKnowledge({ id: 'tb-1', workId: 'nofile', type: 'note', location: loc, noteContent: 'Draft one', actor: 'reader' });
+    repo.saveKnowledge({ id: 'tb-1', workId: 'nofile', type: 'note', location: loc, noteContent: 'Draft two', actor: 'reader' });
+    repo.saveKnowledge({ id: 'tb-1', workId: 'nofile', type: 'note', location: loc, noteContent: 'Draft three', actor: 'reader' });
+
+    const initialEntries = history.listHistory('nofile');
+    assert.equal(initialEntries.length, 3);
+    assert.equal(initialEntries[0].shape, 'text');
+    assert.equal(initialEntries[0].page, 4);
+    assert.equal(initialEntries[0].preview, 'Draft three');
+    assert.equal(initialEntries[0].status, 'active');
+
+    // Undo twice back to Draft one, then redoToBatch back to Draft three
+    history.undo('nofile');
+    history.undo('nofile');
+    assert.equal(repo.getKnowledgeByWork('nofile')[0].noteContent, 'Draft one');
+
+    const undoneEntries = history.listHistory('nofile');
+    assert.equal(undoneEntries[0].status, 'undone');
+    assert.equal(undoneEntries[1].status, 'undone');
+    assert.equal(undoneEntries[2].status, 'active');
+
+    const redone = history.redoToBatch('nofile', undoneEntries[0].batch);
+    assert.equal(redone.redone, 2);
+    assert.equal(repo.getKnowledgeByWork('nofile')[0].noteContent, 'Draft three');
+
+    // Undo Draft three, then make a new branched edit (Draft four) -> Draft three becomes a recoverable 'branch' entry
+    history.undo('nofile');
+    repo.saveKnowledge({ id: 'tb-1', workId: 'nofile', type: 'note', location: loc, noteContent: 'Draft four', actor: 'reader' });
+
+    const branchedList = history.listHistory('nofile');
+    const draftThreeBranch = branchedList.find(e => e.preview === 'Draft three');
+    assert.ok(draftThreeBranch, 'Branched edit must stay visible in Version History');
+    assert.equal(draftThreeBranch.status, 'branch');
+
+    // Restore that branched version and verify content returns to Draft three cleanly
+    const restored = history.restoreBatch('nofile', draftThreeBranch.batch);
+    assert.equal(restored.restored, 1);
+    assert.equal(repo.getKnowledgeByWork('nofile')[0].noteContent, 'Draft three');
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('session undo and redo continue working seamlessly after PDF saves', { skip: !engine && 'PDF engine not installed' }, async () => {
+  const f = setup();
+  try {
+    const repo = new SqliteKnowledgeRepository(f.db);
+    const history = new MarkHistoryService(f.db, f.service);
+    const loc = JSON.stringify({ page: 1, shape: 'text', color: 'amber', box: { x: 10, y: 10, width: 30, height: 10 } });
+
+    repo.saveKnowledge({ id: 'sess-tb', workId: 'w1', type: 'note', location: loc, noteContent: 'Before save', baselineNoteContent: 'Original PDF box', actor: 'reader' });
+    const save1 = await f.service.save('w1');
+    assert.equal(save1.written, true);
+
+    repo.saveKnowledge({ id: 'sess-tb', workId: 'w1', type: 'note', location: loc, noteContent: 'After first save', actor: 'reader' });
+    const save2 = await f.service.save('w1');
+    assert.equal(save2.written, true);
+
+    // Undo across saves still works cleanly
+    history.undo('w1');
+    assert.equal(repo.getKnowledgeByWork('w1').find(k => k.id === 'sess-tb')?.noteContent, 'Before save');
+
+    // Redo across saves works reliably without losing redo stack
+    history.redo('w1');
+    assert.equal(repo.getKnowledgeByWork('w1').find(k => k.id === 'sess-tb')?.noteContent, 'After first save');
+  } finally {
+    f.db.close();
+    rmSync(f.dir, { recursive: true, force: true });
+  }
+});

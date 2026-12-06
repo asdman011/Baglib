@@ -17,15 +17,32 @@ export function parseMaterialHistory(raw: string | null | undefined): MaterialHi
 
 /** Invalidating redo and recording a user batch share the same SQLite transaction. */
 function invalidateRedo(db: Database, workIds: Set<string>) {
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='material_save_state'").get()) return;
+  const hasSettings = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_settings'").get());
+  const hasMaterialState = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='material_save_state'").get());
   for (const workId of workIds) {
-    const rows = db.prepare('SELECT m.source_id, m.redo_json FROM material_save_state m JOIN source s ON s.id=m.source_id JOIN edition e ON e.id=s.edition_id WHERE e.work_id=?').all(workId) as { source_id: string; redo_json: string | null }[];
-    for (const row of rows) {
-      const state = parseMaterialHistory(row.redo_json);
-      if (!state.redo.length) continue;
-      state.discarded = [...new Set([...state.discarded, ...state.redo])];
-      state.redo = [];
-      db.prepare('UPDATE material_save_state SET redo_json=?, updated_at=? WHERE source_id=?').run(JSON.stringify(state), new Date().toISOString(), row.source_id);
+    if (hasMaterialState) {
+      const rows = db.prepare('SELECT m.source_id, m.redo_json FROM material_save_state m JOIN source s ON s.id=m.source_id JOIN edition e ON e.id=s.edition_id WHERE e.work_id=?').all(workId) as { source_id: string; redo_json: string | null }[];
+      for (const row of rows) {
+        const state = parseMaterialHistory(row.redo_json);
+        if (!state.redo.length) continue;
+        state.discarded = [...new Set([...state.discarded, ...state.redo])];
+        state.redo = [];
+        db.prepare('UPDATE material_save_state SET redo_json=?, updated_at=? WHERE source_id=?').run(JSON.stringify(state), new Date().toISOString(), row.source_id);
+      }
+    }
+    if (hasSettings) {
+      const key = `mark.history.state.v1:${workId}`;
+      const settingRow = db.prepare('SELECT value FROM app_settings WHERE key=?').get(key) as { value: string } | undefined;
+      if (settingRow) {
+        let raw = settingRow.value;
+        try { const parsed = JSON.parse(raw); if (typeof parsed === 'string') raw = parsed; } catch {}
+        const state = parseMaterialHistory(raw);
+        if (state.redo.length) {
+          state.discarded = [...new Set([...state.discarded, ...state.redo])];
+          state.redo = [];
+          db.prepare("UPDATE app_settings SET value=?, updated_at=datetime('now') WHERE key=?").run(JSON.stringify(JSON.stringify(state)), key);
+        }
+      }
     }
   }
 }
@@ -134,7 +151,7 @@ export class KnowledgeHistoryService {
     if (!row || createHash('sha256').update(row.content).digest('hex') !== row.hash) throw new Error('invalid-history');
     return JSON.parse(row.content) as Snapshot;
   }
-  restore(id: string, revision: number, expected: number, keepExistingAssociations = false, action = 'restore'): void {
+  restore(id: string, revision: number, expected: number, keepExistingAssociations = false, action = 'restore', actor?: 'reader'): void {
     const value = this.read(id,revision);
     // A trash version has no reader projection, so it comes from the last version before the trash.
     if (value.knowledge?.deleted_at && !value.annotation) {
@@ -206,7 +223,7 @@ export class KnowledgeHistoryService {
         if (index<0) throw new Error('invalid-history');
         this.upsert('comment',comments.splice(index,1)[0],'id');
       }
-    },{id,revision:expected,restored:revision});
+    },{id,revision:expected,restored:revision}, actor);
   }
   erase(id: string): void {
     this.db.transaction(() => {

@@ -8,7 +8,7 @@ import { confirmedQuitCleanup } from './services/quit-cleanup';
 import { appPageOrigins, guardIpc, keepOwnPages } from './ipc-guard';
 import { installLiveHarnessWindowMode, isLiveHarnessRun } from './live-harness-window';
 import { installVisibleWindows } from './window-visibility';
-import { app, BrowserWindow, protocol, dialog, ipcMain, net, session } from "electron";
+import { app, BrowserWindow, Menu, protocol, dialog, ipcMain, net, session } from "electron";
 import { isAllowedSessionPermission } from '../shared/voice-notes';
 import { translations } from '../renderer/translations';
 import { registerKnowledgeHistoryIpc } from './ipc/knowledge-history';
@@ -60,7 +60,7 @@ import { registerKnowledgeCardIpc } from './ipc/knowledge-cards';
 import { deckSyncScheduler } from './services/deck-sync-scheduler';
 import { registerStudyPlannerIpc, startPlannerReminders } from './ipc/study-planner';
 import { registerPathwayIpc } from './ipc/pathways';
-import { registerFeedIpc, shutdownFeedServices, startFeedIdleSync } from './ipc/feed';
+import { registerFeedIpc, shutdownFeedServices } from './ipc/feed';
 import { setupRssIpc } from './ipc/rss';
 import { registerLectureIpc } from './ipc/lectures';
 import { registerLibrarySeriesIpc } from './ipc/library-series';
@@ -445,6 +445,9 @@ async function createWindow(options: {
       console.warn(`[baglib:renderer] Navigation failed (${errorCode}: ${errorDescription}) on ${validatedURL}`);
     }
   });
+  win.webContents.on('render-process-gone', (_event, details) => {
+    console.error(`[baglib:renderer] Render process gone: reason=${details.reason} exitCode=${details.exitCode}`);
+  });
 
   win.webContents.on('render-process-gone', (_event, details) => {
     console.error('[baglib:renderer] Render process crashed/gone:', details.reason, details.exitCode);
@@ -587,7 +590,6 @@ registerStudyPlannerIpc();
 registerPathwayIpc();
 setupRssIpc();
 registerFeedIpc();
-startFeedIdleSync();
 registerLectureIpc();
 registerLibrarySeriesIpc();
 registerTranscriptionIpc();
@@ -597,7 +599,14 @@ registerSourceUrlIpc();
 setAddedResources(featuresDirectory(app.getPath('userData')));
 registerFeatureIpc();
 
+app.on('child-process-gone', (_event, details) => {
+  console.error(`[baglib:app] Child process gone: type=${details.type} reason=${details.reason} exitCode=${details.exitCode} name=${details.name ?? ''}`);
+});
+
 app.whenReady().then(async () => {
+  // Remove the default Chromium/Electron menu so built-in Edit accelerators
+  // (e.g. Ctrl+Z / Ctrl+Shift+Z) don't swallow reader mark history shortcuts.
+  Menu.setApplicationMenu(null);
   const staticResponse = async (request: Request) => {
     try {
       const file = await researchEditorFile(request.url, editorDirectory(), rendererDirectory);

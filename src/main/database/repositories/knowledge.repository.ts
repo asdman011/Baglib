@@ -192,153 +192,170 @@ export class SqliteKnowledgeRepository implements IKnowledgeRepository {
         updated_at = excluded.updated_at
     `);
 
-    withKnowledgeHistory(this.db,[id],'save',() => {
-      upsertKnowledge.run(
-        id,
-        payload.workId,
-        payload.editionId || null,
-        payload.sourceId || null,
-        knowledgeType,
-        String(payload.location || '1'),
-        createdAt,
-        updatedAt
-      );
-
-      // Save to type-specific detail table
-      switch (knowledgeType) {
-        case 'highlight': {
-          const stmt = this.db.prepare(`
-            INSERT INTO highlight_detail (knowledge_id, quoted_text, color)
-            VALUES (?, ?, ?)
-            ON CONFLICT(knowledge_id) DO UPDATE SET
-              quoted_text = excluded.quoted_text,
-              color = excluded.color
-          `);
-          stmt.run(id, payload.quotedText || '', payload.color || 'amber');
-          break;
-        }
-        case 'note': {
-          const stmt = this.db.prepare(`
-            INSERT INTO note_detail (knowledge_id, content)
-            VALUES (?, ?)
-            ON CONFLICT(knowledge_id) DO UPDATE SET
-              content = excluded.content
-          `);
-          stmt.run(id, payload.noteContent || '');
-          break;
-        }
-        case 'study_note': {
-          const old = this.db.prepare('SELECT title,aliases_json FROM study_note_detail WHERE knowledge_id=?').get(id) as {title:string;aliases_json:string}|undefined;
-          this.db.prepare('INSERT INTO study_note_detail(knowledge_id,title,content,aliases_json) VALUES(?,?,?,?) ON CONFLICT(knowledge_id) DO UPDATE SET title=excluded.title,content=excluded.content,aliases_json=excluded.aliases_json').run(id,payload.title ?? old?.title ?? '',payload.noteContent || '',payload.aliases ? JSON.stringify(payload.aliases) : old?.aliases_json || '[]');
-          break;
-        }
-        case 'reading_reflection': {
-          this.db.prepare('INSERT INTO reading_reflection_detail(knowledge_id,entry_date,mood,difficulty,rating,review,recommendations,lessons) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(knowledge_id) DO UPDATE SET entry_date=excluded.entry_date,mood=excluded.mood,difficulty=excluded.difficulty,rating=excluded.rating,review=excluded.review,recommendations=excluded.recommendations,lessons=excluded.lessons').run(id,payload.entryDate || now.slice(0,10),payload.mood ?? null,payload.difficulty ?? null,payload.rating ?? null,payload.noteContent || '',payload.recommendations || '',payload.lessons || '');
-          break;
-        }
-        case 'quote': {
-          const stmt = this.db.prepare(`
-            INSERT INTO quote_detail (knowledge_id, quoted_text, context_note)
-            VALUES (?, ?, ?)
-            ON CONFLICT(knowledge_id) DO UPDATE SET
-              quoted_text = excluded.quoted_text,
-              context_note = excluded.context_note
-          `);
-          stmt.run(id, payload.quotedText || '', payload.contextNote || null);
-          break;
-        }
-        case 'bookmark': {
-          const stmt = this.db.prepare(`
-            INSERT INTO bookmark_detail (knowledge_id, label)
-            VALUES (?, ?)
-            ON CONFLICT(knowledge_id) DO UPDATE SET
-              label = excluded.label
-          `);
-          stmt.run(id, payload.label || null);
-          break;
-        }
-        case 'question': {
-          const stmt = this.db.prepare(`
-            INSERT INTO question_detail (knowledge_id, question_text)
-            VALUES (?, ?)
-            ON CONFLICT(knowledge_id) DO UPDATE SET
-              question_text = excluded.question_text
-          `);
-          stmt.run(id, payload.questionText || '');
-          break;
-        }
-      }
-
-      // Sync tags if provided
-      if (Array.isArray(payload.tagIds)) {
-        this.db.prepare(`DELETE FROM knowledge_tag WHERE knowledge_id = ?`).run(id);
-        const insertTag = this.db.prepare(
-          `INSERT OR IGNORE INTO knowledge_tag (knowledge_id, tag_id) VALUES (?, ?)`
+    const recordWrite = (writeContent: string, writeAction: 'baseline' | 'save', writeActor?: 'reader') => {
+      withKnowledgeHistory(this.db, [id], writeAction, () => {
+        upsertKnowledge.run(
+          id,
+          payload.workId,
+          payload.editionId || null,
+          payload.sourceId || null,
+          knowledgeType,
+          String(payload.location || '1'),
+          createdAt,
+          updatedAt
         );
-        for (const tagId of payload.tagIds) {
-          insertTag.run(id, tagId);
-        }
-      }
 
-      // Sync collections if provided
-      if (Array.isArray(payload.collectionIds)) {
-        this.db.prepare(`DELETE FROM knowledge_collection WHERE knowledge_id = ?`).run(id);
-        const insertCol = this.db.prepare(
-          `INSERT OR IGNORE INTO knowledge_collection (knowledge_id, collection_id) VALUES (?, ?)`
-        );
-        for (const colId of payload.collectionIds) {
-          insertCol.run(id, colId);
+        // Save to type-specific detail table
+        switch (knowledgeType) {
+          case 'highlight': {
+            const stmt = this.db.prepare(`
+              INSERT INTO highlight_detail (knowledge_id, quoted_text, color)
+              VALUES (?, ?, ?)
+              ON CONFLICT(knowledge_id) DO UPDATE SET
+                quoted_text = excluded.quoted_text,
+                color = excluded.color
+            `);
+            stmt.run(id, payload.quotedText || '', payload.color || 'amber');
+            break;
+          }
+          case 'note': {
+            const stmt = this.db.prepare(`
+              INSERT INTO note_detail (knowledge_id, content)
+              VALUES (?, ?)
+              ON CONFLICT(knowledge_id) DO UPDATE SET
+                content = excluded.content
+            `);
+            stmt.run(id, writeContent);
+            break;
+          }
+          case 'study_note': {
+            const old = this.db.prepare('SELECT title,aliases_json FROM study_note_detail WHERE knowledge_id=?').get(id) as {title:string;aliases_json:string}|undefined;
+            this.db.prepare('INSERT INTO study_note_detail(knowledge_id,title,content,aliases_json) VALUES(?,?,?,?) ON CONFLICT(knowledge_id) DO UPDATE SET title=excluded.title,content=excluded.content,aliases_json=excluded.aliases_json').run(id,payload.title ?? old?.title ?? '',writeContent,payload.aliases ? JSON.stringify(payload.aliases) : old?.aliases_json || '[]');
+            break;
+          }
+          case 'reading_reflection': {
+            this.db.prepare('INSERT INTO reading_reflection_detail(knowledge_id,entry_date,mood,difficulty,rating,review,recommendations,lessons) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(knowledge_id) DO UPDATE SET entry_date=excluded.entry_date,mood=excluded.mood,difficulty=excluded.difficulty,rating=excluded.rating,review=excluded.review,recommendations=excluded.recommendations,lessons=excluded.lessons').run(id,payload.entryDate || now.slice(0,10),payload.mood ?? null,payload.difficulty ?? null,payload.rating ?? null,writeContent,payload.recommendations || '',payload.lessons || '');
+            break;
+          }
+          case 'quote': {
+            const stmt = this.db.prepare(`
+              INSERT INTO quote_detail (knowledge_id, quoted_text, context_note)
+              VALUES (?, ?, ?)
+              ON CONFLICT(knowledge_id) DO UPDATE SET
+                quoted_text = excluded.quoted_text,
+                context_note = excluded.context_note
+            `);
+            stmt.run(id, payload.quotedText || '', payload.contextNote || null);
+            break;
+          }
+          case 'bookmark': {
+            const stmt = this.db.prepare(`
+              INSERT INTO bookmark_detail (knowledge_id, label)
+              VALUES (?, ?)
+              ON CONFLICT(knowledge_id) DO UPDATE SET
+                label = excluded.label
+            `);
+            stmt.run(id, payload.label || null);
+            break;
+          }
+          case 'question': {
+            const stmt = this.db.prepare(`
+              INSERT INTO question_detail (knowledge_id, question_text)
+              VALUES (?, ?)
+              ON CONFLICT(knowledge_id) DO UPDATE SET
+                question_text = excluded.question_text
+            `);
+            stmt.run(id, payload.questionText || '');
+            break;
+          }
         }
-      }
 
-      // Sync to annotations table as well if table exists (for dual compatibility)
-      {
-        const hasAnnotationsTable = this.db
-          .prepare(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='annotations'`)
-          .get();
-        const projection = hasAnnotationsTable ? this.db.prepare('SELECT former_work_title FROM annotations WHERE id=?').get(id) as {former_work_title:string|null}|undefined : undefined;
-        // With no book the reader cannot show it; only a deleted book's kept row stays.
-        const unlinked = !payload.workId && !projection?.former_work_title;
-        if (unlinked && projection) this.db.prepare('DELETE FROM annotations WHERE id=?').run(id);
-        const readerCompatible = !unlinked && (payload.projectToReader !== false && !['reading_reflection','study_note'].includes(knowledgeType) || payload.projectToReader || Boolean(projection));
-        if (hasAnnotationsTable && readerCompatible) {
-          const annotType =
-            knowledgeType === 'question' || knowledgeType === 'quote' || knowledgeType === 'study_note'
-              ? 'note'
-              : knowledgeType;
-          const annotContent =
-            payload.noteContent || payload.contextNote || payload.questionText || payload.label || null;
-          const annotSelectedText = payload.quotedText || null;
-
-          this.db
-            .prepare(
-              `
-            INSERT INTO annotations (id, book_id, type, location_cfi_or_page, selected_text, note_content, color, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-              book_id = excluded.book_id,
-              type = excluded.type,
-              location_cfi_or_page = excluded.location_cfi_or_page,
-              selected_text = excluded.selected_text,
-              note_content = excluded.note_content,
-              color = excluded.color,
-              updated_at = excluded.updated_at
-          `
-            )
-            .run(
-              id,
-              payload.workId,
-              annotType,
-              String(payload.location || '1'),
-              annotSelectedText,
-              annotContent,
-              payload.color || null,
-              createdAt,
-              updatedAt
-            );
+        // Sync tags if provided
+        if (Array.isArray(payload.tagIds)) {
+          this.db.prepare(`DELETE FROM knowledge_tag WHERE knowledge_id = ?`).run(id);
+          const insertTag = this.db.prepare(
+            `INSERT OR IGNORE INTO knowledge_tag (knowledge_id, tag_id) VALUES (?, ?)`
+          );
+          for (const tagId of payload.tagIds) {
+            insertTag.run(id, tagId);
+          }
         }
-      }
-    },payload.expectedRevision === undefined ? undefined : {id,revision:payload.expectedRevision}, payload.actor);
+
+        // Sync collections if provided
+        if (Array.isArray(payload.collectionIds)) {
+          this.db.prepare(`DELETE FROM knowledge_collection WHERE knowledge_id = ?`).run(id);
+          const insertCol = this.db.prepare(
+            `INSERT OR IGNORE INTO knowledge_collection (knowledge_id, collection_id) VALUES (?, ?)`
+          );
+          for (const colId of payload.collectionIds) {
+            insertCol.run(id, colId);
+          }
+        }
+
+        // Sync to annotations table as well if table exists (for dual compatibility)
+        {
+          const hasAnnotationsTable = this.db
+            .prepare(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='annotations'`)
+            .get();
+          const projection = hasAnnotationsTable ? this.db.prepare('SELECT former_work_title FROM annotations WHERE id=?').get(id) as {former_work_title:string|null}|undefined : undefined;
+          // With no book the reader cannot show it; only a deleted book's kept row stays.
+          const unlinked = !payload.workId && !projection?.former_work_title;
+          if (unlinked && projection) this.db.prepare('DELETE FROM annotations WHERE id=?').run(id);
+          const readerCompatible = !unlinked && (payload.projectToReader !== false && !['reading_reflection','study_note'].includes(knowledgeType) || payload.projectToReader || Boolean(projection));
+          if (hasAnnotationsTable && readerCompatible) {
+            const annotType =
+              knowledgeType === 'question' || knowledgeType === 'quote' || knowledgeType === 'study_note'
+                ? 'note'
+                : knowledgeType;
+            const annotContent =
+              writeContent || payload.contextNote || payload.questionText || payload.label || null;
+            const annotSelectedText = payload.quotedText || null;
+
+            this.db
+              .prepare(
+                `
+              INSERT INTO annotations (id, book_id, type, location_cfi_or_page, selected_text, note_content, color, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                book_id = excluded.book_id,
+                type = excluded.type,
+                location_cfi_or_page = excluded.location_cfi_or_page,
+                selected_text = excluded.selected_text,
+                note_content = excluded.note_content,
+                color = excluded.color,
+                updated_at = excluded.updated_at
+            `
+              )
+              .run(
+                id,
+                payload.workId,
+                annotType,
+                String(payload.location || '1'),
+                annotSelectedText,
+                annotContent,
+                payload.color || null,
+                createdAt,
+                updatedAt
+              );
+          }
+        }
+      }, writeAction === 'save' && payload.expectedRevision !== undefined ? { id, revision: payload.expectedRevision } : undefined, writeActor);
+    };
+
+    const seedBaseline =
+      !previous &&
+      knowledgeType === 'note' &&
+      typeof payload.baselineNoteContent === 'string' &&
+      payload.baselineNoteContent !== (payload.noteContent || '');
+
+    if (seedBaseline) {
+      this.db.transaction(() => {
+        recordWrite(payload.baselineNoteContent!, 'baseline', undefined);
+        recordWrite(payload.noteContent || '', 'save', payload.actor);
+      })();
+    } else {
+      recordWrite(payload.noteContent || '', 'save', payload.actor);
+    }
 
     const result = (payload.workId?this.getKnowledgeByWork(payload.workId):this.getAllKnowledge()).find((k) => k.id === id);
     if (!result) {

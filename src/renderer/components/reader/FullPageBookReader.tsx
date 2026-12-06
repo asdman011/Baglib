@@ -419,9 +419,19 @@ const SourceBookReader: React.FC = () => {
   const finishMarkup = useCallback(() => { if (!markupLocked) setMarkupTool('select'); }, [markupLocked]);
   const [compareOpen, setCompareOpen] = useState(false);
   const [openMark, setOpenMark] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number }; context?: boolean; request?: number } | null>(null);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const pdfControlsRef = useRef<Parameters<NonNullable<React.ComponentProps<typeof PdfWorkstationPanel>['renderReaderHeader']>>[0] | null>(null);
   const commentsRef = useRef<ReaderCommentsHandle>(null);
   const [commentDraft, setCommentDraft] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number } } | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setOpenMark(null);
+      setEditingTextId(null);
+      setCommentDraft(null);
+      commentsRef.current?.closeAll();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [readingPage]);
   const [commentOnSelection, setCommentOnSelection] = useState(false);
   const [pageMenu, setPageMenu] = useState<{ x: number; y: number; page: number; pdf: typeof pdfControlsRef.current } | null>(null);
   const [pagePointer, setPagePointer] = useState<PagePointer>('select');
@@ -2390,6 +2400,7 @@ const SourceBookReader: React.FC = () => {
   useEffect(() => {
     if (initialMarksLoad.current) { initialMarksLoad.current = false; return; }
     fileSaveChanged();
+    window.dispatchEvent(new Event('baglib:mark-history-changed'));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new list of marks is the signal; the callback is stable per policy
   }, [knowledgeItems]);
   useEffect(() => {
@@ -2412,35 +2423,56 @@ const SourceBookReader: React.FC = () => {
   }, [markWorkId, refreshMarkCounts]);
   // Ctrl+Z / Ctrl+Shift+Z undo and redo marks and notes, also after a restart. Typing fields keep their own undo.
   const historyRequestPending = useRef(false);
+  const runMarkHistory = useCallback(async (direction: 'undo' | 'redo', options?: { silentEmpty?: boolean }): Promise<boolean> => {
+    if (!activeBook?.id || historyRequestPending.current) return false;
+    const workId = activeBook.id;
+    historyRequestPending.current = true;
+    const redo = direction === 'redo';
+    try {
+      const result = await (redo ? window.electronAPI.materialSave.redo(workId) : window.electronAPI.materialSave.undo(workId));
+      if (result.ok) {
+        setOpenMark(null);
+        setCommentDraft(null);
+        setEditingTextId(null);
+        commentsRef.current?.closeAll();
+        await reloadMarks();
+        fileSaveChanged();
+        window.dispatchEvent(new Event('baglib:notes-changed'));
+        window.dispatchEvent(new Event('baglib:mark-history-changed'));
+        const [kind, operation, origin] = result.data.action.split('|');
+        const kindKey = { highlight: 'historyKindHighlight', note: 'historyKindNote', question: 'historyKindQuestion', bookmark: 'historyKindBookmark', quote: 'historyKindQuote' } as const;
+        const actionKey = { save: 'historyActionSave', trash: 'historyActionTrash', restore: 'historyActionRestore' } as const;
+        setShowToast(t(redo ? 'historyRedoneDetail' : 'historyUndoneDetail', {
+          kind: t(kindKey[kind as keyof typeof kindKey] || 'historyKindNote'),
+          action: t(operation?.startsWith('comment') ? 'historyActionComment' : actionKey[operation as keyof typeof actionKey] || 'historyActionOther'),
+          origin: t(origin === 'reader' ? 'historyOriginReader' : 'historyOriginNotes'),
+        }));
+        return true;
+      }
+      if (!options?.silentEmpty || (result.error !== 'nothing-to-undo' && result.error !== 'nothing-to-redo')) {
+        setShowToast(t(result.error === 'nothing-to-redo' ? 'nothingToRedo' : result.error === 'nothing-to-undo' ? 'nothingToUndo' : result.error === 'history-unappliable' ? 'historyUnappliable' : 'studyActionFailed'));
+      }
+      return false;
+    } catch (error) {
+      console.warn('[FullPageBookReader] Mark history failed:', error);
+      setShowToast(t('feedbackActionFailed'));
+      return false;
+    } finally {
+      historyRequestPending.current = false;
+    }
+  }, [activeBook?.id, reloadMarks, fileSaveChanged, t]);
   useEffect(() => {
     if (!activeBook?.id) return;
-    const workId = activeBook.id;
-    const key = (event: KeyboardEvent) => { if (!keysActive.current) return;
-      const action = markHistoryShortcut(event, !!document.querySelector('[role="dialog"],[role="alertdialog"],dialog[open]'));
+    const key = (event: KeyboardEvent) => {
+      if (!keysActive.current) return;
+      const action = markHistoryShortcut(event, !!document.querySelector('[role="dialog"][aria-modal="true"],[role="alertdialog"],dialog[open]'));
       if (!action) return;
       event.preventDefault();
-      if (historyRequestPending.current) return;
-      historyRequestPending.current = true;
-      const redo = action === 'redo';
-      void (redo ? window.electronAPI.materialSave.redo(workId) : window.electronAPI.materialSave.undo(workId)).then(async result => {
-        if (result.ok) {
-          const [kind, operation, origin] = result.data.action.split('|');
-          const kindKey = { highlight: 'historyKindHighlight', note: 'historyKindNote', question: 'historyKindQuestion', bookmark: 'historyKindBookmark', quote: 'historyKindQuote' } as const;
-          const actionKey = { save: 'historyActionSave', trash: 'historyActionTrash', restore: 'historyActionRestore' } as const;
-          setShowToast(t(redo ? 'historyRedoneDetail' : 'historyUndoneDetail', {
-            kind: t(kindKey[kind as keyof typeof kindKey] || 'historyKindNote'),
-            action: t(operation?.startsWith('comment') ? 'historyActionComment' : actionKey[operation as keyof typeof actionKey] || 'historyActionOther'),
-            origin: t(origin === 'reader' ? 'historyOriginReader' : 'historyOriginNotes'),
-          }));
-        } else {
-          setShowToast(t(result.error === 'nothing-to-redo' ? 'nothingToRedo' : result.error === 'nothing-to-undo' ? 'nothingToUndo' : result.error === 'history-unappliable' ? 'historyUnappliable' : 'studyActionFailed'));
-        }
-        if (result.ok) await reloadMarks();
-      }).catch(error => { console.warn('[FullPageBookReader] Mark history failed:', error); setShowToast(t('feedbackActionFailed')); }).finally(() => { historyRequestPending.current = false; });
+      void runMarkHistory(action);
     };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [activeBook?.id, reloadMarks, t, keysActive]);
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [activeBook?.id, runMarkHistory, keysActive]);
   // Closing with changes not yet written into the file asks first; closing without writing keeps them in BagLib.
   const [closePrompt, setClosePrompt] = useState<((choice: 'save' | 'discard' | 'cancel') => void) | null>(null);
   const [closeSaving, setCloseSaving] = useState(false);
@@ -3700,7 +3732,7 @@ const SourceBookReader: React.FC = () => {
               ) : (
                 <FileText className="size-3 text-text-muted" />
               )}
-              <span className="sr-only sm:not-sr-only">{ocrChipInfo.label}</span>
+              <span className="sr-only @min-[1180px]:not-sr-only">{ocrChipInfo.label}</span>
             </span>
           }
           className="cursor-pointer"
@@ -3736,23 +3768,38 @@ const SourceBookReader: React.FC = () => {
             },
           }] : []),
           ...(pdf?.overflowItems ?? []),
-          { id: 'reader-add-page-to-list', label: t('listsAddPage'), onClick: () => { const page = Math.max(1, readingPage); addPlaceToList({ kind: 'page', itemRef: bookStudyTarget(activeBook, page), label: t('readerStudyPage', { title: activeBook.title, page }) }); } },
-          { label: t('tableOfContents'), onClick: () => { pdf?.closeTools(); chrome.select('toc'); } },
-          { label: t('readerPanelMarks'), onClick: () => { pdf?.closeTools(); chrome.select('knowledge'); } },
-          { label: t('readerPanelNotes'), onClick: () => { pdf?.closeTools(); chrome.select('annotations'); } },
-          { label: t('dictionaryLookupTitle'), onClick: () => { setDictionaryLookupWord(selectedText || ''); setIsDictionaryModalOpen(true); } },
-          { label: t('aiAssistantTitle'), onClick: handleToggleAIDrawer },
-          { label: t('pluginsTitle'), onClick: () => setIsPluginsModalOpen(true) },
-          { label: t('typographySettings'), onClick: handleToggleSettings },
-          { label: t('autoCropMargins'), onClick: () => setAutoCropMargins(previous => !previous) },
-          ...(!pdf && effectiveFormat === 'PDF' ? [{ label: t('fitPage'), onClick: () => setPdfFitMode(previous => previous === 'Fit' ? 'FitH' : 'Fit') }] : []),
-          { label: t(readerDirection === 'rtl' ? 'readingDirectionRtl' : 'readingDirectionLtr'), onClick: () => { chosenDirectionRef.current = true; setReaderDirection(readerDirection === 'rtl' ? 'ltr' : 'rtl'); } },
-          ...(!pdf ? [
-            { label: t('ttsReadAloud'), onClick: () => startReadAloud() },
-            { label: t(isAutoScrolling ? 'autoScrollPause' : 'autoScrollPlay'), onClick: handleToggleAutoScroll },
-            { label: t('autoScrollSpeed') + ' ' + autoScrollSpeed, onClick: handleCycleAutoScrollSpeed },
-            ...(paginatedPages.length ? [{ label: t('readerSavePdf'), disabled: isSavingPdf, onClick: () => { void handleSaveBookAsPdf(); } }] : []),
-          ] : []),
+          {
+            id: 'menu-study',
+            label: t('readerMenuStudy'),
+            icon: <Bookmark className="size-4" />,
+            separator: true,
+            children: [
+              { label: t('tableOfContents'), onClick: () => { pdf?.closeTools(); chrome.select('toc'); } },
+              { label: t('readerPanelMarks'), onClick: () => { pdf?.closeTools(); chrome.select('knowledge'); } },
+              { label: t('readerPanelNotes'), onClick: () => { pdf?.closeTools(); chrome.select('annotations'); } },
+              { label: t('addBookmarkBtn'), separator: true, onClick: () => { void handleToggleBookmark(); } },
+              { label: t('ttsReadAloud'), onClick: () => startReadAloud() },
+              { label: t(isAutoScrolling ? 'autoScrollPause' : 'autoScrollPlay'), onClick: handleToggleAutoScroll },
+              ...(!pdf ? [{ label: `${t('autoScrollSpeed')} ${autoScrollSpeed}`, onClick: handleCycleAutoScrollSpeed }] : []),
+              { id: 'reader-add-page-to-list', label: t('listsAddPage'), separator: true, onClick: () => { const page = Math.max(1, readingPage); addPlaceToList({ kind: 'page', itemRef: bookStudyTarget(activeBook, page), label: t('readerStudyPage', { title: activeBook.title, page }) }); } },
+              { label: t('dictionaryLookupTitle'), onClick: () => { setDictionaryLookupWord(selectedText || ''); setIsDictionaryModalOpen(true); } },
+              { label: t('aiAssistantTitle'), onClick: handleToggleAIDrawer },
+            ],
+          },
+          {
+            id: 'menu-display',
+            label: t('readerMenuDisplay'),
+            icon: <SlidersHorizontal className="size-4" />,
+            separator: true,
+            children: [
+              { id: 'reader-overflow-settings', label: t('typographySettings'), onClick: handleToggleSettings },
+              { label: t('autoCropMargins'), onClick: () => setAutoCropMargins(previous => !previous) },
+              ...(!pdf && effectiveFormat === 'PDF' ? [{ label: t('fitPage'), onClick: () => setPdfFitMode(previous => previous === 'Fit' ? 'FitH' : 'Fit') }] : []),
+              { label: t(readerDirection === 'rtl' ? 'readingDirectionRtl' : 'readingDirectionLtr'), onClick: () => { chosenDirectionRef.current = true; setReaderDirection(readerDirection === 'rtl' ? 'ltr' : 'rtl'); } },
+              { label: t('pluginsTitle'), separator: true, onClick: () => setIsPluginsModalOpen(true) },
+              ...(!pdf && paginatedPages.length ? [{ label: t('readerSavePdf'), disabled: isSavingPdf, separator: true, onClick: () => { void handleSaveBookAsPdf(); } }] : []),
+            ],
+          },
         ]} t={t} />
     );
   };
@@ -4656,6 +4703,66 @@ const SourceBookReader: React.FC = () => {
                   tool: markupTool,
                   color: activeHighlightColor,
                   threadCounts: markThreadCounts,
+                  editingTextId,
+                  onStartEditText: setEditingTextId,
+                  onSaveTextInline: async (item, nextText) => {
+                    if (!activeBook?.id || !window.electronAPI?.knowledge?.save) { setEditingTextId(null); return; }
+                    setEditingTextId(null);
+                    if (nextText === (item.noteContent ?? '')) return;
+                    try {
+                      const saved = await window.electronAPI.knowledge.save({
+                        actor: 'reader',
+                        id: item.id,
+                        workId: item.workId,
+                        type: 'note',
+                        location: item.location,
+                        noteContent: nextText,
+                      });
+                      setKnowledgeItems(previous => previous.map(entry => (entry.id === saved.id ? saved : entry)));
+                      fileSaveChanged();
+                      window.dispatchEvent(new Event('baglib:notes-changed'));
+                      window.dispatchEvent(new Event('baglib:mark-history-changed'));
+                    } catch {
+                      setShowToast(t('feedbackActionFailed'));
+                    }
+                  },
+                  onAdoptFreeText: async (mark, nextText) => {
+                    if (!activeBook?.id || !window.electronAPI?.knowledge?.save) return null;
+                    const first = mark.rects[0];
+                    const safeBox = {
+                      x: typeof first?.x === 'number' ? first.x : 10,
+                      y: typeof first?.y === 'number' ? first.y : 10,
+                      width: typeof first?.width === 'number' ? Math.max(4, first.width) : 25,
+                      height: typeof first?.height === 'number' ? Math.max(4, first.height) : 8,
+                    };
+                    try {
+                      const saved: KnowledgeItemDTO = await window.electronAPI.knowledge.save({
+                        actor: 'reader',
+                        workId: activeBook.id,
+                        type: 'note',
+                        location: JSON.stringify({
+                          page: mark.page,
+                          shape: 'text',
+                          color: mark.color,
+                          box: safeBox,
+                          embeddedId: mark.pdfAnnotationId,
+                          replacesPdfAnnotationId: mark.pdfAnnotationId,
+                        }),
+                        noteContent: nextText,
+                        baselineNoteContent: mark.noteContent ?? '',
+                        color: mark.color,
+                      });
+                      setKnowledgeItems(previous => [saved, ...previous.filter(entry => entry.id !== saved.id)]);
+                      fileSaveChanged();
+                      refreshMarkCounts();
+                      window.dispatchEvent(new Event('baglib:notes-changed'));
+                      window.dispatchEvent(new Event('baglib:mark-history-changed'));
+                      return saved;
+                    } catch {
+                      setShowToast(t('feedbackActionFailed'));
+                      return null;
+                    }
+                  },
                   labels: { pin: t('markupToolComment'), textBox: t('markupToolText'), drawHint: t(markupTool === 'comment' ? 'markupCommentHint' : 'markupDrawHint') },
                   onCreate: (mark: ShapeMark) => {
                     if (!activeBook?.id) return;
@@ -4674,10 +4781,9 @@ const SourceBookReader: React.FC = () => {
                     if (mark.measurement) noteContent = measurementLabel(mark, mark.measurement.language);
                     void window.electronAPI.knowledge.save({ actor: 'reader', workId: activeBook.id, type: 'note', location: shapeLocation(mark), noteContent }).then((saved: KnowledgeItemDTO) => {
                       setKnowledgeItems(previous => [saved, ...previous.filter(item => item.id !== saved.id)]);
-                      // A text box opens at once for its text; other shapes stay as drawn.
+                      // A text box enters direct inline editing immediately on the page.
                       if (mark.shape === 'text') {
-                        const page = document.querySelector(`[data-page-number="${mark.page}"]`)?.getBoundingClientRect();
-                        setOpenMark({ item: saved, at: page ? { x: page.left + (page.width * mark.box.x) / 100, y: page.top + (page.height * mark.box.y) / 100 } : { x: 200, y: 200 } });
+                        setEditingTextId(saved.id);
                       }
                       finishMarkup();
                     }, () => { setShowToast(t('feedbackActionFailed')); });
@@ -4702,7 +4808,18 @@ const SourceBookReader: React.FC = () => {
                     onRestore: () => { if (activeBook) void window.electronAPI.materialSave.restoreEmergency(activeBook.id).then(() => fileSave.refresh()); },
                     onKeep: () => { if (activeBook) void window.electronAPI.materialSave.resolveIncident(activeBook.id).then(() => fileSave.refresh()); },
                     onEmbedOcr: () => void handleEmbedOcrTextLayer(),
-                    embedOcrDisabled: embeddableOcrPages.length === 0 }}
+                    embedOcrDisabled: embeddableOcrPages.length === 0,
+                    onUndoMark: options => runMarkHistory('undo', options),
+                    onRedoMark: () => runMarkHistory('redo'),
+                    onReloadMarks: async () => {
+                      setOpenMark(null);
+                      setCommentDraft(null);
+                      setEditingTextId(null);
+                      commentsRef.current?.closeAll();
+                      await reloadMarks();
+                      fileSaveChanged();
+                      window.dispatchEvent(new Event('baglib:notes-changed'));
+                    } }}
                   readingActions={{ onReadAloud: () => startReadAloud(), onAutoScroll: handleToggleAutoScroll, autoScrolling: isAutoScrolling, onBookmark: () => { void handleToggleBookmark(); }, bookmarked: isCurrentPageBookmarked, onSearch: () => panels.setters['search'](true), onCompare: () => setCompareOpen(true) }}
                   markupBar={<ReaderMarkupBar
                     color={activeHighlightColor}
@@ -4905,7 +5022,87 @@ const SourceBookReader: React.FC = () => {
             setKnowledgeItems((previous) => previous.map((item) => (item.id === saved.id ? saved : item)));
             setOpenMark((current) => (current ? { ...current, item: saved } : current));
           }}
-          onComment={item => { const place = item.location.startsWith('{') ? item.location : JSON.stringify({ page: markPage(item.location) ?? readingPage, text: item.quotedText }); beginComment(patchLocation(place, { comment: true, color: commentColor(), style: undefined, text: item.quotedText || undefined }), openMark.at, item.quotedText); }}
+          onComment={item => { const place = item.location.startsWith('{') ? item.location : JSON.stringify({ page: markPage(item.location) ?? readingPage, text: item.quotedText }); beginComment(patchLocation(place, { comment: true, color: commentColor(), style: undefined, embedded: undefined, pdfAnnotationId: undefined, author: undefined, colorHex: undefined, text: item.quotedText || undefined }), openMark.at, item.quotedText); }}
+          onImportEmbedded={async item => {
+            if (!activeBook?.id || !window.electronAPI?.knowledge?.save) return null;
+            let parsed: Record<string, unknown> = {};
+            try { parsed = JSON.parse(item.location) as Record<string, unknown>; } catch { /* ignore */ }
+            const page = typeof parsed.page === 'number' ? parsed.page : readingPage;
+            const rects = Array.isArray(parsed.rects) ? parsed.rects as Array<{ x: number; y: number; width: number; height: number }> : [];
+            const style = parsed.style === 'underline' || parsed.style === 'strike' ? parsed.style : 'highlight';
+            const kind = parsed.kind === 'freetext' || parsed.kind === 'pin' || parsed.kind === 'markup' ? parsed.kind : 'markup';
+            const color = typeof parsed.color === 'string' ? parsed.color : item.color || activeHighlightColor;
+            const pdfAnnotationId = typeof parsed.pdfAnnotationId === 'string' ? parsed.pdfAnnotationId : undefined;
+            const box = (parsed.box && typeof parsed.box === 'object' ? parsed.box : rects[0]) as { x?: number; y?: number; width?: number; height?: number } | undefined;
+            const replies = Array.isArray(parsed.replies) ? parsed.replies as Array<{ content?: unknown }> : [];
+
+            let saved: KnowledgeItemDTO;
+            if (kind === 'freetext') {
+              const safeBox = {
+                x: typeof box?.x === 'number' ? box.x : 10,
+                y: typeof box?.y === 'number' ? box.y : 10,
+                width: typeof box?.width === 'number' ? Math.max(4, box.width) : 25,
+                height: typeof box?.height === 'number' ? Math.max(4, box.height) : 8,
+              };
+              saved = await window.electronAPI.knowledge.save({
+                actor: 'reader',
+                workId: activeBook.id,
+                type: 'note',
+                location: JSON.stringify({
+                  page,
+                  shape: 'text',
+                  color,
+                  box: safeBox,
+                  ...(pdfAnnotationId ? { embeddedId: pdfAnnotationId, replacesPdfAnnotationId: pdfAnnotationId } : {}),
+                }),
+                noteContent: item.noteContent || '',
+                color,
+              });
+            } else if (kind === 'pin') {
+              const safeBox = {
+                x: typeof box?.x === 'number' ? box.x : 10,
+                y: typeof box?.y === 'number' ? box.y : 10,
+                width: 0,
+                height: 0,
+              };
+              saved = await window.electronAPI.knowledge.save({
+                actor: 'reader',
+                workId: activeBook.id,
+                type: 'note',
+                location: JSON.stringify({
+                  page,
+                  shape: 'pin',
+                  color,
+                  box: safeBox,
+                  ...(pdfAnnotationId ? { embeddedId: pdfAnnotationId, replacesPdfAnnotationId: pdfAnnotationId } : {}),
+                }),
+                noteContent: item.noteContent || '',
+                color,
+              });
+            } else {
+              saved = await window.electronAPI.knowledge.save({
+                actor: 'reader',
+                workId: activeBook.id,
+                type: 'highlight',
+                location: JSON.stringify({ page, rects, style, color, ...(pdfAnnotationId ? { embeddedId: pdfAnnotationId } : {}) }),
+                quotedText: item.quotedText || undefined,
+                noteContent: item.noteContent || '',
+                color,
+              });
+            }
+            for (const reply of replies) {
+              const text = typeof reply?.content === 'string' ? reply.content.trim() : '';
+              if (text && window.electronAPI?.knowledgeHistory?.addComment) {
+                await window.electronAPI.knowledgeHistory.addComment(saved.id, text, { actor: 'reader' }).catch(() => {});
+              }
+            }
+            setKnowledgeItems(previous => [saved, ...previous.filter(entry => entry.id !== saved.id)]);
+            setOpenMark(current => (current ? { ...current, item: saved } : current));
+            fileSaveChanged();
+            refreshMarkCounts();
+            window.dispatchEvent(new Event('baglib:notes-changed'));
+            return saved;
+          }}
           onDelete={handleDeleteKnowledgeItem}
           onDeleted={(id) => {
             setKnowledgeItems((previous) => previous.filter((item) => item.id !== id));

@@ -73,6 +73,8 @@ export interface SaveKnowledgePayload {
   quotedText?: string;
   color?: string;
   noteContent?: string;
+  /** Optional pre-edit content used to seed a non-undoable baseline snapshot on first adoption. */
+  baselineNoteContent?: string;
   contextNote?: string;
   label?: string;
   questionText?: string;

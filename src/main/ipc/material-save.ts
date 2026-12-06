@@ -132,5 +132,18 @@ export function registerMaterialSaveIpc(): void {
   handle('material-save:resolve', (_event, id) => materialSave().resolveIncident(workId(id)));
   handle('material-save:undo', (_event, id) => markHistory().undo(workId(id)));
   handle('material-save:redo', (_event, id) => markHistory().redo(workId(id)));
+  handle('material-save:history', (_event, id, limit) => markHistory().listHistory(workId(id), typeof limit === 'number' && Number.isFinite(limit) ? limit : 50));
+  handle('material-save:revert-batch', (_event, id, batch) => {
+    if (typeof batch !== 'string' || !batch.trim()) throw new Error('invalid-request');
+    return markHistory().revertToBatch(workId(id), batch);
+  });
+  handle('material-save:redo-batch', (_event, id, batch) => {
+    if (typeof batch !== 'string' || !batch.trim()) throw new Error('invalid-request');
+    return markHistory().redoToBatch(workId(id), batch);
+  });
+  handle('material-save:restore-batch', (_event, id, batch) => {
+    if (typeof batch !== 'string' || !batch.trim()) throw new Error('invalid-request');
+    return markHistory().restoreBatch(workId(id), batch);
+  });
 
 }
