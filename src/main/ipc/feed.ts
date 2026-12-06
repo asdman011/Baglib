@@ -109,7 +109,7 @@ function buildBootstrap(repo = getFeedRepository()): FeedBootstrapPayload {
 }
 
 export function registerFeedIpc(): void {
-  // 1. Bootstrap & Onboarding (zero startup network calls)
+  // 1. Bootstrap & Onboarding (zero startup network calls; arm idle sync only once Feed is opened)
   ipcMain.handle('feed:get-bootstrap', (event, lang?: 'ar' | 'en'): FeedBootstrapPayload => {
     authorize(event);
     if (lang === 'ar' || lang === 'en') currentLanguage = lang;
@@ -118,6 +118,7 @@ export function registerFeedIpc(): void {
       sessionCountedThisLaunch = true;
       repo.bumpSessionCount();
     }
+    startFeedIdleSync();
     return buildBootstrap(repo);
   });
 

@@ -586,10 +586,18 @@ def replies(document, parent, item, rect):
 
 
 def remove_owned(document):
+    existing_ids = set()
     for page in document.pages:
         if "/Annots" not in page.obj:
             continue
-        kept = [annotation for annotation in page.obj.Annots if not owned(annotation)]
+        kept = []
+        for annotation in page.obj.Annots:
+            if owned(annotation):
+                nm = str(annotation.get("/NM", ""))
+                if nm.startswith("baglib:"):
+                    existing_ids.add(nm.split(":", 2)[1])
+            else:
+                kept.append(annotation)
         if kept:
             page.obj.Annots = Array(kept)
         else:
@@ -600,6 +608,47 @@ def remove_owned(document):
         info = document.trailer.Info
         for key in [key for key in info.keys() if str(key).startswith("/BagLib")]:
             del info[key]
+    return existing_ids
+
+
+def remove_replaced_foreign(document, items, existing_ids):
+    """Removes specific foreign annotations being adopted/edited for the first time."""
+    by_page = {}
+    for item in items:
+        rep = item.get("replacesPdfAnnotationId")
+        page_num = int(item.get("page", 0))
+        if not rep or page_num < 1 or str(item.get("id", "")) in existing_ids:
+            continue
+        by_page.setdefault(page_num, set()).add(str(rep))
+    if not by_page:
+        return
+    count = len(document.pages)
+    for page_num, targets in by_page.items():
+        if page_num > count:
+            continue
+        page = document.pages[page_num - 1]
+        if "/Annots" not in page.obj:
+            continue
+        popup_targets = set()
+        for annotation in page.obj.Annots:
+            ann_id = f"{annotation.objgen[0]}R" if annotation.objgen[0] else ""
+            if ann_id in targets and "/Popup" in annotation:
+                try:
+                    popup = annotation.get("/Popup")
+                    if popup is not None and popup.objgen[0]:
+                        popup_targets.add(f"{popup.objgen[0]}R")
+                except Exception:
+                    pass
+        drop = targets | popup_targets
+        kept = [
+            annotation
+            for annotation in page.obj.Annots
+            if f"{annotation.objgen[0]}R" not in drop
+        ]
+        if kept:
+            page.obj.Annots = Array(kept)
+        else:
+            del page.obj["/Annots"]
 
 
 def _page_has_real_text(source_path, page_numbers):
@@ -864,7 +913,8 @@ def write(source, output, payload_path):
     with open(payload_path, encoding="utf-8") as handle:
         payload = json.load(handle)
     with pikepdf.open(source) as document:
-        remove_owned(document)
+        existing_ids = remove_owned(document)
+        remove_replaced_foreign(document, payload.get("items", []), existing_ids)
         ocr_embedded, ocr_warnings = embed_ocr_text_layer(document, source, payload.get("ocrPages") or [])
         text_appearances = TextAppearances(document)
         count = len(document.pages)

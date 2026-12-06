@@ -40,6 +40,7 @@ export interface Addition {
   rects?: Box[]; box?: Box; from?: { x: number; y: number }; to?: { x: number; y: number };
   text?: string; quote?: string; rtl?: boolean; created: string | null; modified: string | null;
   stampId?: string; language?: 'ar' | 'en'; measurement?: import('./pdf-study-tools').Measurement;
+  replacesPdfAnnotationId?: string;
   replies: Reply[]; resolved: string | null;
 }
 export interface BookmarkAddition { id: string; page: number; title: string }
@@ -96,7 +97,23 @@ export function collectAdditions(rows: MarkRow[], comments: CommentRow[]): Addit
     const shape = parseShapeMark(row.location);
     if (shape) {
       const text = row.note ?? '';
-      items.push({ ...common, kind: shape.shape, ...(shape.shape === 'stamp' ? { stampId: shape.stampId, language: shape.language } : {}), ...(shape.measurement ? { measurement: shape.measurement } : {}), box: shape.box, colorId: shape.color, color: COLOR_HEX[shape.color] ?? COLOR_HEX.amber, ...(shape.from && shape.to ? { from: shape.from, to: shape.to } : {}), ...(text ? { text, rtl: RTL.test(text) } : {}) });
+      let replacesPdfAnnotationId: string | undefined;
+      try {
+        const rawReplaces = (JSON.parse(row.location) as { replacesPdfAnnotationId?: unknown }).replacesPdfAnnotationId;
+        if (typeof rawReplaces === 'string' && rawReplaces) replacesPdfAnnotationId = rawReplaces;
+      } catch { /* ignore */ }
+      items.push({
+        ...common,
+        kind: shape.shape,
+        ...(shape.shape === 'stamp' ? { stampId: shape.stampId, language: shape.language } : {}),
+        ...(shape.measurement ? { measurement: shape.measurement } : {}),
+        ...(replacesPdfAnnotationId ? { replacesPdfAnnotationId } : {}),
+        box: shape.box,
+        colorId: shape.color,
+        color: COLOR_HEX[shape.color] ?? COLOR_HEX.amber,
+        ...(shape.from && shape.to ? { from: shape.from, to: shape.to } : {}),
+        ...(text ? { text, rtl: RTL.test(text) } : {}),
+      });
       continue;
     }
     // A comment on words (KEY-514): the words are marked in its colour and the comment is the mark's text, as in Acrobat.

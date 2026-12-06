@@ -39,7 +39,7 @@ export interface CommentPlace { kind: 'text' | 'pin'; color: string; status: Com
 export function commentPlace(item: { knowledgeType?: string; type?: string; location: string }): CommentPlace | null {
   if ((item.knowledgeType ?? item.type) !== 'note') return null;
   const value = read(item.location);
-  if (!value) return null;
+  if (!value || value.embedded === true) return null;
   const shape = parseShapeMark(item.location);
   const pin = shape?.shape === 'pin';
   const rects = Array.isArray(value.rects) ? (value.rects as Box[]) : [];

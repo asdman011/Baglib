@@ -1,9 +1,10 @@
 'use client';
 import { errorMessage } from '../../../shared/errors';
-import { PdfMarkupLayer } from './PdfMarkupLayer';
+import { PdfMarkupLayer, usePdfMarkupContext } from './PdfMarkupLayer';
 import { OcrTextOverlay } from './OcrTextOverlay';
 import type { OcrPageResult, OcrWord } from '../../../shared/types/ocr';
 import { textStyleOf } from '../../../shared/pdf-markup';
+import { embeddedIdOfLocation, type PdfEmbeddedMark } from '../../../shared/pdf-owned-annotations';
 import { locationColor } from '../../../shared/reader-comments';
 import type { PdfViewPreview } from '../../../shared/types/pdf-editor';
 
@@ -42,7 +43,7 @@ function canvasPool(doc: PdfViewDocument): PdfCanvasPool<HTMLCanvasElement> {
 
 function bitmapCache(doc: PdfViewDocument): PdfBitmapCache<ImageBitmap> {
   let cache = pageBitmapCaches.get(doc);
-  if (!cache) { cache = new PdfBitmapCache<ImageBitmap>(); pageBitmapCaches.set(doc, cache); }
+  if (!cache) { cache = new PdfBitmapCache<ImageBitmap>(14, 72 * 1024 * 1024); pageBitmapCaches.set(doc, cache); }
   return cache;
 }
 
@@ -150,6 +151,37 @@ export function parseHighlightLocation(locStr: string): { page: number; rects: N
   return { page: pageNum, rects: [] };
 }
 
+/** Extracts text inside normalized percentage rectangles from the rendered PDF text layer. */
+export function extractTextInRects(container: HTMLElement | null, textLayer: HTMLElement | null, rects: readonly NormalizedRect[]): string {
+  if (!container || !textLayer || !rects.length) return '';
+  const pageBox = container.getBoundingClientRect();
+  if (!pageBox.width || !pageBox.height) return '';
+  const parts: string[] = [];
+  for (const span of textLayer.querySelectorAll('span')) {
+    if (span.classList.contains('endOfContent')) continue;
+    const rawText = span.textContent;
+    if (!rawText || !rawText.trim()) continue;
+    const sb = span.getBoundingClientRect();
+    if (!sb.width || !sb.height) continue;
+    const sx1 = ((sb.left - pageBox.left) / pageBox.width) * 100;
+    const sy1 = ((sb.top - pageBox.top) / pageBox.height) * 100;
+    const sx2 = ((sb.right - pageBox.left) / pageBox.width) * 100;
+    const sy2 = ((sb.bottom - pageBox.top) / pageBox.height) * 100;
+    const spanArea = (sx2 - sx1) * (sy2 - sy1);
+    if (spanArea <= 0) continue;
+    const cx = (sx1 + sx2) / 2;
+    const cy = (sy1 + sy2) / 2;
+    const overlaps = rects.some(r => {
+      if (cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height) return true;
+      const iw = Math.max(0, Math.min(sx2, r.x + r.width) - Math.max(sx1, r.x));
+      const ih = Math.max(0, Math.min(sy2, r.y + r.height) - Math.max(sy1, r.y));
+      return iw * ih >= spanArea * 0.35;
+    });
+    if (overlaps) parts.push(rawText.trim());
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 /**
  * Individual PDF Page Stack Component (Canvas + Highlight Layer + TextLayer)
  */
@@ -207,6 +239,44 @@ const PdfPageItem = React.memo(function PdfPageItem({
   // KEY-513: what is drawn stays, stretched to the new size, until the page is drawn again: zooming never shows an empty page.
   const shown = useRef<{ doc: PdfViewDocument; canvas: HTMLCanvasElement } | null>(null);
   const [painted, setPainted] = useState<{ doc: PdfViewDocument; page: number } | null>(null);
+  const [renderFailed, setRenderFailed] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+  const [embeddedState, setEmbeddedState] = useState<{ doc: PdfViewDocument; page: number; items: PdfEmbeddedMark[] } | null>(null);
+  const [editingFreeText, setEditingFreeText] = useState<{ mark: PdfEmbeddedMark; draft: string; saving: boolean } | null>(null);
+  const markupContext = usePdfMarkupContext();
+  const { t } = useWorkspace();
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void pdfDoc.annotations(pageNumber).then(items => {
+        if (!cancelled) setEmbeddedState({ doc: pdfDoc, page: pageNumber, items });
+      });
+    }, 60);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [pdfDoc, pageNumber]);
+
+  const visibleEmbeddedMarks = useMemo(() => {
+    const raw = embeddedState && embeddedState.doc === pdfDoc && embeddedState.page === pageNumber ? embeddedState.items : [];
+    if (!raw.length) return [];
+    const importedIds = new Set(pageHighlights.map(h => embeddedIdOfLocation(h.location)).filter((id): id is string => Boolean(id)));
+    return importedIds.size ? raw.filter(m => !importedIds.has(m.pdfAnnotationId)) : raw;
+  }, [embeddedState, pdfDoc, pageNumber, pageHighlights]);
+
+  const hiddenPdfAnnotationIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const h of pageHighlights) {
+      if (!h.location.startsWith('{')) continue;
+      try {
+        const parsed = JSON.parse(h.location) as { replacesPdfAnnotationId?: unknown };
+        if (typeof parsed.replacesPdfAnnotationId === 'string' && parsed.replacesPdfAnnotationId) {
+          ids.push(parsed.replacesPdfAnnotationId);
+        }
+      } catch { /* ignore */ }
+    }
+    return ids.sort();
+  }, [pageHighlights]);
+  const hiddenIdsKey = hiddenPdfAnnotationIds.join(',');
   useEffect(() => () => {
     const last = shown.current;
     shown.current = null;
@@ -252,7 +322,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
         // 1. Layer 1: Render Canvas (HiDPI)
         const pixelWidth = Math.floor(info.width * drawScale * dpr), pixelHeight = Math.floor(info.height * drawScale * dpr);
         const cache = bitmapCache(pdfDoc);
-        const cacheKey = `${pageNumber}@${drawScale}@${dpr}`;
+        const cacheKey = `${pageNumber}@${drawScale}@${dpr}@${hiddenIdsKey}`;
         const cached = cache.get(cacheKey);
         // Several notches of the wheel are drawn once.
         if (replacing && !cached) { await new Promise(resolve => setTimeout(resolve, 60)); if (isCancelled) return; }
@@ -277,9 +347,18 @@ const PdfPageItem = React.memo(function PdfPageItem({
           else delete canvas.dataset.pdfCacheDrawMs;
           if (!cached) {
             canvas.dataset.pdfRasterStartedAt = String(performance.now());
-            const bitmap = await pdfDoc.render(pageNumber, drawScale, dpr, renderingAbort.signal);
+            let bitmap = await pdfDoc.render(pageNumber, drawScale, dpr, renderingAbort.signal, undefined, hiddenPdfAnnotationIds).catch(() => null);
+            if (!bitmap && !isCancelled) {
+              await new Promise((resolve) => setTimeout(resolve, 150));
+              if (isCancelled) return;
+              bitmap = await pdfDoc.render(pageNumber, drawScale, dpr, renderingAbort.signal, undefined, hiddenPdfAnnotationIds);
+            }
             if (isCancelled) { bitmap?.close(); return; }
-            if (!bitmap) { setIsRendering(false); return; }
+            if (!bitmap) {
+              setRenderFailed(true);
+              setIsRendering(false);
+              return;
+            }
             ctx.drawImage(bitmap, 0, 0, pixelWidth, pixelHeight);
             cache.set(cacheKey, bitmap);
             canvas.dataset.pdfPaintSource = pdfDoc.usesRasterHost ? 'worker' : 'raster';
@@ -293,10 +372,12 @@ const PdfPageItem = React.memo(function PdfPageItem({
         canvas.dataset.pdfPaintedAt = String(performance.now());
         onPagePainted?.(pdfDoc, pageNumber);
         setPainted(previous => previous?.doc === pdfDoc && previous.page === pageNumber ? previous : { doc: pdfDoc, page: pageNumber });
+        setRenderFailed(false);
         setIsRendering(false);
       } catch (err: unknown) {
         if (isCancelled) return;
         console.error(`[PdfNativeViewer] Error rendering page ${pageNumber}:`, err);
+        setRenderFailed(true);
         setIsRendering(false);
       }
     };
@@ -310,7 +391,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
       canvas.remove();
       pool.release(canvas);
     };
-  }, [pdfDoc, pageNumber, scale, onPageMeasured, onPagePainted]);
+  }, [pdfDoc, pageNumber, scale, retryTick, hiddenIdsKey, onPageMeasured, onPagePainted]);
 
   // The words are laid once; they follow the scale by `--scale-factor`, so a selection outlives zooming.
   const textScale = useRef(scale);
@@ -325,6 +406,37 @@ const PdfPageItem = React.memo(function PdfPageItem({
     let textGeneration = 0;
     let textReady = false;
     let detachSelection: (() => void) | undefined;
+    const calibrateSpanWidths = (
+      divs: readonly HTMLElement[],
+      items: readonly { str?: string; width?: number; transform?: readonly number[] }[],
+      activeScale: number,
+    ) => {
+      let divIdx = 0;
+      const updates: Array<{ div: HTMLElement; nextTransform: string }> = [];
+      for (const item of items) {
+        if (item.str === undefined) continue;
+        const div = divs[divIdx++];
+        if (!div || !item.str || !item.width || item.width <= 0) continue;
+        const tr = div.style.transform || '';
+        if (tr.includes('rotate(')) continue;
+        const measured = div.getBoundingClientRect().width;
+        if (!(measured > 0)) continue;
+        const scaleMatch = /scaleX\(([^)]+)\)/.exec(tr);
+        const prevScaleX = scaleMatch ? Number.parseFloat(scaleMatch[1]) : 1;
+        if (!(prevScaleX > 0)) continue;
+        const expected = item.width * activeScale;
+        if (Math.abs(measured - expected) / expected <= 0.02) continue;
+        const naturalWidth = measured / prevScaleX;
+        if (!(naturalWidth > 0)) continue;
+        const nextScaleX = expected / naturalWidth;
+        const rest = tr.replace(/scaleX\([^)]+\)\s*/g, '').trim();
+        const nextTransform = rest ? `scaleX(${nextScaleX.toFixed(6)}) ${rest}` : `scaleX(${nextScaleX.toFixed(6)})`;
+        updates.push({ div, nextTransform });
+      }
+      for (const u of updates) {
+        u.div.style.transform = u.nextTransform;
+      }
+    };
     const hydrateText = async () => {
       const generation = textGeneration;
       try {
@@ -332,11 +444,23 @@ const PdfPageItem = React.memo(function PdfPageItem({
         const textContent = await pdfDoc.textContent(pageNumber);
         if (isCancelled || generation !== textGeneration || textReady) return;
         textLayerDiv.replaceChildren();
-        const viewport = { scale: textScale.current, rotation: info.rotation, rawDims: info.rawDims } as unknown as pdfjsLib.PageViewport;
+        const activeScale = textScale.current;
+        const viewport = {
+          scale: activeScale,
+          rotation: info.rotation,
+          rawDims: info.rawDims,
+          width: info.width * activeScale,
+          height: info.height * activeScale,
+        } as unknown as pdfjsLib.PageViewport;
         textLayer = new pdfjsLib.TextLayer({ textContentSource: idlePdfTextStream(textContent as Parameters<typeof idlePdfTextStream>[0]) as ReadableStream, container: textLayerDiv, viewport });
         await textLayer.render();
         if (!isCancelled && generation === textGeneration) {
           textReady = true;
+          calibrateSpanWidths(
+            textLayer.textDivs,
+            textContent.items as readonly { str?: string; width?: number; transform?: readonly number[] }[],
+            activeScale,
+          );
           detachSelection?.();
           detachSelection = attachTextLayerSelection(textLayerDiv);
         }
@@ -367,15 +491,53 @@ const PdfPageItem = React.memo(function PdfPageItem({
     };
   }, [hasPaint, pdfDoc, pageNumber]);
 
+  const toEmbeddedKnowledgeItem = (mark: PdfEmbeddedMark): KnowledgeItemDTO => ({
+    id: mark.id,
+    workId: '',
+    type: mark.kind === 'markup' ? 'highlight' : 'note',
+    knowledgeType: mark.kind === 'markup' ? 'highlight' : 'note',
+    color: mark.color,
+    quotedText: mark.kind === 'markup' ? extractTextInRects(containerRef.current, textLayerRef.current, mark.rects) : undefined,
+    noteContent: mark.noteContent ?? '',
+    location: JSON.stringify({
+      page: mark.page,
+      rects: mark.rects,
+      ...(mark.kind === 'freetext' || mark.kind === 'pin' ? { box: mark.rects[0] } : {}),
+      style: mark.style,
+      kind: mark.kind,
+      color: mark.color,
+      embedded: true,
+      pdfAnnotationId: mark.pdfAnnotationId,
+      ...(mark.author ? { author: mark.author } : {}),
+      ...(mark.colorHex ? { colorHex: mark.colorHex } : {}),
+      ...(mark.replies?.length ? { replies: mark.replies } : {}),
+    }),
+    createdAt: mark.modificationDate ?? '',
+    updatedAt: mark.modificationDate ?? '',
+  });
+
+  const embeddedMarkAtCoords = (x: number, y: number): PdfEmbeddedMark | null => {
+    const matches = visibleEmbeddedMarks.filter(m =>
+      m.rects.some(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height),
+    );
+    if (!matches.length) return null;
+    const priority = (kind: PdfEmbeddedMark['kind']) => (kind === 'pin' ? 0 : kind === 'freetext' ? 1 : 2);
+    const area = (m: PdfEmbeddedMark) => m.rects.reduce((sum, r) => sum + r.width * r.height, 0);
+    matches.sort((a, b) => priority(a.kind) - priority(b.kind) || area(a) - area(b));
+    return matches[0];
+  };
+
   /** The mark under the pointer: the words of the page lie over the marks, so it is asked for by place. */
-  const markAt = (event: React.MouseEvent): KnowledgeItemDTO | null => {
+  const markAt = (event: React.MouseEvent): { baglib: KnowledgeItemDTO | null; embedded: PdfEmbeddedMark | null } => {
     const box = containerRef.current?.getBoundingClientRect();
-    if (!box?.width || !box.height) return null;
+    if (!box?.width || !box.height) return { baglib: null, embedded: null };
     const x = (event.clientX - box.left) / box.width * 100, y = (event.clientY - box.top) / box.height * 100;
     for (let index = pageHighlights.length - 1; index >= 0; index--) {
-      if (parseHighlightLocation(pageHighlights[index].location).rects.some(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)) return pageHighlights[index];
+      if (parseHighlightLocation(pageHighlights[index].location).rects.some(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)) {
+        return { baglib: pageHighlights[index], embedded: null };
+      }
     }
-    return null;
+    return { baglib: null, embedded: embeddedMarkAtCoords(x, y) };
   };
 
   // Compute theme filter for PDF canvas
@@ -388,11 +550,31 @@ const PdfPageItem = React.memo(function PdfPageItem({
       ref={containerRef}
       data-page-number={pageNumber}
       dir="ltr"
-      onMouseMove={event => { if (!event.buttons) event.currentTarget.toggleAttribute('data-over-mark', Boolean(onHighlightClick && pageHighlights.length && markAt(event))); }}
+      onMouseMove={event => {
+        if (event.buttons) return;
+        const hit = onHighlightClick && (pageHighlights.length || visibleEmbeddedMarks.length) ? markAt(event) : null;
+        event.currentTarget.toggleAttribute('data-over-mark', Boolean(hit && (hit.baglib || hit.embedded)));
+      }}
       onClick={event => {
-        if (!onHighlightClick || event.detail > 1 || (event.target as Element).closest('button, a, input, textarea, [data-pdf-draw-surface]') || window.getSelection()?.toString().trim()) return;
-        const mark = markAt(event);
-        if (mark) { event.stopPropagation(); onHighlightClick(mark, event); }
+        if (event.detail > 1 || (event.target as Element).closest('button, a, input, textarea, [data-pdf-draw-surface]') || window.getSelection()?.toString().trim()) return;
+        const hit = markAt(event);
+        if (!hit.baglib && hit.embedded?.kind === 'freetext' && markupContext?.onAdoptFreeText) {
+          event.stopPropagation();
+          setEditingFreeText({ mark: hit.embedded, draft: hit.embedded.noteContent ?? '', saving: false });
+          return;
+        }
+        if (!onHighlightClick) return;
+        const target = hit.baglib ?? (hit.embedded ? toEmbeddedKnowledgeItem(hit.embedded) : null);
+        if (target) { event.stopPropagation(); onHighlightClick(target, event); }
+      }}
+      onContextMenu={event => {
+        if (!onHighlightClick || !visibleEmbeddedMarks.length || (event.target as Element).closest('button, a, input, textarea, [data-pdf-draw-surface]') || window.getSelection()?.toString().trim()) return;
+        const hit = markAt(event);
+        if (!hit.baglib && hit.embedded) {
+          event.preventDefault();
+          event.stopPropagation();
+          onHighlightClick(toEmbeddedKnowledgeItem(hit.embedded), event);
+        }
       }}
       className="pdf-page-container relative bg-white shadow-lg ring-1 ring-black/5 select-text rounded-[3px] overflow-hidden shrink-0"
       style={{
@@ -456,6 +638,35 @@ const PdfPageItem = React.memo(function PdfPageItem({
               />
             ))}
         </div>}
+
+        {visibleEmbeddedMarks.map((mark) => (
+          <React.Fragment key={mark.id}>
+            {mark.rects.map((r, idx) => (
+              <div
+                key={`emb-${idx}`}
+                data-pdf-embedded-mark={mark.kind === 'freetext' ? 'freetext' : mark.kind === 'pin' ? 'pin' : mark.style}
+                data-mark-id={mark.id}
+                tabIndex={0}
+                className={`pdf-highlight-rect absolute rounded-xs cursor-pointer pointer-events-auto transition-shadow ${mark.kind === 'freetext' ? 'hover:ring-1 hover:ring-amber-500/70' : 'hover:ring-1 hover:ring-sky-500/60'}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (mark.kind === 'freetext' && markupContext?.onAdoptFreeText) {
+                    setEditingFreeText({ mark, draft: mark.noteContent ?? '', saving: false });
+                    return;
+                  }
+                  onHighlightClick?.(toEmbeddedKnowledgeItem(mark), e);
+                }}
+                style={{
+                  left: `${r.x}%`,
+                  top: `${r.y}%`,
+                  width: `${r.width}%`,
+                  height: `${r.height}%`,
+                  backgroundColor: 'transparent',
+                }}
+              />
+            ))}
+          </React.Fragment>
+        ))}
 
         {pageHighlights.map((highlight) => {
           const { rects } = parseHighlightLocation(highlight.location);
@@ -541,15 +752,79 @@ const PdfPageItem = React.memo(function PdfPageItem({
 
       {onPictureMenu && <PdfPictureLayer pdfDoc={pdfDoc} pageNumber={pageNumber} container={containerRef} onMenu={onPictureMenu} />}
 
-      <PdfCommentIcons items={pageHighlights} onOpen={onHighlightClick} />
+      <PdfCommentIcons
+        items={pageHighlights}
+        embeddedMarks={visibleEmbeddedMarks}
+        onOpen={onHighlightClick}
+        onOpenEmbedded={(mark, e) => onHighlightClick?.(toEmbeddedKnowledgeItem(mark), e)}
+      />
 
       {/* Layer 4: study shapes, text boxes and comment pins, and the drawing surface for shape tools */}
       <PdfMarkupLayer pageNumber={pageNumber} items={pageHighlights} />
+
+      {editingFreeText && editingFreeText.mark.rects[0] && (
+        <textarea
+          data-inline-freetext-editor={editingFreeText.mark.pdfAnnotationId}
+          autoFocus
+          dir="auto"
+          maxLength={4000}
+          disabled={editingFreeText.saving}
+          value={editingFreeText.draft}
+          placeholder={t('markTextPlaceholder')}
+          onChange={e => setEditingFreeText(cur => (cur ? { ...cur, draft: e.target.value } : null))}
+          onClick={e => e.stopPropagation()}
+          onPointerDown={e => e.stopPropagation()}
+          onMouseDown={e => e.stopPropagation()}
+          onKeyDown={e => {
+            e.stopPropagation();
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+              e.preventDefault();
+              e.currentTarget.blur();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setEditingFreeText(null);
+            }
+          }}
+          onBlur={() => {
+            const current = editingFreeText;
+            if (!current || current.saving) return;
+            const orig = current.mark.noteContent ?? '';
+            if (current.draft === orig || !markupContext?.onAdoptFreeText) {
+              setEditingFreeText(null);
+              return;
+            }
+            setEditingFreeText(cur => (cur ? { ...cur, saving: true } : null));
+            void markupContext.onAdoptFreeText(current.mark, current.draft).finally(() => setEditingFreeText(null));
+          }}
+          className="absolute z-[35] resize-none overflow-auto whitespace-pre-wrap break-words rounded-sm border-2 border-rose-500 bg-white/95 px-1.5 py-1 text-xs leading-snug text-neutral-900 shadow-sm outline-none ring-2 ring-amber-500/70"
+          style={{
+            left: `${editingFreeText.mark.rects[0].x}%`,
+            top: `${editingFreeText.mark.rects[0].y}%`,
+            width: `${editingFreeText.mark.rects[0].width}%`,
+            minHeight: `${editingFreeText.mark.rects[0].height}%`,
+          }}
+        />
+      )}
 
       {/* Loading Overlay */}
       {isRendering && (
         <div className="absolute inset-0 bg-surface/40 backdrop-blur-xs flex items-center justify-center z-30 pointer-events-none transition-opacity">
           <Loader2 className="w-6 h-6 animate-spin text-pale-sky-500 opacity-60" />
+        </div>
+      )}
+
+      {/* Per-page render failure recovery */}
+      {renderFailed && !isRendering && (
+        <div data-pdf-page-render-error className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface/90 p-4 text-center z-30">
+          <AlertCircle className="w-6 h-6 text-rose-500" />
+          <p className="text-xs font-semibold text-main">{t('readerPageRenderFailed')}</p>
+          <button
+            type="button"
+            onClick={() => { setRenderFailed(false); setRetryTick((n) => n + 1); }}
+            className="rounded-lg border border-border bg-canvas px-3 py-1.5 text-xs font-semibold text-main hover:bg-surface cursor-pointer"
+          >
+            {t('readerRetryPage')}
+          </button>
         </div>
       )}
     </div>
@@ -710,6 +985,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   }, [savePreview]);
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [calculatedScale, setCalculatedScale] = useState<number>(1.2);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   // The reader keeps a reference to this element too.
@@ -855,7 +1131,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         void loadedDoc.destroy();
       }
     };
-  }, [fileUrl, viewingUrl, rejectCachedSource]);
+  }, [fileUrl, viewingUrl, reloadTick, rejectCachedSource]);
 
   useEffect(() => {
     if (!pdfDoc || viewMode === 'scrolled' || typeof createImageBitmap !== 'function') return;
@@ -1267,6 +1543,14 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
           <AlertCircle className="w-10 h-10" />
           <h3 className="font-bold text-sm">{t('pdfDocumentLoadFailed')}</h3>
           <p className="text-xs text-muted max-w-md">{t('pdfDocumentLoadHelp')}</p>
+          <button
+            type="button"
+            data-pdf-doc-retry
+            onClick={() => { setLoadError(null); setIsLoadingDoc(true); setReloadTick((n) => n + 1); }}
+            className="rounded-lg border border-border bg-surface px-4 py-1.5 text-xs font-semibold text-main hover:bg-canvas cursor-pointer"
+          >
+            {t('readerRetryPage')}
+          </button>
         </div>
       )}
 

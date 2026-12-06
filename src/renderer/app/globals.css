@@ -327,8 +327,7 @@
   white-space: pre;
   cursor: text;
   transform-origin: 0% 0%;
-  direction: ltr !important;
-  unicode-bidi: normal !important;
+  unicode-bidi: plaintext;
 }
 
 .textLayer br {

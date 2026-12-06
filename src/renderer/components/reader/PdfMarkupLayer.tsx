@@ -1,10 +1,11 @@
 'use client';
-import React, { createContext, useContext, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { STAMPS, UNIT_POINTS, calibratedScale, measurementLabel, type MeasureUnit, type MeasureMode } from '../../../shared/pdf-study-tools';
 import { translations } from '../../translations';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { MessageSquare } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
+import type { PdfEmbeddedMark } from '../../../shared/pdf-owned-annotations';
 import { isShapeTool, parseShapeMark, shapeFromDrag, type MarkupTool, type Point, type ShapeMark } from '../../../shared/pdf-markup';
 import { HIGHLIGHT_COLOR_HEX } from './PdfNativeViewer';
 
@@ -19,12 +20,18 @@ export interface PdfMarkupContextValue {
   onCreate: (mark: ShapeMark) => void;
   /** A click on a saved shape or pin: the reader opens it. */
   onOpen: (item: KnowledgeItemDTO, at: { x: number; y: number }) => void;
+  /** Inline on-page text box editing state & callbacks. */
+  editingTextId?: string | null;
+  onStartEditText?: (id: string | null) => void;
+  onSaveTextInline?: (item: KnowledgeItemDTO, nextText: string) => Promise<void> | void;
+  onAdoptFreeText?: (mark: PdfEmbeddedMark, nextText: string) => Promise<KnowledgeItemDTO | null>;
   /** Open and total comment threads per item: a pin with threads, all resolved, turns grey. */
   threadCounts: Record<string, { open: number; total: number }>;
   labels: { pin: string; textBox: string; drawHint: string };
 }
 const PdfMarkupContext = createContext<PdfMarkupContextValue | null>(null);
 export const PdfMarkupProvider = PdfMarkupContext.Provider;
+export const usePdfMarkupContext = () => useContext(PdfMarkupContext);
 
 const hex = (color: string) => HIGHLIGHT_COLOR_HEX[color] || HIGHLIGHT_COLOR_HEX.amber;
 
@@ -44,6 +51,112 @@ function ShapeSvg({ mark, preview }: { mark: ShapeMark; preview?: boolean }) {
     return <g {...common}><line x1={mark.from.x} y1={mark.from.y} x2={mark.to.x} y2={mark.to.y} /><polyline points={`${left.x},${left.y} ${mark.to.x},${mark.to.y} ${right.x},${right.y}`} /></g>;
   }
   return null;
+}
+
+function InlineTextBox({
+  item,
+  mark,
+  editing,
+  placeholder,
+  onStartEdit,
+  onSave,
+  onCancel,
+}: {
+  item: KnowledgeItemDTO;
+  mark: ShapeMark;
+  editing: boolean;
+  placeholder: string;
+  onStartEdit: () => void;
+  onSave: (nextText: string) => void;
+  onCancel: () => void;
+}) {
+  const initial = item.noteContent ?? '';
+  const [draft, setDraft] = useState(initial);
+  const committedRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      committedRef.current = false;
+      const timer = setTimeout(() => {
+        setDraft(item.noteContent ?? '');
+        textareaRef.current?.focus();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [editing, item.noteContent]);
+
+  const commit = (nextValue: string) => {
+    if (committedRef.current) return;
+    committedRef.current = true;
+    onSave(nextValue);
+  };
+
+  if (editing) {
+    return (
+      <textarea
+        ref={textareaRef}
+        data-inline-text-editor={item.id}
+        data-pdf-mark="text"
+        data-mark-id={item.id}
+        dir="auto"
+        maxLength={4000}
+        value={draft}
+        placeholder={placeholder}
+        onChange={e => setDraft(e.target.value)}
+        onClick={e => e.stopPropagation()}
+        onPointerDown={e => e.stopPropagation()}
+        onMouseDown={e => e.stopPropagation()}
+        onKeyDown={e => {
+          e.stopPropagation();
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            commit(draft);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            if (draft !== initial && draft.trim()) {
+              commit(draft);
+            } else {
+              committedRef.current = true;
+              onCancel();
+            }
+          }
+        }}
+        onBlur={() => commit(draft)}
+        className="absolute z-[35] resize-none overflow-auto whitespace-pre-wrap break-words rounded-sm border-2 bg-white/95 px-1.5 py-1 text-[11px] leading-snug text-neutral-900 shadow-sm outline-none ring-2 ring-amber-500/70"
+        style={{
+          left: `${mark.box.x}%`,
+          top: `${mark.box.y}%`,
+          width: `${mark.box.width}%`,
+          minHeight: `${mark.box.height}%`,
+          borderColor: hex(mark.color),
+        }}
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-pdf-mark="text"
+      data-mark-id={item.id}
+      dir={mark.language === 'ar' ? 'rtl' : 'auto'}
+      onClick={e => {
+        e.stopPropagation();
+        onStartEdit();
+      }}
+      className="absolute z-[26] flex cursor-text items-start justify-start overflow-auto whitespace-pre-wrap break-words rounded-sm border-2 bg-white/90 px-1.5 py-1 text-start text-[11px] leading-snug text-neutral-900"
+      style={{
+        left: `${mark.box.x}%`,
+        top: `${mark.box.y}%`,
+        width: `${mark.box.width}%`,
+        minHeight: `${mark.box.height}%`,
+        borderColor: hex(mark.color),
+      }}
+    >
+      {item.noteContent || placeholder}
+    </button>
+  );
 }
 
 /** Shapes, text boxes and pins of one page, and the drawing surface while a shape tool is armed. */
@@ -76,8 +189,20 @@ export function PdfMarkupLayer({ pageNumber, items }: { pageNumber: number; item
       </g>)}
       {preview && preview.shape !== 'pin' && preview.shape !== 'text' && <ShapeSvg mark={preview} preview />}
     </svg>
-    {marks.filter(({ mark }) => mark.shape === 'text' || mark.shape === 'stamp' || mark.shape === 'measure').map(({ item, mark }) => <button key={item.id} type="button" data-pdf-mark={mark.shape} data-mark-id={item.id} dir={mark.language === 'ar' ? 'rtl' : 'auto'} onClick={open(item)}
-      className={`absolute z-[26] border-2 px-1 text-[11px] text-neutral-900 ${mark.shape === 'text' ? 'overflow-hidden rounded-sm bg-white/85 text-start leading-snug' : 'rounded-md bg-white/90 text-center text-sm font-semibold leading-relaxed'}`}
+    {marks.filter(({ mark }) => mark.shape === 'text').map(({ item, mark }) => (
+      <InlineTextBox
+        key={item.id}
+        item={item}
+        mark={mark}
+        editing={context.editingTextId === item.id}
+        placeholder={context.labels.textBox}
+        onStartEdit={() => context.onStartEditText?.(item.id)}
+        onSave={nextText => { void context.onSaveTextInline?.(item, nextText); }}
+        onCancel={() => context.onStartEditText?.(null)}
+      />
+    ))}
+    {marks.filter(({ mark }) => mark.shape === 'stamp' || mark.shape === 'measure').map(({ item, mark }) => <button key={item.id} type="button" data-pdf-mark={mark.shape} data-mark-id={item.id} dir={mark.language === 'ar' ? 'rtl' : 'auto'} onClick={open(item)}
+      className="absolute z-[26] rounded-md border-2 bg-white/90 px-1.5 py-1 text-center text-sm font-semibold leading-relaxed text-neutral-900"
       style={{ left: `${mark.box.x}%`, top: `${mark.box.y}%`, width: `${mark.shape === 'measure' ? Math.max(mark.box.width, 12) : mark.box.width}%`, minHeight: mark.shape === 'measure' ? undefined : `${mark.box.height}%`, borderColor: hex(mark.color), fontFamily: mark.shape === 'stamp' ? 'Noto Naskh Arabic, serif' : undefined }}>
       {mark.shape === 'measure' ? measurementLabel(mark, lang) : item.noteContent || context.labels.textBox}
     </button>)}

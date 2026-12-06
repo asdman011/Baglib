@@ -1,6 +1,6 @@
 import { app, net, session } from 'electron';
 import { FEED_PARTITION, isValidHttpUrl } from '../../../shared/feed';
-import { ensureFeedExtensionsReady } from '../browser/extension-loader';
+import { BrowserExtensionLoader } from '../browser/extension-loader';
 import { fetchViaHiddenBrowserWindow } from './hidden-fetch-window';
 
 export type FeedFetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -99,10 +99,10 @@ export async function conditionalFetchText(
   const timeoutMs = options.timeoutMs ?? 20_000;
   const maxBytes = options.maxBytes ?? 8 * 1024 * 1024;
   const hasCustomFetcher = typeof options.fetcher === 'function';
-  if (!hasCustomFetcher && !options.bypassExtensions && app?.isReady?.()) {
-    await ensureFeedExtensionsReady();
-  }
-  const fetcher = options.fetcher ?? (options.bypassExtensions ? bypassExtensionsFetcher : defaultFeedFetcher);
+  const extensionsReady = !hasCustomFetcher && !options.bypassExtensions && app?.isReady?.()
+    ? BrowserExtensionLoader.getInstance().getSystemInfo().feedReady
+    : false;
+  const fetcher = options.fetcher ?? (!extensionsReady ? bypassExtensionsFetcher : defaultFeedFetcher);
 
   const headers = buildDesktopHeaders(options.accept ?? DEFAULT_FEED_ACCEPT, {
     etag: options.etag,

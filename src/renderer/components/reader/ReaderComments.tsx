@@ -33,6 +33,7 @@ export interface ReaderCommentsHandle {
   open: (item: KnowledgeItemDTO, at: { x: number; y: number }) => void;
   /** The Acrobat menu of a comment. */
   menu: (item: KnowledgeItemDTO, at: { x: number; y: number }) => void;
+  closeAll: () => void;
   isOpen: () => boolean;
 }
 
@@ -55,8 +56,8 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
   const [open, setOpen] = useState<Open>({});
   const [menuFor, setMenuFor] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number } } | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
-  const latest = useRef({ items, open });
-  useEffect(() => { latest.current = { items, open }; });
+  const latest = useRef({ items, open, draft, onDraft });
+  useEffect(() => { latest.current = { items, open, draft, onDraft }; });
 
   const show = useCallback((item: KnowledgeItemDTO, at: { x: number; y: number }, reply?: number) => {
     setHover(null);
@@ -77,8 +78,9 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
   useImperativeHandle(ref, () => ({
     open: show,
     menu: (item, at) => { setHover(null); setMenuFor({ item, at }); },
+    closeAll,
     isOpen: () => Object.keys(latest.current.open).length > 0,
-  }), [show]);
+  }), [show, closeAll]);
 
   // The note of a comment is seen while the pointer is on its words or its sign.
   useEffect(() => {
@@ -96,10 +98,44 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
       setHover(current => current?.id === item.id ? current : { id: item.id, x: Math.max(box.left, Math.min(event.clientX, box.right)), y: box.bottom + 4 });
     };
     const move = (event: MouseEvent) => { last = event; if (!frame) frame = requestAnimationFrame(look); };
-    const off = () => setHover(null);
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-comment-window], [data-pdf-mark-popover], [role="menu"]')) return;
+      setHover(null);
+      setMenuFor(null);
+      setOpen(current => {
+        const remaining: Open = {};
+        for (const [id, entry] of Object.entries(current)) {
+          if (entry.expanded) remaining[id] = entry;
+        }
+        return Object.keys(remaining).length === Object.keys(current).length ? current : remaining;
+      });
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-comment-window], [data-comment-icon], [data-pdf-mark="pin"], [data-mark-id], [role="menu"], [data-pdf-mark-popover]')) return;
+      setHover(null);
+      setMenuFor(null);
+      setOpen(current => {
+        const remaining: Open = {};
+        for (const [id, entry] of Object.entries(current)) {
+          if (entry.expanded) remaining[id] = entry;
+        }
+        return Object.keys(remaining).length === Object.keys(current).length ? current : remaining;
+      });
+      if (latest.current.draft && !(latest.current.draft.noteContent || '').trim()) {
+        latest.current.onDraft(null);
+      }
+    };
     document.addEventListener('mousemove', move, { passive: true });
-    document.addEventListener('scroll', off, true);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('mousemove', move); document.removeEventListener('scroll', off, true); };
+    document.addEventListener('scroll', onScroll, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('scroll', onScroll, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
   }, []);
 
   useEffect(() => {

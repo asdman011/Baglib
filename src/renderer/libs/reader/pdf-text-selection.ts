@@ -122,8 +122,8 @@ function listen() {
     const layer = parent?.closest<HTMLElement>('.textLayer, .ocr-text-overlay');
     const end = layer ? layers.get(layer) : undefined;
     if (end && layer && anchor && parent) {
-      end.style.width = layer.style.width;
-      end.style.height = layer.style.height;
+      end.style.width = layer.style.width || '100%';
+      end.style.height = layer.style.height || '100%';
       parent.insertBefore(end, modifyStart ? anchor : anchor.nextSibling);
     }
     previousRange = range.cloneRange();
@@ -143,8 +143,8 @@ export function attachTextLayerSelection(layer: HTMLElement): () => void {
     layer.classList.add('selecting');
     const span = (event.target as HTMLElement | null)?.closest?.('span');
     if (span?.parentElement && layer.contains(span)) {
-      end.style.width = layer.style.width;
-      end.style.height = layer.style.height;
+      end.style.width = layer.style.width || '100%';
+      end.style.height = layer.style.height || '100%';
       span.parentElement.insertBefore(end, span.nextSibling);
     }
   };

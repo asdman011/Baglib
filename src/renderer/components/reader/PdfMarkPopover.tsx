@@ -4,8 +4,9 @@ import { ActionMenu } from '../actions/ActionMenu';
 import { measurementLabel } from '../../../shared/pdf-study-tools';
 import { useWorkspace } from '../context/WorkspaceContext';
 import React, { useEffect, useState } from 'react';
-import { Copy, MessageSquarePlus, Trash2, X } from 'lucide-react';
+import { BookmarkPlus, Copy, MessageSquarePlus, Trash2, X } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
+import { isEmbeddedMarkLocation } from '../../../shared/pdf-owned-annotations';
 import { patchLocation } from '../../../shared/reader-comments';
 import { parseShapeMark, markKind, markPage, type ShapeKind } from '../../../shared/pdf-markup';
 import { parseEpubLocation } from '../../../shared/epub-marks';
@@ -22,7 +23,7 @@ export const shapeKindKeys: Record<ShapeKind, TranslationKey> = {
  * A study shape, text mark, or comment pin opened on the page: its text, colour, delete and comment threads
  * (reply, resolve, reopen) through the same threads as notes (ADR-010, KEY-274).
  */
-export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onDeleted, onDelete, onThreadsChanged, onComment, t }: {
+export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onDeleted, onDelete, onThreadsChanged, onComment, onImportEmbedded, t }: {
   initialContext?: boolean;
   item: KnowledgeItemDTO;
   at: { x: number; y: number };
@@ -33,24 +34,49 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
   onThreadsChanged: () => void;
   /** Begins a comment on the same words. */
   onComment?: (item: KnowledgeItemDTO) => void;
+  /** Saves an external PDF highlight/underline into BagLib's own database. */
+  onImportEmbedded?: (item: KnowledgeItemDTO) => Promise<KnowledgeItemDTO | null>;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
   const { lang } = useWorkspace();
   const [contextAt, setContextAt] = useState(initialContext ? at : null);
   const contextChosen = React.useRef(false);
-  const mark = parseShapeMark(item.location);
+  const embedded = isEmbeddedMarkLocation(item.location);
+  const embeddedFreeText = embedded?.kind === 'freetext';
+  const embeddedPin = embedded?.kind === 'pin';
+  const mark = embedded ? null : parseShapeMark(item.location);
   const epubLoc = parseEpubLocation(item.location);
   const kind = markKind(item);
   const [text, setText] = useState(item.noteContent || item.questionText || '');
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
-  const textMark = kind === 'highlight' || kind === 'underline' || kind === 'strike';
+  const [importing, setImporting] = useState(false);
+  const textMark = !embeddedFreeText && (embedded !== null || kind === 'highlight' || kind === 'underline' || kind === 'strike');
   const [tab, setTab] = useState<'content' | 'comments'>(kind === 'pin' ? 'comments' : 'content');
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
+  }, [onClose]);
+
+  useEffect(() => {
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-pdf-mark-popover], [role="menu"]')) return;
+      onClose();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-pdf-mark-popover], [role="menu"]')) return;
+      onClose();
+    };
+    document.addEventListener('scroll', onScroll, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('scroll', onScroll, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
   }, [onClose]);
 
   const activeColor = mark?.color ?? epubLoc?.color ?? item.color ?? 'amber';
@@ -123,7 +149,13 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
   const width = 340;
   const left = Math.max(8, Math.min(at.x + 12, window.innerWidth - width - 8));
   const top = Math.max(8, Math.min(at.y + 12, window.innerHeight - 420));
-  const titleKey = mark ? shapeKindKeys[mark.shape] : markKindKeys[kind] || 'markKindNote';
+  const titleKey = embeddedFreeText
+    ? 'markupToolText'
+    : embeddedPin
+      ? 'markupToolComment'
+      : mark
+        ? shapeKindKeys[mark.shape]
+        : markKindKeys[kind] || 'markKindNote';
 
   if(contextAt) return <ActionMenu portal surface="mark" t={t} anchor={contextAt} onClose={()=>{setContextAt(null);if(!contextChosen.current)onClose();}} handlers={{
     edit: () => {contextChosen.current=true;setTab('content');},
@@ -142,6 +174,15 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
     >
       <header className="mb-2 flex items-center gap-2">
         <strong className="text-sm">{t(titleKey)}</strong>
+        {embedded && (
+          <span
+            data-mark-embedded-badge
+            className="truncate max-w-[140px] rounded-full bg-canvas border border-subtle px-2 py-0.5 text-[10px] font-medium text-muted"
+            title={embedded.author ? t('markFromPdfBy', { author: embedded.author }) : t('markFromPdf')}
+          >
+            {embedded.author || t('markFromPdf')}
+          </span>
+        )}
         {locationLabel && <span className="truncate max-w-[150px] text-xs text-muted" title={locationLabel}>{locationLabel}</span>}
         <button
           type="button"
@@ -155,75 +196,108 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
         </button>
       </header>
 
-      <div className="mb-2 flex items-center gap-1.5" role="group" aria-label={t('markColor')}>
-        {mark?.shape !== 'stamp' && HIGHLIGHT_COLORS.map(swatch => (
-          <button
-            key={swatch.id}
-            type="button"
-            data-mark-color={swatch.id}
-            aria-pressed={activeColor === swatch.id}
-            aria-label={swatch.id}
-            onClick={() => void save({ color: swatch.id })}
-            className={`size-5 rounded-full border border-black/10 ${
-              activeColor === swatch.id ? 'ring-2 ring-emerald-500 ring-offset-1' : ''
-            }`}
-            style={{ backgroundColor: swatch.hex }}
-          />
-        ))}
-        <button
-          type="button"
-          data-mark-delete
-          onClick={() => void remove()}
-          className="ms-auto inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs text-red-600 hover:bg-red-500/10"
-        >
-          <Trash2 size={12} />
-          {t('delete')}
-        </button>
-      </div>
+      {!embedded && (
+        <>
+          <div className="mb-2 flex items-center gap-1.5" role="group" aria-label={t('markColor')}>
+            {mark?.shape !== 'stamp' && HIGHLIGHT_COLORS.map(swatch => (
+              <button
+                key={swatch.id}
+                type="button"
+                data-mark-color={swatch.id}
+                aria-pressed={activeColor === swatch.id}
+                aria-label={swatch.id}
+                onClick={() => void save({ color: swatch.id })}
+                className={`size-5 rounded-full border border-black/10 ${
+                  activeColor === swatch.id ? 'ring-2 ring-emerald-500 ring-offset-1' : ''
+                }`}
+                style={{ backgroundColor: swatch.hex }}
+              />
+            ))}
+            <button
+              type="button"
+              data-mark-delete
+              onClick={() => void remove()}
+              className="ms-auto inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs text-red-600 hover:bg-red-500/10"
+            >
+              <Trash2 size={12} />
+              {t('delete')}
+            </button>
+          </div>
 
-      <div className="mb-2 flex items-center gap-1 border-b border-subtle/50 pb-1">
-        <button
-          type="button"
-          data-mark-tab="content"
-          onClick={() => setTab('content')}
-          className={`rounded px-2 py-0.5 text-[11px] font-medium transition-all ${
-            tab === 'content' ? 'bg-canvas font-bold text-main border border-subtle' : 'text-muted hover:text-main'
-          }`}
-        >
-          {t('markKindDetails')}
-        </button>
-        <button
-          type="button"
-          data-mark-tab="comments"
-          onClick={() => setTab('comments')}
-          className={`rounded px-2 py-0.5 text-[11px] font-medium transition-all ${
-            tab === 'comments' ? 'bg-canvas font-bold text-main border border-subtle' : 'text-muted hover:text-main'
-          }`}
-        >
-          {t('markKindComments')}
-        </button>
-      </div>
+          <div className="mb-2 flex items-center gap-1 border-b border-subtle/50 pb-1">
+            <button
+              type="button"
+              data-mark-tab="content"
+              onClick={() => setTab('content')}
+              className={`rounded px-2 py-0.5 text-[11px] font-medium transition-all ${
+                tab === 'content' ? 'bg-canvas font-bold text-main border border-subtle' : 'text-muted hover:text-main'
+              }`}
+            >
+              {t('markKindDetails')}
+            </button>
+            <button
+              type="button"
+              data-mark-tab="comments"
+              onClick={() => setTab('comments')}
+              className={`rounded px-2 py-0.5 text-[11px] font-medium transition-all ${
+                tab === 'comments' ? 'bg-canvas font-bold text-main border border-subtle' : 'text-muted hover:text-main'
+              }`}
+            >
+              {t('markKindComments')}
+            </button>
+          </div>
+        </>
+      )}
 
-      {tab === 'comments' ? (
+      {!embedded && tab === 'comments' ? (
         <CommentThreads actor="reader" id={item.id} onChanged={onThreadsChanged} />
       ) : (
         <div className="space-y-2">
-          {item.quotedText && (
-            <blockquote className="border-s-2 border-subtle ps-2 text-[11px] font-serif text-muted italic line-clamp-3">
-              &quot;{item.quotedText}&quot;
-            </blockquote>
-          )}
           {textMark && <>
             {item.noteContent && <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{item.noteContent}</p>}
+            {embedded?.replies && embedded.replies.length > 0 && (
+              <div className="space-y-1.5 border-t border-subtle/60 pt-2">
+                {embedded.replies.map((reply, idx) => (
+                  <div key={idx} className="rounded-lg bg-canvas/60 px-2 py-1.5 text-xs">
+                    {reply.author && <div className="font-semibold text-muted mb-0.5">{reply.author}</div>}
+                    <p dir="auto" className="whitespace-pre-wrap break-words leading-relaxed">{reply.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
+              {embedded && onImportEmbedded && (
+                <button
+                  type="button"
+                  data-mark-import
+                  disabled={importing}
+                  onClick={() => {
+                    setImporting(true);
+                    setFailed(false);
+                    void onImportEmbedded(item).then(saved => { if (!saved) setFailed(true); }, () => setFailed(true)).finally(() => setImporting(false));
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  <BookmarkPlus size={12} />
+                  {t('markSaveToBaglib')}
+                </button>
+              )}
               {onComment && <button type="button" data-mark-comment onClick={() => onComment(item)} className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas"><MessageSquarePlus size={12} />{t('commentAdd')}</button>}
-              {item.quotedText && <button type="button" data-mark-copy onClick={() => { void navigator.clipboard.writeText(item.quotedText ?? '').then(() => setCopied(true)); }} className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas"><Copy size={12} />{t(copied ? 'commentCopied' : 'readerHighlightCopy')}</button>}
+              {(item.quotedText || item.noteContent) && <button type="button" data-mark-copy onClick={() => { void navigator.clipboard.writeText(item.quotedText || item.noteContent || '').then(() => setCopied(true)); }} className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas"><Copy size={12} />{t(copied ? 'commentCopied' : 'readerHighlightCopy')}</button>}
             </div>
           </>}
           {/* A highlight has no text of its own to keep (its note is a comment). */}
           {!textMark && <form
             onSubmit={event => {
               event.preventDefault();
+              if (embedded && onImportEmbedded) {
+                setImporting(true);
+                setFailed(false);
+                void onImportEmbedded({ ...item, noteContent: text })
+                  .then(saved => { if (!saved) setFailed(true); }, () => setFailed(true))
+                  .finally(() => setImporting(false));
+                return;
+              }
               void save({ text });
             }}
             className="space-y-2"
@@ -232,17 +306,18 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
               readOnly={mark?.shape === 'stamp' || mark?.shape === 'measure'}
               data-mark-text
               dir="auto"
-              autoFocus={mark?.shape === 'text' || !item.noteContent}
+              autoFocus={embeddedFreeText || mark?.shape === 'text' || !item.noteContent}
               value={mark?.shape === 'measure' ? measurementLabel(mark, lang) : text}
               maxLength={4000}
               onChange={event => setText(event.target.value)}
-              placeholder={t(mark?.shape === 'text' ? 'markTextPlaceholder' : 'markNotePlaceholder')}
+              placeholder={t(embeddedFreeText || mark?.shape === 'text' ? 'markTextPlaceholder' : 'markNotePlaceholder')}
               className="block min-h-20 w-full rounded-lg border border-subtle bg-canvas p-2 text-sm leading-relaxed"
             />
             <button
               type="submit"
               data-mark-save
-              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs text-white hover:bg-amber-700"
+              disabled={importing}
+              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs text-white hover:bg-amber-700 disabled:opacity-50"
             >
               {t('save')}
             </button>

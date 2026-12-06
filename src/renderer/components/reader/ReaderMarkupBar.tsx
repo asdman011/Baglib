@@ -28,7 +28,7 @@ const tools: { id: MarkupTool; icon: typeof Highlighter; label: TranslationKey }
   { id: 'stamp', icon: Stamp, label: 'markupToolStamp' },
   { id: 'measure', icon: Ruler, label: 'markupToolMeasure' },
 ];
-const COMPACT: MarkupTool[] = ['select', 'highlight', 'underline', 'strike', 'comment'];
+const COMPACT: MarkupTool[] = ['select', 'highlight', 'underline', 'strike', 'comment', 'text'];
 
 /**
  * True when the header around the bar has no room for it: the bar then shows only the current tool and a palette
