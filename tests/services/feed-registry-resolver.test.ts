@@ -311,3 +311,90 @@ test('updateSourceMeta updates editable source fields and resets conditional cac
     db.close();
   }
 });
+
+test('raqaiq smartView with unreadOnly returns only raqaiq items, and hide rules filter comma-separated keywords retroactively', () => {
+  const db = new Database(':memory:');
+  try {
+    const repo = new FeedRepository(db);
+    const dunya = repo.upsertSource({
+      title: 'Dunya News',
+      url: 'https://dunya.example.com',
+      feedUrl: 'https://dunya.example.com/rss',
+      sourceType: 'rss',
+      domainPillar: 'dunya',
+      categorySlug: 'news',
+      isRaqaiqWird: false,
+    });
+    const raqaiq = repo.upsertSource({
+      title: 'Raqaiq Wird',
+      url: 'https://raqaiq.example.com',
+      feedUrl: 'https://raqaiq.example.com/rss',
+      sourceType: 'rss',
+      domainPillar: 'raqaiq',
+      categorySlug: 'raqaiq',
+      isRaqaiqWird: true,
+    });
+
+    repo.upsertItems(dunya.id, [
+      {
+        guid: 'd1',
+        url: 'https://dunya.example.com/1',
+        title: 'Latest movie actor interview',
+        summary: 'Cinema coverage',
+        mediaType: 'article',
+      },
+      {
+        guid: 'd2',
+        url: 'https://dunya.example.com/2',
+        title: 'Science discovery',
+        summary: 'Research summary',
+        mediaType: 'article',
+      },
+    ]);
+    repo.upsertItems(raqaiq.id, [
+      {
+        guid: 'r1',
+        url: 'https://raqaiq.example.com/1',
+        title: 'Heart softening reminder',
+        summary: 'Dhikr and reflection',
+        mediaType: 'article',
+      },
+    ]);
+
+    const raqaiqUnread = repo.listItems({ smartView: 'raqaiq', unreadOnly: true });
+    assert.equal(raqaiqUnread.length, 1);
+    assert.equal(raqaiqUnread[0].sourceId, raqaiq.id);
+    assert.equal(raqaiqUnread[0].title, 'Heart softening reminder');
+
+    repo.saveRule({
+      name: 'Block cinema',
+      sourceId: null,
+      matchField: 'any',
+      pattern: 'actor, movie',
+      isRegex: false,
+      action: 'hide',
+      targetListId: null,
+      enabled: true,
+    });
+
+    const visible = repo.listItems({});
+    assert.equal(visible.length, 2);
+    assert.ok(!visible.some((item) => item.title.includes('movie')));
+  } finally {
+    db.close();
+  }
+});
+
+test('sanitizeReaderHtml keeps safe video iframes and video tags while removing ad iframes', () => {
+  const html = `
+    <p>Article text</p>
+    <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
+    <iframe src="https://ads.tracker.example/banner.html"></iframe>
+    <video poster="/poster.jpg"><source src="/clip.mp4" type="video/mp4" /></video>
+  `;
+  const clean = sanitizeReaderHtml(html, 'https://newsletter.example.com/post');
+  assert.ok(clean.includes('youtube.com/embed/dQw4w9WgXcQ'));
+  assert.ok(!clean.includes('ads.tracker.example'));
+  assert.ok(clean.includes('https://newsletter.example.com/clip.mp4'));
+  assert.ok(clean.includes('https://newsletter.example.com/poster.jpg'));
+});

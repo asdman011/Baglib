@@ -47,14 +47,69 @@ function pickBestFromSrcset(srcset: string | undefined, baseUrl?: string): strin
   return bestUrl;
 }
 
+const SAFE_VIDEO_IFRAME_RE =
+  /(youtube\.com|youtube-nocookie\.com|youtu\.be|player\.vimeo\.com|vimeo\.com|dailymotion\.com|dai\.ly|loom\.com|ted\.com|streamable\.com|wistia\.com|wistia\.net|brightcove|jwplayer|substack\.com|rumble\.com|odysee\.com|bitchute\.com|\/embed\/|\/player\/)/i;
+
 /**
  * Strip dangerous markup/scripts while keeping clean scholarly article structure,
- * resolving relative image/link URLs against `baseUrl`, and promoting lazy-loaded images.
+ * resolving relative image/link/video URLs against `baseUrl`, and promoting lazy-loaded media.
  */
 export function sanitizeReaderHtml(rawHtml: string, baseUrl?: string): string {
   if (!rawHtml) return '';
   const $ = cheerio.load(rawHtml, null, false);
-  $('script, style, object, embed, form, input, button, textarea, select, noscript, iframe').remove();
+  $('script, style, object, embed, form, input, button, textarea, select, noscript').remove();
+
+  // Keep safe video iframes (YouTube, Vimeo, newsletters, etc.) and remove ad/tracker iframes
+  $('iframe').each((_, el) => {
+    const frame = $(el);
+    const rawSrc = frame.attr('src') || frame.attr('data-src') || frame.attr('data-lazy-src');
+    const resolved = resolveMaybeRelativeUrl(rawSrc, baseUrl);
+    if (!resolved || !/^https?:\/\//i.test(resolved) || !SAFE_VIDEO_IFRAME_RE.test(resolved)) {
+      frame.remove();
+      return;
+    }
+    frame.attr('src', resolved);
+    frame.attr('allowfullscreen', 'true');
+    frame.attr('loading', 'lazy');
+    frame.attr('referrerpolicy', 'no-referrer-when-downgrade');
+    frame.removeAttr('data-src');
+    frame.removeAttr('data-lazy-src');
+    frame.removeAttr('style');
+  });
+
+  // Preserve <video> and <source> elements with resolved URLs
+  $('video').each((_, el) => {
+    const video = $(el);
+    const poster = resolveMaybeRelativeUrl(video.attr('poster'), baseUrl);
+    if (poster) video.attr('poster', poster);
+    else video.removeAttr('poster');
+
+    const directSrc = resolveMaybeRelativeUrl(video.attr('src') || video.attr('data-src'), baseUrl);
+    if (directSrc) video.attr('src', directSrc);
+    else video.removeAttr('src');
+
+    let hasValidSource = Boolean(directSrc);
+    video.find('source').each((__, srcEl) => {
+      const source = $(srcEl);
+      const resolvedSrc = resolveMaybeRelativeUrl(source.attr('src') || source.attr('data-src'), baseUrl);
+      if (resolvedSrc) {
+        source.attr('src', resolvedSrc);
+        hasValidSource = true;
+      } else {
+        source.remove();
+      }
+    });
+
+    if (!hasValidSource) {
+      video.remove();
+      return;
+    }
+    video.attr('controls', 'true');
+    video.attr('playsinline', 'true');
+    if (!video.attr('preload')) video.attr('preload', 'metadata');
+    video.removeAttr('data-src');
+    video.removeAttr('style');
+  });
 
   // Promote <picture><source srcset> into enclosed <img> before attribute cleanup
   $('picture').each((_, picEl) => {

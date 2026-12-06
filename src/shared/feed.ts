@@ -379,7 +379,12 @@ export function evaluateFeedRules(
         matched = false;
       }
     } else {
-      matched = normalizeFeedTextForSearch(haystack).includes(normalizeFeedTextForSearch(pattern));
+      const normalizedHaystack = normalizeFeedTextForSearch(haystack);
+      const keywords = pattern
+        .split(/[,،]/u)
+        .map((k) => normalizeFeedTextForSearch(k.trim()))
+        .filter(Boolean);
+      matched = keywords.some((kw) => normalizedHaystack.includes(kw));
     }
 
     if (!matched) continue;

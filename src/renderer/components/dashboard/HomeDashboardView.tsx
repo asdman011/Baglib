@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { FEED_OPEN_SCOPE_EVENT } from '../feed/FeedView';
+import { queuePendingFeedScope } from '../../utils/feed-navigation';
 import type { FeedItem } from '../../../shared/feed';
 import { useAthan } from '../../hooks/useAthan';
 import { ActiveReadsModule } from './ActiveReadsModule';
@@ -391,12 +392,15 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
           <button
             type="button"
             onClick={() => {
+              const payload = {
+                scope: { smartView: 'raqaiq' as const },
+                item: raqaiqPreview,
+              };
+              queuePendingFeedScope(payload);
               setViewMode('feed');
-              window.setTimeout(() => {
-                window.dispatchEvent(
-                  new CustomEvent(FEED_OPEN_SCOPE_EVENT, { detail: { smartView: 'raqaiq' } }),
-                );
-              }, 80);
+              window.dispatchEvent(
+                new CustomEvent(FEED_OPEN_SCOPE_EVENT, { detail: payload }),
+              );
             }}
             className="rounded-xl border border-amber-500/30 bg-surface px-3 py-1.5 text-xs font-bold text-text hover:border-amber-500 transition-colors cursor-pointer shrink-0"
           >

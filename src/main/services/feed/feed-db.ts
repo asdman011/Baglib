@@ -751,7 +751,8 @@ export class FeedRepository {
 
     if (filter.smartView === 'all_unread' || filter.unreadOnly) {
       where.push('i.is_read = 0');
-    } else if (filter.smartView === 'raqaiq') {
+    }
+    if (filter.smartView === 'raqaiq') {
       where.push('(s.is_raqaiq_wird = 1 OR s.domain_pillar = ?)');
       params.push('raqaiq');
     } else if (filter.smartView === 'saved_later') {
@@ -1026,7 +1027,41 @@ export class FeedRepository {
         now,
       );
     }
-    return this.listRules().find(r => r.id === id)!;
+    const saved = this.listRules().find(r => r.id === id)!;
+    if (saved.enabled && saved.action === 'hide') {
+      const candidates = this.db.prepare(`
+        SELECT id, source_id, title, summary, author, url
+        FROM feed_items
+        WHERE is_hidden = 0
+      `).all() as Array<{
+        id: string;
+        source_id: string;
+        title: string;
+        summary: string;
+        author: string | null;
+        url: string;
+      }>;
+      const hideStmt = this.db.prepare('UPDATE feed_items SET is_hidden = 1 WHERE id = ?');
+      const tx = this.db.transaction(() => {
+        for (const row of candidates) {
+          const effects = evaluateFeedRules(
+            {
+              sourceId: row.source_id,
+              title: row.title,
+              summary: row.summary,
+              author: row.author,
+              url: row.url,
+            },
+            [saved],
+          );
+          if (effects.isHidden) {
+            hideStmt.run(row.id);
+          }
+        }
+      });
+      tx();
+    }
+    return saved;
   }
 
   deleteRule(id: string): boolean {

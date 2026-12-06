@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   FEED_OPEN_URL_EVENT,
@@ -12,7 +12,11 @@ import {
   type FeedSource,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
-import { consumePendingFeedUrl } from '../../utils/feed-navigation';
+import {
+  consumePendingFeedScope,
+  consumePendingFeedUrl,
+  type FeedScopeNavigationPayload,
+} from '../../utils/feed-navigation';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { FeedOnboarding } from './FeedOnboarding';
 import { RaqaiqWirdBanner } from './RaqaiqWirdBanner';
@@ -29,13 +33,22 @@ export const FeedView: React.FC = () => {
   const { t, lang, dir } = useWorkspace();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
 
+  const [initialScopePayload] = useState<FeedScopeNavigationPayload | null>(() =>
+    consumePendingFeedScope(),
+  );
   const [bootstrap, setBootstrap] = useState<FeedBootstrapPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<FeedItem[]>([]);
-  const [selectedItem, setSelectedItem] = useState<FeedItem | null>(null);
-  const [standaloneBrowserUrl, setStandaloneBrowserUrl] = useState<string | null>(() => consumePendingFeedUrl());
+  const [selectedItem, setSelectedItem] = useState<FeedItem | null>(
+    () => initialScopePayload?.item ?? null,
+  );
+  const [standaloneBrowserUrl, setStandaloneBrowserUrl] = useState<string | null>(() =>
+    initialScopePayload?.item ? null : consumePendingFeedUrl(),
+  );
 
-  const [selection, setSelection] = useState<FeedSelectionScope>({ smartView: 'all_unread' });
+  const [selection, setSelection] = useState<FeedSelectionScope>(
+    () => initialScopePayload?.scope ?? { smartView: 'all_unread' },
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [mediaFilter, setMediaFilter] = useState<FeedMediaType | 'all'>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -113,11 +126,55 @@ export const FeedView: React.FC = () => {
     };
   }, [bootstrap?.onboarding.completed, feedApi, selection, mediaFilter, unreadOnly, searchQuery]);
 
+  const handleSelectItem = useCallback(
+    async (item: FeedItem) => {
+      setStandaloneBrowserUrl(null);
+      setSelectedItem(item);
+      if (!item.isRead && feedApi) {
+        const updated = await feedApi.updateItemFlags({ itemId: item.id, patch: { isRead: true } });
+        if (updated) {
+          setItems((prev) => prev.map((it) => (it.id === item.id ? { ...it, isRead: true } : it)));
+          setSelectedItem((prev) => (prev?.id === item.id ? { ...prev, isRead: true } : prev));
+          void refreshBootstrap();
+        }
+      }
+    },
+    [feedApi, refreshBootstrap],
+  );
+
+  const initialScopeHandledRef = useRef(false);
+
+  // Mark initial deep-linked item (e.g. Raqa'iq Wird card on Dashboard) as read on mount
+  useEffect(() => {
+    if (initialScopeHandledRef.current) return;
+    const initialItem = initialScopePayload?.item;
+    if (!initialItem || !bootstrap?.onboarding.completed || !feedApi) return;
+    initialScopeHandledRef.current = true;
+    if (!initialItem.isRead) {
+      void feedApi
+        .updateItemFlags({ itemId: initialItem.id, patch: { isRead: true } })
+        .then((updated) => {
+          if (!updated) return;
+          setItems((prev) => prev.map((it) => (it.id === initialItem.id ? { ...it, isRead: true } : it)));
+          setSelectedItem((prev) => (prev?.id === initialItem.id ? { ...prev, isRead: true } : prev));
+          void refreshBootstrap();
+        })
+        .catch(() => {});
+    }
+  }, [initialScopePayload, bootstrap?.onboarding.completed, feedApi, refreshBootstrap]);
+
   // Listen for dashboard/internal navigation directly to a Feed smartView (e.g. 'raqaiq') or external HTTP URL
   useEffect(() => {
     const onScopeEvent = (ev: Event) => {
-      const detail = (ev as CustomEvent<FeedSelectionScope>).detail;
-      if (detail) {
+      consumePendingFeedScope();
+      const detail = (ev as CustomEvent<FeedScopeNavigationPayload | FeedSelectionScope>).detail;
+      if (!detail) return;
+      if ('scope' in detail) {
+        setSelection(detail.scope);
+        if (detail.item) {
+          void handleSelectItem(detail.item);
+        }
+      } else {
         setSelection(detail);
       }
     };
@@ -135,7 +192,7 @@ export const FeedView: React.FC = () => {
       window.removeEventListener(FEED_OPEN_SCOPE_EVENT, onScopeEvent);
       window.removeEventListener(FEED_OPEN_URL_EVENT, onUrlEvent);
     };
-  }, []);
+  }, [handleSelectItem]);
 
   const handleCompleteOnboarding = async (
     interests: ScholarlyInterestTag[],
@@ -179,19 +236,6 @@ export const FeedView: React.FC = () => {
       await loadItems();
     } finally {
       setSyncing(false);
-    }
-  };
-
-  const handleSelectItem = async (item: FeedItem) => {
-    setStandaloneBrowserUrl(null);
-    setSelectedItem(item);
-    if (!item.isRead && feedApi) {
-      const updated = await feedApi.updateItemFlags({ itemId: item.id, patch: { isRead: true } });
-      if (updated) {
-        setItems((prev) => prev.map((it) => (it.id === item.id ? { ...it, isRead: true } : it)));
-        setSelectedItem((prev) => (prev?.id === item.id ? { ...prev, isRead: true } : prev));
-        void refreshBootstrap();
-      }
     }
   };
 
@@ -356,6 +400,7 @@ export const FeedView: React.FC = () => {
           if (!feedApi) return;
           await feedApi.saveRule(rule);
           await refreshBootstrap();
+          await loadItems();
         }}
         onDeleteRule={async (id) => {
           if (!feedApi) return;

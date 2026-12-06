@@ -933,7 +933,42 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
               <header className="space-y-2 border-b border-border pb-4 text-start">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
                   <span className="font-bold text-primary-text">{item.sourceTitle || ''}</span>
-                  {readerAuthor && <span>• {readerAuthor}</span>}
+                  {readerAuthor && (
+                    <ContextMenu
+                      id="feed-author"
+                      items={[
+                        {
+                          id: 'author-wikipedia',
+                          label: t('feedAuthorSearchWikipedia'),
+                          icon: <BookOpen className="w-3.5 h-3.5" />,
+                          onClick: () => {
+                            const wikiLang = lang === 'ar' || /[\u0600-\u06FF]/u.test(readerAuthor) ? 'ar' : 'en';
+                            openInsideIntegratedBrowser(
+                              `https://${wikiLang}.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(readerAuthor)}`,
+                            );
+                          },
+                        },
+                        {
+                          id: 'author-google',
+                          label: t('feedAuthorSearchGoogle'),
+                          icon: <Globe className="w-3.5 h-3.5" />,
+                          onClick: () => {
+                            openInsideIntegratedBrowser(
+                              `https://www.google.com/search?q=${encodeURIComponent(readerAuthor)}`,
+                            );
+                          },
+                        },
+                      ]}
+                    >
+                      <span
+                        data-feed-author
+                        className="cursor-context-menu underline decoration-dotted underline-offset-4 hover:text-text"
+                        title={t('feedAuthorSearchGoogle')}
+                      >
+                        • {readerAuthor}
+                      </span>
+                    </ContextMenu>
+                  )}
                   {(item.publishedAt || item.fetchedAt) && (
                     <span>
                       •{' '}
@@ -1106,7 +1141,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
 
               <div
                 dir="auto"
-                className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4"
+                className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4"
                 // Content is sanitized server-side by sanitizeReaderHtml with relative & lazy images resolved
                 dangerouslySetInnerHTML={{
                   __html: readerHtml || (item.summary ? `<p>${item.summary}</p>` : ''),
