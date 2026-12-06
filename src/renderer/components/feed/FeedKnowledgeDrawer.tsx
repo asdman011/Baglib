@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { matchesKeyCode } from '../actions/shortcuts';
 import {
   BookMarked,
   Clock,
@@ -246,7 +247,7 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
   useEffect(() => {
     if (!isVideo) return;
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.altKey && (ev.key === 't' || ev.key === 'T')) {
+      if (ev.altKey && matchesKeyCode(ev, 't')) {
         ev.preventDefault();
         void handleTimestampNote();
       }

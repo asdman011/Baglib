@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 import { Captions, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { clockTime, PLAYBACK_RATES, type LectureSection } from '../../../shared/lectures';
+import { matchesKeyCode } from '../actions/shortcuts';
 
 const iconButton = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40';
 const initialState = { playing: false, now: 0, duration: 0, volume: 1, muted: false, rate: 1, buffered: [] as { start: number; end: number }[], fullscreen: false, captions: false, hasCaptions: false };
@@ -131,27 +132,24 @@ export function LectureMediaControls({ audio, study, sections, onSave, subtitleC
     if (event.key === ' ' && event.target instanceof HTMLElement && event.target.closest('button,summary')) return;
     const element = media.current;
     if (!element) return;
-    switch (event.key.toLowerCase()) {
-      case ' ': case 'k': event.preventDefault(); play(); break;
-      case 'j': event.preventDefault(); seek(element.currentTime - 10); break;
-      case 'l': event.preventDefault(); seek(element.currentTime + 10); break;
-      case 'arrowleft': event.preventDefault(); seek(element.currentTime - 5); break;
-      case 'arrowright': event.preventDefault(); seek(element.currentTime + 5); break;
-      case 'arrowup': event.preventDefault(); volume(element.volume + 0.05); break;
-      case 'arrowdown': event.preventDefault(); volume(element.volume - 0.05); break;
-      case 'f': event.preventDefault(); void fullscreen(); break;
-      case 'm': event.preventDefault(); mute(); break;
-      case 'c': event.preventDefault(); captions(); break;
-      case '<': case '>': {
-        event.preventDefault();
-        const index = PLAYBACK_RATES.indexOf(element.playbackRate as typeof PLAYBACK_RATES[number]);
-        const next = Math.max(0, Math.min(PLAYBACK_RATES.length - 1, index + (event.key === '>' ? 1 : -1)));
-        speed(PLAYBACK_RATES[next]);
-        break;
-      }
-      case 'escape':
-        if (speedMenu.current?.open) { speedMenu.current.open = false; speedMenu.current.querySelector('summary')?.focus(); event.stopPropagation(); }
-        break;
+    if (event.key === ' ' || matchesKeyCode(event, 'k')) { event.preventDefault(); play(); }
+    else if (matchesKeyCode(event, 'j')) { event.preventDefault(); seek(element.currentTime - 10); }
+    else if (matchesKeyCode(event, 'l')) { event.preventDefault(); seek(element.currentTime + 10); }
+    else if (event.key === 'ArrowLeft') { event.preventDefault(); seek(element.currentTime - 5); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); seek(element.currentTime + 5); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); volume(element.volume + 0.05); }
+    else if (event.key === 'ArrowDown') { event.preventDefault(); volume(element.volume - 0.05); }
+    else if (matchesKeyCode(event, 'f')) { event.preventDefault(); void fullscreen(); }
+    else if (matchesKeyCode(event, 'm')) { event.preventDefault(); mute(); }
+    else if (matchesKeyCode(event, 'c')) { event.preventDefault(); captions(); }
+    else if (event.key === '<' || event.key === '>' || (event.shiftKey && (event.code === 'Comma' || event.code === 'Period'))) {
+      event.preventDefault();
+      const faster = event.key === '>' || event.code === 'Period';
+      const index = PLAYBACK_RATES.indexOf(element.playbackRate as typeof PLAYBACK_RATES[number]);
+      const next = Math.max(0, Math.min(PLAYBACK_RATES.length - 1, index + (faster ? 1 : -1)));
+      speed(PLAYBACK_RATES[next]);
+    } else if (event.key === 'Escape') {
+      if (speedMenu.current?.open) { speedMenu.current.open = false; speedMenu.current.querySelector('summary')?.focus(); event.stopPropagation(); }
     }
   };
   const showControls = audio || study || !state.playing || visible;

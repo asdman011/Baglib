@@ -9,6 +9,7 @@ import { layoutBoardTree } from '../../../shared/board-layout';
 import { type EdgeShape } from '../../../shared/board-edge-path';
 import { boardToNoteMarkdown } from '../../../shared/board-note';
 import { BoardTools } from './BoardTools';
+import { matchesKeyCode } from '../actions/shortcuts';
 import { boardViewGeometry, alignmentForDirection, boardLayoutRoot, readBoardPreference, writeBoardPreference, exportBoardImage } from './board-ui';
 import { ContextMenu } from '../ui/ContextMenu';
 import { contextActions } from '../actions/context-actions';
@@ -382,9 +383,9 @@ function BoardCanvas({
       const target = event.target as HTMLElement;
       if (target?.closest?.('input, textarea, select, [contenteditable=true], [role=menu]')) return;
       const modifier = event.ctrlKey || event.metaKey;
-      if (modifier && ['z', 'y'].includes(event.key.toLowerCase())) {
+      if (modifier && (matchesKeyCode(event, 'z') || matchesKeyCode(event, 'y'))) {
         event.preventDefault();
-        travelHistory(event.key.toLowerCase() === 'y' || event.shiftKey);
+        travelHistory(matchesKeyCode(event, 'y') || event.shiftKey);
         return;
       }
       if (event.key === 'Escape') {
@@ -392,7 +393,7 @@ function BoardCanvas({
         setMarquee(null);
         return;
       }
-      if (modifier && event.key.toLowerCase() === 'd' && selectedIds.length) {
+      if (modifier && matchesKeyCode(event, 'd') && selectedIds.length) {
         event.preventDefault();
         duplicate();
         return;

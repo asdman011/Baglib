@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
 import { pictureAt, type PagePicture, type SelectedPicture } from '../../../shared/reader-picture';
+import { matchesKeyCode } from '../actions/shortcuts';
 
 /** Asks the reader to show the menu of a picture. */
 export type PictureMenu = (selected: SelectedPicture, at: { x: number; y: number }) => void;
@@ -62,7 +63,7 @@ export function PdfPictureLayer({ pdfDoc, pageNumber, container, onMenu }: { pdf
     const outside = (event: MouseEvent) => { if (!page.contains(event.target as Node) && !(event.target as Element | null)?.closest?.('[data-baglib-menu], [role="dialog"]')) setSelected(null); };
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setSelected(null);
-      else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+      else if ((event.ctrlKey || event.metaKey) && matchesKeyCode(event, 'c') && !window.getSelection()?.toString()) {
         setSelected(current => {
           if (current) { event.preventDefault(); window.dispatchEvent(new CustomEvent('baglib:copy-picture', { detail: choose(current) })); }
           return current;

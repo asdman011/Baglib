@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { matchesKeyCode } from '../actions/shortcuts';
 import { SlidersHorizontal, Sparkles, Unlock } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
@@ -99,13 +100,13 @@ export const DeckOverviewScreen: React.FC<DeckOverviewScreenProps> = ({
       if (e.key === 'Enter' && totalDue > 0 && data) {
         e.preventDefault();
         onStudyNow(data.deck.id);
-      } else if (e.key.toLowerCase() === 'o' && data) {
+      } else if (matchesKeyCode(e, 'o') && data) {
         e.preventDefault();
         onOpenOptions(data.deck);
-      } else if (e.key.toLowerCase() === 'c' && data && data.deck.kind === 'normal') {
+      } else if (matchesKeyCode(e, 'c') && data && data.deck.kind === 'normal') {
         e.preventDefault();
         setCustomModalOpen(true);
-      } else if (e.key.toLowerCase() === 'd' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      } else if (matchesKeyCode(e, 'd') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         onBackToDecks();
       }

@@ -56,15 +56,15 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
     { id: 'rsvp-close', key: 'Escape', scopes: ['rsvp'], labelKey: 'close' },
     ...['ArrowLeft', 'ArrowRight'].map(key => ({ id: 'paragraph-' + key, key, scopes: ['paragraph'], labelKey: 'ctxNavigate' as const })),
     { id: 'paragraph-close', key: 'Escape', scopes: ['paragraph'], labelKey: 'close' },
-    { id: 'ocr-next', key: 'j', aliases: ['n', 'Enter'], scopes: ['ocr-review'], labelKey: 'ocrSuspectNext' },
-    { id: 'ocr-previous', key: 'k', aliases: ['p'], scopes: ['ocr-review'], labelKey: 'ocrSuspectPrev' },
-    { id: 'ocr-accept', key: 'a', scopes: ['ocr-review'], labelKey: 'ocrSuspectAccept' },
-    { id: 'ocr-skip', key: 's', scopes: ['ocr-review'], labelKey: 'ocrSuspectSkip' },
-    { id: 'ocr-edit', key: 'e', scopes: ['ocr-review'], labelKey: 'ocrSuspectEdit' },
+    { id: 'ocr-next', key: 'j', code: 'KeyJ', aliases: ['n', 'Enter'], scopes: ['ocr-review'], labelKey: 'ocrSuspectNext' },
+    { id: 'ocr-previous', key: 'k', code: 'KeyK', aliases: ['p'], scopes: ['ocr-review'], labelKey: 'ocrSuspectPrev' },
+    { id: 'ocr-accept', key: 'a', code: 'KeyA', scopes: ['ocr-review'], labelKey: 'ocrSuspectAccept' },
+    { id: 'ocr-skip', key: 's', code: 'KeyS', scopes: ['ocr-review'], labelKey: 'ocrSuspectSkip' },
+    { id: 'ocr-edit', key: 'e', code: 'KeyE', scopes: ['ocr-review'], labelKey: 'ocrSuspectEdit' },
     { id: 'ocr-close', key: 'Escape', scopes: ['ocr-review'], labelKey: 'close' },
     { id: 'compare-next', key: 'F3', aliases: ['n'], scopes: ['pdf-compare'], labelKey: 'ctxNavigate' },
-    { id: 'compare-previous-p', key: 'p', scopes: ['pdf-compare'], labelKey: 'ctxNavigate' },
-    { id: 'note-save', key: 's', mod: true, scopes: ['notes'], labelKey: 'save' },
+    { id: 'compare-previous-p', key: 'p', code: 'KeyP', scopes: ['pdf-compare'], labelKey: 'ctxNavigate' },
+    { id: 'note-save', key: 's', code: 'KeyS', mod: true, scopes: ['notes'], labelKey: 'save' },
     { id: 'comment-submit', key: 'Enter', mod: true, scopes: ['comments'], labelKey: 'commentsSaveEdit' },
     { id: 'compare-previous', key: 'F3', shift: true, scopes: ['pdf-compare'], labelKey: 'ctxNavigate' },
     ...['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].map(key => ({ id: 'controls-' + key, key, scopes: ['controls'], labelKey: 'ctxNavigate' as const })),
@@ -104,6 +104,18 @@ export function shortcutForEvent(event: ShortcutEvent, scope: string): ShortcutD
         (s.key.toLowerCase() === event.key.toLowerCase() || s.code && (s.code === event.code || s.code.startsWith('Digit') && event.code === 'Numpad' + s.code.slice(5)) || s.aliases?.includes(event.key))) ?? null;
 }
 export function matchesShortcut(event: ShortcutEvent, id: string, scope = 'global'): boolean { return shortcutForEvent(event, scope)?.id === id; }
+/** Physical-key fallback so single-letter/digit shortcuts work identically on English and Arabic (101/102) layouts. */
+export function matchesKeyCode(event: { key?: string; code?: string }, target: string): boolean {
+    const key = (event.key || '').toLowerCase();
+    const normalized = target.toLowerCase();
+    if (key === normalized) return true;
+    if (!event.code) return false;
+    if (normalized.length === 1 && normalized >= 'a' && normalized <= 'z')
+        return event.code === `Key${normalized.toUpperCase()}`;
+    if (normalized.length === 1 && normalized >= '0' && normalized <= '9')
+        return event.code === `Digit${normalized}` || event.code === `Numpad${normalized}`;
+    return false;
+}
 export function shortcutHint(id: string): string {
     const s = SHORTCUTS.find(entry => entry.id === id);
     if (!s) return '';

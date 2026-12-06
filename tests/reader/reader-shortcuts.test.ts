@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { markHistoryShortcut, readerShortcut } from '../../src/renderer/libs/reader/reader-shortcuts';
+import { matchesKeyCode } from '../../src/renderer/components/actions/shortcuts';
 
 describe('reader single-key shortcuts', () => {
   it('routes mark history without stealing editor or dialog undo', () => {
@@ -44,5 +45,17 @@ describe('reader single-key shortcuts', () => {
     assert.equal(readerShortcut({ key: 'h', target: { tagName: 'DIV', isContentEditable: true } }, false), null);
     assert.equal(readerShortcut({ key: 'h', target: { tagName: 'BUTTON', closest: (s: string) => s.includes('dialog') ? {} : null } }, false), null);
     assert.equal(readerShortcut({ key: 'x' }, false), null);
+  });
+
+  it('matches undo, redo, and single-key shortcuts on Arabic 101/102 keyboards by physical key code', () => {
+    assert.equal(markHistoryShortcut({ key: 'ئ', code: 'KeyZ', ctrlKey: true }, false), 'undo');
+    assert.equal(markHistoryShortcut({ key: 'ئ', code: 'KeyZ', ctrlKey: true, shiftKey: true }, false), 'redo');
+    assert.equal(markHistoryShortcut({ key: 'غ', code: 'KeyY', ctrlKey: true }, false), 'redo');
+    assert.deepEqual(readerShortcut({ key: 'ا', code: 'KeyH' }, false), { kind: 'toggle-highlighter' });
+    assert.deepEqual(readerShortcut({ key: 'ع', code: 'KeyU' }, false), { kind: 'tool', tool: 'underline' });
+    assert.equal(matchesKeyCode({ key: 'لإ', code: 'KeyT' }, 't'), true);
+    assert.equal(matchesKeyCode({ key: 'ي', code: 'KeyD' }, 'd'), true);
+    assert.equal(matchesKeyCode({ key: 'ف', code: 'KeyF' }, 't'), false);
+    assert.equal(matchesKeyCode({ key: 'T' }, 't'), true);
   });
 });

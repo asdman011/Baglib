@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { matchesKeyCode } from '../actions/shortcuts';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -637,22 +638,22 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
         return;
       }
 
-      if (e.shiftKey && e.key.toLowerCase() === 'a') {
+      if (e.shiftKey && matchesKeyCode(e, 'a')) {
         e.preventDefault();
         setAutoAdvanceOn((prev) => !prev);
         return;
       }
 
-      if (e.key.toLowerCase() === 'r') {
+      if (matchesKeyCode(e, 'r')) {
         e.preventDefault();
         replayAudio();
-      } else if (e.key.toLowerCase() === 'i') {
+      } else if (matchesKeyCode(e, 'i')) {
         e.preventDefault();
         void handleOpenCardInfo();
-      } else if (e.key.toLowerCase() === 'o') {
+      } else if (matchesKeyCode(e, 'o')) {
         e.preventDefault();
         void handleOpenDeckOptions();
-      } else if (e.key.toLowerCase() === 'e') {
+      } else if (matchesKeyCode(e, 'e')) {
         e.preventDefault();
         setEditModalOpen(true);
       } else if (e.key === '-') {

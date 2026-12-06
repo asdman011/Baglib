@@ -12,6 +12,7 @@ export type ReaderShortcut =
 
 export interface ShortcutKeyEvent {
   key: string;
+  code?: string;
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
@@ -34,7 +35,7 @@ function isTyping(target: unknown): boolean {
   if (element.isContentEditable) return true;
   const tag = String(element.tagName || '').toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return typeof element.closest === 'function' && !!element.closest('[contenteditable="true"],[role="dialog"],[role="alertdialog"],.cm-editor');
+  return typeof element.closest === 'function' && !!element.closest('[contenteditable="true"],[role="dialog"]:not([data-pdf-mark-popover]):not([data-comment-window]),[role="alertdialog"],.cm-editor');
 }
 
 export function readerShortcut(event: ShortcutKeyEvent, highlighterOn: boolean): ReaderShortcut | null {

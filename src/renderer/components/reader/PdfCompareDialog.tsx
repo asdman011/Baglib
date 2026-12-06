@@ -5,6 +5,7 @@ import { Modal } from '../ui/Modal';
 import { ChevronLeft, ChevronRight, GitCompare, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { CompareResult } from '../../../shared/text-compare';
+import { matchesKeyCode } from '../actions/shortcuts';
 
 /**
  * Compare two editions (Wave 13.1): this book against another PDF in the library, word by word, with previous and
@@ -33,8 +34,8 @@ export function PdfCompareDialog({ workId, onJump, onClose }: { workId: string; 
     const key = (event: KeyboardEvent) => {
       if (!dialogRef.current?.contains(event.target as Node) || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
       if (!result?.hunks.length || (event.target as HTMLElement)?.closest?.('select,input,textarea,[contenteditable="true"]')) return;
-      if (event.key === 'F3' || event.key.toLowerCase() === 'n') { event.preventDefault(); setCurrent(index => event.shiftKey && event.key === 'F3' ? Math.max(0, index - 1) : Math.min(result.hunks.length - 1, index + 1)); }
-      if (event.key.toLowerCase() === 'p') { event.preventDefault(); setCurrent(index => Math.max(0, index - 1)); }
+      if (event.key === 'F3' || matchesKeyCode(event, 'n')) { event.preventDefault(); setCurrent(index => event.shiftKey && event.key === 'F3' ? Math.max(0, index - 1) : Math.min(result.hunks.length - 1, index + 1)); }
+      if (matchesKeyCode(event, 'p')) { event.preventDefault(); setCurrent(index => Math.max(0, index - 1)); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

@@ -10,6 +10,7 @@ import { matchQueryRanges, parsePlannerTitleDate } from '../../../shared/planner
 import { DEFAULT_PLANNER_PREFERENCES, DEFAULT_TASK_LIST, PLANNER_THEMES, addCivilDays, civilDate, currentOccurrence, defaultSortDirection, inferTaskSubject, isInMyDay, parsePlannerPreferences, parsePlannerSortConfig, plannerReferenceTarget, plannerSuggestions, sortPlannerTasks, type PlannerPreferences, type PlannerSort, type PlannerSortConfig, type StudyTask, type StudyTaskInput, type TaskList, type TaskStep } from '../../../shared/study-planner';
 import type { TranslationKey } from '../../translations';
 import { PLANNER_THEME_STYLES } from './planner-themes';
+import { matchesKeyCode } from '../actions/shortcuts';
 import { PlannerCalendar } from './PlannerCalendar';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 import { PlannerTaskDetails, announcePlannerChange } from './PlannerTaskDetails';
@@ -434,10 +435,10 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
       if (details && !calendarOpen && !management) {
         const target = event.target as HTMLElement | null;
         const inInput = target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 't') {
+        if ((event.ctrlKey || event.metaKey) && matchesKeyCode(event, 't')) {
           event.preventDefault();
           void toggleMyDay(details);
-        } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
+        } else if ((event.ctrlKey || event.metaKey) && matchesKeyCode(event, 'd')) {
           event.preventDefault();
           void toggleCompleted(details);
         } else if (event.key === 'Delete' && !inInput) {

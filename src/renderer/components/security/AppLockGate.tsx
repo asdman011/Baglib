@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AppLockModal } from './AppLockModal';
+import { matchesKeyCode } from '../actions/shortcuts';
 
 /**
  * The lock over the whole window, in every BagLib window (KEY-500). What lies behind cannot be clicked, focused or
@@ -36,7 +37,7 @@ export function AppLockGate({ lang }: { lang: 'ar' | 'en' }) {
       // Closing the window is not opening the lock.
       if (event.altKey && event.key === 'F4') return;
       const inside = event.target instanceof Node && !!cover.current?.contains(event.target);
-      const editing = inside && (event.ctrlKey || event.metaKey) && ['a', 'v', 'z'].includes(event.key.toLowerCase());
+      const editing = inside && (event.ctrlKey || event.metaKey) && (matchesKeyCode(event, 'a') || matchesKeyCode(event, 'v') || matchesKeyCode(event, 'z'));
       if (inside && !event.altKey && (!(event.ctrlKey || event.metaKey) || editing) && !/^F\d+$/u.test(event.key) && event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
