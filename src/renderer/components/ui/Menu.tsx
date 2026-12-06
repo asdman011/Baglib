@@ -35,10 +35,11 @@ export interface MenuProps {
         x: number;
         y: number;
     } | null;
+    anchorDirection?: 'rtl' | 'ltr';
     onClose?: () => void;
     returnFocus?: HTMLElement | null;
 }
-export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpenMenu, align = 'start', className = '', portal = false, anchor, onClose, returnFocus, header }) => {
+export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpenMenu, align = 'start', className = '', portal = false, anchor, anchorDirection, onClose, returnFocus, header }) => {
     const { dir, t } = useWorkspace();
     const [openedItems, setOpenedItems] = useState<MenuItemProps[] | null>(null);
     const items = openedItems ?? suppliedItems;
@@ -51,6 +52,7 @@ export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpe
             x: number;
             y: number;
         };
+        direction: 'rtl' | 'ltr';
         parent: HTMLElement;
     } | null>(null);
     const [position, setPosition] = useState({ left: 8, top: 8 });
@@ -75,16 +77,23 @@ export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpe
         })();
         const rect = node?.getBoundingClientRect?.();
         const size = { width: rect?.width || 260, height: rect?.height || 300 };
-        const direction = !anchor && align === 'end' ? (dir === 'rtl' ? 'ltr' : 'rtl') : dir;
+        const direction = anchor ? (anchorDirection ?? dir) : (align === 'end' ? (dir === 'rtl' ? 'ltr' : 'rtl') : dir);
         setPosition(menuPosition(origin, size, { width: window.innerWidth || 1024, height: window.innerHeight || 768 }, direction));
         node?.querySelector<HTMLElement>(`[data-menu-item-index="${active}"]`)?.focus();
-    }, [open, anchor, dir, align, active]);
+    }, [open, anchor, anchorDirection, dir, align, active]);
     const run = (item: MenuItemProps, button: HTMLElement) => {
         if (item.disabled)
             return;
         if (item.children?.length) {
             const r = button.getBoundingClientRect();
-            setSubmenu({ items: item.children, anchor: { x: dir === 'rtl' ? r.left - 4 : r.right + 4, y: r.top }, parent: button });
+            const vw = window.innerWidth || 1024;
+            const preferLeft = dir === 'rtl' ? r.left - 264 >= 8 : r.right + 264 > vw - 8;
+            setSubmenu({
+                items: item.children,
+                anchor: { x: preferLeft ? r.left - 4 : r.right + 4, y: r.top },
+                direction: preferLeft ? 'rtl' : 'ltr',
+                parent: button,
+            });
             return;
         }
         try {
@@ -159,6 +168,6 @@ export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpe
     {trigger && <span className="relative inline-flex" dir={dir}>{trigger({ 'aria-haspopup': 'menu', 'aria-expanded': open, onClick: () => { setOpenedItems(onOpenMenu?.() ?? null); setActive(0); setLocalOpen(value => !value); }, ref: triggerRef })}{!portal && panel}</span>}
     {portal && panel && createPortal(panel, document.fullscreenElement ?? document.body)}
     {!trigger && !portal && panel}
-    {submenu && <Menu portal anchor={submenu.anchor} items={submenu.items.map(item => ({ ...item, onClick: item.onClick ? () => { const result = item.onClick?.(); close(); return result; } : undefined }))} onClose={() => setSubmenu(null)} returnFocus={submenu.parent}/>}
+    {submenu && <Menu portal anchor={submenu.anchor} anchorDirection={submenu.direction} items={submenu.items.map(item => ({ ...item, onClick: item.onClick ? () => { const result = item.onClick?.(); close(); return result; } : undefined }))} onClose={() => setSubmenu(null)} returnFocus={submenu.parent}/>}
   </>;
 };

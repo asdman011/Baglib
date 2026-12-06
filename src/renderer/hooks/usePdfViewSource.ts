@@ -28,7 +28,7 @@ export function usePdfViewSource(original: string, diskPath: string | null, enab
     const api = window.electronAPI?.pdfEditor;
     if (!supported || !diskPath || !api?.viewSource) return;
     let disposed = false, busy = false, first = true;
-    const current = { id: undefined as string | undefined, key: undefined as string | undefined, cached: false };
+    const current = { id: undefined as string | undefined, key: undefined as string | undefined, cached: false, established: false };
     selection.current = current;
     const refresh = async () => {
       if (busy || disposed) return;
@@ -39,9 +39,15 @@ export function usePdfViewSource(original: string, diskPath: string | null, enab
         if (result.ok) {
           if (disposed) { void api.releaseViewSource(result.data.id).catch(() => undefined); return; }
           current.id = result.data.id;
-          if (current.key !== result.data.key || current.cached && !result.data.cached) {
+          // Avoid tearing down an already-open original PDF mid-reading when a background derivative finishes;
+          // the cached derivative will be used automatically on the next open. Only swap if the underlying file key changed
+          // or if a previously cached source fell back to the original.
+          const keyChanged = current.key !== result.data.key;
+          const cacheDropped = current.cached && !result.data.cached;
+          if (!current.established || keyChanged || cacheDropped) {
             current.key = result.data.key;
             current.cached = result.data.cached;
+            current.established = true;
             setResolved({ original, url: result.data.url, cached: result.data.cached, preview: result.data.preview ?? null });
           }
         } else if (!disposed) setResolved(previous => previous?.original === original ? previous : { original, url: original, cached: false, preview: null });
@@ -50,11 +56,9 @@ export function usePdfViewSource(original: string, diskPath: string | null, enab
       } finally { busy = false; }
     };
     const unsubscribe = api.onViewSourceChanged?.(changed => { if (changed === current.id) void refresh(); });
-    const timer = setInterval(() => { void refresh(); }, 5000);
     void refresh();
     return () => {
       disposed = true;
-      clearInterval(timer);
       unsubscribe?.();
       if (current.id) void api.releaseViewSource(current.id).catch(() => undefined);
     };

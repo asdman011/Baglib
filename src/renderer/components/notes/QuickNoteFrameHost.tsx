@@ -254,8 +254,10 @@ class QuickNoteFrameController {
     if (!slot || !slot.isConnected) {
       iframe.style.visibility = 'hidden';
       iframe.style.pointerEvents = 'none';
-      iframe.style.left = '-9999px';
-      iframe.style.top = '-9999px';
+      iframe.style.clipPath = 'inset(50%)';
+      iframe.style.zIndex = '-1';
+      iframe.style.left = '0px';
+      iframe.style.top = '0px';
       iframe.style.width = '400px';
       iframe.style.height = '180px';
       return;
@@ -264,10 +266,13 @@ class QuickNoteFrameController {
     if (rect.width < 10 || rect.height < 10) {
       iframe.style.visibility = 'hidden';
       iframe.style.pointerEvents = 'none';
+      iframe.style.clipPath = 'inset(50%)';
+      iframe.style.zIndex = '-1';
       return;
     }
     const inCompanion = !!slot.closest('[data-companion-pane]');
     iframe.style.position = 'fixed';
+    iframe.style.clipPath = '';
     iframe.style.zIndex = slot.closest('[data-floating-note]') ? '71' : inCompanion ? '61' : '20';
     iframe.style.left = `${Math.round(rect.left)}px`;
     iframe.style.top = `${Math.round(rect.top)}px`;
@@ -381,10 +386,12 @@ export const QuickNoteFrameHost: React.FC = () => {
       className="border-0 bg-transparent rounded-t-lg"
       style={{
         position: 'fixed',
-        left: '-9999px',
-        top: '-9999px',
+        left: '0px',
+        top: '0px',
         width: '400px',
         height: '180px',
+        clipPath: 'inset(50%)',
+        zIndex: -1,
         visibility: 'hidden',
         pointerEvents: 'none',
       }}

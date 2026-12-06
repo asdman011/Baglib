@@ -1,7 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import { openPdfByteSource, type PdfByteSource } from '../src/shared/pdf-byte-source';
 import { pagePictures, type PictureSource } from '../src/shared/reader-picture';
-import { renderWithoutOwned } from '../src/shared/pdf-owned-annotations';
+import { extractForeignMarkupAnnotations, renderWithoutOwned, type RawPdfAnnotation } from '../src/shared/pdf-owned-annotations';
 
 const scope = globalThis as unknown as { fonts: FontFaceSet; postMessage: (message: unknown, transfer?: Transferable[]) => void; onmessage: ((event: MessageEvent) => void) | null };
 let documentTask: ReturnType<typeof pdfjs.getDocument> | undefined;
@@ -59,7 +59,22 @@ async function initialize(url: string, assets: string): Promise<pdfjs.PDFDocumen
     rejectRange(error);
     scope.postMessage({ type: 'source-failed', error: String(error) });
   });
-  documentTask = pdfjs.getDocument({ range, length: source.length, url: new URL(url), ownerDocument, FilterFactory: WorkerFilters, useWorkerFetch: true, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536, cMapUrl: new URL('cmaps/', assets).href, cMapPacked: true, standardFontDataUrl: new URL('standard_fonts/', assets).href });
+  const chunkSize = source.length >= 16 * 1024 * 1024 ? 524288 : 262144;
+  documentTask = pdfjs.getDocument({
+    range,
+    length: source.length,
+    url: new URL(url),
+    ownerDocument,
+    FilterFactory: WorkerFilters,
+    useWorkerFetch: true,
+    useSystemFonts: true,
+    disableAutoFetch: true,
+    disableStream: true,
+    rangeChunkSize: chunkSize,
+    cMapUrl: new URL('cmaps/', assets).href,
+    cMapPacked: true,
+    standardFontDataUrl: new URL('standard_fonts/', assets).href,
+  });
   return Promise.race([documentTask.promise, failure]);
 }
 
@@ -87,7 +102,10 @@ async function pictures(document: pdfjs.PDFDocumentProxy, number: number) {
   const page = await document.getPage(number);
   const operators = await page.getOperatorList();
   const found = pagePictures(operators.fnArray, operators.argsArray, pdfjs.OPS, page.getViewport({ scale: 1 }));
-  if (pictureSources.size > 50) pictureSources.clear();
+  if (pictureSources.size > 20) {
+    const oldest = pictureSources.keys().next().value;
+    if (oldest !== undefined) pictureSources.delete(oldest);
+  }
   pictureSources.set(number, found.sources);
   return found.pictures;
 }
@@ -124,9 +142,20 @@ async function picture(document: pdfjs.PDFDocumentProxy, number: number, index: 
   return { bytes: await blob.arrayBuffer(), type: 'image/png' };
 }
 
+async function pageAnnotations(document: pdfjs.PDFDocumentProxy, number: number) {
+  try {
+    const page = await document.getPage(number);
+    const raw = await page.getAnnotations({ intent: 'display' }) as RawPdfAnnotation[];
+    return extractForeignMarkupAnnotations(number, raw, page.getViewport({ scale: 1 }));
+  } catch {
+    return [];
+  }
+}
+
 async function call(document: pdfjs.PDFDocumentProxy, method: string, page: number, index = 0): Promise<unknown> {
   if (method === 'pictures') return pictures(document, page);
   if (method === 'picture') return picture(document, page, index);
+  if (method === 'annotations') return pageAnnotations(document, page);
   if (method === 'page-info') return pageInfo(document, page);
   if (method === 'text') return (await document.getPage(page)).getTextContent();
   if (method === 'outline') return outline(document, await document.getOutline());
@@ -162,15 +191,25 @@ scope.onmessage = event => {
         if (disposed || cancelled.has(message.id)) return;
         const region = message.region as { x: number; y: number; width: number; height: number } | undefined;
         const viewport = page.getViewport({ scale: message.scale, offsetX: -(region?.x ?? 0), offsetY: -(region?.y ?? 0) });
-        const width = Math.floor((region?.width ?? viewport.width) * message.dpr), height = Math.floor((region?.height ?? viewport.height) * message.dpr);
-        if (width < 1 || height < 1 || width * height > 32 * 1024 * 1024) throw new Error('raster-size-limit');
+        const rawW = region?.width ?? viewport.width;
+        const rawH = region?.height ?? viewport.height;
+        const maxPixels = 32 * 1024 * 1024;
+        let effectiveDpr = message.dpr;
+        if (rawW * rawH * effectiveDpr * effectiveDpr > maxPixels) {
+          effectiveDpr = Math.max(0.25, Math.sqrt(maxPixels / Math.max(1, rawW * rawH)));
+        }
+        const width = Math.max(1, Math.floor(rawW * effectiveDpr));
+        const height = Math.max(1, Math.floor(rawH * effectiveDpr));
         canvas ||= new OffscreenCanvas(width, height);
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('unsupported-worker-canvas');
-        context.setTransform(message.dpr, 0, 0, message.dpr, 0, 0);
-        const annotations = await renderWithoutOwned(document, page);
+        context.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
+        const hiddenIds = Array.isArray(message.hiddenIds) && message.hiddenIds.length
+          ? new Set<string>(message.hiddenIds.map((v: unknown) => String(v)))
+          : undefined;
+        const annotations = await renderWithoutOwned(document, page, hiddenIds);
         if (disposed || cancelled.has(message.id)) return;
         renderTask = page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, viewport, ...annotations });
         await renderTask.promise;

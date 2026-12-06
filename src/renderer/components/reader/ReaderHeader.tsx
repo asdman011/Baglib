@@ -1,7 +1,7 @@
 'use client';
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Search, PanelRight, Maximize2, MoreHorizontal, Save, Wrench, ZoomIn, ZoomOut, Check } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, MoreHorizontal, Save, Wrench, ZoomIn, ZoomOut, Check } from 'lucide-react';
 import { Button, IconButton } from '../ui/Button';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { MarkupBarCompact } from './ReaderMarkupBar';
@@ -116,10 +116,17 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
   const number = (value: number) => formatReaderNumber(value, dir === 'rtl' ? 'ar' : 'en');
   const modes = [ ['single', 'viewModeSingle'], ['two-column', 'viewModeTwoColumn'], ['scrolled', 'viewModeScrolled'] ] as const;
   const overflow: MenuItemProps[] = [
-    ...modes.map(([mode, label]) => ({ label: t(label), onClick: () => onViewMode(mode) })),
-    ...(onReflow ? [{ label: t('pdfA11yReflowReader'), onClick: onReflow }] : []),
-    ...(onZoom ? [ { label: t('quranZoomIn'), icon: <ZoomIn className="size-4" />, onClick: () => zoomTo(1) }, { label: t('quranZoomOut'), icon: <ZoomOut className="size-4" />, onClick: () => zoomTo(-1) } ] : []),
-    ...(onFitMode ? [{ label: t('fitPage'), onClick: () => onFitMode('page') }, { label: t('readerFitWidth'), onClick: () => onFitMode('width') }] : onFit ? [{ label: t('fitPage'), onClick: onFit }] : []),
+    {
+      id: 'menu-view',
+      label: t('readerMenuView'),
+      icon: <Eye className="size-4" />,
+      children: [
+        ...modes.map(([mode, label]) => ({ label: t(label), onClick: () => onViewMode(mode) })),
+        ...(onFitMode ? [{ label: t('fitPage'), separator: true, onClick: () => onFitMode('page') }, { label: t('readerFitWidth'), onClick: () => onFitMode('width') }] : onFit ? [{ label: t('fitPage'), separator: true, onClick: onFit }] : []),
+        ...(onZoom ? [{ label: t('quranZoomIn'), icon: <ZoomIn className="size-4" />, separator: true, onClick: () => zoomTo(1) }, { label: t('quranZoomOut'), icon: <ZoomOut className="size-4" />, onClick: () => zoomTo(-1) }] : []),
+        ...(onReflow ? [{ label: t('pdfA11yReflowReader'), separator: true, onClick: onReflow }] : []),
+      ],
+    },
     ...overflowItems,
   ];
   return <>
@@ -130,55 +137,101 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
     <header ref={headerRef} id={toolbarId} data-reader-top-bar data-reader-shared-header data-pdf-header={format === 'PDF' ? '' : undefined} role="toolbar" aria-label={t('a11yToolbarLandmark')} dir={dir}
       onFocusCapture={() => setHasFocus(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHasFocus(false); }}
       onMouseEnter={() => { setPeek(true); onMouseEnter?.(); }} onMouseLeave={() => { setPeek(false); onMouseLeave?.(); }}
-      className={`${focusMode ? 'absolute top-0 inset-x-0' : 'relative'} @container z-40 flex h-14 min-h-14 w-full shrink-0 flex-nowrap items-center gap-1 border-b border-border bg-surface/95 px-2 text-text backdrop-blur-xl select-none transition-[transform,opacity] duration-200 motion-reduce:transition-none`}
+      className={`${focusMode ? 'absolute top-0 inset-x-0' : 'relative'} @container z-40 flex h-14 min-h-14 w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 text-text backdrop-blur-xl select-none transition-[transform,opacity] duration-200 motion-reduce:transition-none`}
       style={{ transform: shown ? 'translateY(0)' : 'translateY(-110%)', opacity: shown ? 1 : 0, pointerEvents: shown ? 'auto' : 'none' }}>
-      <IconButton size="sm" label={t('backToLibrary')} onClick={onClose} className="shrink-0"><ArrowLeft className="size-4 rtl:rotate-180" /></IconButton>
-      <div className="min-w-0 flex-1 text-start" title={[title, author].filter(Boolean).join(' · ')}>
-        <h2 className="truncate text-xs font-bold leading-relaxed" dir="auto">{title}</h2>
-        {author && <p className="truncate text-[10px] text-text-muted leading-relaxed" dir="auto">{author}</p>}
+      {/* Start Zone: Back + Book Identity */}
+      <div className="min-w-0 flex-1 flex items-center gap-2">
+        <IconButton size="sm" label={t('backToLibrary')} onClick={onClose} className="shrink-0"><ArrowLeft className="size-4 rtl:rotate-180" /></IconButton>
+        <div className="min-w-0 flex-1 text-start" title={[title, author].filter(Boolean).join(' · ')}>
+          <h2 className="truncate text-xs font-bold leading-relaxed" dir="auto">{title}</h2>
+          {author && <p className="truncate text-[10px] text-text-muted leading-relaxed" dir="auto">{author}</p>}
+        </div>
       </div>
-      {onPage && <form className="flex shrink-0 items-center gap-1 text-[11px]" onSubmit={event => {
-        event.preventDefault();
-        const value = event.currentTarget.querySelector('input')?.value ?? goTo ?? '';
-        const next = parseReaderPage(value, total ?? 1);
-        if (next !== undefined) onPage(next);
-        setGoTo(null);
-      }}>
-        <input data-reader-go-to type="text" inputMode="numeric" role="spinbutton" aria-valuemin={1} aria-valuemax={total}
-          aria-valuenow={parseReaderPage(goTo ?? String(page ?? 1), total ?? 1)} aria-valuetext={goTo ?? number(page ?? 1)}
-          aria-label={t('readerGoToPage')} title={number(page ?? 1)} value={goTo ?? number(page ?? 1)}
-          onChange={event => setGoTo(event.target.value)} onBlur={() => setGoTo(null)}
-          onKeyDown={event => {
-            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-            event.preventDefault();
-            const current = parseReaderPage(goTo ?? String(page ?? 1), total ?? 1) ?? page ?? 1;
-            const step = event.key === 'ArrowUp' ? 1 : -1;
-            setGoTo(number(Math.max(1, Math.min(total ?? 1, current + step))));
-          }}
-          className="w-11 rounded-md border border-border bg-canvas px-1 py-1.5 text-center tabular-nums focus-visible:outline-focus" />
-        <span className="hidden sm:inline text-text-muted whitespace-nowrap">/ {number(total ?? 1)}</span>
-      </form>}
-      {/* KEY-308: breakpoints follow the header's own width; the open side panel narrows it while the window stays wide. These controls are also in the ⋯ menu. */}
-      <div className="hidden @min-[1000px]:flex shrink-0 items-center gap-1">
-        <select aria-label={t('readerViewMode')} value={viewMode} onChange={event => { if (event.target.value === 'reflow') onReflow?.(); else onViewMode(event.target.value as ReaderViewMode); }} className="max-w-28 rounded-lg border border-border bg-canvas px-2 py-1.5 text-xs leading-relaxed">
-          {modes.map(([mode, label]) => <option key={mode} value={mode}>{t(label)}</option>)}
-          {onReflow && <option value="reflow">{t('pdfA11yReflowReader')}</option>}
-        </select>
-        {onZoom && <><IconButton size="sm" label={t('quranZoomOut')} data-reader-zoom-out disabled={zoom <= least} onClick={() => zoomTo(-1)}><ZoomOut className="size-4" /></IconButton><select data-reader-zoom={zoom} aria-label={t('readerZoom')} value={zoom === 100 && fitMode ? fitMode : String(zoom)} onChange={event => { const value = event.target.value; if (value === 'page' || value === 'width') onFitMode?.(value); else onZoom(clampZoom(Number(value), least, most)); }} className="w-32 rounded-lg border border-border bg-canvas px-1.5 py-1.5 text-xs tabular-nums leading-relaxed">
-          {onFitMode && <><option value="page">{t('fitPage')}</option><option value="width">{t('readerFitWidth')}</option></>}
-          {[...new Set([...ZOOM_STEPS.filter(step => step >= least && step <= most && (!fitMode || step !== 100)), ...(zoom === 100 && fitMode ? [] : [zoom])])].sort((a, b) => a - b).map(step => <option key={step} value={String(step)}>{number(step)}%</option>)}
-        </select><IconButton size="sm" label={t('quranZoomIn')} data-reader-zoom-in disabled={zoom >= most} onClick={() => zoomTo(1)}><ZoomIn className="size-4" /></IconButton></>}
-        {onFit && !onFitMode && <Button size="sm" variant="secondary" onClick={onFit}>{t('fitPage')}</Button>}
+
+      {/* Center Zone: Natural Reading Controls Pill (Page Navigation + View Mode + Zoom) */}
+      {(onPage || onZoom) && (
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border/70 bg-canvas/70 px-1.5 py-0.5">
+          {onPage && (
+            <div className="flex items-center gap-0.5 text-[11px]">
+              {(total ?? 1) > 1 && (
+                <IconButton
+                  size="sm"
+                  label={t('pdfNavPrevious')}
+                  disabled={(page ?? 1) <= 1}
+                  onClick={() => onPage(Math.max(1, (page ?? 1) - 1))}
+                  className="hidden @min-[640px]:inline-flex size-7 p-1"
+                >
+                  <ChevronLeft className="size-3.5 rtl:rotate-180" />
+                </IconButton>
+              )}
+              <form className="flex shrink-0 items-center gap-1" onSubmit={event => {
+                event.preventDefault();
+                const value = event.currentTarget.querySelector('input')?.value ?? goTo ?? '';
+                const next = parseReaderPage(value, total ?? 1);
+                if (next !== undefined) onPage(next);
+                setGoTo(null);
+              }}>
+                <input data-reader-go-to type="text" inputMode="numeric" role="spinbutton" aria-valuemin={1} aria-valuemax={total}
+                  aria-valuenow={parseReaderPage(goTo ?? String(page ?? 1), total ?? 1)} aria-valuetext={goTo ?? number(page ?? 1)}
+                  aria-label={t('readerGoToPage')} title={number(page ?? 1)} value={goTo ?? number(page ?? 1)}
+                  onChange={event => setGoTo(event.target.value)} onBlur={() => setGoTo(null)}
+                  onKeyDown={event => {
+                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                    event.preventDefault();
+                    const current = parseReaderPage(goTo ?? String(page ?? 1), total ?? 1) ?? page ?? 1;
+                    const step = event.key === 'ArrowUp' ? 1 : -1;
+                    setGoTo(number(Math.max(1, Math.min(total ?? 1, current + step))));
+                  }}
+                  className="w-11 rounded-md border border-border bg-surface px-1 py-1 text-center tabular-nums focus-visible:outline-focus" />
+                <span className="hidden sm:inline text-text-muted whitespace-nowrap">/ {number(total ?? 1)}</span>
+              </form>
+              {(total ?? 1) > 1 && (
+                <IconButton
+                  size="sm"
+                  label={t('pdfNavNext')}
+                  disabled={total !== undefined && (page ?? 1) >= total}
+                  onClick={() => onPage(Math.min(total ?? 1, (page ?? 1) + 1))}
+                  className="hidden @min-[640px]:inline-flex size-7 p-1"
+                >
+                  <ChevronRight className="size-3.5 rtl:rotate-180" />
+                </IconButton>
+              )}
+            </div>
+          )}
+          {onPage && (
+            <span className="hidden @min-[1040px]:block h-4 w-px bg-border/70 mx-0.5" aria-hidden="true" />
+          )}
+          {/* KEY-308: breakpoints follow the header's own width; the open side panel narrows it while the window stays wide. These controls are also in the ⋯ menu. */}
+          <div className="hidden @min-[1040px]:flex shrink-0 items-center gap-1">
+            <select aria-label={t('readerViewMode')} value={viewMode} onChange={event => { if (event.target.value === 'reflow') onReflow?.(); else onViewMode(event.target.value as ReaderViewMode); }} className="max-w-28 rounded-lg bg-transparent px-2 py-1 text-xs leading-relaxed hover:bg-surface cursor-pointer outline-none">
+              {modes.map(([mode, label]) => <option key={mode} value={mode}>{t(label)}</option>)}
+              {onReflow && <option value="reflow">{t('pdfA11yReflowReader')}</option>}
+            </select>
+            {onZoom && <>
+              <IconButton size="sm" label={t('quranZoomOut')} data-reader-zoom-out disabled={zoom <= least} onClick={() => zoomTo(-1)} className="size-7 p-1"><ZoomOut className="size-3.5" /></IconButton>
+              <select data-reader-zoom={zoom} aria-label={t('readerZoom')} value={zoom === 100 && fitMode ? fitMode : String(zoom)} onChange={event => { const value = event.target.value; if (value === 'page' || value === 'width') onFitMode?.(value); else onZoom(clampZoom(Number(value), least, most)); }} className="w-auto min-w-[7.5rem] max-w-[10.5rem] rounded-lg bg-transparent px-1.5 py-1 text-xs tabular-nums leading-relaxed hover:bg-surface cursor-pointer outline-none">
+                {onFitMode && <><option value="page">{t('fitPage')}</option><option value="width">{t('readerFitWidth')}</option></>}
+                {[...new Set([...ZOOM_STEPS.filter(step => step >= least && step <= most && (!fitMode || step !== 100)), ...(zoom === 100 && fitMode ? [] : [zoom])])].sort((a, b) => a - b).map(step => <option key={step} value={String(step)}>{number(step)}%</option>)}
+              </select>
+              <IconButton size="sm" label={t('quranZoomIn')} data-reader-zoom-in disabled={zoom >= most} onClick={() => zoomTo(1)} className="size-7 p-1"><ZoomIn className="size-3.5" /></IconButton>
+            </>}
+            {onFit && !onFitMode && <Button size="sm" variant="ghost" onClick={onFit}>{t('fitPage')}</Button>}
+          </div>
+        </div>
+      )}
+
+      {/* End Zone: Annotation Bar, Panels, Tools, Save, Focus & Organized Overflow */}
+      <div className="flex shrink-0 items-center gap-1">
+        <MarkupBarCompact.Provider value={true}>{markupBar}</MarkupBarCompact.Provider>
+        <IconButton size="sm" label={t('readerPanelTitle')} data-reader-panel-toggle data-toggle-knowledge aria-pressed={panelOpen} onClick={onPanel} className="shrink-0"><PanelRight className="size-4 rtl:-scale-x-100" /></IconButton>
+        <IconButton size="sm" label={t('searchInBook')} data-reader-search onClick={onSearch} className="shrink-0"><Search className="size-4" /></IconButton>
+        {onTools && <IconButton size="sm" label={t(format === 'PDF' ? 'pdfCompactToolsBtn' : 'typographySettings')} data-reader-tools onClick={onTools} className="shrink-0"><Wrench className="size-4" /></IconButton>}
+        <span data-reader-ocr-status-slot className="inline-flex shrink-0 empty:hidden">{ocrChip}</span>
+        <span data-pdf-save-state={saveState} role="status" title={saveLabel ?? t('readerMarksRecorded')} className={saveState === 'saving' || saveState === 'staged' || saveState === 'incident' ? 'inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning' : 'sr-only'}><Check className="size-3" />{saveLabel ?? t('readerMarksRecorded')}</span>
+        {onSave && <IconButton size="sm" label={t('pdfSaveDocument')} data-reader-save disabled={saveDisabled} onClick={onSave} className="shrink-0"><Save className="size-4" /></IconButton>}
+        {onFocusMode && <IconButton size="sm" label={t('zenModePurePage')} aria-keyshortcuts="F11" aria-pressed={focusMode} data-reader-focus-toggle onClick={event => { event.currentTarget.blur(); setPinned(false); setPeek(false); onFocusMode(!focusMode); }} className="shrink-0"><Maximize2 className="size-4" /></IconButton>}
+        <Menu portal align="end" trigger={props => <IconButton {...props} size="sm" label={t('pdfHeaderMore')} data-pdf-header-more className="shrink-0"><MoreHorizontal className="size-4" /></IconButton>} items={overflow} className="max-h-[75vh] overflow-y-auto" />
       </div>
-      <MarkupBarCompact.Provider value={true}>{markupBar}</MarkupBarCompact.Provider>
-      <IconButton size="sm" label={t('readerPanelTitle')} data-reader-panel-toggle data-toggle-knowledge aria-pressed={panelOpen} onClick={onPanel} className="shrink-0"><PanelRight className="size-4 rtl:-scale-x-100" /></IconButton>
-      <IconButton size="sm" label={t('searchInBook')} data-reader-search onClick={onSearch} className="shrink-0"><Search className="size-4" /></IconButton>
-      {onTools && <IconButton size="sm" label={t(format === 'PDF' ? 'pdfCompactToolsBtn' : 'typographySettings')} data-reader-tools onClick={onTools} className="shrink-0"><Wrench className="size-4" /></IconButton>}
-      <span data-reader-ocr-status-slot className="inline-flex shrink-0 empty:hidden">{ocrChip}</span>
-      <span data-pdf-save-state={saveState} role="status" title={saveLabel ?? t('readerMarksRecorded')} className="hidden @min-[1100px]:inline-flex shrink-0 items-center gap-1 text-[10px] text-text-muted"><Check className="size-3" />{saveLabel ?? t('readerMarksRecorded')}</span>
-      {onSave && <IconButton size="sm" label={t('pdfSaveDocument')} data-reader-save disabled={saveDisabled} onClick={onSave} className="shrink-0"><Save className="size-4" /></IconButton>}
-      {onFocusMode && <IconButton size="sm" label={t('zenModePurePage')} aria-keyshortcuts="F11" aria-pressed={focusMode} data-reader-focus-toggle onClick={event => { event.currentTarget.blur(); setPinned(false); setPeek(false); onFocusMode(!focusMode); }} className="shrink-0"><Maximize2 className="size-4" /></IconButton>}
-      <Menu portal align="end" trigger={props => <IconButton {...props} size="sm" label={t('pdfHeaderMore')} data-pdf-header-more className="shrink-0"><MoreHorizontal className="size-4" /></IconButton>} items={overflow} className="max-h-[75vh] overflow-y-auto" />
     </header>
   </>;
 }

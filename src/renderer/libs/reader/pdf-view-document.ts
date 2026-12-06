@@ -2,7 +2,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { openPdfByteSource, type PdfByteSource } from '../../../shared/pdf-byte-source';
 import { PdfRasterClient, type PdfPageInfo } from '../../../shared/pdf-raster-client';
 import { pagePictures, type PagePicture } from '../../../shared/reader-picture';
-import { renderWithoutOwned } from '../../../shared/pdf-owned-annotations';
+import { extractForeignMarkupAnnotations, renderWithoutOwned, type PdfEmbeddedMark, type RawPdfAnnotation } from '../../../shared/pdf-owned-annotations';
 
 export interface PdfOutlineEntry { title: string; page: number; items: PdfOutlineEntry[] }
 type TextContent = Awaited<ReturnType<pdfjsLib.PDFPageProxy['getTextContent']>>;
@@ -87,39 +87,59 @@ class LocalPdfRangeTransport extends pdfjsLib.PDFDataRangeTransport {
 }
 
 async function openRendererDocument(url: string, signal: AbortController, onSourceFailed: () => void): Promise<{ task: ReturnType<typeof pdfjsLib.getDocument>; document: pdfjsLib.PDFDocumentProxy }> {
-  const [, byteSource] = await Promise.all([ensurePdfWorker(), localScheme(url) ? openPdfByteSource(url, signal.signal) : Promise.resolve(undefined)]);
+  const [, byteSource] = await Promise.all([
+    ensurePdfWorker(),
+    localScheme(url) ? openPdfByteSource(url, signal.signal).catch(() => undefined) : Promise.resolve(undefined),
+  ]);
   if (signal.signal.aborted) throw new Error('cancelled');
-  let rejectRange: ((error: unknown) => void) | undefined;
-  let opened = false;
-  const rangeFailure = new Promise<never>((_, reject) => { rejectRange = reject; });
-  void rangeFailure.catch(() => undefined);
-  const range = byteSource ? new LocalPdfRangeTransport(byteSource, signal.signal, () => signal.abort(), error => {
-    rejectRange?.(error);
-    if (opened) onSourceFailed();
-  }) : undefined;
-  const task = pdfjsLib.getDocument({
-    url,
-    ...(range ? { range, length: byteSource!.length } : {}),
-    rangeChunkSize: 65536,
-    disableAutoFetch: true,
-    disableStream: true,
-    cMapUrl: '/vendor/pdfjs/cmaps/',
-    cMapPacked: true,
-    standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
-  });
-  let destruction: Promise<void> | undefined;
-  const destroy = () => destruction ||= task.destroy();
-  const cancel = () => { rejectRange?.(new Error('cancelled')); void destroy().catch(() => undefined); };
-  signal.signal.addEventListener('abort', cancel, { once: true });
-  if (signal.signal.aborted) cancel();
+
+  const openWithParams = async (useRangeTransport: boolean): Promise<{ task: ReturnType<typeof pdfjsLib.getDocument>; document: pdfjsLib.PDFDocumentProxy }> => {
+    let rejectRange: ((error: unknown) => void) | undefined;
+    let opened = false;
+    const rangeFailure = new Promise<never>((_, reject) => { rejectRange = reject; });
+    void rangeFailure.catch(() => undefined);
+    const range = useRangeTransport && byteSource ? new LocalPdfRangeTransport(byteSource, signal.signal, () => signal.abort(), error => {
+      rejectRange?.(error);
+      if (opened) onSourceFailed();
+    }) : undefined;
+    const chunkSize = byteSource && byteSource.length >= 16 * 1024 * 1024 ? 524288 : 262144;
+    const task = pdfjsLib.getDocument({
+      url,
+      ...(range ? { range, length: byteSource!.length } : {}),
+      rangeChunkSize: chunkSize,
+      disableAutoFetch: true,
+      disableStream: Boolean(range),
+      useSystemFonts: true,
+      cMapUrl: '/vendor/pdfjs/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
+    });
+    let destruction: Promise<void> | undefined;
+    const destroy = () => destruction ||= task.destroy();
+    const cancel = () => { rejectRange?.(new Error('cancelled')); void destroy().catch(() => undefined); };
+    signal.signal.addEventListener('abort', cancel, { once: true });
+    if (signal.signal.aborted) cancel();
+    try {
+      const document = await Promise.race([task.promise, rangeFailure]);
+      opened = true;
+      return { task, document };
+    } catch (error) {
+      await destroy().catch(() => undefined);
+      throw error;
+    } finally { signal.signal.removeEventListener('abort', cancel); }
+  };
+
   try {
-    const document = await Promise.race([task.promise, rangeFailure]);
-    opened = true;
-    return { task, document };
+    return await openWithParams(Boolean(byteSource));
   } catch (error) {
-    await destroy().catch(() => undefined);
-    throw error;
-  } finally { signal.signal.removeEventListener('abort', cancel); }
+    const errName = error instanceof Error ? error.name : '';
+    if (signal.signal.aborted || errName === 'PasswordException' || !byteSource) {
+      throw error;
+    }
+    // High-quality or non-linearized PDFs can occasionally reject strict range reads; retry direct streaming without reducing quality.
+    console.warn('[PdfViewDocument] Range transport open failed, retrying direct stream:', error);
+    return openWithParams(false);
+  }
 }
 
 function plainPageInfo(page: pdfjsLib.PDFPageProxy): PdfPageInfo {
@@ -136,6 +156,7 @@ export class PdfViewDocument {
   private fallback?: ReturnType<typeof openRendererDocument>;
   private controller = new AbortController();
   private pages = new Map<number, Promise<PdfPageInfo>>();
+  private pageAnnotations = new Map<number, Promise<PdfEmbeddedMark[]>>();
   private destroyed = false;
 
   private constructor(private url: string, readonly numPages: number, private client: PdfRasterClient | null, private onSourceFailed: () => void, firstPage?: PdfPageInfo) {
@@ -151,7 +172,7 @@ export class PdfViewDocument {
     if (signal.aborted) throw new Error('cancelled');
     if (rasterSupported() && localScheme(url)) {
       const assets = assetsUrl();
-      const client = new PdfRasterClient(takeHost(), url, assets.href, { timeoutMs: 20000, renderTimeoutMs: 60000, onSourceFailed });
+      const client = new PdfRasterClient(takeHost(), url, assets.href, { timeoutMs: 45000, renderTimeoutMs: 90000, onSourceFailed });
       const abort = () => client.dispose();
       signal.addEventListener('abort', abort, { once: true });
       const ready = await client.whenReady;
@@ -187,32 +208,62 @@ export class PdfViewDocument {
   }
 
   /** A page, or only a region of it (in pixels of the page at this scale). */
-  async render(page: number, scale: number, dpr: number, signal: AbortSignal, region?: { x: number; y: number; width: number; height: number }): Promise<ImageBitmap | null> {
+  async render(page: number, scale: number, dpr: number, signal: AbortSignal, region?: { x: number; y: number; width: number; height: number }, hiddenIds?: readonly string[]): Promise<ImageBitmap | null> {
     if (this.destroyed || signal.aborted) return null;
-    const bitmap = this.client?.ready ? await this.client.render(page, scale, dpr, signal, region) : null;
+    const bitmap = this.client?.ready ? await this.client.render(page, scale, dpr, signal, region, hiddenIds) : null;
     if (signal.aborted || this.destroyed) { bitmap?.close(); return null; }
     if (bitmap) return bitmap;
     const { document } = await this.rendererDocument();
     if (signal.aborted || this.destroyed) return null;
-    const viewport = (await document.getPage(page)).getViewport({ scale, offsetX: -(region?.x ?? 0), offsetY: -(region?.y ?? 0) });
-    const canvas = new OffscreenCanvas(Math.max(1, Math.floor((region?.width ?? viewport.width) * dpr)), Math.max(1, Math.floor((region?.height ?? viewport.height) * dpr)));
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('engine-failed');
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
     const pdfPage = await document.getPage(page);
-    const annotations = await renderWithoutOwned(document, pdfPage);
+    const viewport = pdfPage.getViewport({ scale, offsetX: -(region?.x ?? 0), offsetY: -(region?.y ?? 0) });
+    const rawW = region?.width ?? viewport.width;
+    const rawH = region?.height ?? viewport.height;
+    const maxFallbackPixels = 24 * 1024 * 1024;
+    let effectiveDpr = dpr;
+    if (rawW * rawH * effectiveDpr * effectiveDpr > maxFallbackPixels) {
+      effectiveDpr = Math.max(0.25, Math.sqrt(maxFallbackPixels / Math.max(1, rawW * rawH)));
+    }
+    const targetW = Math.max(1, Math.floor(rawW * effectiveDpr));
+    const targetH = Math.max(1, Math.floor(rawH * effectiveDpr));
+    const annotations = await renderWithoutOwned(document, pdfPage, hiddenIds?.length ? new Set(hiddenIds) : undefined);
     if (signal.aborted || this.destroyed) return null;
-    const task = pdfPage.render({ canvasContext: context as unknown as CanvasRenderingContext2D, viewport, ...annotations });
-    const cancel = () => task.cancel();
-    signal.addEventListener('abort', cancel, { once: true });
-    this.signal.addEventListener('abort', cancel, { once: true });
+
+    const renderToSurface = async (useHtmlCanvas: boolean): Promise<ImageBitmap | null> => {
+      const surface = useHtmlCanvas && typeof window !== 'undefined' && typeof window.document !== 'undefined'
+        ? Object.assign(window.document.createElement('canvas'), { width: targetW, height: targetH })
+        : new OffscreenCanvas(targetW, targetH);
+      const context = surface.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+      if (!context) throw new Error('engine-failed');
+      context.setTransform(effectiveDpr, 0, 0, effectiveDpr, 0, 0);
+      const task = pdfPage.render({ canvasContext: context as CanvasRenderingContext2D, viewport, ...annotations });
+      const cancel = () => task.cancel();
+      signal.addEventListener('abort', cancel, { once: true });
+      this.signal.addEventListener('abort', cancel, { once: true });
+      try {
+        await task.promise;
+        if (signal.aborted || this.destroyed) return null;
+        if (surface instanceof OffscreenCanvas) return surface.transferToImageBitmap();
+        return await createImageBitmap(surface);
+      } finally {
+        signal.removeEventListener('abort', cancel);
+        this.signal.removeEventListener('abort', cancel);
+      }
+    };
+
     try {
-      await task.promise;
-      return signal.aborted || this.destroyed ? null : canvas.transferToImageBitmap();
+      return await renderToSurface(false);
     } catch (error) {
       if ((error as Error).name === 'RenderingCancelledException') return null;
-      throw error;
-    } finally { signal.removeEventListener('abort', cancel); this.signal.removeEventListener('abort', cancel); }
+      if (signal.aborted || this.destroyed) return null;
+      // Fallback to a regular HTML canvas if OffscreenCanvas fails (e.g. complex blend modes or GPU context issues)
+      try {
+        return await renderToSurface(true);
+      } catch (fallbackError) {
+        if ((fallbackError as Error).name === 'RenderingCancelledException') return null;
+        throw fallbackError;
+      }
+    }
   }
 
   /** The pictures a page draws and where they are (KEY-508). */
@@ -245,6 +296,23 @@ export class PdfViewDocument {
     return canvas.convertToBlob({ type: 'image/png' });
   }
 
+  async annotations(page: number): Promise<PdfEmbeddedMark[]> {
+    if (this.destroyed) return [];
+    let cached = this.pageAnnotations.get(page);
+    if (!cached) {
+      cached = (this.client?.ready
+        ? this.client.call<PdfEmbeddedMark[]>('annotations', page)
+        : this.rendererDocument().then(async ({ document }) => {
+            const pdfPage = await document.getPage(page);
+            const raw = await pdfPage.getAnnotations({ intent: 'display' }) as RawPdfAnnotation[];
+            return extractForeignMarkupAnnotations(page, raw, pdfPage.getViewport({ scale: 1 }));
+          })
+      ).catch(() => []);
+      this.pageAnnotations.set(page, cached);
+    }
+    return cached;
+  }
+
   async textContent(page: number): Promise<TextContent> {
     if (this.destroyed) throw new Error('cancelled');
     if (this.client?.ready) return this.client.call<TextContent>('text', page);
@@ -273,6 +341,7 @@ export class PdfViewDocument {
     this.controller.abort();
     this.client?.dispose();
     this.pages.clear();
+    this.pageAnnotations.clear();
     const fallback = this.fallback;
     if (fallback) await fallback.then(({ task }) => task.destroy()).catch(() => undefined);
   }
