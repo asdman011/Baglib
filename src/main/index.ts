@@ -40,6 +40,7 @@ import { registerReadingStatisticsIpc } from "./ipc/reading-statistics";
 import { registerSecurityIpc } from "./ipc/security";
 import { registerReaderPluginsIpc } from "./ipc/reader-plugins";
 import { registerBrowserExtensionsIpc } from "./ipc/browser-extensions";
+import { registerAnkiConnectIpc } from "./ipc/anki-connect";
 import { registerSunnahIpc } from "./ipc/sunnah";
 import { registerQuranIpc } from "./ipc/quran";
 import { registerAthanIpc, startAthanScheduler } from "./ipc/athan";
@@ -355,7 +356,10 @@ async function createWindow(options: {
       preload: path.join(__dirname, "../preload/index.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      webSecurity: false,
+      // Same-origin protection stays on (KEY-568): feed articles, extensions and embedded players must not reach
+      // BagLib's own page or its preload API. Local files come through the baglib-asset/local-pdf schemes, which
+      // send CORS headers, and local services that refuse BagLib's origin (AnkiConnect) go through the main process.
+      webSecurity: true,
       plugins: true,
       additionalArguments: options.secondary ? ['--baglib-secondary-window'] : [],
     },
@@ -565,6 +569,7 @@ registerReadingStatisticsIpc();
 registerSecurityIpc();
 registerReaderPluginsIpc();
 registerBrowserExtensionsIpc();
+registerAnkiConnectIpc();
 registerSunnahIpc();
 registerQuranIpc();
 registerQuranOnlineIpc();

@@ -111,3 +111,6 @@ tests/real-files/**
 !samples/**/*.gz
 !samples/**/*.db
 !samples/**/*.sqlite
+
+# The user's own browser extension downloads (uBlock, HaramBlur…). Never commit.
+/extensions/

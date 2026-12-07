@@ -156,6 +156,9 @@ const manuscripts: ManuscriptsAPI = {
 
 let windowReadyPromise: Promise<import('../shared/workspace-window-transfer').WorkspaceWindowInfo> | undefined;
 export const API = {
+  // AnkiConnect through the main process: it refuses BagLib's page origins when called directly.
+  ankiConnect: (payload: { action: string; version: number; params?: Record<string, unknown> }): Promise<{ ok: boolean; status: number; body?: unknown; error?: string }> =>
+    ipcRenderer.invoke('pkm:anki-connect', payload),
   researchEditor: {
     available: () => ipcRenderer.invoke('researchEditor.available'),
     blobs: {

@@ -37,17 +37,24 @@ export class AnkiConnectClient {
       params,
     };
 
-    const res = await fetch(this.endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      throw new Error(`AnkiConnect HTTP error: ${res.statusText}`);
+    // Inside BagLib the main process calls AnkiConnect, which refuses BagLib's page origins once web security is on.
+    const bridge = typeof window !== 'undefined' ? window.electronAPI?.ankiConnect : undefined;
+    let data: AnkiConnectResponse<T>;
+    if (bridge && this.endpoint === 'http://127.0.0.1:8765') {
+      const res = await bridge(payload as { action: string; version: number; params?: Record<string, unknown> });
+      if (!res.ok) throw new Error(`AnkiConnect HTTP error: ${res.error ?? res.status}`);
+      data = res.body as AnkiConnectResponse<T>;
+    } else {
+      const res = await fetch(this.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(`AnkiConnect HTTP error: ${res.statusText}`);
+      }
+      data = await res.json();
     }
-
-    const data: AnkiConnectResponse<T> = await res.json();
     if (data.error) {
       throw new Error(`AnkiConnect Error: ${data.error}`);
     }

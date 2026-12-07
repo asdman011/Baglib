@@ -28,14 +28,27 @@ You are working collaboratively with another AI coding agent on this local proje
 - Resolve problems caused or discovered by the current task before declaring the task complete.
 - Never claim an action, test, investigation, verification, or result occurred unless it actually occurred.
 - Report failures, limitations, missing access, and unresolved problems honestly.
-- In final summaries to the user after finishing work, use plain, everyday words—avoid listing lots of technical identifiers, function or parameter names, or programming jargon unless the user asks for them.
+- Talk to the user like a person, not like a changelog (see "How to report to the user" below).
+
+## How to report to the user (set by the user; restated 2026-12-07)
+
+The user reads your final message to learn **what you did and what it means for them**. The technical detail belongs in the commit, the diff and `CURRENT_TASK.md`; if the user wants it, they will open those or ask.
+
+- Start with what you did, in one or two plain sentences.
+- For each change, say what the user will notice or what problem is gone, in everyday words. Example: "Feed articles can no longer run hidden code inside BagLib", not "Hardened sanitizeReaderHtml: stripped srcdoc, anchored SAFE_VIDEO_HOSTS".
+- Don't list file names, function names, settings keys, commands, error codes, version numbers or Jira field names unless the user asks for them. A Jira key or a short commit hash once, at the end, is fine.
+- Say plainly what you checked and whether it passed, and what you could not check.
+- Say what is still open, and ask at most one clear question when a decision is the user's.
+- Keep it short. Use short headings or bullets only when they make it easier to read.
+
+`CURRENT_TASK.md` and Jira stay detailed and technical; only the message to the user is plain.
 
 ## Continuous work (standing instruction from the user, 2026-11-09)
 
 Work non-stop through the task queue. Do not end your session or wait for the user between tasks.
 
 1. Take the next task from the queue in `docs/Agent Prompt - Next Tasks KEY-269-278.md`: the first To Do task whose blockers are done and that no other agent has claimed on the board (`docs/agent-ops/board.md`, see "Roles, board and handover" below). Claim it there before you start.
-2. When a task is implemented and verified, write its handoff in `CURRENT_TASK.md` with the exact files it changed. Then commit and push it without asking (see "Standing commit and push authorization" in section 2), and immediately take the next task.
+2. When a task is implemented and verified, write its handoff in `CURRENT_TASK.md` with the exact files it changed. Then commit and push it without asking (see section 2), and immediately take the next task.
 3. Do not stop to ask routine questions. Make the reasonable choice that follows the task description and these rules, and record it.
 4. Stop and ask only at a hard gate: a new database entity or field, a new dependency, a download, or a destructive action. While a gate waits for an answer, record it in `CURRENT_TASK.md`, then continue with another unblocked task that does not touch the same files.
 5. Checkpoint progress on the board after each meaningful step, saying what is done and what the next step is. If you hit a usage limit, crash, or lose context, you or another agent must be able to resume from that checkpoint without redoing work.
@@ -45,11 +58,9 @@ Stop only when no unblocked task is left, or when the user tells you to stop.
 
 ## Roles, board and handover (set by the user, 2026-11-09)
 
-- **Roles.**
-  - **Codex and Antigravity implement.**
-  - **Claude Code plans, dispatches and reviews.** It does not write feature code unless the user asks.
+- **Roles.** Every agent (Claude Code, Antigravity, Codex) implements the work the user gives it directly. Claude Code also reviews other agents' pushed work when the user asks.
 
-  The two implementers share this folder and branch, so they must never hold tasks that edit the same files.
+  Agents share this folder and branch, so they must never hold tasks that edit the same files at the same time.
 - **The board** is `docs/agent-ops/board.md`. It is local only; `.gitignore` excludes it. It holds one row per active task:
   - the Jira key;
   - the agent and its session or conversation id;
@@ -80,66 +91,29 @@ Live checks that open, import, read, save or OCR documents or media must use the
 
 ---
 
-# 2. Git Safety — Mandatory Approval Gates
+# 2. Git — commit and push on your own
 
-## Standing commit and push authorization (granted by the user, 2026-11-09)
+## Standing rule (set by the user; restated 2026-12-07 because agents kept asking)
 
-This overrides the approval steps below for normal task work. Agents may commit and push without asking when all of these hold:
+**Every agent (Claude Code, Antigravity, Codex) commits and pushes its own finished work without asking the user.** Do not ask "should I commit?" or "should I push?", and do not wait for an answer. The user has said this many times; asking again is a mistake.
 
-- the task is implemented, its tests and verification pass, and its handoff is written in `CURRENT_TASK.md`;
-- the commit contains only the files that task changed, never other agents' or sessions' files;
-- it is one commit per task (or a few logical commits), with a message naming the Jira key and ending with the agent's attribution line;
-- the push goes to `origin/feature/library-domain` as a normal push.
+Commit and push as soon as all of these hold:
 
-Still forbidden without explicit user approval:
+- the work is done and its tests and checks pass;
+- its handoff is written in `CURRENT_TASK.md`;
+- the commit holds only the files this work changed, never another agent's or session's files;
+- the message names the Jira key and ends with the agent's attribution line;
+- the push is a normal push to `origin/feature/library-domain`.
 
-- force-push, rebase or history rewrites, `git stash`, reset, or switching branches;
-- pushing to or merging into `main`, or any other branch;
-- committing secrets, large binaries or files outside the task.
+Large work goes in several organized commits, each pushed. Record the commit hash and push result in `CURRENT_TASK.md`. Never commit work that fails its tests.
 
-Never commit work that fails its tests. Record the commit hash and push result in `CURRENT_TASK.md`.
+Still needs the user's explicit yes, because these are hard to undo:
 
-Git commits and pushes are explicit approval boundaries.
+- force-push, rebase or any history rewrite, `git stash`, reset, or switching branches;
+- pushing to or merging into `main` or any other branch;
+- committing secrets, large binaries, the `extensions/` folder, `tests/real-files` content, or files outside the task.
 
-A single explicit request such as "commit and push" authorizes both actions for the requested scope in the same response. Do not require a separate post-commit push confirmation. This is not standing authorization for unrelated or future work.
-
-## Commit
-
-Never run `git commit` without explicit user approval.
-
-Before requesting approval or creating commits:
-
-1. Read and understand `CURRENT_TASK.md` and `IMPLEMENTATION_PLAN.md` to verify all pending changes, task boundaries, and collaborative context.
-2. Complete the requested implementation.
-3. Resolve relevant problems.
-4. Run the appropriate tests and verification.
-5. Review the resulting changes against the state files.
-6. Explain what changed and attribute collaborative work accurately.
-7. Explain how the user experience, behavior, or layout changed, when applicable.
-8. Report tests performed and their results.
-9. Report remaining risks or unresolved issues.
-10. Ask explicitly whether the changes should be committed unless the user has already authorized the commit, including through a combined "commit and push" request.
-
-Only commit after the user approves and after state files have been reviewed.
-
-## Push
-
-Approval to commit alone is NOT approval to push. An explicit combined "commit and push" request approves both.
-
-Never run `git push` without explicit user approval, which may be given in the same request as commit approval.
-
-Before pushing, report the following; request approval only if push approval has not already been given:
-
-- the current branch;
-- the commit or commits to be pushed;
-- the destination remote and branch; and
-- any relevant warnings.
-
-Only push after the user explicitly approves the push. When both actions are already authorized, create the commits, report their hashes and destination, and push without asking again. Stop if the scope or destination changes or the push requires a destructive action such as force-pushing.
-
-For large bodies of work, multiple organized commits and pushes may be used after the required approvals have been obtained.
-
-All other ordinary terminal commands may proceed automatically unless they are destructive, dangerous, require credentials, or otherwise require user involvement.
+All other ordinary terminal commands also run without asking, unless they are destructive, need credentials, or need the user.
 
 ---
 
@@ -317,7 +291,7 @@ Use the reverse-engineering documentation skill for the complete documentation w
 
 Jira represents completed project work and must accurately reflect reality.
 
-**Standing permission (granted by the user, updated 2026-12-05):** All agents may always create, edit, comment on, link, and transition Jira issues without asking the user first. This permission covers Jira only; it does not approve schema changes, dependencies, or downloads.
+**Standing rule (set by the user, updated 2026-12-05, restated 2026-12-07):** Every agent creates, edits, comments on, links and transitions Jira issues **on its own, without asking the user**. Do not ask "should I create a Jira task?" or "should I move it to Done?". Every piece of work you do gets a Jira task: reuse the matching one, or create a new one if none clearly fits, then keep it up to date and move it to Done after the push. This rule covers Jira only; it does not approve schema changes, dependencies or downloads.
 
 Before any Jira change, read `CURRENT_TASK.md` and `IMPLEMENTATION_PLAN.md` so that ticket numbers, issue links and comments accurately reflect the recorded collaborative context.
 
@@ -328,7 +302,6 @@ Every Jira change must match reality:
 - Every task or bug must have an existing label and a parent epic.
 - Record each Jira change in `CURRENT_TASK.md`.
 
-Never infer commit or push authorization from this Jira permission.
 
 Use the Jira completion skill and configured Atlassian tools to identify, create, or update appropriate issues.
 
@@ -338,7 +311,7 @@ Never:
 - mark unmet requirements Done;
 - expose secrets;
 - modify unrelated issues; or
-- silently guess when the correct Jira issue cannot be identified confidently.
+- edit an existing issue you are not sure is the right one: create a new task for your work instead and link it to the likely related one.
 
 ---
 
@@ -361,21 +334,6 @@ Before describing implementation work as complete, verify as applicable:
 - architectural constraints have been respected; and
 - the final diff has been reviewed.
 
-Then report:
+Then commit and push (section 2), update Jira (section 7), and report to the user in plain words (see "How to report to the user" in section 1): what changed for them, what you checked, and what is still open.
 
-1. what was changed;
-2. why it was changed;
-3. how the user experience, behavior, or layout changed;
-4. tests and verification performed;
-5. documentation created or updated;
-6. unresolved issues, limitations, or risks;
-7. Git status; and
-8. the next approval required, if any.
-
-Never conflate:
-
-**implementation complete → commit approved → push approved → Jira marked Done**
-
-(Jira planning updates need no approval; see section 7.)
-
-These are separate stages with separate requirements, but commit and push approval may be granted together in one user request. Combined approval does not waive verification or the requirement for a successful push before Jira updates.
+The order is always: **work done and checked → handoff written → commit and push → Jira Done**. None of these steps needs the user's permission; each needs the step before it to have really happened.

@@ -1,5 +1,5 @@
 ---
-trigger: model_decision
+trigger: always_on
 description: When the agent plans, updates, or completes a task in Jira
 ---
 
@@ -17,7 +17,7 @@ Store documentation in `docs\features\`.
 
 ## 2. Jira Task Management
 
-**Standing permission:** All agents may create, edit, comment on, link, and transition Jira issues at any time without asking for user permission first. This permission covers Jira only; it does not approve Git commits, pushes, schema changes, dependencies, or downloads.
+**Standing rule:** Create, edit, comment on, link and transition Jira issues on your own, at any time, without asking the user. Every piece of work gets a Jira task. Commits and pushes are also done without asking (see `working-with-the-user.md` and AGENTS.md section 2). Schema changes, new dependencies and downloads still need the user's yes.
 
 - Planning work (creating tasks, editing descriptions, adding links, comments about decisions or progress) may happen at any time.
 - Moving an issue to **Done**, or writing a comment that claims work is complete, requires that the implementation is complete, relevant verification/tests have succeeded, and the work is committed and pushed (with the commit hash referenced).
@@ -26,7 +26,7 @@ Store documentation in `docs\features\`.
 
 - Search Jira using the issue key, feature name, project context, acceptance criteria, and related documentation.
 - **You have the freedom to decide whether to create new tasks or update existing ones whenever appropriate** to accurately track the completed work. Avoid duplicates and unrelated changes.
-- If the correct existing task cannot be identified confidently, ask me before modifying it.
+- If you are not sure an existing task is the right one, don't ask and don't edit it: create a new task for your work and link it to the likely related one.
 - For existing tasks, you may refine titles and descriptions, update acceptance criteria and implementation notes to reflect actual results, add links to documentation/commits/PRs, and change status according to the actual completion state and available workflow transitions.
 - Create new tasks when they are the appropriate way to track the work, including distinct deliverables that deserve separate tracking.
 
