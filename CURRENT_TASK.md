@@ -8,7 +8,8 @@
 - **Files:** `src/main/services/feed/{reader-extract,http-fetch,sync-scheduler}.ts`, `src/renderer/components/feed/FeedReaderPane.tsx`, `tests/services/feed-reader-safety.test.ts` (new), `tests/services/feed-adapters.test.ts`, `tests/services/digital-file-validator.test.ts`, `tests/ui/settings-directory-coverage.test.ts`.
 - **Verified:** root and renderer `tsc --noEmit` exit 0; `build:main` and `build:renderer` exit 0; full `node scripts/test-runner.js`: 3286 pass; only the known timing tests (KEY-355 FTS, AraMorph under 50 ms) fail, and both pass alone. Not checked live in the app: the reader change only removes the raw first paint, so articles now appear once cleaning returns, usually at once from cache.
 - **Not fixed, noted for the user:** the main window still runs with `webSecurity: false` (from the first commits, not Antigravity); extensions set to "whole app" scope can reach BagLib's own pages by design; the extensions dialog filter label "Chrome Extension Archive" is hardcoded English; the untracked `extensions/` folder (uBlock, bypass-paywalls, HaramBlur zips) is the user's and is not committed.
-- **Jira:** Created **KEY-567** (Bug, parent `KEY-294`, label `Library`).
+- **Jira:** Created **KEY-567** (Bug, parent `KEY-294`, label `Library`), moved to Done with a comment after the push.
+- **Git:** commit `14ed0238` pushed to `origin/feature/library-domain` (`f62f26e4..14ed0238`).
 
 ## Bulletproof PDF Undo/Redo Across Saves, Acrobat Text-Box Baseline Protection & Actionable Version History + Organized Jira/Git Push (`KEY-562`–`KEY-566`) (2026-12-06, user request). Agent: Antigravity
 - **Root causes fixed:**
