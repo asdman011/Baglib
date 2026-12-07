@@ -1,3 +1,9 @@
+## Jira backlog: new user ideas recorded, not started (2026-12-08, user request). Agent: Claude
+- **Request:** add new tasks to Jira only; do not implement.
+- **Created:** KEY-571 Epic `[LOCKED]` Security (label Library); KEY-572 Epic `[LOCKED]` Simplify UI/UX, continuous (label Library); KEY-573 auto tags/genres, verify existing enrichment first (parent KEY-3, Library); KEY-574 Focus mode, shortcut default Ctrl+L (KEY-221, Dashboard); KEY-575 post-completion split-screen summary (KEY-223, Notes-Taking); KEY-576 Doha Historical Dictionary lookup, Arabic only (KEY-224, Research); KEY-577 Wikipedia in-app window (KEY-224, Research); KEY-578 planner "N hours today" auto-ordering (KEY-221, Dashboard); KEY-579 move data folder from settings (KEY-7, Library).
+- **Not created (already exist):** mastery badges = KEY-548; game-based learning/gamification = KEY-549.
+- **Files:** `CURRENT_TASK.md` only. No code changed; nothing to test.
+
 ## Agent rules: research with Gemini 4 Neon in the browser, implement through Antigravity on Neon (`KEY-570`) (2026-12-07, user request). Agent: Claude
 - **Rule added:** AGENTS.md new section "Research and orchestration". Before major features Claude asks Gemini 4 Neon (high) at gemini.google.com in the built-in browser pane (user signs in) for similar apps, sites and GitHub repos, then analyses the answer as a suggestion only. Deep Research only on the user's request. "Work with Antigravity" = `agy-run.ps1 -Models gemini-4-neon-medium|gemini-4-neon-high` (ids confirmed with `agy models`), chosen by difficulty and Neon's performance. "Do it yourself" = Claude implements.
 - **Gemini CLI:** installed (v0.72.1, ~120 MB, global npm) with the user's yes, then uninstalled: Google rejected the AI Pro personal-account sign-in ("no longer supported for Gemini Code Assist for individuals", points to Antigravity). API keys are not covered by AI Pro.
