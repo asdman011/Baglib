@@ -59,6 +59,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'library.shelves.v1', // The library's saved shelves, managed in the library itself (KEY-517).
   'boards.migration.v1', // One-time idempotent study-board migration state and prompt dismissal (KEY-454).
   'baglib.statistics.prefs.v1', // The Statistics page's own layout choices, kept in the page's local storage and changed on the page itself.
+  '__baglib_workspace_contexts__', // Not a setting: the global slot that keeps the workspace React contexts across hot reloads.
 ]);
 
 test('every registered setting key appears in the settings directory', () => {

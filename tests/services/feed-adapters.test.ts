@@ -227,6 +227,34 @@ test('createFeedSyncScheduler makes zero startup fetches and respects concurrenc
   }
 });
 
+test('refreshing one source while another sync runs still fetches that source (review 2026-12-07)', async () => {
+  const db = new Database(':memory:');
+  try {
+    const repo = new FeedRepository(db);
+    const a = repo.upsertSource({ title: 'A', url: 'https://a.example/', feedUrl: 'https://a.example/rss', sourceType: 'rss', domainPillar: 'dunya', categorySlug: 'general' });
+    const b = repo.upsertSource({ title: 'B', url: 'https://b.example/', feedUrl: 'https://b.example/rss', sourceType: 'rss', domainPillar: 'dunya', categorySlug: 'general' });
+    const fetched: string[] = [];
+    const scheduler = createFeedSyncScheduler(repo, {
+      idleDelayMs: 600_000,
+      fetcher: async (url) => {
+        fetched.push(url);
+        await new Promise((r) => setTimeout(r, 15));
+        return new Response(SAMPLE_RSS_XML, { status: 200, headers: { 'content-type': 'application/rss+xml' } });
+      },
+    });
+    const first = scheduler.refreshSourceById(a.id);
+    const second = scheduler.refreshSourceById(b.id);
+    const sameAgain = scheduler.refreshSourceById(a.id);
+    const [r1, r2] = await Promise.all([first, second, sameAgain]);
+    assert.equal(r1.syncedCount, 1);
+    assert.equal(r2.syncedCount, 1, 'the second source was synced, not handed the first sync result');
+    assert.deepEqual(fetched.filter((u) => u.includes('a.example')).length, 1, 'a covered request does not refetch');
+    assert.ok(fetched.some((u) => u.includes('b.example')));
+  } finally {
+    db.close();
+  }
+});
+
 test('HTTP fetch hardening sends desktop Chromium headers, follows 301/302/307 redirects, and reports HTTP 403 cleanly', async () => {
   const headers = buildDesktopHeaders('application/rss+xml', { etag: '"v1"' });
   assert.ok(headers['User-Agent'].includes('Chrome/'));

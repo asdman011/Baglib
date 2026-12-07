@@ -11,7 +11,7 @@ describe('Digital File Type Detection & Validation Service (Story 6.1 / KEY-78)'
   describe('Supported Formats & Configuration', () => {
     it('returns the canonical list of supported formats', () => {
       const formats = validator.getSupportedFormats();
-      assert.deepStrictEqual(formats, ['CBZ', 'FB2', 'PDF', 'EPUB', 'MOBI', 'AZW3', 'HTML', 'TXT', 'mp4', 'm4v', 'mov', 'mkv', 'webm', 'mp3', 'm4a', 'ogg', 'opus', 'wav']);
+      assert.deepStrictEqual(formats, ['CBZ', 'FB2', 'PDF', 'EPUB', 'MOBI', 'AZW3', 'HTML', 'TXT', 'DOCX', 'mp4', 'm4v', 'mov', 'mkv', 'webm', 'mp3', 'm4a', 'ogg', 'opus', 'wav']);
     });
 
     it('identifies supported extensions and format names correctly', () => {
@@ -25,7 +25,7 @@ describe('Digital File Type Detection & Validation Service (Story 6.1 / KEY-78)'
 
       // Unsupported formats
       assert.strictEqual(validator.isFormatSupported('.exe'), false);
-      assert.strictEqual(validator.isFormatSupported('.docx'), false);
+      assert.strictEqual(validator.isFormatSupported('.docx'), true); // Word files are imported as view-only books since 2026-12-04.
       assert.strictEqual(validator.isFormatSupported('.wma'), false);
       assert.strictEqual(validator.isFormatSupported('.zip'), false);
     });

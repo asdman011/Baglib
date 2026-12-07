@@ -102,10 +102,10 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   // Knowledge Layer stays collapsed by default to maximize clean reading room
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
 
-  const [extracting, setExtracting] = useState(() =>
-    Boolean(item && !extractYouTubeVideoId(item.url) && (!item.contentHtml || !item.contentMarkdown)),
-  );
-  const [readerHtml, setReaderHtml] = useState(item?.contentHtml || '');
+  const [extracting, setExtracting] = useState(() => Boolean(item && !extractYouTubeVideoId(item.url)));
+  // Stored feed HTML is exactly what the site sent. Only the cleaned copy returned by extractReader is ever
+  // put into the page, so the reader starts empty instead of showing item.contentHtml.
+  const [readerHtml, setReaderHtml] = useState('');
   const [readerTitle, setReaderTitle] = useState(item?.title || '');
   const [readerAuthor, setReaderAuthor] = useState(item?.author || '');
 
@@ -1139,14 +1139,19 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
                 </div>
               )}
 
-              <div
-                dir="auto"
-                className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4"
-                // Content is sanitized server-side by sanitizeReaderHtml with relative & lazy images resolved
-                dangerouslySetInnerHTML={{
-                  __html: readerHtml || (item.summary ? `<p>${item.summary}</p>` : ''),
-                }}
-              />
+              {readerHtml ? (
+                <div
+                  dir="auto"
+                  className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4"
+                  // Cleaned in the main process by sanitizeReaderHtml (extractReader); never raw feed HTML.
+                  dangerouslySetInnerHTML={{ __html: readerHtml }}
+                />
+              ) : item.summary && !extracting ? (
+                // The summary is plain text whose entities were already decoded, so it must never be parsed as HTML.
+                <div dir="auto" className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text">
+                  <p>{item.summary}</p>
+                </div>
+              ) : null}
             </article>
           </ContextMenu>
         )}

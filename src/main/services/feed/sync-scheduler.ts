@@ -85,6 +85,7 @@ export function createFeedSyncScheduler(
 
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let activeSync: Promise<FeedSyncResult> | null = null;
+  let activeIds: Set<string> | null = null;
 
   async function syncOne(source: FeedSource): Promise<{
     newItems: number;
@@ -131,11 +132,15 @@ export function createFeedSyncScheduler(
   }
 
   async function refreshSources(sources: FeedSource[]): Promise<FeedSyncResult> {
-    if (activeSync) {
-      return activeSync;
-    }
-
     const targets = sources.filter((s) => s.enabled && !s.isDismissed);
+
+    // Share a running sync only when it already covers every requested source; otherwise wait for it and then
+    // sync these, so refreshing one source during a full or pillar sync is never silently skipped.
+    while (activeSync) {
+      const running = activeSync;
+      if (activeIds && targets.every((s) => activeIds?.has(s.id))) return running;
+      await running.catch(() => undefined);
+    }
     const runner = (async (): Promise<FeedSyncResult> => {
       let cursor = 0;
       let syncedCount = 0;
@@ -176,10 +181,12 @@ export function createFeedSyncScheduler(
     })();
 
     activeSync = runner;
+    activeIds = new Set(targets.map((s) => s.id));
     try {
       return await runner;
     } finally {
       activeSync = null;
+      activeIds = null;
     }
   }
 

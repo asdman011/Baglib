@@ -78,6 +78,20 @@ function bypassExtensionsFetcher(url: string, init?: RequestInit): Promise<Respo
   return globalThis.fetch(url, init);
 }
 
+/** True when `to` is the same resource as `from`, only moved to https and/or to or from the `www.` host. */
+export function isCanonicalMove(from: string, to: string): boolean {
+  try {
+    const a = new URL(from);
+    const b = new URL(to);
+    const bare = (host: string) => host.toLowerCase().replace(/^www\./, '');
+    const protocolOk = a.protocol === b.protocol || (a.protocol === 'http:' && b.protocol === 'https:');
+    const trim = (p: string) => p.replace(/\/+$/, '') || '/';
+    return protocolOk && bare(a.hostname) === bare(b.hostname) && trim(a.pathname) === trim(b.pathname) && a.search === b.search;
+  } catch {
+    return false;
+  }
+}
+
 function isBotChallengeResponse(status: number, bodyText: string): boolean {
   if (status === 403 || status === 406 || status === 429 || status === 503) return true;
   const head = bodyText.slice(0, 8000);
@@ -144,10 +158,9 @@ export async function conditionalFetchText(
       }
 
       if (response.url && isValidHttpUrl(response.url) && response.url !== currentUrl) {
-        // Persist protocol/www canonicalization or moved feed destination safely
-        if (response.redirected || new URL(response.url).hostname !== new URL(currentUrl).hostname) {
-          permanentRedirectUrl = response.url;
-        }
+        // A followed redirect hides whether it was permanent (301/308) or temporary (302/307, e.g. a consent
+        // wall, geo redirect or signed CDN link), so only the same address moved to https or to/from www is kept.
+        if (isCanonicalMove(currentUrl, response.url)) permanentRedirectUrl = response.url;
         currentUrl = response.url;
       }
     } else {

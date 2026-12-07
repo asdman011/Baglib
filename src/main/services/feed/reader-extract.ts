@@ -11,7 +11,7 @@ import { ensureFeedExtensionsReady } from '../browser/extension-loader';
 function resolveMaybeRelativeUrl(raw: string | undefined, baseUrl?: string): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
-  if (!trimmed || /^\s*(javascript|vbscript|data:text\/html)/i.test(trimmed)) return null;
+  if (!trimmed || isScriptUrl(trimmed)) return null;
   if (/^data:image\//i.test(trimmed)) return trimmed;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   if (!baseUrl || !isValidHttpUrl(baseUrl)) return null;
@@ -47,8 +47,38 @@ function pickBestFromSrcset(srcset: string | undefined, baseUrl?: string): strin
   return bestUrl;
 }
 
-const SAFE_VIDEO_IFRAME_RE =
-  /(youtube\.com|youtube-nocookie\.com|youtu\.be|player\.vimeo\.com|vimeo\.com|dailymotion\.com|dai\.ly|loom\.com|ted\.com|streamable\.com|wistia\.com|wistia\.net|brightcove|jwplayer|substack\.com|rumble\.com|odysee\.com|bitchute\.com|\/embed\/|\/player\/)/i;
+/** Video hosts whose players may stay in an article. Matched on the host name only, never anywhere in the URL. */
+const SAFE_VIDEO_HOSTS = [
+  'youtube.com', 'youtube-nocookie.com', 'youtu.be', 'vimeo.com', 'dailymotion.com', 'dai.ly', 'loom.com', 'ted.com',
+  'streamable.com', 'wistia.com', 'wistia.net', 'brightcove.net', 'jwplayer.com', 'jwplatform.com', 'substack.com',
+  'rumble.com', 'odysee.com', 'bitchute.com',
+];
+
+export function isSafeVideoEmbed(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return SAFE_VIDEO_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Browsers drop tabs, newlines and other control characters inside URLs, so `java\tscript:` still runs.
+ * Compare with those removed. Only plain raster images may use `data:`.
+ */
+function isScriptUrl(value: string): boolean {
+  const compact = value.replace(/[\u0000- \u007f-\u009f]/g, '').toLowerCase();
+  if (/^(javascript|vbscript|livescript):/.test(compact)) return true;
+  return compact.startsWith('data:') && !/^data:image\/(png|jpe?g|gif|webp|avif|bmp)[;,]/.test(compact);
+}
+
+/** Attributes whose value the browser treats as an address. */
+const URL_ATTRIBUTES = new Set(['href', 'src', 'xlink:href', 'action', 'formaction', 'poster', 'background', 'data', 'cite', 'longdesc', 'ping']);
+/** Attributes a player frame keeps; everything else (srcdoc, allow, name…) is dropped. */
+const IFRAME_ATTRIBUTES = new Set(['src', 'title', 'width', 'height', 'allowfullscreen', 'loading', 'referrerpolicy']);
 
 /**
  * Strip dangerous markup/scripts while keeping clean scholarly article structure,
@@ -57,18 +87,25 @@ const SAFE_VIDEO_IFRAME_RE =
 export function sanitizeReaderHtml(rawHtml: string, baseUrl?: string): string {
   if (!rawHtml) return '';
   const $ = cheerio.load(rawHtml, null, false);
-  $('script, style, object, embed, form, input, button, textarea, select, noscript').remove();
+  $(
+    'script, style, object, embed, applet, form, input, button, textarea, select, noscript, meta, link, base, frame, frameset, template, svg, math, portal',
+  ).remove();
 
   // Keep safe video iframes (YouTube, Vimeo, newsletters, etc.) and remove ad/tracker iframes
   $('iframe').each((_, el) => {
     const frame = $(el);
     const rawSrc = frame.attr('src') || frame.attr('data-src') || frame.attr('data-lazy-src');
     const resolved = resolveMaybeRelativeUrl(rawSrc, baseUrl);
-    if (!resolved || !/^https?:\/\//i.test(resolved) || !SAFE_VIDEO_IFRAME_RE.test(resolved)) {
+    if (!resolved || !isSafeVideoEmbed(resolved)) {
       frame.remove();
       return;
     }
+    // srcdoc would replace the player with markup that runs as BagLib itself, so keep only known attributes.
+    for (const attr of Object.keys((el as unknown as { attribs?: Record<string, string> }).attribs ?? {})) {
+      if (!IFRAME_ATTRIBUTES.has(attr.toLowerCase())) frame.removeAttr(attr);
+    }
     frame.attr('src', resolved);
+    frame.attr('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups');
     frame.attr('allowfullscreen', 'true');
     frame.attr('loading', 'lazy');
     frame.attr('referrerpolicy', 'no-referrer-when-downgrade');
@@ -175,11 +212,12 @@ export function sanitizeReaderHtml(rawHtml: string, baseUrl?: string): string {
     if (!attribs) return;
     for (const attr of Object.keys(attribs)) {
       const lower = attr.toLowerCase();
-      if (lower.startsWith('on')) {
+      // Inline styles go too: a fixed, full-window box could cover BagLib's own controls.
+      if (lower.startsWith('on') || lower === 'style' || lower === 'srcdoc') {
         $(el).removeAttr(attr);
         continue;
       }
-      if ((lower === 'href' || lower === 'src') && /^\s*(javascript|vbscript|data:text\/html)/i.test(attribs[attr])) {
+      if (URL_ATTRIBUTES.has(lower) && isScriptUrl(attribs[attr])) {
         $(el).removeAttr(attr);
       }
     }
