@@ -237,6 +237,76 @@ function mainWorldPost(): void {
       }
     }
 
+    // 5. Electron only implements chrome.storage.local; chrome.storage.sync answers with nothing. Extensions that
+    //    keep their settings in sync storage (HaramBlur, 2026-12-07) then never read them back, so sync is local here.
+    const storageObj = chromeObj?.storage as Record<string, unknown> | undefined;
+    if (storageObj && typeof storageObj === 'object' && storageObj.local && storageObj.sync !== storageObj.local) {
+      try {
+        Object.defineProperty(storageObj, 'sync', { value: storageObj.local, configurable: true, writable: true, enumerable: true });
+      } catch {
+        try { storageObj.sync = storageObj.local; } catch { /* storage is frozen in this context */ }
+      }
+    }
+
+    // 6. Electron never fires chrome.runtime.onInstalled, yet many extensions write their default settings there.
+    //    In the extension's background context, call those listeners once per installed version.
+    const runtimeApi = chromeObj?.runtime as
+      | {
+          getManifest?: () => { version?: string; background?: { page?: string; service_worker?: string } };
+          onInstalled?: { addListener?: (cb: (details: Record<string, unknown>) => void) => void };
+        }
+      | undefined;
+    const localArea = storageObj?.local as
+      | { get?: (key: string, cb: (items: Record<string, unknown> | null) => void) => void; set?: (items: Record<string, unknown>, cb?: () => void) => void }
+      | undefined;
+    const isBackground = (() => {
+      try {
+        if (typeof (g as { ServiceWorkerGlobalScope?: unknown }).ServiceWorkerGlobalScope === 'function') return true;
+        const page = runtimeApi?.getManifest?.().background?.page;
+        const where = typeof location !== 'undefined' ? location.pathname.replace(/^\/+/, '') : '';
+        return where === '_generated_background_page.html' || (Boolean(page) && where === page);
+      } catch {
+        return false;
+      }
+    })();
+    const onInstalled = runtimeApi?.onInstalled;
+    if (isBackground && onInstalled && typeof onInstalled.addListener === 'function' && localArea?.get && localArea.set) {
+      const MARK = '__baglib_installed_version';
+      const nativeAdd = onInstalled.addListener.bind(onInstalled);
+      const listeners: Array<(details: Record<string, unknown>) => void> = [];
+      let nativeFired = false;
+      let scheduled = false;
+      const version = String(runtimeApi?.getManifest?.().version ?? '');
+      nativeAdd(() => {
+        nativeFired = true;
+        localArea.set?.({ [MARK]: version });
+      });
+      const dispatch = () => {
+        localArea.get?.(MARK, (items) => {
+          const previous = items && typeof items[MARK] === 'string' ? (items[MARK] as string) : '';
+          if (nativeFired || previous === version) return;
+          localArea.set?.({ [MARK]: version }, () => {
+            const details = previous ? { reason: 'update', previousVersion: previous } : { reason: 'install' };
+            for (const listener of listeners) {
+              try { listener(details); } catch { /* the extension's own error */ }
+            }
+          });
+        });
+      };
+      try {
+        onInstalled.addListener = (cb: (details: Record<string, unknown>) => void) => {
+          nativeAdd(cb);
+          listeners.push(cb);
+          if (!scheduled) {
+            scheduled = true;
+            setTimeout(dispatch, 0);
+          }
+        };
+      } catch {
+        // onInstalled is frozen in this context
+      }
+    }
+
     if (chromeObj && g.browser !== chromeObj) {
       try {
         Object.defineProperty(g, 'browser', {

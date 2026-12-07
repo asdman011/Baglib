@@ -203,13 +203,15 @@ app.whenReady().then(async () => {
   const extDir = path.join(directory, 'sample-mv3-ext');
   createSampleMv3Extension(extDir);
 
-  const realUboDir = path.join(
-    process.env.APPDATA || '',
-    'baglib',
-    'extensions',
-    '9eae7a99-f9eb-4a8d-8728-3f3eeb2f6c0e'
-  );
-  const usingRealUbo = Boolean(process.env.APPDATA && fs.existsSync(path.join(realUboDir, 'manifest.json')));
+  // Find the user's installed uBlock Origin by its manifest name; its folder id changes on every reinstall.
+  const extensionsBase = path.join(process.env.APPDATA || '', 'baglib', 'extensions');
+  const realUboDir = fs.existsSync(extensionsBase)
+    ? fs.readdirSync(extensionsBase).map((id) => path.join(extensionsBase, id)).find((dir) => {
+        try { return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).name === 'uBlock Origin'; } catch { return false; }
+      }) || ''
+    : '';
+  const usingRealUbo = Boolean(realUboDir);
+  console.log(usingRealUbo ? 'Using the real uBlock Origin from ' + realUboDir : 'uBlock Origin not installed: using the fallback MV2 blocker');
   const mv2Dir = usingRealUbo ? realUboDir : path.join(directory, 'fallback-mv2-ext');
   if (!usingRealUbo) {
     createFallbackMv2Extension(mv2Dir);
