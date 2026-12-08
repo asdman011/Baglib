@@ -24,6 +24,7 @@ import { FEED_PARTITION } from '../../../shared/feed';
 import { settingsRepository, type ISettingsRepository } from '../../database/repositories/settings.repository';
 import { dnrRuleEngine } from './dnr-shim';
 import { offscreenShim } from './offscreen-shim';
+import { ContentShieldService } from '../shield/content-shield.service';
 
 export interface ExtensionSessionLike {
   loadExtension?(extensionPath: string, options?: { allowFileAccess?: boolean }): Promise<{ id: string; name: string }>;
@@ -116,6 +117,7 @@ export class BrowserExtensionLoader {
   private static instance: BrowserExtensionLoader | null = null;
 
   private readonly attachedFeedSessions = new Set<ExtensionSessionLike>();
+  private readonly browsingSessionsReady = new Map<ExtensionSessionLike, Promise<void>>();
   private readonly attachedCoreSessions = new Set<ExtensionSessionLike>();
   private readonly runtimeIdsBySession = new Map<string, Map<ExtensionSessionLike, string>>();
   private readonly readyStates = new Map<string, BrowserExtensionReadyState>();
@@ -242,6 +244,30 @@ export class BrowserExtensionLoader {
     })();
 
     return this.feedReadyPromise;
+  }
+
+  /**
+   * Another browsing session that should get the same extensions as the feed's built-in browser, such as Coursera's
+   * (KEY-593): the reader's content blocker and modesty filter should work on every outside site BagLib shows. The
+   * session gets its own extension host without the feed's tab bridge, so an extension cannot open feed tabs from it.
+   */
+  public async ensureBrowsingSessionReady(targetSession: ExtensionSessionLike, scopeKey: string): Promise<void> {
+    await this.ensureFeedExtensionsReady();
+    const pending = this.browsingSessionsReady.get(targetSession);
+    if (pending) return pending;
+    const ready = (async () => {
+      this.attachedFeedSessions.add(targetSession);
+      // A request-filtering extension needs the session's request hook, which BagLib's shield holds otherwise.
+      if (this.readRecords().some((r) => r.enabled && r.hasWebRequest)) {
+        ContentShieldService.getInstance().releaseSession(targetSession as unknown as Session);
+      }
+      this.ensureSessionStack(targetSession, false, scopeKey);
+      await this.loadEnabledForScope(targetSession, 'feed');
+      await this.waitForBlockersToFilter(targetSession);
+    })();
+    this.browsingSessionsReady.set(targetSession, ready);
+    ready.catch(() => this.browsingSessionsReady.delete(targetSession));
+    return ready;
   }
 
   /**
@@ -700,8 +726,11 @@ export class BrowserExtensionLoader {
     }
   }
 
-  private ensureSessionStack(targetSession: ExtensionSessionLike, isFeedSession: boolean): void {
-    const scopeKey = isFeedSession ? 'feed' : 'core';
+  private ensureSessionStack(
+    targetSession: ExtensionSessionLike,
+    isFeedSession: boolean,
+    scopeKey: string = isFeedSession ? 'feed' : 'core',
+  ): void {
 
     // Layer 2+3 Pre-Freeze Preload: preserve native chrome.webRequest & install chrome.declarativeNetRequest before Layer 1 freezes chrome
     if (!this.layer2PreInstalled.has(targetSession) && typeof targetSession.registerPreloadScript === 'function') {

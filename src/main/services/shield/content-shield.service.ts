@@ -113,6 +113,7 @@ export class ContentShieldService {
   private static instance: ContentShieldService | null = null;
   private isInitialized = false;
   private attachedSessions = new Set<Session>();
+  private releasedSessions = new Set<Session>();
 
   private constructor() {}
 
@@ -152,7 +153,7 @@ export class ContentShieldService {
    * Attaches uBlock-inspired network filtering to a specific Electron Session instance
    */
   public attachToSession(targetSession: Session): void {
-    if (!targetSession || this.attachedSessions.has(targetSession)) return;
+    if (!targetSession || this.attachedSessions.has(targetSession) || this.releasedSessions.has(targetSession)) return;
     this.attachedSessions.add(targetSession);
 
     // Do NOT attach ContentShield's session.webRequest listeners onto persist:baglib-feed:
@@ -237,6 +238,24 @@ export class ContentShieldService {
 
     // 3. Check and load any unpacked extension (e.g. uBlock Origin) if present
     this.tryLoadExtension(targetSession);
+  }
+
+  /**
+   * Steps aside in a session where the reader's own content blocker runs (KEY-593). Electron gives each session one
+   * request hook, and the shield's would hide every request from the extension (uBlock then sees nothing), so the
+   * extension does the blocking there instead. Popup defusing per page is unaffected.
+   */
+  public releaseSession(targetSession: Session): void {
+    if (!targetSession) return;
+    this.releasedSessions.add(targetSession);
+    if (!this.attachedSessions.delete(targetSession)) return;
+    try {
+      targetSession.webRequest.onBeforeRequest(null);
+      targetSession.webRequest.onHeadersReceived(null);
+      targetSession.webRequest.onBeforeSendHeaders(null);
+    } catch (err) {
+      console.warn('[ContentShield] Could not release session:', err);
+    }
   }
 
   /**

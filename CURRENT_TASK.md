@@ -1,3 +1,17 @@
+## Your browser extensions inside the Coursera tab (`KEY-593`) (2026-12-08, user request). Agent: Claude
+- **Request:** make HaramBlur, and the user's other extensions, work on Coursera too.
+- **Changes:**
+  - `extension-loader.ts` `ensureBrowsingSessionReady(session, scopeKey)` gives another browsing session the feed browser's enabled extensions: its own host without the feed tab bridge, the preload layers, DNR, the offscreen shim and the ready-to-filter wait. The session joins `attachedFeedSessions`, so adding, enabling and removing an extension reach it too.
+  - `coursera-embed.ts` loads the first page after the extensions are ready (Coursera still loads if they fail) and registers the view as an extension tab once the host exists.
+  - `content-shield.service.ts` `releaseSession`: Electron gives each session one request hook, and ContentShield's hid every request from uBlock (it counted 0). When a webRequest extension is enabled, the shield steps aside in that session. This is permanent for the run, even if the extension is disabled later.
+  - `docs/Legal and Licensing Risks.md` §4: new row. BagLib injects nothing; the user's own extensions run as in any browser.
+- **Verified:**
+  - New `scripts/coursera-extensions-live` on real coursera.org, AR and EN, with the user's uBlock and HaramBlur: HaramBlur blurs 5–9 photos on the home page; uBlock filters from the first request (3 blocked, none unprocessed); nothing crashed, with the passive progress capture (debugger) attached.
+  - Full suite 3302/3303 (the flaky AraMorph test).
+  - Old `coursera-embed-live`: all Coursera steps pass, then it fails at a Notes-screen step. `[data-notes-toggle-panel]` exists in neither the working tree nor HEAD, so this is pre-existing and should be fixed separately.
+- **Limit:** HaramBlur skips small thumbnails (its own threshold), for example course cards.
+- **Jira:** KEY-593 (Task, Library, parent KEY-294).
+
 ## Add-on plan approved; phase tasks created (`KEY-583`) (2026-12-08, user decision). Agent: Claude
 - **Approved by the user:** the plan in `docs/features/feature - Add-ons and a Lighter BagLib.md` as written, including the proposed list of switchable built-in features. Still open: first-run "Choose your setup" step; A0 packaging trim (needs an explicit yes).
 - **Jira:** created A1 KEY-587, A2 KEY-588, A3 KEY-589, A4 KEY-590, A0 KEY-591 (blocked on the user's yes), A5 KEY-592; all under KEY-583, To Do.

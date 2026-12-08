@@ -1,13 +1,15 @@
 import { BrowserWindow, WebContentsView, type WebContents } from 'electron';
 import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState } from '../../../shared/courses';
 import { COURSERA_PARTITION, COURSERA_WEB } from './coursera-personal';
+import { BrowserExtensionLoader } from '../browser/extension-loader';
 
 /**
  * KEY-461: Coursera inside a BagLib tab.
  *
  * Coursera refuses to be framed, so it can't sit in an iframe. One sandboxed `WebContentsView` in the isolated
  * `persist:coursera` session is placed over the tab's placeholder instead, and it behaves like a browser:
- * - Coursera's pages load unchanged; no script or style is injected into them;
+ * - Coursera's pages load unchanged; BagLib injects no script or style into them (the reader's own browser
+ *   extensions, added in Settings → Extensions, run here as in any browser — KEY-593);
  * - BagLib's own tools (toolbar, companion notes, progress) live outside the page;
  * - text is read from the page only when the user asks to clip their own selection.
  * See docs/Legal and Licensing Risks.md §4.
@@ -100,8 +102,27 @@ export class CourseraEmbed {
     this.view = view;
     const start = this.leftAt ?? this.home();
     this.leftAt = null;
-    void contents.loadURL(start).catch(() => undefined);
+    // The reader's own browser extensions (content blocker, modesty filter) run here too, as in the feed's browser
+    // (KEY-593). Wait for them first so the first page is already filtered; Coursera still loads if they fail.
+    void BrowserExtensionLoader.getInstance()
+      .ensureBrowsingSessionReady(contents.session, 'coursera')
+      .catch(error => console.warn('[baglib:coursera] Extensions not loaded:', error))
+      .then(() => {
+        if (contents.isDestroyed()) return;
+        // Now that the extension host exists, register the page as a tab of its window (show() may have run first).
+        if (this.host && !this.host.isDestroyed()) this.registerExtensionTab(this.host);
+        return contents.loadURL(start);
+      })
+      .catch(() => undefined);
     return view;
+  }
+
+  /** Extensions see the Coursera page as a tab of this window (per-page blocking, toolbar state). */
+  private registerExtensionTab(window: BrowserWindow): void {
+    if (!this.view || this.view.webContents.isDestroyed()) return;
+    const extensions = BrowserExtensionLoader.getInstance();
+    extensions.registerBrowserTab(this.view.webContents, window);
+    extensions.selectBrowserTab(this.view.webContents);
   }
 
   private place(bounds: CourseraViewBounds): void {
@@ -125,6 +146,7 @@ export class CourseraEmbed {
     if (bounds) {
       this.lastBounds = bounds;
       if (!this.attached) { window.contentView.addChildView(view); this.attached = true; }
+      this.registerExtensionTab(window);
       this.place(bounds);
       view.setVisible(true);
     }

@@ -116,6 +116,7 @@ The user approved the AGPL-compatible local toolchain on 2026-10-26 for **local 
 | **Full Coursera inside BagLib with BagLib's tools** (KEY-461, built 2026-11-25 in the lower-risk way below) | **Grey area; it depends on how it is built.** |
 | | *Lower risk:* behaving like a browser. Pages load unchanged in their own isolated session, and the user reads and watches normally. BagLib adds its own panels beside the page: notes, planner, timers, and saving the page link. |
 | | *Higher risk:* injecting scripts that change Coursera's pages, copying course content (transcripts, readings, quizzes) into BagLib automatically, saving videos for offline use, or sending course content to AI tools. The Terms forbid the last one explicitly. |
+| The user's own browser extensions on the Coursera page (KEY-593, 2026-12-08): the content blocker and modesty filter the user added in Settings → Extensions | **Low.** BagLib itself still injects nothing. Extensions the user chose run on Coursera exactly as they would in the user's own browser. BagLib ships no extension and turns none on by itself. |
 | Clipping a quote the user selects into a note, with a link back | Low. Short user-chosen quotes with a link are normal note-taking. Bulk copying is not. |
 
 Also (**General**): videos are protected by DRM and copyright. BagLib must not record or download them.
