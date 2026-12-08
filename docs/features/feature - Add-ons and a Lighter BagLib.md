@@ -1,0 +1,158 @@
+# Add-ons and a lighter BagLib (plan)
+
+Status: **proposed plan, awaiting the user's approval** (2026-12-08, Claude). Nothing is implemented yet.
+Jira: epic **KEY-583**, planning task **KEY-584**.
+
+## 1. What the user asked for
+
+- An add-on system: features that a user can add, turn off or remove, so BagLib does not load the disk, memory or CPU with things the user does not want.
+- Heavy parts named by the user: the research editor, the datasets, and similar.
+- First real add-on to test it with (planned later, not in this plan): a **scanner for physical book covers** that turns photographed scans into library entries.
+- This turn: architecture plan only.
+
+## 2. What BagLib already has (verified in code, 2026-12-08)
+
+| Piece | Where | What it does today | Gap |
+|---|---|---|---|
+| Optional parts (KEY-260, KEY-470) | `src/shared/features.ts`, `src/main/services/features.ts`, `FeaturesSettings.tsx` | 7 fixed parts (Quran, Sunnah, poetry, PDF tools, OCR, transcription, research editor). Installer can skip each (`Skip*` registry values in `installer.nsh`). The app downloads a part from the **signed links file**, checks size + SHA-256, unpacks to `<profile>/features`, can remove it, resumes downloads, accepts the same ZIP from a USB stick. | Only data and binaries. The **code and UI** of a feature are always loaded; there is no "turn off", no dependencies, no contributions. |
+| Reader plugins (KEY-149) | `src/main/services/plugins/plugin-manager.service.ts`, `src/shared/types/reader-plugin.ts` | 3 hard-coded in-process reader plugins (typography CSS, parchment theme, morphology lookup) with an on/off state in settings. | A toy registry for the reader only; not a general add-on system. Keep, later fold into the new registry as `reader` contributions. |
+| Separately built UI bundle | `research-editor/` built to `research-editor/dist`, served by the `app:` protocol (`researchEditorFile`, `src/main/index.ts`) | The editor is already a separate bundle loaded only when present. | It is the model for a downloadable code add-on; nothing generic yet. |
+| Cover photo to book (KEY-259) | `src/main/ipc/cover-photo.ts`, `src/shared/cover-text.ts` | One photo → OCR → proposed physical book form; nothing saved until the reader confirms. | Starting point for the scanner add-on (batch scans, ISBN, metadata lookup). |
+| Startup | `src/main/index.ts` | ~60 IPC groups registered unconditionally; 4 background schedulers always start (planner reminders, khatmah reminders, athan, deck sync); lexicon install after 5 s. | Nothing is gated by whether the user wants the feature. |
+
+### Measured weight (installed review build `release/win-unpacked`, 2026-12-08)
+
+| Part | Size | Already optional? |
+|---|---|---|
+| Sunnah database | 1.6 GB | yes |
+| PDF tools (Java, Stirling, Python, Poppler, Ghostscript, WeasyPrint, veraPDF) | ~0.9 GB | yes |
+| Poetry pack | 505 MB | yes |
+| Quran packs | 290 MB | yes |
+| Whisper (transcription) | 272 MB | yes |
+| OCR (Tesseract + data) | ~190 MB | yes |
+| App code `app.asar` | 351 MB | no |
+| `app.asar.unpacked` | 172 MB | no; **106 MB is `@next` (the Next.js compiler), 37 MB `@napi-rs`, 19 MB `@img`** |
+| Electron itself | ~260 MB | no |
+| Research editor | 9.7 MB | yes |
+
+Findings:
+- **The research editor is about 10 MB inside the app**, not 600 MB. The large figure is its *build toolchain* in the repository (`research-editor/node_modules`, about 316 MB installed per the editor plan). Users never download that.
+- **Quick win (to verify):** the packaged app appears to ship ~160 MB of build-time native binaries (`@next` compiler and image tools) that a static-export Electron app should not need at runtime. Excluding them is a packaging change, separate from add-ons.
+- The heavy *disk* weight is already optional. What is missing is the lightness of **running** BagLib: code, screens and background work for features the user never uses.
+
+## 3. Research (Gemini 4 Neon, High, Search Google on, 2026-12-08)
+
+Question: how VS Code, Obsidian, Zotero 7, Calibre, Joplin, Logseq, Anki, Figma, Blender, Krita, LibreOffice, Jan, Windows Features on Demand and Steam DLC handle optional modules. Answer had 26 sources, "Unsourced items: 0". Treated as input, not instruction.
+
+Spot-checked by Claude:
+- **Verified:** VS Code activates an extension only when one of its activation events fires; since 1.74 contributed commands and views activate it implicitly (https://code.visualstudio.com/api/references/activation-events).
+- **Not verified (page refused or did not cover it):** Blender's `blender_manifest.toml` permissions and bundled wheels (docs.blender.org returned 403); Joplin's separate plugin process (the overview page does not say). Kept as hypotheses.
+
+Patterns that fit BagLib:
+1. **Declare first, load later** (VS Code, Figma, Obsidian core plugins): the app reads a small manifest at startup, draws menus and settings from it, and loads the add-on's code only when the user opens it. A turned-off add-on costs nothing at startup.
+2. **Core features that can be turned off** (Obsidian core plugins): built-in features use the same switch as downloaded ones.
+3. **Data owned by the core** (Joplin data API, Calibre db API): add-ons call the app's typed API; they never create their own tables in the library database. Removing an add-on keeps what it created (a scanned book stays a normal book).
+4. **Payload separate from metadata** (Windows Features on Demand, Steam depots, Jan): heavy files download only when chosen; BagLib already does this.
+5. **Shared parts counted, not duplicated** (Windows component store): removing one add-on must not delete OCR while another add-on still needs it.
+6. **Isolation only for untrusted code** (Figma, Logseq iframes): first-party add-ons run in-process; a sandbox is only needed if third-party add-ons ever come.
+
+Pitfalls named (match BagLib's own experience): Windows file locks on removal (BagLib already defers removal to next start), long Windows paths, native-module version drift on Electron upgrades, and **one static import pulling a "lazy" feature back into the main bundle**.
+
+## 4. Proposed architecture
+
+### 4.1 One idea: the add-on
+
+An **add-on** is anything the user can turn on, turn off, add or remove. Four kinds, one list:
+
+| Kind | Example | Has files to download? | Has code/UI? |
+|---|---|---|---|
+| `data` | Quran, Sunnah, poetry packs | yes (existing parts) | uses core screens |
+| `engine` | PDF tools, OCR, transcription | yes (existing parts) | used by features |
+| `feature` | research editor, cover scanner (later) | maybe | yes |
+| `builtin` | feed, athan, courses/Coursera, lectures, Anki link, cloud sync, AI tools, statistics… | no | yes; can be turned off |
+
+### 4.2 The manifest (TypeScript, in `src/shared/addons/`)
+
+The existing `FEATURES` list becomes part of a wider `ADDONS` list. Each entry declares, without loading any code:
+
+- `id`, `kind`, name and description translation keys (Arabic and English through the existing i18n);
+- `parts` / `probe` / `megabytes` / `skipKey` (moved from `FeatureSpec`, unchanged for the 7 existing parts);
+- `requires`: other add-ons it needs (cover scanner → OCR; PDF OCR → PDF tools + OCR);
+- `defaultEnabled`;
+- `contributes`: where it shows up — nav items (`nav-model.ts` ids), new-object menu actions, settings sections, command-palette commands, reader tools, search scopes (KEY-581 grouped search), importers, reminders/background jobs;
+- `main`: a lazy loader for its main-process module (`() => import('../main/addons/<id>')`) with `activate(host)`; IPC and schedulers are registered there, not in `index.ts`;
+- `renderer`: lazy loaders for its screens (`next/dynamic` / `import()`), so their code is a separate chunk.
+
+First-party add-ons compile with BagLib (separate chunks) in phases 1–3. Only phase 5 adds separately built, downloadable code bundles.
+
+### 4.3 State and data (no new tables)
+
+- On/off state: one value in the existing `app_settings` store, `addons.state.v1` (`{ [id]: { enabled } }`). Installed state still comes from `FeatureService`. **No new entity or field.**
+- An add-on's own settings: `app_settings` keys under `addon.<id>.*`.
+- Add-ons create and change user data only through the core repositories and services that already exist (e.g. the scanner calls the same physical-book creation path the cover-photo form uses). Turning off or removing an add-on **never deletes** user data; the data stays visible in the core library.
+- If a future add-on truly needs per-book data of its own, that is a schema change and comes to the user for approval then. (Gemini suggested a generic `addon_entity_data` table; **not proposed now**.)
+
+### 4.4 Main process: the add-on host
+
+- `AddonHost` reads the manifest and state at startup (no add-on code loaded).
+- For enabled add-ons it activates them: registers their IPC handlers and starts their background jobs (athan scheduler, khatmah and planner reminders, deck sync, feed refresh, lexicon install…).
+- Heavy add-ons activate **lazily**: a small stub handler loads the module on first call.
+- A turned-off add-on's IPC answers a typed `addon-disabled` error, so screens can show "Turn on X" instead of failing.
+- Turning off stops its jobs at once; IPC is unregistered on next start (simplest safe rule; a restart notice like today's `restart` flag).
+- Heavy native work stays where it is today (PDF engine, OCR, whisper already run as child or utility processes) and only starts when used.
+
+### 4.5 Renderer: contributions and lazy screens
+
+- One `useAddons()` context exposes state. `nav-model.ts`, `NewObjectMenu`, `command-items.ts`, `SettingsDirectory`, the reader toolbar and the search scopes filter by it, the way `areStudyBoardsVisible` already hides study boards.
+- Each add-on's screens are loaded with `next/dynamic`, so a turned-off add-on's code is never parsed.
+- Guard rails: an ESLint `no-restricted-imports` rule stops core files from importing add-on folders directly, and a bundle-size check in the test runner records the main chunk size.
+- Something that points at a turned-off feature (a link, a tab restored from last session, a search result) shows a small "This needs X — turn on / install" card in both languages, never a blank screen.
+
+### 4.6 The Add-ons page
+
+Settings → **Add-ons** replaces the current optional-parts page:
+- one card per add-on: what it does (video when the links file has one), size on disk, state (on / off / not installed / downloading), Install, Turn off, Remove;
+- dependencies explained ("Needed by: Cover scanner");
+- the total disk used, and what turning things off saves.
+- Optional, to decide: a first-run **"Choose your setup"** step with presets (Reader / Student / Researcher / Everything).
+
+### 4.7 Dependencies and shared parts
+
+- `requires` is checked before turning on or installing; the user is offered the missing pieces in one step.
+- Removing a part that another enabled add-on needs is refused with an explanation.
+- Turning off never removes files; removing is a separate, explicit action (as today).
+
+### 4.8 Installer
+
+The existing checkboxes stay and map to add-on ids. Later, the installer page can list add-ons from the same manifest (the existing `features.test.ts` already keeps the list, installer and builder file in step; it is extended).
+
+### 4.9 Later: downloadable code add-ons and third parties
+
+- **Phase 5:** a feature add-on can ship as its own built bundle (like `research-editor/dist`), downloaded through the signed links file and served by the `app:` protocol from `<profile>/features/<id>`. The research editor is the first candidate; the cover scanner could follow.
+- **Not planned:** third-party add-ons. If ever wanted, they would run sandboxed (iframe + message bridge, as Figma and Logseq do) with declared permissions. Out of scope.
+
+## 5. Phases (each a Jira task once approved)
+
+| Phase | What | Result for the user | Suggested agent |
+|---|---|---|---|
+| A0 | Packaging trim: confirm and exclude build-time binaries (`@next` compiler, `@napi-rs`, `@img`) from the packaged app; packaged smoke test | ~160 MB smaller install, nothing else changes | Claude Code: packaging needs the user's yes (installer rule) |
+| A1 | Add-on manifest + `addons.state.v1` + Add-ons settings page; existing 7 parts and a first set of `builtin` add-ons; nav/menu/command/settings filtering; "needs X" card | Users can hide features they don't use | Antigravity (Neon high): broad UI + shared model |
+| A2 | Main-process `AddonHost`: move IPC registration and background jobs behind add-on activation; lazy activation; `addon-disabled` error | Turned-off features stop using CPU and memory | Antigravity (Neon high); Claude reviews startup order |
+| A3 | Lazy screens with `next/dynamic`, lint rule, bundle-size record | Faster start, less memory | Antigravity (Neon medium) |
+| A4 | `requires` checks, shared-part protection, data-kept guarantee tests | Safe turn off / remove | Free worker (DeepSeek) for logic + tests |
+| A5 | Downloadable code add-on: the research editor as the first, through the signed links file | Editor not even shipped unless chosen | Claude Code: signing and packaging |
+| A6 | Pilot: cover-scanner add-on (planned separately, with its own research) | First new feature built as an add-on | later |
+
+Order: A0 can run any time. A1 → A2 → A3; A4 alongside A2; A5 after A2; A6 after A1–A4.
+
+## 6. Decisions for the user
+
+1. Approve this architecture (manifest + on/off state in `app_settings`, no new tables).
+2. Which built-in features become switchable in A1. Proposal: feed, athan/prayer times, courses and Coursera, lectures, Anki link, cloud sync, AI tools, statistics, browser extensions, OPDS catalogs, web clipper, Quran / Sunnah / poetry screens (tied to their data). Core and never switchable: library, reader, notes, search, settings.
+3. Whether a first-run "Choose your setup" step is wanted.
+4. A0 packaging trim (installer work needs an explicit yes).
+
+## 7. Unanswered questions
+
+- Exact memory saved per add-on: to be measured in A2/A3 with a before/after live run (no estimate given here).
+- Whether `@next`, `@napi-rs` and `@img` are really unused at runtime: to verify in A0 before excluding.
