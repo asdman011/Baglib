@@ -1,3 +1,10 @@
+## KEY-587 (A1) review: pass (2026-12-08). Agent: Claude
+- **Reviewed** commit 50a82c62 (Antigravity, Gemini 4 Neon high) against KEY-587 acceptance and AGENTS.md: no schema change (state in `app_settings` `addons.state.v1`); IPC behind `authorizeAppFrame`; unknown and core ids ignored; `features.ts` contract unchanged; `ocr` requires `pdfTools` is correct (OCR runs on the PDF engine's Python); menus hidden, not removed; all strings through translations in ar/en; Add-ons page and "needs X" card screenshots inspected in both languages.
+- **Claude's own checks:** tsc root and `-p src/renderer` exit 0; addons + features tests 15/15; full suite 3318/3319, the one failure the known load-sensitive KEY-355 FTS measurement, which passes 3/3 alone.
+- **Noted, not confirmed:** in the Arabic Add-ons screenshot the shared settings-dialog title may be clipped at the top. It comes from the shared settings dialog header, not this change; to check with KEY-572 UI work.
+- **Pushed** to origin/feature/library-domain; KEY-587 to Done.
+- **Next:** A2 (KEY-588: turned-off add-ons stop running) and A4 (KEY-590: dependency checks).
+
 ## Add-on manifest, on/off switches, renderer filtering, "Needs X" card & Add-ons settings page (`KEY-587`, Phase A1) (2026-12-08, brief `docs/agent-ops/tasks/KEY-587.md`). Agent: Antigravity
 - **Scope:** Phase A1 of `docs/features/feature - Add-ons and a Lighter BagLib.md` (sections 4.1, 4.2, 4.3, 4.5, 4.6). No new dependencies, no DB schema/table/column/migration changes, no edits to `src/shared/features.ts`, no push, no Jira edits. Parallel KEY-582 working-tree files left untouched.
 - **Changes:**
