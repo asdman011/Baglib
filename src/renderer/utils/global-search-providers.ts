@@ -161,7 +161,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           id: `insideBooks:${hit.bookId}:${hit.pageNumber}:${i}`,
           source: 'insideBooks',
           title: book.title,
-          snippet: passage.slice(0, 240),
+          snippet: (hit.content || passage || hit.snippet || '').trim(),
           meta: [book.author, pageMeta].filter(Boolean).join(' · ') || undefined,
           target,
           copyText: passage,
@@ -213,7 +213,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           id: `sunnah:${hit.target}:${i}`,
           source: 'sunnah',
           title: hit.label,
-          snippet: hadithText.slice(0, 240),
+          snippet: hadithText,
           target: hit.target,
           copyText: hadithText,
           citation: { kind: 'sunnah', collection, hadithNumber },
@@ -233,7 +233,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           id: `poetry:${hit.target}:${i}`,
           source: 'poetry',
           title: title || hit.label,
-          snippet: verseText.slice(0, 240),
+          snippet: verseText,
           meta: poet,
           target: hit.target,
           copyText: verseText,
@@ -254,7 +254,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           id: `dictionary:${hit.target}:${i}`,
           source: 'dictionary',
           title: hit.label,
-          snippet: definition.slice(0, 240),
+          snippet: definition,
           meta: dictTitle,
           target: hit.target,
           copyText: definition,
@@ -282,7 +282,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           id: `notes:${noteId}`,
           source: 'notes',
           title: hit.label || t('navNotes'),
-          snippet: hit.snippet,
+          snippet: fullText,
           target: hit.target,
           copyText: fullText,
           citation: { kind: 'note', title: hit.label || t('navNotes') },
@@ -309,7 +309,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           id: `notes:hl:${item.id}`,
           source: 'notes',
           title,
-          snippet: body.slice(0, 220),
+          snippet: body,
           meta: page ? `${t('page')} ${page}` : book?.author,
           target,
           copyText,
@@ -339,7 +339,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           id: `lectures:${hit.target}:${i}`,
           source: 'lectures',
           title: lectureTitle,
-          snippet: plain.slice(0, 220),
+          snippet: plain,
           meta: timestamp || hit.material?.author,
           target: hit.target,
           copyText: plain || lectureTitle,
@@ -379,16 +379,16 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
       const docs = await api.manuscripts.search(query);
       if (stale() || !Array.isArray(docs)) return { items: [] };
       const items: GlobalSearchResult[] = docs.slice(0, FETCH_LIMIT).map(doc => {
-        const excerpt = (doc.plain_text || '').trim().slice(0, 220);
+        const fullText = (doc.plain_text || '').trim();
         return {
           id: `manuscripts:${doc.id}`,
           source: 'manuscripts',
           title: doc.title,
-          snippet: excerpt,
+          snippet: fullText,
           target: `manuscript:${doc.id}`,
-          copyText: excerpt || doc.title,
+          copyText: fullText.slice(0, 600) || doc.title,
           citation: { kind: 'manuscript', title: doc.title },
-          insertText: excerpt ? `> ${excerpt}\n> — ${doc.title}` : doc.title,
+          insertText: fullText ? `> ${fullText.slice(0, 220)}\n> — ${doc.title}` : doc.title,
           score: 100,
           actionPayload: { id: doc.id },
         };
@@ -408,7 +408,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
         const body = [row.summary || '', row.author || '', row.sourceTitle || ''].filter(Boolean).join(' ');
         const ranked = scoreMatchExactBeforeFolded(query, row.title, body);
         if (!ranked.matched) continue;
-        const snippet = (row.summary || row.sourceTitle || '').trim().slice(0, 220);
+        const snippet = (row.summary || row.sourceTitle || '').trim();
         items.push({
           id: `feed:${row.id}`,
           source: 'feed',

@@ -48,6 +48,7 @@ import {
 import {
   formatCopyWithCitation,
   GLOBAL_SEARCH_PREVIEW_LIMIT,
+  highlightInlineText,
   highlightSnippetParts,
   runGlobalGroupedSearch,
   type GlobalSearchGroup,
@@ -580,7 +581,9 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
                     const fIndex = flatIndexByKey.get(`${group.source}:${item.id}`) ?? -1;
                     const isSelected = fIndex === activeIndex;
                     const isMenuOpen = openMenuId === item.id;
-                    const snippetParts = item.snippet ? highlightSnippetParts(item.snippet, trimmedQuery, 70) : [];
+                    const titleParts = highlightInlineText(item.title, trimmedQuery);
+                    const metaParts = item.meta ? highlightInlineText(item.meta, trimmedQuery) : [];
+                    const snippetParts = item.snippet ? highlightSnippetParts(item.snippet, trimmedQuery, 45) : [];
                     const canInsert = hasOpenNote && item.source !== 'settings' && item.source !== 'commands';
 
                     return (
@@ -615,16 +618,40 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
                             <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 min-w-0">
                               <span
                                 dir="auto"
+                                data-global-search-title
                                 className="font-semibold text-sm text-main leading-relaxed break-words"
                               >
-                                {item.title}
+                                {titleParts.map((part, idx) =>
+                                  part.hit ? (
+                                    <mark
+                                      key={idx}
+                                      className="bg-amber-400/30 text-amber-950 dark:text-amber-200 font-semibold px-0.5 rounded"
+                                    >
+                                      {part.text}
+                                    </mark>
+                                  ) : (
+                                    <React.Fragment key={idx}>{part.text}</React.Fragment>
+                                  )
+                                )}
                               </span>
                               {item.meta && (
                                 <span
                                   dir="auto"
+                                  data-global-search-meta
                                   className="text-[11px] text-muted leading-relaxed truncate max-w-full"
                                 >
-                                  {item.meta}
+                                  {metaParts.map((part, idx) =>
+                                    part.hit ? (
+                                      <mark
+                                        key={idx}
+                                        className="bg-amber-400/30 text-amber-950 dark:text-amber-200 font-semibold px-0.5 rounded"
+                                      >
+                                        {part.text}
+                                      </mark>
+                                    ) : (
+                                      <React.Fragment key={idx}>{part.text}</React.Fragment>
+                                    )
+                                  )}
                                 </span>
                               )}
                             </div>

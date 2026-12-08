@@ -13,7 +13,7 @@ const evidence = path.join(data, 'key581-evidence');
 fs.mkdirSync(evidence, { recursive: true });
 
 const wanted = [
-  ['pdf', 'ar', 'pdf/ar/text-layer/مآلات الخطاب المدني _إبراهيم السكران.pdf', 'مآلات الخطاب المدني', 'إبراهيم السكران'],
+  ['pdf', 'ar', 'pdf/ar/text-layer/الدفاع عن اراضي المسلمين اهم فروض الاعيان للشيخ عبدالله عزام.pdf', 'الدفاع عن أراضي المسلمين', 'عبدالله عزام'],
   ['pdf', 'en', 'pdf/en/text-layer/Why lyrics last_ evolution, cognition, and Shakesp.pdf', 'Why lyrics last: evolution, cognition, and Shakespeare', 'Brian Boyd'],
 ];
 

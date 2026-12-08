@@ -11,7 +11,7 @@
  */
 
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from './quran-wird';
-import { foldForSearch, foldWithMap, ftsSnippet, parseFtsQuery, type SnippetPart } from './utils/fts-query';
+import { foldForSearch, parseFtsQuery, type SnippetPart } from './utils/fts-query';
 import { stripArabicDiacritics } from './utils/text-normalizer';
 
 export type GlobalSearchSourceId =
@@ -265,90 +265,315 @@ export function rerankExactBeforeFolded(
   return decorated.map(entry => entry.item);
 }
 
+const DAGGER_ALEF = '\u0670';
+const DAGGER_SENTINEL = '\uE000';
+const SNIPPET_IGNORED_MARK = /[\u0610-\u061A\u064B-\u065F\u0640\u06D6-\u06ED]/u;
+const TRAILING_COMBINING_MARK = /[\p{M}\u0640\u06D6-\u06ED]/u;
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
 /**
- * Highlights matched query terms inside a text snippet while preserving original Arabic diacritics.
- * Uses `ftsSnippet` first (word/particle-aware) and falls back to folded substring matching
- * for partial/prefix queries (e.g., "the" matching "Theme").
+ * Snippet-only folding stream that preserves original character indices, ignores
+ * Arabic diacritics and Quranic marks (U+06D6–U+06ED), and keeps U+0670 (dagger alef)
+ * as a sentinel so it can match either an alef ("الإيمان" → "ٱلْإِيمَٰنِ") or nothing
+ * ("هذا" → "هَٰذَا") without touching `foldForSearch` / `FTS_FOLD_VERSION`.
+ */
+function buildSnippetFoldStream(content: string): { stream: string; map: number[] } {
+  const pieces: string[] = [];
+  const map: number[] = [];
+
+  for (let at = 0; at < content.length; at++) {
+    let char = content[at];
+    const start = at;
+    const code = content.charCodeAt(at);
+    if (code >= 0xd800 && code < 0xdc00 && at + 1 < content.length) {
+      char += content[++at];
+    }
+
+    if (char === DAGGER_ALEF) {
+      pieces.push(DAGGER_SENTINEL);
+      map.push(start);
+      continue;
+    }
+
+    if (SNIPPET_IGNORED_MARK.test(char)) {
+      continue;
+    }
+
+    const folded = foldForSearch(char);
+    if (!folded) continue;
+    for (let k = 0; k < folded.length; k++) {
+      map.push(start);
+    }
+    pieces.push(folded);
+  }
+
+  return { stream: pieces.join(''), map };
+}
+
+/** Builds a regex fragment for a folded word that matches Uthmani dagger alef as alef or empty. */
+function foldedWordToSnippetPattern(word: string): string {
+  const chars = [...word];
+  return chars
+    .map(ch => (ch === 'ا' ? `[ا${DAGGER_SENTINEL}]` : escapeRegex(ch)))
+    .join(`${DAGGER_SENTINEL}?`);
+}
+
+function snapStartToWordBoundary(content: string, pos: number, limitPos: number): number {
+  if (pos <= 0) return 0;
+  // Walk forward to next whitespace within a small margin so we never start mid-word,
+  // while guaranteeing we never pass the hit itself.
+  const maxStep = Math.min(limitPos, pos + 16);
+  for (let i = pos; i < maxStep; i++) {
+    if (/\s/u.test(content[i])) {
+      let next = i + 1;
+      while (next < limitPos && /\s/u.test(content[next])) next++;
+      return next;
+    }
+  }
+  return pos;
+}
+
+function snapEndToWordBoundary(content: string, pos: number, minPos: number): number {
+  if (pos >= content.length) return content.length;
+  const minStep = Math.max(minPos, pos - 16);
+  for (let i = pos; i > minStep; i--) {
+    if (/\s/u.test(content[i])) {
+      return i;
+    }
+  }
+  return pos;
+}
+
+/**
+ * Highlights matched query terms inside a text snippet while preserving original
+ * characters, Arabic diacritics, and Uthmani Quranic marks, centred on the match
+ * so the visible window always contains the hit when one exists anywhere in `content`.
  */
 export function highlightSnippetParts(
   content: string,
   query: string,
-  radius = 75
+  radius = 50
 ): SnippetPart[] {
   if (!content) return [];
+  const tidy = (s: string) => s.replace(/\s+/gu, ' ');
   const trimmed = query.trim();
-  if (!trimmed) return [{ text: content.replace(/\s+/gu, ' ').trim(), hit: false }];
+  if (!trimmed) {
+    const clean = tidy(content).trim();
+    return [{ text: clean.length > radius * 3 ? `${clean.slice(0, radius * 3)}…` : clean, hit: false }];
+  }
 
+  const { stream, map } = buildSnippetFoldStream(content);
+  if (!stream) {
+    const clean = tidy(content).trim();
+    return [{ text: clean.length > radius * 3 ? `${clean.slice(0, radius * 3)}…` : clean, hit: false }];
+  }
+
+  const hits: Array<{ start: number; end: number; term: number }> = [];
   const terms = parseFtsQuery(trimmed);
-  if (terms.length > 0) {
-    const parts = ftsSnippet(content, terms, radius);
-    if (parts.some(p => p.hit)) return parts;
-  }
 
-  // Substring fallback using foldWithMap so prefix/partial matches highlight with diacritics intact
-  const { folded, map } = foldWithMap(content);
-  const tokens = foldForSearch(trimmed)
-    .split(/\s+/u)
-    .map(t => t.trim())
-    .filter(Boolean);
-  if (!tokens.length || !folded) {
-    const clean = content.replace(/\s+/gu, ' ').trim();
-    return [{ text: clean.length > radius * 2 ? `${clean.slice(0, radius * 2)}…` : clean, hit: false }];
-  }
-
-  const spans: Array<{ start: number; end: number }> = [];
-  for (const token of tokens) {
-    let fromIdx = 0;
-    while (fromIdx < folded.length) {
-      const idx = folded.indexOf(token, fromIdx);
-      if (idx === -1) break;
-      spans.push({ start: idx, end: idx + token.length });
-      fromIdx = idx + token.length;
-      if (spans.length > 100) break;
+  // Pass 1: Word-bounded match with Arabic particle/article variants + Uthmani dagger-alef support
+  terms.forEach((term, index) => {
+    if (term.not) return;
+    const forms = [...term.forms]
+      .sort((a, b) => b.join('').length - a.join('').length)
+      .map(form => form.map(foldedWordToSnippetPattern).join(`[^\\p{L}\\p{N}${DAGGER_SENTINEL}]+`));
+    if (!forms.length) return;
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}${DAGGER_SENTINEL}])(?:${forms.join('|')})${term.prefix ? `[\\p{L}\\p{N}${DAGGER_SENTINEL}]*` : ''}(?![\\p{L}\\p{N}${DAGGER_SENTINEL}])`,
+      'gu'
+    );
+    for (const match of stream.matchAll(pattern)) {
+      if (typeof match.index !== 'number' || !match[0]) continue;
+      hits.push({ start: match.index, end: match.index + match[0].length, term: index });
+      if (hits.length > 400) break;
     }
+  });
+
+  // Pass 2: Substring/prefix fallback (e.g. "the" in "Theme", "مظه" in "المظهر")
+  if (!hits.length) {
+    const tokens = foldForSearch(trimmed)
+      .split(/\s+/u)
+      .map(t => t.trim())
+      .filter(Boolean);
+    tokens.forEach((token, index) => {
+      const pattern = new RegExp(foldedWordToSnippetPattern(token), 'gu');
+      for (const match of stream.matchAll(pattern)) {
+        if (typeof match.index !== 'number' || !match[0]) continue;
+        hits.push({ start: match.index, end: match.index + match[0].length, term: index });
+        if (hits.length > 200) break;
+      }
+    });
   }
 
-  if (!spans.length) {
-    const clean = content.replace(/\s+/gu, ' ').trim();
-    return [{ text: clean.length > radius * 2 ? `${clean.slice(0, radius * 2)}…` : clean, hit: false }];
+  if (!hits.length) {
+    const clean = tidy(content).trim();
+    const maxLen = Math.max(radius * 3, 140);
+    return [{ text: clean.length > maxLen ? `${clean.slice(0, maxLen)}…` : clean, hit: false }];
   }
 
-  spans.sort((a, b) => a.start - b.start || b.end - a.end);
-  const merged: Array<{ start: number; end: number }> = [];
-  for (const span of spans) {
-    const last = merged.at(-1);
-    if (last && span.start <= last.end) {
-      last.end = Math.max(last.end, span.end);
-    } else {
-      merged.push({ ...span });
-    }
-  }
+  hits.sort((a, b) => a.start - b.start || b.end - a.end);
 
+  // Merge overlapping stream spans while tracking distinct matched term count for window centering
   const rawIndex = (at: number) => (at < map.length ? map[at] : content.length);
   const rawEnd = (end: number) => {
     let at = rawIndex(end - 1) + 1;
-    while (at < content.length && /[\p{M}ـ]/u.test(content[at])) at++;
+    while (at < content.length && TRAILING_COMBINING_MARK.test(content[at])) at++;
     return at;
   };
 
-  const firstRaw = rawIndex(merged[0].start);
-  const winStart = Math.max(0, firstRaw - radius);
-  const winEnd = Math.min(content.length, firstRaw + radius * 2.5);
-  const tidy = (s: string) => s.replace(/\s+/gu, ' ');
+  // Pick the densest hit cluster in raw coordinates
+  const windowSpan = Math.max(radius * 3, 150);
+  let bestHit = hits[0];
+  let bestDistinct = 0;
+  for (const hit of hits) {
+    const hStart = rawIndex(hit.start);
+    const distinct = new Set(
+      hits
+        .filter(other => {
+          const oStart = rawIndex(other.start);
+          const oEnd = rawEnd(other.end);
+          return oStart >= hStart && oEnd <= hStart + windowSpan;
+        })
+        .map(other => other.term)
+    ).size;
+    if (distinct > bestDistinct) {
+      bestDistinct = distinct;
+      bestHit = hit;
+    }
+  }
+
+  const focusStart = rawIndex(bestHit.start);
+  const focusEnd = rawEnd(bestHit.end);
+
+  // Centre tightly enough before the hit so line-clamp-2 always shows the highlighted term
+  const beforeBudget = Math.min(radius, 45);
+  const afterBudget = Math.max(radius * 2, 110);
+  const rawWinStart = Math.max(0, focusStart - beforeBudget);
+  const winStart = snapStartToWordBoundary(content, rawWinStart, focusStart);
+  const rawWinEnd = Math.min(content.length, Math.max(focusEnd, focusStart + afterBudget));
+  const winEnd = snapEndToWordBoundary(content, rawWinEnd, focusEnd);
+
+  // Collect and merge raw hit ranges inside [winStart, winEnd]
+  const rawSpans: Array<{ start: number; end: number }> = [];
+  for (const hit of hits) {
+    const s = rawIndex(hit.start);
+    const e = rawEnd(hit.end);
+    if (e <= winStart || s >= winEnd) continue;
+    const clampedStart = Math.max(winStart, s);
+    const clampedEnd = Math.min(winEnd, e);
+    const prev = rawSpans.at(-1);
+    if (prev && clampedStart <= prev.end) {
+      prev.end = Math.max(prev.end, clampedEnd);
+    } else {
+      rawSpans.push({ start: clampedStart, end: clampedEnd });
+    }
+  }
 
   const parts: SnippetPart[] = [];
+  const pushPart = (text: string, hit: boolean) => {
+    if (!text) return;
+    const cleaned = tidy(text);
+    if (!cleaned) return;
+    parts.push({ text: cleaned, hit });
+  };
+
   if (winStart > 0) parts.push({ text: '…', hit: false });
   let cursor = winStart;
-  for (const span of merged) {
-    const s = rawIndex(span.start);
-    const e = rawEnd(span.end);
-    if (s < cursor || e > winEnd) continue;
-    if (s > cursor) parts.push({ text: tidy(content.slice(cursor, s)), hit: false });
-    parts.push({ text: tidy(content.slice(s, e)), hit: true });
-    cursor = e;
+  for (const span of rawSpans) {
+    const between = content.slice(cursor, span.start);
+    const last = parts.at(-1);
+    if (last?.hit && /^\s+$/u.test(between)) {
+      last.text += tidy(between) + tidy(content.slice(span.start, span.end));
+    } else {
+      pushPart(between, false);
+      pushPart(content.slice(span.start, span.end), true);
+    }
+    cursor = span.end;
   }
-  if (cursor < winEnd) parts.push({ text: tidy(content.slice(cursor, winEnd)), hit: false });
+  pushPart(content.slice(cursor, winEnd), false);
   if (winEnd < content.length) parts.push({ text: '…', hit: false });
+
+  return parts;
+}
+
+/**
+ * Highlights all matched query terms across an entire short inline string
+ * (such as a book title or author line) without cropping or adding ellipses.
+ */
+export function highlightInlineText(text: string, query: string): SnippetPart[] {
+  if (!text) return [];
+  const trimmed = query.trim();
+  if (!trimmed) return [{ text, hit: false }];
+
+  const { stream, map } = buildSnippetFoldStream(text);
+  if (!stream) return [{ text, hit: false }];
+
+  const hits: Array<{ start: number; end: number }> = [];
+  const terms = parseFtsQuery(trimmed);
+
+  for (const term of terms) {
+    if (term.not) continue;
+    const forms = [...term.forms]
+      .sort((a, b) => b.join('').length - a.join('').length)
+      .map(form => form.map(foldedWordToSnippetPattern).join(`[^\\p{L}\\p{N}${DAGGER_SENTINEL}]+`));
+    if (!forms.length) continue;
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}${DAGGER_SENTINEL}])(?:${forms.join('|')})${term.prefix ? `[\\p{L}\\p{N}${DAGGER_SENTINEL}]*` : ''}(?![\\p{L}\\p{N}${DAGGER_SENTINEL}])`,
+      'gu'
+    );
+    for (const match of stream.matchAll(pattern)) {
+      if (typeof match.index !== 'number' || !match[0]) continue;
+      hits.push({ start: match.index, end: match.index + match[0].length });
+    }
+  }
+
+  if (!hits.length) {
+    const tokens = foldForSearch(trimmed)
+      .split(/\s+/u)
+      .map(t => t.trim())
+      .filter(Boolean);
+    for (const token of tokens) {
+      const pattern = new RegExp(foldedWordToSnippetPattern(token), 'gu');
+      for (const match of stream.matchAll(pattern)) {
+        if (typeof match.index !== 'number' || !match[0]) continue;
+        hits.push({ start: match.index, end: match.index + match[0].length });
+      }
+    }
+  }
+
+  if (!hits.length) return [{ text, hit: false }];
+
+  const rawIndex = (at: number) => (at < map.length ? map[at] : text.length);
+  const rawEnd = (end: number) => {
+    let at = rawIndex(end - 1) + 1;
+    while (at < text.length && TRAILING_COMBINING_MARK.test(text[at])) at++;
+    return at;
+  };
+
+  hits.sort((a, b) => a.start - b.start || b.end - a.end);
+  const merged: Array<{ start: number; end: number }> = [];
+  for (const hit of hits) {
+    const s = rawIndex(hit.start);
+    const e = rawEnd(hit.end);
+    const prev = merged.at(-1);
+    if (prev && s <= prev.end) {
+      prev.end = Math.max(prev.end, e);
+    } else {
+      merged.push({ start: s, end: e });
+    }
+  }
+
+  const parts: SnippetPart[] = [];
+  let cursor = 0;
+  for (const span of merged) {
+    if (span.start > cursor) parts.push({ text: text.slice(cursor, span.start), hit: false });
+    parts.push({ text: text.slice(span.start, span.end), hit: true });
+    cursor = span.end;
+  }
+  if (cursor < text.length) parts.push({ text: text.slice(cursor), hit: false });
   return parts;
 }
 

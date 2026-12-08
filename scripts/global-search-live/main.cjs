@@ -72,6 +72,16 @@ async function setInputValue(win, selector, value) {
   );
 }
 
+async function openTopBarSearch(win) {
+  await evalIn(win, `(() => {
+    const btns = [...document.querySelectorAll('header button')];
+    const searchBtn = btns.find(b => b.querySelector('svg') && b.className.includes('text-start'));
+    if (!searchBtn) throw new Error('top bar search button not found');
+    searchBtn.click();
+  })()`);
+  await until(win, "!!document.querySelector('[data-global-search-modal] [data-global-search-input]')", 'search modal open');
+}
+
 async function runSuite(win) {
   const errors = [];
   win.webContents.on('console-message', (event, legacyLevel, legacyMessage) => {
@@ -94,7 +104,7 @@ async function runSuite(win) {
   win.setContentSize(1280, 840);
   win.show();
 
-  await until(win, '!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'app boot');
+  await until(win, '!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'app boot', 360);
   await evalIn(win, "window.electronAPI.settings.set('onboarding.v1', { seen: true })");
   await evalIn(win, `localStorage.setItem('baglib-lang', ${JSON.stringify(lang)})`);
 
@@ -115,6 +125,33 @@ async function runSuite(win) {
     );
   }
 
+  // Index both real PDFs through BagLib's existing index-all path (KEY-504 BookIndexer)
+  await evalIn(win, 'window.electronAPI.searchIndex.setAll(true)');
+  for (let i = 0; i < 400; i++) {
+    const st = await evalIn(win, 'window.electronAPI.searchIndex.status()');
+    if (st && !st.running && st.waiting === 0) break;
+    await pause(250);
+  }
+  const indexStatus = await evalIn(win, 'window.electronAPI.searchIndex.status()');
+  const indexStates = await evalIn(win, "window.electronAPI.settings.get('search.bookIndex.v1')");
+  const arIndexed = await evalIn(win, `window.electronAPI.isBookIndexed(${JSON.stringify(files[0].id)})`);
+  const enIndexed = await evalIn(win, `window.electronAPI.isBookIndexed(${JSON.stringify(files[1].id)})`);
+  check(
+    'both real PDFs indexed via existing index-all path',
+    Boolean(arIndexed && enIndexed && indexStatus?.searchable >= 2),
+    { arIndexed, enIndexed, indexStatus, indexStates }
+  );
+  if (!arIndexed || !enIndexed) {
+    throw new Error(`Real PDF indexing failed: ${JSON.stringify({ arIndexed, enIndexed, indexStatus, indexStates })}`);
+  }
+
+  // Pick a real Arabic word from the indexed Arabic PDF (الدفاع عن أراضي المسلمين)
+  const arBookHits = await evalIn(
+    win,
+    `window.electronAPI.searchLibraryFullText('الفتوى', { scope: 'books', limit: 5 })`
+  );
+  const arWord = Array.isArray(arBookHits) && arBookHits.some(h => h.bookId === files[0].id) ? 'الفتوى' : 'المسلمين';
+
   // Reload in target language
   await win.loadURL('http://localhost:3000');
   await until(
@@ -123,6 +160,7 @@ async function runSuite(win) {
     'reloaded target language'
   );
   await until(win, "!document.querySelector('[data-splash-brand]')", 'splash dismissed');
+
   // Trigger first-run bundled Quran pack installation in the fresh throwaway profile and wait until ready
   await until(
     win,
@@ -133,22 +171,16 @@ async function runSuite(win) {
     'quran script pack installed in throwaway profile',
     240
   );
-  await pause(400);
+  await pause(300);
 
   // Verify RTL/LTR direction
   const rootDir = await evalIn(win, 'document.documentElement.dir');
   check('root direction matches language', rootDir === (lang === 'ar' ? 'rtl' : 'ltr'), { rootDir });
 
   // Open top-bar search modal
-  await evalIn(win, `document.querySelector('header button[aria-label]') && (() => {
-    const btns = [...document.querySelectorAll('header button')];
-    const searchBtn = btns.find(b => b.querySelector('svg') && b.className.includes('text-start'));
-    if (!searchBtn) throw new Error('top bar search button not found');
-    searchBtn.click();
-  })()`);
-  await until(win, "!!document.querySelector('[data-global-search-modal] [data-global-search-input]')", 'search modal open');
+  await openTopBarSearch(win);
 
-  // (a) Arabic query that hits Quran and Sunnah shows those groups
+  // (a) Arabic query that hits Quran and Sunnah shows those groups WITH highlights in Quran & centred Sunnah snippets
   await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', 'الإيمان');
   await until(
     win,
@@ -160,29 +192,123 @@ async function runSuite(win) {
     win,
     `[...document.querySelectorAll('[data-global-search-modal] [data-global-search-group]')].map(e => e.getAttribute('data-global-search-group'))`
   );
-  check('(a) Arabic query shows Quran and Sunnah groups', arGroups.includes('quran') && arGroups.includes('sunnah'), { arGroups });
+  const quranMarks = await evalIn(
+    win,
+    `[...document.querySelectorAll('[data-global-search-modal] [data-global-search-group="quran"] [data-global-search-snippet] mark')].map(m => m.textContent)`
+  );
+  const sunnahRows = await evalIn(
+    win,
+    `[...document.querySelectorAll('[data-global-search-modal] [data-global-search-group="sunnah"] [data-global-search-result]')].map(r => ({
+      title: r.querySelector('[data-global-search-title]')?.textContent || '',
+      marks: [...r.querySelectorAll('[data-global-search-snippet] mark')].map(m => m.textContent)
+    }))`
+  );
+  check(
+    '(a1) Arabic query shows Quran and Sunnah groups',
+    arGroups.includes('quran') && arGroups.includes('sunnah'),
+    { arGroups }
+  );
+  check(
+    '(a2) Quran Uthmani snippets highlight matched word',
+    quranMarks.length > 0 && quranMarks.every(t => t && t.trim().length > 0),
+    { quranMarks: quranMarks.slice(0, 4) }
+  );
+  check(
+    '(a3) every visible Sunnah snippet is centred with a visible highlighted hit',
+    sunnahRows.length > 0 && sunnahRows.every(r => r.marks.length > 0),
+    { sunnahRows }
+  );
   await capture(win, `wide-arabic-query-${lang}`);
 
-  // (b) English query with no Quran/Sunnah hits shows NO Quran or Sunnah header (and hits real English book)
+  // (b) English query "Shakespeare": shows Library (highlighted title!) + Inside books (with page number!) and NO Quran/Sunnah
   await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', 'Shakespeare');
   await until(
     win,
     `!!document.querySelector('[data-global-search-modal] [data-global-search-group="library"]') &&
+     !!document.querySelector('[data-global-search-modal] [data-global-search-group="insideBooks"]') &&
      !document.querySelector('[data-global-search-modal] [data-global-search-status]')`,
-    'English Shakespeare query settled'
+    'English Shakespeare query with Library and Inside books'
   );
   const enGroups = await evalIn(
     win,
     `[...document.querySelectorAll('[data-global-search-modal] [data-global-search-group]')].map(e => e.getAttribute('data-global-search-group'))`
   );
+  const libTitleMarks = await evalIn(
+    win,
+    `[...document.querySelectorAll('[data-global-search-modal] [data-global-search-group="library"] [data-global-search-title] mark')].map(m => m.textContent)`
+  );
+  const enInsideMeta = await evalIn(
+    win,
+    `document.querySelector('[data-global-search-modal] [data-global-search-group="insideBooks"] [data-global-search-meta]')?.textContent || ''`
+  );
   check(
-    '(b) English query omits Quran and Sunnah headers completely',
-    enGroups.includes('library') && !enGroups.includes('quran') && !enGroups.includes('sunnah'),
+    '(b1) English query shows Library & Inside books and omits Quran/Sunnah headers completely',
+    enGroups.includes('library') && enGroups.includes('insideBooks') && !enGroups.includes('quran') && !enGroups.includes('sunnah'),
     { enGroups }
+  );
+  check(
+    '(b2) Library title highlights "Shakespeare"',
+    libTitleMarks.some(m => m && m.toLowerCase() === 'shakespeare'),
+    { libTitleMarks }
+  );
+  check(
+    '(b3) English Inside books hit displays page number',
+    /\d+/.test(enInsideMeta),
+    { enInsideMeta }
   );
   await capture(win, `wide-english-query-${lang}`);
 
-  // (e) Fast typing leaves ONLY the last query's results (no stale hits)
+  // (b4) Arabic query inside the real Arabic PDF shows Inside books + Go to source opens the book at that page
+  await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', arWord);
+  await until(
+    win,
+    `!!document.querySelector('[data-global-search-modal] [data-global-search-group="insideBooks"]') &&
+     !document.querySelector('[data-global-search-modal] [data-global-search-status]')`,
+    'Arabic Inside books query settled'
+  );
+  const arInsideInfo = await evalIn(
+    win,
+    `(() => {
+      const row = document.querySelector('[data-global-search-modal] [data-global-search-group="insideBooks"] [data-global-search-result]');
+      if (!row) return null;
+      const id = row.getAttribute('data-global-search-result') || '';
+      const meta = row.querySelector('[data-global-search-meta]')?.textContent || '';
+      const parts = id.split(':');
+      const page = Number(parts[2] || 0);
+      return { id, meta, page };
+    })()`
+  );
+  check(
+    '(b4) Arabic query inside real Arabic book shows Inside books with page number',
+    Boolean(arInsideInfo && arInsideInfo.page > 0 && /\d+/.test(arInsideInfo.meta)),
+    { arWord, arInsideInfo }
+  );
+  await capture(win, `wide-arabic-insidebooks-${lang}`);
+
+  // Click Go to source on the Inside books result and verify reader opens at that exact page
+  await evalIn(
+    win,
+    `document.querySelector('[data-global-search-modal] [data-global-search-group="insideBooks"] [data-result-action="go"]').click()`
+  );
+  await until(win, "!!document.querySelector('[data-reader-shared-header]')", 'book reader opened from Inside books hit');
+  await until(
+    win,
+    `Number(document.querySelector('[data-reader-go-to]')?.getAttribute('aria-valuenow')) === ${arInsideInfo.page}`,
+    `reader jumped to page ${arInsideInfo.page}`,
+    160
+  );
+  const openedPage = await evalIn(
+    win,
+    "Number(document.querySelector('[data-reader-go-to]')?.getAttribute('aria-valuenow'))"
+  );
+  check(
+    '(b5) Inside books Go to source opens the book at the exact page',
+    openedPage === arInsideInfo.page,
+    { expectedPage: arInsideInfo.page, openedPage }
+  );
+
+  // Reopen search modal to check (e) fast typing and (c) Settings Go to source
+  await openTopBarSearch(win);
   const settingsWord = lang === 'ar' ? 'المظهر' : 'theme';
   await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', 'الإيمان');
   await pause(30);
@@ -195,18 +321,14 @@ async function runSuite(win) {
      !document.querySelector('[data-global-search-modal] [data-global-search-status]')`,
     'fast typing settled on settings query'
   );
-  await pause(350);
+  await pause(300);
   const fastGroups = await evalIn(
     win,
     `[...document.querySelectorAll('[data-global-search-modal] [data-global-search-group]')].map(e => e.getAttribute('data-global-search-group'))`
   );
-  const fastText = await evalIn(
-    win,
-    `document.querySelector('[data-global-search-modal] [data-global-search-results]')?.textContent || ''`
-  );
   check(
     '(e) fast typing leaves only the last query results',
-    fastGroups[0] === 'settings' && !fastGroups.includes('quran') && !fastText.includes('Shakespeare'),
+    fastGroups[0] === 'settings' && !fastGroups.includes('quran') && !fastGroups.includes('library'),
     { fastGroups }
   );
 
@@ -215,21 +337,47 @@ async function runSuite(win) {
     win,
     `document.querySelector('[data-global-search-modal] [data-global-search-source="settings"] [data-result-action="go"]').click()`
   );
-  await until(win, "!!document.querySelector('[data-settings-directory]') && !!document.querySelector('[data-settings-theme-panel]')", 'settings theme panel opened');
+  await until(
+    win,
+    "!!document.querySelector('[data-settings-directory]') && !!document.querySelector('[data-settings-theme-panel]')",
+    'settings theme panel opened'
+  );
   check('(c) Settings word shows Settings group and Go to source opens Theme setting', true);
   await capture(win, `wide-settings-opened-${lang}`);
 
-  // Close theme modal & navigate back to dashboard so we can test main-window navigation from the separate window
+  // Close theme modal & open a real note in Notes view so we can test "Insert into open note" from the separate window!
   await evalIn(win, `(() => {
     const closeBtn = document.querySelector('[role="dialog"] button[aria-label]');
     if (closeBtn) closeBtn.click();
   })()`);
   await pause(250);
+
+  const noteId = 'live-note-581';
+  await evalIn(
+    win,
+    `window.electronAPI.studyNotes.save(${JSON.stringify({
+      id: noteId,
+      title: 'Live Search Note',
+      content: 'Initial note body.',
+      aliases: [],
+      tags: [],
+    })})`
+  );
+  await evalIn(win, "window.dispatchEvent(new CustomEvent('baglib:notes-changed'))");
+  await pause(250);
+
+  // Open Notes workspace via AppLauncher; Notes auto-opens the newest note ("Live Search Note")
   await evalIn(win, `document.querySelector('[data-app-launcher]')?.click()`);
-  await until(win, "!!document.querySelector('[data-app-home]')", 'app launcher open');
-  await evalIn(win, `document.querySelector('[data-app-home]').click()`);
-  await until(win, "!document.querySelector('[data-settings-directory]')", 'navigated away from settings');
-  await pause(300);
+  await until(win, "!!document.querySelector('[data-nav-item=\"notes\"]')", 'notes nav item visible');
+  await evalIn(win, `document.querySelector('[data-nav-item="notes"]').click()`);
+  await until(
+    win,
+    `(async () => {
+      const s = await window.electronAPI.searchWindow.getNoteState();
+      return !!(s && s.open);
+    })()`,
+    'open note registered with searchWindow IPC'
+  );
 
   // (d) Open separate always-on-top search window from top-bar button
   searchWin = null;
@@ -238,7 +386,6 @@ async function runSuite(win) {
   assert.ok(searchWin && !searchWin.isDestroyed(), 'Standalone search window failed to open');
   await until(searchWin, "!!document.querySelector('[data-search-mini-window] [data-global-search-input]')", 'search mini window loaded');
 
-  // Verify always-on-top state & resize to 360px wide
   const winState = await evalIn(searchWin, 'window.electronAPI.searchWindow.state()');
   const pinPressed = await evalIn(searchWin, "document.querySelector('[data-search-window-pin]')?.getAttribute('aria-pressed')");
   check(
@@ -282,6 +429,42 @@ async function runSuite(win) {
     sample: copiedText.slice(0, 60),
   });
 
+  // (d4-note) Exercise "Insert into open note" from the separate window and assert the text lands in the note!
+  await evalIn(
+    searchWin,
+    `(() => {
+      const menuBtn = document.querySelector('[data-search-mini-window] [data-global-search-source="quran"] [data-result-action="menu"]');
+      if (!menuBtn) throw new Error('menu btn missing for insert-note');
+      menuBtn.click();
+    })()`
+  );
+  await until(searchWin, "!!document.querySelector('[data-result-menu-item=\"insert-note\"]')", 'insert-note menu item visible');
+  await evalIn(searchWin, "document.querySelector('[data-result-menu-item=\"insert-note\"]').click()");
+  await until(
+    win,
+    `(async () => {
+      const notes = await window.electronAPI.studyNotes.list();
+      const target = notes.find(n => n.id === ${JSON.stringify(noteId)});
+      return !!(target && (target.content.includes('quran:hafs:') || target.content.includes('ٱلۡإِيمَٰنِ') || target.content.length > 40));
+    })()`,
+    'inserted text persisted in open note',
+    120
+  );
+  const updatedNote = await evalIn(
+    win,
+    `(async () => {
+      const notes = await window.electronAPI.studyNotes.list();
+      return notes.find(n => n.id === ${JSON.stringify(noteId)}) || null;
+    })()`
+  );
+  await pause(250);
+  await capture(win, `note-inserted-${lang}`);
+  check(
+    '(d4) Insert into open note from separate window inserts text into open note',
+    Boolean(updatedNote && updatedNote.content.includes('Initial note body.') && updatedNote.content.includes('quran:hafs:')),
+    { contentPreview: updatedNote?.content?.slice(0, 140) }
+  );
+
   // Go to source from separate window navigates the MAIN window
   await setInputValue(searchWin, '[data-search-mini-window] [data-global-search-input]', settingsWord);
   await until(
@@ -298,12 +481,12 @@ async function runSuite(win) {
     "!!document.querySelector('[data-settings-directory]') && !!document.querySelector('[data-settings-theme-panel]')",
     'main window navigated to Theme setting from separate search window'
   );
-  check('(d4) Go to source from separate window navigates main window', true);
+  check('(d5) Go to source from separate window navigates main window', true);
 
   // Close separate window cleanly
   await evalIn(searchWin, "document.querySelector('[data-search-window-close]').click()");
   await pause(300);
-  check('(d5) separate window closes cleanly', !searchWin || searchWin.isDestroyed());
+  check('(d6) separate window closes cleanly', !searchWin || searchWin.isDestroyed());
 
   check('zero renderer console errors', errors.length === 0, errors);
 

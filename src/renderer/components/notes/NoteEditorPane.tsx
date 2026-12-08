@@ -295,15 +295,20 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
       title: note?.title || undefined,
       insert: async (text: string) => {
         if (!text) return;
+        const appendNext = (base: string) => {
+          const trimmedBase = base.trimEnd();
+          return `${trimmedBase}${trimmedBase ? '\n\n' : ''}${text.trim()}\n`;
+        };
         if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
-          if (!text.trim().includes('\n')) {
-            if (quickNoteFrame.insertText(slotRef.current, text)) return;
-          }
-          const current = ((await quickNoteFrame.getMarkdown(slotRef.current)) ?? contentRef.current).trimEnd();
-          const next = `${current}${current ? '\n\n' : ''}${text.trim()}\n`;
+          const current = (await quickNoteFrame.getMarkdown(slotRef.current)) ?? contentRef.current;
+          const next = appendNext(current);
           contentRef.current = next;
           setContent(next);
           setIsDirty(true);
+          if (note) {
+            keeperRef.current.change(currentValue());
+            void keeperRef.current.flush();
+          }
           if (slotRef.current) await quickNoteFrame.loadMarkdown(slotRef.current, next);
           return;
         }
@@ -312,12 +317,18 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           setIsDirty(true);
           return;
         }
-        const next = [contentRef.current.trimEnd(), text.trim()].filter(Boolean).join('\n\n');
+        const next = appendNext(contentRef.current);
         contentRef.current = next;
         setContent(next);
         setIsDirty(true);
+        if (note) {
+          keeperRef.current.change(currentValue());
+          void keeperRef.current.flush();
+        }
+        if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
       },
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note?.id, note?.title, useBlockSuite]);
   const effectiveFrameDir = detectTextDirection(content, dir);
   useEffect(() => {

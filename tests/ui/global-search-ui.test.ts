@@ -128,6 +128,12 @@ for (const lang of ['ar', 'en'] as const) {
       );
       assert.deepEqual(renderedGroups, ['settings', 'poetry']);
 
+      // Matched word is highlighted inside the title when present (EN "Theme")
+      if (lang === 'en') {
+        const titleMark = window.document.querySelector('[data-global-search-source="settings"] [data-global-search-title] mark');
+        assert.equal(titleMark?.textContent, 'Theme');
+      }
+
       // KEY-582 footer slot is present
       assert.ok(window.document.querySelector('[data-global-search-footer-slot]'));
 

@@ -4,6 +4,7 @@ import {
   formatCopyWithCitation,
   formatGlobalSearchCitation,
   GLOBAL_SEARCH_BASE_ORDER,
+  highlightInlineText,
   highlightSnippetParts,
   orderGlobalSearchGroups,
   rerankExactBeforeFolded,
@@ -202,11 +203,51 @@ describe('KEY-581: Global Grouped Search Core', () => {
     assert.ok(sExact.score > sFolded.score);
   });
 
-  it('highlights matched terms while preserving Arabic diacritics and supports prefix fallback', () => {
-    const vocalized = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
-    const parts = highlightSnippetParts(vocalized, 'الرحمن');
-    const hitText = parts.filter(p => p.hit).map(p => p.text).join('');
-    assert.ok(hitText.includes('الرَّحْمَٰنِ'), `Expected vocalized match, got: ${JSON.stringify(parts)}`);
+  it('highlights Uthmani Quran ayahs (dagger alef U+0670 & Quranic marks) for both alef and zero forms while preserving original text', () => {
+    // Ghafir 40:10 — U+0670 dagger alef inside ٱلۡإِيمَٰنِ + U+06DF/U+06E1 Quranic marks
+    const ghafir4010 =
+      'إِنَّ ٱلَّذِينَ كَفَرُواْ يُنَادَوۡنَ لَمَقۡتُ ٱللَّهِ أَكۡبَرُ مِن مَّقۡتِكُمۡ أَنفُسَكُمۡ إِذۡ تُدۡعَوۡنَ إِلَى ٱلۡإِيمَٰنِ فَتَكۡفُرُونَ';
+    const imanParts = highlightSnippetParts(ghafir4010, 'الإيمان');
+    const imanHits = imanParts.filter(p => p.hit).map(p => p.text);
+    assert.ok(imanHits.length >= 1, `Expected Uthmani hit for الإيمان, got: ${JSON.stringify(imanParts)}`);
+    assert.equal(imanHits[0], 'ٱلۡإِيمَٰنِ', 'must keep exact Uthmani characters including U+0670 and U+06E1');
+
+    // Al-Baqarah 2:126 — U+0670 matching nothing when user types هذا
+    const baqarah2126 = 'وَإِذۡ قَالَ إِبۡرَٰهِـۧمُ رَبِّ ٱجۡعَلۡ هَٰذَا بَلَدًا ءَامِنٗا';
+    const hathaParts = highlightSnippetParts(baqarah2126, 'هذا');
+    const hathaHits = hathaParts.filter(p => p.hit).map(p => p.text);
+    assert.ok(hathaHits.length >= 1, `Expected Uthmani hit for هذا, got: ${JSON.stringify(hathaParts)}`);
+    assert.equal(hathaHits[0], 'هَٰذَا', 'must match U+0670 as empty and keep original Uthmani text');
+
+    // Quranic mark U+06DF (۟) inside a word and U+0670 in الرحمن
+    const basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+    const rahmanParts = highlightSnippetParts(basmala, 'الرحمن');
+    assert.equal(rahmanParts.find(p => p.hit)?.text, 'ٱلرَّحۡمَٰنِ');
+  });
+
+  it('centres snippets on the match for long Sunnah hadiths so the visible window always contains the hit', () => {
+    const longHadith =
+      'حَدَّثَنَا عُبَيْدُ اللَّهِ بْنُ سَعِيدٍ، وَعَبْدُ بْنُ حُمَيْدٍ، قَالَا حَدَّثَنَا أَبُو عَامِرٍ الْعَقَدِيُّ، حَدَّثَنَا سُلَيْمَانُ بْنُ بِلَالٍ، عَنْ عَبْدِ اللَّهِ بْنِ دِينَارٍ، عَنْ أَبِي صَالِحٍ، عَنْ أَبِي هُرَيْرَةَ رَضِيَ اللَّهُ عَنْهُ، عَنِ النَّبِيِّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ قَالَ: «الْإِيمَانُ بِضْعٌ وَسَبْعُونَ شُعْبَةً، وَالْحَيَاءُ شُعْبَةٌ مِنَ الْإِيمَانِ».';
+    const parts = highlightSnippetParts(longHadith, 'الإيمان');
+    const hitParts = parts.filter(p => p.hit);
+    assert.ok(hitParts.length >= 1, `Expected Sunnah hit inside centred snippet, got: ${JSON.stringify(parts)}`);
+    assert.equal(hitParts[0].text, 'الْإِيمَانُ', 'Sunnah vocalized text must remain unchanged');
+    const fullText = parts.map(p => p.text).join('');
+    assert.ok(fullText.startsWith('…'), 'snippet should skip the leading isnad to centre on the hit');
+    const hitOffset = fullText.indexOf(hitParts[0].text);
+    assert.ok(hitOffset >= 0 && hitOffset <= 60, `hit must appear near start of visible snippet (offset=${hitOffset})`);
+  });
+
+  it('highlights matched words inside titles and author lines without cropping', () => {
+    const title = 'Why lyrics last: evolution, cognition, and Shakespeare';
+    const parts = highlightInlineText(title, 'Shakespeare');
+    assert.equal(parts.map(p => p.text).join(''), title, 'inline title must never be cropped');
+    assert.equal(parts.find(p => p.hit)?.text, 'Shakespeare');
+
+    const arTitle = 'مآلات الخطاب المدني';
+    const arParts = highlightInlineText(arTitle, 'الخطاب');
+    assert.equal(arParts.map(p => p.text).join(''), arTitle);
+    assert.equal(arParts.find(p => p.hit)?.text, 'الخطاب');
 
     const prefixParts = highlightSnippetParts('Appearance and Theme Settings', 'the');
     assert.ok(prefixParts.some(p => p.hit && p.text.toLowerCase() === 'the'));
