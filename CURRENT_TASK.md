@@ -1,3 +1,9 @@
+## Research rule: switch on Gemini's Search Google in every chat (`KEY-570` follow-up) (2026-12-08, user request). Agent: Claude
+- **Finding:** Gemini's web search is off by default; with Neon High and the `baglib-research` skill it answered from memory (no links), errored when pushed, and with the strict rule pasted it said "Live web search is unavailable". After switching on **+ → Search Google** it returned 3 real repos with links, licences and "Unsourced items: 0"; two spot-checked via the GitHub API were real with correct licences.
+- **Rule added:** AGENTS.md "Research and orchestration": per new chat set Neon + Thinking High, switch on Search Google, optionally add the skill, paste the strict source rule; answers without links are incomplete; Claude spot-checks key links. Gemini skill `baglib-research` was also given a strict source rule (in the user's Gemini account, not the repo).
+- **Files:** `AGENTS.md`, `CURRENT_TASK.md`. Documentation only; no tests affected.
+- **Jira:** comment on **KEY-570**.
+
 ## Jira backlog: new user ideas recorded, not started (2026-12-08, user request). Agent: Claude
 - **Request:** add new tasks to Jira only; do not implement.
 - **Created:** KEY-571 Epic `[LOCKED]` Security (label Library); KEY-572 Epic `[LOCKED]` Simplify UI/UX, continuous (label Library); KEY-573 auto tags/genres, verify existing enrichment first (parent KEY-3, Library); KEY-574 Focus mode, shortcut default Ctrl+L (KEY-221, Dashboard); KEY-575 post-completion split-screen summary (KEY-223, Notes-Taking); KEY-576 Doha Historical Dictionary lookup, Arabic only (KEY-224, Research); KEY-577 Wikipedia in-app window (KEY-224, Research); KEY-578 planner "N hours today" auto-ordering (KEY-221, Dashboard); KEY-579 move data folder from settings (KEY-7, Library).
