@@ -27,6 +27,11 @@ import {
 import type { WorkspaceViewMode } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { areStudyBoardsVisible } from '../../../shared/boards';
+import {
+  isNavItemEnabledByAddons,
+  isNewObjectActionEnabledByAddons,
+  type AddonEnabledMap,
+} from '../../../shared/addons';
 
 export type NavGroupId = 'home' | 'library' | 'notes' | 'research' | 'islamic';
 
@@ -97,10 +102,31 @@ export const NAV_SECTIONS: {
   },
 ];
 
-export function navItemAvailable(id: string, editorAvailable: boolean): boolean {
-  // KEY-470: the editor's entry stays; its page shows what is missing and how to get it.
+export function navItemAvailable(
+  id: string,
+  editorAvailable: boolean,
+  enabledAddons?: AddonEnabledMap
+): boolean {
+  if (!isNavItemEnabledByAddons(id, enabledAddons)) return false;
+  // KEY-470: the editor's entry stays when enabled; its page shows what is missing and how to get it.
   if (id === 'notes-boards') return areStudyBoardsVisible(editorAvailable);
   return true;
+}
+
+export function filterNavGroups(
+  editorAvailable: boolean,
+  enabledAddons?: AddonEnabledMap
+): NavGroupConfig[] {
+  return NAV_GROUPS
+    .map(group => ({
+      ...group,
+      itemIds: group.itemIds.filter(id => navItemAvailable(id, editorAvailable, enabledAddons)),
+    }))
+    .filter(group => group.itemIds.length > 0);
+}
+
+export function filterNewObjectActions(enabledAddons?: AddonEnabledMap): NewObjectActionConfig[] {
+  return NEW_OBJECT_ACTIONS.filter(action => isNewObjectActionEnabledByAddons(action.id, enabledAddons));
 }
 
 export const NAV_ITEMS: Record<string, NavItemConfig> = {

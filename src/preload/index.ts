@@ -1333,6 +1333,15 @@ export const API = {
       return () => { ipcRenderer.removeListener('features:changed', handler); };
     },
   } satisfies import('../shared/features').FeaturesAPI,
+  addons: {
+    list: () => ipcRenderer.invoke('addons:list'),
+    setEnabled: (id, enabled) => ipcRenderer.invoke('addons:set-enabled', id, enabled),
+    onChanged: listener => {
+      const handler = () => listener();
+      ipcRenderer.on('addons:changed', handler);
+      return () => { ipcRenderer.removeListener('addons:changed', handler); };
+    },
+  } satisfies import('../shared/addons').AddonsAPI,
   sources: {
     get: () => ipcRenderer.invoke('sources:get'),
     feed: () => ipcRenderer.invoke('sources:feed'),

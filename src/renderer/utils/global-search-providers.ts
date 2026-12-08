@@ -25,6 +25,7 @@ import { searchSlashDatasets, slashResultInsert, type SlashBook, type SlashResul
 import { quotePassage } from './slash-material';
 import { SETTINGS_GROUPS, searchSettings } from '../components/layout/settings-directory-model';
 import { searchAppCommands } from '../components/layout/command-items';
+import { isSearchScopeEnabledByAddons, type AddonEnabledMap } from '../../shared/addons';
 
 export interface GlobalSearchProviderContext {
   lang: 'ar' | 'en';
@@ -33,6 +34,7 @@ export interface GlobalSearchProviderContext {
   notes: StudyNote[];
   highlights?: KnowledgeItemDTO[];
   researchEditorAvailable: boolean;
+  enabledAddons?: AddonEnabledMap;
 }
 
 const FETCH_LIMIT = 20;
@@ -71,7 +73,8 @@ function splitPoetryLabel(label: string): { poet?: string; title: string } {
 }
 
 export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): GlobalSearchProviders {
-  const { lang, t, books, notes, highlights = [], researchEditorAvailable } = ctx;
+  const { lang, t, books, notes, highlights = [], researchEditorAvailable, enabledAddons } = ctx;
+  const scopeOn = (scope: keyof GlobalSearchProviders) => isSearchScopeEnabledByAddons(scope, enabledAddons);
   const collectionLabel = (id: keyof typeof collectionKeys) => t(collectionKeys[id]);
   const corpusFn: NonNullable<Parameters<typeof searchSlashDatasets>[0]['searchCorpus']> = (
     kinds,
@@ -179,6 +182,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     quran: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+      if (!scopeOn('quran')) return { items: [] };
       const hits = await runSlash('quran', query, requestId, stale);
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const parsed = parseQuranTarget(hit.target);
@@ -205,6 +209,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     sunnah: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+      if (!scopeOn('sunnah')) return { items: [] };
       const hits = await runSlash('sunnah', query, requestId, stale);
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const { collection, hadithNumber } = splitSunnahLabel(hit.label);
@@ -225,6 +230,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     poetry: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+      if (!scopeOn('poetry')) return { items: [] };
       const hits = await runSlash('albayan', query, requestId, stale);
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const { poet, title } = splitPoetryLabel(hit.label);
@@ -329,6 +335,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     lectures: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+      if (!scopeOn('lectures')) return { items: [] };
       const hits = await runSlash('lectures', query, requestId, stale);
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const plain = extractPlainFromQuote(hit.quote, hit.snippet);
@@ -374,6 +381,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     manuscripts: async (query, { stale }): Promise<GlobalSearchSourceOutput> => {
+      if (!scopeOn('manuscripts')) return { items: [] };
       const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
       if (!api?.manuscripts?.search || query.trim().length < 2) return { items: [] };
       const docs = await api.manuscripts.search(query);
@@ -397,6 +405,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     feed: async (query, { stale }): Promise<GlobalSearchSourceOutput> => {
+      if (!scopeOn('feed')) return { items: [] };
       const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
       if (!api?.feed?.listItems || !/[\p{L}\p{N}]/u.test(query) || query.trim().length < 2) {
         return { items: [] };
@@ -429,7 +438,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     settings: async (query): Promise<GlobalSearchSourceOutput> => {
-      const entries = searchSettings(query);
+      const entries = searchSettings(query, enabledAddons);
       const otherLang = lang === 'ar' ? 'en' : 'ar';
       const items: GlobalSearchResult[] = entries.map(entry => {
         const label = translations[lang][entry.label];
@@ -467,7 +476,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     },
 
     commands: async (query): Promise<GlobalSearchSourceOutput> => {
-      const matches = searchAppCommands(query, researchEditorAvailable, lang);
+      const matches = searchAppCommands(query, researchEditorAvailable, lang, enabledAddons);
       const items: GlobalSearchResult[] = matches.map(({ def, score, exactMatch, wholeQueryMatch }) => {
         const label = translations[lang][def.titleKey];
         const subtitle = translations[lang][def.subtitleKey];

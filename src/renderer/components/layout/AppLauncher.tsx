@@ -7,6 +7,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { NAV_GROUPS, NAV_ITEMS, NAV_SECTIONS, navItemAvailable } from './nav-model';
 import { NewObjectMenu } from './NewObjectMenu';
+import { useAddons } from '../features/useAddons';
 import { matchesShortcut, shortcutHint } from '../actions/shortcuts';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 
@@ -32,6 +33,7 @@ const never = () => () => {};
  */
 export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?: () => void; onSearchSunnah?: () => void }) {
   const { t, dir, lang, viewMode, setViewMode, researchEditorAvailable, setSearchHubOpen, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
+  const { enabledMap } = useAddons();
   const { notes } = useStudyNotes();
   const [open, setOpen] = useState(false);
   const [kept, setKept] = useState(false);
@@ -127,7 +129,7 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
 
   const tile = (id: string) => {
     const item = NAV_ITEMS[id];
-    if (item && !navItemAvailable(id, researchEditorAvailable)) return null;
+    if (item && !navItemAvailable(id, researchEditorAvailable, enabledMap)) return null;
     const Icon = item?.icon ?? BookA;
     const label = item ? t(item.labelKey) : t('dictionaryOpen');
     const current = Boolean(item?.viewMode && item.actionType === 'view' && item.viewMode === viewMode);
@@ -180,12 +182,16 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
             <NewObjectMenu className="shrink-0" onActionComplete={close} />
           </div>
           <nav id="workspace-navigation" aria-label={t('navGlobal')} className="space-y-1.5">
-            {GROUPS.map(group => (
-              <section key={group.id} aria-label={t(group.labelKey)}>
-                <h2 className="px-1.5 pb-0.5 text-[11px] font-bold leading-relaxed text-muted">{t(group.labelKey)}</h2>
-                <ul className={grid}>{group.itemIds.map(tile)}</ul>
-              </section>
-            ))}
+            {GROUPS.map(group => {
+              const visibleItems = group.itemIds.filter(id => !NAV_ITEMS[id] || navItemAvailable(id, researchEditorAvailable, enabledMap));
+              if (visibleItems.length === 0) return null;
+              return (
+                <section key={group.id} aria-label={t(group.labelKey)}>
+                  <h2 className="px-1.5 pb-0.5 text-[11px] font-bold leading-relaxed text-muted">{t(group.labelKey)}</h2>
+                  <ul className={grid}>{visibleItems.map(tile)}</ul>
+                </section>
+              );
+            })}
           </nav>
           {activeBook && (
             <button type="button" data-app-resume onClick={() => go(() => setViewMode('reader'))} title={t('navResumeBook')} aria-label={`${t('navResumeBook')}: ${activeBook.title}`}

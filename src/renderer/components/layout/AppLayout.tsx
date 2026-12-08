@@ -42,6 +42,9 @@ import { DictionaryHost } from '../reader/DictionaryHost';
 import { AppLockGate } from '../security/AppLockGate';
 import { StartupSplash } from '../StartupSplash';
 import { BookRevisionHost } from '../knowledge/BookRevisionHost';
+import { AddonsProvider, useAddons } from '../features/useAddons';
+import { AddonRequiredCard } from '../features/AddonRequiredCard';
+import { addonForView, isAddonEnabled } from '../../../shared/addons';
 
 // Lazy-loaded secondary views to dramatically accelerate initial application boot time (<1.5s cold compilation)
 const ResearchEditorView = React.lazy(() => import('../research/ResearchEditorView').then(module => ({ default: module.ResearchEditorView })));
@@ -82,7 +85,14 @@ const SearchMiniWidget = React.lazy(() => import('../search/SearchMiniWidget').t
 const serverWindowMode = () => null;
 
 /** KEY-384: the assistant's state sits above every view, so its conversation survives tab changes. */
-export const AppLayout: React.FC = () => <AssistantProvider><AppLayoutContent /><AppLockHost /></AssistantProvider>;
+export const AppLayout: React.FC = () => (
+  <AddonsProvider>
+    <AssistantProvider>
+      <AppLayoutContent />
+      <AppLockHost />
+    </AssistantProvider>
+  </AddonsProvider>
+);
 
 /** Over every window of BagLib, whatever it shows. */
 function AppLockHost() {
@@ -100,6 +110,7 @@ const AppLayoutContent: React.FC = () => {
     theme,
     lang,
   } = useWorkspace();
+  const { enabledMap, isEnabled: isAddonOn } = useAddons();
   const { state: tabsState, navigate: navigateTab } = useTabs();
   const activeTabId = tabsState.activeId ?? tabsState.tabs[0]?.id ?? 'tab-1';
   const activeTabIdRef = React.useRef(activeTabId);
@@ -164,28 +175,34 @@ const AppLayoutContent: React.FC = () => {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [isCompanionWindow, showSplash]);
   // KEY-419: each tab renders the screen for its own view inside its own TabScope.
-  const renderView = React.useCallback((view: WorkspaceViewMode) => (
-    <React.Suspense fallback={<div className="flex-1 bg-canvas" />}>
-      {view === 'dashboard' && <HomeDashboardView athanState={athanState} />}
-      {view === 'statistics' && <StatisticsWorkspace />}
-      {view === 'planner' && <StudyPlannerView adjustment={athanState.snapshot?.settings.hijriAdjustmentDays || 0} />}
-      {view === 'pathways' && <PathwaysView />}
-      {view === 'lectures' && <LecturesView />}
-      {view === 'coursera' && <CourseraView />}
-      {view === 'islamic' && <IslamicStudiesHub />}
-      {view === 'quran' && <QuranView />}
-      {view === 'sunnah' && <SunnahView />}
-      {view === 'bayan' && <BayanView />}
-      {view === 'library' && <LibraryGridView />}
-      {view === 'feed' && <FeedView />}
-      {view === 'categories' && <CategoriesOverviewView />}
-      {view === 'reader' && <FullPageBookReader />}
-      {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}
-      {view === 'notes' && <NotesOverviewView />}
-      {view === 'cards' && <KnowledgeCardsView />}
-      {view === 'settings' && <SettingsDirectory athan={athanState} />}
-    </React.Suspense>
-  ), [athanState, researchEditorAvailable]);
+  const renderView = React.useCallback((view: WorkspaceViewMode) => {
+    const requiredAddon = addonForView(view);
+    if (requiredAddon && !isAddonEnabled(enabledMap, requiredAddon.id)) {
+      return <AddonRequiredCard addonId={requiredAddon.id} />;
+    }
+    return (
+      <React.Suspense fallback={<div className="flex-1 bg-canvas" />}>
+        {view === 'dashboard' && <HomeDashboardView athanState={athanState} />}
+        {view === 'statistics' && <StatisticsWorkspace />}
+        {view === 'planner' && <StudyPlannerView adjustment={athanState.snapshot?.settings.hijriAdjustmentDays || 0} />}
+        {view === 'pathways' && <PathwaysView />}
+        {view === 'lectures' && <LecturesView />}
+        {view === 'coursera' && <CourseraView />}
+        {view === 'islamic' && <IslamicStudiesHub />}
+        {view === 'quran' && <QuranView />}
+        {view === 'sunnah' && <SunnahView />}
+        {view === 'bayan' && <BayanView />}
+        {view === 'library' && <LibraryGridView />}
+        {view === 'feed' && <FeedView />}
+        {view === 'categories' && <CategoriesOverviewView />}
+        {view === 'reader' && <FullPageBookReader />}
+        {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}
+        {view === 'notes' && <NotesOverviewView />}
+        {view === 'cards' && <KnowledgeCardsView />}
+        {view === 'settings' && <SettingsDirectory athan={athanState} />}
+      </React.Suspense>
+    );
+  }, [athanState, researchEditorAvailable, enabledMap]);
   const [widgetStreak, setWidgetStreak] = React.useState(0);
   React.useEffect(() => {
     if (!isCompanionWindow) return;
@@ -326,13 +343,13 @@ const AppLayoutContent: React.FC = () => {
       </div>
 
       {/* Bottom Status Bar */}
-      {(athanState.isPlayingAudio || athanState.audioFailed) && <div role="status" className="absolute bottom-10 end-4 z-[90] rounded-xl border border-subtle bg-surface p-3 text-sm shadow-lg max-w-sm">
+      {isAddonOn('athan') && (athanState.isPlayingAudio || athanState.audioFailed) && <div role="status" className="absolute bottom-10 end-4 z-[90] rounded-xl border border-subtle bg-surface p-3 text-sm shadow-lg max-w-sm">
         {athanState.audioFailed && <p>{t('athanPlaybackFailed')}</p>}
         <button type="button" className="underline p-2" onClick={athanState.stopAudio}>{t('athanStopAudio')}</button>
         {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
       </div>}
       <StatusBar />
-      {researchEditorAvailable && <QuickNoteFrameHost />}
+      {researchEditorAvailable && isAddonOn('researchEditor') && <QuickNoteFrameHost />}
       <StudyRhythmLayer snapshot={athanState.snapshot} />
 
       {/* Global Search Command Palette (Cmd + K) */}
@@ -341,7 +358,7 @@ const AppLayoutContent: React.FC = () => {
       <PanelResizer />
       <ActionOverlays />
       <SendToManuscriptDialog />
-      <GlobalAssistant />
+      {isAddonOn('ai') && <GlobalAssistant />}
       <ExplainBackHost /><MemoriseHost />
       <BookRevisionHost />
       <KnowledgeCardLayer />

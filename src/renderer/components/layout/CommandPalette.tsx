@@ -17,6 +17,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { GroupedSearchView } from '../search/GroupedSearchView';
 import { GLOBAL_SEARCH_HUB_OPEN_EVENT, useExecuteGlobalSearchAction } from '../search/GlobalSearchActionBridge';
 import { buildAppCommands, executeAppCommand } from './command-items';
+import { useAddons } from '../features/useAddons';
 import { hasActiveNoteInserter, onActiveNoteChange } from '../../utils/active-note-insert';
 
 export const CommandPalette: React.FC = () => {
@@ -30,6 +31,7 @@ export const CommandPalette: React.FC = () => {
     dir,
   } = useWorkspace();
   const executeAction = useExecuteGlobalSearchAction();
+  const { enabledMap } = useAddons();
 
   const [query, setQuery] = useState('');
   const [quickActive, setQuickActive] = useState(0);
@@ -38,8 +40,8 @@ export const CommandPalette: React.FC = () => {
   const dialogRef = useRef<HTMLDivElement>(null);
 
   const quickItems = useMemo(
-    () => buildAppCommands(researchEditorAvailable).slice(0, 16),
-    [researchEditorAvailable]
+    () => buildAppCommands(researchEditorAvailable, enabledMap).slice(0, 16),
+    [researchEditorAvailable, enabledMap]
   );
 
   if (!isCommandPaletteOpen) return null;

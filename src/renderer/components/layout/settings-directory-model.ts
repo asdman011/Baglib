@@ -4,6 +4,7 @@ import { ADVANCED_USER_SETTING } from '../../../shared/catalog-export';
 import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
 import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 import { BROWSER_EXTENSIONS_SETTING } from '../../../shared/browser-extensions';
+import { ADDONS_STATE_SETTING, isSettingEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
 
 export const SETTINGS_GROUPS = [
   { id: 'general', label: 'settingsGroupGeneral' },
@@ -50,7 +51,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'prayer', group: 'islamic', label: 'settingPrayer', description: 'settingPrayerDescription', action: 'prayer', keys: ["athan.settings.v1"] },
   { id: 'rhythm', group: 'islamic', label: 'settingRhythm', description: 'settingRhythmDescription', action: 'rhythm', keys: ["dashboard.study.rhythm.v1"] },
   { id: 'weekly', group: 'islamic', label: 'settingWeekly', description: 'settingWeeklyDescription', action: 'dashboard', keys: ['study.rhythm.v1'] },
-  { id: 'features', group: 'general', label: 'settingFeatures', description: 'settingFeaturesDescription', action: 'features', keys: ["sources.feed.v1", "sources.feed.auto.v1", "sources.feed.checked.v1"] },
+  { id: 'features', group: 'general', label: 'settingFeatures', description: 'settingFeaturesDescription', action: 'features', keys: [ADDONS_STATE_SETTING, "sources.feed.v1", "sources.feed.auto.v1", "sources.feed.checked.v1"] },
   { id: 'packs', group: 'islamic', label: 'settingPacks', description: 'settingPacksDescription', action: 'packs', keys: [] },
   { id: 'ai', group: 'ai', label: 'settingAi', description: 'settingAiDescription', action: 'ai', keys: ["ai_settings"] },
   { id: 'searchProviders', group: 'ai', label: 'settingSearchProviders', description: 'settingSearchProvidersDescription', action: 'searchProviders', keys: ['search.providers.*.enabled'] },
@@ -66,9 +67,13 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'browserExtensions', group: 'advanced', label: 'settingBrowserExtensions', description: 'settingBrowserExtensionsDescription', action: 'browserExtensions', keys: [BROWSER_EXTENSIONS_SETTING] },
   { id: 'about', group: 'advanced', label: 'settingAbout', description: 'settingAboutDescription', action: 'about', keys: [] },
 ];
-export function searchSettings(query: string): readonly SettingEntry[] {
+export function filterSettingsDirectory(enabledAddons?: AddonEnabledMap): readonly SettingEntry[] {
+  return SETTINGS_DIRECTORY.filter(entry => isSettingEnabledByAddons(entry.id, enabledAddons));
+}
+
+export function searchSettings(query: string, enabledAddons?: AddonEnabledMap): readonly SettingEntry[] {
   const tokens = normalizeSearchString(query).split(' ').filter(Boolean);
-  return SETTINGS_DIRECTORY.filter(entry => {
+  return filterSettingsDirectory(enabledAddons).filter(entry => {
     const content = normalizeSearchString(['ar', 'en'].map(language => {
       const text = translations[language as 'ar' | 'en'];
       const group = SETTINGS_GROUPS.find(group => group.id === entry.group)!;

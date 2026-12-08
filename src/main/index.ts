@@ -71,6 +71,7 @@ import { registerCourseIpc } from './ipc/courses';
 import { registerCoverPhotoIpc } from './ipc/cover-photo';
 import { registerSourceUrlIpc } from './ipc/source-urls';
 import { registerFeatureIpc } from './ipc/features';
+import { registerAddonsIpc } from './ipc/addons';
 import { featuresDirectory } from './services/features';
 import { setAddedResources } from './services/added-resources';
 import { defaultStirlingSidecar } from './services/pdf-editor/stirling';
@@ -612,6 +613,7 @@ registerCoverPhotoIpc();
 registerSourceUrlIpc();
 setAddedResources(featuresDirectory(app.getPath('userData')));
 registerFeatureIpc();
+registerAddonsIpc();
 
 // Freeze log (KEY-585): a main-process stall freezes every window and the built-in browser at once.
 {

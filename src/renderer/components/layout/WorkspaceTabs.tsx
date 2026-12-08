@@ -29,6 +29,8 @@ import { useToastOptional } from '../ui/Toast';
 import { buildTabTransfer } from '../../../shared/workspace-window-transfer';
 import { QuickOpenPanel } from './QuickOpenPanel';
 import { useQuickOpenData } from './workspace-usage';
+import { useAddons } from '../features/useAddons';
+import { isViewEnabledByAddons } from '../../../shared/addons';
 import { GROUP_COLOR_STYLES, TabBar } from './TabBar';
 import { TabKeepAlive } from './TabKeepAlive';
 import { TabHistoryStrip } from './TabHistoryStrip';
@@ -90,6 +92,7 @@ function useGuardedClose() {
 
 export const WorkspaceTabRow: React.FC = () => {
   const { dir, lang, t, books } = useWorkspace();
+  const { enabledMap } = useAddons();
   const { state, open, activate, move, duplicate, reopenClosed, closedTabs, dispatchTabs, prefs, go } = useTabs();
   const focused = activeTab(state);
   const toast = useToastOptional();
@@ -516,7 +519,7 @@ export const WorkspaceTabRow: React.FC = () => {
           : undefined}
         onNew={() => { open(homeLocation(), { afterId: lastTabId(state) }); }}
         renderQuickOpen={({ close, autoFocus }) => (
-          <QuickOpenPanel destinations={quick.destinations} recent={quick.recent} t={t} onOpen={openQuick} onClose={close} autoFocus={autoFocus} />
+          <QuickOpenPanel destinations={quick.destinations.filter(view => isViewEnabledByAddons(view, enabledMap))} recent={quick.recent} t={t} onOpen={openQuick} onClose={close} autoFocus={autoFocus} />
         )}
       />
       {groupDialog && (

@@ -4,7 +4,8 @@ import React from 'react';
 import { Plus } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Menu, type MenuItemProps } from '../ui/Menu';
-import { NEW_OBJECT_ACTIONS } from './nav-model';
+import { filterNewObjectActions } from './nav-model';
+import { useAddons } from '../features/useAddons';
 import { openQuickNoteModal } from '../../utils/study-navigation';
 
 export function runNewObjectAction(id: string, { setViewMode, setIsImportWizardOpen }: Pick<ReturnType<typeof useWorkspace>, 'setViewMode' | 'setIsImportWizardOpen'>) {
@@ -46,13 +47,14 @@ export const NewObjectMenu: React.FC<NewObjectMenuProps> = ({
   onActionComplete,
 }) => {
   const { t, setViewMode, setIsImportWizardOpen } = useWorkspace();
+  const { enabledMap } = useAddons();
 
   const handleAction = (id: string) => {
     runNewObjectAction(id, { setViewMode, setIsImportWizardOpen });
     onActionComplete?.();
   };
 
-  const menuItems: MenuItemProps[] = NEW_OBJECT_ACTIONS.map((action) => {
+  const menuItems: MenuItemProps[] = filterNewObjectActions(enabledMap).map((action) => {
     const Icon = action.icon;
     return {
       label: (

@@ -60,6 +60,7 @@ import {
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import type { TranslationKey } from '../../translations';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddons } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { createGlobalSearchProviders } from '../../utils/global-search-providers';
 
@@ -164,6 +165,7 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
   providersOverride,
 }) => {
   const { books, lang, dir, t, researchEditorAvailable } = useWorkspace();
+  const { enabledMap } = useAddons();
   const { notes } = useStudyNotes();
   const [highlights, setHighlights] = useState<KnowledgeItemDTO[]>([]);
   const [searchState, setSearchState] = useState<{
@@ -209,8 +211,9 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
         notes,
         highlights,
         researchEditorAvailable,
+        enabledAddons: enabledMap,
       }),
-    [providersOverride, lang, t, books, notes, highlights, researchEditorAvailable]
+    [providersOverride, lang, t, books, notes, highlights, researchEditorAvailable, enabledMap]
   );
 
   const showBriefFeedback = useCallback((message: string) => {

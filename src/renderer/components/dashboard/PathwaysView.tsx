@@ -17,6 +17,7 @@ import { useToast } from '../ui/Toast';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui';
 import { OnlineCoursesPanel } from './OnlineCoursesPanel';
+import { useAddons } from '../features/useAddons';
 import { CurriculumExamModal } from './CurriculumExamModal';
 import { TemplateGallery, type GalleryTemplate } from './PathwayTemplateGallery';
 import type { CurriculumExamConfig } from '../../../shared/curriculum-exam';
@@ -355,6 +356,7 @@ async function fetchSnapshot(): Promise<Snapshot> {
 /** Research workspaces, roadmaps and curricula share one space and one three-part layout. See ADR-009 and KEY-306. */
 export function PathwaysView() {
   const { t, dir, books, openBookForReading } = useWorkspace();
+  const { isEnabled: isAddonOn } = useAddons();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<PathwayTab>('all');
@@ -441,7 +443,7 @@ export function PathwaysView() {
   };
 
   const startColumn = <aside className="min-w-0 space-y-3 @min-[44rem]:row-span-2 @min-[60rem]:row-span-1" data-pathway-list aria-label={t('pathwaysListLabel')}>
-    <OnlineCoursesPanel />
+    {isAddonOn('courses') && <OnlineCoursesPanel />}
     {loading ? <FeedbackSkeleton /> : visible.length === 0 && !failed
       ? <EmptyState className="rounded-2xl border border-dashed border-border p-6" icon={<Route className="size-5" />}
           title={t(pathways.length === 0 ? 'pathwaysListEmptyDesc' : 'pathwaysTabEmptyDesc')}

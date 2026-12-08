@@ -31,6 +31,7 @@ import type { WorkspaceViewMode } from '../context/WorkspaceContext';
 import { translations, type TranslationKey } from '../../translations';
 import { openQuickNoteModal } from '../../utils/study-navigation';
 import { scoreMatchExactBeforeFolded } from '../../../shared/global-search';
+import { isCommandEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
 
 export interface AppCommandDef {
   id: string;
@@ -70,7 +71,10 @@ const WORKSPACE_COMMANDS: readonly {
   { id: 'settings', titleKey: 'navSettings', groupKey: 'breadcrumbSystem', icon: Settings },
 ];
 
-export function buildAppCommands(researchEditorAvailable: boolean): AppCommandDef[] {
+export function buildAppCommands(
+  researchEditorAvailable: boolean,
+  enabledAddons?: AddonEnabledMap
+): AppCommandDef[] {
   const items: AppCommandDef[] = [];
 
   for (const shortcut of SHORTCUTS.filter(entry => ['help', 'new-note', 'navigation', 'search-window'].includes(entry.id))) {
@@ -132,7 +136,7 @@ export function buildAppCommands(researchEditorAvailable: boolean): AppCommandDe
     });
   }
 
-  return items;
+  return items.filter(item => isCommandEnabledByAddons(item.id, enabledAddons));
 }
 
 export function executeAppCommand(commandId: string, ctx: CommandExecutionContext): boolean {
@@ -183,10 +187,11 @@ export interface MatchedAppCommand {
 export function searchAppCommands(
   query: string,
   researchEditorAvailable: boolean,
-  lang: 'ar' | 'en'
+  lang: 'ar' | 'en',
+  enabledAddons?: AddonEnabledMap
 ): MatchedAppCommand[] {
   const trimmed = query.trim();
-  const defs = buildAppCommands(researchEditorAvailable);
+  const defs = buildAppCommands(researchEditorAvailable, enabledAddons);
   if (!trimmed) {
     return defs.map(def => ({ def, score: 0, exactMatch: false, wholeQueryMatch: false }));
   }

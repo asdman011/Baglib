@@ -9,9 +9,10 @@ import { AdvancedSettings } from './AdvancedSettings';
 import { BrowserExtensionsSettings } from './BrowserExtensionsSettings';
 import { SaveSettings } from './SaveSettings';
 import { PackStatus, ONBOARDING_KEY, type OnboardingPreferences } from './FirstRunGuide';
-import { SETTINGS_GROUPS, searchSettings } from './settings-directory-model';
+import { SETTINGS_DIRECTORY, SETTINGS_GROUPS, searchSettings } from './settings-directory-model';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { FeaturesSettings } from '../features/FeaturesSettings';
+import { useAddons } from '../features/useAddons';
 import { QuranOnlineSwitch } from '../quran/QuranOnline';
 import { StudyRhythmSettings } from '../dashboard/StudyRhythm';
 import {
@@ -388,8 +389,9 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
   }, [registerSnapshot]);
   const [failed, setFailed] = useState(false);
   const [folder, setFolder] = useState('');
-  const entries = searchSettings(query);
-  const selected = entries.find(entry => entry.action === panel);
+  const { enabledMap } = useAddons();
+  const entries = searchSettings(query, enabledMap);
+  const selected = SETTINGS_DIRECTORY.find(entry => entry.action === panel);
   const close = () => setPanel(null);
   const open = async (action: string) => {
     setFailed(false);
@@ -447,7 +449,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
+      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
         {panel === 'theme' && (
           <div data-settings-theme-panel className="space-y-4">
             <p className="text-sm leading-loose text-muted">{t('settingThemeDescription')}</p>

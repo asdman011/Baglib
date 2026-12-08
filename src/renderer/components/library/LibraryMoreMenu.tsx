@@ -22,6 +22,7 @@ import {
 import { Button } from '../ui/Button';
 import { AnchoredPopup } from '../ui/Layer';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddons } from '../features/useAddons';
 
 export interface LibraryMoreMenuProps {
   onAddNewBook?: () => void;
@@ -65,6 +66,12 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   selectedBooksCount = 0,
 }) => {
   const { t, dir } = useWorkspace();
+  const { isEnabled: isAddonOn } = useAddons();
+  const showWebClipper = isAddonOn('webClipper');
+  const showPdfTools = isAddonOn('pdfTools');
+  const showStatistics = isAddonOn('statistics');
+  const showCloudSync = isAddonOn('cloudSync');
+  const showOpds = isAddonOn('opds');
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -158,30 +165,36 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
             <Camera className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
             <span className="truncate">{t('coverPhotoButton')}</span>
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleAction(onOpenWebClipper)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-          >
-            <Scissors className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('webClipperTitle')}</span>
-          </button>
+          {showWebClipper && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(onOpenWebClipper)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+            >
+              <Scissors className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('webClipperTitle')}</span>
+            </button>
+          )}
 
           {/* Group 2: PDF Tools */}
-          <div className="border-t border-border/60 my-1.5" />
-          <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-            {t('libraryRibbonPdf')}
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleAction(onOpenPdfTools)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-          >
-            <Cpu className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('pdfToolsHubTitle')}</span>
-          </button>
+          {showPdfTools && (
+            <>
+              <div className="border-t border-border/60 my-1.5" />
+              <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                {t('libraryRibbonPdf')}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handleAction(onOpenPdfTools)}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+              >
+                <Cpu className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
+                <span className="truncate">{t('pdfToolsHubTitle')}</span>
+              </button>
+            </>
+          )}
 
           {/* Group 3: Library Management */}
           <div className="border-t border-border/60 my-1.5" />
@@ -235,15 +248,17 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
               </span>
             )}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleAction(onOpenStats)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-          >
-            <BarChart2 className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('statsDashboardTitle')}</span>
-          </button>
+          {showStatistics && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(onOpenStats)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+            >
+              <BarChart2 className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('statsDashboardTitle')}</span>
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -255,28 +270,36 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
           </button>
 
           {/* Group 4: Online & Sync */}
-          <div className="border-t border-border/60 my-1.5" />
-          <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-            {t('libraryRibbonOnline')}
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleAction(onOpenCloudSync)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-          >
-            <Cloud className="size-3.5 text-accent shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('tabCloudStorage')}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleAction(onOpenOpds)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-          >
-            <Globe className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('tabOpdsCatalogs')}</span>
-          </button>
+          {(showCloudSync || showOpds) && (
+            <>
+              <div className="border-t border-border/60 my-1.5" />
+              <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                {t('libraryRibbonOnline')}
+              </div>
+              {showCloudSync && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleAction(onOpenCloudSync)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+                >
+                  <Cloud className="size-3.5 text-accent shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t('tabCloudStorage')}</span>
+                </button>
+              )}
+              {showOpds && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleAction(onOpenOpds)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+                >
+                  <Globe className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t('tabOpdsCatalogs')}</span>
+                </button>
+              )}
+            </>
+          )}
         </AnchoredPopup>
       )}
     </div>
