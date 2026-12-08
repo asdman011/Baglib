@@ -1,6 +1,6 @@
 # Add-ons and a lighter BagLib (plan)
 
-Status: **proposed plan, awaiting the user's approval** (2026-12-08, Claude). Nothing is implemented yet.
+Status: **approved by the user 2026-12-08** ("Approve the plan", for the plan as written, including the proposed list of switchable built-in features in section 6). Implementation not started.
 Jira: epic **KEY-583**, planning task **KEY-584**.
 
 ## 1. What the user asked for
@@ -146,6 +146,8 @@ The existing checkboxes stay and map to add-on ids. Later, the installer page ca
 Order: A0 can run any time. A1 → A2 → A3; A4 alongside A2; A5 after A2; A6 after A1–A4.
 
 ## 6. Decisions for the user
+
+**Recorded 2026-12-08:** 1 and 2 approved (plan as written, including the proposed list). 3 and 4 still open: the first-run setup step is not built until decided, and A0 needs an explicit yes because it changes packaging.
 
 1. Approve this architecture (manifest + on/off state in `app_settings`, no new tables).
 2. Which built-in features become switchable in A1. Proposal: feed, athan/prayer times, courses and Coursera, lectures, Anki link, cloud sync, AI tools, statistics, browser extensions, OPDS catalogs, web clipper, Quran / Sunnah / poetry screens (tied to their data). Core and never switchable: library, reader, notes, search, settings.

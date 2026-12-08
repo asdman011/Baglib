@@ -1,3 +1,8 @@
+## Add-on plan approved; phase tasks created (`KEY-583`) (2026-12-08, user decision). Agent: Claude
+- **Approved by the user:** the plan in `docs/features/feature - Add-ons and a Lighter BagLib.md` as written, including the proposed list of switchable built-in features. Still open: first-run "Choose your setup" step; A0 packaging trim (needs an explicit yes).
+- **Jira:** created A1 KEY-587, A2 KEY-588, A3 KEY-589, A4 KEY-590, A0 KEY-591 (blocked on the user's yes), A5 KEY-592; all under KEY-583, To Do.
+- **Next:** A1 brief written (`docs/agent-ops/tasks/KEY-587.md`, local). Launch Antigravity on Gemini 4 Neon high after the running KEY-581 fix run finishes, because both touch the command palette, settings directory and translations.
+
 ## Global grouped search + standalone always-on-top search window (`KEY-581`) (2026-12-08, brief `docs/agent-ops/tasks/KEY-581.md`). Agent: Antigravity
 - **Top-bar option chosen:** Upgraded the existing top-bar search / `Ctrl+K` modal (`CommandPalette.tsx`) to host the new grouped search view (`GroupedSearchView.tsx`) while keeping quick workspace destinations when the query is empty and preserving `SearchHubModal.tsx` untouched for online catalogs (reachable via the footer online-catalog link). Added a top-bar button (`[data-open-search-window]`) and global shortcut `Ctrl+Shift+K` (`search-window`, physical `KeyK` for AR/EN layouts, zero shortcut collisions) to toggle the standalone always-on-top search window (`?widget=search`).
 - **Grouped search engine & sources (`src/shared/global-search.ts`, `src/renderer/utils/global-search-providers.ts`, `src/renderer/utils/slash-search.ts`, `src/renderer/components/layout/command-items.ts`):**
