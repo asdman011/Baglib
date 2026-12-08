@@ -1,3 +1,9 @@
+## Review of KEY-581 grouped search + search window (2026-12-08). Agent: Claude
+- **Reviewed:** Antigravity (Gemini 4 Neon high) commits `2979fb8` and fix-forward `0e7425f`. Review 1 asked for Uthmani Quran highlighting (dagger alef U+0670), hit-centred snippets, title highlights, a live "Inside books" check with indexed real books, and a live note insert from the window; all five done.
+- **Checked by Claude:** both tsc clean; 13 focused tests pass; the highlighter run directly on real ayahs (Ghafir 40:10 "الإيمان", "هذا" in "هَٰذَا") now marks the word; live log 19/19 AR and 19/19 EN (English query shows only Library + Inside books, no Quran/Sunnah header; Arabic book hit at page 3 opens at page 3; note insert works); full suite log 3303/3303; screenshots inspected.
+- **Known limits:** the Arabic real PDF `مآلات الخطاب المدني` yields garbled text from a broken font map (goes to KEY-582 as a "corrupt text" status); the Inside books group shows no count badge (cosmetic).
+- **Pushed:** `0e7425f` to origin/feature/library-domain. **Jira:** KEY-581 → Done.
+
 ## Global grouped search Review 1 fixes (`KEY-581`) (2026-12-08, brief `docs/agent-ops/reports/KEY-581.fix1.prompt.txt`). Agent: Antigravity
 - **Scope:** Fix-forward commit on `2979fb8d` addressing all 5 Review 1 items without touching `src/shared/utils/fts-query.ts` (`foldForSearch`/`LETTERS`/`FTS_FOLD_VERSION`), Jira, or other sessions' files.
 - **Changes:**
