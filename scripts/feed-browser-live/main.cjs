@@ -1,0 +1,84 @@
+// See run.mjs.
+const { app, BrowserWindow, webContents } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const directory = path.resolve(process.env.BAGLIB_LIVE_DIR), evidence = process.env.BAGLIB_LIVE_EVIDENCE, lang = process.env.BAGLIB_LIVE_LANG;
+assert.equal(path.dirname(directory), fs.realpathSync('.baglib-data'));
+app.setPath('userData', directory);
+app.setAppPath(path.resolve(__dirname, '../..'));
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const mainErrors = [];
+const origError = console.error;
+console.error = (...args) => { mainErrors.push(args.map(a => (a && a.stack) || String(a)).join(' ').slice(0, 400)); origError(...args); };
+const popups = [];
+let started = false, mainWin = null;
+app.on('browser-window-created', (_, win) => {
+  if (started) {
+    const record = { fails: [], url: '' };
+    popups.push(record);
+    win.webContents.on('did-fail-load', (_e, code, desc, url) => record.fails.push(`${code} ${desc} ${url}`));
+    win.webContents.on('did-finish-load', () => { record.url = win.webContents.getURL(); record.finished = true; });
+    return;
+  }
+  started = true; mainWin = win;
+  const evaluate = code => win.webContents.executeJavaScript(code, true).catch(error => { throw Error(error.message + ': ' + code.slice(0, 160)); });
+  const until = async (code, label = code, tries = 300) => { for (let i = 0; i < tries; i++) { try { if (await evaluate(code)) return true; } catch {} await pause(200); } throw Error('Timeout: ' + label); };
+  const results = [];
+  const check = (name, value, more) => { results.push(Boolean(value)); console.log('CHECK', lang, name, value ? 'ok' : 'FAULT', more === undefined ? '' : JSON.stringify(more)); };
+  const shotOf = async (wc, name) => { await pause(400); fs.writeFileSync(path.join(evidence, `${name}-${lang}.png`), (await wc.capturePage()).toPNG()); };
+  (async () => {
+    win.setContentSize(1300, 900); win.show();
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
+    await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
+    const added = await evaluate(`window.electronAPI.browserExtensions.addPath(${JSON.stringify(process.env.BAGLIB_UBO_DIR)})`);
+    check('uBlock is added', added && added.ok !== false, added && (added.error || added.data?.name));
+    for (const dir of (process.env.BAGLIB_EXTRA_EXT_DIRS || '').split(';').filter(Boolean)) {
+      const more = await evaluate(`window.electronAPI.browserExtensions.addPath(${JSON.stringify(dir)})`);
+      console.log('EXTRA-EXT', dir, JSON.stringify(more && (more.error || more.data?.name)));
+    }
+    await evaluate(`window.electronAPI.feed.completeOnboarding({ interests: [], enableRaqaiqWird: false, lang: '${lang}' })`);
+    const feedUrl = process.env.BAGLIB_FEED_URL || 'https://feeds.bbci.co.uk/news/world/rss.xml';
+    await evaluate(`window.electronAPI.feed.addSource({ title: 'Live feed', url: ${JSON.stringify(feedUrl)}, feedUrl: ${JSON.stringify(feedUrl)}, sourceType: 'rss', domainPillar: 'dunya' })`);
+    await evaluate("window.electronAPI.feed.refresh({ scope: 'all' })");
+    const items = await evaluate('window.electronAPI.feed.listItems({})');
+    check('the feed has articles', items.length > 0, items.length);
+    await win.loadURL('http://localhost:3000');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app');
+    await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
+    await evaluate("document.querySelector('[data-nav-item=feed]').click()");
+    await until("!!document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer')", 'feed items');
+    await evaluate("document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer').click()");
+    await pause(1500);
+    const browserLabel = lang === 'ar' ? 'المتصفح المدمج' : 'Integrated Browser';
+    await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(browserLabel)}).click()`);
+    await pause(15000);
+    const views = win.contentView.children.map(v => ({ bounds: v.getBounds(), url: v.webContents?.getURL?.(), visible: v.getVisible?.() }));
+    const host = await evaluate("(() => { const s = document.querySelector('[data-feed-browser-extensions-strip]'); const h = s && s.closest('main')?.querySelector('.w-full.h-full'); const r = h?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; })()");
+    console.log('VIEWS', JSON.stringify(views), 'HOST', JSON.stringify(host));
+    const otherWindows = BrowserWindow.getAllWindows().filter(w => w !== win).map(w => w.webContents.getURL());
+    console.log('OTHER-WINDOWS', JSON.stringify(otherWindows));
+    const view = win.contentView.children.find(v => v.webContents && /^https?:/.test(v.webContents.getURL()));
+    const text = view ? await view.webContents.executeJavaScript('document.body ? document.body.innerText.length : -1').catch(e => 'err ' + e.message) : null;
+    check('the article shows in the built-in browser', view && view.getBounds().width > 100 && typeof text === 'number' && text > 200, { text, bounds: view?.getBounds() });
+    win.webContents.invalidate();
+    await pause(500);
+    const composite = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(evidence, `window-${lang}.png`), composite.toPNG());
+    if (view) await shotOf(view.webContents, 'view');
+    const actionButtons = await evaluate("(() => { const l = document.querySelector('browser-action-list'); const root = l?.shadowRoot; return root ? root.querySelectorAll('button, .action').length : -1; })()");
+    console.log('ACTION-BUTTONS', actionButtons);
+    const before = mainErrors.length;
+    await evaluate("(() => { const b0 = document.querySelector('browser-action-list').shadowRoot; const b = [...b0.querySelectorAll('button')].find(x => /uBlock/.test(x.title)); const r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, button: 0 })); })()").catch(e => console.log('CLICK-ERR', e.message));
+    await pause(6000);
+    console.log('POPUPS', JSON.stringify(popups));
+    const popupErrors = mainErrors.slice(before).filter(e => /ERR_|popup/i.test(e));
+    check('the uBlock popup opens', popups.some(p => p.finished && /popup-fenix/.test(p.url)) && popupErrors.length === 0, { popups, popupErrors });
+    const popupWin = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('popup-fenix'));
+    if (popupWin) await shotOf(popupWin.webContents, 'popup');
+    console.log('RESULT', lang, results.every(Boolean) ? 'PASS' : 'FAIL', `${results.filter(Boolean).length}/${results.length}`);
+    app.exit(results.every(Boolean) ? 0 : 1);
+  })().catch(async error => { console.log('RESULT', lang, 'ERROR', error.message); try { fs.writeFileSync(path.join(evidence, `failure-${lang}.png`), (await win.webContents.capturePage()).toPNG()); } catch {} app.exit(2); });
+});
+require('../../dist/main/index.js');

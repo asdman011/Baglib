@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import {
   isValidHttpUrl,
   shouldShowRaqaiqNudge,
@@ -48,6 +48,13 @@ import {
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { disposeHiddenFetchWindow } from '../services/feed/hidden-fetch-window';
+
+/** The feed browser, told which BagLib window is asking so its view and updates go there (KEY-580). */
+function browserFor(event: IpcMainInvokeEvent) {
+  const svc = getFeedBrowserService();
+  svc.useHostWindow(BrowserWindow.fromWebContents(event.sender));
+  return svc;
+}
 
 function authorize(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -553,7 +560,7 @@ export function registerFeedIpc(): void {
           // Ignore lookup error
         }
       }
-      return getFeedBrowserService().open(payload.url, payload.bounds, payload.cacheKey, bypassExtensions);
+      return browserFor(event).open(payload.url, payload.bounds, payload.cacheKey, bypassExtensions);
     },
   );
 
@@ -561,13 +568,13 @@ export function registerFeedIpc(): void {
     'feed:browser-bounds',
     (event, bounds: FeedBrowserBounds): FeedBrowserState => {
       authorize(event);
-      return getFeedBrowserService().setBounds(bounds);
+      return browserFor(event).setBounds(bounds);
     },
   );
 
   ipcMain.handle('feed:browser-hide', (event, hidden: boolean): FeedBrowserState => {
     authorize(event);
-    return getFeedBrowserService().setHidden(Boolean(hidden));
+    return browserFor(event).setHidden(Boolean(hidden));
   });
 
   ipcMain.handle(

@@ -422,11 +422,44 @@ export class FeedBrowserService {
     });
   }
 
+  /** The BagLib window that last asked to show the browser; set from the IPC sender. */
+  private hostWindow: BrowserWindow | null = null;
+
+  /**
+   * The window the browser lives in. Extensions open windows of their own (welcome pages, options, popups), so
+   * "the focused window" or "the first window" can be one of those, and the article would then be drawn into it
+   * while BagLib's window stays blank. Prefer the window that asked; otherwise only a window showing BagLib.
+   */
   private getWindow(): BrowserWindow | null {
+    if (this.hostWindow && !this.hostWindow.isDestroyed()) return this.hostWindow;
+    const isAppWindow = (w: BrowserWindow | null): w is BrowserWindow => {
+      if (!w || w.isDestroyed() || w.webContents.isDestroyed()) return false;
+      const url = w.webContents.getURL();
+      return !url.startsWith('chrome-extension://') && !url.startsWith('devtools://');
+    };
     const focused = BrowserWindow.getFocusedWindow();
-    if (focused && !focused.isDestroyed()) return focused;
-    const all = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
-    return all[0] ?? null;
+    if (isAppWindow(focused)) return focused;
+    return BrowserWindow.getAllWindows().find(isAppWindow) ?? null;
+  }
+
+  /** Records the BagLib window that sent a browser request, so views and state go to it. */
+  public useHostWindow(win: BrowserWindow | null | undefined): void {
+    if (win && !win.isDestroyed()) this.hostWindow = win;
+  }
+
+  /** Moves a cached view to the window now showing the browser (a feed tab can move to another window). */
+  private moveToWindow(entry: CachedBrowserEntry, win: BrowserWindow): void {
+    if (entry.hostWindow === win || entry.view.webContents.isDestroyed()) return;
+    try {
+      if (!entry.hostWindow.isDestroyed()) entry.hostWindow.contentView.removeChildView(entry.view);
+    } catch {
+      // The old window is closing
+    }
+    win.contentView.addChildView(entry.view);
+    entry.hostWindow = win;
+    const extLoader = BrowserExtensionLoader.getInstance();
+    extLoader.unregisterBrowserTab(entry.view.webContents);
+    extLoader.registerBrowserTab(entry.view.webContents, win);
   }
 
   private sanitizeBounds(raw: FeedBrowserBounds): FeedBrowserBounds {
@@ -730,6 +763,7 @@ export class FeedBrowserService {
       }
     } else {
       entry.lastUsedAt = Date.now();
+      this.moveToWindow(entry, win);
       if (!bypassExtensions) {
         BrowserExtensionLoader.getInstance().selectBrowserTab(entry.view.webContents);
       }

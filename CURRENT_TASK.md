@@ -1,3 +1,16 @@
+## Feed built-in browser blank + uBlock popup ERR_FAILED (`KEY-580`) (2026-12-08, user report). Agent: Claude
+- **Cause:** `FeedBrowserService.getWindow()` took the focused window or `getAllWindows()[0]`. Bypass Paywalls Clean opens its opt-in and options pages as windows of their own (through onInstalled → chrome.tabs.create → createTab). The article view was then attached to one of those windows, and its state updates went there too, so BagLib's window stayed blank. The uBlock popup was parented to that window and failed with ERR_FAILED (-2).
+- **Fix:**
+  - `src/main/ipc/feed.ts`: the open, bounds and hide handlers record the sender's BrowserWindow (`browserFor(event)`).
+  - `src/main/services/feed/feed-browser.ts`: `getWindow()` prefers that host window and otherwise skips chrome-extension:// and devtools:// windows; `moveToWindow` moves a cached view to the window that asks for it.
+- **Verified:**
+  - New live harness `scripts/feed-browser-live`: off-screen, throwaway profile, the user's real uBlock, Bypass Paywalls and HaramBlur used read-only in place, a real BBC RSS feed, and the user's running dev server on :3000.
+  - Before the fix it reproduced the bug (no view in the main window).
+  - After the fix it passes 4/4 in EN and AR: the article renders in the main window (RTL view at x=0), and uBlock's popup-fenix loads.
+  - tsc and build:main are clean. Full suite: 3289/3290; the one failure is the known timing-sensitive KEY-355 FTS measurement, which passes 5/5 alone.
+- **Open:** Coursera runs in its own `persist:coursera` session, where no extensions load, so HaramBlur doesn't reach it yet. This was offered to the user as the next step.
+- **Jira:** KEY-580 created (Bug, label Library, parent KEY-294).
+
 ## Research rule: switch on Gemini's Search Google in every chat (`KEY-570` follow-up) (2026-12-08, user request). Agent: Claude
 - **Finding:** Gemini's web search is off by default; with Neon High and the `baglib-research` skill it answered from memory (no links), errored when pushed, and with the strict rule pasted it said "Live web search is unavailable". After switching on **+ → Search Google** it returned 3 real repos with links, licences and "Unsourced items: 0"; two spot-checked via the GitHub API were real with correct licences.
 - **Rule added:** AGENTS.md "Research and orchestration": per new chat set Neon + Thinking High, switch on Search Google, optionally add the skill, paste the strict source rule; answers without links are incomplete; Claude spot-checks key links. Gemini skill `baglib-research` was also given a strict source rule (in the user's Gemini account, not the repo).
