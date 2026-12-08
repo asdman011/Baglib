@@ -72,9 +72,16 @@ Ideas that agree with each other and with BagLib's code:
 3. **Top hits first.** Each group shows its best 3 to 5 results and "show all" opens that source's own full search. Group order: settings or commands first when the query looks like one, otherwise by best match.
 4. **One normalizer.** All sources fold the query the same way (`fts-query.ts` folding), so Arabic results agree across groups. Review the ة→ه fold (rank exact matches higher).
 5. **Unsearchable books.** Reuse the existing indexer. Add a per-book text check (the page classification above) and show a notice in the results: how many books were not searched because they have no text, with "show them" and "run OCR". Storing that state per book is a **needs approval** item if it needs a new field; it may fit in the existing settings/key-value storage the indexer already uses for OCR pages.
-6. **Acrobat lessons to keep.** Index in the background at low priority; count files indexed and skipped; let the user rebuild; mark stale entries when a file changes. A separate text-extraction process (like AcroTextExtractor) is worth considering for robustness, but it is an architecture change: **needs approval**.
+6. **Acrobat lessons to keep.** Index in the background at low priority; count files indexed and skipped; let the user rebuild; mark stale entries when a file changes. BagLib **already** reads PDF text in a separate process like AcroTextExtractor (`src/main/services/pdf-text.ts` forks `pdf-text-worker.js` as an Electron utility process, background jobs queue, user-opened books jump the queue) and already returns `isScannedImagePdf`, `avgCharsPerPage`, `totalChars`.
+7. **A search window of its own (user, 2026-12-08).** Besides the top bar, the grouped search opens as a separate, always-available window (keep-on-top option), following the planner mini window pattern (`study-planner:toggle-mini`, `?widget=planner`). Each result has actions tailored to BagLib: open at the source (ayah, hadith, book page, note, setting), copy text, copy with citation, and more where a source supports it.
 
-## 6. Open points
+## 6. Decisions (user, 2026-12-08)
+
+- Plan approved, including the items marked **needs approval**: a new field or table for per-book text status, and the text-reading helper process (which already exists; extend it rather than add another).
+- Approved and wanted: the separate search window with result actions, tailored to BagLib.
+- Work split: KEY-581 = grouped search + search window; KEY-582 = per-book text status + "not searched" notice.
+
+## 7. Open points
 
 - Whether to keep "index the whole library only when asked" or index everything in the background (file size versus convenience). User's call.
 - Live check of Acrobat with an Arabic PDF, if the user wants the hypotheses confirmed.
