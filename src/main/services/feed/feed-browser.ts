@@ -1,4 +1,5 @@
-import { BrowserWindow, Menu, shell, WebContentsView } from 'electron';
+import { BrowserWindow, Menu, session, shell, WebContentsView } from 'electron';
+import { translations } from '../../../renderer/translations';
 import {
   FEED_PARTITION,
   isValidHttpUrl,
@@ -350,6 +351,45 @@ interface CachedBrowserEntry {
   readyTimer?: ReturnType<typeof setTimeout> | null;
 }
 
+/** The extension id in a chrome-extension:// address, or null. */
+function extensionIdOf(url: string): string | null {
+  return /^chrome-extension:\/\/([a-p]{32})\//u.exec(url)?.[1] ?? null;
+}
+
+/**
+ * A page counts as opened by the user when it is asked for from one of the extension's own windows that the user is
+ * using (its toolbar popup or one of its pages). A page asked for from the background, with no such window in front,
+ * is the extension acting on its own.
+ */
+function isOpenedByUser(url: string): boolean {
+  const id = extensionIdOf(url);
+  const focused = BrowserWindow.getFocusedWindow();
+  if (!id || !focused || focused.isDestroyed() || focused.webContents.isDestroyed()) return false;
+  return extensionIdOf(focused.webContents.getURL()) === id;
+}
+
+async function announceExtensionPage(url: string): Promise<void> {
+  const id = extensionIdOf(url);
+  if (!id) return;
+  try {
+    const feedSession = session.fromPartition(FEED_PARTITION);
+    const extension = feedSession.extensions?.getExtension?.(id) ?? null;
+    const name = extension?.name || id;
+    const version = extension?.version || '';
+    const { notificationService, notificationLanguage } = await import('../../ipc/notifications');
+    const words = translations[notificationLanguage()];
+    notificationService.publish({
+      key: `extension-page:${id}:${version}`,
+      kind: 'extension',
+      target: 'extensions',
+      title: words.extensionPageNotifyTitle.replace('{name}', name),
+      body: words.extensionPageNotifyBody,
+    });
+  } catch (error) {
+    console.warn('[baglib:feed-browser] Could not announce an extension page:', error);
+  }
+}
+
 export class FeedBrowserService {
   private pool = new Map<string, CachedBrowserEntry>();
   private activeKey: string | null = null;
@@ -365,6 +405,13 @@ export class FeedBrowserService {
         const win = this.getWindow();
         if (!win) throw new Error('no-host-window');
         const rawUrl = typeof details?.url === 'string' ? details.url : '';
+        if (rawUrl.startsWith('chrome-extension://') && !isOpenedByUser(rawUrl)) {
+          // An extension opening a page of its own by itself (a welcome or "what's new" page after it was installed
+          // or updated) must not take over the screen with a window. Say so quietly in BagLib's notifications;
+          // its pages stay one click away in Settings → Extensions (KEY-586).
+          await announceExtensionPage(rawUrl);
+          throw new Error('extension-page-not-opened');
+        }
         if (rawUrl.startsWith('chrome-extension://')) {
           const extWin = new BrowserWindow({
             width: 960,

@@ -29,7 +29,8 @@ export function NotificationCenter() {
         window.dispatchEvent(new CustomEvent('baglib:open-task', { detail: record.taskId }));
       }
       setOpen(false);
-      setViewMode(record.target);
+      if (record.target === 'extensions') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'browserExtensions' }));
+      else setViewMode(record.target);
     });
     return () => { received?.(); opened?.(); };
   }, [showToast, t, setViewMode]);

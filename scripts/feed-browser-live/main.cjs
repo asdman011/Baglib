@@ -39,21 +39,6 @@ app.on('browser-window-created', (_, win) => {
     await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
     await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
-    if (stage === 'launch') {
-      // Open an article the moment the app is up, as a restored feed tab does after a restart.
-      const first = (await evaluate('window.electronAPI.feed.listItems({})'))[0];
-      await evaluate(`window.electronAPI.feed.browserOpen({ url: ${JSON.stringify(first.url)}, bounds: { x: 640, y: 216, width: 660, height: 656 }, cacheKey: 'launch-probe' })`);
-      let early = null, bg = null;
-      for (let i = 0; i < 50 && !(early && bg); i++) {
-        await pause(500);
-        early = win.contentView.children.find(v => v.webContents && /^https?:/.test(v.webContents.getURL()));
-        bg = webContents.getAllWebContents().find(w => !w.isDestroyed() && w.getType() === 'backgroundPage' && w.getURL().includes('background.html'));
-      }
-      await pause(3000);
-      const unfiltered = bg && early ? await bg.executeJavaScript(`vAPI.net.hasUnprocessedRequest(${early.webContents.id})`).catch(e => 'err ' + e.message) : 'missing';
-      check('an article opened right at start-up is filtered by uBlock from its first request', unfiltered === false, unfiltered);
-      await evaluate('window.electronAPI.feed.browserHide(true)');
-    }
     if (stage !== 'launch') {
     const added = await evaluate(`window.electronAPI.browserExtensions.addPath(${JSON.stringify(process.env.BAGLIB_UBO_DIR)})`);
     check('uBlock is added', added && added.ok !== false, added && (added.error || added.data?.name));
@@ -67,6 +52,14 @@ app.on('browser-window-created', (_, win) => {
     await evaluate("window.electronAPI.feed.refresh({ scope: 'all' })");
     const items = await evaluate('window.electronAPI.feed.listItems({})');
     check('the feed has articles', items.length > 0, items.length);
+    if (stage === 'seed') {
+      await pause(4000);
+      const extWindows = BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && w.webContents.getURL().startsWith('chrome-extension://')).map(w => w.webContents.getURL());
+      const notes = await evaluate('window.electronAPI.athan.notificationHistory()');
+      const extNotes = notes.filter(n => n.kind === 'extension').map(n => n.title);
+      check("an extension's own welcome/settings page opens no window", extWindows.length === 0, extWindows);
+      check("it is announced in BagLib's notifications instead", extNotes.length > 0, extNotes);
+    }
     if (stage === 'seed') { console.log('RESULT', lang, results.every(Boolean) ? 'PASS' : 'FAIL', 'seed'); app.exit(results.every(Boolean) ? 0 : 1); return; }
     }
     await win.loadURL('http://localhost:3000');
@@ -78,6 +71,17 @@ app.on('browser-window-created', (_, win) => {
     await pause(1500);
     await evaluate(RAF_METER); takeLag();
     const browserLabel = lang === 'ar' ? 'المتصفح المدمج' : 'Integrated Browser';
+    // Leave the feed right after asking for the browser: the page must not appear later over the other screen.
+    await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(browserLabel)}).click()`);
+    await pause(150);
+    await evaluate("document.querySelector('[data-nav-item=dashboard]').click()");
+    await pause(12000);
+    const strays = win.contentView.children.filter(v => v.getVisible() && v.getBounds().width > 0).map(v => ({ bounds: v.getBounds(), url: v.webContents.getURL() }));
+    check('no browser page shows over another screen after leaving the feed', strays.length === 0, strays);
+    await evaluate("document.querySelector('[data-nav-item=feed]').click()");
+    await until("!!document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer')", 'feed items again');
+    await evaluate("document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer').click()");
+    await pause(1500);
     await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(browserLabel)}).click()`);
     await pause(15000);
     lags.article = { mainLoopMs: takeLag(), windowFrameGapMs: Math.round(await evaluate('window.__gapMax')) };

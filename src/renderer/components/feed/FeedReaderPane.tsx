@@ -301,6 +301,9 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   const activeBrowserUrl = browserUrl || standaloneBrowserUrl || item?.url || '';
   const lastSyncedBoundsRef = useRef<string>('');
   const syncRafRef = useRef<number | null>(null);
+  // Each bounds sync gets a number; a slow open that is no longer the latest request is dropped (KEY-586).
+  const openSeqRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const syncBrowserBounds = useCallback(
     (forceOpen = false) => {
@@ -308,6 +311,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
       const bounds = getVisibleBounds(browserHostRef.current);
       if (!bounds) {
         if (lastSyncedBoundsRef.current !== 'hidden') {
+          openSeqRef.current += 1;
           lastSyncedBoundsRef.current = 'hidden';
           void feedApi.browserHide(true).then(setBrowserState).catch(() => {});
         }
@@ -322,6 +326,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
       lastSyncedBoundsRef.current = sig;
 
       if (wasHiddenOrNew) {
+        const seq = ++openSeqRef.current;
         const waitReady = window.baglib?.extensions?.waitUntilReady ?? window.electronAPI?.browserExtensions?.waitUntilReady;
         const openBrowser = async () => {
           if (waitReady) {
@@ -331,7 +336,14 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
               // Non-fatal fallback
             }
           }
-          return feedApi.browserOpen({ url: activeBrowserUrl, bounds, cacheKey });
+          // Waiting for the extensions can take seconds (KEY-586). If the reader left this screen meanwhile, opening
+          // now would draw the page over whatever screen is showing, so measure again and open only if still visible.
+          const freshBounds = mountedRef.current && openSeqRef.current === seq ? getVisibleBounds(browserHostRef.current) : null;
+          if (!freshBounds) {
+            if (openSeqRef.current === seq) lastSyncedBoundsRef.current = 'hidden';
+            return feedApi.browserHide(true);
+          }
+          return feedApi.browserOpen({ url: activeBrowserUrl, bounds: freshBounds, cacheKey });
         };
         void openBrowser()
           .then(setBrowserState)
@@ -346,6 +358,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   useEffect(() => {
     if (!feedApi) return;
     if (mode !== 'browser' || !isValidHttpUrl(activeBrowserUrl)) {
+      openSeqRef.current += 1;
       lastSyncedBoundsRef.current = '';
       void feedApi.browserHide(true).catch(() => {});
       return;
@@ -380,7 +393,10 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   }, [feedApi, mode, item, activeBrowserUrl, immersive, knowledgeOpen, syncBrowserBounds]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      openSeqRef.current += 1;
       void feedApi?.browserHide?.(true).catch(() => {});
     };
   }, [feedApi]);

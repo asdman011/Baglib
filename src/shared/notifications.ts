@@ -14,14 +14,15 @@ export interface DhikrReminder {
 export interface NotificationRecord {
   id: string;
   key: string;
-  kind: 'prayer' | 'dhikr' | 'wird' | 'study' | 'khatmah' | 'rss';
+  kind: 'prayer' | 'dhikr' | 'wird' | 'study' | 'khatmah' | 'rss' | 'extension';
   title: string;
   body: string;
   createdAt: string;
   status: 'new' | 'done' | 'snoozed' | 'suppressed';
   snoozedUntil?: string;
   taskId?: string;
-  target: 'dashboard' | 'planner' | 'quran' | 'library';
+  /** 'extensions' opens Settings → Extensions rather than a screen. */
+  target: 'dashboard' | 'planner' | 'quran' | 'library' | 'extensions';
 }
 export const DEFAULT_QUIET_WINDOW: QuietWindow = { enabled: false, start: '22:00', end: '06:00' };
 export const DEFAULT_DHIKR_REMINDERS: DhikrReminder[] = [
