@@ -49,6 +49,12 @@ let hadithNumberResolver: ((collection: SunnahCollectionId, hadithNumber: string
 export const resolveHadithByNumber = (collection: SunnahCollectionId, hadithNumber: string) =>
   hadithNumberResolver ? hadithNumberResolver(collection, hadithNumber) : Promise.resolve(null);
 
+let sunnahShutdownHook: (() => void) | null = null;
+/** Releases any lazily opened Sunnah corpus handle and search workers when the add-on is turned off. */
+export function shutdownSunnahServices(): void {
+  sunnahShutdownHook?.();
+}
+
 export function registerSunnahIpc(): void {
   let service: SunnahService | undefined;
   let phraseSearch: SunnahSearchProcess | undefined, phraseFile: string | undefined;
@@ -125,6 +131,15 @@ export function registerSunnahIpc(): void {
     path.join(app.getAppPath(), 'repos', 'LK-Hadith-Corpus-master.zip'),
   ], sunnahResearchPaths({ packaged: app.isPackaged, userData: app.getPath('userData'), appPath: app.getAppPath(), resourcesPath: process.resourcesPath }));
   confirmedQuitCleanup.register(() => service?.close());
+  sunnahShutdownHook = () => {
+    service?.close();
+    service = undefined;
+    phraseSearch?.close();
+    phraseSearch = undefined;
+    phraseFile = undefined;
+    slashSearch?.close();
+    slashSearch = undefined;
+  };
   const result = async <Value>(action: () => Promise<Value>, error: 'invalid-corpus' | 'read-failed'): Promise<SunnahResult<Value>> => {
     try { return { ok: true, data: await action() }; } catch (cause) {
       if (!(cause instanceof Error) || cause.message !== 'cancelled') console.error('[baglib:sunnah]', cause);

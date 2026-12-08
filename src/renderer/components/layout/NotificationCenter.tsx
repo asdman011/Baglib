@@ -5,20 +5,24 @@ import { Bell } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { Button, Sheet } from '../ui';
+import { useAddonEnabled } from '../features/useAddons';
 import type { NotificationRecord } from '../../../shared/notifications';
 
 export const NOTIFICATION_SNOOZE_EVENT = 'baglib:notification-snooze';
 export function NotificationCenter() {
   const { t, lang, dir, isZenMode, setViewMode } = useWorkspace();
   const { showToast } = useToast();
+  const athanEnabled = useAddonEnabled('athan');
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<NotificationRecord[]>([]);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
+    if (!athanEnabled) return;
     void window.electronAPI?.athan?.setNotificationContext?.({ focused: isZenMode, language: lang }).catch(() => setFailed(true));
-  }, [isZenMode, lang]);
+  }, [athanEnabled, isZenMode, lang]);
   useEffect(() => {
+    if (!athanEnabled) return;
     const api = window.electronAPI?.athan;
     const received = api?.onNotification?.(record => {
       showToast({ message: <span dir="auto">{record.title}</span>, duration: 10000, action: { label: t('notificationOpen'), onClick: () => { setOpen(true); } } });
@@ -33,15 +37,15 @@ export function NotificationCenter() {
       else setViewMode(record.target);
     });
     return () => { received?.(); opened?.(); };
-  }, [showToast, t, setViewMode]);
+  }, [athanEnabled, showToast, t, setViewMode]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || !athanEnabled) return;
     let alive = true;
     const load = () => { void window.electronAPI?.athan?.notificationHistory?.().then(records => { if (alive) setHistory(records); }).catch(() => { if (alive) setFailed(true); }); };
     load();
     const timer = setInterval(load, 1000);
     return () => { alive = false; clearInterval(timer); };
-  }, [open]);
+  }, [open, athanEnabled]);
   const act = async (record: NotificationRecord, action: 'snooze' | 'done' | 'open') => {
     setBusy(true); setFailed(false);
     try {

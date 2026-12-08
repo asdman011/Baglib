@@ -22,36 +22,63 @@ class DeckSyncScheduler {
   private pendingSubs = new Set<string>();
   private pendingLists = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
+  private startupTimer: NodeJS.Timeout | null = null;
+  private running = false;
   private chain: Promise<void> = Promise.resolve();
+
+  isRunning(): boolean {
+    return this.running;
+  }
 
   /** A book's highlights or comments changed. */
   requestForWork(workId: string | null | undefined): void {
-    if (!workId) return;
+    if (!workId || !this.running) return;
     this.pendingWorks.add(workId);
     this.schedule();
   }
 
   /** KEY-399: a personal list's items were added, removed or reordered. */
   requestForList(listId: string | null | undefined): void {
-    if (!listId) return;
+    if (!listId || !this.running) return;
     this.pendingLists.add(listId);
     this.schedule();
   }
 
   requestSubscription(id: string): void {
+    if (!this.running) return;
     this.pendingSubs.add(id);
     this.schedule();
   }
 
   start(): void {
-    setTimeout(() => {
+    if (this.running) return;
+    this.running = true;
+    this.startupTimer = setTimeout(() => {
+      this.startupTimer = null;
+      if (!this.running) return;
       try {
         for (const sub of createDeckSyncService(getDatabase()).list()) this.pendingSubs.add(sub.id);
         this.schedule(0);
       } catch (error) {
         console.warn('[baglib:deck-sync] startup sync skipped', error);
       }
-    }, STARTUP_DELAY_MS).unref?.();
+    }, STARTUP_DELAY_MS);
+    this.startupTimer.unref?.();
+  }
+
+  stop(): void {
+    this.running = false;
+    if (this.startupTimer) {
+      clearTimeout(this.startupTimer);
+      this.startupTimer = null;
+    }
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.pendingSubs.clear();
+    this.pendingWorks.clear();
+    this.pendingLists.clear();
   }
 
   /** Runs one subscription now (the "Sync now" button), queued behind any running sync. */

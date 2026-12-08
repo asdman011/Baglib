@@ -156,5 +156,18 @@ Order: A0 can run any time. A1 → A2 → A3; A4 alongside A2; A5 after A2; A6 a
 
 ## 7. Unanswered questions
 
-- Exact memory saved per add-on: to be measured in A2/A3 with a before/after live run (no estimate given here).
+- Exact memory saved per add-on: still open per add-on; A3 (lazy screens) should measure again.
+  - **Verified A2 measurement (KEY-588, 2026-12-08, `scripts/addons-runtime-live/`, dev build, throwaway profile, 3 runs each, medians, sampled 20 s after start):**
+
+    | | all 18 add-ons on | all switchable add-ons off |
+    |---|---|---|
+    | window ready-to-show | 934 ms | 916 ms |
+    | first paint | 1,680 ms | 1,562 ms |
+    | main-process memory | 188.7 MB | 180.5 MB |
+    | total memory (all processes) | 685.8 MB | 538.5 MB |
+    | background add-on jobs running | 10 | 0 |
+
+  - Claude's review rerun after the fixes gave the same direction: total memory 743.3 → 593.9 MB, first paint 1,744 → 1,620 ms, jobs 10 → 0, and 32/32 live checks passed.
+  - So turning everything off saves about 147 MB (≈21 %) of total memory and stops all 10 background jobs. Most of the saving is in the renderer, because screens and their data calls no longer start. Startup time barely changes, because the screens are still bundled; A3 targets that.
+  - Limitation: a dev build with the renderer on the dev server, not the installed app. Treat the numbers as a direction, not exact figures.
 - Whether `@next`, `@napi-rs` and `@img` are really unused at runtime: to verify in A0 before excluding.

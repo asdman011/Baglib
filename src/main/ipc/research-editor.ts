@@ -11,8 +11,10 @@ function authorize(event: IpcMainInvokeEvent): void {
   const url = new URL(frame.url);
   if (url.username || url.password || !(url.protocol === 'app:' && url.hostname === '-' || url.origin === 'http://localhost:3000' || url.origin === 'http://127.0.0.1:3000')) throw new Error('invalid-request');
 }
-export function registerResearchEditorIpc(): void {
-  ipcMain.handle('researchEditor.available', event => { authorize(event); return researchEditorAvailable(editorDirectory()); });
+export const RESEARCH_EDITOR_AVAILABILITY_CHANNEL = 'researchEditor.available';
+/** `isTurnedOn` (KEY-588): the availability probe answers false, not an error, while the add-on is off. */
+export function registerResearchEditorIpc(isTurnedOn: () => boolean = () => true): void {
+  ipcMain.handle(RESEARCH_EDITOR_AVAILABILITY_CHANNEL, event => { authorize(event); return isTurnedOn() && researchEditorAvailable(editorDirectory()); });
   ipcMain.handle('researchEditor.blob.get', (event, id) => { authorize(event); return researchEditorAssets(getDatabasePath()).get(id); });
   ipcMain.handle('researchEditor.blob.set', (event, id, value) => { authorize(event); return researchEditorAssets(getDatabasePath()).set(id, value); });
   ipcMain.handle('researchEditor.blob.delete', (event, id) => { authorize(event); return researchEditorAssets(getDatabasePath()).delete(id); });

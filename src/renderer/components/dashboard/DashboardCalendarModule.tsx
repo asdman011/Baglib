@@ -19,6 +19,7 @@ import { civilDate, parseCivilDate, addCivilDays, type StudyTask, type TaskList 
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { specialDaysOn, type HijriSpecialDay, type HijriSpecialId } from '../../../shared/hijri-special-days';
 import { PLANNER_CHANGED_EVENT, PlannerTaskDetails } from './PlannerTaskDetails';
+import { useAddonEnabled } from '../features/useAddons';
 
 /** KEY-466: translation key for each Hijri special day. */
 const SPECIAL_DAY_KEYS = {
@@ -72,6 +73,7 @@ export function formatHijriForDay(date: Date, lang: string, adjustmentDays = 0):
 
 export const DashboardCalendarModule: React.FC = () => {
   const { lang, dir, t, setViewMode, books } = useWorkspace();
+  const athanEnabled = useAddonEnabled('athan');
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [selectedDate, setSelectedDate] = useState<string>(() => civilDate(new Date()));
   const [tasks, setTasks] = useState<StudyTask[]>([]);
@@ -96,17 +98,22 @@ export const DashboardCalendarModule: React.FC = () => {
     else if (dialog && typeof dialog.close === 'function') dialog.close();
   }, [openTask]);
   useEffect(() => {
+    if (!athanEnabled) return;
     const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-    void api?.planner?.lists?.().then(rows => { if (Array.isArray(rows)) setLists(rows); }).catch(() => undefined);
     void api?.athan?.getState?.().then(state => setAdjustment(state?.settings?.hijriAdjustmentDays ?? 0)).catch(() => undefined);
     const off = api?.athan?.onStateChanged?.(state => setAdjustment(state?.settings?.hijriAdjustmentDays ?? 0));
+    return () => { off?.(); };
+  }, [athanEnabled]);
+  useEffect(() => {
+    const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    void api?.planner?.lists?.().then(rows => { if (Array.isArray(rows)) setLists(rows); }).catch(() => undefined);
     // Tasks change in the planner (another tab) or the quick-add box; reload them here when that happens.
     const refresh = () => { void reloadTasks().catch(() => undefined); };
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     window.addEventListener(PLANNER_CHANGED_EVENT, refresh);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', onVisible);
-    return () => { off?.(); window.removeEventListener(PLANNER_CHANGED_EVENT, refresh); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', onVisible); };
+    return () => { window.removeEventListener(PLANNER_CHANGED_EVENT, refresh); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', onVisible); };
   }, [reloadTasks]);
 
 

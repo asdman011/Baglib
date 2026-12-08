@@ -110,7 +110,7 @@ const AppLayoutContent: React.FC = () => {
     theme,
     lang,
   } = useWorkspace();
-  const { enabledMap, isEnabled: isAddonOn } = useAddons();
+  const { enabledMap, loaded: addonsLoaded, isEnabled: isAddonOn } = useAddons();
   const { state: tabsState, navigate: navigateTab } = useTabs();
   const activeTabId = tabsState.activeId ?? tabsState.tabs[0]?.id ?? 'tab-1';
   const activeTabIdRef = React.useRef(activeTabId);
@@ -126,13 +126,15 @@ const AppLayoutContent: React.FC = () => {
     if (showing) courseraTab.current = showing.id;
     else if (courseraTab.current && !tabsState.tabs.some(tab => tab.id === courseraTab.current)) {
       courseraTab.current = null;
-      window.electronAPI?.courses?.viewClose?.();
+      if (addonsLoaded && isAddonOn('courses')) {
+        void window.electronAPI?.courses?.viewClose?.();
+      }
     }
     const showingFeed = tabsState.tabs.find(tab => currentLocation(tab).view === 'feed');
-    if (!showingFeed) {
-      window.electronAPI?.feed?.browserClose?.();
+    if (!showingFeed && addonsLoaded && isAddonOn('feed')) {
+      void window.electronAPI?.feed?.browserClose?.().catch(() => {});
     }
-  }, [tabsState.tabs]);
+  }, [tabsState.tabs, addonsLoaded, isAddonOn]);
   useAppCloseBridge();
   // KEY-419/420: browser tab shortcuts and back/forward for the focused tab.
   useWorkspaceTabShortcuts();

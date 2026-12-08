@@ -7,7 +7,22 @@ import { KhatmahService } from './khatmah';
 import { localDate } from '../../../shared/khatmah';
 
 export const khatmahService = new KhatmahService(settingsRepository);
+let stopHandle: (() => void) | null = null;
+let quitCleanupRegistered = false;
+
+export function isKhatmahRemindersRunning(): boolean {
+  return stopHandle !== null;
+}
+
+export function stopKhatmahReminders(): void {
+  if (!stopHandle) return;
+  const cleanup = stopHandle;
+  stopHandle = null;
+  cleanup();
+}
+
 export function startKhatmahReminders(): void {
+  if (stopHandle) return;
   const check = () => {
     try {
       khatmahService.remind(plan => {
@@ -20,6 +35,15 @@ export function startKhatmahReminders(): void {
   const timer = setInterval(check, 30_000);
   timer.unref();
   const initial = setTimeout(check, 10_000);
+  initial.unref?.();
   powerMonitor.on('resume', check);
-  confirmedQuitCleanup.register(() => { clearInterval(timer); clearTimeout(initial); powerMonitor.removeListener('resume', check); });
+  stopHandle = () => {
+    clearInterval(timer);
+    clearTimeout(initial);
+    powerMonitor.removeListener('resume', check);
+  };
+  if (!quitCleanupRegistered) {
+    quitCleanupRegistered = true;
+    confirmedQuitCleanup.register(() => stopKhatmahReminders());
+  }
 }

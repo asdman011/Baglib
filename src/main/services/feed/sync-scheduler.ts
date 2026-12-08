@@ -57,6 +57,7 @@ export async function fetchSingleSource(
 export interface FeedSyncScheduler {
   startIdleSync(): void;
   stop(): void;
+  isIdleScheduled(): boolean;
   isSyncing(): boolean;
   refreshSources(sources: FeedSource[]): Promise<FeedSyncResult>;
   refreshAll(): Promise<FeedSyncResult>;
@@ -207,6 +208,10 @@ export function createFeedSyncScheduler(
         clearTimeout(idleTimer);
         idleTimer = null;
       }
+    },
+
+    isIdleScheduled() {
+      return idleTimer !== null;
     },
 
     isSyncing() {

@@ -871,6 +871,10 @@ export class StirlingProcessorService {
     return { processed, errors };
   }
 
+  public isWatchedFoldersDaemonRunning(): boolean {
+    return this.folderWatchTimer !== null;
+  }
+
   public startWatchedFoldersDaemon(tools: PdfEngineTools, intervalMs = 15000): void {
     if (this.folderWatchTimer) return;
     const timer = setInterval(() => {

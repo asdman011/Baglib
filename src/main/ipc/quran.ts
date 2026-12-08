@@ -117,10 +117,20 @@ export const readQuranRootWords = (text: string, limit?: number) => quranRootWor
 /** Read installed text for the requested profile; never substitute Hafs for Warsh. */
 export const readAyahTexts = (surah: number, from: number, to: number, options: { profile: 'hafs' | 'warsh' } = { profile: 'hafs' }) => ayahReader ? ayahReader(surah, from, to, options) : options.profile === 'warsh' ? Promise.reject(new Error('warsh-not-installed')) : Promise.resolve([]);
 
+let quranShutdownHook: (() => void) | null = null;
+/** Closes any lazily started Quran reader workers when the add-on is turned off. */
+export function shutdownQuranServices(): void {
+  quranShutdownHook?.();
+}
+
 export function registerQuranIpc(): void {
   const reader = new QuranReaderProcess();
   const slashReader = new QuranReaderProcess();
   confirmedQuitCleanup.register(() => slashReader.close());
+  quranShutdownHook = () => {
+    reader.close();
+    slashReader.close();
+  };
   const slashQuran = slashLane();
   let service: QuranLibraryService | undefined;
   let initializing: Promise<QuranLibraryService> | undefined;

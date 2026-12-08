@@ -60,6 +60,7 @@ import {
   Puzzle,
 } from 'lucide-react';
 import { useOptionalTab, useTabKeysActive, useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
 import { readSnapshot } from '../../../shared/workspace-tabs';
 import { DocumentLoader, detectFormat } from '../../libs/reader/document-loader';
 import { paginateBookSections, type FormattedPage } from '../../libs/reader/epub-paginator';
@@ -225,6 +226,7 @@ const SourceBookReader: React.FC = () => {
     lang: workspaceLang,
     dir: workspaceDir,
   } = useWorkspace();
+  const pdfToolsEnabled = useAddonEnabled('pdfTools');
 
   const panels = useReaderPanels();
   const chrome = useReaderChrome(activeBook?.id, panels.activePanel, panels.setters);
@@ -270,9 +272,12 @@ const SourceBookReader: React.FC = () => {
   const [assetUrl, setAssetUrl] = useState<string | null>(null);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfSourceRevision, setPdfSourceRevision] = useState(0);
-  useEffect(() => window.electronAPI?.pdfEditor?.onSourceChanged(source => {
-    if (source.workId === activeBook?.id) setPdfSourceRevision(previous => previous + 1);
-  }), [activeBook?.id]);
+  useEffect(() => {
+    if (!pdfToolsEnabled) return;
+    return window.electronAPI?.pdfEditor?.onSourceChanged(source => {
+      if (source.workId === activeBook?.id) setPdfSourceRevision(previous => previous + 1);
+    });
+  }, [activeBook?.id, pdfToolsEnabled]);
 
   const currentSourceId = activeBook?.sourceId ?? null;
   const sourcesCount = activeBook?.sourceCount ?? 0;

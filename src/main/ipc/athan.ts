@@ -1,6 +1,6 @@
 import { pageWord } from '../services/dialog-words';
 import { keepOwnPages } from '../ipc-guard';
-import { notificationLanguage, notificationService, registerNotificationIpc } from './notifications';
+import { notificationLanguage, notificationService } from './notifications';
 import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule } from '../../shared/notifications';
 import { dhikrTitle, notificationMinutes } from '../../shared/notification-text';
 import { translations } from '../../renderer/translations';
@@ -66,7 +66,27 @@ export function getAthanService(): AthanService {
   return athanServiceInstance;
 }
 
+let athanSchedulerCleanup: (() => void) | null = null;
+let athanQuitCleanupRegistered = false;
+
+export function isAthanSchedulerRunning(): boolean {
+  return athanSchedulerCleanup !== null;
+}
+
+export function stopAthanScheduler(): void {
+  if (athanSchedulerCleanup) {
+    const cleanup = athanSchedulerCleanup;
+    athanSchedulerCleanup = null;
+    cleanup();
+  }
+  if (miniWidgetWindow && !miniWidgetWindow.isDestroyed()) {
+    miniWidgetWindow.close();
+    miniWidgetWindow = null;
+  }
+}
+
 export function startAthanScheduler(): void {
+  if (athanSchedulerCleanup) return;
   const service = getAthanService();
   service.startScheduler(15_000);
   const checkOtherReminders = () => {
@@ -99,7 +119,6 @@ export function startAthanScheduler(): void {
   const otherTimer = setInterval(checkOtherReminders, 1000);
   otherTimer.unref();
   powerMonitor.on('resume', checkOtherReminders);
-  confirmedQuitCleanup.register(() => { clearInterval(otherTimer); powerMonitor.removeListener('resume', checkOtherReminders); });
 
   const onResume = () => {
     try {
@@ -108,15 +127,20 @@ export function startAthanScheduler(): void {
   };
   powerMonitor.on('resume', onResume);
 
-  confirmedQuitCleanup.register(() => {
+  athanSchedulerCleanup = () => {
+    clearInterval(otherTimer);
+    powerMonitor.removeListener('resume', checkOtherReminders);
     service.stopScheduler();
     powerMonitor.removeListener('resume', onResume);
+  };
 
-  });
+  if (!athanQuitCleanupRegistered) {
+    athanQuitCleanupRegistered = true;
+    confirmedQuitCleanup.register(() => stopAthanScheduler());
+  }
 }
 
 export function registerAthanIpc(): void {
-  registerNotificationIpc();
   ipcMain.handle('athan:choose-recording', async event => {
     const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: await pageWord(event, 'dialogFilterAudio'), extensions: ['mp3', 'wav', 'ogg', 'm4a'] }] });
     if (result.canceled || !result.filePaths[0]) return null;

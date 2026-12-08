@@ -2,6 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle, Info, X } from 'lucide-react';
+import { formatAddonDisabledToast } from '../../../shared/addons';
+import type { TranslationKey } from '../../translations';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 export type ToastType = 'default' | 'success' | 'warning' | 'danger';
@@ -110,8 +112,12 @@ const SingleToast: React.FC<{
             setBusy(true);
             try {
               await toast.action?.onClick();
-            } catch {
-              showToast({ message: t('feedbackActionFailed'), type: 'danger' });
+            } catch (error) {
+              const disabledMessage = formatAddonDisabledToast(error, (key, params) => t(key as TranslationKey, params));
+              showToast({
+                message: disabledMessage ?? t('feedbackActionFailed'),
+                type: disabledMessage ? 'warning' : 'danger',
+              });
             } finally {
               onDismiss(toast.id);
             }
@@ -136,27 +142,40 @@ const SingleToast: React.FC<{
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { dir } = useWorkspace();
+  const { dir, t } = useWorkspace();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const normalizeOptions = useCallback((options: ToastOptions): ToastOptions => {
+    if (typeof options.message !== 'string') return options;
+    const mapped = formatAddonDisabledToast(options.message, (key, params) => t(key as TranslationKey, params));
+    if (!mapped) return options;
+    return {
+      ...options,
+      message: mapped,
+      type: options.type === 'danger' ? 'warning' : (options.type ?? 'warning'),
+    };
+  }, [t]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const updateToast = useCallback((id: string, options: ToastOptions) => {
-    setToasts(previous => previous.map(toast => toast.id === id ? { ...toast, ...options } : toast));
-  }, []);
+    const normalized = normalizeOptions(options);
+    setToasts(previous => previous.map(toast => toast.id === id ? { ...toast, ...normalized } : toast));
+  }, [normalizeOptions]);
 
   const showToast = useCallback((options: ToastOptions): string => {
+    const normalized = normalizeOptions(options);
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const newToast: ToastItem = {
-      ...options,
+      ...normalized,
       id,
       createdAt: Date.now(),
     };
     setToasts((prev) => [...prev.slice(-2), newToast]);
     return id;
-  }, []);
+  }, [normalizeOptions]);
 
   return (
     <ToastContext.Provider value={{ showToast, dismissToast, updateToast }}>

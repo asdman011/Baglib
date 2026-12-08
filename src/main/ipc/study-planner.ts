@@ -29,7 +29,10 @@ export function startPlannerReminders(): void {
   const reminderScheduler = new PlannerReminderScheduler(new StudyPlannerRepository(getDatabase()), notificationService,
     new SqliteSettingsRepository(getDatabase()), () => translations[notificationLanguage()].plannerReminderTitle);
   const checkReminders = () => {
-    try { reminderScheduler.check(); } catch (error) { console.warn('[baglib:planner] Reminder check failed', error); }
+    try {
+      notificationService.checkSnoozes();
+      reminderScheduler.check();
+    } catch (error) { console.warn('[baglib:planner] Reminder check failed', error); }
   };
   checkReminders();
   const reminderTimer = setInterval(checkReminders, 15_000);

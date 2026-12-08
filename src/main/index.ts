@@ -1,4 +1,4 @@
-import { editorDirectory, registerResearchEditorIpc } from './ipc/research-editor';
+import { editorDirectory, registerResearchEditorIpc, RESEARCH_EDITOR_AVAILABILITY_CHANNEL } from './ipc/research-editor';
 import { researchEditorFile } from './services/research-editor-serving';
 import { registerManuscriptIpc } from './ipc/manuscripts';
 import { installEditorContextMenu } from './services/editor-context-menu';
@@ -42,9 +42,10 @@ import { registerSecurityIpc } from "./ipc/security";
 import { registerReaderPluginsIpc } from "./ipc/reader-plugins";
 import { registerBrowserExtensionsIpc } from "./ipc/browser-extensions";
 import { registerAnkiConnectIpc } from "./ipc/anki-connect";
-import { registerSunnahIpc } from "./ipc/sunnah";
-import { registerQuranIpc } from "./ipc/quran";
-import { registerAthanIpc, startAthanScheduler } from "./ipc/athan";
+import { registerSunnahIpc, shutdownSunnahServices } from "./ipc/sunnah";
+import { registerQuranIpc, shutdownQuranServices } from "./ipc/quran";
+import { isAthanSchedulerRunning, registerAthanIpc, startAthanScheduler, stopAthanScheduler } from "./ipc/athan";
+import { registerNotificationIpc } from "./ipc/notifications";
 import { registerStudyNotesIpc } from "./ipc/study-notes";
 import { registerBoardsIpc } from "./ipc/boards";
 import { registerStudyAssistantIpc } from "./ipc/study-assistant";
@@ -57,13 +58,13 @@ import { registerPersonalListsIpc } from "./ipc/personal-lists";
 import { registerMaterialSaveIpc, initializeMaterialSave, shutdownMaterialSave } from "./ipc/material-save";
 import { registerPdfCompareIpc } from "./ipc/pdf-compare";
 import { registerPdfEditorIpc, shutdownPdfViewCaches } from "./ipc/pdf-editor";
-import { registerPoetryIpc } from './ipc/poetry';
+import { registerPoetryIpc, shutdownPoetryServices } from './ipc/poetry';
 import { registerKnowledgeCardIpc } from './ipc/knowledge-cards';
 import { deckSyncScheduler } from './services/deck-sync-scheduler';
 import { registerStudyPlannerIpc, startPlannerReminders } from './ipc/study-planner';
 import { registerPathwayIpc } from './ipc/pathways';
-import { registerFeedIpc, shutdownFeedServices } from './ipc/feed';
-import { setupRssIpc } from './ipc/rss';
+import { isFeedIdleSyncRunning, registerFeedIpc, shutdownFeedServices } from './ipc/feed';
+import { isRssWatcherRunning, setupRssIpc, startRssWatcher, stopRssWatcher } from './ipc/rss';
 import { registerLectureIpc } from './ipc/lectures';
 import { registerLibrarySeriesIpc } from './ipc/library-series';
 import { registerTranscriptionIpc } from './ipc/transcription';
@@ -72,13 +73,15 @@ import { registerCoverPhotoIpc } from './ipc/cover-photo';
 import { registerSourceUrlIpc } from './ipc/source-urls';
 import { registerFeatureIpc } from './ipc/features';
 import { registerAddonsIpc } from './ipc/addons';
+import { AddonStateService } from './services/addons';
+import { AddonHost, STATISTICS_RECORDING_CHANNELS } from './services/addon-host';
 import { featuresDirectory } from './services/features';
 import { setAddedResources } from './services/added-resources';
 import { defaultStirlingSidecar } from './services/pdf-editor/stirling';
 import { pdfEngineTools } from './services/pdf-editor/tools';
 import { stirlingProcessor } from './services/pdf-editor/processor';
 import { ocrService } from './services/ocr/ocr.service';
-import { startKhatmahReminders } from './services/quran/khatmah-reminders';
+import { isKhatmahRemindersRunning, startKhatmahReminders, stopKhatmahReminders } from './services/quran/khatmah-reminders';
 import { applyPendingDatabase, initializeDatabase, closeDatabase } from "./database";
 import { settingsRepository } from './database/repositories/settings.repository';
 import { ContentShieldService } from "./services/shield/content-shield.service";
@@ -405,7 +408,9 @@ async function createWindow(options: {
     win.webContents.on('did-start-loading', () => { studyNavigationReady = false; });
     win.webContents.on('did-finish-load', () => {
       flushStudyTargets();
-      BrowserExtensionLoader.getInstance().markCoreBootClean();
+      if (addonHost.isEnabled('browserExtensions')) {
+        BrowserExtensionLoader.getInstance().markCoreBootClean();
+      }
     });
   }
 
@@ -552,7 +557,14 @@ app.on('open-file', (event, filePath) => {
 // Before any handler keeps the open database: a restored, put back or reset library takes its place here.
 applyPendingDatabase();
 
-// Setup IPC Handlers
+// KEY-588 (A2): Add-on Host gates add-on IPC handlers and owns add-on background jobs.
+const addonStateService = new AddonStateService();
+const addonHost = new AddonHost({ stateReader: addonStateService, ipc: ipcMain });
+if (liveHarness) {
+  (globalThis as { __baglibAddonHost?: AddonHost }).__baglibAddonHost = addonHost;
+}
+
+// Core IPC Handlers (never switchable; never guarded by AddonHost)
 setupSystemIPC();
 setupDatabaseIPC();
 setupMetadataIPC();
@@ -564,56 +576,184 @@ setupCategoriesIPC();
 setupSearchIPC();
 registerSearchWindowIpc(() => mainWindow ?? windowRegistry.primary() ?? null);
 setupEnrichmentIPC();
-registerOcrIpc();
 registerDictionaryIpc();
-registerAIIpc();
-registerExplainBackIpc();
-registerAiActionsIpc();
 registerAudioIpc();
-registerCloudSyncIpc();
-registerDriveBackupIpc();
-registerOpdsIpcHandlers();
-registerWebClipperIpcHandlers();
-registerPdfExportIpcHandlers();
-registerReadingStatisticsIpc();
 registerSecurityIpc();
 registerReaderPluginsIpc();
-registerBrowserExtensionsIpc();
-registerAnkiConnectIpc();
-registerSunnahIpc();
-registerQuranIpc();
-registerQuranOnlineIpc();
-registerAthanIpc();
+registerNotificationIpc();
 registerStudyNotesIpc();
 registerBoardsIpc();
-registerStudyAssistantIpc();
 registerBookRevisionIpc();
 registerPersonDeckIpc();
 registerLexiconDeckIpc();
 registerRevisionRecommendationIpc();
-registerAnkiPackageIpc();
 registerPersonalListsIpc();
 registerMaterialSaveIpc();
-registerPdfCompareIpc();
-registerPdfEditorIpc();
-registerPoetryIpc();
 registerKnowledgeCardIpc();
 registerKnowledgeHistoryIpc();
-registerManuscriptIpc();
-registerResearchEditorIpc();
 registerStudyPlannerIpc();
 registerPathwayIpc();
-setupRssIpc();
-registerFeedIpc();
-registerLectureIpc();
 registerLibrarySeriesIpc();
-registerTranscriptionIpc();
-registerCourseIpc();
 registerCoverPhotoIpc();
 registerSourceUrlIpc();
 setAddedResources(featuresDirectory(app.getPath('userData')));
 registerFeatureIpc();
-registerAddonsIpc();
+registerAddonsIpc(() => addonHost.sync());
+
+// Switchable Add-on IPC Handlers (each group throws `addon-disabled` when turned off)
+addonHost.withAddon('feed', () => {
+  registerFeedIpc();
+  setupRssIpc();
+});
+addonHost.withAddon('athan', () => {
+  registerAthanIpc();
+});
+addonHost.withAddon('courses', () => {
+  registerCourseIpc();
+});
+addonHost.withAddon('lectures', () => {
+  registerLectureIpc();
+});
+addonHost.withAddon('anki', () => {
+  registerAnkiConnectIpc();
+  registerAnkiPackageIpc();
+});
+addonHost.withAddon('cloudSync', () => {
+  registerCloudSyncIpc();
+  registerDriveBackupIpc();
+});
+addonHost.withAddon('ai', () => {
+  registerAIIpc();
+  registerExplainBackIpc();
+  registerAiActionsIpc();
+  registerStudyAssistantIpc();
+});
+addonHost.withAddon('statistics', () => {
+  registerReadingStatisticsIpc();
+}, { alwaysOn: STATISTICS_RECORDING_CHANNELS });
+addonHost.withAddon('browserExtensions', () => {
+  registerBrowserExtensionsIpc();
+});
+addonHost.withAddon('opds', () => {
+  registerOpdsIpcHandlers();
+});
+addonHost.withAddon('webClipper', () => {
+  registerWebClipperIpcHandlers();
+});
+addonHost.withAddon('quran', () => {
+  registerQuranIpc();
+  registerQuranOnlineIpc();
+});
+addonHost.withAddon('sunnah', () => {
+  registerSunnahIpc();
+});
+addonHost.withAddon('poetry', () => {
+  registerPoetryIpc();
+});
+addonHost.withAddon('pdfTools', () => {
+  registerPdfEditorIpc();
+  registerPdfCompareIpc();
+  registerPdfExportIpcHandlers();
+});
+addonHost.withAddon('ocr', () => {
+  registerOcrIpc();
+});
+addonHost.withAddon('transcription', () => {
+  registerTranscriptionIpc();
+});
+addonHost.withAddon('researchEditor', () => {
+  registerManuscriptIpc();
+  registerResearchEditorIpc(() => addonHost.isEnabled('researchEditor'));
+}, { alwaysOn: [RESEARCH_EDITOR_AVAILABILITY_CHANNEL] });
+
+// Add-on background jobs (started after database initialization only when their add-on is enabled)
+let crxProtocolRegistered = false;
+addonHost.registerJob('browserExtensions', {
+  id: 'browserExtensions:core-app',
+  start: async () => {
+    if (!crxProtocolRegistered && typeof session !== 'undefined' && session.defaultSession) {
+      crxProtocolRegistered = true;
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const ece = require('electron-chrome-extensions') as {
+          ElectronChromeExtensions?: { handleCRXProtocol?: (s: Electron.Session) => void };
+        };
+        ece?.ElectronChromeExtensions?.handleCRXProtocol?.(session.defaultSession);
+      } catch {
+        // Safe fallback if protocol already registered
+      }
+    }
+    await BrowserExtensionLoader.getInstance().initializeCoreAppIfNeeded();
+  },
+  stop: () => {
+    offscreenShim.closeAll();
+  },
+});
+addonHost.registerJob('athan', {
+  id: 'athan:scheduler',
+  start: () => startAthanScheduler(),
+  stop: () => stopAthanScheduler(),
+  isRunning: () => isAthanSchedulerRunning(),
+});
+addonHost.registerJob('quran', {
+  id: 'quran:khatmah-reminders',
+  start: () => startKhatmahReminders(),
+  stop: () => stopKhatmahReminders(),
+  isRunning: () => isKhatmahRemindersRunning(),
+});
+addonHost.registerJob('quran', {
+  id: 'quran:workers',
+  start: () => {},
+  stop: () => shutdownQuranServices(),
+});
+addonHost.registerJob('sunnah', {
+  id: 'sunnah:corpus',
+  start: () => {},
+  stop: () => shutdownSunnahServices(),
+});
+addonHost.registerJob('poetry', {
+  id: 'poetry:workers',
+  start: () => {},
+  stop: () => shutdownPoetryServices(),
+});
+addonHost.registerJob('anki', {
+  id: 'anki:deck-sync',
+  start: () => deckSyncScheduler.start(),
+  stop: () => deckSyncScheduler.stop(),
+  isRunning: () => deckSyncScheduler.isRunning(),
+});
+addonHost.registerJob('feed', {
+  id: 'feed:rss-watcher',
+  start: () => startRssWatcher(),
+  stop: () => stopRssWatcher(),
+  isRunning: () => isRssWatcherRunning(),
+});
+addonHost.registerJob('feed', {
+  id: 'feed:services',
+  start: () => {},
+  stop: () => shutdownFeedServices(),
+  isRunning: () => isFeedIdleSyncRunning(),
+});
+addonHost.registerJob('pdfTools', {
+  id: 'pdfTools:watched-folders',
+  start: () => {
+    try {
+      const tools = pdfEngineTools();
+      stirlingProcessor.startWatchedFoldersDaemon(tools);
+    } catch (error) {
+      console.warn('[baglib:pdf] Background engine configuration unavailable:', errorMessage(error));
+    }
+  },
+  stop: async () => {
+    await Promise.allSettled([stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()]);
+  },
+  isRunning: () => stirlingProcessor.isWatchedFoldersDaemonRunning(),
+});
+addonHost.registerJob('ocr', {
+  id: 'ocr:worker',
+  start: () => {},
+  stop: () => ocrService.shutdown(),
+});
 
 // Freeze log (KEY-585): a main-process stall freezes every window and the built-in browser at once.
 {
@@ -683,24 +823,10 @@ app.whenReady().then(async () => {
   try {
     await initializeDatabase();
     if (shutdownStarted) return;
-    if (typeof session !== 'undefined' && session.defaultSession) {
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const ece = require('electron-chrome-extensions') as {
-          ElectronChromeExtensions?: { handleCRXProtocol?: (s: Electron.Session) => void };
-        };
-        ece?.ElectronChromeExtensions?.handleCRXProtocol?.(session.defaultSession);
-      } catch {
-        // Safe fallback if protocol already registered
-      }
-    }
-    await BrowserExtensionLoader.getInstance().initializeCoreAppIfNeeded();
     await initializeMaterialSave();
     if (shutdownStarted) return;
     startPlannerReminders();
-    startKhatmahReminders();
-    startAthanScheduler();
-    deckSyncScheduler.start();
+    addonHost.start();
     console.log("[baglib] Database initialized successfully.");
   } catch (e) {
     console.error("[baglib] Database initialization failed:", e);
@@ -735,15 +861,6 @@ app.whenReady().then(async () => {
   } catch (err) {
     console.warn('[baglib:tabs] Failed to restore secondary windows:', errorMessage(err));
   }
-  setImmediate(() => {
-    if (shutdownStarted || !mainWindow || mainWindow.isDestroyed()) return;
-    try {
-      const tools = pdfEngineTools();
-      stirlingProcessor.startWatchedFoldersDaemon(tools);
-    } catch (error) {
-      console.warn('[baglib:pdf] Background engine configuration unavailable:', errorMessage(error));
-    }
-  });
 });
 
 app.on("window-all-closed", () => {
@@ -788,7 +905,7 @@ app.on('before-quit', event => {
   shutdownStarted = true;
   offscreenShim.closeAll();
   ocrService.shutdown();
-  void shutdownMaterialSave().then(() => Promise.allSettled([confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()])).finally(() => {
+  void shutdownMaterialSave().then(() => Promise.allSettled([addonHost.shutdown(), confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()])).finally(() => {
     shutdownFeedServices();
     closeDatabase();
     shutdownComplete = true;

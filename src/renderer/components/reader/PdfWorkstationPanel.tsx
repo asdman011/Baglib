@@ -7,6 +7,7 @@ import { readerEdge } from '../../../shared/reader-immersive';
 import { PdfMarksList } from './PdfMarksList';
 import { setReaderOverlay, type ReaderOverlay } from '../../../shared/reader-overlay';
 import { matchesShortcut } from '../actions/shortcuts';
+import { useAddonEnabled } from '../features/useAddons';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   X,
@@ -354,6 +355,7 @@ export function PdfWorkstationPanel({
   const drag = useRef<number[] | null>(null);
   const replacementJob = useRef<string | null>(null);
   const api = (): PdfEditorAPI => window.electronAPI.pdfEditor;
+  const pdfToolsEnabled = useAddonEnabled('pdfTools');
   const pdfBooks = React.useMemo(() => books.filter(book => /\.pdf$/iu.test(book.filePath || '')), [books]);
   const pdfTypeCounts = React.useMemo(() => {
     const counts = new Map<string, number>();
@@ -388,23 +390,23 @@ export function PdfWorkstationPanel({
 
   // Subscribe to engine status
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || !pdfToolsEnabled) return;
     const editor = window.electronAPI?.pdfEditor;
     if (!editor) return;
     void editor.engineStatus?.().then(res => {
       if (res?.ok && res.data) setEngineStatus(res.data);
-    });
+    }).catch(() => {});
     const unsub = editor.onEngineStatusChanged?.(info => {
       setEngineStatus(info);
     });
     return () => {
       unsub?.();
     };
-  }, [readOnly]);
+  }, [readOnly, pdfToolsEnabled]);
 
   // Listen to source change for hot reloading
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || !pdfToolsEnabled) return;
     let alive = true;
     const refresh = async () => {
       const editor = window.electronAPI?.pdfEditor;
@@ -418,14 +420,14 @@ export function PdfWorkstationPanel({
     void refresh();
     const timer = isToolsHubOpen ? setInterval(() => { void refresh(); }, 5000) : undefined;
     return () => { alive = false; clearInterval(timer); };
-  }, [isToolsHubOpen, readOnly]);
+  }, [isToolsHubOpen, readOnly, pdfToolsEnabled]);
 
   useEffect(() => {
-    if (!readOnly && (mode !== 'view' || isToolsHubOpen)) void window.electronAPI?.pdfEditor?.warmEngine?.();
-  }, [mode, isToolsHubOpen, readOnly]);
+    if (!readOnly && pdfToolsEnabled && (mode !== 'view' || isToolsHubOpen)) void window.electronAPI?.pdfEditor?.warmEngine?.().catch(() => {});
+  }, [mode, isToolsHubOpen, readOnly, pdfToolsEnabled]);
 
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || !pdfToolsEnabled) return;
     const editor = window.electronAPI?.pdfEditor;
     if (!editor?.onSourceChanged) return;
     let alive = true;
@@ -450,7 +452,7 @@ export function PdfWorkstationPanel({
       }
     });
     return () => { alive = false; unsub(); };
-  }, [workId, sourceId, session, page, nativeReading]);
+  }, [workId, sourceId, session, page, nativeReading, readOnly, pdfToolsEnabled]);
 
   useEffect(() => {
     if (nativeReading) {
@@ -493,7 +495,7 @@ export function PdfWorkstationPanel({
   }, [preview, page, initialPage, session?.id, onPageChange]);
 
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || !pdfToolsEnabled) return;
     let alive = true;
     let opened: PdfSession | null = null;
     const editorApi = window.electronAPI?.pdfEditor;
@@ -554,10 +556,10 @@ export function PdfWorkstationPanel({
       for (const id of extraSessions.current) void editorApi?.close(id);
       extraSessions.current = [];
     };
-  }, [workId, sourceId, readOnly]);
+  }, [workId, sourceId, readOnly, pdfToolsEnabled]);
 
   useEffect(() => {
-    if (!jobId || jobState !== 'running') return;
+    if (!pdfToolsEnabled || !jobId || jobState !== 'running') return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
@@ -615,7 +617,7 @@ export function PdfWorkstationPanel({
       alive = false;
       clearTimeout(timer);
     };
-  }, [jobId, jobState]);
+  }, [jobId, jobState, pdfToolsEnabled]);
 
   const start = async (operation: PdfOperation, payload?: Record<string, unknown>) => {
     if (operation === 'preview' && nativeReading && canvasUse === 'none') {

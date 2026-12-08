@@ -10,6 +10,7 @@ import { providerReady } from '../../../shared/research-ai';
 import { customProviderName } from '../../../shared/ai-providers';
 import type { AISettings } from '../../../shared/types/ai';
 import { translations, type TranslationKey } from '../../translations';
+import { addonsApi, useAddons } from '../features/useAddons';
 
 const providerKeys: Record<string, TranslationKey> = {
   ollama: 'aiProviderOllama', openai: 'aiProviderOpenAI', custom: 'aiProviderCustom', gemini: 'aiProviderGemini', claude: 'aiProviderClaude',
@@ -17,14 +18,17 @@ const providerKeys: Record<string, TranslationKey> = {
 
 export function useRemoteConsent(mode: 'ai' | 'translation' = 'ai') {
   const [settings, setSettings] = useState<AISettings | null>(null);
+  const { loaded: addonsLoaded, isEnabled } = useAddons();
+  const aiAddonEnabled = (addonsLoaded || !addonsApi()) && isEnabled('ai');
   useEffect(() => {
+    if (!aiAddonEnabled) return;
     let live = true;
     const load = () => void window.electronAPI.ai.getSettings().then(value => { if (live) setSettings(value as AISettings | null); }).catch(() => {});
     load();
     window.addEventListener('focus', load);
     window.addEventListener('baglib:ai-settings-changed', load);
     return () => { live = false; window.removeEventListener('focus', load); window.removeEventListener('baglib:ai-settings-changed', load); };
-  }, []);
+  }, [aiAddonEnabled]);
   const destination = settings && mode === 'translation' ? translationDestination(settings) : null;
   const key = settings ? destination?.key ?? remoteConsentKey(settings) : null;
   const local = settings !== null && key === null;

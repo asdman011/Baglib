@@ -7,15 +7,20 @@ import { BrowserWindow, ipcMain } from 'electron';
 import { AddonStateService } from '../services/addons';
 import { authorizeAppFrame } from './app-frame';
 
-export function registerAddonsIpc(): void {
-  const broadcastChanged = () => {
+export function registerAddonsIpc(onChanged?: () => void): void {
+  const handleChanged = () => {
+    try {
+      onChanged?.();
+    } catch (error) {
+      console.warn('[baglib:addons] onChanged callback failed:', error);
+    }
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed()) {
         win.webContents.send('addons:changed');
       }
     }
   };
-  const service = new AddonStateService(undefined, broadcastChanged);
+  const service = new AddonStateService(undefined, handleChanged);
 
   ipcMain.handle('addons:list', event => {
     authorizeAppFrame(event);

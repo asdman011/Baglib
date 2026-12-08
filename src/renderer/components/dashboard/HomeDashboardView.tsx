@@ -12,6 +12,7 @@ import {
   Heart,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { addonsApi, useAddons } from '../features/useAddons';
 import { FEED_OPEN_SCOPE_EVENT } from '../feed/FeedView';
 import { queuePendingFeedScope } from '../../utils/feed-navigation';
 import type { FeedItem } from '../../../shared/feed';
@@ -54,6 +55,10 @@ function StandaloneDashboard() {
 
 const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) => {
   const { lang, dir, t, refreshBooks, setViewMode } = useWorkspace();
+  const { loaded: addonsLoaded, isEnabled } = useAddons();
+  const addonsReady = addonsLoaded || !addonsApi();
+  const feedAddonEnabled = addonsReady && isEnabled('feed');
+  const statisticsAddonEnabled = addonsReady && isEnabled('statistics');
 
   const [showCompanionTile, setShowCompanionTile] = useState<boolean>(false);
   const [isStatsModalOpen, setIsStatsModalOpen] = useState<boolean>(false);
@@ -89,7 +94,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
   useEffect(() => {
     let alive = true;
     const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-    if (api?.statistics?.getStreakStats) {
+    if (statisticsAddonEnabled && api?.statistics?.getStreakStats) {
       api.statistics
         .getStreakStats()
         .then((stats) => {
@@ -99,7 +104,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
         })
         .catch(() => {});
     }
-    if (api?.feed?.listItems) {
+    if (feedAddonEnabled && api?.feed?.listItems) {
       api.feed
         .listItems({ smartView: 'raqaiq', unreadOnly: true, limit: 1 })
         .then((rows) => {
@@ -112,7 +117,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
     return () => {
       alive = false;
     };
-  }, []);
+  }, [feedAddonEnabled, statisticsAddonEnabled]);
 
   // Today dual date: Gregorian & Hijri
   const today = useMemo(() => new Date(), []);

@@ -70,17 +70,36 @@ export async function checkFeedsForNews(fetcher: typeof fetch = fetch): Promise<
 }
 
 let watcher: ReturnType<typeof setInterval> | null = null;
+let initialTimer: ReturnType<typeof setTimeout> | null = null;
 /** Checks two minutes after start, then every two hours, while the app runs. */
 export function startRssWatcher(intervalMs = 2 * 60 * 60 * 1000): void {
   if (watcher) return;
   const run = () => { void checkFeedsForNews().catch(error => console.warn('[baglib:rss] background check failed', error)); };
-  setTimeout(run, 2 * 60 * 1000).unref?.();
+  initialTimer = setTimeout(() => {
+    initialTimer = null;
+    run();
+  }, 2 * 60 * 1000);
+  initialTimer.unref?.();
   watcher = setInterval(run, intervalMs);
   watcher.unref?.();
 }
 
+export function stopRssWatcher(): void {
+  if (initialTimer) {
+    clearTimeout(initialTimer);
+    initialTimer = null;
+  }
+  if (watcher) {
+    clearInterval(watcher);
+    watcher = null;
+  }
+}
+
+export function isRssWatcherRunning(): boolean {
+  return watcher !== null || initialTimer !== null;
+}
+
 export function setupRssIpc(): void {
-  startRssWatcher();
   ipcMain.handle('rss:check-now', async event => { authorize(event); return checkFeedsForNews(); });
   ipcMain.handle('rss:list', event => { authorize(event); return feeds(); });
   ipcMain.handle('rss:add', async (event, value: unknown) => {

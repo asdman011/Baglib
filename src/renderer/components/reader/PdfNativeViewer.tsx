@@ -28,6 +28,7 @@ import { PdfPageDetail } from './PdfPageDetail';
 import { PdfCommentIcons } from './PdfCommentIcons';
 import { fitScale, pageRasterScale } from '../../libs/reader/pdf-zoom';
 import { usePdfViewSource } from '../../hooks/usePdfViewSource';
+import { useAddonEnabled } from '../features/useAddons';
 import { waitForPdfPreview } from '../../libs/reader/pdf-preview-work';
 import { PdfViewDocument, type PdfOutlineEntry } from '../../libs/reader/pdf-view-document';
 
@@ -956,7 +957,8 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   onOcrWordClick,
 }) => {
   const { t } = useWorkspace();
-  const { url: viewingUrl, preview: instantPreview, rejectCachedSource, savePreview } = usePdfViewSource(fileUrl, extractDiskPathFromUrl(fileUrl), useViewCache, currentPage);
+  const pdfToolsEnabled = useAddonEnabled('pdfTools');
+  const { url: viewingUrl, preview: instantPreview, rejectCachedSource, savePreview } = usePdfViewSource(fileUrl, extractDiskPathFromUrl(fileUrl), useViewCache && pdfToolsEnabled, currentPage);
   const [pdfDoc, setPdfDoc] = useState<PdfViewDocument | null>(null);
   const paintBarrier = useRef<{ document: PdfViewDocument; finish: () => void } | null>(null);
   const previewStored = useRef<PdfViewDocument | null>(null);

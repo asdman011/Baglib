@@ -1,6 +1,7 @@
 'use client';
 import { Layer } from '../ui/Layer';
 import { FeatureNotice } from '../features/FeatureNotice';
+import { useAddonEnabled } from '../features/useAddons';
 import { Button } from '../ui/Button';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
@@ -765,6 +766,7 @@ export function StirlingToolsHub({
   initialToolId?: string;
 }) {
   const { t, lang, dir, books, theme, toggleTheme } = useWorkspace();
+  const pdfToolsEnabled = useAddonEnabled('pdfTools');
   const [searchQuery, setSearchQuery] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sortMode, setSortMode] = useState<'category' | 'alpha'>('category');
@@ -957,8 +959,9 @@ export function StirlingToolsHub({
   };
 
   useEffect(() => {
+    if (!pdfToolsEnabled) return;
     void refreshData();
-  }, []);
+  }, [pdfToolsEnabled]);
 
   const toggleFavorite = (toolId: string, e: React.MouseEvent) => {
     e.stopPropagation();

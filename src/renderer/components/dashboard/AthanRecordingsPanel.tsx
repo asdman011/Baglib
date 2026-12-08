@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Download, Loader2, Pause, Play, Trash2, X } from 'lucide-react';
 import type { AthanRecordingInfo, AthanSettings } from '../../../shared/types/athan';
 import { translations } from '../../translations';
+import { useAddonEnabled } from '../features/useAddons';
 
 /**
  * KEY-465: athan recordings downloaded on demand from praytimes.org (not shipped in the installer).
@@ -15,6 +16,7 @@ export function AthanRecordingsPanel({ lang, settings, onRecordingsChange }: {
   onRecordingsChange?: (recordings: AthanRecordingInfo[]) => void;
 }) {
   const tr = translations[lang];
+  const athanEnabled = useAddonEnabled('athan');
   const api = typeof window !== 'undefined' ? window.electronAPI?.athan : undefined;
   const [recordings, setRecordings] = useState<AthanRecordingInfo[]>([]);
   const [progress, setProgress] = useState<Record<string, number>>({});
@@ -25,12 +27,12 @@ export function AthanRecordingsPanel({ lang, settings, onRecordingsChange }: {
   const update = (list: AthanRecordingInfo[]) => { setRecordings(list); onRecordingsChange?.(list); };
 
   useEffect(() => {
-    if (!api?.listRecordings) return;
+    if (!athanEnabled || !api?.listRecordings) return;
     void api.listRecordings().then(update).catch(() => undefined);
     const off = api.onRecordingProgress?.(({ id, received, total }) => setProgress(prev => ({ ...prev, [id]: total > 0 ? Math.round(received / total * 100) : 0 })));
     return () => { off?.(); audio.current?.pause(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
+  }, [api, athanEnabled]);
 
   if (!api?.listRecordings) return null;
 

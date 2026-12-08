@@ -13,6 +13,7 @@ import {
   DEFAULT_ATHAN_SETTINGS,
   buildPrayerStatusSnapshot,
 } from '../../shared/athan-calculator';
+import { addonsApi, useAddons } from '../components/features/useAddons';
 
 export function playLocalAthanSound(volume = 0.8, customPath?: string, onEnd = () => {}, onError = () => {}): { stop: () => void } {
   let stopped = false;
@@ -26,6 +27,8 @@ export function playLocalAthanSound(volume = 0.8, customPath?: string, onEnd = (
 }
 
 export function useAthan(audioOwner = false) {
+  const { loaded: addonsLoaded, isEnabled } = useAddons();
+  const athanEnabled = (addonsLoaded || !addonsApi()) && isEnabled('athan');
   const [snapshot, setSnapshot] = useState<PrayerStatusSnapshot>(() =>
     buildPrayerStatusSnapshot(DEFAULT_ATHAN_SETTINGS, new Date(2000, 0, 1, 12))
   );
@@ -63,6 +66,10 @@ export function useAthan(audioOwner = false) {
 
   // Load initial state from Electron main process
   useEffect(() => {
+    if (!athanEnabled) {
+      stopAudio();
+      return;
+    }
     let alive = true;
     const api = typeof window !== 'undefined' ? window.electronAPI?.athan : undefined;
     if (api?.getState) {
@@ -104,10 +111,11 @@ export function useAthan(audioOwner = false) {
       unsubAlert?.();
       stopAudio();
     };
-  }, [audioOwner, stopAudio, triggerAudioPlayback]);
+  }, [athanEnabled, audioOwner, stopAudio, triggerAudioPlayback]);
 
   // 1-second live countdown ticker
   useEffect(() => {
+    if (!athanEnabled) return;
     const interval = setInterval(() => {
       setReady(true);
       setSnapshot((prev) => {
@@ -135,7 +143,7 @@ export function useAthan(audioOwner = false) {
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [athanEnabled]);
 
   const updateSettings = useCallback(async (partial: Partial<AthanSettings>) => {
     const api = typeof window !== 'undefined' ? window.electronAPI?.athan : undefined;

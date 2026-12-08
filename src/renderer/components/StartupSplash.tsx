@@ -120,7 +120,7 @@ export const StartupSplash: React.FC<StartupSplashProps> = ({
       // database and search index count as startup failures; the optional PDF engine is reported by
       // the status bar instead, so its absence does not slow every launch.
       const checks: Promise<Readiness | null> = Promise.race([
-        readReadiness().catch(() => null),
+        readReadiness(undefined, { includePdf: false }).catch(() => null),
         new Promise<null>((r) => setTimeout(() => r(null), 2500)),
       ]);
 

@@ -42,6 +42,12 @@ export async function readPoetPoemIds(poetId: number): Promise<number[]> {
   return ids;
 }
 
+let poetryShutdownHook: (() => void) | null = null;
+/** Terminates any lazily spawned poetry query workers when the add-on is turned off. */
+export function shutdownPoetryServices(): void {
+  poetryShutdownHook?.();
+}
+
 export function registerPoetryIpc(): void {
   let provisioner: PoetryProvisioner | undefined;
   // The installer ships a verified poetry pack in resources/poetry-pack (development builds have none).
@@ -75,6 +81,12 @@ export function registerPoetryIpc(): void {
   const phraseFile = path.join(app.getPath('userData'), 'partitions', 'bayan_poetry.sqlite');
   const phraseDatabase = new PoetryQueryProcess(path.join(__dirname, 'poetry-worker.js'), phraseFile);
   confirmedQuitCleanup.register(() => phraseDatabase.close());
+  poetryShutdownHook = () => {
+    database?.close();
+    database = undefined;
+    slashDatabase.close();
+    phraseDatabase.close();
+  };
   let phrases = 0;
   register('poetry:phrase', async input => {
     if (!validPhraseQuery(input)) throw new Error('invalid-poetry-query');

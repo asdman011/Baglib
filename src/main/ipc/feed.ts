@@ -92,6 +92,10 @@ export function startFeedIdleSync(): void {
   getScheduler().startIdleSync();
 }
 
+export function isFeedIdleSyncRunning(): boolean {
+  return Boolean(schedulerInstance?.isIdleScheduled() || schedulerInstance?.isSyncing());
+}
+
 export function shutdownFeedServices(): void {
   if (schedulerInstance) {
     schedulerInstance.stop();
