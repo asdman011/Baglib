@@ -1,3 +1,13 @@
+## Global grouped search: audit, Acrobat reverse engineering, Gemini research, design (`KEY-581`) (2026-12-08, user request). Agent: Claude
+- **Request:** one top-bar search over library, book full text, every dataset and settings; results grouped by source; empty groups hidden entirely; tell users which books lack a text layer; reverse engineer Acrobat's folder search; give research to Gemini. This turn: research and design only; nothing implemented.
+- **Audit (verified):** Arabic-aware FTS5 already exists for book pages (`fts-query.ts` folding + particle forms + position map, `content-fts.repository.ts`, migration 011; indexing on open or "index all", KEY-504). The Search Hub (`SearchHubModal.tsx`, `services/search/`) covers local book metadata, online catalogs and a full-text scope only. Quran, Sunnah, manuscripts, people, poetry, dictionary, settings and commands have separate searches. Both normalizers fold ة→ه unconditionally (AGENTS.md §4 caution).
+- **Acrobat (REA, read-only, `D:\Program Files\Adobe Acrobat Pro\Acrobat\`, not launched):** Search.api imports (`ev_f71fec84…`) and Ghidra strings (`ev_2c4ab14b…`); Catalog.api imports (`ev_4b9064e5…`) and Python string scan. Verified: Onix engine (`ix*` API, 8-bit stemmer), indexed vs unindexed folder find classes, `.pdx` + `index.idx`, sandboxed `AcroTextExtractor.exe`, background low-priority indexing, build/purge/rebuild, stale-index states, embedded per-PDF index, include/exclude folders, stop words, pages-indexed and files-skipped counters. Hypotheses: no Arabic-specific matching; scanned PDFs only counted as skipped.
+- **Gemini (Neon High, Search Google on):** two briefs (grouped search; PDF library search and text-layer detection). Both reported live retrieval unavailable; recorded as unverified ideas.
+- **Files:** `docs/features/feature - Global Grouped Search.md` (new), `CURRENT_TASK.md`.
+- **Verified:** documentation only; no code changed, no tests needed.
+- **Jira:** Created **KEY-581** (Task, parent `KEY-224`, label `Research`), stays To Do until implemented.
+- **Open:** user decisions on background indexing of the whole library and on storing per-book text status (needs approval if a new field).
+
 ## Feed built-in browser blank + uBlock popup ERR_FAILED (`KEY-580`) (2026-12-08, user report). Agent: Claude
 - **Cause:** `FeedBrowserService.getWindow()` took the focused window or `getAllWindows()[0]`. Bypass Paywalls Clean opens its opt-in and options pages as windows of their own (through onInstalled → chrome.tabs.create → createTab). The article view was then attached to one of those windows, and its state updates went there too, so BagLib's window stayed blank. The uBlock popup was parented to that window and failed with ERR_FAILED (-2).
 - **Fix:**
