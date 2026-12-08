@@ -9,6 +9,7 @@ import { PoetBrowser } from './PoetBrowser';
 import { PoetryExcerpt } from './PoetryExcerpt';
 import { consumePoetryReference, POETRY_OPEN_EVENT } from '../../utils/poetry-navigation';
 import { isTabEventTarget } from '../../utils/study-navigation';
+import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
 import { ListFilterBar, ListItemControls } from '../lists/PersonalListControls';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -17,7 +18,17 @@ import { poemListRef } from '../../../shared/personal-lists';
 export function BayanView() {
   const { t, dir, lang } = useWorkspace();
   const { openLink } = useOpenStudyLink();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => consumeSourceSearch('poetry') ?? '');
+  useEffect(() => {
+    const onSourceSearch = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string; query?: string }>).detail;
+      if (detail?.source === 'poetry' && typeof detail.query === 'string') {
+        setQuery(detail.query);
+      }
+    };
+    window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+    return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+  }, []);
   const [matchedQuery, setMatchedQuery] = useState('');
   const [after, setAfter] = useState(0);
   const [loading, setLoading] = useState(false);

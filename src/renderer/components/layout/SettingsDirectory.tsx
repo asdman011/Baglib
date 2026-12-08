@@ -10,6 +10,7 @@ import { BrowserExtensionsSettings } from './BrowserExtensionsSettings';
 import { SaveSettings } from './SaveSettings';
 import { PackStatus, ONBOARDING_KEY, type OnboardingPreferences } from './FirstRunGuide';
 import { SETTINGS_GROUPS, searchSettings } from './settings-directory-model';
+import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { FeaturesSettings } from '../features/FeaturesSettings';
 import { QuranOnlineSwitch } from '../quran/QuranOnline';
 import { StudyRhythmSettings } from '../dashboard/StudyRhythm';
@@ -331,7 +332,17 @@ function WorkspaceRestoreSettings() {
 
 export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAthan> }) {
   const { t, lang, dir, theme, toggleTheme, toggleLanguage, setViewMode, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => consumeSourceSearch('settings') ?? '');
+  useEffect(() => {
+    const onSourceSearch = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string; query?: string }>).detail;
+      if (detail?.source === 'settings' && typeof detail.query === 'string') {
+        setQuery(detail.query);
+      }
+    };
+    window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+    return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+  }, []);
   const [panel, setPanel] = useState<string | null>(() => {
     try {
       const pending = sessionStorage.getItem('baglib:pending-settings-panel');
@@ -436,7 +447,33 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
+      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} title={t(selected?.label || 'settingReader')}>
+        {panel === 'theme' && (
+          <div data-settings-theme-panel className="space-y-4">
+            <p className="text-sm leading-loose text-muted">{t('settingThemeDescription')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant={theme === 'light' ? 'primary' : 'secondary'} onClick={() => { if (theme !== 'light') toggleTheme(); }}>
+                {t('themeLight')}
+              </Button>
+              <Button variant={theme === 'dark' ? 'primary' : 'secondary'} onClick={() => { if (theme !== 'dark') toggleTheme(); }}>
+                {t('themeDark')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {panel === 'language' && (
+          <div data-settings-language-panel className="space-y-4">
+            <p className="text-sm leading-loose text-muted">{t('settingLanguageDescription')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant={lang === 'ar' ? 'primary' : 'secondary'} onClick={() => { if (lang !== 'ar') toggleLanguage(); }}>
+                العربية
+              </Button>
+              <Button variant={lang === 'en' ? 'primary' : 'secondary'} onClick={() => { if (lang !== 'en') toggleLanguage(); }}>
+                English
+              </Button>
+            </div>
+          </div>
+        )}
         {panel === 'workspace' && <WorkspaceRestoreSettings />}
         {panel === 'quranOnline' && <QuranOnlineSettings />}
         {panel === 'features' && <FeaturesSettings />}

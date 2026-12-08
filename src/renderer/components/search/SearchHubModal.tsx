@@ -38,6 +38,7 @@ import { StudySourcesSearch } from './StudySourcesSearch';
 import { ManuscriptSearchHits } from './ManuscriptSearchHits';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
+import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from './GlobalSearchActionBridge';
 
 export const SearchHubModal: React.FC = () => {
   const {
@@ -56,11 +57,29 @@ export const SearchHubModal: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
+  const pendingHubSearchRef = useRef<{ query: string; scope: SearchScope } | null>(null);
   useEffect(() => {
-    const search=(event:Event)=>{setQuery((event as CustomEvent<string>).detail);setScope('local');setSearchHubOpen(true);};
-    window.addEventListener('baglib:search-selection',search);
-    return ()=>window.removeEventListener('baglib:search-selection',search);
-  },[setSearchHubOpen]);
+    const search = (event: Event) => {
+      setQuery((event as CustomEvent<string>).detail);
+      setScope('local');
+      setSearchHubOpen(true);
+    };
+    const openWith = (event: Event) => {
+      const detail = (event as CustomEvent<{ query?: string; scope?: SearchScope }>).detail;
+      const nextQuery = detail?.query ?? '';
+      const nextScope = detail?.scope ?? 'all';
+      pendingHubSearchRef.current = { query: nextQuery, scope: nextScope };
+      setQuery(nextQuery);
+      setScope(nextScope);
+      setSearchHubOpen(true);
+    };
+    window.addEventListener('baglib:search-selection', search);
+    window.addEventListener(GLOBAL_SEARCH_HUB_OPEN_EVENT, openWith);
+    return () => {
+      window.removeEventListener('baglib:search-selection', search);
+      window.removeEventListener(GLOBAL_SEARCH_HUB_OPEN_EVENT, openWith);
+    };
+  }, [setSearchHubOpen]);
   const [ftsResults, setFtsResults] = useState<LibraryFtsResult[]>([]);
   const [selectedProviders, setSelectedProviders] = useState<SearchProviderId[]>([
     'local',
@@ -247,6 +266,13 @@ export const SearchHubModal: React.FC = () => {
     setScope(newScope);
     executeSearch(query, newScope, selectedProviders);
   };
+
+  useEffect(() => {
+    if (!isSearchHubOpen || !pendingHubSearchRef.current) return;
+    const req = pendingHubSearchRef.current;
+    pendingHubSearchRef.current = null;
+    void executeSearch(req.query, req.scope, selectedProviders);
+  }, [isSearchHubOpen, executeSearch, selectedProviders]);
 
   const toggleProvider = (id: SearchProviderId) => {
     let next: SearchProviderId[];

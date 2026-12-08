@@ -14,6 +14,7 @@ export interface ShortcutDefinition {
 }
 export const SHORTCUTS: readonly ShortcutDefinition[] = [
     { id: 'palette', key: 'k', code: 'KeyK', mod: true, scopes: ['global'], labelKey: 'navSearch' },
+    { id: 'search-window', key: 'k', code: 'KeyK', mod: true, shift: true, scopes: ['global'], labelKey: 'globalSearchWindowToggle' },
     { id: 'new-note', key: 'n', code: 'KeyN', mod: true, shift: true, scopes: ['global'], labelKey: 'studyNewNote' },
     { id: 'navigation', key: 'b', code: 'KeyB', aliases: ['لا'], mod: true, scopes: ['global'], labelKey: 'appLauncher' },
     { id: 'help', key: '?', aliases: ['؟'], scopes: ['global'], labelKey: 'shortcutSheet' },

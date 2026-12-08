@@ -617,6 +617,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
         openQuickNoteModal();
         return;
       }
+      if (matchesShortcut(e, 'search-window')) {
+        e.preventDefault();
+        void window.electronAPI?.searchWindow?.toggle?.();
+        return;
+      }
       if (matchesShortcut(e, 'palette')) {
         e.preventDefault();
         setIsCommandPaletteOpen((prev) => !prev);

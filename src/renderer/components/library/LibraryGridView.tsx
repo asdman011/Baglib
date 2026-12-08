@@ -13,6 +13,7 @@ import { missingParts } from '../../../shared/series-parts';
 import { NO_GROUP, groupBooks, isGrouped, pageGroups } from '../../../shared/library-groups';
 import { LIBRARY_SERIES_OPEN, consumeLibrarySeries, librarySeries, useLibrarySeries } from '../../libs/library-series';
 import { isTabEventTarget } from '../../utils/study-navigation';
+import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { LibrarySeriesSheet } from './LibrarySeriesSheet';
 import { NewSeriesDialog } from './NewSeriesDialog';
 import { LibrarySortSelect } from './LibrarySortSelect';
@@ -169,7 +170,17 @@ export const LibraryGridView: React.FC = () => {
   }, [books]);
   // Lists under headings are open until they are closed here.
   const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(new Set());
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => consumeSourceSearch('library') ?? '');
+  useEffect(() => {
+    const onSourceSearch = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string; query?: string }>).detail;
+      if (detail?.source === 'library' && typeof detail.query === 'string') {
+        setSearchQuery(detail.query);
+      }
+    };
+    window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+    return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+  }, []);
   const [isStirlingHubOpen, setIsStirlingHubOpen] = useState(false);
 
   // View Mode & Densities (Story 9: 9.4, 9.5)

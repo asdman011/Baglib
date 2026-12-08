@@ -22,6 +22,7 @@ import { cardsFromLine } from '../../../shared/note-cards';
 import { anchorParagraph } from '../../../shared/note-paragraphs';
 import { HONORIFICS_SETTING } from '../../../shared/honorifics';
 import { COMPANION_INSERT } from '../../utils/companion-context';
+import { registerActiveNoteInserter } from '../../utils/active-note-insert';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import type { StudyNote } from '../../../shared/study-notes';
 import { studyNoteHeading } from '../../../shared/study-notes';
@@ -189,6 +190,29 @@ export const QuickNoteScratchpad: React.FC<{
     window.addEventListener(COMPANION_INSERT, receive);
     return () => { alive = false; window.removeEventListener(COMPANION_INSERT, receive); };
   }, [companion]);
+  useEffect(() => {
+    if (!companion && !initialNote) return;
+    return registerActiveNoteInserter({
+      id: `quick-note:${companion ? 'companion' : initialNote?.id || draftKey}`,
+      title: initialNote?.title || title || undefined,
+      insert: async (text: string) => {
+        if (!text) return;
+        if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
+          if (!text.trim().includes('\n') && quickNoteFrame.insertText(slotRef.current, text)) return;
+          const current = ((await quickNoteFrame.getMarkdown(slotRef.current)) ?? contentRef.current).trimEnd();
+          const next = `${current}${current ? '\n\n' : ''}${text.trim()}\n`;
+          changeContent(next);
+          if (slotRef.current) await quickNoteFrame.loadMarkdown(slotRef.current, next);
+          return;
+        }
+        if (editor.current) {
+          editor.current.insert(text, '', { spaced: true });
+          return;
+        }
+        changeContent(`${contentRef.current}${contentRef.current && !contentRef.current.endsWith('\n') ? '\n' : ''}${text}`);
+      },
+    });
+  }, [companion, initialNote, draftKey, title, useBlockSuite]);
   const formatMap: Record<string, QuickNoteFormatCommand> = { '**': 'bold', '*': 'italic', '<u>': 'underline', '~~': 'strike', '`': 'code', '- ': 'bulleted', '1. ': 'numbered', '# ': 'h1', '## ': 'h2', '### ': 'h3', '> ': 'quote', '> [!note] ': 'callout', '[': 'link' };
   const runFormat = (command: QuickNoteFormatCommand) => { if (quickNoteFrame.execFormat(slotRef.current, command)) quickNoteFrame.focus(); };
   const insert = (prefix: string, suffix = '') => {

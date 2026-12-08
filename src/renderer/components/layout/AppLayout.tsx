@@ -22,6 +22,7 @@ import { SupportSheet } from './SupportSheet';
 import { HomeDashboardView, CompanionMiniWidget } from '../dashboard';
 import { QuotaWarningBanner } from './QuotaWarningBanner';
 import { SearchHubModal } from '../search/SearchHubModal';
+import { GlobalSearchActionBridge } from '../search/GlobalSearchActionBridge';
 import { useTabs, useWorkspace, type WorkspaceViewMode } from '../context/WorkspaceContext';
 import { currentLocation, findTab } from '../../../shared/workspace-tabs';
 import { WorkspaceTabPanels, WorkspaceTabRow, useWorkspaceTabShortcuts } from './WorkspaceTabs';
@@ -74,9 +75,10 @@ const CategoriesOverviewView = React.lazy(() =>
 );
 
 const subscribeWindowMode = () => () => {};
-// Small widget windows: the companion overlay and (KEY-469) the planner's keep-on-top window.
-const readWindowMode = () => ['companion', 'planner'].includes(new URLSearchParams(window.location.search).get('widget') ?? '');
+// Small widget windows: the companion overlay, (KEY-469) planner keep-on-top window, and (KEY-581) search window.
+const readWindowMode = () => ['companion', 'planner', 'search'].includes(new URLSearchParams(window.location.search).get('widget') ?? '');
 const PlannerMiniWidget = React.lazy(() => import('../dashboard/PlannerMiniWidget').then(m => ({ default: m.PlannerMiniWidget })));
+const SearchMiniWidget = React.lazy(() => import('../search/SearchMiniWidget').then(m => ({ default: m.SearchMiniWidget })));
 const serverWindowMode = () => null;
 
 /** KEY-384: the assistant's state sits above every view, so its conversation survives tab changes. */
@@ -261,6 +263,9 @@ const AppLayoutContent: React.FC = () => {
   if (isCompanionWindow && new URLSearchParams(window.location.search).get('widget') === 'planner') {
     return <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}><PlannerMiniWidget /></React.Suspense>;
   }
+  if (isCompanionWindow && new URLSearchParams(window.location.search).get('widget') === 'search') {
+    return <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}><SearchMiniWidget /></React.Suspense>;
+  }
   if (isCompanionWindow) {
     return (
       <div className="h-screen w-screen overflow-hidden bg-canvas text-main p-2 flex flex-col justify-center select-none font-sans" dir={dir} suppressHydrationWarning>
@@ -286,6 +291,7 @@ const AppLayoutContent: React.FC = () => {
       suppressHydrationWarning
     >
       <StudyDeepLinkBridge />
+      <GlobalSearchActionBridge />
       <BoardMigrationBanner />
       <NewListDialogHost />
       <DictionaryHost />

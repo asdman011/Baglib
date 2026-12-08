@@ -36,6 +36,10 @@ export interface SlashSearchInput {
   isnadScope?: 'all' | 'matn_only';
   unsplitNotice?: string;
   voiceTranscripts?: Record<string, string>;
+  /** When false, skips full-text inside-book search for `books` scope (used by grouped search which queries insideBooks separately). Defaults to true. */
+  includeContent?: boolean;
+  /** Minimum query length before skipping non-dictionary/people/reference scopes. Defaults to 3. */
+  minQueryLength?: number;
 }
 
 export function defaultWikipediaLang(query: string, uiLang?: 'ar' | 'en'): 'ar' | 'en' {
@@ -71,9 +75,9 @@ const matchTerm = (val: string, term: string) => {
   return false;
 };
 /** Cached normalized text, bounded result buffers and yielding scans keep large local collections responsive. */
-export async function searchSlashDatasets({ scope, query, notes, books, searchCorpus, searchLibraryContent, searchDictionary, searchPeople, searchWikipedia, lang, wikiLang, stale = () => false, limit = scope ? 20 : 8, offset = 0, after, requestId, isnadScope, unsplitNotice, voiceTranscripts }: SlashSearchInput): Promise<SlashResult[]> {
+export async function searchSlashDatasets({ scope, query, notes, books, searchCorpus, searchLibraryContent, searchDictionary, searchPeople, searchWikipedia, lang, wikiLang, stale = () => false, limit = scope ? 20 : 8, offset = 0, after, requestId, isnadScope, unsplitNotice, voiceTranscripts, includeContent = true, minQueryLength = 3 }: SlashSearchInput): Promise<SlashResult[]> {
   const text = query.trim().slice(0, 200);
-  if (text && text.length < 3 && !/^\d[:\d-]+$/u.test(text) && scope !== 'dictionary' && scope !== 'people' && scope !== 'wikipedia') return [];
+  if (text && text.length < minQueryLength && !/^\d[:\d-]+$/u.test(text) && scope !== 'dictionary' && scope !== 'people' && scope !== 'wikipedia') return [];
   const terms = normalize(text).split(/\s+/u).filter(Boolean);
   const normQ = normalize(text);
   const matches = (value: string) => terms.every(term => matchTerm(value, term));
@@ -124,7 +128,7 @@ export async function searchSlashDatasets({ scope, query, notes, books, searchCo
     }
     // Library content search across whole library, grouped by material
     const contentHits: (SlashResult & { rankScore: number; originalIndex: number })[] = [];
-    if (normQ.length >= 3) {
+    if (includeContent && normQ.length >= minQueryLength) {
       const searchFn = searchLibraryContent || (
         typeof window !== 'undefined' && window.electronAPI?.searchLibraryFullText
           ? (q: string, opts: Parameters<typeof window.electronAPI.searchLibraryFullText>[1]) => window.electronAPI.searchLibraryFullText(q, opts) as Promise<LibraryFtsResult[]>

@@ -1,0 +1,816 @@
+'use client';
+
+/**
+ * BagLib — Grouped Global Search View (KEY-581)
+ *
+ * Shared between the top-bar search modal (`CommandPalette`) and the standalone
+ * keep-on-top search window (`SearchMiniWidget`, `?widget=search`).
+ *
+ * Guarantees:
+ * - Parallel per-source search; each group appears as soon as it answers.
+ * - Stale-query cancellation on every keystroke with short debounce.
+ * - Empty groups and failed sources render nothing (no header, no "no results" line).
+ * - Top 4 results per group with count + "Show all in this source".
+ * - Highlighted snippets preserving Arabic diacritics, exact-before-folded ranking.
+ * - Per-result actions (Go to source, Copy text, Copy with citation, Insert into open note, Show all).
+ * - Full keyboard navigation (ArrowUp/Down, Enter, Ctrl+C, Esc) and screen-reader labels.
+ * - Logical CSS properties, RTL/LTR, unclipped Arabic diacritics, usable at 360px wide.
+ * - Reserved footer slot (`data-global-search-footer-slot`) for KEY-582.
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  BookA,
+  BookMarked,
+  BookOpen,
+  BookOpenText,
+  Check,
+  Clapperboard,
+  Copy,
+  ExternalLink,
+  Feather,
+  FilePlus2,
+  FileText,
+  Library,
+  Loader2,
+  MoreHorizontal,
+  Quote,
+  Rss,
+  ScrollText,
+  Search,
+  Settings,
+  Terminal,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  formatCopyWithCitation,
+  GLOBAL_SEARCH_PREVIEW_LIMIT,
+  highlightSnippetParts,
+  runGlobalGroupedSearch,
+  type GlobalSearchGroup,
+  type GlobalSearchMainAction,
+  type GlobalSearchProviders,
+  type GlobalSearchResult,
+  type GlobalSearchSourceId,
+} from '../../../shared/global-search';
+import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
+import type { TranslationKey } from '../../translations';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { useStudyNotes } from '../../hooks/useStudyNotes';
+import { createGlobalSearchProviders } from '../../utils/global-search-providers';
+
+export const SOURCE_META: Record<GlobalSearchSourceId, { labelKey: TranslationKey; icon: LucideIcon }> = {
+  library: { labelKey: 'globalSearchGroupLibrary', icon: Library },
+  insideBooks: { labelKey: 'globalSearchGroupInsideBooks', icon: BookOpen },
+  quran: { labelKey: 'globalSearchGroupQuran', icon: BookMarked },
+  sunnah: { labelKey: 'globalSearchGroupSunnah', icon: BookOpenText },
+  poetry: { labelKey: 'globalSearchGroupPoetry', icon: Feather },
+  dictionary: { labelKey: 'globalSearchGroupDictionary', icon: BookA },
+  notes: { labelKey: 'globalSearchGroupNotes', icon: FileText },
+  lectures: { labelKey: 'globalSearchGroupLectures', icon: Clapperboard },
+  people: { labelKey: 'globalSearchGroupPeople', icon: Users },
+  manuscripts: { labelKey: 'globalSearchGroupManuscripts', icon: ScrollText },
+  feed: { labelKey: 'globalSearchGroupFeed', icon: Rss },
+  settings: { labelKey: 'globalSearchGroupSettings', icon: Settings },
+  commands: { labelKey: 'globalSearchGroupCommands', icon: Terminal },
+};
+
+const DEBOUNCE_MS = 120;
+
+export interface GroupedSearchViewProps {
+  query: string;
+  onQueryChange: (next: string) => void;
+  mode: 'modal' | 'window';
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  onExecuteAction: (action: GlobalSearchMainAction) => void;
+  onClose: () => void;
+  onOpenWindow?: () => void;
+  hasOpenNote: boolean;
+  emptyContent?: React.ReactNode;
+  /** Reserved footer slot for KEY-582 ("N books were not searched because they have no text"). */
+  footerSlot?: React.ReactNode;
+  providersOverride?: GlobalSearchProviders;
+}
+
+function toGoAction(result: GlobalSearchResult): GlobalSearchMainAction {
+  switch (result.source) {
+    case 'settings':
+      return {
+        type: 'open-setting',
+        action: String(result.actionPayload?.action || result.target.replace(/^setting:/u, '')),
+      };
+    case 'commands':
+      return {
+        type: 'run-command',
+        commandId: String(result.actionPayload?.commandId || result.target.replace(/^command:/u, '')),
+      };
+    case 'manuscripts':
+      return {
+        type: 'open-manuscript',
+        id: String(result.actionPayload?.id || result.target.replace(/^manuscript:/u, '')),
+      };
+    case 'dictionary':
+      return {
+        type: 'open-dictionary',
+        word: String(result.actionPayload?.word || result.title),
+      };
+    case 'feed':
+      return {
+        type: 'open-feed',
+        itemId: String(result.actionPayload?.itemId || result.target.replace(/^feed:/u, '')),
+        url: typeof result.actionPayload?.url === 'string' ? result.actionPayload.url : undefined,
+        title: result.title,
+      };
+    default:
+      return { type: 'open-target', target: result.target, title: result.title };
+  }
+}
+
+async function copyString(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (typeof window !== 'undefined' && window.electronAPI?.searchWindow?.copyText) {
+      return await window.electronAPI.searchWindow.copyText(text);
+    }
+  } catch {
+    /* fallback below */
+  }
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
+  query,
+  onQueryChange,
+  mode,
+  inputRef: externalInputRef,
+  onExecuteAction,
+  onClose,
+  onOpenWindow,
+  hasOpenNote,
+  emptyContent,
+  footerSlot,
+  providersOverride,
+}) => {
+  const { books, lang, dir, t, researchEditorAvailable } = useWorkspace();
+  const { notes } = useStudyNotes();
+  const [highlights, setHighlights] = useState<KnowledgeItemDTO[]>([]);
+  const [searchState, setSearchState] = useState<{
+    query: string;
+    groups: GlobalSearchGroup[];
+    pending: GlobalSearchSourceId[];
+  }>({ query: '', groups: [], pending: [] });
+  const [expandedSources, setExpandedSources] = useState<Set<GlobalSearchSourceId>>(() => new Set());
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const internalInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalInputRef ?? internalInputRef;
+  const sequenceRef = useRef(0);
+  const activeRequestIdRef = useRef<string | null>(null);
+  const rowRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Load highlights once so "Notes and highlights" searches both notes and book highlights.
+  useEffect(() => {
+    if (providersOverride) return;
+    let alive = true;
+    void window.electronAPI?.knowledge
+      ?.getAll?.()
+      .then(items => {
+        if (alive && Array.isArray(items)) {
+          setHighlights(items.filter(item => item.knowledgeType === 'highlight' || item.knowledgeType === 'quote'));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [providersOverride]);
+
+  const providers = useMemo(
+    () =>
+      providersOverride ??
+      createGlobalSearchProviders({
+        lang,
+        t,
+        books,
+        notes,
+        highlights,
+        researchEditorAvailable,
+      }),
+    [providersOverride, lang, t, books, notes, highlights, researchEditorAvailable]
+  );
+
+  const showBriefFeedback = useCallback((message: string) => {
+    setFeedback(message);
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => setFeedback(null), 1800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
+  }, []);
+
+  // Debounced parallel streaming search with strict stale-query cancellation
+  useEffect(() => {
+    const trimmed = query.trim();
+    const prevId = activeRequestIdRef.current;
+    if (prevId && typeof window !== 'undefined' && window.electronAPI?.cancelSlashSearch) {
+      void window.electronAPI.cancelSlashSearch(prevId).catch(() => {});
+    }
+
+    const seq = ++sequenceRef.current;
+
+    if (!trimmed) {
+      activeRequestIdRef.current = null;
+      return;
+    }
+
+    const requestId = `gsearch-${Date.now()}-${seq}`;
+    activeRequestIdRef.current = requestId;
+    const isStale = () => sequenceRef.current !== seq;
+
+    const timer = setTimeout(() => {
+      if (isStale()) return;
+      void runGlobalGroupedSearch(trimmed, providers, {
+        requestId,
+        stale: isStale,
+        onUpdate: (nextGroups, nextPending) => {
+          if (isStale()) return;
+          setSearchState({ query: trimmed, groups: nextGroups, pending: nextPending });
+          setActiveIndex(prev => {
+            const total = nextGroups.reduce(
+              (sum, g) => sum + Math.min(g.items.length, GLOBAL_SEARCH_PREVIEW_LIMIT),
+              0
+            );
+            return total === 0 ? 0 : Math.min(prev, total - 1);
+          });
+        },
+        onSourceError: (source, error) => {
+          console.warn(`[baglib:global-search] Source "${source}" failed:`, error);
+        },
+      });
+    }, DEBOUNCE_MS);
+
+    return () => {
+      clearTimeout(timer);
+      if (activeRequestIdRef.current === requestId) {
+        activeRequestIdRef.current = null;
+        if (typeof window !== 'undefined' && window.electronAPI?.cancelSlashSearch) {
+          void window.electronAPI.cancelSlashSearch(requestId).catch(() => {});
+        }
+      }
+    };
+  }, [query, providers]);
+
+  const trimmedQuery = query.trim();
+  const isCurrentState = trimmedQuery.length > 0 && searchState.query === trimmedQuery;
+  const groups = useMemo(() => (isCurrentState ? searchState.groups : []), [isCurrentState, searchState.groups]);
+  const pendingSources = isCurrentState ? searchState.pending : [];
+  const isSearching = trimmedQuery.length > 0 && (!isCurrentState || pendingSources.length > 0);
+
+  // Close per-result action menu on outside pointerdown
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-result-menu]')) return;
+      setOpenMenuId(null);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [openMenuId]);
+
+  const flatResults = useMemo(() => {
+    const list: { group: GlobalSearchGroup; item: GlobalSearchResult; flatIndex: number }[] = [];
+    let idx = 0;
+    for (const group of groups) {
+      const limit = expandedSources.has(group.source) ? group.items.length : GLOBAL_SEARCH_PREVIEW_LIMIT;
+      const visible = group.items.slice(0, limit);
+      for (const item of visible) {
+        list.push({ group, item, flatIndex: idx++ });
+      }
+    }
+    return list;
+  }, [groups, expandedSources]);
+
+  // Keep active row scrolled into view during arrow navigation
+  useEffect(() => {
+    const el = rowRefs.current.get(activeIndex);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeIndex]);
+
+  const handleGoToSource = useCallback(
+    (result: GlobalSearchResult) => {
+      setOpenMenuId(null);
+      onExecuteAction(toGoAction(result));
+      if (mode === 'modal') onClose();
+    },
+    [mode, onClose, onExecuteAction]
+  );
+
+  const handleCopyText = useCallback(
+    async (result: GlobalSearchResult) => {
+      setOpenMenuId(null);
+      const ok = await copyString(result.copyText || result.title);
+      if (ok) showBriefFeedback(t('globalSearchCopied'));
+    },
+    [showBriefFeedback, t]
+  );
+
+  const handleCopyWithCitation = useCallback(
+    async (result: GlobalSearchResult) => {
+      setOpenMenuId(null);
+      const formatted = formatCopyWithCitation(result, lang);
+      const ok = await copyString(formatted);
+      if (ok) showBriefFeedback(t('globalSearchCopied'));
+    },
+    [lang, showBriefFeedback, t]
+  );
+
+  const handleInsertIntoNote = useCallback(
+    (result: GlobalSearchResult) => {
+      setOpenMenuId(null);
+      const payload = result.insertText || formatCopyWithCitation(result, lang);
+      if (!payload) return;
+      onExecuteAction({ type: 'insert-note', text: payload });
+      showBriefFeedback(t('globalSearchInsertedNote'));
+    },
+    [lang, onExecuteAction, showBriefFeedback, t]
+  );
+
+  const handleShowAll = useCallback(
+    (source: GlobalSearchSourceId) => {
+      setOpenMenuId(null);
+      if (source === 'commands') {
+        setExpandedSources(prev => new Set([...prev, source]));
+        return;
+      }
+      onExecuteAction({ type: 'show-all', source, query: query.trim() });
+      if (mode === 'modal') onClose();
+    },
+    [mode, onClose, onExecuteAction, query]
+  );
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      if (openMenuId) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpenMenuId(null);
+        return;
+      }
+      event.preventDefault();
+      onClose();
+      return;
+    }
+
+    if (!query.trim()) return;
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!flatResults.length) return;
+      event.preventDefault();
+      setActiveIndex(prev => {
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        return (prev + delta + flatResults.length) % flatResults.length;
+      });
+      return;
+    }
+
+    if (event.key === 'Enter' && flatResults[activeIndex]) {
+      event.preventDefault();
+      handleGoToSource(flatResults[activeIndex].item);
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === 'c' || event.code === 'KeyC')) {
+      const target = event.target as HTMLInputElement | null;
+      const hasInputSelection =
+        target &&
+        target.tagName === 'INPUT' &&
+        typeof target.selectionStart === 'number' &&
+        typeof target.selectionEnd === 'number' &&
+        target.selectionStart !== target.selectionEnd;
+      const hasWindowSelection = Boolean(
+        typeof window !== 'undefined' &&
+          typeof window.getSelection === 'function' &&
+          window.getSelection()?.toString()
+      );
+      if (!hasInputSelection && !hasWindowSelection && flatResults[activeIndex]) {
+        event.preventDefault();
+        void handleCopyText(flatResults[activeIndex].item);
+      }
+    }
+  };
+
+  const isCompact = mode === 'window';
+
+  // Map each result id to its flat index for rendering
+  const flatIndexByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const entry of flatResults) {
+      map.set(`${entry.group.source}:${entry.item.id}`, entry.flatIndex);
+    }
+    return map;
+  }, [flatResults]);
+
+  return (
+    <div
+      dir={dir}
+      data-global-search-view
+      data-global-search-mode={mode}
+      onKeyDown={handleKeyDown}
+      className="flex flex-col min-h-0 flex-1 overflow-hidden"
+    >
+      {/* Search Input Row */}
+      <div className={`flex items-center gap-2 border-b border-subtle shrink-0 ${isCompact ? 'px-2.5 py-2' : 'px-4 py-3'}`}>
+        <Search size={17} aria-hidden="true" className="text-muted shrink-0" />
+        <input
+          ref={inputRef}
+          type="text"
+          role="searchbox"
+          dir="auto"
+          data-global-search-input
+          value={query}
+          aria-label={t('globalSearchTitle')}
+          placeholder={t('globalSearchPlaceholder')}
+          onChange={event => {
+            onQueryChange(event.target.value);
+            setActiveIndex(0);
+            setOpenMenuId(null);
+            setExpandedSources(new Set());
+          }}
+          className="flex-1 min-w-0 bg-transparent outline-none text-sm leading-loose text-main placeholder:text-muted font-sans"
+        />
+        {query && (
+          <button
+            type="button"
+            data-global-search-clear
+            aria-label={t('searchClearQuery')}
+            title={t('searchClearQuery')}
+            onClick={() => {
+              onQueryChange('');
+              inputRef.current?.focus();
+            }}
+            className="p-1 rounded-md text-muted hover:text-main hover:bg-canvas shrink-0 focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <X size={15} />
+          </button>
+        )}
+        {mode === 'modal' && onOpenWindow && (
+          <button
+            type="button"
+            data-global-search-popout
+            aria-label={t('globalSearchWindowToggle')}
+            title={t('globalSearchWindowToggle')}
+            onClick={onOpenWindow}
+            className="p-1.5 rounded-lg text-muted hover:text-main hover:bg-canvas shrink-0 focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <ExternalLink size={15} className="rtl:-scale-x-100" />
+          </button>
+        )}
+        {mode === 'modal' && (
+          <button
+            type="button"
+            aria-label={t('studyClose')}
+            title={t('studyClose')}
+            onClick={onClose}
+            className="p-1 rounded-md text-muted hover:text-main hover:bg-canvas shrink-0 focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <X size={17} />
+          </button>
+        )}
+      </div>
+
+      {/* Live status bar (subtle "Searching..." or copy/insert confirmation) */}
+      {(isSearching || feedback) && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-global-search-status
+          className="flex items-center justify-between gap-2 px-3 py-1.5 bg-canvas/60 border-b border-subtle text-xs text-muted shrink-0"
+        >
+          <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+            {feedback ? (
+              <>
+                <Check size={13} aria-hidden="true" className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-main font-medium truncate">{feedback}</span>
+              </>
+            ) : (
+              <>
+                <Loader2 size={13} aria-hidden="true" className="animate-spin text-primary-text shrink-0" />
+                <span>{t('globalSearchSearching')}</span>
+              </>
+            )}
+          </span>
+        </div>
+      )}
+
+      {/* Results Body */}
+      <div
+        data-global-search-results
+        className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${isCompact ? 'p-2 space-y-3' : 'p-3 space-y-4'}`}
+      >
+        {!trimmedQuery ? (
+          emptyContent ?? null
+        ) : groups.length > 0 ? (
+          groups.map(group => {
+            const meta = SOURCE_META[group.source];
+            const GroupIcon = meta.icon;
+            const groupTitle = t(meta.labelKey);
+            const isExpanded = expandedSources.has(group.source);
+            const shownItems = isExpanded ? group.items : group.items.slice(0, GLOBAL_SEARCH_PREVIEW_LIMIT);
+            const remaining = Math.max(0, group.totalCount - shownItems.length);
+            const showCount = remaining > 0 || Boolean(group.hasMore);
+
+            return (
+              <section
+                key={group.source}
+                role="region"
+                aria-label={groupTitle}
+                data-global-search-group={group.source}
+                className="space-y-1"
+              >
+                <header className="flex items-center justify-between gap-2 px-1.5 py-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <GroupIcon size={14} aria-hidden="true" className="text-primary-text shrink-0" />
+                    <h3 className="text-xs font-bold text-muted truncate leading-relaxed">{groupTitle}</h3>
+                    {showCount && (
+                      <span
+                        data-global-search-group-count={group.source}
+                        className="px-1.5 py-0.5 rounded-md bg-canvas border border-subtle text-[10px] font-mono text-muted shrink-0"
+                      >
+                        {group.hasMore ? `${group.totalCount}+` : group.totalCount}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    data-global-search-show-all={group.source}
+                    aria-label={`${t('globalSearchShowAllSource')} — ${groupTitle}`}
+                    onClick={() => handleShowAll(group.source)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary-text hover:underline shrink-0 px-1.5 py-0.5 rounded focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <span>
+                      {remaining > 0
+                        ? t('globalSearchMoreCount', { count: group.totalCount })
+                        : t('globalSearchShowAll')}
+                    </span>
+                    <ArrowRight size={12} aria-hidden="true" className="rtl:rotate-180" />
+                  </button>
+                </header>
+
+                <div role="listbox" aria-label={groupTitle} className="space-y-1">
+                  {shownItems.map(item => {
+                    const fIndex = flatIndexByKey.get(`${group.source}:${item.id}`) ?? -1;
+                    const isSelected = fIndex === activeIndex;
+                    const isMenuOpen = openMenuId === item.id;
+                    const snippetParts = item.snippet ? highlightSnippetParts(item.snippet, trimmedQuery, 70) : [];
+                    const canInsert = hasOpenNote && item.source !== 'settings' && item.source !== 'commands';
+
+                    return (
+                      <div
+                        key={item.id}
+                        ref={el => {
+                          if (fIndex >= 0) {
+                            if (el) rowRefs.current.set(fIndex, el);
+                            else rowRefs.current.delete(fIndex);
+                          }
+                        }}
+                        role="option"
+                        aria-selected={isSelected}
+                        data-global-search-result={item.id}
+                        data-global-search-source={item.source}
+                        onMouseEnter={() => {
+                          if (fIndex >= 0) setActiveIndex(fIndex);
+                        }}
+                        className={`group/row relative rounded-xl border transition-colors ${
+                          isSelected
+                            ? 'bg-primary/10 border-primary/40 text-main'
+                            : 'bg-canvas/40 border-transparent hover:bg-canvas hover:border-subtle text-main'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2 p-2.5 min-w-0">
+                          <button
+                            type="button"
+                            data-result-action="go"
+                            onClick={() => handleGoToSource(item)}
+                            className="flex-1 min-w-0 text-start focus-visible:outline-2 focus-visible:outline-focus rounded-lg"
+                          >
+                            <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 min-w-0">
+                              <span
+                                dir="auto"
+                                className="font-semibold text-sm text-main leading-relaxed break-words"
+                              >
+                                {item.title}
+                              </span>
+                              {item.meta && (
+                                <span
+                                  dir="auto"
+                                  className="text-[11px] text-muted leading-relaxed truncate max-w-full"
+                                >
+                                  {item.meta}
+                                </span>
+                              )}
+                            </div>
+                            {snippetParts.length > 0 && (
+                              <p
+                                dir="auto"
+                                data-global-search-snippet
+                                className="mt-0.5 text-xs text-muted leading-loose line-clamp-2 break-words"
+                              >
+                                {snippetParts.map((part, idx) =>
+                                  part.hit ? (
+                                    <mark
+                                      key={idx}
+                                      className="bg-amber-400/30 text-amber-950 dark:text-amber-200 font-semibold px-0.5 rounded"
+                                    >
+                                      {part.text}
+                                    </mark>
+                                  ) : (
+                                    <React.Fragment key={idx}>{part.text}</React.Fragment>
+                                  )
+                                )}
+                              </p>
+                            )}
+                          </button>
+
+                          {/* Tailored per-result actions: visible on hover/focus + menu for narrow widths */}
+                          <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
+                            <div
+                              className={`flex items-center gap-0.5 transition-opacity ${
+                                isSelected || isMenuOpen
+                                  ? 'opacity-100'
+                                  : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100'
+                              }`}
+                            >
+                              {!isCompact && (
+                                <>
+                                  <button
+                                    type="button"
+                                    data-result-action="copy"
+                                    title={t('globalSearchActionCopy')}
+                                    aria-label={`${t('globalSearchActionCopy')}: ${item.title}`}
+                                    onClick={event => {
+                                      event.stopPropagation();
+                                      void handleCopyText(item);
+                                    }}
+                                    className="p-1.5 rounded-lg text-muted hover:text-main hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+                                  >
+                                    <Copy size={13} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-result-action="copy-citation"
+                                    title={t('globalSearchActionCopyCitation')}
+                                    aria-label={`${t('globalSearchActionCopyCitation')}: ${item.title}`}
+                                    onClick={event => {
+                                      event.stopPropagation();
+                                      void handleCopyWithCitation(item);
+                                    }}
+                                    className="p-1.5 rounded-lg text-muted hover:text-main hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+                                  >
+                                    <Quote size={13} />
+                                  </button>
+                                  {canInsert && (
+                                    <button
+                                      type="button"
+                                      data-result-action="insert-note"
+                                      title={t('globalSearchActionInsertNote')}
+                                      aria-label={`${t('globalSearchActionInsertNote')}: ${item.title}`}
+                                      onClick={event => {
+                                        event.stopPropagation();
+                                        handleInsertIntoNote(item);
+                                      }}
+                                      className="p-1.5 rounded-lg text-muted hover:text-main hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+                                    >
+                                      <FilePlus2 size={13} />
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+
+                            <div className="relative" data-result-menu>
+                              <button
+                                type="button"
+                                data-result-action="menu"
+                                aria-haspopup="menu"
+                                aria-expanded={isMenuOpen}
+                                title={t('globalSearchActionMore')}
+                                aria-label={`${t('globalSearchActionMore')}: ${item.title}`}
+                                onClick={event => {
+                                  event.stopPropagation();
+                                  setOpenMenuId(prev => (prev === item.id ? null : item.id));
+                                }}
+                                className="p-1.5 rounded-lg text-muted hover:text-main hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+                              >
+                                <MoreHorizontal size={14} />
+                              </button>
+
+                              {isMenuOpen && (
+                                <div
+                                  role="menu"
+                                  aria-label={t('globalSearchActionMore')}
+                                  className="absolute z-40 top-full mt-1 end-0 min-w-48 rounded-xl border border-subtle bg-surface p-1 shadow-xl text-xs"
+                                >
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    data-result-menu-item="go"
+                                    onClick={() => handleGoToSource(item)}
+                                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-start text-main hover:bg-canvas"
+                                  >
+                                    <ArrowRight size={13} className="rtl:rotate-180 shrink-0 text-muted" />
+                                    <span>{t('globalSearchActionGo')}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    data-result-menu-item="copy"
+                                    onClick={() => void handleCopyText(item)}
+                                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-start text-main hover:bg-canvas"
+                                  >
+                                    <Copy size={13} className="shrink-0 text-muted" />
+                                    <span>{t('globalSearchActionCopy')}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    data-result-menu-item="copy-citation"
+                                    onClick={() => void handleCopyWithCitation(item)}
+                                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-start text-main hover:bg-canvas"
+                                  >
+                                    <Quote size={13} className="shrink-0 text-muted" />
+                                    <span>{t('globalSearchActionCopyCitation')}</span>
+                                  </button>
+                                  {canInsert && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      data-result-menu-item="insert-note"
+                                      onClick={() => handleInsertIntoNote(item)}
+                                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-start text-main hover:bg-canvas"
+                                    >
+                                      <FilePlus2 size={13} className="shrink-0 text-muted" />
+                                      <span>{t('globalSearchActionInsertNote')}</span>
+                                    </button>
+                                  )}
+                                  <div className="my-1 border-t border-subtle" />
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    data-result-menu-item="show-all"
+                                    onClick={() => handleShowAll(group.source)}
+                                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-start text-main hover:bg-canvas"
+                                  >
+                                    <GroupIcon size={13} className="shrink-0 text-muted" />
+                                    <span>{t('globalSearchShowAllSource')}</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })
+        ) : !isSearching ? (
+          <p data-global-search-empty role="status" className="text-center p-6 text-muted text-sm leading-relaxed">
+            {t('noSearchResults')}
+          </p>
+        ) : null}
+      </div>
+
+      {/* Reserved KEY-582 footer slot + subtle keyboard hint */}
+      <footer
+        data-global-search-footer
+        className="shrink-0 border-t border-subtle bg-canvas/40 px-3 py-2 text-[11px] text-muted space-y-1"
+      >
+        <div data-global-search-footer-slot>{footerSlot}</div>
+        <p className="truncate leading-relaxed" dir="auto">
+          {t('globalSearchKeyboardHint')}
+        </p>
+      </footer>
+    </div>
+  );
+};

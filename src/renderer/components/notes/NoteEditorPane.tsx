@@ -48,6 +48,7 @@ import { collectionKeys } from '../../utils/sunnah-collections';
 import type { StudyNote } from '../../../shared/study-notes';
 import { cardsFromLine } from '../../../shared/note-cards';
 import { useToast } from '../ui/Toast';
+import { registerActiveNoteInserter } from '../../utils/active-note-insert';
 
 export interface NoteEditorPaneProps {
   note?: StudyNote | null;
@@ -288,6 +289,36 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
 
   const saveRef = useRef(handleSave);
   saveRef.current = handleSave;
+  useEffect(() => {
+    return registerActiveNoteInserter({
+      id: `note-editor-pane:${note?.id || 'draft'}`,
+      title: note?.title || undefined,
+      insert: async (text: string) => {
+        if (!text) return;
+        if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
+          if (!text.trim().includes('\n')) {
+            if (quickNoteFrame.insertText(slotRef.current, text)) return;
+          }
+          const current = ((await quickNoteFrame.getMarkdown(slotRef.current)) ?? contentRef.current).trimEnd();
+          const next = `${current}${current ? '\n\n' : ''}${text.trim()}\n`;
+          contentRef.current = next;
+          setContent(next);
+          setIsDirty(true);
+          if (slotRef.current) await quickNoteFrame.loadMarkdown(slotRef.current, next);
+          return;
+        }
+        if (!useBlockSuite && editorRef.current) {
+          editorRef.current.insert(text, '', { spaced: true });
+          setIsDirty(true);
+          return;
+        }
+        const next = [contentRef.current.trimEnd(), text.trim()].filter(Boolean).join('\n\n');
+        contentRef.current = next;
+        setContent(next);
+        setIsDirty(true);
+      },
+    });
+  }, [note?.id, note?.title, useBlockSuite]);
   const effectiveFrameDir = detectTextDirection(content, dir);
   useEffect(() => {
     if (!useBlockSuite || preview || !slotRef.current) return;

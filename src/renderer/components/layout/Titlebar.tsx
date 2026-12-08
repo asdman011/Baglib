@@ -10,6 +10,7 @@ import {
   Command,
   Eye,
   ChevronRight,
+  ExternalLink,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SunnahSearch, type SunnahSearchTarget } from '../sunnah/SunnahSearch';
@@ -17,15 +18,38 @@ import { QuranSearchDialog } from '../quran/QuranSearchDialog';
 import { openQuranAyah } from '../../utils/quran-navigation';
 import { AppLauncher } from './AppLauncher';
 import { resolveBreadcrumbs } from './nav-model';
+import { GLOBAL_SEARCH_QURAN_EVENT, GLOBAL_SEARCH_SUNNAH_EVENT } from '../search/GlobalSearchActionBridge';
+import { shortcutHint } from '../actions/shortcuts';
 
 export const Titlebar: React.FC = () => {
   const [sunnahSearch, setSunnahSearch] = React.useState(false);
   const [quranSearch, setQuranSearch] = React.useState(false);
+  const [quranQuery, setQuranQuery] = React.useState('');
   const [sunnahQuery, setSunnahQuery] = React.useState('');
   const sunnahDialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
     if (sunnahSearch) sunnahDialog.current?.showModal();
   }, [sunnahSearch]);
+  React.useEffect(() => {
+    const onOpenQuran = (event: Event) => {
+      const q = (event as CustomEvent<{ query?: string }>).detail?.query ?? '';
+      setQuranQuery(q);
+      setSunnahSearch(false);
+      setQuranSearch(true);
+    };
+    const onOpenSunnah = (event: Event) => {
+      const q = (event as CustomEvent<{ query?: string }>).detail?.query ?? '';
+      setSunnahQuery(q);
+      setQuranSearch(false);
+      setSunnahSearch(true);
+    };
+    window.addEventListener(GLOBAL_SEARCH_QURAN_EVENT, onOpenQuran);
+    window.addEventListener(GLOBAL_SEARCH_SUNNAH_EVENT, onOpenSunnah);
+    return () => {
+      window.removeEventListener(GLOBAL_SEARCH_QURAN_EVENT, onOpenQuran);
+      window.removeEventListener(GLOBAL_SEARCH_SUNNAH_EVENT, onOpenSunnah);
+    };
+  }, []);
 
   const {
     dir,
@@ -60,7 +84,7 @@ export const Titlebar: React.FC = () => {
     >
       {/* Start Group: App Launcher & Workspace Breadcrumb */}
       <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0 max-w-[45%] sm:max-w-xs md:max-w-sm">
-        <AppLauncher onSearchQuran={() => { setSunnahSearch(false); setQuranSearch(true); }} onSearchSunnah={() => setSunnahSearch(true)} />
+        <AppLauncher onSearchQuran={() => { setQuranQuery(''); setSunnahSearch(false); setQuranSearch(true); }} onSearchSunnah={() => { setSunnahQuery(''); setSunnahSearch(true); }} />
         {/* Breadcrumb Navigation */}
         <nav aria-label={t('titlebarBreadcrumbs')} className="flex items-center gap-1 text-xs min-w-0">
           {breadcrumbs.parent.viewMode ? (
@@ -120,10 +144,21 @@ export const Titlebar: React.FC = () => {
             <span>K</span>
           </button>
         </div>
+        <button
+          type="button"
+          data-open-search-window
+          onClick={() => void window.electronAPI?.searchWindow?.toggle?.()}
+          title={`${t('globalSearchWindowToggle')} (${shortcutHint('search-window')})`}
+          aria-label={t('globalSearchWindowToggle')}
+          className="p-1.5 rounded-xl bg-canvas border border-subtle text-muted hover:text-main hover:border-focus/50 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <ExternalLink className="w-3.5 h-3.5 rtl:-scale-x-100" />
+        </button>
       </div>
 
       {quranSearch && (
         <QuranSearchDialog
+          initialQuery={quranQuery}
           onClose={() => setQuranSearch(false)}
           onSetup={() => {
             setViewMode('quran');

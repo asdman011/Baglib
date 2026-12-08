@@ -61,6 +61,7 @@ import {
   consumeNotesFolder,
 } from '../../utils/study-navigation';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
+import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import {
   DEFAULT_WORD_LAYOUT,
   wordLayout,
@@ -106,7 +107,17 @@ export const NotesOverviewView: React.FC = () => {
   // KEY-511: details and links are hidden until they are asked for.
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => consumeSourceSearch('notes') ?? '');
+  useEffect(() => {
+    const onSourceSearch = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string; query?: string }>).detail;
+      if (detail?.source === 'notes' && typeof detail.query === 'string') {
+        setQuery(detail.query);
+      }
+    };
+    window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+    return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+  }, []);
   const [sortOrder, setSortOrder] = useState<NoteSortOrder>('recent');
   const [filterMode, setFilterMode] = useState<NoteFilter>('all');
   const [readingWork, setReadingWork] = useState('');

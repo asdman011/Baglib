@@ -17,6 +17,8 @@ import {
   consumePendingFeedUrl,
   type FeedScopeNavigationPayload,
 } from '../../utils/feed-navigation';
+import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
+import { GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT } from '../search/GlobalSearchActionBridge';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { FeedOnboarding } from './FeedOnboarding';
 import { RaqaiqWirdBanner } from './RaqaiqWirdBanner';
@@ -49,9 +51,39 @@ export const FeedView: React.FC = () => {
   const [selection, setSelection] = useState<FeedSelectionScope>(
     () => initialScopePayload?.scope ?? { smartView: 'all_unread' },
   );
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => consumeSourceSearch('feed') ?? '');
   const [mediaFilter, setMediaFilter] = useState<FeedMediaType | 'all'>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
+
+  useEffect(() => {
+    const onSourceSearch = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string; query?: string }>).detail;
+      if (detail?.source === 'feed' && typeof detail.query === 'string') {
+        setSelection({ smartView: 'all' });
+        setUnreadOnly(false);
+        setSearchQuery(detail.query);
+      }
+    };
+    const onOpenFeedItem = (event: Event) => {
+      const detail = (event as CustomEvent<{ itemId?: string }>).detail;
+      if (!detail?.itemId || !feedApi?.getItem) return;
+      void feedApi
+        .getItem(detail.itemId)
+        .then(item => {
+          if (item) {
+            setStandaloneBrowserUrl(null);
+            setSelectedItem(item);
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+    window.addEventListener(GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT, onOpenFeedItem);
+    return () => {
+      window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
+      window.removeEventListener(GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT, onOpenFeedItem);
+    };
+  }, [feedApi]);
 
   const [syncing, setSyncing] = useState(false);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);

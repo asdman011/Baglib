@@ -9,10 +9,10 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import type { QuranReaderSource, QuranSearchHit } from '../../../shared/types/quran';
 import type { QuranNavigationTarget } from '../../utils/quran-navigation';
 
-export function QuranSearchDialog({ onClose, onOpen, onSetup }: { onClose: () => void; onOpen: (target: QuranNavigationTarget) => void; onSetup: () => void }) {
+export function QuranSearchDialog({ onClose, onOpen, onSetup, initialQuery }: { onClose: () => void; onOpen: (target: QuranNavigationTarget) => void; onSetup: () => void; initialQuery?: string }) {
   const { t, dir, lang } = useWorkspace();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [scripts, setScripts] = useState<QuranReaderSource[]>([]);
   const [sources, setSources] = useState<QuranReaderSource[]>([]);
   const [filter, setFilter] = useState<'arabic' | 'translations' | 'both'>('both');

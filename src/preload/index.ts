@@ -595,6 +595,38 @@ export const API = {
       return () => { ipcRenderer.removeListener('search:progress', subscription); };
     },
   },
+  // KEY-581: Standalone keep-on-top global grouped search window (?widget=search)
+  searchWindow: {
+    toggle: (options?: { focusOnly?: boolean; initialQuery?: string }): Promise<{ open: boolean; alwaysOnTop: boolean }> =>
+      ipcRenderer.invoke('search-window:toggle', options),
+    state: (): Promise<{ open: boolean; alwaysOnTop: boolean }> =>
+      ipcRenderer.invoke('search-window:state'),
+    setAlwaysOnTop: (pinned: boolean): Promise<{ open: boolean; alwaysOnTop: boolean }> =>
+      ipcRenderer.invoke('search-window:set-always-on-top', pinned),
+    dispatch: (action: import('../shared/global-search').GlobalSearchMainAction): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke('search-window:dispatch', action),
+    copyText: (text: string): Promise<boolean> =>
+      ipcRenderer.invoke('search-window:copy', text),
+    setNoteState: (state: { open: boolean; title?: string }): Promise<void> =>
+      ipcRenderer.invoke('search-window:set-note-state', state),
+    getNoteState: (): Promise<{ open: boolean; title?: string }> =>
+      ipcRenderer.invoke('search-window:get-note-state'),
+    onAction: (callback: (action: import('../shared/global-search').GlobalSearchMainAction) => void) => {
+      const listener = (_: unknown, action: import('../shared/global-search').GlobalSearchMainAction) => callback(action);
+      ipcRenderer.on('search-window:action', listener);
+      return () => { ipcRenderer.removeListener('search-window:action', listener); };
+    },
+    onNoteStateChanged: (callback: (state: { open: boolean; title?: string }) => void) => {
+      const listener = (_: unknown, state: { open: boolean; title?: string }) => callback(state);
+      ipcRenderer.on('search-window:note-state-changed', listener);
+      return () => { ipcRenderer.removeListener('search-window:note-state-changed', listener); };
+    },
+    onSetQuery: (callback: (query: string) => void) => {
+      const listener = (_: unknown, query: string) => callback(query);
+      ipcRenderer.on('search-window:set-query', listener);
+      return () => { ipcRenderer.removeListener('search-window:set-query', listener); };
+    },
+  },
 
   // Online Metadata Enrichment & Safe Merge (Story 12 / KEY-3)
   enrichment: {
