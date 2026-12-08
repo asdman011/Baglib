@@ -63,6 +63,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { createGlobalSearchProviders } from '../../utils/global-search-providers';
+import { UnsearchedBooksNotice } from './UnsearchedBooksNotice';
 
 export const SOURCE_META: Record<GlobalSearchSourceId, { labelKey: TranslationKey; icon: LucideIcon }> = {
   library: { labelKey: 'globalSearchGroupLibrary', icon: Library },
@@ -831,12 +832,26 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
         ) : null}
       </div>
 
-      {/* Reserved KEY-582 footer slot + subtle keyboard hint */}
+      {/* KEY-582 footer slot ("N books were not searched") + optional caller footer + keyboard hint */}
       <footer
         data-global-search-footer
-        className="shrink-0 border-t border-subtle bg-canvas/40 px-3 py-2 text-[11px] text-muted space-y-1"
+        className="shrink-0 border-t border-subtle bg-canvas/40 px-3 py-2 text-[11px] text-muted space-y-1.5"
       >
-        <div data-global-search-footer-slot>{footerSlot}</div>
+        <div data-global-search-footer-slot className="space-y-1.5">
+          <UnsearchedBooksNotice
+            active={isCurrentState && typeof providers.insideBooks === 'function'}
+            compact={isCompact}
+            onRunOcr={book => {
+              onExecuteAction({ type: 'open-book-ocr', workId: book.workId, title: book.title });
+              if (mode === 'modal') onClose();
+            }}
+            onOpenBook={book => {
+              onExecuteAction({ type: 'open-target', target: `book:${book.workId}`, title: book.title });
+              if (mode === 'modal') onClose();
+            }}
+          />
+          {footerSlot}
+        </div>
         <p className="truncate leading-relaxed" dir="auto">
           {t('globalSearchKeyboardHint')}
         </p>

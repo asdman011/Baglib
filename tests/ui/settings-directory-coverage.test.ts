@@ -24,6 +24,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'planner.mini.position.v1', // Where the planner's small window was last dragged (KEY-469).
   'search.window.position.v1', // Last position and size of the standalone global search window (KEY-581).
   'search.window.alwaysOnTop.v1', // Keep-on-top toggle state of the standalone global search window (KEY-581).
+  'baglib:pending-reader-ocr', // One-shot sessionStorage handoff to open the reader OCR panel from the unsearched-books list (KEY-582).
   'baglib-planner-timer-running', // The planner mini window's running timer, kept on this device while it runs (KEY-469).
   'app_lock:pin_hash', 'app_lock:pin_salt', // Derived secrets owned by the lock editor.
   'courses.coursera.notes.v1', // Where each Coursera note came from.

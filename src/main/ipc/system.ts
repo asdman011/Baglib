@@ -19,6 +19,8 @@ export const bookFileFilters = (words: ReturnType<typeof dialogWords>) => [
 
 import { extractPdfText } from '../services/pdf-text';
 import { renderDocxToViewPdf } from '../services/digital/docx-view.service';
+import { getDatabase } from '../database/connection';
+import { BookTextStatusRepository } from '../database/repositories/book-text-status.repository';
 
 export function setupSystemIPC() {
   ipcMain.handle('system:get-info', () => {
@@ -168,7 +170,35 @@ export function setupSystemIPC() {
         else if (fs.existsSync(candidate3)) resolvedPath = candidate3;
       }
 
-      if (resolvedPath && fs.existsSync(resolvedPath)) return await extractPdfText(resolvedPath);
+      if (resolvedPath && fs.existsSync(resolvedPath)) {
+        let extracted: import('../services/pdf-text').PdfText | null = null;
+        let extractionError: unknown = undefined;
+        try {
+          extracted = await extractPdfText(resolvedPath);
+        } catch (err) {
+          extractionError = err;
+        }
+        try {
+          const repo = new BookTextStatusRepository(getDatabase());
+          const work = repo.findWorkByFilePath(resolvedPath) ?? repo.findWorkByFilePath(filePath);
+          if (work) {
+            repo.recordPdfExtraction({
+              workId: work.workId,
+              filePath: resolvedPath,
+              pdfText: extracted,
+              error: extractionError,
+              bookTitle: work.title,
+              bookLanguage: work.language,
+              fileHash: work.fileHash,
+            });
+            for (const win of ipcModule0.BrowserWindow.getAllWindows()) {
+              if (!win.isDestroyed()) win.webContents.send('search:index-changed');
+            }
+          }
+        } catch { /* best-effort status recording */ }
+        if (extractionError !== undefined) throw extractionError;
+        return extracted;
+      }
       return null;
     } catch (err: unknown) {
       console.warn('[baglib:pdf-text] Could not extract text from PDF:', errorMessage(err) || err);

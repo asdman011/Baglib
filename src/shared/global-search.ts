@@ -86,6 +86,7 @@ export interface GlobalSearchGroup {
 
 export type GlobalSearchMainAction =
   | { type: 'open-target'; target: string; title?: string }
+  | { type: 'open-book-ocr'; workId: string; title?: string }
   | { type: 'open-setting'; action: string }
   | { type: 'run-command'; commandId: string }
   | { type: 'open-manuscript'; id: string }
@@ -707,6 +708,11 @@ export function validateGlobalSearchMainAction(input: unknown): GlobalSearchMain
       const target = str('target', 1000);
       if (!target) return null;
       return { type: 'open-target', target, title: optStr('title', 400) };
+    }
+    case 'open-book-ocr': {
+      const workId = str('workId', 200);
+      if (!workId) return null;
+      return { type: 'open-book-ocr', workId, title: optStr('title', 400) };
     }
     case 'open-setting': {
       const action = str('action', 120);

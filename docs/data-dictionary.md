@@ -229,9 +229,26 @@ SQLite FTS5 full-text search index for indexed ebook contents.
 
 | Column | Type | Description |
 | :--- | :--- | :--- |
-| `work_id` | UNINDEXED | Reference to parent `work.id` |
+| `book_id` | UNINDEXED | Reference to parent `work.id` |
 | `page_number` | UNINDEXED | Document page number |
-| `content` | TEXT | Extracted plain-text page content for full-text queries |
+| `location_cfi_or_page` | UNINDEXED | Page or EPUB CFI locator |
+| `chapter_title` | TEXT | Optional chapter title |
+| `content` | TEXT | Canonical extracted plain-text page content for full-text queries |
+| `normalized_content` | TEXT | Folded Arabic/multilingual search copy (`foldForSearch`) |
+
+### 1.12a `book_text_status` (Migration 042, KEY-582)
+Per-book searchable text status table keyed by `work_id` (matching `book_content_fts.book_id` and `BookIndexer`, preserving **Work → Edition → Source**). Filled by `BookIndexer`, direct PDF text extraction (`system:extract-pdf-text`), non-PDF indexing (`search:index-book-content`), and OCR page updates (`ocrPage:*` / `search:reindex-page-content` / `ocr:recognize-document`). No bilingual columns.
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `work_id` | TEXT | PRIMARY KEY, FK(`work.id`) ON DELETE CASCADE | Reference to parent `work.id` |
+| `status` | TEXT | NOT NULL, CHECK(`status IN ('searchable', 'partial', 'needs_ocr', 'corrupt_text', 'encrypted', 'unreadable', 'not_indexed')`) | Searchable text classification |
+| `pages_with_text` | INTEGER | NOT NULL, DEFAULT 0, CHECK(`>= 0`) | Count of pages with readable native or OCR text |
+| `page_count` | INTEGER | NOT NULL, DEFAULT 0, CHECK(`>= 0`) | Total pages observed in the document |
+| `file_fingerprint` | TEXT | NOT NULL, DEFAULT `''` | Versioned fingerprint (`size`, `mtime`, optional `file_hash`, path) used to detect file changes |
+| `checked_at` | TEXT | NOT NULL | UTC ISO-8601 timestamp of the last check |
+
+Index: `idx_book_text_status_status` on `(status)`.
 
 ### 1.13 `poetry_narration` (Migration 017)
 User-provided human voice narrations (recordings, local audio files, and online providers) for Ashaar corpus poems. Computer-generated speech is never stored here. Audio bytes live under `userData/poetry-narrations/` with strict UUID-based managed filenames; online narrations store validated provider URLs.

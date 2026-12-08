@@ -1,4 +1,5 @@
 import { BookIndexer } from '../services/search/book-indexer';
+import { BookTextStatusRepository } from '../database/repositories/book-text-status.repository';
 import { extractPdfText } from '../services/pdf-text';
 import { isLiveHarnessRun } from '../live-harness-window';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
@@ -566,6 +567,10 @@ export function setupDatabaseIPC() {
     }
   });
 
+  const notifyIndexChanged = () => {
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('search:index-changed');
+  };
+
   /**
    * Full-Text Search Engine IPC Handlers (KEY-140)
    */
@@ -574,6 +579,13 @@ export function setupDatabaseIPC() {
       const db = getDatabase();
       const repo = new (ipcModule3.ContentFtsRepository)(db);
       repo.indexBook(bookId, pages);
+      try {
+        const validPages = Array.isArray(pages) ? pages.filter(p => p && typeof p.content === 'string' && p.content.trim().length > 0).length : 0;
+        if (validPages > 0) {
+          new BookTextStatusRepository(db).recordIndexedTextBook(bookId, validPages, pages.length);
+          notifyIndexChanged();
+        }
+      } catch { /* best-effort status tracking */ }
       return { success: true, count: pages.length };
     } catch (err) {
       console.error('[baglib/db-ipc] Failed to index book content:', err);
@@ -605,6 +617,12 @@ export function setupDatabaseIPC() {
 
       const repo = new (ipcModule3.ContentFtsRepository)(db);
       repo.reindexPage(workId, page);
+      try {
+        const pageNum = Number(page?.pageNumber);
+        const extraPages = page?.content?.trim() && Number.isInteger(pageNum) && pageNum >= 1 ? [pageNum] : [];
+        new BookTextStatusRepository(db).recordOcrUpdate(workId, extraPages);
+        notifyIndexChanged();
+      } catch { /* best-effort status tracking */ }
       return { success: true, workId, pageNumber: page.pageNumber };
     } catch (err) {
       console.error('[baglib/db-ipc] Failed to reindex page content:', err);
@@ -643,6 +661,10 @@ export function setupDatabaseIPC() {
       const db = getDatabase();
       const repo = new (ipcModule3.ContentFtsRepository)(db);
       repo.deleteBookIndex(bookId);
+      try {
+        new BookTextStatusRepository(db).delete(bookId);
+        notifyIndexChanged();
+      } catch { /* best-effort */ }
       return { success: true };
     } catch (err) {
       console.error('[baglib/db-ipc] Failed to delete book content index:', err);
@@ -690,12 +712,32 @@ export function setupDatabaseIPC() {
     }
   });
 
-  const indexer = new BookIndexer(getDatabase, (filename, signal) => extractPdfText(filename, { background: true, signal }), () => {
-    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('search:index-changed');
-  });
+  const indexer = new BookIndexer(getDatabase, (filename, signal) => extractPdfText(filename, { background: true, signal }), notifyIndexChanged);
   ipcMain.handle('search:index-status', () => indexer.status());
   ipcMain.handle('search:index-request', (_, bookId: unknown) => { if (typeof bookId === 'string' && bookId.length <= 100) indexer.request(bookId); });
   ipcMain.handle('search:index-all', (_, on: unknown) => indexer.setAll(on === true));
+  ipcMain.handle('search:book-text-status', (_, bookId: unknown) => {
+    if (typeof bookId !== 'string' || !bookId || bookId.length > 100) return null;
+    try {
+      return new BookTextStatusRepository(getDatabase()).getEffectiveStatus(bookId);
+    } catch (err) {
+      console.error('[baglib/db-ipc] Failed to read book text status:', err);
+      return null;
+    }
+  });
+  ipcMain.handle('search:unsearched-books', () => {
+    try {
+      return new BookTextStatusRepository(getDatabase()).getUnsearchedSummary(indexer.status().running);
+    } catch (err) {
+      console.error('[baglib/db-ipc] Failed to list unsearched books:', err);
+      return {
+        unsearchedCount: 0,
+        unsearchedBooks: [],
+        counts: { searchable: 0, partial: 0, needs_ocr: 0, corrupt_text: 0, encrypted: 0, unreadable: 0, not_indexed: 0 },
+        running: false,
+      };
+    }
+  });
   // After the start has settled. A live test asks for what it needs.
   if (!isLiveHarnessRun()) setTimeout(() => { try { indexer.start(); } catch (error) { console.warn('[baglib:index] start', error); } }, 60_000).unref?.();
   confirmedQuitCleanup.register(() => indexer.close());

@@ -17,6 +17,7 @@ import {
 import { cleanOcrText, resolveOcrLanguage } from '../../../shared/utils/ocr-cleaner';
 import { EmbeddedMetadataExtractor } from '../metadata/embedded-metadata.extractor';
 import { getDatabase } from '../../database/connection';
+import { BookTextStatusRepository } from '../../database/repositories/book-text-status.repository';
 import { ContentFtsRepository } from '../../database/repositories/content-fts.repository';
 import { bundledPdfEngineRoot, pdfEnginePython } from '../pdf-editor/engine-root';
 import { settingsRepository } from '../../database/repositories/settings.repository';
@@ -855,6 +856,13 @@ try {
           const repo = new ContentFtsRepository(db);
           // Only these pages: the rest of the book stays searchable.
           repo.putPages(bookId, indexedPages);
+          try {
+            new BookTextStatusRepository(db).recordOcrUpdate(
+              bookId,
+              indexedPages.map(p => p.pageNumber),
+              endPage
+            );
+          } catch { /* best-effort status update */ }
         }
       } catch (err) {
         console.warn('[OcrService] Failed to auto-index OCR text to FTS5:', err);

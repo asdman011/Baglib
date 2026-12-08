@@ -79,7 +79,7 @@ Ideas that agree with each other and with BagLib's code:
 
 - Plan approved, including the items marked **needs approval**: a new field or table for per-book text status, and the text-reading helper process (which already exists; extend it rather than add another).
 - Approved and wanted: the separate search window with result actions, tailored to BagLib.
-- Work split: KEY-581 = grouped search + search window; KEY-582 = per-book text status + "not searched" notice.
+- Work split: KEY-581 = grouped search + search window (implemented); KEY-582 = per-book text status (migration `042_book_text_status.ts`, `book_text_status` table keyed by `work_id`, pure classifier `src/shared/book-text-status.ts`, `BookIndexer`/`pdf-text.ts`/OCR hooks) + "N books were not searched because they have no searchable text" footer notice with **Show them**, **Run OCR** (never offered for `searchable` books), and **Index now**.
 
 ## 7. Open points
 

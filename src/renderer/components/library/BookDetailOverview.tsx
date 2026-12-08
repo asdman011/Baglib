@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Minus, Plus } from 'lucide-react';
 import type { BookDetailSummary, BookItem } from '../../../shared/types/work';
+import type { BookTextStatusRecord } from '../../../shared/book-text-status';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { ReadingLogPanel } from '../notes/ReadingLogPanel';
+import { textStatusLabelKey } from '../search/UnsearchedBooksNotice';
 import { Sheet } from '../ui/Sheet';
 import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
@@ -22,6 +24,7 @@ export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocu
   const { t, lang, openBookForReading } = useWorkspace();
   const [zoom, setZoom] = useState(1);
   const [summary, setSummary] = useState<BookDetailSummary | null>(null);
+  const [textStatus, setTextStatus] = useState<BookTextStatusRecord | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [opening, setOpening] = useState(false);
@@ -34,6 +37,19 @@ export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocu
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [book.id, attempt]);
+  useEffect(() => {
+    if (book.bookType === 'physical') return;
+    let active = true;
+    const api = window.electronAPI?.searchIndex;
+    const load = () => {
+      void api?.getBookTextStatus?.(book.id).then(value => {
+        if (active) setTextStatus(value ?? null);
+      }).catch(() => {});
+    };
+    load();
+    const off = api?.onChanged?.(load);
+    return () => { active = false; off?.(); };
+  }, [book.id, book.bookType]);
   const readSource = async (sourceId?: string) => {
     if (opening) return;
     setOpening(true);
@@ -65,6 +81,14 @@ export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocu
           <div className="flex flex-wrap gap-2">
             {book.bookType !== 'physical' && <Badge className="leading-relaxed">{t('bookTypeDigital')}</Badge>}
             {book.bookType !== 'digital' && <Badge className="leading-relaxed">{t('bookTypePhysical')}</Badge>}
+            {book.bookType !== 'physical' && textStatus && textStatus.workId === book.id && (
+              <Badge
+                data-detail-text-status={textStatus.status}
+                className="leading-relaxed"
+              >
+                {t(textStatusLabelKey(textStatus.status))}
+              </Badge>
+            )}
           </div>
           <Button data-detail-read disabled={!book.filePath || opening} loading={opening} onClick={() => void readSource()} icon={<BookOpen className="size-4" />}>{t('readBook')}</Button>
           <div className="space-y-2">

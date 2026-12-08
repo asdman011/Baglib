@@ -10,6 +10,7 @@
 
 import React, { useCallback, useEffect } from 'react';
 import type { GlobalSearchMainAction, GlobalSearchSourceId } from '../../../shared/global-search';
+import { canRunOcrForTextStatus } from '../../../shared/book-text-status';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 import { requestOpenManuscriptDocument } from '../../../shared/manuscript-transfer';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -24,6 +25,8 @@ export const GLOBAL_SEARCH_HUB_OPEN_EVENT = 'baglib:search-hub-open';
 export const GLOBAL_SEARCH_QURAN_EVENT = 'baglib:open-quran-search';
 export const GLOBAL_SEARCH_SUNNAH_EVENT = 'baglib:open-sunnah-search';
 export const GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT = 'baglib:feed-open-item';
+export const READER_OPEN_OCR_EVENT = 'baglib:open-reader-ocr';
+export const PENDING_READER_OCR_STORAGE_KEY = 'baglib:pending-reader-ocr';
 
 export function useExecuteGlobalSearchAction() {
   const { setViewMode, setSearchHubOpen, t } = useWorkspace();
@@ -36,6 +39,25 @@ export function useExecuteGlobalSearchAction() {
         case 'open-target': {
           try {
             await openLink(action.target, { title: action.title, inNewTab: false });
+          } catch {
+            showToast({ message: t('feedbackActionFailed'), type: 'danger' });
+          }
+          return;
+        }
+        case 'open-book-ocr': {
+          try {
+            const currentStatus = await window.electronAPI?.searchIndex?.getBookTextStatus?.(action.workId);
+            if (currentStatus && !canRunOcrForTextStatus(currentStatus.status)) {
+              showToast({ message: t('bookTextAlreadySearchable') });
+              return;
+            }
+            try {
+              sessionStorage.setItem(PENDING_READER_OCR_STORAGE_KEY, action.workId);
+            } catch {
+              /* ignore storage errors */
+            }
+            await openLink(`book:${action.workId}`, { title: action.title, inNewTab: false });
+            window.dispatchEvent(new CustomEvent<string>(READER_OPEN_OCR_EVENT, { detail: action.workId }));
           } catch {
             showToast({ message: t('feedbackActionFailed'), type: 'danger' });
           }

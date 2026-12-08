@@ -472,6 +472,27 @@ const SourceBookReader: React.FC = () => {
   const [showOcrDebug, setShowOcrDebug] = useState<boolean>(false);
   const isOcrMenuOpen = panels.activePanel === 'ocr';
   const setIsOcrMenuOpen = panels.setters['ocr'];
+
+  // Open existing OCR panel when launched from the KEY-582 unsearched-books list
+  useEffect(() => {
+    const bookId = activeBook?.id;
+    if (!bookId) return;
+    try {
+      if (sessionStorage.getItem('baglib:pending-reader-ocr') === bookId) {
+        sessionStorage.removeItem('baglib:pending-reader-ocr');
+        setIsOcrMenuOpen(true);
+      }
+    } catch { /* ignore storage errors */ }
+    const onOpenReaderOcr = (event: Event) => {
+      const targetId = (event as CustomEvent<string>).detail;
+      if (targetId === bookId) {
+        try { sessionStorage.removeItem('baglib:pending-reader-ocr'); } catch { /* ignore */ }
+        setIsOcrMenuOpen(true);
+      }
+    };
+    window.addEventListener('baglib:open-reader-ocr', onOpenReaderOcr);
+    return () => window.removeEventListener('baglib:open-reader-ocr', onOpenReaderOcr);
+  }, [activeBook?.id, setIsOcrMenuOpen]);
   const isAccessibilityDrawerOpen = panels.activePanel === 'accessibility';
   const setIsAccessibilityDrawerOpen = panels.setters['accessibility'];
   const [isReflowModalOpen, setIsReflowModalOpen] = useState<boolean>(false);

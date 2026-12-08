@@ -1,7 +1,18 @@
 import { utilityProcess } from 'electron';
 import path from 'node:path';
 
-export interface PdfText { text: string; numpages: number; info: Record<string, unknown>; isScannedImagePdf: boolean; avgCharsPerPage: number; totalChars: number }
+export interface PdfText {
+  text: string;
+  numpages: number;
+  info: Record<string, unknown>;
+  isScannedImagePdf: boolean;
+  avgCharsPerPage: number;
+  totalChars: number;
+  /** Number of pages whose raw text was rejected as unreadable (PUA/control/replacement glyphs). */
+  unreadablePageCount?: number;
+  /** Total non-whitespace characters seen across pages before stripping unreadable pages. */
+  rawTotalChars?: number;
+}
 
 const TIMEOUT_MS = 180_000;
 let turn: Promise<unknown> = Promise.resolve();

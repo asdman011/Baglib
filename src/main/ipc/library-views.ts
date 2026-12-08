@@ -7,8 +7,9 @@ import { errorMessage } from '../../shared/errors';
  * batch bulk updates, and view settings persistence.
  */
 
-import { ipcMain } from 'electron';
+import { BrowserWindow, ipcMain } from 'electron';
 import { getDatabase } from '../database/connection';
+import { BookTextStatusRepository } from '../database/repositories/book-text-status.repository';
 import { SqliteWorkRepository } from '../database/repositories/work.repository';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import type {
@@ -167,6 +168,18 @@ export function setupLibraryViewsIPC() {
     if (typeof key !== 'string' || key.startsWith('private.')) return false;
     try {
       settingsRepository.set(key, value);
+      if (key.startsWith('ocrPage:')) {
+        try {
+          const repo = new BookTextStatusRepository(getDatabase());
+          const resolved = repo.resolveWorkIdFromOcrSettingKey(key);
+          if (resolved) {
+            repo.recordOcrUpdate(resolved.workId, [resolved.pageNumber]);
+            for (const win of BrowserWindow.getAllWindows()) {
+              if (!win.isDestroyed()) win.webContents.send('search:index-changed');
+            }
+          }
+        } catch { /* best-effort OCR status sync */ }
+      }
       return true;
     } catch (err) {
       console.error('[baglib/settings-ipc] Failed to set setting:', key, err);

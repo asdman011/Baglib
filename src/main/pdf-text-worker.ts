@@ -50,16 +50,43 @@ async function extract(filename: string) {
     const pages = await newerPages(new Uint8Array(data)).catch(() => null);
     if (pages && !isArabicBackwards(pages)) rawText = pages.map(page => PAGE_MARK + page).join('');
   }
-  const perPage = unmirrorBrackets(rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim())).map(page => /\p{L}/u.test(page) && !isReadableText(page) ? '' : page);
+  const rawPages = unmirrorBrackets(rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim()));
+  let unreadablePageCount = 0;
+  let rawTotalChars = 0;
+  const perPage = rawPages.map(page => {
+    rawTotalChars += page.replace(/\s+/gu, '').length;
+    if (/\p{L}/u.test(page) && !isReadableText(page)) {
+      unreadablePageCount++;
+      return '';
+    }
+    return page;
+  });
   const cleanText = perPage.join('').trim();
   const numPages = parsed.numpages || 1;
   const avgCharsPerPage = cleanText.length / numPages;
   const hasSubstantialPageText = perPage.some(page => page.length >= 50);
   // Treat as scanned only when neither the whole book nor any individual page has substantial text.
   const isScannedImagePdf = avgCharsPerPage < 50 && !hasSubstantialPageText;
-  return { text: isScannedImagePdf ? '' : perPage.join(PAGE_MARK), numpages: numPages, info: parsed.info || {}, isScannedImagePdf, avgCharsPerPage, totalChars: cleanText.length };
+  return {
+    text: isScannedImagePdf ? '' : perPage.join(PAGE_MARK),
+    numpages: numPages,
+    info: parsed.info || {},
+    isScannedImagePdf,
+    avgCharsPerPage,
+    totalChars: cleanText.length,
+    unreadablePageCount,
+    rawTotalChars,
+  };
 }
 
 process.parentPort.once('message', event => {
-  void extract((event.data as { filename: string }).filename).then(result => process.parentPort.postMessage({ result }), error => process.parentPort.postMessage({ error: String(error?.message || error) }));
+  void extract((event.data as { filename: string }).filename).then(
+    result => process.parentPort.postMessage({ result }),
+    error => {
+      const name = typeof error?.name === 'string' ? error.name : '';
+      const msg = String(error?.message || error);
+      const formatted = name && !msg.includes(name) ? `${name}: ${msg}` : msg;
+      process.parentPort.postMessage({ error: formatted });
+    }
+  );
 });

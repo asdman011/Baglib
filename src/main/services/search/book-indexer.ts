@@ -1,20 +1,22 @@
 import fs from 'node:fs';
 import type Database from 'better-sqlite3';
 import type { SearchIndexStatus } from '../../../shared/types/full-text-search';
+import { buildBookFileFingerprint, TEXT_STATUS_CLASSIFIER_VERSION } from '../../../shared/book-text-status';
 import { FTS_FOLD_VERSION } from '../../../shared/utils/fts-query';
 import { splitExtractedPdfPages } from '../../../shared/utils/pdf-page-split';
+import { BookTextStatusRepository } from '../../database/repositories/book-text-status.repository';
 import { ContentFtsRepository } from '../../database/repositories/content-fts.repository';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
 import type { PdfText } from '../pdf-text';
 
 /** Raise it when PDF text is read better: books read the older way are read again. */
-export const PDF_TEXT_VERSION = 1;
+export const PDF_TEXT_VERSION = 2;
 const STATE_KEY = 'search.bookIndex.v1';
 const FOLD_KEY = 'search.foldVersion';
 const ALL_KEY = 'search.indexAll';
 
 interface BookState { v: number; path: string; size: number; mtime: number; state: 'text' | 'none' | 'failed'; pages: number }
-interface BookFile { id: string; path: string }
+interface BookFile { id: string; path: string; title: string; language: string | null; fileHash: string | null }
 type Reader = (filename: string, signal: AbortSignal) => Promise<PdfText | null>;
 
 const pause = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
@@ -43,7 +45,13 @@ export class BookIndexer {
   /** The file a book is read from. */
   private files(id?: string): BookFile[] {
     const rows = this.db().prepare(`
-      SELECT w.id AS id, f.file_path AS path FROM work w
+      SELECT
+        w.id AS id,
+        f.file_path AS path,
+        w.title AS title,
+        COALESCE(NULLIF(e.language, ''), NULLIF(w.original_language, '')) AS language,
+        f.file_hash AS fileHash
+      FROM work w
       JOIN edition e ON e.work_id = w.id JOIN source s ON s.edition_id = e.id JOIN file_source_detail f ON f.source_id = s.id
       WHERE w.deleted_at IS NULL AND f.file_path IS NOT NULL AND UPPER(f.file_format) = 'PDF' AND (? IS NULL OR w.id = ?)
     `).all(id ?? null, id ?? null) as BookFile[];
@@ -55,10 +63,28 @@ export class BookIndexer {
     return new Set((this.db().prepare('SELECT DISTINCT book_id AS id FROM book_content_fts').all() as { id: string }[]).map(row => row.id));
   }
 
+  private textStatusRepo() { return new BookTextStatusRepository(this.db()); }
+
   private stateOf(state: BookState | undefined, file: BookFile): 'done' | 'todo' | 'missing' {
     let info: fs.Stats;
     try { info = fs.statSync(file.path); } catch { return 'missing'; }
-    return state && state.v === PDF_TEXT_VERSION && state.path === file.path && state.size === info.size && state.mtime === Math.round(info.mtimeMs) ? 'done' : 'todo';
+    const stateMatches = Boolean(
+      state &&
+      state.v === PDF_TEXT_VERSION &&
+      state.path === file.path &&
+      state.size === info.size &&
+      state.mtime === Math.round(info.mtimeMs)
+    );
+    if (!stateMatches) return 'todo';
+    const expectedFingerprint = buildBookFileFingerprint({
+      filePath: file.path,
+      size: info.size,
+      mtimeMs: info.mtimeMs,
+      fileHash: file.fileHash,
+      version: TEXT_STATUS_CLASSIFIER_VERSION,
+    });
+    const storedStatus = this.textStatusRepo().get(file.id);
+    return storedStatus && storedStatus.fileFingerprint === expectedFingerprint ? 'done' : 'todo';
   }
 
   private todo(): BookFile[] {
@@ -118,28 +144,61 @@ export class BookIndexer {
   private async book(file: BookFile, signal: AbortSignal): Promise<void> {
     let info: fs.Stats;
     try { info = fs.statSync(file.path); } catch { return; }
-    let state: BookState['state'] = 'failed', pages: string[] = [];
+    let state: BookState['state'] = 'failed';
+    let pages: string[] = [];
+    let extracted: PdfText | null = null;
+    let readError: unknown = undefined;
     try {
-      const text = await this.read(file.path, signal);
-      if (text) { pages = splitExtractedPdfPages(text.text); state = pages.some(page => /\p{L}/u.test(page)) ? 'text' : 'none'; }
-    } catch (error) { if (signal.aborted) return; console.warn('[baglib:index] A book could not be read:', (error as Error).message); }
-    if (signal.aborted) return;
-    if (state === 'text') {
-      const repo = new ContentFtsRepository(this.db());
-      const kept = this.ownText(file.id);
-      const list = pages.flatMap((content, index) => /\p{L}/u.test(content) && !kept.has(index + 1) ? [{ pageNumber: index + 1, content }] : []);
-      const rows = repo.pageRows(file.id);
-      // Rows of no page of this file: pages of an older file, or pieces put there by mistake.
-      repo.deleteRows([...rows].flatMap(([page, ids]) => page < 1 || page > pages.length ? ids : []));
-      for (let at = 0; at < list.length && !signal.aborted; at += 15) {
-        repo.putPages(file.id, list.slice(at, at + 15), rows);
-        await pause(5, signal);
-      }
+      extracted = await this.read(file.path, signal);
+    } catch (error) {
       if (signal.aborted) return;
+      readError = error;
+      console.warn('[baglib:index] A book could not be read:', (error as Error).message);
     }
+    if (signal.aborted) return;
+
+    const statusRepo = this.textStatusRepo();
+    const kept = this.ownText(file.id);
+    const { classification } = statusRepo.recordPdfExtraction({
+      workId: file.id,
+      filePath: file.path,
+      pdfText: extracted,
+      error: readError,
+      bookTitle: file.title,
+      bookLanguage: file.language,
+      fileHash: file.fileHash,
+      ocrPageNumbers: [...kept],
+    });
+
+    if (extracted && classification) {
+      pages = splitExtractedPdfPages(extracted.text);
+      const hasValidNativeText = !classification.nativeTextCorrupt && pages.some(page => /\p{L}/u.test(page));
+      const repo = new ContentFtsRepository(this.db());
+      const rows = repo.pageRows(file.id);
+
+      if (hasValidNativeText) {
+        state = 'text';
+        const list = pages.flatMap((content, index) => /\p{L}/u.test(content) && !kept.has(index + 1) ? [{ pageNumber: index + 1, content }] : []);
+        // Rows of no page of this file: pages of an older file, or pieces put there by mistake.
+        repo.deleteRows([...rows].flatMap(([page, ids]) => page < 1 || page > pages.length ? ids : []));
+        for (let at = 0; at < list.length && !signal.aborted; at += 15) {
+          repo.putPages(file.id, list.slice(at, at + 15), rows);
+          await pause(5, signal);
+        }
+        if (signal.aborted) return;
+      } else {
+        // Corrupt text layer or image-only scan: never pollute FTS with garbage native text,
+        // while preserving any user-kept OCR pages (`kept`).
+        const staleIds = [...rows].flatMap(([page, ids]) => kept.has(page) ? [] : ids);
+        if (staleIds.length > 0) repo.deleteRows(staleIds);
+        state = kept.size > 0 ? 'text' : 'none';
+      }
+    }
+
     const states = this.states();
-    states[file.id] = { v: PDF_TEXT_VERSION, path: file.path, size: info.size, mtime: Math.round(info.mtimeMs), state, pages: pages.length };
+    states[file.id] = { v: PDF_TEXT_VERSION, path: file.path, size: info.size, mtime: Math.round(info.mtimeMs), state, pages: Math.max(pages.length, extracted?.numpages || 0) };
     this.settings().set(STATE_KEY, states);
+    this.changed();
   }
 
   /** Pages whose recognised text the user keeps, perhaps corrected: they are not written over. */

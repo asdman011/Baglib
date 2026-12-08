@@ -51,6 +51,7 @@ import migration038 from './038_personal_lists';
 import migration039 from './039_personal_list_kinds';
 import migration040 from './040_planner_todo';
 import migration041 from './041_language_names';
+import migration042 from './042_book_text_status';
 
 
 /** All migrations in chronological order. */
@@ -96,6 +97,7 @@ export const migrations: Migration[] = [
   migration039,
   migration040,
   migration041,
+  migration042,
 ];
 
 

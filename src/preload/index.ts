@@ -270,6 +270,8 @@ export const API = {
     status: (): Promise<import('../shared/types/full-text-search').SearchIndexStatus> => ipcRenderer.invoke('search:index-status'),
     request: (bookId: string): Promise<void> => ipcRenderer.invoke('search:index-request', bookId),
     setAll: (on: boolean): Promise<void> => ipcRenderer.invoke('search:index-all', on),
+    getBookTextStatus: (bookId: string): Promise<import('../shared/book-text-status').BookTextStatusRecord | null> => ipcRenderer.invoke('search:book-text-status', bookId),
+    unsearchedSummary: (): Promise<import('../shared/book-text-status').BookTextStatusSummary> => ipcRenderer.invoke('search:unsearched-books'),
     onChanged: (callback: () => void) => { const listener = () => callback(); ipcRenderer.on('search:index-changed', listener); return () => { ipcRenderer.removeListener('search:index-changed', listener); }; },
   },
   getFtsStats: () => ipcRenderer.invoke('search:get-fts-stats'),
