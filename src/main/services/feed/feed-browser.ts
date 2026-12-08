@@ -650,6 +650,12 @@ export class FeedBrowserService {
       }
     });
 
+    // Freeze log (KEY-585): a page that stops answering is named in the terminal.
+    wc.on('unresponsive', () => console.warn(`[baglib:freeze] A page in the built-in browser stopped responding: ${entry.url}`));
+    wc.on('render-process-gone', (_e, details) =>
+      console.error(`[baglib:feed-browser] A page in the built-in browser crashed (${details.reason}): ${entry.url}`),
+    );
+
     // Keep all normal left-click / target=_blank links strictly inside Baglib's Integrated Browser
     wc.setWindowOpenHandler(({ url: nextUrl }) => {
       if (isValidHttpUrl(nextUrl)) {

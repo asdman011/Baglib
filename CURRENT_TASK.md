@@ -1,3 +1,20 @@
+## Feed browser: uBlock "could not filter at launch", freezes, crash report (`KEY-585`) (2026-12-08, user report). Agent: Claude
+- **Crash:** no Crashpad report, and no render- or child-process-gone line in the terminal. The dev app (`tsup --watch --onSuccess "electron ."`) restarts whenever main-process source changes, and the window went away at the same time as the KEY-580 edits. So this was most likely the dev restart, not a crash.
+- **uBlock warning:** page requests arrived before uBlock was ready to filter. `extension-loader.ts` `waitForBlockersToFilter` now waits after loading, capped at 8 s, until each enabled webRequest extension's background page is ready (for uBlock, `µBlock.readyToFilter`). The feed browser's first page waits through `ensureFeedExtensionsReady`.
+- **Freezes:** measured with event-loop and frame-gap meters in `scripts/feed-browser-live`, using the user's real uBlock, Bypass Paywalls and HaramBlur.
+  - Main-process stalls stayed at or under 200 ms.
+  - HaramBlur's model start-up adds a 150–370 ms hitch to BagLib's window on the first article.
+  - Opening the uBlock popup costs 17–50 ms.
+  - Longer freezes did not reproduce.
+  - Added a freeze log so the next freeze can be traced: window unresponsive/responsive with its duration, main-process stalls of 400 ms or more, and feed pages that become unresponsive or crash (`index.ts`, `feed-browser.ts`).
+  - Tried and reverted: `setVisible(false)` on cached views. Zero-size views already report `visibilityState` "hidden" at about 0% CPU.
+- **Verified:**
+  - Live harness, seed start then launch start, AR and EN: 5/5. An article opened right at start-up is filtered from its first request, the article renders, uBlock's popup opens, and a background article is hidden.
+  - tsc is clean.
+  - Full suite: 3287/3290. The known flaky KEY-355 fails, plus two translation tests from another session's uncommitted global-search work (`globalSearchMoreCount`, unreferenced keys). Not touched.
+- **Note:** `src/main/index.ts` in the working tree also holds that session's `registerSearchWindowIpc` lines; they were left out of this commit.
+- **Jira:** KEY-585 (Bug, Library, parent KEY-294).
+
 ## Add-on architecture: audit, research and plan (`KEY-583` epic, `KEY-584`) (2026-12-08, user request). Agent: Claude
 - **Request:** an add-on system so users can add, turn off or remove features and BagLib stays light on disk, memory and CPU; first new add-on later: a physical book-cover scanner that imports photographed scans. This turn: plan only; nothing implemented.
 - **Audit (verified):** optional parts already exist (KEY-260/470: 7 parts, installer skip boxes, signed links file downloads, removal); reader plugins (KEY-149) are a hard-coded toy registry; the research editor is already a separately built bundle served by `app:`; KEY-259 cover-photo import exists; `src/main/index.ts` registers ~60 IPC groups and starts 4 schedulers unconditionally.

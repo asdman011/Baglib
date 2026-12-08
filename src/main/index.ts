@@ -453,8 +453,15 @@ async function createWindow(options: {
     console.error(`[baglib:renderer] Render process gone: reason=${details.reason} exitCode=${details.exitCode}`);
   });
 
-  win.webContents.on('render-process-gone', (_event, details) => {
-    console.error('[baglib:renderer] Render process crashed/gone:', details.reason, details.exitCode);
+  // Freeze log (KEY-585): when the window stops answering, say so and for how long, so a freeze can be traced.
+  let unresponsiveSince = 0;
+  win.on('unresponsive', () => {
+    unresponsiveSince = Date.now();
+    console.warn('[baglib:freeze] The BagLib window stopped responding.');
+  });
+  win.on('responsive', () => {
+    if (unresponsiveSince) console.warn(`[baglib:freeze] The BagLib window responds again after ${Date.now() - unresponsiveSince} ms.`);
+    unresponsiveSince = 0;
   });
 
   if (options.secondary) {
@@ -603,6 +610,18 @@ registerCoverPhotoIpc();
 registerSourceUrlIpc();
 setAddedResources(featuresDirectory(app.getPath('userData')));
 registerFeatureIpc();
+
+// Freeze log (KEY-585): a main-process stall freezes every window and the built-in browser at once.
+{
+  const STALL_REPORT_MS = 400;
+  let lastTick = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    const stall = now - lastTick - 100;
+    if (stall >= STALL_REPORT_MS) console.warn(`[baglib:freeze] The main process was blocked for ${stall} ms.`);
+    lastTick = now;
+  }, 100).unref();
+}
 
 app.on('child-process-gone', (_event, details) => {
   console.error(`[baglib:app] Child process gone: type=${details.type} reason=${details.reason} exitCode=${details.exitCode} name=${details.name ?? ''}`);

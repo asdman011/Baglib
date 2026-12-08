@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { app, BrowserWindow, session, type MenuItem, type Session, type WebContents } from 'electron';
+import { app, BrowserWindow, session, webContents, type MenuItem, type Session, type WebContents } from 'electron';
 import { unzipSync } from 'fflate';
 import {
   BROWSER_EXTENSIONS_SETTING,
@@ -233,6 +233,7 @@ export class BrowserExtensionLoader {
           this.attachedFeedSessions.add(feedSes);
           this.ensureSessionStack(feedSes, true);
           await this.loadEnabledForScope(feedSes, 'feed');
+          await this.waitForBlockersToFilter(feedSes);
         }
         this.feedReadyComplete = true;
       } finally {
@@ -241,6 +242,37 @@ export class BrowserExtensionLoader {
     })();
 
     return this.feedReadyPromise;
+  }
+
+  /**
+   * Content blockers (extensions that filter requests) need a moment after loading to read their filter lists. A page
+   * opened before then loads unfiltered, with its ads and trackers, and uBlock warns "Could not filter properly at
+   * browser launch" (KEY-585). Wait until each one's background page is up and, for uBlock, until it says it is ready
+   * to filter, capped so a stuck extension never holds the browser back for long.
+   */
+  private async waitForBlockersToFilter(targetSession: ExtensionSessionLike, timeoutMs = 8000): Promise<void> {
+    if (typeof webContents === 'undefined' || typeof webContents.getAllWebContents !== 'function') return;
+    const blockerIds = new Set<string>();
+    for (const record of this.readRecords()) {
+      if (!record.enabled || !record.hasWebRequest) continue;
+      const id = this.runtimeIdsBySession.get(record.id)?.get(targetSession);
+      if (id) blockerIds.add(id);
+    }
+    if (blockerIds.size === 0) return;
+    const probe =
+      "(() => { const ub = self['µBlock']; if (ub) return ub.readyToFilter === true; return document.readyState === 'complete'; })()";
+    const deadline = Date.now() + timeoutMs;
+    const pending = new Set(blockerIds);
+    while (pending.size > 0 && Date.now() < deadline) {
+      for (const wc of webContents.getAllWebContents()) {
+        if (wc.isDestroyed() || (wc.session as unknown) !== targetSession) continue;
+        const match = /^chrome-extension:\/\/([a-p]{32})\//u.exec(wc.getURL());
+        if (!match || !pending.has(match[1]) || wc.getType() !== 'backgroundPage') continue;
+        const ready = await wc.executeJavaScript(probe, true).catch(() => false);
+        if (ready === true) pending.delete(match[1]);
+      }
+      if (pending.size > 0) await new Promise((resolve) => setTimeout(resolve, 150));
+    }
   }
 
   /**
