@@ -82,12 +82,23 @@ app.on('browser-window-created', (_, owner) => {
     // 1. Import the real pack (KEY-413 path), then order: Lisān first.
     const imported = await evaluate(`window.electronAPI.dictionaryImportArabicLexicons({ sourcePath: ${JSON.stringify(packZipPath)}, lang: ${JSON.stringify(language)} })`);
     assert.ok(Array.isArray(imported) && imported.length === 11, '11 dictionaries imported');
-    // The Dictionaries panel is not on any screen since the 2026-12-03 cards redesign: set the order the
-    // way the panel did, through the same IPC.
-    const ids = (await evaluate(`window.electronAPI.dictionaryList(${JSON.stringify(language)})`)).map(d => d.id);
-    await evaluate(`window.electronAPI.dictionaryFeatures.setOrder(${JSON.stringify(['arlex-lisan', ...ids.filter(id => id !== 'arlex-lisan')])})`);
+    // The Dictionaries panel in Settings (KEY-597), opened from the settings list: Lisān first with its arrows.
+    await evaluate(`window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'dictionaries' }))`);
+    await until(`!!document.querySelector('[role=dialog] [data-dictionaries][open]')`, 400);
+    await until(`document.querySelectorAll('[data-dictionary^="arlex-"]').length === 11`);
+    for (let i = 0; i < 12; i++) {
+      const first = await evaluate(`document.querySelector('[data-dictionary-order] [data-dictionary]').getAttribute('data-dictionary')`);
+      if (first === 'arlex-lisan') break;
+      await click('[data-dictionary-move-up="arlex-lisan"]');
+      await pause(300);
+    }
+    await until(`document.querySelector('[data-dictionary-order] [data-dictionary]').getAttribute('data-dictionary')==='arlex-lisan'`);
     results.order = (await evaluate(`window.electronAPI.dictionaryList(${JSON.stringify(language)})`)).map(d => d.id).slice(0, 3);
     assert.equal(results.order[0], 'arlex-lisan');
+    results.settingsDialogTitle = await evaluate(`document.querySelector('[role=dialog] h2')?.textContent ?? ''`);
+    await shot('01-dictionary-order');
+    await evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await until(`!document.querySelector('[role=dialog] [data-dictionaries]')`);
 
     // 2. The lookup window from the command palette's event; empty history at first.
     await evaluate(`window.dispatchEvent(new CustomEvent('baglib:open-dictionary', { detail: '' }))`);
@@ -164,11 +175,14 @@ app.on('browser-window-created', (_, owner) => {
     results.poem = { id: verses.id, title: verses.title };
     await click('[data-dictionary-close]');
     await pause(300);
-    // The verses as reading text on the page (a stand-in for any reading surface).
-    await evaluate(`(()=>{const a=document.createElement('article');a.dir='rtl';a.lang='ar';a.setAttribute('data-live-reading','');a.style.cssText='position:fixed;inset-inline-start:40px;top:160px;width:520px;font-size:22px;line-height:2.2;background:var(--surface,#fff);z-index:50;padding:12px';a.textContent=${JSON.stringify(verses.lines.join(' '))};document.body.appendChild(a);})()`);
+    // Open the poem on its own screen, the way every link in the app opens one, and Alt + click its words there.
+    app.emit('open-url', { preventDefault() {} }, `baglib:poetry:ashaar:${verses.id}:0:1`);
+    await until(`document.querySelector('[data-poetry-id]')?.getAttribute('data-poetry-id') === '${verses.id}' && !!document.querySelector('[data-poetry-line]')`, 400);
+    await pause(500);
     const altClick = nth => evaluate(`(()=>{
-      const node=document.querySelector('[data-live-reading]').firstChild;const text=node.textContent;
-      const words=[...text.matchAll(/[\\u0621-\\u064A\\u064B-\\u0652]{4,}/g)];const m=words[${nth}];
+      const walker=document.createTreeWalker(document.querySelector('[data-poetry-poem]'),NodeFilter.SHOW_TEXT);const hits=[];
+      for(let n=walker.nextNode();n;n=walker.nextNode()){for(const m of n.textContent.matchAll(/[\\u0621-\\u064A\\u064B-\\u0652]{4,}/g))hits.push([n,m]);}
+      const [node,m]=hits[${nth}];node.parentElement.scrollIntoView({block:'center'});
       const r=document.createRange();r.setStart(node,m.index+1);r.setEnd(node,m.index+2);const b=r.getBoundingClientRect();
       const x=b.left+b.width/2,y=b.top+b.height/2;
       document.elementFromPoint(x,y).dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,altKey:true,clientX:x,clientY:y,button:0}));
@@ -193,7 +207,7 @@ app.on('browser-window-created', (_, owner) => {
     // A plain click (no Alt) does nothing.
     await click('[data-dictionary-close]');
     await pause(300);
-    await evaluate(`document.querySelector('[data-live-reading]').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:100,clientY:180}))`);
+    await evaluate(`(()=>{const line=document.querySelector('[data-poetry-line]');const b=line.getBoundingClientRect();line.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:b.left+b.width/2,clientY:b.top+b.height/2}));})()`);
     await pause(300);
     results.plainClickNoCard = await evaluate(`!document.querySelector('[data-word-lookup-card]')`);
     assert.equal(results.plainClickNoCard, true);

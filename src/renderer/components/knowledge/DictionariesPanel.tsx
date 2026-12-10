@@ -17,7 +17,7 @@ interface Science {
 }
 
 /** Dictionaries the user holds, each tagged with the science it serves. */
-export function DictionariesPanel() {
+export function DictionariesPanel({ open }: { open?: boolean } = {}) {
   const { t, lang } = useWorkspace();
   const [dictionaries, setDictionaries] = useState<DictionaryItem[]>([]);
   const [sciences, setSciences] = useState<Science[]>([]);
@@ -141,7 +141,7 @@ export function DictionariesPanel() {
   );
 
   return (
-    <details data-dictionaries className="border-t border-subtle pt-3 text-sm">
+    <details data-dictionaries open={open} className="border-t border-subtle pt-3 text-sm">
       <summary className="flex cursor-pointer items-center gap-2 font-semibold text-main">
         <BookA className="size-4 text-muted" />
         {t('dictionariesTitle')}
@@ -153,7 +153,7 @@ export function DictionariesPanel() {
             aria-label={t('dictionaryScience')}
             value={science}
             onChange={(event) => setScience(event.target.value)}
-            className="min-w-0 flex-1 rounded border border-subtle bg-canvas p-2"
+            className="min-w-48 flex-1 rounded border border-subtle bg-canvas p-2"
           >
             {options}
           </select>

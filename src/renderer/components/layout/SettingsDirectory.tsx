@@ -31,6 +31,8 @@ const AI = React.lazy(() => import('../ai/AISettingsModal').then(module => ({ de
 const Lock = React.lazy(() => import('../security/AppLockModal').then(module => ({ default: module.AppLockModal })));
 const Plugins = React.lazy(() => import('../plugins/ReaderPluginsModal').then(module => ({ default: module.ReaderPluginsModal })));
 const Wird = React.lazy(() => import('../dashboard/QuranWirdSettingsModal').then(module => ({ default: module.QuranWirdSettingsModal })));
+// KEY-597: the Dictionaries panel lost its place in the 2026-12-03 cards redesign; it lives here now.
+const Dictionaries = React.lazy(() => import('../knowledge/DictionariesPanel').then(module => ({ default: module.DictionariesPanel })));
 const Prayer = React.lazy(() => import('./PrayerReminderSettings').then(module => ({ default: module.PrayerReminderSettings })));
 
 function QuranOnlineSettings() {
@@ -453,7 +455,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
+      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features', 'dictionaries'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' || panel === 'dictionaries' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
         {panel === 'theme' && (
           <div data-settings-theme-panel className="space-y-4">
             <p className="text-sm leading-loose text-muted">{t('settingThemeDescription')}</p>
@@ -483,6 +485,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
         {panel === 'workspace' && <WorkspaceRestoreSettings />}
         {panel === 'quranOnline' && <QuranOnlineSettings />}
         {panel === 'features' && <FeaturesSettings />}
+        {panel === 'dictionaries' && <Dictionaries open />}
         {panel === 'searchProviders' && <SearchProviderSettings />}
         {panel === 'srsRollover' && <SrsRolloverPreference />}
         {panel === 'advanced' && <AdvancedSettings />}
