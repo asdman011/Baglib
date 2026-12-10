@@ -4,6 +4,7 @@ import { ADVANCED_USER_SETTING } from '../../../shared/catalog-export';
 import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
 import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 import { BROWSER_EXTENSIONS_SETTING } from '../../../shared/browser-extensions';
+import { NOTIFICATION_PREFERENCES_SETTING } from '../../../shared/notification-preferences';
 import { ADDONS_STATE_SETTING, isSettingEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
 
 export const SETTINGS_GROUPS = [
@@ -30,6 +31,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'advanced', group: 'advanced', label: 'advancedTools', description: 'advancedToolsDescription', action: 'advanced', keys: [ADVANCED_USER_SETTING] },
   { id: 'language', group: 'general', label: 'settingLanguage', description: 'settingLanguageDescription', action: 'language', keys: ["baglib-lang"] },
   { id: 'workspace', group: 'general', label: 'settingWorkspace', description: 'settingWorkspaceDescription', action: 'workspace', keys: [WORKSPACE_PREFS_SETTING] },
+  { id: 'notifications', group: 'general', label: 'settingNotifications', description: 'settingNotificationsDescription', action: 'notifications', keys: [NOTIFICATION_PREFERENCES_SETTING] },
   { id: 'guide', group: 'general', label: 'settingGuide', description: 'settingGuideDescription', action: 'guide', keys: ["onboarding.v1"] },
   { id: 'theme', group: 'appearance', label: 'settingTheme', description: 'settingThemeDescription', action: 'theme', keys: ["baglib-theme"] },
   { id: 'dashboard', group: 'appearance', label: 'settingDashboard', description: 'settingDashboardDescription', action: 'dashboard', keys: ["dashboard.layout.v1", "dashboard.study.preferences.v1"] },

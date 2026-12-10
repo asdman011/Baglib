@@ -15,7 +15,7 @@ let server = null;
 let code = 0;
 try {
   if (!(await up())) {
-    server = spawn(process.platform === 'win32' ? 'cmd.exe' : 'npm', process.platform === 'win32' ? ['/c', 'npm', 'run', 'dev:renderer'] : ['run', 'dev:renderer'], { stdio: 'ignore', windowsHide: true });
+    server = spawn(process.platform === 'win32' ? 'cmd.exe' : 'npm', process.platform === 'win32' ? ['/c', 'npm', 'run', 'dev:next'] : ['run', 'dev:next'], { stdio: 'ignore', windowsHide: true });
     let ready = false;
     for (let i = 0; i < 240 && !ready; i++) { ready = await up(); if (!ready) await pause(500); }
     if (!ready) throw new Error('Renderer not ready on :3000');

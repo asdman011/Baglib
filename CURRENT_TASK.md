@@ -1,3 +1,39 @@
+## Settings > Notifications: pop-up length, sound, per-source focus exceptions (`KEY-603`) (2026-12-10). Agent: Claude Code (user asked directly; follow-up of KEY-599/KEY-601)
+- **Change:** New Settings > Notifications page (general group).
+  - Pop-up length: 5, 8 or 12 s.
+  - Notification sound: none (the default, so behaviour is unchanged), a soft generated tone, or the system alert sound (`shell.beep`). It has a volume control and a test button.
+  - Per source (tasks, Athan, Quran, feed, extensions, cards, other): show pop-ups, play sound, and during focus mode (silent / pop-up / pop-up with sound). Turned-off add-ons are hidden.
+  - Focus exceptions now work for every source; KEY-601 was prayer-only. Quiet hours always win. The Athan keeps its own sound, and the tone never doubles it.
+  - The KEY-601 select in Prayer times is replaced by a pointer to this page. A saved KEY-601 choice carries over as the prayer-times fallback.
+  - The notification center has a settings button that opens the page.
+  - Stored as JSON `notifications.preferences.v1` (settings store). No DB change, dependency or download.
+- **How:**
+  - `src/shared/notification-preferences.ts`: normalize, `showsPopup`, `playsSound`.
+  - Main `notificationPreferences()` drives the focus breakthrough, OS banner show/silent and Athan audio in focus; new `notifications:system-sound` channel.
+  - The renderer store holds the prefs (reloaded on a `baglib:notification-preferences` event); `PopupCard` takes its duration as a prop; the sound plays from `playNotificationSound`.
+- **Verified:**
+  - root and renderer tsc 0; build:main 0; build:renderer 0; eslint clean on changed files; `git diff --check` 0.
+  - Focused tests 38/38, including 3 new; full suite 3377/3377.
+  - Live `scripts/notification-center-live` (window muted, reusing a running dev server of this checkout): ar 8/8 and en 8/8. New steps:
+    - prayer off/pop-up/sound via the new prefs, with no tone doubling;
+    - a task let through focus with sound, and tasks with pop-ups off outside focus;
+    - the settings page opened from the center's button, with a tone change saved.
+  - Screenshots inspected: the ar and en settings page, and the ar and en focus task pop-up.
+- **Harness fixes:**
+  - `run.mjs` started a missing `dev:renderer` script; it now uses `dev:next`.
+  - Screenshots use `capturePage(..., {stayHidden, stayAwake})`, because the English off-screen frames had frozen.
+  - The sound counter tolerates a dev-server reload caused by another session's edits; one run failed that way before this fix.
+- **Not tested:** OS banners while BagLib is in the background (the harness fakes focus); hearing the tone itself (the window is muted; the play event is counted).
+- **Exact files:**
+  - `src/shared/notification-preferences.ts` (new), `src/shared/notification-sources.ts`
+  - `src/main/ipc/notifications.ts`, `src/main/ipc/athan.ts`, `src/preload/index.ts`
+  - `src/renderer/components/layout/NotificationSettings.tsx` (new), `NotificationCenter.tsx`, `PrayerReminderSettings.tsx`, `SettingsDirectory.tsx`, `settings-directory-model.ts`
+  - `src/renderer/translations.ts`
+  - `tests/services/notification-center.test.ts`
+  - `scripts/notification-center-live/main.cjs`, `run.mjs`
+  - `docs/features/feature - Notification Center.md`, this entry
+- **Jira:** created KEY-603 (parent KEY-294, label Dashboard); Done after push.
+
 ## "Export my data": choose what to export, to a ZIP or a folder (`KEY-600`) (2026-12-10, brief `docs/agent-ops/tasks/KEY-600.md`). Agent: Antigravity
 - **Claude review (2026-12-10):** reviewed-pass. Read settings filter (backup secret/device rules + paths, window/layout, recent lists, nested values), checked the Arabic page screenshot. Reran root + renderer tsc 0, build:main 0, data-export + writing-export + usability-recovery 10/10; fixed trailing whitespace in the feature doc. Antigravity: full suite 3,373/3,374 then the failing test updated, live 7/7 Arabic + English. Pushed; Jira KEY-600 Done.
 - **Scope:** Human-readable, portable data export separate from restorable backups (`src/main/services/sync/backup-archive.ts` untouched), with switchable categories, live size estimates, ZIP / folder outputs, independent Google-Takeout-style multi-part ZIP splitting (<= 4 GB per part, no ZIP64/multi-volume), non-blocking `utilityProcess` worker, free-space check, cancel cleanup, shared name sanitizer, feature doc, unit tests, and bilingual real-file live harness. Zero new DB entities/fields/tables, zero new dependencies, zero downloads, no push, no Jira edits (Claude reviews).

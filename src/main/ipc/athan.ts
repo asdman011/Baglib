@@ -1,7 +1,7 @@
 import { pageWord } from '../services/dialog-words';
 import { keepOwnPages } from '../ipc-guard';
-import { notificationLanguage, notificationService } from './notifications';
-import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule, focusBreakthrough } from '../../shared/notifications';
+import { notificationLanguage, notificationPreferences, notificationService } from './notifications';
+import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule } from '../../shared/notifications';
 import { dhikrTitle, notificationMinutes } from '../../shared/notification-text';
 import { translations } from '../../renderer/translations';
 import { buildPrayerStatusSnapshot, formatPrayerTime, prayerClock, PRAYER_LABELS } from '../../shared/athan-calculator';
@@ -38,7 +38,7 @@ function createElectronDispatcher(): NotificationDispatcher {
       if (getAthanService().getSettings().notifications.enabled) notificationService.publish({ key: alert.scheduleKey ?? alert.id, kind: 'prayer', title, body: formatPrayerTime(alert.scheduledTime, getAthanService().getSettings().localization.timeFormat, lang), target: 'dashboard' });
       // Quiet hours silence everything. In focus mode the Athan sound plays only if the user chose 'sound' (KEY-601).
       if (notificationService.isQuietHours()) return;
-      if (notificationService.isFocused() && focusBreakthrough(getAthanService().getSettings()) !== 'sound') return;
+      if (notificationService.isFocused() && notificationPreferences().sources.athan.duringFocus !== 'sound') return;
 
       for (const win of BrowserWindow.getAllWindows()) {
         if (!win.isDestroyed()) {

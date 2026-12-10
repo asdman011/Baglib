@@ -25,7 +25,8 @@ app.on('browser-window-created', (_, win) => {
     throw new Error('Timed out ' + code + '\n' + await evaluate('document.body.innerText.slice(-1500)').catch(() => ''));
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-  const shot = async name => { await pause(250); fs.writeFileSync(path.join(evidence, `${language}-${name}.png`), (await win.webContents.capturePage()).toPNG()); };
+  // stayHidden/stayAwake: the off-screen window keeps painting, so each screenshot is a fresh frame.
+  const shot = async name => { win.webContents.invalidate(); await pause(400); fs.writeFileSync(path.join(evidence, `${language}-${name}.png`), (await win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG()); };
   const errors = [];
   const steps = [];
   const ok = name => { steps.push(name); console.log('PASS', language, name); };
@@ -109,49 +110,80 @@ app.on('browser-window-created', (_, win) => {
     await shot('06-missed-summary');
     ok('focus-mode-silent-then-summary');
 
-    // 4b (KEY-601). Prayer-time alerts during focus: 'off' stays silent, 'popup' shows a pop-up with no Athan sound,
-    // 'sound' shows a pop-up and sends the Athan alert (which plays the sound).
+    // 4b (KEY-601/KEY-603). Settings > Notifications decides, per source, what reaches the user during focus mode:
+    // 'off' stays silent, 'popup' pops up quietly, 'sound' pops up with sound (the Athan for prayer times).
     await until('!document.querySelector("[data-notification-popup]")', 8000);
-    await evaluate('window.__k601Alerts=0;window.electronAPI.athan.onAlert(()=>{window.__k601Alerts++});0');
-    const setMode = mode => evaluate(`window.electronAPI.athan.getState().then(s=>window.electronAPI.athan.updateSettings({notifications:{...s.settings.notifications,focusBreakthrough:${JSON.stringify(mode)}}}))`);
+    await evaluate(`window.__k601Alerts=0;window.__k603Sounds=0;window.electronAPI.athan.onAlert(()=>{window.__k601Alerts++});window.addEventListener('baglib:notification-sound',()=>{window.__k603Sounds++});0`);
+    const setPrefs = prefs => evaluate(`window.electronAPI.settings.set('notifications.preferences.v1',${JSON.stringify(prefs)}).then(()=>{window.dispatchEvent(new Event('baglib:notification-preferences'));return 0})`).then(() => pause(300));
     const prayerCount = () => evaluate(`window.electronAPI.notifications.history().then(h=>h.filter(r=>r.kind==='prayer').length)`);
+    const popupSources = () => evaluate(`[...document.querySelectorAll('[data-notification-popup]')].map(e=>e.dataset.notificationSource)`);
+    const closePopups = async () => { await evaluate(`[...document.querySelectorAll('[data-notification-popup-close]')].forEach(b=>b.click());0`); await until('!document.querySelector("[data-notification-popup]")', 3000); };
     await evaluate(`${zenButton}.click()`);
     await pause(800);
     for (const mode of ['off', 'popup', 'sound']) {
-      await setMode(mode).then(() => 0);
+      await setPrefs({ tone: 'soft', sources: { athan: { duringFocus: mode } } });
       const before = await prayerCount();
       const alertsBefore = await evaluate('window.__k601Alerts');
-      await evaluate('window.electronAPI.athan.triggerTestAlert("maghrib")');
+      const soundsBefore = await evaluate('window.__k603Sounds??0');
+      await evaluate('window.electronAPI.athan.triggerTestAlert("maghrib");0');
       await until(`(await window.electronAPI.notifications.history()).filter(r=>r.kind==='prayer').length>${before}`, 10000);
       const latest = await evaluate(`window.electronAPI.notifications.history().then(h=>h.find(r=>r.kind==='prayer'))`);
       await pause(1200);
-      const popups = await evaluate(`[...document.querySelectorAll('[data-notification-popup]')].map(e=>e.dataset.notificationSource)`);
+      const popups = await popupSources();
       const alerts = (await evaluate('window.__k601Alerts')) - alertsBefore;
+      assert.equal(await evaluate('window.__k603Sounds??0') - soundsBefore, 0, 'the notification tone never doubles the Athan');
       if (mode === 'off') { assert.equal(latest.status, 'suppressed'); assert.deepEqual(popups, []); assert.equal(alerts, 0); }
       else {
         assert.equal(latest.status, 'new'); assert.deepEqual(popups, ['athan'], `athan pop-up in focus (${mode})`);
         assert.equal(alerts, mode === 'sound' ? 1 : 0, `athan sound alerts (${mode})`);
         if (mode === 'popup') await shot('05b-focus-prayer-popup');
-        await click('[data-notification-popup-close]');
-        await until('!document.querySelector("[data-notification-popup]")', 3000);
+        await closePopups();
       }
     }
-    await evaluate(`window.electronAPI.athan.stopAudio?.()`).catch(() => {});
-    await setMode("off").then(() => 0);
+    await evaluate(`window.electronAPI.athan.stopAudio?.();0`).catch(() => {});
+    ok('focus-prayer-off-popup-sound');
+
+    // 4c (KEY-603). Not only prayer times: tasks let through focus mode with sound; then tasks without pop-ups outside focus.
+    await setPrefs({ tone: 'soft', sources: { tasks: { duringFocus: 'sound' } } });
+    const focusTask = language === 'ar' ? 'مهمة مسموح بها أثناء التركيز KEY-603' : 'Task allowed during focus KEY-603';
+    let soundsBefore = await evaluate('window.__k603Sounds??0');
+    await task(focusTask);
+    await until(`(await window.electronAPI.notifications.history()).some(r=>r.body===${JSON.stringify(focusTask)}&&r.status==='new')`, 30000);
+    await until(`[...document.querySelectorAll('[data-notification-popup]')].some(e=>e.dataset.notificationSource==='tasks')`, 5000);
+    assert.equal(await evaluate('window.__k603Sounds??0') - soundsBefore, 1, 'task pop-up played the tone in focus mode');
+    await shot('05d-focus-task-popup');
+    await closePopups();
     await evaluate(`${zenButton}.click()`);
     await pause(800);
-    await evaluate(`[...document.querySelectorAll('[data-notification-popup-close]')].forEach(b=>b.click())`);
-    // The choice in Settings > Prayer times.
-    await click('[data-nav-item="settings"]');
-    await until('!!document.querySelector("[data-settings-directory]")');
-    await click('[data-settings-entry="prayer"]');
-    await until('!!document.querySelector("[data-prayer-focus-breakthrough]")');
-    assert.equal(await evaluate('document.querySelector("[data-prayer-focus-breakthrough]").options.length'), 3);
-    await evaluate('document.querySelector("[data-prayer-focus-breakthrough]").scrollIntoView({block:"center"})');
-    await shot('05c-breakthrough-setting');
+    await closePopups().catch(() => {});
+    await setPrefs({ tone: 'soft', sources: { tasks: { popup: false } } });
+    const hiddenTask = language === 'ar' ? 'مهمة دون نافذة منبثقة KEY-603' : 'Task without pop-up KEY-603';
+    soundsBefore = await evaluate('window.__k603Sounds??0');
+    await task(hiddenTask);
+    await until(`(await window.electronAPI.notifications.history()).some(r=>r.body===${JSON.stringify(hiddenTask)}&&r.status==='new')`, 30000);
+    await pause(1500);
+    assert.deepEqual(await popupSources(), [], 'tasks pop-ups turned off');
+    assert.equal(await evaluate('window.__k603Sounds??0') - soundsBefore, 0);
+    await setPrefs({});
+    ok('focus-exceptions-any-source');
+
+    // 4d (KEY-603). The settings page, reached from the center's settings button.
+    await click('[data-app-launcher]');
+    await until('!!document.querySelector("#app-launcher-panel:not([hidden]) [data-notification-bell]")');
+    await click('#app-launcher-panel [data-notification-bell]');
+    await until('!!document.querySelector("[data-notification-settings]")');
+    await click('button[data-notification-settings]');
+    await until('!!document.querySelector("div[data-notification-settings] [data-notification-pref-source=tasks]")', 15000);
+    assert.ok(await evaluate('!!document.querySelector("div[data-notification-settings] [data-notification-pref-source=athan]")'));
+    assert.equal(await evaluate('document.querySelector("[data-notification-pref-source=tasks] [data-notification-pref=focus]").options.length'), 3);
+    await evaluate(`(()=>{const s=document.querySelector('[data-notification-pref=tone]');const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;set.call(s,'soft');s.dispatchEvent(new Event('change',{bubbles:true}));return 0})()`);
+    await until(`(await window.electronAPI.settings.get('notifications.preferences.v1'))?.tone==='soft'`, 5000);
+    await until('!!document.querySelector("[data-notification-pref=test]")', 3000);
+    await shot('05c-notification-settings');
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
     await pause(500);
-    ok('focus-breakthrough-off-popup-sound');
+    await setPrefs({});
+    ok('notification-settings-page');
 
     // 5. Turning the Athan add-on off hides its notifications; turning it back on shows them again.
     await evaluate('window.electronAPI.addons.setEnabled("athan", false)');

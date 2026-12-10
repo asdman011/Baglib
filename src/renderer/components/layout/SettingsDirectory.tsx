@@ -34,6 +34,7 @@ const Plugins = React.lazy(() => import('../plugins/ReaderPluginsModal').then(mo
 const Wird = React.lazy(() => import('../dashboard/QuranWirdSettingsModal').then(module => ({ default: module.QuranWirdSettingsModal })));
 // KEY-597: the Dictionaries panel lost its place in the 2026-12-03 cards redesign; it lives here now.
 const Dictionaries = React.lazy(() => import('../knowledge/DictionariesPanel').then(module => ({ default: module.DictionariesPanel })));
+const NotificationPrefs = React.lazy(() => import('./NotificationSettings').then(module => ({ default: module.NotificationSettings })));
 const Prayer = React.lazy(() => import('./PrayerReminderSettings').then(module => ({ default: module.PrayerReminderSettings })));
 
 function QuranOnlineSettings() {
@@ -456,7 +457,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features', 'dictionaries', 'dataExport'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
+      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features', 'dictionaries', 'dataExport', 'notifications'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
         {panel === 'theme' && (
           <div data-settings-theme-panel className="space-y-4">
             <p className="text-sm leading-loose text-muted">{t('settingThemeDescription')}</p>
@@ -501,6 +502,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
         {panel === 'honorifics' && <PreferenceToggle settingKey="notes.honorifics.autoExpand.v1" fallback />}
         {panel === 'questions' && <PreferenceToggle settingKey="knowledge.questions.enabled" fallback={false} />}
         {panel === 'rss' && <PreferenceToggle settingKey="rss.notify.v1" fallback={false} />}
+        {panel === 'notifications' && <NotificationPrefs />}
         {panel === 'prayer' && (athan?.snapshot ? <Prayer athan={athan} /> : <p role="status">{t('loading')}</p>)}
       </Modal>}
     </React.Suspense>

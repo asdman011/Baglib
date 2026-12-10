@@ -78,6 +78,8 @@ export interface NotificationsAPI {
   clear: (source?: NotificationSource) => Promise<NotificationRecord[]>;
   seenAt: () => Promise<string | null>;
   markSeen: () => Promise<string>;
+  /** KEY-603: the operating system's own alert sound. */
+  systemSound: () => Promise<void>;
   setContext: (context: { focused: boolean; language: 'ar' | 'en' }) => Promise<void>;
   onReceived: (callback: (record: NotificationRecord) => void) => () => void;
   onOpen: (callback: (record: NotificationRecord) => void) => () => void;

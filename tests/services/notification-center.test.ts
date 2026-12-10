@@ -118,3 +118,50 @@ test('KEY-601: saved breakthrough choice is read safely and validated', async ()
   assert.equal(focusBreakthrough(settings), 'off');
   assert.throws(() => validateReminderSettings(settings), /invalid-breakthrough/);
 });
+
+test('KEY-603: notification preferences fill defaults, keep the old prayer choice and reject bad values', async () => {
+  const { normalizeNotificationPreferences, defaultNotificationPreferences } = await import('../../src/shared/notification-preferences');
+  const { DEFAULT_ATHAN_SETTINGS } = await import('../../src/shared/athan-calculator');
+  const defaults = normalizeNotificationPreferences(undefined);
+  assert.deepEqual(defaults, defaultNotificationPreferences());
+  assert.equal(defaults.popupSeconds, 5); assert.equal(defaults.tone, 'none');
+  assert.equal(defaults.sources.tasks.duringFocus, 'off');
+  const athan = structuredClone(DEFAULT_ATHAN_SETTINGS);
+  athan.notifications.focusBreakthrough = 'sound';
+  assert.equal(normalizeNotificationPreferences({}, athan).sources.athan.duringFocus, 'sound');
+  assert.equal(normalizeNotificationPreferences({ sources: { athan: { duringFocus: 'off' } } }, athan).sources.athan.duringFocus, 'off');
+  const odd = normalizeNotificationPreferences({ popupSeconds: 7, tone: 'loud', volume: 9, sources: { tasks: { popup: 'yes', duringFocus: 'always' }, feed: { popup: false, sound: false, duringFocus: 'popup' } } });
+  assert.equal(odd.popupSeconds, 5); assert.equal(odd.tone, 'none'); assert.equal(odd.volume, 1);
+  assert.deepEqual(odd.sources.tasks, { popup: true, sound: true, duringFocus: 'off' });
+  assert.deepEqual(odd.sources.feed, { popup: false, sound: false, duringFocus: 'popup' });
+});
+
+test('KEY-603: pop-up and sound follow each source, in and out of focus mode', async () => {
+  const { normalizeNotificationPreferences, showsPopup, playsSound } = await import('../../src/shared/notification-preferences');
+  const prefs = normalizeNotificationPreferences({ tone: 'soft', sources: {
+    tasks: { popup: true, sound: true, duringFocus: 'sound' },
+    feed: { popup: false, sound: true, duringFocus: 'off' },
+    cards: { popup: true, sound: false, duringFocus: 'popup' },
+    athan: { popup: true, sound: true, duringFocus: 'sound' },
+  } });
+  assert.equal(showsPopup(prefs, 'tasks', false), true); assert.equal(playsSound(prefs, 'tasks', false), true);
+  assert.equal(showsPopup(prefs, 'tasks', true), true); assert.equal(playsSound(prefs, 'tasks', true), true);
+  assert.equal(showsPopup(prefs, 'feed', false), false); assert.equal(playsSound(prefs, 'feed', false), false);
+  assert.equal(showsPopup(prefs, 'feed', true), false);
+  assert.equal(showsPopup(prefs, 'cards', true), true); assert.equal(playsSound(prefs, 'cards', true), false);
+  assert.equal(playsSound(prefs, 'cards', false), false);
+  // The Athan plays its own sound; the notification tone never doubles it.
+  assert.equal(playsSound(prefs, 'athan', false), false); assert.equal(playsSound(prefs, 'athan', true), false);
+  assert.equal(playsSound({ ...prefs, tone: 'none' }, 'tasks', false), false);
+});
+
+test('KEY-603: focus exceptions work for any source, not only prayer times', () => {
+  const allowed = new Set(['study', 'rss']);
+  const service = new NotificationService(repository(), { deliver: () => {}, open: () => {} }, () => false);
+  service.setFocusBreakthrough(record => allowed.has(record.kind));
+  service.setFocused(true);
+  assert.equal(service.publish(input('study', 'planner:x'))?.status, 'new');
+  assert.equal(service.publish(input('rss', 'rss:x'))?.status, 'new');
+  assert.equal(service.publish(input('prayer', 'p:x'))?.status, 'suppressed');
+  assert.equal(service.publish(input('dhikr', 'd:x'))?.status, 'suppressed');
+});

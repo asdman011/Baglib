@@ -1,8 +1,9 @@
-import { BrowserWindow, ipcMain, Notification } from 'electron';
+import { BrowserWindow, ipcMain, Notification, shell } from 'electron';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { NotificationService } from '../services/notifications';
-import { focusBreakthrough, inQuietWindow, type NotificationRecord } from '../../shared/notifications';
-import { NOTIFICATION_SOURCE_ADDON, NOTIFICATION_SOURCES, notificationSourceEnabled, type NotificationSource } from '../../shared/notification-sources';
+import { inQuietWindow, type NotificationRecord } from '../../shared/notifications';
+import { NOTIFICATION_PREFERENCES_SETTING, normalizeNotificationPreferences, playsSound, showsPopup, type NotificationPreferences } from '../../shared/notification-preferences';
+import { NOTIFICATION_SOURCE_ADDON, NOTIFICATION_SOURCES, notificationSource, notificationSourceEnabled, type NotificationSource } from '../../shared/notification-sources';
 import type { AddonId } from '../../shared/addons';
 import { prayerClock } from '../../shared/athan-calculator';
 import type { AthanSettings } from '../../shared/types/athan';
@@ -17,6 +18,10 @@ function broadcast(channel: string, record: NotificationRecord): void {
   }
 }
 export function notificationLanguage(): 'ar' | 'en' { return language; }
+/** KEY-603: Settings > Notifications, read fresh each time so a change applies to the next notification. */
+export function notificationPreferences(): NotificationPreferences {
+  return normalizeNotificationPreferences(settingsRepository.get(NOTIFICATION_PREFERENCES_SETTING), settingsRepository.get<AthanSettings>('athan.settings.v1'));
+}
 export const notificationService = new NotificationService(settingsRepository, {
   deliver(record) {
     // KEY-599: the renderer always hears about a record (badge + center); only a 'new' one may show a pop-up.
@@ -25,9 +30,13 @@ export const notificationService = new NotificationService(settingsRepository, {
     // While a BagLib window has focus the in-app pop-up is enough; the OS banner is for when BagLib is in the background.
     if (BrowserWindow.getFocusedWindow()) return;
     if (!Notification.isSupported()) return;
+    const preferences = notificationPreferences();
+    const source = notificationSource(record);
+    const focused = notificationService.isFocused();
+    if (!showsPopup(preferences, source, focused)) return;
     try {
       const text = translations[language];
-      const notification = new Notification({ title: record.title, body: record.body, silent: true,
+      const notification = new Notification({ title: record.title, body: record.body, silent: !playsSound(preferences, source, focused),
         actions: [{ type: 'button', text: text.notificationSnooze }, { type: 'button', text: text.notificationDone }],
       });
       active.add(notification);
@@ -58,10 +67,11 @@ const visible = (records: NotificationRecord[]) => records.filter(record => noti
 export function registerNotificationIpc(addons?: { isEnabled(id: AddonId): boolean }): void {
   if (addons) addonEnabled = id => addons.isEnabled(id);
   notificationService.setSourceFilter(record => notificationSourceEnabled(record, addonEnabled));
-  // KEY-601: prayer-time alerts may break through focus mode when the user chose a pop-up (with or without sound).
-  notificationService.setFocusBreakthrough(record => record.kind === 'prayer' && focusBreakthrough(settingsRepository.get<AthanSettings>('athan.settings.v1')) !== 'off');
+  // KEY-601/KEY-603: any source the user let through focus mode (Settings > Notifications) still pops up.
+  notificationService.setFocusBreakthrough(record => notificationPreferences().sources[notificationSource(record)].duringFocus !== 'off');
   ipcMain.handle('notifications:history', () => visible(notificationService.history()));
   ipcMain.handle('notifications:action', (_event, id: string, action: 'snooze' | 'done' | 'open') => visible(notificationService.action(id, action)));
+  ipcMain.handle('notifications:system-sound', () => { shell.beep(); });
   ipcMain.handle('notifications:seen-at', () => notificationService.seenAt());
   ipcMain.handle('notifications:mark-seen', () => notificationService.markSeen());
   ipcMain.handle('notifications:clear', (_event, source?: NotificationSource) => {

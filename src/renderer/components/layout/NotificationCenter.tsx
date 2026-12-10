@@ -1,20 +1,21 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, X, type LucideIcon } from 'lucide-react';
+import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, Settings2, X, type LucideIcon } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button, Sheet } from '../ui';
 import { useAddons } from '../features/useAddons';
 import type { NotificationRecord } from '../../../shared/notifications';
 import { groupNotifications, isUnread, notificationSource, notificationSourceEnabled, type NotificationSource, type NotificationsAPI } from '../../../shared/notification-sources';
 import type { TranslationKey } from '../../translations';
+import { NOTIFICATION_PREFERENCES_EVENT, NOTIFICATION_PREFERENCES_SETTING, defaultNotificationPreferences, normalizeNotificationPreferences, playsSound, showsPopup, type NotificationPreferences } from '../../../shared/notification-preferences';
 
 export const NOTIFICATION_SNOOZE_EVENT = 'baglib:notification-snooze';
-/** KEY-599: a new notification's pop-up hides itself after this long (paused while hovered or focused). */
+/** KEY-599: a new notification's pop-up hides itself after this long by default (KEY-603: 5, 8 or 12 s in Settings). */
 export const NOTIFICATION_POPUP_MS = 5000;
+/** KEY-603: fired each time a pop-up plays its sound (the tone itself, or the system sound). */
+export const NOTIFICATION_SOUND_EVENT = 'baglib:notification-sound';
 const POPUP_LIMIT = 3;
-/** Only prayer-time alerts can be let through focus mode; main decides whether they were (status 'new'). */
-const breaksFocus = (record: NotificationRecord) => record.kind === 'prayer' && record.status === 'new';
 const GROUP_PREVIEW = 3;
 
 export const SOURCE_ICON: Record<NotificationSource, LucideIcon> = {
@@ -26,14 +27,44 @@ export const SOURCE_LABEL: Record<NotificationSource, TranslationKey> = {
 };
 
 interface Popup { id: string; record: NotificationRecord | null; missed?: number }
-interface StoreState { records: NotificationRecord[]; seenAt: string | null; open: boolean; popups: Popup[]; openedSeenAt: string | null }
+interface StoreState { records: NotificationRecord[]; seenAt: string | null; open: boolean; popups: Popup[]; openedSeenAt: string | null; prefs: NotificationPreferences }
 
 /** One store for the bell, the launcher badge, the center and the pop-ups, wherever they are mounted. */
-let state: StoreState = { records: [], seenAt: null, open: false, popups: [], openedSeenAt: null };
+let state: StoreState = { records: [], seenAt: null, open: false, popups: [], openedSeenAt: null, prefs: defaultNotificationPreferences() };
 const listeners = new Set<() => void>();
 function setState(next: Partial<StoreState>): void { state = { ...state, ...next }; for (const listener of listeners) listener(); }
 function subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; }
 const api = (): NotificationsAPI | undefined => (typeof window === 'undefined' ? undefined : window.electronAPI?.notifications);
+
+/** KEY-603: Settings > Notifications, with the older Prayer times focus choice as the fallback for prayer times. */
+export async function loadNotificationPreferences(): Promise<NotificationPreferences> {
+  const settings = typeof window === 'undefined' ? undefined : window.electronAPI?.settings;
+  if (!settings) return defaultNotificationPreferences();
+  const [raw, athan] = await Promise.all([settings.get(NOTIFICATION_PREFERENCES_SETTING), settings.get('athan.settings.v1')]);
+  return normalizeNotificationPreferences(raw, athan as Parameters<typeof normalizeNotificationPreferences>[1]);
+}
+/** A short, plain alert tone (one soft note, no melody) or the operating system's own alert sound. */
+export function playNotificationSound(prefs: Pick<NotificationPreferences, 'tone' | 'volume'>): void {
+  if (prefs.tone === 'none' || typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(NOTIFICATION_SOUND_EVENT, { detail: prefs.tone }));
+  if (prefs.tone === 'system') { void api()?.systemSound().catch(() => {}); return; }
+  try {
+    const context = new AudioContext();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 880;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.35 * prefs.volume), now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.onended = () => { void context.close(); };
+    oscillator.start(now);
+    oscillator.stop(now + 0.45);
+  } catch { /* no audio device: the pop-up still shows */ }
+}
+const focusPopup = (popup: Popup, prefs: NotificationPreferences) => !!popup.record && showsPopup(prefs, notificationSource(popup.record), true);
 
 /** Opening keeps the seen time from before, so this visit still shows what was new. */
 export function openNotificationCenter(): void { if (!state.open) setState({ open: true, popups: [], openedSeenAt: state.seenAt }); }
@@ -76,13 +107,13 @@ function relativeTime(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
-function PopupCard({ popup, onDismiss, onOpen }: { popup: Popup; onDismiss: (id: string) => void; onOpen: (popup: Popup) => void }) {
+function PopupCard({ popup, durationMs, onDismiss, onOpen }: { popup: Popup; durationMs: number; onDismiss: (id: string) => void; onOpen: (popup: Popup) => void }) {
   const { t, lang } = useWorkspace();
   const [hovered, setPaused] = useState(false);
   const [away, setAway] = useState(() => typeof document !== 'undefined' && (document.hidden || !document.hasFocus()));
   const paused = hovered || away;
   const [leaving, setLeaving] = useState(false);
-  const remaining = useRef(NOTIFICATION_POPUP_MS);
+  const remaining = useRef(durationMs);
   // While BagLib is in the background the five seconds wait, so a pop-up is not missed.
   useEffect(() => {
     const update = () => setAway(document.hidden || !document.hasFocus());
@@ -123,7 +154,7 @@ function PopupCard({ popup, onDismiss, onOpen }: { popup: Popup; onDismiss: (id:
     <button type="button" data-notification-popup-close onClick={leave} aria-label={t('close')} title={t('close')}
       className="shrink-0 cursor-pointer rounded-md p-1 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><X className="size-3.5" aria-hidden="true" /></button>
     {/* The bar shows the five seconds running out; it stops while the pop-up is hovered or focused. */}
-    <span aria-hidden="true" className="notification-popup-timer absolute bottom-0 start-0 h-0.5 w-full bg-primary-text/50" style={{ animationDuration: `${NOTIFICATION_POPUP_MS}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
+    <span aria-hidden="true" className="notification-popup-timer absolute bottom-0 start-0 h-0.5 w-full bg-primary-text/50" style={{ animationDuration: `${durationMs}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
   </div>;
 }
 
@@ -131,7 +162,7 @@ function PopupCard({ popup, onDismiss, onOpen }: { popup: Popup; onDismiss: (id:
 export function NotificationCenter() {
   const { t, lang, dir, isZenMode, setViewMode } = useWorkspace();
   const { isEnabled, loaded } = useAddons();
-  const { records, open, popups, openedSeenAt } = useNotificationStore();
+  const { records, open, popups, openedSeenAt, prefs } = useNotificationStore();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<NotificationSource | 'all'>('all');
@@ -161,10 +192,13 @@ export function NotificationCenter() {
     const received = bridge.onReceived(record => {
       const rest = state.records.filter(item => item.id !== record.id);
       setState({ records: [record, ...rest] });
-      // Pop-ups only for a record that arrived loudly with the center closed. In focus mode only a prayer-time
-      // alert the user let through (KEY-601) arrives as 'new'; anything else stays quiet.
-      if (record.status !== 'new' || state.open || (zen.current && !breaksFocus(record))) return;
+      // Pop-ups only for a record that arrived loudly with the center closed, and only as Settings > Notifications
+      // allows for its source (KEY-603). In focus mode only a source the user let through arrives as 'new'.
+      if (record.status !== 'new' || state.open) return;
+      const source = notificationSource(record);
+      if (!showsPopup(state.prefs, source, zen.current)) return;
       setState({ popups: [{ id: `${record.id}:${Date.now()}`, record }, ...state.popups.filter(popup => popup.record?.id !== record.id)].slice(0, POPUP_LIMIT) });
+      if (playsSound(state.prefs, source, zen.current)) playNotificationSound(state.prefs);
     });
     const opened = bridge.onOpen(record => {
       if (record.taskId) {
@@ -175,7 +209,10 @@ export function NotificationCenter() {
       if (record.target === 'extensions') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'browserExtensions' }));
       else setViewMode(record.target);
     });
-    return () => { received(); opened(); };
+    const loadPrefs = () => { void loadNotificationPreferences().then(next => setState({ prefs: next })).catch(() => {}); };
+    loadPrefs();
+    window.addEventListener(NOTIFICATION_PREFERENCES_EVENT, loadPrefs);
+    return () => { received(); opened(); window.removeEventListener(NOTIFICATION_PREFERENCES_EVENT, loadPrefs); };
   }, [reload, setViewMode]);
 
   // An add-on turned on or off changes what the main process lets through.
@@ -192,7 +229,7 @@ export function NotificationCenter() {
   }, [isZenMode, isEnabled]);
 
   // Focus mode hides any pop-up that is still on screen.
-  useEffect(() => { if (isZenMode && state.popups.length) setState({ popups: state.popups.filter(popup => popup.record && breaksFocus(popup.record)) }); }, [isZenMode]);
+  useEffect(() => { if (isZenMode && state.popups.length) setState({ popups: state.popups.filter(popup => focusPopup(popup, state.prefs)) }); }, [isZenMode]);
 
   // Opening the center marks everything seen; the unread dots keep the state from before opening.
   useEffect(() => {
@@ -242,10 +279,14 @@ export function NotificationCenter() {
     {typeof document !== 'undefined' && createPortal(
       <section dir={dir} aria-label={t('notificationPopupRegion')} aria-live="polite" aria-relevant="additions" data-notification-popups
         className="pointer-events-none fixed start-2 top-[3.25rem] z-[9500] flex w-[22rem] max-w-[calc(100vw-1rem)] flex-col gap-2">
-        {popups.filter(popup => !isZenMode || (popup.record && breaksFocus(popup.record))).map(popup => <PopupCard key={popup.id} popup={popup} onDismiss={dismissPopup} onOpen={openPopup} />)}
+        {popups.filter(popup => !isZenMode || focusPopup(popup, prefs)).map(popup => <PopupCard key={popup.id} popup={popup} durationMs={prefs.popupSeconds * 1000} onDismiss={dismissPopup} onOpen={openPopup} />)}
       </section>, document.body)}
     {open && typeof document !== 'undefined' && createPortal(<Sheet open={open} side="start" onClose={closeCenter} title={t('notificationsTitle')}>
       <div dir={dir} className="space-y-4 text-start leading-loose" data-notification-history data-notification-focus={isZenMode || undefined}>
+        <button type="button" data-notification-settings onClick={() => { closeCenter(); window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'notifications' })); }}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus">
+          <Settings2 className="size-3.5" aria-hidden="true" />{t('notificationPrefsOpen')}
+        </button>
         {isZenMode && <p data-notification-focus-note className="flex items-start gap-2 rounded-xl border border-subtle bg-canvas p-3 text-xs leading-relaxed text-muted"><BellOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('notificationFocusOn')}</p>}
         {failed && <p role="alert">{t('studyActionFailed')}</p>}
         {!visible.length && <p className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted"><Bell className="size-8 opacity-40" aria-hidden="true" />{t('notificationEmpty')}</p>}

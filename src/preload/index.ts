@@ -21,6 +21,7 @@ const notifications: NotificationsAPI = {
   clear: source => ipcRenderer.invoke('notifications:clear', source),
   seenAt: () => ipcRenderer.invoke('notifications:seen-at'),
   markSeen: () => ipcRenderer.invoke('notifications:mark-seen'),
+  systemSound: () => ipcRenderer.invoke('notifications:system-sound'),
   setContext: context => ipcRenderer.invoke('notifications:context', context),
   onReceived: callback => {
     const handler = (_: unknown, record: NotificationRecord) => callback(record);
