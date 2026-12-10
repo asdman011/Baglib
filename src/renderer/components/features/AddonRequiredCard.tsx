@@ -15,6 +15,12 @@ import { FeatureControls } from './FeatureControls';
 import { useAddons } from './useAddons';
 import { useFeatures } from './useFeatures';
 
+const ResearchDocumentsReadOnlyList = React.lazy(() =>
+  import('../research/ResearchDocumentsReadOnlyList').then(m => ({
+    default: m.ResearchDocumentsReadOnlyList,
+  }))
+);
+
 export interface AddonRequiredCardProps {
   addonId: AddonId;
 }
@@ -66,7 +72,7 @@ export const AddonRequiredCard: React.FC<AddonRequiredCardProps> = ({ addonId })
     <div
       dir={dir}
       data-addon-required-card={addon.id}
-      className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto bg-canvas p-4 sm:p-8"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto bg-canvas p-4 sm:p-8"
     >
       <section
         aria-labelledby={`addon-required-title-${addon.id}`}
@@ -125,6 +131,14 @@ export const AddonRequiredCard: React.FC<AddonRequiredCardProps> = ({ addonId })
           </div>
         )}
       </section>
+
+      {addon.id === 'researchEditor' && (
+        <div className="w-full max-w-3xl">
+          <React.Suspense fallback={null}>
+            <ResearchDocumentsReadOnlyList previewBadgeKey="researchEditorDisabledPreviewNote" />
+          </React.Suspense>
+        </div>
+      )}
     </div>
   );
 };

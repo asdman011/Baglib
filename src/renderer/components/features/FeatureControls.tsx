@@ -15,6 +15,11 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { useAddons } from './useAddons';
 import { featuresApi } from './useFeatures';
+import {
+  WritingExportButton,
+  WritingExportStatus,
+  useWritingExport,
+} from './WritingExportAction';
 
 export const FEATURE_NAMES: Record<FeatureId, TranslationKey> = { quran: 'featureQuran', sunnah: 'featureSunnah', poetry: 'featurePoetry', pdfTools: 'featurePdfTools', ocr: 'featureOcr', transcription: 'featureTranscription', researchEditor: 'featureEditor' };
 export const FEATURE_HINTS: Record<FeatureId, TranslationKey> = { quran: 'featureQuranHint', sunnah: 'featureSunnahHint', poetry: 'featurePoetryHint', pdfTools: 'featurePdfToolsHint', ocr: 'featureOcrHint', transcription: 'featureTranscriptionHint', researchEditor: 'featureEditorHint' };
@@ -33,6 +38,8 @@ export function FeatureControls({ feature }: { feature: FeatureStatus }) {
     statusesRef: readonly AddonStatus[];
   } | null>(null);
   const [removeFailed, setRemoveFailed] = useState(false);
+  const writingExport = useWritingExport(lang);
+  const isResearchEditor = feature.id === 'researchEditor';
   const api = featuresApi();
 
   // Only show the dependency refusal for the current add-on state; any add-on toggle clears it permanently.
@@ -87,7 +94,7 @@ export function FeatureControls({ feature }: { feature: FeatureStatus }) {
       {!feature.installed && !working && <button type="button" data-feature-get disabled={!feature.offered} onClick={() => run(() => api?.install(feature.id))} className={`${button} border-transparent bg-primary font-semibold text-primary-contrast hover:bg-primary/90`}><Download className="size-4" aria-hidden="true" />{t('featureGet', { size: size(feature.bytes) })}</button>}
       {!feature.installed && !working && feature.offered && <button type="button" data-feature-file onClick={() => run(() => api?.installFile(feature.id).catch(error => { setFileError(true); throw error; }))} className={button}><FileArchive className="size-4" aria-hidden="true" />{t('featureFromFile')}</button>}
       {working && <button type="button" data-feature-cancel onClick={() => run(() => api?.cancel(feature.id))} className={button}><X className="size-4" aria-hidden="true" />{t('featureCancel')}</button>}
-      {feature.removable && !feature.removing && !working && <button type="button" data-feature-remove disabled={removingBusy} onClick={() => setConfirmRemoveOpen(true)} className={button}><Trash2 className="size-4" aria-hidden="true" />{t('featureRemove')}</button>}
+      {feature.removable && !feature.removing && !working && <button type="button" data-feature-remove disabled={removingBusy} onClick={() => { writingExport.reset(); setConfirmRemoveOpen(true); }} className={button}><Trash2 className="size-4" aria-hidden="true" />{t('featureRemove')}</button>}
     </div>
     {working && <div role="status" className="space-y-1">
       <progress className="h-2 w-full accent-pale-sky-500" value={feature.phase === 'downloading' ? feature.received : undefined} max={feature.bytes} aria-label={t('featureProgress')} />
@@ -121,7 +128,7 @@ export function FeatureControls({ feature }: { feature: FeatureStatus }) {
       <Modal
         open
         size="sm"
-        onClose={() => setConfirmRemoveOpen(false)}
+        onClose={() => { if (!writingExport.exporting) setConfirmRemoveOpen(false); }}
         title={t('featureRemoveTitle', { name: featureName })}
       >
         <div
@@ -129,14 +136,27 @@ export function FeatureControls({ feature }: { feature: FeatureStatus }) {
           dir={dir}
           data-feature-remove-modal={feature.id}
         >
-          <p className="text-sm leading-relaxed text-main">
-            {t('featureRemoveConfirm', { name: featureName })}
-          </p>
-          <p className="text-xs leading-relaxed text-muted">{t('addonDataKeptNote')}</p>
+          {isResearchEditor ? (
+            <>
+              <p className="text-sm leading-relaxed text-main" data-feature-remove-message>
+                {t('researchEditorRemoveBody')}
+              </p>
+              <WritingExportStatus state={writingExport} t={t} lang={lang} />
+            </>
+          ) : (
+            <>
+              <p className="text-sm leading-relaxed text-main" data-feature-remove-message>
+                {t('featureRemoveConfirm', { name: featureName })}
+              </p>
+              <p className="text-xs leading-relaxed text-muted">{t('addonDataKeptNote')}</p>
+            </>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {isResearchEditor && <WritingExportButton state={writingExport} t={t} />}
             <Button
               variant="secondary"
               size="sm"
+              disabled={writingExport.exporting}
               data-feature-remove-cancel
               onClick={() => setConfirmRemoveOpen(false)}
             >
@@ -145,6 +165,7 @@ export function FeatureControls({ feature }: { feature: FeatureStatus }) {
             <Button
               variant="danger"
               size="sm"
+              disabled={writingExport.exporting}
               data-feature-remove-confirm
               onClick={() => void handleConfirmRemove()}
             >

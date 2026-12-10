@@ -30,25 +30,21 @@ import {
   manuscriptExportFilename
 } from '../../shared/manuscript-export';
 import type { Manuscript, ManuscriptDocument } from '../../shared/manuscripts';
-import { parseManuscriptSnapshot } from '../../shared/manuscript-snapshot';
 import {
-  deriveApparatus,
   readableCitation,
   researchSettings,
-  type ApparatusBlock
 } from '../../shared/research-editor-apparatus';
+import {
+  extractManuscriptNoteBlocks,
+  renderManuscriptDocumentsMarkdown,
+  type ManuscriptMarkdownOptions,
+  type ParsedSnapshotBlock,
+} from './manuscript-markdown';
 
 const ARABIC_REGEX = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/u;
 const LATIN_FONT = 'Calibri';
 const ARABIC_FONT = 'Traditional Arabic';
 const QURAN_FONT = 'Amiri';
-
-interface ParsedSnapshotBlock {
-  id: string;
-  flavour: string;
-  props: Record<string, unknown>;
-  children: ParsedSnapshotBlock[];
-}
 
 function isArabicText(text: string): boolean {
   const match = /\p{L}/u.exec(text);
@@ -82,28 +78,7 @@ function getImageDimensions(buf: Buffer): { width: number; height: number } {
 }
 
 /** Extract blocks from note child of snapshot. */
-function extractNoteBlocks(snapshotJson: string): { blocks: ParsedSnapshotBlock[]; title: string; apparatus: ReturnType<typeof deriveApparatus> } {
-  const root = parseManuscriptSnapshot(snapshotJson) as unknown as { blocks: ParsedSnapshotBlock };
-  let title = '';
-  const noteChildren: ParsedSnapshotBlock[] = [];
-
-  const visit = (block: ParsedSnapshotBlock) => {
-    if (!block) return;
-    if (block.flavour === 'affine:page' && block.props?.title) {
-      const t = block.props.title as { delta?: { insert: string }[] } | string;
-      title = typeof t === 'string' ? t : (t?.delta?.map(d => d.insert).join('') || '');
-    }
-    if (block.flavour === 'affine:note' && Array.isArray(block.children)) {
-      noteChildren.push(...block.children);
-    } else if (Array.isArray(block.children)) {
-      block.children.forEach(visit);
-    }
-  };
-
-  visit(root.blocks);
-  const apparatus = deriveApparatus(root.blocks as unknown as ApparatusBlock, researchSettings({}));
-  return { blocks: noteChildren, title, apparatus };
-}
+const extractNoteBlocks = extractManuscriptNoteBlocks;
 
 export class ManuscriptExportService {
   constructor(private db: Database, private assets: ResearchEditorAssets) {}
@@ -150,112 +125,12 @@ export class ManuscriptExportService {
   // ---------------------------------------------------------------------------
   // MARKDOWN EXPORT
   // ---------------------------------------------------------------------------
-  generateMarkdown(manuscript: Manuscript, docs: ManuscriptDocument[]): string {
-    const out: string[] = [];
-
-    docs.forEach((doc, docIndex) => {
-      if (docIndex > 0) out.push('\n---\n');
-      const { blocks, title, apparatus } = extractNoteBlocks(doc.snapshot);
-      const docTitle = doc.title || title || `Chapter ${docIndex + 1}`;
-      out.push(`# ${docTitle}\n`);
-
-      const footnotes: string[] = [];
-      const footnoteMap = new Map<string, number>();
-
-      apparatus.citations.forEach(c => {
-        if (c.number !== null) {
-          footnoteMap.set(c.key, c.number);
-          footnotes.push(`[^${c.number}]: ${readableCitation(c.note)}`);
-        }
-      });
-
-      for (const block of blocks) {
-        const md = this.blockToMarkdown(block, footnoteMap);
-        if (md) out.push(md);
-      }
-
-      if (footnotes.length > 0) {
-        out.push('\n### الهوامش والمراجع (Footnotes)\n');
-        out.push(footnotes.join('\n\n'));
-      }
-    });
-
-    return out.join('\n');
-  }
-
-  private blockToMarkdown(block: ParsedSnapshotBlock, footnoteMap: Map<string, number>): string {
-    const flavour = block.flavour;
-    const props = block.props || {};
-
-    if (flavour === 'affine:paragraph') {
-      const type = String(props.type || 'text');
-      const deltas = (props.text as { delta?: { insert: string; attributes?: { footnote?: { label: string } } }[] })?.delta || [];
-      let text = '';
-      let offset = 0;
-
-      for (const d of deltas) {
-        let piece = d.insert || '';
-        if (d.attributes?.footnote) {
-          const key = block.id + ':' + offset;
-          const num = footnoteMap.get(key);
-          piece += `[^${num || d.attributes.footnote.label || 1}]`;
-        }
-        text += piece;
-        offset += d.insert?.length || 0;
-      }
-
-      if (!text.trim()) return '';
-
-      if (type === 'h1') return `## ${text}\n`;
-      if (type === 'h2') return `### ${text}\n`;
-      if (type === 'h3') return `#### ${text}\n`;
-      if (type === 'quote') return `> ${text}\n`;
-      return `${text}\n`;
-    }
-
-    if (flavour === 'affine:list') {
-      const type = String(props.type || 'bulleted');
-      const text = (props.text as { delta?: { insert: string }[] })?.delta?.map(d => d.insert).join('') || '';
-      return type === 'numbered' ? `1. ${text}` : `- ${text}`;
-    }
-
-    if (flavour === 'baglib:ayah') {
-      const text = String(props.text || '');
-      const label = String(props.label || 'القرآن الكريم');
-      const url = String(props.url || '');
-      return `> ﴿ ${text} ﴾\n> [${label}](${url})\n`;
-    }
-
-    if (flavour === 'baglib:hadith') {
-      const text = String(props.text || '');
-      const label = String(props.label || 'الحديث الشريف');
-      const url = String(props.url || '');
-      const grade = props.grade ? ` · ${props.grade}` : '';
-      return `> ${text}\n> [${label}](${url})${grade}\n`;
-    }
-
-    if (flavour === 'baglib:verse') {
-      const verses = (props.verses as { sadr: string; ajuz: string }[]) || [];
-      const label = String(props.label || '');
-      const url = String(props.url || '');
-      const lines = verses.map(v => `${v.sadr}  ***  ${v.ajuz}`);
-      return `${lines.join('\n')}\n[${label}](${url})\n`;
-    }
-
-    if (flavour === 'baglib:book-quote') {
-      const text = String(props.text || '');
-      const label = String(props.label || '');
-      const url = String(props.url || '');
-      return `> ${text}\n> [${label}](${url})\n`;
-    }
-
-    if (flavour === 'affine:image') {
-      const caption = props.caption ? String(props.caption) : 'Image';
-      const sourceId = props.sourceId || props.blobId || 'image';
-      return `![${caption}](app://-/research-blob/${sourceId})\n`;
-    }
-
-    return '';
+  generateMarkdown(
+    manuscript: Manuscript,
+    docs: ManuscriptDocument[],
+    options?: ManuscriptMarkdownOptions
+  ): string {
+    return renderManuscriptDocumentsMarkdown(manuscript, docs, options);
   }
 
   // ---------------------------------------------------------------------------

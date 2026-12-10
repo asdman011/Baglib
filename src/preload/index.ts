@@ -1599,6 +1599,16 @@ export const API = {
       return () => { ipcRenderer.removeListener('study-notes:changed', listener); };
     },
   },
+  writingExport: {
+    exportZip: (lang?: 'ar' | 'en') =>
+      ipcRenderer.invoke('writing-export:export-zip', lang) as Promise<import('../shared/writing-export').WritingExportResult>,
+    cancel: () => ipcRenderer.invoke('writing-export:cancel') as Promise<void>,
+    onProgress: (callback: (progress: import('../shared/writing-export').WritingExportProgress) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: import('../shared/writing-export').WritingExportProgress) => callback(progress);
+      ipcRenderer.on('writing-export:progress', listener);
+      return () => { ipcRenderer.removeListener('writing-export:progress', listener); };
+    },
+  } satisfies import('../shared/writing-export').WritingExportAPI,
   pdfCompare: {
     run: (workA: string, workB: string, options?: { ignoreDiacritics?: boolean }) => ipcRenderer.invoke('pdf-compare:run', workA, workB, options) as Promise<{ ok: true; data: import('../shared/text-compare').CompareResult & { limited: boolean } } | { ok: false; error: string }>,
   },

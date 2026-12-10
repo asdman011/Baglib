@@ -263,6 +263,7 @@ test('KEY-588: mapping integrity — every mapped add-on in index.ts and error p
     'registerDictionaryIpc',
     'registerNotificationIpc',
     'registerStudyNotesIpc',
+    'registerWritingExportIpc',
     'registerStudyPlannerIpc',
     'registerFeatureIpc',
     'registerAddonsIpc',

@@ -8,6 +8,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { FileText } from 'lucide-react';
 import {
   ADDON_KINDS,
   ADDONS,
@@ -30,6 +31,17 @@ import { Modal } from '../ui/Modal';
 import { FeatureControls } from './FeatureControls';
 import { useAddons } from './useAddons';
 import { useFeatures } from './useFeatures';
+import {
+  WritingExportButton,
+  WritingExportStatus,
+  useWritingExport,
+} from './WritingExportAction';
+
+const ResearchDocumentsReadOnlyList = React.lazy(() =>
+  import('../research/ResearchDocumentsReadOnlyList').then(m => ({
+    default: m.ResearchDocumentsReadOnlyList,
+  }))
+);
 
 const KIND_HEADING_KEY: Record<AddonKind, TranslationKey> = {
   data: 'addonKindData',
@@ -92,6 +104,8 @@ export function FeaturesSettings() {
   const features = useFeatures();
   const [busyId, setBusyId] = useState<AddonId | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingToggleConfirmation | null>(null);
+  const [exportDocsModalOpen, setExportDocsModalOpen] = useState(false);
+  const writingExport = useWritingExport(lang);
 
   const featureById = useMemo(
     () => new Map<FeatureId, FeatureStatus>(features.map(item => [item.id, item])),
@@ -156,7 +170,8 @@ export function FeaturesSettings() {
     }
 
     const dependents = enabledDependents(addon.id, enabledMap);
-    if (dependents.length > 0) {
+    if (dependents.length > 0 || addon.id === 'researchEditor') {
+      writingExport.reset();
       setPendingConfirm({ mode: 'disable', addon, affectedIds: dependents });
       return;
     }
@@ -164,13 +179,13 @@ export function FeaturesSettings() {
   };
 
   const handleConfirmPending = async () => {
-    if (!pendingConfirm) return;
-    const { mode, addon } = pendingConfirm;
+    if (!pendingConfirm || writingExport.exporting) return;
+    const { mode, addon, affectedIds } = pendingConfirm;
     setPendingConfirm(null);
     if (mode === 'enable') {
       await commitToggle(addon, true);
     } else {
-      await commitToggle(addon, false, true);
+      await commitToggle(addon, false, affectedIds.length > 0);
     }
   };
 
@@ -311,6 +326,20 @@ export function FeaturesSettings() {
                     </div>
 
                     {feature && <FeatureControls feature={feature} />}
+
+                    {addon.id === 'researchEditor' && !enabled && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          data-research-export-docs-btn
+                          onClick={() => setExportDocsModalOpen(true)}
+                        >
+                          <FileText className="me-1.5 size-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t('researchEditorExportSavedDocs')}</span>
+                        </Button>
+                      </div>
+                    )}
                   </article>
                 );
               })}
@@ -321,60 +350,113 @@ export function FeaturesSettings() {
 
       <SourceFeedStatus />
 
-      {pendingConfirm && (
+      {pendingConfirm && (() => {
+        const isResearchEditorDisable =
+          pendingConfirm.mode === 'disable' && pendingConfirm.addon.id === 'researchEditor';
+        const confirmLabel =
+          pendingConfirm.mode === 'enable'
+            ? t('addonEnableDepsConfirm')
+            : pendingConfirm.affectedIds.length === 0
+              ? t('researchEditorTurnOffConfirm')
+              : t(
+                  pendingConfirm.affectedIds.length === 1
+                    ? 'addonDisableDepsConfirmBoth'
+                    : 'addonDisableDepsConfirmAll'
+                );
+
+        return (
+          <Modal
+            open
+            size="sm"
+            onClose={() => {
+              if (!writingExport.exporting) setPendingConfirm(null);
+            }}
+            title={t(
+              pendingConfirm.mode === 'enable' ? 'addonEnableDepsTitle' : 'addonDisableDepsTitle',
+              { name: t(pendingConfirm.addon.nameKey as TranslationKey) }
+            )}
+          >
+            <div
+              className="space-y-4 text-start"
+              dir={dir}
+              data-addon-confirm-modal={pendingConfirm.mode}
+              data-addon-confirm-target={pendingConfirm.addon.id}
+              data-addon-confirm-affected={pendingConfirm.affectedIds.join(',')}
+            >
+              {isResearchEditorDisable ? (
+                <>
+                  {pendingConfirm.affectedIds.length > 0 && (
+                    <p className="text-sm leading-relaxed text-main">
+                      {t(
+                        pendingConfirm.affectedIds.length === 1
+                          ? 'addonDisableDepsSingle'
+                          : 'addonDisableDepsMultiple',
+                        { names: formatAddonNames(pendingConfirm.affectedIds) }
+                      )}
+                    </p>
+                  )}
+                  <p className="text-sm leading-relaxed text-main" data-addon-confirm-message>
+                    {t('researchEditorTurnOffBody')}
+                  </p>
+                  <WritingExportStatus state={writingExport} t={t} lang={lang} />
+                </>
+              ) : (
+                <>
+                  <p className="text-sm leading-relaxed text-main" data-addon-confirm-message>
+                    {pendingConfirm.mode === 'enable'
+                      ? t('addonEnableDepsBody', { names: formatAddonNames(pendingConfirm.affectedIds) })
+                      : t(
+                          pendingConfirm.affectedIds.length === 1
+                            ? 'addonDisableDepsSingle'
+                            : 'addonDisableDepsMultiple',
+                          { names: formatAddonNames(pendingConfirm.affectedIds) }
+                        )}
+                  </p>
+                  {pendingConfirm.mode === 'disable' && (
+                    <p className="text-xs leading-relaxed text-muted">{t('addonDataKeptNote')}</p>
+                  )}
+                </>
+              )}
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                {isResearchEditorDisable && <WritingExportButton state={writingExport} t={t} />}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={writingExport.exporting}
+                  data-addon-confirm-cancel
+                  onClick={() => setPendingConfirm(null)}
+                >
+                  {t('cancel')}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={writingExport.exporting}
+                  data-addon-confirm-yes
+                  onClick={() => void handleConfirmPending()}
+                >
+                  {confirmLabel}
+                </Button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
+
+      {exportDocsModalOpen && (
         <Modal
           open
-          size="sm"
-          onClose={() => setPendingConfirm(null)}
-          title={t(
-            pendingConfirm.mode === 'enable' ? 'addonEnableDepsTitle' : 'addonDisableDepsTitle',
-            { name: t(pendingConfirm.addon.nameKey as TranslationKey) }
-          )}
+          size="xl"
+          onClose={() => setExportDocsModalOpen(false)}
+          title={t('researchEditorExistingManuscripts')}
         >
-          <div
-            className="space-y-4 text-start"
-            dir={dir}
-            data-addon-confirm-modal={pendingConfirm.mode}
-            data-addon-confirm-target={pendingConfirm.addon.id}
-            data-addon-confirm-affected={pendingConfirm.affectedIds.join(',')}
-          >
-            <p className="text-sm leading-relaxed text-main" data-addon-confirm-message>
-              {pendingConfirm.mode === 'enable'
-                ? t('addonEnableDepsBody', { names: formatAddonNames(pendingConfirm.affectedIds) })
-                : t(
-                    pendingConfirm.affectedIds.length === 1
-                      ? 'addonDisableDepsSingle'
-                      : 'addonDisableDepsMultiple',
-                    { names: formatAddonNames(pendingConfirm.affectedIds) }
-                  )}
-            </p>
-            {pendingConfirm.mode === 'disable' && (
-              <p className="text-xs leading-relaxed text-muted">{t('addonDataKeptNote')}</p>
-            )}
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <Button
-                variant="secondary"
-                size="sm"
-                data-addon-confirm-cancel
-                onClick={() => setPendingConfirm(null)}
-              >
-                {t('cancel')}
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                data-addon-confirm-yes
-                onClick={() => void handleConfirmPending()}
-              >
-                {pendingConfirm.mode === 'enable'
-                  ? t('addonEnableDepsConfirm')
-                  : t(
-                      pendingConfirm.affectedIds.length === 1
-                        ? 'addonDisableDepsConfirmBoth'
-                        : 'addonDisableDepsConfirmAll'
-                    )}
-              </Button>
-            </div>
+          <div className="text-start" dir={dir} data-research-export-docs-modal>
+            <React.Suspense fallback={null}>
+              <ResearchDocumentsReadOnlyList
+                hideWhenEmpty={false}
+                previewBadgeKey="researchEditorDisabledPreviewNote"
+              />
+            </React.Suspense>
           </div>
         </Modal>
       )}

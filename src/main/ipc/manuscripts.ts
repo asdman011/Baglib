@@ -32,6 +32,18 @@ function repository(event: IpcMainInvokeEvent): ManuscriptRepository {
   if (url.username || url.password || !(url.protocol === 'app:' && url.hostname === '-' || url.protocol === 'file:' && !url.hostname || url.origin === 'http://localhost:3000' || url.origin === 'http://127.0.0.1:3000')) throw new Error('invalid-request');
   return new ManuscriptRepository(getDatabase());
 }
+/**
+ * KEY-598: Read-only manuscript and export channels that stay on even when the
+ * `researchEditor` add-on is turned off. Editing, creating, saving, trashing,
+ * and importing channels stay guarded behind the add-on switch.
+ */
+export const MANUSCRIPT_READ_ONLY_CHANNELS = [
+  'manuscripts:list',
+  'manuscripts:documents',
+  'manuscripts:document',
+  'manuscripts:export',
+] as const;
+
 export function registerManuscriptIpc(): void {
   ipcMain.handle('manuscripts:updateSettings', (event, id, settings) => repository(event).updateSettings(id, settings));
   ipcMain.handle('manuscripts:list', (event, trashed) => repository(event).list(trashed === true));
