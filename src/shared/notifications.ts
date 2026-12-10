@@ -1,4 +1,4 @@
-import type { AthanSettings, DailyPrayerTimes, PrayerName } from './types/athan';
+import type { AthanSettings, DailyPrayerTimes, FocusBreakthrough, PrayerName } from './types/athan';
 
 export const NOTIFICATION_HISTORY_KEY = 'notifications.history.v1';
 export interface QuietWindow { enabled: boolean; start: string; end: string }
@@ -78,7 +78,15 @@ export function dhikrSchedule(times: DailyPrayerTimes, reminders: DhikrReminder[
     { type: 'dhikr', reminder },
   ));
 }
+export const FOCUS_BREAKTHROUGH_MODES: readonly FocusBreakthrough[] = ['off', 'popup', 'sound'];
+/** KEY-601: the saved choice, or 'off' (focus mode stays silent) when none was saved. */
+export function focusBreakthrough(settings: Pick<AthanSettings, 'notifications'> | null | undefined): FocusBreakthrough {
+  const mode = settings?.notifications?.focusBreakthrough;
+  return mode && FOCUS_BREAKTHROUGH_MODES.includes(mode) ? mode : 'off';
+}
 export function validateReminderSettings(settings: AthanSettings): void {
+  const breakthrough = settings.notifications.focusBreakthrough;
+  if (breakthrough !== undefined && !FOCUS_BREAKTHROUGH_MODES.includes(breakthrough)) throw new Error('invalid-breakthrough');
   const quiet = settings.notifications.quietWindow;
   if (quiet) { clockMinutes(quiet.start); clockMinutes(quiet.end); }
   for (const minute of Object.values(settings.notifications.preReminderByPrayer ?? {})) {

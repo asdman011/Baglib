@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain, Notification } from 'electron';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { NotificationService } from '../services/notifications';
-import { inQuietWindow, type NotificationRecord } from '../../shared/notifications';
+import { focusBreakthrough, inQuietWindow, type NotificationRecord } from '../../shared/notifications';
 import { NOTIFICATION_SOURCE_ADDON, NOTIFICATION_SOURCES, notificationSourceEnabled, type NotificationSource } from '../../shared/notification-sources';
 import type { AddonId } from '../../shared/addons';
 import { prayerClock } from '../../shared/athan-calculator';
@@ -58,6 +58,8 @@ const visible = (records: NotificationRecord[]) => records.filter(record => noti
 export function registerNotificationIpc(addons?: { isEnabled(id: AddonId): boolean }): void {
   if (addons) addonEnabled = id => addons.isEnabled(id);
   notificationService.setSourceFilter(record => notificationSourceEnabled(record, addonEnabled));
+  // KEY-601: prayer-time alerts may break through focus mode when the user chose a pop-up (with or without sound).
+  notificationService.setFocusBreakthrough(record => record.kind === 'prayer' && focusBreakthrough(settingsRepository.get<AthanSettings>('athan.settings.v1')) !== 'off');
   ipcMain.handle('notifications:history', () => visible(notificationService.history()));
   ipcMain.handle('notifications:action', (_event, id: string, action: 'snooze' | 'done' | 'open') => visible(notificationService.action(id, action)));
   ipcMain.handle('notifications:seen-at', () => notificationService.seenAt());

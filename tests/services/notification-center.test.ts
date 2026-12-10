@@ -87,3 +87,34 @@ test('service: clear by source keeps the others; seen time is stored', () => {
   assert.equal(service.seenAt(), '2026-12-10T11:00:00.000Z');
   assert.deepEqual(service.clear(), []);
 });
+
+test('KEY-601: focus breakthrough lets prayer alerts pop up; quiet hours and other kinds stay quiet', () => {
+  let quiet = false;
+  let mode: 'off' | 'popup' | 'sound' = 'off';
+  const service = new NotificationService(repository(), { deliver: () => {}, open: () => {} }, () => quiet);
+  service.setFocusBreakthrough(record => record.kind === 'prayer' && mode !== 'off');
+  service.setFocused(true);
+  assert.equal(service.publish(input('prayer', 'p:off'))?.status, 'suppressed');
+  mode = 'popup';
+  assert.equal(service.publish(input('prayer', 'p:popup'))?.status, 'new');
+  assert.equal(service.publish(input('dhikr', 'd:popup'))?.status, 'suppressed');
+  assert.equal(service.publish(input('study', 'planner:popup'))?.status, 'suppressed');
+  mode = 'sound';
+  assert.equal(service.publish(input('prayer', 'p:sound'))?.status, 'new');
+  quiet = true;
+  assert.equal(service.publish(input('prayer', 'p:quiet'))?.status, 'suppressed');
+});
+
+test('KEY-601: saved breakthrough choice is read safely and validated', async () => {
+  const { focusBreakthrough, validateReminderSettings } = await import('../../src/shared/notifications');
+  const { DEFAULT_ATHAN_SETTINGS } = await import('../../src/shared/athan-calculator');
+  assert.equal(focusBreakthrough(DEFAULT_ATHAN_SETTINGS), 'off');
+  assert.equal(focusBreakthrough(null), 'off');
+  const settings = structuredClone(DEFAULT_ATHAN_SETTINGS);
+  settings.notifications.focusBreakthrough = 'sound';
+  assert.equal(focusBreakthrough(settings), 'sound');
+  validateReminderSettings(settings);
+  (settings.notifications as { focusBreakthrough?: string }).focusBreakthrough = 'loud';
+  assert.equal(focusBreakthrough(settings), 'off');
+  assert.throws(() => validateReminderSettings(settings), /invalid-breakthrough/);
+});

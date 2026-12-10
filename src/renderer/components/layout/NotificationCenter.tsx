@@ -13,6 +13,8 @@ export const NOTIFICATION_SNOOZE_EVENT = 'baglib:notification-snooze';
 /** KEY-599: a new notification's pop-up hides itself after this long (paused while hovered or focused). */
 export const NOTIFICATION_POPUP_MS = 5000;
 const POPUP_LIMIT = 3;
+/** Only prayer-time alerts can be let through focus mode; main decides whether they were (status 'new'). */
+const breaksFocus = (record: NotificationRecord) => record.kind === 'prayer' && record.status === 'new';
 const GROUP_PREVIEW = 3;
 
 export const SOURCE_ICON: Record<NotificationSource, LucideIcon> = {
@@ -159,8 +161,9 @@ export function NotificationCenter() {
     const received = bridge.onReceived(record => {
       const rest = state.records.filter(item => item.id !== record.id);
       setState({ records: [record, ...rest] });
-      // Pop-ups only for a record that arrived loudly, while not focusing, with the center closed.
-      if (record.status !== 'new' || zen.current || state.open) return;
+      // Pop-ups only for a record that arrived loudly with the center closed. In focus mode only a prayer-time
+      // alert the user let through (KEY-601) arrives as 'new'; anything else stays quiet.
+      if (record.status !== 'new' || state.open || (zen.current && !breaksFocus(record))) return;
       setState({ popups: [{ id: `${record.id}:${Date.now()}`, record }, ...state.popups.filter(popup => popup.record?.id !== record.id)].slice(0, POPUP_LIMIT) });
     });
     const opened = bridge.onOpen(record => {
@@ -189,7 +192,7 @@ export function NotificationCenter() {
   }, [isZenMode, isEnabled]);
 
   // Focus mode hides any pop-up that is still on screen.
-  useEffect(() => { if (isZenMode && state.popups.length) setState({ popups: [] }); }, [isZenMode]);
+  useEffect(() => { if (isZenMode && state.popups.length) setState({ popups: state.popups.filter(popup => popup.record && breaksFocus(popup.record)) }); }, [isZenMode]);
 
   // Opening the center marks everything seen; the unread dots keep the state from before opening.
   useEffect(() => {
@@ -239,7 +242,7 @@ export function NotificationCenter() {
     {typeof document !== 'undefined' && createPortal(
       <section dir={dir} aria-label={t('notificationPopupRegion')} aria-live="polite" aria-relevant="additions" data-notification-popups
         className="pointer-events-none fixed start-2 top-[3.25rem] z-[9500] flex w-[22rem] max-w-[calc(100vw-1rem)] flex-col gap-2">
-        {!isZenMode && popups.map(popup => <PopupCard key={popup.id} popup={popup} onDismiss={dismissPopup} onOpen={openPopup} />)}
+        {popups.filter(popup => !isZenMode || (popup.record && breaksFocus(popup.record))).map(popup => <PopupCard key={popup.id} popup={popup} onDismiss={dismissPopup} onOpen={openPopup} />)}
       </section>, document.body)}
     {open && typeof document !== 'undefined' && createPortal(<Sheet open={open} side="start" onClose={closeCenter} title={t('notificationsTitle')}>
       <div dir={dir} className="space-y-4 text-start leading-loose" data-notification-history data-notification-focus={isZenMode || undefined}>

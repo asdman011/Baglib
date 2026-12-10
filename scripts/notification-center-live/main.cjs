@@ -17,6 +17,8 @@ let started = false;
 app.on('browser-window-created', (_, win) => {
   if (started) return; started = true;
   const evaluate = code => win.webContents.executeJavaScript(code, true);
+  // Test alerts must never play the Athan out loud on the user's speakers.
+  win.webContents.setAudioMuted(true);
   const until = async (code, timeout = 60000) => {
     const end = Date.now() + timeout;
     while (Date.now() < end) { try { if (await evaluate(`(async()=>(${code}))()`)) return; } catch {} await pause(150); }
@@ -106,6 +108,50 @@ app.on('browser-window-created', (_, win) => {
     await until(`document.querySelector('[data-notification-popup]')?.dataset.notificationSource==='missed'`, 8000);
     await shot('06-missed-summary');
     ok('focus-mode-silent-then-summary');
+
+    // 4b (KEY-601). Prayer-time alerts during focus: 'off' stays silent, 'popup' shows a pop-up with no Athan sound,
+    // 'sound' shows a pop-up and sends the Athan alert (which plays the sound).
+    await until('!document.querySelector("[data-notification-popup]")', 8000);
+    await evaluate('window.__k601Alerts=0;window.electronAPI.athan.onAlert(()=>{window.__k601Alerts++});0');
+    const setMode = mode => evaluate(`window.electronAPI.athan.getState().then(s=>window.electronAPI.athan.updateSettings({notifications:{...s.settings.notifications,focusBreakthrough:${JSON.stringify(mode)}}}))`);
+    const prayerCount = () => evaluate(`window.electronAPI.notifications.history().then(h=>h.filter(r=>r.kind==='prayer').length)`);
+    await evaluate(`${zenButton}.click()`);
+    await pause(800);
+    for (const mode of ['off', 'popup', 'sound']) {
+      await setMode(mode).then(() => 0);
+      const before = await prayerCount();
+      const alertsBefore = await evaluate('window.__k601Alerts');
+      await evaluate('window.electronAPI.athan.triggerTestAlert("maghrib")');
+      await until(`(await window.electronAPI.notifications.history()).filter(r=>r.kind==='prayer').length>${before}`, 10000);
+      const latest = await evaluate(`window.electronAPI.notifications.history().then(h=>h.find(r=>r.kind==='prayer'))`);
+      await pause(1200);
+      const popups = await evaluate(`[...document.querySelectorAll('[data-notification-popup]')].map(e=>e.dataset.notificationSource)`);
+      const alerts = (await evaluate('window.__k601Alerts')) - alertsBefore;
+      if (mode === 'off') { assert.equal(latest.status, 'suppressed'); assert.deepEqual(popups, []); assert.equal(alerts, 0); }
+      else {
+        assert.equal(latest.status, 'new'); assert.deepEqual(popups, ['athan'], `athan pop-up in focus (${mode})`);
+        assert.equal(alerts, mode === 'sound' ? 1 : 0, `athan sound alerts (${mode})`);
+        if (mode === 'popup') await shot('05b-focus-prayer-popup');
+        await click('[data-notification-popup-close]');
+        await until('!document.querySelector("[data-notification-popup]")', 3000);
+      }
+    }
+    await evaluate(`window.electronAPI.athan.stopAudio?.()`).catch(() => {});
+    await setMode("off").then(() => 0);
+    await evaluate(`${zenButton}.click()`);
+    await pause(800);
+    await evaluate(`[...document.querySelectorAll('[data-notification-popup-close]')].forEach(b=>b.click())`);
+    // The choice in Settings > Prayer times.
+    await click('[data-nav-item="settings"]');
+    await until('!!document.querySelector("[data-settings-directory]")');
+    await click('[data-settings-entry="prayer"]');
+    await until('!!document.querySelector("[data-prayer-focus-breakthrough]")');
+    assert.equal(await evaluate('document.querySelector("[data-prayer-focus-breakthrough]").options.length'), 3);
+    await evaluate('document.querySelector("[data-prayer-focus-breakthrough]").scrollIntoView({block:"center"})');
+    await shot('05c-breakthrough-setting');
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+    await pause(500);
+    ok('focus-breakthrough-off-popup-sound');
 
     // 5. Turning the Athan add-on off hides its notifications; turning it back on shows them again.
     await evaluate('window.electronAPI.addons.setEnabled("athan", false)');

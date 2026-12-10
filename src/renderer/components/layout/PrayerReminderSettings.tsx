@@ -4,9 +4,9 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { useToast } from '../ui/Toast';
 import { CALCULATION_METHOD_PRESETS, PRAYER_LABELS } from '../../../shared/athan-calculator';
-import { DEFAULT_DHIKR_REMINDERS, DEFAULT_QUIET_WINDOW, PRAYERS, validateReminderSettings, type DhikrReminder } from '../../../shared/notifications';
+import { DEFAULT_DHIKR_REMINDERS, DEFAULT_QUIET_WINDOW, PRAYERS, focusBreakthrough, validateReminderSettings, type DhikrReminder } from '../../../shared/notifications';
 import { dhikrTitle } from '../../../shared/notification-text';
-import type { AthanSettings, CalculationMethodId, PrayerName } from '../../../shared/types/athan';
+import type { AthanSettings, CalculationMethodId, FocusBreakthrough, PrayerName } from '../../../shared/types/athan';
 import type { useAthan } from '../../hooks/useAthan';
 
 const field = 'w-full min-w-0 rounded-lg border border-subtle bg-surface p-2 text-main leading-loose';
@@ -52,6 +52,15 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
         <label><input data-notification-quiet type="checkbox" checked={quiet.enabled} onChange={event => setDraft({ ...draft, notifications: { ...draft.notifications, quietWindow: { ...quiet, enabled: event.target.checked } } })} /> {t('settingsEnabled')}</label>
         <div className="grid grid-cols-2 gap-3">{(['start', 'end'] as const).map(edge => <label key={edge}>{t(edge === 'start' ? 'notificationStart' : 'notificationEnd')}<input type="time" required className={field} value={quiet[edge]} onChange={event => setDraft({ ...draft, notifications: { ...draft.notifications, quietWindow: { ...quiet, [edge]: event.target.value } } })} /></label>)}</div>
       </fieldset>
+      {/* KEY-601: focus mode is silent by default; prayer-time alerts can be let through. */}
+      <label className="block">{t('notificationFocusBreakthrough')}
+        <select data-prayer-focus-breakthrough className={field} value={focusBreakthrough(draft)} onChange={event => setDraft({ ...draft, notifications: { ...draft.notifications, focusBreakthrough: event.target.value as FocusBreakthrough } })}>
+          <option value="off">{t('notificationFocusBreakthroughOff')}</option>
+          <option value="popup">{t('notificationFocusBreakthroughPopup')}</option>
+          <option value="sound">{t('notificationFocusBreakthroughSound')}</option>
+        </select>
+        <span className="block text-xs text-muted">{t('notificationFocusBreakthroughHint')}</span>
+      </label>
       <h3 className="font-semibold">{t('notificationDhikr')}</h3>
       {reminders.map(reminder => <fieldset key={reminder.id} data-dhikr-row={reminder.id} className="min-w-0 space-y-2 rounded-xl border border-subtle p-3">
         <legend className="px-2">{dhikrTitle(reminder, lang)}{reminder.kind === 'afterPrayer' && reminder.prayer ? ` ? ${PRAYER_LABELS[reminder.prayer][lang]}` : ''}</legend>

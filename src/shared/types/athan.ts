@@ -69,7 +69,10 @@ export interface AthanNotificationsConfig {
   enabledPrayers: Record<PrayerName, boolean>;
   preReminderByPrayer?: Partial<Record<PrayerName, number>>;
   quietWindow?: QuietWindow;
+  /** KEY-601: what a prayer-time alert does while focus (zen) mode is on. Missing = 'off' (silent). */
+  focusBreakthrough?: FocusBreakthrough;
 }
+export type FocusBreakthrough = 'off' | 'popup' | 'sound';
 
 export interface AthanAudioConfig {
   enabled: boolean;

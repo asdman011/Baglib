@@ -16,11 +16,17 @@ export class NotificationService {
   private focused = false;
   /** KEY-599: a turned-off add-on publishes nothing; set by the IPC layer from the add-on state. */
   private sourceAllowed: (record: Pick<NotificationRecord, 'kind' | 'key'>) => boolean = () => true;
+  /** KEY-601: a record that may still pop up while focusing (prayer time, when the user chose so). Quiet hours always win. */
+  private breaksFocus: (record: Pick<NotificationRecord, 'kind' | 'key'>) => boolean = () => false;
   constructor(private repo: ISettingsRepository, private sink: NotificationSink, private suppressed: () => boolean, private now = () => new Date()) {}
 
   setFocused(focused: boolean): void { this.focused = focused; }
   setSourceFilter(allowed: (record: Pick<NotificationRecord, 'kind' | 'key'>) => boolean): void { this.sourceAllowed = allowed; }
+  setFocusBreakthrough(breaks: (record: Pick<NotificationRecord, 'kind' | 'key'>) => boolean): void { this.breaksFocus = breaks; }
   isFocused(): boolean { return this.focused; }
+  isQuietHours(): boolean { return this.suppressed(); }
+  /** Whether this record arrives quietly: quiet hours, or focus mode unless it may break through. */
+  isSuppressedFor(record: Pick<NotificationRecord, 'kind' | 'key'>): boolean { return this.suppressed() || (this.focused && !this.breaksFocus(record)); }
   seenAt(): string | null { return this.repo.get<string | null>(NOTIFICATION_SEEN_KEY, null) ?? null; }
   markSeen(): string { const at = this.now().toISOString(); this.repo.set(NOTIFICATION_SEEN_KEY, at); return at; }
   /** Removes every record of one source, or all records when no source is given. */
@@ -36,7 +42,7 @@ export class NotificationService {
     const history = this.history();
     const existing = history.find(record => record.key === input.key);
     if (existing) return existing;
-    const record: NotificationRecord = { ...input, id: randomUUID(), createdAt: this.now().toISOString(), status: this.isSuppressed() ? 'suppressed' : 'new' };
+    const record: NotificationRecord = { ...input, id: randomUUID(), createdAt: this.now().toISOString(), status: this.isSuppressedFor(input) ? 'suppressed' : 'new' };
     this.save([record, ...history]);
     this.sink.deliver(record);
     return record;

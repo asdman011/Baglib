@@ -87,7 +87,7 @@ app.on('browser-window-created', (_, win) => {
       assert.equal(await evaluate('document.querySelector("[role=dialog]").scrollWidth<=document.querySelector("[role=dialog]").clientWidth+1'), true);
       await escape();
       await until(`(await window.electronAPI.athan.notificationHistory()).some(record=>record.title===${JSON.stringify(`ذِكر Study ${prefix}`)} && record.status==='new')`, 100000);
-      await until('!!document.querySelector("[data-feedback-toast]")');
+      await until('!!document.querySelector("[data-notification-popup]")');
       await shot(prefix + '-toast');
       await click('[data-notification-history-open]');
       await until(`!!document.querySelector('[data-notification-history]') && [...document.querySelectorAll('[data-notification-id]')].some(e=>e.textContent.includes(${JSON.stringify(`ذِكر Study ${prefix}`)}))`);
