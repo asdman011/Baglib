@@ -8,13 +8,18 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  AddonRequiredByError,
   defaultAddonsState,
+  enabledDependents,
   isAddonEnabled,
+  planDisable,
+  planEnable,
   toAddonEnabledMap,
   toAddonStatusList,
   type AddonId,
   type AddonsAPI,
   type AddonStatus,
+  type SetAddonEnabledOptions,
 } from '../../../shared/addons';
 
 export interface AddonsContextValue {
@@ -22,7 +27,7 @@ export interface AddonsContextValue {
   enabledMap: Record<AddonId, boolean>;
   loaded: boolean;
   isEnabled: (id: AddonId) => boolean;
-  setEnabled: (id: AddonId, enabled: boolean) => Promise<void>;
+  setEnabled: (id: AddonId, enabled: boolean, options?: SetAddonEnabledOptions) => Promise<void>;
 }
 
 export const addonsApi = (): AddonsAPI | undefined =>
@@ -36,8 +41,8 @@ const FALLBACK_CONTEXT: AddonsContextValue = {
   enabledMap: DEFAULT_ENABLED_MAP,
   loaded: false,
   isEnabled: (id: AddonId) => isAddonEnabled(DEFAULT_ENABLED_MAP, id),
-  setEnabled: async (id: AddonId, enabled: boolean) => {
-    await addonsApi()?.setEnabled(id, enabled);
+  setEnabled: async (id: AddonId, enabled: boolean, options?: SetAddonEnabledOptions) => {
+    await addonsApi()?.setEnabled(id, enabled, options);
   },
 };
 
@@ -76,13 +81,24 @@ export const AddonsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const isEnabled = useCallback((id: AddonId) => isAddonEnabled(enabledMap, id), [enabledMap]);
 
-  const setEnabled = useCallback(async (id: AddonId, enabled: boolean) => {
+  const setEnabled = useCallback(async (id: AddonId, enabled: boolean, options?: SetAddonEnabledOptions) => {
     const api = addonsApi();
     if (!api) {
-      setStatuses(prev => prev.map(item => (item.id === id ? { ...item, enabled } : item)));
+      setStatuses(prev => {
+        if (enabled) {
+          const targets = new Set(planEnable(id, prev));
+          return prev.map(item => (targets.has(item.id) ? { ...item, enabled: true } : item));
+        }
+        const dependents = enabledDependents(id, prev);
+        if (dependents.length > 0 && !options?.cascade) {
+          throw new AddonRequiredByError(id, dependents);
+        }
+        const targets = new Set(planDisable(id, prev));
+        return prev.map(item => (targets.has(item.id) ? { ...item, enabled: false } : item));
+      });
       return;
     }
-    const next = await api.setEnabled(id, enabled);
+    const next = await api.setEnabled(id, enabled, options);
     if (Array.isArray(next)) {
       setStatuses(next);
     }

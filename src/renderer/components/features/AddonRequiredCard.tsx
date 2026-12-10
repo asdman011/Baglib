@@ -8,7 +8,7 @@
 
 import React, { useState } from 'react';
 import { Power, Puzzle, Settings } from 'lucide-react';
-import { addonSpec, type AddonId } from '../../../shared/addons';
+import { addonSpec, missingRequirements, type AddonId } from '../../../shared/addons';
 import type { TranslationKey } from '../../translations';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { FeatureControls } from './FeatureControls';
@@ -20,8 +20,8 @@ export interface AddonRequiredCardProps {
 }
 
 export const AddonRequiredCard: React.FC<AddonRequiredCardProps> = ({ addonId }) => {
-  const { t, dir } = useWorkspace();
-  const { setEnabled } = useAddons();
+  const { t, lang, dir } = useWorkspace();
+  const { enabledMap, setEnabled } = useAddons();
   const features = useFeatures();
   const [busy, setBusy] = useState(false);
 
@@ -34,6 +34,14 @@ export const AddonRequiredCard: React.FC<AddonRequiredCardProps> = ({ addonId })
   const name = t(addon.nameKey as TranslationKey);
   const description = t(addon.descriptionKey as TranslationKey);
   const needsInstall = Boolean(feature && !feature.installed);
+  const missingReqs = missingRequirements(addon.id, enabledMap);
+  const listSeparator = lang === 'ar' ? '، ' : ', ';
+  const missingNames = missingReqs
+    .map(reqId => {
+      const req = addonSpec(reqId);
+      return req ? t(req.nameKey as TranslationKey) : reqId;
+    })
+    .join(listSeparator);
 
   const handleTurnOn = async () => {
     if (busy) return;
@@ -80,6 +88,12 @@ export const AddonRequiredCard: React.FC<AddonRequiredCardProps> = ({ addonId })
         </div>
 
         <p className="text-xs leading-loose text-muted">{t('addonRequiredDisabledHint')}</p>
+
+        {missingReqs.length > 0 && (
+          <p className="text-xs leading-loose text-muted" data-addon-required-deps={missingReqs.join(',')}>
+            {t('addonEnableDepsBody', { names: missingNames })}
+          </p>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <button

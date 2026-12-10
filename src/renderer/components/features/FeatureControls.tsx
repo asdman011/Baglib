@@ -4,7 +4,16 @@ import React, { useState } from 'react';
 import { Check, Download, FileArchive, RotateCw, Trash2, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
+import {
+  addonSpec,
+  parseFeatureRequiredByError,
+  type AddonId,
+  type AddonStatus,
+} from '../../../shared/addons';
 import type { FeatureError, FeatureId, FeatureStatus } from '../../../shared/features';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { useAddons } from './useAddons';
 import { featuresApi } from './useFeatures';
 
 export const FEATURE_NAMES: Record<FeatureId, TranslationKey> = { quran: 'featureQuran', sunnah: 'featureSunnah', poetry: 'featurePoetry', pdfTools: 'featurePdfTools', ocr: 'featureOcr', transcription: 'featureTranscription', researchEditor: 'featureEditor' };
@@ -14,22 +23,71 @@ const button = 'inline-flex items-center gap-2 rounded-xl border border-subtle p
 
 /** Get, follow, stop or remove one optional part. */
 export function FeatureControls({ feature }: { feature: FeatureStatus }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang, dir } = useWorkspace();
+  const { statuses } = useAddons();
   const [fileError, setFileError] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [removingBusy, setRemovingBusy] = useState(false);
+  const [removeBlocked, setRemoveBlocked] = useState<{
+    dependents: readonly AddonId[];
+    statusesRef: readonly AddonStatus[];
+  } | null>(null);
+  const [removeFailed, setRemoveFailed] = useState(false);
   const api = featuresApi();
+
+  // Only show the dependency refusal for the current add-on state; any add-on toggle clears it permanently.
+  const activeBlockedBy =
+    removeBlocked && removeBlocked.statusesRef === statuses ? removeBlocked.dependents : [];
+
+  const featureName = t(FEATURE_NAMES[feature.id]);
+  const listSeparator = lang === 'ar' ? '، ' : ', ';
   const size = (bytes: number) => {
     const large = bytes >= 1024 ** 3;
     return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { style: 'unit', unit: large ? 'gigabyte' : 'megabyte', maximumFractionDigits: large ? 1 : 0 }).format(bytes / (large ? 1024 ** 3 : 1024 ** 2));
   };
   const working = feature.phase === 'downloading' || feature.phase === 'checking' || feature.phase === 'unpacking';
-  const run = (action: () => Promise<unknown> | undefined) => { setFileError(false); void action()?.catch(() => {}); };
-  return <div className="space-y-2" data-feature-controls={feature.id} data-feature-phase={feature.phase}>
+  const run = (action: () => Promise<unknown> | undefined) => {
+    setFileError(false);
+    setRemoveBlocked(null);
+    setRemoveFailed(false);
+    void action()?.catch(() => {});
+  };
+
+  const handleConfirmRemove = async () => {
+    if (removingBusy) return;
+    setConfirmRemoveOpen(false);
+    setFileError(false);
+    setRemoveBlocked(null);
+    setRemoveFailed(false);
+    setRemovingBusy(true);
+    try {
+      await api?.remove(feature.id);
+    } catch (error) {
+      const parsed = parseFeatureRequiredByError(error);
+      if (parsed && parsed.dependents.length > 0) {
+        setRemoveBlocked({ dependents: parsed.dependents, statusesRef: statuses });
+      } else {
+        setRemoveFailed(true);
+      }
+    } finally {
+      setRemovingBusy(false);
+    }
+  };
+
+  const blockedNames = activeBlockedBy
+    .map(depId => {
+      const spec = addonSpec(depId);
+      return spec ? t(spec.nameKey as TranslationKey) : depId;
+    })
+    .join(listSeparator);
+
+  return <div className="space-y-2 text-start" dir={dir} data-feature-controls={feature.id} data-feature-phase={feature.phase}>
     <div className="flex flex-wrap items-center gap-2">
       {feature.installed && !working && <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300"><Check className="size-4" aria-hidden="true" />{t('featureInstalled')}</span>}
       {!feature.installed && !working && <button type="button" data-feature-get disabled={!feature.offered} onClick={() => run(() => api?.install(feature.id))} className={`${button} border-transparent bg-primary font-semibold text-primary-contrast hover:bg-primary/90`}><Download className="size-4" aria-hidden="true" />{t('featureGet', { size: size(feature.bytes) })}</button>}
       {!feature.installed && !working && feature.offered && <button type="button" data-feature-file onClick={() => run(() => api?.installFile(feature.id).catch(error => { setFileError(true); throw error; }))} className={button}><FileArchive className="size-4" aria-hidden="true" />{t('featureFromFile')}</button>}
       {working && <button type="button" data-feature-cancel onClick={() => run(() => api?.cancel(feature.id))} className={button}><X className="size-4" aria-hidden="true" />{t('featureCancel')}</button>}
-      {feature.removable && !feature.removing && !working && <button type="button" data-feature-remove onClick={() => { if (window.confirm(t('featureRemoveConfirm', { name: t(FEATURE_NAMES[feature.id]) }))) run(() => api?.remove(feature.id)); }} className={button}><Trash2 className="size-4" aria-hidden="true" />{t('featureRemove')}</button>}
+      {feature.removable && !feature.removing && !working && <button type="button" data-feature-remove disabled={removingBusy} onClick={() => setConfirmRemoveOpen(true)} className={button}><Trash2 className="size-4" aria-hidden="true" />{t('featureRemove')}</button>}
     </div>
     {working && <div role="status" className="space-y-1">
       <progress className="h-2 w-full accent-pale-sky-500" value={feature.phase === 'downloading' ? feature.received : undefined} max={feature.bytes} aria-label={t('featureProgress')} />
@@ -38,7 +96,63 @@ export function FeatureControls({ feature }: { feature: FeatureStatus }) {
     {!feature.installed && !feature.offered && !working && <p className="text-xs leading-relaxed text-muted" data-feature-not-offered>{t('featureErrorNotOffered')}</p>}
     {feature.error && feature.error !== 'not-offered' && <p role="alert" className="text-sm text-red-600 dark:text-red-400" data-feature-error={feature.error}>{t(ERRORS[feature.error])}</p>}
     {fileError && !feature.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t('featureErrorFailed')}</p>}
+    {activeBlockedBy.length > 0 && (
+      <p
+        role="alert"
+        className="text-sm leading-relaxed text-red-600 dark:text-red-400"
+        data-feature-remove-refused={feature.id}
+        data-feature-required-by={activeBlockedBy.join(',')}
+      >
+        {t(activeBlockedBy.length === 1 ? 'featureRemoveRefused' : 'featureRemoveRefusedMultiple', {
+          name: featureName,
+          names: blockedNames,
+        })}
+      </p>
+    )}
+    {removeFailed && activeBlockedBy.length === 0 && (
+      <p role="alert" className="text-sm leading-relaxed text-red-600 dark:text-red-400" data-feature-remove-error={feature.id}>
+        {t('featureRemoveError', { name: featureName })}
+      </p>
+    )}
     {feature.removing && <p role="status" className="text-sm" data-feature-removing>{t('featureRemoving')}</p>}
     {feature.restart && feature.installed && <p role="status" className="inline-flex items-center gap-1.5 text-sm" data-feature-restart><RotateCw className="size-4" aria-hidden="true" />{t('featureRestart')}</p>}
+
+    {confirmRemoveOpen && (
+      <Modal
+        open
+        size="sm"
+        onClose={() => setConfirmRemoveOpen(false)}
+        title={t('featureRemoveTitle', { name: featureName })}
+      >
+        <div
+          className="space-y-4 text-start"
+          dir={dir}
+          data-feature-remove-modal={feature.id}
+        >
+          <p className="text-sm leading-relaxed text-main">
+            {t('featureRemoveConfirm', { name: featureName })}
+          </p>
+          <p className="text-xs leading-relaxed text-muted">{t('addonDataKeptNote')}</p>
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              data-feature-remove-cancel
+              onClick={() => setConfirmRemoveOpen(false)}
+            >
+              {t('cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              data-feature-remove-confirm
+              onClick={() => void handleConfirmRemove()}
+            >
+              {t('featureRemove')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    )}
   </div>;
 }

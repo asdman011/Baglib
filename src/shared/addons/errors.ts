@@ -4,12 +4,65 @@
  * a raw error toast.
  */
 
+import { featureSpec, type FeatureId } from '../features';
 import { addonSpec, isAddonId, type AddonId } from './manifest';
 
 export const ADDON_DISABLED_ERROR = 'addon-disabled';
+export const ADDON_REQUIRED_BY_ERROR = 'addon-required-by';
+export const FEATURE_REQUIRED_BY_ERROR = 'feature-required-by';
+export const UNKNOWN_ADDON_ERROR = 'unknown-addon';
 
 export function addonDisabledError(): Error {
   return new Error(ADDON_DISABLED_ERROR);
+}
+
+export class UnknownAddonError extends Error {
+  readonly code = UNKNOWN_ADDON_ERROR;
+  readonly addonId: unknown;
+
+  constructor(addonId: unknown) {
+    super(`${UNKNOWN_ADDON_ERROR}:${String(addonId)}`);
+    this.name = 'UnknownAddonError';
+    this.addonId = addonId;
+  }
+}
+
+export class AddonRequiredByError extends Error {
+  readonly code = ADDON_REQUIRED_BY_ERROR;
+  readonly addonId: AddonId;
+  readonly dependents: readonly AddonId[];
+
+  constructor(addonId: AddonId, dependents: readonly AddonId[]) {
+    super(`${ADDON_REQUIRED_BY_ERROR}:${addonId}:${dependents.join(',')}`);
+    this.name = 'AddonRequiredByError';
+    this.addonId = addonId;
+    this.dependents = [...dependents];
+  }
+}
+
+export class FeatureRequiredByError extends Error {
+  readonly code = FEATURE_REQUIRED_BY_ERROR;
+  readonly featureId: FeatureId;
+  readonly dependents: readonly AddonId[];
+
+  constructor(featureId: FeatureId, dependents: readonly AddonId[]) {
+    super(`${FEATURE_REQUIRED_BY_ERROR}:${featureId}:${dependents.join(',')}`);
+    this.name = 'FeatureRequiredByError';
+    this.featureId = featureId;
+    this.dependents = [...dependents];
+  }
+}
+
+export interface ParsedAddonRequiredByError {
+  code: typeof ADDON_REQUIRED_BY_ERROR;
+  addonId: AddonId;
+  dependents: AddonId[];
+}
+
+export interface ParsedFeatureRequiredByError {
+  code: typeof FEATURE_REQUIRED_BY_ERROR;
+  featureId: FeatureId;
+  dependents: AddonId[];
 }
 
 /**
@@ -112,4 +165,63 @@ export function formatAddonDisabledToast(
     return t('addonDisabledToastNamed', { name });
   }
   return t('addonDisabledToastGeneric');
+}
+
+const ADDON_REQUIRED_BY_RE = /addon-required-by:([a-zA-Z0-9_-]+):([a-zA-Z0-9_,-]+)/u;
+const FEATURE_REQUIRED_BY_RE = /feature-required-by:([a-zA-Z0-9_-]+):([a-zA-Z0-9_,-]+)/u;
+
+/**
+ * Parses an `addon-required-by` refusal whether caught in-process (`AddonRequiredByError`)
+ * or wrapped by Electron's `ipcRenderer.invoke` error message.
+ */
+export function parseAddonRequiredByError(error: unknown): ParsedAddonRequiredByError | null {
+  if (error instanceof AddonRequiredByError) {
+    return {
+      code: ADDON_REQUIRED_BY_ERROR,
+      addonId: error.addonId,
+      dependents: [...error.dependents],
+    };
+  }
+  const raw = readRawMessage(error);
+  if (!raw) return null;
+  const match = ADDON_REQUIRED_BY_RE.exec(raw);
+  if (!match || !isAddonId(match[1])) return null;
+  const dependents = match[2]
+    .split(',')
+    .filter((token): token is AddonId => isAddonId(token));
+  if (dependents.length === 0) return null;
+  return {
+    code: ADDON_REQUIRED_BY_ERROR,
+    addonId: match[1],
+    dependents,
+  };
+}
+
+/**
+ * Parses a `feature-required-by` refusal whether caught in-process (`FeatureRequiredByError`)
+ * or wrapped by Electron's `ipcRenderer.invoke` error message.
+ */
+export function parseFeatureRequiredByError(error: unknown): ParsedFeatureRequiredByError | null {
+  if (error instanceof FeatureRequiredByError) {
+    return {
+      code: FEATURE_REQUIRED_BY_ERROR,
+      featureId: error.featureId,
+      dependents: [...error.dependents],
+    };
+  }
+  const raw = readRawMessage(error);
+  if (!raw) return null;
+  const match = FEATURE_REQUIRED_BY_RE.exec(raw);
+  if (!match) return null;
+  const spec = featureSpec(match[1]);
+  if (!spec) return null;
+  const dependents = match[2]
+    .split(',')
+    .filter((token): token is AddonId => isAddonId(token));
+  if (dependents.length === 0) return null;
+  return {
+    code: FEATURE_REQUIRED_BY_ERROR,
+    featureId: spec.id,
+    dependents,
+  };
 }

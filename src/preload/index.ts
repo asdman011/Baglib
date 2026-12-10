@@ -1336,7 +1336,7 @@ export const API = {
   } satisfies import('../shared/features').FeaturesAPI,
   addons: {
     list: () => ipcRenderer.invoke('addons:list'),
-    setEnabled: (id, enabled) => ipcRenderer.invoke('addons:set-enabled', id, enabled),
+    setEnabled: (id, enabled, options) => ipcRenderer.invoke('addons:set-enabled', id, enabled, options),
     onChanged: listener => {
       const handler = () => listener();
       ipcRenderer.on('addons:changed', handler);

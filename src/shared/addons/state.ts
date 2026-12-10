@@ -22,9 +22,13 @@ export interface AddonStatus {
   enabled: boolean;
 }
 
+export interface SetAddonEnabledOptions {
+  cascade?: boolean;
+}
+
 export interface AddonsAPI {
   list(): Promise<AddonStatus[]>;
-  setEnabled(id: AddonId, enabled: boolean): Promise<AddonStatus[]>;
+  setEnabled(id: AddonId, enabled: boolean, options?: SetAddonEnabledOptions): Promise<AddonStatus[]>;
   onChanged(listener: () => void): () => void;
 }
 

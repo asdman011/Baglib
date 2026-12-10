@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isLinkedPart } from './added-resources';
 import { developmentData } from './samples';
+import { FeatureRequiredByError, type AddonId } from '../../shared/addons';
 import { FEATURES, featureSpec, type FeatureError, type FeatureId, type FeaturePackage, type FeaturePhase, type FeatureSpec, type FeatureStatus } from '../../shared/features';
 
 const HEADROOM = 512 * 1024 ** 2;
@@ -46,6 +47,8 @@ export interface FeatureHooks {
   video(id: FeatureId, language: 'ar' | 'en'): string | null;
   /** The data is in use although its installer part is gone, for example a poetry partition made earlier. */
   inUse(id: FeatureId): boolean;
+  /** KEY-590 (A4): returns turned-on add-on ids that require this part's add-on (blocks removal). */
+  requiredBy?: (id: FeatureId) => readonly AddonId[];
   fetch: typeof fetch;
   changed(): void;
   freeBytes(directory: string): Promise<number>;
@@ -215,6 +218,10 @@ export class FeatureService {
   async remove(id: FeatureId): Promise<void> {
     const spec = featureSpec(id);
     if (!spec || this.job(id).abort) throw new Error('invalid-request');
+    const dependents = this.hooks.requiredBy?.(id) ?? [];
+    if (dependents.length > 0) {
+      throw new FeatureRequiredByError(id, dependents);
+    }
     try { for (const part of this.ownParts(spec)) await fs.promises.rm(part, { recursive: true, force: true }); }
     catch (cause) {
       // Windows keeps files that are open (the editor on screen, a running tool).

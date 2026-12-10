@@ -14,6 +14,9 @@ import {
   addonDependents,
   addonSpec,
   addonsByKind,
+  enabledDependents,
+  missingRequirements,
+  parseAddonRequiredByError,
   type AddonId,
   type AddonKind,
   type AddonManifestEntry,
@@ -22,6 +25,8 @@ import type { FeatureId, FeatureStatus } from '../../../shared/features';
 import type { TranslationKey } from '../../translations';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SourceFeedStatus } from '../library/SourceFeedStatus';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
 import { FeatureControls } from './FeatureControls';
 import { useAddons } from './useAddons';
 import { useFeatures } from './useFeatures';
@@ -74,12 +79,19 @@ function formatMegabytes(megabytes: number, lang: 'ar' | 'en'): string {
   return formatBytes(megabytes * 1024 * 1024, lang);
 }
 
+interface PendingToggleConfirmation {
+  mode: 'enable' | 'disable';
+  addon: AddonManifestEntry;
+  affectedIds: readonly AddonId[];
+}
+
 /** Unified Add-ons settings page (replaces optional-parts view). */
 export function FeaturesSettings() {
   const { t, lang, dir } = useWorkspace();
-  const { isEnabled, setEnabled } = useAddons();
+  const { enabledMap, isEnabled, setEnabled } = useAddons();
   const features = useFeatures();
   const [busyId, setBusyId] = useState<AddonId | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingToggleConfirmation | null>(null);
 
   const featureById = useMemo(
     () => new Map<FeatureId, FeatureStatus>(features.map(item => [item.id, item])),
@@ -104,13 +116,61 @@ export function FeaturesSettings() {
 
   const listSeparator = lang === 'ar' ? '، ' : ', ';
 
-  const handleToggle = async (addon: AddonManifestEntry, nextEnabled: boolean) => {
+  const formatAddonNames = (ids: readonly AddonId[]): string =>
+    ids
+      .map(id => {
+        const spec = addonSpec(id);
+        return spec ? t(spec.nameKey as TranslationKey) : id;
+      })
+      .join(listSeparator);
+
+  const commitToggle = async (addon: AddonManifestEntry, nextEnabled: boolean, cascade = false) => {
     if (busyId === addon.id) return;
     setBusyId(addon.id);
     try {
-      await setEnabled(addon.id, nextEnabled);
+      await setEnabled(addon.id, nextEnabled, cascade ? { cascade: true } : undefined);
+    } catch (error) {
+      const requiredBy = parseAddonRequiredByError(error);
+      if (!nextEnabled && requiredBy && requiredBy.dependents.length > 0) {
+        setPendingConfirm({
+          mode: 'disable',
+          addon,
+          affectedIds: requiredBy.dependents,
+        });
+      }
     } finally {
       setBusyId(current => (current === addon.id ? null : current));
+    }
+  };
+
+  const handleToggle = (addon: AddonManifestEntry, nextEnabled: boolean) => {
+    if (busyId === addon.id) return;
+    if (nextEnabled) {
+      const missing = missingRequirements(addon.id, enabledMap);
+      if (missing.length > 0) {
+        setPendingConfirm({ mode: 'enable', addon, affectedIds: missing });
+        return;
+      }
+      void commitToggle(addon, true);
+      return;
+    }
+
+    const dependents = enabledDependents(addon.id, enabledMap);
+    if (dependents.length > 0) {
+      setPendingConfirm({ mode: 'disable', addon, affectedIds: dependents });
+      return;
+    }
+    void commitToggle(addon, false);
+  };
+
+  const handleConfirmPending = async () => {
+    if (!pendingConfirm) return;
+    const { mode, addon } = pendingConfirm;
+    setPendingConfirm(null);
+    if (mode === 'enable') {
+      await commitToggle(addon, true);
+    } else {
+      await commitToggle(addon, false, true);
     }
   };
 
@@ -233,7 +293,7 @@ export function FeaturesSettings() {
                           aria-label={t(enabled ? 'addonTurnOffNamed' : 'addonTurnOnNamed', { name })}
                           data-addon-toggle={addon.id}
                           disabled={busyId === addon.id}
-                          onClick={() => void handleToggle(addon, !enabled)}
+                          onClick={() => handleToggle(addon, !enabled)}
                           className={`inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 ${
                             enabled
                               ? 'justify-end border-primary bg-primary'
@@ -260,6 +320,64 @@ export function FeaturesSettings() {
       })}
 
       <SourceFeedStatus />
+
+      {pendingConfirm && (
+        <Modal
+          open
+          size="sm"
+          onClose={() => setPendingConfirm(null)}
+          title={t(
+            pendingConfirm.mode === 'enable' ? 'addonEnableDepsTitle' : 'addonDisableDepsTitle',
+            { name: t(pendingConfirm.addon.nameKey as TranslationKey) }
+          )}
+        >
+          <div
+            className="space-y-4 text-start"
+            dir={dir}
+            data-addon-confirm-modal={pendingConfirm.mode}
+            data-addon-confirm-target={pendingConfirm.addon.id}
+            data-addon-confirm-affected={pendingConfirm.affectedIds.join(',')}
+          >
+            <p className="text-sm leading-relaxed text-main" data-addon-confirm-message>
+              {pendingConfirm.mode === 'enable'
+                ? t('addonEnableDepsBody', { names: formatAddonNames(pendingConfirm.affectedIds) })
+                : t(
+                    pendingConfirm.affectedIds.length === 1
+                      ? 'addonDisableDepsSingle'
+                      : 'addonDisableDepsMultiple',
+                    { names: formatAddonNames(pendingConfirm.affectedIds) }
+                  )}
+            </p>
+            {pendingConfirm.mode === 'disable' && (
+              <p className="text-xs leading-relaxed text-muted">{t('addonDataKeptNote')}</p>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-addon-confirm-cancel
+                onClick={() => setPendingConfirm(null)}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                data-addon-confirm-yes
+                onClick={() => void handleConfirmPending()}
+              >
+                {pendingConfirm.mode === 'enable'
+                  ? t('addonEnableDepsConfirm')
+                  : t(
+                      pendingConfirm.affectedIds.length === 1
+                        ? 'addonDisableDepsConfirmBoth'
+                        : 'addonDisableDepsConfirmAll'
+                    )}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
