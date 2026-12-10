@@ -1,6 +1,6 @@
 /**
  * KEY-414 dictionary lookup features: multi-word splitting, suggestions (ة/ه kept apart, tashkeel
- * ignored), the user's dictionary order, lookup history, the Reading pad and hemistich splitting,
+ * ignored), the user's dictionary order, lookup history,
  * and the validation the IPC relies on.
  */
 
@@ -17,17 +17,11 @@ import { DictionaryPrefsService } from '../../src/main/services/dictionary/dicti
 import { normalizeArabicLetters, stripArabicDiacritics } from '../../src/shared/utils/lookup-candidates';
 import {
   MAX_HISTORY,
-  MAX_PAD_TEXT,
   addToHistory,
   applyDictionaryOrder,
-  cleanPad,
-  layoutPad,
-  padTokens,
   removeFromHistory,
-  splitHemistichs,
   splitLookupWords,
   suggestionKey,
-  toggleHighlight,
 } from '../../src/shared/dictionary-features';
 import { cleanPattern, isWordPattern, matchesPattern } from '../../src/shared/dictionary-pattern';
 
@@ -126,34 +120,6 @@ test('history keeps the newest 100, moves repeats up, removes and clears', () =>
   assert.throws(() => prefs.addHistory({ word: 'x', dictionary: 3 }), /invalid-request/);
   assert.throws(() => prefs.removeHistory(null), /invalid-request/);
   assert.deepEqual(removeFromHistory(addToHistory([], { word: 'أب', at: '2026-01-01T00:00:00Z' }), 'اب'), []);
-});
-
-test('the Reading pad keeps text up to 50,000 characters and its highlighted words', () => {
-  const { prefs } = fixture();
-  const saved = prefs.savePad({ text: 'قفا نبك', highlights: ['نَبْكِ', 'نبك', 7] });
-  assert.deepEqual(saved, { text: 'قفا نبك', highlights: ['نبك'] });
-  assert.deepEqual(prefs.pad(), saved);
-  assert.throws(() => prefs.savePad({ text: 'x'.repeat(MAX_PAD_TEXT + 1) }), /invalid-request/);
-  assert.throws(() => prefs.savePad({ text: 5 }), /invalid-request/);
-  assert.equal(cleanPad({ text: 'y'.repeat(MAX_PAD_TEXT + 10) }).text.length, MAX_PAD_TEXT);
-  const toggled = toggleHighlight(saved, 'قِفا');
-  assert.deepEqual(toggled.highlights, ['نبك', 'قفا']);
-  assert.deepEqual(toggleHighlight(toggled, 'نبك').highlights, ['قفا']);
-});
-
-test('verses split into two hemistichs by tab, wide spaces, asterisk or ellipsis', () => {
-  assert.deepEqual(splitHemistichs('قفا نبك من ذكرى حبيب ومنزل\tبسقط اللوى بين الدخول فحومل'), ['قفا نبك من ذكرى حبيب ومنزل', 'بسقط اللوى بين الدخول فحومل']);
-  assert.deepEqual(splitHemistichs('أ ب ج     د ه و'), ['أ ب ج', 'د ه و']);
-  assert.deepEqual(splitHemistichs('أ ب * ج د'), ['أ ب', 'ج د']);
-  assert.deepEqual(splitHemistichs('أ ب … ج د'), ['أ ب', 'ج د']);
-  assert.deepEqual(splitHemistichs('أ ب... ج د'), ['أ ب', 'ج د']);
-  assert.equal(splitHemistichs('one line of prose'), null);
-  assert.equal(splitHemistichs('* starts with a star'), null);
-  const pad = layoutPad('قفا نبك\tبسقط اللوى\n\nفتوضح فالمقراة * لم يعف رسمها');
-  assert.equal(pad.qasidah, true);
-  assert.deepEqual(pad.lines.map(l => l.kind), ['verse', 'blank', 'verse']);
-  assert.equal(layoutPad('A paragraph.\nAnother one.').qasidah, false);
-  assert.deepEqual(padTokens('قِفا، نبك!').filter(t => t.word).map(t => t.text), ['قِفا', 'نبك']);
 });
 
 test('long lexicon meanings are cut to fit a revision card', async () => {

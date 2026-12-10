@@ -103,6 +103,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
       searchCorpus: corpusFn,
       lang,
       limit: FETCH_LIMIT,
+      offset: 0,
       requestId,
       stale,
       minQueryLength: 2,
@@ -110,10 +111,10 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
     });
 
   return {
-    library: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
-      const hits = await runSlash('books', query, requestId, stale, { includeContent: false });
+    library: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
+      const hits = await runSlash('books', query, requestId, stale, { includeContent: false, limit, offset });
       const items: GlobalSearchResult[] = hits.map((hit, i) => ({
-        id: `library:${hit.target}:${i}`,
+        id: `library:${hit.target}:${offset + i}`,
         source: 'library',
         title: hit.label,
         snippet: '',
@@ -128,18 +129,18 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
         insertText: slashResultInsert(hit),
         score: hit.score,
       }));
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length, hasMore: items.length >= limit };
     },
 
-    insideBooks: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+    insideBooks: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
       if (query.trim().length < 2) return { items: [] };
       const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
       if (!api?.searchLibraryFullText) return { items: [] };
-      const raw = (await api.searchLibraryFullText(query, {
-        scope: 'books',
-        limit: FETCH_LIMIT,
-        requestId,
-      })) as LibraryFtsResult[];
+      const [raw, total] = await Promise.all([
+        api.searchLibraryFullText(query, { scope: 'books', limit, offset, requestId }) as Promise<LibraryFtsResult[]>,
+        // The exact number of pages only where it is shown: the "show all" view.
+        limit > FETCH_LIMIT && offset === 0 && api.searchLibraryFullTextCount ? api.searchLibraryFullTextCount(query, { scope: 'books' }) : Promise.resolve(undefined),
+      ]);
       if (stale() || !Array.isArray(raw)) return { items: [] };
 
       const items: GlobalSearchResult[] = [];
@@ -161,7 +162,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
         const pageMeta = hit.pageNumber > 0 ? `${t('page')} ${hit.pageNumber}` : undefined;
         const label = pageMeta ? `${book.title} · ${hit.pageNumber}` : book.title;
         items.push({
-          id: `insideBooks:${hit.bookId}:${hit.pageNumber}:${i}`,
+          id: `insideBooks:${hit.bookId}:${hit.pageNumber}:${offset + i}`,
           source: 'insideBooks',
           title: book.title,
           snippet: (hit.content || passage || hit.snippet || '').trim(),
@@ -178,12 +179,12 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           score: 500 - (hit.rank || 0),
         });
       }
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: total ?? items.length, hasMore: raw.length >= limit };
     },
 
-    quran: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+    quran: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
       if (!scopeOn('quran')) return { items: [] };
-      const hits = await runSlash('quran', query, requestId, stale);
+      const hits = await runSlash('quran', query, requestId, stale, { limit, offset });
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const parsed = parseQuranTarget(hit.target);
         const surah = parsed?.surah ?? 1;
@@ -194,7 +195,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
         const displayTitle = surahName ? `${surahName} ${ref}` : hit.label;
         const ayahText = extractPlainFromQuote(hit.quote, hit.snippet);
         return {
-          id: `quran:${hit.target}:${i}`,
+          id: `quran:${hit.target}:${offset + i}`,
           source: 'quran',
           title: displayTitle,
           snippet: ayahText,
@@ -205,17 +206,17 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           score: hit.score,
         };
       });
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length, hasMore: items.length >= limit };
     },
 
-    sunnah: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+    sunnah: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
       if (!scopeOn('sunnah')) return { items: [] };
-      const hits = await runSlash('sunnah', query, requestId, stale);
+      const hits = await runSlash('sunnah', query, requestId, stale, { limit, offset });
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const { collection, hadithNumber } = splitSunnahLabel(hit.label);
         const hadithText = extractPlainFromQuote(hit.quote, hit.snippet);
         return {
-          id: `sunnah:${hit.target}:${i}`,
+          id: `sunnah:${hit.target}:${offset + i}`,
           source: 'sunnah',
           title: hit.label,
           snippet: hadithText,
@@ -226,17 +227,17 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           score: hit.score,
         };
       });
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length, hasMore: items.length >= limit };
     },
 
-    poetry: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+    poetry: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
       if (!scopeOn('poetry')) return { items: [] };
-      const hits = await runSlash('albayan', query, requestId, stale);
+      const hits = await runSlash('albayan', query, requestId, stale, { limit, offset });
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const { poet, title } = splitPoetryLabel(hit.label);
         const verseText = extractPlainFromQuote(hit.quote, hit.snippet);
         return {
-          id: `poetry:${hit.target}:${i}`,
+          id: `poetry:${hit.target}:${offset + i}`,
           source: 'poetry',
           title: title || hit.label,
           snippet: verseText,
@@ -248,16 +249,18 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           score: hit.score,
         };
       });
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length, hasMore: items.length >= limit };
     },
 
-    dictionary: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
-      const hits = await runSlash('dictionary', query, requestId, stale);
+    dictionary: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
+      // These lookups have no paging: the first page holds everything they return.
+      if (offset > 0) return { items: [] };
+      const hits = await runSlash('dictionary', query, requestId, stale, { limit, offset });
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const dictTitle = hit.groupLabel || t('slashScopeDictionary');
         const definition = extractPlainFromQuote(hit.quote, hit.snippet);
         return {
-          id: `dictionary:${hit.target}:${i}`,
+          id: `dictionary:${hit.target}:${offset + i}`,
           source: 'dictionary',
           title: hit.label,
           snippet: definition,
@@ -270,11 +273,11 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           actionPayload: { word: hit.label },
         };
       });
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length };
     },
 
-    notes: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
-      const noteHits = await runSlash('notes', query, requestId, stale);
+    notes: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
+      const noteHits = await runSlash('notes', query, requestId, stale, { limit, offset });
       if (stale()) return { items: [] };
 
       const seenIds = new Set<string>();
@@ -331,19 +334,20 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
         });
       }
 
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      // Notes come paged from the slash search; highlights are all in memory, so they join on the first page only.
+      return { items: offset > 0 ? items.filter(item => !item.id.startsWith('notes:hl:')) : items, totalCount: items.length, hasMore: noteHits.length >= limit };
     },
 
-    lectures: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
+    lectures: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
       if (!scopeOn('lectures')) return { items: [] };
-      const hits = await runSlash('lectures', query, requestId, stale);
+      const hits = await runSlash('lectures', query, requestId, stale, { limit, offset });
       const items: GlobalSearchResult[] = hits.map((hit, i) => {
         const plain = extractPlainFromQuote(hit.quote, hit.snippet);
         const parts = hit.label.split(' · ');
         const lectureTitle = parts[0] || hit.label;
         const timestamp = parts.length > 1 ? parts[parts.length - 1] : undefined;
         return {
-          id: `lectures:${hit.target}:${i}`,
+          id: `lectures:${hit.target}:${offset + i}`,
           source: 'lectures',
           title: lectureTitle,
           snippet: plain,
@@ -355,13 +359,15 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           score: hit.score,
         };
       });
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length, hasMore: items.length >= limit };
     },
 
-    people: async (query, { requestId, stale }): Promise<GlobalSearchSourceOutput> => {
-      const hits = await runSlash('people', query, requestId, stale);
+    people: async (query, { requestId, stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
+      // These lookups have no paging: the first page holds everything they return.
+      if (offset > 0) return { items: [] };
+      const hits = await runSlash('people', query, requestId, stale, { limit, offset });
       const items: GlobalSearchResult[] = hits.map((hit, i) => ({
-        id: `people:${hit.target}:${i}`,
+        id: `people:${hit.target}:${offset + i}`,
         source: 'people',
         title: hit.label,
         snippet: hit.snippet,
@@ -377,16 +383,16 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
         insertText: slashResultInsert(hit),
         score: hit.score,
       }));
-      return { items, totalCount: items.length, hasMore: items.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length };
     },
 
-    manuscripts: async (query, { stale }): Promise<GlobalSearchSourceOutput> => {
+    manuscripts: async (query, { stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
       if (!scopeOn('manuscripts')) return { items: [] };
       const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
       if (!api?.manuscripts?.search || query.trim().length < 2) return { items: [] };
       const docs = await api.manuscripts.search(query);
       if (stale() || !Array.isArray(docs)) return { items: [] };
-      const items: GlobalSearchResult[] = docs.slice(0, FETCH_LIMIT).map(doc => {
+      const items: GlobalSearchResult[] = docs.slice(offset, offset + limit).map(doc => {
         const fullText = (doc.plain_text || '').trim();
         return {
           id: `manuscripts:${doc.id}`,
@@ -401,16 +407,16 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           actionPayload: { id: doc.id },
         };
       });
-      return { items, totalCount: docs.length, hasMore: docs.length > FETCH_LIMIT };
+      return { items, totalCount: docs.length, hasMore: docs.length > offset + limit };
     },
 
-    feed: async (query, { stale }): Promise<GlobalSearchSourceOutput> => {
+    feed: async (query, { stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
       if (!scopeOn('feed')) return { items: [] };
       const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
       if (!api?.feed?.listItems || !/[\p{L}\p{N}]/u.test(query) || query.trim().length < 2) {
         return { items: [] };
       }
-      const rows = await api.feed.listItems({ smartView: 'all', search: query, limit: FETCH_LIMIT });
+      const rows = await api.feed.listItems({ smartView: 'all', search: query, limit, offset });
       if (stale() || !Array.isArray(rows)) return { items: [] };
       const items: GlobalSearchResult[] = [];
       for (const row of rows) {
@@ -434,10 +440,11 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           actionPayload: { itemId: row.id, url: row.url, title: row.title },
         });
       }
-      return { items, totalCount: items.length, hasMore: rows.length >= FETCH_LIMIT };
+      return { items, totalCount: items.length, hasMore: rows.length >= limit };
     },
 
-    settings: async (query): Promise<GlobalSearchSourceOutput> => {
+    settings: async (query, { offset = 0 } = { requestId: '', stale: () => false }): Promise<GlobalSearchSourceOutput> => {
+      if (offset > 0) return { items: [] };
       const entries = searchSettings(query, enabledAddons);
       const otherLang = lang === 'ar' ? 'en' : 'ar';
       const items: GlobalSearchResult[] = entries.map(entry => {
@@ -475,7 +482,8 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
       return { items, totalCount: items.length };
     },
 
-    commands: async (query): Promise<GlobalSearchSourceOutput> => {
+    commands: async (query, { offset = 0 } = { requestId: '', stale: () => false }): Promise<GlobalSearchSourceOutput> => {
+      if (offset > 0) return { items: [] };
       const matches = searchAppCommands(query, researchEditorAvailable, lang, enabledAddons);
       const items: GlobalSearchResult[] = matches.map(({ def, score, exactMatch, wholeQueryMatch }) => {
         const label = translations[lang][def.titleKey];

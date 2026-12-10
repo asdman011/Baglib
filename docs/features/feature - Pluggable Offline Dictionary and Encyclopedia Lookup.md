@@ -185,12 +185,8 @@ Ideas came from the GPL-3.0 Arabic Lexicons Flutter app (suggestions, dictionary
   - the last 100 lookups (word, time, the dictionary that answered first), newest first;
   - looking a word up again moves it to the top;
   - shown when the search is empty, with re-open, remove one, and clear all.
-- **Reading pad** ("لوح القراءة", `ReadingPad.tsx`, setting `dictionary.readingPad.v1`):
-  - opened from the lookup window and from the command palette (both through `DictionaryHost` window events);
-  - paste text, then read it with every word clickable. A click shows the top three results, "Add to revision" (KEY-400 quick-add) and "open in the dictionary window";
-  - Ctrl/Alt/⌘ + click, or the popover button, highlights the word everywhere;
-  - **Qasidah mode:** when most lines split into two hemistichs (by a tab, three or more spaces, `*`, `…` or `...`), verses are laid out in two columns, sadr then ajuz in reading direction;
-  - only the text (at most 50,000 characters, longer text refused in IPC) and the highlighted words are kept. It is not a library item.
+- **Reading pad**: *superseded 2026-12-10 (KEY-595).* The pad (paste text, click a word, Ctrl+click to highlight, qasidah layout) was removed: the user found no use for it, and reading text from outside BagLib is covered by the dictionary search box and by pasting into a note. Its setting `dictionary.readingPad.v1` is no longer read or written; any saved value is left untouched.
+- **Alt + click lookup while reading (KEY-595):** `reader/WordLookup.tsx`, mounted app-wide with the lookup window. Alt + click on a word anywhere you read (books, also inside EPUB frames of the same origin; Quran; Sunnah; articles; notes) shows the same small card: top three results, "Add to revision", "Open in the dictionary window". The word under the pointer comes from `caretPositionFromPoint`/`caretRangeFromPoint` and `src/shared/word-at-point.ts` (keeps diacritics in the word, turns PDF presentation forms into letters, and looks up both spellings of an Uthmani dagger alef: «ٱلْإِيمَٰنِ» → الإيمان, then الإيمن). A click away from text, in a field, or with other modifiers does nothing. The lookup window shows a one-line hint.
 
 ### B. Verification
 - `tests/services/dictionary-features.test.ts`: 8/8.

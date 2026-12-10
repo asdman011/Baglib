@@ -1,21 +1,16 @@
 /**
- * Baglib — lookup history and the Reading pad (KEY-414). Both live in app settings: the last 100
- * lookups, and the pad's current text (at most 50,000 characters) with its highlighted words.
- * No table: the pad is not a library item.
+ * Baglib — lookup history (KEY-414), kept in app settings: the last 100 lookups. No table.
+ * (The Reading pad that also lived here was retired in KEY-595 for Alt + click lookup while reading.)
  */
 
 import type Database from 'better-sqlite3';
 import {
   DICTIONARY_HISTORY_SETTING,
-  DICTIONARY_PAD_SETTING,
   MAX_LOOKUP_WORD_LENGTH,
-  MAX_PAD_TEXT,
   addToHistory,
   cleanHistory,
-  cleanPad,
   removeFromHistory,
   type LookupHistoryEntry,
-  type ReadingPadState,
 } from '../../../shared/dictionary-features';
 
 const invalid = (): never => {
@@ -68,19 +63,5 @@ export class DictionaryPrefsService {
   clearHistory(): LookupHistoryEntry[] {
     this.write(DICTIONARY_HISTORY_SETTING, []);
     return [];
-  }
-
-  pad(): ReadingPadState {
-    return cleanPad(this.read(DICTIONARY_PAD_SETTING));
-  }
-
-  /** Saves the pad. Text over 50,000 characters is refused rather than cut silently. */
-  savePad(input: unknown): ReadingPadState {
-    const v = (input && typeof input === 'object' ? input : invalid()) as Record<string, unknown>;
-    if (typeof v.text !== 'string' || v.text.length > MAX_PAD_TEXT) invalid();
-    if (v.highlights !== undefined && !Array.isArray(v.highlights)) invalid();
-    const state = cleanPad(v);
-    this.write(DICTIONARY_PAD_SETTING, state);
-    return state;
   }
 }

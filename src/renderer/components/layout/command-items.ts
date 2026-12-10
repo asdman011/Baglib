@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { OPEN_APP_LAUNCHER_EVENT } from './AppLauncher';
 import { SHORTCUTS, shortcutHint } from '../actions/shortcuts';
-import { OPEN_DICTIONARY_EVENT, OPEN_READING_PAD_EVENT } from '../../../shared/dictionary-features';
+import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 import type { WorkspaceViewMode } from '../context/WorkspaceContext';
 import { translations, type TranslationKey } from '../../translations';
 import { openQuickNoteModal } from '../../utils/study-navigation';
@@ -97,14 +97,6 @@ export function buildAppCommands(
       kind: 'tool',
     },
     {
-      id: 'tool:reading-pad',
-      titleKey: 'readingPadTitle',
-      subtitleKey: 'readerToolsGroup',
-      extraKeywordKeys: ['readingPadHint'],
-      icon: BookOpenText,
-      kind: 'tool',
-    },
-    {
       id: 'tool:discovery-hub',
       titleKey: 'searchHubTitle',
       subtitleKey: 'navDiscoveryHub',
@@ -161,9 +153,6 @@ export function executeAppCommand(commandId: string, ctx: CommandExecutionContex
       return true;
     case 'tool:dictionary-lookup':
       window.dispatchEvent(new CustomEvent(OPEN_DICTIONARY_EVENT));
-      return true;
-    case 'tool:reading-pad':
-      window.dispatchEvent(new CustomEvent(OPEN_READING_PAD_EVENT));
       return true;
     case 'tool:discovery-hub':
       ctx.setSearchHubOpen(true);

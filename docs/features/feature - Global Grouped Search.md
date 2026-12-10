@@ -81,7 +81,14 @@ Ideas that agree with each other and with BagLib's code:
 - Approved and wanted: the separate search window with result actions, tailored to BagLib.
 - Work split: KEY-581 = grouped search + search window (implemented); KEY-582 = per-book text status (migration `042_book_text_status.ts`, `book_text_status` table keyed by `work_id`, pure classifier `src/shared/book-text-status.ts`, `BookIndexer`/`pdf-text.ts`/OCR hooks) + "N books were not searched because they have no searchable text" footer notice with **Show them**, **Run OCR** (never offered for `searchable` books), and **Index now**.
 
-## 7. Open points
+## 7. Follow-up fixes (KEY-595, user, 2026-12-10)
+
+- **Freeze while typing (verified cause):** "Inside books" ran on the main process and `ORDER BY rank` sorted every matching page with its full text (measured 1.5 s for «الله» on a 150-book, 50k-page synthetic library; the user saw 9.5 s). Now: rank first in a CTE (`rowid, rank … LIMIT/OFFSET`), then join the page rows (~60–90 ms on the same data); the query runs in a `worker_threads` worker with its own read-only connection (`library-search-worker.ts`, `LibrarySearchProcess`), and a newer keystroke closes the older search. The lectures filter is skipped when there are no lectures (734 ms → 0). The freeze log now names the requests running during a stall and any handler that held the main process.
+- **Search-window button** only next to the search box inside the popup; removed from the top bar.
+- **Show all** opens that one source inside the same window (back, count, "Show more"; 50 per page through `limit`/`offset` on every provider). "Open in its own page" keeps the old hand-off. Inside books shows a real total (capped count query).
+- **Highlighting** also marks the query inside longer words and close forms (English -s/-es/-ed/-ing; Arabic without «ال»), and marks have no padding, border or weight change so Arabic letters stay joined.
+
+## 8. Open points
 
 - Whether to keep "index the whole library only when asked" or index everything in the background (file size versus convenience). User's call.
 - Live check of Acrobat with an Arabic PDF, if the user wants the hypotheses confirmed.

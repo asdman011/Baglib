@@ -8,6 +8,7 @@ export default defineConfig({
     'src/main/quran-worker.ts',
     'src/main/quran-reader-worker.ts',
     'src/main/sunnah-search-worker.ts',
+    'src/main/library-search-worker.ts',
     'src/main/pdf-editor-worker.ts',
     'src/main/poetry-worker.ts',
     'src/main/poetry-provision-worker.ts',

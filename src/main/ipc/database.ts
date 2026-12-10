@@ -1,4 +1,5 @@
 import { BookIndexer } from '../services/search/book-indexer';
+import { LibrarySearchProcess } from '../services/search/library-search-process';
 import { BookTextStatusRepository } from '../database/repositories/book-text-status.repository';
 import { extractPdfText } from '../services/pdf-text';
 import { isLiveHarnessRun } from '../live-harness-window';
@@ -685,18 +686,31 @@ export function setupDatabaseIPC() {
 
   const slashFts = slashLane();
 
+  // KEY-595: searched in worker threads, never on the main process. Typed searches (with a request id) get a
+  // worker of their own, so they never cut short a search started elsewhere (the reader, the Search Hub).
+  const typedSearch = new LibrarySearchProcess(getDatabasePath);
+  const otherSearch = new LibrarySearchProcess(getDatabasePath);
+  confirmedQuitCleanup.register(() => { typedSearch.close(); otherSearch.close(); });
+  const validFtsRequest = (query: unknown, options: unknown) => typeof query === 'string' && query.length <= 500 && (options === undefined || options === null || typeof options === 'object');
+
   ipcMain.handle('search:library-full-text', async (_, query: string, options?: import('../../shared/types/full-text-search').LibraryFtsQuery) => {
+    if (!validFtsRequest(query, options)) return [];
     try {
-      const db = getDatabase();
-      const repo = new (ipcModule3.ContentFtsRepository)(db);
-      if (options?.requestId) {
-        return await slashFts(options.requestId, async () => repo.searchLibrary(query, options));
-      }
-      return repo.searchLibrary(query, options);
+      if (options?.requestId) return await slashFts(options.requestId, () => typedSearch.search(query, options));
+      return await otherSearch.search(query, options);
     } catch (err) {
       if ((err as Error)?.message === 'cancelled') return [];
       console.error('[baglib/db-ipc] Full-text search error:', err);
       return [];
+    }
+  });
+
+  ipcMain.handle('search:library-full-text-count', async (_, query: string, options?: import('../../shared/types/full-text-search').LibraryFtsQuery) => {
+    if (!validFtsRequest(query, options)) return 0;
+    try { return await otherSearch.count(query, options); }
+    catch (err) {
+      if ((err as Error)?.message !== 'cancelled') console.error('[baglib/db-ipc] Full-text count error:', err);
+      return 0;
     }
   });
 

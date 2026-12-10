@@ -247,7 +247,7 @@ export function registerDictionaryIpc(): void {
     }
   });
 
-  // KEY-414: suggestions, dictionary order, lookup history and the Reading pad. Inputs are validated
+  // KEY-414: suggestions, dictionary order, lookup history. Inputs are validated
   // in the services; a bad request returns { ok: false, error: 'invalid-request' }.
   const handled = <T>(name: string, run: () => T) => {
     try {
@@ -265,8 +265,6 @@ export function registerDictionaryIpc(): void {
   ipcMain.handle('dictionary:history-add', (_, entry: unknown) => handled('history-add', () => prefs().addHistory(entry)));
   ipcMain.handle('dictionary:history-remove', (_, word: unknown) => handled('history-remove', () => prefs().removeHistory(word)));
   ipcMain.handle('dictionary:history-clear', () => handled('history-clear', () => prefs().clearHistory()));
-  ipcMain.handle('dictionary:pad', () => handled('pad', () => prefs().pad()));
-  ipcMain.handle('dictionary:pad-save', (_, state: unknown) => handled('pad-save', () => prefs().savePad(state)));
 
   ipcMain.handle('dictionary:set-science', async (_, id: string, science: string | null) => getDictService().setScience(id, science));
 

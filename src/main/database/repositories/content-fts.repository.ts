@@ -300,7 +300,18 @@ export class ContentFtsRepository {
     const limit = options.limit || 50;
     const offset = options.offset || 0;
 
-    let sql = `
+    // Rank first, on row ids only, then read the text of the pages shown. Sorting whole rows made SQLite carry the
+    // text of every matching page (tens of thousands for a word like «الله») into the sort: seconds instead of ms.
+    if (this.noLectures(options)) return [];
+    const { where, params } = this.libraryFilter(formattedQuery, options);
+    const sql = `
+      WITH top AS (
+        SELECT f.rowid AS id, f.rank AS rank
+        FROM book_content_fts f
+        WHERE ${where}
+        ORDER BY f.rank
+        LIMIT ? OFFSET ?
+      )
       SELECT
         f.book_id,
         f.page_number,
@@ -316,26 +327,12 @@ export class ContentFtsRepository {
           WHERE wa.work_id = f.book_id
           LIMIT 1
         ) AS book_author,
-        bm25(book_content_fts) AS rank
-      FROM book_content_fts f
+        top.rank AS rank
+      FROM top
+      JOIN book_content_fts f ON f.rowid = top.id
       LEFT JOIN work w ON w.id = f.book_id
-      WHERE book_content_fts MATCH ?
+      ORDER BY top.rank
     `;
-
-    const params: unknown[] = [`{chapter_title normalized_content}: (${formattedQuery})`];
-
-    if (options.bookId) {
-      sql += ` AND f.book_id = ?`;
-      params.push(options.bookId);
-    }
-
-    if (options.scope === 'books' || options.workType === 'book') {
-      sql += ` AND (w.work_type_id IS NULL OR w.work_type_id != 'wt-lecture')`;
-    } else if (options.scope === 'lectures' || options.workType === 'lecture') {
-      sql += ` AND w.work_type_id = 'wt-lecture'`;
-    }
-
-    sql += ` ORDER BY rank LIMIT ? OFFSET ?`;
     params.push(limit, offset);
 
     let rows: ContentSearchRow[] = [];
@@ -361,5 +358,43 @@ export class ContentFtsRepository {
         rank: r.rank ?? 0,
       };
     });
+  }
+
+  /** How many pages match, up to `cap`: for "N results" and paging through all of them. */
+  public countLibrary(query: string, options: LibraryFtsQuery = { query }, cap = 10000): number {
+    if (!query || !query.trim()) return 0;
+    const formattedQuery = ftsMatch(parseFtsQuery(query));
+    if (!formattedQuery) return 0;
+    if (this.noLectures(options)) return 0;
+    const { where, params } = this.libraryFilter(formattedQuery, options);
+    const sql = `SELECT count(*) AS n FROM (SELECT 1 FROM book_content_fts f WHERE ${where} LIMIT ?)`;
+    try { return Number((this.db.prepare(sql).get(...params, cap) as { n: number }).n) || 0; }
+    catch (error) { console.warn('[baglib:fts] Count query error:', error); return 0; }
+  }
+
+  /** A lecture search with no lectures in the library: nothing to look through (and no full scan to find that out). */
+  private noLectures(options: LibraryFtsQuery): boolean {
+    return (options.scope === 'lectures' || options.workType === 'lecture') && !this.hasLectures();
+  }
+
+  private hasLectures(): boolean {
+    try { return Boolean(this.db.prepare(`SELECT 1 FROM work WHERE work_type_id = 'wt-lecture' LIMIT 1`).get()); }
+    catch { return true; }
+  }
+
+  private libraryFilter(formattedQuery: string, options: LibraryFtsQuery): { where: string; params: unknown[] } {
+    let where = 'book_content_fts MATCH ?';
+    const params: unknown[] = [`{chapter_title normalized_content}: (${formattedQuery})`];
+    if (options.bookId) {
+      where += ' AND f.book_id = ?';
+      params.push(options.bookId);
+    }
+    // Reading book_id makes FTS5 load each matching page's whole record, so filter only when there is something to leave out.
+    if ((options.scope === 'books' || options.workType === 'book') && this.hasLectures()) {
+      where += ` AND f.book_id NOT IN (SELECT id FROM work WHERE work_type_id = 'wt-lecture')`;
+    } else if (options.scope === 'lectures' || options.workType === 'lecture') {
+      where += ` AND f.book_id IN (SELECT id FROM work WHERE work_type_id = 'wt-lecture')`;
+    }
+    return { where, params };
   }
 }

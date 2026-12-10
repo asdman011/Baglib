@@ -5,7 +5,6 @@ import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookA,
-  BookOpenText,
   History,
   Trash2,
   Globe,
@@ -29,7 +28,6 @@ import { Modal } from '../ui/Modal';
 import { WordHistory } from './WordHistory';
 import { TranslatedExamples } from './TranslatedExamples';
 import {
-  OPEN_READING_PAD_EVENT,
   revisionMeaning,
   splitLookupWords,
   type LookupHistoryEntry,
@@ -357,16 +355,9 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            data-open-reading-pad
-            onClick={() => { onClose(); window.dispatchEvent(new CustomEvent(OPEN_READING_PAD_EVENT)); }}
-            title={t('readingPadOpen')}
-            className="ms-auto me-1 inline-flex items-center gap-1.5 rounded-xl border border-subtle px-2.5 py-1.5 text-xs font-semibold text-main hover:bg-canvas cursor-pointer"
-          >
-            <BookOpenText className="w-3.5 h-3.5" />
-            <span>{t('readingPadTitle')}</span>
-          </button>
+          <p data-dictionary-alt-click-hint className="ms-auto me-1 hidden sm:block max-w-56 text-[11px] leading-relaxed text-muted" dir="auto">
+            {t('dictionaryAltClickHint')}
+          </p>
           <button
             type="button"
             data-dictionary-close

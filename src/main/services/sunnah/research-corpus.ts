@@ -365,6 +365,69 @@ export class SunnahResearchCorpus {
     }
     return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id]) => id);
   }
+  /**
+   * KEY-595: narrator names normalized once and kept, instead of normalizing every narrator on each
+   * keystroke (about 0.6 s on the main process). Built in steps by `prepareNarratorIndex` so it never
+   * freezes the app; a synchronous caller before that builds it at once.
+   */
+  private narratorIndex: NarratorIndexRow[] | null = null;
+  private narratorIndexBuild: Promise<void> | null = null;
+
+  private narratorRows() {
+    return this.db.prepare('SELECT rijal_id, primary_name_ar, kunya_ar, death_year_ah, jarh_tadil_tier FROM rijal_narrators').all() as Array<{
+      rijal_id: string | number; primary_name_ar: string | null; kunya_ar: string | null; death_year_ah: number | null; jarh_tadil_tier: string | null;
+    }>;
+  }
+
+  private static indexRow(row: { rijal_id: string | number; primary_name_ar: string | null; kunya_ar: string | null; death_year_ah: number | null; jarh_tadil_tier: string | null }): NarratorIndexRow | null {
+    const name = (row.primary_name_ar ?? '').trim();
+    if (!name) return null;
+    const normName = normalizeArabicText(name, { normalizeTaaMarbuta: false }).toLowerCase();
+    const normKunya = row.kunya_ar ? normalizeArabicText(row.kunya_ar, { normalizeTaaMarbuta: false }).toLowerCase() : '';
+    const parts = [row.kunya_ar, row.jarh_tadil_tier, row.death_year_ah != null ? `${row.death_year_ah}هـ` : ''].filter(Boolean);
+    return { id: String(row.rijal_id), name, normName, haystack: normKunya ? `${normName} ${normKunya}` : normName, ...(parts.length ? { detail: parts.join(' · ') } : {}) };
+  }
+
+  private narratorIndexNow(): NarratorIndexRow[] {
+    if (!this.narratorIndex) this.narratorIndex = this.narratorRows().map(SunnahResearchCorpus.indexRow).filter((row): row is NarratorIndexRow => row !== null);
+    return this.narratorIndex;
+  }
+
+  /** Builds the narrator index in steps of 2,000 names, letting other work run between them. */
+  prepareNarratorIndex(): Promise<void> {
+    if (this.narratorIndex) return Promise.resolve();
+    this.narratorIndexBuild ??= (async () => {
+      const rows = this.narratorRows();
+      const built: NarratorIndexRow[] = [];
+      for (let i = 0; i < rows.length; i += 2000) {
+        for (const row of rows.slice(i, i + 2000)) {
+          const item = SunnahResearchCorpus.indexRow(row);
+          if (item) built.push(item);
+        }
+        await new Promise(resolve => setImmediate(resolve));
+        if (this.narratorIndex) return;
+      }
+      this.narratorIndex = built;
+    })();
+    return this.narratorIndexBuild;
+  }
+
+  private searchNarratorIndex(index: NarratorIndexRow[], normQuery: string, terms: string[], cap: number) {
+    const scored: Array<NarratorIndexRow & { score: number }> = [];
+    for (const row of index) {
+      if (!terms.every(t => row.haystack.includes(t))) continue;
+      let score = 0;
+      if (row.normName === normQuery) score += 1000;
+      else if (row.normName.startsWith(normQuery)) score += 600;
+      else if (row.normName.includes(normQuery)) score += 300;
+      else score += 100;
+      score += Math.max(0, 50 - Math.abs(row.normName.length - normQuery.length));
+      scored.push({ ...row, score });
+    }
+    scored.sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    return scored.slice(0, cap).map(({ id, name, detail }) => ({ id, name, ...(detail ? { detail } : {}) }));
+  }
+
   /** KEY-432: search narrators in rijal_narrators with Arabic normalization. */
   searchNarrators(query: string, limit = 20, preferConnected = false): Array<{ id: string; name: string; detail?: string }> {
     const trimmed = query.trim().slice(0, 200);
@@ -373,6 +436,7 @@ export class SunnahResearchCorpus {
     const normQuery = normalizeArabicText(trimmed, { normalizeTaaMarbuta: false }).toLowerCase();
     const terms = normQuery.split(/\s+/u).filter(Boolean);
     if (!terms.length) return [];
+    if (!preferConnected) return this.searchNarratorIndex(this.narratorIndexNow(), normQuery, terms, cap);
     const rows = this.db.prepare(
       `SELECT rijal_id, primary_name_ar, kunya_ar, tabaqah, death_year_ah, jarh_tadil_tier${preferConnected ? ', teachers_json, students_json' : ''} FROM rijal_narrators`
     ).all() as Array<{
@@ -498,4 +562,12 @@ export class SunnahResearchCorpus {
 export function discoverResearchCorpus(paths: string[]): SunnahResearchCorpus | null {
   const filename = paths.find(filename => existsSync(filename));
   return filename ? new SunnahResearchCorpus(filename) : null;
+}
+
+interface NarratorIndexRow {
+  id: string;
+  name: string;
+  normName: string;
+  haystack: string;
+  detail?: string;
 }

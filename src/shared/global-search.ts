@@ -46,6 +46,8 @@ export const GLOBAL_SEARCH_BASE_ORDER: readonly GlobalSearchSourceId[] = [
 ] as const;
 
 export const GLOBAL_SEARCH_PREVIEW_LIMIT = 4;
+/** One page of a single source's results in the "show all" view. */
+export const GLOBAL_SEARCH_PAGE_SIZE = 50;
 
 export type GlobalSearchCitation =
   | { kind: 'quran'; surah: number; from: number; to?: number }
@@ -103,7 +105,8 @@ export interface GlobalSearchSourceOutput {
 
 export type GlobalSearchSourceFn = (
   query: string,
-  context: { requestId: string; stale: () => boolean }
+  /** `limit` / `offset` page through one source when the user opens all of its results (KEY-595). */
+  context: { requestId: string; stale: () => boolean; limit?: number; offset?: number }
 ) => Promise<GlobalSearchResult[] | GlobalSearchSourceOutput>;
 
 export type GlobalSearchProviders = Partial<Record<GlobalSearchSourceId, GlobalSearchSourceFn>>;
@@ -322,6 +325,58 @@ function foldedWordToSnippetPattern(word: string): string {
     .join(`${DAGGER_SENTINEL}?`);
 }
 
+/** English endings and the Arabic article dropped to find a word's relatives ("foods" → "food", "الإيمان" → "ايمان"). */
+function relativeStems(token: string): string[] {
+  const stems = new Set<string>();
+  if (/^[a-z]+$/u.test(token) && token.length >= 5) {
+    for (const ending of ['ing', 'ies', 'es', 'ed', 's']) {
+      if (token.endsWith(ending) && token.length - ending.length >= 3) stems.add(ending === 'ies' ? `${token.slice(0, -3)}y` : token.slice(0, -ending.length));
+    }
+  }
+  if (/^ال[\u0621-\u064A]{3,}$/u.test(token)) stems.add(token.slice(2));
+  return [...stems];
+}
+
+/**
+ * Where the query stands in a folded stream: whole words with their Arabic particle forms first, then the
+ * same letters inside longer words ("food" in "seafood", «الله» in «عبدالله») and close relatives
+ * ("foods" → "food", «الإيمان» → «إيمانهم»). Parts shorter than three letters are not looked for inside
+ * words, or «ال» would light up half of every Arabic line.
+ */
+function collectSnippetHits(stream: string, query: string): Array<{ start: number; end: number; term: number }> {
+  const hits: Array<{ start: number; end: number; term: number }> = [];
+  const terms = parseFtsQuery(query);
+  terms.forEach((term, index) => {
+    if (term.not) return;
+    const forms = [...term.forms]
+      .sort((a, b) => b.join('').length - a.join('').length)
+      .map(form => form.map(foldedWordToSnippetPattern).join(`[^\\p{L}\\p{N}${DAGGER_SENTINEL}]+`));
+    if (!forms.length) return;
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}${DAGGER_SENTINEL}])(?:${forms.join('|')})${term.prefix ? `[\\p{L}\\p{N}${DAGGER_SENTINEL}]*` : ''}(?![\\p{L}\\p{N}${DAGGER_SENTINEL}])`,
+      'gu'
+    );
+    for (const match of stream.matchAll(pattern)) {
+      if (typeof match.index !== 'number' || !match[0]) continue;
+      hits.push({ start: match.index, end: match.index + match[0].length, term: index });
+      if (hits.length > 400) return;
+    }
+  });
+  const tokens = foldForSearch(query).split(/\s+/u).map(token => token.trim()).filter(Boolean);
+  tokens.forEach((token, index) => {
+    const pieces = [token, ...relativeStems(token)].filter(piece => [...piece].length >= 3 || (tokens.length === 1 && hits.length === 0 && piece === token));
+    for (const piece of pieces) {
+      const pattern = new RegExp(foldedWordToSnippetPattern(piece), 'gu');
+      for (const match of stream.matchAll(pattern)) {
+        if (typeof match.index !== 'number' || !match[0]) continue;
+        hits.push({ start: match.index, end: match.index + match[0].length, term: index });
+        if (hits.length > 600) return;
+      }
+    }
+  });
+  return hits;
+}
+
 function snapStartToWordBoundary(content: string, pos: number, limitPos: number): number {
   if (pos <= 0) return 0;
   // Walk forward to next whitespace within a small margin so we never start mid-word,
@@ -372,42 +427,7 @@ export function highlightSnippetParts(
     return [{ text: clean.length > radius * 3 ? `${clean.slice(0, radius * 3)}…` : clean, hit: false }];
   }
 
-  const hits: Array<{ start: number; end: number; term: number }> = [];
-  const terms = parseFtsQuery(trimmed);
-
-  // Pass 1: Word-bounded match with Arabic particle/article variants + Uthmani dagger-alef support
-  terms.forEach((term, index) => {
-    if (term.not) return;
-    const forms = [...term.forms]
-      .sort((a, b) => b.join('').length - a.join('').length)
-      .map(form => form.map(foldedWordToSnippetPattern).join(`[^\\p{L}\\p{N}${DAGGER_SENTINEL}]+`));
-    if (!forms.length) return;
-    const pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}${DAGGER_SENTINEL}])(?:${forms.join('|')})${term.prefix ? `[\\p{L}\\p{N}${DAGGER_SENTINEL}]*` : ''}(?![\\p{L}\\p{N}${DAGGER_SENTINEL}])`,
-      'gu'
-    );
-    for (const match of stream.matchAll(pattern)) {
-      if (typeof match.index !== 'number' || !match[0]) continue;
-      hits.push({ start: match.index, end: match.index + match[0].length, term: index });
-      if (hits.length > 400) break;
-    }
-  });
-
-  // Pass 2: Substring/prefix fallback (e.g. "the" in "Theme", "مظه" in "المظهر")
-  if (!hits.length) {
-    const tokens = foldForSearch(trimmed)
-      .split(/\s+/u)
-      .map(t => t.trim())
-      .filter(Boolean);
-    tokens.forEach((token, index) => {
-      const pattern = new RegExp(foldedWordToSnippetPattern(token), 'gu');
-      for (const match of stream.matchAll(pattern)) {
-        if (typeof match.index !== 'number' || !match[0]) continue;
-        hits.push({ start: match.index, end: match.index + match[0].length, term: index });
-        if (hits.length > 200) break;
-      }
-    });
-  }
+  const hits = collectSnippetHits(stream, trimmed);
 
   if (!hits.length) {
     const clean = tidy(content).trim();
@@ -512,38 +532,7 @@ export function highlightInlineText(text: string, query: string): SnippetPart[] 
   const { stream, map } = buildSnippetFoldStream(text);
   if (!stream) return [{ text, hit: false }];
 
-  const hits: Array<{ start: number; end: number }> = [];
-  const terms = parseFtsQuery(trimmed);
-
-  for (const term of terms) {
-    if (term.not) continue;
-    const forms = [...term.forms]
-      .sort((a, b) => b.join('').length - a.join('').length)
-      .map(form => form.map(foldedWordToSnippetPattern).join(`[^\\p{L}\\p{N}${DAGGER_SENTINEL}]+`));
-    if (!forms.length) continue;
-    const pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}${DAGGER_SENTINEL}])(?:${forms.join('|')})${term.prefix ? `[\\p{L}\\p{N}${DAGGER_SENTINEL}]*` : ''}(?![\\p{L}\\p{N}${DAGGER_SENTINEL}])`,
-      'gu'
-    );
-    for (const match of stream.matchAll(pattern)) {
-      if (typeof match.index !== 'number' || !match[0]) continue;
-      hits.push({ start: match.index, end: match.index + match[0].length });
-    }
-  }
-
-  if (!hits.length) {
-    const tokens = foldForSearch(trimmed)
-      .split(/\s+/u)
-      .map(t => t.trim())
-      .filter(Boolean);
-    for (const token of tokens) {
-      const pattern = new RegExp(foldedWordToSnippetPattern(token), 'gu');
-      for (const match of stream.matchAll(pattern)) {
-        if (typeof match.index !== 'number' || !match[0]) continue;
-        hits.push({ start: match.index, end: match.index + match[0].length });
-      }
-    }
-  }
+  const hits = collectSnippetHits(stream, trimmed);
 
   if (!hits.length) return [{ text, hit: false }];
 

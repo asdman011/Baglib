@@ -45,6 +45,7 @@ export class SunnahService {
   async searchNarrators(query: string, limit = 20) {
     await this.catalog();
     if (!this.researchCorpus) return [];
+    await this.researchCorpus.prepareNarratorIndex();
     return this.researchCorpus.searchNarrators(query, limit);
   }
 

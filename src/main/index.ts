@@ -1,3 +1,4 @@
+import { STALL_REPORT_MS, requestsSince } from './ipc-watch';
 import { editorDirectory, registerResearchEditorIpc, RESEARCH_EDITOR_AVAILABILITY_CHANNEL } from './ipc/research-editor';
 import { researchEditorFile } from './services/research-editor-serving';
 import { registerManuscriptIpc } from './ipc/manuscripts';
@@ -757,12 +758,14 @@ addonHost.registerJob('ocr', {
 
 // Freeze log (KEY-585): a main-process stall freezes every window and the built-in browser at once.
 {
-  const STALL_REPORT_MS = 400;
   let lastTick = Date.now();
   setInterval(() => {
     const now = Date.now();
     const stall = now - lastTick - 100;
-    if (stall >= STALL_REPORT_MS) console.warn(`[baglib:freeze] The main process was blocked for ${stall} ms.`);
+    if (stall >= STALL_REPORT_MS) {
+      const counts = requestsSince(lastTick);
+      console.warn(`[baglib:freeze] The main process was blocked for ${stall} ms.${counts.length ? ` Requests running: ${counts.join(', ')}` : ''}`);
+    }
     lastTick = now;
   }, 100).unref();
 }

@@ -1,5 +1,5 @@
 // KEY-414 live check runner: dictionary features (order, multi-word tabs, suggestions, root family,
-// history, Reading pad) with the REAL repos/arabic_lexicons-main.zip and a copy of the poetry corpus,
+// history, Alt + click lookup) with the REAL repos/arabic_lexicons-main.zip and a copy of the poetry corpus,
 // in Arabic and English. Windows stay off-screen (live-harness-window.ts).
 //   node scripts/dictionary-features-live/run.mjs
 // The pack is only read; the corpus copy is deleted afterwards and the original checked unchanged.

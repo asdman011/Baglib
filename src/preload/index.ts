@@ -266,6 +266,7 @@ export const API = {
   deleteBookContentIndex: (bookId: string) => ipcRenderer.invoke('search:delete-book-content', bookId),
   isBookIndexed: (bookId: string) => ipcRenderer.invoke('search:is-book-indexed', bookId),
   searchLibraryFullText: (query: string, options?: Omit<import('../shared/types/full-text-search').LibraryFtsQuery, 'query'>) => ipcRenderer.invoke('search:library-full-text', query, options),
+  searchLibraryFullTextCount: (query: string, options?: Omit<import('../shared/types/full-text-search').LibraryFtsQuery, 'query'>): Promise<number> => ipcRenderer.invoke('search:library-full-text-count', query, options),
   searchIndex: {
     status: (): Promise<import('../shared/types/full-text-search').SearchIndexStatus> => ipcRenderer.invoke('search:index-status'),
     request: (bookId: string): Promise<void> => ipcRenderer.invoke('search:index-request', bookId),
@@ -341,8 +342,6 @@ export const API = {
     addHistory: (entry: { word: string; dictionary?: string }) => ipcRenderer.invoke('dictionary:history-add', entry) as Promise<{ ok: true; data: import('../shared/dictionary-features').LookupHistoryEntry[] } | { ok: false; error: string }>,
     removeHistory: (word: string) => ipcRenderer.invoke('dictionary:history-remove', word) as Promise<{ ok: true; data: import('../shared/dictionary-features').LookupHistoryEntry[] } | { ok: false; error: string }>,
     clearHistory: () => ipcRenderer.invoke('dictionary:history-clear') as Promise<{ ok: true; data: import('../shared/dictionary-features').LookupHistoryEntry[] } | { ok: false; error: string }>,
-    pad: () => ipcRenderer.invoke('dictionary:pad') as Promise<{ ok: true; data: import('../shared/dictionary-features').ReadingPadState } | { ok: false; error: string }>,
-    savePad: (state: import('../shared/dictionary-features').ReadingPadState) => ipcRenderer.invoke('dictionary:pad-save', state) as Promise<{ ok: true; data: import('../shared/dictionary-features').ReadingPadState } | { ok: false; error: string }>,
   },
   onArabicLexiconsImportProgress: (callback: (progress: import('../shared/types/dictionary').ArabicLexiconsImportProgress) => void) => {
     const sub = (_: unknown, progress: Parameters<typeof callback>[0]) => callback(progress);

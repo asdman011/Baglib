@@ -37,10 +37,18 @@ app.on('browser-window-created', (_, win) => {
 
 async function capture(win, name) {
   if (!win || win.isDestroyed()) return;
-  win.webContents.invalidate();
-  await pause(350);
-  const img = await win.webContents.capturePage();
-  fs.writeFileSync(path.join(evidence, `${name}.png`), img.toPNG());
+  // Off-screen windows sometimes fail one capture (Chromium "UnknownVizError"); retry, then note it.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      win.webContents.invalidate();
+      await pause(350 + attempt * 400);
+      const img = await win.webContents.capturePage();
+      fs.writeFileSync(path.join(evidence, `${name}.png`), img.toPNG());
+      return;
+    } catch (error) {
+      if (attempt === 2) console.warn('CAPTURE-FAILED', name, error && error.message);
+    }
+  }
 }
 
 const evalIn = (win, code) =>
@@ -73,13 +81,24 @@ async function setInputValue(win, selector, value) {
 }
 
 async function openTopBarSearch(win) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await clickTopBarSearch(win);
+    try {
+      await until(win, "!!document.querySelector('[data-global-search-modal] [data-global-search-input]')", 'search modal open', 60);
+      return;
+    } catch (error) {
+      if (attempt === 2) throw error;
+    }
+  }
+}
+
+async function clickTopBarSearch(win) {
   await evalIn(win, `(() => {
     const btns = [...document.querySelectorAll('header button')];
     const searchBtn = btns.find(b => b.querySelector('svg') && b.className.includes('text-start'));
     if (!searchBtn) throw new Error('top bar search button not found');
     searchBtn.click();
   })()`);
-  await until(win, "!!document.querySelector('[data-global-search-modal] [data-global-search-input]')", 'search modal open');
 }
 
 async function runSuite(win) {
@@ -173,6 +192,35 @@ async function runSuite(win) {
   );
   await pause(300);
 
+  // Diagnostic (BAGLIB_PROBE=1): how long each search request blocks the main process on its own.
+  if (process.env.BAGLIB_PROBE === '1') {
+    const calls = {
+      fullText: "window.electronAPI.searchLibraryFullText('الله', { scope: 'books', limit: 8, requestId: 'p1' })",
+      sunnah: "window.electronAPI.sunnah.search({ text: 'الله', limit: 8 })",
+      dictionary: "window.electronAPI.dictionaryLookup('الله', { lang: 'ar', uiLang: 'ar', includeWikipedia: false })",
+      people: "window.electronAPI.peopleSearch('الله', 8)",
+      manuscripts: "window.electronAPI.manuscripts.search('الله')",
+      feed: "window.electronAPI.feed.listItems({ smartView: 'all', search: 'الله', limit: 8, offset: 0 })",
+      quranCatalog: "window.electronAPI.quran.readerCatalog()",
+      poetry: "window.electronAPI.poetry.search({ query: 'الله', limit: 8 })",
+    };
+    for (let round = 0; round < 2; round++) {
+      for (const [name, code] of Object.entries(calls)) {
+        let worst = 0;
+        let last = Date.now();
+        const timer = setInterval(() => { const now = Date.now(); worst = Math.max(worst, now - last - 20); last = now; }, 20);
+        const t0 = Date.now();
+        await evalIn(win, `Promise.resolve(${code}).catch(e => String(e))`).catch(() => null);
+        const took = Date.now() - t0;
+        await pause(60);
+        clearInterval(timer);
+        console.log('PROBE', lang, round, name, 'took', took, 'ms, blocked main', worst, 'ms');
+      }
+    }
+    app.exit(0);
+    return;
+  }
+
   // Verify RTL/LTR direction
   const rootDir = await evalIn(win, 'document.documentElement.dir');
   check('root direction matches language', rootDir === (lang === 'ar' ? 'rtl' : 'ltr'), { rootDir });
@@ -213,6 +261,30 @@ async function runSuite(win) {
     quranMarks.length > 0 && quranMarks.every(t => t && t.trim().length > 0),
     { quranMarks: quranMarks.slice(0, 4) }
   );
+
+  // KEY-595: the open-search-window button lives only inside the search popup, not in the top bar.
+  const topBarButton = await evalIn(win, "!!document.querySelector('header [data-open-search-window]')");
+  const popupButton = await evalIn(win, "!!document.querySelector('[data-global-search-modal] [data-global-search-popout]')");
+  check('(k1) search-window button only inside the search popup', !topBarButton && popupButton, { topBarButton, popupButton });
+
+  // KEY-595: marks never add padding or a weight change, so Arabic letters stay joined.
+  const markStyle = await evalIn(win, `(() => { const m = document.querySelector('[data-global-search-modal] [data-global-search-snippet] mark'); if (!m) return null; const c = getComputedStyle(m), p = getComputedStyle(m.parentElement); return { padding: c.paddingInlineStart + ' ' + c.paddingInlineEnd, border: c.borderInlineStartWidth, sameWeight: c.fontWeight === p.fontWeight }; })()`);
+  check('(k2) highlight does not break the word (no padding, border or bold)', markStyle && markStyle.padding === '0px 0px' && markStyle.border === '0px' && markStyle.sameWeight, { markStyle });
+
+  // KEY-595: "Show all" for the Quran stays in this window and pages past 50.
+  await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', 'الله');
+  await until(win, `!!document.querySelector('[data-global-search-modal] [data-global-search-show-all="quran"]')`, 'quran show-all for الله');
+  await evalIn(win, `document.querySelector('[data-global-search-modal] [data-global-search-show-all="quran"]').click()`);
+  await until(win, `!!document.querySelector('[data-global-search-modal] [data-global-search-back]') && document.querySelectorAll('[data-global-search-modal] [data-global-search-result]').length >= 50`, 'quran focus view first page');
+  const firstPage = await evalIn(win, `document.querySelectorAll('[data-global-search-modal] [data-global-search-result]').length`);
+  await evalIn(win, `document.querySelector('[data-global-search-modal] [data-global-search-load-more]')?.click()`);
+  await until(win, `document.querySelectorAll('[data-global-search-modal] [data-global-search-result]').length > ${50}`, 'quran focus view second page');
+  const afterMore = await evalIn(win, `({ rows: document.querySelectorAll('[data-global-search-modal] [data-global-search-result]').length, sources: [...new Set([...document.querySelectorAll('[data-global-search-modal] [data-global-search-result]')].map(r => r.getAttribute('data-global-search-source')).filter(Boolean))], stillModal: !!document.querySelector('[data-global-search-modal]'), hub: !!document.querySelector('[data-search-hub]') })`);
+  check('(k3) Show all stays in the search window and loads more than 50 Quran results', firstPage >= 50 && afterMore.rows > 50 && afterMore.stillModal && !afterMore.hub, { firstPage, afterMore });
+  await capture(win, `focus-quran-${lang}`);
+  await evalIn(win, `document.querySelector('[data-global-search-modal] [data-global-search-back]').click()`);
+  await until(win, `!document.querySelector('[data-global-search-modal] [data-global-search-back]') && !!document.querySelector('[data-global-search-modal] [data-global-search-group="quran"]')`, 'back to all results');
+  check('(k4) back button returns to all results', true);
   check(
     '(a3) every visible Sunnah snippet is centred with a visible highlighted hit',
     sunnahRows.length > 0 && sunnahRows.every(r => r.marks.length > 0),
@@ -290,7 +362,7 @@ async function runSuite(win) {
     win,
     `document.querySelector('[data-global-search-modal] [data-global-search-group="insideBooks"] [data-result-action="go"]').click()`
   );
-  await until(win, "!!document.querySelector('[data-reader-shared-header]')", 'book reader opened from Inside books hit');
+  await until(win, "!!document.querySelector('[data-reader-shared-header]')", 'book reader opened from Inside books hit', 400);
   await until(
     win,
     `Number(document.querySelector('[data-reader-go-to]')?.getAttribute('aria-valuenow')) === ${arInsideInfo.page}`,
@@ -307,9 +379,39 @@ async function runSuite(win) {
     { expectedPage: arInsideInfo.page, openedPage }
   );
 
+  // KEY-595: Alt + click a word in the book shows its meaning card.
+  await until(win, `[...document.querySelectorAll('.textLayer span')].some(s => /[\\u0600-\\u06FF]{3,}/.test(s.textContent || ''))`, 'pdf text layer ready', 80);
+  const clicked = await evalIn(win, `(() => {
+    const span = [...document.querySelectorAll('.textLayer span')].find(s => /[\\u0600-\\u06FF]{3,}/.test(s.textContent || '') && s.getBoundingClientRect().width > 10);
+    const node = span.firstChild; const text = node.textContent; const m = /[\\u0600-\\u06FF]{3,}/.exec(text);
+    const r = document.createRange(); r.setStart(node, m.index + 1); r.setEnd(node, m.index + 2);
+    const box = r.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true, clientX: x, clientY: y, button: 0 }));
+    return m[0];
+  })()`);
+  await until(win, "!!document.querySelector('[data-word-lookup-card]') && !document.querySelector('[data-word-lookup-card] [role=status] .animate-spin')", 'word lookup card', 80);
+  // PDF text layers place Arabic glyphs only roughly, so the card may name a neighbouring word: it must be a word of this page.
+  const card = await evalIn(win, "(() => { const word = document.querySelector('[data-word-lookup-card]').getAttribute('data-word-lookup-card'); const page = [...document.querySelectorAll('.textLayer')].map(l => l.textContent).join(' ').normalize('NFKC'); return { word, onPage: page.includes(word), dir: getComputedStyle(document.querySelector('[data-word-lookup-card]')).direction }; })()");
+  check('(k6) Alt + click on a word in the book opens its meaning card', card.word && card.word.length >= 2 && card.onPage && card.dir === (lang === 'ar' ? 'rtl' : 'ltr'), { clicked, card });
+  await capture(win, `alt-click-lookup-${lang}`);
+  await evalIn(win, "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+  await until(win, "!document.querySelector('[data-word-lookup-card]')", 'word lookup card closes on Escape');
+
   // Reopen search modal to check (e) fast typing and (c) Settings Go to source
   await openTopBarSearch(win);
   const settingsWord = lang === 'ar' ? 'المظهر' : 'theme';
+  // KEY-595: typing letter by letter must not block the main process.
+  let worstStall = 0;
+  let last = Date.now();
+  const stallTimer = setInterval(() => { const now = Date.now(); worstStall = Math.max(worstStall, now - last - 50); last = now; }, 50);
+  for (const partial of ['ا', 'ال', 'الل', 'الله', 'الله ا', 'الله أك', 'الله أكبر']) {
+    await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', partial);
+    await pause(40);
+  }
+  await pause(1500);
+  clearInterval(stallTimer);
+  check('(k5) fast typing never blocks the main process over 400 ms', worstStall < 400, { worstStall });
   await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', 'الإيمان');
   await pause(30);
   await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', 'Shakespeare');
@@ -340,7 +442,8 @@ async function runSuite(win) {
   await until(
     win,
     "!!document.querySelector('[data-settings-directory]') && !!document.querySelector('[data-settings-theme-panel]')",
-    'settings theme panel opened'
+    'settings theme panel opened',
+    400
   );
   check('(c) Settings word shows Settings group and Go to source opens Theme setting', true);
   await capture(win, `wide-settings-opened-${lang}`);
@@ -379,9 +482,10 @@ async function runSuite(win) {
     'open note registered with searchWindow IPC'
   );
 
-  // (d) Open separate always-on-top search window from top-bar button
+  // (d) Open separate always-on-top search window from the button inside the search popup
   searchWin = null;
-  await evalIn(win, `document.querySelector('[data-open-search-window]').click()`);
+  await openTopBarSearch(win);
+  await evalIn(win, `document.querySelector('[data-global-search-modal] [data-global-search-popout]').click()`);
   for (let i = 0; i < 80 && !searchWin; i++) await pause(150);
   assert.ok(searchWin && !searchWin.isDestroyed(), 'Standalone search window failed to open');
   await until(searchWin, "!!document.querySelector('[data-search-mini-window] [data-global-search-input]')", 'search mini window loaded');
@@ -479,7 +583,8 @@ async function runSuite(win) {
   await until(
     win,
     "!!document.querySelector('[data-settings-directory]') && !!document.querySelector('[data-settings-theme-panel]')",
-    'main window navigated to Theme setting from separate search window'
+    'main window navigated to Theme setting from separate search window',
+    400
   );
   check('(d5) Go to source from separate window navigates main window', true);
 

@@ -7,8 +7,8 @@
 //   suggest    typing استغ offers headwords; picking one looks it up
 //   roots      a root family opens and a word from it opens in a new tab
 //   history    an empty search shows the lookups; one re-opens
-//   pad        two real verses pasted into the Reading pad show as a two-column qasidah; a word is
-//              looked up, added to revision and highlighted everywhere
+//   alt-click  (KEY-595) Alt + click on a word of real verses shows its meaning card; it is added to
+//              revision and opens in the lookup window; a plain click does nothing
 //   no renderer errors.
 const { app } = require('electron');
 const fs = require('node:fs');
@@ -157,7 +157,9 @@ app.on('browser-window-created', (_, owner) => {
     await until(`document.querySelector('[data-dictionary-lookup-modal] h2')?.textContent?.trim()==='رحمة'`);
     results.reopened = await h2();
 
-    // 7. Reading pad with two real verses (copy of the poetry corpus).
+    // 7. KEY-595: the Reading pad is gone; Alt + click on a word in real verses shows its meaning card.
+    results.noPadButton = await evaluate(`!document.querySelector('[data-open-reading-pad]') && !!document.querySelector('[data-dictionary-alt-click-hint]')`);
+    assert.equal(results.noPadButton, true, 'lookup window shows the Alt + click hint, no Reading pad button');
     const verses = await evaluate(`(async()=>{
       const r = await window.electronAPI.poetry.search({ query: '', after: 0, limit: 20, language: 'ar' });
       const items = (r && r.ok ? (r.data.items || r.data) : []) || [];
@@ -165,50 +167,47 @@ app.on('browser-window-created', (_, owner) => {
         const d = await window.electronAPI.poetry.detail(item.id);
         if (!d || !d.ok || d.data.layout_type !== 'bayt') continue;
         const v = JSON.parse(d.data.verses_json);
-        if (v.length >= 4) return { id: item.id, title: d.data.title, lines: [v[0] + '\\t' + v[1], v[2] + '\\t' + v[3]] };
+        if (v.length >= 4) return { id: item.id, title: d.data.title, lines: v.slice(0, 4) };
       }
       return null;
     })()`);
-    assert.ok(verses, 'two real verses from the poetry corpus');
+    assert.ok(verses, 'real verses from the poetry corpus');
     results.poem = { id: verses.id, title: verses.title };
-    await click('[data-open-reading-pad]');
-    await until(`!!document.querySelector('[data-reading-pad] [data-reading-pad-text]')`);
-    results.padDir = await evaluate(`getComputedStyle(document.querySelector('[data-reading-pad]')).direction`);
-    assert.equal(results.padDir, language === 'ar' ? 'rtl' : 'ltr');
-    await setText('[data-reading-pad-text]', verses.lines.join('\n'));
-    await click('[data-reading-pad-mode]');
-    await until(`document.querySelectorAll('[data-reading-pad-verse]').length===2`);
-    results.qasidah = await evaluate(`(()=>{const v=document.querySelector('[data-reading-pad-verse]');const s=v.querySelector('[data-hemistich=sadr]').getBoundingClientRect();const a=v.querySelector('[data-hemistich=ajuz]').getBoundingClientRect();return {columns:getComputedStyle(v).gridTemplateColumns.split(' ').length, sadrRightOfAjuz:s.left>a.left, sameRow:Math.abs(s.top-a.top)<4};})()`);
-    assert.deepEqual(results.qasidah, { columns: 2, sadrRightOfAjuz: true, sameRow: true }, 'two-column RTL qasidah');
-    const word = await evaluate(`(()=>{const w=[...document.querySelectorAll('[data-pad-word]')].find(e=>e.textContent.length>=3);return w.getAttribute('data-pad-word');})()`);
-    results.padWord = word;
-    await click(`[data-pad-word="${word}"]`);
-    await until(`!!document.querySelector('[data-reading-pad-popover] [data-reading-pad-result], [data-reading-pad-popover] [data-reading-pad-add]') || /${language === 'ar' ? 'لا' : 'No'}/.test(document.querySelector('[data-reading-pad-popover]')?.textContent||'')`, 200);
-    results.padResults = await evaluate(`document.querySelectorAll('[data-reading-pad-result]').length`);
-    if (results.padResults === 0) {
-      // A rare inflected form: look up a plain word from the verse instead.
-      const fallback = await evaluate(`(()=>{const ws=[...document.querySelectorAll('[data-pad-word]')].map(e=>e.getAttribute('data-pad-word'));return ws.find(w=>w.length>=3&&w!==${JSON.stringify(word)});})()`);
-      await click(`[data-pad-word="${fallback}"]`);
-      await until(`document.querySelectorAll('[data-reading-pad-result]').length>0`, 200);
-      results.padWord = fallback;
-      results.padResults = await evaluate(`document.querySelectorAll('[data-reading-pad-result]').length`);
+    await click('[data-dictionary-close]');
+    await pause(300);
+    // The verses as reading text on the page (a stand-in for any reading surface).
+    await evaluate(`(()=>{const a=document.createElement('article');a.dir='rtl';a.lang='ar';a.setAttribute('data-live-reading','');a.style.cssText='position:fixed;inset-inline-start:40px;top:160px;width:520px;font-size:22px;line-height:2.2;background:var(--surface,#fff);z-index:50;padding:12px';a.textContent=${JSON.stringify(verses.lines.join(' '))};document.body.appendChild(a);})()`);
+    const altClick = nth => evaluate(`(()=>{
+      const node=document.querySelector('[data-live-reading]').firstChild;const text=node.textContent;
+      const words=[...text.matchAll(/[\\u0621-\\u064A\\u064B-\\u0652]{4,}/g)];const m=words[${nth}];
+      const r=document.createRange();r.setStart(node,m.index+1);r.setEnd(node,m.index+2);const b=r.getBoundingClientRect();
+      const x=b.left+b.width/2,y=b.top+b.height/2;
+      document.elementFromPoint(x,y).dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,altKey:true,clientX:x,clientY:y,button:0}));
+      return m[0];})()`);
+    let found = 0;
+    for (let nth = 0; nth < 6 && !found; nth++) {
+      results.altWord = await altClick(nth);
+      await until(`!!document.querySelector('[data-word-lookup-card]') && !document.querySelector('[data-word-lookup-card] .animate-spin')`, 200);
+      found = await evaluate(`document.querySelectorAll('[data-word-lookup-result]').length`);
     }
-    await click('[data-reading-pad-add]');
-    await until(`!!document.querySelector('[data-reading-pad-status]')`);
-    results.addStatus = await evaluate(`document.querySelector('[data-reading-pad-status]').textContent`);
-    assert.equal(await evaluate(`document.querySelector('[data-reading-pad-status]').getAttribute('role')`), 'status', `added to revision: ${results.addStatus}`);
-    await click('[data-reading-pad-highlight]');
-    await until(`document.querySelectorAll('[data-pad-highlighted]').length>=1`);
-    results.highlighted = await evaluate(`document.querySelectorAll('[data-pad-highlighted]').length`);
-    await shot('06-reading-pad-qasidah');
-    // Review: the pad's title must be on top (it was covered by the tab bar).
-    results.padTitleOnTop = await evaluate(`(() => { const h = document.querySelector('[data-reading-pad] h2'); const r = h.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && !!hit.closest('[data-reading-pad]') && r.top >= 0; })()`);
-    assert.equal(results.padTitleOnTop, true, 'reading pad title is visible on top');
-    // The pad keeps its text and highlight.
-    await pause(800);
-    const saved = await evaluate(`window.electronAPI.dictionaryFeatures.pad().then(r=>r.data)`);
-    assert.equal(saved.text, verses.lines.join('\n'));
-    assert.equal(saved.highlights.length, 1);
+    results.altResults = found;
+    assert.ok(found > 0, 'Alt + click shows dictionary results for a word of the verses');
+    results.cardDir = await evaluate(`getComputedStyle(document.querySelector('[data-word-lookup-card]')).direction`);
+    assert.equal(results.cardDir, language === 'ar' ? 'rtl' : 'ltr');
+    await shot('06-alt-click-card');
+    await click('[data-word-lookup-add]');
+    await until(`!!document.querySelector('[data-word-lookup-card] [role=status]:not(:has(.animate-spin))')`);
+    results.addStatus = await evaluate(`document.querySelector('[data-word-lookup-card] [role=status]').textContent`);
+    await click('[data-word-lookup-open-dictionary]');
+    await until(`!!document.querySelector('[data-dictionary-lookup-modal] h2') && !document.querySelector('[data-word-lookup-card]')`);
+    results.openedInWindow = await h2();
+    // A plain click (no Alt) does nothing.
+    await click('[data-dictionary-close]');
+    await pause(300);
+    await evaluate(`document.querySelector('[data-live-reading]').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:100,clientY:180}))`);
+    await pause(300);
+    results.plainClickNoCard = await evaluate(`!document.querySelector('[data-word-lookup-card]')`);
+    assert.equal(results.plainClickNoCard, true);
 
     results.rendererErrors = errors.filter(line => !/Download the React DevTools|favicon|reminder check failed/iu.test(line));
     assert.deepEqual(results.rendererErrors, [], 'no renderer errors');
