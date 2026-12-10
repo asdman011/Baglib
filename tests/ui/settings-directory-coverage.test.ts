@@ -38,6 +38,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'dashboard.scratchpad.draft.v1', // Unsaved note content.
   'islamic.continue.v1', // Last reading positions.
   'notifications.history.v1', // Delivered notification records (KEY-312).
+  'notifications.seen-at.v1', // When the notification center was last opened; drives the unread badge (KEY-599).
   'rss.feeds.v1', // Registered feed addresses, managed in the online hub's RSS tab (KEY-50).
   'rss.seen.v1', // Feed items already reported, so notifications only cover newer ones.
   'baglib.notes.folder', // The Notes tab's last open folder, so a return visit opens where the user left (KEY-338).

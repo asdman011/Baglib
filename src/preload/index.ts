@@ -4,6 +4,7 @@ import type { AnnasDownloadRequest, AnnasDownloadResult, AnnasDownloadStatus } f
 import type { ManuscriptsAPI } from '../shared/manuscripts';
 import type { AdvancedAPI, RebuildProgress } from '../shared/catalog-export';
 import type { NotificationRecord } from '../shared/notifications';
+import type { NotificationsAPI } from '../shared/notification-sources';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { SunnahAPI } from '../shared/types/sunnah';
 import type { QuranAPI } from '../shared/types/quran';
@@ -13,6 +14,25 @@ import type { PdfEditorAPI } from '../shared/types/pdf-editor';
 import type { PdfCloudAPI } from '../shared/types/pdf-cloud';
 import type { DriveBackupAPI, DriveBackupProgress } from '../shared/drive-backup';
 import type { PdfCollaborationAPI } from '../shared/types/pdf-collaboration';
+
+const notifications: NotificationsAPI = {
+  history: () => ipcRenderer.invoke('notifications:history'),
+  action: (id, action) => ipcRenderer.invoke('notifications:action', id, action),
+  clear: source => ipcRenderer.invoke('notifications:clear', source),
+  seenAt: () => ipcRenderer.invoke('notifications:seen-at'),
+  markSeen: () => ipcRenderer.invoke('notifications:mark-seen'),
+  setContext: context => ipcRenderer.invoke('notifications:context', context),
+  onReceived: callback => {
+    const handler = (_: unknown, record: NotificationRecord) => callback(record);
+    ipcRenderer.on('notifications:received', handler);
+    return () => { ipcRenderer.removeListener('notifications:received', handler); };
+  },
+  onOpen: callback => {
+    const handler = (_: unknown, record: NotificationRecord) => callback(record);
+    ipcRenderer.on('notifications:open', handler);
+    return () => { ipcRenderer.removeListener('notifications:open', handler); };
+  },
+};
 
 const athan: AthanAPI = {
   notificationHistory: () => ipcRenderer.invoke('notifications:history'),
@@ -170,6 +190,7 @@ export const API = {
     linkPreview: (url: string) => ipcRenderer.invoke('researchEditor.linkPreview', url),
   } satisfies ResearchEditorAPI,
   manuscripts,
+  notifications,
   athan,
   quran,
   quranOnline,

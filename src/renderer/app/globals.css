@@ -724,3 +724,17 @@ html[data-panel-dragging] iframe { pointer-events: none !important; }
   .app-launcher svg, .app-launcher circle { transition: none; animation: none !important; }
   .app-launcher-panel { animation: none; }
 }
+
+/* KEY-599: notification pop-ups slide in from the start side, where the launcher and its bell are, and mirror in RTL. */
+.notification-popup { --notification-from: -1; animation: notification-in .3s cubic-bezier(.2, .9, .3, 1.15) both; }
+[dir="rtl"] .notification-popup { --notification-from: 1; }
+.notification-popup[data-leaving] { animation: notification-out .18s ease-in both; }
+.notification-popup-timer { transform-origin: left; animation-name: notification-timer; animation-timing-function: linear; animation-fill-mode: forwards; }
+[dir="rtl"] .notification-popup-timer { transform-origin: right; }
+@keyframes notification-in { from { opacity: 0; translate: calc(var(--notification-from) * 28px) -6px; scale: .96; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes notification-out { to { opacity: 0; translate: calc(var(--notification-from) * 28px) 0; scale: .96; } }
+@keyframes notification-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .notification-popup, .notification-popup[data-leaving] { animation: none; }
+  .notification-popup-timer { display: none; }
+}

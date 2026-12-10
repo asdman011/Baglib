@@ -10,6 +10,7 @@ import { AssistantProvider } from '../context/AssistantContext';
 import { MANUSCRIPT_OPEN_EVENT } from '../../../shared/manuscript-transfer';
 import { StudyRhythmLayer } from '../dashboard/StudyRhythm';
 import { StatusBar } from './StatusBar';
+import { NotificationCenter } from './NotificationCenter';
 import { SupportSheet } from './SupportSheet';
 import { HomeDashboardView } from '../dashboard/HomeDashboardView';
 import { QuotaWarningBanner } from './QuotaWarningBanner';
@@ -350,6 +351,8 @@ const AppLayoutContent: React.FC = () => {
         {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
       </div>}
       <StatusBar />
+      {/* KEY-599: notification pop-ups and the center sheet; the bell is in the launcher panel. */}
+      <NotificationCenter />
       {researchEditorAvailable && isAddonOn('researchEditor') && <DeferredQuickNoteFrameHost />}
       <StudyRhythmLayer snapshot={athanState.snapshot} />
 

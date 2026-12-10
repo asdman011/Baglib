@@ -76,11 +76,12 @@ test('notification actions survive service restart, deduplicate publication and 
 
 test('focus and quiet hours suppress both delivery channels, with durable history', () => {
   const repo = repository(); let quiet = true; let delivered = 0;
-  const service = new NotificationService(repo, { deliver: () => { delivered++; }, open: () => {} }, () => quiet);
+  // KEY-599: suppressed records still reach the sink (badge + center); only 'new' ones may pop up or reach the OS.
+  const service = new NotificationService(repo, { deliver: record => { if (record.status === 'new') delivered++; }, open: () => {} }, () => quiet);
   const input = { key: 'quiet', kind: 'prayer' as const, title: 'الصلاة', body: '', target: 'dashboard' as const };
-  assert.equal(service.publish(input).status, 'suppressed');
+  assert.equal(service.publish(input)?.status, 'suppressed');
   quiet = false; service.setFocused(true);
-  assert.equal(service.publish({ ...input, key: 'focus' }).status, 'suppressed');
+  assert.equal(service.publish({ ...input, key: 'focus' })?.status, 'suppressed');
   assert.equal(delivered, 0); assert.equal(service.history().length, 2);
   service.setFocused(false); service.publish({ ...input, key: 'normal' }); assert.equal(delivered, 1);
 });

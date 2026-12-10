@@ -135,7 +135,7 @@ test('reminders use the existing suppression policy and record suppressed events
   const { db, tasks, settings } = setup();
   try {
     tasks.save({ ...input(), reminderAt: '2026-01-31T09:00' });
-    const notifications = new NotificationService(settings, { deliver: () => assert.fail('suppressed'), open: () => {} }, () => true);
+    const notifications = new NotificationService(settings, { deliver: record => { if (record.status !== 'suppressed') assert.fail('suppressed'); }, open: () => {} }, () => true);
     new PlannerReminderScheduler(tasks, notifications, settings, () => 'Task reminder', () => new Date('2026-01-31T10:00')).check();
     assert.equal(notifications.history()[0].status, 'suppressed');
   } finally { db.close(); }

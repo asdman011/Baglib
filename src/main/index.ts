@@ -582,7 +582,7 @@ registerDictionaryIpc();
 registerAudioIpc();
 registerSecurityIpc();
 registerReaderPluginsIpc();
-registerNotificationIpc();
+registerNotificationIpc(addonStateService);
 registerStudyNotesIpc();
 registerWritingExportIpc();
 registerBoardsIpc();

@@ -2,6 +2,8 @@ import { BrowserWindow, ipcMain, Notification } from 'electron';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { NotificationService } from '../services/notifications';
 import { inQuietWindow, type NotificationRecord } from '../../shared/notifications';
+import { NOTIFICATION_SOURCE_ADDON, NOTIFICATION_SOURCES, notificationSourceEnabled, type NotificationSource } from '../../shared/notification-sources';
+import type { AddonId } from '../../shared/addons';
 import { prayerClock } from '../../shared/athan-calculator';
 import type { AthanSettings } from '../../shared/types/athan';
 import { translations } from '../../renderer/translations';
@@ -17,7 +19,11 @@ function broadcast(channel: string, record: NotificationRecord): void {
 export function notificationLanguage(): 'ar' | 'en' { return language; }
 export const notificationService = new NotificationService(settingsRepository, {
   deliver(record) {
+    // KEY-599: the renderer always hears about a record (badge + center); only a 'new' one may show a pop-up.
     broadcast('notifications:received', record);
+    if (record.status !== 'new') return;
+    // While a BagLib window has focus the in-app pop-up is enough; the OS banner is for when BagLib is in the background.
+    if (BrowserWindow.getFocusedWindow()) return;
     if (!Notification.isSupported()) return;
     try {
       const text = translations[language];
@@ -45,9 +51,28 @@ export const notificationService = new NotificationService(settingsRepository, {
   return inQuietWindow(`${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`, settings.notifications.quietWindow);
 });
 
-export function registerNotificationIpc(): void {
-  ipcMain.handle('notifications:history', () => notificationService.history());
-  ipcMain.handle('notifications:action', (_event, id: string, action: 'snooze' | 'done' | 'open') => notificationService.action(id, action));
+let addonEnabled: (id: AddonId) => boolean = () => true;
+const visible = (records: NotificationRecord[]) => records.filter(record => notificationSourceEnabled(record, addonEnabled));
+
+/** Core channels (never add-on guarded): the center must keep working when any add-on is off. */
+export function registerNotificationIpc(addons?: { isEnabled(id: AddonId): boolean }): void {
+  if (addons) addonEnabled = id => addons.isEnabled(id);
+  notificationService.setSourceFilter(record => notificationSourceEnabled(record, addonEnabled));
+  ipcMain.handle('notifications:history', () => visible(notificationService.history()));
+  ipcMain.handle('notifications:action', (_event, id: string, action: 'snooze' | 'done' | 'open') => visible(notificationService.action(id, action)));
+  ipcMain.handle('notifications:seen-at', () => notificationService.seenAt());
+  ipcMain.handle('notifications:mark-seen', () => notificationService.markSeen());
+  ipcMain.handle('notifications:clear', (_event, source?: NotificationSource) => {
+    if (source !== undefined && !NOTIFICATION_SOURCES.includes(source)) throw new Error('invalid-source');
+    if (source) return visible(notificationService.clear(source));
+    // "Clear all" clears what the user can see; a turned-off add-on's records stay for when it is back on.
+    let kept = notificationService.history();
+    for (const each of NOTIFICATION_SOURCES) {
+      const addon = NOTIFICATION_SOURCE_ADDON[each];
+      if (addon === null || addonEnabled(addon)) kept = notificationService.clear(each);
+    }
+    return visible(kept);
+  });
   ipcMain.handle('notifications:context', (_event, context: { focused: boolean; language: 'ar' | 'en' }) => {
     if (typeof context?.focused !== 'boolean' || !['ar', 'en'].includes(context.language)) throw new Error('invalid-context');
     language = context.language;

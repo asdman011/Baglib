@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { NotificationCenter } from './NotificationCenter';
 import {
   Search,
   Moon,
@@ -123,7 +122,6 @@ export const Titlebar: React.FC = () => {
         </nav>
       </div>
 
-      <NotificationCenter />
       {/* Center Group: Global Search & Command Center (Cmd + K) */}
       <div className="flex-1 max-w-lg mx-1 sm:mx-3 flex items-center gap-1 sm:gap-2 min-w-0">
         <div className="flex-1 min-w-8 flex items-center justify-between px-2 sm:px-3 py-1.5 rounded-xl bg-canvas border border-subtle text-muted hover:border-focus/50 hover:text-main transition-all group shadow-inner text-xs cursor-pointer">

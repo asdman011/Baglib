@@ -7,6 +7,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { NAV_GROUPS, NAV_ITEMS, NAV_SECTIONS, navItemAvailable } from './nav-model';
 import { NewObjectMenu } from './NewObjectMenu';
+import { NotificationBadge, NotificationBell, useUnreadNotificationCount } from './NotificationCenter';
 import { useAddons } from '../features/useAddons';
 import { matchesShortcut, shortcutHint } from '../actions/shortcuts';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
@@ -153,12 +154,13 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
   };
 
   const grid = 'grid grid-cols-2 gap-1 sm:grid-cols-3';
+  const unread = useUnreadNotificationCount();
   const hint = `${t('appLauncher')} (${shortcutHint('navigation')})`;
   return (
     <>
-      <button ref={button} type="button" data-app-launcher data-open={open || undefined} aria-label={t('appLauncher')} title={open ? undefined : hint}
+      <button ref={button} type="button" data-app-launcher data-open={open || undefined} aria-label={unread ? `${t('appLauncher')} · ${t('notificationBellUnread', { count: unread })}` : t('appLauncher')} title={open ? undefined : hint}
         aria-haspopup="dialog" aria-expanded={open} aria-controls="app-launcher-panel" onPointerEnter={enter} onPointerLeave={leave} onClick={press}
-        className={`app-launcher shrink-0 cursor-pointer rounded-lg p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-focus ${open ? 'bg-primary/15 text-primary-text' : 'text-muted hover:bg-canvas hover:text-main'}`}>
+        className={`app-launcher relative shrink-0 cursor-pointer rounded-lg p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-focus ${open ? 'bg-primary/15 text-primary-text' : 'text-muted hover:bg-canvas hover:text-main'}`}>
         {/* A new key on each press plays the dots again. */}
         <svg key={pressed} data-played={pressed > 0 || undefined} viewBox="0 0 24 24" className="pointer-events-none size-5" fill="currentColor" aria-hidden="true">
           {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(dot => {
@@ -166,6 +168,8 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
             return <circle key={dot} cx={4 + column * 8} cy={4 + row * 8} r="2.1" style={{ '--dot-x': column - 1, '--dot-y': row - 1, '--dot-wait': `${(column + row) * 45}ms` } as React.CSSProperties} />;
           })}
         </svg>
+        {/* KEY-599: unread notifications show on the launcher, since the bell is inside its panel. */}
+        <NotificationBadge count={unread} className="absolute -top-1 -end-1" />
       </button>
       {inPage && createPortal(
         <div ref={panel} id="app-launcher-panel" dir={dir} data-app-launcher-panel={open ? 'open' : 'closed'} role="dialog" aria-label={t('appLauncher')} hidden={!open}
@@ -179,7 +183,11 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
                 <span className="block truncate text-[10px] leading-snug text-muted">{t('brandSubtitle')}</span>
               </span>
             </button>
-            <NewObjectMenu className="shrink-0" onActionComplete={close} />
+            <div className="flex shrink-0 items-center gap-1">
+              {/* KEY-599: the notification bell lives in the side navigation. */}
+              <NotificationBell onOpen={close} />
+              <NewObjectMenu className="shrink-0" onActionComplete={close} />
+            </div>
           </div>
           <nav id="workspace-navigation" aria-label={t('navGlobal')} className="space-y-1.5">
             {GROUPS.map(group => {
