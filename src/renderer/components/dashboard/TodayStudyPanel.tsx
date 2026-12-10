@@ -1,11 +1,10 @@
 'use client';
 import { Layer } from '../ui/Layer';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
-import { ReviseNextList } from '../knowledge/ReviseNextList';
+import { ReviseNextList } from './ReviseNextList';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { openMemorise } from '../knowledge/MemoriseModal';
-import { MEMORISE_PLANS_CHANGED, loadPlans, taskText } from '../../libs/memorise-plans';
+import { MEMORISE_PLANS_CHANGED, loadPlans, openMemorise, taskText } from '../../libs/memorise-plans';
 import { planTasks, type MemoriseTask } from '../../../shared/memorise-plan';
 import {
   Brain,

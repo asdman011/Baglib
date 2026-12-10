@@ -12,25 +12,14 @@ import { useRemoteConsent } from './useRemoteConsent';
 import { useLearningMode } from './useLearningMode';
 import { useAssistant } from './AssistantContext';
 import { moduleFromStudyTarget } from '../../../shared/ai-learning-mode';
+import { EXPLAIN_BACK_EVENT, openExplainBack, type ExplainBackTrigger } from '../../libs/explain-back-event';
 import type {
   ExplainBackErrorCode,
   ExplainBackFeedback,
-  ExplainBackSourceKind,
 } from '../../../shared/ai-explain-back';
 import type { TranslationKey } from '../../translations';
 
-export interface ExplainBackTrigger {
-  kind: ExplainBackSourceKind;
-  target: string;
-  label: string;
-  sourceText?: string;
-}
-
-const EXPLAIN_BACK_EVENT = 'baglib:explain-back';
-
-export function openExplainBack(detail: ExplainBackTrigger): void {
-  window.dispatchEvent(new CustomEvent<ExplainBackTrigger>(EXPLAIN_BACK_EVENT, { detail }));
-}
+export { EXPLAIN_BACK_EVENT, openExplainBack, type ExplainBackTrigger };
 
 const ERROR_KEYS: Partial<Record<ExplainBackErrorCode, TranslationKey>> = {
   'ai-disabled': 'assistantErrorDisabled',

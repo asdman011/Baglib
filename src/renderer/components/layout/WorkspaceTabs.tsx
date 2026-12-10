@@ -12,10 +12,10 @@
 import { Layer } from '../ui/Layer';
 import React from 'react';
 import { AppWindow, FolderPlus, Columns2, Copy, ListPlus, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
-import { requestAssistant } from '../ai/AssistantContext';
+import { requestAssistant } from '../context/AssistantContext';
 import { TabScope, useTabs, useWorkspace } from '../context/WorkspaceContext';
 import { formatTabsLinksWithAnnotations } from '../../utils/share-with-annotations';
-import { editorLeaveGuard } from '../research/editor-leave';
+import { editorLeaveGuard } from '../../libs/editor-leave';
 import { activeTab, currentLocation, homeLocation, SINGLE_INSTANCE_VIEWS, TAB_GROUP_COLORS, type TabGroupColor, type TabLocation, type TabsState, type WorkspaceTab, type WorkspaceView } from '../../../shared/workspace-tabs';
 import {
   canOpenSideBySide, clickTab, copyLinksText, extendSelection, listableTargets, menuTargets,

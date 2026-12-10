@@ -13,8 +13,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { addonsApi, useAddons } from '../features/useAddons';
-import { FEED_OPEN_SCOPE_EVENT } from '../feed/FeedView';
-import { queuePendingFeedScope } from '../../utils/feed-navigation';
+import { FEED_OPEN_SCOPE_EVENT, queuePendingFeedScope } from '../../utils/feed-navigation';
 import type { FeedItem } from '../../../shared/feed';
 import { useAthan } from '../../hooks/useAthan';
 import { ActiveReadsModule } from './ActiveReadsModule';
@@ -27,13 +26,10 @@ import { StudyProgressPanel } from './StudyProgressPanel';
 import { StudyRhythmSettings } from './StudyRhythm';
 import { QuickNoteScratchpad } from './QuickNoteScratchpad';
 import { AthanDashboardModule } from './AthanDashboardModule';
-import { CoursesLeftModule } from '../courses/CoursesLeft';
 import { DashboardCalendarModule } from './DashboardCalendarModule';
 import { DashboardCustomizeModal } from './DashboardCustomizeModal';
 import { DashboardSnoozeModal } from './DashboardSnoozeModal';
 import { Modal } from '../ui/Modal';
-import { ReadingStatisticsModal } from '../statistics/ReadingStatisticsModal';
-import { ImportWizardModal } from '../library/ImportWizardModal';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import {
   DEFAULT_DASHBOARD_MODULES,
@@ -42,6 +38,67 @@ import {
   type DashboardModuleId,
   type DashboardModuleItem,
 } from './dashboard-layout-config';
+
+const LazyCoursesLeftModule = React.lazy(() =>
+  import('../courses/CoursesLeft').then((m) => ({ default: m.CoursesLeftModule }))
+);
+const LazyReadingStatisticsModal = React.lazy(() =>
+  import('../statistics/ReadingStatisticsModal').then((m) => ({ default: m.ReadingStatisticsModal }))
+);
+const LazyImportWizardModal = React.lazy(() =>
+  import('../library/ImportWizardModal').then((m) => ({ default: m.ImportWizardModal }))
+);
+
+const headerGregorianFormatters = new Map<string, Intl.DateTimeFormat | null>();
+const headerHijriFormatters = new Map<string, Intl.DateTimeFormat | null>();
+
+function formatHeaderGregorian(date: Date, lang: string): string {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  let fmt = headerGregorianFormatters.get(key);
+  if (fmt === undefined) {
+    try {
+      fmt = new Intl.DateTimeFormat(key === 'ar' ? 'ar-EG' : 'en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+    } catch {
+      fmt = null;
+    }
+    headerGregorianFormatters.set(key, fmt);
+  }
+  try {
+    return fmt ? fmt.format(date) : date.toLocaleDateString();
+  } catch {
+    return date.toLocaleDateString();
+  }
+}
+
+function formatHeaderHijri(date: Date, lang: string): string {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  let fmt = headerHijriFormatters.get(key);
+  if (fmt === undefined) {
+    try {
+      const locale = key === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura';
+      fmt = new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    } catch {
+      fmt = null;
+    }
+    headerHijriFormatters.set(key, fmt);
+  }
+  if (fmt) {
+    try {
+      return fmt.format(date);
+    } catch {}
+  }
+  const info = calculateHijriDate(date);
+  return key === 'ar' ? info.formattedAr : info.formattedEn;
+}
 
 type AthanState = ReturnType<typeof useAthan>;
 
@@ -122,33 +179,8 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
   // Today dual date: Gregorian & Hijri
   const today = useMemo(() => new Date(), []);
 
-  const gregorianDateStr = useMemo(() => {
-    try {
-      return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }).format(today);
-    } catch {
-      return today.toLocaleDateString();
-    }
-  }, [today, lang]);
-
-  const hijriDateStr = useMemo(() => {
-    try {
-      // Primary: Intl islamic-umalqura
-      const locale = lang === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura';
-      return new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(today);
-    } catch {
-      const info = calculateHijriDate(today);
-      return lang === 'ar' ? info.formattedAr : info.formattedEn;
-    }
-  }, [today, lang]);
+  const gregorianDateStr = useMemo(() => formatHeaderGregorian(today, lang), [today, lang]);
+  const hijriDateStr = useMemo(() => formatHeaderHijri(today, lang), [today, lang]);
 
   // Greeting based on time of day
   const greetingText = useMemo(() => {
@@ -251,7 +283,9 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
       case 'courses':
         return (
           <div key="courses" data-dashboard-item="courses" className="@container col-span-full xl:col-span-1">
-            <CoursesLeftModule />
+            <React.Suspense fallback={<FeedbackSkeleton />}>
+              <LazyCoursesLeftModule />
+            </React.Suspense>
           </div>
         );
       case 'studyRhythm':
@@ -450,23 +484,27 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
 
       {/* Full Reading Statistics Modal */}
       {isStatsModalOpen && (
-        <ReadingStatisticsModal
-          isOpen={isStatsModalOpen}
-          onClose={() => setIsStatsModalOpen(false)}
-          lang={lang}
-        />
+        <React.Suspense fallback={null}>
+          <LazyReadingStatisticsModal
+            isOpen={isStatsModalOpen}
+            onClose={() => setIsStatsModalOpen(false)}
+            lang={lang}
+          />
+        </React.Suspense>
       )}
 
       {/* Import Wizard Modal */}
       {isImportModalOpen && (
-        <ImportWizardModal
-          isOpen={isImportModalOpen}
-          onClose={() => setIsImportModalOpen(false)}
-          onImportComplete={() => {
-            refreshBooks();
-            setIsImportModalOpen(false);
-          }}
-        />
+        <React.Suspense fallback={null}>
+          <LazyImportWizardModal
+            isOpen={isImportModalOpen}
+            onClose={() => setIsImportModalOpen(false)}
+            onImportComplete={() => {
+              refreshBooks();
+              setIsImportModalOpen(false);
+            }}
+          />
+        </React.Suspense>
       )}
     </div>
   );

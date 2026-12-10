@@ -258,10 +258,10 @@ const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose }) => {
   );
 };
 
-export const QuickNoteModal: React.FC = () => {
+export const QuickNoteModal: React.FC<{ initialOpen?: boolean }> = ({ initialOpen = false }) => {
   const { t } = useWorkspace();
-  const [open, setOpen] = useState(false);
-  const [sessionKey, setSessionKey] = useState(0);
+  const [open, setOpen] = useState(initialOpen);
+  const [sessionKey, setSessionKey] = useState(initialOpen ? 1 : 0);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {

@@ -170,4 +170,22 @@ Order: A0 can run any time. A1 → A2 → A3; A4 alongside A2; A5 after A2; A6 a
   - Claude's review rerun after the fixes gave the same direction: total memory 743.3 → 593.9 MB, first paint 1,744 → 1,620 ms, jobs 10 → 0, and 32/32 live checks passed.
   - So turning everything off saves about 147 MB (≈21 %) of total memory and stops all 10 background jobs. Most of the saving is in the renderer, because screens and their data calls no longer start. Startup time barely changes, because the screens are still bundled; A3 targets that.
   - Limitation: a dev build with the renderer on the dev server, not the installed app. Treat the numbers as a direction, not exact figures.
+  - **Verified A3 + startup speed measurement (KEY-594 + KEY-589, 2026-12-10, `scripts/startup-timing/run.mjs`, dev build on throwaway snapshot `.baglib-data/startup-real/`, 5 runs each, medians):**
+
+    | Metric | Before (5 runs) | After — isolated (5 runs) | After — final tree (5 runs) | Change |
+    |---|---|---|---|---|
+    | `firstContent` (median; range) | 1,552 ms (1,513–1,831 ms) | 1,535 ms (1,479–1,678 ms) | 1,682 ms (1,581–1,809 ms) | −17 ms isolated (splash hold −1,272 ms) |
+    | `splashGone` (median; range) | 2,999 ms (2,973–3,416 ms) | 1,748 ms (1,643–1,920 ms) | 1,857 ms (1,801–2,034 ms) | **−1,142 to −1,251 ms** (vs Claude's 3.09 s baseline: **−1.23 to −1.34 s**) |
+    | Splash hold (`splashGone − firstContent`) | 1,447 ms | 213 ms | **175 ms** | **−1,272 ms (−88 %)** |
+    | Launch resources (total / JS chunks) | 58 / 43 | 46 / 32 | 47 / 33 | −11 to −12 / −10 to −11 chunks |
+    | `quran:reader-catalog` IPC | 2 calls, 728 ms median (719–762 ms) | 1 call, 254 ms median (215–283 ms, after idle & splash) | 1 call, 282 ms median (261–333 ms, after idle & splash) | **−446 to −474 ms (−61 to −65 %)** |
+    | `addon-disabled` errors at launch | 0 (and 0 with Quran turned off) | 0 (and 0 with Quran turned off) | 0 (and 0 with Quran turned off) | clean |
+
+  - **Removed from launch `resources.names` (deferred until opened/engaged):**
+    - `research-editor/index.html?mode=quicknote` (Quick Note iframe now mounts only after clicking/focusing the placeholder);
+    - `@codemirror/state` and `@codemirror/view` (`StudyNoteEditor` lazy-loaded; `noteHashtags` moved to `src/shared/study-notes.ts`);
+    - `src_renderer_components_reader`, `src_renderer_components_feed`, `src_renderer_components_statistics`, `src_renderer_components_knowledge`, `src_renderer_components_security`, `src_renderer_components_ai`, `src_renderer_components_library`, `src_renderer_components_search`.
+  - **Production renderer bundle baseline (`npm run build:renderer`, `out/index.html`, guarded by `tests/ui/renderer-bundle-size.test.ts` at +10 % max growth):** baseline **2,242,304 bytes (2,189.8 KB)** total (largest chunk **946,170 bytes / 924.0 KB**, `translations.ts`); final build measured **2,188.7 KB** total (largest chunk **923.1 KB**, 18 chunks).
+  - **Hijri calendar CPU:** cached `Intl.DateTimeFormat` + per-day memoisation in `calculateHijriDate` and `formatHijriForDay`; 5 full 31-day month renders (AR + EN + `calculateHijriDate`, 465 calls) measured at **0.61 ms** (down from ~220 ms).
+  - **Main-process toggle freezes (noted):** 1.1–1.8 s freezes when re-enabling several add-ons at once were not reproduced by single toggles; deduplicating `quran:reader-catalog` eliminates redundant synchronous main-thread catalog scans, while `BrowserExtensionLoader` / `pdfEngineTools()` synchronous startup on multi-toggle remains a likely candidate if ever reproduced.
 - Whether `@next`, `@napi-rs` and `@img` are really unused at runtime: to verify in A0 before excluding.

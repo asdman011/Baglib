@@ -15,8 +15,10 @@ import {
 import {
   consumePendingFeedScope,
   consumePendingFeedUrl,
+  FEED_OPEN_SCOPE_EVENT,
   type FeedScopeNavigationPayload,
 } from '../../utils/feed-navigation';
+export { FEED_OPEN_SCOPE_EVENT };
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT } from '../search/GlobalSearchActionBridge';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -28,8 +30,6 @@ import { FeedReaderPane } from './FeedReaderPane';
 import { FeedSubscribeModal } from './FeedSubscribeModal';
 import { FeedEditSourceModal } from './FeedEditSourceModal';
 import { FeedRulesModal } from './FeedRulesModal';
-
-export const FEED_OPEN_SCOPE_EVENT = 'baglib:feed-open-scope';
 
 export const FeedView: React.FC = () => {
   const { t, lang, dir } = useWorkspace();

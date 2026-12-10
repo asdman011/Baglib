@@ -2,26 +2,17 @@
 
 import { PanelResizer } from './PanelResizer';
 import { CompanionNotePane, CompanionToggle, isCompanionShortcut, useCompanionPane } from '../notes/CompanionNotePane';
-import { QuickNoteFrameHost } from '../notes/QuickNoteFrameHost';
 import { COMPANION_OPEN } from '../../utils/companion-context';
 import React from 'react';
 import { Titlebar } from './Titlebar';
-import { QuickNoteModal } from '../notes/QuickNoteModal';
 import { ActionOverlays } from '../actions/ActionOverlays';
-import { SendToManuscriptDialog } from '../research/SendToManuscriptDialog';
-import { AssistantProvider } from '../ai/AssistantContext';
-import { GlobalAssistant } from '../ai/GlobalAssistant';
-import { ExplainBackHost } from '../ai/ExplainBackModal';
-import { MemoriseHost } from '../knowledge/MemoriseModal';
+import { AssistantProvider } from '../context/AssistantContext';
 import { MANUSCRIPT_OPEN_EVENT } from '../../../shared/manuscript-transfer';
-import { CommandPalette } from './CommandPalette';
-import { KnowledgeCardLayer } from '../knowledge/KnowledgeCardLayer';
 import { StudyRhythmLayer } from '../dashboard/StudyRhythm';
 import { StatusBar } from './StatusBar';
 import { SupportSheet } from './SupportSheet';
-import { HomeDashboardView, CompanionMiniWidget } from '../dashboard';
+import { HomeDashboardView } from '../dashboard/HomeDashboardView';
 import { QuotaWarningBanner } from './QuotaWarningBanner';
-import { SearchHubModal } from '../search/SearchHubModal';
 import { GlobalSearchActionBridge } from '../search/GlobalSearchActionBridge';
 import { useTabs, useWorkspace, type WorkspaceViewMode } from '../context/WorkspaceContext';
 import { currentLocation, findTab } from '../../../shared/workspace-tabs';
@@ -33,20 +24,32 @@ import { LIBRARY_SERIES_OPEN } from '../../libs/library-series';
 import { STUDY_NOTE_OPEN } from '../../utils/study-navigation';
 import { FEED_OPEN_URL_EVENT } from '../../../shared/feed';
 import { FirstRunGuide } from './FirstRunGuide';
-import { SettingsDirectory } from './SettingsDirectory';
 import { useAppCloseBridge } from '../../utils/close-guard';
 import { StudyDeepLinkBridge } from '../notes/StudyDeepLinkBridge';
 import { BoardMigrationBanner } from '../notes/BoardMigrationBanner';
 import { NewListDialogHost } from '../lists/PersonalListControls';
-import { DictionaryHost } from '../reader/DictionaryHost';
-import { AppLockGate } from '../security/AppLockGate';
 import { StartupSplash } from '../StartupSplash';
-import { BookRevisionHost } from '../knowledge/BookRevisionHost';
 import { AddonsProvider, useAddons } from '../features/useAddons';
 import { AddonRequiredCard } from '../features/AddonRequiredCard';
 import { addonForView, isAddonEnabled } from '../../../shared/addons';
+import {
+  DeferredAppLockHost,
+  DeferredBookRevisionHost,
+  DeferredCommandPalette,
+  DeferredDictionaryHost,
+  DeferredExplainBackHost,
+  DeferredGlobalAssistant,
+  DeferredKnowledgeCardLayer,
+  DeferredMemoriseHost,
+  DeferredQuickNoteFrameHost,
+  DeferredQuickNoteModal,
+  DeferredSearchHubModal,
+  DeferredSendToManuscriptDialog,
+} from './DeferredOverlays';
 
 // Lazy-loaded secondary views to dramatically accelerate initial application boot time (<1.5s cold compilation)
+const SettingsDirectory = React.lazy(() => import('./SettingsDirectory').then(module => ({ default: module.SettingsDirectory })));
+const CompanionMiniWidget = React.lazy(() => import('../dashboard/KhatmahDashboardModule').then(module => ({ default: module.CompanionMiniWidget })));
 const ResearchEditorView = React.lazy(() => import('../research/ResearchEditorView').then(module => ({ default: module.ResearchEditorView })));
 const ResearchEditorUnavailable = React.lazy(() => import('../research/ResearchEditorUnavailable').then(module => ({ default: module.ResearchEditorUnavailable })));
 const StatisticsWorkspace = React.lazy(() => import('../statistics/StatisticsWorkspace').then(module => ({ default: module.StatisticsWorkspace })));
@@ -89,16 +92,10 @@ export const AppLayout: React.FC = () => (
   <AddonsProvider>
     <AssistantProvider>
       <AppLayoutContent />
-      <AppLockHost />
+      <DeferredAppLockHost />
     </AssistantProvider>
   </AddonsProvider>
 );
-
-/** Over every window of BagLib, whatever it shows. */
-function AppLockHost() {
-  const { lang } = useWorkspace();
-  return <AppLockGate lang={lang} />;
-}
 
 const AppLayoutContent: React.FC = () => {
   const {
@@ -207,11 +204,11 @@ const AppLayoutContent: React.FC = () => {
   }, [athanState, researchEditorAvailable, enabledMap]);
   const [widgetStreak, setWidgetStreak] = React.useState(0);
   React.useEffect(() => {
-    if (!isCompanionWindow) return;
+    if (!isCompanionWindow || !addonsLoaded || !isAddonOn('statistics')) return;
     let alive = true;
     void window.electronAPI?.statistics?.getStreakStats().then(stats => { if (alive) setWidgetStreak(stats.currentStreakDays || 0); }).catch(() => {});
     return () => { alive = false; };
-  }, [isCompanionWindow]);
+  }, [isCompanionWindow, addonsLoaded, isAddonOn]);
 
   React.useEffect(() => {
     const handleWindowDragOver = (e: DragEvent) => {
@@ -288,14 +285,16 @@ const AppLayoutContent: React.FC = () => {
   if (isCompanionWindow) {
     return (
       <div className="h-screen w-screen overflow-hidden bg-canvas text-main p-2 flex flex-col justify-center select-none font-sans" dir={dir} suppressHydrationWarning>
-        <CompanionMiniWidget
-          prayerSnapshot={athanState.snapshot}
-          readingStreakDays={widgetStreak}
-          isFramelessWindow
-          onClose={() => {
-            void athanState.toggleMiniWidget();
-          }}
-        />
+        <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}>
+          <CompanionMiniWidget
+            prayerSnapshot={athanState.snapshot}
+            readingStreakDays={widgetStreak}
+            isFramelessWindow
+            onClose={() => {
+              void athanState.toggleMiniWidget();
+            }}
+          />
+        </React.Suspense>
       </div>
     );
   }
@@ -313,7 +312,7 @@ const AppLayoutContent: React.FC = () => {
       <GlobalSearchActionBridge />
       <BoardMigrationBanner />
       <NewListDialogHost />
-      <DictionaryHost />
+      <DeferredDictionaryHost />
       {/* Scholar-Grade Startup Splash Orchestrator */}
       {showSplash && (
         <StartupSplash
@@ -351,22 +350,22 @@ const AppLayoutContent: React.FC = () => {
         {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
       </div>}
       <StatusBar />
-      {researchEditorAvailable && isAddonOn('researchEditor') && <QuickNoteFrameHost />}
+      {researchEditorAvailable && isAddonOn('researchEditor') && <DeferredQuickNoteFrameHost />}
       <StudyRhythmLayer snapshot={athanState.snapshot} />
 
       {/* Global Search Command Palette (Cmd + K) */}
-      <CommandPalette />
-      <QuickNoteModal />
+      <DeferredCommandPalette />
+      <DeferredQuickNoteModal />
       <PanelResizer />
       <ActionOverlays />
-      <SendToManuscriptDialog />
-      {isAddonOn('ai') && <GlobalAssistant />}
-      <ExplainBackHost /><MemoriseHost />
-      <BookRevisionHost />
-      <KnowledgeCardLayer />
+      <DeferredSendToManuscriptDialog />
+      {isAddonOn('ai') && <DeferredGlobalAssistant />}
+      <DeferredExplainBackHost /><DeferredMemoriseHost />
+      <DeferredBookRevisionHost />
+      <DeferredKnowledgeCardLayer />
 
       {/* Global Book Discovery & Search Hub (Story 11) */}
-      <SearchHubModal />
+      <DeferredSearchHubModal />
 
       {/* System & Support Sheet */}
       <SupportSheet />

@@ -40,7 +40,7 @@ import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from './GlobalSearchActionBridge';
 
-export const SearchHubModal: React.FC = () => {
+export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: SearchScope } | null }> = ({ initialSearch = null }) => {
   const {
     isSearchHubOpen,
     setSearchHubOpen,
@@ -55,9 +55,9 @@ export const SearchHubModal: React.FC = () => {
   } = useWorkspace();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
 
-  const [query, setQuery] = useState('');
-  const [scope, setScope] = useState<SearchScope>('all');
-  const pendingHubSearchRef = useRef<{ query: string; scope: SearchScope } | null>(null);
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [scope, setScope] = useState<SearchScope>(initialSearch?.scope ?? 'all');
+  const pendingHubSearchRef = useRef<{ query: string; scope: SearchScope } | null>(initialSearch);
   useEffect(() => {
     const search = (event: Event) => {
       setQuery((event as CustomEvent<string>).detail);

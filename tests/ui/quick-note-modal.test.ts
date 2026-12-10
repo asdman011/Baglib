@@ -222,8 +222,13 @@ test('AppLayout removes GlobalContextMenu and mounts QuickNoteModal', () => {
     path.resolve('src/renderer/components/layout/AppLayout.tsx'),
     'utf8'
   );
+  const overlays = fs.readFileSync(
+    path.resolve('src/renderer/components/layout/DeferredOverlays.tsx'),
+    'utf8'
+  );
   assert.equal(layout.includes('GlobalContextMenu'), false);
-  assert.equal(layout.includes('<QuickNoteModal />'), true);
+  assert.equal(layout.includes('<DeferredQuickNoteModal />'), true);
+  assert.equal(overlays.includes("import('../notes/QuickNoteModal')"), true);
   assert.equal(
     fs.existsSync(path.resolve('src/renderer/components/actions/GlobalContextMenu.tsx')),
     false

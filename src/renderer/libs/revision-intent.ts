@@ -26,3 +26,10 @@ export function takeRevisionIntent<K extends RevisionIntent['kind']>(kind: K): E
   pending = null;
   return intent;
 }
+
+export const BOOK_REVISION_EVENT = 'baglib:book-revision';
+export type BookRevisionRequest = { mode: 'deck' | 'questions'; workId?: string; title?: string };
+
+export function requestBookRevision(detail: BookRevisionRequest): void {
+  window.dispatchEvent(new CustomEvent(BOOK_REVISION_EVENT, { detail }));
+}

@@ -10,17 +10,16 @@ import {
   Command,
   Eye,
   ChevronRight,
-  ExternalLink,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
-import { SunnahSearch, type SunnahSearchTarget } from '../sunnah/SunnahSearch';
-import { QuranSearchDialog } from '../quran/QuranSearchDialog';
 import { openQuranAyah } from '../../utils/quran-navigation';
+
+const LazySunnahSearch = React.lazy(() => import('../sunnah/SunnahSearch').then(m => ({ default: m.SunnahSearch })));
+const LazyQuranSearchDialog = React.lazy(() => import('../quran/QuranSearchDialog').then(m => ({ default: m.QuranSearchDialog })));
 import { AppLauncher } from './AppLauncher';
 import { resolveBreadcrumbs } from './nav-model';
 import { GLOBAL_SEARCH_QURAN_EVENT, GLOBAL_SEARCH_SUNNAH_EVENT } from '../search/GlobalSearchActionBridge';
-import { shortcutHint } from '../actions/shortcuts';
 
 export const Titlebar: React.FC = () => {
   const {
@@ -153,32 +152,24 @@ export const Titlebar: React.FC = () => {
             <span>K</span>
           </button>
         </div>
-        <button
-          type="button"
-          data-open-search-window
-          onClick={() => void window.electronAPI?.searchWindow?.toggle?.()}
-          title={`${t('globalSearchWindowToggle')} (${shortcutHint('search-window')})`}
-          aria-label={t('globalSearchWindowToggle')}
-          className="p-1.5 rounded-xl bg-canvas border border-subtle text-muted hover:text-main hover:border-focus/50 transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <ExternalLink className="w-3.5 h-3.5 rtl:-scale-x-100" />
-        </button>
       </div>
 
       {quranSearch && (
-        <QuranSearchDialog
-          initialQuery={quranQuery}
-          onClose={() => setQuranSearch(false)}
-          onSetup={() => {
-            setViewMode('quran');
-            setQuranSearch(false);
-          }}
-          onOpen={(target) => {
-            setViewMode('quran');
-            openQuranAyah(target);
-            setQuranSearch(false);
-          }}
-        />
+        <React.Suspense fallback={null}>
+          <LazyQuranSearchDialog
+            initialQuery={quranQuery}
+            onClose={() => setQuranSearch(false)}
+            onSetup={() => {
+              setViewMode('quran');
+              setQuranSearch(false);
+            }}
+            onOpen={(target) => {
+              setViewMode('quran');
+              openQuranAyah(target);
+              setQuranSearch(false);
+            }}
+          />
+        </React.Suspense>
       )}
       {sunnahSearch && (
         <dialog
@@ -204,23 +195,25 @@ export const Titlebar: React.FC = () => {
               />
               <button type="button" onClick={() => setSunnahSearch(false)}>{t('sunnahClose')}</button>
             </div>
-            <SunnahSearch
-              query={sunnahQuery}
-              scope="all"
-              t={t}
-              onOpen={(target: SunnahSearchTarget) => {
-                try {
-                  const previous = JSON.parse(localStorage.getItem('baglib:sunnah:position:v1') || '{}');
-                  localStorage.setItem(
-                    'baglib:sunnah:position:v1',
-                    JSON.stringify({ ...previous, ...target, mode: 'single' })
-                  );
-                } catch {}
-                setViewMode('sunnah');
-                window.dispatchEvent(new CustomEvent('baglib:sunnah-open', { detail: target }));
-                setSunnahSearch(false);
-              }}
-            />
+            <React.Suspense fallback={null}>
+              <LazySunnahSearch
+                query={sunnahQuery}
+                scope="all"
+                t={t}
+                onOpen={(target) => {
+                  try {
+                    const previous = JSON.parse(localStorage.getItem('baglib:sunnah:position:v1') || '{}');
+                    localStorage.setItem(
+                      'baglib:sunnah:position:v1',
+                      JSON.stringify({ ...previous, ...target, mode: 'single' })
+                    );
+                  } catch {}
+                  setViewMode('sunnah');
+                  window.dispatchEvent(new CustomEvent('baglib:sunnah-open', { detail: target }));
+                  setSunnahSearch(false);
+                }}
+              />
+            </React.Suspense>
           </section>
         </dialog>
       )}

@@ -15,15 +15,11 @@ import { BookOpenCheck, Layers, Sparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
+import { BOOK_REVISION_EVENT, requestBookRevision, type BookRevisionRequest } from '../../libs/revision-intent';
 import { BookQuestionsDialog } from './BookQuestionsDialog';
 import type { Category } from '../../../shared/types/category';
 
-export const BOOK_REVISION_EVENT = 'baglib:book-revision';
-export type BookRevisionRequest = { mode: 'deck' | 'questions'; workId?: string; title?: string };
-
-export function requestBookRevision(detail: BookRevisionRequest): void {
-  window.dispatchEvent(new CustomEvent(BOOK_REVISION_EVENT, { detail }));
-}
+export { BOOK_REVISION_EVENT, requestBookRevision, type BookRevisionRequest };
 
 function BookDeckDialog({ initialWorkId, onClose, onQuestions }: { initialWorkId?: string; onClose: () => void; onQuestions: (workId: string, title: string) => void }) {
   const { t, dir, lang, books } = useWorkspace();
@@ -113,12 +109,22 @@ function BookDeckDialog({ initialWorkId, onClose, onQuestions }: { initialWorkId
   );
 }
 
-export function BookRevisionHost() {
+export function BookRevisionHost({
+  initialRequest,
+  initialFinished,
+}: {
+  initialRequest?: BookRevisionRequest | null;
+  initialFinished?: { workId: string; title: string } | null;
+} = {}) {
   const { t, dir } = useWorkspace();
-  const [finished, setFinished] = useState<{ workId: string; title: string } | null>(null);
+  const [finished, setFinished] = useState<{ workId: string; title: string } | null>(initialFinished ?? null);
   const [finishedState, setFinishedState] = useState<{ busy: boolean; message: string | null }>({ busy: false, message: null });
-  const [deckDialog, setDeckDialog] = useState<{ workId?: string } | null>(null);
-  const [questions, setQuestions] = useState<{ workId: string; title: string } | null>(null);
+  const [deckDialog, setDeckDialog] = useState<{ workId?: string } | null>(() =>
+    initialRequest && !(initialRequest.mode === 'questions' && initialRequest.workId) ? { workId: initialRequest.workId } : null
+  );
+  const [questions, setQuestions] = useState<{ workId: string; title: string } | null>(() =>
+    initialRequest?.mode === 'questions' && initialRequest.workId ? { workId: initialRequest.workId, title: initialRequest.title ?? '' } : null
+  );
 
   useEffect(() => {
     const off = window.electronAPI?.bookRevision?.onBookFinished(event => {

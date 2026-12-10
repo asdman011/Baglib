@@ -1,7 +1,7 @@
 import React from 'react';
 import { BookOpen, Clock, Flame, Layers, ArrowUpRight } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { useStatisticsSnapshot } from '../statistics/useStatisticsSnapshot';
+import { useStatisticsSnapshot } from '../../hooks/useStatisticsSnapshot';
 import { buildTimeline } from '../../../shared/statistics-workspace';
 import { civilDate } from '../../../shared/study-planner';
 

@@ -1,6 +1,8 @@
 import { FEED_OPEN_URL_EVENT, isValidHttpUrl, type FeedItem } from '../../shared/feed';
 import type { FeedSelectionScope } from '../components/feed/FeedSidebar';
 
+export const FEED_OPEN_SCOPE_EVENT = 'baglib:feed-open-scope';
+
 export interface FeedScopeNavigationPayload {
   scope: FeedSelectionScope;
   item?: FeedItem | null;

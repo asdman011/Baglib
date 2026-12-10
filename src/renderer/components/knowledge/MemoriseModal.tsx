@@ -8,40 +8,20 @@ import { firstLetter, hiddenWords, memoriseLevels, memoriseWords, type MemoriseL
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
 import { MAX_PLANS, MAX_PORTION, learnSteps, newPlan, reviewSteps, weakSteps, type MemoriseSource, type MemoriseStep, type MemoriseTask } from '../../../shared/memorise-plan';
 import { civilDate } from '../../../shared/study-planner';
-import { changePlans, quranLines, saveSession } from '../../libs/memorise-plans';
+import { changePlans, MEMORISE_EVENT, openMemorise, quranLines, saveSession, type MemoriseText } from '../../libs/memorise-plans';
 import { useToast } from '../ui/Toast';
 import type { TranslationKey } from '../../translations';
+
+export { MEMORISE_EVENT, openMemorise, type MemoriseText };
 
 const LEVEL_KEYS: Record<MemoriseLevel | 'none', TranslationKey> = {
   none: 'memoriseNone', few: 'memoriseFew', half: 'memoriseHalf', second: 'memoriseSecond', letters: 'memoriseLetters', all: 'memoriseAll',
 };
 const MAX_LINES = 40;
 
-export interface MemoriseText {
-  title: string;
-  dir: 'rtl' | 'ltr';
-  lang: string;
-  fontFamily?: string;
-  /** Lines in the whole text (the ayahs of the surah, the verses of the poem). One line has no range to choose. */
-  total: number;
-  from: number;
-  to: number;
-  load: (from: number, to: number) => MemoriseLine[] | Promise<MemoriseLine[]>;
-  /** Where the text is, so that a plan can read it again on another day. */
-  source?: MemoriseSource;
-  /** A session of a plan (KEY-532): the steps are led, and the result is kept. */
-  session?: { planId: string; index: number; kind: MemoriseTask['kind']; weak: number[] };
-}
-
-const MEMORISE_EVENT = 'baglib:memorise';
-
-export function openMemorise(text: MemoriseText): void {
-  window.dispatchEvent(new CustomEvent<MemoriseText>(MEMORISE_EVENT, { detail: text }));
-}
-
 /** Mounted once; every reader opens the same window. */
-export function MemoriseHost() {
-  const [text, setText] = useState<MemoriseText | null>(null);
+export function MemoriseHost({ initialText }: { initialText?: MemoriseText | null } = {}) {
+  const [text, setText] = useState<MemoriseText | null>(initialText ?? null);
   useEffect(() => {
     const open = (event: Event) => setText((event as CustomEvent<MemoriseText>).detail);
     window.addEventListener(MEMORISE_EVENT, open);

@@ -16,9 +16,9 @@ function writeStored(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* per-viewer convenience only */ }
 }
 
-export function SendToManuscriptDialog() {
+export function SendToManuscriptDialog({ initialPayload }: { initialPayload?: SendToManuscriptPayload | null } = {}) {
   const { t } = useWorkspace();
-  const [payload, setPayload] = useState<SendToManuscriptPayload | null>(null);
+  const [payload, setPayload] = useState<SendToManuscriptPayload | null>(initialPayload ?? null);
   const [manuscripts, setManuscripts] = useState<Manuscript[]>([]);
   const [chapters, setChapters] = useState<ManuscriptDocument[]>([]);
   const [manuscriptId, setManuscriptId] = useState('');
@@ -27,17 +27,21 @@ export function SendToManuscriptDialog() {
   const [status, setStatus] = useState<'manuscriptSendDone' | 'manuscriptSendFailed' | 'manuscriptSendOpen' | null>(null);
 
   useEffect(() => {
-    const open = (event: Event) => {
-      setPayload((event as CustomEvent<SendToManuscriptPayload>).detail);
+    const loadManuscripts = () => {
       setStatus(null);
       void window.electronAPI.manuscripts.list().then(list => {
         setManuscripts(list);
         setManuscriptId(pickDefaultId(list, readStored(LAST_MANUSCRIPT_STORAGE_KEY)));
       }).catch(() => setStatus('manuscriptSendFailed'));
     };
+    if (initialPayload) loadManuscripts();
+    const open = (event: Event) => {
+      setPayload((event as CustomEvent<SendToManuscriptPayload>).detail);
+      loadManuscripts();
+    };
     window.addEventListener(SEND_TO_MANUSCRIPT_EVENT, open);
     return () => window.removeEventListener(SEND_TO_MANUSCRIPT_EVENT, open);
-  }, []);
+  }, [initialPayload]);
 
   useEffect(() => {
     if (!manuscriptId) return;

@@ -1,8 +1,9 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { PersonalCommentary } from '../knowledge/PersonalCommentary';
 import { Modal } from '../ui/Modal';
+
+const LazyPersonalCommentary = React.lazy(() => import('../knowledge/PersonalCommentary').then(m => ({ default: m.PersonalCommentary })));
 import { matchesShortcut } from './shortcuts';
 import { ShortcutList } from './ShortcutList';
 import { NoteSidePanel } from '../notes/NoteSidePanel';
@@ -58,7 +59,7 @@ export function ActionOverlays() {
     return <>
     <Modal open={!!comment} onClose={() => setComment(null)} title={t('commentaryTitle')}>
       {comment && <div ref={node => { const details = node?.querySelector('details'); if (details)
-        details.open = true; }}><PersonalCommentary key={comment} reference={comment}/></div>}
+        details.open = true; }}><React.Suspense fallback={null}><LazyPersonalCommentary key={comment} reference={comment}/></React.Suspense></div>}
     </Modal>
     <NoteSidePanel />
     <Modal open={help} onClose={() => setHelp(false)} title={t('keyboardShortcutsTitle')}>

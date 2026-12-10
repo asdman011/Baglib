@@ -8,7 +8,28 @@ import { poetryDisplayText } from '../../shared/poetry';
 import type { SunnahCollectionId } from '../../shared/types/sunnah';
 import { buildPoetryRows } from '../components/poetry/poetry-layout';
 import { splitSunnahPassage } from './sunnah/text';
-import type { MemoriseText } from '../components/knowledge/MemoriseModal';
+
+export interface MemoriseText {
+  title: string;
+  dir: 'rtl' | 'ltr';
+  lang: string;
+  fontFamily?: string;
+  /** Lines in the whole text (the ayahs of the surah, the verses of the poem). One line has no range to choose. */
+  total: number;
+  from: number;
+  to: number;
+  load: (from: number, to: number) => MemoriseLine[] | Promise<MemoriseLine[]>;
+  /** Where the text is, so that a plan can read it again on another day. */
+  source?: MemoriseSource;
+  /** A session of a plan (KEY-532): the steps are led, and the result is kept. */
+  session?: { planId: string; index: number; kind: MemoriseTask['kind']; weak: number[] };
+}
+
+export const MEMORISE_EVENT = 'baglib:memorise';
+
+export function openMemorise(text: MemoriseText): void {
+  window.dispatchEvent(new CustomEvent<MemoriseText>(MEMORISE_EVENT, { detail: text }));
+}
 
 /** The memorising plans (KEY-532), in step in every tab. */
 export const MEMORISE_PLANS_CHANGED = 'baglib:memorise-plans-changed';
