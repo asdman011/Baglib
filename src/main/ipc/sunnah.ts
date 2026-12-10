@@ -58,7 +58,12 @@ export function shutdownSunnahServices(): void {
 export function registerSunnahIpc(): void {
   let service: SunnahService | undefined;
   let phraseSearch: SunnahSearchProcess | undefined, phraseFile: string | undefined;
-  confirmedQuitCleanup.register(() => phraseSearch?.close());
+  // KEY-595: the people search reads narrator names in a worker of its own; opening the corpus and
+  // reading every name on the main process froze the app for about a second on the first search.
+  let peopleSearch: SunnahSearchProcess | undefined, peopleFile: string | undefined;
+  let peopleQueue: Promise<unknown> = Promise.resolve();
+  let peopleLatest = 0;
+  confirmedQuitCleanup.register(() => { phraseSearch?.close(); peopleSearch?.close(); });
   const corpusFile = async (): Promise<string | undefined> => {
     let selected: string | undefined;
     try { selected = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(app.getPath('userData'), 'sunnah', 'research-source.json'), 'utf8')).filename; } catch { /* default attached corpus */ }
@@ -114,7 +119,19 @@ export function registerSunnahIpc(): void {
   };
   syncNarrators = async hadithIds => getService().narratorIdsForHadiths(hadithIds).catch(() => []);
   syncNarrator = async id => getService().narrator(id).catch(() => null);
-  syncNarratorSearch = async (query, limit) => getService().searchNarrators(query, limit).catch(() => []);
+  syncNarratorSearch = (query, limit = 20) => {
+    const mine = ++peopleLatest;
+    // One at a time; a search overtaken by a newer one is skipped.
+    const run = peopleQueue.then(async () => {
+      if (mine !== peopleLatest) return [];
+      const filename = await corpusFile();
+      if (!filename) return [];
+      if (peopleFile !== filename) { peopleSearch?.close(); peopleSearch = new SunnahSearchProcess(filename); peopleFile = filename; }
+      return peopleSearch!.people(query, limit).catch(() => []);
+    });
+    peopleQueue = run.catch(() => undefined);
+    return run;
+  };
   syncChapterNumbers = async collection => ((await getService().catalog())?.collections.find(c => c.id === collection)?.chapters ?? []).map(c => c.number);
   chapterReader = async (collection, chapter) => (await getService().chapter(collection as SunnahCollectionId, chapter)).hadiths
     .map(hadith => ({ id: hadith.id, number: String(hadith.number), text: hadith.text.ar.matn || hadith.text.ar.full }));

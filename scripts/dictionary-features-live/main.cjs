@@ -79,26 +79,15 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await until('!!window.electronAPI?.dictionaryFeatures && !!document.querySelector("footer")');
 
-    // 1. Import the real pack (KEY-413 path), then order: Lisān first with the panel's arrows.
+    // 1. Import the real pack (KEY-413 path), then order: Lisān first.
     const imported = await evaluate(`window.electronAPI.dictionaryImportArabicLexicons({ sourcePath: ${JSON.stringify(packZipPath)}, lang: ${JSON.stringify(language)} })`);
     assert.ok(Array.isArray(imported) && imported.length === 11, '11 dictionaries imported');
-    await click('[data-nav-item="notes"]');
-    await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
-    await evaluate("document.querySelector('[data-nav-item=notes-cards]').click()");
-    await until(`!!document.querySelector('[data-dictionaries]')`);
-    await evaluate(`document.querySelector('[data-dictionaries]').open = true`);
-    await until(`document.querySelectorAll('[data-dictionary^="arlex-"]').length === 11`);
-    for (let i = 0; i < 12; i++) {
-      const first = await evaluate(`document.querySelector('[data-dictionary-order] [data-dictionary]').getAttribute('data-dictionary')`);
-      if (first === 'arlex-lisan') break;
-      await click('[data-dictionary-move-up="arlex-lisan"]');
-      await pause(300);
-    }
-    await until(`document.querySelector('[data-dictionary-order] [data-dictionary]').getAttribute('data-dictionary')==='arlex-lisan'`);
+    // The Dictionaries panel is not on any screen since the 2026-12-03 cards redesign: set the order the
+    // way the panel did, through the same IPC.
+    const ids = (await evaluate(`window.electronAPI.dictionaryList(${JSON.stringify(language)})`)).map(d => d.id);
+    await evaluate(`window.electronAPI.dictionaryFeatures.setOrder(${JSON.stringify(['arlex-lisan', ...ids.filter(id => id !== 'arlex-lisan')])})`);
     results.order = (await evaluate(`window.electronAPI.dictionaryList(${JSON.stringify(language)})`)).map(d => d.id).slice(0, 3);
     assert.equal(results.order[0], 'arlex-lisan');
-    await evaluate(`document.querySelector('[data-dictionary-order]').scrollIntoView({block:'center'})`);
-    await shot('01-dictionary-order');
 
     // 2. The lookup window from the command palette's event; empty history at first.
     await evaluate(`window.dispatchEvent(new CustomEvent('baglib:open-dictionary', { detail: '' }))`);

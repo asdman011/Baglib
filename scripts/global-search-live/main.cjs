@@ -210,13 +210,38 @@ async function runSuite(win) {
         let last = Date.now();
         const timer = setInterval(() => { const now = Date.now(); worst = Math.max(worst, now - last - 20); last = now; }, 20);
         const t0 = Date.now();
-        await evalIn(win, `Promise.resolve(${code}).catch(e => String(e))`).catch(() => null);
+        const out = await evalIn(win, `Promise.resolve(${code}).then(r => JSON.stringify(r).slice(0, 160)).catch(e => String(e))`).catch(() => null);
+        if (name === 'people') console.log('PROBE-OUT', lang, round, out);
         const took = Date.now() - t0;
         await pause(60);
         clearInterval(timer);
         console.log('PROBE', lang, round, name, 'took', took, 'ms, blocked main', worst, 'ms');
       }
     }
+    app.exit(0);
+    return;
+  }
+
+  // Diagnostic (BAGLIB_PROFILE=1): CPU profile of the main process during the first search of a session.
+  if (process.env.BAGLIB_PROFILE === '1') {
+    const inspector = require('node:inspector');
+    const session = new inspector.Session();
+    session.connect();
+    const post = (method, params) => new Promise((resolve, reject) => session.post(method, params || {}, (err, res) => (err ? reject(err) : resolve(res))));
+    await post('Profiler.enable');
+    await post('Profiler.setSamplingInterval', { interval: 200 });
+    let worst = 0;
+    let last = Date.now();
+    const timer = setInterval(() => { const now = Date.now(); worst = Math.max(worst, now - last - 20); last = now; }, 20);
+    await post('Profiler.start');
+    await openTopBarSearch(win);
+    await setInputValue(win, '[data-global-search-modal] [data-global-search-input]', 'الإيمان');
+    await until(win, `!!document.querySelector('[data-global-search-modal] [data-global-search-group="sunnah"]') && !document.querySelector('[data-global-search-modal] [data-global-search-status]')`, 'first search done', 200);
+    await pause(500);
+    const { profile } = await post('Profiler.stop');
+    clearInterval(timer);
+    fs.writeFileSync(path.join(evidence, `first-search-${lang}.cpuprofile`), JSON.stringify(profile));
+    console.log('PROFILE', lang, 'worst main stall', worst, 'ms');
     app.exit(0);
     return;
   }
@@ -379,6 +404,13 @@ async function runSuite(win) {
     { expectedPage: arInsideInfo.page, openedPage }
   );
 
+  if (process.env.BAGLIB_DUMP === '1') {
+    await until(win, `[...document.querySelectorAll('.textLayer span')].length > 20`, 'text layer', 80);
+    const dump = await evalIn(win, `[...document.querySelectorAll('.textLayer span')].map(s => { const b = s.getBoundingClientRect(); return [s.textContent, Math.round(b.left), Math.round(b.right), Math.round(b.top), Math.round(b.height), getComputedStyle(s).transform.slice(0, 40)]; })`);
+    fs.writeFileSync(path.join(evidence, 'textlayer-dump.json'), JSON.stringify(dump, null, 0).replace(/\],\[/g, '],\n['));
+    app.exit(0);
+    return;
+  }
   // KEY-595: Alt + click a word in the book shows its meaning card.
   await until(win, `[...document.querySelectorAll('.textLayer span')].some(s => /[\\u0600-\\u06FF]{3,}/.test(s.textContent || ''))`, 'pdf text layer ready', 80);
   const clicked = await evalIn(win, `(() => {
@@ -388,15 +420,79 @@ async function runSuite(win) {
     const box = r.getBoundingClientRect();
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
     document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true, clientX: x, clientY: y, button: 0 }));
-    return m[0];
+    const sb = span.getBoundingClientRect();
+    const near = [...document.querySelectorAll('.textLayer span')].map(s => { const q = s.getBoundingClientRect(); return [s.textContent, Math.round(q.left), Math.round(q.right), Math.round(q.top)]; }).filter(n => Math.abs(n[3] - sb.top) < 4 && Math.abs(n[1] - sb.left) < 80);
+    return { piece: m[0], near };
   })()`);
   await until(win, "!!document.querySelector('[data-word-lookup-card]') && !document.querySelector('[data-word-lookup-card] [role=status] .animate-spin')", 'word lookup card', 80);
-  // PDF text layers place Arabic glyphs only roughly, so the card may name a neighbouring word: it must be a word of this page.
+  console.log('K6-NEAR', lang, JSON.stringify(clicked));
+  // Which word exactly is checked by (k8) below; here: the card opens with a word, in the UI's direction.
   const card = await evalIn(win, "(() => { const word = document.querySelector('[data-word-lookup-card]').getAttribute('data-word-lookup-card'); const page = [...document.querySelectorAll('.textLayer')].map(l => l.textContent).join(' ').normalize('NFKC'); return { word, onPage: page.includes(word), dir: getComputedStyle(document.querySelector('[data-word-lookup-card]')).direction }; })()");
-  check('(k6) Alt + click on a word in the book opens its meaning card', card.word && card.word.length >= 2 && card.onPage && card.dir === (lang === 'ar' ? 'rtl' : 'ltr'), { clicked, card });
+  check('(k6) Alt + click on a word in the book opens its meaning card', card.word && card.word.length >= 3 && card.dir === (lang === 'ar' ? 'rtl' : 'ltr'), { clicked, card });
   await capture(win, `alt-click-lookup-${lang}`);
   await evalIn(win, "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
   await until(win, "!document.querySelector('[data-word-lookup-card]')", 'word lookup card closes on Escape');
+
+  // KEY-595 follow-up: accuracy on the real Arabic PDF. Words inside one text box must be named exactly;
+  // a word split across two boxes must be named whole (the card word contains the clicked piece).
+  const samples = await evalIn(win, `(() => {
+    const out = [];
+    const spans = [...document.querySelectorAll('.textLayer span')].filter(s => s.firstChild && s.firstChild.nodeType === 3);
+    for (const span of spans) {
+      const node = span.firstChild; const text = node.textContent;
+      for (const m of text.matchAll(/[\\p{Script=Arabic}\\p{M}]{3,}/gu)) {
+        const start = m.index, end = m.index + m[0].length;
+        const inner = start > 0 && end < text.length;
+        const mid = start + Math.floor(m[0].length / 2);
+        const r = document.createRange(); r.setStart(node, mid); r.setEnd(node, mid + 1);
+        const b = r.getBoundingClientRect();
+        if (b.width < 1 || b.top < 120 || b.bottom > innerHeight - 20) continue;
+        const x = b.left + b.width / 2, y = b.top + b.height / 2;
+        if (!document.elementFromPoint(x, y)?.closest('.textLayer')) continue;
+        out.push({ piece: m[0].normalize('NFKC'), inner, x, y });
+      }
+    }
+    const inner = out.filter(o => o.inner), edge = out.filter(o => !o.inner);
+    const pick = (list, n) => list.filter((_, i) => i % Math.max(1, Math.floor(list.length / n)) === 0).slice(0, n);
+    return [...pick(inner, 20), ...pick(edge, 10)];
+  })()`);
+  const misses = [];
+  for (const sample of samples) {
+    await evalIn(win, `document.elementFromPoint(${sample.x}, ${sample.y}).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true, clientX: ${sample.x}, clientY: ${sample.y}, button: 0 }))`);
+    let word = null;
+    for (let i = 0; i < 40 && word === null; i++) {
+      word = await evalIn(win, "document.querySelector('[data-word-lookup-card]')?.getAttribute('data-word-lookup-card') ?? null");
+      if (word === null) await pause(50);
+    }
+    const strip = w => (w || '').replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+    const pair = /^[\u0621-\u064A]{2}$/.test(sample.piece);
+    const ok = sample.inner ? strip(word) === strip(sample.piece) : pair ? strip(word).includes([...sample.piece].reverse().join('')) || strip(word).includes(sample.piece) : strip(word).includes(strip(sample.piece));
+    if (!ok) misses.push({ want: sample.piece, inner: sample.inner, got: word });
+    await evalIn(win, "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+    await until(win, "!document.querySelector('[data-word-lookup-card]')", 'card closed between samples', 40);
+  }
+  // Known words of the first lines of «الدفاع عن أراضي المسلمين», clicked on each of their boxes.
+  const expected = { 'ﺷ': 'شرور', 'ﺮﻭﺭ': 'شرور', 'ﻪ': 'ونستعينه', 'ﻭﻧﺴﺘﻌﻴﻨ': 'ونستعينه', 'ﻤﺪﻩ': 'نحمده', 'حن': 'نحمده', 'ﺍ': 'الحمد', 'حل': 'الحمد', 'ﻤﺪ': 'الحمد', 'ﺕ': 'وسيئات', 'ﻭﺳﻴﺌﺎ': 'وسيئات', 'ﻤﺪﺍ': 'محمدا', 'حم': 'محمدا', 'ﻬﺪ': 'وأشهد', 'ﻭﺃ': 'وأشهد', 'ﻭﺍحمل': 'والمحدثين', 'ﺪﺛني': 'والمحدثين', 'يف': 'في' };
+  const knownWrong = [];
+  let knownTried = 0;
+  for (const [piece, want] of Object.entries(expected)) {
+    const point = await evalIn(win, `(() => { const span = [...document.querySelectorAll('.textLayer span')].find(s => s.textContent === ${JSON.stringify(piece)}); if (!span) return null; const b = span.getBoundingClientRect(); if (b.top < 120 || b.bottom > innerHeight - 20) return null; return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+    if (!point) continue;
+    knownTried++;
+    await evalIn(win, `document.elementFromPoint(${point.x}, ${point.y}).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true, clientX: ${point.x}, clientY: ${point.y}, button: 0 }))`);
+    let word = null;
+    for (let i = 0; i < 40 && word === null; i++) {
+      word = await evalIn(win, "document.querySelector('[data-word-lookup-card]')?.getAttribute('data-word-lookup-card') ?? null");
+      if (word === null) await pause(50);
+    }
+    if (word !== want) knownWrong.push({ piece, want, got: word });
+    await evalIn(win, "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+    await until(win, "!document.querySelector('[data-word-lookup-card]')", 'card closed between known words', 40);
+  }
+  console.log('ALTCLICK-KNOWN', lang, JSON.stringify({ tried: knownTried, wrong: knownWrong }));
+  check('(k8) Alt + click rebuilds words split across PDF boxes', knownTried >= 12 && knownWrong.length === 0, { tried: knownTried, wrong: knownWrong });
+  console.log('ALTCLICK', lang, JSON.stringify({ samples: samples.length, inner: samples.filter(s => s.inner).length, misses }));
+  check('(k7) Alt + click names the exact word on the real Arabic PDF', samples.length >= 10 && misses.length === 0, { samples: samples.length, misses: misses.slice(0, 8) });
 
   // Reopen search modal to check (e) fast typing and (c) Settings Go to source
   await openTopBarSearch(win);

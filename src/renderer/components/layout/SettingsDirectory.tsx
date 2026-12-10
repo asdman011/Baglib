@@ -344,18 +344,22 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
     window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
     return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
   }, []);
+  // KEY-595: read the pending panel here but remove it only after the screen has appeared. With lazy
+  // screens React may start this render, suspend and start again; removing it here lost the panel.
   const [panel, setPanel] = useState<string | null>(() => {
     try {
-      const pending = sessionStorage.getItem('baglib:pending-settings-panel');
-      if (pending) {
-        sessionStorage.removeItem('baglib:pending-settings-panel');
-        return pending;
-      }
+      return sessionStorage.getItem('baglib:pending-settings-panel') || null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('baglib:pending-settings-panel');
     } catch {
       // Ignore storage error
     }
-    return null;
-  });
+  }, []);
   useEffect(() => {
     const onOpenPanel = (ev: Event) => {
       const next = (ev as CustomEvent<string>).detail;

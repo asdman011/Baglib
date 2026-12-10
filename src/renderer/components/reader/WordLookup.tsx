@@ -13,10 +13,12 @@ import { BookA, Layers, Loader2, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { AggregateDictionaryLookupResult } from '../../../shared/types/dictionary';
 import { OPEN_DICTIONARY_EVENT, revisionMeaning } from '../../../shared/dictionary-features';
-import { lookupForms, readableWord, wordAround } from '../../../shared/word-at-point';
+import { layerLooksVisual, lookupForms, readableWord, wordAround, wordFromPieces, type TextPiece } from '../../../shared/word-at-point';
 
 interface Card {
   word: string;
+  /** Other spellings to look up when the first finds nothing (PDF text layers). */
+  alternatives: string[];
   x: number;
   y: number;
   result: AggregateDictionaryLookupResult | null;
@@ -27,8 +29,43 @@ interface Card {
 const isArabic = (text: string) => /[؀-ۿ]/u.test(text);
 const CARD_WIDTH = 352;
 
+/** The word in a PDF text layer under the pointer, judged by each box's and letter's real place on screen. */
+function pdfWordAtPoint(layer: Element, x: number, y: number, offsetX: number, offsetY: number): { words: string[]; x: number; y: number } | null {
+  const doc = layer.ownerDocument;
+  const spans = [...layer.querySelectorAll('span')].filter(span => span.childNodes.length === 1 && span.firstChild?.nodeType === Node.TEXT_NODE && span.textContent);
+  const boxes = spans.map(span => span.getBoundingClientRect());
+  const pieces: TextPiece[] = spans.map((span, i) => ({ text: span.textContent ?? '', left: boxes[i].left, right: boxes[i].right, top: boxes[i].top, bottom: boxes[i].bottom }));
+  // Boxes overlap; the narrowest box with letters under the pointer is the one meant.
+  let hit = -1;
+  pieces.forEach((piece, i) => {
+    if (!piece.text.trim() || x < piece.left - 1 || x > piece.right + 1 || y < piece.top - 1 || y > piece.bottom + 1) return;
+    if (hit < 0 || piece.right - piece.left < pieces[hit].right - pieces[hit].left) hit = i;
+  });
+  if (hit < 0) return null;
+  const node = spans[hit].firstChild!;
+  const text = pieces[hit].text;
+  const range = doc.createRange();
+  let offset = 0;
+  let best = Infinity;
+  for (let i = 0; i < text.length && i < 4000; i++) {
+    range.setStart(node, i);
+    range.setEnd(node, i + 1);
+    const r = range.getBoundingClientRect();
+    if (!r.width) continue;
+    const distance = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+    if (distance < best) { best = distance; offset = i; }
+    if (distance === 0) break;
+  }
+  const found = wordFromPieces(pieces, hit, offset, layerLooksVisual(layer.textContent ?? ''));
+  if (!found) return null;
+  const box = pieces[hit];
+  return { words: found.words, x: (box.left + box.right) / 2 + offsetX, y: box.bottom + 6 + offsetY };
+}
+
 /** The word under the pointer, in viewport coordinates of the top window. */
-function wordAtPoint(doc: Document, x: number, y: number, offsetX: number, offsetY: number): { word: string; x: number; y: number } | null {
+function wordAtPoint(doc: Document, x: number, y: number, offsetX: number, offsetY: number): { words: string[]; x: number; y: number } | null {
+  const layer = doc.elementFromPoint(x, y)?.closest('.textLayer');
+  if (layer) return pdfWordAtPoint(layer, x, y, offsetX, offsetY);
   const caret = (doc as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null }).caretPositionFromPoint?.(x, y);
   const range = caret ? null : doc.caretRangeFromPoint?.(x, y);
   const node = caret?.offsetNode ?? range?.startContainer;
@@ -42,7 +79,7 @@ function wordAtPoint(doc: Document, x: number, y: number, offsetX: number, offse
   const rect = wordRange.getBoundingClientRect();
   // A caret that snapped to a word far from the pointer (empty space, end of a line) is not a click on it.
   if (rect.width === 0 || x < rect.left - 4 || x > rect.right + 4 || y < rect.top - 4 || y > rect.bottom + 4) return null;
-  return { word: readableWord(found.word), x: rect.left + rect.width / 2 + offsetX, y: rect.bottom + 6 + offsetY };
+  return { words: [readableWord(found.word)], x: rect.left + rect.width / 2 + offsetX, y: rect.bottom + 6 + offsetY };
 }
 
 export function WordLookup() {
@@ -52,21 +89,26 @@ export function WordLookup() {
   const seq = useRef(0);
 
   const lookUp = useCallback(
-    (word: string, x: number, y: number) => {
+    (words: string[], x: number, y: number) => {
       const id = ++seq.current;
-      setCard({ word, x, y, result: null, status: null, failed: false });
+      const word = words[0];
+      setCard({ word, alternatives: words.slice(1), x, y, result: null, status: null, failed: false });
       const api = window.electronAPI;
       if (!api?.dictionaryLookup) return;
       void (async () => {
         let result: AggregateDictionaryLookupResult | null = null;
-        for (const form of lookupForms(word)) {
-          result = await api
-            .dictionaryLookup(form, { lang: isArabic(form) ? 'ar' : 'en', uiLang: lang === 'en' ? 'en' : 'ar', includeWikipedia: false })
-            .catch(() => null);
-          if (result?.entries.length) break;
+        let shown = word;
+        search: for (const spelling of words) {
+          for (const form of lookupForms(spelling)) {
+            result = await api
+              .dictionaryLookup(form, { lang: isArabic(form) ? 'ar' : 'en', uiLang: lang === 'en' ? 'en' : 'ar', includeWikipedia: false })
+              .catch(() => null);
+            if (seq.current !== id) return;
+            if (result?.entries.length) { shown = spelling; break search; }
+          }
         }
-        if (seq.current !== id) return;
-        setCard(current => (current && current.word === word ? { ...current, result: result ?? { query: word, candidates: [], entries: [], durationMs: 0 } } : current));
+        // The spelling that the dictionary knows is the one shown.
+        setCard(current => (current && current.word === word ? { ...current, word: shown, result: result ?? { query: word, candidates: [], entries: [], durationMs: 0 } } : current));
       })();
       void api.dictionaryFeatures?.addHistory({ word: lookupForms(word)[0] ?? word }).catch(() => undefined);
     },
@@ -90,7 +132,7 @@ export function WordLookup() {
           // Alt + click on a link would otherwise download it.
           event.preventDefault();
           event.stopPropagation();
-          lookUp(found.word, found.x, found.y);
+          lookUp(found.words, found.x, found.y);
         },
         true
       );

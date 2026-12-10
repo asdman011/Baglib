@@ -15,8 +15,10 @@ export class SunnahSearchProcess {
   phrase(phrase: PhraseQuery): Promise<PhraseResult> { return this.ask({ phrase }) as Promise<PhraseResult>; }
   pairs(pairs: RenderingQuery): Promise<HadithPairs> { return this.ask({ pairs }) as Promise<HadithPairs>; }
   narrators(text: string): Promise<{ id: string; name: string; detail?: string }[]> { return this.ask({ narrators: text }) as Promise<{ id: string; name: string; detail?: string }[]>; }
+  /** KEY-595: narrator names for the people search, off the main process. */
+  people(text: string, limit: number): Promise<{ id: string; name: string; detail?: string }[]> { return this.ask({ people: { text, limit } }) as Promise<{ id: string; name: string; detail?: string }[]>; }
   connect(from: string, to: string): Promise<NarratorConnection> { return this.ask({ connect: [from, to] }) as Promise<NarratorConnection>; }
-  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery; pairs?: RenderingQuery; narrators?: string; connect?: [string, string] }): Promise<unknown> {
+  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery; pairs?: RenderingQuery; narrators?: string; people?: { text: string; limit: number }; connect?: [string, string] }): Promise<unknown> {
     if (this.pending.size) return Promise.reject(new Error('busy'));
     clearTimeout(this.idle);
     if (!this.worker) {
