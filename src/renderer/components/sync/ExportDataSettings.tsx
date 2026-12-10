@@ -23,6 +23,7 @@ import {
   type DataExportParts,
   type DataExportProgress,
   type DataExportStage,
+  type DataExportWarningCode,
   type DataExportSummary,
 } from '../../../shared/data-export';
 import type { TranslationKey } from '../../translations';
@@ -45,6 +46,20 @@ function stageLabelKey(stage: DataExportStage): TranslationKey {
       return 'dataExportStageWritingOutput';
     default:
       return 'dataExportStagePreparing';
+  }
+}
+
+/** Each export warning shown in the user's language (KEY-605); the English message stays in the export's README. */
+function warningKey(code: DataExportWarningCode): TranslationKey {
+  switch (code) {
+    case 'missing-book-file': return 'dataExportWarnMissingFile';
+    case 'unreadable-book-file': return 'dataExportWarnUnreadableFile';
+    case 'book-file-too-large-for-zip': return 'dataExportWarnTooLargeForZip';
+    case 'marks-not-in-file-signed': return 'dataExportWarnMarksSigned';
+    case 'marks-not-in-file-failed': return 'dataExportWarnMarksFailed';
+    case 'epub-marks-protected': return 'dataExportWarnEpubProtected';
+    case 'epub-marks-failed': return 'dataExportWarnEpubFailed';
+    default: return 'dataExportWarnEpubPartial';
   }
 }
 
@@ -525,7 +540,8 @@ export const ExportDataSettings: React.FC = () => {
               <ul className="list-disc space-y-0.5 ps-4">
                 {saved.warnings.map((w, idx) => (
                   <li key={`${w.code}-${idx}`}>
-                    <bdi dir="auto">{w.title ? `${w.title}: ${w.message}` : w.message}</bdi>
+                    {w.title && <><bdi dir="auto">{w.title}</bdi>{lang === 'ar' ? '، ' : ': '}</>}
+                    <span>{t(warningKey(w.code), { count: w.count ?? 0 })}</span>
                   </li>
                 ))}
               </ul>

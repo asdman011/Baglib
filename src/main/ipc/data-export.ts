@@ -6,6 +6,10 @@ import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import { estimateDataExport } from '../services/data-export.service';
 import { runDataExport } from '../services/data-export-process';
 import { InsufficientSpaceError } from '../services/data-export-sinks';
+import { prepareMarkedPdfCopies, type PreparedBookFiles } from '../services/data-export-prepare';
+import { materialSave, runMaterialSaveTask } from './material-save';
+import { rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import {
   defaultDataExportZipFilename,
   hasAnySelectedExportPart,
@@ -128,6 +132,7 @@ export function registerDataExportIpc(): void {
 
       const controller = new AbortController();
       activeController = controller;
+      const prepareFolder = path.join(app.getPath('temp'), `baglib-export-pdf-${randomUUID()}`);
       const { sender } = event;
       let lastSentAt = 0;
       let lastStage = '';
@@ -154,6 +159,22 @@ export function registerDataExportIpc(): void {
           itemsTotal: 1,
         });
 
+        // KEY-605: PDFs whose newest marks are not yet in the file are copied with all their marks first.
+        let prepared: PreparedBookFiles = { files: {}, warnings: [] };
+        if (parts.bookFiles) {
+          prepared = await prepareMarkedPdfCopies({
+            service: materialSave(),
+            folder: prepareFolder,
+            runTask: runMaterialSaveTask,
+            signal: controller.signal,
+            progress: sendProgress,
+          }).catch(error => {
+            if (controller.signal.aborted || (error as Error)?.message === 'cancelled') throw error;
+            console.error('[baglib/data-export] preparing marked PDF copies failed', error);
+            return { files: {}, warnings: [] };
+          });
+        }
+
         const summary = await runDataExport(
           {
             database: getDatabasePath(),
@@ -164,6 +185,8 @@ export function registerDataExportIpc(): void {
             appVersion: typeof app?.getVersion === 'function' ? app.getVersion() : '0.0.0',
             nowIso: now.toISOString(),
             maxZipPartBytes: resolveTestPartCap(),
+            preparedBookFiles: prepared.files,
+            preparedWarnings: prepared.warnings,
           },
           controller.signal,
           sendProgress,
@@ -195,6 +218,7 @@ export function registerDataExportIpc(): void {
         console.error('[baglib/data-export]', code, message);
         return { ok: false, error: code };
       } finally {
+        await rm(prepareFolder, { recursive: true, force: true }).catch(() => undefined);
         if (activeController === controller) {
           activeController = null;
         }

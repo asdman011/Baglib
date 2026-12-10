@@ -1,3 +1,27 @@
+## Exported book copies carry your marks; save intervals 1/5/10/30 min (`KEY-605`) (2026-12-10). Agent: Claude Code (user asked Claude to build it directly, no Antigravity)
+- **Change:**
+  - "Export my data" with book files: PDFs whose newest marks are not yet in the file get a copy with every mark. The working file is not written, so Manual mode is respected. Signed PDFs are copied as they are, with a warning.
+  - EPUBs get a copy with highlights coloured in the text (Arabic words never cut), notes as pop-up footnotes into an added "My marks and notes" chapter (reading order, in the export language), and a hidden `META-INF/baglib-annotations.json` (W3C Web Annotation). Protected, signed, unreadable or >300 MB EPUBs are copied unchanged with a warning.
+  - Export warnings are now shown translated on the export page.
+  - Settings → Saving: interval choices every 1/5/10/30 min (default 5; older typed values snap to the nearest).
+  - No DB change, dependency or download (fflate and linkedom were already dependencies).
+- **Research:** Calibre source read from `_archive_repos/repos/calibre-master.zip`; Gemini Neon High (search unavailable, 9 unsourced items). Recorded in `docs/features/feature - Export My Data.md` §5. User chose the coloured copy as default; clean copy + per-app files is KEY-604 (do not start without the user's approval).
+- **Verified:**
+  - root and renderer tsc 0; build:main 0; build:renderer 0; eslint clean on changed files.
+  - Focused tests 43/43, 6 new. Full suite 3387/3388; the one failure (count-word rule on two new English warnings) was fixed and its test rerun 4/4.
+  - Real files: the user's own Calibre highlights on the real Cost Accounting EPUB land on the same words; all 36 pages of both real English EPUBs still parse. Rendered pages and notes chapter inspected.
+  - Live `scripts/key605-live` (off-screen): ar 9/9, en 9/9. Covers interval choices and labels, Manual leaves the real Arabic PDF unwritten, the PDF copy holds the unsaved mark, the English EPUB and the generated Arabic EPUB are coloured with notes, originals byte-identical, zero console errors.
+- **Not tested:** how Apple Books, Kobo, Thorium or Foliate show the pop-up notes (Chromium rendering only). There is no Arabic EPUB in `tests/real-files`, so a generated one was used.
+- **Exact files:**
+  - `src/main/services/epub-annotate.ts` (new), `src/main/services/data-export-prepare.ts` (new), `src/main/services/data-export.service.ts`, `src/main/ipc/data-export.ts`, `src/main/services/material-save.ts`
+  - `src/shared/material-save.ts`, `src/shared/data-export.ts`
+  - `src/renderer/components/layout/SaveSettings.tsx`, `src/renderer/components/sync/ExportDataSettings.tsx`, `src/renderer/translations.ts` (own hunks only)
+  - `tests/services/epub-annotate.test.ts` (new), `tests/services/data-export-marks.test.ts` (new), `tests/services/material-save.test.ts`
+  - `scripts/key605-live/main.cjs`, `scripts/key605-live/run.mjs` (new)
+  - `docs/features/feature - Export My Data.md`, `IMPLEMENTATION_PLAN.md`, `CURRENT_TASK.md`
+- **Jira:** KEY-605 created (epic KEY-583, label Library); KEY-604 created as a future idea.
+- **Not mine, left uncommitted:** another session's notification and quiet-times edits (in `translations.ts` and other files).
+
 ## Settings > Notifications: pop-up length, sound, per-source focus exceptions (`KEY-603`) (2026-12-10). Agent: Claude Code (user asked directly; follow-up of KEY-599/KEY-601)
 - **Change:** New Settings > Notifications page (general group).
   - Pop-up length: 5, 8 or 12 s.

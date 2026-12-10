@@ -65,3 +65,36 @@ Design decisions were established by Claude (informed by Gemini 4 Neon High rese
 - **External app import tests (unverified in this automated run):** Direct interactive import of exported files into third-party desktop installations of Microsoft Excel, Obsidian, and Zotero was not automated on this machine; compatibility is verified structurally (UTF-8 BOM + RFC 4180 CSV round-trip via `parseCsv`, standard Markdown + relative image links, standard UTF-8 BibTeX syntax).
 - **True >4 GB archive test (unverified at multi-GB scale):** Multi-part splitting and per-part caps were verified end-to-end in unit tests (`65 KB` cap) and in the live Electron harness with real Arabic & English PDFs (`1.25 MB` cap) using the test-only `maxZipPartBytes` / `BAGLIB_DATA_EXPORT_TEST_PART_CAP` override rather than writing >4 GB of data during CI.
 - **Upstream web-search URLs:** Design choices follow Claude's verified brief (`docs/agent-ops/tasks/KEY-600.md`); upstream external references from Gemini research were not independently re-opened in this session.
+
+---
+
+## 5. Book copies carry the reader's marks (`KEY-605`, 2026-12-10, Claude Code)
+
+Asked by the user: exported book files must open in other apps with the highlights and notes made in BagLib.
+
+### Verified findings
+- **PDF marks are already written into the PDF file itself** (ADR-012, `assets/pdf-editor/baglib_marks.py`), as standard annotations that Acrobat shows, according to the Settings → Saving mode. Before KEY-605 the export copied the file as it was on disk, so marks not yet written (Manual mode, an interval not yet reached, a book closed without saving) were missing from the copy.
+- **EPUB marks live only in BagLib's database** (positions as EPUB CFI), and the EPUB on disk is never changed.
+- **Calibre** (source read from `_archive_repos/repos/calibre-master.zip`) keeps EPUB marks in its database, in `metadata.opf` next to the book (`<meta name="calibre:annotation" content="{JSON}">`, `ebooks/metadata/opf2.py`) and inside the EPUB as `META-INF/calibre_bookmarks.txt` (`gui2/viewer/annotations.py`). Its CFIs are counted from the document node (BagLib's from `<html>`), and its `spine_index` was one lower than BagLib's spine position on the real test book. The user's own Calibre highlights on that book landed on exactly the same words through BagLib's CFI reader.
+
+### What the export now does
+1. **PDF:** before the export starts, the main process lists books whose PDF does not yet hold all its marks (`MaterialSaveService.worksWithUnsavedMarks`) and writes a copy with every mark (`exportCopy`, all categories) into a temp folder; the worker uses that copy. The working file is not written, so "Manual only" is respected. Signed PDFs are copied as they are, with a warning (writing would break the signature).
+2. **EPUB** (`src/main/services/epub-annotate.ts`, in the export worker): an annotated copy with
+   - highlights coloured in the text as flat, non-overlapping `<span class="baglib-hl …" data-baglib-id>` (overlaps split, last mark's colour on top), see-through `rgba` colours in an added `baglib-annotations.css`; underline/strike styles kept;
+   - Arabic words never cut (a range that starts or ends inside an Arabic word, or between a letter and its vowel marks, grows to the whole word);
+   - notes as `epub:type="noteref"` pop-up footnotes into an added last chapter `baglib-notes.xhtml` (plain links in EPUB 2; no inline links in fixed-layout books, which must not reflow); the chapter lists every mark in reading order, including ones whose place could not be found, in the export's language;
+   - a hidden full copy `META-INF/baglib-annotations.json` (W3C Web Annotation `AnnotationCollection`, original CFI + quote, colour, style, note, whether it was placed, and the original file's SHA-256);
+   - `mimetype` first and stored; fixed entry dates, so the same marks give the same bytes (folder and ZIP exports match).
+   - Positions: the stored CFI is trusted only when it still covers the marked words; otherwise the words are searched in that chapter (spacing ignored, using the stored occurrence).
+   - Copy-protected (non-font `encryption.xml`, `rights.xml`, LCP licence) or signed EPUBs, unreadable ones and ones over 300 MB are copied unchanged with a warning.
+3. Warnings are shown translated on the export page; the English text stays in the README and manifest.
+4. **Settings → Saving:** the interval is now a choice of every 1, 5, 10 or 30 minutes (default 5); older typed values move to the nearest choice.
+
+### Decided and deferred
+- Default chosen by the user: the coloured copy above. A clean EPUB plus per-app highlight files (Calibre, Thorium, Foliate, Apple Books, Kobo) is **KEY-604, not to be started without the user's approval**. Never combine a Calibre-format file with the coloured copy: positions shift and Calibre would show highlights twice.
+- The notes chapter is added to the reading order but not to the book's table of contents.
+
+### Unverified
+- How each named reader app (Apple Books, Kobo, Thorium, Foliate) shows the pop-up notes: checked by rendering pages in Chromium only.
+- Gemini's per-app import table (2026-12-10, web search was unavailable; 9 items unsourced) was not relied on beyond the Calibre parts confirmed in Calibre's source.
+- `tests/real-files` has no Arabic EPUB; Arabic EPUB behaviour was checked on a generated book.

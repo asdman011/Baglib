@@ -1,7 +1,8 @@
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
-import { access, stat } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import type { CatalogExport, CatalogRow } from '../../shared/catalog-export';
 import {
@@ -28,6 +29,8 @@ import {
 } from '../../shared/export-names';
 import type { ResearchEditorAssets } from '../../shared/research-editor';
 import { readCatalog } from './catalog-maintenance';
+import { annotateEpub, type EpubExportMark } from './epub-annotate';
+import { parseEpubLocation } from '../../shared/epub-marks';
 import {
   looksLikeAbsoluteFilePath,
   readPortableSettings,
@@ -61,6 +64,10 @@ export interface DataExportJob {
   runId?: string;
   /** Test-only cap override for verifying multi-part ZIP splitting with small fixtures. */
   maxZipPartBytes?: number;
+  /** KEY-605: PDFs prepared by the main process with all their marks (original path, lower-cased → copy). */
+  preparedBookFiles?: Record<string, string>;
+  /** KEY-605: warnings from that preparation. */
+  preparedWarnings?: DataExportWarning[];
   /** Test-only override for simulating insufficient free space. */
   freeSpaceBytesOverride?: number;
 }
@@ -82,6 +89,8 @@ export interface ExportDataInput {
   runId?: string;
   maxZipPartBytes?: number;
   freeSpaceBytesOverride?: number;
+  preparedBookFiles?: Record<string, string>;
+  preparedWarnings?: DataExportWarning[];
   signal?: AbortSignal;
   progress?: (progress: DataExportProgress) => void;
 }
@@ -1090,6 +1099,11 @@ export async function planDataExport(input: {
   exportedAt: Date;
   signal?: AbortSignal;
   progress?: (progress: DataExportProgress) => void;
+  /** KEY-605: PDFs already copied with all their marks by the main process. */
+  preparedBookFiles?: Record<string, string>;
+  preparedWarnings?: DataExportWarning[];
+  /** KEY-605: where EPUB copies with marks are written before they go into the export. */
+  scratchDir?: string;
 }): Promise<DataExportPlan> {
   const { db, assets, parts, lang, exportedAt, signal, progress } = input;
   const exportedAtIso = exportedAt.toISOString();
@@ -1217,6 +1231,53 @@ export async function planDataExport(input: {
     );
     let checked = 0;
 
+    for (const warning of input.preparedWarnings ?? []) {
+      warnings.push({ ...warning, ...(warning.workId && booksById.get(warning.workId)?.title ? { title: booksById.get(warning.workId)!.title } : {}) });
+    }
+    let epubMarks: Map<string, EpubExportMark[]> | null = null;
+    const marksOf = (workId: string) => {
+      if (!epubMarks) {
+        epubMarks = new Map();
+        for (const h of readHighlights(db, booksById, catalogData.activeWorkIds)) {
+          if (!h.workId || !parseEpubLocation(h.location)) continue;
+          const list = epubMarks.get(h.workId) ?? [];
+          list.push({ id: h.id, location: h.location, text: h.text, note: h.note, color: h.color, createdAt: h.createdAt, updatedAt: h.updatedAt });
+          epubMarks.set(h.workId, list);
+        }
+      }
+      return epubMarks.get(workId) ?? [];
+    };
+    const copyWithMarks = async (rawPath: string, ext: string, workId: string, title: string, size: number): Promise<{ filePath: string; sizeBytes: number }> => {
+      const prepared = input.preparedBookFiles?.[rawPath.toLowerCase()];
+      if (prepared) {
+        const preparedInfo = await stat(prepared).catch(() => null);
+        if (preparedInfo?.isFile()) return { filePath: prepared, sizeBytes: preparedInfo.size };
+      }
+      if (ext.toLowerCase() !== '.epub' || !input.scratchDir) return { filePath: rawPath, sizeBytes: size };
+      const marks = marksOf(workId);
+      if (!marks.length) return { filePath: rawPath, sizeBytes: size };
+      const result = annotateEpub(await readFile(rawPath), marks, lang);
+      if (!result.output) {
+        if (result.reason === 'protected' || result.reason === 'unreadable' || result.reason === 'too-large') {
+          warnings.push({
+            code: result.reason === 'protected' ? 'epub-marks-protected' : 'epub-marks-failed',
+            message: result.reason === 'protected'
+              ? 'This EPUB is copy-protected or signed, so it was copied unchanged. Its marks are in the highlights folder.'
+              : 'The marks could not be put into this EPUB copy, so it was copied unchanged. Its marks are in the highlights folder.',
+            workId, title, path: path.basename(rawPath), count: marks.length,
+          });
+        }
+        return { filePath: rawPath, sizeBytes: size };
+      }
+      if (result.notesOnly > 0) {
+        warnings.push({ code: 'epub-marks-partial', message: `${result.notesOnly} mark(s) could not be found in the text; they are listed in the notes chapter at the end of the book.`, workId, title, path: path.basename(rawPath), count: result.notesOnly });
+      }
+      await mkdir(input.scratchDir, { recursive: true });
+      const out = path.join(input.scratchDir, `${randomUUID()}.epub`);
+      await writeFile(out, result.output);
+      return { filePath: out, sizeBytes: result.output.byteLength };
+    };
+
     for (const book of catalogData.books) {
       for (const ed of book.editions) {
         for (const src of ed.sources) {
@@ -1269,9 +1330,11 @@ export async function planDataExport(input: {
             if (src.file) {
               src.file.exportedPath = uniquePath;
             }
+            // KEY-605: the exported copy carries the reader's marks (the original is never changed).
+            const carried = await copyWithMarks(rawPath, ext, book.id, book.title, info.size);
             bookFileEntries.push({
               path: uniquePath,
-              source: { kind: 'file', filePath: rawPath, sizeBytes: info.size },
+              source: { kind: 'file', filePath: carried.filePath, sizeBytes: carried.sizeBytes },
               store: shouldStoreInZip(rawPath),
               category: 'bookFile',
               workId: book.id,
@@ -1419,6 +1482,16 @@ export async function planDataExport(input: {
  * Plans and writes a complete human-readable BagLib data export through either FolderSink or ZipSink.
  */
 export async function exportData(input: ExportDataInput): Promise<DataExportSummary> {
+  // KEY-605: EPUB copies with the reader's marks are built here first, and removed once the export is written.
+  const scratchDir = path.join(os.tmpdir(), `baglib-export-marks-${input.runId || randomUUID()}`);
+  try {
+    return await exportDataInto(input, scratchDir);
+  } finally {
+    await rm(scratchDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+async function exportDataInto(input: ExportDataInput, scratchDir: string): Promise<DataExportSummary> {
   const {
     db,
     assets,
@@ -1452,6 +1525,9 @@ export async function exportData(input: ExportDataInput): Promise<DataExportSumm
     exportedAt,
     signal,
     progress,
+    preparedBookFiles: input.preparedBookFiles,
+    preparedWarnings: input.preparedWarnings,
+    scratchDir,
   });
 
   // Check free disk space on the target filesystem before writing any data.
@@ -1548,6 +1624,8 @@ export async function runDataExportJob(
       runId: job.runId,
       maxZipPartBytes: job.maxZipPartBytes,
       freeSpaceBytesOverride: job.freeSpaceBytesOverride,
+      preparedBookFiles: job.preparedBookFiles,
+      preparedWarnings: job.preparedWarnings,
       signal,
       progress,
     });

@@ -74,7 +74,15 @@ export interface DataExportProgress {
 export type DataExportWarningCode =
   | 'missing-book-file'
   | 'unreadable-book-file'
-  | 'book-file-too-large-for-zip';
+  | 'book-file-too-large-for-zip'
+  /** KEY-605: a PDF's newest marks could not be written into its exported copy. */
+  | 'marks-not-in-file-signed'
+  | 'marks-not-in-file-failed'
+  /** KEY-605: an EPUB was copied unchanged, so its marks are only in the highlights folder. */
+  | 'epub-marks-protected'
+  | 'epub-marks-failed'
+  /** KEY-605: some of an EPUB's marks are only in the added notes chapter, not coloured in the text. */
+  | 'epub-marks-partial';
 
 export interface DataExportWarning {
   code: DataExportWarningCode;
@@ -82,6 +90,8 @@ export interface DataExportWarning {
   workId?: string;
   title?: string;
   path?: string;
+  /** How many marks a warning is about (KEY-605). */
+  count?: number;
 }
 
 export interface DataExportCounts {

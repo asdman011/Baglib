@@ -8,7 +8,9 @@ import { commentPlace } from './reader-comments';
 export const SAVE_MODES = ['after-change', 'interval', 'manual'] as const;
 export type SaveMode = typeof SAVE_MODES[number];
 export interface SavePolicy { mode: SaveMode; intervalMinutes: number }
-export const DEFAULT_SAVE_POLICY: SavePolicy = { mode: 'after-change', intervalMinutes: 2 };
+/** The interval choices offered in Settings → Saving (KEY-605). */
+export const SAVE_INTERVAL_PRESETS = [1, 5, 10, 30] as const;
+export const DEFAULT_SAVE_POLICY: SavePolicy = { mode: 'after-change', intervalMinutes: 5 };
 /** After-change mode waits this long after the last completed action, so a burst of actions is one write. */
 export const AFTER_CHANGE_QUIET_MS = 1500;
 export const BACKUP_RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -17,7 +19,10 @@ export function validateSavePolicy(input: unknown): SavePolicy {
   const value = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const mode = SAVE_MODES.find(entry => entry === value.mode) ?? DEFAULT_SAVE_POLICY.mode;
   const minutes = Number(value.intervalMinutes);
-  return { mode, intervalMinutes: Number.isInteger(minutes) && minutes >= 1 && minutes <= 120 ? minutes : DEFAULT_SAVE_POLICY.intervalMinutes };
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 120) return { mode, intervalMinutes: DEFAULT_SAVE_POLICY.intervalMinutes };
+  // An older free-typed interval moves to the nearest offered choice (a tie goes to the shorter one).
+  const nearest = SAVE_INTERVAL_PRESETS.reduce<number>((best, preset) => Math.abs(preset - minutes) < Math.abs(best - minutes) ? preset : best, SAVE_INTERVAL_PRESETS[0]);
+  return { mode, intervalMinutes: nearest };
 }
 
 /** What a material's file state is, as the reader shows it. */

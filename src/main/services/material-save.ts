@@ -277,6 +277,26 @@ export class MaterialSaveService {
     return rows.find(row => key(row.path) === key(target))?.id ?? null;
   }
 
+  /**
+   * KEY-605: library books whose PDF does not yet hold all of its BagLib marks (manual mode, an interval not yet
+   * reached, or a book closed without saving). "Export my data" gives these a fresh copy with every mark instead of
+   * copying the file as it is; the working file itself is not written, so "Manual only" is respected.
+   */
+  worksWithUnsavedMarks(): { workId: string; path: string }[] {
+    const rows = this.env.db.prepare(`SELECT DISTINCT e.work_id AS workId FROM edition e JOIN source s ON s.edition_id = e.id
+      JOIN file_source_detail fsd ON fsd.source_id = s.id WHERE fsd.file_path IS NOT NULL AND lower(fsd.file_path) LIKE '%.pdf'`).all() as { workId: string }[];
+    const result: { workId: string; path: string }[] = [];
+    for (const { workId } of rows) {
+      const file = this.file(workId);
+      if (!file) continue;
+      const payload = this.additions(workId);
+      const state = this.state(file.sourceId);
+      const pending = state?.written_digest ? digest(additionsKey(payload)) !== state.written_digest : payload.items.length + payload.bookmarks.length > 0;
+      if (pending) result.push({ workId, path: file.path });
+    }
+    return result;
+  }
+
   /** An exported copy with only the chosen BagLib additions; the working file and the database are not changed. */
   async exportCopy(workId: string, options: ExportOptions, destination: string): Promise<{ items: number; bookmarks: number }> {
     const file = this.file(workId);

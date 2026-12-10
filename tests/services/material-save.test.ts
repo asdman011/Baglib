@@ -12,7 +12,7 @@ import { CommentThreadService } from '../../src/main/services/comment-threads';
 import { MarkHistoryService } from '../../src/main/services/mark-history';
 import { withKnowledgeHistory } from '../../src/main/services/knowledge-history';
 import { MaterialSaveService } from '../../src/main/services/material-save';
-import { collectAdditions, filterForExport, validateExportOptions, validateSavePolicy, type MarkRow } from '../../src/shared/material-save';
+import { EXPORT_CATEGORIES, collectAdditions, filterForExport, validateExportOptions, validateSavePolicy, type MarkRow } from '../../src/shared/material-save';
 
 const python = path.resolve('.baglib-data/pdf-engine/venv/Scripts/python.exe');
 const helper = path.resolve('assets/pdf-editor/baglib_marks.py');
@@ -55,7 +55,12 @@ const highlight = (page: number) => JSON.stringify({ page, rects: [{ x: 10, y: 1
 
 test('policy and export options are validated', () => {
   assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 1 }), { mode: 'interval', intervalMinutes: 1 });
-  assert.deepEqual(validateSavePolicy({ mode: 'hourly', intervalMinutes: 0 }), { mode: 'after-change', intervalMinutes: 2 });
+  assert.deepEqual(validateSavePolicy({ mode: 'hourly', intervalMinutes: 0 }), { mode: 'after-change', intervalMinutes: 5 });
+  // KEY-605: only 1, 5, 10 and 30 minutes are offered; older typed values move to the nearest one.
+  assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 30 }), { mode: 'interval', intervalMinutes: 30 });
+  assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 2 }), { mode: 'interval', intervalMinutes: 1 });
+  assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 8 }), { mode: 'interval', intervalMinutes: 10 });
+  assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 120 }), { mode: 'interval', intervalMinutes: 30 });
   assert.deepEqual(validateExportOptions({ categories: ['textMarks', 'nope'], pages: { from: 2, to: 1 }, colors: ['rose', '#fff'] }), { categories: ['textMarks'], pages: null, colors: ['rose'], kinds: null });
 });
 
@@ -119,6 +124,22 @@ test('pending changes never touch the recovery copy; deleting a mark removes it 
     await service.save('w1');
     assert.equal(inspect(file).owned, 0);
     assert.equal(inspect(file).outside, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('KEY-605: export finds the books whose newest marks are not in the file, and copies them with every mark', { skip: !engine && 'PDF engine not installed' }, async () => {
+  const { dir, file, service, mark } = setup();
+  try {
+    assert.deepEqual(service.worksWithUnsavedMarks(), [], 'no marks, nothing to prepare');
+    mark('m1', highlight(1));
+    assert.deepEqual(service.worksWithUnsavedMarks(), [{ workId: 'w1', path: file }]);
+    const working = sha(file);
+    const out = path.join(dir, 'prepared.pdf');
+    await service.exportCopy('w1', { categories: [...EXPORT_CATEGORIES] }, out);
+    assert.equal(inspect(out).owned, 1, 'the copy holds the unsaved mark');
+    assert.equal(sha(file), working, 'manual mode: the working file is not written');
+    await service.save('w1');
+    assert.deepEqual(service.worksWithUnsavedMarks(), [], 'saved books are copied as they are');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { FolderOpen, Save } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { EMBED_OCR_ON_SAVE_KEY, SAVE_MODES, type SaveMode, type SavePolicy } from '../../../shared/material-save';
+import { EMBED_OCR_ON_SAVE_KEY, SAVE_INTERVAL_PRESETS, SAVE_MODES, type SaveMode, type SavePolicy } from '../../../shared/material-save';
 import type { TranslationKey } from '../../translations';
 import { InfoTip } from './InfoTip';
 
@@ -11,6 +11,9 @@ const modeKeys: Record<SaveMode, [TranslationKey, TranslationKey]> = {
   interval: ['saveModeInterval', 'saveModeIntervalInfo'],
   manual: ['saveModeManual', 'saveModeManualInfo'],
 };
+
+/** Each offered interval has its own label, so Arabic gets the right number agreement (KEY-605). */
+const intervalKeys: Record<typeof SAVE_INTERVAL_PRESETS[number], TranslationKey> = { 1: 'saveInterval1', 5: 'saveInterval5', 10: 'saveInterval10', 30: 'saveInterval30' };
 
 /** Settings → Saving into files (ADR-012): the save mode, the interval, and the one emergency copy's folder. */
 export function SaveSettings() {
@@ -64,12 +67,13 @@ export function SaveSettings() {
           {t(modeKeys[mode][0])}
         </label>
         {info(modeKeys[mode][0], modeKeys[mode][1])}
-        {mode === 'interval' && policy.mode === 'interval' && <label className="ms-6 inline-flex items-center gap-2 text-xs text-muted">
-          {t('saveIntervalMinutes')}
-          <input type="number" data-save-interval min={1} max={120} value={policy.intervalMinutes} dir="ltr"
-            onChange={event => { const minutes = Math.min(120, Math.max(1, Math.round(Number(event.target.value) || 1))); void update({ ...policy, intervalMinutes: minutes }); }}
-            className="w-20 rounded-lg border border-subtle bg-canvas px-2 py-1 text-sm text-main" />
-        </label>}
+        {mode === 'interval' && policy.mode === 'interval' && <div role="radiogroup" aria-label={t('saveIntervalChoose')} className="ms-6 flex flex-wrap items-center gap-1 text-xs">
+          {SAVE_INTERVAL_PRESETS.map(minutes => <button key={minutes} type="button" role="radio" aria-checked={policy.intervalMinutes === minutes} data-save-interval={minutes}
+            onClick={() => void update({ ...policy, intervalMinutes: minutes })}
+            className={`rounded-lg border px-2.5 py-1 ${policy.intervalMinutes === minutes ? 'border-accent bg-accent/10 font-semibold text-main' : 'border-subtle text-muted hover:bg-canvas'}`}>
+            {t(intervalKeys[minutes])}
+          </button>)}
+        </div>}
       </div>)}
       <p className="text-xs text-muted">{t('saveShortcutNote')}</p>
       <div className="flex flex-wrap items-center gap-2 pt-1">
