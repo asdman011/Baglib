@@ -48,27 +48,144 @@ export interface CalendarExamItem {
   examDate: string; // YYYY-MM-DD
 }
 
-export function formatHijriForDay(date: Date, lang: string, adjustmentDays = 0): { dayStr: string; label: string } {
-  if (adjustmentDays) date = addCivilDays(date, Math.round(adjustmentDays));
+interface HijriFormatters {
+  day: Intl.DateTimeFormat;
+  full: Intl.DateTimeFormat;
+}
+
+const hijriFormattersCache = new Map<string, HijriFormatters | null>();
+const hijriDayLabelCache = new Map<string, { dayStr: string; label: string }>();
+const MAX_HIJRI_LABEL_CACHE = 2000;
+
+function getHijriFormatters(lang: string): HijriFormatters | null {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  if (hijriFormattersCache.has(key)) return hijriFormattersCache.get(key) ?? null;
   try {
-    const locale = lang === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura';
-    const dayFormatter = new Intl.DateTimeFormat(locale, { day: 'numeric' });
-    const fullFormatter = new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-    return {
-      dayStr: dayFormatter.format(date),
-      label: fullFormatter.format(date),
+    const locale = key === 'ar' ? 'ar-SA-u-ca-islamic-umalqura' : 'en-US-u-ca-islamic-umalqura';
+    const pair: HijriFormatters = {
+      day: new Intl.DateTimeFormat(locale, { day: 'numeric' }),
+      full: new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
     };
+    hijriFormattersCache.set(key, pair);
+    return pair;
   } catch {
-    const info = calculateHijriDate(date);
-    return {
-      dayStr: lang === 'ar' ? String(info.day).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) : String(info.day),
-      label: lang === 'ar' ? info.formattedAr : info.formattedEn,
+    hijriFormattersCache.set(key, null);
+    return null;
+  }
+}
+
+const monthYearFormatters = new Map<string, Intl.DateTimeFormat | null>();
+const weekdayNarrowCache = new Map<string, string[]>();
+const selectedDayFormatters = new Map<string, Intl.DateTimeFormat | null>();
+
+function formatMonthYear(year: number, month: number, lang: string): string {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  let formatter = monthYearFormatters.get(key);
+  if (formatter === undefined) {
+    try {
+      formatter = new Intl.DateTimeFormat(key === 'ar' ? 'ar-EG' : 'en-US', {
+        month: 'long',
+        year: 'numeric',
+      });
+    } catch {
+      formatter = null;
+    }
+    monthYearFormatters.set(key, formatter);
+  }
+  try {
+    return formatter ? formatter.format(new Date(year, month, 1)) : `${month + 1}/${year}`;
+  } catch {
+    return `${month + 1}/${year}`;
+  }
+}
+
+function getWeekdayNarrowNames(lang: string): string[] {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  const cached = weekdayNarrowCache.get(key);
+  if (cached) return cached;
+  let formatter: Intl.DateTimeFormat | null = null;
+  try {
+    formatter = new Intl.DateTimeFormat(key === 'ar' ? 'ar-SA' : 'en-US', { weekday: 'narrow' });
+  } catch {
+    formatter = null;
+  }
+  const names: string[] = [];
+  const sunday = new Date(2026, 10, 1); // Nov 1, 2026 is Sunday
+  for (let i = 0; i < 7; i++) {
+    const d = addCivilDays(sunday, i);
+    try {
+      names.push(formatter ? formatter.format(d) : String(i));
+    } catch {
+      names.push(String(i));
+    }
+  }
+  weekdayNarrowCache.set(key, names);
+  return names;
+}
+
+function formatSelectedDayHeading(date: Date, lang: string): string {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  let formatter = selectedDayFormatters.get(key);
+  if (formatter === undefined) {
+    try {
+      formatter = new Intl.DateTimeFormat(key === 'ar' ? 'ar-EG' : 'en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+    } catch {
+      formatter = null;
+    }
+    selectedDayFormatters.set(key, formatter);
+  }
+  try {
+    return formatter ? formatter.format(date) : date.toLocaleDateString();
+  } catch {
+    return date.toLocaleDateString();
+  }
+}
+
+export function formatHijriForDay(date: Date, lang: string, adjustmentDays = 0): { dayStr: string; label: string } {
+  const target = adjustmentDays ? addCivilDays(date, Math.round(adjustmentDays)) : date;
+  const langKey = lang === 'ar' ? 'ar' : 'en';
+  const y = target.getFullYear();
+  const m = target.getMonth();
+  const d = target.getDate();
+  const cacheKey = Number.isFinite(y) ? `${langKey}|${y}-${m}-${d}` : '';
+  if (cacheKey) {
+    const cached = hijriDayLabelCache.get(cacheKey);
+    if (cached) return cached;
+  }
+
+  let result: { dayStr: string; label: string } | null = null;
+  const formatters = getHijriFormatters(langKey);
+  if (formatters) {
+    try {
+      result = {
+        dayStr: formatters.day.format(target),
+        label: formatters.full.format(target),
+      };
+    } catch {
+      result = null;
+    }
+  }
+  if (!result) {
+    const info = calculateHijriDate(target);
+    result = {
+      dayStr: langKey === 'ar' ? String(info.day).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]) : String(info.day),
+      label: langKey === 'ar' ? info.formattedAr : info.formattedEn,
     };
   }
+  if (cacheKey) {
+    if (hijriDayLabelCache.size >= MAX_HIJRI_LABEL_CACHE) hijriDayLabelCache.clear();
+    hijriDayLabelCache.set(cacheKey, result);
+  }
+  return result;
 }
 
 export const DashboardCalendarModule: React.FC = () => {
@@ -183,29 +300,35 @@ export const DashboardCalendarModule: React.FC = () => {
     setSelectedDate(civilDate(now));
   };
 
-  let monthYearLabel = `${month + 1}/${year}`;
-  try {
-    monthYearLabel = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', {
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(year, month, 1));
-  } catch {}
+  const monthYearLabel = formatMonthYear(year, month, lang);
+  const weekdayNames = getWeekdayNarrowNames(lang);
 
-  // Weekday abbreviations
-  const weekdayNames: string[] = [];
-  const sunday = new Date(2026, 10, 1); // Nov 1, 2026 is Sunday
-  for (let i = 0; i < 7; i++) {
-    const d = addCivilDays(sunday, i);
-    try {
-      weekdayNames.push(
-        new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA' : 'en-US', {
-          weekday: 'narrow',
-        }).format(d)
-      );
-    } catch {
-      weekdayNames.push(String(i));
+  // Pre-compute per-day Gregorian, Hijri, and special-day metadata once per month/lang/adjustment.
+  const monthDays = useMemo(() => {
+    const y = currentDate.getFullYear();
+    const m = currentDate.getMonth();
+    const count = new Date(y, m + 1, 0).getDate();
+    const out: Array<{
+      dayNum: number;
+      cellIso: string;
+      hijri: { dayStr: string; label: string };
+      special: HijriSpecialDay[];
+      gregDayStr: string;
+    }> = [];
+    for (let index = 0; index < count; index++) {
+      const dayNum = index + 1;
+      const cellDate = new Date(y, m, dayNum);
+      const cellIso = civilDate(cellDate);
+      const hijri = formatHijriForDay(cellDate, lang, adjustment);
+      const special = specialDaysOn(cellDate, adjustment);
+      const gregDayStr =
+        lang === 'ar'
+          ? String(dayNum).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
+          : String(dayNum);
+      out.push({ dayNum, cellIso, hijri, special, gregDayStr });
     }
-  }
+    return out;
+  }, [currentDate, lang, adjustment]);
 
   // Filter tasks & exams for selected day
   const selectedDayTasks = useMemo(() => {
@@ -323,26 +446,15 @@ export const DashboardCalendarModule: React.FC = () => {
                   ))}
 
                   {/* Month days */}
-                  {Array.from({ length: daysInMonth }).map((_, index) => {
-                    const dayNum = index + 1;
-                    const cellDate = new Date(year, month, dayNum);
-                    const cellIso = civilDate(cellDate);
+                  {monthDays.map(({ cellIso, hijri, special, gregDayStr }) => {
                     const isSelected = cellIso === selectedDate;
                     const isToday = cellIso === todayIso;
-
-                    const hijri = formatHijriForDay(cellDate, lang, adjustment);
-                    const special = specialDaysOn(cellDate, adjustment);
 
                     const dayTasks = tasks.filter(
                       (t) => t.dueDate === cellIso || t.startDate === cellIso
                     );
                     const dayExams = exams.filter((e) => e.examDate === cellIso);
                     const hasEvents = dayTasks.length > 0 || dayExams.length > 0;
-
-                    const gregDayStr =
-                      lang === 'ar'
-                        ? String(dayNum).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
-                        : String(dayNum);
 
                     return (
                       <button
@@ -417,12 +529,7 @@ export const DashboardCalendarModule: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2">
                 <div className="flex items-center gap-2">
                   <span className="font-display font-bold text-sm text-text">
-                    {new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric',
-                    }).format(selectedDateObj)}
+                    {formatSelectedDayHeading(selectedDateObj, lang)}
                   </span>
                   <span className="text-xs text-text-muted">·</span>
                   <span

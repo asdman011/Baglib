@@ -3,19 +3,17 @@ import { useToast } from '../ui/Toast';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 
 import { relationLabels } from '../../utils/relation-labels';
-import { KnowledgeGraphButton } from '../notes/KnowledgeGraph';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ListTodo, SquareCode, SeparatorHorizontal, Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X, Info } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
-import { StudyLinkPicker } from '../notes/StudyLinkPicker';
-import { StudyNoteEditor, type StudyNoteEditorHandle } from '../notes/StudyNoteEditor';
+import type { StudyNoteEditorHandle } from '../../libs/note-editor-handle';
 import { NotePictureButton } from '../notes/NotePictureButton';
 import { useNotePictures } from '../../hooks/useNotePictures';
 import { NoteFramePlace } from '../notes/NoteFramePlace';
 import { useNoteKeeper } from '../../hooks/useNoteKeeper';
-import { quickNoteFrame, type QuickNoteFormatCommand, type QuickNoteFormatState } from '../notes/QuickNoteFrameHost';
+import { quickNoteFrame, type QuickNoteFormatCommand, type QuickNoteFormatState } from '../../libs/quick-note-frame';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { searchCorpus } from '../../utils/corpus-lookup';
 import { cardsFromLine } from '../../../shared/note-cards';
@@ -25,13 +23,62 @@ import { COMPANION_INSERT } from '../../utils/companion-context';
 import { registerActiveNoteInserter } from '../../utils/active-note-insert';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import type { StudyNote } from '../../../shared/study-notes';
-import { studyNoteHeading } from '../../../shared/study-notes';
-import { noteHashtags } from '../notes/study-note-live-preview';
+import { noteHashtags, studyNoteHeading } from '../../../shared/study-notes';
+import { picturesAsWords } from '../../../shared/note-pictures';
 import { personalLists, usePersonalLists } from '../../libs/personal-lists';
 import type { TranslationKey } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 
+const LazyKnowledgeGraphButton = React.lazy(() => import('../notes/KnowledgeGraph').then(module => ({ default: module.KnowledgeGraphButton })));
+const LazyStudyLinkPicker = React.lazy(() => import('../notes/StudyLinkPicker').then(module => ({ default: module.StudyLinkPicker })));
+const LazyStudyNoteEditor = React.lazy(() => import('../notes/StudyNoteEditor').then(module => ({ default: module.StudyNoteEditor })));
+
+type Tool = readonly [typeof Bold, TranslationKey, string, string];
+type EditorTool = readonly [typeof Bold, TranslationKey, QuickNoteFormatCommand];
+const SIMPLE_TOOLS: Tool[] = [[Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Underline, 'noteUnderline', '<u>', '</u>'], [Strikethrough, 'noteStrike', '~~', '~~'], [List, 'studyList', '- ', '']];
+const EXTENDED_TOOLS: Tool[] = [[Link2, 'noteWebLink', '[', '](https://)'], [Video, 'noteVideo', '[▶ ', '](https://)'], [Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Strikethrough, 'noteStrike', '~~', '~~'], [Superscript, 'noteSuperscript', '<sup>', '</sup>'], [Heading, 'studyHeading', '## ', ''], [List, 'studyList', '- ', ''], [ListOrdered, 'noteNumbered', '1. ', ''], [MessageSquareWarning, 'noteCallout', '> [!note] ', ''], [Quote, 'studyQuote', '> ', ''], [Code, 'studyCode', '`', '`'], [Braces, 'noteEmbed', '![[', ']]']];
+const MARKDOWN_FORMATS: Array<[TranslationKey, string, string]> = [['noteFormatTitle', '# ', ''], ['noteFormatHeading', '## ', ''], ['noteFormatSubheading', '### ', ''], ['noteFormatQuote', '> ', ''], ['noteFormatCode', '`', '`']];
+const EDITOR_SIMPLE_TOOLS: EditorTool[] = [[Bold, 'studyBold', 'bold'], [Italic, 'studyItalic', 'italic'], [Underline, 'noteUnderline', 'underline'], [Strikethrough, 'noteStrike', 'strike'], [List, 'studyList', 'bulleted']];
+const EDITOR_EXTENDED_TOOLS: EditorTool[] = [[Link2, 'noteWebLink', 'link'], [Bold, 'studyBold', 'bold'], [Italic, 'studyItalic', 'italic'], [Underline, 'noteUnderline', 'underline'], [Strikethrough, 'noteStrike', 'strike'], [Code, 'studyCode', 'code'], [Heading, 'studyHeading', 'h2'], [List, 'studyList', 'bulleted'], [ListOrdered, 'noteNumbered', 'numbered'], [ListTodo, 'noteTodo', 'todo'], [Quote, 'studyQuote', 'quote'], [MessageSquareWarning, 'noteCallout', 'callout'], [SquareCode, 'noteCodeBlock', 'codeblock'], [SeparatorHorizontal, 'noteDivider', 'divider']];
+const EDITOR_FORMATS: Array<[TranslationKey, QuickNoteFormatCommand]> = [['noteFormatText', 'text'], ['noteFormatTitle', 'h1'], ['noteFormatHeading', 'h2'], ['noteFormatSubheading', 'h3'], ['noteFormatQuote', 'quote'], ['noteFormatCode', 'code']];
+
+function FormatMenuItems({
+  useBlockSuite,
+  isActive,
+  t,
+  onEditorFormat,
+  onMarkdownFormat,
+}: {
+  useBlockSuite: boolean;
+  isActive: (command: QuickNoteFormatCommand) => boolean;
+  t: (key: TranslationKey) => string;
+  onEditorFormat: (command: QuickNoteFormatCommand) => void;
+  onMarkdownFormat: (prefix: string, suffix: string) => void;
+}) {
+  if (useBlockSuite) {
+    return <>
+      {EDITOR_FORMATS.map(([label, command]) => (
+        <button type="button" role="menuitemcheckbox" aria-checked={isActive(command)} key={label} data-note-format={label} data-note-command={command} onMouseDown={event => event.preventDefault()} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => onEditorFormat(command)}>
+          {isActive(command) ? '✓ ' : ''}{t(label)}
+        </button>
+      ))}
+    </>;
+  }
+  return <>
+    {MARKDOWN_FORMATS.map(([label, prefix, suffix]) => (
+      <button type="button" role="menuitem" key={label} data-note-format={label} onMouseDown={event => event.preventDefault()} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => onMarkdownFormat(prefix, suffix)}>
+        {t(label)}
+      </button>
+    ))}
+  </>;
+}
+
 const DRAFT_KEY = 'dashboard.scratchpad.draft.v1';
+const FORMAT_MAP: Record<string, QuickNoteFormatCommand> = {
+  '**': 'bold', '*': 'italic', '<u>': 'underline', '~~': 'strike', '`': 'code',
+  '- ': 'bulleted', '1. ': 'numbered', '# ': 'h1', '## ': 'h2', '### ': 'h3',
+  '> ': 'quote', '> [!note] ': 'callout', '[': 'link',
+};
 /** KEY-482: the note's editor is a fixed frame laid over this card (QuickNoteFrameHost), so a popup opening upward over
  * it was drawn under it, and a click on the popup went into the note instead. Such popups are drawn at body level,
  * fixed just above their button, and follow it when the page scrolls. */
@@ -71,7 +118,14 @@ export const QuickNoteScratchpad: React.FC<{
   const { books, dir, t, lang, refreshTags, allTags, researchEditorAvailable, theme } = useWorkspace();
   const [asMarkdown, setAsMarkdown] = useState(false);
   const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
+  const [engaged, setEngaged] = useState(() => Boolean(autoFocus || companion || initialNote));
+  const [frameReady, setFrameReady] = useState(false);
   const [frameHere, setFrameHere] = useState(true);
+  const [focusOnEngage, setFocusOnEngage] = useState(() => Boolean(autoFocus));
+  const engageEditor = (shouldFocus = true) => {
+    if (shouldFocus) setFocusOnEngage(true);
+    setEngaged(true);
+  };
   useOpenStudyLink();
   const slashLabels = { link: t('slashLink'), card: t('slashCard'), quran: t('slashQuran'), hadith: t('slashHadith'), poem: t('slashPoem'), heading: t('studyHeading'), quote: t('studyQuote'), list: t('studyList'), table: t('slashTable'), calloutNote: t('slashCalloutNote'), calloutTip: t('slashCalloutTip'), calloutWarning: t('slashCalloutWarning'), date: t('slashDate'), salla: t('slashSalla'), azza: t('slashAzza'), subhanahu: t('slashSubhanahu'), radiyaHu: t('slashRadiyaHu'), radiyaHa: t('slashRadiyaHa'), rahimahu: t('slashRahimahu') };
   const draftKey = ownDraftKey ?? (initialContent !== undefined ? 'study.capture.draft.v1' : DRAFT_KEY);
@@ -213,14 +267,17 @@ export const QuickNoteScratchpad: React.FC<{
       },
     });
   }, [companion, initialNote, draftKey, title, useBlockSuite]);
-  const formatMap: Record<string, QuickNoteFormatCommand> = { '**': 'bold', '*': 'italic', '<u>': 'underline', '~~': 'strike', '`': 'code', '- ': 'bulleted', '1. ': 'numbered', '# ': 'h1', '## ': 'h2', '### ': 'h3', '> ': 'quote', '> [!note] ': 'callout', '[': 'link' };
-  const runFormat = (command: QuickNoteFormatCommand) => { if (quickNoteFrame.execFormat(slotRef.current, command)) quickNoteFrame.focus(); };
-  const insert = (prefix: string, suffix = '') => {
+  const runFormat = React.useCallback((command: QuickNoteFormatCommand) => {
+    if (!engaged) { setFocusOnEngage(true); setEngaged(true); return; }
+    if (quickNoteFrame.execFormat(slotRef.current, command)) quickNoteFrame.focus();
+  }, [engaged]);
+  const insert = React.useCallback((prefix: string, suffix = '') => {
+    if (!engaged) { setFocusOnEngage(true); setEngaged(true); }
     // KEY-482: in the AFFINE editor a formatting prefix runs the editor's own command and never types syntax.
-    if (useBlockSuite) { const cmd = formatMap[prefix]; if (cmd) { runFormat(cmd); return; } quickNoteFrame.insertText(slotRef.current, `${prefix}${suffix}`); quickNoteFrame.focus(); return; }
-    if (!editor.current) { setContent(value => `${value}${prefix}${suffix}`); return; }
+    if (useBlockSuite) { const cmd = FORMAT_MAP[prefix]; if (cmd) { runFormat(cmd); return; } if (quickNoteFrame.isReady(slotRef.current)) { quickNoteFrame.insertText(slotRef.current, `${prefix}${suffix}`); quickNoteFrame.focus(); } else { contentRef.current = `${contentRef.current}${prefix}${suffix}`; setContent(contentRef.current); } return; }
+    if (!editor.current) { contentRef.current = `${contentRef.current}${prefix}${suffix}`; setContent(contentRef.current); return; }
     editor.current.insert(prefix, suffix);
-  };
+  }, [engaged, useBlockSuite, runFormat]);
   const pictures = useNotePictures();
   const addPictures = async (files: File[]) => {
     if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
@@ -338,29 +395,57 @@ export const QuickNoteScratchpad: React.FC<{
     } catch { setStatus('studySaveFailed'); }
     finally { savingRef.current = false; setSaving(false); }
   };
-  // KEY-467: the simple toolbar (B, I, U, S, list) and the extended one, both with the ⋯ menu.
-  type Tool = readonly [typeof Bold, TranslationKey, string, string];
-  const simpleTools: Tool[] = [[Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Underline, 'noteUnderline', '<u>', '</u>'], [Strikethrough, 'noteStrike', '~~', '~~'], [List, 'studyList', '- ', '']];
-  const extendedTools: Tool[] = [[Link2, 'noteWebLink', '[', '](https://)'], [Video, 'noteVideo', '[▶ ', '](https://)'], [Bold, 'studyBold', '**', '**'], [Italic, 'studyItalic', '*', '*'], [Strikethrough, 'noteStrike', '~~', '~~'], [Superscript, 'noteSuperscript', '<sup>', '</sup>'], [Heading, 'studyHeading', '## ', ''], [List, 'studyList', '- ', ''], [ListOrdered, 'noteNumbered', '1. ', ''], [MessageSquareWarning, 'noteCallout', '> [!note] ', ''], [Quote, 'studyQuote', '> ', ''], [Code, 'studyCode', '`', '`'], [Braces, 'noteEmbed', '![[', ']]']];
-  const formats: Array<[TranslationKey, string, string]> = [['noteFormatTitle', '# ', ''], ['noteFormatHeading', '## ', ''], ['noteFormatSubheading', '### ', ''], ['noteFormatQuote', '> ', ''], ['noteFormatCode', '`', '`']];
-  // KEY-482: with the AFFINE editor every button runs one of its commands (pictures: KEY-506, beside the link). Video, superscript and note embed have
-  // no toolbar command there (the / menu inserts note embeds), so they are not shown instead of typing syntax.
-  type EditorTool = readonly [typeof Bold, TranslationKey, QuickNoteFormatCommand];
-  const editorSimpleTools: EditorTool[] = [[Bold, 'studyBold', 'bold'], [Italic, 'studyItalic', 'italic'], [Underline, 'noteUnderline', 'underline'], [Strikethrough, 'noteStrike', 'strike'], [List, 'studyList', 'bulleted']];
-  const editorExtendedTools: EditorTool[] = [[Link2, 'noteWebLink', 'link'], [Bold, 'studyBold', 'bold'], [Italic, 'studyItalic', 'italic'], [Underline, 'noteUnderline', 'underline'], [Strikethrough, 'noteStrike', 'strike'], [Code, 'studyCode', 'code'], [Heading, 'studyHeading', 'h2'], [List, 'studyList', 'bulleted'], [ListOrdered, 'noteNumbered', 'numbered'], [ListTodo, 'noteTodo', 'todo'], [Quote, 'studyQuote', 'quote'], [MessageSquareWarning, 'noteCallout', 'callout'], [SquareCode, 'noteCodeBlock', 'codeblock'], [SeparatorHorizontal, 'noteDivider', 'divider']];
-  const editorFormats: Array<[TranslationKey, QuickNoteFormatCommand]> = [['noteFormatText', 'text'], ['noteFormatTitle', 'h1'], ['noteFormatHeading', 'h2'], ['noteFormatSubheading', 'h3'], ['noteFormatQuote', 'quote'], ['noteFormatCode', 'code']];
   const isActive = (command: QuickNoteFormatCommand) => (formatState.marks as string[]).includes(command) || formatState.block === command;
   const saveRef = useRef(save);
-  saveRef.current = save;
+  useEffect(() => { saveRef.current = save; });
   useEffect(() => {
-    if (!ready || !useBlockSuite || !slotRef.current) return;
+    if (!ready || !useBlockSuite || !engaged || !slotRef.current) return;
     const slot = slotRef.current;
+    const alreadyReady = quickNoteFrame.isReady(slot);
     quickNoteFrame.setAppearance({ theme, lang, dir: effectiveDir, fontScale: 1 });
-    quickNoteFrame.acquire(slot, { initialMarkdown: contentRef.current, autoFocus, onChange: markdown => { changeContent(markdown); if (initialNote) { shownContent.current = markdown; keeperRef.current.change(keptRef.current()); } }, onHashQuery: setHashQuery, onFormatState: setFormatState, content: () => contentRef.current, onActive: setFrameHere, onUnsafe: () => setAsMarkdown(true), onReleased: () => keeperRef.current.released(), onSaveShortcut: () => void saveRef.current() });
-    return () => quickNoteFrame.release(slot);
-  }, [ready, useBlockSuite, initialNote?.id]);
-  useEffect(() => { if (useBlockSuite) quickNoteFrame.setAppearance({ theme, lang, dir: effectiveDir, fontScale: 1 }); }, [useBlockSuite, theme, lang, effectiveDir]);
+    quickNoteFrame.acquire(slot, {
+      initialMarkdown: contentRef.current,
+      autoFocus: Boolean(autoFocus || focusOnEngage),
+      onChange: markdown => {
+        changeContent(markdown);
+        if (initialNote) {
+          shownContent.current = markdown;
+          keeperRef.current.change(keptRef.current());
+        }
+      },
+      onHashQuery: setHashQuery,
+      onFormatState: setFormatState,
+      content: () => contentRef.current,
+      onReady: () => setFrameReady(true),
+      onActive: active => {
+        setFrameHere(active);
+        if (!active) setFrameReady(false);
+      },
+      onUnsafe: () => setAsMarkdown(true),
+      onReleased: () => keeperRef.current.released(),
+      onSaveShortcut: () => void saveRef.current(),
+    });
+    if (alreadyReady) Promise.resolve().then(() => setFrameReady(true));
+    return () => {
+      quickNoteFrame.release(slot);
+      setFrameReady(false);
+    };
+  }, [ready, useBlockSuite, engaged, initialNote?.id]);
+  useEffect(() => { if (useBlockSuite && engaged) quickNoteFrame.setAppearance({ theme, lang, dir: effectiveDir, fontScale: 1 }); }, [useBlockSuite, engaged, theme, lang, effectiveDir]);
+  useEffect(() => {
+    if (frameReady && useBlockSuite && engaged && (autoFocus || focusOnEngage) && slotRef.current) {
+      quickNoteFrame.focusSlot(slotRef.current);
+    }
+  }, [frameReady, useBlockSuite, engaged, autoFocus, focusOnEngage]);
   const filteredHashTags = hashQuery === null ? [] : tagSuggestions.filter(tag => !hashQuery || tag.toLocaleLowerCase().includes(hashQuery.toLocaleLowerCase())).slice(0, 8);
+  const applyEditorFormat = React.useCallback((command: QuickNoteFormatCommand) => {
+    runFormat(command);
+    setFormatOpen(false);
+  }, [runFormat]);
+  const applyMarkdownFormat = React.useCallback((prefix: string, suffix: string) => {
+    insert(prefix, suffix);
+    setFormatOpen(false);
+  }, [insert]);
   const toolButton = ([Icon, label, prefix, suffix]: Tool, index: number) => <button type="button" key={`${label}-${index}`} data-note-tool={label} title={t(label)} aria-label={t(label)} className="p-1.5 rounded hover:bg-canvas" onMouseDown={event => event.preventDefault()} onClick={() => insert(prefix, suffix)}><Icon size={14} /></button>;
   const editorToolButton = ([Icon, label, command]: EditorTool, index: number) => {
     const needsSelection = command === 'link' && !formatState.hasSelection;
@@ -373,12 +458,55 @@ export const QuickNoteScratchpad: React.FC<{
     <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display font-bold leading-relaxed">{t('dashScratchpadTitle')}</h2><span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span></header>
     {linksOpen && <div className="relative rounded-lg border border-subtle p-2">
       <button type="button" aria-label={t('dashScratchpadClear')} className="absolute top-1 [inset-inline-end:0.25rem] p-1 text-muted" onClick={() => setLinksOpen(null)}><X size={12} /></button>
-      <StudyLinkPicker notes={notes} onInsert={text => { if (linksOpen === 'source') addSource(text); else insert(text); setLinksOpen(null); }} />
+      <React.Suspense fallback={<FeedbackSkeleton />}>
+        <LazyStudyLinkPicker notes={notes} onInsert={text => { if (linksOpen === 'source') addSource(text); else insert(text); setLinksOpen(null); }} />
+      </React.Suspense>
     </div>}
     {/* KEY-472: one box — the text, then the toolbar and the source at its bottom. */}
     <div data-note-box className="relative rounded-lg border border-subtle bg-canvas focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25">
-      {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot aria-label={t('dashScratchpadTitle')} dir={effectiveDir} className="min-h-[10.5rem] w-full rounded-t-lg" /></NoteFramePlace> : (
-  <StudyNoteEditor ref={editor} notesMode bare tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder="" value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={autoFocus} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
+      {!engaged ? (
+        <div
+          role="textbox"
+          aria-readonly="true"
+          aria-multiline="true"
+          aria-label={t('dashScratchpadTitle')}
+          data-quicknote-placeholder
+          tabIndex={0}
+          dir={effectiveDir}
+          onClick={() => engageEditor(true)}
+          onFocus={() => engageEditor(true)}
+          className="min-h-[10.5rem] w-full cursor-text overflow-y-auto rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed focus:outline-none"
+        >
+          {content ? (
+            <span dir="auto" className="block whitespace-pre-wrap break-words text-main">{picturesAsWords(content)}</span>
+          ) : (
+            <span className="block text-muted/70">{t('dashScratchpadPlaceholder')}</span>
+          )}
+        </div>
+      ) : useBlockSuite ? (
+        <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}>
+          <div className="relative">
+            <div ref={slotRef} data-quicknote-editor-slot aria-label={t('dashScratchpadTitle')} dir={effectiveDir} className="min-h-[10.5rem] w-full rounded-t-lg" />
+            {frameHere && !frameReady && (
+              <textarea
+                data-quicknote-loading-input
+                aria-label={t('dashScratchpadTitle')}
+                dir={effectiveDir}
+                autoFocus={Boolean(autoFocus || focusOnEngage)}
+                value={content}
+                onFocus={event => {
+                  const len = event.currentTarget.value.length;
+                  try { event.currentTarget.setSelectionRange(len, len); } catch {}
+                }}
+                onChange={event => changeContent(event.target.value)}
+                className="absolute inset-0 z-10 h-full w-full resize-none rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed text-main focus:outline-none"
+              />
+            )}
+          </div>
+        </NoteFramePlace>
+      ) : (
+        <React.Suspense fallback={<div className="min-h-[10.5rem] w-full rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed text-main whitespace-pre-wrap" dir={effectiveDir}>{picturesAsWords(content)}</div>}>
+  <LazyStudyNoteEditor ref={editor} notesMode bare tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder="" value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={Boolean(autoFocus || focusOnEngage)} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
         scopes: { quran: t('navQuran'), sunnah: t('navSunnah'), albayan: t('navBayan'), notes: t('notesTabNotes'), books: t('pdfTypeBook'), lectures: t('notesFolderLectures'), dictionary: t('slashScopeDictionary'), people: t('slashScopePeople'), wikipedia: t('slashScopeWikipedia') },
         loading: t('quranLoading'),
         empty: t('studyNoResults'),
@@ -410,6 +538,7 @@ export const QuickNoteScratchpad: React.FC<{
         wikiLangToggle: t('slashWikiLangToggle'),
         wikiOffline: t('slashWikiOffline'),
       }} slashLabels={slashLabels} calloutLabels={{ note: t('calloutNote'), tip: t('calloutTip'), warning: t('calloutWarning'), ayah: t('calloutAyah'), hadith: t('calloutHadith'), poem: t('calloutPoem'), question: t('calloutQuestion'), summary: t('calloutSummary') }} dateText={() => { const today = new Date(); const hijri = calculateHijriDate(today); return `${today.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'long' })} — ${lang === 'ar' ? hijri.formattedAr : hijri.formattedEn}`; }} onPictures={pictures.asMarkdown} onSave={() => void save()} />
+        </React.Suspense>
       )}
       {useBlockSuite && filteredHashTags.length > 0 && (
         <div role="listbox" data-note-hash-menu className="absolute z-[70] bottom-full mb-1 [inset-inline-start:0] max-h-44 w-56 overflow-auto rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
@@ -422,12 +551,11 @@ export const QuickNoteScratchpad: React.FC<{
       )}
       <div data-note-bottom className="border-t border-subtle/60 px-2 py-1.5 space-y-1.5">
         <div data-note-toolbar={extended ? 'extended' : 'simple'} className="relative flex flex-wrap items-center gap-0.5">
-          {useBlockSuite ? (extended ? editorExtendedTools : editorSimpleTools).map(editorToolButton) : (extended ? extendedTools : simpleTools).map(toolButton)}
+          {useBlockSuite ? (extended ? EDITOR_EXTENDED_TOOLS : EDITOR_SIMPLE_TOOLS).map(editorToolButton) : (extended ? EXTENDED_TOOLS : SIMPLE_TOOLS).map(toolButton)}
           <div className="relative">
             <button ref={formatButton} type="button" data-note-format-menu aria-haspopup="menu" onMouseDown={event => event.preventDefault()} aria-expanded={formatOpen} title={t('noteFormatMenu')} aria-label={t('noteFormatMenu')} onClick={() => { setFormatOpen(value => !value); setMoreOpen(false); }} className="p-1.5 rounded hover:bg-canvas inline-flex items-center gap-0.5"><Type size={14} /></button>
             {formatOpen && <AboveNote anchor={formatButton} align="start" role="menu" className="min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
-              {useBlockSuite ? editorFormats.map(([label, command]) => <button type="button" role="menuitemcheckbox" aria-checked={isActive(command)} key={label} data-note-format={label} data-note-command={command} onMouseDown={event => event.preventDefault()} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => { runFormat(command); setFormatOpen(false); }}>{isActive(command) ? '✓ ' : ''}{t(label)}</button>)
-                : formats.map(([label, prefix, suffix]) => <button type="button" role="menuitem" key={label} data-note-format={label} onMouseDown={event => event.preventDefault()} className="block w-full text-start rounded px-2 py-1.5 text-xs hover:bg-canvas" onClick={() => { insert(prefix, suffix); setFormatOpen(false); }}>{t(label)}</button>)}
+              <FormatMenuItems useBlockSuite={useBlockSuite} isActive={isActive} t={t} onEditorFormat={applyEditorFormat} onMarkdownFormat={applyMarkdownFormat} />
             </AboveNote>}
           </div>
           <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => setLinksOpen(value => value === 'insert' ? null : 'insert')} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
@@ -445,7 +573,7 @@ export const QuickNoteScratchpad: React.FC<{
               <div className="my-1 border-t border-subtle" />
               <button type="button" role="menuitemcheckbox" data-honorifics-toggle aria-checked={honorificsOn} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={toggleHonorifics}>{honorificsOn ? '✓ ' : ''}ﷺ {t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')}</button>
               <button type="button" role="menuitem" data-scratchpad-dir-toggle className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto')}>{direction === 'auto' ? t('dashScratchpadDirAuto', { dir: effectiveDir.toUpperCase() }) : direction.toUpperCase()}</button>
-              {initialNote && <div className="px-2 py-1"><KnowledgeGraphButton noteId={initialNote.id} notes={notes} /></div>}
+              {initialNote && <div className="px-2 py-1"><React.Suspense fallback={null}><LazyKnowledgeGraphButton noteId={initialNote.id} notes={notes} /></React.Suspense></div>}
             </AboveNote>}
           </div>
         </div>

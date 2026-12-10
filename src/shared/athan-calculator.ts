@@ -788,32 +788,62 @@ export function calculateAstronomicalPrayerTimes(
   };
 }
 
+let cachedHijriPartsFormatter: Intl.DateTimeFormat | null | undefined;
+const hijriDateCache = new Map<string, HijriDateInfo>();
+const MAX_HIJRI_CACHE_SIZE = 2000;
+
+function getHijriPartsFormatter(): Intl.DateTimeFormat | null {
+  if (cachedHijriPartsFormatter !== undefined) return cachedHijriPartsFormatter;
+  try {
+    cachedHijriPartsFormatter = new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura-nu-latn', {
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    cachedHijriPartsFormatter = null;
+  }
+  return cachedHijriPartsFormatter;
+}
+
 /**
  * Computes Hijri Date with +/- day adjustment using Umm al-Qura / Islamic calendar with tabular fallback.
+ * KEY-594: caches the Intl.DateTimeFormat instance and memoises results per civil day + adjustment.
  */
 export function calculateHijriDate(date: Date, adjustmentDays = 0): HijriDateInfo {
   const adjusted = new Date(date.getTime() + Math.round(adjustmentDays) * 86_400_000);
+  const y = adjusted.getFullYear();
+  const m = adjusted.getMonth();
+  const d = adjusted.getDate();
+  const cacheKey = Number.isFinite(y) ? `${y}-${m}-${d}:${adjustmentDays}` : '';
+  if (cacheKey) {
+    const cached = hijriDateCache.get(cacheKey);
+    if (cached) return { ...cached };
+  }
 
   let day = 1;
   let month = 1;
   let year = 1448;
 
-  try {
-    const formatter = new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura-nu-latn', {
-      day: 'numeric',
-      month: 'numeric',
-      year: 'numeric',
-    });
-    const parts = formatter.formatToParts(adjusted);
-    const dPart = parts.find((p) => p.type === 'day')?.value;
-    const mPart = parts.find((p) => p.type === 'month')?.value;
-    const yPart = parts.find((p) => p.type === 'year')?.value;
-    if (dPart && mPart && yPart) {
-      day = parseInt(dPart, 10);
-      month = Math.max(1, Math.min(12, parseInt(mPart, 10)));
-      year = parseInt(yPart, 10);
+  let resolved = false;
+  const formatter = getHijriPartsFormatter();
+  if (formatter) {
+    try {
+      const parts = formatter.formatToParts(adjusted);
+      const dPart = parts.find((p) => p.type === 'day')?.value;
+      const mPart = parts.find((p) => p.type === 'month')?.value;
+      const yPart = parts.find((p) => p.type === 'year')?.value;
+      if (dPart && mPart && yPart) {
+        day = parseInt(dPart, 10);
+        month = Math.max(1, Math.min(12, parseInt(mPart, 10)));
+        year = parseInt(yPart, 10);
+      }
+      resolved = true;
+    } catch {
+      resolved = false;
     }
-  } catch {
+  }
+  if (!resolved) {
     // Tabular Kuwaiti Hijri fallback if Intl islamic-umalqura is unavailable
     const jd = julianDate(adjusted.getFullYear(), adjusted.getMonth() + 1, adjusted.getDate());
     const l = Math.floor(jd) - 1948440 + 10632;
@@ -835,9 +865,9 @@ export function calculateHijriDate(date: Date, adjustmentDays = 0): HijriDateInf
   const monthNameAr = HIJRI_MONTHS_AR[month - 1] || HIJRI_MONTHS_AR[0];
   const monthNameEn = HIJRI_MONTHS_EN[month - 1] || HIJRI_MONTHS_EN[0];
   const arDigits = (num: number) =>
-    String(num).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+    String(num).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
 
-  return {
+  const result: HijriDateInfo = {
     day,
     month,
     year,
@@ -847,6 +877,11 @@ export function calculateHijriDate(date: Date, adjustmentDays = 0): HijriDateInf
     formattedEn: `${day} ${monthNameEn} ${year} AH`,
     adjustmentDays,
   };
+  if (cacheKey) {
+    if (hijriDateCache.size >= MAX_HIJRI_CACHE_SIZE) hijriDateCache.clear();
+    hijriDateCache.set(cacheKey, result);
+  }
+  return { ...result };
 }
 
 /**

@@ -13,7 +13,9 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { useKhatmah } from '../quran/useKhatmah';
+import { useAddonEnabled } from '../features/useAddons';
+import { useKhatmah } from '../../hooks/useKhatmah';
+import { getQuranReaderCatalog, getQuranReaderCatalogOnIdle } from '../../utils/quran-catalog';
 import { addDays, khatmahStats, localDate, pageRanges } from '../../../shared/khatmah';
 import { openQuranPage } from '../../utils/quran-navigation';
 import { translations } from '../../translations';
@@ -40,27 +42,27 @@ export const KhatmahDashboardModule: React.FC<KhatmahDashboardModuleProps> = ({
   onOpenQuranKhatmah,
 }) => {
   const { lang, setViewMode, t } = useWorkspace();
+  const quranEnabled = useAddonEnabled('quran');
   const khatmah = useKhatmah();
   const [sources, setSources] = useState<QuranReaderSource[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
 
   useEffect(() => {
+    if (!quranEnabled) return;
     let alive = true;
-    const api = typeof window !== 'undefined' ? window.electronAPI?.quran : undefined;
-    if (api?.readerCatalog) {
-      api
-        .readerCatalog()
-        .then((res) => {
-          if (alive && res?.ok && res.data?.sources) {
-            setSources(res.data.sources);
-          }
-        })
-        .catch(() => {});
-    }
+    const idle = getQuranReaderCatalogOnIdle({ quranEnabled });
+    void idle.promise
+      .then((res) => {
+        if (alive && res?.ok && res.data?.sources) {
+          setSources(res.data.sources);
+        }
+      })
+      .catch(() => {});
     return () => {
       alive = false;
+      idle.cancel();
     };
-  }, []);
+  }, [quranEnabled]);
 
   const activePlans = khatmah.plans.filter((p) => !p.paused);
   const plan =
@@ -74,12 +76,20 @@ export const KhatmahDashboardModule: React.FC<KhatmahDashboardModuleProps> = ({
   const currentJuz = plan ? resolveJuzForPage(firstTargetPage, plan.binding?.juzEndPages) : 1;
 
   const handleQuickCreate30Day = async () => {
+    let catalogSources = sources;
+    if (catalogSources.length === 0 && quranEnabled) {
+      const res = await getQuranReaderCatalog({ quranEnabled }).catch(() => null);
+      if (res?.ok && res.data?.sources) {
+        catalogSources = res.data.sources;
+        setSources(catalogSources);
+      }
+    }
     const scriptSource =
-      sources.find((s) => s.kind === 'script' && s.profile === 'hafs') ||
-      sources.find((s) => s.kind === 'script');
+      catalogSources.find((s) => s.kind === 'script' && s.profile === 'hafs') ||
+      catalogSources.find((s) => s.kind === 'script');
     const layoutSource =
-      sources.find((s) => s.kind === 'mushaf-layout') ||
-      sources.find((s) => s.kind === 'glyph-layout');
+      catalogSources.find((s) => s.kind === 'mushaf-layout') ||
+      catalogSources.find((s) => s.kind === 'glyph-layout');
 
     const scriptId = scriptSource?.id || 'quran-script/312';
     const layoutId = layoutSource?.id || 'mushaf-layout/svg';

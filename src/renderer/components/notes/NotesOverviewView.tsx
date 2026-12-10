@@ -26,6 +26,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { useAssistant } from '../ai/AssistantContext';
 import { BoardsWorkspace } from './BoardsWorkspace';
@@ -158,9 +159,11 @@ export const NotesOverviewView: React.FC = () => {
   const [boardsCount, setBoardsCount] = useState<number>(0);
   const [openComments, setOpenComments] = useState<Record<string, number>>({});
   const [actionError, setActionError] = useState(false);
+  const transcriptionEnabled = useAddonEnabled('transcription');
   const [voiceTranscripts, setVoiceTranscripts] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (!transcriptionEnabled) return;
     let alive = true;
     const loadVoice = () => {
       void window.electronAPI?.voiceNotes?.listAll?.().then(list => {
@@ -180,7 +183,7 @@ export const NotesOverviewView: React.FC = () => {
       window.removeEventListener('baglib:voice-transcript-finalized', loadVoice);
       window.removeEventListener('baglib:notes-changed', loadVoice);
     };
-  }, []);
+  }, [transcriptionEnabled]);
 
   // Anchor and paragraph focus for deep link scrolling
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -368,7 +371,9 @@ export const NotesOverviewView: React.FC = () => {
         }
         if (query) {
           const bookTitle = books.find((b) => b.id === note.workId)?.title || '';
-          const voiceText = extractVoiceIdsFromMarkdown(note.content).map(id => voiceTranscripts[id] || '').filter(Boolean).join(' ');
+          const voiceText = transcriptionEnabled
+            ? extractVoiceIdsFromMarkdown(note.content).map(id => voiceTranscripts[id] || '').filter(Boolean).join(' ')
+            : '';
           const haystack = `${note.title} ${note.content} ${voiceText} ${note.aliases.join(' ')} ${note.tags.join(' ')} ${bookTitle}`;
           return matchesStudyQuery(haystack, query);
         }

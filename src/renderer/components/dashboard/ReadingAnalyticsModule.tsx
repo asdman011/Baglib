@@ -13,6 +13,7 @@ import {
   PieChart,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import type {
   DailyReadingHeatmapEntry,
@@ -42,6 +43,7 @@ export const ReadingAnalyticsModule: React.FC<ReadingAnalyticsModuleProps> = ({
   onOpenFullStatsModal,
 }) => {
   const { books, bookNotes, highlights, categoryTree, lang, t, setViewMode } = useWorkspace();
+  const statisticsEnabled = useAddonEnabled('statistics');
   const { notes: studyNotes } = useStudyNotes();
   const [streakStats, setStreakStats] = useState<ReadingStreakStats | null>(null);
   const [weeklyHeatmap, setWeeklyHeatmap] = useState<DailyReadingHeatmapEntry[]>([]);
@@ -55,8 +57,8 @@ export const ReadingAnalyticsModule: React.FC<ReadingAnalyticsModuleProps> = ({
       try {
         const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
         const [streak, heatmap, allKnowledge] = await Promise.all([
-          api?.statistics?.getStreakStats ? api.statistics.getStreakStats() : Promise.resolve(null),
-          api?.statistics?.getDailyHeatmap ? api.statistics.getDailyHeatmap(7) : Promise.resolve([]),
+          statisticsEnabled && api?.statistics?.getStreakStats ? api.statistics.getStreakStats() : Promise.resolve(null),
+          statisticsEnabled && api?.statistics?.getDailyHeatmap ? api.statistics.getDailyHeatmap(7) : Promise.resolve([]),
           api?.knowledge?.getAll ? api.knowledge.getAll() : Promise.resolve([]),
         ]);
         if (!alive) return;
@@ -76,7 +78,7 @@ export const ReadingAnalyticsModule: React.FC<ReadingAnalyticsModuleProps> = ({
     return () => {
       alive = false;
     };
-  }, [books.length, bookNotes.length, onStreakLoaded]);
+  }, [books.length, bookNotes.length, onStreakLoaded, statisticsEnabled]);
 
   const metrics = useMemo(() => {
     const weekAgoMs = nowMs - 7 * 86_400_000;

@@ -1,5 +1,6 @@
 'use client';
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { useAddonEnabled } from '../features/useAddons';
 import { Annotation, Compartment, EditorSelection, EditorState, Facet, Prec, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, keymap, placeholder as placeholderExtension, showTooltip, tooltips, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands';
@@ -87,7 +88,8 @@ function formatBubble(labels: () => { bold: string; italic: string; underline: s
   return field;
 }
 
-export interface StudyNoteEditorHandle { insert: (prefix: string, suffix?: string, options?: { spaced?: boolean }) => void; focus: () => void }
+import type { StudyNoteEditorHandle } from '../../libs/note-editor-handle';
+export type { StudyNoteEditorHandle };
 
 const highlight = HighlightStyle.define([
   { tag: tags.heading, fontWeight: '700', fontSize: '1.08em' },
@@ -530,8 +532,13 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   const fallback = useRef<HTMLTextAreaElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const transcriptionEnabled = useAddonEnabled('transcription');
   const voiceTranscriptsRef = useRef<Record<string, string>>({});
   useEffect(() => {
+    if (!transcriptionEnabled) {
+      voiceTranscriptsRef.current = {};
+      return;
+    }
     let alive = true;
     const loadVoice = () => {
       void window.electronAPI?.voiceNotes?.listAll?.().then(list => {
@@ -551,7 +558,7 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
       window.removeEventListener('baglib:voice-transcript-finalized', loadVoice);
       window.removeEventListener('baglib:notes-changed', loadVoice);
     };
-  }, []);
+  }, [transcriptionEnabled]);
   const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels });
   latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels };
   const emitted = useRef<string[]>([]);

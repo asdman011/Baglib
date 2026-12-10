@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import type { BookItem } from '../../../shared/types/work';
 import type { ReadingBookStat } from '../../../shared/types/reading-statistics';
@@ -21,6 +22,7 @@ interface ActiveReadsModuleProps {
 export const ActiveReadsModule: React.FC<ActiveReadsModuleProps> = ({
 }) => {
   const { books, openBookForReading, setViewMode, setReadingPage, lang, t } = useWorkspace();
+  const statisticsEnabled = useAddonEnabled('statistics');
   const [bookStatsMap, setBookStatsMap] = useState<Record<string, ReadingBookStat>>({});
   const [lastLocationsMap, setLastLocationsMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -31,7 +33,7 @@ export const ActiveReadsModule: React.FC<ActiveReadsModuleProps> = ({
     const loadStats = async () => {
       try {
         const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-        if (api?.statistics?.getAllBookStats) {
+        if (statisticsEnabled && api?.statistics?.getAllBookStats) {
           const allStats = await api.statistics.getAllBookStats();
           if (alive && Array.isArray(allStats)) {
             const map: Record<string, ReadingBookStat> = {};
@@ -67,7 +69,7 @@ export const ActiveReadsModule: React.FC<ActiveReadsModuleProps> = ({
     return () => {
       alive = false;
     };
-  }, [books]);
+  }, [books, statisticsEnabled]);
 
   // Rank active reads: books with readingStatus === 'reading', or readingProgress > 0, or in bookStatsMap, or with lastReadLocation
   const activeBooks = useMemo(() => {

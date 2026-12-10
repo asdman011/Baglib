@@ -4,6 +4,8 @@ import { parseQuranReference } from '../../../shared/quran-reference';
 import { quranReferenceLabel } from '../../utils/quran-reference-label';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
+import { getQuranReaderCatalog } from '../../utils/quran-catalog';
 import type { StudyNote } from '../../../shared/study-notes';
 import { studyLinkText } from '../../../shared/study-notes';
 import { bookStudyTarget, matchesStudyQuery } from '../../../shared/study-notes';
@@ -12,6 +14,8 @@ import { collectionKeys } from '../../utils/sunnah-collections';
 
 export function StudyLinkPicker({ notes, onInsert }: { notes: StudyNote[]; onInsert: (text: string) => void }) {
   const { books, t, lang } = useWorkspace();
+  const quranEnabled = useAddonEnabled('quran');
+  const sunnahEnabled = useAddonEnabled('sunnah');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ target: string; label: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -35,8 +39,9 @@ export function StudyLinkPicker({ notes, onInsert }: { notes: StudyNote[]; onIns
       void (async () => {
         const found: { target: string; label: string }[] = [];
         if (kind === 'quran') {
+          if (!quranEnabled) throw new Error('unavailable');
           const api = window.electronAPI?.quran;
-          const catalog = await api?.readerCatalog();
+          const catalog = await getQuranReaderCatalog({ quranEnabled });
           if (!catalog?.ok) throw new Error('unavailable');
           const source = catalog.data.sources.find(source => source.kind === 'script' && source.profile === profile);
           if (!source) throw new Error('unavailable');
@@ -49,6 +54,7 @@ export function StudyLinkPicker({ notes, onInsert }: { notes: StudyNote[]; onIns
             if (!found.some(item => item.target === target)) found.push({ target, label: `${hit.surah}:${hit.ayah} · ${quranResourceName(hit.source, lang)} · ${hit.text}` });
           }
         } else {
+          if (!sunnahEnabled) throw new Error('unavailable');
           // Search the installed corpus, yielding between chapter IPC reads; stale searches stop.
           const api = window.electronAPI?.sunnah;
           const catalog = await api?.catalog();
@@ -69,7 +75,7 @@ export function StudyLinkPicker({ notes, onInsert }: { notes: StudyNote[]; onIns
       })().catch(() => { if (alive) setError(true); }).finally(() => { if (alive) { setBusy(false); setLoadedKey(searchKey); } });
     }, 300);
     return () => { alive = false; clearTimeout(timer); };
-  }, [kind, keyword, profile, collection, t, lang, searchKey]);
+  }, [kind, keyword, profile, collection, t, lang, searchKey, quranEnabled, sunnahEnabled]);
   const remote = ['quran', 'sunnah'].includes(kind);
   const searching = remote && !!keyword && (busy || loadedKey !== searchKey);
   const shown = remote ? (loadedKey === searchKey ? results : []) : local.slice(0, 12);

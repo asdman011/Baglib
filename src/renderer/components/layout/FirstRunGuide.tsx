@@ -1,6 +1,8 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
+import { getQuranReaderCatalog } from '../../utils/quran-catalog';
 import { Button, Modal } from '../ui';
 
 export const ONBOARDING_KEY = 'onboarding.v1';
@@ -8,21 +10,49 @@ export interface OnboardingPreferences { seen: boolean; libraryFolder?: string }
 
 export function PackStatus() {
   const { t } = useWorkspace();
+  const quranEnabled = useAddonEnabled('quran');
+  const sunnahEnabled = useAddonEnabled('sunnah');
+  const poetryEnabled = useAddonEnabled('poetry');
   const [status, setStatus] = useState<('loading' | 'firstRunPresent' | 'firstRunMissing' | 'firstRunUnknown')[]>(['loading', 'loading', 'loading']);
   useEffect(() => {
     let alive = true;
-    const checks = [
-      async () => { const result = await window.electronAPI.quran.readerCatalog(); if (!result.ok) throw new Error(); return result.data.sources.length > 0; },
-      async () => { const result = await window.electronAPI.sunnah.catalog(); if (!result.ok) throw new Error(); return !!result.data?.hadithCount; },
-      async () => { const result = await window.electronAPI.poetry.status(); if (!result.ok) throw new Error(); return result.data.phase === 'ready'; },
+    const checks: Array<{ enabled: boolean; run: () => Promise<boolean> }> = [
+      {
+        enabled: quranEnabled,
+        run: async () => {
+          const result = await getQuranReaderCatalog({ quranEnabled: true });
+          if (!result || !result.ok) throw new Error();
+          return result.data.sources.length > 0;
+        },
+      },
+      {
+        enabled: sunnahEnabled,
+        run: async () => {
+          const result = await window.electronAPI.sunnah.catalog();
+          if (!result.ok) throw new Error();
+          return !!result.data?.hadithCount;
+        },
+      },
+      {
+        enabled: poetryEnabled,
+        run: async () => {
+          const result = await window.electronAPI.poetry.status();
+          if (!result.ok) throw new Error();
+          return result.data.phase === 'ready';
+        },
+      },
     ];
-    checks.forEach((check, index) => {
-      void check().then(present => {
+    checks.forEach(({ enabled, run }, index) => {
+      if (!enabled) {
+        setStatus(current => current.map((value, i) => i === index ? 'firstRunUnknown' : value));
+        return;
+      }
+      void run().then(present => {
         if (alive) setStatus(current => current.map((value, i) => i === index ? present ? 'firstRunPresent' : 'firstRunMissing' : value));
       }, () => { if (alive) setStatus(current => current.map((value, i) => i === index ? 'firstRunUnknown' : value)); });
     });
     return () => { alive = false; };
-  }, []);
+  }, [quranEnabled, sunnahEnabled, poetryEnabled]);
   return <div data-pack-status className="space-y-3">
     <p className="text-sm leading-loose text-muted">{t('firstRunPacksHint')}</p>
     <dl className="space-y-3">{(['navQuran', 'navSunnah', 'navBayan'] as const).map((label, index) => <div key={label} className="flex flex-wrap justify-between gap-2 rounded-xl border border-subtle p-3"><dt>{t(label)}</dt><dd role="status">{t(status[index])}</dd></div>)}</dl>

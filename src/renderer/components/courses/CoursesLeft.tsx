@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpenText, ClipboardCheck, FlaskConical, HelpCircle, Lock, MessageCircle, PlayCircle, Shapes } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
 import type { TranslationKey } from '../../translations';
 import { COURSE_ITEM_KINDS, type CourseItemKind, type CourseProgress, type CourseSnapshot, type CoursesAPI } from '../../../shared/courses';
 
@@ -16,8 +17,10 @@ export const unfinishedCourses = (snapshot: CourseSnapshot | null): CourseProgre
   (snapshot?.courses ?? []).filter(course => !course.completed && course.left);
 
 export function useCourseSnapshot(): CourseSnapshot | null {
+  const coursesEnabled = useAddonEnabled('courses');
   const [snapshot, setSnapshot] = useState<CourseSnapshot | null>(null);
   useEffect(() => {
+    if (!coursesEnabled) return;
     const api = window.electronAPI?.courses as CoursesAPI | undefined;
     if (!api) return;
     let alive = true;
@@ -25,8 +28,8 @@ export function useCourseSnapshot(): CourseSnapshot | null {
     load();
     window.addEventListener(COURSES_SYNCED, load);
     return () => { alive = false; window.removeEventListener(COURSES_SYNCED, load); };
-  }, []);
-  return snapshot;
+  }, [coursesEnabled]);
+  return coursesEnabled ? snapshot : null;
 }
 
 /** The lectures, assignments and other items not finished yet in one course. */

@@ -1,0 +1,411 @@
+import { fromEditorMarkdown, keptByEditor, toEditorMarkdown } from '../../shared/note-editor-markdown';
+import type { QuickNoteFormatCommand, QuickNoteFormatState, ResearchEditorAppearance, ResearchEditorSession } from '../../shared/research-editor';
+
+export type { QuickNoteFormatCommand, QuickNoteFormatState };
+
+export interface QuickNoteSlotCallbacks {
+  initialMarkdown: string;
+  autoFocus?: boolean;
+  onChange: (markdown: string) => void;
+  onHashQuery: (query: string | null) => void;
+  /** KEY-482: styles and line kind at the caret, for the toolbar's pressed states. */
+  onFormatState?: (state: QuickNoteFormatState) => void;
+  onSaveShortcut: () => void;
+  onReady?: () => void;
+  /** The note as it is now, for when the editor comes back to this place. */
+  content?: () => string;
+  /** Whether this place has the editor; only one has it at a time. */
+  onActive?: (active: boolean) => void;
+  /** The editor cannot give this note back as it is: edit it as Markdown instead (KEY-505). */
+  onUnsafe?: () => void;
+  /** The last text has been handed over and the place is free. */
+  onReleased?: () => void;
+}
+
+class QuickNoteFrameController {
+  private iframe: HTMLIFrameElement | null = null;
+  private session: ResearchEditorSession | null = null;
+  private activeSlot: HTMLElement | null = null;
+  private callbacks: QuickNoteSlotCallbacks | null = null;
+  private appearanceValue: ResearchEditorAppearance = { theme: 'dark', lang: 'en', dir: 'ltr', fontScale: 1 };
+  private appearanceListeners = new Set<(value: ResearchEditorAppearance) => void>();
+  private demandListeners = new Set<() => void>();
+  private needed = false;
+  private resizeObserver: ResizeObserver | null = null;
+  private pendingLoad: { markdown: string; autoFocus?: boolean } | null = null;
+  private syncing = false;
+
+  /** KEY-594: true once any note slot has actually acquired the frame (never true at launch). */
+  hasDemand(): boolean {
+    return this.needed;
+  }
+
+  subscribeDemand(listener: () => void): () => void {
+    this.demandListeners.add(listener);
+    return () => { this.demandListeners.delete(listener); };
+  }
+
+  private markNeeded() {
+    if (this.needed) return;
+    this.needed = true;
+    for (const listener of this.demandListeners) listener();
+  }
+
+  attachIframe(iframe: HTMLIFrameElement | null) {
+    this.iframe = iframe;
+    this.syncGeometry();
+  }
+
+  connectSession(session: ResearchEditorSession) {
+    this.session = session;
+    const pending = this.pendingLoad;
+    this.pendingLoad = null;
+    if (pending && this.activeSlot) {
+      // Read the latest text from the active slot so anything typed while the iframe booted is kept.
+      const latestMarkdown = this.callbacks?.content?.() ?? pending.markdown;
+      void this.inTurn(() => this.applyLoad(latestMarkdown, pending.autoFocus));
+    } else if (this.activeSlot) {
+      this.callbacks?.onReady?.();
+    }
+  }
+
+  disconnectSession() {
+    this.session = null;
+  }
+
+  setAppearance(value: ResearchEditorAppearance) {
+    this.appearanceValue = value;
+    for (const listener of this.appearanceListeners) listener(value);
+  }
+
+  getAppearance(): ResearchEditorAppearance {
+    return this.appearanceValue;
+  }
+
+  subscribeAppearance(listener: (value: ResearchEditorAppearance) => void): () => void {
+    this.appearanceListeners.add(listener);
+    return () => { this.appearanceListeners.delete(listener); };
+  }
+
+  private places = new Map<HTMLElement, QuickNoteSlotCallbacks>();
+  private queue: Promise<unknown> = Promise.resolve();
+  /** What the editor gave back right after loading: until it says something else, nothing was edited. */
+  private baseline: string | null = null;
+
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    this.queue = next.catch(error => { console.error('[baglib/quick-note-frame]', error); });
+    return next;
+  }
+
+  acquire(slot: HTMLElement, callbacks: QuickNoteSlotCallbacks) {
+    this.markNeeded();
+    this.places.set(slot, callbacks);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver ??= new ResizeObserver(() => { this.syncGeometry(); this.toVisible(); });
+      this.resizeObserver.observe(slot);
+    }
+    this.activate(slot, callbacks.initialMarkdown);
+  }
+
+  /** Gives the editor to this place. The place that had it keeps its text, and gets the editor back later. */
+  activate(slot: HTMLElement, markdown?: string) {
+    const callbacks = this.places.get(slot);
+    if (!callbacks || this.activeSlot === slot) return;
+    void this.inTurn(async () => {
+      await this.handOver();
+      if (this.places.get(slot) !== callbacks) return;
+      this.activeSlot = slot;
+      this.callbacks = callbacks;
+      callbacks.onActive?.(true);
+      this.syncGeometry();
+      const text = markdown ?? callbacks.content?.() ?? callbacks.initialMarkdown;
+      if (this.session) await this.applyLoad(text, callbacks.autoFocus);
+      else this.pendingLoad = { markdown: text, autoFocus: callbacks.autoFocus };
+    });
+  }
+
+  /** The editor goes to a place that can be seen when its own is out of sight (a tab in the background, or gone). */
+  private toVisible() {
+    const shown = (place: HTMLElement | null) => Boolean(place?.isConnected && place.getClientRects().length && place.getBoundingClientRect().width >= 10);
+    if (shown(this.activeSlot)) return;
+    const next = [...this.places.keys()].reverse().find(shown);
+    if (next) this.activate(next);
+  }
+
+  /** The last words written, to the place they were written in. */
+  private async handOver() {
+    this.clearFocusRetry();
+    const callbacks = this.callbacks;
+    if (!this.activeSlot || !callbacks) return;
+    if (this.session && !this.pendingLoad && this.baseline !== null) {
+      const markdown = await this.read();
+      if (markdown !== null && markdown !== this.baseline) { this.baseline = markdown; callbacks.onChange(markdown); }
+    }
+    this.activeSlot = null;
+    this.callbacks = null;
+    this.pendingLoad = null;
+    this.baseline = null;
+    callbacks.onActive?.(false);
+  }
+
+  release(slot: HTMLElement) {
+    const callbacks = this.places.get(slot);
+    if (!callbacks) return;
+    // Out of sight at once; the text follows.
+    if (this.activeSlot === slot && this.iframe) { this.iframe.style.visibility = 'hidden'; this.iframe.style.pointerEvents = 'none'; }
+    void this.inTurn(async () => {
+      if (this.activeSlot === slot) {
+        await this.handOver();
+        this.syncGeometry();
+      }
+      if (this.places.get(slot) === callbacks) { this.places.delete(slot); this.resizeObserver?.unobserve(slot); }
+      callbacks.onReleased?.();
+      if (this.activeSlot) return;
+      setTimeout(() => this.toVisible(), 0);
+    });
+  }
+
+  private async read(): Promise<string | null> {
+    if (!this.session?.getMarkdown) return null;
+    return fromEditorMarkdown(await this.session.getMarkdown());
+  }
+
+  private focusRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private clearFocusRetry() {
+    if (this.focusRetryTimer) {
+      clearTimeout(this.focusRetryTimer);
+      this.focusRetryTimer = null;
+    }
+  }
+
+  private async applyLoad(markdown: string, autoFocus?: boolean) {
+    if (!this.session) return;
+    this.syncing = true;
+    this.baseline = null;
+    this.clearFocusRetry();
+    try {
+      await this.session.loadMarkdown?.(toEditorMarkdown(markdown));
+      const back = await this.read() ?? '';
+      if (markdown.trim() && !keptByEditor(markdown, back)) { this.callbacks?.onUnsafe?.(); return; }
+      this.baseline = back;
+      this.syncGeometry();
+      this.callbacks?.onReady?.();
+      if (autoFocus) {
+        this.scheduleFocus(this.activeSlot);
+      }
+    } finally {
+      this.syncing = false;
+    }
+  }
+
+  /** KEY-594: Focuses the active slot after the host commits any loading-overlay unmount. */
+  focusSlot(slot: HTMLElement | null) {
+    if (!slot || this.activeSlot !== slot || !this.session) return;
+    this.clearFocusRetry();
+    this.focusWithCaret(slot, 0);
+  }
+
+  private scheduleFocus(slot: HTMLElement | null) {
+    this.clearFocusRetry();
+    this.focusRetryTimer = setTimeout(() => {
+      this.focusRetryTimer = null;
+      this.focusWithCaret(slot, 0);
+    }, 32);
+  }
+
+  private findFocusHost(): HTMLElement | null {
+    const doc = this.iframe?.contentDocument;
+    if (!doc) return null;
+    const inline = doc.querySelector('affine-note .inline-editor') as HTMLElement | null;
+    // BlockSuite sets contenteditable="true" on <affine-page-root>, making it the outermost editing host;
+    // calling .focus() on a nested .inline-editor is a no-op in Chromium, so focus the editing host itself.
+    return (inline?.closest('affine-page-root') ?? doc.querySelector('affine-page-root') ?? inline) as HTMLElement | null;
+  }
+
+  private placeDomCaretInNote(): boolean {
+    const doc = this.iframe?.contentDocument;
+    if (!doc) return false;
+    const noteInline = doc.querySelector('affine-note .inline-editor') as HTMLElement | null;
+    if (!noteInline) return false;
+    const sel = doc.getSelection();
+    if (!sel) return false;
+    const vTexts = noteInline.querySelectorAll('[data-v-text="true"]');
+    const targetRoot = (vTexts.length ? vTexts[vTexts.length - 1] : noteInline) as Node;
+    const walker = doc.createTreeWalker(targetRoot, NodeFilter.SHOW_TEXT);
+    let lastText: Text | null = null;
+    let node = walker.nextNode();
+    while (node) {
+      // Cross-realm check: iframe Text nodes are not `instanceof window.Text`.
+      if (node.nodeType === 3) lastText = node as Text;
+      node = walker.nextNode();
+    }
+    const range = doc.createRange();
+    if (lastText) {
+      range.setStart(lastText, lastText.length);
+    } else {
+      range.selectNodeContents(noteInline);
+      range.collapse(false);
+    }
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return true;
+  }
+
+  private isCaretInNote(): boolean {
+    const doc = this.iframe?.contentDocument;
+    const sel = doc?.getSelection?.();
+    if (!sel || sel.rangeCount === 0) return false;
+    const anchor = sel.anchorNode;
+    // Cross-realm check: iframe Element nodes are not `instanceof window.Element`.
+    const anchorEl = (anchor && anchor.nodeType === 1 ? anchor : anchor?.parentElement) as Element | null;
+    return Boolean(anchorEl?.closest?.('affine-note .inline-editor'));
+  }
+
+  /**
+   * KEY-594: Places focus and caret inside the BlockSuite note inline editor (never the hidden doc-title)
+   * once Lit finishes mounting newly loaded blocks, retrying briefly if the inline editor is not yet ready.
+   */
+  private focusWithCaret(slot: HTMLElement | null, attempt = 0) {
+    if (!slot || this.activeSlot !== slot || !this.session) return;
+    const doc = this.iframe?.contentDocument;
+    const host = this.findFocusHost();
+    const isActiveOk = () => {
+      const active = doc?.activeElement as HTMLElement | null;
+      return Boolean(host && active && (active === host || host.contains(active) || active.isContentEditable));
+    };
+    if (!isActiveOk() || !this.isCaretInNote()) {
+      this.focus();
+    }
+    const caretReady = Boolean(isActiveOk() && this.isCaretInNote());
+    if (caretReady || attempt >= 16) return;
+    this.focusRetryTimer = setTimeout(() => {
+      this.focusRetryTimer = null;
+      this.focusWithCaret(slot, attempt + 1);
+    }, 50);
+  }
+
+  async loadMarkdown(slot: HTMLElement, markdown: string, autoFocus?: boolean) {
+    await this.inTurn(async () => {
+      if (this.activeSlot !== slot) return;
+      if (!this.session) { this.pendingLoad = { markdown, autoFocus }; return; }
+      await this.applyLoad(markdown, autoFocus);
+    });
+  }
+
+  /** The text of this place, or null when the editor is not here or its note is not loaded. */
+  async getMarkdown(slot: HTMLElement | null): Promise<string | null> {
+    return this.inTurn(async () => {
+      if (!slot || this.activeSlot !== slot || this.baseline === null) return null;
+      const markdown = await this.read();
+      // Nothing new since the last change: the place has the text already, as the note wrote it.
+      if (markdown === null || markdown === this.baseline) return null;
+      this.baseline = markdown;
+      this.callbacks?.onChange(markdown);
+      return markdown;
+    });
+  }
+
+  focus() {
+    try {
+      this.iframe?.focus();
+      this.iframe?.contentWindow?.focus();
+      const doc = this.iframe?.contentDocument;
+      const host = this.findFocusHost();
+      if (host && doc && doc.activeElement !== host && !host.contains(doc.activeElement)) {
+        host.focus({ preventScroll: true });
+      }
+      if (!this.isCaretInNote() && this.placeDomCaretInNote()) {
+        return;
+      }
+    } catch {}
+    this.session?.focusEditor?.();
+  }
+
+  private here(slot: HTMLElement | null): boolean { return Boolean(slot && this.activeSlot === slot); }
+
+  execFormat(slot: HTMLElement | null, command: QuickNoteFormatCommand): boolean {
+    return this.here(slot) && (this.session?.execFormat?.(command) ?? false);
+  }
+
+  /** The editor is in this place and its note is loaded; before that, inserted text would be replaced by the load. */
+  isReady(slot: HTMLElement | null): boolean {
+    return Boolean(this.session && this.here(slot) && !this.pendingLoad && !this.syncing && this.baseline !== null);
+  }
+
+  insertText(slot: HTMLElement | null, text: string): boolean {
+    if (!this.isReady(slot)) return false;
+    return this.session?.insertText?.(text) ?? false;
+  }
+
+  insertPicturesHere(files: File[]): Promise<boolean> { return this.insertPictures(this.activeSlot, files); }
+
+  /** KEY-506: picture files, under the caret's line. False when the editor is not here or could not take them. */
+  async insertPictures(slot: HTMLElement | null, files: File[]): Promise<boolean> {
+    if (!this.isReady(slot)) return false;
+    return await this.session?.insertPictures?.(files) ?? false;
+  }
+
+  replaceHashTag(slot: HTMLElement | null, tag: string): boolean {
+    return this.here(slot) && (this.session?.replaceHashTag?.(tag) ?? false);
+  }
+
+  emitMarkdownChange(raw: string) {
+    if (this.syncing || this.baseline === null) return;
+    const markdown = fromEditorMarkdown(raw);
+    if (markdown === this.baseline) return;
+    this.baseline = markdown;
+    this.callbacks?.onChange(markdown);
+  }
+
+  emitHashQuery(query: string | null) {
+    this.callbacks?.onHashQuery(query);
+  }
+
+  emitSaveShortcut() {
+    this.callbacks?.onSaveShortcut();
+  }
+
+  emitFormatState(state: QuickNoteFormatState) {
+    this.callbacks?.onFormatState?.(state);
+  }
+
+  syncGeometry() {
+    const iframe = this.iframe;
+    if (!iframe) return;
+    const slot = this.activeSlot;
+    if (!slot || !slot.isConnected) {
+      iframe.style.visibility = 'hidden';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.clipPath = 'inset(50%)';
+      iframe.style.zIndex = '-1';
+      iframe.style.left = '0px';
+      iframe.style.top = '0px';
+      iframe.style.width = '400px';
+      iframe.style.height = '180px';
+      return;
+    }
+    const rect = slot.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) {
+      iframe.style.visibility = 'hidden';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.clipPath = 'inset(50%)';
+      iframe.style.zIndex = '-1';
+      return;
+    }
+    const inCompanion = !!slot.closest('[data-companion-pane]');
+    iframe.style.position = 'fixed';
+    iframe.style.clipPath = '';
+    iframe.style.zIndex = slot.closest('[data-floating-note]') ? '71' : inCompanion ? '61' : '20';
+    iframe.style.left = `${Math.round(rect.left)}px`;
+    iframe.style.top = `${Math.round(rect.top)}px`;
+    iframe.style.width = `${Math.round(rect.width)}px`;
+    iframe.style.height = `${Math.round(rect.height)}px`;
+    iframe.style.visibility = 'visible';
+    iframe.style.pointerEvents = 'auto';
+  }
+}
+
+export const quickNoteFrame = new QuickNoteFrameController();

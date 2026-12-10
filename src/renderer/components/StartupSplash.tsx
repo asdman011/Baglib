@@ -23,9 +23,12 @@ const EPIGRAPHS: ScholarlyEpigraph[] = [
   { textKey: 'splashEpigraph4Text', authorKey: 'splashEpigraph4Author' },
 ];
 
+export const SPLASH_EXIT_FADE_MS = 120;
+export const SPLASH_ISSUE_HOLD_MS = 1600;
+
 export const StartupSplash: React.FC<StartupSplashProps> = ({
   onComplete,
-  minDurationMs = 900,
+  minDurationMs = 0,
   initialTheme,
   initialLang,
 }) => {
@@ -86,17 +89,27 @@ export const StartupSplash: React.FC<StartupSplashProps> = ({
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
+  const exitingRef = useRef(false);
+  const completedRef = useRef(false);
+
+  const finishExit = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    setIsMounted(false);
+    onCompleteRef.current();
+  }, []);
+
   // Fast skip handler (Escape or double-click)
   const handleSkip = useCallback(() => {
-    if (isExiting) return;
+    if (exitingRef.current) return;
+    exitingRef.current = true;
     setProgress(100);
     setStep(3);
     setIsExiting(true);
     setTimeout(() => {
-      setIsMounted(false);
-      onCompleteRef.current();
-    }, 300);
-  }, [isExiting]);
+      finishExit();
+    }, SPLASH_EXIT_FADE_MS);
+  }, [finishExit]);
 
   // Keyboard shortcut listener (Escape to skip)
   useEffect(() => {
@@ -110,81 +123,73 @@ export const StartupSplash: React.FC<StartupSplashProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleSkip]);
 
-  // Orchestrated startup sequence combining real checks + aesthetic minimum hold
+  // KEY-594: close as soon as the real readiness checks settle (no fixed hold or artificial step delays);
+  // keep the existing issue hold when a real check fails so the user can read it.
   useEffect(() => {
     let cancelled = false;
+    let exitTimer: ReturnType<typeof setTimeout> | null = null;
 
     const runOrchestrator = async () => {
       const startTime = Date.now();
-      // Run the app's real readiness probes once, bounded so the splash can never hang. Only the
-      // database and search index count as startup failures; the optional PDF engine is reported by
-      // the status bar instead, so its absence does not slow every launch.
+      setStep(0);
+      setProgress(25);
+
+      // Run the app's real readiness probes and optional system-info ping in parallel, bounded so splash never hangs.
       const checks: Promise<Readiness | null> = Promise.race([
         readReadiness(undefined, { includePdf: false }).catch(() => null),
         new Promise<null>((r) => setTimeout(() => r(null), 2500)),
       ]);
+      const sysInfo: Promise<unknown> =
+        typeof window !== 'undefined' && window.electronAPI?.getSystemInfo
+          ? Promise.race([
+              Promise.resolve(window.electronAPI.getSystemInfo()).catch(() => null),
+              new Promise((r) => setTimeout(r, 250)),
+            ])
+          : Promise.resolve(null);
 
-      // Milestone 1: Local database & IPC initialization
-      setStep(0);
-      setProgress(25);
-      if (typeof window !== 'undefined' && window.electronAPI) {
-        try {
-          await Promise.race([
-            window.electronAPI.getSystemInfo?.(),
-            new Promise((r) => setTimeout(r, 250)),
-          ]);
-        } catch {
-          // graceful fallback
-        }
-      }
-      const readiness = await checks;
-      if (cancelled) return;
+      const [readiness] = await Promise.all([checks, sysInfo]);
+      if (cancelled || exitingRef.current) return;
+
       const found: TranslationKey[] = readiness ? [
         ...(readiness.database === false ? ['feedbackDatabaseUnavailable' as const] : []),
         ...(readiness.index === false ? ['feedbackIndexUnavailable' as const] : []),
       ] : [];
       setIssues(found);
 
-      // Milestone 2: Taxonomy & catalog loading
-      setStep(1);
-      setProgress(62);
-      await new Promise((r) => setTimeout(r, 220));
-      if (cancelled) return;
-
-      // Milestone 3: Native reader & study engines
-      setStep(2);
-      setProgress(88);
-      await new Promise((r) => setTimeout(r, 220));
-      if (cancelled) return;
-
-      // Ensure minimum hold duration has elapsed
-      const elapsed = Date.now() - startTime;
-      const remaining = Math.max(0, minDurationMs - elapsed);
-      if (remaining > 0) {
-        await new Promise((r) => setTimeout(r, remaining));
+      // Honor an explicit caller-supplied minDurationMs only if > 0 (default is 0).
+      if (minDurationMs > 0) {
+        const remaining = minDurationMs - (Date.now() - startTime);
+        if (remaining > 0) {
+          await new Promise((r) => setTimeout(r, remaining));
+        }
+        if (cancelled || exitingRef.current) return;
       }
-      if (cancelled) return;
 
-      // Milestone 4: Ready, or ready with limits. Hold a little longer so a problem can be read.
+      // Ready (or ready with limits). Hold only when a check failed so the problem can be read.
       setStep(3);
       setProgress(100);
-      await new Promise((r) => setTimeout(r, found.length ? 1600 : 120));
-      if (cancelled) return;
+      if (found.length > 0) {
+        await new Promise((r) => setTimeout(r, SPLASH_ISSUE_HOLD_MS));
+        if (cancelled || exitingRef.current) return;
+      }
 
-      // Trigger smooth choreographed exit
+      // Short fade (<= 150 ms) then hand over to the app.
+      exitingRef.current = true;
       setIsExiting(true);
-      setTimeout(() => {
-        if (!cancelled) {
+      exitTimer = setTimeout(() => {
+        if (!cancelled && !completedRef.current) {
+          completedRef.current = true;
           setIsMounted(false);
           onCompleteRef.current();
         }
-      }, 350);
+      }, SPLASH_EXIT_FADE_MS);
     };
 
     void runOrchestrator();
 
     return () => {
       cancelled = true;
+      if (exitTimer) clearTimeout(exitTimer);
     };
   }, [minDurationMs]);
 
@@ -200,7 +205,7 @@ export const StartupSplash: React.FC<StartupSplashProps> = ({
       onDoubleClick={handleSkip}
       dir={dir}
       suppressHydrationWarning
-      className={`fixed inset-0 z-[99999] flex flex-col items-center justify-between select-none overflow-hidden transition-all duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`fixed inset-0 z-[99999] flex flex-col items-center justify-between select-none overflow-hidden transition-all duration-[120ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isExiting
           ? 'opacity-0 scale-[1.03] blur-[4px] pointer-events-none'
           : 'opacity-100 scale-100 blur-0 pointer-events-auto'

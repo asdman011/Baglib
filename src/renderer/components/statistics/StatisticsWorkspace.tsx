@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Brain, ChartNoAxesCombined, Gauge, GraduationCap, Layers, Moon, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
 import { SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
 import { MemorisePlansPanel } from '../knowledge/MemorisePlansPanel';
 import { PacePanel } from './PacePanel';
@@ -108,6 +109,7 @@ function StatisticsSection({ id, title, icon: Icon, children }: {
 
 export function StatisticsWorkspace() {
   const { t, lang, dir } = useWorkspace();
+  const quranEnabled = useAddonEnabled('quran');
   const { snapshot, streak, error, retry } = useStatisticsSnapshot();
   const [range, setRange] = useState<StatisticsRange>('month');
   const [prefs, setPrefs] = useState<StatisticsPreferences>(() => loadStatisticsPrefs());
@@ -132,7 +134,9 @@ export function StatisticsWorkspace() {
     const api = window.electronAPI;
     void Promise.allSettled([
       api.pathways.list().then(async rows => Promise.all(rows.map(async (path: Pathway) => ({ ...path, exam: path.kind === 'curriculum' ? await api.pathwayExam.getConfig(path.id) : null })))),
-      api.quran.khatmahList().then(result => { if (!result.ok) throw new Error(result.error); return result.data.plans; }),
+      quranEnabled
+        ? api.quran.khatmahList().then(result => { if (!result.ok) throw new Error(result.error); return result.data.plans; })
+        : Promise.resolve([] as KhatmahPlan[]),
       api.studyWird.getConfig(),
     ]).then(([pathResult, planResult, wirdResult]) => {
       if (!alive) return;
@@ -143,7 +147,7 @@ export function StatisticsWorkspace() {
       setDetailsLoaded(true);
     });
     return () => { alive = false; };
-  }, [revision]);
+  }, [revision, quranEnabled]);
   const today = civilDate(new Date());
   const locale = lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US';
   const number = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 1 });

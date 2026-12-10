@@ -101,5 +101,6 @@ export function useAddons(): AddonsContextValue {
 }
 
 export function useAddonEnabled(id: AddonId): boolean {
-  return useAddons().isEnabled(id);
+  const { loaded, isEnabled } = useAddons();
+  return (loaded || !addonsApi()) && isEnabled(id);
 }

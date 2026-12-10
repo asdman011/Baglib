@@ -6,6 +6,8 @@ import {bookStudyTarget} from '../../../shared/study-notes';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, BookOpenText, Check, Copy, FileText, Library, Loader2, MessageSquareQuote, NotebookPen, Send, Sparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
+import { getQuranReaderCatalog } from '../../utils/quran-catalog';
 import { answerAsNote, ASSISTANT_TASKS, cardSourceKind, type AssistantAnswer, type AssistantCard, type AssistantPassage, type AssistantTask } from '../../../shared/study-assistant';
 import { splitCitedTextParts } from '../../../shared/cited-answer';
 import { searchCorpus, type CorpusOption } from '../../utils/corpus-lookup';
@@ -79,7 +81,13 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
     }).catch(() => {});
     return () => { live = false; };
   }, [wantsOnline]);
-  useEffect(() => { let live = true; void window.electronAPI.quran.readerCatalog().then(result => { if (live && result.ok) setCatalog(result.data); }).catch(() => {}); return () => { live = false; }; }, []);
+  const quranEnabled = useAddonEnabled('quran');
+  useEffect(() => {
+    if (!quranEnabled) return;
+    let live = true;
+    void getQuranReaderCatalog({ quranEnabled }).then(result => { if (live && result?.ok) setCatalog(result.data); }).catch(() => {});
+    return () => { live = false; };
+  }, [quranEnabled]);
   const [corpusQuery, setCorpusQuery] = useState('');
   const [corpusFound, setCorpusFound] = useState<{ query: string; profile?: string; items: CorpusOption[] }>({ query: '', items: [] });
   const corpusResults = corpusQuery.trim().length >= 2 && corpusFound.query === corpusQuery.trim() && corpusFound.profile === profile ? corpusFound.items : [];

@@ -215,3 +215,21 @@ export function studyLinkText(target: string, label: string, embed = false, rela
   const named = relation ? studyRelation(relation) : undefined;
   return `${embed ? '!' : ''}[[${named ? `${named}::` : ''}${target}|${label.replace(/[\[\]|\r\n]/gu, ' ').trim()}]]`;
 }
+
+/** `#tag` (not a heading): letters, digits, _ or -, in any script. */
+export const HASHTAG_PATTERN = /(^|[\s(،,])#([\p{L}\p{N}_-]{1,60})/gu;
+
+/** The hashtags in a note, without the #, in first-seen order, without duplicates. */
+export function noteHashtags(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    if (/^\s*#{1,6}\s/u.test(line)) continue; // a heading line's own marks
+    for (const match of line.matchAll(HASHTAG_PATTERN)) {
+      const tag = match[2]!;
+      const key = tag.toLocaleLowerCase();
+      if (!seen.has(key)) { seen.add(key); out.push(tag); }
+    }
+  }
+  return out;
+}
