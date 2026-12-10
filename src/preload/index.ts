@@ -33,6 +33,13 @@ const notifications: NotificationsAPI = {
     ipcRenderer.on('notifications:open', handler);
     return () => { ipcRenderer.removeListener('notifications:open', handler); };
   },
+  lockState: () => ipcRenderer.invoke('notifications:lock-state'),
+  lockBypass: () => ipcRenderer.invoke('notifications:lock-bypass'),
+  onLockChanged: callback => {
+    const handler = (_: unknown, status: import('../shared/quiet-times').LockStatus) => callback(status);
+    ipcRenderer.on('notifications:lock-changed', handler);
+    return () => { ipcRenderer.removeListener('notifications:lock-changed', handler); };
+  },
 };
 
 const athan: AthanAPI = {

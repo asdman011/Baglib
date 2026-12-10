@@ -185,6 +185,38 @@ app.on('browser-window-created', (_, win) => {
     await setPrefs({});
     ok('notification-settings-page');
 
+    // 4e (KEY-606). A quiet time with "lock BagLib": the lock screen covers the app, notifications stay silent,
+    // "Bypass now" opens it with a note that leads to Settings; with bypass turned off there is no way out.
+    const allDay = (id, allowBypass) => setPrefs({ quiet: { allowBypass, times: [{ id, label: language === 'ar' ? 'وِرد القرآن' : 'Quran wird', enabled: true, start: '00:00', end: '23:59', lock: true }] } });
+    await allDay('wird-a', true);
+    await until('document.querySelector("[data-quiet-lock]")?.dataset.quietLock==="quiet"', 20000);
+    assert.equal(await evaluate('!!document.querySelector("[data-quiet-lock-bypass]")'), true);
+    const lockedTask = language === 'ar' ? 'مهمة أثناء القفل KEY-606' : 'Task during the lock KEY-606';
+    await task(lockedTask);
+    await until(`(await window.electronAPI.notifications.history()).some(r=>r.body===${JSON.stringify(lockedTask)}&&r.status==='suppressed')`, 30000);
+    await pause(1200);
+    assert.deepEqual(await popupSources(), [], 'no pop-up while locked');
+    assert.equal(await evaluate('[...document.body.children].filter(e=>!e.hasAttribute("data-quiet-lock")&&!e.querySelector("[data-quiet-lock]")).every(e=>e.inert)'), true, 'everything behind the lock is inert');
+    await shot('08-quiet-lock');
+    await click('[data-quiet-lock-bypass]');
+    await until('!document.querySelector("[data-quiet-lock]") && !!document.querySelector("[data-quiet-lock-note]")', 10000);
+    await shot('09-bypassed-note');
+    await click('[data-quiet-lock-settings]');
+    await until('!!document.querySelector("div[data-notification-settings] [data-quiet-times]")', 15000);
+    await evaluate('document.querySelector("[data-quiet-times]").scrollIntoView({block:"start"});0');
+    await shot('10-quiet-settings');
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+    await pause(500);
+    // A new lock with bypass turned off: no bypass button, the lock stays.
+    await allDay('wird-b', false);
+    await until('!!document.querySelector("[data-quiet-lock] [data-quiet-lock-strict]")', 20000);
+    assert.equal(await evaluate('!!document.querySelector("[data-quiet-lock-bypass]")'), false);
+    await evaluate('window.electronAPI.notifications.lockBypass().then(()=>"opened",()=>"refused")').then(result => assert.equal(result, 'refused'));
+    await shot('11-strict-lock');
+    await setPrefs({});
+    await until('!document.querySelector("[data-quiet-lock]")', 20000);
+    ok('quiet-time-lock-bypass-and-strict');
+
     // 5. Turning the Athan add-on off hides its notifications; turning it back on shows them again.
     await evaluate('window.electronAPI.addons.setEnabled("athan", false)');
     await until(`!(await window.electronAPI.notifications.history()).some(r=>r.kind==='prayer')`, 10000);

@@ -1,6 +1,7 @@
 import { NOTIFICATION_SOURCES, type NotificationSource } from './notification-sources';
 import type { AthanSettings, FocusBreakthrough } from './types/athan';
 import { focusBreakthrough } from './notifications';
+import { defaultQuietPreferences, normalizeQuietPreferences, type QuietPreferences } from './quiet-times';
 
 /**
  * KEY-603: the user's notification preferences (Settings > Notifications), kept as one JSON value in the
@@ -29,6 +30,8 @@ export interface NotificationPreferences {
   tone: NotificationTone;
   volume: number;
   sources: Record<NotificationSource, SourcePreference>;
+  /** KEY-606: quiet times, the prayer-time lock and whether a lock may be bypassed. */
+  quiet: QuietPreferences;
 }
 
 export const DEFAULT_SOURCE_PREFERENCE: SourcePreference = { popup: true, sound: true, duringFocus: 'off' };
@@ -37,6 +40,7 @@ export function defaultNotificationPreferences(): NotificationPreferences {
   return {
     popupSeconds: 5, tone: 'none', volume: 0.6,
     sources: Object.fromEntries(NOTIFICATION_SOURCES.map(source => [source, { ...DEFAULT_SOURCE_PREFERENCE }])) as Record<NotificationSource, SourcePreference>,
+    quiet: defaultQuietPreferences(),
   };
 }
 
@@ -54,6 +58,7 @@ export function normalizeNotificationPreferences(raw: unknown, athan?: Pick<Atha
   if (NOTIFICATION_TONES.includes(stored.tone as NotificationTone)) base.tone = stored.tone as NotificationTone;
   const volume = Number(stored.volume);
   if (Number.isFinite(volume)) base.volume = Math.min(1, Math.max(0, volume));
+  base.quiet = normalizeQuietPreferences(stored.quiet, athan);
   const sources = record(stored.sources);
   for (const source of NOTIFICATION_SOURCES) {
     const each = record(sources[source]);

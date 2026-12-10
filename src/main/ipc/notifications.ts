@@ -1,12 +1,13 @@
 import { BrowserWindow, ipcMain, Notification, shell } from 'electron';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { NotificationService } from '../services/notifications';
-import { inQuietWindow, type NotificationRecord } from '../../shared/notifications';
+import type { NotificationRecord } from '../../shared/notifications';
+import { quietState, type LockStatus, type QuietState } from '../../shared/quiet-times';
 import { NOTIFICATION_PREFERENCES_SETTING, normalizeNotificationPreferences, playsSound, showsPopup, type NotificationPreferences } from '../../shared/notification-preferences';
 import { NOTIFICATION_SOURCE_ADDON, NOTIFICATION_SOURCES, notificationSource, notificationSourceEnabled, type NotificationSource } from '../../shared/notification-sources';
 import type { AddonId } from '../../shared/addons';
 import { prayerClock } from '../../shared/athan-calculator';
-import type { AthanSettings } from '../../shared/types/athan';
+import type { AthanSettings, DailyPrayerTimes } from '../../shared/types/athan';
 import { translations } from '../../renderer/translations';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
 
@@ -54,11 +55,42 @@ export const notificationService = new NotificationService(settingsRepository, {
     broadcast('notifications:open', record);
   },
 }, () => {
-  const settings = settingsRepository.get<AthanSettings>('athan.settings.v1');
-  if (!settings) return false;
-  const clock = prayerClock(new Date(), (settings.locationMode === 'auto' ? settings.autoLocationCache?.timezone : undefined) ?? settings.manualLocation.timezone);
-  return inQuietWindow(`${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`, settings.notifications.quietWindow);
+  // KEY-606: a quiet time or a lock silences everything, with no focus exceptions.
+  const state = currentQuiet();
+  return !!state.quiet || !!state.lock;
 });
+
+/** KEY-606: today's prayer times, given by the Athan IPC once it is registered. */
+let prayerTimes: () => DailyPrayerTimes | null = () => null;
+export function setPrayerTimesProvider(provider: () => DailyPrayerTimes | null): void { prayerTimes = provider; }
+/** Quiet times and locks run on the prayer-times clock (the user's prayer location), like the Athan. */
+export function currentQuiet(now = new Date()): QuietState {
+  const athan = settingsRepository.get<AthanSettings>('athan.settings.v1');
+  const zone = athan ? ((athan.locationMode === 'auto' ? athan.autoLocationCache?.timezone : undefined) ?? athan.manualLocation.timezone) : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const clock = prayerClock(now, zone);
+  const date = `${clock.year}-${String(clock.month).padStart(2, '0')}-${String(clock.day).padStart(2, '0')}`;
+  let times: DailyPrayerTimes | null = null;
+  if (addonEnabled('athan')) { try { times = prayerTimes(); } catch { times = null; } }
+  return quietState(date, clock.hour * 60 + clock.minute, notificationPreferences().quiet, times);
+}
+/** Whether a quiet time (not the prayer-time lock) is on now: the Athan sound waits for it. */
+export function inQuietTime(): boolean { return !!currentQuiet().quiet; }
+
+let bypassedKey: string | null = null;
+function lockStatus(): LockStatus {
+  const { lock } = currentQuiet();
+  return { lock, bypassed: !!lock && lock.key === bypassedKey, allowBypass: notificationPreferences().quiet.allowBypass };
+}
+let lastLock = '';
+function broadcastLock(force = false): LockStatus {
+  const status = lockStatus();
+  const signature = JSON.stringify([status.lock?.key ?? null, status.bypassed, status.allowBypass]);
+  if (force || signature !== lastLock) {
+    lastLock = signature;
+    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('notifications:lock-changed', status);
+  }
+  return status;
+}
 
 let addonEnabled: (id: AddonId) => boolean = () => true;
 const visible = (records: NotificationRecord[]) => records.filter(record => notificationSourceEnabled(record, addonEnabled));
@@ -72,6 +104,16 @@ export function registerNotificationIpc(addons?: { isEnabled(id: AddonId): boole
   ipcMain.handle('notifications:history', () => visible(notificationService.history()));
   ipcMain.handle('notifications:action', (_event, id: string, action: 'snooze' | 'done' | 'open') => visible(notificationService.action(id, action)));
   ipcMain.handle('notifications:system-sound', () => { shell.beep(); });
+  // KEY-606: the quiet-time / prayer-time lock. Main decides; every window shows the same lock screen.
+  ipcMain.handle('notifications:lock-state', () => lockStatus());
+  ipcMain.handle('notifications:lock-bypass', () => {
+    const status = lockStatus();
+    if (!status.allowBypass) throw new Error('bypass-off');
+    if (status.lock) bypassedKey = status.lock.key;
+    return broadcastLock(true);
+  });
+  const lockTimer = setInterval(() => broadcastLock(), 15_000);
+  lockTimer.unref?.();
   ipcMain.handle('notifications:seen-at', () => notificationService.seenAt());
   ipcMain.handle('notifications:mark-seen', () => notificationService.markSeen());
   ipcMain.handle('notifications:clear', (_event, source?: NotificationSource) => {
@@ -90,5 +132,5 @@ export function registerNotificationIpc(addons?: { isEnabled(id: AddonId): boole
     language = context.language;
     notificationService.setFocused(context.focused);
   });
-  confirmedQuitCleanup.register(() => { for (const notification of active) notification.close(); active.clear(); });
+  confirmedQuitCleanup.register(() => { clearInterval(lockTimer); for (const notification of active) notification.close(); active.clear(); });
 }

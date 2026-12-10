@@ -4,7 +4,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { useToast } from '../ui/Toast';
 import { CALCULATION_METHOD_PRESETS, PRAYER_LABELS } from '../../../shared/athan-calculator';
-import { DEFAULT_DHIKR_REMINDERS, DEFAULT_QUIET_WINDOW, PRAYERS, validateReminderSettings, type DhikrReminder } from '../../../shared/notifications';
+import { DEFAULT_DHIKR_REMINDERS, PRAYERS, validateReminderSettings, type DhikrReminder } from '../../../shared/notifications';
 import { dhikrTitle } from '../../../shared/notification-text';
 import type { AthanSettings, CalculationMethodId, PrayerName } from '../../../shared/types/athan';
 import type { useAthan } from '../../hooks/useAthan';
@@ -17,7 +17,6 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const reminders = draft.dhikrReminders ?? DEFAULT_DHIKR_REMINDERS;
-  const quiet = draft.notifications.quietWindow ?? DEFAULT_QUIET_WINDOW;
   const changeReminder = (id: string, partial: Partial<DhikrReminder>) => setDraft({ ...draft, dhikrReminders: reminders.map(item => item.id === id ? { ...item, ...partial } : item) });
   const soundOptions = <><option value="">{t('notificationInherit')}</option><option value="madinah-recorded">{t('athanSoundMadinah')}</option><option value="adhan-recorded">{t('athanSoundShort')}</option></>;
   return <form data-prayer-reminder-settings className="space-y-5 text-start leading-loose" onSubmit={async event => {
@@ -48,10 +47,6 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
       </fieldset>)}
       <label className="block"><input type="checkbox" checked={draft.audio.enabled && !draft.audio.muted} onChange={event => setDraft({ ...draft, audio: { ...draft.audio, enabled: event.target.checked, muted: !event.target.checked } })} /> {t('athanUnmuteAudio')}</label>
       <label className="block">{t('athanVolumeLabel')}<input className="block w-full" type="range" min={0} max={1} step={0.05} value={draft.audio.volume} onChange={event => setDraft({ ...draft, audio: { ...draft.audio, volume: Number(event.target.value) } })} /></label>
-      <fieldset className="min-w-0 space-y-2 rounded-xl border border-subtle p-3"><legend>{t('notificationQuiet')}</legend>
-        <label><input data-notification-quiet type="checkbox" checked={quiet.enabled} onChange={event => setDraft({ ...draft, notifications: { ...draft.notifications, quietWindow: { ...quiet, enabled: event.target.checked } } })} /> {t('settingsEnabled')}</label>
-        <div className="grid grid-cols-2 gap-3">{(['start', 'end'] as const).map(edge => <label key={edge}>{t(edge === 'start' ? 'notificationStart' : 'notificationEnd')}<input type="time" required className={field} value={quiet[edge]} onChange={event => setDraft({ ...draft, notifications: { ...draft.notifications, quietWindow: { ...quiet, [edge]: event.target.value } } })} /></label>)}</div>
-      </fieldset>
       {/* KEY-603: what may reach you during focus mode, for prayer times and every other source, is in Settings > Notifications. */}
       <p data-prayer-focus-moved className="text-xs text-muted">{t('notificationPrefsMoved')}</p>
       <h3 className="font-semibold">{t('notificationDhikr')}</h3>

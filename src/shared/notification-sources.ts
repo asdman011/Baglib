@@ -1,3 +1,4 @@
+import type { LockStatus } from './quiet-times';
 import type { AddonEnabledMap, AddonId } from './addons';
 import type { NotificationRecord } from './notifications';
 
@@ -83,4 +84,8 @@ export interface NotificationsAPI {
   setContext: (context: { focused: boolean; language: 'ar' | 'en' }) => Promise<void>;
   onReceived: (callback: (record: NotificationRecord) => void) => () => void;
   onOpen: (callback: (record: NotificationRecord) => void) => () => void;
+  /** KEY-606: the quiet-time / prayer-time lock. */
+  lockState: () => Promise<LockStatus>;
+  lockBypass: () => Promise<LockStatus>;
+  onLockChanged: (callback: (status: LockStatus) => void) => () => void;
 }

@@ -47,6 +47,8 @@ import {
   DeferredSearchHubModal,
   DeferredSendToManuscriptDialog,
 } from './DeferredOverlays';
+import { ATHAN_STOP_EVENT } from '../../../shared/quiet-times';
+const QuietLockGate = React.lazy(() => import('../security/QuietLockGate').then(m => ({ default: m.QuietLockGate })));
 
 // Lazy-loaded secondary views to dramatically accelerate initial application boot time (<1.5s cold compilation)
 const SettingsDirectory = React.lazy(() => import('./SettingsDirectory').then(module => ({ default: module.SettingsDirectory })));
@@ -94,6 +96,8 @@ export const AppLayout: React.FC = () => (
     <AssistantProvider>
       <AppLayoutContent />
       <DeferredAppLockHost />
+      {/* KEY-606: the prayer-time / quiet-time lock, in every BagLib window. */}
+      <React.Suspense fallback={null}><QuietLockGate /></React.Suspense>
     </AssistantProvider>
   </AddonsProvider>
 );
@@ -158,6 +162,11 @@ const AppLayoutContent: React.FC = () => {
   const handleSplashComplete = React.useCallback(() => setShowSplash(false), []);
   const isCompanionWindow = React.useSyncExternalStore(subscribeWindowMode, readWindowMode, serverWindowMode);
   const athanState = useAthan(isCompanionWindow === false);
+  const stopAthan = athanState.stopAudio;
+  React.useEffect(() => {
+    window.addEventListener(ATHAN_STOP_EVENT, stopAthan);
+    return () => window.removeEventListener(ATHAN_STOP_EVENT, stopAthan);
+  }, [stopAthan]);
   React.useEffect(() => {
     if (isCompanionWindow !== false || showSplash) return;
     let cancelled = false;

@@ -1,6 +1,6 @@
 import { pageWord } from '../services/dialog-words';
 import { keepOwnPages } from '../ipc-guard';
-import { notificationLanguage, notificationPreferences, notificationService } from './notifications';
+import { inQuietTime, notificationLanguage, notificationPreferences, notificationService, setPrayerTimesProvider } from './notifications';
 import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule } from '../../shared/notifications';
 import { dhikrTitle, notificationMinutes } from '../../shared/notification-text';
 import { translations } from '../../renderer/translations';
@@ -37,7 +37,8 @@ function createElectronDispatcher(): NotificationDispatcher {
         : text.notificationPrePrayer.replace('{prayer}', prayer).replace('{minutes}', notificationMinutes(alert.minutesRemaining ?? 0, lang));
       if (getAthanService().getSettings().notifications.enabled) notificationService.publish({ key: alert.scheduleKey ?? alert.id, kind: 'prayer', title, body: formatPrayerTime(alert.scheduledTime, getAthanService().getSettings().localization.timeFormat, lang), target: 'dashboard' });
       // Quiet hours silence everything. In focus mode the Athan sound plays only if the user chose 'sound' (KEY-601).
-      if (notificationService.isQuietHours()) return;
+      // KEY-606: during the prayer-time lock the Athan still plays; only a quiet time silences it.
+      if (inQuietTime()) return;
       if (notificationService.isFocused() && notificationPreferences().sources.athan.duringFocus !== 'sound') return;
 
       for (const win of BrowserWindow.getAllWindows()) {
@@ -143,6 +144,7 @@ export function startAthanScheduler(): void {
 }
 
 export function registerAthanIpc(): void {
+  setPrayerTimesProvider(() => getAthanService().getState().times);
   ipcMain.handle('athan:choose-recording', async event => {
     const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: await pageWord(event, 'dialogFilterAudio'), extensions: ['mp3', 'wav', 'ogg', 'm4a'] }] });
     if (result.canceled || !result.filePaths[0]) return null;

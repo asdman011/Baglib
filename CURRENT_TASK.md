@@ -1,3 +1,45 @@
+## Quiet times and the prayer-time lock (`KEY-606`) (2026-12-10). Agent: Claude Code (user asked directly; follow-up of KEY-603)
+- **Change:**
+  - **Quiet times** moved from Prayer times into Settings > Notifications, next to the focus choices. They are off by default.
+    - A quiet time is a list of daily windows (name, on/off, start/end, "lock BagLib during this time", e.g. a Quran wird).
+    - Quiet times silence every notification with no focus exceptions.
+  - **Prayer-time lock** (off by default): it covers BagLib from the Athan (or 5/10 min before) until 10/15/20/30 min after the Iqamah (default 15), per prayer.
+    - The Athan still plays; notifications wait silently.
+  - **Lock screen** in every BagLib window:
+    - "Bypass the lock now" is allowed by default, and a bypass lasts until that lock ends;
+    - after a bypass, a note says "if you did it out of weakness…" and has an Open settings button;
+    - with bypass turned off, main refuses the bypass.
+  - Stored inside the existing `notifications.preferences.v1` JSON (`quiet`); the old athan `quietWindow` carries over. No DB change, dependency or download.
+- **How:**
+  - `src/shared/quiet-times.ts`: normalize, `quietState(date, minutes, prefs, times)`.
+  - Main `currentQuiet()` runs on the prayer-location clock, and the prayer times come from `setPrayerTimesProvider` (athan IPC).
+  - The notification `suppressed` callback is now quiet-or-lock.
+  - Athan audio is silenced only by a quiet time (`inQuietTime`).
+  - New IPC channels: `notifications:lock-state`, `notifications:lock-bypass`, and the broadcast `notifications:lock-changed` (15 s timer).
+  - Renderer `security/QuietLockGate.tsx` is lazy-loaded in `AppLayout` and follows the KEY-500 AppLockGate inert pattern; its stop-Athan button dispatches `ATHAN_STOP_EVENT`.
+- **Verified:**
+  - Root and renderer tsc 0; build:main 0; build:renderer 0; eslint clean.
+  - New `tests/services/quiet-times.test.ts` passes 5/5. Focused tests pass.
+  - Full suite 3387/3388: the one failure was `poetry-pack` temp-folder cleanup (ENOTEMPTY, a Windows file lock); it passes when rerun alone.
+  - Live `scripts/notification-center-live`: ar 9/9 and en 9/9. The new step covered:
+    - an all-day quiet time with lock shows the lock screen;
+    - a task during the lock is suppressed, with no pop-up;
+    - everything behind the lock is inert;
+    - bypass opens it, shows the note, and the note opens Settings;
+    - a new lock with bypass off has no bypass button, and main refuses.
+  - Screenshots inspected (ar lock, en note, ar settings, en strict lock).
+- **Not tested live:** the real prayer-time lock (it needs a real prayer time; unit-tested); Athan audio during the lock.
+- **Known limit:** an Isha lock that crosses midnight can end at midnight, when the times roll over to the next day.
+- **Exact files:**
+  - `src/shared/quiet-times.ts` (new), `src/shared/notification-preferences.ts`, `src/shared/notification-sources.ts`
+  - `src/main/ipc/notifications.ts`, `src/main/ipc/athan.ts`, `src/preload/index.ts`
+  - `src/renderer/components/security/QuietLockGate.tsx` (new), `src/renderer/components/layout/AppLayout.tsx`, `NotificationSettings.tsx`, `PrayerReminderSettings.tsx`
+  - `src/renderer/translations.ts`
+  - `tests/services/quiet-times.test.ts` (new)
+  - `scripts/notification-center-live/main.cjs`
+  - `docs/features/feature - Notification Center.md`, this entry
+- **Jira:** KEY-606 (parent KEY-294, label Dashboard); Done after push.
+
 ## Exported book copies carry your marks; save intervals 1/5/10/30 min (`KEY-605`) (2026-12-10). Agent: Claude Code (user asked Claude to build it directly, no Antigravity)
 - **Change:**
   - "Export my data" with book files: PDFs whose newest marks are not yet in the file get a copy with every mark. The working file is not written, so Manual mode is respected. Signed PDFs are copied as they are, with a warning.
