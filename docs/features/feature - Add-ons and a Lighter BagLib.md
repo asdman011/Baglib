@@ -170,6 +170,7 @@ Order: A0 can run any time. A1 → A2 → A3; A4 alongside A2; A5 after A2; A6 a
   - Claude's review rerun after the fixes gave the same direction: total memory 743.3 → 593.9 MB, first paint 1,744 → 1,620 ms, jobs 10 → 0, and 32/32 live checks passed.
   - So turning everything off saves about 147 MB (≈21 %) of total memory and stops all 10 background jobs. Most of the saving is in the renderer, because screens and their data calls no longer start. Startup time barely changes, because the screens are still bundled; A3 targets that.
   - Limitation: a dev build with the renderer on the dev server, not the installed app. Treat the numbers as a direction, not exact figures.
+  - **Claude review rerun (2026-12-10, same snapshot, 5 runs):** splash gone median 1,577 ms (1,310–1,994) vs 3,090 ms before, content median 1,277 ms; no add-on-disabled errors. Confirms about 1.5 s faster to a usable home screen (dev build).
   - **Verified A3 + startup speed measurement (KEY-594 + KEY-589, 2026-12-10, `scripts/startup-timing/run.mjs`, dev build on throwaway snapshot `.baglib-data/startup-real/`, 5 runs each, medians):**
 
     | Metric | Before (5 runs) | After — isolated (5 runs) | After — final tree (5 runs) | Change |
