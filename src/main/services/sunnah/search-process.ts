@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { NarratorConnection } from '../../../shared/narrator-path';
 import type { HadithPairs, RenderingQuery } from '../../../shared/renderings';
 import type { PhraseQuery, PhraseResult } from '../../../shared/phrase-search';
-import type { SunnahResearchQuery, SunnahSearchHit } from '../../../shared/types/sunnah';
+import type { SunnahChapter, SunnahCollectionId, SunnahResearchQuery, SunnahSearchHit } from '../../../shared/types/sunnah';
 export class SunnahSearchProcess {
   private worker?: Worker;
   private sequence = 0;
@@ -17,8 +17,10 @@ export class SunnahSearchProcess {
   narrators(text: string): Promise<{ id: string; name: string; detail?: string }[]> { return this.ask({ narrators: text }) as Promise<{ id: string; name: string; detail?: string }[]>; }
   /** KEY-595: narrator names for the people search, off the main process. */
   people(text: string, limit: number): Promise<{ id: string; name: string; detail?: string }[]> { return this.ask({ people: { text, limit } }) as Promise<{ id: string; name: string; detail?: string }[]>; }
+  /** KEY-602: a whole chapter for the Sunnah screen, off the main process. */
+  chapter(collection: SunnahCollectionId, number: number): Promise<SunnahChapter> { return this.ask({ chapter: [collection, number] }) as Promise<SunnahChapter>; }
   connect(from: string, to: string): Promise<NarratorConnection> { return this.ask({ connect: [from, to] }) as Promise<NarratorConnection>; }
-  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery; pairs?: RenderingQuery; narrators?: string; people?: { text: string; limit: number }; connect?: [string, string] }): Promise<unknown> {
+  private ask(request: { query?: SunnahResearchQuery; phrase?: PhraseQuery; pairs?: RenderingQuery; narrators?: string; people?: { text: string; limit: number }; chapter?: [SunnahCollectionId, number]; connect?: [string, string] }): Promise<unknown> {
     if (this.pending.size) return Promise.reject(new Error('busy'));
     clearTimeout(this.idle);
     if (!this.worker) {

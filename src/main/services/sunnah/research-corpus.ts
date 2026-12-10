@@ -36,7 +36,8 @@ export class SunnahResearchCorpus {
   private hasSourceBooks = false;
   private stats?: Promise<SunnahStatistics>;
   readonly catalog: SunnahCatalog;
-  constructor(filename: string) {
+  /** `summaries` may come from {@link readChapterSummaries} run elsewhere (KEY-602: off the main process). */
+  constructor(filename: string, summaries?: ChapterSummaryRow[]) {
     this.db = new Database(filename, { readonly: true, fileMustExist: true });
     try {
       this.db.pragma('query_only = ON');
@@ -50,7 +51,7 @@ export class SunnahResearchCorpus {
       }
       // A corpus attached by the user may predate the matched-word column.
       this.hasRootWords = (this.db.pragma('table_info(quran_hadith_root_bridge)') as { name: string }[]).some(item => item.name === 'matched_words_json');
-      const summaries = this.db.prepare(`SELECT book_key,${chapterExpr} AS chapter,Chapter_Arabic,Chapter_English,COUNT(*) AS count FROM hadiths GROUP BY book_key,${chapterExpr} ORDER BY chapter`).all() as Row[];
+      summaries ??= readChapterSummaries(this.db);
       const info = statSync(filename);
       const fingerprint = createHash('sha256').update(JSON.stringify([info.size, info.mtimeMs, summaries])).digest('hex');
       this.catalog = { version: 1, sha256: fingerprint, importedAt: info.mtime.toISOString(), hadithCount: 0, research: true, collections: [] };
@@ -570,4 +571,11 @@ interface NarratorIndexRow {
   normName: string;
   haystack: string;
   detail?: string;
+}
+
+export type ChapterSummaryRow = Record<string, string | number | null>;
+
+/** KEY-602: the chapter list of every collection, counted over all hadiths: the slow part of opening a corpus. */
+export function readChapterSummaries(db: Database.Database): ChapterSummaryRow[] {
+  return db.prepare(`SELECT book_key,${chapterExpr} AS chapter,Chapter_Arabic,Chapter_English,COUNT(*) AS count FROM hadiths GROUP BY book_key,${chapterExpr} ORDER BY chapter`).all() as ChapterSummaryRow[];
 }

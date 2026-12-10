@@ -26,6 +26,26 @@
 - **Jira:** KEY-599 (parent KEY-294, label Dashboard); comment 10719 added; Done after push.
 - **Open:** Athan alerts breaking through focus mode was not built (the user asked for silence); an optional setting could follow.
 
+## Sunnah screen: search, opening and large chapters no longer pause the app (`KEY-602`) (2026-12-10). Agent: Claude Code (user asked directly)
+- **Measured before** (global-search harness `BAGLIB_PROBE=1`, real merged corpus):
+  - `sunnah:search` without `requestId` (the Sunnah screen's search) blocked main ~0.4 s the first time;
+  - `sunnah:catalog` blocked 0.35–0.64 s (the constructor's chapter GROUP BY);
+  - `sunnah:chapter` for large chapters (MusnadAhmad 24, 490 hadiths) blocked 0.45–0.51 s every time.
+- **Changes:**
+  - `src/main/ipc/sunnah.ts`: `onScreenWorker` is a dedicated `SunnahSearchProcess` with a serial queue, separate from the global-search `slashSearch`, so neither answers "busy" to the other. It serves the screen search and `sunnah:chapter`. Chapters fall back to `getService().chapter` if the worker fails and stay on main for a legacy (non-research) catalog. The shutdown hook now also closes the screen and people workers.
+  - `search-process.ts` and `sunnah-search-worker.ts`: a `chapter` request, and a `summariesOnly` worker mode.
+  - `research-corpus.ts`: exported `readChapterSummaries`; the constructor takes optional `summaries`.
+  - New `chapter-summaries.ts` (`chapterSummariesOffThread`, which resolves `undefined` when the worker cannot run).
+  - `sunnah.service.ts` initialize opens the corpus with the off-thread summaries.
+- **After:** every Sunnah call blocks main ≤16 ms (timer noise). A big chapter still takes ~0.4 s to arrive, in the background. The first search after a build was once 8–10 s in the worker (cold disk); otherwise ~0.5 s.
+- **Tests:**
+  - new `tests/services/sunnah-chapter-summaries.test.ts`: same catalog from handed summaries; quiet fallback without the worker;
+  - `scripts/sunnah-names-live` was stale (`.sunnah-browser` no longer exists) and now uses `.sunnah-workspace select`. It passed ar + en on the real merged corpus with no freeze log;
+  - the probe gained `sunnahCatalog`, `sunnahChapter` and `sunnahChapterBig`.
+- **Verified:** full suite 3369/3369; root and renderer tsc clean; `build:main`, `build:renderer` OK; eslint clean on the changed files.
+- **Exact files:** `src/main/ipc/sunnah.ts`, `src/main/services/sunnah/{research-corpus,search-process,sunnah.service,chapter-summaries}.ts`, `src/main/sunnah-search-worker.ts`, `tests/services/sunnah-chapter-summaries.test.ts`, `scripts/global-search-live/main.cjs`, `scripts/sunnah-names-live/main.cjs`, this entry. Another agent's uncommitted notification/export files in the tree were not touched or committed.
+- **Jira:** created KEY-602 (label Research, parent KEY-224); Done after push.
+
 ## Dictionaries panel back in Settings; dictionary live test on the real poem screen (`KEY-597`) (2026-12-10). Agent: Claude Code (user asked directly)
 - **Why:** `DictionariesPanel` has not been mounted anywhere since f3253293 (2026-12-03 cards redesign), so ordering, enabling, science links and adding/removing dictionaries had no UI. The user also found the KEY-596 Alt+click screenshot confusing: the harness pasted verses over the home screen.
 - **Changes:** the Settings entry `dictionary` now has action `dictionaries` (it was `reader`, which only showed "open a book first"). It opens a lazy `DictionariesPanel` with `open` in an xl Settings modal; `dictionary.lexiconPack.v1` was added to its keys. `DictionariesPanel` takes an optional `open` prop, and its science picker gets `min-w-48` (it was squeezed to the arrow). `settingDictionaryDescription` was reworded in ar/en (existing key, no new keys). Dictionary harness: step 1 orders with the panel arrows inside Settings; step 7 opens the poem through `open-url baglib:poetry:ashaar:<id>:0:1` and Alt+clicks words in `[data-poetry-poem]`; the plain click goes on a real poem line.

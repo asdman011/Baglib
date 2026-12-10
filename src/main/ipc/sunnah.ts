@@ -77,6 +77,20 @@ export function registerSunnahIpc(): void {
     return phraseSearch!;
   };
   let slashSearch: SunnahSearchProcess | undefined;
+  let screenSearch: SunnahSearchProcess | undefined, screenFile: string | undefined;
+  let screenQueue: Promise<unknown> = Promise.resolve();
+  confirmedQuitCleanup.register(() => screenSearch?.close());
+  // KEY-602: the Sunnah screen's searches and chapters, one after another in a worker of its own.
+  const onScreenWorker = <T>(job: (worker: SunnahSearchProcess) => Promise<T>): Promise<T> => {
+    const run = screenQueue.then(async () => {
+      const filename = await corpusFile();
+      if (!filename) throw new Error('read-failed');
+      if (screenFile !== filename) { screenSearch?.close(); screenSearch = new SunnahSearchProcess(filename); screenFile = filename; }
+      return job(screenSearch!);
+    });
+    screenQueue = run.catch(() => undefined);
+    return run;
+  };
   confirmedQuitCleanup.register(() => slashSearch?.close());
   const slashSunnah = slashLane();
   hadithReader = async (collection, chapter, id) => {
@@ -156,6 +170,12 @@ export function registerSunnahIpc(): void {
     phraseFile = undefined;
     slashSearch?.close();
     slashSearch = undefined;
+    screenSearch?.close();
+    screenSearch = undefined;
+    screenFile = undefined;
+    peopleSearch?.close();
+    peopleSearch = undefined;
+    peopleFile = undefined;
   };
   const result = async <Value>(action: () => Promise<Value>, error: 'invalid-corpus' | 'read-failed'): Promise<SunnahResult<Value>> => {
     try { return { ok: true, data: await action() }; } catch (cause) {
@@ -174,7 +194,9 @@ export function registerSunnahIpc(): void {
     return null;
   }, 'read-failed'));
   ipcMain.handle('sunnah:search', (_event, query: SunnahResearchQuery) => result(async () => {
-    if (!query?.requestId) return getService().search(query);
+    // KEY-602: the Sunnah screen's own search (no requestId) also runs in the worker, one search after
+    // another, instead of opening the research corpus and searching it on the main process.
+    if (!query?.requestId) return onScreenWorker(worker => worker.search(query));
     if (!slashSearch) {
       const filename = await corpusFile();
       if (!filename) throw new Error('read-failed');
@@ -213,8 +235,13 @@ export function registerSunnahIpc(): void {
     await shareHadith(window, text);
     return null;
   }, 'read-failed'));
-  ipcMain.handle('sunnah:chapter', (_event, collection: SunnahCollectionId, number: number) =>
-    result(() => getService().chapter(collection, number), 'read-failed'));
+  // KEY-602: a large chapter (Musnad Ahmad has chapters of ~500 hadiths) took about half a second to read
+  // on the main process each time; the Sunnah screen's worker reads it. The main-process reader stays the
+  // fallback, and the only reader for a legacy (non-research) corpus.
+  ipcMain.handle('sunnah:chapter', (_event, collection: SunnahCollectionId, number: number) => result(async () => {
+    if (!(await getService().catalog())?.research) return getService().chapter(collection, number);
+    return onScreenWorker(worker => worker.chapter(collection, number)).catch(() => getService().chapter(collection, number));
+  }, 'read-failed'));
   ipcMain.handle('sunnah:import', (_event, language?: string) => result(async () => {
     const selection = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: translations[language === 'ar' ? 'ar' : 'en'].sunnahSourceFiles, extensions: ['zip', 'sqlite', 'db'] }] });
     if (selection.canceled || !selection.filePaths[0]) return null;

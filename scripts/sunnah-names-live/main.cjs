@@ -12,7 +12,7 @@ app.on('browser-window-created',(_,owner)=>{
   const evaluate=code=>owner.webContents.executeJavaScript(code,true).catch(error=>{throw new Error(`${error.message}: ${code.slice(0,200)}`);});
   const until=async(code,tries=200)=>{for(let index=0;index<tries;index++){try{if(await evaluate(code))return;}catch{}await pause(300);}throw new Error(`Timed out: ${code}`);};
   const shot=async name=>{await pause(600);owner.webContents.invalidate();await pause(300);await fs.promises.writeFile(path.join(directory,`${name}.png`),(await owner.webContents.capturePage()).toPNG());};
-  const chooseCollection=id=>evaluate(`(()=>{const select=document.querySelector('.sunnah-browser select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(id)});select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  const chooseCollection=id=>evaluate(`(()=>{const select=document.querySelector('.sunnah-workspace select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,${JSON.stringify(id)});select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const chapterOptions=()=>evaluate("[...document.querySelectorAll('.sunnah-chapter-select option')].map(o=>o.textContent)");
   (async()=>{
     const results=[];
@@ -43,7 +43,7 @@ app.on('browser-window-created',(_,owner)=>{
       await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.removeItem('baglib-sunnah-position')`);await owner.loadURL('http://localhost:3000');
       await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")');
       await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(L.sunnah)}]').click()`);
-      await until("!!document.querySelector('.sunnah-browser select')");
+      await until("!!document.querySelector('.sunnah-workspace select')");
       assert.equal(await evaluate("document.querySelector('[dir]').dir"),language==='ar'?'rtl':'ltr');
       await chooseCollection('SunanDarimi');await until("document.querySelectorAll('.sunnah-chapter-select option').length===24");
       result.darimi=await chapterOptions();

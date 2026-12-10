@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { unzip } from 'fflate';
 import { SUNNAH_COLLECTION_IDS, type SunnahCatalog, type SunnahChapter, type SunnahCollectionId, type SunnahHadith } from '../../../shared/types/sunnah';
 import { parseLkChapter } from './lk-corpus';
-import { discoverResearchCorpus, SunnahResearchCorpus } from './research-corpus';
+import { SunnahResearchCorpus } from './research-corpus';
+import { chapterSummariesOffThread } from './chapter-summaries';
 import type { SunnahResearchQuery } from '../../../shared/types/sunnah';
 
 const entryPattern = /^(?:[^/]+\/)?(Bukhari|Muslim|AbuDaud|Tirmizi|Nesai|IbnMaja)\/Chapter(\d+)\.csv$/;
@@ -82,7 +84,9 @@ export class SunnahService {
     try { selected = JSON.parse(await readFile(path.join(this.root, 'research-source.json'), 'utf8')); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     if (!selected.legacy) {
-      this.researchCorpus = discoverResearchCorpus(selected.filename ? [selected.filename] : this.researchPaths);
+      const filename = (selected.filename ? [selected.filename] : this.researchPaths).find(file => existsSync(file));
+      // KEY-602: the chapter count runs in a worker; the rest of opening is quick.
+      this.researchCorpus = filename ? new SunnahResearchCorpus(filename, await chapterSummariesOffThread(filename)) : null;
       if (selected.filename && !this.researchCorpus) throw new Error('Selected research corpus is unavailable');
       if (this.researchCorpus) return this.researchCorpus.catalog;
     }

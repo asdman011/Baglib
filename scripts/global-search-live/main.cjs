@@ -197,6 +197,9 @@ async function runSuite(win) {
     const calls = {
       fullText: "window.electronAPI.searchLibraryFullText('الله', { scope: 'books', limit: 8, requestId: 'p1' })",
       sunnah: "window.electronAPI.sunnah.search({ text: 'الله', limit: 8 })",
+      sunnahCatalog: "window.electronAPI.sunnah.catalog()",
+      sunnahChapter: "window.electronAPI.sunnah.chapter('Bukhari', 1).then(r => r.ok ? r.data.hadiths.length : r)",
+      sunnahChapterBig: "window.electronAPI.sunnah.chapter('MusnadAhmad', 24).then(r => r.ok ? r.data.hadiths.length : r)",
       dictionary: "window.electronAPI.dictionaryLookup('الله', { lang: 'ar', uiLang: 'ar', includeWikipedia: false })",
       people: "window.electronAPI.peopleSearch('الله', 8)",
       manuscripts: "window.electronAPI.manuscripts.search('الله')",
@@ -211,7 +214,7 @@ async function runSuite(win) {
         const timer = setInterval(() => { const now = Date.now(); worst = Math.max(worst, now - last - 20); last = now; }, 20);
         const t0 = Date.now();
         const out = await evalIn(win, `Promise.resolve(${code}).then(r => JSON.stringify(r).slice(0, 160)).catch(e => String(e))`).catch(() => null);
-        if (name === 'people') console.log('PROBE-OUT', lang, round, out);
+        if (name === 'people' || name.startsWith('sunnahChapter')) console.log('PROBE-OUT', lang, round, name, out);
         const took = Date.now() - t0;
         await pause(60);
         clearInterval(timer);
