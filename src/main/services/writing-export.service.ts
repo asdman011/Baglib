@@ -221,29 +221,41 @@ async function moveFileAtomic(fromPath: string, toPath: string): Promise<void> {
   }
 }
 
-export interface ExportWritingInput {
+export interface WritingExportCollectedEntry {
+  path: string;
+  data: Buffer;
+  store: boolean;
+}
+
+export interface WritingExportCollectionResult {
+  entries: WritingExportCollectedEntry[];
+  notesCount: number;
+  manuscriptsCount: number;
+  documentsCount: number;
+  notesPicturesCount: number;
+  documentsPicturesCount: number;
+}
+
+export interface CollectWritingExportInput {
   db: Database.Database;
   assets: ResearchEditorAssets;
-  targetPath: string;
   lang?: 'ar' | 'en';
-  now?: Date;
   signal?: AbortSignal;
   progress?: (progress: WritingExportProgress) => void;
 }
 
 /**
- * Exports all non-deleted study notes and non-deleted research documents as Markdown
- * plus their pictures and a bilingual README.md into a single ZIP written atomically
- * via a temp file + rename.
+ * Collects all non-deleted study notes and non-deleted research documents as Markdown
+ * plus their referenced pictures into a flat list of normalized entries.
+ * Reused by both KEY-598 (`exportWritingToZip`) and KEY-600 ("Export my data").
  */
-export async function exportWritingToZip(input: ExportWritingInput): Promise<WritingExportSummary> {
-  const { db, assets, targetPath, signal, progress } = input;
+export async function collectWritingExportEntries(
+  input: CollectWritingExportInput,
+): Promise<WritingExportCollectionResult> {
+  const { db, assets, signal, progress } = input;
   const lang: 'ar' | 'en' = input.lang === 'ar' ? 'ar' : 'en';
-  const exportedAt = input.now ?? new Date();
 
   checkAborted(signal);
-  progress?.({ stage: 'preparing', done: 0, total: 1 });
-
   const settings = createReadOnlySettings(db);
   const books = readWorkTitles(db);
   const lectureSeries = readLectureSeries(db);
@@ -351,18 +363,98 @@ export async function exportWritingToZip(input: ExportWritingInput): Promise<Wri
     progress?.({ stage: 'documents', done: mIndex + 1, total: Math.max(1, manuscripts.length) });
   }
 
-  // 3. Assemble ZIP sources (with global case-insensitive uniqueness)
+  checkAborted(signal);
+  const usedPaths = new Set<string>();
+  const entries: WritingExportCollectedEntry[] = [];
+
+  noteFiles.forEach((file, index) => {
+    const note = notes[index];
+    const segments = note ? noteFolderSegments.get(note.id) ?? [] : [];
+    const rawPath = segments.length ? `notes/${segments.join('/')}/${file.name}` : `notes/${file.name}`;
+    entries.push({
+      path: ensureUniqueZipEntryPath(rawPath, usedPaths),
+      data: Buffer.from(file.text, 'utf8'),
+      store: false,
+    });
+  });
+
+  for (const picture of notePictures.values()) {
+    entries.push({
+      path: ensureUniqueZipEntryPath(`notes/images/${picture.name}`, usedPaths),
+      data: picture.bytes,
+      store: !picture.name.toLowerCase().endsWith('.svg'),
+    });
+  }
+
+  for (const entry of docEntries) {
+    entries.push({
+      path: ensureUniqueZipEntryPath(entry.entryPath, usedPaths),
+      data: Buffer.from(entry.content, 'utf8'),
+      store: false,
+    });
+  }
+
+  for (const picture of docPictures.values()) {
+    entries.push({
+      path: ensureUniqueZipEntryPath(`documents/images/${picture.name}`, usedPaths),
+      data: picture.bytes,
+      store: picture.compressed,
+    });
+  }
+
+  return {
+    entries,
+    notesCount: notes.length,
+    manuscriptsCount: exportedManuscriptsCount,
+    documentsCount: exportedDocumentsCount,
+    notesPicturesCount: notePictures.size,
+    documentsPicturesCount: docPictures.size,
+  };
+}
+
+export interface ExportWritingInput {
+  db: Database.Database;
+  assets: ResearchEditorAssets;
+  targetPath: string;
+  lang?: 'ar' | 'en';
+  now?: Date;
+  signal?: AbortSignal;
+  progress?: (progress: WritingExportProgress) => void;
+}
+
+/**
+ * Exports all non-deleted study notes and non-deleted research documents as Markdown
+ * plus their pictures and a bilingual README.md into a single ZIP written atomically
+ * via a temp file + rename.
+ */
+export async function exportWritingToZip(input: ExportWritingInput): Promise<WritingExportSummary> {
+  const { db, assets, targetPath, signal, progress } = input;
+  const lang: 'ar' | 'en' = input.lang === 'ar' ? 'ar' : 'en';
+  const exportedAt = input.now ?? new Date();
+
+  checkAborted(signal);
+  progress?.({ stage: 'preparing', done: 0, total: 1 });
+
+  const collected = await collectWritingExportEntries({
+    db,
+    assets,
+    lang,
+    signal,
+    progress,
+  });
+
+  // Assemble ZIP sources (with global case-insensitive uniqueness)
   checkAborted(signal);
   const usedZipPaths = new Set<string>();
   const sources: ZipSource[] = [];
 
   const readme = buildWritingExportReadme({
     exportedAt,
-    notesCount: notes.length,
-    manuscriptsCount: exportedManuscriptsCount,
-    documentsCount: exportedDocumentsCount,
-    notesPicturesCount: notePictures.size,
-    documentsPicturesCount: docPictures.size,
+    notesCount: collected.notesCount,
+    manuscriptsCount: collected.manuscriptsCount,
+    documentsCount: collected.documentsCount,
+    notesPicturesCount: collected.notesPicturesCount,
+    documentsPicturesCount: collected.documentsPicturesCount,
   });
   sources.push({
     name: ensureUniqueZipEntryPath('README.md', usedZipPaths),
@@ -370,38 +462,11 @@ export async function exportWritingToZip(input: ExportWritingInput): Promise<Wri
     store: false,
   });
 
-  noteFiles.forEach((file, index) => {
-    const note = notes[index];
-    const segments = note ? noteFolderSegments.get(note.id) ?? [] : [];
-    const rawPath = segments.length ? `notes/${segments.join('/')}/${file.name}` : `notes/${file.name}`;
+  for (const entry of collected.entries) {
     sources.push({
-      name: ensureUniqueZipEntryPath(rawPath, usedZipPaths),
-      data: Buffer.from(file.text, 'utf8'),
-      store: false,
-    });
-  });
-
-  for (const picture of notePictures.values()) {
-    sources.push({
-      name: ensureUniqueZipEntryPath(`notes/images/${picture.name}`, usedZipPaths),
-      data: picture.bytes,
-      store: !picture.name.toLowerCase().endsWith('.svg'),
-    });
-  }
-
-  for (const entry of docEntries) {
-    sources.push({
-      name: ensureUniqueZipEntryPath(entry.entryPath, usedZipPaths),
-      data: Buffer.from(entry.content, 'utf8'),
-      store: false,
-    });
-  }
-
-  for (const picture of docPictures.values()) {
-    sources.push({
-      name: ensureUniqueZipEntryPath(`documents/images/${picture.name}`, usedZipPaths),
-      data: picture.bytes,
-      store: picture.compressed,
+      name: ensureUniqueZipEntryPath(entry.path, usedZipPaths),
+      data: entry.data,
+      store: entry.store,
     });
   }
 
@@ -410,7 +475,7 @@ export async function exportWritingToZip(input: ExportWritingInput): Promise<Wri
     sources.reduce((sum, src) => sum + (src.data?.length ?? 0), 0),
   );
 
-  // 4. Write atomically to temp file in target directory, then rename.
+  // Write atomically to temp file in target directory, then rename.
   await mkdir(path.dirname(targetPath), { recursive: true });
   const tempPath = path.join(path.dirname(targetPath), `.baglib-writing-${randomUUID()}.tmp`);
 
@@ -429,10 +494,10 @@ export async function exportWritingToZip(input: ExportWritingInput): Promise<Wri
   progress?.({ stage: 'done', done: totalBytes, total: totalBytes });
   return {
     filePath: targetPath,
-    notesCount: notes.length,
-    manuscriptsCount: exportedManuscriptsCount,
-    documentsCount: exportedDocumentsCount,
-    picturesCount: notePictures.size + docPictures.size,
+    notesCount: collected.notesCount,
+    manuscriptsCount: collected.manuscriptsCount,
+    documentsCount: collected.documentsCount,
+    picturesCount: collected.notesPicturesCount + collected.documentsPicturesCount,
     entriesCount: sources.length,
   };
 }

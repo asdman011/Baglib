@@ -49,6 +49,7 @@ import { isAthanSchedulerRunning, registerAthanIpc, startAthanScheduler, stopAth
 import { registerNotificationIpc } from "./ipc/notifications";
 import { registerStudyNotesIpc } from "./ipc/study-notes";
 import { registerWritingExportIpc } from "./ipc/writing-export";
+import { registerDataExportIpc } from "./ipc/data-export";
 import { registerBoardsIpc } from "./ipc/boards";
 import { registerStudyAssistantIpc } from "./ipc/study-assistant";
 import { registerBookRevisionIpc } from "./ipc/book-revision";
@@ -585,6 +586,7 @@ registerReaderPluginsIpc();
 registerNotificationIpc(addonStateService);
 registerStudyNotesIpc();
 registerWritingExportIpc();
+registerDataExportIpc();
 registerBoardsIpc();
 registerBookRevisionIpc();
 registerPersonDeckIpc();

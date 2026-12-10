@@ -26,6 +26,7 @@ import type { useAthan } from '../../hooks/useAthan';
 
 const Providers = React.lazy(() => import('../library/ProviderSettingsModal').then(module => ({ default: module.ProviderSettingsModal })));
 const Sync = React.lazy(() => import('../sync/CloudSyncModal').then(module => ({ default: module.CloudSyncModal })));
+const ExportData = React.lazy(() => import('../sync/ExportDataSettings').then(module => ({ default: module.ExportDataSettings })));
 const Storage = React.lazy(() => import('../library/StorageManagerModal').then(module => ({ default: module.StorageManagerModal })));
 const AI = React.lazy(() => import('../ai/AISettingsModal').then(module => ({ default: module.AISettingsModal })));
 const Lock = React.lazy(() => import('../security/AppLockModal').then(module => ({ default: module.AppLockModal })));
@@ -455,7 +456,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features', 'dictionaries'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' || panel === 'dictionaries' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
+      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features', 'dictionaries', 'dataExport'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
         {panel === 'theme' && (
           <div data-settings-theme-panel className="space-y-4">
             <p className="text-sm leading-loose text-muted">{t('settingThemeDescription')}</p>
@@ -486,6 +487,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
         {panel === 'quranOnline' && <QuranOnlineSettings />}
         {panel === 'features' && <FeaturesSettings />}
         {panel === 'dictionaries' && <Dictionaries open />}
+        {panel === 'dataExport' && <ExportData />}
         {panel === 'searchProviders' && <SearchProviderSettings />}
         {panel === 'srsRollover' && <SrsRolloverPreference />}
         {panel === 'advanced' && <AdvancedSettings />}

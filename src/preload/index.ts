@@ -1630,6 +1630,20 @@ export const API = {
       return () => { ipcRenderer.removeListener('writing-export:progress', listener); };
     },
   } satisfies import('../shared/writing-export').WritingExportAPI,
+  dataExport: {
+    estimate: () =>
+      ipcRenderer.invoke('data-export:estimate') as Promise<import('../shared/data-export').DataExportEstimate>,
+    run: (request: import('../shared/data-export').DataExportRequest) =>
+      ipcRenderer.invoke('data-export:run', request) as Promise<import('../shared/data-export').DataExportResult>,
+    cancel: () => ipcRenderer.invoke('data-export:cancel') as Promise<void>,
+    openOutput: (targetPath: string) =>
+      ipcRenderer.invoke('data-export:open-output', targetPath) as Promise<void>,
+    onProgress: (callback: (progress: import('../shared/data-export').DataExportProgress) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, progress: import('../shared/data-export').DataExportProgress) => callback(progress);
+      ipcRenderer.on('data-export:progress', listener);
+      return () => { ipcRenderer.removeListener('data-export:progress', listener); };
+    },
+  } satisfies import('../shared/data-export').DataExportAPI,
   pdfCompare: {
     run: (workA: string, workB: string, options?: { ignoreDiacritics?: boolean }) => ipcRenderer.invoke('pdf-compare:run', workA, workB, options) as Promise<{ ok: true; data: import('../shared/text-compare').CompareResult & { limited: boolean } } | { ok: false; error: string }>,
   },

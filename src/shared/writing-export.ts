@@ -1,5 +1,9 @@
-import { safeFileStem } from './markdown-export';
-import { safeFolderName } from './note-import';
+import {
+  DEFAULT_MAX_INNER_PATH_CHARS,
+  DEFAULT_MAX_SEGMENT_BYTES,
+  dedupeExportPath,
+  sanitizeExportSegment,
+} from './export-names';
 
 /**
  * KEY-598: Shared contract and pure path/README helpers for exporting all non-deleted
@@ -52,31 +56,27 @@ export function defaultWritingExportFilename(date: Date, lang: 'ar' | 'en' = 'en
     : `BagLib notes and documents ${day}.zip`;
 }
 
-const RESERVED_WINDOWS_NAME = /^(con|prn|aux|nul|com\d|lpt\d)$/iu;
+const OBSIDIAN_EXTRA_UNSAFE = /[#^\[\]]/gu;
 
 /**
  * Produces a safe, unique folder segment (case-insensitively) preserving Arabic and Unicode.
- * Avoids trailing dots/spaces, path separators, control chars, and Windows reserved names.
+ * Avoids trailing dots/spaces, path separators, bidi marks, control chars, and Windows reserved names.
  */
 export function uniqueSafeFolderSegment(
   raw: string,
   fallback: string,
   usedLower: Set<string>,
 ): string {
-  let base = safeFolderName(raw);
-  if (base === '_') {
-    const alt = safeFolderName(fallback);
-    base = alt === '_' ? 'folder' : alt;
-  }
-  if (RESERVED_WINDOWS_NAME.test(base)) {
-    base = `${base} folder`;
-  }
-  let candidate = base;
-  for (let index = 2; usedLower.has(candidate.toLowerCase()); index += 1) {
-    candidate = `${base} (${index})`;
-  }
-  usedLower.add(candidate.toLowerCase());
-  return candidate;
+  const base = sanitizeExportSegment(raw, {
+    fallback,
+    maxBytes: DEFAULT_MAX_SEGMENT_BYTES,
+    reservedSuffix: ' folder',
+  });
+  return dedupeExportPath(base, usedLower, {
+    maxSegmentBytes: DEFAULT_MAX_SEGMENT_BYTES,
+    maxPathChars: DEFAULT_MAX_SEGMENT_BYTES,
+    style: 'parens',
+  });
 }
 
 /**
@@ -87,13 +87,17 @@ export function uniqueSafeFileStem(
   fallback: string,
   usedLower: Set<string>,
 ): string {
-  const base = safeFileStem(raw, fallback);
-  let candidate = base;
-  for (let index = 2; usedLower.has(candidate.toLowerCase()); index += 1) {
-    candidate = `${base} (${index})`;
-  }
-  usedLower.add(candidate.toLowerCase());
-  return candidate;
+  const base = sanitizeExportSegment(raw, {
+    fallback,
+    maxBytes: DEFAULT_MAX_SEGMENT_BYTES - 3,
+    reservedSuffix: ' note',
+    stripExtraChars: OBSIDIAN_EXTRA_UNSAFE,
+  });
+  return dedupeExportPath(base, usedLower, {
+    maxSegmentBytes: DEFAULT_MAX_SEGMENT_BYTES - 3,
+    maxPathChars: DEFAULT_MAX_SEGMENT_BYTES - 3,
+    style: 'parens',
+  });
 }
 
 export interface ManuscriptDocTreeInput {
@@ -171,24 +175,11 @@ export function buildManuscriptDocumentPaths(
  * Ensures a normalized forward-slash ZIP entry path is globally unique (case-insensitively).
  */
 export function ensureUniqueZipEntryPath(rawPath: string, usedLower: Set<string>): string {
-  const normalized = rawPath.replace(/\\/gu, '/').replace(/^\/+/u, '');
-  if (!usedLower.has(normalized.toLowerCase())) {
-    usedLower.add(normalized.toLowerCase());
-    return normalized;
-  }
-  const slash = normalized.lastIndexOf('/');
-  const dir = slash >= 0 ? normalized.slice(0, slash + 1) : '';
-  const base = slash >= 0 ? normalized.slice(slash + 1) : normalized;
-  const dot = base.lastIndexOf('.');
-  const stem = dot > 0 ? base.slice(0, dot) : base;
-  const ext = dot > 0 ? base.slice(dot) : '';
-
-  let candidate = normalized;
-  for (let index = 2; usedLower.has(candidate.toLowerCase()); index += 1) {
-    candidate = `${dir}${stem} (${index})${ext}`;
-  }
-  usedLower.add(candidate.toLowerCase());
-  return candidate;
+  return dedupeExportPath(rawPath, usedLower, {
+    maxSegmentBytes: DEFAULT_MAX_SEGMENT_BYTES,
+    maxPathChars: DEFAULT_MAX_INNER_PATH_CHARS,
+    style: 'parens',
+  });
 }
 
 export interface WritingExportReadmeInput {

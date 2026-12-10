@@ -17,6 +17,7 @@ export default defineConfig({
     'src/main/anki-package-worker.ts',
     'src/main/backup-worker.ts',
     'src/main/writing-export-worker.ts',
+    'src/main/data-export-worker.ts',
     'src/main/services/browser/browser-namespace.preload.ts',
     'src/main/services/browser/browser-namespace-post.preload.ts',
     'src/preload/index.ts',
