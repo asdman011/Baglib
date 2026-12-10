@@ -1,6 +1,6 @@
 # Feature: Export My Data (`KEY-600`)
 
-**Date:** 2026-12-10  
+**Date:** 2026-12-10
 **Status:** Implemented & verified locally (pending Claude review)
 
 ---
