@@ -24,7 +24,8 @@
   - `scripts/feed-perf-live/main.cjs`
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-618 (parent KEY-294, label Library).
+- **Jira:** KEY-618 (parent KEY-294, label Library), Done after the push.
+- **Commit:** 7323bc04, pushed to origin/feature/library-domain.
 
 ## Unpaywall in the Feed and Discovery (`KEY-617`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 4, "Unpaywall only, in the Feed and as a Discovery search provider". EZproxy stays the KEY-610 reminder.
