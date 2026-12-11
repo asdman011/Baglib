@@ -24,7 +24,8 @@
   - `scripts/feed-perf-live/main.cjs`
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-614 (parent KEY-294, label Library).
+- **Jira:** KEY-614 (parent KEY-294, label Library), Done after the push.
+- **Commit:** 77c5cf43, pushed to origin/feature/library-domain.
 
 ## HaramBlur in the Feed, whole article on first click, Coursera first page (`KEY-613`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **User report after KEY-609:** HaramBlur works in Coursera but not in the Feed or its browser; on the first Feed start an article shows only its title and summary until Refresh; Coursera's first page is white about 4 s, then appears all at once.
