@@ -32,6 +32,7 @@
   - new: `src/shared/app-storage.ts`, `src/main/services/app-storage.ts`, `src/main/ipc/app-storage.ts`, `src/main/data-location-boot.ts`, `src/main/data-move.ts`, `src/renderer/components/layout/AppStorageSettings.tsx`, `tests/services/app-storage.test.ts`, `scripts/app-storage-live/main.cjs`, `scripts/app-storage-live/run.mjs`;
   - changed: `src/main/index.ts`, `src/preload/index.ts`, `src/shared/notifications.ts`, `src/renderer/components/layout/NotificationCenter.tsx`, `src/renderer/components/layout/SettingsDirectory.tsx`, `src/renderer/components/layout/settings-directory-model.ts`, `src/renderer/translations.ts`, `CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`.
 - **Jira:** KEY-623 (Task, parent KEY-294, label Library), Done after the push.
+- **Commit:** cf6459cc, pushed to origin/feature/library-domain; KEY-623 moved to Done with a comment.
 
 ## Automatic leftover cleanup (`KEY-622`) and start-up trace fix (`KEY-621`) (2026-12-11). Agent: Claude Code (user: "Yes, add cleanup")
 - **KEY-622 (new `src/main/services/storage-cleanup.ts`):**
@@ -56,6 +57,7 @@
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
 - **Jira:** KEY-622 (Task, parent KEY-294, label Library), Done after the push. KEY-621 stays open.
+- **Commit:** 0295b89d (KEY-622 + KEY-621 trace fix), pushed; KEY-622 Done. Earlier KEY-621 recorder: bed62eab.
 
 ## Freeze recorder for the start-up stall (`KEY-621`, investigation open) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** "fix the freeze" (a genuine stall in the user's own dev run, with no agent load), delete Coursera uBlock data, explain C: usage, and research storage savings with Gemini.
