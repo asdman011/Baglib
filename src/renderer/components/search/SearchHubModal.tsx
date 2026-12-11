@@ -16,7 +16,7 @@ import {
   Globe,
   Archive,
   BookOpen,
-  Feather,
+  Feather, Unlock,
   Loader2,
   AlertCircle,
   Download,
@@ -87,6 +87,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
     'googlebooks',
     'internetarchive',
     'gutenberg',
+    'unpaywall',
   ]);
   const [providersInfo, setProvidersInfo] = useState<SearchProviderInfo[]>([]);
 
@@ -562,6 +563,27 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                     <span>Gutenberg</span>
                     {providerStatuses['gutenberg']?.status === 'running' && (
                       <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                    )}
+                  </button>
+
+                  <button
+                    data-search-provider-toggle="unpaywall"
+                    onClick={() => toggleProvider('unpaywall')}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                      selectedProviders.includes('unpaywall')
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 shadow-xs'
+                        : 'bg-canvas text-muted/60 border-subtle opacity-60'
+                    }`}
+                  >
+                    <Unlock className="w-3 h-3" />
+                    <span>Unpaywall</span>
+                    {providerStatuses['unpaywall']?.status === 'running' && (
+                      <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                    )}
+                    {providerStatuses['unpaywall']?.status === 'failed' && (
+                      <span data-search-provider-failed="unpaywall" title={t('searchUnpaywallBusy')} className="text-red-600 dark:text-red-300">
+                        {t('searchProviderUnavailable')}
+                      </span>
                     )}
                   </button>
                 </>

@@ -10,7 +10,8 @@ export type SearchProviderId =
   | 'openlibrary'
   | 'googlebooks'
   | 'internetarchive'
-  | 'gutenberg';
+  | 'gutenberg'
+  | 'unpaywall';
 
 export type SearchScope = 'all' | 'local' | 'online' | 'fulltext' | 'sources' | 'phrase';
 

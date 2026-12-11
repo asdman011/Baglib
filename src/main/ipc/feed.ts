@@ -52,6 +52,7 @@ import {
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
+import { findDoiForItem, lookupOpenAccess } from '../services/feed/open-access';
 import { BrowserExtensionLoader } from '../services/browser/extension-loader';
 import { feedReaderBlurActive, isBlurExtensionName, normalizeFeedReaderBlurMode } from '../../shared/feed';
 import { disposeHiddenFetchWindow } from '../services/feed/hidden-fetch-window';
@@ -198,6 +199,13 @@ export function registerFeedIpc(): void {
     }
     return { mode, extensionOn, active: feedReaderBlurActive(mode, extensionOn) };
   };
+  ipcMain.handle('feed:find-open-access', async (event, itemId: string) => {
+    authorize(event);
+    const item = getFeedRepository().getItem(String(itemId || ''));
+    if (!item) return { doi: null, copy: null };
+    const doi = await findDoiForItem(item, { fetchPage: true });
+    return { doi, copy: doi ? await lookupOpenAccess(doi) : null };
+  });
   ipcMain.handle('feed:registry-status', (event) => {
     authorize(event);
     return getRegistryStatus(getFeedRepository());

@@ -23,10 +23,12 @@ import {
   Quote,
   RotateCw,
   Star,
+  Unlock,
   X,
 } from 'lucide-react';
 import {
   extractYouTubeVideoId,
+  FEED_OPEN_URL_EVENT,
   FEED_PARTITION,
   isValidHttpUrl,
   type FeedBrowserBounds,
@@ -210,6 +212,21 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
       if (media.dataset.revealed !== 'true') media.title = t('feedReaderBlurReveal');
     }
   }, [blurPictures, readerHtml, t]);
+
+  // KEY-617: look for a legal free copy of a paper (Unpaywall, by its DOI) and offer to open it.
+  const [openAccess, setOpenAccess] = useState<{ itemId: string; state: 'looking' | 'found' | 'none' | 'nodoi'; url?: string; version?: string | null } | null>(null);
+  const findOpenAccess = useCallback(async () => {
+    if (!feedApi || !item) return;
+    const itemId = item.id;
+    setOpenAccess({ itemId, state: 'looking' });
+    try {
+      const res = await feedApi.findOpenAccess(itemId);
+      const url = res.copy?.pdfUrl || res.copy?.landingUrl || undefined;
+      setOpenAccess({ itemId, state: url ? 'found' : res.doi ? 'none' : 'nodoi', url, version: res.copy?.version });
+    } catch {
+      setOpenAccess({ itemId, state: 'none' });
+    }
+  }, [feedApi, item]);
 
   // Refresh this one article: Clean Reader fetches and cleans the page again (skipping the cached copy); the built-in
   // browser reloads the page. For an article that came out empty or half-loaded.
@@ -806,6 +823,40 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
           </button>
           {refreshFailed && (
             <span role="alert" className="text-xs text-red-600 dark:text-red-300">{t('feedRefreshArticleFailed')}</span>
+          )}
+          {!youtubeVideoId && (
+            <button
+              type="button"
+              data-feed-open-access
+              disabled={openAccess?.itemId === item.id && openAccess.state === 'looking'}
+              onClick={() => void findOpenAccess()}
+              title={t('feedOpenAccessHint')}
+              aria-label={t('feedOpenAccess')}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary cursor-pointer disabled:opacity-50"
+            >
+              <Unlock className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t('feedOpenAccess')}</span>
+            </button>
+          )}
+          {openAccess?.itemId === item.id && (
+            <span role="status" data-feed-open-access-result={openAccess.state} className="inline-flex items-center gap-1.5 text-xs text-text-muted">
+              {openAccess.state === 'looking' && t('feedOpenAccessLooking')}
+              {openAccess.state === 'none' && t('feedOpenAccessNone')}
+              {openAccess.state === 'nodoi' && t('feedOpenAccessNoDoi')}
+              {openAccess.state === 'found' && openAccess.url && (
+                <>
+                  <span>{t(openAccess.version === 'publishedVersion' ? 'feedOpenAccessFoundPublished' : 'feedOpenAccessFound')}</span>
+                  <button
+                    type="button"
+                    data-feed-open-access-open
+                    onClick={() => window.dispatchEvent(new CustomEvent(FEED_OPEN_URL_EVENT, { detail: { url: openAccess.url } }))}
+                    className="rounded-md bg-primary px-2 py-0.5 font-bold text-white cursor-pointer"
+                  >
+                    {t('feedOpenAccessOpen')}
+                  </button>
+                </>
+              )}
+            </span>
           )}
         </div>
 

@@ -537,3 +537,9 @@ export interface FeedRegistryStatus {
   lastCheckedAt: string | null;
   lastCheckFailed: boolean;
 }
+
+/** A legal free copy of a paper found by Unpaywall from its DOI (KEY-617). */
+export interface FeedOpenAccessResult {
+  doi: string | null;
+  copy: { doi: string; title: string | null; pdfUrl: string | null; landingUrl: string | null; version: string | null; license: string | null; hostType: string | null } | null;
+}

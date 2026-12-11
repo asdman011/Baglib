@@ -82,6 +82,11 @@ app.on('browser-window-created', (_, win) => {
     await step('open article (clean reader)', () => evaluate("document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer').click()"), 6000);
     // KEY-609: the per-article refresh button, labelled in BagLib's language, fetches the article again.
     const refreshUi = await evaluate(`(async () => { const b = document.querySelector('[data-feed-refresh-article]'); if (!b) return null; const label = b.getAttribute('aria-label'); b.click(); const t0 = Date.now(); await new Promise(r => setTimeout(r, 200)); while (b.disabled && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 200)); return { label, dir: document.documentElement.dir, ms: Date.now() - t0, failed: !!b.parentElement.querySelector('[role=alert]'), article: (document.querySelector('article')?.innerText || '').length }; })()`);
+    // KEY-617: the reader's Free copy button asks Unpaywall (a news article has no DOI, so it says so in BagLib's language);
+    // the Discovery search knows the open-access paper provider.
+    const oaUi = await evaluate(`(async () => { const b = document.querySelector('[data-feed-open-access]'); if (!b) return null; const label = b.getAttribute('aria-label'); b.click(); let r = null; for (let i = 0; i < 150; i++) { r = document.querySelector('[data-feed-open-access-result]'); if (r && r.dataset.feedOpenAccessResult !== 'looking') break; await new Promise(x => setTimeout(x, 200)); } return { label, state: r?.dataset.feedOpenAccessResult, text: r?.textContent }; })()`).catch(e => ({ error: e.message }));
+    const oaProviders = await evaluate(`window.electronAPI.search.getProviders().then(p => p.filter(x => x.id === 'unpaywall').map(x => ({ id: x.id, enabled: x.enabled })))`).catch(e => ({ error: e.message }));
+    const oaDoi = await evaluate(`window.electronAPI.feed.findOpenAccess('no-such-item')`).catch(e => ({ error: e.message }));
     const refreshCheck = refreshUi && refreshUi.label === (lang === 'ar' ? 'تحديث المقال' : 'Refresh article') && refreshUi.dir === (lang === 'ar' ? 'rtl' : 'ltr') && refreshUi.article > 200;
     const browserLabel = lang === 'ar' ? 'المتصفح المدمج' : 'Integrated Browser';
     await step('integrated browser', () => evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(browserLabel)}).click()`), 12000);
@@ -114,6 +119,7 @@ app.on('browser-window-created', (_, win) => {
     check('the first click on an article shows the whole article (no Refresh needed)', firstClick.len > 1200, firstClick);
     check('Clean Reader keeps pictures blurred until clicked while HaramBlur is on', readerBlur.mode === 'on' && (!readerBlur.img || (/blur/.test(readerBlur.filter) && readerBlur.after === 'none' && readerBlur.title === (lang === 'ar' ? 'انقر لإظهار الصورة' : 'Click to show the picture'))), readerBlur);
     check('the refresh-article button re-fetches the article, labelled in BagLib\'s language', refreshCheck, refreshUi);
+    check('the reader looks for a free legal copy of a paper (Unpaywall) and Discovery lists open-access papers', !!oaUi && oaUi.label === (lang === 'ar' ? 'نسخة مجانية' : 'Free copy') && (oaUi.state === 'nodoi' || oaUi.state === 'none' || oaUi.state === 'found') && /DOI|مجانية|free/i.test(oaUi.text || '') && Array.isArray(oaProviders) && oaProviders.length === 1 && oaDoi && oaDoi.doi === null, { oaUi, oaProviders, oaDoi });
     check('the article shows in the built-in browser', v && typeof text === 'number' && text > 200, { text });
     const { webContents } = require('electron');
     const feedUbo = webContents.getAllWebContents().find(w => !w.isDestroyed() && w.getType() === 'backgroundPage' && w.getURL().includes('background.html') && w.session.getStoragePath()?.includes('baglib-feed'));

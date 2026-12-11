@@ -21,6 +21,7 @@ import { OpenLibrarySearchProvider } from '../services/search/providers/open-lib
 import { GoogleBooksSearchProvider } from '../services/search/providers/google-books-search.provider';
 import { InternetArchiveSearchProvider } from '../services/search/providers/internet-archive-search.provider';
 import { GutenbergSearchProvider } from '../services/search/providers/gutenberg-search.provider';
+import { UnpaywallSearchProvider } from '../services/search/providers/unpaywall-search.provider';
 import { DuplicateDetector } from '../services/search/duplicate-detector';
 import { ContentShieldService } from '../services/shield/content-shield.service';
 import {
@@ -61,6 +62,7 @@ export function setupSearchIPC(): { orchestrator: SearchOrchestratorService } {
   orchestrator.registerProvider(googleBooksProvider);
   orchestrator.registerProvider(internetArchiveProvider);
   orchestrator.registerProvider(gutenbergProvider);
+  orchestrator.registerProvider(new UnpaywallSearchProvider());
 
   // Restore saved provider enablement settings on first use: this setup runs before migrations
   let providerSettingsRestored = false;

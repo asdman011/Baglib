@@ -13,7 +13,7 @@ import {
   FileText,
   Globe,
   Archive,
-  Feather,
+  Feather, Unlock,
 } from 'lucide-react';
 import { UnifiedSearchResult, SearchProviderId } from '../../../shared/types/search';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -57,6 +57,12 @@ const PROVIDER_CONFIG: Record<
     labelAr: 'غوتنبرغ',
     colorClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30',
     icon: Feather,
+  },
+  unpaywall: {
+    labelEn: 'Unpaywall',
+    labelAr: 'Unpaywall',
+    colorClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+    icon: Unlock,
   },
 };
 

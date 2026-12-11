@@ -1112,6 +1112,7 @@ export const API = {
       ipcRenderer.invoke('feed:get-cleanup'),
     setCleanup: (days: import('../shared/feed').FeedCleanupDays): Promise<{ days: import('../shared/feed').FeedCleanupDays; removed: number }> =>
       ipcRenderer.invoke('feed:set-cleanup', days),
+    findOpenAccess: (itemId: string): Promise<import('../shared/feed').FeedOpenAccessResult> => ipcRenderer.invoke('feed:find-open-access', itemId),
     registryStatus: (): Promise<import('../shared/feed').FeedRegistryStatus> => ipcRenderer.invoke('feed:registry-status'),
     registryCheck: (): Promise<import('../shared/feed').FeedRegistryStatus & { changed: boolean; failed: boolean; addedDefaults: number }> =>
       ipcRenderer.invoke('feed:registry-check'),

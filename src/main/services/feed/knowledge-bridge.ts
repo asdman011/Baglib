@@ -1,3 +1,4 @@
+import { findDoiForItem, lookupOpenAccess } from './open-access';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -413,18 +414,32 @@ async function promoteFeedItemCore(
       : null;
   // KEY-614: a paper's page names its own PDF (citation_pdf_url); fetch it through the Feed session, so the user's
   // sign-ins on the journal site apply.
+  let pageHtml: string | null = null;
   if (!pdfCandidateUrl && options?.preferPdf !== false && item.url && !extractYouTubeVideoId(item.url)) {
     try {
       const page = await conditionalFetchText(item.url, { timeoutMs: 12_000 });
-      if (page.status === 200 && page.text) pdfCandidateUrl = findCitationPdfUrl(page.text, page.finalUrl || item.url);
+      if (page.status === 200 && page.text) {
+        pageHtml = page.text;
+        pdfCandidateUrl = findCitationPdfUrl(page.text, page.finalUrl || item.url);
+      }
     } catch {
       // no page: keep the article route
     }
   }
 
-  if (options?.preferPdf !== false && pdfCandidateUrl) {
-    const pdfBytes = await fetchPdfBytes(pdfCandidateUrl);
-    if (pdfBytes) {
+  let pdfBytes = options?.preferPdf !== false && pdfCandidateUrl ? await fetchPdfBytes(pdfCandidateUrl) : null;
+  // KEY-617: no PDF from the site (or it is behind a paywall): ask Unpaywall for a legal free copy by the DOI.
+  if (!pdfBytes && options?.preferPdf !== false && item.url && !extractYouTubeVideoId(item.url)) {
+    const doi = await findDoiForItem(item, { pageHtml });
+    const copy = doi ? await lookupOpenAccess(doi) : null;
+    if (copy?.pdfUrl) {
+      pdfBytes = await fetchPdfBytes(copy.pdfUrl);
+      if (pdfBytes) pdfCandidateUrl = copy.pdfUrl;
+    }
+  }
+
+  if (options?.preferPdf !== false && pdfCandidateUrl && pdfBytes) {
+    {
       const pdfPath = path.join(outDir, `${baseName}.pdf`);
       fs.writeFileSync(pdfPath, pdfBytes);
 

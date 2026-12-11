@@ -1,3 +1,51 @@
+## Unpaywall in the Feed and Discovery (`KEY-617`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** gap item 4, "Unpaywall only, in the Feed and as a Discovery search provider". EZproxy stays the KEY-610 reminder.
+- **Research:** checked against the live APIs instead of a Gemini round:
+  - `api.unpaywall.org/v2/{doi}` refuses example.com addresses (422) and accepts a neutral noreply address;
+  - Unpaywall's `/v2/search` answers "gone" (retired 2026-09-18) and points to OpenAlex;
+  - OpenAlex without a key shares a small daily budget per IP and, under load, pauses keyless search (503).
+- **Change:**
+  - `src/main/services/feed/open-access.ts` (new):
+    - `extractDoi`, `findDoiInPage` (`citation_doi`, `dc.identifier`, `prism.doi`, `bepress_citation_doi`, doi.org links), `findDoiForItem`;
+    - `lookupOpenAccess` (Unpaywall `best_oa_location`, 6 h memory cache);
+    - fixed email `baglib-app@users.noreply.github.com`, never the user's.
+  - `knowledge-bridge.ts`: Save to Library falls back to the Unpaywall PDF when the site gives none.
+  - `feed:find-open-access` IPC and `findOpenAccess` preload. The reader gets a "Free copy" button (not on videos) that shows looking / found (published or author version) with Open / none / no DOI. Open uses `FEED_OPEN_URL_EVENT`.
+  - `src/main/services/search/providers/unpaywall-search.provider.ts` (new):
+    - OpenAlex `works?search=…&filter=is_oa:true`; the free PDF becomes `downloadUrl`;
+    - honest BagLib User-Agent and retries;
+    - failures throw, so the hub shows "unavailable now" with a busy hint instead of an empty list.
+  - `SearchProviderId` gains `unpaywall`; it is registered in `ipc/search.ts`, with a hub toggle and result badge. Strings in ar/en.
+- **Schema and dependencies:** no schema change, no new dependency.
+- **Tests:**
+  - `tests/services/feed-open-access.test.ts` (4) passes;
+  - a real lookup of 10.1038/nature12373 returned the PMC accepted version;
+  - tsc and `build:renderer` clean; eslint has only existing warnings;
+  - full suite 3417/3417;
+  - live ar/en 17/17: Free copy on a BBC article says "no DOI" in each language, the provider is listed, and an unknown item returns no DOI.
+- **Not verified:**
+  - OpenAlex search returned 503 (keyless search paused under load) during the live probes, so the Discovery results path is covered by the unit test only, and Arabic queries are untested;
+  - the reader's "found" path was not clicked live (no DOI article in the test Feed).
+  - Possible follow-up: an optional OpenAlex API key field (the user would sign up themselves).
+- **Files:**
+  - `src/main/services/feed/open-access.ts` (new)
+  - `src/main/services/search/providers/unpaywall-search.provider.ts` (new)
+  - `src/main/services/feed/knowledge-bridge.ts`
+  - `src/main/ipc/feed.ts`
+  - `src/main/ipc/search.ts`
+  - `src/preload/index.ts`
+  - `src/shared/feed.ts`
+  - `src/shared/types/search.ts`
+  - `src/renderer/components/feed/FeedReaderPane.tsx`
+  - `src/renderer/components/search/SearchHubModal.tsx`
+  - `src/renderer/components/search/SearchResultCard.tsx`
+  - `src/renderer/translations.ts`
+  - `tests/services/feed-open-access.test.ts` (new)
+  - `scripts/feed-perf-live/main.cjs`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-617 (parent KEY-294, label Library).
+
 ## Suggested-source list updates itself online (`KEY-616`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 2, "online source catalog that updates itself".
 - **Change (`src/main/services/feed/registry.ts`):**
