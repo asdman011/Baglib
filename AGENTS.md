@@ -80,6 +80,30 @@ Stop only when no unblocked task is left, or when the user tells you to stop.
 - **Review.** Claude reviews each pushed task against its Jira acceptance criteria and these rules. On `changes-requested`, the same task goes back to an implementer with a numbered fix list. Fix forward with a new commit; never rewrite history.
 - **Agent reports** go to `docs/agent-ops/reports/KEY-xxx.md`, also local only: what was done, the evidence, and the open points.
 
+## Research first, then plan, then build (set by the user, 2026-12-12)
+
+This rule is one of the most important in this file. It applies to every agent (Claude Code, Antigravity, Codex) and to every major idea, feature, add-on or app-like part added to BagLib. Small fixes and routine tasks skip it.
+
+**The order is always: research → plan → build.** Never build a major feature without a plan, and never write the plan without research.
+
+1. **Research what already exists.** Before planning, find the apps, websites, open-source projects and papers that already do the idea. For each, learn:
+   - how it works and what its users like about it;
+   - what it does best: the strongest version of the idea, the one to measure BagLib against;
+   - what went wrong: complaints, abandoned features, known bugs, privacy or licence problems, and why similar projects failed or were shut down;
+   - expert advice: official guides, design write-ups and lessons learned.
+2. **Get sources.** Every finding needs a real link. Use Gemini in the browser as described below (Neon, High, Search Google on). Check key links and licences yourself. Mark anything unsourced as unverified.
+3. **Compare with BagLib.** Check the findings against BagLib's own code, data model (Work → Edition → Source), add-ons, i18n rules and existing features. Often part of the idea already exists. Reuse it rather than rebuilding it.
+4. **Be creative, not a copier.** Don't clone one app. Take the best parts of several, avoid their known failures, and look for what none of them does that fits BagLib: Arabic and English, Islamic scholarship, learning, and working offline.
+5. **Write the plan** in `docs/features/`, with:
+   - what was found, with its sources;
+   - what fits BagLib and what doesn't, and why;
+   - the recommended path, in phases;
+   - the risks and the known failures it avoids;
+   - the decisions the user must make (new fields, dependencies, downloads, privacy).
+6. **Track it.** Create the Jira epic or tasks from the plan, then build phase by phase.
+
+Research is input, not an order. It never authorizes new entities, fields, dependencies or downloads; those still need the user's yes.
+
 ## Research and orchestration (set by the user, 2026-12-07)
 
 Claude Code orchestrates: Gemini in the browser researches, Antigravity implements, Claude reviews. When the user says "do it yourself", Claude implements directly.
