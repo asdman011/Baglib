@@ -1,4 +1,4 @@
-## KEY-636: modesty filter for pictures inside PDFs (2026-12-11). Agent: Claude Code. Status: implemented, tested, committed
+## KEY-636: modesty filter for pictures inside PDFs (2026-12-11). Agent: Claude Code. Status: done
 - **Request:** the user's "Yes, continue" on phase 4 of `docs/features/modesty-filter/PLAN.md`.
 - **New `src/renderer/components/reader/PdfModestyLayer.tsx`:**
   - For each page, it lists the page's pictures through `PdfViewDocument.pictures()`. Decorations under 0.6% of the page or 48 px are skipped.
@@ -18,6 +18,7 @@
   - The Arabic scanned تفسير المعوذتين, pages 1–3, is not covered.
   - Alt+click shows the picture, and the RTL toolbar is correct.
   - Evidence is in `.baglib-data/modesty-pdf-evidence`.
+- **Commit:** cc339fd5, pushed to origin/feature/library-domain. The 6/6 result was re-run after the commit. Jira: KEY-636 is Done with a comment.
 - **Not checked live:** the thumbnail blur.
 - **Limits:**
   - False positive: page 2's dark full-page advert was blurred whole as "nudity", the same rule HaramBlur uses. That errs on the safe side.
