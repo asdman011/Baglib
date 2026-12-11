@@ -53,6 +53,8 @@ import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/fee
 import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
 import { findDoiForItem, lookupOpenAccess } from '../services/feed/open-access';
+import { makeFeedFlashcards } from '../services/feed/feed-cards';
+import { getDatabase } from '../database/connection';
 import { BrowserExtensionLoader } from '../services/browser/extension-loader';
 import { feedReaderBlurActive, isBlurExtensionName, normalizeFeedReaderBlurMode } from '../../shared/feed';
 import { disposeHiddenFetchWindow } from '../services/feed/hidden-fetch-window';
@@ -199,6 +201,12 @@ export function registerFeedIpc(): void {
     }
     return { mode, extensionOn, active: feedReaderBlurActive(mode, extensionOn) };
   };
+  ipcMain.handle('feed:make-flashcards', (event, payload: { feedItemId?: string; deckName?: string }) => {
+    authorize(event);
+    const itemId = typeof payload?.feedItemId === 'string' ? payload.feedItemId : '';
+    const entries = listFeedKnowledge(itemId || undefined);
+    return makeFeedFlashcards(getDatabase(), entries, typeof payload?.deckName === 'string' ? payload.deckName : '');
+  });
   ipcMain.handle('feed:find-open-access', async (event, itemId: string) => {
     authorize(event);
     const item = getFeedRepository().getItem(String(itemId || ''));

@@ -13,6 +13,7 @@ import {
   Quote,
   Trash2,
   User,
+  Layers,
 } from 'lucide-react';
 import type { FeedItem, FeedKnowledgeAnchor } from '../../../shared/feed';
 import { bookStudyTarget, matchesStudyQuery, studyLinkText } from '../../../shared/study-notes';
@@ -84,6 +85,26 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
   onOpenInBrowser,
 }) => {
   const { t, lang, books } = useWorkspace();
+  const [makingCards, setMakingCards] = useState(false);
+  const [cardsMessage, setCardsMessage] = useState<string | null>(null);
+  const handleMakeFlashcards = async () => {
+    const api = window.electronAPI?.feed;
+    if (!api) return;
+    setMakingCards(true);
+    setCardsMessage(null);
+    try {
+      const res = await api.makeFlashcards({ feedItemId: item.id, deckName: t('feedFlashcardsDeckName') });
+      setCardsMessage(
+        res.added > 0
+          ? `${t('feedFlashcardsAdded', { count: res.added })} (${res.deckName})`
+          : t('feedFlashcardsNone'),
+      );
+    } catch {
+      setCardsMessage(t('studyActionFailed'));
+    } finally {
+      setMakingCards(false);
+    }
+  };
   const { notes: studyNotes } = useStudyNotes();
   const { openLink } = useOpenStudyLink();
 
@@ -430,6 +451,7 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
         <textarea
           rows={2}
           dir="auto"
+          data-feed-knowledge-quote
           value={quoteDraft}
           onChange={(e) => onChangeQuoteDraft(e.target.value)}
           placeholder={t('feedKnowledgeQuotePlaceholder')}
@@ -467,6 +489,7 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
 
         <div className="grid grid-cols-3 gap-1">
           <button
+            data-feed-knowledge-save-highlight
             type="button"
             disabled={saving}
             onClick={() =>
@@ -514,6 +537,26 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
           </button>
         </div>
       </div>
+
+      {/* KEY-618: turn this article's highlights and notes into review cards */}
+      {entries.length > 0 && (
+        <div className="space-y-1 pt-2 border-t border-border">
+          <button
+            type="button"
+            data-feed-make-flashcards
+            disabled={makingCards}
+            onClick={() => void handleMakeFlashcards()}
+            title={t('feedMakeFlashcardsHint')}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-bold text-text hover:bg-primary/20 disabled:opacity-50 cursor-pointer"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>{t('feedMakeFlashcards')}</span>
+          </button>
+          {cardsMessage && (
+            <p role="status" data-feed-flashcards-result className="text-[11px] text-text-muted text-start">{cardsMessage}</p>
+          )}
+        </div>
+      )}
 
       {/* Saved Highlights, Quotes & Timestamped Notes */}
       <div className="flex-1 space-y-2 pt-2 border-t border-border">

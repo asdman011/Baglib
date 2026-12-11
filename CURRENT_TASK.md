@@ -1,3 +1,31 @@
+## Review cards from Feed highlights (`KEY-618`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** gap item 5, "flashcards from Feed highlights into the spaced-repetition system".
+- **Change:**
+  - `src/main/services/feed/feed-cards.ts` (new):
+    - `feedKnowledgeCard` shapes the card: a passage with a note gives passage → note; a passage alone gives its opening 8 words → full passage (or «title» → passage when short); a note alone gives «title» · video time → note.
+    - `makeFeedFlashcards` saves the cards through `CardDeckService.generateFromDrafts` (memorizing on) into the named deck, skipping records whose `feed-knowledge:<id>` card already exists.
+  - IPC `feed:make-flashcards`, preload `makeFlashcards`.
+  - `FeedKnowledgeDrawer`: a "Make review cards" button (shown when the article has records) with a result line. The deck is named after `feedFlashcardsDeckName` ("Feed" / "الخلاصات").
+  - `data-feed-knowledge-toggle` / `-quote` / `-save-highlight` hooks for the live test. Strings in ar/en.
+- **No schema change:** the `card_detail.source_kind` CHECK has no `feed`, so cards use the existing `note` kind with the article title as source label.
+- **Tests:**
+  - `tests/services/feed-flashcards.test.ts` (2) passes: card shapes in Arabic, deck counts, the second run adds only new cards;
+  - tsc, `build:renderer` and eslint are clean;
+  - full suite 3419/3419;
+  - live ar/en 18/18: highlight saved in the drawer, then "Cards added to review: 1", then "already has a card", and the deck "الخلاصات:1" / "Feed:1".
+- **Files:**
+  - `src/main/services/feed/feed-cards.ts` (new)
+  - `src/main/ipc/feed.ts`
+  - `src/preload/index.ts`
+  - `src/renderer/components/feed/FeedKnowledgeDrawer.tsx`
+  - `src/renderer/components/feed/FeedReaderPane.tsx`
+  - `src/renderer/translations.ts`
+  - `tests/services/feed-flashcards.test.ts` (new)
+  - `scripts/feed-perf-live/main.cjs`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-618 (parent KEY-294, label Library).
+
 ## Unpaywall in the Feed and Discovery (`KEY-617`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 4, "Unpaywall only, in the Feed and as a Discovery search provider". EZproxy stays the KEY-610 reminder.
 - **Research:** checked against the live APIs instead of a Gemini round:

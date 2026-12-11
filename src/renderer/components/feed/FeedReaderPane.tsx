@@ -956,6 +956,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
           {/* Collapsed-by-default Knowledge Layer toggle right next to Promote to Library */}
           <button
             type="button"
+            data-feed-knowledge-toggle
             aria-expanded={knowledgeOpen}
             onClick={() => setKnowledgeOpen((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors ${
