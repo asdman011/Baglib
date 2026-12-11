@@ -95,7 +95,12 @@ export function longMainThreadTasks(events: TraceEvent[], minMs = 1000): Array<{
 export function traceStartup(electron: { contentTracing: { startRecording(o: object): Promise<void>; stopRecording(p?: string): Promise<string> } }, file: string, stalled: () => boolean, ms = 25_000, log: (line: string) => void = line => console.warn(line)): void {
   void electron.contentTracing.startRecording({
     included_categories: ['toplevel', 'toplevel.flow', 'ipc', 'electron', 'extensions', 'browser', 'navigation', 'loading', 'disabled-by-default-toplevel.flow', 'disabled-by-default-ipc.flow'],
-  }).then(() => new Promise(r => setTimeout(r, ms))).then(() => electron.contentTracing.stopRecording(file)).then(async written => {
+  }).then(() => new Promise(r => setTimeout(r, ms))).then(async () => {
+    const fs = await import('node:fs');
+    // Chromium cannot create the folder itself.
+    fs.mkdirSync((await import('node:path')).dirname(file), { recursive: true });
+    return electron.contentTracing.stopRecording(file);
+  }).then(async written => {
     const fs = await import('node:fs');
     if (!stalled()) { fs.rmSync(written, { force: true }); return; }
     const raw = JSON.parse(fs.readFileSync(written, 'utf8')) as { traceEvents?: TraceEvent[] } | TraceEvent[];

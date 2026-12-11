@@ -1,3 +1,27 @@
+## Automatic leftover cleanup (`KEY-622`) and start-up trace fix (`KEY-621`) (2026-12-11). Agent: Claude Code (user: "Yes, add cleanup")
+- **KEY-622 (new `src/main/services/storage-cleanup.ts`):**
+  - **What it removes:**
+    - `pruneMigrationBackups` keeps the 2 newest `before-migration-<ms>-<uuid>.db` files (ordered by the timestamp in the name). It removes older ones, the `-shm/-wal/-journal` side files of any backup not kept, and `.db.tmp*` leftovers older than 1 h.
+    - `removeStalePoetryStaging` removes `partitions/.poetry-*` entries (directories from `seed.ts`, files from `pack.ts`) whose newest mtime inside is more than 24 h old. A running import keeps writing, so it is never old enough.
+  - **When it runs:** `cleanUpLeftovers` is wired in `index.ts` 120 s after ready, not in live harness runs. It is best effort; anything that can't be removed now is retried on the next start.
+  - **Real profile:**
+    - A dry run on a timestamp-preserving copy of the real files picked exactly the 10 old backups, 24 temp/side files and 2 poetry stagings (989 MB). A second pass caught the side files of opened backups, which led to the sidecar rule.
+    - The user's dev app then logged `[baglib:cleanup] Removed 36 leftovers, 989 MB freed.` `migration-backups` went from 1.07 GB to 284 MB.
+- **KEY-621 fix:** `traceStartup` now creates the `logs` folder before `contentTracing.stopRecording`. Chromium can't create it, so the trace silently failed. Verified in a standalone Electron run: a forced 1.5 s block printed `1500 ms ThreadControllerImpl::RunTask (… WakeupMainThread)`. Added a `longMainThreadTasks` unit test. The freeze itself is still open.
+- **Tests:**
+  - storage-cleanup 3/3 and freeze-profiler 3/3 pass;
+  - tsc and eslint clean;
+  - full suite 3429/3429, before the trace fix and its test were added.
+- **Files:**
+  - `src/main/services/storage-cleanup.ts` (new)
+  - `tests/services/storage-cleanup.test.ts` (new)
+  - `src/main/index.ts`
+  - `src/main/freeze-profiler.ts`
+  - `tests/services/freeze-profiler.test.ts`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-622 (Task, parent KEY-294, label Library), Done after the push. KEY-621 stays open.
+
 ## Freeze recorder for the start-up stall (`KEY-621`, investigation open) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** "fix the freeze" (a genuine stall in the user's own dev run, with no agent load), delete Coursera uBlock data, explain C: usage, and research storage savings with Gemini.
 - **Evidence:**

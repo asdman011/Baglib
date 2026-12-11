@@ -33,3 +33,15 @@ test('KEY-621: the recorder names the function that held the thread', async () =
   assert.ok(lines.some(l => l.includes('freeze-profiler.test')), lines.join('\n'));
   assert.ok(lines.some(l => l.includes('statSync')), lines.join('\n'));
 });
+
+test('KEY-621: longMainThreadTasks lists only long tasks on CrBrowserMain, with where they were posted', async () => {
+  const { longMainThreadTasks } = await import('../../src/main/freeze-profiler');
+  const events = [
+    { ph: 'M', name: 'thread_name', pid: 1, tid: 7, args: { name: 'CrBrowserMain' } },
+    { ph: 'X', name: 'ThreadControllerImpl::RunTask', pid: 1, tid: 7, dur: 4_600_000, args: { src_file: 'chrome/browser/x.cc', src_func: 'Load' } },
+    { ph: 'X', name: 'Short', pid: 1, tid: 7, dur: 20_000 },
+    { ph: 'X', name: 'OtherThread', pid: 1, tid: 9, dur: 9_000_000 },
+  ];
+  assert.deepEqual(longMainThreadTasks(events), [{ name: 'ThreadControllerImpl::RunTask', ms: 4600, where: 'chrome/browser/x.cc Load' }]);
+  assert.deepEqual(longMainThreadTasks([]), []);
+});

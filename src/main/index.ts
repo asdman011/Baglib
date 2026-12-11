@@ -1,6 +1,8 @@
 import { STALL_REPORT_MS, requestsSince } from './ipc-watch';
 import { describeStall } from './stall-report';
 import { startFreezeProfiler, traceStartup } from './freeze-profiler';
+import { cleanUpLeftovers } from './services/storage-cleanup';
+import { getDatabasePath } from './database/connection';
 import { busyPercentBetween, cpuTotals } from './services/heavy-work';
 import { installExtensionWarningFilter } from './extension-warnings';
 installExtensionWarningFilter();
@@ -894,6 +896,14 @@ app.whenReady().then(async () => {
 
   // Live harnesses start with empty dictionaries unless they ask for this.
   if (!isLiveHarnessRun() || process.env.BAGLIB_LEXICON_AUTO === '1') setTimeout(() => { if (!shutdownStarted) void installSuppliedLexicons(); }, 5000);
+
+  // KEY-622: remove old update backups and failed poetry imports, after the start has settled.
+  if (!isLiveHarnessRun()) setTimeout(() => {
+    if (shutdownStarted) return;
+    void cleanUpLeftovers(app.getPath('userData'), path.dirname(getDatabasePath())).then(({ removed, bytes }) => {
+      if (removed.length) console.info(`[baglib:cleanup] Removed ${removed.length} leftovers, ${Math.round(bytes / 1048576)} MB freed.`);
+    }).catch(error => console.warn('[baglib:cleanup] Cleanup skipped:', errorMessage(error)));
+  }, 120_000).unref?.();
 
   createWindow();
   try {
