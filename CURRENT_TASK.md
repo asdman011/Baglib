@@ -27,7 +27,8 @@
   - `scripts/startup-freeze-live/main.cjs` (new)
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-620 (Bug, parent KEY-294, label Library).
+- **Jira:** KEY-620 (Bug, parent KEY-294, label Library), Done after the push.
+- **Commit:** bac23040, pushed to origin/feature/library-domain.
 
 ## Smart background refresh (`KEY-619`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 6. Refresh only when the user is idle or doing light activity (normal reading), never during heavy work (OCR, transcription), and pick the best time.
