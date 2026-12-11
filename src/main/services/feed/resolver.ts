@@ -1,3 +1,4 @@
+import { resolveRssHubCandidates, type RadarRules } from './rsshub';
 import * as cheerio from 'cheerio';
 import {
   extractYouTubePlaylistId,
@@ -266,7 +267,7 @@ async function resolvePlatformCandidates(
  */
 export async function resolveFeedSource(
   inputUrl: string,
-  options?: { fetcher?: FeedFetcher },
+  options?: { fetcher?: FeedFetcher; rssHubInstances?: readonly string[]; rssHubRules?: RadarRules | null },
 ): Promise<FeedResolveResult> {
   const normalizedUrl = normalizeInputUrl(inputUrl);
   if (!isValidHttpUrl(normalizedUrl)) {
@@ -461,6 +462,23 @@ export async function resolveFeedSource(
       if (res.status === 'fulfilled' && res.value) {
         candidates.push(res.value);
       }
+    }
+  }
+
+  // Stage 3b (KEY-615): a site with no feed of its own may be covered by RSSHub; offer its checked feeds.
+  if (candidates.length === 0 || candidates.every(isCommentsFeedCandidate)) {
+    try {
+      const hub = await resolveRssHubCandidates(lastFinalUrl || normalizedUrl, {
+        fetcher,
+        instances: options?.rssHubInstances,
+        rules: options?.rssHubRules,
+      });
+      if (hub.length === 0 && lastFinalUrl !== normalizedUrl) {
+        hub.push(...(await resolveRssHubCandidates(normalizedUrl, { fetcher, instances: options?.rssHubInstances, rules: options?.rssHubRules })));
+      }
+      candidates.push(...hub);
+    } catch {
+      // RSSHub is optional
     }
   }
 

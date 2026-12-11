@@ -396,6 +396,11 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
                         <div className="text-sm font-bold text-text truncate" dir="auto">
                           {cand.title}
                         </div>
+                        {cand.via === 'rsshub' && (
+                          <div data-feed-candidate-rsshub className="text-[11px] text-primary-text" title={t('feedRssHubCandidateHint')}>
+                            {t('feedRssHubCandidate')}
+                          </div>
+                        )}
                         <div className="text-[11px] text-text-muted truncate" dir="ltr">
                           {cand.feedUrl}
                         </div>

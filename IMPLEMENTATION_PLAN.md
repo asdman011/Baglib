@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-11, Claude Code, KEY-615: a site without a feed is offered checked RSSHub feeds (radar rules, public mirrors plus the user's own server, mirror fallback during sync). Live ar/en 15/15.
 - 2026-12-11, Claude Code, KEY-614: Save to Library keeps pictures inside the EPUB, finds a paper's own PDF (citation_pdf_url) through the Feed session, and copies the article's Feed notes onto the book. Live ar/en 14/14.
 - 2026-12-11, Claude Code, KEY-613: HaramBlur's stale saved service worker is cleared so it runs in the Feed; Clean Reader blurs pictures until clicked when HaramBlur is on; the first article open retries and ends with the whole article; Feed/Coursera extensions start at launch and pages wait at most 2.5 s. Live ar/en 13/13.
 - 2026-12-11, Claude Code, KEY-609: HaramBlur 0.6 works through a compatibility copy that adds the storage Electron lacks; blank or failed first page loads are retried once; per-article Refresh button in the Feed reader. Live ar/en 9/9.

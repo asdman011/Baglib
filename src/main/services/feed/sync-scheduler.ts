@@ -1,3 +1,5 @@
+import { findWorkingRssHubUrl, rssHubInstances, rssHubRouteOf } from './rsshub';
+import { getCustomRssHubInstances } from './rsshub-settings';
 import {
   FEED_IDLE_DELAY_MS,
   FEED_MAX_CONCURRENT_FETCHES,
@@ -50,7 +52,7 @@ export async function fetchSingleSource(
     }
     case 'rss':
     default:
-      return fetchRssAdapter(source.feedUrl, opts);
+      return fetchRssWithRssHubFallback(source.feedUrl, opts);
   }
 }
 
@@ -256,4 +258,27 @@ export function createFeedSyncScheduler(
       return refreshSources(source ? [source] : []);
     },
   };
+}
+
+/**
+ * An RSSHub feed lives on one public server, and mirrors come and go (KEY-615). When its server fails, the same
+ * route is tried on the other RSSHub servers; the working address is reported as a permanent move so the source
+ * keeps it from then on.
+ */
+async function fetchRssWithRssHubFallback(
+  feedUrl: string,
+  opts: Parameters<typeof fetchRssAdapter>[1],
+): Promise<Awaited<ReturnType<typeof fetchRssAdapter>>> {
+  try {
+    return await fetchRssAdapter(feedUrl, opts);
+  } catch (error) {
+    const instances = rssHubInstances(getCustomRssHubInstances());
+    const route = rssHubRouteOf(feedUrl, instances);
+    if (!route) throw error;
+    const others = instances.filter((i) => !feedUrl.startsWith(i));
+    const working = await findWorkingRssHubUrl(route, others, { fetcher: opts?.fetcher });
+    if (!working) throw error;
+    const result = await fetchRssAdapter(working, { ...opts, etag: null, lastModified: null });
+    return { ...result, permanentRedirectUrl: result.permanentRedirectUrl ?? working };
+  }
 }

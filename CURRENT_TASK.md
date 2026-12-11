@@ -1,3 +1,52 @@
+## RSSHub for sites without feeds (`KEY-615`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** gap item 3, "RSSHub to follow sites without feeds (really important)".
+- **Research:** official sources were checked directly instead of a Gemini round:
+  - RSSHub docs (docs.rsshub.app, MIT);
+  - its radar rules at https://rsshub.js.org/build/radar-rules.json (1,600 domains, 1.6 MB);
+  - rsshub.app answers with a Cloudflare challenge (403), so it is not used;
+  - public mirrors probed on 2026-12-11: rssforever, ktachibana and woodland.cafe return feeds.
+- **Change:**
+  - `src/main/services/feed/rsshub.ts` (new):
+    - radar-rule matching (`:param`, `:param?`, `*rest`; www and apex);
+    - a weekly cached rules file `<userData>/feed-cache/rsshub-radar-rules.json` with ETag, and the old copy used offline;
+    - `findWorkingRssHubUrl` tries each server and accepts only real feed XML;
+    - `resolveRssHubCandidates` offers only checked routes (`via: 'rsshub'`).
+  - `resolver.ts`: new stage 3b, run only when no feed was found.
+  - `sync-scheduler.ts`: `fetchRssWithRssHubFallback`. When an RSSHub server fails, the same route is tried on the others, and the working address is saved through the existing permanent-redirect path.
+  - `rsshub-settings.ts`: the user's own servers in Feed meta `rsshub.instances`, at most 5, tried first. IPC `feed:get-rsshub` / `feed:set-rsshub`; preload `getRssHub` / `setRssHub`.
+  - UI:
+    - Settings > "RSSHub servers" (`FeedRssHubSettings.tsx`, add-on manifest, directory entry);
+    - the subscribe list marks RSSHub feeds "Through RSSHub" with a hint;
+    - strings in ar/en.
+  - No schema change, no new dependency.
+- **Tests:**
+  - `tests/services/feed-rsshub.test.ts` (5) passes;
+  - tsc, build:renderer and eslint are clean;
+  - full suite 3410/3411. The one failure was the dictionary sub-10 ms timing test, which passed 2/2 on rerun (unrelated flake).
+  - Live `feed-perf-live` ar 15/15 and en 15/15: `https://t.me/s/telegram` was offered a working RSSHub feed. In ar, the first mirror failed and the second was used. Settings lists 3 servers, in RTL and LTR.
+- **Limits:**
+  - Public mirrors can disappear; the user's own server is the durable option.
+  - Routes that need an API key on the server (for example Instagram or Twitter) are not offered, because the check finds them failing.
+- **Files:**
+  - `src/main/services/feed/rsshub.ts` (new)
+  - `src/main/services/feed/rsshub-settings.ts` (new)
+  - `src/main/services/feed/resolver.ts`
+  - `src/main/services/feed/sync-scheduler.ts`
+  - `src/main/ipc/feed.ts`
+  - `src/preload/index.ts`
+  - `src/shared/feed.ts`
+  - `src/shared/addons/manifest.ts`
+  - `src/renderer/components/feed/FeedSubscribeModal.tsx`
+  - `src/renderer/components/layout/FeedRssHubSettings.tsx` (new)
+  - `src/renderer/components/layout/SettingsDirectory.tsx`
+  - `src/renderer/components/layout/settings-directory-model.ts`
+  - `src/renderer/translations.ts`
+  - `tests/services/feed-rsshub.test.ts` (new)
+  - `scripts/feed-perf-live/main.cjs`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-615 (parent KEY-294, label Library).
+
 ## Save to Library properly (`KEY-614`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 1, "saving articles to their library properly".
 - **Change (`src/main/services/feed/knowledge-bridge.ts`):**

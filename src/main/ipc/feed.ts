@@ -48,6 +48,7 @@ import {
 } from '../services/feed/knowledge-bridge';
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
+import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
 import { BrowserExtensionLoader } from '../services/browser/extension-loader';
 import { feedReaderBlurActive, isBlurExtensionName, normalizeFeedReaderBlurMode } from '../../shared/feed';
 import { disposeHiddenFetchWindow } from '../services/feed/hidden-fetch-window';
@@ -194,6 +195,15 @@ export function registerFeedIpc(): void {
     }
     return { mode, extensionOn, active: feedReaderBlurActive(mode, extensionOn) };
   };
+  ipcMain.handle('feed:get-rsshub', (event) => {
+    authorize(event);
+    return rssHubSettingsState();
+  });
+  ipcMain.handle('feed:set-rsshub', (event, values: unknown) => {
+    authorize(event);
+    setCustomRssHubInstances(values);
+    return rssHubSettingsState();
+  });
   ipcMain.handle('feed:get-reader-blur', (event) => {
     authorize(event);
     return readerBlurState();
@@ -272,7 +282,7 @@ export function registerFeedIpc(): void {
 
   ipcMain.handle('feed:resolve-url', async (event, url: string): Promise<FeedResolveResult> => {
     authorize(event);
-    return resolveFeedSource(String(url || ''));
+    return resolveFeedSource(String(url || ''), { rssHubInstances: rssHubSettingsState().all });
   });
 
   ipcMain.handle(

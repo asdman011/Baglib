@@ -174,7 +174,7 @@ export interface FeedDiscoveryCandidate {
   url: string;
   feedUrl: string;
   sourceType: FeedSourceType;
-  via: 'platform' | 'html_link' | 'probe' | 'web_selector';
+  via: 'platform' | 'html_link' | 'probe' | 'web_selector' | 'rsshub';
   selectorConfig?: SelectorConfig;
   youtubePlaylistId?: string;
   excludeShorts?: boolean;
