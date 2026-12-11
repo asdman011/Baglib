@@ -57,3 +57,17 @@ A fresh profile does not reproduce the user's multi-second freezes; those came f
 ## Open (not done here)
 - Promote to Library: offline images, feed-session downloads, note migration.
 - Remote catalog cache/ETag/UI; rsshub; Unpaywall/EZproxy; FSRS from Feed; idle-sync pause; Discourse; YouTube Shorts toggle.
+
+
+## KEY-609 (2026-12-11): HaramBlur 0.6, blank first loads, refresh article
+
+**Verified findings:**
+- HaramBlur 0.6.14 fails in Electron for two reasons:
+  - content scripts have no `chrome.storage.sync` (Chromium error "sync is not available in this instance of Chrome");
+  - BagLib's offscreen document (`offscreen-shim.ts`, a hidden BrowserWindow) exposes a `chrome.storage` that has only empty, non-writable `managed`/`sync` areas.
+- Its offscreen detector (LiteRT, WebGPU) works once storage exists. The content script talks to it directly over `runtime.connect` ports, which Electron routes correctly.
+- `identity` / Google sign-in is only for its paid tier; the free tier blurs without it.
+
+**Fix:** `extension-compat.ts` loads such extensions from a compatibility copy whose added scripts provide the missing storage. See CURRENT_TASK.md KEY-609.
+
+**Hypothesis (not verified):** the white first loads come from page scripts that run before blockers and cookies are ready. The one automatic retry addresses that symptom; it was not reproduced in a test run.

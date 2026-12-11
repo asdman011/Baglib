@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-11, Claude Code, KEY-609: HaramBlur 0.6 works through a compatibility copy that adds the storage Electron lacks; blank or failed first page loads are retried once; per-article Refresh button in the Feed reader. Live ar/en 9/9.
 
 - 2026-12-11 Claude Code — KEY-608: Feed old-news cleanup setting (14 days default), source health panel, rule editing, RSS parsing and stored-HTML cleaning in the feed worker, early extension start. Freeze not reproduced; HaramBlur verified working in the built-in browser.
 - [2026-12-11, Agent: Claude Code] KEY-607: Feed/Coursera freezes and blank built-in browser fixed at the root. uBlock's storage no longer copies itself on every start: `storage.managed` was mapped to local, and the user's copy had reached 3.7 GB. The MV3 rule shim no longer takes uBlock's request hook. Coursera captures only its API JSON, with no Network listener on every request. Clean Reader extraction runs in a worker. Gap-list fixes are also in: refresh readiness, localized in-page tools, overview upsert, a feed notes query without a Library scan, MathML, and a clean session for bypassed sources. Live `scripts/feed-perf-live` passes ar/en 5/5.

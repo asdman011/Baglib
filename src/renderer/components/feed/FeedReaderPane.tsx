@@ -177,6 +177,30 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     };
   }, [feedApi, item]);
 
+  // Refresh this one article: Clean Reader fetches and cleans the page again (skipping the cached copy); the built-in
+  // browser reloads the page. For an article that came out empty or half-loaded.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const refreshArticle = useCallback(async () => {
+    if (!feedApi || !item) return;
+    setRefreshFailed(false);
+    if (mode === 'browser') {
+      await feedApi.browserNav('reload').then(setBrowserState).catch(() => setRefreshFailed(true));
+      return;
+    }
+    setExtracting(true);
+    try {
+      const res = await feedApi.extractReader({ itemId: item.id, forceRefresh: true });
+      if (res.contentHtml) setReaderHtml(res.contentHtml);
+      if (res.title) setReaderTitle(res.title);
+      if (res.author) setReaderAuthor(res.author);
+      if (!res.contentHtml) setRefreshFailed(true);
+    } catch {
+      setRefreshFailed(true);
+    } finally {
+      setExtracting(false);
+    }
+  }, [feedApi, item, mode]);
+
   // Listen for instant browser state & in-page Shadow DOM floating selection actions
   const handleSaveKnowledge = useCallback(
     async (payload: {
@@ -734,6 +758,21 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
               <span>{t('feedModeBrowser')}</span>
             </button>
           </div>
+          <button
+            type="button"
+            data-feed-refresh-article
+            disabled={extracting}
+            onClick={() => void refreshArticle()}
+            title={t('feedRefreshArticleHint')}
+            aria-label={t('feedRefreshArticle')}
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary cursor-pointer disabled:opacity-50"
+          >
+            <RotateCw className={`w-3.5 h-3.5 ${extracting ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">{t('feedRefreshArticle')}</span>
+          </button>
+          {refreshFailed && (
+            <span role="alert" className="text-xs text-red-600 dark:text-red-300">{t('feedRefreshArticleFailed')}</span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 const directory = path.resolve(process.env.BAGLIB_LIVE_DIR), evidence = process.env.BAGLIB_LIVE_EVIDENCE, lang = process.env.BAGLIB_LIVE_LANG;
 assert.equal(path.dirname(directory), fs.realpathSync('.baglib-data'));
 app.setPath('userData', directory);
+// HaramBlur turns on its own debug log when the browser is automated (navigator.webdriver).
+if (process.env.BAGLIB_HB_DEBUG === '1') app.commandLine.appendSwitch('enable-automation');
 app.setAppPath(path.resolve(__dirname, '../..'));
 const stage = process.env.BAGLIB_STAGE || 'seed';
 const webContentsAll = () => require('electron').webContents.getAllWebContents().filter(w => !w.isDestroyed());
@@ -16,7 +18,7 @@ const gone = [];
 app.on('render-process-gone', (_e, wc, d) => gone.push(`${d.reason} ${wc.getURL().slice(0, 80)}`));
 // HaramBlur diagnostics: console lines from extension pages, its offscreen document and content scripts.
 const extLog = [];
-const keepLine = (where, msg) => { if (/HB|haram|offscreen|tfjs|human|nsfw|model|backend|webgl|uncaught|error/i.test(msg)) { extLog.push(`${where} ${msg.slice(0, 300)}`); console.log('EXT-CONSOLE', where, msg.slice(0, 300)); } };
+const keepLine = (where, msg) => { if (/HB|BagLib|haram|offscreen|tfjs|human|nsfw|model|backend|webgl|uncaught|error/i.test(msg)) { extLog.push(`${where} ${msg.slice(0, 300)}`); console.log('EXT-CONSOLE', where, msg.slice(0, 300)); } };
 app.on('web-contents-created', (_e, wc) => wc.on('console-message', (event, level, message) => keepLine(`${wc.getType()} ${wc.getURL().slice(0, 70)}`, String(event?.message ?? message ?? ''))));
 let lagMax = 0, lagSum = 0, lagLast = Date.now();
 setInterval(() => { const now = Date.now(); const l = now - lagLast - 50; if (l > 30) lagSum += l; lagMax = Math.max(lagMax, l); lagLast = now; }, 50).unref();
@@ -74,6 +76,9 @@ app.on('browser-window-created', (_, win) => {
     await step('open article cold (extensions not started yet)', () => evaluate("document.querySelectorAll('[data-feed-stream-pane] div.p-3.cursor-pointer')[1].click()"), 6000);
     await step('refresh feeds', () => evaluate("window.electronAPI.feed.refresh({ scope: 'all' }).then(r => JSON.stringify(r).slice(0, 120))"));
     await step('open article (clean reader)', () => evaluate("document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer').click()"), 6000);
+    // KEY-609: the per-article refresh button, labelled in BagLib's language, fetches the article again.
+    const refreshUi = await evaluate(`(async () => { const b = document.querySelector('[data-feed-refresh-article]'); if (!b) return null; const label = b.getAttribute('aria-label'); b.click(); const t0 = Date.now(); await new Promise(r => setTimeout(r, 200)); while (b.disabled && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 200)); return { label, dir: document.documentElement.dir, ms: Date.now() - t0, failed: !!b.parentElement.querySelector('[role=alert]'), article: (document.querySelector('article')?.innerText || '').length }; })()`);
+    const refreshCheck = refreshUi && refreshUi.label === (lang === 'ar' ? 'تحديث المقال' : 'Refresh article') && refreshUi.dir === (lang === 'ar' ? 'rtl' : 'ltr') && refreshUi.article > 200;
     const browserLabel = lang === 'ar' ? 'المتصفح المدمج' : 'Integrated Browser';
     await step('integrated browser', () => evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(browserLabel)}).click()`), 12000);
     const view = () => win.contentView.children.filter(v => v.webContents && /^https?:/.test(v.webContents.getURL())).sort((a, b) => b.getBounds().width - a.getBounds().width)[0];
@@ -86,12 +91,23 @@ app.on('browser-window-created', (_, win) => {
     const check = (name, value, more) => { checks.push(Boolean(value)); console.log('CHECK', lang, name, value ? 'ok' : 'FAULT', more === undefined ? '' : JSON.stringify(more)); };
     if (v) {
       await pause(8000);
-      const hb = await v.webContents.executeJavaScript("({ sheet: !!document.getElementById('hb-stylesheet'), blurred: document.querySelectorAll('.hb-blur').length, processed: document.querySelectorAll('[data-hb-processed], [hb-processed]').length, imgs: document.images.length })").catch(e => ({ error: e.message }));
+      const hb = await v.webContents.executeJavaScript("({ sheet: !!document.getElementById('hb-stylesheet'), blurred: document.querySelectorAll('.hb-blur').length, processed: document.querySelectorAll('[data-hb-processed], [hb-processed], [data--h-bstatus]').length, results: [...document.querySelectorAll('[data--h-bresult]')].map(e => e.dataset.HBresult), imgs: document.images.length })").catch(e => ({ error: e.message }));
       const { session } = require('electron');
       const sws = (() => { try { return Object.values(session.fromPartition('persist:baglib-feed').serviceWorkers.getAllRunning()).map(w => w.scope); } catch (e) { return String(e); } })();
       const offscreens = webContentsAll().filter(w => /offscreen/.test(w.getURL())).map(w => w.getURL());
-      console.log('HARAMBLUR', JSON.stringify({ hb, sws, offscreens, logLines: extLog.length }));
+      const offProbe = [];
+      for (const w of webContentsAll().filter(w => /offscreen/.test(w.getURL()))) offProbe.push(await w.executeJavaScript("({ chrome: typeof chrome, runtime: typeof chrome?.runtime?.sendMessage, storage: chrome?.storage ? Object.keys(chrome.storage) : null, local: typeof chrome?.storage?.local?.get, sync: typeof chrome?.storage?.sync?.get, shim: [...document.scripts].map(s => s.src.split('/').pop()) })").catch(e => 'err ' + e.message));
+      console.log('HARAMBLUR', JSON.stringify({ hb, sws, offscreens, offProbe, logLines: extLog.length }));
+      for (const [i, probeUrl] of (process.env.BAGLIB_HB_PROBE_URL || '').split('|').filter(Boolean).entries()) {
+        await v.webContents.loadURL(probeUrl).catch(() => {});
+        await pause(15000);
+        const probe = await v.webContents.executeJavaScript("({ blurred: document.querySelectorAll('.hb-blur').length, results: [...document.querySelectorAll('[data--h-bresult]')].map(e => e.dataset.HBresult) })").catch(e => ({ error: e.message }));
+        fs.writeFileSync(path.join(evidence, `haramblur-probe-${lang}-${i}.png`), (await v.webContents.capturePage()).toPNG());
+        console.log('HARAMBLUR-PROBE', JSON.stringify(probe));
+      }
+      if (process.env.BAGLIB_HB_PROBE_URL) { await v.webContents.goBack(); await pause(3000); }
     }
+    check('the refresh-article button re-fetches the article, labelled in BagLib\'s language', refreshCheck, refreshUi);
     check('the article shows in the built-in browser', v && typeof text === 'number' && text > 200, { text });
     const { webContents } = require('electron');
     const feedUbo = webContents.getAllWebContents().find(w => !w.isDestroyed() && w.getType() === 'backgroundPage' && w.getURL().includes('background.html') && w.session.getStoragePath()?.includes('baglib-feed'));

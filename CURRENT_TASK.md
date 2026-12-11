@@ -1,3 +1,37 @@
+## HaramBlur 0.6 works, blank first loads retry, per-article refresh (`KEY-609`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **User report:** the new HaramBlur 0.6.14 (moved from `repos/HaramBlur Extension/0.6.14_0` to the gitignored `extensions/HaramBlur-0.6.14-chrome`; the user's `browser.extensions.v1` record path was updated) does not blur at all; some sites are white on the first open and load on the second; no way to refresh one article.
+- **Root cause (verified live):** Electron gives content scripts no `chrome.storage.sync` ("sync is not available in this instance of Chrome"), and BagLib's offscreen document had a `chrome.storage` holding only empty, locked `managed`/`sync` areas. HaramBlur 0.6 reads its settings from both and stopped. Its `identity` permission (Google sign-in) is not needed; the free mode works without it.
+- **Change:**
+  - New `src/main/services/browser/extension-compat.ts`. For MV3 extensions whose content scripts use sync storage, or whose offscreen page uses storage, BagLib loads a copy under `<userData>/extensions-compat/<recordId>`.
+    - The copy keeps the manifest `key`, so the id and settings stay.
+    - Three helper scripts load first: content scripts map sync to local; extension pages without storage get storage via the extension's own service worker (fill in place, else swap `chrome.storage`, else swap `chrome`); a service-worker core answers those calls (module SW: `import`; classic: `importScripts`).
+    - The copy is refreshed when the source manifest changes (stamp file), made with async fs, and any failure falls back to the original folder. uBlock and BPC don't qualify and load in place.
+    - Wired in `extension-loader.ts` `loadRecordIntoSession`.
+  - `feed-browser.ts`: after `did-finish-load` a 2.5 s probe checks for a blank page (no text, no media); a blank page, or a main-frame `did-fail-load` (not ERR_ABORTED), gets one automatic `reloadIgnoringCache` per opened article.
+  - `FeedReaderPane.tsx`: a "Refresh article" button (`data-feed-refresh-article`, ar/en strings `feedRefreshArticle*`). In Clean Reader it calls `extractReader({forceRefresh: true})`; in the browser it reloads; it shows an error line if nothing came back.
+  - Live harness: picks the newest `extensions/HaramBlur-*-chrome`; offscreen storage probe; HaramBlur result probe; optional `BAGLIB_HB_DEBUG=1` (automation flag turns on HaramBlur's own debug log); optional `BAGLIB_HB_PROBE_URL` (pipe-separated pages); a new refresh-button check.
+- **Tests:**
+  - `tests/services/extension-compat.test.ts` (3) pass.
+  - tsc, `build:main`, `build:renderer` and eslint are clean.
+  - Full suite 3399/3400: the one failure is the known FTS timing flake (20.6 ms against 15 ms), which passed on rerun (5/5).
+  - Live `feed-perf-live` ar and en: PASS 9/9 each, including the refresh button in RTL and LTR.
+  - HaramBlur evidence: before, the offscreen threw `Settings.init() ERROR` and nothing was processed. After, models load on WebGPU, every page image is checked (results `clear`/`face`), and the Adele page photo is blurred (screenshot `.baglib-data/feed-perf-evidence/haramblur-probe-en-0.png`). An old black-and-white Marie Curie photo was not detected; that is a model limit.
+- **Not verified:** the blank-page auto-retry was not triggered in a live run (no site came up blank during the tests). The user's real app builds its compat copy (~74 MB) on its next start.
+- **Files:**
+  - `src/main/services/browser/extension-compat.ts` (new)
+  - `src/main/services/browser/extension-loader.ts`
+  - `src/main/services/feed/feed-browser.ts`
+  - `src/renderer/components/feed/FeedReaderPane.tsx`
+  - `src/renderer/translations.ts`
+  - `tests/services/extension-compat.test.ts` (new)
+  - `scripts/feed-perf-live/main.cjs`
+  - `scripts/feed-perf-live/run.mjs`
+  - `docs/features/feature - Feed Performance and Extensions.md`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-609 created (parent KEY-294, label Library).
+- **Remaining from the same request (next tasks):** Save to Library properly, online source catalog, RSSHub, Unpaywall (feed and Discovery), flashcards from Feed highlights, smart background refresh. Jira backlog tasks are also due for EZproxy (reminder), Discourse forums and the YouTube Shorts toggle.
+
 ## Feed follow-up: old-news cleanup, source health, rule editing, more off main (`KEY-608`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **User report:**
   - freezes still seen on first Feed load and refresh (log: 1515/532 ms with `feed:extract-reader×3`, 5370 ms with `search:get-fts-stats`);

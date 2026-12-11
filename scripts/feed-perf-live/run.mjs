@@ -14,7 +14,7 @@ const base = path.join(process.env.APPDATA || '', 'baglib', 'extensions');
 const named = name => fs.readdirSync(base).map(id => path.join(base, id)).find(dir => {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).name === name; } catch { return false; }
 });
-const dirs = [named('uBlock Origin'), named('Bypass Paywalls Clean'), path.resolve('extensions/HaramBlur-0.2.6-chrome')].filter(Boolean);
+const dirs = [named('uBlock Origin'), named('Bypass Paywalls Clean'), (() => { const hb = fs.readdirSync('extensions').filter(d => /^HaramBlur-[\d.]+-chrome$/.test(d)).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0]; return hb ? path.resolve('extensions', hb) : null; })()].filter(Boolean);
 assert.ok(dirs.length >= 2, 'the extensions are installed');
 let failed = 0;
 for (const lang of (process.env.BAGLIB_LIVE_LANGS || 'en').split(',')) {

@@ -368,7 +368,13 @@ interface CachedBrowserEntry {
   ready: boolean;
   lastUsedAt: number;
   readyTimer?: ReturnType<typeof setTimeout> | null;
+  /** The automatic second try for a page that came up blank or failed was used (one per opened article). */
+  autoRetried?: boolean;
 }
+
+/** True when a loaded page shows nothing: no text, picture, video or frame (a white page). */
+const BLANK_PAGE_PROBE =
+  "(() => { const b = document.body; if (!b) return true; if ((b.innerText || '').trim().length > 40) return false; return !document.querySelector('img, picture, video, canvas, iframe, svg, embed, object'); })()";
 
 /** The extension id in a chrome-extension:// address, or null. */
 function extensionIdOf(url: string): string | null {
@@ -693,6 +699,15 @@ export class FeedBrowserService {
       }
     });
 
+    // Some sites come up white on the first load (the page's scripts ran before the content blocker and the site's
+    // cookies were in place) and load fine the second time. Try once more by itself, without waiting for the reader.
+    const retryOnce = (why: string) => {
+      if (entry.autoRetried || wc.isDestroyed()) return;
+      entry.autoRetried = true;
+      console.warn(`[baglib:feed-browser] ${why}; loading it once more: ${entry.url}`);
+      wc.reloadIgnoringCache();
+    };
+
     wc.on('did-finish-load', () => {
       if (entry.readyTimer) {
         clearTimeout(entry.readyTimer);
@@ -706,10 +721,24 @@ export class FeedBrowserService {
         this.applyBounds();
         this.emitToRenderer('feed:browser-state', this.getState());
       }
+      if (!entry.autoRetried) {
+        setTimeout(() => {
+          if (wc.isDestroyed() || entry.autoRetried || wc.isLoading()) return;
+          void wc
+            .executeJavaScript(BLANK_PAGE_PROBE, true)
+            .then((blank) => {
+              if (blank === true) retryOnce('The page came up blank');
+            })
+            .catch(() => {});
+        }, 2500);
+      }
     });
 
-    wc.on('did-fail-load', (_e, errorCode) => {
+    wc.on('did-fail-load', (_e, errorCode, _desc, _url, isMainFrame) => {
       if (errorCode === -3) return; // ERR_ABORTED
+      if (isMainFrame && !entry.autoRetried) {
+        setTimeout(() => retryOnce(`The page failed to load (${errorCode})`), 800);
+      }
       if (entry.readyTimer) {
         clearTimeout(entry.readyTimer);
         entry.readyTimer = null;

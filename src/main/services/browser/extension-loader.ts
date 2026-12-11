@@ -1,3 +1,4 @@
+import { resolveLoadPath } from './extension-compat';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -881,7 +882,13 @@ export class BrowserExtensionLoader {
       return;
     }
 
-    const loaded = await this.loadIntoSessionApi(targetSession, record.path);
+    // Some extensions need BagLib's compatibility copy (storage Electron lacks); others load from their folder.
+    const loadPath = await resolveLoadPath(
+      record.path,
+      path.join(path.dirname(this.getExtensionsBaseDir()), 'extensions-compat'),
+      record.id,
+    );
+    const loaded = await this.loadIntoSessionApi(targetSession, loadPath);
     sessionMap.set(targetSession, loaded.id);
 
     const inspected = this.inspectDirectory(record.path);
