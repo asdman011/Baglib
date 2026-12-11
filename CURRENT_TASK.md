@@ -65,7 +65,8 @@
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
 - **Jira:**
-  - KEY-613 (Bug, parent KEY-294, label Library).
+  - KEY-613 (Bug, parent KEY-294, label Library), Done after the push.
+  - Commit 5a3f717c, pushed to origin/feature/library-domain.
   - Backlog tasks created the same day: KEY-610 (EZproxy reminder), KEY-611 (Discourse forums), KEY-612 (hide YouTube Shorts).
 - **Next:** the six Feed features (Save to Library properly, online source list, RSSHub, Unpaywall, flashcards, smart background refresh).
 
