@@ -1,4 +1,4 @@
-## KEY-624: BagLib's own modesty filter, phases 1, 2 and 5 (2026-12-11). Agent: Claude Code. Status: implemented, tested, committed
+## KEY-624: BagLib's own modesty filter, phases 1, 2 and 5 (2026-12-11). Agent: Claude Code. Status: done (phases 1, 2 and 5)
 - **Request:** blur only women (and nudity) instead of every picture. The user wants BagLib's own filter built on HaramBlur 0.6.14's models and code; they stated in chat that HaramBlur's owner gave permission. The user approved the `@litertjs/core` dependency. Plan: `docs/features/modesty-filter/PLAN.md`.
 - **Engine:**
   - One hidden off-screen window (`src/main/services/modesty/engine-host.ts`) runs the engine page `src/modesty-engine/engine.ts`. It is served from the privileged scheme `baglib-modesty`, in its own partition, and is bundled into `dist/modesty` by `scripts/build-modesty-engine.mjs`. It runs `@litertjs/core` 2.6.0 on WebGPU, falling back to WASM.
@@ -38,6 +38,7 @@
   - Integrated browser and Coursera: BagLib's own content script, replacing the extension.
   - PDF pictures.
   - Local lecture videos.
+- **Commit:** 00cb002d, pushed to origin/feature/library-domain. Jira: KEY-624 is Done with a comment; follow-ups KEY-635 (browser and Coursera) and KEY-636 (PDFs) were created under KEY-294, label Library.
 
 ## Settings > Space and storage (`KEY-623`) (2026-12-11). Agent: Claude Code (the user asked for a storage page with usage, a limit warning, capped browser caches, and moving data to another drive)
 - **Page:** new Settings entry `appStorage` ("Space and storage" / "المساحة والتخزين", group general), `src/renderer/components/layout/AppStorageSettings.tsx`. It shows:
