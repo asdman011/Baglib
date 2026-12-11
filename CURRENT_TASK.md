@@ -1,4 +1,4 @@
-## KEY-638: modesty filter fixes after the user's test (2026-12-12). Agent: Claude Code. Status: implemented, tested, committed
+## KEY-638: modesty filter fixes after the user's test (2026-12-12). Agent: Claude Code. Status: done
 - **Request:** the user tested KEY-635 and KEY-636 and asked for the following.
   - YouTube embedded in the Feed reader and YouTube playlist items were not filtered.
   - The integrated browser filtered nothing.
@@ -38,6 +38,7 @@
   - Lecture 5/5: Sonnet 18 is blurred, then the woman is covered while playing; Alt+click toggles; the Arabic real-file lecture shows.
   - Feed 6/6.
   - PDF 9/9: one-woman Alt+click toggle; page 41 is already checked on arrival; a reopened PDF is covered from memory; scans are not falsely covered.
+- **Commit:** b9eca690, pushed to origin/feature/library-domain. Jira: KEY-638 is Done with a comment, and KEY-639 was created (To Do, waiting for the user's choices).
 - **Not checked live:**
   - YouTube with a woman (only a man-only video).
   - Coursera (needs login).
