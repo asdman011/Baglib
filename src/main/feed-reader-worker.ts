@@ -1,0 +1,33 @@
+import { parentPort } from 'node:worker_threads';
+import { extractCoverImageUrl, sanitizeReaderHtml } from './services/feed/reader-sanitize';
+
+/**
+ * Clean Reader's article extraction (Defuddle over linkedom, then BagLib's HTML cleaning) runs here, off the main
+ * process: on a long page it took a few hundred milliseconds, and every BagLib window froze meanwhile.
+ */
+export interface ReaderWorkerRequest {
+  id: number;
+  html: string;
+  url: string;
+  thumbnailUrl: string | null;
+}
+
+parentPort!.on('message', async (request: ReaderWorkerRequest) => {
+  try {
+    const mod = await import('defuddle/node');
+    const parsed = await mod.Defuddle(request.html, request.url || undefined, { separateMarkdown: true });
+    parentPort!.postMessage({
+      id: request.id,
+      ok: true,
+      data: {
+        cleanHtml: sanitizeReaderHtml(parsed.content || '', request.url),
+        markdown: (parsed.contentMarkdown || '').trim(),
+        title: parsed.title || '',
+        author: parsed.author || '',
+        coverImageUrl: request.thumbnailUrl || extractCoverImageUrl(request.html, request.url, parsed.image || null),
+      },
+    });
+  } catch (error) {
+    parentPort!.postMessage({ id: request.id, ok: false, error: error instanceof Error ? error.message : String(error) });
+  }
+});

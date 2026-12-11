@@ -248,6 +248,35 @@ function mainWorldPost(): void {
       }
     }
 
+    // 5b. electron-chrome-extensions answers chrome.storage.managed (settings an administrator pushes) with the
+    //     extension's own local storage. uBlock copies managed storage into local storage on every start
+    //     ("cachedManagedStorage"), so each start saved a copy of everything inside itself: by 2026-12-11 the feed
+    //     browser's uBlock storage had grown to 3.7 GB, and reading it back froze BagLib and left pages blank while
+    //     uBlock's blocking request listener waited. BagLib has no administrator policies: managed storage is empty.
+    if (storageObj && typeof storageObj === 'object' && (!storageObj.managed || storageObj.managed === storageObj.local)) {
+      const answer = <T,>(value: T, cb?: unknown): Promise<T> | undefined => {
+        if (typeof cb === 'function') {
+          (cb as (v: T) => void)(value);
+          return undefined;
+        }
+        return Promise.resolve(value);
+      };
+      const readOnly = (...args: unknown[]) => answer(undefined, args.find((a) => typeof a === 'function'));
+      const emptyManaged = {
+        get: (keys?: unknown, cb?: unknown) => answer({}, typeof keys === 'function' ? keys : cb),
+        getBytesInUse: (keys?: unknown, cb?: unknown) => answer(0, typeof keys === 'function' ? keys : cb),
+        set: readOnly,
+        remove: readOnly,
+        clear: readOnly,
+        onChanged: { addListener: () => undefined, removeListener: () => undefined, hasListener: () => false },
+      };
+      try {
+        Object.defineProperty(storageObj, 'managed', { value: emptyManaged, configurable: true, writable: true, enumerable: true });
+      } catch {
+        try { storageObj.managed = emptyManaged; } catch { /* storage is frozen in this context */ }
+      }
+    }
+
     // 6. Electron never fires chrome.runtime.onInstalled, yet many extensions write their default settings there.
     //    In the extension's background context, call those listeners once per installed version.
     const runtimeApi = chromeObj?.runtime as

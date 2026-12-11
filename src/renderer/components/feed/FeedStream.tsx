@@ -50,13 +50,15 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
 }) => {
   const { t, lang } = useWorkspace();
 
+  // One formatter for the whole list: building one per row on every render made long lists slow to scroll and update.
+  const dateFormat = React.useMemo(
+    () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' }),
+    [lang],
+  );
   const formatDate = (iso: string | null) => {
     if (!iso) return '';
     try {
-      return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', {
-        month: 'short',
-        day: 'numeric',
-      }).format(new Date(iso));
+      return dateFormat.format(new Date(iso));
     } catch {
       return iso.slice(0, 10);
     }
@@ -157,6 +159,8 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
               <div
                 key={item.id}
                 onClick={() => onSelectItem(item)}
+                // Rows outside the visible part of the list are not laid out or painted until scrolled to.
+                style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 112px' }}
                 className={`p-3 cursor-pointer transition-colors space-y-1.5 ${
                   selected
                     ? 'bg-primary/10 border-is-2 border-primary'
@@ -201,6 +205,7 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                       src={item.thumbnailUrl}
                       alt=""
                       loading="lazy"
+                      decoding="async"
                       className="w-14 h-12 rounded-lg object-cover border border-border shrink-0"
                     />
                   )}

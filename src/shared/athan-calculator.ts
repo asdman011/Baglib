@@ -516,6 +516,8 @@ export function sunPosition(jd: number): { declination: number; equation: number
 /**
  * Computes the timezone offset in hours (e.g. +3 for Asia/Riyadh) for a given date and IANA timezone.
  */
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function resolveTimezoneOffsetHours(date: Date, timezone?: string): number {
   if (timezone) {
     // Support explicit numeric offsets like "+03:00", "UTC+3", "+3"
@@ -527,9 +529,20 @@ export function resolveTimezoneOffsetHours(date: Date, timezone?: string): numbe
       return sign * (hrs + mins / 60);
     }
     try {
-      const utcDate = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
-      const tzDate = new Date(date.toLocaleString('en-US', { timeZone: timezone }));
-      return (tzDate.getTime() - utcDate.getTime()) / 3_600_000;
+      // One formatter per zone: building it (toLocaleString with a timeZone) costs about a millisecond, and the
+      // prayer clock asks several times a second.
+      let format = zoneFormats.get(timezone);
+      if (!format) {
+        format = new Intl.DateTimeFormat('en-US', {
+          timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+        });
+        zoneFormats.set(timezone, format);
+      }
+      const part: Record<string, number> = {};
+      for (const p of format.formatToParts(date)) if (p.type !== 'literal') part[p.type] = Number(p.value);
+      const wall = Date.UTC(part.year, part.month - 1, part.day, part.hour % 24, part.minute, part.second);
+      const utc = Math.floor(date.getTime() / 1000) * 1000;
+      return (wall - utc) / 3_600_000;
     } catch {
       // Fallback to local system timezone offset
     }

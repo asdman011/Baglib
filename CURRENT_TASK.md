@@ -1,3 +1,57 @@
+## Feed & Coursera freezes, blank browser, extensions (`KEY-607`) (2026-12-11). Agent: Claude Code (user asked Claude to fix it directly, no Antigravity)
+- **User report:** Feed freezes on reload, Clean Reader, the built-in browser and adding sources; weak scrolling; the browser shows a white blank page and extensions don't work; Coursera is slow; HaramBlur seems not to work. Also asked to fix the gaps Antigravity found in the Gemini-vs-code comparison.
+- **Root causes (verified, see `docs/features/feature - Feed Performance and Extensions.md`):**
+  - `electron-chrome-extensions` maps `chrome.storage.managed` to local storage. uBlock copies it into `cachedManagedStorage` on every start, so the user's feed-session uBlock storage had grown to 3.7 GB (Coursera: 69 MB). This froze the app and stalled uBlock's blocking listener, leaving pages blank.
+  - The DNR shim took the session request hook once Bypass Paywalls added session rules. uBlock then saw nothing, and every request ran through main. `setSessionHasMv2WebRequest` was never called.
+  - Coursera kept a CDP Network listener on every request and chunk.
+  - Coursera loaded all feed-session extensions first.
+  - Clean Reader extraction ran on main (~240–300 ms per article).
+- **Change:**
+  - post preload: empty read-only `storage.managed`;
+  - loader `syncWebRequestOwner()`;
+  - Coursera capture uses the CDP Fetch domain for `/api/*` and `/graphql*` JSON only;
+  - `ensureBrowsingSessionReady` only registers the shim IPC;
+  - new `feed-reader-worker` (Defuddle + sanitize), split out as `reader-sanitize.ts`;
+  - a refresh waits for `ensureFeedExtensionsReady`;
+  - the in-page selection bar, picker badge and context menu are localized (`setLanguage` from `feed:get-bootstrap`, RTL box);
+  - the overview is upserted, and old duplicates go to the trash;
+  - the renderer shows the newest overview;
+  - `getUnattachedKnowledgeByLocationPrefix` + `getKnowledgeById` (saveKnowledge no longer loads the whole Library for unattached rows);
+  - MathML kept (layout attributes only, non-MathML children become text, annotations dropped), TeX scripts kept as text;
+  - bypassed sources use `persist:baglib-feed-clean`;
+  - FeedStream rows use `content-visibility` and one memoized date formatter;
+  - the prayer clock caches `Intl.DateTimeFormat` per zone.
+  - No DB schema change, dependency or download. New partition name only.
+- **Verified:**
+  - root tsc 0; build:main 0; build:renderer 0; eslint 0 errors (1 existing img warning).
+  - New `tests/services/feed-fixes-2026-12-11.test.ts` 5/5, plus feed-reader-safety and knowledge repository 16/16.
+  - Full suite: 3393/3393 pass.
+  - Live `scripts/feed-perf-live` (off-screen, throwaway profile, the user's uBlock + BPC + repo HaramBlur, read-only), ar 5/5 and en 5/5:
+    - the article shows;
+    - uBlock's cached managed storage is 2 bytes;
+    - uBlock blocks 25–26 requests with nothing unprocessed;
+    - the selection bar is in Arabic/English;
+    - nothing crashed.
+  - Main-process block when opening the built-in browser: 323 ms -> 23 ms. Clean Reader main-process block 284-298 ms -> 0 ms (extraction now runs in a worker thread); the en run showed one 1001 ms window frame gap on the second article. Built-in browser page renders (checked its own screenshot; the window composite does not include the browser layer).
+- **Not done / limits:**
+  - In a session where uBlock runs, BPC's declarative header rules don't apply.
+  - The already-bloated LevelDB files shrink only when uBlock rewrites the key at the next start and LevelDB compacts. The user's profile was not edited by hand.
+  - HaramBlur: its stylesheet runs; blurring accuracy was not judged.
+  - Promote-to-Library offline images and note migration, remote catalog/ETag UI, rsshub, Unpaywall/EZproxy, FSRS from Feed, idle-sync pause, Discourse, Shorts toggle, rule editing and a Feed Health view are still open.
+  - RSS parsing still runs on main.
+- **Exact files:**
+  - `src/main/services/browser/{browser-namespace-post.preload.ts,extension-loader.ts}`
+  - `src/main/services/feed/{feed-browser.ts,sync-scheduler.ts,reader-extract.ts,reader-sanitize.ts (new),knowledge-bridge.ts}`
+  - `src/main/feed-reader-worker.ts` (new), `tsup.config.ts`
+  - `src/main/ipc/{feed.ts,courses.ts}`
+  - `src/main/database/repositories/knowledge.repository.ts`
+  - `src/shared/{feed.ts,athan-calculator.ts}`
+  - `src/renderer/components/feed/{FeedStream.tsx,FeedKnowledgeDrawer.tsx}`, `src/renderer/translations.ts`
+  - `tests/services/feed-fixes-2026-12-11.test.ts` (new)
+  - `scripts/feed-perf-live/{main.cjs,run.mjs,profile-top.mjs}` (new)
+  - `docs/features/feature - Feed Performance and Extensions.md` (new), this entry, `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-607 (parent KEY-294, label Library); Done after push.
+
 ## Quiet times and the prayer-time lock (`KEY-606`) (2026-12-10). Agent: Claude Code (user asked directly; follow-up of KEY-603)
 - **Change:**
   - **Quiet times** moved from Prayer times into Settings > Notifications, next to the focus choices. They are off by default.

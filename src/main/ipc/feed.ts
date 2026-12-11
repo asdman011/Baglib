@@ -37,7 +37,7 @@ import {
   toggleRaqaiqWirdSource,
 } from '../services/feed/registry';
 import { previewWebSelector, resolveFeedSource } from '../services/feed/resolver';
-import { extractArticleContent } from '../services/feed/reader-extract';
+import { disposeReaderWorker, extractArticleContent } from '../services/feed/reader-extract';
 import {
   deleteFeedKnowledge,
   listFeedKnowledge,
@@ -103,6 +103,7 @@ export function shutdownFeedServices(): void {
   }
   getFeedBrowserService().close();
   disposeHiddenFetchWindow();
+  disposeReaderWorker();
   closeFeedDatabase();
 }
 
@@ -123,7 +124,10 @@ export function registerFeedIpc(): void {
   // 1. Bootstrap & Onboarding (zero startup network calls; arm idle sync only once Feed is opened)
   ipcMain.handle('feed:get-bootstrap', (event, lang?: 'ar' | 'en'): FeedBootstrapPayload => {
     authorize(event);
-    if (lang === 'ar' || lang === 'en') currentLanguage = lang;
+    if (lang === 'ar' || lang === 'en') {
+      currentLanguage = lang;
+      getFeedBrowserService().setLanguage(lang);
+    }
     const repo = getFeedRepository();
     if (!sessionCountedThisLaunch) {
       sessionCountedThisLaunch = true;

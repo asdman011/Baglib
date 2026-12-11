@@ -29,6 +29,35 @@ import type {
 } from '../../../shared/types/repository';
 
 type KnowledgeRow = KnowledgeItemDTO & { highlightText?: string; quoteText?: string; highlightColor?: string; bookmarkLabel?: string };
+/** The columns every knowledge read returns, joined from the detail tables. */
+const KNOWLEDGE_SELECT = `
+      SELECT 
+        k.id,
+        k.work_id AS workId,
+        k.edition_id AS editionId,
+        k.source_id AS sourceId,
+        k.knowledge_type AS knowledgeType,
+        k.location,
+        k.created_at AS createdAt,
+        k.updated_at AS updatedAt,
+        hd.quoted_text AS highlightText,
+        hd.color AS highlightColor,
+        COALESCE(sd.content,rd.review,nd.content) AS noteContent,
+        sd.title AS title,
+        qd.quoted_text AS quoteText,
+        qd.context_note AS contextNote,
+        bd.label AS bookmarkLabel,
+        qud.question_text AS questionText
+      FROM knowledge k
+      LEFT JOIN highlight_detail hd ON k.id = hd.knowledge_id
+      LEFT JOIN note_detail nd      ON k.id = nd.knowledge_id
+      LEFT JOIN study_note_detail sd ON k.id = sd.knowledge_id
+      LEFT JOIN reading_reflection_detail rd ON k.id = rd.knowledge_id
+      LEFT JOIN quote_detail qd     ON k.id = qd.knowledge_id
+      LEFT JOIN bookmark_detail bd  ON k.id = bd.knowledge_id
+      LEFT JOIN question_detail qud ON k.id = qud.knowledge_id
+`;
+
 export class SqliteKnowledgeRepository implements IKnowledgeRepository {
   constructor(private db: Database) {}
 
@@ -127,6 +156,22 @@ export class SqliteKnowledgeRepository implements IKnowledgeRepository {
 
     const rows = this.db.prepare(query).all(...params) as KnowledgeRow[];
     return this.mapKnowledgeRows(rows);
+  }
+
+  /** Library-wide records not tied to a book whose location starts with `prefix` (the feed's own notes). */
+  getUnattachedKnowledgeByLocationPrefix(prefix: string): KnowledgeItemDTO[] {
+    const escaped = prefix.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const rows = this.db.prepare(`${KNOWLEDGE_SELECT}
+      WHERE k.work_id IS NULL AND k.location LIKE ? ESCAPE '\\' AND k.knowledge_type IS NOT 'card' AND k.deleted_at IS NULL
+      ORDER BY k.created_at ASC`).all(`${escaped}%`) as KnowledgeRow[];
+    return this.mapKnowledgeRows(rows);
+  }
+
+  /** One record by id, or undefined when it is missing or deleted. */
+  private getKnowledgeById(id: string): KnowledgeItemDTO | undefined {
+    const rows = this.db.prepare(`${KNOWLEDGE_SELECT}
+      WHERE k.id = ? AND k.deleted_at IS NULL`).all(id) as KnowledgeRow[];
+    return this.mapKnowledgeRows(rows)[0];
   }
 
   /**
@@ -357,7 +402,7 @@ export class SqliteKnowledgeRepository implements IKnowledgeRepository {
       recordWrite(payload.noteContent || '', 'save', payload.actor);
     }
 
-    const result = (payload.workId?this.getKnowledgeByWork(payload.workId):this.getAllKnowledge()).find((k) => k.id === id);
+    const result = this.getKnowledgeById(id);
     if (!result) {
       return {
         id,

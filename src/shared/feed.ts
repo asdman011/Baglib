@@ -306,6 +306,11 @@ export const FEED_IDLE_DELAY_MS = 10 * 60 * 1000;
 export const FEED_MAX_CONCURRENT_FETCHES = 2;
 export const FEED_REGISTRY_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const FEED_PARTITION = 'persist:baglib-feed';
+/**
+ * Sources marked "bypass extensions" open here: a session of its own with no extensions at all. The app's main
+ * session is not clean enough, since an extension opted into "whole app" runs there too.
+ */
+export const FEED_CLEAN_PARTITION = 'persist:baglib-feed-clean';
 
 /** Normalize Arabic & English text for FTS5 indexing and search without modifying stored originals. */
 export function normalizeFeedTextForSearch(text: string): string {

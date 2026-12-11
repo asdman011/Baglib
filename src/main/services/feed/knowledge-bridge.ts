@@ -96,7 +96,17 @@ export interface SaveFeedKnowledgeInput {
 export function saveFeedKnowledge(input: SaveFeedKnowledgeInput): FeedKnowledgeAnchor {
   const db = getDatabase();
   const repo = new SqliteKnowledgeRepository(db);
+  // A source keeps one whole-source overview: saving it again updates that record instead of adding another.
+  // Copies left by earlier versions, which added a row on every save, go to the trash (recoverable there).
+  const overviews =
+    input.anchorKind === 'overview'
+      ? listFeedKnowledge(input.feedItemId).filter((k) => k.anchorKind === 'overview' && k.knowledgeType === input.knowledgeType)
+      : [];
+  const existingOverview = overviews[overviews.length - 1];
+  for (const stale of overviews.slice(0, -1)) repo.deleteKnowledge(stale.id);
   const saved = repo.saveKnowledge({
+    id: existingOverview?.id,
+    createdAt: existingOverview?.createdAt,
     workId: null,
     knowledgeType: input.knowledgeType,
     location: serializeFeedAnchor(input),
@@ -129,11 +139,12 @@ export function saveFeedKnowledge(input: SaveFeedKnowledgeInput): FeedKnowledgeA
 export function listFeedKnowledge(feedItemId?: string): FeedKnowledgeAnchor[] {
   const db = getDatabase();
   const repo = new SqliteKnowledgeRepository(db);
-  const all = repo.getAllKnowledge();
+  // Only the feed's own records (no book, location written by serializeFeedAnchor), not the whole Library.
+  const all = repo.getUnattachedKnowledgeByLocationPrefix('{"kind":"feed"');
   const results: FeedKnowledgeAnchor[] = [];
 
   for (const row of all) {
-    if (row.workId !== null) continue;
+    if (row.workId) continue;
     const anchor = parseFeedAnchor(row.location);
     if (!anchor) continue;
     if (feedItemId && anchor.feedItemId !== feedItemId) continue;

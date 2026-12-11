@@ -1,0 +1,106 @@
+// See run.mjs. Measures how long the main process is blocked at each Feed / Coursera step, with the user's real
+// extensions loaded, and records a CPU profile of the main process so the code that blocks it can be named.
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const inspector = require('node:inspector');
+const assert = require('node:assert/strict');
+const directory = path.resolve(process.env.BAGLIB_LIVE_DIR), evidence = process.env.BAGLIB_LIVE_EVIDENCE, lang = process.env.BAGLIB_LIVE_LANG;
+assert.equal(path.dirname(directory), fs.realpathSync('.baglib-data'));
+app.setPath('userData', directory);
+app.setAppPath(path.resolve(__dirname, '../..'));
+const stage = process.env.BAGLIB_STAGE || 'seed';
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const gone = [];
+app.on('render-process-gone', (_e, wc, d) => gone.push(`${d.reason} ${wc.getURL().slice(0, 80)}`));
+let lagMax = 0, lagSum = 0, lagLast = Date.now();
+setInterval(() => { const now = Date.now(); const l = now - lagLast - 50; if (l > 30) lagSum += l; lagMax = Math.max(lagMax, l); lagLast = now; }, 50).unref();
+const takeLag = () => { const v = { maxMs: lagMax, blockedMs: lagSum }; lagMax = 0; lagSum = 0; return v; };
+const RAF_METER = "(() => { window.__gapMax = 0; let last = performance.now(); const tick = t => { window.__gapMax = Math.max(window.__gapMax, t - last); last = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); return true; })()";
+const profiler = new inspector.Session();
+profiler.connect();
+const post = (method, params) => new Promise((resolve, reject) => profiler.post(method, params, (err, res) => (err ? reject(err) : resolve(res))));
+let started = false;
+app.on('browser-window-created', (_, win) => {
+  if (started) return;
+  started = true;
+  const evaluate = code => win.webContents.executeJavaScript(code, true).catch(error => { throw Error(error.message + ': ' + code.slice(0, 160)); });
+  const until = async (code, label = code, tries = 300) => { for (let i = 0; i < tries; i++) { try { if (await evaluate(code)) return true; } catch {} await pause(200); } throw Error('Timeout: ' + label); };
+  const steps = {};
+  const step = async (name, fn, settleMs = 4000) => {
+    takeLag(); await evaluate('window.__gapMax = 0').catch(() => {});
+    const t0 = Date.now();
+    let note;
+    try { note = await fn(); } catch (error) { note = 'ERR ' + error.message.slice(0, 200); }
+    const callMs = Date.now() - t0;
+    await pause(settleMs);
+    steps[name] = { callMs, ...takeLag(), windowFrameGapMs: Math.round(await evaluate('window.__gapMax').catch(() => -1)), note };
+    console.log('STEP', lang, name, JSON.stringify(steps[name]));
+  };
+  (async () => {
+    win.setContentSize(1300, 900); win.show();
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    if (stage === 'seed') {
+      await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
+      await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
+      for (const dir of process.env.BAGLIB_EXT_DIRS.split(';')) {
+        const added = await evaluate(`window.electronAPI.browserExtensions.addPath(${JSON.stringify(dir)})`);
+        console.log('EXT', JSON.stringify(added && (added.error || added.data?.name)));
+      }
+      await evaluate(`window.electronAPI.feed.completeOnboarding({ interests: [], enableRaqaiqWird: false, lang: '${lang}' })`);
+      for (const url of ['https://feeds.bbci.co.uk/news/world/rss.xml', 'https://www.aljazeera.net/feed/rss2'])
+        await evaluate(`window.electronAPI.feed.addSource({ title: ${JSON.stringify(url.split('/')[2])}, url: ${JSON.stringify(url)}, feedUrl: ${JSON.stringify(url)}, sourceType: 'rss', domainPillar: 'dunya' })`);
+      await evaluate("window.electronAPI.feed.refresh({ scope: 'all' })");
+      await pause(5000);
+      console.log('RESULT', lang, 'SEEDED');
+      app.exit(0);
+      return;
+    }
+    await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 500 }); await post('Profiler.start');
+    await win.loadURL('http://localhost:3000');
+    await until(`!!document.querySelector('footer')`, 'app');
+    await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
+    await evaluate(RAF_METER);
+    await step('open feed', async () => { await evaluate("document.querySelector('[data-nav-item=feed]').click()"); await until("!!document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer')", 'feed items'); });
+    await step('refresh feeds', () => evaluate("window.electronAPI.feed.refresh({ scope: 'all' }).then(r => JSON.stringify(r).slice(0, 120))"));
+    await step('open article (clean reader)', () => evaluate("document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer').click()"), 6000);
+    const browserLabel = lang === 'ar' ? 'المتصفح المدمج' : 'Integrated Browser';
+    await step('integrated browser', () => evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(browserLabel)}).click()`), 12000);
+    const view = () => win.contentView.children.filter(v => v.webContents && /^https?:/.test(v.webContents.getURL())).sort((a, b) => b.getBounds().width - a.getBounds().width)[0];
+    const v = view();
+    const text = v ? await v.webContents.executeJavaScript('document.body ? document.body.innerText.length : -1').catch(e => 'err ' + e.message) : null;
+    console.log('BROWSER-VIEW', JSON.stringify({ bounds: v?.getBounds(), url: v?.webContents.getURL(), text }));
+    if (v) fs.writeFileSync(path.join(evidence, `browser-${stage}-${lang}.png`), (await v.webContents.capturePage()).toPNG());
+    fs.writeFileSync(path.join(evidence, `window-${stage}-${lang}.png`), (await win.webContents.capturePage()).toPNG());
+    const checks = [];
+    const check = (name, value, more) => { checks.push(Boolean(value)); console.log('CHECK', lang, name, value ? 'ok' : 'FAULT', more === undefined ? '' : JSON.stringify(more)); };
+    check('the article shows in the built-in browser', v && typeof text === 'number' && text > 200, { text });
+    const { webContents } = require('electron');
+    const feedUbo = webContents.getAllWebContents().find(w => !w.isDestroyed() && w.getType() === 'backgroundPage' && w.getURL().includes('background.html') && w.session.getStoragePath()?.includes('baglib-feed'));
+    const ubo = feedUbo && v ? await feedUbo.executeJavaScript(`new Promise(r => chrome.storage.local.get('cachedManagedStorage', it => { const ps = µBlock.pageStoreFromTabId(${v.webContents.id}); r({ cached: JSON.stringify(it.cachedManagedStorage ?? null).length, blocked: ps ? ps.counts.blocked.any : -1, unprocessed: vAPI.net.hasUnprocessedRequest(${v.webContents.id}) }); }))`).catch(e => ({ error: e.message })) : 'no uBlock';
+    check('uBlock keeps no copy of its own storage (managed storage is empty)', ubo && ubo.cached <= 4, ubo);
+    check('uBlock blocks on the article (the rule shim leaves it the request hook)', ubo && ubo.blocked > 0 && ubo.unprocessed === false, ubo);
+    if (v) {
+      await v.webContents.executeJavaScript("(() => { const p = document.querySelector('article p, main p, p'); if (!p) return false; const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new MouseEvent('mouseup')); return true; })()").catch(() => false);
+      await pause(300);
+      const bar = await v.webContents.executeJavaScript("(() => { const h = document.getElementById('__baglib_selection_host'); return h ? { shown: h.style.display, text: h.shadowRoot.textContent } : null; })()").catch(e => ({ error: e.message }));
+      check('the selection bar speaks BagLib\'s language', bar && bar.text && bar.text.includes(lang === 'ar' ? 'ملاحظة' : 'Note') && bar.shown === 'block', bar);
+    }
+    if (v) await step('scroll article', async () => { await v.webContents.executeJavaScript(RAF_METER); for (let i = 0; i < 10; i++) { await v.webContents.executeJavaScript('window.scrollBy(0, 600)').catch(() => {}); await pause(500); } return { pageGap: Math.round(await v.webContents.executeJavaScript('window.__gapMax')) }; }, 1000);
+    if (v) await step('reload browser page', () => v.webContents.reload(), 8000);
+    await step('second article', async () => { await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(lang === 'ar' ? 'القارئ' : 'Reader')})?.click()`); const items = await evaluate("document.querySelectorAll('[data-feed-stream-pane] div.p-3.cursor-pointer').length"); await evaluate("document.querySelectorAll('[data-feed-stream-pane] div.p-3.cursor-pointer')[3]?.click()"); return items; }, 6000);
+    await step('scroll feed list', async () => { for (let i = 0; i < 10; i++) { await evaluate("document.querySelector('[data-feed-stream-pane] .overflow-y-auto, [data-feed-stream-pane]')?.scrollBy(0, 500)"); await pause(300); } }, 1000);
+    await step('open coursera', async () => { await evaluate("document.querySelector('[data-nav-item=coursera]')?.click()"); }, 15000);
+    const cv = win.contentView.children.find(x => x.webContents && !x.webContents.isDestroyed() && x.webContents.session.getStoragePath()?.includes('coursera'));
+    console.log('COURSERA-VIEW', JSON.stringify({ found: Boolean(cv), url: cv?.webContents.getURL(), bounds: cv?.getBounds() }));
+    if (cv) await step('coursera page 2', () => evaluate("window.electronAPI.courses.viewOpen('https://www.coursera.org/browse')"), 10000);
+    const { profile } = await post('Profiler.stop');
+    fs.writeFileSync(path.join(evidence, `main-${stage}-${lang}.cpuprofile`), JSON.stringify(profile));
+    console.log('STEPS', JSON.stringify(steps));
+    console.log('GONE', JSON.stringify(gone));
+    check('nothing crashed', gone.length === 0, gone);
+    console.log('RESULT', lang, checks.every(Boolean) ? 'PASS' : 'FAIL', `${checks.filter(Boolean).length}/${checks.length}`);
+    app.exit(checks.every(Boolean) ? 0 : 1);
+  })().catch(async error => { console.log('RESULT', lang, 'ERROR', error.message); try { fs.writeFileSync(path.join(evidence, `failure-${lang}.png`), (await win.webContents.capturePage()).toPNG()); } catch {} app.exit(2); });
+});
+require('../../dist/main/index.js');

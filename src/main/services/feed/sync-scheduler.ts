@@ -143,6 +143,13 @@ export function createFeedSyncScheduler(
       await running.catch(() => undefined);
     }
     const runner = (async (): Promise<FeedSyncResult> => {
+      // The feed's own session carries the reader's sign-ins and extensions; a refresh before the built-in browser
+      // was ever opened must not run without them (it would fetch as a stranger, without subscriber cookies).
+      if (!fetcher) {
+        await import('../browser/extension-loader')
+          .then((m) => m.ensureFeedExtensionsReady())
+          .catch((error) => console.warn('[baglib:feed] Extensions were not ready before a refresh:', error));
+      }
       let cursor = 0;
       let syncedCount = 0;
       let newItemsCount = 0;

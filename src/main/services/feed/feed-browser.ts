@@ -1,6 +1,7 @@
 import { BrowserWindow, Menu, session, shell, WebContentsView } from 'electron';
 import { translations } from '../../../renderer/translations';
 import {
+  FEED_CLEAN_PARTITION,
   FEED_PARTITION,
   isValidHttpUrl,
   type FeedBrowserActionEvent,
@@ -15,7 +16,23 @@ const CONSOLE_PICK_PREFIX = '__BAGLIB_SELECTOR_PICK__:';
 const CONSOLE_ACTION_PREFIX = '__BAGLIB_BROWSER_ACTION__:';
 export const FEED_BROWSER_MAX_CACHED_VIEWS = 3;
 
-const SELECTOR_PICKER_SCRIPT = `(() => {
+/** Words the in-page tools show, in BagLib's language (the page itself cannot reach BagLib's translations). */
+interface BrowserWords {
+  note: string; quote: string; copy: string; back: string; highlight: string; saveNote: string; saveQuote: string;
+  notePlaceholder: string; quotePlaceholder: string; pickerCount: string; dir: 'rtl' | 'ltr';
+}
+
+function browserWords(lang: 'ar' | 'en'): BrowserWords {
+  const t = translations[lang];
+  return {
+    note: t.feedSelNote, quote: t.feedSelQuote, copy: t.feedSelCopy, back: t.feedSelBack, highlight: t.feedSelHighlight,
+    saveNote: t.feedSelSaveNote, saveQuote: t.feedSelSaveQuote, notePlaceholder: t.feedSelNotePlaceholder,
+    quotePlaceholder: t.feedSelQuotePlaceholder, pickerCount: t.feedPickerCount, dir: lang === 'ar' ? 'rtl' : 'ltr',
+  };
+}
+
+const selectorPickerScript = (words: BrowserWords) => `(() => {
+  const __w = ${JSON.stringify(words)};
   if (window.__baglibPickerInstalled) return true;
   window.__baglibPickerInstalled = true;
   let lastMarked = [];
@@ -119,7 +136,7 @@ const SELECTOR_PICKER_SCRIPT = `(() => {
       el.style.outline = '2px solid #d97706';
     }
     const rect = container.getBoundingClientRect();
-    countPill.textContent = matches.length + ' articles';
+    countPill.textContent = __w.pickerCount.replace('{count}', String(matches.length));
     countPill.style.left = Math.max(8, Math.min(window.innerWidth - 110, rect.left)) + 'px';
     countPill.style.top = Math.max(8, rect.top - 24) + 'px';
     countPill.style.display = 'block';
@@ -149,7 +166,8 @@ const SELECTOR_PICKER_SCRIPT = `(() => {
  * In-page Shadow DOM floating mini-bar matching Baglib's PDF/EPUB ZenSelectionMenu UX
  * (built strictly via safe DOM APIs with zero innerHTML for Trusted Types compatibility).
  */
-const BROWSER_SELECTION_SCRIPT = `(() => {
+const browserSelectionScript = (words: BrowserWords) => `(() => {
+  const __w = ${JSON.stringify(words)};
   if (window.__baglibSelectionInstalled) return;
   window.__baglibSelectionInstalled = true;
 
@@ -160,6 +178,7 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
 
   const box = document.createElement('div');
   box.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:14px;background:#1e1b18;color:#f8f5f0;border:1px solid rgba(255,255,255,0.16);box-shadow:0 12px 28px rgba(0,0,0,0.42);font-family:system-ui,-apple-system,sans-serif;font-size:12px;max-width:300px;';
+  box.dir = __w.dir;
 
   const toolbarRow = document.createElement('div');
   toolbarRow.style.cssText = 'display:flex;align-items:center;gap:6px;';
@@ -190,12 +209,12 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
 
   const cancelComposerBtn = document.createElement('button');
   cancelComposerBtn.type = 'button';
-  cancelComposerBtn.textContent = 'Back';
+  cancelComposerBtn.textContent = __w.back;
   cancelComposerBtn.style.cssText = 'background:transparent;color:#d6d3d1;border:1px solid rgba(255,255,255,0.18);cursor:pointer;font-size:11px;padding:3px 8px;border-radius:7px;';
 
   const saveComposerBtn = document.createElement('button');
   saveComposerBtn.type = 'button';
-  saveComposerBtn.textContent = 'Save';
+  saveComposerBtn.textContent = __w.saveNote;
   saveComposerBtn.style.cssText = 'background:#b45309;color:#fff;border:none;cursor:pointer;font-weight:700;font-size:11px;padding:4px 10px;border-radius:7px;';
 
   let composerKind = 'note';
@@ -232,15 +251,15 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
     toolbarRow.style.display = 'none';
     composerBox.style.display = 'flex';
     previewLine.textContent = activeText;
-    noteInput.placeholder = kind === 'quote' ? 'Optional quote context...' : 'Add comment / note...';
-    saveComposerBtn.textContent = kind === 'quote' ? 'Save Quote' : 'Save Note';
+    noteInput.placeholder = kind === 'quote' ? __w.quotePlaceholder : __w.notePlaceholder;
+    saveComposerBtn.textContent = kind === 'quote' ? __w.saveQuote : __w.saveNote;
     noteInput.focus();
   }
 
   for (const c of colors) {
     const swatch = document.createElement('button');
     swatch.type = 'button';
-    swatch.title = c.key;
+    swatch.title = __w.highlight;
     swatch.style.cssText = 'width:15px;height:15px;border-radius:999px;border:2px solid rgba(255,255,255,0.45);cursor:pointer;padding:0;background:' + c.hex;
     swatch.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
     swatch.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); emitAction('highlight', c.hex); });
@@ -253,7 +272,7 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
 
   const noteBtn = document.createElement('button');
   noteBtn.type = 'button';
-  noteBtn.textContent = 'Note';
+  noteBtn.textContent = __w.note;
   noteBtn.style.cssText = 'background:#b45309;color:#fff;border:none;cursor:pointer;font-weight:700;font-size:11px;padding:3px 8px;border-radius:8px;';
   noteBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
   noteBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openComposer('note'); });
@@ -261,7 +280,7 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
 
   const quoteBtn = document.createElement('button');
   quoteBtn.type = 'button';
-  quoteBtn.textContent = 'Quote';
+  quoteBtn.textContent = __w.quote;
   quoteBtn.style.cssText = 'background:transparent;color:#f8f5f0;border:1px solid rgba(255,255,255,0.2);cursor:pointer;font-weight:600;font-size:11px;padding:3px 7px;border-radius:8px;';
   quoteBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
   quoteBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openComposer('quote'); });
@@ -269,7 +288,7 @@ const BROWSER_SELECTION_SCRIPT = `(() => {
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';
-  copyBtn.textContent = 'Copy';
+  copyBtn.textContent = __w.copy;
   copyBtn.style.cssText = 'background:transparent;color:#d6d3d1;border:none;cursor:pointer;font-size:11px;padding:3px 6px;border-radius:6px;';
   copyBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
   copyBtn.addEventListener('click', (e) => {
@@ -397,6 +416,12 @@ export class FeedBrowserService {
   private isHidden = false;
   private pickerActive = false;
   private lastPickedSelector: SelectorConfig | null = null;
+  private lang: 'ar' | 'en' = 'ar';
+
+  /** BagLib's language, for the words BagLib adds inside pages (selection bar, picker, right-click menu). */
+  public setLanguage(lang: 'ar' | 'en'): void {
+    this.lang = lang;
+  }
 
   constructor() {
     BrowserExtensionLoader.getInstance().setTabBridge({
@@ -596,7 +621,7 @@ export class FeedBrowserService {
 
     const view = new WebContentsView({
       webPreferences: {
-        ...(bypassExtensions ? {} : { partition: FEED_PARTITION }),
+        partition: bypassExtensions ? FEED_CLEAN_PARTITION : FEED_PARTITION,
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -634,7 +659,7 @@ export class FeedBrowserService {
     const injectEnhancementsOnce = () => {
       if (wc.isDestroyed()) return;
       void wc.executeJavaScript(COOKIE_AUTOCONSENT_SCRIPT).catch(() => {});
-      void wc.executeJavaScript(BROWSER_SELECTION_SCRIPT).catch(() => {});
+      void wc.executeJavaScript(browserSelectionScript(browserWords(this.lang))).catch(() => {});
     };
 
     wc.on('did-start-loading', () => {
@@ -725,7 +750,7 @@ export class FeedBrowserService {
       if (targetUrl) {
         if (template.length > 0) template.push({ type: 'separator' });
         template.push({
-          label: 'Open in External Browser / فتح في المتصفح الخارجي',
+          label: translations[this.lang].feedOpenInExternalBrowser,
           click: () => {
             void shell.openExternal(targetUrl);
           },
@@ -876,7 +901,7 @@ export class FeedBrowserService {
     if (entry) {
       if (active) {
         this.lastPickedSelector = null;
-        await entry.view.webContents.executeJavaScript(SELECTOR_PICKER_SCRIPT).catch(() => {});
+        await entry.view.webContents.executeJavaScript(selectorPickerScript(browserWords(this.lang))).catch(() => {});
         await entry.view.webContents.executeJavaScript('window.__baglibPickerActive = true;').catch(() => {});
       } else {
         await entry.view.webContents.executeJavaScript('window.__baglibPickerActive = false;').catch(() => {});

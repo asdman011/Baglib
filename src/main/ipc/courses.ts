@@ -162,42 +162,56 @@ async function readSnapshot(url: string): Promise<{ bytes: Buffer; type: string 
   } catch { return null; }
 }
 
+/**
+ * Keeps Coursera's own progress answers (its JSON API) while the user browses, for "Sync progress".
+ *
+ * Only requests to Coursera's API paths are looked at: the debugger's Fetch domain pauses just those, at the response,
+ * and lets everything else through untouched. The earlier Network-domain listener sent an event to the main process for
+ * every request and every received chunk (lecture video, images, scripts), which made the Coursera tab and BagLib slow.
+ */
 function attachPassiveCapture(contents: WebContents, allowedOrigin: string): void {
   try {
     contents.debugger.attach('1.3');
   } catch {
     return;
   }
-  const trackedRequests = new Set<string>();
+  const send = <T = unknown>(method: string, params?: Record<string, unknown>) =>
+    contents.isDestroyed() || !contents.debugger.isAttached() ? Promise.resolve(undefined as T | undefined) : (contents.debugger.sendCommand(method, params) as Promise<T>);
+  const keep = (text: string) => {
+    const bodyBytes = Buffer.byteLength(text, 'utf8');
+    if (bodyBytes > MAX_CAPTURED_BODY_BYTES) return;
+    const json = JSON.parse(text) as unknown;
+    capturedPayloads.push(json);
+    capturedSizes.push(bodyBytes);
+    capturedTotalBytes += bodyBytes;
+    // The latest answers are the ones that count.
+    while (capturedPayloads.length > MAX_CAPTURED_PAYLOADS || capturedTotalBytes > MAX_CAPTURED_TOTAL_BYTES) { capturedPayloads.shift(); capturedTotalBytes -= capturedSizes.shift() ?? 0; }
+  };
   contents.debugger.on('message', (_event, method, params) => {
-    if (method === 'Network.responseReceived') {
-      const reqUrl = String(params?.response?.url ?? '');
-      const mime = String(params?.response?.mimeType ?? '');
-      try {
-        const parsed = new URL(reqUrl);
-        if (parsed.origin === allowedOrigin && mime.includes('json') && (parsed.pathname.startsWith('/api/') || parsed.pathname.startsWith('/graphql'))) {
-          trackedRequests.add(String(params.requestId));
-        }
-      } catch {
-        // Ignore malformed URLs
-      }
-    } else if (method === 'Network.loadingFinished') {
-      const requestId = String(params?.requestId ?? '');
-      if (!trackedRequests.delete(requestId)) return;
-      void contents.debugger.sendCommand('Network.getResponseBody', { requestId }).then((res: { body?: string; base64Encoded?: boolean }) => {
-        if (!res?.body || res.base64Encoded) return;
-        const bodyBytes = Buffer.byteLength(res.body, 'utf8');
-        if (bodyBytes > MAX_CAPTURED_BODY_BYTES) return;
-        const json = JSON.parse(res.body) as unknown;
-        capturedPayloads.push(json);
-        capturedSizes.push(bodyBytes);
-        capturedTotalBytes += bodyBytes;
-        // The latest answers are the ones that count.
-        while (capturedPayloads.length > MAX_CAPTURED_PAYLOADS || capturedTotalBytes > MAX_CAPTURED_TOTAL_BYTES) { capturedPayloads.shift(); capturedTotalBytes -= capturedSizes.shift() ?? 0; }
-      }).catch(() => {});
+    if (method !== 'Fetch.requestPaused') return;
+    const requestId = String(params?.requestId ?? '');
+    const release = () => { void send('Fetch.continueRequest', { requestId }).catch(() => {}); };
+    try {
+      const url = new URL(String(params?.request?.url ?? ''));
+      const status = Number(params?.responseStatusCode ?? 0);
+      const headers = (params?.responseHeaders ?? []) as Array<{ name: string; value: string }>;
+      const type = headers.find(h => h.name.toLowerCase() === 'content-type')?.value ?? '';
+      const length = Number(headers.find(h => h.name.toLowerCase() === 'content-length')?.value ?? 0);
+      if (url.origin !== allowedOrigin || status < 200 || status >= 300 || !type.includes('json') || length > MAX_CAPTURED_BODY_BYTES) { release(); return; }
+      void send<{ body?: string; base64Encoded?: boolean }>('Fetch.getResponseBody', { requestId })
+        .then(res => { if (res?.body) keep(res.base64Encoded ? Buffer.from(res.body, 'base64').toString('utf8') : res.body); })
+        .catch(() => {})
+        .finally(release);
+    } catch {
+      release();
     }
   });
-  void contents.debugger.sendCommand('Network.enable').catch(() => {});
+  void send('Fetch.enable', {
+    patterns: [
+      { urlPattern: `${allowedOrigin}/api/*`, requestStage: 'Response' },
+      { urlPattern: `${allowedOrigin}/graphql*`, requestStage: 'Response' },
+    ],
+  }).catch(() => {});
 }
 
 export function registerCourseIpc(): void {

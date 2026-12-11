@@ -88,7 +88,8 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
   const { openLink } = useOpenStudyLink();
 
   const overviewEntry = useMemo(
-    () => entries.find((e) => e.anchorKind === 'overview') ?? null,
+    // The newest one: older BagLib versions saved a new row on every edit.
+    () => [...entries].reverse().find((e) => e.anchorKind === 'overview') ?? null,
     [entries],
   );
   const anchoredEntries = useMemo(

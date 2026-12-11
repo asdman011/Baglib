@@ -220,9 +220,7 @@ export class BrowserExtensionLoader {
 
     this.feedReadyPromise = (async () => {
       try {
-        dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
-        dnrRuleEngine.registerIpcHandlers();
-        offscreenShim.registerIpcHandlers();
+        this.registerShimIpc();
 
         let feedSes: ExtensionSessionLike | null = null;
         if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
@@ -246,13 +244,26 @@ export class BrowserExtensionLoader {
     return this.feedReadyPromise;
   }
 
+  private shimIpcRegistered = false;
+
+  /** The MV3 rule and offscreen bridges extensions call into, shared by every extension session. */
+  private registerShimIpc(): void {
+    if (this.shimIpcRegistered) return;
+    this.shimIpcRegistered = true;
+    dnrRuleEngine.configureStorage(path.join(this.getExtensionsBaseDir(), 'dnr-dynamic-rules.json'));
+    dnrRuleEngine.registerIpcHandlers();
+    offscreenShim.registerIpcHandlers();
+  }
+
   /**
    * Another browsing session that should get the same extensions as the feed's built-in browser, such as Coursera's
    * (KEY-593): the reader's content blocker and modesty filter should work on every outside site BagLib shows. The
    * session gets its own extension host without the feed's tab bridge, so an extension cannot open feed tabs from it.
    */
   public async ensureBrowsingSessionReady(targetSession: ExtensionSessionLike, scopeKey: string): Promise<void> {
-    await this.ensureFeedExtensionsReady();
+    // Only the shared rule and offscreen bridges are needed, not the feed's own session: starting every feed
+    // extension too made Coursera wait for (and run) a second copy of each one.
+    this.registerShimIpc();
     const pending = this.browsingSessionsReady.get(targetSession);
     if (pending) return pending;
     const ready = (async () => {
@@ -883,8 +894,28 @@ export class BrowserExtensionLoader {
       );
     }
 
+    this.syncWebRequestOwner(targetSession);
     this.readyStates.set(record.id, 'ready');
     this.lastErrors.set(record.id, null);
+  }
+
+  /**
+   * Electron gives a session one request hook. When a request-filtering extension (uBlock, MV2 webRequest) runs in a
+   * session, BagLib's MV3 rule shim must not take that hook: doing so hid every request from uBlock (it stopped
+   * blocking) and ran each request through the main process. MV3 rules then apply only where no such blocker runs.
+   */
+  private syncWebRequestOwner(targetSession: ExtensionSessionLike): void {
+    const ids = new Set(this.getExtensionsFromSession(targetSession).map((e) => e.id));
+    const blockerLoaded = this.readRecords().some((record) => {
+      if (!record.enabled || !record.hasWebRequest) return false;
+      const runtimeId = this.runtimeIdsBySession.get(record.id)?.get(targetSession);
+      return Boolean(runtimeId && ids.has(runtimeId));
+    });
+    try {
+      dnrRuleEngine.setSessionHasMv2WebRequest(targetSession as unknown as Session, blockerLoaded);
+    } catch {
+      // Test doubles without a request hook
+    }
   }
 
   private async loadIntoSessionApi(
@@ -937,6 +968,7 @@ export class BrowserExtensionLoader {
       // Safe fallback
     }
     sessionMap.delete(targetSession);
+    this.syncWebRequestOwner(targetSession);
   }
 
   private unloadRecordFromAllSessions(recordId: string): void {
@@ -951,7 +983,9 @@ export class BrowserExtensionLoader {
         // Ignore
       }
     }
+    const sessions = [...sessionMap.keys()];
     sessionMap.clear();
+    for (const ses of sessions) this.syncWebRequestOwner(ses);
   }
 
   private readRecords(): BrowserExtensionRecord[] {
