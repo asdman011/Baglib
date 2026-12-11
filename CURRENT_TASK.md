@@ -29,7 +29,8 @@
   - `docs/features/feature - Feed Performance and Extensions.md`
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-609 created (parent KEY-294, label Library).
+- **Jira:** KEY-609 created (parent KEY-294, label Library); Done after push.
+- **Commit:** 1f3ff7e6, pushed to origin/feature/library-domain.
 - **Remaining from the same request (next tasks):** Save to Library properly, online source catalog, RSSHub, Unpaywall (feed and Discovery), flashcards from Feed highlights, smart background refresh. Jira backlog tasks are also due for EZproxy (reminder), Discourse forums and the YouTube Shorts toggle.
 
 ## Feed follow-up: old-news cleanup, source health, rule editing, more off main (`KEY-608`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
