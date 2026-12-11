@@ -11,7 +11,7 @@
 - **Files:** assets/pdf-editor/baglib_marks.py, scripts/modesty-pdf-live/main.cjs, src/main/services/material-save.ts, src/preload/index.ts, src/renderer/components/reader/FileSaveUi.tsx, src/renderer/components/reader/PdfModestyLayer.tsx, src/renderer/translations.ts, src/shared/material-save.ts, tests/services/material-save.test.ts, tests/shared/modesty.test.ts.
 - **Checks:** tsc clean; ESLint clean on changed files; build:main and build:renderer OK; full suite 3446/3448 then the two failures fixed (an old export-shape expectation updated; a timing-flaky FTS test passes on rerun), focused rerun 48/48; new unit test for covers. Live AR and EN 10/10 each (`scripts/modesty-pdf-live`, PDF_PAGES=1,2,3,5): toggle offered and on for New Scientist, export holds grey patch images (9), rendered page 5 of the copy shows the patch over the woman; the Arabic scanned book shows no toggle.
 - **Limits:** the scan runs in the open reader; a large book takes a while before Export finishes (progress is shown). The known false positive (New Scientist p.2 dark advert as nsfw) is also covered in the copy. Export from the library without opening the book has no covers.
-- **Commit:** pending.
+- **Commit:** 48fdcc32, pushed to origin/feature/library-domain. Jira: KEY-639 is Done with a comment.
 
 ## KEY-638: modesty filter fixes after the user's test (2026-12-12). Agent: Claude Code. Status: done
 - **Request:** the user tested KEY-635 and KEY-636 and asked for the following.
