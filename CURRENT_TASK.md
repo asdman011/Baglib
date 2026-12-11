@@ -50,7 +50,8 @@
   - `tests/services/feed-cleanup.test.ts` (new)
   - `scripts/feed-perf-live/{main.cjs,run.mjs}`
   - `docs/features/feature - Feed Performance and Extensions.md`, this entry, `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-608 (Task, parent KEY-294, label Library).
+- **Commit:** 2d742b0c, pushed to origin/feature/library-domain.
+- **Jira:** KEY-608 (Task, parent KEY-294, label Library); commented and moved to Done after the push.
 
 ## Feed & Coursera freezes, blank browser, extensions (`KEY-607`) (2026-12-11). Agent: Claude Code (user asked Claude to fix it directly, no Antigravity)
 - **User report:** Feed freezes on reload, Clean Reader, the built-in browser and adding sources; weak scrolling; the browser shows a white blank page and extensions don't work; Coursera is slow; HaramBlur seems not to work. Also asked to fix the gaps Antigravity found in the Gemini-vs-code comparison.
