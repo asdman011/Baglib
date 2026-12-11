@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-11, Claude Code, KEY-621 (open): the dev start-up freeze is a native Chromium task (no JS on the stack). Dev builds now record V8 samples and a Chromium start-up trace to name it. A storage audit found unpruned migration backups (1.07 GB) and stale poetry staging (207 MB).
 - 2026-12-11, Claude Code, KEY-620: first-run guide no longer crashes without the Electron bridge; extension load warnings shortened to one line each; freeze log now says busy vs waiting. The 4.7 s freeze was not reproducible on a profile copy.
 - 2026-12-11, Claude Code, KEY-619: the Feed refreshes in the background about hourly, only when idle or reading, never during OCR/transcription or heavy CPU load, rarely on battery. Also the selection bar now survives pages that scroll themselves. Live ar/en 18/18.
 - 2026-12-11, Claude Code, KEY-618: Feed highlights and notes become spaced-repetition review cards (deck Feed/الخلاصات, no duplicates). Live ar/en 18/18.

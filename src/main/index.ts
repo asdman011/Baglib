@@ -1,5 +1,6 @@
 import { STALL_REPORT_MS, requestsSince } from './ipc-watch';
 import { describeStall } from './stall-report';
+import { startFreezeProfiler, traceStartup } from './freeze-profiler';
 import { busyPercentBetween, cpuTotals } from './services/heavy-work';
 import { installExtensionWarningFilter } from './extension-warnings';
 installExtensionWarningFilter();
@@ -13,7 +14,7 @@ import { confirmedQuitCleanup } from './services/quit-cleanup';
 import { appPageOrigins, guardIpc, keepOwnPages } from './ipc-guard';
 import { installLiveHarnessWindowMode, isLiveHarnessRun } from './live-harness-window';
 import { installVisibleWindows } from './window-visibility';
-import { app, BrowserWindow, Menu, protocol, dialog, ipcMain, net, session } from "electron";
+import { app, BrowserWindow, Menu, protocol, dialog, ipcMain, net, session, contentTracing } from "electron";
 import { isAllowedSessionPermission } from '../shared/voice-notes';
 import { translations } from '../renderer/translations';
 import { registerKnowledgeHistoryIpc } from './ipc/knowledge-history';
@@ -779,6 +780,21 @@ addonHost.registerJob('ocr', {
 
 // Freeze log (KEY-585): a main-process stall freezes every window and the built-in browser at once.
 {
+  // KEY-621: in development, name the code behind each stall (BAGLIB_FREEZE_PROFILE=1 turns it on in a packaged app).
+  let longStallSeen = false;
+  if (!app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1') {
+    void app.whenReady().then(() => traceStartup({ contentTracing }, path.join(app.getPath('userData'), 'logs', 'startup-trace.json'), () => longStallSeen));
+  }
+  const freezeProfiler = !app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1' ? startFreezeProfiler() : null;
+  if (!app.isPackaged) {
+    // Say where a listener leak comes from, once per kind.
+    const leaks = new Set<string>();
+    process.on('warning', warning => {
+      if (warning.name !== 'MaxListenersExceededWarning' || leaks.has(warning.message)) return;
+      leaks.add(warning.message);
+      console.warn(`[baglib:leak] ${warning.message}\n${(warning.stack ?? '').split('\n').slice(1, 9).join('\n')}`);
+    });
+  }
   let lastTick = Date.now();
   let lastCpuUsage = process.cpuUsage();
   // The whole computer's processor counters, read once a second (cheap enough), so a stall can say how busy it was.
@@ -790,6 +806,8 @@ addonHost.registerJob('ocr', {
     if (stall >= STALL_REPORT_MS) {
       const used = (cpuUsage.user - lastCpuUsage.user + cpuUsage.system - lastCpuUsage.system) / 1000;
       console.warn(describeStall(stall, requestsSince(lastTick), used, busyPercentBetween(computerBase, cpuTotals())));
+      freezeProfiler?.report(lastTick + 100, now);
+      if (stall >= 2000) longStallSeen = true;
     }
     if (++computerTick >= 10 || stall >= STALL_REPORT_MS) { computerBase = cpuTotals(); computerTick = 0; }
     lastTick = now;

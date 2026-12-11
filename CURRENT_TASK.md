@@ -1,3 +1,47 @@
+## Freeze recorder for the start-up stall (`KEY-621`, investigation open) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** "fix the freeze" (a genuine stall in the user's own dev run, with no agent load), delete Coursera uBlock data, explain C: usage, and research storage savings with Gemini.
+- **Evidence:**
+  - Stalls of 4655 and 4640 ms. BagLib's CPU was about 850 ms, with the computer 3–13% busy.
+  - The new V8 recorder found no JS on the stack, so the stall is a native Chromium/Electron task on the UI thread.
+  - It is intermittent: 2 of the 4 restarts observed. It was not reproduced on a 4.9 GB profile copy (now deleted) in 7 runs.
+- **Ruled out:**
+  - BagLib's synchronous child processes (there are none);
+  - main-DB lock contention (only the main connection writes it);
+  - extension `loadExtension` (22 ms or less);
+  - the CalculateNativeWinOcclusion flag.
+- **Change:**
+  - New `src/main/freeze-profiler.ts`:
+    - `stallFrames` and `startFreezeProfiler`: V8 sampling at 5 ms, rotated every 60 s; after each stall it prints the JS frames.
+    - `longMainThreadTasks` and `traceStartup`: a Chromium contentTracing trace of the first 25 s. If a stall of 2 s or more happened, it prints the CrBrowserMain tasks over 1 s, read from `userData/logs/startup-trace.json`; otherwise the file is deleted.
+  - `index.ts`:
+    - wires both in, only when `!app.isPackaged` or `BAGLIB_FREEZE_PROFILE=1`;
+    - in dev, logs `[baglib:leak]` with the stack for MaxListenersExceededWarning.
+- **Not fixed yet:** the freeze itself. Next step: read the trace lines from the next dev run that freezes.
+- **Storage findings (C: has 14.8 GB free):**
+  - **BagLib profile, 6.1 GB:**
+    - `data/migration-backups` is 1.07 GB: 12 copies from 2026-11-01 to 12-10 that are never pruned, plus stray `.db.tmp-shm/-wal` files;
+    - `partitions/bayan_poetry.sqlite` 1.5 GB, plus two stale `.poetry-*` staging folders (207 MB, from 2026-10-28) that `seed.ts` never cleans;
+    - `quran/packs` 730 MB, kept next to `quran/derived` (478 MB in 33 files);
+    - Chromium caches of about 0.9 GB (Feed 0.4, Coursera 0.26, default 0.26).
+  - **Elsewhere:**
+    - the Recycle Bin holds 2.78 GB, including the deleted 960 MB of uBlock data;
+    - npm-cache 3.4 GB;
+    - Temp 4.2 GB, mostly Antigravity installer leftovers (`ns*.tmp`), not BagLib.
+  - Nothing large was written to the user folder in the last 8 h; system folders need admin rights to measure.
+  - The Coursera uBlock data (41 MB) is still there: the dev app was running and holds its lock.
+- **Gemini:** three attempts in two chats (Neon High with Search) all ended in "I encountered an error" or a refusal. No research result.
+- **Tests:**
+  - `tests/services/freeze-profiler.test.ts` (2) passes, including a live V8 check that the recorder names a blocking statSync caller;
+  - tsc and eslint are clean;
+  - full suite 3425/3426, the only failure being the KEY-142 dictionary timing flake, which passed 2/2 on rerun.
+- **Files:**
+  - `src/main/freeze-profiler.ts` (new)
+  - `src/main/index.ts`
+  - `tests/services/freeze-profiler.test.ts` (new)
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-621 (Bug, parent KEY-294, label Library). It stays open until the freeze is fixed.
+
 ## Dev start-up fixes (`KEY-620`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** "fix those". The user pasted the dev terminal: a FirstRunGuide crash, repeated ExtensionLoadWarnings, and `[baglib:freeze] ... blocked for 4738 ms`.
 - **Change:**
