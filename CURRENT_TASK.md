@@ -1,4 +1,4 @@
-## KEY-635: modesty filter in the integrated browser and Coursera (2026-12-11). Agent: Claude Code. Status: implemented, tested, committed
+## KEY-635: modesty filter in the integrated browser and Coursera (2026-12-11). Agent: Claude Code. Status: done
 - **Request:** the user's "Yes, continue" on phase 3 of `docs/features/modesty-filter/PLAN.md`.
 - **Page script** (`src/main/services/modesty/page-filter.preload.ts`, a tsup entry):
   - It is registered as a frame preload on `persist:baglib-feed`, `persist:baglib-feed-clean` and `persist:coursera` by `installPageFilter()`, after the database opens. It runs in the isolated world.
@@ -17,6 +17,7 @@
   - Full suite: 3445 of 3445 pass. `tsc` is clean, eslint is clean on the changed files, and `build:main` passes.
   - `build:renderer` was not run, because the user's dev server was up.
 - **Live check** (`scripts/modesty-browser-live/run.mjs`): AR 8/8 and EN 8/8.
+- **Commit:** 0e75414f, pushed to origin/feature/library-domain. Jira: KEY-635 is Done with a comment.
   - Wikipedia "Hijab": Malala is covered by a patch.
   - The Beatles: the pictures show.
   - Videos: the Arabic real-file lecture shows; a video made from a woman's photo gets a patch while it plays; a cross-origin video stays blurred.
