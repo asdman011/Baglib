@@ -35,7 +35,8 @@
   - `scripts/feed-perf-live/main.cjs`
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-616 (parent KEY-294, label Library).
+- **Jira:** KEY-616 (parent KEY-294, label Library), Done after the push.
+- **Commit:** 3dbc6d49, pushed to origin/feature/library-domain.
 
 ## RSSHub for sites without feeds (`KEY-615`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 3, "RSSHub to follow sites without feeds (really important)".
