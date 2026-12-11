@@ -42,6 +42,7 @@ import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui/Menu';
 import { FeedKnowledgeDrawer, formatFeedTimestamp } from './FeedKnowledgeDrawer';
 import { FeedSelectionMenu } from './FeedSelectionMenu';
+import { filterArticlePictures, uncoverPicture } from '../../utils/modesty-filter';
 
 const OVERLAY_SELECTOR =
   '[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"], dialog[open], [data-floating-overlay]';
@@ -187,11 +188,17 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
 
   // Clean Reader is drawn by BagLib, where browser extensions such as HaramBlur cannot run. When picture blur is on
   // (by default whenever HaramBlur is turned on), pictures stay blurred until clicked (KEY-613).
+  // KEY-624: with BagLib's modesty filter ready, each picture is checked and only women's faces (and nudity) stay
+  // blurred; without it, every picture stays blurred as before.
   const [blurPictures, setBlurPictures] = useState(false);
+  const [smartBlur, setSmartBlur] = useState<{ facesOnly: boolean; blurPx: number } | null>(null);
   useEffect(() => {
     let alive = true;
-    void feedApi?.getReaderBlur?.().then((state) => {
-      if (alive) setBlurPictures(state.active);
+    void feedApi?.getReaderBlur?.().then(async (state) => {
+      const status = state.smart ? await window.electronAPI?.modesty?.status?.().catch(() => null) : null;
+      if (!alive) return;
+      setSmartBlur(status?.active ? { facesOnly: status.settings.facesOnly, blurPx: status.settings.blurAmount } : null);
+      setBlurPictures(state.active || Boolean(status?.active));
     }, () => {});
     return () => {
       alive = false;
@@ -200,16 +207,21 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   const revealPicture = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     const media = target?.closest?.('img, video, picture') as HTMLElement | null;
-    if (!media || media.dataset.revealed === 'true') return;
+    if (!media || media.dataset.revealed === 'true' || media.dataset.modesty === 'clear') return;
     event.preventDefault();
     event.stopPropagation();
     media.dataset.revealed = 'true';
     media.removeAttribute('title');
+    uncoverPicture(media);
   }, []);
+  useEffect(() => {
+    if (!smartBlur || !readerArticleRef.current) return;
+    return filterArticlePictures(readerArticleRef.current, smartBlur.facesOnly, smartBlur.blurPx);
+  }, [smartBlur, readerHtml]);
   useEffect(() => {
     if (!blurPictures || !readerArticleRef.current) return;
     for (const media of readerArticleRef.current.querySelectorAll<HTMLElement>('img, video')) {
-      if (media.dataset.revealed !== 'true') media.title = t('feedReaderBlurReveal');
+      if (media.dataset.revealed !== 'true' && media.dataset.modesty !== 'clear') media.title = t('feedReaderBlurReveal');
     }
   }, [blurPictures, readerHtml, t]);
 
@@ -1284,9 +1296,9 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
                 <div
                   dir="auto"
                   ref={readerArticleRef}
-                  data-feed-reader-blur={blurPictures ? 'on' : 'off'}
+                  data-feed-reader-blur={smartBlur ? 'smart' : blurPictures ? 'on' : 'off'}
                   onClickCapture={blurPictures ? revealPicture : undefined}
-                  className={`${blurPictures ? '[&_img:not([data-revealed=true])]:blur-2xl [&_img:not([data-revealed=true])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : ''}prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4`}
+                  className={`${smartBlur ? '[&_img:not([data-revealed=true]):not([data-modesty=clear]):not([data-modesty=faces])]:blur-2xl [&_img:not([data-revealed=true]):not([data-modesty=clear])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : blurPictures ? '[&_img:not([data-revealed=true])]:blur-2xl [&_img:not([data-revealed=true])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : ''}prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4`}
                   // Cleaned in the main process by sanitizeReaderHtml (extractReader); never raw feed HTML.
                   dangerouslySetInnerHTML={{ __html: readerHtml }}
                 />

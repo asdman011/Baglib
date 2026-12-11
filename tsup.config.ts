@@ -28,7 +28,7 @@ export default defineConfig({
   target: 'es2022',
   external: ['electron', 'better-sqlite3'],
   noExternal: ['electron-serve', 'defuddle', 'electron-chrome-extensions'],
-  onSuccess: 'node scripts/copy-extension-assets.js',
+  onSuccess: 'node scripts/copy-extension-assets.js && node scripts/build-modesty-engine.mjs',
   clean: true,
   ignoreWatch: [
     'out',

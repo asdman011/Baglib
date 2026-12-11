@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { FeedItem, FeedMediaType } from '../../../shared/feed';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { checkPicture } from '../../utils/modesty-filter';
 
 interface FeedStreamProps {
   items: FeedItem[];
@@ -49,11 +50,13 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
   onMarkAllRead,
 }) => {
   // List pictures follow the Clean Reader picture blur (KEY-613); they are small, so they stay blurred.
-  const [blurThumbs, setBlurThumbs] = useState(false);
+  // KEY-624: with BagLib's modesty filter ready, each picture is checked and only those showing a woman (or nudity)
+  // stay blurred.
+  const [blurThumbs, setBlurThumbs] = useState<false | 'all' | 'smart'>(false);
   useEffect(() => {
     let alive = true;
     void window.electronAPI?.feed?.getReaderBlur?.().then((state) => {
-      if (alive) setBlurThumbs(state.active);
+      if (alive) setBlurThumbs(state.smart ? 'smart' : state.active ? 'all' : false);
     }, () => {});
     return () => {
       alive = false;
@@ -211,16 +214,18 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                     )}
                   </div>
 
-                  {item.thumbnailUrl && (
-                    <img
-                      src={item.thumbnailUrl}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      data-feed-thumb-blur={blurThumbs ? 'on' : undefined}
-                      className={`w-14 h-12 rounded-lg object-cover border border-border shrink-0${blurThumbs ? ' blur-md' : ''}`}
-                    />
-                  )}
+                  {item.thumbnailUrl && (blurThumbs === 'smart'
+                    ? <CheckedThumb url={item.thumbnailUrl} />
+                    : (
+                      <img
+                        src={item.thumbnailUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        data-feed-thumb-blur={blurThumbs ? 'on' : undefined}
+                        className={`w-14 h-12 rounded-lg object-cover border border-border shrink-0${blurThumbs ? ' blur-md' : ''}`}
+                      />
+                    ))}
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -261,5 +266,28 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
         )}
       </div>
     </section>
+  );
+};
+
+/** A list picture checked by the modesty filter (KEY-624): blurred until checked, then shown unless it shows a woman. */
+const CheckedThumb: React.FC<{ url: string }> = ({ url }) => {
+  const [checked, setChecked] = useState<{ url: string; mode: 'clear' | 'blur' } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void checkPicture(url).then((r) => { if (alive) setChecked({ url, mode: r.verdict === 'clear' ? 'clear' : 'blur' }); });
+    return () => { alive = false; };
+  }, [url]);
+  const mode = checked?.url === url ? checked.mode : 'pending';
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- remote feed pictures, as in the rest of this list
+    <img
+      src={url}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      data-feed-thumb-blur={mode === 'clear' ? undefined : 'on'}
+      data-modesty={mode}
+      className={`w-14 h-12 rounded-lg object-cover border border-border shrink-0${mode === 'clear' ? '' : ' blur-md'}`}
+    />
   );
 };

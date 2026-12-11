@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {
+  CLASS_FEMALE, CLASS_MALE, decodeDetections, letterbox, normalizeModestySettings, nsfwVerdict, objectScoreThreshold,
+  padBox, rgbaToInput, toPicture, wantedClass,
+} from '../../src/shared/modesty';
+import { resolveEngineFile } from '../../src/main/services/modesty/engine-host';
+
+test('KEY-624: strictness gives HaramBlur 0.6.14 score thresholds', () => {
+  assert.equal(objectScoreThreshold(0.1), 0.48);
+  assert.equal(objectScoreThreshold(0.4), 0.45);
+  assert.equal(objectScoreThreshold(1), 0.4);
+  assert.equal(objectScoreThreshold(Number.NaN), 0.45);
+});
+
+test('KEY-624: women only blurs class 0, men only class 1, both blurs both', () => {
+  assert.equal(wantedClass(CLASS_FEMALE, true, false), true);
+  assert.equal(wantedClass(CLASS_MALE, true, false), false);
+  assert.equal(wantedClass(CLASS_MALE, false, true), true);
+  assert.equal(wantedClass(2, true, true), false);
+  assert.equal(wantedClass(CLASS_FEMALE, false, false), false);
+});
+
+test('KEY-624: detector output is decoded, thresholded and de-duplicated', () => {
+  // 3 anchors × (4 box + 3 classes), channel-major.
+  const n = 3, out = new Float32Array(7 * n);
+  const set = (anchor: number, [cx, cy, w, h]: number[], scores: number[]) => {
+    [cx, cy, w, h, ...scores].forEach((v, c) => { out[c * n + anchor] = v; });
+  };
+  set(0, [100, 100, 40, 40], [0.9, 0.1, 0]);
+  set(1, [102, 101, 40, 40], [0.8, 0.2, 0]); // overlaps anchor 0 → dropped
+  set(2, [300, 300, 50, 60], [0.1, 0.7, 0]);
+  const found = decodeDetections(out, 0.45);
+  assert.equal(found.length, 2);
+  assert.deepEqual(found.map(d => d.cls), [CLASS_FEMALE, CLASS_MALE]);
+  assert.deepEqual([found[0].x, found[0].y, found[0].w, found[0].h], [80, 80, 40, 40]);
+  assert.throws(() => decodeDetections(new Float32Array(8), 0.4));
+});
+
+test('KEY-624: letterbox maps model boxes back to the picture', () => {
+  const box = letterbox(1000, 500, 640);
+  assert.deepEqual([box.width, box.height, box.padX, box.padY], [640, 320, 0, 160]);
+  const [d] = toPicture([{ x: 64, y: 192, w: 64, h: 32, score: 0.9, cls: 0 }], box, 1000, 500);
+  assert.deepEqual([d.x, d.y, d.w, d.h], [100, 50, 100, 50]);
+  const padded = padBox({ x: 0, y: 10, w: 100, h: 100, score: 1, cls: 0 }, 110, 200);
+  assert.deepEqual([padded.x, padded.y, padded.w, padded.h], [0, 0, 110, 130]);
+  const input = rgbaToInput(new Uint8ClampedArray(4 * 4 * 4).fill(255), 4, letterbox(4, 2, 4));
+  assert.equal(input[0].toFixed(3), (114 / 255).toFixed(3));
+  assert.equal(input[3 * 4 * 1], 1);
+});
+
+test('KEY-624: nudity rule follows HaramBlur', () => {
+  assert.equal(nsfwVerdict([0.02, 0.01, 0.95, 0.01, 0.01], 0.4), false);
+  assert.equal(nsfwVerdict([0.01, 0.02, 0.07, 0.85, 0.05], 0.4), true);
+  assert.equal(nsfwVerdict([0.05, 0.05, 0.6, 0.05, 0.25], 0.4), false);
+});
+
+test('KEY-624: settings are cleaned and engine addresses cannot leave their folders', () => {
+  const s = normalizeModestySettings({ strictness: 5, blurMale: 'yes', model: 'huge' });
+  assert.equal(s.strictness, 1); assert.equal(s.blurMale, false); assert.equal(s.model, 'large'); assert.equal(s.blurFemale, true);
+  const engine = path.resolve('/e'), models = path.resolve('/m');
+  assert.equal(resolveEngineFile('/engine.html', engine, models), path.join(engine, 'engine.html'));
+  assert.equal(resolveEngineFile('/models/nsfw-224.tflite', engine, models), path.join(models, 'nsfw-224.tflite'));
+  assert.equal(resolveEngineFile('/../secret', engine, models), null);
+  assert.equal(resolveEngineFile('/models/%2e%2e/x', engine, models), null);
+});

@@ -6,6 +6,8 @@ import { startFreezeProfiler, traceStartup } from './freeze-profiler';
 import { cleanUpLeftovers } from './services/storage-cleanup';
 import { removeFolderLeftByMove, settleDataLocationAtStart } from './data-move';
 import { registerAppStorageIpc, startStorageWatch, stopStorageWatch } from './ipc/app-storage';
+import { registerModestyIpc } from './ipc/modesty';
+import { modestyEngine } from './services/modesty/engine-host';
 import { getDatabasePath } from './database/connection';
 import { busyPercentBetween, cpuTotals } from './services/heavy-work';
 import { installExtensionWarningFilter } from './extension-warnings';
@@ -154,6 +156,11 @@ queueMicrotask(() => protocol.registerSchemesAsPrivileged([
       stream: true,
       codeCache: true,
     },
+  },
+  {
+    // KEY-624: the hidden modesty engine page, its LiteRT WASM and models.
+    scheme: 'baglib-modesty',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
   {
     scheme: 'baglib-asset',
@@ -618,6 +625,7 @@ setAddedResources(featuresDirectory(app.getPath('userData')));
 registerFeatureIpc();
 registerAddonsIpc(() => addonHost.sync());
 registerAppStorageIpc();
+registerModestyIpc();
 
 // Switchable Add-on IPC Handlers (each group throws `addon-disabled` when turned off)
 addonHost.withAddon('feed', () => {
@@ -970,6 +978,7 @@ app.on('before-quit', event => {
   }
   shutdownStarted = true;
   stopStorageWatch();
+  modestyEngine.close();
   offscreenShim.closeAll();
   ocrService.shutdown();
   void shutdownMaterialSave().then(() => Promise.allSettled([addonHost.shutdown(), confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()])).finally(() => {

@@ -2,6 +2,12 @@ appId: com.Baglib.app
 productName: Baglib
 npmRebuild: false
 extraResources:
+  # KEY-624: BagLib's modesty filter models (HaramBlur 0.6.14's, reused with the owner's permission), prepared locally
+  # by scripts/modesty-models/prepare.mjs; never committed.
+  - from: .baglib-data/modesty-models
+    to: modesty-models
+    filter:
+      - "*.tflite"
   # Optional editor component. Missing dist is permitted by electron-builder.
   - from: research-editor/dist
     to: research-editor

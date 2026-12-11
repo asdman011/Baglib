@@ -1,3 +1,44 @@
+## KEY-624: BagLib's own modesty filter, phases 1, 2 and 5 (2026-12-11). Agent: Claude Code. Status: implemented, tested, committed
+- **Request:** blur only women (and nudity) instead of every picture. The user wants BagLib's own filter built on HaramBlur 0.6.14's models and code; they stated in chat that HaramBlur's owner gave permission. The user approved the `@litertjs/core` dependency. Plan: `docs/features/modesty-filter/PLAN.md`.
+- **Engine:**
+  - One hidden off-screen window (`src/main/services/modesty/engine-host.ts`) runs the engine page `src/modesty-engine/engine.ts`. It is served from the privileged scheme `baglib-modesty`, in its own partition, and is bundled into `dist/modesty` by `scripts/build-modesty-engine.mjs`. It runs `@litertjs/core` 2.6.0 on WebGPU, falling back to WASM.
+  - The models are HaramBlur 0.6.14's: 640/416/320 detectors and the 224 nudity classifier. `scripts/modesty-models/prepare.mjs` decrypts them into `.baglib-data/modesty-models`. They are never committed; packaging ships them as `resources/modesty-models`, through `extraResources` in `electron-builder.yml`.
+- **Rules** (`src/shared/modesty.ts`): copied from HaramBlur's build — letterbox 114/255, YOLO decode with NMS (IoU 0.7, up to 70 boxes), strictness-to-threshold mapping (0.45 at 0.4), and the nudity table.
+  - Class 0 is women and class 1 is men. This was verified on real pictures after the first reading had them reversed.
+  - Boxes are padded 20%.
+- **Feed:**
+  - The Clean Reader starts each picture blurred, then: clear pictures show; with faces-only on, women are covered by blurred patches; nudity and unchecked pictures stay blurred; a click still reveals.
+  - List pictures are shown or blurred one by one.
+  - It is active when the reader blur mode is not "off" and the models are present. Without the models, the old KEY-613 behaviour (blur everything) remains.
+- **Settings > Modesty filter** (`ModestyFilterSettings.tsx`, setting `modesty.filter.v1`), with 17 new keys in both Arabic and English:
+  - on/off;
+  - women, men, nudity;
+  - people only or the whole picture;
+  - three strictness levels;
+  - blur strength.
+- **IPC:** `modesty:status`, `modesty:set-settings`, `modesty:check-url`, all behind `authorizeAppFrame`. In the preload they are exposed as `modesty`.
+- **Dev:** `dev:electron` and the tsup `onSuccess` now also build the engine page.
+- **Tests:**
+  - `tests/shared/modesty.test.ts`: 6 tests pass.
+  - Full suite: 3442 of 3443 pass. The one failure is the KEY-355 FTS timing test, which passes when run alone.
+  - `tsc` is clean, and eslint is clean on the changed files. `build:main` passes.
+  - `build:renderer` was not run: the user's dev server was up, and running it would break that server.
+- **Live checks:**
+  - Engine check (`scripts/modesty-engine-live`), on 13 Wikipedia lead photos:
+    - women: 7 of 8 caught, including 4 of 4 in headscarves;
+    - men: 0 of 4 blurred;
+    - missed: Marie Curie, read as a man; HaramBlur itself also missed her;
+    - speed: about 90 ms per picture on WebGPU, after a first-load cost of about 12 s.
+  - Feed check (`scripts/modesty-feed-live/run.mjs`, BBC and Al Jazeera feeds): AR 6/6 and EN 6/6. The list showed 33 pictures and blurred 7. In the reader, the woman on stage was covered while the men were not. The settings page saves its changes. Evidence is in `.baglib-data/modesty-feed-evidence`.
+- **Limits:**
+  - Small faces in crowded photos can be missed. One BBC photo of young soldiers, some apparently women, stayed clear.
+  - Videos in the reader stay blurred until clicked.
+  - The model finds whole people, so the patches are body-shaped.
+- **Next phases:**
+  - Integrated browser and Coursera: BagLib's own content script, replacing the extension.
+  - PDF pictures.
+  - Local lecture videos.
+
 ## Settings > Space and storage (`KEY-623`) (2026-12-11). Agent: Claude Code (the user asked for a storage page with usage, a limit warning, capped browser caches, and moving data to another drive)
 - **Page:** new Settings entry `appStorage` ("Space and storage" / "المساحة والتخزين", group general), `src/renderer/components/layout/AppStorageSettings.tsx`. It shows:
   - the total and per-group sizes (`classifyStoragePath` in `src/shared/app-storage.ts`);

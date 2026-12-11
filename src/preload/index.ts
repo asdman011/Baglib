@@ -888,6 +888,13 @@ export const API = {
   },
 
   // General-purpose unpacked browser extension loader
+  modesty: {
+    status: (): Promise<{ settings: import('../shared/modesty').ModestySettings; available: boolean; active: boolean }> =>
+      ipcRenderer.invoke('modesty:status'),
+    setSettings: (patch: Partial<import('../shared/modesty').ModestySettings>): Promise<{ settings: import('../shared/modesty').ModestySettings; available: boolean; active: boolean }> =>
+      ipcRenderer.invoke('modesty:set-settings', patch),
+    checkUrl: (url: string): Promise<import('../shared/modesty').ModestyResult> => ipcRenderer.invoke('modesty:check-url', url),
+  },
   browserExtensions: {
     list: (): Promise<import('../shared/browser-extensions').BrowserExtensionStatus[]> =>
       ipcRenderer.invoke('browser-extensions:list'),
@@ -1132,9 +1139,9 @@ export const API = {
     setRegistryAuto: (on: boolean): Promise<import('../shared/feed').FeedRegistryStatus> => ipcRenderer.invoke('feed:registry-auto', on),
     getRssHub: (): Promise<{ custom: string[]; all: string[] }> => ipcRenderer.invoke('feed:get-rsshub'),
     setRssHub: (servers: string[]): Promise<{ custom: string[]; all: string[] }> => ipcRenderer.invoke('feed:set-rsshub', servers),
-    getReaderBlur: (): Promise<{ mode: import('../shared/feed').FeedReaderBlurMode; extensionOn: boolean; active: boolean }> =>
+    getReaderBlur: (): Promise<{ mode: import('../shared/feed').FeedReaderBlurMode; extensionOn: boolean; active: boolean; smart?: boolean }> =>
       ipcRenderer.invoke('feed:get-reader-blur'),
-    setReaderBlur: (mode: import('../shared/feed').FeedReaderBlurMode): Promise<{ mode: import('../shared/feed').FeedReaderBlurMode; extensionOn: boolean; active: boolean }> =>
+    setReaderBlur: (mode: import('../shared/feed').FeedReaderBlurMode): Promise<{ mode: import('../shared/feed').FeedReaderBlurMode; extensionOn: boolean; active: boolean; smart?: boolean }> =>
       ipcRenderer.invoke('feed:set-reader-blur', mode),
     extractReader: (payload: {
       itemId: string;

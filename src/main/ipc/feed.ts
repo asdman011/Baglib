@@ -58,6 +58,7 @@ import { activeHeavyWork, sampleCpuBusyPercent } from '../services/heavy-work';
 import { getDatabase } from '../database/connection';
 import { BrowserExtensionLoader } from '../services/browser/extension-loader';
 import { feedReaderBlurActive, isBlurExtensionName, normalizeFeedReaderBlurMode } from '../../shared/feed';
+import { modestyStatus } from './modesty';
 import { disposeHiddenFetchWindow } from '../services/feed/hidden-fetch-window';
 
 /** The feed browser, told which BagLib window is asking so its view and updates go there (KEY-580). */
@@ -218,7 +219,9 @@ export function registerFeedIpc(): void {
     } catch {
       extensionOn = false;
     }
-    return { mode, extensionOn, active: feedReaderBlurActive(mode, extensionOn) };
+    // KEY-624: with BagLib's modesty filter ready, pictures are checked and only women's faces (and nudity) are blurred.
+    const smart = mode !== 'off' && modestyStatus().active;
+    return { mode, extensionOn, active: feedReaderBlurActive(mode, extensionOn), smart };
   };
   ipcMain.handle('feed:make-flashcards', (event, payload: { feedItemId?: string; deckName?: string }) => {
     authorize(event);
