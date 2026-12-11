@@ -44,7 +44,8 @@
   - `scripts/feed-perf-live/main.cjs`
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-617 (parent KEY-294, label Library).
+- **Jira:** KEY-617 (parent KEY-294, label Library), Done after the push.
+- **Commit:** 175a82ed, pushed to origin/feature/library-domain.
 
 ## Suggested-source list updates itself online (`KEY-616`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 2, "online source catalog that updates itself".
