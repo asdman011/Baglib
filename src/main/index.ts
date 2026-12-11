@@ -1,4 +1,8 @@
 import { STALL_REPORT_MS, requestsSince } from './ipc-watch';
+import { describeStall } from './stall-report';
+import { busyPercentBetween, cpuTotals } from './services/heavy-work';
+import { installExtensionWarningFilter } from './extension-warnings';
+installExtensionWarningFilter();
 import { editorDirectory, registerResearchEditorIpc, RESEARCH_EDITOR_AVAILABILITY_CHANNEL, RESEARCH_EDITOR_BLOB_READ_CHANNEL } from './ipc/research-editor';
 import { researchEditorFile } from './services/research-editor-serving';
 import { MANUSCRIPT_READ_ONLY_CHANNELS, registerManuscriptIpc } from './ipc/manuscripts';
@@ -776,14 +780,20 @@ addonHost.registerJob('ocr', {
 // Freeze log (KEY-585): a main-process stall freezes every window and the built-in browser at once.
 {
   let lastTick = Date.now();
+  let lastCpuUsage = process.cpuUsage();
+  // The whole computer's processor counters, read once a second (cheap enough), so a stall can say how busy it was.
+  let computerBase = cpuTotals(), computerTick = 0;
   setInterval(() => {
     const now = Date.now();
     const stall = now - lastTick - 100;
+    const cpuUsage = process.cpuUsage();
     if (stall >= STALL_REPORT_MS) {
-      const counts = requestsSince(lastTick);
-      console.warn(`[baglib:freeze] The main process was blocked for ${stall} ms.${counts.length ? ` Requests running: ${counts.join(', ')}` : ''}`);
+      const used = (cpuUsage.user - lastCpuUsage.user + cpuUsage.system - lastCpuUsage.system) / 1000;
+      console.warn(describeStall(stall, requestsSince(lastTick), used, busyPercentBetween(computerBase, cpuTotals())));
     }
+    if (++computerTick >= 10 || stall >= STALL_REPORT_MS) { computerBase = cpuTotals(); computerTick = 0; }
     lastTick = now;
+    lastCpuUsage = cpuUsage;
   }, 100).unref();
 }
 

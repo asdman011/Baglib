@@ -44,7 +44,7 @@ export function trackHeavyMethods(proto: object, kind: string, names: readonly s
 }
 
 let lastCpu: { idle: number; total: number } | null = null;
-function cpuTotals(): { idle: number; total: number } {
+export function cpuTotals(): { idle: number; total: number } {
   let idle = 0;
   let total = 0;
   for (const cpu of os.cpus()) {
@@ -63,7 +63,11 @@ export function sampleCpuBusyPercent(): number | null {
   const now = cpuTotals();
   const prev = lastCpu;
   lastCpu = now;
-  if (!prev) return null;
+  return prev ? busyPercentBetween(prev, now) : null;
+}
+
+/** Busy share (0–100) of the whole computer's processors between two `cpuTotals()` readings, or null. */
+export function busyPercentBetween(prev: { idle: number; total: number }, now: { idle: number; total: number }): number | null {
   const total = now.total - prev.total;
   if (total <= 0) return null;
   return Math.round(Math.max(0, Math.min(100, (1 - (now.idle - prev.idle) / total) * 100)));

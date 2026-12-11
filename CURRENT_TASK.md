@@ -1,3 +1,34 @@
+## Dev start-up fixes (`KEY-620`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** "fix those". The user pasted the dev terminal: a FirstRunGuide crash, repeated ExtensionLoadWarnings, and `[baglib:freeze] ... blocked for 4738 ms`.
+- **Change:**
+  - **First-run guide:** `FirstRunGuide.tsx` reads `window.electronAPI?.settings` and shows no guide without the bridge, as in a plain browser tab on the dev server.
+  - **Extension warnings:** new `src/main/extension-warnings.ts`. `installExtensionWarningFilter`, called at the top of `index.ts`, routes Electron's `ExtensionLoadWarning` (emitted through `process.emitWarning`, verified) into one line per extension per run: `[baglib:extensions] <name>: Electron lacks …; Manifest V2 (harmless).` Unknown lines are kept, and other warnings pass through untouched. On a copy of the user's profile, 18 lines became 3.
+  - **Freeze line:** new `src/main/stall-report.ts` `describeStall`. It reports BagLib's own processor time during the stall (`process.cpuUsage`) and the whole computer's busy share, using `heavy-work.ts` `cpuTotals` / `busyPercentBetween`, sampled once a second. It concludes "busy itself" when the processor time is at least 60% of the stall, otherwise "waiting".
+  - **New harness:** `scripts/startup-freeze-live/main.cjs` records a CPU profile and stall list for the first N seconds on a throwaway profile copy.
+- **Freeze investigation (not reproduced):**
+  - **Profile copy:** `.baglib-data/startup-freeze-profile` is a 4.4 GB copy of the user's profile without the HTTP and GPU caches. It includes the Feed and Coursera partitions with uBlock's 960 MB `Local Extension Settings`, renamed to the copy's path-based extension id.
+  - **Runs:** 5 runs, including two hard kills mid-start followed by an immediate restart, gave no stall at all, apart from one 745 ms stall while the bundle loaded on the first cold run.
+  - **Extension loading:** Electron's `loadExtension` of all three extensions into two sessions stalled at most 22 ms.
+  - **Likely cause:** both user freezes coincided with this session's heavy work (full test suite, tsc, live harness runs, and edits that made `tsup --watch` restart the dev app).
+  - **Next time:** the new freeze line will say which it was.
+- **Also fixed:** the Python edits had turned `index.ts` and others into CRLF, which broke `window-visibility.test.ts` (its regex `.` doesn't match `\r`). Converted back to LF.
+- **Tests:**
+  - `tests/services/startup-diagnostics.test.ts` (2) passes; window-visibility 3/3;
+  - tsc, `build:renderer` and eslint are clean;
+  - full suite 3423/3424 before the CRLF fix, the only failure being that test, which now passes;
+  - the dev page opened in a plain browser tab with no "settings" error.
+- **Files:**
+  - `src/renderer/components/layout/FirstRunGuide.tsx`
+  - `src/main/extension-warnings.ts` (new)
+  - `src/main/stall-report.ts` (new)
+  - `src/main/index.ts`
+  - `src/main/services/heavy-work.ts`
+  - `tests/services/startup-diagnostics.test.ts` (new)
+  - `scripts/startup-freeze-live/main.cjs` (new)
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-620 (Bug, parent KEY-294, label Library).
+
 ## Smart background refresh (`KEY-619`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 6. Refresh only when the user is idle or doing light activity (normal reading), never during heavy work (OCR, transcription), and pick the best time.
 - **Change:**

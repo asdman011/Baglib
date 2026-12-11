@@ -68,8 +68,11 @@ export function FirstRunGuide({ ready }: { ready: boolean }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!ready) return;
+    // The renderer can also load in a plain browser tab (the dev server), where there is no BagLib bridge: no guide.
+    const settings = window.electronAPI?.settings;
+    if (!settings) return;
     let alive = true;
-    void window.electronAPI.settings.get(ONBOARDING_KEY).then(value => {
+    void settings.get(ONBOARDING_KEY).then(value => {
       if (!alive) return;
       const saved = value && typeof value === 'object' ? value as OnboardingPreferences : { seen: false };
       setPreferences(saved);
