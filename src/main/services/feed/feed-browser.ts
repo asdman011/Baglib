@@ -355,7 +355,13 @@ const browserSelectionScript = (words: BrowserWords) => `(() => {
 
   document.addEventListener('mouseup', () => setTimeout(updatePopover, 15));
   document.addEventListener('keyup', () => setTimeout(updatePopover, 15));
-  document.addEventListener('scroll', () => { if (!composing) hidePopover(); }, true);
+  // KEY-619: pages that scroll on their own (lazy ads, sticky headers) used to hide the bar at once; it now follows
+  // the selection instead, and hides only when the selection is gone.
+  let scrollFrame = 0;
+  document.addEventListener('scroll', () => {
+    if (composing || scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; updatePopover(); });
+  }, true);
 })();`;
 
 interface CachedBrowserEntry {

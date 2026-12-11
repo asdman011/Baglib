@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-11, Claude Code, KEY-619: the Feed refreshes in the background about hourly, only when idle or reading, never during OCR/transcription or heavy CPU load, rarely on battery. Also the selection bar now survives pages that scroll themselves. Live ar/en 18/18.
 - 2026-12-11, Claude Code, KEY-618: Feed highlights and notes become spaced-repetition review cards (deck Feed/الخلاصات, no duplicates). Live ar/en 18/18.
 - 2026-12-11, Claude Code, KEY-617: Unpaywall finds legal free copies of papers (reader button, Save to Library fallback) and Discovery gets an open-access paper search via OpenAlex. Live ar/en 17/17; OpenAlex keyless search was paused (503) during probes.
 - 2026-12-11, Claude Code, KEY-616: the Feed's suggested-source list and site recipes update themselves online once a day (ETag, validation, cache), with a Settings panel. Live ar/en 16/16.

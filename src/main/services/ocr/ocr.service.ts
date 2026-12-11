@@ -1,3 +1,4 @@
+import { trackHeavyMethods } from '../heavy-work';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -893,3 +894,6 @@ try {
 }
 
 export const ocrService = OcrService.getInstance();
+
+// KEY-619: OCR counts as heavy work, so background chores (the Feed refresh) wait for it to finish.
+trackHeavyMethods(OcrService.prototype, 'ocr', ['recognizeImage', 'recognizePdfPage', 'recognizeDocument']);

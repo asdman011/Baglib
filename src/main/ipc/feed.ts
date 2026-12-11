@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import {
   isValidHttpUrl,
   shouldShowRaqaiqNudge,
@@ -54,6 +54,7 @@ import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
 import { findDoiForItem, lookupOpenAccess } from '../services/feed/open-access';
 import { makeFeedFlashcards } from '../services/feed/feed-cards';
+import { activeHeavyWork, sampleCpuBusyPercent } from '../services/heavy-work';
 import { getDatabase } from '../database/connection';
 import { BrowserExtensionLoader } from '../services/browser/extension-loader';
 import { feedReaderBlurActive, isBlurExtensionName, normalizeFeedReaderBlurMode } from '../../shared/feed';
@@ -84,6 +85,14 @@ function authorize(event: IpcMainInvokeEvent): void {
 }
 
 let schedulerInstance: FeedSyncScheduler | null = null;
+
+function safePower<T>(read: () => T, fallback: T): T {
+  try {
+    return read();
+  } catch {
+    return fallback;
+  }
+}
 let sessionCountedThisLaunch = false;
 let currentLanguage: 'ar' | 'en' = 'ar';
 
@@ -93,6 +102,16 @@ function getScheduler(): FeedSyncScheduler {
     schedulerInstance = createFeedSyncScheduler(repo, {
       getLang: () => currentLanguage,
       afterSync: () => runFeedCleanup(true),
+      // KEY-619: refresh in the background about hourly, only when the user is away or reading, never during OCR,
+      // transcription or other heavy load, and rarely on battery.
+      smart: {
+        readConditions: () => ({
+          heavyWork: activeHeavyWork(),
+          cpuBusyPercent: sampleCpuBusyPercent(),
+          systemIdleSeconds: safePower(() => powerMonitor.getSystemIdleTime(), null),
+          onBattery: safePower(() => powerMonitor.isOnBatteryPower(), false),
+        }),
+      },
     });
   }
   return schedulerInstance;

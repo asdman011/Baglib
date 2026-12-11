@@ -1,3 +1,4 @@
+import { trackHeavyMethods } from '../heavy-work';
 import { spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -531,3 +532,6 @@ export class TranscriptionService {
     }
   }
 }
+
+// KEY-619: transcription counts as heavy work, so background chores (the Feed refresh) wait for it to finish.
+trackHeavyMethods(TranscriptionService.prototype, 'transcription', ['transcribeChunk', 'transcribeFile']);

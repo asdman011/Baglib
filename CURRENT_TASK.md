@@ -1,3 +1,39 @@
+## Smart background refresh (`KEY-619`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** gap item 6. Refresh only when the user is idle or doing light activity (normal reading), never during heavy work (OCR, transcription), and pick the best time.
+- **Change:**
+  - `src/main/services/heavy-work.ts` (new):
+    - `beginHeavyWork` / `activeHeavyWork` / `trackHeavyMethods` (wraps async methods; nested and failing calls are counted correctly);
+    - `sampleCpuBusyPercent` (whole-computer CPU busy since the last sample, from `os.cpus()` deltas).
+    - OCR (`recognizeImage`, `recognizePdfPage`, `recognizeDocument`) and transcription (`transcribeChunk`, `transcribeFile`) register through `trackHeavyMethods` at the end of their service files.
+  - `src/main/services/feed/smart-refresh.ts` (new): `decideFeedRefresh`.
+    - It refreshes about every 60 minutes, checking every 2 minutes.
+    - It waits while a refresh is already running, during heavy work, when the CPU is 60% busy or more, or on battery with less than 3 h since the last refresh.
+    - Otherwise it runs, labelled `idle` (no input for 2 min or more) or `light-activity`.
+  - **Scheduler:** `sync-scheduler.ts` gains an optional `smart` option. The first check comes after the existing 10 min delay, then the loop runs. `backgroundState()` reports the last decision and the last full refresh. Without `smart`, the old one-shot behaviour stays.
+  - **Wiring:** `ipc/feed.ts` passes `activeHeavyWork`, `sampleCpuBusyPercent`, `powerMonitor.getSystemIdleTime` and `isOnBatteryPower`. Manual refreshes are unchanged.
+  - **Found in live testing, fixed:** the Feed browser's selection bar hid on every scroll event, so it vanished at once on pages that scroll by themselves (New Scientist). It now follows the selection on scroll (throttled with rAF) and hides only when the selection is gone.
+  - **Harness:** the selection probe now picks the first visible paragraph and reports the selection state.
+- **Tests:**
+  - `tests/services/feed-smart-refresh.test.ts` (3) passes: decision table, heavy-work counting, and the loop waits out transcription, refreshes once, then reports "not-due";
+  - `feed-adapters` 7/7;
+  - tsc, `build:renderer` and eslint are clean;
+  - full suite 3421/3422, the one failure being the FTS timing flake, which passed 5/5 on rerun;
+  - live ar 18/18 and en 18/18 (after the selection bar fix).
+- **Not verified live:** the hourly loop itself (its first check is 10 min after launch, longer than a harness run), and OCR or transcription actually holding a refresh back in the running app. Both are covered by unit tests.
+- **Files:**
+  - `src/main/services/heavy-work.ts` (new)
+  - `src/main/services/feed/smart-refresh.ts` (new)
+  - `src/main/services/feed/sync-scheduler.ts`
+  - `src/main/ipc/feed.ts`
+  - `src/main/services/ocr/ocr.service.ts`
+  - `src/main/services/transcription/transcription.service.ts`
+  - `src/main/services/feed/feed-browser.ts`
+  - `tests/services/feed-smart-refresh.test.ts` (new)
+  - `scripts/feed-perf-live/main.cjs`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-619 (parent KEY-294, label Library).
+
 ## Review cards from Feed highlights (`KEY-618`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 5, "flashcards from Feed highlights into the spaced-repetition system".
 - **Change:**

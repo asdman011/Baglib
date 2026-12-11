@@ -1,3 +1,4 @@
+import { decideFeedRefresh, FEED_SMART_CHECK_MS, type FeedRefreshConditions, type FeedRefreshDecision } from './smart-refresh';
 import { findWorkingRssHubUrl, rssHubInstances, rssHubRouteOf } from './rsshub';
 import { getCustomRssHubInstances } from './rsshub-settings';
 import {
@@ -66,6 +67,8 @@ export interface FeedSyncScheduler {
   refreshPillar(pillar: FeedDomainPillar): Promise<FeedSyncResult>;
   refreshCategory(categorySlug: string): Promise<FeedSyncResult>;
   refreshSourceById(sourceId: string): Promise<FeedSyncResult>;
+  /** KEY-619: what the smart background refresh decided last, and when the Feed was last fully refreshed. */
+  backgroundState(): { lastDecision: FeedRefreshDecision | null; lastFullRefreshAt: string | null };
 }
 
 /**
@@ -82,6 +85,17 @@ export function createFeedSyncScheduler(
     getLang?: () => 'ar' | 'en';
     /** Runs after each refresh batch (old-news cleanup); errors are only logged. */
     afterSync?: () => void;
+    /**
+     * KEY-619: smart background refresh. Without it the scheduler refreshes once, `idleDelayMs` after start. With it,
+     * the first check comes after `idleDelayMs`, then one every `checkMs`; each check refreshes only when due and
+     * the moment is right (see decideFeedRefresh).
+     */
+    smart?: {
+      readConditions: () => Omit<FeedRefreshConditions, 'sinceLastRefreshMs' | 'refreshing'>;
+      intervalMs?: number;
+      checkMs?: number;
+      now?: () => number;
+    };
   },
 ): FeedSyncScheduler {
   const idleDelayMs = options?.idleDelayMs ?? FEED_IDLE_DELAY_MS;
@@ -89,6 +103,10 @@ export function createFeedSyncScheduler(
   const fetcher = options?.fetcher;
 
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastDecision: FeedRefreshDecision | null = null;
+  let stopped = false;
+  let lastFullRefreshAt: number | null = null;
+  const now = () => options?.smart?.now?.() ?? Date.now();
   let activeSync: Promise<FeedSyncResult> | null = null;
   let activeIds: Set<string> | null = null;
 
@@ -207,19 +225,51 @@ export function createFeedSyncScheduler(
     }
   }
 
-  return {
+  const schedule = (delayMs: number, run: () => void) => {
+    idleTimer = setTimeout(run, delayMs);
+    if (typeof idleTimer.unref === 'function') {
+      idleTimer.unref();
+    }
+  };
+
+  const scheduler: FeedSyncScheduler = {
     startIdleSync() {
       if (idleTimer) return;
-      idleTimer = setTimeout(() => {
-        idleTimer = null;
-        void this.refreshAll();
-      }, idleDelayMs);
-      if (typeof idleTimer.unref === 'function') {
-        idleTimer.unref();
+      const smart = options?.smart;
+      if (!smart) {
+        schedule(idleDelayMs, () => {
+          idleTimer = null;
+          void scheduler.refreshAll();
+        });
+        return;
       }
+      const tick = async () => {
+        idleTimer = null;
+        let decision: FeedRefreshDecision;
+        try {
+          decision = decideFeedRefresh(
+            {
+              ...smart.readConditions(),
+              sinceLastRefreshMs: lastFullRefreshAt === null ? null : now() - lastFullRefreshAt,
+              refreshing: activeSync !== null,
+            },
+            smart.intervalMs,
+          );
+        } catch {
+          decision = { run: false, reason: 'busy-computer' };
+        }
+        lastDecision = decision;
+        if (decision.run) {
+          await scheduler.refreshAll().catch(() => undefined);
+        }
+        if (!stopped) schedule(smart.checkMs ?? FEED_SMART_CHECK_MS, () => void tick());
+      };
+      stopped = false;
+      schedule(idleDelayMs, () => void tick());
     },
 
     stop() {
+      stopped = true;
       if (idleTimer) {
         clearTimeout(idleTimer);
         idleTimer = null;
@@ -236,9 +286,15 @@ export function createFeedSyncScheduler(
 
     refreshSources,
 
-    refreshAll() {
+    async refreshAll() {
       const enabled = repo.listSources(false).filter((s) => s.enabled);
-      return refreshSources(enabled);
+      const result = await refreshSources(enabled);
+      lastFullRefreshAt = now();
+      return result;
+    },
+
+    backgroundState() {
+      return { lastDecision, lastFullRefreshAt: lastFullRefreshAt === null ? null : new Date(lastFullRefreshAt).toISOString() };
     },
 
     refreshPillar(pillar) {
@@ -258,6 +314,7 @@ export function createFeedSyncScheduler(
       return refreshSources(source ? [source] : []);
     },
   };
+  return scheduler;
 }
 
 /**
