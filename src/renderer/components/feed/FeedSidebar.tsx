@@ -51,6 +51,7 @@ interface FeedSidebarProps {
   onRefreshScope: (scope: 'all' | 'pillar' | 'source', value?: string) => void;
   onOpenSubscribe: () => void;
   onOpenRules: () => void;
+  onOpenHealth?: () => void;
   onCreateList: (name: string) => Promise<void>;
   onDeleteList: (listId: string) => Promise<void>;
   onRemoveSource: (sourceId: string) => Promise<void>;
@@ -68,6 +69,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
   onRefreshScope,
   onOpenSubscribe,
   onOpenRules,
+  onOpenHealth,
   onCreateList,
   onDeleteList,
   onRemoveSource,
@@ -81,6 +83,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
     raqaiq: true,
   });
   const [newListName, setNewListName] = useState('');
+  const problemCount = sources.filter((s) => s.healthStatus !== 'ok' && !s.isDismissed).length;
 
   const togglePillar = (pillar: FeedDomainPillar) => {
     setOpenPillars((prev) => ({ ...prev, [pillar]: !prev[pillar] }));
@@ -133,8 +136,22 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
           <span className="text-sm font-bold text-text truncate">{t('navFeed')}</span>
         </div>
         <div className="flex items-center gap-1">
+          {onOpenHealth && problemCount > 0 && (
+            <button
+              type="button"
+              data-feed-health-open
+              onClick={onOpenHealth}
+              title={t('feedHealthOpenBtn', { count: problemCount })}
+              aria-label={t('feedHealthOpenBtn', { count: problemCount })}
+              className="inline-flex items-center gap-0.5 rounded-lg p-1.5 text-amber-600 hover:bg-surface-raised cursor-pointer"
+            >
+              <AlertTriangle className="w-4 h-4" />
+              <span className="text-[11px] font-bold">{problemCount}</span>
+            </button>
+          )}
           <button
             type="button"
+            data-feed-rules-open
             onClick={onOpenRules}
             title={t('feedRulesBtn')}
             aria-label={t('feedRulesBtn')}

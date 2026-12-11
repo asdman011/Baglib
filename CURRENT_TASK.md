@@ -1,3 +1,57 @@
+## Feed follow-up: old-news cleanup, source health, rule editing, more off main (`KEY-608`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **User report:**
+  - freezes still seen on first Feed load and refresh (log: 1515/532 ms with `feed:extract-reader×3`, 5370 ms with `search:get-fts-stats`);
+  - extensions not active on the first page;
+  - HaramBlur doesn't blur;
+  - continue the gap list;
+  - new: delete unread old news after N days (default 14; options 1 day / 1 week / 1 month / never), never deleting saved, read or annotated items.
+- **Change:**
+  - Feed worker also cleans stored article HTML (cached, YouTube and fallback paths) and parses RSS/Atom/JSON. `adapters/rss-parse.ts` is new, electron-free, and re-exported from `rss.adapter.ts` (`parseFeedOffMain` in reader-extract, which falls back in-process).
+  - `warmFeedExtensions()` starts the feed extensions 1.5 s after `feed:get-bootstrap`.
+  - **Old-news cleanup:**
+    - `FeedRepository.getCleanupDays/setCleanupDays/pruneOldUnread`, stored in `feed_meta.cleanup.days`;
+    - shared `FEED_CLEANUP_*`;
+    - `upsertItems` skips new items older than the cutoff once a source has 5 items;
+    - `runFeedCleanup()` runs at bootstrap (hourly at most), via the scheduler's `afterSync` and on `feed:set-cleanup`; it protects items with feed knowledge;
+    - IPC `feed:get-cleanup` / `feed:set-cleanup` and their preload methods;
+    - Settings entry `feedCleanup` (library group, feed add-on owns it) with `FeedCleanupSettings.tsx`.
+  - `FeedHealthModal.tsx`, opened from a sidebar warning button with a count.
+  - `FeedRulesModal`: edit, on/off, localized description.
+  - i18n keys added in ar and en.
+  - Live harness: per-step CPU profiles, a cold-article step, optional copy of the user's uBlock storage (`BAGLIB_COPY_UBO_STORAGE=1`), HaramBlur diagnostics, and checks for the new UI.
+  - No DB schema change, dependency or download.
+- **Investigation:**
+  - The freeze was not reproduced. A fresh profile, and a copy of the user's 958 MB uBlock storage, both stayed at ≤80 ms blocked per step.
+  - The user's uBlock LevelDB still holds a 919 MB table from before KEY-607, waiting for compaction. A stale 156 MB uBlock folder (`gkgdmldlniapocidphkgelcimppkhaci`) was left and not deleted.
+  - The "requests running" in the freeze log are not causes.
+  - **HaramBlur works in the built-in browser:** models load, its stylesheet is on the page, and 1 of 11 images was blurred. The user's settings are the defaults (women + explicit, not men). It does not run in Clean Reader; app-wide blur is the separate modesty-blur feature.
+  - The MaxListeners warning comes from ECE `browserAction.addObserver` (harmless, not changed).
+- **Verified:**
+  - root tsc 0; build:main 0; build:renderer 0.
+  - Full suite 3395/3397 on the first run:
+    - the count-texts rule caught 2 new strings, which were rephrased;
+    - the FTS timing test showed 21.9 ms against a 15 ms limit while the machine was busy.
+    - Both pass on rerun, 9/9.
+  - Live `scripts/feed-perf-live`, ar 8/8 and en 8/8: article, uBlock storage and blocking, selection-bar language, health panel (RTL/LTR), cleanup setting (5 choices, 14 default, saves 7), rule edit and on/off in the user's language, nothing crashed. No step blocked main for more than 110 ms.
+  - New `tests/services/feed-cleanup.test.ts`: 4 tests, plus the feed tests, 22/22.
+  - eslint on changed files: 0 errors, 0 warnings.
+- **Not done:**
+  - Promote-to-Library offline images and note migration, remote catalog/ETag UI, rsshub, Unpaywall/EZproxy, FSRS from Feed, idle-sync pause, Discourse, YouTube Shorts toggle.
+  - Undated items that return after cleanup get a fresh date.
+- **Exact files:**
+  - `src/main/feed-reader-worker.ts`
+  - `src/main/services/feed/{reader-extract.ts,feed-db.ts,sync-scheduler.ts}`
+  - `src/main/services/feed/adapters/{rss.adapter.ts,rss-parse.ts (new)}`
+  - `src/main/ipc/feed.ts`, `src/preload/index.ts`
+  - `src/shared/{feed.ts,addons/manifest.ts}`
+  - `src/renderer/components/feed/{FeedHealthModal.tsx (new),FeedRulesModal.tsx,FeedSidebar.tsx,FeedView.tsx}`
+  - `src/renderer/components/layout/{FeedCleanupSettings.tsx (new),SettingsDirectory.tsx,settings-directory-model.ts}`
+  - `src/renderer/translations.ts`
+  - `tests/services/feed-cleanup.test.ts` (new)
+  - `scripts/feed-perf-live/{main.cjs,run.mjs}`
+  - `docs/features/feature - Feed Performance and Extensions.md`, this entry, `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-608 (Task, parent KEY-294, label Library).
+
 ## Feed & Coursera freezes, blank browser, extensions (`KEY-607`) (2026-12-11). Agent: Claude Code (user asked Claude to fix it directly, no Antigravity)
 - **User report:** Feed freezes on reload, Clean Reader, the built-in browser and adding sources; weak scrolling; the browser shows a white blank page and extensions don't work; Coursera is slow; HaramBlur seems not to work. Also asked to fix the gaps Antigravity found in the Gemini-vs-code comparison.
 - **Root causes (verified, see `docs/features/feature - Feed Performance and Extensions.md`):**

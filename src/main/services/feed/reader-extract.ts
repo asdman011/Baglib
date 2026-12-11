@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { extractYouTubeVideoId, type FeedItem } from '../../../shared/feed';
-import type { FeedRepository } from './feed-db';
+import type { FeedItemInput, FeedRepository } from './feed-db';
 import { conditionalFetchText, type FeedFetcher } from './http-fetch';
 import { ensureFeedExtensionsReady } from '../browser/extension-loader';
 import { extractCoverImageUrl, isLikelyTruncatedContent, sanitizeReaderHtml } from './reader-sanitize';
@@ -29,7 +29,7 @@ interface ReadableArticle {
 const READER_WORKER_TIMEOUT_MS = 20_000;
 let readerWorker: Worker | null = null;
 let readerSeq = 0;
-const readerPending = new Map<number, { resolve: (v: ReadableArticle) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+const readerPending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 
 function failAllReaderRequests(error: Error): void {
   for (const [id, entry] of readerPending) {
@@ -45,7 +45,7 @@ function getReaderWorker(): Worker | null {
   const file = path.join(__dirname, 'feed-reader-worker.js');
   if (!fs.existsSync(file)) return null;
   const worker = new Worker(file);
-  worker.on('message', (reply: { id: number; ok: boolean; data?: ReadableArticle; error?: string }) => {
+  worker.on('message', (reply: { id: number; ok: boolean; data?: unknown; error?: string }) => {
     const entry = readerPending.get(reply.id);
     if (!entry) return;
     readerPending.delete(reply.id);
@@ -75,17 +75,63 @@ async function extractReadableHere(html: string, url: string, thumbnailUrl: stri
 
 /** Turns a fetched page into Clean Reader's article, in the reader worker so BagLib does not freeze meanwhile. */
 function extractReadable(html: string, url: string, thumbnailUrl: string | null): Promise<ReadableArticle> {
+  return askReaderWorker('extract', html, url, thumbnailUrl);
+}
+
+/** Cleans HTML the feed already stored (and finds its cover), also in the reader worker. */
+async function sanitizeStored(html: string, url: string, thumbnailUrl: string | null): Promise<{ cleanHtml: string; coverImageUrl: string | null }> {
+  if (!html) return { cleanHtml: '', coverImageUrl: thumbnailUrl };
+  try {
+    const result = await askReaderWorker('sanitize', html, url, thumbnailUrl);
+    return { cleanHtml: result.cleanHtml, coverImageUrl: result.coverImageUrl ?? null };
+  } catch {
+    // Worker gone or timed out: clean here rather than show nothing.
+    const cleanHtml = sanitizeReaderHtml(html, url);
+    return { cleanHtml, coverImageUrl: thumbnailUrl || extractCoverImageUrl(cleanHtml, url) };
+  }
+}
+
+function askReaderWorker(op: 'extract' | 'sanitize', html: string, url: string, thumbnailUrl: string | null): Promise<ReadableArticle> {
+  if (!getReaderWorker()) {
+    if (op === 'extract') return extractReadableHere(html, url, thumbnailUrl);
+    const cleanHtml = sanitizeReaderHtml(html, url);
+    return Promise.resolve({ cleanHtml, markdown: '', title: '', author: '', coverImageUrl: thumbnailUrl || extractCoverImageUrl(cleanHtml, url) });
+  }
+  return postToReaderWorker<ReadableArticle>({ op, html, url, thumbnailUrl });
+}
+
+function postToReaderWorker<T>(payload: Record<string, unknown>): Promise<T> {
   const worker = getReaderWorker();
-  if (!worker) return extractReadableHere(html, url, thumbnailUrl);
+  if (!worker) return Promise.reject(new Error('reader-worker-unavailable'));
   const id = ++readerSeq;
-  return new Promise<ReadableArticle>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       readerPending.delete(id);
       reject(new Error('reader-extract-timeout'));
     }, READER_WORKER_TIMEOUT_MS);
-    readerPending.set(id, { resolve, reject, timer });
-    worker.postMessage({ id, html, url, thumbnailUrl });
+    readerPending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
+    worker.postMessage({ id, ...payload });
   });
+}
+
+/**
+ * Parses a fetched RSS/Atom/JSON feed in the feed worker; on a refresh of several feeds this took a few hundred
+ * milliseconds of the main process. Falls back to parsing here when the worker is missing (unit tests) or fails.
+ */
+export async function parseFeedOffMain(
+  text: string,
+  url: string,
+  contentType: string,
+): Promise<{ title?: string; items: FeedItemInput[] }> {
+  if (getReaderWorker()) {
+    try {
+      return await postToReaderWorker<{ title?: string; items: FeedItemInput[] }>({ op: 'parse-feed', html: text, url, contentType });
+    } catch {
+      // parse below
+    }
+  }
+  const { parseFeedPayload } = await import('./adapters/rss-parse');
+  return parseFeedPayload(text, url, contentType);
 }
 
 /** Stops the reader worker (app shutdown). */
@@ -112,12 +158,13 @@ export async function extractArticleContent(
   // Fast short-circuit for YouTube items: embed player renders video directly; avoid fetching YouTube HTML
   const ytVideoId = extractYouTubeVideoId(item.url);
   if (ytVideoId) {
-    const cleanExisting = sanitizeReaderHtml(
+    const { cleanHtml: cleanExisting } = await sanitizeStored(
       item.contentHtml ||
         (item.summary
           ? `<p>${item.summary.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] || c))}</p>`
           : ''),
       item.url,
+      null,
     );
     return {
       contentHtml: cleanExisting,
@@ -136,13 +183,13 @@ export async function extractArticleContent(
     (!recentlyAttempted && isLikelyTruncatedContent(item.contentHtml, item.contentMarkdown));
 
   if (!needsFullFetch && item.contentHtml) {
-    const cleanCached = sanitizeReaderHtml(item.contentHtml, item.url);
+    const cached = await sanitizeStored(item.contentHtml, item.url, item.thumbnailUrl || null);
     return {
-      contentHtml: cleanCached,
+      contentHtml: cached.cleanHtml,
       contentMarkdown: item.contentMarkdown || '',
       title: item.title,
       author: item.author ?? undefined,
-      coverImageUrl: item.thumbnailUrl || extractCoverImageUrl(cleanCached, item.url),
+      coverImageUrl: cached.coverImageUrl,
       cached: true,
     };
   }
@@ -223,15 +270,17 @@ async function runArticleExtraction(
     }
   }
 
-  const fallbackHtml = sanitizeReaderHtml(
+  const fallback = await sanitizeStored(
     item.contentHtml ||
       (item.summary
         ? `<p>${item.summary.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] || c))}</p>`
         : ''),
     resolvedUrl,
-  );
+    item.thumbnailUrl || null,
+  ).catch(() => ({ cleanHtml: '', coverImageUrl: item.thumbnailUrl || null }));
+  const fallbackHtml = fallback.cleanHtml;
   const fallbackMd = item.contentMarkdown || item.summary || '';
-  const fallbackCover = item.thumbnailUrl || extractCoverImageUrl(fallbackHtml, resolvedUrl);
+  const fallbackCover = fallback.coverImageUrl;
   if (fallbackHtml) {
     repo.saveExtractedContent(item.id, fallbackHtml, fallbackMd, fallbackCover);
   }

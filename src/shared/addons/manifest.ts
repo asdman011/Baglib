@@ -219,7 +219,7 @@ export const ADDONS: readonly AddonManifestEntry[] = [
       views: ['feed'],
       navItems: ['feed'],
       commands: ['ws:feed'],
-      settings: ['rss'],
+      settings: ['rss', 'feedCleanup'],
       searchScopes: ['feed'],
     },
     mainModule: 'feed',

@@ -1108,6 +1108,10 @@ export const API = {
       categorySlug?: string;
     }): Promise<number> =>
       ipcRenderer.invoke('feed:mark-all-read', scope),
+    getCleanup: (): Promise<{ days: import('../shared/feed').FeedCleanupDays }> =>
+      ipcRenderer.invoke('feed:get-cleanup'),
+    setCleanup: (days: import('../shared/feed').FeedCleanupDays): Promise<{ days: import('../shared/feed').FeedCleanupDays; removed: number }> =>
+      ipcRenderer.invoke('feed:set-cleanup', days),
     extractReader: (payload: {
       itemId: string;
       forceRefresh?: boolean;

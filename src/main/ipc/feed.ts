@@ -5,6 +5,7 @@ import {
   type FeedBootstrapPayload,
   type FeedBrowserBounds,
   type FeedBrowserState,
+  type FeedCleanupDays,
   type FeedCountsSnapshot,
   type FeedDomainPillar,
   type FeedItem,
@@ -82,6 +83,7 @@ function getScheduler(): FeedSyncScheduler {
     const repo = getFeedRepository();
     schedulerInstance = createFeedSyncScheduler(repo, {
       getLang: () => currentLanguage,
+      afterSync: () => runFeedCleanup(true),
     });
   }
   return schedulerInstance;
@@ -105,6 +107,45 @@ export function shutdownFeedServices(): void {
   disposeHiddenFetchWindow();
   disposeReaderWorker();
   closeFeedDatabase();
+}
+
+let feedExtensionsWarmed = false;
+
+/**
+ * Starts the reader's extensions (content blocker, modesty filter) shortly after the Feed opens, in the background,
+ * so they are already running when the first article or the built-in browser opens instead of starting then.
+ * Loading them does not hold the main process; each runs in its own process.
+ */
+function warmFeedExtensions(): void {
+  if (feedExtensionsWarmed) return;
+  feedExtensionsWarmed = true;
+  setTimeout(() => {
+    void import('../services/browser/extension-loader')
+      .then((m) => m.ensureFeedExtensionsReady())
+      .catch((error) => console.warn('[baglib:feed] Starting the reader extensions early failed:', error));
+  }, 1500).unref?.();
+}
+
+const FEED_CLEANUP_MIN_INTERVAL_MS = 60 * 60 * 1000;
+let lastFeedCleanupAt = 0;
+
+/**
+ * Old-news cleanup (Settings > Feed): drops unread items older than the chosen age. Items with the reader's notes,
+ * quotes or highlights are kept along with read, saved, favourite and listed ones. At most once an hour unless forced.
+ */
+export function runFeedCleanup(force = false): number {
+  const now = Date.now();
+  if (!force && now - lastFeedCleanupAt < FEED_CLEANUP_MIN_INTERVAL_MS) return 0;
+  lastFeedCleanupAt = now;
+  try {
+    const repo = getFeedRepository();
+    if (repo.getCleanupDays() === 0) return 0;
+    const annotated = new Set(listFeedKnowledge().map((entry) => entry.feedItemId));
+    return repo.pruneOldUnread(annotated, now);
+  } catch (error) {
+    console.warn('[baglib:feed] Old-news cleanup failed:', error);
+    return 0;
+  }
 }
 
 function buildBootstrap(repo = getFeedRepository()): FeedBootstrapPayload {
@@ -134,7 +175,20 @@ export function registerFeedIpc(): void {
       repo.bumpSessionCount();
     }
     startFeedIdleSync();
+    runFeedCleanup();
+    warmFeedExtensions();
     return buildBootstrap(repo);
+  });
+
+  ipcMain.handle('feed:get-cleanup', (event): { days: FeedCleanupDays } => {
+    authorize(event);
+    return { days: getFeedRepository().getCleanupDays() };
+  });
+
+  ipcMain.handle('feed:set-cleanup', (event, days: unknown): { days: FeedCleanupDays; removed: number } => {
+    authorize(event);
+    const next = getFeedRepository().setCleanupDays(days);
+    return { days: next, removed: runFeedCleanup(true) };
   });
 
   ipcMain.handle(

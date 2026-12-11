@@ -78,6 +78,8 @@ export function createFeedSyncScheduler(
     idleDelayMs?: number;
     maxConcurrent?: number;
     getLang?: () => 'ar' | 'en';
+    /** Runs after each refresh batch (old-news cleanup); errors are only logged. */
+    afterSync?: () => void;
   },
 ): FeedSyncScheduler {
   const idleDelayMs = options?.idleDelayMs ?? FEED_IDLE_DELAY_MS;
@@ -178,6 +180,11 @@ export function createFeedSyncScheduler(
       // Check optional remote registry updates lazily at most once per 24h during active syncs
       const lang = options?.getLang?.() ?? 'ar';
       await syncRemoteRegistryIfDue(repo, lang, fetcher).catch(() => {});
+      try {
+        options?.afterSync?.();
+      } catch (error) {
+        console.warn('[baglib:feed] After-refresh step failed:', error);
+      }
 
       return {
         syncedCount,

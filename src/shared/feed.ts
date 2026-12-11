@@ -302,6 +302,17 @@ export interface FeedSyncResult {
 }
 
 export const FEED_RETENTION_CAP = 500;
+/**
+ * Old-news cleanup: unread Feed items older than this many days are removed (0 = never). Saved, favourite, listed,
+ * read, and annotated items always stay, and each source keeps its few newest items so it never looks empty.
+ */
+export const FEED_CLEANUP_DAY_CHOICES = [1, 7, 14, 30, 0] as const;
+export type FeedCleanupDays = (typeof FEED_CLEANUP_DAY_CHOICES)[number];
+export const FEED_CLEANUP_DEFAULT_DAYS: FeedCleanupDays = 14;
+export const FEED_CLEANUP_KEEP_PER_SOURCE = 5;
+export function normalizeFeedCleanupDays(value: unknown): FeedCleanupDays {
+  return (FEED_CLEANUP_DAY_CHOICES as readonly unknown[]).includes(value) ? (value as FeedCleanupDays) : FEED_CLEANUP_DEFAULT_DAYS;
+}
 export const FEED_IDLE_DELAY_MS = 10 * 60 * 1000;
 export const FEED_MAX_CONCURRENT_FETCHES = 2;
 export const FEED_REGISTRY_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;

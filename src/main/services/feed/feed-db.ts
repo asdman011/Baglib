@@ -6,6 +6,9 @@ import { app } from 'electron';
 import {
   evaluateFeedRules,
   FEED_RETENTION_CAP,
+  FEED_CLEANUP_KEEP_PER_SOURCE,
+  normalizeFeedCleanupDays,
+  type FeedCleanupDays,
   normalizeFeedTextForSearch,
   type FeedCountsSnapshot,
   type FeedDomainPillar,
@@ -590,6 +593,11 @@ export class FeedRepository {
     if (!incoming.length) return { inserted: 0, updated: 0, pruned: 0 };
     const rules = this.listRules();
     const now = new Date().toISOString();
+    // With old-news cleanup on, an item older than the cutoff that is not stored yet is one the cleanup already
+    // removed (or would remove at once): do not bring it back. A source with few items still gets them.
+    const cleanupCutoff = this.cleanupCutoffMs();
+    const sourceItemCount = cleanupCutoff === null ? 0 : (this.db.prepare('SELECT COUNT(*) AS n FROM feed_items WHERE source_id = ?').get(sourceId) as { n: number }).n;
+    const skipOld = cleanupCutoff !== null && sourceItemCount >= FEED_CLEANUP_KEEP_PER_SOURCE;
 
     const findExisting = this.db.prepare('SELECT id, content_html, content_markdown FROM feed_items WHERE source_id = ? AND guid = ?');
     const insertItem = this.db.prepare(`
@@ -658,6 +666,10 @@ export class FeedRepository {
           );
           updated++;
         } else {
+          if (skipOld && item.publishedAt) {
+            const published = Date.parse(item.publishedAt);
+            if (Number.isFinite(published) && published < (cleanupCutoff as number)) continue;
+          }
           const id = randomUUID();
           const effects = evaluateFeedRules(
             {
@@ -706,6 +718,67 @@ export class FeedRepository {
 
     const pruned = this.pruneSourceItems(sourceId, FEED_RETENTION_CAP);
     return { inserted, updated, pruned };
+  }
+
+  getCleanupDays(): FeedCleanupDays {
+    return normalizeFeedCleanupDays(this.getMeta<unknown>('cleanup.days', undefined));
+  }
+
+  setCleanupDays(days: unknown): FeedCleanupDays {
+    const next = normalizeFeedCleanupDays(days);
+    this.setMeta('cleanup.days', next);
+    return next;
+  }
+
+  /** The time before which unread news counts as old, or null when cleanup is off. */
+  private cleanupCutoffMs(now = Date.now()): number | null {
+    const days = this.getCleanupDays();
+    return days > 0 ? now - days * 24 * 60 * 60 * 1000 : null;
+  }
+
+  /**
+   * Old-news cleanup: removes unread items older than the chosen number of days. Never touches read, favourite,
+   * saved-for-later or listed items, items in `protectedIds` (those with notes, quotes or highlights), or each
+   * source's newest few items.
+   */
+  pruneOldUnread(protectedIds: ReadonlySet<string>, now = Date.now()): number {
+    const cutoff = this.cleanupCutoffMs(now);
+    if (cutoff === null) return 0;
+    const rows = this.db.prepare(`
+      SELECT id, source_id, published_at, fetched_at FROM feed_items
+      WHERE is_read = 0
+        AND is_favorite = 0
+        AND is_saved_later = 0
+        AND NOT EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = feed_items.id)
+    `).all() as { id: string; source_id: string; published_at: string | null; fetched_at: string }[];
+    const newest = this.db.prepare(`
+      SELECT id FROM feed_items WHERE source_id = ?
+      ORDER BY COALESCE(published_at, fetched_at) DESC, fetched_at DESC LIMIT ?
+    `);
+    const keptBySource = new Map<string, Set<string>>();
+    const stale: string[] = [];
+    for (const row of rows) {
+      if (protectedIds.has(row.id)) continue;
+      const published = row.published_at ? Date.parse(row.published_at) : NaN;
+      const age = Number.isFinite(published) ? published : Date.parse(row.fetched_at);
+      if (!Number.isFinite(age) || age >= cutoff) continue;
+      let kept = keptBySource.get(row.source_id);
+      if (!kept) {
+        kept = new Set((newest.all(row.source_id, FEED_CLEANUP_KEEP_PER_SOURCE) as { id: string }[]).map(r => r.id));
+        keptBySource.set(row.source_id, kept);
+      }
+      if (!kept.has(row.id)) stale.push(row.id);
+    }
+    if (!stale.length) return 0;
+    const delItem = this.db.prepare('DELETE FROM feed_items WHERE id = ?');
+    const delFts = this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?');
+    this.db.transaction(() => {
+      for (const id of stale) {
+        delFts.run(id);
+        delItem.run(id);
+      }
+    })();
+    return stale.length;
   }
 
   /** Keep at most `cap` non-starred, non-saved-later, non-listed items per source (lowkey-rss retention cap). */

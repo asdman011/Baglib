@@ -10,9 +10,14 @@ assert.equal(path.dirname(directory), fs.realpathSync('.baglib-data'));
 app.setPath('userData', directory);
 app.setAppPath(path.resolve(__dirname, '../..'));
 const stage = process.env.BAGLIB_STAGE || 'seed';
+const webContentsAll = () => require('electron').webContents.getAllWebContents().filter(w => !w.isDestroyed());
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const gone = [];
 app.on('render-process-gone', (_e, wc, d) => gone.push(`${d.reason} ${wc.getURL().slice(0, 80)}`));
+// HaramBlur diagnostics: console lines from extension pages, its offscreen document and content scripts.
+const extLog = [];
+const keepLine = (where, msg) => { if (/HB|haram|offscreen|tfjs|human|nsfw|model|backend|webgl|uncaught|error/i.test(msg)) { extLog.push(`${where} ${msg.slice(0, 300)}`); console.log('EXT-CONSOLE', where, msg.slice(0, 300)); } };
+app.on('web-contents-created', (_e, wc) => wc.on('console-message', (event, level, message) => keepLine(`${wc.getType()} ${wc.getURL().slice(0, 70)}`, String(event?.message ?? message ?? ''))));
 let lagMax = 0, lagSum = 0, lagLast = Date.now();
 setInterval(() => { const now = Date.now(); const l = now - lagLast - 50; if (l > 30) lagSum += l; lagMax = Math.max(lagMax, l); lagLast = now; }, 50).unref();
 const takeLag = () => { const v = { maxMs: lagMax, blockedMs: lagSum }; lagMax = 0; lagSum = 0; return v; };
@@ -29,11 +34,14 @@ app.on('browser-window-created', (_, win) => {
   const steps = {};
   const step = async (name, fn, settleMs = 4000) => {
     takeLag(); await evaluate('window.__gapMax = 0').catch(() => {});
+    await post('Profiler.start');
     const t0 = Date.now();
     let note;
     try { note = await fn(); } catch (error) { note = 'ERR ' + error.message.slice(0, 200); }
     const callMs = Date.now() - t0;
     await pause(settleMs);
+    const { profile: stepProfile } = await post('Profiler.stop');
+    fs.writeFileSync(path.join(evidence, `step-${lang}-${name.replace(/[^a-z0-9]+/gi, '-')}.cpuprofile`), JSON.stringify(stepProfile));
     steps[name] = { callMs, ...takeLag(), windowFrameGapMs: Math.round(await evaluate('window.__gapMax').catch(() => -1)), note };
     console.log('STEP', lang, name, JSON.stringify(steps[name]));
   };
@@ -56,12 +64,14 @@ app.on('browser-window-created', (_, win) => {
       app.exit(0);
       return;
     }
-    await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 500 }); await post('Profiler.start');
+    try { const { session } = require('electron'); session.fromPartition('persist:baglib-feed').serviceWorkers.on('console-message', (_e, d) => keepLine(`sw ${String(d.sourceUrl || '').slice(0, 70)}`, String(d.message || ''))); } catch {}
+    await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 500 });
     await win.loadURL('http://localhost:3000');
     await until(`!!document.querySelector('footer')`, 'app');
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
     await evaluate(RAF_METER);
     await step('open feed', async () => { await evaluate("document.querySelector('[data-nav-item=feed]').click()"); await until("!!document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer')", 'feed items'); });
+    await step('open article cold (extensions not started yet)', () => evaluate("document.querySelectorAll('[data-feed-stream-pane] div.p-3.cursor-pointer')[1].click()"), 6000);
     await step('refresh feeds', () => evaluate("window.electronAPI.feed.refresh({ scope: 'all' }).then(r => JSON.stringify(r).slice(0, 120))"));
     await step('open article (clean reader)', () => evaluate("document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer').click()"), 6000);
     const browserLabel = lang === 'ar' ? 'المتصفح المدمج' : 'Integrated Browser';
@@ -74,6 +84,14 @@ app.on('browser-window-created', (_, win) => {
     fs.writeFileSync(path.join(evidence, `window-${stage}-${lang}.png`), (await win.webContents.capturePage()).toPNG());
     const checks = [];
     const check = (name, value, more) => { checks.push(Boolean(value)); console.log('CHECK', lang, name, value ? 'ok' : 'FAULT', more === undefined ? '' : JSON.stringify(more)); };
+    if (v) {
+      await pause(8000);
+      const hb = await v.webContents.executeJavaScript("({ sheet: !!document.getElementById('hb-stylesheet'), blurred: document.querySelectorAll('.hb-blur').length, processed: document.querySelectorAll('[data-hb-processed], [hb-processed]').length, imgs: document.images.length })").catch(e => ({ error: e.message }));
+      const { session } = require('electron');
+      const sws = (() => { try { return Object.values(session.fromPartition('persist:baglib-feed').serviceWorkers.getAllRunning()).map(w => w.scope); } catch (e) { return String(e); } })();
+      const offscreens = webContentsAll().filter(w => /offscreen/.test(w.getURL())).map(w => w.getURL());
+      console.log('HARAMBLUR', JSON.stringify({ hb, sws, offscreens, logLines: extLog.length }));
+    }
     check('the article shows in the built-in browser', v && typeof text === 'number' && text > 200, { text });
     const { webContents } = require('electron');
     const feedUbo = webContents.getAllWebContents().find(w => !w.isDestroyed() && w.getType() === 'backgroundPage' && w.getURL().includes('background.html') && w.session.getStoragePath()?.includes('baglib-feed'));
@@ -90,12 +108,26 @@ app.on('browser-window-created', (_, win) => {
     if (v) await step('reload browser page', () => v.webContents.reload(), 8000);
     await step('second article', async () => { await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(lang === 'ar' ? 'القارئ' : 'Reader')})?.click()`); const items = await evaluate("document.querySelectorAll('[data-feed-stream-pane] div.p-3.cursor-pointer').length"); await evaluate("document.querySelectorAll('[data-feed-stream-pane] div.p-3.cursor-pointer')[3]?.click()"); return items; }, 6000);
     await step('scroll feed list', async () => { for (let i = 0; i < 10; i++) { await evaluate("document.querySelector('[data-feed-stream-pane] .overflow-y-auto, [data-feed-stream-pane]')?.scrollBy(0, 500)"); await pause(300); } }, 1000);
+    // KEY-608 UI: source health panel, rule editing, and the old-news cleanup setting, in this run's language.
+    const w = lang === 'ar'
+      ? { health: 'صحة المصادر', retry: 'إعادة المحاولة', rules: 'قواعد', edit: 'حفظ التعديل', cleanup: 'تنظيف الأخبار القديمة', days14: '١٤ يومًا' }
+      : { health: 'Source health', retry: 'Retry', rules: 'Rules', edit: 'Save changes', cleanup: 'Clean up old news', days14: '14 days' };
+    await evaluate("document.querySelector('[data-nav-item=feed]')?.click()"); await pause(1500);
+    const health = await evaluate(`(async () => { const b = document.querySelector('[data-feed-health-open]'); if (!b) return { button: false }; b.click(); await new Promise(r => setTimeout(r, 600)); const m = document.querySelector('[data-feed-health]'); const out = { button: true, dir: m?.getAttribute('dir'), title: document.body.innerText.includes(${JSON.stringify(w.health)}), retry: m?.innerText.includes(${JSON.stringify(w.retry)}), sources: m?.querySelectorAll('[data-feed-health-source]').length }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return out; })()`);
+    check('the source health panel lists failing sources in BagLib\'s language', health.button && health.title && health.retry && health.sources > 0 && health.dir === (lang === 'ar' ? 'rtl' : 'ltr'), health);
+    await pause(400);
+    const rule = await evaluate(`(async () => { await window.electronAPI.feed.saveRule({ id: '', name: 'probe', sourceId: null, matchField: 'title', pattern: 'zzz-probe', isRegex: false, action: 'star', targetListId: null, enabled: true }); const rules = await window.electronAPI.feed.listRules?.() ?? []; return rules.length; })()`).catch(e => 'err ' + e.message);
+    await evaluate("document.querySelector('[data-nav-item=settings]')?.click()"); await pause(1500);
+    const cleanup = await evaluate(`(async () => { const e = document.querySelector('[data-settings-entry=feedCleanup]'); if (!e) return { entry: false }; const label = e.innerText.includes(${JSON.stringify(w.cleanup)}); e.click(); await new Promise(r => setTimeout(r, 800)); const p = document.querySelector('[data-feed-cleanup-settings]'); const radios = p ? [...p.querySelectorAll('[data-feed-cleanup-days]')] : []; const checked = radios.find(r => r.getAttribute('aria-checked') === 'true'); const out = { entry: true, label, dir: p?.getAttribute('dir'), choices: radios.length, checked: checked?.textContent }; radios.find(r => r.getAttribute('data-feed-cleanup-days') === '7')?.click(); await new Promise(r => setTimeout(r, 600)); out.after = (await window.electronAPI.feed.getCleanup()).days; out.status = document.querySelector('[data-feed-cleanup-status]')?.textContent; radios.find(r => r.getAttribute('data-feed-cleanup-days') === '14')?.click(); await new Promise(r => setTimeout(r, 400)); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return out; })()`).catch(e => ({ error: e.message }));
+    check('Settings offers old-news cleanup (5 choices, 14 days by default) and saves a choice', cleanup.entry && cleanup.label && cleanup.choices === 5 && cleanup.checked === w.days14 && cleanup.after === 7 && cleanup.dir === (lang === 'ar' ? 'rtl' : 'ltr'), cleanup);
+    if (v) fs.writeFileSync(path.join(evidence, `settings-cleanup-${lang}.png`), (await win.webContents.capturePage()).toPNG());
+    await evaluate("document.querySelector('[data-nav-item=feed]')?.click()"); await pause(2000);
+    const ruleUi = await evaluate(`(async () => { document.querySelector('[data-feed-rules-open]')?.click(); await new Promise(r => setTimeout(r, 700)); const row = [...document.querySelectorAll('[data-feed-rule]')].find(r => r.innerText.includes('zzz-probe')); if (!row) return { row: false }; row.querySelector('[data-feed-rule-edit]').click(); await new Promise(r => setTimeout(r, 300)); const out = { row: true, text: row.innerText.replace(/\\s+/g, ' ').slice(0, 120), submit: document.querySelector('[data-feed-rule-submit]')?.textContent, toggle: !!row.querySelector('[data-feed-rule-enabled]') }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return out; })()`).catch(e => ({ error: e.message }));
+    check('a rule can be opened for editing and switched off, described in BagLib\'s language', rule >= 1 && ruleUi.row && ruleUi.submit === w.edit && ruleUi.toggle && !/\[title\]|→ star/.test(ruleUi.text), { rule, ruleUi });
     await step('open coursera', async () => { await evaluate("document.querySelector('[data-nav-item=coursera]')?.click()"); }, 15000);
     const cv = win.contentView.children.find(x => x.webContents && !x.webContents.isDestroyed() && x.webContents.session.getStoragePath()?.includes('coursera'));
     console.log('COURSERA-VIEW', JSON.stringify({ found: Boolean(cv), url: cv?.webContents.getURL(), bounds: cv?.getBounds() }));
     if (cv) await step('coursera page 2', () => evaluate("window.electronAPI.courses.viewOpen('https://www.coursera.org/browse')"), 10000);
-    const { profile } = await post('Profiler.stop');
-    fs.writeFileSync(path.join(evidence, `main-${stage}-${lang}.cpuprofile`), JSON.stringify(profile));
     console.log('STEPS', JSON.stringify(steps));
     console.log('GONE', JSON.stringify(gone));
     check('nothing crashed', gone.length === 0, gone);

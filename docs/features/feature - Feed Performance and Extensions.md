@@ -30,7 +30,30 @@ A fresh profile does not reproduce the user's multi-second freezes; those came f
 - MathML is kept with layout-only markup, and TeX script equations are kept as text.
 - "Bypass extensions" sources open in `persist:baglib-feed-clean`, a session with no extensions.
 
+## Follow-up (KEY-608, 2026-12-11)
+
+### Freeze report after KEY-607 (verified / not reproduced)
+- The user's log showed main-process stalls of 1515 ms and 532 ms with `feed:extract-reader×3` in flight, and 5370 ms with `search:get-fts-stats, pdf-editor:engine-status`. The "requests running" list names requests that *started* during the window, not the code that blocked, so it is not a cause.
+- The live harness now records a CPU profile per step and has a cold "open article before extensions start" step. With a fresh profile, and again with a copy of the user's uBlock extension storage (958 MB, still being compacted after KEY-607), no step blocked the main process for more than ~80 ms. With the copied storage, uBlock took longer to become ready (a refresh waited 21 s), but in its own process.
+- **Hypothesis (unverified):** the remaining stalls come from the user's dev profile state. The uBlock LevelDB still holds a 919 MB table from before the fix; it shrinks only as LevelDB compacts. A stale 156 MB uBlock folder (`gkgdmldlniapocidphkgelcimppkhaci`, unused since 2026-12-05) is also left in the feed partition and was not deleted.
+- **Changes anyway:** cleaning stored article HTML (cached Clean Reader, YouTube and fallback paths) moved into the feed worker. RSS/Atom/JSON parsing moved into the feed worker as well (`adapters/rss-parse.ts`, no Electron imports). The feed's extensions start 1.5 s after the Feed opens, in the background, so they are running when the first article or the built-in browser opens.
+- `MaxListenersExceededWarning: 11 destroyed listeners added to [WebContents]` comes from electron-chrome-extensions' `browserAction.addObserver`, which adds a `destroyed` listener each time the toolbar re-registers. It is harmless (the observer set dedupes) and was not changed.
+
+### HaramBlur (verified)
+- In the live run HaramBlur's service worker and offscreen document start, both models load ("Human/NSFW model warmed up"), its stylesheet is on the page, and it blurred 1 of 11 images on a BBC article.
+- The user's own settings (read from their profile, not changed) are HaramBlur's defaults: on, blur women and explicit images, **not men**.
+- It runs only in the built-in browser's session. Clean Reader and the rest of BagLib are BagLib's own pages, where no extension runs. App-wide blurring is the separate modesty-blur feature, which needs approval for a dependency and model download.
+- On first install, HaramBlur opens its onboarding page as a new tab (seen in the run as a launchgood.com page).
+
+### Old-news cleanup (new)
+- Settings > Library > "Clean up old news": 1 day, 1 week, 14 days (default), 1 month, Never. Stored in the feed database's `feed_meta` (`cleanup.days`); no schema change.
+- Removed: unread items older than the cutoff (published date, else fetch date). Kept: read, favourite, saved-for-later and listed items, items with a feed note, quote or highlight, and each source's 5 newest items.
+- Runs when the Feed opens (at most hourly), after every refresh, and when the setting changes. A refresh does not re-add an item older than the cutoff once the source holds 5 items. Undated items that come back get a fresh fetch date (limit).
+
+### Also added
+- Source health panel (warning button with a count in the Feed sidebar): failing sources, the error, the last try, and Retry / Edit.
+- Rules can be edited and switched on or off, and are described in the reader's language.
+
 ## Open (not done here)
 - Promote to Library: offline images, feed-session downloads, note migration.
-- Remote catalog cache/ETag/UI; rsshub; Unpaywall/EZproxy; FSRS from Feed; idle-sync pause; Discourse; Shorts toggle; rule editing; Feed Health view.
-- RSS parsing still runs on the main process (~370 ms spread over a refresh of several feeds).
+- Remote catalog cache/ETag/UI; rsshub; Unpaywall/EZproxy; FSRS from Feed; idle-sync pause; Discourse; YouTube Shorts toggle.

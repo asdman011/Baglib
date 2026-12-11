@@ -29,6 +29,7 @@ import { FeedStream } from './FeedStream';
 import { FeedReaderPane } from './FeedReaderPane';
 import { FeedSubscribeModal } from './FeedSubscribeModal';
 import { FeedEditSourceModal } from './FeedEditSourceModal';
+import { FeedHealthModal } from './FeedHealthModal';
 import { FeedRulesModal } from './FeedRulesModal';
 
 export const FeedView: React.FC = () => {
@@ -90,6 +91,7 @@ export const FeedView: React.FC = () => {
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<FeedSource | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [healthOpen, setHealthOpen] = useState(false);
 
   const refreshBootstrap = useCallback(async () => {
     if (!feedApi) return;
@@ -332,6 +334,7 @@ export const FeedView: React.FC = () => {
           onRefreshScope={(scope, val) => void handleRefreshScope(scope, val)}
           onOpenSubscribe={() => setSubscribeOpen(true)}
           onOpenRules={() => setRulesOpen(true)}
+          onOpenHealth={() => setHealthOpen(true)}
           onCreateList={async (name) => {
             if (!feedApi) return;
             await feedApi.createList(name);
@@ -423,6 +426,17 @@ export const FeedView: React.FC = () => {
         />
       )}
 
+      <FeedHealthModal
+        open={healthOpen}
+        sources={bootstrap.sources}
+        syncing={syncing}
+        onClose={() => setHealthOpen(false)}
+        onRetry={(sourceId) => void handleRefreshScope('source', sourceId)}
+        onEdit={(src) => {
+          setHealthOpen(false);
+          setEditingSource(src);
+        }}
+      />
       <FeedRulesModal
         open={rulesOpen}
         rules={bootstrap.rules}

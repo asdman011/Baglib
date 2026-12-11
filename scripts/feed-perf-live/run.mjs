@@ -29,6 +29,14 @@ for (const lang of (process.env.BAGLIB_LIVE_LANGS || 'en').split(',')) {
     });
     failed ||= code;
     if (code) break;
+    if (stage === 'seed' && process.env.BAGLIB_COPY_UBO_STORAGE === '1') {
+      // Reproduce the user's profile: their uBlock extension storage (read-only source, copied into the throwaway run).
+      const from = path.join(process.env.APPDATA || '', 'baglib', 'Partitions', 'baglib-feed', 'Local Extension Settings', 'amnnnjcoodjbofpgdkednbjdlbaclppg');
+      const to = path.join(directory, 'Partitions', 'baglib-feed', 'Local Extension Settings', 'amnnnjcoodjbofpgdkednbjdlbaclppg');
+      fs.rmSync(to, { recursive: true, force: true });
+      fs.cpSync(from, to, { recursive: true, filter: f => !f.endsWith('LOCK') });
+      console.log('COPIED uBlock storage', fs.readdirSync(to).length, 'files');
+    }
   }
   const resolved = path.resolve(directory);
   assert.equal(path.dirname(resolved), data);
