@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, net } from 'electron';
+import { app, net, session } from 'electron';
+import { AssetBundlerService } from '../clipper/asset-bundler.service';
+import type { ClippedImage } from '../../../shared/types/web-clipper';
 import { getDatabase } from '../../database/connection';
 import { SqliteKnowledgeRepository } from '../../database/repositories/knowledge.repository';
 import { WorkRepository } from '../../database/repositories/work.repository';
@@ -9,12 +11,13 @@ import { EpubPackagerService } from '../clipper/epub-packager.service';
 import { DigitalImportPipelineService } from '../digital/digital-import-pipeline.service';
 import {
   extractYouTubeVideoId,
+  FEED_PARTITION,
   isValidHttpUrl,
   type FeedItem,
   type FeedKnowledgeAnchor,
 } from '../../../shared/feed';
 import type { FeedRepository } from './feed-db';
-import { buildDesktopHeaders } from './http-fetch';
+import { buildDesktopHeaders, conditionalFetchText } from './http-fetch';
 import { extractArticleContent, isLikelyTruncatedContent } from './reader-extract';
 
 interface StoredFeedLocationAnchor {
@@ -192,7 +195,20 @@ function getPromotedDir(): string {
 
 async function fetchPdfBytes(url: string): Promise<Buffer | null> {
   try {
-    const fetcher = net && typeof net.fetch === 'function' ? net.fetch : fetch;
+    // The Feed session carries the user's sign-ins on journal sites (KEY-614); fall back to the app's network.
+    const feedSession = (() => {
+      try {
+        return session?.fromPartition?.(FEED_PARTITION) ?? null;
+      } catch {
+        return null;
+      }
+    })();
+    const fetcher = (url: string, init: RequestInit): Promise<Response> =>
+      feedSession && typeof feedSession.fetch === 'function'
+        ? feedSession.fetch(url, init)
+        : net && typeof net.fetch === 'function'
+          ? net.fetch(url, init)
+          : fetch(url, init);
     const res = await fetcher(url, {
       redirect: 'follow',
       headers: buildDesktopHeaders('application/pdf,application/octet-stream;q=0.9,*/*;q=0.8'),
@@ -299,6 +315,8 @@ export interface PromoteFeedItemResult {
   format?: 'PDF' | 'EPUB' | 'HTML';
   coverUrl?: string | null;
   error?: string;
+  /** Highlights, quotes and notes copied onto the Library book (KEY-614). */
+  notesCopied?: number;
 }
 
 /**
@@ -311,15 +329,98 @@ export async function promoteFeedItemToLibrary(
   item: FeedItem,
   options?: { preferPdf?: boolean; importToLibrary?: boolean },
 ): Promise<PromoteFeedItemResult> {
+  const result = await promoteFeedItemCore(feedRepo, item, options);
+  // KEY-614: the reader's highlights, quotes and notes on this article follow it into the Library book.
+  if (result.success && result.workId) {
+    try {
+      result.notesCopied = copyFeedKnowledgeToWork(item.id, result.workId);
+    } catch {
+      result.notesCopied = 0;
+    }
+  }
+  return result;
+}
+
+/**
+ * Copies a Feed article's highlights, quotes and notes onto its Library book. The Feed keeps its own records; each
+ * copy remembers the record it came from, so saving the article again copies nothing twice.
+ */
+export function copyFeedKnowledgeToWork(feedItemId: string, workId: string): number {
+  const repo = new SqliteKnowledgeRepository(getDatabase());
+  const already = new Set<string>();
+  for (const row of repo.getKnowledgeByWork(workId)) {
+    const from = parsePromotedFrom(row.location);
+    if (from) already.add(from);
+  }
+  let copied = 0;
+  for (const k of listFeedKnowledge(feedItemId)) {
+    if (already.has(k.id)) continue;
+    repo.saveKnowledge({
+      workId,
+      knowledgeType: k.knowledgeType,
+      location: JSON.stringify({ ...JSON.parse(serializeFeedAnchor(k)), promotedFrom: k.id }),
+      quotedText: k.quotedText || undefined,
+      noteContent: k.noteContent || undefined,
+      contextNote: k.knowledgeType === 'quote' ? k.noteContent || undefined : undefined,
+      color: k.color || 'amber',
+      projectToReader: false,
+    });
+    copied += 1;
+  }
+  return copied;
+}
+
+function parsePromotedFrom(location: string | null | undefined): string | null {
+  if (!location || !location.startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(location) as { kind?: string; promotedFrom?: unknown };
+    return parsed.kind === 'feed' && typeof parsed.promotedFrom === 'string' ? parsed.promotedFrom : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The PDF a scholarly page declares for itself (Highwire/Google Scholar `citation_pdf_url`), or null. */
+export function findCitationPdfUrl(html: string, baseUrl: string): string | null {
+  const metas = html.match(/<meta\b[^>]*>/giu) ?? [];
+  for (const tag of metas) {
+    if (!/\bname\s*=\s*["']citation_pdf_url["']/iu.test(tag)) continue;
+    const content = /\bcontent\s*=\s*["']([^"']+)["']/iu.exec(tag)?.[1];
+    if (!content) continue;
+    try {
+      const url = new URL(content.replace(/&amp;/gu, '&'), baseUrl);
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.toString();
+    } catch {
+      // ignore a bad address
+    }
+  }
+  return null;
+}
+
+async function promoteFeedItemCore(
+  feedRepo: FeedRepository,
+  item: FeedItem,
+  options?: { preferPdf?: boolean; importToLibrary?: boolean },
+): Promise<PromoteFeedItemResult> {
   const outDir = getPromotedDir();
   const baseName = sanitizeFilename(item.title);
   const pipeline = DigitalImportPipelineService.getInstance();
 
   // 1. Academic journal PDF download flow (e.g. OJS pdf_paper / /article/download/)
-  const pdfCandidateUrl =
+  let pdfCandidateUrl =
     item.mediaUrl && (item.mediaType === 'pdf_paper' || /\.pdf($|\?)/i.test(item.mediaUrl) || /\/article\/download\//i.test(item.mediaUrl))
       ? item.mediaUrl
       : null;
+  // KEY-614: a paper's page names its own PDF (citation_pdf_url); fetch it through the Feed session, so the user's
+  // sign-ins on the journal site apply.
+  if (!pdfCandidateUrl && options?.preferPdf !== false && item.url && !extractYouTubeVideoId(item.url)) {
+    try {
+      const page = await conditionalFetchText(item.url, { timeoutMs: 12_000 });
+      if (page.status === 200 && page.text) pdfCandidateUrl = findCitationPdfUrl(page.text, page.finalUrl || item.url);
+    } catch {
+      // no page: keep the article route
+    }
+  }
 
   if (options?.preferPdf !== false && pdfCandidateUrl) {
     const pdfBytes = await fetchPdfBytes(pdfCandidateUrl);
@@ -370,7 +471,17 @@ export async function promoteFeedItemToLibrary(
   const canonicalFooter = item.url
     ? `<hr /><p><a href="${item.url.replace(/"/g, '&quot;')}">${item.url.replace(/</g, '&lt;')}</a></p>`
     : '';
-  const contentHtml = `${videoBlock}${bodyContent}${canonicalFooter}`;
+  // KEY-614: the article's pictures are saved inside the book, so it reads the same offline.
+  let offlineImages: ClippedImage[] = [];
+  let bodyWithLocalImages = bodyContent;
+  try {
+    const bundled = await AssetBundlerService.getInstance().bundleAssets(bodyContent, item.url || '');
+    bodyWithLocalImages = bundled.rewrittenHtml;
+    offlineImages = bundled.images;
+  } catch {
+    // keep the online pictures
+  }
+  const contentHtml = `${videoBlock}${bodyWithLocalImages}${canonicalFooter}`;
 
   try {
     const epubBuffer = EpubPackagerService.getInstance().packageArticleToEpub(
@@ -386,7 +497,7 @@ export async function promoteFeedItemToLibrary(
         images: [],
       },
       contentHtml,
-      [],
+      offlineImages,
     );
     const epubPath = path.join(outDir, `${baseName}.epub`);
     fs.writeFileSync(epubPath, epubBuffer);

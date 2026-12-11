@@ -1,3 +1,31 @@
+## Save to Library properly (`KEY-614`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** gap item 1, "saving articles to their library properly".
+- **Change (`src/main/services/feed/knowledge-bridge.ts`):**
+  - `promoteFeedItemToLibrary` now wraps `promoteFeedItemCore` and, after a successful import, calls `copyFeedKnowledgeToWork`.
+  - **Notes:** each Feed highlight, quote and note is copied onto the work with location `{kind:'feed', ..., promotedFrom:<feed knowledge id>}`. The Feed keeps its own rows, and a re-save copies only new ones. No schema change: the existing knowledge table with `work_id`.
+  - **Pictures:** the article body goes through the existing `AssetBundlerService.bundleAssets` (5 MB per picture, 30 MB total), and the pictures are embedded in the EPUB, so the book reads offline.
+  - **PDF:**
+    - when the feed item has no PDF media, the page's `citation_pdf_url` meta (`findCitationPdfUrl`) is used;
+    - `fetchPdfBytes` fetches through the Feed session (`persist:baglib-feed`), so the user's journal sign-ins apply, falling back to `net.fetch`.
+  - The result has `notesCopied`. The reader status shows "Notes and highlights copied to the book: {count}" (ar/en, `feedPromotedNotesCopied`); `FeedPromoteResult` gains `notesCopied`.
+  - Clean Reader blur: the reveal no longer animates (the fade stalled in the off-screen test window and is not needed).
+- **Tests:**
+  - `tests/services/feed-promote-library.test.ts` (2) passes;
+  - tsc, `build:renderer` and eslint are clean;
+  - full suite 3406/3406;
+  - live `feed-perf-live`: ar 14/14 and en 14/14. The new check saves a BBC article with a note: EPUB, 3 pictures inside, 1 note copied. The rules-list check now waits for its rows (it read the list too early once while the import was busy).
+- **Not verified:** the citation_pdf_url path against a live journal page with a sign-in (covered by the unit test only).
+- **Files:**
+  - `src/main/services/feed/knowledge-bridge.ts`
+  - `src/shared/feed.ts`
+  - `src/renderer/components/feed/FeedReaderPane.tsx`
+  - `src/renderer/translations.ts`
+  - `tests/services/feed-promote-library.test.ts` (new)
+  - `scripts/feed-perf-live/main.cjs`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-614 (parent KEY-294, label Library).
+
 ## HaramBlur in the Feed, whole article on first click, Coursera first page (`KEY-613`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **User report after KEY-609:** HaramBlur works in Coursera but not in the Feed or its browser; on the first Feed start an article shows only its title and summary until Refresh; Coursera's first page is white about 4 s, then appears all at once.
 - **Root causes (verified):**

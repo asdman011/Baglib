@@ -503,6 +503,8 @@ export interface FeedPromoteResult {
   filePath?: string;
   format?: 'PDF' | 'EPUB' | 'HTML';
   error?: string;
+  /** Highlights, quotes and notes copied onto the Library book. */
+  notesCopied?: number;
 }
 
 export const FEED_OPEN_URL_EVENT = 'baglib:feed-open-url';

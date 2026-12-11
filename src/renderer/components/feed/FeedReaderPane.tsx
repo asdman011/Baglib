@@ -709,7 +709,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     try {
       const res = await feedApi.promoteToLibrary({ itemId: item.id, preferPdf });
       if (res.success && res.workId) {
-        setStatusMsg(t('feedPromotedSuccess'));
+        setStatusMsg(res.notesCopied ? `${t('feedPromotedSuccess')} ${t('feedPromotedNotesCopied', { count: res.notesCopied })}` : t('feedPromotedSuccess'));
         await refreshBooks();
         onPromoteSuccess?.(res.workId);
         if (preferPdf && window.electronAPI?.getAllBooks) {
@@ -1234,7 +1234,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
                   ref={readerArticleRef}
                   data-feed-reader-blur={blurPictures ? 'on' : 'off'}
                   onClickCapture={blurPictures ? revealPicture : undefined}
-                  className={`${blurPictures ? '[&_img:not([data-revealed=true])]:blur-2xl [&_img:not([data-revealed=true])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl [&_img]:transition-[filter] ' : ''}prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4`}
+                  className={`${blurPictures ? '[&_img:not([data-revealed=true])]:blur-2xl [&_img:not([data-revealed=true])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : ''}prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4`}
                   // Cleaned in the main process by sanitizeReaderHtml (extractReader); never raw feed HTML.
                   dangerouslySetInnerHTML={{ __html: readerHtml }}
                 />
