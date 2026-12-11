@@ -314,8 +314,11 @@ const PdfPageItem = React.memo(function PdfPageItem({
         canvas.dataset.pdfPageReadyAt = String(performance.now());
 
         const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-        containerRef.current!.dataset.pdfWidth = String(info.width);
-        containerRef.current!.dataset.pdfHeight = String(info.height);
+        // Paging fast can unmount the page while its size is still being read.
+        const page = containerRef.current;
+        if (!page) return;
+        page.dataset.pdfWidth = String(info.width);
+        page.dataset.pdfHeight = String(info.height);
 
         setNatural(previous => previous.width === info.width && previous.height === info.height ? previous : { width: info.width, height: info.height });
         const drawScale = pageRasterScale(info.width, info.height, scale, dpr);

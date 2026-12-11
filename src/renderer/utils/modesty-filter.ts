@@ -46,11 +46,28 @@ export function coverFaces(img: HTMLImageElement, r: ModestyResult, blurPx: numb
       `width:${(b.w / r.width) * 100}%`, `height:${(b.h / r.height) * 100}%`,
       `backdrop-filter:blur(${blurPx}px)`, 'background:rgba(128,128,128,.25)',
     ].join(';');
+    patch.dataset.blur = `blur(${blurPx}px)`;
     wrap.appendChild(patch);
   }
 }
 
 /** Remove the face patches of a picture the reader chose to show. */
+/** Show one covered woman the reader clicked, or cover her again (KEY-638). Returns false when no patch is there. */
+export function togglePatchAt(media: HTMLElement, x: number, y: number): boolean {
+  const wrap = media.parentElement;
+  if (!wrap?.hasAttribute('data-modesty-wrap')) return false;
+  const patch = [...wrap.querySelectorAll<HTMLElement>(':scope > [data-modesty-box]')].find(p => {
+    const r = p.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+  if (!patch) return false;
+  const shown = patch.toggleAttribute('data-shown');
+  patch.style.backdropFilter = shown ? 'none' : patch.dataset.blur || '';
+  patch.style.background = shown ? 'transparent' : 'rgba(128,128,128,.25)';
+  patch.style.outline = shown ? '1px dashed rgba(128,128,128,.7)' : '';
+  return true;
+}
+
 export function uncoverPicture(media: HTMLElement): void {
   const wrap = media.parentElement;
   if (wrap?.hasAttribute('data-modesty-wrap')) wrap.querySelectorAll(':scope > [data-modesty-box]').forEach(el => el.remove());

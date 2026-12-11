@@ -960,7 +960,8 @@ const SourceBookReader: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => { if (!keysActive.current) return;
       // Keep text selection and focused study controls under native keyboard handling.
       if (e.defaultPrevented || e.shiftKey) return;
-      const target = e.target as HTMLElement | null;
+      // The key may come from the document itself (not an element), which has no closest().
+      const target = e.target instanceof HTMLElement ? e.target : null;
       if (
         target &&
         (target.tagName === 'INPUT' ||

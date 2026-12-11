@@ -42,7 +42,7 @@ import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui/Menu';
 import { FeedKnowledgeDrawer, formatFeedTimestamp } from './FeedKnowledgeDrawer';
 import { FeedSelectionMenu } from './FeedSelectionMenu';
-import { filterArticlePictures, uncoverPicture } from '../../utils/modesty-filter';
+import { filterArticlePictures, togglePatchAt } from '../../utils/modesty-filter';
 
 const OVERLAY_SELECTOR =
   '[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"], dialog[open], [data-floating-overlay]';
@@ -207,12 +207,18 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   const revealPicture = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
     const media = target?.closest?.('img, video, picture') as HTMLElement | null;
-    if (!media || media.dataset.revealed === 'true' || media.dataset.modesty === 'clear') return;
+    if (!media || media.dataset.modesty === 'clear') return;
+    // KEY-638: a click shows only the covered woman under it, and a second click covers her again.
+    if (media.dataset.modesty === 'faces') {
+      if (!togglePatchAt(media, event.clientX, event.clientY)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
-    media.dataset.revealed = 'true';
-    media.removeAttribute('title');
-    uncoverPicture(media);
+    // A blurred picture is shown, and a second click blurs it again.
+    media.dataset.revealed = media.dataset.revealed === 'true' ? 'false' : 'true';
   }, []);
   useEffect(() => {
     if (!smartBlur || !readerArticleRef.current) return;

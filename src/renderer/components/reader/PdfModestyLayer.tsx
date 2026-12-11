@@ -5,78 +5,167 @@ import type { PagePicture } from '../../../shared/reader-picture';
 import type { ModestyResult } from '../../../shared/modesty';
 
 /**
- * BagLib's modesty filter on PDF pages (KEY-636). Each picture a page draws is covered the moment the page shows, then
- * checked once: clear pictures are uncovered, women keep only their own patch, nudity and pictures that cannot be
- * checked stay covered. Pages of only text are never covered. Alt+click shows a covered picture.
+ * BagLib's modesty filter on PDF pages (KEY-636, KEY-638). A page is locked until its pictures are known: each picture
+ * is covered, then checked once. Clear pictures are uncovered, women keep only their own patch, nudity and pictures
+ * that cannot be checked stay covered. The page being read is checked first, then the pages next to it, and after half
+ * a minute the rest of the document in the background, gently. What was found is remembered, so a document opened
+ * again is covered at once. Alt+click shows one covered picture or woman; Alt+click again covers it again.
  */
 
-export type PictureCheck = { picture: PagePicture; mode: 'pending' | 'clear' | 'faces' | 'blur' | 'shown'; result?: ModestyResult };
-type PageState = { items: PictureCheck[]; listeners: Set<() => void>; started: boolean };
+type Mode = 'pending' | 'clear' | 'faces' | 'blur' | 'shown';
+export type PictureCheck = { picture: PagePicture; mode: Mode; result?: ModestyResult; before?: Mode; shownBoxes?: Set<number> };
+type PageState = { items: PictureCheck[] | null; listeners: Set<() => void>; stage: 'idle' | 'queued' | 'running' | 'done' };
+type Record_ = { pictures: PagePicture[]; results: ModestyResult[] };
+type DocState = { pages: Map<number, PageState>; memory?: Promise<Record<string, Record_>>; background?: ReturnType<typeof setTimeout> };
+type Status = { active: boolean; facesOnly: boolean; blurPx: number; settingsKey: string };
 
 /** Pictures smaller than this share of the page (in percent²) or these pixels are decorations, not photographs. */
 const LEAST_AREA = 0.6;
 const LEAST_PIXELS = 48;
-/** A picture covering more than this share of the page (percent²) is taken for a scanned page. */
-const SCAN_AREA = 6000;
-const pages = new WeakMap<PdfViewDocument, Map<number, PageState>>();
-let statusAsked: Promise<{ active: boolean; facesOnly: boolean; blurPx: number }> | null = null;
+/** The whole document is checked once the reader has stayed this long. */
+const BACKGROUND_AFTER_MS = 30_000;
+/** Pause between pictures checked in the background, so BagLib stays responsive. */
+const BACKGROUND_GAP_MS = 250;
+const NOW = 0, NEXT = 1, NEAR = 2, THUMB = 3, LATER = 5;
+
+const docs = new WeakMap<PdfViewDocument, DocState>();
+let known: Status | null = null;
+let statusAsked: Promise<Status> | null = null;
 const filterStatus = () => statusAsked ??= (window.electronAPI?.modesty?.status?.() ?? Promise.reject(Error('no-api')))
-  .then(s => ({ active: s.active, facesOnly: s.settings.facesOnly, blurPx: s.settings.blurAmount }), () => ({ active: false, facesOnly: true, blurPx: 30 }));
+  .then(s => ({
+    active: s.active, facesOnly: s.settings.facesOnly, blurPx: s.settings.blurAmount,
+    settingsKey: JSON.stringify([s.settings.blurFemale, s.settings.blurMale, s.settings.nudity, s.settings.strictness, s.settings.model]),
+  }), () => ({ active: false, facesOnly: true, blurPx: 30, settingsKey: '' }))
+  .then(s => (known = s));
 
 /** Forget the filter's settings, so pages opened later follow a change made in Settings. */
-export function forgetModestyStatus(): void { statusAsked = null; }
+export function forgetModestyStatus(): void { statusAsked = null; known = null; }
 
-let queue: Promise<unknown> = Promise.resolve();
-function pageState(doc: PdfViewDocument, page: number): PageState {
-  let byPage = pages.get(doc);
-  if (!byPage) { byPage = new Map(); pages.set(doc, byPage); }
-  let state = byPage.get(page);
-  if (!state) { state = { items: [], listeners: new Set(), started: false }; byPage.set(page, state); }
+function docState(doc: PdfViewDocument): DocState {
+  let state = docs.get(doc);
+  if (!state) { state = { pages: new Map() }; docs.set(doc, state); }
   return state;
 }
 
-async function checkPage(doc: PdfViewDocument, page: number, state: PageState): Promise<void> {
-  const { active, facesOnly } = await filterStatus();
-  if (!active) return;
-  const found = await doc.pictures(page).catch(() => [] as PagePicture[]);
-  const notify = () => state.listeners.forEach(listener => listener());
-  state.items = found
+function pageState(doc: PdfViewDocument, page: number): PageState {
+  const pages = docState(doc).pages;
+  let state = pages.get(page);
+  if (!state) { state = { items: null, listeners: new Set(), stage: 'idle' }; pages.set(page, state); }
+  return state;
+}
+
+const notify = (state: PageState) => state.listeners.forEach(listener => listener());
+const modeOf = (result: ModestyResult, facesOnly: boolean): Mode =>
+  result.verdict === 'clear' ? 'clear' : result.verdict === 'face' && facesOnly && result.boxes.length && result.width ? 'faces' : 'blur';
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+// One worker for all documents: the most urgent page first; one picture at a time.
+const waiting = new Map<string, { doc: PdfViewDocument; page: number; priority: number }>();
+let working = false;
+const ids = new WeakMap<PdfViewDocument, number>();
+let nextId = 1;
+const jobKey = (doc: PdfViewDocument, page: number) => `${ids.get(doc) ?? (ids.set(doc, nextId++), ids.get(doc))}:${page}`;
+
+function want(doc: PdfViewDocument, page: number, priority: number): void {
+  if (page < 1 || (doc.numPages && page > doc.numPages)) return;
+  const state = pageState(doc, page);
+  if (state.stage === 'done' || state.stage === 'running') return;
+  const key = jobKey(doc, page);
+  const queued = waiting.get(key);
+  if (queued) queued.priority = Math.min(queued.priority, priority);
+  else waiting.set(key, { doc, page, priority });
+  state.stage = 'queued';
+  void work();
+}
+
+async function work(): Promise<void> {
+  if (working) return;
+  working = true;
+  try {
+    for (;;) {
+      let best: { key: string; job: { doc: PdfViewDocument; page: number; priority: number } } | null = null;
+      for (const [key, job] of waiting) if (!best || job.priority < best.job.priority) best = { key, job };
+      if (!best) break;
+      waiting.delete(best.key);
+      await checkPage(best.job.doc, best.job.page, best.job.priority).catch(() => undefined);
+    }
+  } finally { working = false; }
+}
+
+async function checkPage(doc: PdfViewDocument, page: number, priority: number): Promise<void> {
+  const state = pageState(doc, page);
+  const status = await filterStatus();
+  if (!status.active) { state.stage = 'done'; state.items = []; notify(state); return; }
+  state.stage = 'running';
+  const holder = docState(doc);
+  holder.memory ??= window.electronAPI.modesty.pdfRecall(doc.address, status.settingsKey).catch(() => ({}));
+  const remembered = (await holder.memory)[String(page)];
+  if (remembered) {
+    state.items = remembered.pictures.map((picture, i) => ({ picture, result: remembered.results[i], mode: modeOf(remembered.results[i], status.facesOnly) }));
+    state.stage = 'done';
+    notify(state);
+    return;
+  }
+  let found: PagePicture[];
+  try { found = await doc.pictures(page); } catch { state.stage = 'idle'; return; }
+  const items: PictureCheck[] = found
     .filter(p => p.width * p.height >= LEAST_AREA * 100 && (!p.pixelWidth || p.pixelWidth >= LEAST_PIXELS) && (!p.pixelHeight || p.pixelHeight >= LEAST_PIXELS))
     .map(picture => ({ picture, mode: 'pending' }));
-  notify();
-  for (const item of state.items) {
-    // One picture at a time across all pages, so a long document does not flood the checker.
-    await (queue = queue.then(async () => {
-      let result: ModestyResult;
-      try {
-        const blob = await doc.picture(page, item.picture.index);
-        result = await window.electronAPI.modesty.checkBytes(new Uint8Array(await blob.arrayBuffer()));
-      } catch { result = { verdict: 'error', width: 0, height: 0, boxes: [] }; }
-      if (item.mode === 'shown') return;
-      item.result = result;
-      item.mode = result.verdict === 'clear' ? 'clear' : result.verdict === 'face' && facesOnly && result.boxes.length && result.width ? 'faces' : 'blur';
-      notify();
-    }).catch(() => undefined));
+  state.items = items;
+  notify(state);
+  let complete = true;
+  for (const item of items) {
+    if (priority >= LATER) await pause(BACKGROUND_GAP_MS);
+    let result: ModestyResult;
+    try {
+      const blob = await doc.picture(page, item.picture.index);
+      result = await window.electronAPI.modesty.checkBytes(new Uint8Array(await blob.arrayBuffer()));
+    } catch { result = { verdict: 'error', width: 0, height: 0, boxes: [] }; }
+    if (result.verdict === 'error') complete = false;
+    item.result = result;
+    const decided = modeOf(result, status.facesOnly);
+    // A picture the reader chose to see stays shown; covering it again uses what was found.
+    if (item.mode === 'shown') item.before = decided; else item.mode = decided;
+    notify(state);
   }
+  state.stage = 'done';
+  if (complete) void window.electronAPI.modesty.pdfRemember(doc.address, status.settingsKey, page, { pictures: items.map(i => i.picture), results: items.map(i => i.result!) }).catch(() => undefined);
+}
+
+/** The reader is on this page: it first, then the next pages; after half a minute, the whole document. */
+function reading(doc: PdfViewDocument, page: number): void {
+  want(doc, page, NOW);
+  want(doc, page + 1, NEXT);
+  want(doc, page + 2, NEAR);
+  want(doc, page - 1, NEAR);
+  const holder = docState(doc);
+  if (holder.background) clearTimeout(holder.background);
+  holder.background = setTimeout(() => {
+    const total = doc.numPages;
+    for (let p = page + 3; p <= total; p++) want(doc, p, LATER);
+    for (let p = 1; p < page - 1; p++) want(doc, p, LATER + 1);
+  }, BACKGROUND_AFTER_MS);
 }
 
 /** The pictures of a page and what the filter decided about them (null until the page is known). */
-export function usePageModesty(doc: PdfViewDocument | null, page: number): PictureCheck[] | null {
+export function usePageModesty(doc: PdfViewDocument | null, page: number, thumbnail = false): PictureCheck[] | null {
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!doc) return;
     const state = pageState(doc, page);
     const listener = () => setTick(t => t + 1);
     state.listeners.add(listener);
-    if (!state.started) { state.started = true; void checkPage(doc, page, state); }
+    if (thumbnail) want(doc, page, THUMB); else reading(doc, page);
     return () => { state.listeners.delete(listener); };
-  }, [doc, page]);
-  return doc ? pages.get(doc)?.get(page)?.items ?? null : null;
+  }, [doc, page, thumbnail]);
+  return doc ? docs.get(doc)?.pages.get(page)?.items ?? null : null;
 }
 
+/** A cover; with no blur it is a shown woman's faint outline, so Alt+click there covers her again. */
 const patch = (left: number, top: number, width: number, height: number, blurPx: number, round: boolean): React.CSSProperties => ({
   position: 'absolute', left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`, pointerEvents: 'none',
-  borderRadius: round ? '22%' : 4, backdropFilter: `blur(${blurPx}px)`, WebkitBackdropFilter: `blur(${blurPx}px)`, background: 'rgba(128,128,128,.35)',
+  borderRadius: round ? '22%' : 4,
+  ...(blurPx ? { backdropFilter: `blur(${blurPx}px)`, WebkitBackdropFilter: `blur(${blurPx}px)`, background: 'rgba(128,128,128,.35)' } : { outline: '1px dashed rgba(128,128,128,.7)' }),
 });
 
 export function PdfModestyLayer({ pdfDoc, pageNumber, container }: { pdfDoc: PdfViewDocument; pageNumber: number; container: React.RefObject<HTMLDivElement | null> }) {
@@ -92,27 +181,43 @@ export function PdfModestyLayer({ pdfDoc, pageNumber, container }: { pdfDoc: Pdf
       const box = page.getBoundingClientRect();
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) return;
       const x = (event.clientX - box.left) / box.width * 100, y = (event.clientY - box.top) / box.height * 100;
-      const hit = items.find(i => i.mode !== 'clear' && i.mode !== 'shown' && x >= i.picture.x && x <= i.picture.x + i.picture.width && y >= i.picture.y && y <= i.picture.y + i.picture.height);
+      const stop = () => { event.preventDefault(); event.stopPropagation(); setShown(n => n + 1); };
+      // One covered woman is shown, or covered again, on her own.
+      for (const item of items) {
+        const r = item.result, p = item.picture;
+        if (item.mode !== 'faces' || !r?.width || !r.height) continue;
+        const index = r.boxes.findIndex(b => {
+          const left = p.x + b.x / r.width * p.width, top = p.y + b.y / r.height * p.height;
+          return x >= left && x <= left + b.w / r.width * p.width && y >= top && y <= top + b.h / r.height * p.height;
+        });
+        if (index < 0) continue;
+        item.shownBoxes ??= new Set();
+        if (!item.shownBoxes.delete(index)) item.shownBoxes.add(index);
+        stop();
+        return;
+      }
+      const hit = items.find(i => (i.mode === 'blur' || i.mode === 'pending' || i.mode === 'shown') && x >= i.picture.x && x <= i.picture.x + i.picture.width && y >= i.picture.y && y <= i.picture.y + i.picture.height);
       if (!hit) return;
-      event.preventDefault(); event.stopPropagation();
-      hit.mode = 'shown';
-      setShown(n => n + 1);
+      if (hit.mode === 'shown') hit.mode = hit.before && hit.before !== 'shown' ? hit.before : 'blur';
+      else { hit.before = hit.mode; hit.mode = 'shown'; }
+      stop();
     };
     // Listened for on the window, before the reader's own tools can take the click.
     window.addEventListener('click', reveal, true);
     return () => window.removeEventListener('click', reveal, true);
   }, [container, items]);
-  if (!items?.length) return null;
+  // Locked until its pictures are known: nothing on a page shows before it has been looked at.
+  if (items === null) return known?.active ? <div data-pdf-modesty-layer="locked" className="absolute inset-0 pointer-events-none" style={{ zIndex: 5, ...patch(0, 0, 100, 100, blurPx, false) }} aria-hidden="true" /> : null;
+  if (!items.length) return null;
   return (
     <div data-pdf-modesty-layer={items.map(i => i.mode).join(',')} className="absolute inset-0 pointer-events-none" style={{ zIndex: 5 }} aria-hidden="true">
-      {items.map(({ picture: p, mode, result }) => {
-        if (mode === 'clear' || mode === 'shown') return null;
-        // A scanned page is one big picture: it is not covered while it is checked, so books of scans do not flash.
-        if (mode === 'pending' && p.width * p.height > SCAN_AREA) return null;
+      {items.map(({ picture: p, mode, result, shownBoxes }) => {
+        if (mode === 'clear') return null;
+        if (mode === 'shown') return <div key={p.index} data-pdf-modesty="shown" style={patch(p.x, p.y, p.width, p.height, 0, false)} />;
         if (mode === 'faces' && result) {
           return result.boxes.map((b, i) => (
-            <div key={`${p.index}-${i}`} data-pdf-modesty="faces"
-              style={patch(p.x + b.x / result.width * p.width, p.y + b.y / result.height * p.height, b.w / result.width * p.width, b.h / result.height * p.height, blurPx, true)} />
+            <div key={`${p.index}-${i}`} data-pdf-modesty={shownBoxes?.has(i) ? 'face-shown' : 'faces'}
+              style={patch(p.x + b.x / result.width * p.width, p.y + b.y / result.height * p.height, b.w / result.width * p.width, b.h / result.height * p.height, shownBoxes?.has(i) ? 0 : blurPx, true)} />
           ));
         }
         return <div key={p.index} data-pdf-modesty={mode} data-pdf-modesty-verdict={result?.error ? `${result.verdict}:${result.error}` : result?.verdict} style={patch(p.x, p.y, p.width, p.height, blurPx, false)} />;

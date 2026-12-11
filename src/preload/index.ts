@@ -894,7 +894,9 @@ export const API = {
     setSettings: (patch: Partial<import('../shared/modesty').ModestySettings>): Promise<{ settings: import('../shared/modesty').ModestySettings; available: boolean; active: boolean }> =>
       ipcRenderer.invoke('modesty:set-settings', patch),
     checkUrl: (url: string): Promise<import('../shared/modesty').ModestyResult> => ipcRenderer.invoke('modesty:check-url', url),
-    checkBytes: (bytes: Uint8Array): Promise<import('../shared/modesty').ModestyResult> => ipcRenderer.invoke('modesty:check-bytes', bytes),
+    checkBytes: (bytes: Uint8Array, video = false): Promise<import('../shared/modesty').ModestyResult> => ipcRenderer.invoke('modesty:check-bytes', bytes, video),
+    pdfRecall: (address: string, settingsKey: string): Promise<Record<string, { pictures: import('../shared/reader-picture').PagePicture[]; results: import('../shared/modesty').ModestyResult[] }>> => ipcRenderer.invoke('modesty:pdf-recall', address, settingsKey),
+    pdfRemember: (address: string, settingsKey: string, page: number, record: { pictures: import('../shared/reader-picture').PagePicture[]; results: import('../shared/modesty').ModestyResult[] }): Promise<boolean> => ipcRenderer.invoke('modesty:pdf-remember', address, settingsKey, page, record),
   },
   browserExtensions: {
     list: (): Promise<import('../shared/browser-extensions').BrowserExtensionStatus[]> =>

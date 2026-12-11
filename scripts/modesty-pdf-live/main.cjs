@@ -39,6 +39,18 @@ app.on('browser-window-created', (_, win) => {
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
     const libraryLabel = lang === 'ar' ? 'المكتبة' : 'Library', readLabel = lang === 'ar' ? 'قراءة' : 'Read';
     const tally = {};
+    const goTo = async page => {
+      await evaluate(`(() => {
+        const input = [...document.querySelectorAll('input')].find(i => /صفحة|page/i.test(i.getAttribute('aria-label') || '') && !i.closest('[role=dialog]'));
+        if (!input) return false;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '${page}');
+        input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true }));
+        if (input.form) input.form.requestSubmit(); else input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        return true;
+      })()`);
+      await until(`!!document.querySelector('.pdf-page-container[data-page-number="${page}"] canvas[data-pdf-painted-at]')`, 'page ' + page, 100).catch(() => {});
+    };
+    const layerAt = page => evaluate(`(() => { const l = document.querySelector('.pdf-page-container[data-page-number="${page}"] [data-pdf-modesty-layer]'); return l ? l.dataset.pdfModestyLayer : null; })()`);
     for (const book of books) {
       await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label="${libraryLabel}"]')?.click() || document.querySelector('[data-nav-item=library]')?.click()`);
       await until(`[...document.querySelectorAll('*')].some(e => e.children.length === 0 && e.textContent.includes(${JSON.stringify(book.title)}))`, 'book in library');
@@ -51,29 +63,46 @@ app.on('browser-window-created', (_, win) => {
       await until("!!document.querySelector('.pdf-page-container canvas[data-pdf-painted-at]')", 'pdf painted', 600);
       const states = {};
       for (const page of book.pages) {
-        await evaluate(`(() => {
-          const input = [...document.querySelectorAll('input')].find(i => /صفحة|page/i.test(i.getAttribute('aria-label') || '') && !i.closest('[role=dialog]'));
-          if (!input) return false;
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '${page}');
-          input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true }));
-          if (input.form) input.form.requestSubmit(); else input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-          return true;
-        })()`);
-        await until(`!!document.querySelector('.pdf-page-container[data-page-number="${page}"] canvas[data-pdf-painted-at]')`, 'page ' + page, 100).catch(() => {});
-        const has = await until(`(() => { const l = document.querySelector('.pdf-page-container[data-page-number="${page}"] [data-pdf-modesty-layer]'); return l && !l.dataset.pdfModestyLayer.split(',').includes('pending'); })()`, 'checked ' + page, 150).then(() => true, () => false);
+        const pageStarted = Date.now();
+        await goTo(page);
+        const has = await until(`(() => { const l = document.querySelector('.pdf-page-container[data-page-number="${page}"] [data-pdf-modesty-layer]'); return l && l.dataset.pdfModestyLayer !== 'locked' && !l.dataset.pdfModestyLayer.split(',').includes('pending'); })()`, 'checked ' + page, 150).then(() => true, () => false);
         const info = await evaluate(`(() => { const c = document.querySelector('.pdf-page-container[data-page-number="${page}"]'); const l = c?.querySelector('[data-pdf-modesty-layer]'); return { modes: l ? l.dataset.pdfModestyLayer : '', patches: l ? l.querySelectorAll('[data-pdf-modesty=faces]').length : 0, covers: l ? l.querySelectorAll('[data-pdf-modesty=blur]').length : 0, verdicts: l ? [...l.querySelectorAll('[data-pdf-modesty-verdict]')].map(e => e.dataset.pdfModestyVerdict).join() : '' }; })()`);
         if (process.env.DEBUG_PDF) info.debug = await evaluate(`(() => { const c = document.querySelector('.pdf-page-container[data-page-number="${page}"]'); return { exists: !!c, painted: !!c?.querySelector('canvas[data-pdf-painted-at]'), containers: document.querySelectorAll('.pdf-page-container').length, numbers: [...document.querySelectorAll('.pdf-page-container')].slice(0, 5).map(e => e.dataset.pageNumber) }; })()`);
         if (process.env.REVEAL_PDF && info.covers) {
           info.revealed = await evaluate(`(() => { const c = document.querySelector('.pdf-page-container[data-page-number="${page}"]'); const b = c.querySelector('[data-pdf-modesty=blur]').getBoundingClientRect(); c.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 })); return new Promise(r => setTimeout(() => r({ left: c.querySelectorAll("[data-pdf-modesty=blur]").length, modes: c.querySelector("[data-pdf-modesty-layer]")?.dataset.pdfModestyLayer, box: [b.left, b.top, b.width, b.height], page: (() => { const p = c.getBoundingClientRect(); return [p.left, p.top, p.width, p.height]; })() }), 600)); })()`);
           fs.writeFileSync(path.join(evidence, `${book.id}-${lang}-p${page}-revealed.png`), (await win.webContents.capturePage()).toPNG());
         }
+        info.ms = Date.now() - pageStarted;
         states[page] = info;
         for (const m of info.modes.split(',').filter(Boolean)) tally[m] = (tally[m] || 0) + 1;
         if (has && /faces|blur/.test(info.modes)) { await pause(500); fs.writeFileSync(path.join(evidence, `${book.id}-${lang}-p${page}.png`), (await win.webContents.capturePage()).toPNG()); }
       }
       book.states = states;
+      if (book.id === 'modesty-en-magazine') {
+        // Alt+click shows one covered woman only, and covers her again.
+        await goTo(12);
+        await until(`!(document.querySelector('.pdf-page-container[data-page-number="12"] [data-pdf-modesty-layer]')?.dataset.pdfModestyLayer || 'pending').includes('pending')`, 'page 12', 150).catch(() => {});
+        const count = () => evaluate(`(() => { const c = document.querySelector('.pdf-page-container[data-page-number="12"]'); return { covered: c.querySelectorAll('[data-pdf-modesty=faces]').length, shown: c.querySelectorAll('[data-pdf-modesty=face-shown]').length }; })()`);
+        const click = () => evaluate(`(() => { const c = document.querySelector('.pdf-page-container[data-page-number="12"]'); const p = c.querySelector('[data-pdf-modesty=faces], [data-pdf-modesty=face-shown]').getBoundingClientRect(); c.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true, clientX: p.left + p.width / 2, clientY: p.top + p.height / 2 })); return new Promise(r => setTimeout(r, 400)); })()`);
+        const before = await count(); await click(); const once = await count(); await click(); const twice = await count();
+        check('Alt+click shows only the woman clicked, and Alt+click again covers her', before.covered >= 1 && once.shown === 1 && once.covered === before.covered - 1 && twice.shown === 0 && twice.covered === before.covered, { before, once, twice });
+        // The next pages are checked while reading, before they are opened.
+        await goTo(40); await pause(5000);
+        await goTo(41); await pause(150);
+        const ahead = await layerAt(41);
+        check('the next page is already checked when it is opened', ahead !== 'locked' && !(ahead || '').includes('pending'), ahead);
+      }
       await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await pause(800);
     }
+    // Opened again: remembered pages are covered at once, without checking again.
+    await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label="${libraryLabel}"]')?.click() || document.querySelector('[data-nav-item=library]')?.click()`);
+    await until(`[...document.querySelectorAll('*')].some(e => e.children.length === 0 && e.textContent.includes('New Scientist'))`, 'library again');
+    await evaluate(`(() => { const isRead = b => b.title === '${readLabel}' || b.textContent.trim() === '${readLabel}'; let node = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent.includes('New Scientist')); while (node && ![...node.querySelectorAll('button')].some(isRead)) node = node.parentElement; [...node.querySelectorAll('button')].find(isRead).click(); })()`);
+    await until("!!document.querySelector('.pdf-page-container canvas[data-pdf-painted-at]')", 'reopened', 600);
+    const memPage = Number(Object.entries(books[0].states).filter(([, v]) => v.modes).pop()?.[0] || 1);
+    await goTo(memPage); await pause(1000);
+    const again = await layerAt(memPage);
+    check('a PDF opened again is covered at once from memory', again && !again.includes('pending') && again !== 'locked' && again === books[0].states[memPage].modes, { memPage, again, first: books[0].states[memPage].modes, memory: fs.existsSync(path.join(directory, 'modesty-pdf-memory.json')) });
     const mag = Object.values(books[0].states), scan = Object.values(books[1].states);
     check('magazine pictures are all checked (none left waiting)', mag.some(s => s.modes) && mag.every(s => !s.modes.includes('pending')), books[0].states);
     check('magazine: some pictures show, and women are covered by patches or blur', /clear/.test(mag.map(s => s.modes).join()) && mag.some(s => s.patches + s.covers > 0), tally);

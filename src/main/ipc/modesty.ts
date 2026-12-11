@@ -11,6 +11,8 @@ import { settingsRepository } from '../database/repositories/settings.repository
 import { authorizeAppFrame } from './app-frame';
 import { MODESTY_SETTING, normalizeModestySettings, type ModestyResult, type ModestySettings } from '../../shared/modesty';
 import { modestyEngine, modestyModelsPresent } from '../services/modesty/engine-host';
+import { installFrameFilter } from '../services/modesty/frame-filter';
+import { recallDocument, rememberPage } from '../services/modesty/pdf-memory';
 
 /** BagLib's modesty filter (KEY-624): settings, availability and "check this picture" for BagLib's own pages. */
 export const modestySettings = (): ModestySettings => normalizeModestySettings(settingsRepository.get(MODESTY_SETTING));
@@ -28,12 +30,21 @@ export function registerModestyIpc(): void {
     settingsRepository.set(MODESTY_SETTING, next);
     return modestyStatus();
   });
-  ipcMain.handle('modesty:check-bytes', async (event, bytes: unknown): Promise<ModestyResult> => {
+  // KEY-638: what was found on the pages of a PDF, kept for the next time it is opened.
+  ipcMain.handle('modesty:pdf-recall', (event, address: unknown, settingsKey: unknown) => {
+    authorizeAppFrame(event);
+    return typeof address === 'string' && typeof settingsKey === 'string' ? recallDocument(address, settingsKey) : {};
+  });
+  ipcMain.handle('modesty:pdf-remember', (event, address: unknown, settingsKey: unknown, page: unknown, record: unknown) => {
+    authorizeAppFrame(event);
+    return typeof address === 'string' && typeof settingsKey === 'string' && typeof page === 'number' ? rememberPage(address, settingsKey, page, record) : false;
+  });
+  ipcMain.handle('modesty:check-bytes', async (event, bytes: unknown, video: unknown): Promise<ModestyResult> => {
     authorizeAppFrame(event);
     if (!(bytes instanceof Uint8Array) || !bytes.length) return { verdict: 'error', width: 0, height: 0, boxes: [], error: 'bytes' };
     const { settings, available } = modestyStatus();
     if (!available) return { verdict: 'error', width: 0, height: 0, boxes: [], error: 'models-missing' };
-    return modestyEngine.check(Buffer.from(bytes), settings);
+    return modestyEngine.check(Buffer.from(bytes), settings, video === true);
   });
   ipcMain.handle('modesty:check-url', async (event, url: unknown): Promise<ModestyResult> => {
     authorizeAppFrame(event);
@@ -80,6 +91,8 @@ export function installPageFilter(): void {
   for (const ses of pageSessions() as (Session & { registerPreloadScript?: (s: { id: string; type: 'frame'; filePath: string }) => void })[]) {
     try { ses.registerPreloadScript?.({ id: 'baglib-modesty-page', type: 'frame', filePath: preload }); } catch (error) { console.warn('[baglib:modesty] Page filter not loaded:', error); }
   }
+  // Embedded frames (YouTube in the Feed reader, players framed by web pages) are filtered by BagLib itself.
+  installFrameFilter(pageSessions, modestyStatus, pagePictureAddress);
 }
 
 export function registerModestyPageIpc(): void {

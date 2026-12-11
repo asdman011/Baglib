@@ -163,6 +163,9 @@ export class PdfViewDocument {
     if (firstPage) this.pages.set(1, Promise.resolve(firstPage));
   }
 
+  /** Where the document comes from (KEY-638: the modesty filter remembers its pages by it). */
+  get address(): string { return this.url; }
+
   /** Aborted synchronously when this document closes; children share its lifetime. */
   get signal(): AbortSignal { return this.controller.signal; }
 

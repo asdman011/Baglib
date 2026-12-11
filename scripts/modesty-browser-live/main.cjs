@@ -74,10 +74,11 @@ app.on('browser-window-created', (_, win) => {
 <video id=woman muted width=320 height=420></video>
 <video id=foreign src="http://localhost:${other.address().port}/lecture.mp4" muted width=320 height=180></video>
 <script>const img = new Image(); img.src = '/woman.jpg'; img.onload = () => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); setInterval(() => g.drawImage(img, 0, 0), 100); g.drawImage(img, 0, 0); const v = document.getElementById('woman'); v.srcObject = c.captureStream(10); v.play(); };</script>`;
+    let pageFramed = '';
     const site = http.createServer((req, res) => {
       if (req.url === '/lecture.mp4') return serveVideo(req, res);
       if (req.url === '/woman.jpg') { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(womanPhoto); }
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(page);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(req.url === '/framed' ? pageFramed : page);
     }).listen(0, '127.0.0.1');
     await new Promise(r => site.once('listening', r));
     const videoUrl = `http://127.0.0.1:${site.address().port}/videos`;
@@ -96,6 +97,34 @@ app.on('browser-window-created', (_, win) => {
     const vpatches = vtab ? await vtab.executeJavaScript("[...document.querySelectorAll('[data-baglib-modesty-patch]')].filter(p => p.style.display !== 'none').length") : 0;
     check('videos: the lecture shows, the woman is covered while it plays, an unreadable video stays blurred', vstate?.lecture?.state === 'clear' && vstate.lecture.filter === 'none' && vstate.woman?.state === 'faces' && vpatches > 0 && vstate.foreign?.state === 'blur' && /blur/.test(vstate.foreign.filter), { vstate, vpatches });
     if (vtab) fs.writeFileSync(path.join(evidence, `browser-${lang}-videos.png`), (await vtab.capturePage()).toPNG());
+    // KEY-638: embedded frames. In BagLib's own window (like YouTube in the Feed reader): a frame with the woman's
+    // video from another site, and a real YouTube embed. In a browser page: the same frame inside the page.
+    const framed = async (contents, test) => {
+      for (let i = 0; i < 60; i++) {
+        await pause(500);
+        const frames = contents.mainFrame.framesInSubtree.filter(f => f !== contents.mainFrame && /^https?:/.test(f.url));
+        const states = await Promise.all(frames.map(f => f.executeJavaScript("for (const v of document.querySelectorAll('video')) v.play().catch(() => {}); [...document.querySelectorAll('video')].map(v => ({ id: v.id, state: v.getAttribute('data-baglib-modesty'), playing: !v.paused, filter: getComputedStyle(v).filter }))").catch(() => null)));
+        const out = frames.map((f, k) => ({ url: f.url.slice(0, 60), videos: states[k] }));
+        if (test(out)) return out;
+        if (i === 59) return out;
+      }
+    };
+    await evaluate(`(() => { for (const src of ['http://localhost:${site.address().port}/videos', 'https://www.youtube-nocookie.com/embed/jNQXAC9IVRw?autoplay=1&mute=1']) { const f = document.createElement('iframe'); f.src = src; f.setAttribute('data-modesty-test', ''); f.allow = 'autoplay'; f.style.cssText = 'position:fixed;top:0;width:480px;height:420px;z-index:99999;' + (src.includes('youtube') ? 'left:500px' : 'left:0'); document.body.appendChild(f); } })()`);
+    const inApp = await framed(win.webContents, out => out.length >= 2 && out.find(o => /localhost/.test(o.url))?.videos?.find(v => v.id === 'woman')?.state === 'faces' && out.find(o => /youtube/.test(o.url))?.videos?.some(v => v.playing && (v.state === 'clear' || v.state === 'faces')));
+    fs.writeFileSync(path.join(evidence, `app-frames-${lang}.png`), (await win.webContents.capturePage()).toPNG());
+    const appFrame = inApp.find(o => /localhost/.test(o.url)), yt = inApp.find(o => /youtube/.test(o.url));
+    check('in BagLib\'s window, an embedded video with a woman is covered', appFrame?.videos?.find(v => v.id === 'woman')?.state === 'faces' && /blur/.test(appFrame.videos.find(v => v.id === 'foreign')?.filter || ''), appFrame);
+    check('in BagLib\'s window, an embedded YouTube video is read and checked while it plays', yt?.videos?.some(v => v.playing && (v.state === 'clear' || v.state === 'faces')), yt);
+    const appTouched = await evaluate("document.documentElement.hasAttribute('data-baglib-modesty-on') || !!document.querySelector('style[data-baglib-modesty-style]')");
+    check('BagLib\'s own page is never filtered', appTouched === false, appTouched);
+    await evaluate("document.querySelectorAll('iframe[data-modesty-test]').forEach(f => f.remove())");
+    const framePage = `http://127.0.0.1:${site.address().port}/framed`;
+    pageFramed = `<!doctype html><body style="margin:0"><iframe src="http://localhost:${site.address().port}/videos" allow="autoplay" width=420 height=820></iframe></body>`;
+    await evaluate(`window.electronAPI.feed.browserOpen({ url: ${JSON.stringify(framePage)}, bounds: { x: 640, y: 90, width: 650, height: 790 } })`);
+    let ftab = null;
+    for (let i = 0; i < 40 && !ftab; i++) { await pause(500); ftab = webContents.getAllWebContents().find(w => !w.isDestroyed() && w.getURL().startsWith(framePage)); }
+    const inPage = ftab ? await framed(ftab, out => out[0]?.videos?.find(v => v.id === 'woman')?.state === 'faces') : null;
+    check('in a browser page, a video inside an embedded frame is covered', inPage?.[0]?.videos?.find(v => v.id === 'woman')?.state === 'faces', inPage);
     site.close(); other.close();
     const wiki = webContents.getAllWebContents().find(w => !w.isDestroyed() && /wikipedia/.test(w.getURL()));
     const hbOnPage = wiki ? await wiki.executeJavaScript("!!document.getElementById('hb-stylesheet') || !!document.querySelector('[data-h-bstatus], [data-HBstatus]')").catch(() => null) : null;

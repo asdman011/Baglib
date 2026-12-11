@@ -28,6 +28,7 @@ import { LectureContinueNext } from './LectureContinueNext';
 import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
 import { LectureTranscript } from './LectureTranscript';
 import { LectureMediaControls } from './LectureMediaControls';
+import { VideoModestyOverlay } from '../modesty/VideoModestyOverlay';
 import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 
 const button = 'inline-flex items-center gap-1.5 rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-50';
@@ -331,11 +332,12 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
     <div className="min-w-0 space-y-3">
     <LectureMediaControls audio={lecture.kind === 'audio'} study={layout === 'study'} sections={lecture.sections} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: captions, toggle: () => setCaptions(value => !value) }}>
     {/* The player stays left-to-right so its timeline runs the way time is shown. */}
-    <video key={`${lecture.id}:${lecture.path}`} ref={media} src={localAssetUrl(lecture.path)} autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
+    <video key={`${lecture.id}:${lecture.path}`} ref={media} src={localAssetUrl(lecture.path)} crossOrigin="anonymous" autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
       className={lecture.kind === 'audio' ? 'hidden' : 'w-full max-h-[60vh] rounded-xl bg-black'}
       onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={() => void save()} onSeeked={event => { setNow(event.currentTarget.currentTime); void save(); }} onRateChange={() => void save()}
       onPlay={() => setEnded(null)} onEnded={event => { setEnded(event.timeStamp); void Promise.resolve(save(true)).then(onProgress); }}
       onError={() => setFailed(true)} onLoadedMetadata={() => setFailed(false)} />
+    <VideoModestyOverlay video={media} audio={lecture.kind === 'audio'} />
     {captions && active >= 0 && <div data-lecture-subtitle dir={isRtlCue(cues[active].text) ? 'rtl' : 'ltr'} className={'pointer-events-none text-center whitespace-pre-wrap text-lg sm:text-xl leading-relaxed text-white ' + (lecture.kind === 'audio' ? 'relative px-3 py-4' : 'absolute inset-x-3 bottom-20')} style={{ textShadow: '0 1px 3px black, 1px 0 2px black, -1px 0 2px black' }}>{cues[active].text}</div>}
     </LectureMediaControls>
     {ended !== null && next && <LectureContinueNext key={ended} title={next.next.title} autoplay={next.series.autoplayNext} onNext={onNext} />}

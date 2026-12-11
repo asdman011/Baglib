@@ -88,3 +88,31 @@ test('KEY-635: web pages reach only the channels opened to them, and only from a
   assert.throws(() => handlers.get('books:delete')!(page));
   assert.throws(() => allowPageChannels('no-colon', () => true));
 });
+
+test('KEY-638: PDF pages are remembered per document and settings, and bad records are refused', async () => {
+  const { documentKey, rememberPage, recallDocument } = await import('../../src/main/services/modesty/pdf-memory');
+  const a = documentKey('local-pdf:///D:/books/a.pdf', 's1');
+  assert.ok(a && a === documentKey('local-pdf:///D:/books/a.pdf', 's1'));
+  assert.notEqual(a, documentKey('local-pdf:///D:/books/a.pdf', 's2'));
+  assert.equal(documentKey('', 's1'), null);
+  const record = { pictures: [{ index: 0, x: 1, y: 2, width: 30, height: 40, pixelWidth: 200, pixelHeight: 300 }], results: [{ verdict: 'face', width: 200, height: 300, boxes: [{ x: 1, y: 2, w: 3, h: 4, score: 0.9, cls: 0 }] }] };
+  assert.equal(rememberPage('local-pdf:///D:/books/a.pdf', 's1', 3, record), true);
+  assert.equal(recallDocument('local-pdf:///D:/books/a.pdf', 's1')['3'].results[0].verdict, 'face');
+  assert.deepEqual(recallDocument('local-pdf:///D:/books/a.pdf', 's2'), {});
+  assert.equal(rememberPage('local-pdf:///D:/books/a.pdf', 's1', 0, record), false);
+  assert.equal(rememberPage('local-pdf:///D:/books/a.pdf', 's1', 4, { pictures: record.pictures, results: [] }), false);
+  assert.equal(rememberPage('local-pdf:///D:/books/a.pdf', 's1', 4, { ...record, results: [{ verdict: 'error', width: 0, height: 0, boxes: [] }] }), false);
+});
+
+test('KEY-638: only embedded web frames are filtered by BagLib, never its own pages', async () => {
+  const { shouldFilterFrame, frameFilterCode } = await import('../../src/main/services/modesty/frame-filter');
+  const own = ['http://localhost:3000'];
+  assert.equal(shouldFilterFrame('https://www.youtube-nocookie.com/embed/x', true, true, own), true);
+  assert.equal(shouldFilterFrame('http://localhost:3000/reader', true, true, own), false);
+  assert.equal(shouldFilterFrame('app://-/index.html', true, true, own), false);
+  assert.equal(shouldFilterFrame('https://example.com/', false, true, own), false);
+  assert.equal(shouldFilterFrame('https://example.com/', false, false, own), false);
+  assert.equal(shouldFilterFrame('about:blank', true, false, own), false);
+  const code = frameFilterCode('/* bundle */', { active: true, settings: { facesOnly: true, blurAmount: 30 } as never });
+  assert.match(code, /BAGLIB_MODESTY = \{"key":"__baglibModesty_[0-9a-f]{12}","status":\{"active":true,"facesOnly":true,"blurPx":30\}\}/);
+});

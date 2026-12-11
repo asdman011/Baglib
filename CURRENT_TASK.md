@@ -1,3 +1,51 @@
+## KEY-638: modesty filter fixes after the user's test (2026-12-12). Agent: Claude Code. Status: implemented, tested, committed
+- **Request:** the user tested KEY-635 and KEY-636 and asked for the following.
+  - YouTube embedded in the Feed reader and YouTube playlist items were not filtered.
+  - The integrated browser filtered nothing.
+  - Local lecture videos should be filtered; the user's Sonnet 18 video is the test.
+  - PDFs should check pages ahead of the reader, remember results, and stay locked until checked.
+  - Alt+click should show only the clicked woman, and Alt+click again should cover her again.
+  - Two console errors should be fixed.
+  - Sharing a book with women covered was split out as KEY-639; it needs the user's choice of placement.
+- **Browser:** the user's app was still running the build started before KEY-635. Its log shows the old `dev:electron` entry list without `page-filter.preload.ts`, with HaramBlur loading. A restart picks the filter up. It is re-tested live below.
+- **Embedded frames** (new `frame-filter.ts`, `page-filter-core.ts`, `page-filter.inject.ts`):
+  - Preloads don't run in iframes. The filter code is now a core module with two transports: the preload (IPC) for top frames of the Feed, Feed-clean and Coursera sessions, and a script that main injects into embedded http(s) frames.
+  - Embedded frames are handled in BagLib's own windows (defaultSession, such as YouTube in the Feed reader) and in those web sessions. BagLib's own pages are never touched (`isOwnPage`).
+  - Main polls each injected frame every 500 ms for questions (picture URL or base64 frame bytes) and gives back only verdicts and boxes. The global name is random per run and non-enumerable.
+- **Lecture videos** (new `components/modesty/VideoModestyOverlay.tsx`, used in `LecturesView`; the video now has `crossOrigin=anonymous`, which the asset protocol allows):
+  - The video is blurred until the first frame is checked.
+  - A frame is checked every 1.5 s while playing (video strictness: `modesty:check-bytes` gained a `video` flag), and women get patches.
+  - Alt+click shows the video, and Alt+click again covers it.
+  - Covers are held for 3 s after a woman was last seen, so one missed frame does not uncover her. The same hold applies to web videos.
+- **PDF** (`PdfModestyLayer` rewritten):
+  - One priority worker checks the current page first, then +1, +2 and -1. After 30 s it checks the whole document, with 250 ms between background pictures.
+  - A page is "locked" (fully covered) until its picture list is known, and scanned pages are covered too, as the user asked.
+  - Results are remembered in `userData/modesty-pdf-memory.json` (new `pdf-memory.ts`, IPC `modesty:pdf-recall` and `modesty:pdf-remember`; no DB change). A document is keyed by sha1 of its address, file size, mtime and settings, capped at 400 documents. Error results are not remembered.
+  - `PdfViewDocument` gained an `address` getter.
+- **Alt+click:**
+  - PDF: toggles one face box, or a whole picture back and forth.
+  - Browser and frames: toggle one patch or one picture.
+  - Feed reader (plain click there): `togglePatchAt` shows or covers one woman, and a blurred picture toggles too.
+- **Errors fixed:**
+  - `PdfNativeViewer`: a null container while paging fast.
+  - `FullPageBookReader`: a non-element key target, `target.closest`.
+- **Tests:**
+  - `tests/shared/modesty.test.ts` has 10 tests, adding PDF memory and frame rules. The full suite passes 3447 of 3447, and `tsc` is clean.
+  - eslint: no new errors. LecturesView (2) and FullPageBookReader (9) have the same counts as at HEAD.
+  - `build:main` passes. `build:renderer` was not run, because a dev server is up on 3000.
+- **Live, AR and EN:**
+  - Browser 12/12: embedded frame with a woman covered in BagLib's window and in a browser page; a real YouTube embed is checked while it plays; the app page itself is untouched.
+  - Lecture 5/5: Sonnet 18 is blurred, then the woman is covered while playing; Alt+click toggles; the Arabic real-file lecture shows.
+  - Feed 6/6.
+  - PDF 9/9: one-woman Alt+click toggle; page 41 is already checked on arrival; a reopened PDF is covered from memory; scans are not falsely covered.
+- **Not checked live:**
+  - YouTube with a woman (only a man-only video).
+  - Coursera (needs login).
+  - The thumbnail blur.
+- **Limits:**
+  - An embedded frame can show for up to about 0.5 s before the filter arrives.
+  - A video frame needs about 12 s on first use while the engine loads (the video stays blurred meanwhile).
+
 ## KEY-636: modesty filter for pictures inside PDFs (2026-12-11). Agent: Claude Code. Status: done
 - **Request:** the user's "Yes, continue" on phase 4 of `docs/features/modesty-filter/PLAN.md`.
 - **New `src/renderer/components/reader/PdfModestyLayer.tsx`:**
