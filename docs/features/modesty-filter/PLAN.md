@@ -1,6 +1,6 @@
 # BagLib Modesty Filter — plan (KEY-624 and follow-ups)
 
-Status, 2026-12-11 (Claude Code): the user approved the dependency. Done: phase 1 (engine), phase 2 (Feed reader and lists, KEY-624), phase 3 (browser and Coursera, KEY-635) and the settings page. Open: PDFs (KEY-636) and local lecture videos.
+Status, 2026-12-11 (Claude Code): the user approved the dependency. Done: phase 1 (engine), phase 2 (Feed reader and lists, KEY-624), phase 3 (browser and Coursera, KEY-635), PDFs (KEY-636) and the settings page. Open: local lecture videos.
 
 ## Goal
 

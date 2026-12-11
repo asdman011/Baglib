@@ -28,6 +28,13 @@ export function registerModestyIpc(): void {
     settingsRepository.set(MODESTY_SETTING, next);
     return modestyStatus();
   });
+  ipcMain.handle('modesty:check-bytes', async (event, bytes: unknown): Promise<ModestyResult> => {
+    authorizeAppFrame(event);
+    if (!(bytes instanceof Uint8Array) || !bytes.length) return { verdict: 'error', width: 0, height: 0, boxes: [], error: 'bytes' };
+    const { settings, available } = modestyStatus();
+    if (!available) return { verdict: 'error', width: 0, height: 0, boxes: [], error: 'models-missing' };
+    return modestyEngine.check(Buffer.from(bytes), settings);
+  });
   ipcMain.handle('modesty:check-url', async (event, url: unknown): Promise<ModestyResult> => {
     authorizeAppFrame(event);
     if (typeof url !== 'string' || url.length > 8_000_000) return { verdict: 'error', width: 0, height: 0, boxes: [], error: 'address' };

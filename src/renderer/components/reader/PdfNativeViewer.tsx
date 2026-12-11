@@ -24,6 +24,7 @@ import { idlePdfTextStream } from '../../../shared/pdf-text-stream';
 import { attachTextLayerSelection, mergeNormalizedRects, selectionBlocks } from '../../libs/reader/pdf-text-selection';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { PdfPictureLayer, type PictureMenu } from './PdfPictureLayer';
+import { PdfModestyLayer } from './PdfModestyLayer';
 import { PdfPageDetail } from './PdfPageDetail';
 import { PdfCommentIcons } from './PdfCommentIcons';
 import { fitScale, pageRasterScale } from '../../libs/reader/pdf-zoom';
@@ -751,6 +752,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
         />
       )}
 
+      <PdfModestyLayer pdfDoc={pdfDoc} pageNumber={pageNumber} container={containerRef} />
       {onPictureMenu && <PdfPictureLayer pdfDoc={pdfDoc} pageNumber={pageNumber} container={containerRef} onMenu={onPictureMenu} />}
 
       <PdfCommentIcons

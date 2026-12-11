@@ -1,3 +1,28 @@
+## KEY-636: modesty filter for pictures inside PDFs (2026-12-11). Agent: Claude Code. Status: implemented, tested, committed
+- **Request:** the user's "Yes, continue" on phase 4 of `docs/features/modesty-filter/PLAN.md`.
+- **New `src/renderer/components/reader/PdfModestyLayer.tsx`:**
+  - For each page, it lists the page's pictures through `PdfViewDocument.pictures()`. Decorations under 0.6% of the page or 48 px are skipped.
+  - Each picture is covered at once (`backdrop-filter` patch), then checked one at a time across the document: `picture()` gives the bytes, sent to the new `modesty:check-bytes` IPC (app frames only, through `authorizeAppFrame`).
+  - Clear pictures are uncovered. Women get patches over their boxes when "people only" is on. Nudity, errors and the rest stay covered.
+  - A picture larger than 60% of the page (a scanned page) is not pre-covered while it is checked, so books of scans don't flash.
+  - Alt+click on a covered picture shows it. The listener sits on the window in the capture phase, because the page's own tools swallow the click.
+  - It is mounted in `PdfNativeViewer` next to `PdfPictureLayer`.
+- **Page thumbnails** (`PdfPageThumbnail`) stay blurred while a picture on that page is not clear.
+- **Settings:** a change resets the cached status (`forgetModestyStatus`). The settings text now mentions PDFs in both languages.
+- **Tests:**
+  - Full suite: 3445 of 3445 pass. `tsc` is clean, eslint reports no errors, and `build:main` passes.
+  - `build:renderer` was not run, because the user's dev server was up.
+- **Live check** (`scripts/modesty-pdf-live/run.mjs`, real files, UI in AR and EN): AR 6/6 and EN 6/6 with `REVEAL_PDF=1`.
+  - New Scientist, 26 pages: 22 pictures clear, 6 with women patched, 1 blurred whole.
+  - The page 30 advert covers the woman and shows the man.
+  - The Arabic scanned تفسير المعوذتين, pages 1–3, is not covered.
+  - Alt+click shows the picture, and the RTL toolbar is correct.
+  - Evidence is in `.baglib-data/modesty-pdf-evidence`.
+- **Not checked live:** the thumbnail blur.
+- **Limits:**
+  - False positive: page 2's dark full-page advert was blurred whole as "nudity", the same rule HaramBlur uses. That errs on the safe side.
+  - Pictures drawn as vector art are not checked.
+
 ## KEY-635: modesty filter in the integrated browser and Coursera (2026-12-11). Agent: Claude Code. Status: done
 - **Request:** the user's "Yes, continue" on phase 3 of `docs/features/modesty-filter/PLAN.md`.
 - **Page script** (`src/main/services/modesty/page-filter.preload.ts`, a tsup entry):

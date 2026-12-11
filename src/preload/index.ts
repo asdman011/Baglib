@@ -894,6 +894,7 @@ export const API = {
     setSettings: (patch: Partial<import('../shared/modesty').ModestySettings>): Promise<{ settings: import('../shared/modesty').ModestySettings; available: boolean; active: boolean }> =>
       ipcRenderer.invoke('modesty:set-settings', patch),
     checkUrl: (url: string): Promise<import('../shared/modesty').ModestyResult> => ipcRenderer.invoke('modesty:check-url', url),
+    checkBytes: (bytes: Uint8Array): Promise<import('../shared/modesty').ModestyResult> => ipcRenderer.invoke('modesty:check-bytes', bytes),
   },
   browserExtensions: {
     list: (): Promise<import('../shared/browser-extensions').BrowserExtensionStatus[]> =>

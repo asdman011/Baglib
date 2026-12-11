@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
 import { pdfThumbnail } from '../../libs/reader/pdf-thumbnails';
+import { usePageModesty } from './PdfModestyLayer';
 
 interface PdfPageThumbnailProps {
   document: PdfViewDocument | null;
@@ -28,9 +29,12 @@ export function PdfPageThumbnail({ document, page, image, alt, rotation = 0, fal
     observer.observe(anchor.current);
     return () => { alive = false; observer.disconnect(); };
   }, [document, page, image]);
+  // KEY-636: a page thumbnail stays blurred while any picture on it is not clear.
+  const checks = usePageModesty(url && !image ? document : null, page);
+  const covered = Boolean(checks?.some(c => c.mode !== 'clear' && c.mode !== 'shown'));
   return (
     <div ref={anchor} className="w-full h-full flex items-center justify-center">
-      {url ? <img src={url} alt={alt} style={{ transform: `rotate(${rotation}deg)` }} className="w-full h-full object-contain transition-transform" /> : fallback}
+      {url ? <img src={url} alt={alt} data-pdf-thumb-modesty={covered ? 'blur' : undefined} style={{ transform: `rotate(${rotation}deg)`, filter: covered ? 'blur(6px)' : undefined }} className="w-full h-full object-contain transition-transform" /> : fallback}
     </div>
   );
 }

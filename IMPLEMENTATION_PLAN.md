@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-11, Claude Code, KEY-636: BagLib's modesty filter now covers pictures inside PDFs (women patched, clear pictures shown, scans not flashed, Alt+click to show; page thumbnails blurred while unclear). Live AR/EN 6/6 on real files.
 - 2026-12-11, Claude Code, KEY-635: BagLib's modesty filter now runs inside the integrated browser and Coursera (pictures and playing videos, patches over women, Alt+click to show); HaramBlur is not loaded while it is on. Live-tested AR/EN 8/8; Coursera itself not tested (login).
 - 2026-12-11, Claude Code, KEY-624: BagLib's own modesty filter built on HaramBlur 0.6.14's models (owner permission per the user) and LiteRT. The Feed Clean Reader and lists now blur only women and nudity, not every picture; Settings > Modesty filter. Live-tested in AR and EN. Next: browser/Coursera, PDFs.
 - 2026-12-11, Claude Code, KEY-623: Settings > Space and storage. Shows usage by group, an optional GB limit with near/over notifications, a 200 MB browser cache cap with periodic trim and a clear button, and moving the data folder to another drive and back (pointer file read before start, copy at the next start, old folder removed after). Live-tested in AR and EN.

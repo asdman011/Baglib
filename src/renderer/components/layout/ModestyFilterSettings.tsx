@@ -4,6 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { ModestySettings } from '../../../shared/modesty';
 import type { TranslationKey } from '../../translations';
+import { forgetModestyStatus } from '../reader/PdfModestyLayer';
 
 type Status = { settings: ModestySettings; available: boolean; active: boolean };
 const toggles: { key: 'enabled' | 'blurFemale' | 'blurMale' | 'nudity' | 'facesOnly'; label: TranslationKey }[] = [
@@ -29,7 +30,7 @@ export function ModestyFilterSettings() {
   }, []);
   const save = async (patch: Partial<ModestySettings>) => {
     setFailed(false);
-    try { setState(await window.electronAPI.modesty.setSettings(patch)); } catch { setFailed(true); }
+    try { setState(await window.electronAPI.modesty.setSettings(patch)); forgetModestyStatus(); } catch { setFailed(true); }
   };
   const level = state ? levels.reduce((best, l) => Math.abs(l.value - state.settings.strictness) < Math.abs(best.value - state.settings.strictness) ? l : best) : null;
   return <section data-modesty-settings dir={dir} className="w-full max-w-xl space-y-4 text-start text-main">
