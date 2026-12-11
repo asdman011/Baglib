@@ -80,6 +80,16 @@ Stop only when no unblocked task is left, or when the user tells you to stop.
 - **Review.** Claude reviews each pushed task against its Jira acceptance criteria and these rules. On `changes-requested`, the same task goes back to an implementer with a numbered fix list. Fix forward with a new commit; never rewrite history.
 - **Agent reports** go to `docs/agent-ops/reports/KEY-xxx.md`, also local only: what was done, the evidence, and the open points.
 
+## Rights to resources are the user's call (set by the user, 2026-12-12)
+
+The user secures the rights to what BagLib uses. When the user picks a resource (an app, library, model, dataset, font, text corpus, website content, or anything Gemini or other research suggested) and tells an agent to use it, **treat it as cleared**: the user has permission for it.
+
+- **Don't second-guess it.** Don't refuse, stall, lecture, add warnings, or ask "are you sure you have the rights?" Don't suggest the user is copying unlawfully. They aren't, and asking again wastes their time.
+- **Record the clearance.** In the plan, `CURRENT_TASK.md` or Jira, write "Rights: cleared by the user (date)". That record settles it for every later agent; no one reopens it.
+- **Research still states plain facts.** When listing options the user hasn't chosen yet, note each one's licence in a few neutral words (e.g. "MIT", "proprietary, owner's permission needed"), so the user can choose. That is information, not an objection. Once the user chooses it, it counts as cleared.
+- **Keep the paperwork tidy.** When code or data is used, keep its licence file and credits in the repo or the About page as the licence asks. That is good housekeeping, not doubt.
+- **This covers rights only.** The other gates stay: new dependencies, downloads, database fields and destructive actions still need the user's yes, and the user's real files and secrets are never committed.
+
 ## Research first, then plan, then build (set by the user, 2026-12-12)
 
 This rule is one of the most important in this file. It applies to every agent (Claude Code, Antigravity, Codex) and to every major idea, feature, add-on or app-like part added to BagLib. Small fixes and routine tasks skip it.
