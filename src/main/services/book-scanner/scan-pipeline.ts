@@ -1,0 +1,218 @@
+/**
+ * KEY-627: reads and matches scans in the background, two at a time, so the reader can keep adding photos.
+ *
+ * Steps per scan: read the cover (and rights page) with the reader's OCR engine → printed ISBN → catalogue lookup by
+ * ISBN or by title and author → the local Shamela catalogue for Arabic works → online cover → duplicate check →
+ * judgement. Every step is injected, so tests run without OCR, network or database.
+ */
+import {
+  dropEmpty, judgeScan, matchShamela, mergeFields, queryTitle, readCover, titleSimilarity, usableOnlineCover, volumeKey,
+  uniqueNames, type CoverLine, type ImageSize, type ScanDuplicate, type ScanFields, type ScanItem, type ShamelaEntry,
+} from '../../../shared/book-scanner';
+import { bookVolumeIssue } from '../../../shared/book-volumes';
+import type { ScanStore } from './scan-store';
+
+export interface CatalogueMatch {
+  title?: string;
+  authors?: string[];
+  translators?: string[];
+  publisher?: string;
+  publicationYear?: number;
+  edition?: string;
+  language?: string;
+  isbn?: string;
+  description?: string;
+  pagesCount?: number;
+  coverUrl?: string;
+  provider?: string;
+  /** The catalogue found the book by the ISBN that was asked for. */
+  byIsbn: boolean;
+}
+
+export interface ScanDeps {
+  ocr(file: string): Promise<{ lines: CoverLine[]; engine: string }>;
+  isbnFromText(text: string): string | undefined;
+  editionFromText(text: string): { label?: string; number?: number; publisher?: string; year?: number } | undefined;
+  lookup(query: { title?: string; author?: string; isbn?: string }): Promise<CatalogueMatch | null>;
+  fetchCover(query: { coverUrl?: string; isbn?: string; title?: string; author?: string }): Promise<string | undefined>;
+  imageSize(file: string): ImageSize | undefined;
+  shamela(): readonly ShamelaEntry[];
+  findDuplicate(fields: ScanFields): Promise<ScanDuplicate | undefined>;
+}
+
+const LOOKUP_TIMEOUT_MS = 25_000;
+const withTimeout = <T>(work: Promise<T>, ms: number): Promise<T | null> =>
+  Promise.race([work, new Promise<null>(resolve => setTimeout(() => resolve(null), ms).unref?.())]);
+
+export class ScanPipeline {
+  private readonly waiting: { sessionId: string; itemId: string; full: boolean }[] = [];
+  private running = 0;
+  private idleWaiters: (() => void)[] = [];
+
+  constructor(
+    private readonly store: ScanStore,
+    private readonly deps: ScanDeps,
+    private readonly onChange: (sessionId: string, item: ScanItem) => void = () => {},
+    private readonly concurrency = 2,
+  ) {}
+
+  /** `full` reads the photos again; otherwise only the search runs, on the fields as they are now. */
+  enqueue(sessionId: string, itemId: string, full = true): void {
+    if (this.waiting.some(job => job.sessionId === sessionId && job.itemId === itemId)) return;
+    this.waiting.push({ sessionId, itemId, full });
+    this.pump();
+  }
+
+  /** Puts every scan that was waiting when BagLib closed back in the queue. */
+  resume(sessionId: string): void {
+    const session = this.store.read(sessionId);
+    for (const item of session?.items ?? []) if (item.status === 'queued') this.enqueue(sessionId, item.id, !item.readLines);
+  }
+
+  /** Resolves when nothing is waiting or running (tests and the live harness). */
+  idle(): Promise<void> {
+    if (!this.running && !this.waiting.length) return Promise.resolve();
+    return new Promise(resolve => this.idleWaiters.push(resolve));
+  }
+
+  private pump(): void {
+    while (this.running < this.concurrency && this.waiting.length) {
+      const job = this.waiting.shift()!;
+      this.running++;
+      void this.process(job.sessionId, job.itemId, job.full).finally(() => {
+        this.running--;
+        this.pump();
+        if (!this.running && !this.waiting.length) this.idleWaiters.splice(0).forEach(resolve => resolve());
+      });
+    }
+  }
+
+  private set(sessionId: string, itemId: string, change: (item: ScanItem) => void): ScanItem | null {
+    try {
+      const item = this.store.updateItem(sessionId, itemId, change);
+      this.onChange(sessionId, item);
+      return item;
+    } catch {
+      return null; // removed while waiting
+    }
+  }
+
+  private async process(sessionId: string, itemId: string, full: boolean): Promise<void> {
+    const start = this.store.read(sessionId)?.items.find(item => item.id === itemId);
+    if (!start || start.status === 'filed' || start.status === 'skipped') return;
+    try {
+      let cover: ScanFields = {};
+      let lineCount = start.readLines?.length ?? 0;
+      if (full) {
+        this.set(sessionId, itemId, item => { item.status = 'reading'; item.error = undefined; });
+        // The high-contrast copy reads light-on-dark covers; the photo itself is the fallback.
+        let front = await this.deps.ocr(start.ocrPath ?? start.photo.path);
+        if (start.ocrPath && readCover(front.lines).lines.length < 2) {
+          const original = await this.deps.ocr(start.photo.path);
+          if (readCover(original.lines).lines.length > readCover(front.lines).lines.length) front = original;
+        }
+        const back = start.imprint ? await this.deps.ocr(start.imprint.path) : { lines: [], engine: front.engine };
+        const reading = readCover(front.lines, back.lines);
+        cover = reading.fields;
+        lineCount = reading.lines.length;
+        const text = reading.lines.join('\n');
+        cover.isbn ??= this.deps.isbnFromText(text);
+        const edition = this.deps.editionFromText(back.lines.length ? back.lines.map(line => line.text).join('\n') : text);
+        if (edition) {
+          cover.edition ??= edition.label;
+          cover.editionNumber ??= edition.number;
+          cover.publisher ??= edition.publisher;
+        }
+        this.set(sessionId, itemId, item => {
+          item.readLines = reading.lines;
+          item.engine = front.engine;
+          item.fields = mergeFields(cover, {}, item.edited ?? [], item.fields);
+        });
+      } else {
+        cover = { ...start.fields };
+      }
+
+      this.set(sessionId, itemId, item => { item.status = 'searching'; });
+      const now = this.store.get(sessionId).items.find(item => item.id === itemId)!;
+      const fields = now.fields;
+      const readTitle = fields.title;
+      const readAuthor = fields.authors?.[0];
+      let matchedBy: ScanItem['matchedBy'] = 'none';
+      let matchTitle: string | undefined;
+      let matchAuthor: string | undefined;
+      let provider: string | undefined;
+      let catalogue: ScanFields = {};
+      let coverUrl: string | undefined;
+
+      const found = fields.title || fields.isbn
+        ? await withTimeout(this.deps.lookup({ title: fields.title ? queryTitle(fields.title) : undefined, author: readAuthor, isbn: fields.isbn }), LOOKUP_TIMEOUT_MS).catch(() => null)
+        : null;
+      if (found && (found.byIsbn || titleSimilarity(readTitle, found.title) >= 0.6)) {
+        matchedBy = found.byIsbn ? 'isbn' : 'catalogue';
+        matchTitle = found.title;
+        matchAuthor = found.authors?.[0];
+        provider = found.provider;
+        coverUrl = found.coverUrl;
+        catalogue = dropEmpty({
+          title: found.title, authors: uniqueNames(found.authors), translators: uniqueNames(found.translators), publisher: found.publisher,
+          publicationYear: found.publicationYear, edition: found.edition, language: found.language,
+          isbn: found.isbn, description: found.description, pagesCount: found.pagesCount,
+        });
+      } else if (found) {
+        // A catalogue answer that does not look like the cover is not used; the scan asks for a look instead.
+        matchedBy = 'catalogue';
+        matchTitle = found.title;
+        matchAuthor = found.authors?.[0];
+      }
+
+      const arabic = /[؀-ۿ]/u.test(readTitle ?? '');
+      if (arabic && matchedBy !== 'isbn' && !(matchedBy === 'catalogue' && Object.keys(catalogue).length)) {
+        const shamela = matchShamela(readTitle, readAuthor, this.deps.shamela());
+        if (shamela) {
+          matchedBy = 'shamela';
+          matchTitle = shamela.book.title;
+          matchAuthor = shamela.book.author;
+          provider = 'Shamela';
+          catalogue = dropEmpty({ title: shamela.book.title, authors: [shamela.book.author], totalVolumes: shamela.book.volumes > 1 ? shamela.book.volumes : undefined });
+        }
+      }
+
+      const merged = mergeFields(fields, catalogue, now.edited ?? [], now.fields);
+      let onlineCover: ScanItem['onlineCover'];
+      if (coverUrl || merged.isbn) {
+        const file = await withTimeout(this.deps.fetchCover({ coverUrl, isbn: merged.isbn, title: merged.title, author: merged.authors?.[0] }), LOOKUP_TIMEOUT_MS).catch(() => undefined);
+        const size = file ? this.deps.imageSize(file) : undefined;
+        if (file && usableOnlineCover(size)) onlineCover = { path: file, size, source: provider };
+      }
+
+      const duplicate = await this.deps.findDuplicate(merged).catch(() => undefined);
+      const sameSession = this.store.get(sessionId).items.find(other => other.id !== itemId && other.status !== 'skipped' && sameBook(other.fields, merged));
+      const anyDuplicate = duplicate ?? (sameSession ? { workId: '', title: sameSession.fields.title ?? '', physical: true, how: 'title' as const, volumeNumber: sameSession.fields.volumeNumber } : undefined);
+      const volumeIssue = Boolean(bookVolumeIssue({ volumeNumber: merged.volumeNumber, totalVolumes: merged.totalVolumes, seriesTitle: merged.seriesTitle }));
+
+      this.set(sessionId, itemId, item => {
+        item.fields = merged;
+        item.matchedBy = matchedBy;
+        item.matchProvider = provider;
+        if (onlineCover) item.onlineCover = onlineCover;
+        item.duplicate = anyDuplicate;
+        const judgement = judgeScan({ readTitle, readAuthor, lineCount, matchedBy, matchTitle, matchAuthor, duplicate: anyDuplicate, keepDuplicate: item.keepDuplicate, volumeIssue, fields: merged });
+        item.status = judgement.status;
+        item.reasons = judgement.reasons;
+        item.confidence = judgement.confidence;
+      });
+    } catch (error) {
+      console.warn('[book-scanner] scan failed:', error);
+      this.set(sessionId, itemId, item => { item.status = 'failed'; item.reasons = ['read-failed']; item.error = error instanceof Error ? error.message : String(error); });
+    }
+  }
+}
+
+/** Two scans of the same book: same ISBN, or same title and author and the same volume. */
+export function sameBook(first: ScanFields, second: ScanFields): boolean {
+  if (first.isbn && second.isbn) return first.isbn === second.isbn && volumeKey(first.volumeNumber) === volumeKey(second.volumeNumber);
+  if (!first.title || !second.title) return false;
+  if (titleSimilarity(first.title, second.title) < 0.9) return false;
+  if (first.authors?.[0] && second.authors?.[0] && titleSimilarity(first.authors[0], second.authors[0]) < 0.5) return false;
+  return volumeKey(first.volumeNumber) === volumeKey(second.volumeNumber);
+}

@@ -85,7 +85,7 @@ import { registerLectureIpc } from './ipc/lectures';
 import { registerLibrarySeriesIpc } from './ipc/library-series';
 import { registerTranscriptionIpc } from './ipc/transcription';
 import { registerCourseIpc } from './ipc/courses';
-import { registerCoverPhotoIpc } from './ipc/cover-photo';
+import { registerBookScannerIpc } from './ipc/book-scanner';
 import { registerSourceUrlIpc } from './ipc/source-urls';
 import { registerFeatureIpc } from './ipc/features';
 import { registerAddonsIpc } from './ipc/addons';
@@ -619,7 +619,6 @@ registerKnowledgeHistoryIpc();
 registerStudyPlannerIpc();
 registerPathwayIpc();
 registerLibrarySeriesIpc();
-registerCoverPhotoIpc();
 registerSourceUrlIpc();
 setAddedResources(featuresDirectory(app.getPath('userData')));
 registerFeatureIpc();
@@ -667,6 +666,9 @@ addonHost.withAddon('opds', () => {
 });
 addonHost.withAddon('webClipper', () => {
   registerWebClipperIpcHandlers();
+});
+addonHost.withAddon('bookScanner', () => {
+  registerBookScannerIpc();
 });
 addonHost.withAddon('quran', () => {
   registerQuranIpc();

@@ -30,7 +30,7 @@ export interface LibraryMoreMenuProps {
   onOpenImportWizard?: () => void;
   onOpenOnlineLibrary: () => void;
   onImportFolder: () => void;
-  onAddFromCover: () => void;
+  onOpenScanner: () => void;
   onOpenWebClipper: () => void;
   onOpenPdfTools: () => void;
   onOpenStorageManager: () => void;
@@ -51,7 +51,7 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   onOpenImportWizard,
   onOpenOnlineLibrary,
   onImportFolder,
-  onAddFromCover,
+  onOpenScanner,
   onOpenWebClipper,
   onOpenPdfTools,
   onOpenStorageManager,
@@ -68,6 +68,7 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   const { t, dir } = useWorkspace();
   const { isEnabled: isAddonOn } = useAddons();
   const showWebClipper = isAddonOn('webClipper');
+  const showScanner = isAddonOn('bookScanner');
   const showPdfTools = isAddonOn('pdfTools');
   const showStatistics = isAddonOn('statistics');
   const showCloudSync = isAddonOn('cloudSync');
@@ -156,15 +157,17 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
             <FolderPlus className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
             <span className="truncate">{t('importFolder')}</span>
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleAction(onAddFromCover)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-          >
-            <Camera className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('coverPhotoButton')}</span>
-          </button>
+          {showScanner && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleAction(onOpenScanner)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+            >
+              <Camera className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('scannerMenu')}</span>
+            </button>
+          )}
           {showWebClipper && (
             <button
               type="button"

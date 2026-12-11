@@ -39,6 +39,7 @@ export const ADDON_IDS = [
   'browserExtensions',
   'opds',
   'webClipper',
+  'bookScanner',
 ] as const;
 
 export type AddonId = typeof ADDON_IDS[number];
@@ -348,6 +349,17 @@ export const ADDONS: readonly AddonManifestEntry[] = [
     requires: [],
     contributes: {},
     mainModule: 'web-clipper',
+  },
+  {
+    // KEY-626: photograph a physical library's covers and file the books (replaces KEY-259's "From cover photo").
+    id: 'bookScanner',
+    kind: 'builtin',
+    nameKey: 'addonBookScannerName',
+    descriptionKey: 'addonBookScannerDesc',
+    defaultEnabled: true,
+    requires: [],
+    contributes: {},
+    mainModule: 'book-scanner',
   },
 ];
 

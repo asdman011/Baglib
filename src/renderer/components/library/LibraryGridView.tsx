@@ -73,6 +73,7 @@ import { TrashBinModal } from './TrashBinModal';
 import { CloudSyncModal } from '../sync/CloudSyncModal';
 import { OPDSHubModal } from '../opds/OPDSHubModal';
 import { WebClipperModal } from '../clipper/WebClipperModal';
+import { BookScannerModal } from './scanner/BookScannerModal';
 import { ReadingStatisticsModal } from '../statistics/ReadingStatisticsModal';
 import { AppLockModal } from '../security/AppLockModal';
 import { LendBookModal } from './LendBookModal';
@@ -112,7 +113,7 @@ import {
 } from './library-scroll-header';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { renderPdfPage } from '../../utils/pdf-page-renderer';
-import { resolveDroppedFilePath, localAssetUrl } from '../../utils/file-path-helper';
+import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { LectureSeriesPicker } from '../lectures/LectureSeriesPicker';
 import { routeBookDrop } from '../../utils/book-drop';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
@@ -375,6 +376,7 @@ export const LibraryGridView: React.FC = () => {
   const [isCloudSyncModalOpen, setIsCloudSyncModalOpen] = useState(false);
   const [isOpdsHubOpen, setIsOpdsHubOpen] = useState(false);
   const [isWebClipperOpen, setIsWebClipperOpen] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
@@ -798,40 +800,6 @@ export const LibraryGridView: React.FC = () => {
     window.addEventListener('baglib:add-physical-book', handler);
     return () => window.removeEventListener('baglib:add-physical-book', handler);
   }, [handleAddNewBook]);
-
-  /** KEY-259: the cover photo proposes the entry; the reader reviews it in the usual form before saving. */
-  const handleAddFromCover = async () => {
-    try {
-      const proposal = await window.electronAPI.coverPhoto.propose();
-      if (!proposal) return;
-      const match = proposal.match;
-      const newBook: BookItem = {
-        id: `work-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-        title: match?.title || proposal.title || t('coverPhotoUntitled'),
-        author: match?.authors?.join('، ') || proposal.author || t('newMaterialDefaultAuthor'),
-        publisher: match?.publisher || undefined,
-        language: /[\u0600-\u06FF]/u.test(proposal.title) ? 'العربية' : 'English',
-        categories: [],
-        tags: [],
-        workType: 'book',
-        workTypeId: 'wt-book',
-        bookType: 'physical',
-        readingStatus: 'unread',
-        lendingHistory: [],
-        shelf: '',
-        room: '',
-        coverImage: localAssetUrl(proposal.cover),
-      };
-      setSelectedBook(newBook);
-      setIsNewBook(true);
-      setIsDetailModalOpen(true);
-      setSaveToast(t(proposal.title ? 'coverPhotoReview' : 'coverPhotoNoText'));
-
-    } catch {
-      setSaveToast(t('coverPhotoFailed'));
-
-    }
-  };
 
   // Reusable Digital File Ingestion with Offline Metadata Discovery
   const importDigitalBookFromFile = async (fullPath: string, fileNameWithExt: string, fileSize?: number): Promise<BookItem | null> => {
@@ -1444,7 +1412,7 @@ export const LibraryGridView: React.FC = () => {
                       console.error('Failed to open directory dialog:', err);
                     }
                   }}
-                  onAddFromCover={() => void handleAddFromCover()}
+                  onOpenScanner={() => setIsScannerOpen(true)}
                   onOpenWebClipper={() => setIsWebClipperOpen(true)}
                   onOpenPdfTools={() => setIsStirlingHubOpen(true)}
                   onOpenStorageManager={() => setIsStorageModalOpen(true)}
@@ -2219,6 +2187,9 @@ export const LibraryGridView: React.FC = () => {
         onClose={() => setIsWebClipperOpen(false)}
         onBookClipped={() => refreshBooks()}
       />
+
+      {/* Physical library scanner (KEY-626..KEY-633) */}
+      <BookScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} onLibraryChanged={() => refreshBooks()} />
 
       {/* Reading Statistics Dashboard Modal (KEY-149) */}
       <ReadingStatisticsModal

@@ -1420,8 +1420,28 @@ export const API = {
     update: address => ipcRenderer.invoke('sources:update', address),
     reset: () => ipcRenderer.invoke('sources:reset'),
   } satisfies import('../shared/source-urls').SourceUrlsAPI,
-  coverPhoto: {
-    propose: (): Promise<(import('../shared/cover-text').CoverProposal & { cover: string; engine: string; match: { title?: string; authors?: string[]; publisher?: string; publishedYear?: number | string } | null }) | null> => ipcRenderer.invoke('cover-photo:propose'),
+  /** KEY-626..KEY-633: the physical-library scanner (add-on `bookScanner`). */
+  bookScanner: {
+    listSessions: (): Promise<import('../shared/book-scanner').ScanSessionSummary[]> => ipcRenderer.invoke('book-scanner:list-sessions'),
+    createSession: (name: string, stamp: import('../shared/book-scanner').ScanStamp, defaultCover: import('../shared/book-scanner').CoverChoice): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:create-session', name, stamp, defaultCover),
+    getSession: (sessionId: string): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:get-session', sessionId),
+    updateSession: (sessionId: string, change: { name?: string; stamp?: import('../shared/book-scanner').ScanStamp; defaultCover?: import('../shared/book-scanner').CoverChoice }): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:update-session', sessionId, change),
+    removeSession: (sessionId: string): Promise<boolean> => ipcRenderer.invoke('book-scanner:remove-session', sessionId),
+    addPhoto: (sessionId: string, photo: Uint8Array, name: string, ocrCopy?: Uint8Array): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:add-photo', sessionId, photo, name, ocrCopy),
+    addImprint: (sessionId: string, itemId: string, photo: Uint8Array): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:add-imprint', sessionId, itemId, photo),
+    updateItem: (sessionId: string, itemId: string, change: { fields?: import('../shared/book-scanner').ScanFields; coverChoice?: import('../shared/book-scanner').CoverChoice; keepDuplicate?: boolean; skipped?: boolean }): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:update-item', sessionId, itemId, change),
+    applySet: (sessionId: string, itemIds: string[], set: import('../shared/book-scanner').ScanFields): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:apply-set', sessionId, itemIds, set),
+    searchAgain: (sessionId: string, itemId: string, readAgain: boolean): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:search-again', sessionId, itemId, readAgain),
+    removeItem: (sessionId: string, itemId: string): Promise<boolean> => ipcRenderer.invoke('book-scanner:remove-item', sessionId, itemId),
+    file: (sessionId: string, itemIds?: string[]): Promise<{ itemId: string; workId?: string; error?: string; added: boolean }[]> => ipcRenderer.invoke('book-scanner:file', sessionId, itemIds),
+    switchCover: (sessionId: string, itemId: string, choice: import('../shared/book-scanner').CoverChoice): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:switch-cover', sessionId, itemId, choice),
+    findDigital: (sessionId: string, itemId: string): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:find-digital', sessionId, itemId),
+    attachDigital: (sessionId: string, itemId: string, candidateId: string): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:attach-digital', sessionId, itemId, candidateId),
+    onChanged: (callback: (event: { sessionId: string; item: import('../shared/book-scanner').ScanItem | null }) => void) => {
+      const listener = (_event: unknown, payload: { sessionId: string; item: import('../shared/book-scanner').ScanItem | null }) => callback(payload);
+      ipcRenderer.on('book-scanner:changed', listener);
+      return () => { ipcRenderer.removeListener('book-scanner:changed', listener); };
+    },
   },
   studyInsights: {
     setPaused: paused => ipcRenderer.invoke('study-planner:pause', paused),

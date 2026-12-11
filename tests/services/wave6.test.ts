@@ -12,7 +12,6 @@ import { CourseraClient, toProgress } from '../../src/main/services/courses/cour
 import { validAccount } from '../../src/shared/courses';
 import { clockTime, validProgress, validSections } from '../../src/shared/lectures';
 import { compareTexts } from '../../src/shared/ocr-compare';
-import { proposeFromCover } from '../../src/shared/cover-text';
 import { validStudyTarget } from '../../src/shared/study-notes';
 import { LAYOUT_PAGE_SEGMENTATION } from '../../src/main/services/pdf-editor/layout-ocr';
 
@@ -135,15 +134,6 @@ test('compare aligns words, ignores marks, and keeps ة apart from ه', () => {
   assert.equal(result.pieces[0].ocr, 'قَالَ');
   assert.equal(compareTexts('رحمه', 'رحمة').changed, 1);
   assert.deepEqual([compareTexts('', 'أ').missing, compareTexts('أ', '').extra], [1, 1]);
-});
-
-test('a cover proposes its largest print as the title and finds the author after تأليف', () => {
-  const line = (text: string, y: number, height: number) => ({ text, words: [], bbox: { x: 0, y, width: 500, height } });
-  assert.deepEqual(proposeFromCover([line('دار المعرفة', 900, 20), line('فتح الباري', 100, 80), line('شرح صحيح البخاري', 190, 70), line('تأليف: ابن حجر العسقلاني', 400, 30), line('٢٠٠٣', 950, 18)]), {
-    title: 'فتح الباري شرح صحيح البخاري', author: 'ابن حجر العسقلاني', lines: ['فتح الباري', 'شرح صحيح البخاري', 'تأليف: ابن حجر العسقلاني', 'دار المعرفة'],
-  });
-  assert.equal(proposeFromCover([line('The Book', 50, 60), line('by Jane Roe', 200, 20)]).author, 'Jane Roe');
-  assert.deepEqual(proposeFromCover([]), { title: '', author: '', lines: [] });
 });
 
 test('page layouts map to the segmentation the benchmark chose', () => {

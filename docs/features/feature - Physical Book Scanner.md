@@ -189,3 +189,42 @@ No new database tables or fields are needed for phases 1–4. The inbox lives in
 - **S6** KEY-631, hands-free webcam mode (gate D3).
 - **S7** KEY-632, live barcode reading with zxing-wasm (gate D4).
 - **S8** KEY-633, "Find digital copy".
+
+## 10. The user's decisions (2026-12-12)
+
+- **Phase 1 goes ahead, built from scratch.** The KEY-259 "From cover photo" code is too thin to build on; the scanner has its own reading, matching and filing. The old menu item is replaced.
+- **Cover (reverses D6):** the online cover is the default, the user's photo is the alternative. A setting chooses the default for new scans, and every book can be switched, also after filing, because the scanner keeps both pictures. A cover check lists filed books whose online cover is smaller than the photo.
+- **Every field filled where the evidence allows:** title, author, muhaqqiq, translator, kind (work type), publisher, edition label and number, year, language, ISBN, series title, volume number, total volumes, description, page count, categories. Nothing is invented: an empty field stays empty and the book goes to "needs a look".
+- **Digital copies are part of the workflow:** after filing, the scanner searches for a digital version of each book (the local Shamela catalogue, Internet Archive, Gutenberg) and the user attaches one with one click; the file joins the same book (physical + digital). Purpose: quoting the book later in reading summaries.
+- **Next step after phase 1: the phone scanner over the local network** (BagLib serves a page on the Wi-Fi; the phone takes high-quality photos and sends them in). Kept for after phase 1 works (D5 now: yes, later).
+- **Barcode (D4):** the user is unsure. Decision by Claude: no new dependency now; printed ISBN digits are read by OCR and checksummed. `zxing-wasm` is reconsidered if real photos show the printed digits are missed.
+- **Vision AI (D1) and key encryption (D2):** not answered yet; phase 1 uses local OCR and online matching only.
+
+## 11. Phase 1 as built (2026-12-12, Claude Code)
+
+Verified by code, unit tests and a live run (see §11.4); not yet tried with the user's own phone photos.
+
+### 11.1 What a reader gets
+- **Library → More → "Scan paper books"** (add-on `bookScanner`, on by default; replaces KEY-259's "From cover photo").
+- **Batches.** A batch has a name, an optional shelf stamp (room, bookcase, shelf, section) and a default cover (online picture or own photo; the last choice is remembered). Earlier batches can be reopened or deleted; deleting never touches books already added.
+- **Photos.** Any number of cover photos at once. The renderer turns them upright (EXIF) and reduces the long edge to 2000 px before sending JPEG bytes; HEIC is refused with a message. A title or rights-page photo can be added to any scan; it is read with the cover.
+- **Background reading**, two at a time, with live status per scan: waiting → reading the cover → looking up the book → ready / needs a look / could not read.
+- **Review panel** per scan: both covers side by side with their pixel sizes and a one-click choice; every field editable (title, subtitle, author, muhaqqiq, translator, publisher, edition, year as printed, Gregorian year, language, ISBN, set title, volume, number of volumes, pages, description); the reasons it needs a look; what OCR read; search again; read again; skip; remove.
+- **Set details for several scans at once** (set title, author, number of volumes) by ticking them.
+- **Filing**: "Add ready books" for all ready scans, or "Add to library" per scan. Books become physical copies with the shelf stamp, the muhaqqiq as `editor` and translators as `translator`, the edition label joined with the printed year, and volumes grouped by set title (ADR-004). A scan of a book that exists only as a digital file adds the paper copy to it (physical + digital); a physical duplicate is held back unless the reader ticks "Add it as another copy".
+- **Cover check tab**: scans whose online picture is missing or has fewer than half the photo's pixels. Switching the cover of a filed book updates the library at once.
+- **Digital copy** for each filed book: the local Shamela catalogue, open Internet Archive items (lending-only items excluded) and Project Gutenberg; "Attach to the book" downloads it (≤300 MB, must be a real PDF or EPUB) into the managed books folder and the book becomes physical + digital.
+
+### 11.2 How it works
+- **Inbox, not the database:** `<userData>/book-scanner/<batch>/session.json` plus photos. Writes go through a temporary file. A scan interrupted by closing BagLib returns to the queue when the batch is reopened. No new tables or fields.
+- **Reading a cover** (`src/shared/book-scanner.ts`, pure): the largest print is the title (adjacent lines of similar size join; a small lead word such as «شرح» above it joins too); marked lines fill their own fields: تأليف/للإمام/للشيخ/بقلم/نظم وشرح/by → author; تحقيق/حققه/اعتنى به/edited by → muhaqqiq; ترجمة/translated by → translator; الطبعة + ordinal / "2nd edition" → edition and number; الجزء/المجلد + ordinal or digits / "Volume II" → volume; «في ثلاثة مجلدات» / "3 vols" → number of volumes; دار/مكتبة/مؤسسة/الناشر/"… Press" → publisher; هـ / م years → year as printed and Gregorian year only when printed. Without a marker the next largest short line is the author. A marker alone on its line takes the next line.
+- **Matching:** printed ISBN (existing ISBN finder) → catalogue lookup by ISBN or by title + author (existing Open Library / Internet Archive service). Edition details (publisher, year, pages) are taken from a catalogue only when it matched that very edition by ISBN. Arabic titles without a usable catalogue answer are matched against the local Shamela catalogue (title words, author as tie-breaker). A catalogue answer whose title does not resemble the cover is not used.
+- **Ready vs needs a look:** ready only when two pieces of evidence agree (an ISBN found in a catalogue, or the cover title matching the catalogue title and author). Everything else, including duplicates and invalid volume numbers, needs a look. Fields the reader typed are never overwritten by a new search.
+- **Online cover:** fetched through the existing cover service and kept only when it is at least 300 px wide and shaped like a book.
+
+### 11.3 Not in phase 1
+- Vision AI (D1, D2 unanswered), barcode scanning (D4), camera capture inside BagLib (D3), the phone over Wi-Fi (KEY-640, next step), Anna's Archive and Google Books as digital sources (Anna's Archive downloads are not direct files; Google Books rarely offers free files), categories and work type beyond "book" (editable later in the book's own form).
+
+### 11.4 Verification
+- Unit tests: `tests/shared/book-scanner.test.ts`, `tests/services/book-scanner-pipeline.test.ts`.
+- Live: `node scripts/book-scanner-live/run.mjs` drives the real app in Arabic and English. The stand-in photos are the real cover scans inside `tests/real-files` (the first page image of two Arabic scanned PDFs, the cover image of two English EPUBs), extracted into `.baglib-data/scan-evidence/photos`; no real phone photos exist yet.

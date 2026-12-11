@@ -87,6 +87,7 @@ export const ADDON_IPC_CHANNEL_PREFIXES: readonly Readonly<{ prefix: string; add
   { prefix: 'browser-extensions:', addonId: 'browserExtensions' },
   { prefix: 'opds:', addonId: 'opds' },
   { prefix: 'clipper:', addonId: 'webClipper' },
+  { prefix: 'book-scanner:', addonId: 'bookScanner' },
   { prefix: 'quran:', addonId: 'quran' },
   { prefix: 'quran-online:', addonId: 'quran' },
   { prefix: 'sunnah:', addonId: 'sunnah' },
