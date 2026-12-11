@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { extractYouTubeVideoId, type FeedItem } from '../../../shared/feed';
 import type { FeedItemInput, FeedRepository } from './feed-db';
 import { conditionalFetchText, type FeedFetcher } from './http-fetch';
-import { ensureFeedExtensionsReady } from '../browser/extension-loader';
+import { ensureFeedExtensionsReady, waitAtMost } from '../browser/extension-loader';
 import { extractCoverImageUrl, isLikelyTruncatedContent, sanitizeReaderHtml } from './reader-sanitize';
 
 export { extractCoverImageUrl, isLikelyTruncatedContent, isSafeVideoEmbed, sanitizeReaderHtml } from './reader-sanitize';
@@ -16,6 +16,8 @@ export interface ReaderExtractionResult {
   author?: string;
   coverImageUrl?: string | null;
   cached: boolean;
+  /** The site could not be reached, so this is only the feed's own text; opening it again fetches the page. */
+  partial?: boolean;
 }
 
 interface ReadableArticle {
@@ -216,29 +218,47 @@ async function runArticleExtraction(
   item: FeedItem,
   options?: { fetcher?: FeedFetcher; forceRefresh?: boolean },
 ): Promise<ReaderExtractionResult> {
-  attemptedExtractionTimestamps.set(item.id, Date.now());
   let htmlToParse = '';
+  let fetchedPage = false;
+  let fetchedAnswer = false;
   let resolvedUrl = item.url;
   if (item.url) {
     try {
       const source = repo.getSource(item.sourceId);
       const bypassExtensions = Boolean(source?.bypassExtensions);
       if (!options?.fetcher && !bypassExtensions) {
-        await ensureFeedExtensionsReady();
+        await waitAtMost(ensureFeedExtensionsReady(), 3000);
       }
-      const fetched = await conditionalFetchText(item.url, {
-        fetcher: options?.fetcher,
-        bypassExtensions,
-        timeoutMs: 8_000,
-      });
-      if (fetched.status === 200 && fetched.text) {
-        htmlToParse = fetched.text;
-        resolvedUrl = fetched.finalUrl || item.url;
+      // A cold first fetch (network and extensions just starting) can time out; try once more before falling back
+      // to the feed's summary, so the first click shows the whole article (KEY-613).
+      for (let attempt = 0; attempt < 2 && !htmlToParse; attempt += 1) {
+        try {
+          const fetched = await conditionalFetchText(item.url, {
+            fetcher: options?.fetcher,
+            bypassExtensions,
+            timeoutMs: attempt === 0 ? 10_000 : 15_000,
+          });
+          if (fetched.status === 200 && fetched.text) {
+            htmlToParse = fetched.text;
+            resolvedUrl = fetched.finalUrl || item.url;
+            fetchedPage = true;
+          } else if (fetched.status >= 400 && fetched.status < 500) {
+            fetchedAnswer = true;
+            break;
+          }
+        } catch {
+          // network error or timeout: try again once
+        }
       }
     } catch {
       // Fall back to RSS summary/contentHtml below
     }
   }
+
+  // Only a real answer from the site counts as an attempt; after a timeout the next open tries again instead of
+  // showing the summary for ten minutes.
+  if (fetchedPage || fetchedAnswer) attemptedExtractionTimestamps.set(item.id, Date.now());
+  else attemptedExtractionTimestamps.delete(item.id);
 
   if (!htmlToParse && item.contentHtml) {
     htmlToParse = item.contentHtml;
@@ -281,7 +301,7 @@ async function runArticleExtraction(
   const fallbackHtml = fallback.cleanHtml;
   const fallbackMd = item.contentMarkdown || item.summary || '';
   const fallbackCover = fallback.coverImageUrl;
-  if (fallbackHtml) {
+  if (fallbackHtml && (fetchedPage || fetchedAnswer)) {
     repo.saveExtractedContent(item.id, fallbackHtml, fallbackMd, fallbackCover);
   }
   return {
@@ -291,5 +311,6 @@ async function runArticleExtraction(
     author: item.author ?? undefined,
     coverImageUrl: fallbackCover,
     cached: false,
+    partial: !fetchedPage && !fetchedAnswer,
   };
 }

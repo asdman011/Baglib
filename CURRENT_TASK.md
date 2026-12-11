@@ -1,3 +1,74 @@
+## HaramBlur in the Feed, whole article on first click, Coursera first page (`KEY-613`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **User report after KEY-609:** HaramBlur works in Coursera but not in the Feed or its browser; on the first Feed start an article shows only its title and summary until Refresh; Coursera's first page is white about 4 s, then appears all at once.
+- **Root causes (verified):**
+  - The user's feed session had registered HaramBlur's service worker while it loaded from the original folder. Chromium kept that worker and its script between runs, so it kept starting without BagLib's helper ("reading 'get'", `DidStartWorkerFail`). Coursera's session was new, so it worked there. Reproduced live with `BAGLIB_SEED_WITHOUT_COMPAT=1`: every picture stayed `pending` before the fix.
+  - Clean Reader is drawn by BagLib, where no extension runs.
+  - A cold first fetch that timed out fell back to the summary, saved it, and set the 10-minute attempt guard, so the article stayed a summary until Refresh.
+  - Coursera and the feed browser waited up to 8 s for extensions before loading the page.
+- **Change:**
+  - **`extension-compat.ts` (COMPAT_VERSION 3):**
+    - the service worker keeps its own file name and gets the helper at its top (no renamed wrapper);
+    - the helper also maps sync/session to local inside the worker;
+    - new `extensionIdFromKey` and `compatExtensionId`;
+    - diagnostics-only `BAGLIB_EXT_COMPAT=off`.
+  - **`extension-loader.ts`:**
+    - before loading a compat copy, `clearStorageData({origin: chrome-extension://<id>, storages: ['serviceworkers']})` drops only the saved worker; the extension's settings storage is kept;
+    - new `waitAtMost(ready, ms)` and `warmBrowsingExtensions(which, partition, delay)`.
+  - **`index.ts`:** add-on jobs `feed:warm-extensions` (4 s after launch) and `courses:warm-extensions` (7 s).
+  - **Shorter waits:** `feed-browser.ts` and `coursera-embed.ts` wait at most 2.5 s for extensions, then load; the page draws as it arrives.
+  - **`reader-extract.ts`:**
+    - waits at most 3 s for extensions;
+    - fetches up to twice (10 s, then 15 s);
+    - only a real answer from the site counts as an attempt;
+    - a summary fallback is not saved and is returned with `partial: true`.
+  - **`FeedReaderPane.tsx`:** retries a `partial` result on its own (after 2 s, then 4 s).
+  - **New Clean Reader picture blur:**
+    - Feed meta `reader.blur` (`auto`/`on`/`off`; key-value, no schema change);
+    - IPC `feed:get-reader-blur` and `feed:set-reader-blur`, plus preload methods;
+    - `auto` is on whenever an enabled feed-scope extension is named HaramBlur;
+    - Clean Reader pictures and videos stay blurred until clicked, with a localized tooltip;
+    - Feed list thumbnails are blurred too;
+    - a new Settings entry `feedReaderBlur` (`FeedReaderBlurSettings.tsx`) in the Feed add-on settings, ar/en strings.
+- **Tests:**
+  - `tests/services/feed-first-open.test.ts` (4) and `extension-compat.test.ts` (3) pass.
+  - tsc, `build:main`, `build:renderer` and eslint are clean (one existing `<img>` warning in `FeedStream`).
+  - Full suite: the first run had 3403/3404 (the known timing flake); a second full run had no failures.
+  - Live `feed-perf-live`, PASS 13/13 in en and in ar. New checks:
+    - the first click shows the whole article;
+    - Clean Reader blur is on and a click reveals the picture;
+    - the Settings switch is there (RTL/LTR);
+    - Coursera's first content appears in about 1.2–1.5 s.
+  - The profile-like-the-user's run passed: the worker runs, pictures are checked, the Adele photo comes back `face`.
+- **Not verified:** the user's own profile until they restart BagLib (the fix clears HaramBlur's saved worker on the next start). Clean Reader blur is blur-until-clicked, not detection.
+- **Files:**
+  - `src/main/services/browser/extension-compat.ts`
+  - `src/main/services/browser/extension-loader.ts`
+  - `src/main/index.ts`
+  - `src/main/services/feed/feed-browser.ts`
+  - `src/main/services/courses/coursera-embed.ts`
+  - `src/main/services/feed/reader-extract.ts`
+  - `src/main/ipc/feed.ts`
+  - `src/preload/index.ts`
+  - `src/shared/feed.ts`
+  - `src/shared/addons/manifest.ts`
+  - `src/renderer/components/feed/FeedReaderPane.tsx`
+  - `src/renderer/components/feed/FeedStream.tsx`
+  - `src/renderer/components/layout/FeedReaderBlurSettings.tsx` (new)
+  - `src/renderer/components/layout/SettingsDirectory.tsx`
+  - `src/renderer/components/layout/settings-directory-model.ts`
+  - `src/renderer/translations.ts`
+  - `tests/services/extension-compat.test.ts`
+  - `tests/services/feed-first-open.test.ts` (new)
+  - `scripts/feed-perf-live/main.cjs`
+  - `scripts/feed-perf-live/run.mjs`
+  - `docs/features/feature - Feed Performance and Extensions.md`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:**
+  - KEY-613 (Bug, parent KEY-294, label Library).
+  - Backlog tasks created the same day: KEY-610 (EZproxy reminder), KEY-611 (Discourse forums), KEY-612 (hide YouTube Shorts).
+- **Next:** the six Feed features (Save to Library properly, online source list, RSSHub, Unpaywall, flashcards, smart background refresh).
+
 ## HaramBlur 0.6 works, blank first loads retry, per-article refresh (`KEY-609`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **User report:** the new HaramBlur 0.6.14 (moved from `repos/HaramBlur Extension/0.6.14_0` to the gitignored `extensions/HaramBlur-0.6.14-chrome`; the user's `browser.extensions.v1` record path was updated) does not blur at all; some sites are white on the first open and load on the second; no way to refresh one article.
 - **Root cause (verified live):** Electron gives content scripts no `chrome.storage.sync` ("sync is not available in this instance of Chrome"), and BagLib's offscreen document had a `chrome.storage` holding only empty, locked `managed`/`sync` areas. HaramBlur 0.6 reads its settings from both and stopped. Its `identity` permission (Google sign-in) is not needed; the free mode works without it.

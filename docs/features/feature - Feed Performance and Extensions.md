@@ -71,3 +71,11 @@ A fresh profile does not reproduce the user's multi-second freezes; those came f
 **Fix:** `extension-compat.ts` loads such extensions from a compatibility copy whose added scripts provide the missing storage. See CURRENT_TASK.md KEY-609.
 
 **Hypothesis (not verified):** the white first loads come from page scripts that run before blockers and cookies are ready. The one automatic retry addresses that symptom; it was not reproduced in a test run.
+
+
+## KEY-613 (2026-12-11): HaramBlur in the Feed, whole article on first click, Coursera first page
+
+**Verified findings:**
+- **Saved workers persist across runs.** Chromium keeps an extension's registered service worker, and its script, in the session between runs. A worker registered before BagLib's compatibility copy existed kept starting from the saved script and failed. Renaming the worker file did not help; clearing the origin's `serviceworkers` storage before loading did. The test rebuilds this state with `BAGLIB_SEED_WITHOUT_COMPAT=1`.
+- **Extensions cannot reach Clean Reader.** It is BagLib's own page, so extension content scripts never run there. The answer is a reader setting that blurs pictures until clicked, automatic while HaramBlur is on.
+- **Cold-start waits.** A cold first article fetch can time out while the session starts. Coursera and the feed browser waited up to 8 s for extensions before loading anything. Now extensions start soon after launch, and a page waits at most 2.5 s.

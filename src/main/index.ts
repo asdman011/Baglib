@@ -88,7 +88,9 @@ import { isKhatmahRemindersRunning, startKhatmahReminders, stopKhatmahReminders 
 import { applyPendingDatabase, initializeDatabase, closeDatabase } from "./database";
 import { settingsRepository } from './database/repositories/settings.repository';
 import { ContentShieldService } from "./services/shield/content-shield.service";
-import { BrowserExtensionLoader } from "./services/browser/extension-loader";
+import { BrowserExtensionLoader, warmBrowsingExtensions } from "./services/browser/extension-loader";
+import { FEED_PARTITION } from "../shared/feed";
+import { COURSERA_PARTITION } from "./services/courses/coursera-personal";
 import { offscreenShim } from "./services/browser/offscreen-shim";
 import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
 import { streamAssetResponse } from './services/digital/asset-range';
@@ -732,6 +734,17 @@ addonHost.registerJob('feed', {
   start: () => startRssWatcher(),
   stop: () => stopRssWatcher(),
   isRunning: () => isRssWatcherRunning(),
+});
+// KEY-613: start the browsing extensions a few seconds after launch, so the first Feed or Coursera page doesn't wait.
+addonHost.registerJob('feed', {
+  id: 'feed:warm-extensions',
+  start: () => warmBrowsingExtensions('feed', FEED_PARTITION, 4000),
+  stop: () => {},
+});
+addonHost.registerJob('courses', {
+  id: 'courses:warm-extensions',
+  start: () => warmBrowsingExtensions('coursera', COURSERA_PARTITION, 7000),
+  stop: () => {},
 });
 addonHost.registerJob('feed', {
   id: 'feed:services',

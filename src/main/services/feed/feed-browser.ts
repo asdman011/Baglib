@@ -9,7 +9,7 @@ import {
   type FeedBrowserState,
   type SelectorConfig,
 } from '../../../shared/feed';
-import { BrowserExtensionLoader, ensureFeedExtensionsReady } from '../browser/extension-loader';
+import { BrowserExtensionLoader, ensureFeedExtensionsReady, waitAtMost } from '../browser/extension-loader';
 import { COOKIE_AUTOCONSENT_SCRIPT } from './cookie-autoconsent';
 
 const CONSOLE_PICK_PREFIX = '__BAGLIB_SELECTOR_PICK__:';
@@ -843,7 +843,8 @@ export class FeedBrowserService {
     bypassExtensions = false,
   ): Promise<FeedBrowserState> {
     if (!bypassExtensions) {
-      await ensureFeedExtensionsReady();
+      // Usually already started at launch; a cold start waits at most 2.5 s so the page never sits white for long.
+      await waitAtMost(ensureFeedExtensionsReady(), 2500);
     }
     const win = this.getWindow();
     if (!win) return this.getState();

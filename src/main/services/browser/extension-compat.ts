@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -20,12 +21,11 @@ import path from 'node:path';
  * An extension with a manifest `key` keeps its id (and its saved settings) in the copy.
  */
 
-export const COMPAT_VERSION = 2;
+export const COMPAT_VERSION = 3;
 const STAMP_FILE = '.baglib-compat.json';
 const CONTENT_SHIM = 'baglib-compat-content.js';
 const PAGE_SHIM = 'baglib-compat-page.js';
-const SW_CORE = 'baglib-compat-sw-core.js';
-const SW_WRAPPER = 'baglib-compat-sw.js';
+const SW_MARK = '/* baglib-compat-sw */';
 
 const CONTENT_SHIM_SOURCE = `// Added by BagLib: Electron has no chrome.storage.sync; use the extension's local storage, as its background does.
 (() => {
@@ -108,6 +108,12 @@ const SW_CORE_SOURCE = `// Added by BagLib: answers storage calls from the exten
 (() => {
   const c = globalThis.chrome;
   if (!c || !c.runtime || !c.storage || !c.storage.local) return;
+  // Electron has no sync storage; in the service worker too, use local (BagLib's preload may not reach it).
+  for (const key of ['sync', 'session']) {
+    try {
+      if (!c.storage[key] || typeof c.storage[key].get !== 'function') Object.defineProperty(c.storage, key, { value: c.storage.local, configurable: true, writable: true, enumerable: true });
+    } catch (_) { /* locked */ }
+  }
   const ops = new Set(['get', 'set', 'remove', 'clear']);
   c.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const req = message && message.__baglibStorage;
@@ -217,21 +223,18 @@ function applyCompat(copyDir: string): void {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as ManifestLike & Record<string, unknown>;
   fs.writeFileSync(path.join(copyDir, CONTENT_SHIM), CONTENT_SHIM_SOURCE, 'utf8');
   fs.writeFileSync(path.join(copyDir, PAGE_SHIM), PAGE_SHIM_SOURCE, 'utf8');
-  fs.writeFileSync(path.join(copyDir, SW_CORE), SW_CORE_SOURCE, 'utf8');
 
   for (const entry of manifest.content_scripts ?? []) {
     if (Array.isArray(entry.js) && entry.js.length && entry.js[0] !== CONTENT_SHIM) entry.js = [CONTENT_SHIM, ...entry.js];
   }
 
+  // The service worker keeps its own file name: Chromium remembers a registered worker by its script URL, and a
+  // renamed worker left the old registration starting without BagLib's helper. The helper is put at its top instead.
   const sw = manifest.background?.service_worker;
-  if (sw && sw !== SW_WRAPPER) {
-    const target = sw.replace(/^\/+/u, '');
-    const wrapper =
-      manifest.background?.type === 'module'
-        ? `import './${SW_CORE}';\nimport './${target}';\n`
-        : `importScripts('/${SW_CORE}', '/${target}');\n`;
-    fs.writeFileSync(path.join(copyDir, SW_WRAPPER), wrapper, 'utf8');
-    manifest.background = { ...manifest.background, service_worker: SW_WRAPPER };
+  if (sw) {
+    const swFile = path.join(copyDir, sw.replace(/^\/+/u, ''));
+    const body = fs.readFileSync(swFile, 'utf8');
+    if (!body.startsWith(SW_MARK)) fs.writeFileSync(swFile, `${SW_MARK}\n${SW_CORE_SOURCE}\n${body}`, 'utf8');
   }
 
   for (const page of listHtml(copyDir)) {
@@ -256,6 +259,9 @@ function applyCompat(copyDir: string): void {
  */
 export async function resolveLoadPath(extDir: string, compatRoot: string, recordId: string): Promise<string> {
   try {
+    // Diagnostics only: BAGLIB_EXT_COMPAT=off loads extensions as they are (the live test uses it to rebuild a profile
+    // from before this fix).
+    if (process.env.BAGLIB_EXT_COMPAT === 'off') return extDir;
     if (!needsCompatCopy(extDir)) return extDir;
     const manifest = readManifest(extDir);
     if (!manifest) return extDir;
@@ -281,4 +287,22 @@ export async function resolveLoadPath(extDir: string, compatRoot: string, record
     console.warn('[baglib:extensions] Compatibility copy failed; loading the extension as it is:', error);
     return extDir;
   }
+}
+
+/** The id Chromium gives an extension with a manifest `key`: SHA-256 of the key, first 32 hex digits mapped to a-p. */
+export function extensionIdFromKey(key: string): string | null {
+  try {
+    const der = Buffer.from(key.replace(/\s+/gu, ''), 'base64');
+    if (der.length === 0) return null;
+    const hex = crypto.createHash('sha256').update(der).digest('hex').slice(0, 32);
+    return [...hex].map((ch) => String.fromCharCode(97 + parseInt(ch, 16))).join('');
+  } catch {
+    return null;
+  }
+}
+
+/** The fixed id of a compatibility copy (from its manifest key), or null when it has none. */
+export function compatExtensionId(loadPath: string): string | null {
+  const key = readManifest(loadPath)?.key;
+  return key ? extensionIdFromKey(key) : null;
 }

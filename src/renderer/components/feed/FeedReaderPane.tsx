@@ -102,6 +102,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   // Knowledge Layer stays collapsed by default to maximize clean reading room
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
 
+  const readerArticleRef = useRef<HTMLDivElement | null>(null);
   const [extracting, setExtracting] = useState(() => Boolean(item && !extractYouTubeVideoId(item.url)));
   // Stored feed HTML is exactly what the site sent. Only the cleaned copy returned by extractReader is ever
   // put into the page, so the reader starts empty instead of showing item.contentHtml.
@@ -159,23 +160,56 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
       })
       .catch(() => {});
 
-    void feedApi
-      .extractReader({ itemId: item.id })
-      .then((res) => {
+    // If the site couldn't be reached yet (a cold start), only the feed's summary came back: try twice more on our
+    // own, so the first click ends with the whole article without pressing Refresh (KEY-613).
+    const load = async () => {
+      for (let attempt = 0; attempt < 3 && alive; attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
         if (!alive) return;
+        const res = await feedApi.extractReader({ itemId: item.id }).catch(() => null);
+        if (!alive || !res) continue;
         if (res.contentHtml) setReaderHtml(res.contentHtml);
         if (res.title) setReaderTitle(res.title);
         if (res.author) setReaderAuthor(res.author);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setExtracting(false);
-      });
+        if (!res.partial) return;
+      }
+    };
+    void load().finally(() => {
+      if (alive) setExtracting(false);
+    });
 
     return () => {
       alive = false;
     };
   }, [feedApi, item]);
+
+  // Clean Reader is drawn by BagLib, where browser extensions such as HaramBlur cannot run. When picture blur is on
+  // (by default whenever HaramBlur is turned on), pictures stay blurred until clicked (KEY-613).
+  const [blurPictures, setBlurPictures] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void feedApi?.getReaderBlur?.().then((state) => {
+      if (alive) setBlurPictures(state.active);
+    }, () => {});
+    return () => {
+      alive = false;
+    };
+  }, [feedApi, item?.id]);
+  const revealPicture = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    const media = target?.closest?.('img, video, picture') as HTMLElement | null;
+    if (!media || media.dataset.revealed === 'true') return;
+    event.preventDefault();
+    event.stopPropagation();
+    media.dataset.revealed = 'true';
+    media.removeAttribute('title');
+  }, []);
+  useEffect(() => {
+    if (!blurPictures || !readerArticleRef.current) return;
+    for (const media of readerArticleRef.current.querySelectorAll<HTMLElement>('img, video')) {
+      if (media.dataset.revealed !== 'true') media.title = t('feedReaderBlurReveal');
+    }
+  }, [blurPictures, readerHtml, t]);
 
   // Refresh this one article: Clean Reader fetches and cleans the page again (skipping the cached copy); the built-in
   // browser reloads the page. For an article that came out empty or half-loaded.
@@ -1197,7 +1231,10 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
               {readerHtml ? (
                 <div
                   dir="auto"
-                  className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4"
+                  ref={readerArticleRef}
+                  data-feed-reader-blur={blurPictures ? 'on' : 'off'}
+                  onClickCapture={blurPictures ? revealPicture : undefined}
+                  className={`${blurPictures ? '[&_img:not([data-revealed=true])]:blur-2xl [&_img:not([data-revealed=true])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl [&_img]:transition-[filter] ' : ''}prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4`}
                   // Cleaned in the main process by sanitizeReaderHtml (extractReader); never raw feed HTML.
                   dangerouslySetInnerHTML={{ __html: readerHtml }}
                 />

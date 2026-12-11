@@ -23,7 +23,7 @@ for (const lang of (process.env.BAGLIB_LIVE_LANGS || 'en').split(',')) {
   delete env.ELECTRON_RUN_AS_NODE;
   for (const stage of ['seed', 'launch']) {
     const code = await new Promise(resolve => {
-      const child = spawn(electron, ['scripts/feed-perf-live/main.cjs', '--user-data-dir=' + directory, '--disable-features=CalculateNativeWinOcclusion'], { env: { ...env, BAGLIB_STAGE: stage }, stdio: 'inherit', windowsHide: true });
+      const child = spawn(electron, ['scripts/feed-perf-live/main.cjs', '--user-data-dir=' + directory, '--disable-features=CalculateNativeWinOcclusion'], { env: { ...env, BAGLIB_STAGE: stage, ...(stage === 'seed' && process.env.BAGLIB_SEED_WITHOUT_COMPAT === '1' ? { BAGLIB_EXT_COMPAT: 'off' } : {}) }, stdio: 'inherit', windowsHide: true });
       const timeout = setTimeout(() => spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }), 400_000);
       child.once('exit', value => { clearTimeout(timeout); resolve(value ?? 1); });
     });

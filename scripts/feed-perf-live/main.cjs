@@ -74,6 +74,10 @@ app.on('browser-window-created', (_, win) => {
     await evaluate(RAF_METER);
     await step('open feed', async () => { await evaluate("document.querySelector('[data-nav-item=feed]').click()"); await until("!!document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer')", 'feed items'); });
     await step('open article cold (extensions not started yet)', () => evaluate("document.querySelectorAll('[data-feed-stream-pane] div.p-3.cursor-pointer')[1].click()"), 6000);
+    // KEY-613: the first click on an article (cold start) ends with the whole article, without pressing Refresh.
+    const firstClick = await evaluate(`(async () => { const t0 = Date.now(); let len = 0; while (Date.now() - t0 < 30000) { len = (document.querySelector('[data-feed-reader-blur]')?.innerText || '').length; if (len > 1200) break; await new Promise(r => setTimeout(r, 300)); } return { ms: Date.now() - t0, len }; })()`);
+    // KEY-613: with HaramBlur on, Clean Reader keeps pictures blurred until clicked.
+    const readerBlur = await evaluate(`(async () => { const box = document.querySelector('[data-feed-reader-blur]'); const img = box?.querySelector('img'); const out = { mode: box?.dataset.feedReaderBlur, img: !!img, filter: img ? getComputedStyle(img).filter : null, title: img?.title }; if (img) { img.click(); await new Promise(r => setTimeout(r, 1200)); out.after = getComputedStyle(img).filter; } return out; })()`);
     await step('refresh feeds', () => evaluate("window.electronAPI.feed.refresh({ scope: 'all' }).then(r => JSON.stringify(r).slice(0, 120))"));
     await step('open article (clean reader)', () => evaluate("document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer').click()"), 6000);
     // KEY-609: the per-article refresh button, labelled in BagLib's language, fetches the article again.
@@ -107,6 +111,8 @@ app.on('browser-window-created', (_, win) => {
       }
       if (process.env.BAGLIB_HB_PROBE_URL) { await v.webContents.goBack(); await pause(3000); }
     }
+    check('the first click on an article shows the whole article (no Refresh needed)', firstClick.len > 1200, firstClick);
+    check('Clean Reader keeps pictures blurred until clicked while HaramBlur is on', readerBlur.mode === 'on' && (!readerBlur.img || (/blur/.test(readerBlur.filter) && readerBlur.after === 'none' && readerBlur.title === (lang === 'ar' ? 'انقر لإظهار الصورة' : 'Click to show the picture'))), readerBlur);
     check('the refresh-article button re-fetches the article, labelled in BagLib\'s language', refreshCheck, refreshUi);
     check('the article shows in the built-in browser', v && typeof text === 'number' && text > 200, { text });
     const { webContents } = require('electron');
@@ -137,10 +143,24 @@ app.on('browser-window-created', (_, win) => {
     const cleanup = await evaluate(`(async () => { const e = document.querySelector('[data-settings-entry=feedCleanup]'); if (!e) return { entry: false }; const label = e.innerText.includes(${JSON.stringify(w.cleanup)}); e.click(); await new Promise(r => setTimeout(r, 800)); const p = document.querySelector('[data-feed-cleanup-settings]'); const radios = p ? [...p.querySelectorAll('[data-feed-cleanup-days]')] : []; const checked = radios.find(r => r.getAttribute('aria-checked') === 'true'); const out = { entry: true, label, dir: p?.getAttribute('dir'), choices: radios.length, checked: checked?.textContent }; radios.find(r => r.getAttribute('data-feed-cleanup-days') === '7')?.click(); await new Promise(r => setTimeout(r, 600)); out.after = (await window.electronAPI.feed.getCleanup()).days; out.status = document.querySelector('[data-feed-cleanup-status]')?.textContent; radios.find(r => r.getAttribute('data-feed-cleanup-days') === '14')?.click(); await new Promise(r => setTimeout(r, 400)); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return out; })()`).catch(e => ({ error: e.message }));
     check('Settings offers old-news cleanup (5 choices, 14 days by default) and saves a choice', cleanup.entry && cleanup.label && cleanup.choices === 5 && cleanup.checked === w.days14 && cleanup.after === 7 && cleanup.dir === (lang === 'ar' ? 'rtl' : 'ltr'), cleanup);
     if (v) fs.writeFileSync(path.join(evidence, `settings-cleanup-${lang}.png`), (await win.webContents.capturePage()).toPNG());
+    const blurSettings = await evaluate(`(async () => { const e = document.querySelector('[data-settings-entry=feedReaderBlur]'); if (!e) return { entry: false }; e.click(); await new Promise(r => setTimeout(r, 800)); const p = document.querySelector('[data-feed-reader-blur-settings]'); const modes = p ? [...p.querySelectorAll('[data-feed-reader-blur-mode]')] : []; const out = { entry: true, label: e.innerText.split('\\n')[0], dir: p?.getAttribute('dir'), modes: modes.length, checked: modes.find(m => m.getAttribute('aria-checked') === 'true')?.dataset.feedReaderBlurMode, status: p?.querySelector('[data-feed-reader-blur-status]')?.textContent }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return out; })()`);
+    check('Settings offers the Clean Reader picture blur (auto with HaramBlur, on now)', blurSettings.entry && blurSettings.modes === 3 && blurSettings.checked === 'auto' && blurSettings.label === (lang === 'ar' ? 'صور القارئ النظيف' : 'Clean Reader pictures') && blurSettings.dir === (lang === 'ar' ? 'rtl' : 'ltr') && /مموّهة الآن|now blurred/.test(blurSettings.status || ''), blurSettings);
+    await pause(400);
     await evaluate("document.querySelector('[data-nav-item=feed]')?.click()"); await pause(2000);
     const ruleUi = await evaluate(`(async () => { document.querySelector('[data-feed-rules-open]')?.click(); await new Promise(r => setTimeout(r, 700)); const row = [...document.querySelectorAll('[data-feed-rule]')].find(r => r.innerText.includes('zzz-probe')); if (!row) return { row: false }; row.querySelector('[data-feed-rule-edit]').click(); await new Promise(r => setTimeout(r, 300)); const out = { row: true, text: row.innerText.replace(/\\s+/g, ' ').slice(0, 120), submit: document.querySelector('[data-feed-rule-submit]')?.textContent, toggle: !!row.querySelector('[data-feed-rule-enabled]') }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return out; })()`).catch(e => ({ error: e.message }));
     check('a rule can be opened for editing and switched off, described in BagLib\'s language', rule >= 1 && ruleUi.row && ruleUi.submit === w.edit && ruleUi.toggle && !/\[title\]|→ star/.test(ruleUi.text), { rule, ruleUi });
-    await step('open coursera', async () => { await evaluate("document.querySelector('[data-nav-item=coursera]')?.click()"); }, 15000);
+    // KEY-613: Coursera's first page starts drawing within a few seconds (its extensions were started at launch).
+    const courseraT0 = Date.now();
+    await evaluate("document.querySelector('[data-nav-item=coursera]')?.click()");
+    let courseraFirst = null;
+    while (Date.now() - courseraT0 < 20000) {
+      const c = win.contentView.children.find(x => x.webContents && !x.webContents.isDestroyed() && x.webContents.session.getStoragePath()?.includes('coursera'));
+      const len = c ? await c.webContents.executeJavaScript('document.body ? document.body.innerText.length : 0').catch(() => 0) : 0;
+      if (len > 50) { courseraFirst = Date.now() - courseraT0; break; }
+      await pause(100);
+    }
+    check('Coursera\'s first page shows content within 5 seconds', courseraFirst !== null && courseraFirst < 5000, { firstContentMs: courseraFirst });
+    await step('open coursera', async () => {}, 12000);
     const cv = win.contentView.children.find(x => x.webContents && !x.webContents.isDestroyed() && x.webContents.session.getStoragePath()?.includes('coursera'));
     console.log('COURSERA-VIEW', JSON.stringify({ found: Boolean(cv), url: cv?.webContents.getURL(), bounds: cv?.getBounds() }));
     if (cv) await step('coursera page 2', () => evaluate("window.electronAPI.courses.viewOpen('https://www.coursera.org/browse')"), 10000);

@@ -1,4 +1,4 @@
-import { resolveLoadPath } from './extension-compat';
+import { compatExtensionId, resolveLoadPath } from './extension-compat';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -888,6 +888,16 @@ export class BrowserExtensionLoader {
       path.join(path.dirname(this.getExtensionsBaseDir()), 'extensions-compat'),
       record.id,
     );
+    if (loadPath !== record.path) {
+      // Chromium keeps a registered extension service worker and its script between runs. One saved before BagLib's
+      // helper existed keeps starting without it and fails, so drop only that saved worker; the extension's settings
+      // (its own storage) are kept.
+      const id = compatExtensionId(loadPath);
+      const ses = targetSession as unknown as Session;
+      if (id && typeof ses.clearStorageData === 'function') {
+        await ses.clearStorageData({ origin: `chrome-extension://${id}`, storages: ['serviceworkers'] }).catch(() => undefined);
+      }
+    }
     const loaded = await this.loadIntoSessionApi(targetSession, loadPath);
     sessionMap.set(targetSession, loaded.id);
 
@@ -1105,4 +1115,32 @@ export class BrowserExtensionLoader {
 
 export async function ensureFeedExtensionsReady(): Promise<void> {
   return BrowserExtensionLoader.getInstance().ensureFeedExtensionsReady();
+}
+
+/**
+ * Waits for extension start-up, but never longer than `maxMs`: a page or article should not sit white while a cold
+ * extension host starts (KEY-613). Start-up keeps going in the background; the wait only caps how long a page waits.
+ */
+export async function waitAtMost(ready: Promise<unknown>, maxMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  await Promise.race([
+    ready.catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, maxMs);
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
+}
+
+/** Starts the feed's and Coursera's extensions soon after launch, so their first page doesn't wait (KEY-613). */
+export function warmBrowsingExtensions(which: 'feed' | 'coursera', partition: string, delayMs: number): void {
+  const timer = setTimeout(() => {
+    const loader = BrowserExtensionLoader.getInstance();
+    const work =
+      which === 'feed'
+        ? loader.ensureFeedExtensionsReady()
+        : loader.ensureBrowsingSessionReady(session.fromPartition(partition) as unknown as ExtensionSessionLike, 'coursera');
+    void work.catch((error) => console.warn(`[baglib:extensions] Starting the ${which} extensions early failed:`, error));
+  }, delayMs);
+  timer.unref?.();
 }

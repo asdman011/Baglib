@@ -506,3 +506,21 @@ export interface FeedPromoteResult {
 }
 
 export const FEED_OPEN_URL_EVENT = 'baglib:feed-open-url';
+
+/**
+ * Clean Reader picture blur (KEY-613). Browser extensions such as HaramBlur only run on websites, not in the Clean
+ * Reader BagLib draws itself, so the reader can keep pictures blurred until clicked. 'auto' follows whether a
+ * HaramBlur extension is turned on.
+ */
+export type FeedReaderBlurMode = 'auto' | 'on' | 'off';
+export const FEED_READER_BLUR_MODES: readonly FeedReaderBlurMode[] = ['auto', 'on', 'off'];
+export function normalizeFeedReaderBlurMode(value: unknown): FeedReaderBlurMode {
+  return value === 'on' || value === 'off' ? value : 'auto';
+}
+/** Whether an extension name is a picture-blurring (modesty) extension. */
+export function isBlurExtensionName(name: string | null | undefined): boolean {
+  return /haram\s*blur/iu.test(name ?? '');
+}
+export function feedReaderBlurActive(mode: FeedReaderBlurMode, blurExtensionOn: boolean): boolean {
+  return mode === 'on' || (mode === 'auto' && blurExtensionOn);
+}

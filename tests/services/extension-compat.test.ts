@@ -60,8 +60,12 @@ test('the copy loads BagLib storage helpers first, keeps the key and leaves the 
     const manifest = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'));
     assert.equal(manifest.key, 'abc');
     assert.equal(manifest.content_scripts[0].js[0], 'baglib-compat-content.js');
-    assert.equal(manifest.background.service_worker, 'baglib-compat-sw.js');
-    assert.match(fs.readFileSync(path.join(out, 'baglib-compat-sw.js'), 'utf8'), /import '\.\/baglib-compat-sw-core\.js';\nimport '\.\/dist\/background\.js';/u);
+    // The worker keeps its file name (Chromium remembers registrations by URL); the helper sits at its top.
+    assert.equal(manifest.background.service_worker, 'dist/background.js');
+    const sw = fs.readFileSync(path.join(out, 'dist/background.js'), 'utf8');
+    assert.ok(sw.startsWith('/* baglib-compat-sw */'));
+    assert.ok(sw.endsWith('chrome.storage.local.get();'));
+    assert.match(sw, /__baglibStorage/u);
     assert.match(fs.readFileSync(path.join(out, 'dist/offscreen.html'), 'utf8'), /<head><script src="\/baglib-compat-page\.js"><\/script>/u);
     assert.equal(fs.readFileSync(path.join(src, 'manifest.json'), 'utf8'), before);
     assert.equal(fs.existsSync(path.join(src, 'baglib-compat-content.js')), false);
@@ -75,14 +79,13 @@ test('the copy loads BagLib storage helpers first, keeps the key and leaves the 
   }
 });
 
-test('a classic service worker is wrapped with importScripts', async () => {
+test('the helper is added to the worker only once', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-compat-'));
   try {
-    const manifest = JSON.parse(hbLike['manifest.json']);
-    manifest.background = { service_worker: 'bg.js' };
-    const src = makeExt(root, 'classic', { ...hbLike, 'manifest.json': JSON.stringify(manifest), 'bg.js': '' });
+    const src = makeExt(root, 'hb', hbLike);
     const out = await resolveLoadPath(src, path.join(root, 'compat'), 'rec-2');
-    assert.equal(fs.readFileSync(path.join(out, 'baglib-compat-sw.js'), 'utf8'), "importScripts('/baglib-compat-sw-core.js', '/bg.js');\n");
+    const sw = fs.readFileSync(path.join(out, 'dist/background.js'), 'utf8');
+    assert.equal(sw.split('/* baglib-compat-sw */').length, 2);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

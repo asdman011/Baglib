@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bookmark,
   CheckCheck,
@@ -48,6 +48,17 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
   onRefreshAll,
   onMarkAllRead,
 }) => {
+  // List pictures follow the Clean Reader picture blur (KEY-613); they are small, so they stay blurred.
+  const [blurThumbs, setBlurThumbs] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.feed?.getReaderBlur?.().then((state) => {
+      if (alive) setBlurThumbs(state.active);
+    }, () => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const { t, lang } = useWorkspace();
 
   // One formatter for the whole list: building one per row on every render made long lists slow to scroll and update.
@@ -206,7 +217,8 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                       alt=""
                       loading="lazy"
                       decoding="async"
-                      className="w-14 h-12 rounded-lg object-cover border border-border shrink-0"
+                      data-feed-thumb-blur={blurThumbs ? 'on' : undefined}
+                      className={`w-14 h-12 rounded-lg object-cover border border-border shrink-0${blurThumbs ? ' blur-md' : ''}`}
                     />
                   )}
                 </div>

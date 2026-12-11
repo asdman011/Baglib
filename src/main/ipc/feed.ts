@@ -48,6 +48,8 @@ import {
 } from '../services/feed/knowledge-bridge';
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
+import { BrowserExtensionLoader } from '../services/browser/extension-loader';
+import { feedReaderBlurActive, isBlurExtensionName, normalizeFeedReaderBlurMode } from '../../shared/feed';
 import { disposeHiddenFetchWindow } from '../services/feed/hidden-fetch-window';
 
 /** The feed browser, told which BagLib window is asking so its view and updates go there (KEY-580). */
@@ -178,6 +180,28 @@ export function registerFeedIpc(): void {
     runFeedCleanup();
     warmFeedExtensions();
     return buildBootstrap(repo);
+  });
+
+  const readerBlurState = () => {
+    const mode = normalizeFeedReaderBlurMode(getFeedRepository().getMeta<unknown>('reader.blur', 'auto'));
+    let extensionOn = false;
+    try {
+      extensionOn = BrowserExtensionLoader.getInstance()
+        .list()
+        .some((ext) => ext.enabled && ext.scope !== 'whole_app' && isBlurExtensionName(ext.name));
+    } catch {
+      extensionOn = false;
+    }
+    return { mode, extensionOn, active: feedReaderBlurActive(mode, extensionOn) };
+  };
+  ipcMain.handle('feed:get-reader-blur', (event) => {
+    authorize(event);
+    return readerBlurState();
+  });
+  ipcMain.handle('feed:set-reader-blur', (event, mode: unknown) => {
+    authorize(event);
+    getFeedRepository().setMeta('reader.blur', normalizeFeedReaderBlurMode(mode));
+    return readerBlurState();
   });
 
   ipcMain.handle('feed:get-cleanup', (event): { days: FeedCleanupDays } => {

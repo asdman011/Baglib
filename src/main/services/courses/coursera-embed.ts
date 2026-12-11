@@ -1,6 +1,7 @@
 import { BrowserWindow, WebContentsView, type WebContents } from 'electron';
 import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState } from '../../../shared/courses';
 import { COURSERA_PARTITION, COURSERA_WEB } from './coursera-personal';
+import { waitAtMost } from '../browser/extension-loader';
 import { BrowserExtensionLoader } from '../browser/extension-loader';
 
 /**
@@ -104,9 +105,11 @@ export class CourseraEmbed {
     this.leftAt = null;
     // The reader's own browser extensions (content blocker, modesty filter) run here too, as in the feed's browser
     // (KEY-593). Wait for them first so the first page is already filtered; Coursera still loads if they fail.
-    void BrowserExtensionLoader.getInstance()
-      .ensureBrowsingSessionReady(contents.session, 'coursera')
-      .catch(error => console.warn('[baglib:coursera] Extensions not loaded:', error))
+    // Usually started at launch (warmBrowsingExtensions); a cold start waits at most 2.5 s, then the page loads and
+    // draws as it arrives instead of sitting white (KEY-613).
+    const extensionsReady = BrowserExtensionLoader.getInstance().ensureBrowsingSessionReady(contents.session, 'coursera');
+    extensionsReady.catch(error => console.warn('[baglib:coursera] Extensions not loaded:', error));
+    void waitAtMost(extensionsReady, 2500)
       .then(() => {
         if (contents.isDestroyed()) return;
         // Now that the extension host exists, register the page as a tab of its window (show() may have run first).

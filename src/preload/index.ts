@@ -1112,6 +1112,10 @@ export const API = {
       ipcRenderer.invoke('feed:get-cleanup'),
     setCleanup: (days: import('../shared/feed').FeedCleanupDays): Promise<{ days: import('../shared/feed').FeedCleanupDays; removed: number }> =>
       ipcRenderer.invoke('feed:set-cleanup', days),
+    getReaderBlur: (): Promise<{ mode: import('../shared/feed').FeedReaderBlurMode; extensionOn: boolean; active: boolean }> =>
+      ipcRenderer.invoke('feed:get-reader-blur'),
+    setReaderBlur: (mode: import('../shared/feed').FeedReaderBlurMode): Promise<{ mode: import('../shared/feed').FeedReaderBlurMode; extensionOn: boolean; active: boolean }> =>
+      ipcRenderer.invoke('feed:set-reader-blur', mode),
     extractReader: (payload: {
       itemId: string;
       forceRefresh?: boolean;
@@ -1122,6 +1126,7 @@ export const API = {
       author?: string;
       coverImageUrl?: string | null;
       cached: boolean;
+      partial?: boolean;
     }> =>
       ipcRenderer.invoke('feed:extract-reader', payload),
     refresh: (req?: import('../shared/feed').FeedRefreshRequest): Promise<import('../shared/feed').FeedSyncResult> =>

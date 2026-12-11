@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-11, Claude Code, KEY-613: HaramBlur's stale saved service worker is cleared so it runs in the Feed; Clean Reader blurs pictures until clicked when HaramBlur is on; the first article open retries and ends with the whole article; Feed/Coursera extensions start at launch and pages wait at most 2.5 s. Live ar/en 13/13.
 - 2026-12-11, Claude Code, KEY-609: HaramBlur 0.6 works through a compatibility copy that adds the storage Electron lacks; blank or failed first page loads are retried once; per-article Refresh button in the Feed reader. Live ar/en 9/9.
 
 - 2026-12-11 Claude Code — KEY-608: Feed old-news cleanup setting (14 days default), source health panel, rule editing, RSS parsing and stored-HTML cleaning in the feed worker, early extension start. Freeze not reproduced; HaramBlur verified working in the built-in browser.
