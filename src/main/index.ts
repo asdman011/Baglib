@@ -6,7 +6,7 @@ import { startFreezeProfiler, traceStartup } from './freeze-profiler';
 import { cleanUpLeftovers } from './services/storage-cleanup';
 import { removeFolderLeftByMove, settleDataLocationAtStart } from './data-move';
 import { registerAppStorageIpc, startStorageWatch, stopStorageWatch } from './ipc/app-storage';
-import { registerModestyIpc } from './ipc/modesty';
+import { installPageFilter, registerModestyIpc, registerModestyPageIpc } from './ipc/modesty';
 import { modestyEngine } from './services/modesty/engine-host';
 import { getDatabasePath } from './database/connection';
 import { busyPercentBetween, cpuTotals } from './services/heavy-work';
@@ -626,6 +626,7 @@ registerFeatureIpc();
 registerAddonsIpc(() => addonHost.sync());
 registerAppStorageIpc();
 registerModestyIpc();
+registerModestyPageIpc();
 
 // Switchable Add-on IPC Handlers (each group throws `addon-disabled` when turned off)
 addonHost.withAddon('feed', () => {
@@ -892,6 +893,7 @@ app.whenReady().then(async () => {
     startPlannerReminders();
     addonHost.start();
     console.log("[baglib] Database initialized successfully.");
+    installPageFilter();
     if (!isLiveHarnessRun()) startStorageWatch();
     void removeFolderLeftByMove().catch(error => console.warn('[baglib:storage] Old data folder not removed:', errorMessage(error)));
   } catch (e) {

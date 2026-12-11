@@ -65,3 +65,26 @@ test('KEY-624: settings are cleaned and engine addresses cannot leave their fold
   assert.equal(resolveEngineFile('/../secret', engine, models), null);
   assert.equal(resolveEngineFile('/models/%2e%2e/x', engine, models), null);
 });
+
+test('KEY-635: pages may only ask about public web pictures', async () => {
+  const { pagePictureAddress } = await import('../../src/main/ipc/modesty');
+  assert.equal(pagePictureAddress('https://upload.wikimedia.org/a.jpg'), 'https://upload.wikimedia.org/a.jpg');
+  assert.equal(pagePictureAddress('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
+  for (const bad of ['http://127.0.0.1/x.jpg', 'http://localhost:3000/a.png', 'http://192.168.1.1/cam.jpg', 'file:///C:/a.jpg', 'https://user:pw@example.com/a.jpg', 'data:text/html,hi', 42])
+    assert.equal(pagePictureAddress(bad), null, String(bad));
+});
+
+test('KEY-635: web pages reach only the channels opened to them, and only from accepted senders', async () => {
+  const { allowPageChannels, guardIpc } = await import('../../src/main/ipc-guard');
+  const handlers = new Map<string, (event: unknown, ...a: unknown[]) => unknown>();
+  const ipc = { handle: (c: string, l: (event: unknown, ...a: unknown[]) => unknown) => handlers.set(c, l), on() {}, removeListener() {} };
+  guardIpc(ipc as never, []);
+  allowPageChannels('test-page:', event => (event as { ok?: boolean }).ok === true);
+  ipc.handle('test-page:check', () => 'ok');
+  ipc.handle('books:delete', () => 'deleted');
+  const page = { ok: true, sender: { isDestroyed: () => false, getURL: () => 'https://example.com/' }, senderFrame: { url: 'https://example.com/', parent: null } };
+  assert.equal(handlers.get('test-page:check')!(page), 'ok');
+  assert.throws(() => handlers.get('test-page:check')!({ ...page, ok: false }));
+  assert.throws(() => handlers.get('books:delete')!(page));
+  assert.throws(() => allowPageChannels('no-colon', () => true));
+});

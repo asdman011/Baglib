@@ -115,6 +115,8 @@ class ModestyEngineHost {
       if (!/^(https?|data):$/.test(parsed.protocol)) return { verdict: 'error', width: 0, height: 0, boxes: [], error: 'scheme' };
       const response = await from.fetch(url, { signal: AbortSignal.timeout(20_000) });
       if (!response.ok) return { verdict: 'error', width: 0, height: 0, boxes: [], error: `http ${response.status}` };
+      // Vector drawings (charts, logos, icons) are not photographs of people.
+      if (/image\/svg/i.test(response.headers.get('content-type') || '') || /^data:image\/svg/i.test(url)) return { verdict: 'clear', width: 0, height: 0, boxes: [] };
       return this.check(Buffer.from(await response.arrayBuffer()), rawSettings);
     } catch (error) {
       return { verdict: 'error', width: 0, height: 0, boxes: [], error: error instanceof Error ? error.message.slice(0, 200) : String(error) };

@@ -1,4 +1,12 @@
-import { ipcMain, session } from 'electron';
+import { ipcMain, session, type IpcMainEvent, type IpcMainInvokeEvent, type Session } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { allowPageChannels } from '../ipc-guard';
+import { FEED_CLEAN_PARTITION, FEED_PARTITION } from '../../shared/feed';
+import { isPrivateOrLocalHostname } from '../../shared/link-preview';
+import { COURSERA_PARTITION } from '../services/courses/coursera-personal';
+import { BrowserExtensionLoader } from '../services/browser/extension-loader';
+import { isBlurExtensionName } from '../../shared/feed';
 import { settingsRepository } from '../database/repositories/settings.repository';
 import { authorizeAppFrame } from './app-frame';
 import { MODESTY_SETTING, normalizeModestySettings, type ModestyResult, type ModestySettings } from '../../shared/modesty';
@@ -26,5 +34,63 @@ export function registerModestyIpc(): void {
     const { settings, available } = modestyStatus();
     if (!available) return { verdict: 'error', width: 0, height: 0, boxes: [], error: 'models-missing' };
     return modestyEngine.checkUrl(url, settings, session.defaultSession);
+  });
+}
+
+/** The browsing sessions BagLib's page filter runs in (KEY-635): the integrated browser and Coursera. */
+const PAGE_PARTITIONS = [FEED_PARTITION, FEED_CLEAN_PARTITION, COURSERA_PARTITION];
+const pageSessions = () => PAGE_PARTITIONS.map(name => session.fromPartition(name));
+const fromFilteredPage = (event: IpcMainInvokeEvent | IpcMainEvent): boolean => {
+  try {
+    const url = new URL(event.senderFrame?.url || '');
+    return (url.protocol === 'https:' || url.protocol === 'http:') && pageSessions().includes(event.sender.session);
+  } catch { return false; }
+};
+const failed = (error: string): ModestyResult => ({ verdict: 'error', width: 0, height: 0, boxes: [], error });
+
+/** A picture address a page may ask BagLib to check: a public web address or a data: picture. */
+export function pagePictureAddress(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 4_000_000) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'data:') return /^data:image\//i.test(value) ? value : null;
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    if (url.username || url.password || isPrivateOrLocalHostname(url.hostname)) return null;
+    return url.href;
+  } catch { return null; }
+}
+
+function findPreload(): string | null {
+  const name = 'page-filter.preload.js';
+  return [path.join(__dirname, name), path.join(__dirname, 'services', 'modesty', name), path.resolve(process.cwd(), 'dist', 'main', 'services', 'modesty', name)]
+    .find(file => fs.existsSync(file)) ?? null;
+}
+
+/** Load the page filter into the integrated browser and Coursera (only answers when the filter is on). */
+export function installPageFilter(): void {
+  const preload = findPreload();
+  if (!preload) { console.warn('[baglib:modesty] Page filter script not found; web pages are not filtered.'); return; }
+  for (const ses of pageSessions() as (Session & { registerPreloadScript?: (s: { id: string; type: 'frame'; filePath: string }) => void })[]) {
+    try { ses.registerPreloadScript?.({ id: 'baglib-modesty-page', type: 'frame', filePath: preload }); } catch (error) { console.warn('[baglib:modesty] Page filter not loaded:', error); }
+  }
+}
+
+export function registerModestyPageIpc(): void {
+  // HaramBlur is not loaded while BagLib's own filter, built on its models, does the same job.
+  BrowserExtensionLoader.setReplacedExtensions(record => isBlurExtensionName(record.name) && modestyStatus().active);
+  allowPageChannels('baglib-modesty-page:', fromFilteredPage);
+  ipcMain.handle('baglib-modesty-page:status', (event) => {
+    if (!fromFilteredPage(event)) throw Error('invalid-request');
+    const { settings, active } = modestyStatus();
+    return { active, facesOnly: settings.facesOnly, blurPx: settings.blurAmount };
+  });
+  ipcMain.handle('baglib-modesty-page:check', async (event, request: unknown): Promise<ModestyResult> => {
+    if (!fromFilteredPage(event)) throw Error('invalid-request');
+    const { settings, active } = modestyStatus();
+    if (!active) return failed('off');
+    const body = request && typeof request === 'object' ? request as { url?: unknown; bytes?: unknown; video?: unknown } : {};
+    if (body.bytes instanceof Uint8Array) return body.bytes.length ? modestyEngine.check(Buffer.from(body.bytes), settings, body.video === true) : failed('empty');
+    const url = pagePictureAddress(body.url);
+    return url ? modestyEngine.checkUrl(url, settings, event.sender.session) : failed('address');
   });
 }

@@ -864,7 +864,23 @@ export class BrowserExtensionLoader {
     }
   }
 
+  /**
+   * KEY-635: extensions another BagLib feature does instead (HaramBlur, while BagLib's own modesty filter is on) are
+   * not loaded, so pages are not filtered twice.
+   */
+  private static replacedBy: ((record: BrowserExtensionRecord) => boolean) | null = null;
+  public static setReplacedExtensions(test: (record: BrowserExtensionRecord) => boolean): void {
+    BrowserExtensionLoader.replacedBy = test;
+  }
+
   private async loadRecordIntoSession(record: BrowserExtensionRecord, targetSession: ExtensionSessionLike): Promise<void> {
+    try {
+      if (BrowserExtensionLoader.replacedBy?.(record)) {
+        this.readyStates.set(record.id, 'idle');
+        this.lastErrors.delete(record.id);
+        return;
+      }
+    } catch { /* load it as usual */ }
     if (!fs.existsSync(path.join(record.path, 'manifest.json'))) {
       this.readyStates.set(record.id, 'error');
       this.lastErrors.set(record.id, 'missing-manifest');

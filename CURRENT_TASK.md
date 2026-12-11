@@ -1,3 +1,33 @@
+## KEY-635: modesty filter in the integrated browser and Coursera (2026-12-11). Agent: Claude Code. Status: implemented, tested, committed
+- **Request:** the user's "Yes, continue" on phase 3 of `docs/features/modesty-filter/PLAN.md`.
+- **Page script** (`src/main/services/modesty/page-filter.preload.ts`, a tsup entry):
+  - It is registered as a frame preload on `persist:baglib-feed`, `persist:baglib-feed-clean` and `persist:coursera` by `installPageFilter()`, after the database opens. It runs in the isolated world.
+  - Pictures and videos are blurred by CSS before they paint.
+  - **Pictures:** each is checked once. Clear pictures show. With "people only" on, women get fixed-position blurred patches that follow scrolling and resizing; otherwise the picture stays blurred. `blob:` pictures are read on the page. SVGs count as clear.
+  - **Videos:** while a video plays, a frame is read about every 1.5 s (scaled to 640 px), and the patches move with it. If the page may not read a frame (a cross-origin video), the video stays blurred.
+  - Alt+click shows a blurred picture or video. In full screen the patches move into the full-screen element; a full-screen `<video>` with women is blurred whole.
+- **Main side** (`src/main/ipc/modesty.ts`):
+  - `baglib-modesty-page:status` and `baglib-modesty-page:check` are opened to web pages through the new `allowPageChannels` in `ipc-guard.ts`. Only senders whose session is one of those three, on an http(s) frame, are accepted.
+  - URLs: public `http(s)` and `data:image` only. Private and local hosts and credentials are refused (`pagePictureAddress`). Pictures are fetched through the page's own session.
+  - Pages get back only boxes and a verdict, never pixels.
+- **HaramBlur:** `BrowserExtensionLoader.setReplacedExtensions` skips loading blur extensions while BagLib's filter is on. The extension stays installed and enabled, shown as idle.
+- **Settings text:** updated in both languages to mention the browser, Coursera, video and Alt+click.
+- **Tests:**
+  - `tests/shared/modesty.test.ts` has 8 tests, including page addresses and the page-channel guard.
+  - Full suite: 3445 of 3445 pass. `tsc` is clean, eslint is clean on the changed files, and `build:main` passes.
+  - `build:renderer` was not run, because the user's dev server was up.
+- **Live check** (`scripts/modesty-browser-live/run.mjs`): AR 8/8 and EN 8/8.
+  - Wikipedia "Hijab": Malala is covered by a patch.
+  - The Beatles: the pictures show.
+  - Videos: the Arabic real-file lecture shows; a video made from a woman's photo gets a patch while it plays; a cross-origin video stays blurred.
+  - HaramBlur stays installed but does not run; the pages cannot see BagLib's functions.
+  - Evidence is in `.baglib-data/modesty-browser-evidence`.
+- **Not checked live:** Coursera itself, because it needs the user's login. The same script runs on its session.
+- **Limits:**
+  - CSS background images are not checked yet.
+  - Up to about 1.5 s of a new scene can show before the next frame check.
+  - Coursera's MP4s, if served cross-origin without permission, stay blurred whole (Alt+click shows them).
+
 ## KEY-624: BagLib's own modesty filter, phases 1, 2 and 5 (2026-12-11). Agent: Claude Code. Status: done (phases 1, 2 and 5)
 - **Request:** blur only women (and nudity) instead of every picture. The user wants BagLib's own filter built on HaramBlur 0.6.14's models and code; they stated in chat that HaramBlur's owner gave permission. The user approved the `@litertjs/core` dependency. Plan: `docs/features/modesty-filter/PLAN.md`.
 - **Engine:**

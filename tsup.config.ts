@@ -21,6 +21,7 @@ export default defineConfig({
     'src/main/feed-reader-worker.ts',
     'src/main/services/browser/browser-namespace.preload.ts',
     'src/main/services/browser/browser-namespace-post.preload.ts',
+    'src/main/services/modesty/page-filter.preload.ts',
     'src/preload/index.ts',
   ],
   outDir: 'dist',

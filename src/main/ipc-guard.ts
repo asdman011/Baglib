@@ -62,11 +62,23 @@ export function isExtensionSender(event: Pick<IpcMainInvokeEvent | IpcMainEvent,
  * Checks the sender of every call to the main process in one place (KEY-501), for handlers with and without a check
  * of their own. Call it before any handler is registered.
  */
+/**
+ * Channels that BagLib's own preload scripts call from inside web pages (KEY-635), each with a check of who may call
+ * it. Only channels registered here are opened to web pages, and only to the senders their check accepts.
+ */
+const pageChannels: { prefix: string; accepts: (event: IpcMainInvokeEvent | IpcMainEvent) => boolean }[] = [];
+export function allowPageChannels(prefix: string, accepts: (event: IpcMainInvokeEvent | IpcMainEvent) => boolean): void {
+  if (!prefix.endsWith(':')) throw Error('A page channel prefix ends with a colon');
+  pageChannels.push({ prefix, accepts });
+}
+const isAllowedPageCall = (channel: string, event: IpcMainInvokeEvent | IpcMainEvent) =>
+  pageChannels.some(entry => channel.startsWith(entry.prefix) && entry.accepts(event));
+
 export function guardIpc(ipc: IpcMain, devOrigins: readonly string[]): void {
   const refuse = (channel: string, event: IpcMainInvokeEvent | IpcMainEvent): boolean => {
     let allowed = false;
     try {
-      allowed = isOwnSender(event, devOrigins) || (isExtensionChannel(channel) && isExtensionSender(event));
+      allowed = isOwnSender(event, devOrigins) || (isExtensionChannel(channel) && isExtensionSender(event)) || isAllowedPageCall(channel, event);
     } catch { /* the sender is gone */ }
     if (!allowed) console.warn('[baglib:ipc] Refused a call from outside BagLib:', channel);
     return !allowed;
