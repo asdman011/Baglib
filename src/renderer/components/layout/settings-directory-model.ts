@@ -5,6 +5,7 @@ import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
 import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 import { BROWSER_EXTENSIONS_SETTING } from '../../../shared/browser-extensions';
 import { NOTIFICATION_PREFERENCES_SETTING } from '../../../shared/notification-preferences';
+import { STORAGE_LIMIT_SETTING } from '../../../shared/app-storage';
 import { ADDONS_STATE_SETTING, isSettingEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
 
 export const SETTINGS_GROUPS = [
@@ -36,6 +37,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'theme', group: 'appearance', label: 'settingTheme', description: 'settingThemeDescription', action: 'theme', keys: ["baglib-theme"] },
   { id: 'dashboard', group: 'appearance', label: 'settingDashboard', description: 'settingDashboardDescription', action: 'dashboard', keys: ["dashboard.layout.v1", "dashboard.study.preferences.v1"] },
   { id: 'folder', group: 'library', label: 'settingFolder', description: 'settingFolderDescription', action: 'folder', keys: [] },
+  { id: 'appStorage', group: 'general', label: 'settingAppStorage', description: 'settingAppStorageDescription', action: 'appStorage', keys: [STORAGE_LIMIT_SETTING] },
   { id: 'storage', group: 'library', label: 'settingStorage', description: 'settingStorageDescription', action: 'storage', keys: [] },
   { id: 'library', group: 'library', label: 'settingLibrary', description: 'settingLibraryDescription', action: 'library', keys: ["library_view_preferences"] },
   { id: 'rss', group: 'library', label: 'settingRss', description: 'settingRssDescription', action: 'rss', keys: ["rss.notify.v1"] },

@@ -1,7 +1,11 @@
+// KEY-623: must stay the first import, so a moved data folder is used before anything reads it.
+import './data-location-boot';
 import { STALL_REPORT_MS, requestsSince } from './ipc-watch';
 import { describeStall } from './stall-report';
 import { startFreezeProfiler, traceStartup } from './freeze-profiler';
 import { cleanUpLeftovers } from './services/storage-cleanup';
+import { removeFolderLeftByMove, settleDataLocationAtStart } from './data-move';
+import { registerAppStorageIpc, startStorageWatch, stopStorageWatch } from './ipc/app-storage';
 import { getDatabasePath } from './database/connection';
 import { busyPercentBetween, cpuTotals } from './services/heavy-work';
 import { installExtensionWarningFilter } from './extension-warnings';
@@ -613,6 +617,7 @@ registerSourceUrlIpc();
 setAddedResources(featuresDirectory(app.getPath('userData')));
 registerFeatureIpc();
 registerAddonsIpc(() => addonHost.sync());
+registerAppStorageIpc();
 
 // Switchable Add-on IPC Handlers (each group throws `addon-disabled` when turned off)
 addonHost.withAddon('feed', () => {
@@ -822,6 +827,7 @@ app.on('child-process-gone', (_event, details) => {
 });
 
 app.whenReady().then(async () => {
+  if (!await settleDataLocationAtStart()) return;
   // Remove the default Chromium/Electron menu so built-in Edit accelerators
   // (e.g. Ctrl+Z / Ctrl+Shift+Z) don't swallow reader mark history shortcuts.
   Menu.setApplicationMenu(null);
@@ -878,6 +884,8 @@ app.whenReady().then(async () => {
     startPlannerReminders();
     addonHost.start();
     console.log("[baglib] Database initialized successfully.");
+    if (!isLiveHarnessRun()) startStorageWatch();
+    void removeFolderLeftByMove().catch(error => console.warn('[baglib:storage] Old data folder not removed:', errorMessage(error)));
   } catch (e) {
     console.error("[baglib] Database initialization failed:", e);
     const language = app.getLocale().startsWith('ar') ? 'ar' : 'en';
@@ -961,6 +969,7 @@ app.on('before-quit', event => {
     return;
   }
   shutdownStarted = true;
+  stopStorageWatch();
   offscreenShim.closeAll();
   ocrService.shutdown();
   void shutdownMaterialSave().then(() => Promise.allSettled([addonHost.shutdown(), confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()])).finally(() => {

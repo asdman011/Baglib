@@ -207,6 +207,7 @@ export function NotificationCenter() {
       }
       setState({ open: false });
       if (record.target === 'extensions') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'browserExtensions' }));
+      else if (record.target === 'storage') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'appStorage' }));
       else setViewMode(record.target);
     });
     const loadPrefs = () => { void loadNotificationPreferences().then(next => setState({ prefs: next })).catch(() => {}); };

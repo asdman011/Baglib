@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-11, Claude Code, KEY-623: Settings > Space and storage. Shows usage by group, an optional GB limit with near/over notifications, a 200 MB browser cache cap with periodic trim and a clear button, and moving the data folder to another drive and back (pointer file read before start, copy at the next start, old folder removed after). Live-tested in AR and EN.
 - 2026-12-11, Claude Code, KEY-622: BagLib now removes old update backups (keeps 2) and failed poetry imports 2 min after start; freed 989 MB on the user's profile. KEY-621: the start-up trace now actually writes.
 - 2026-12-11, Claude Code, KEY-621 (open): the dev start-up freeze is a native Chromium task (no JS on the stack). Dev builds now record V8 samples and a Chromium start-up trace to name it. A storage audit found unpruned migration backups (1.07 GB) and stale poetry staging (207 MB).
 - 2026-12-11, Claude Code, KEY-620: first-run guide no longer crashes without the Electron bridge; extension load warnings shortened to one line each; freeze log now says busy vs waiting. The 4.7 s freeze was not reproducible on a profile copy.

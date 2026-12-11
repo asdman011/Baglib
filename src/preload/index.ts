@@ -505,6 +505,17 @@ export const API = {
     };
   },
 
+  // Settings > Storage: space used, limit, browser caches, moving the data folder (KEY-623)
+  appStorage: {
+    report: (fresh?: boolean): Promise<import('../shared/app-storage').AppStorageReport & { moveError?: string }> => ipcRenderer.invoke('app-storage:report', fresh === true),
+    setLimit: (gb: number): Promise<import('../shared/app-storage').AppStorageReport> => ipcRenderer.invoke('app-storage:set-limit', gb),
+    clearCaches: (): Promise<import('../shared/app-storage').AppStorageReport> => ipcRenderer.invoke('app-storage:clear-caches'),
+    openFolder: (): Promise<string> => ipcRenderer.invoke('app-storage:open-folder'),
+    chooseMove: (): Promise<import('../shared/app-storage').MoveCheckResult | null> => ipcRenderer.invoke('app-storage:choose-move'),
+    moveBackCheck: (): Promise<import('../shared/app-storage').MoveCheckResult> => ipcRenderer.invoke('app-storage:move-back-check'),
+    move: (target: string): Promise<import('../shared/app-storage').MoveCheckResult> => ipcRenderer.invoke('app-storage:move', target),
+  },
+
   // Storage Management (Story 7 / KEY-7)
   storage: {
     getHealthSummary: () => ipcRenderer.invoke('storage:get-health-summary'),

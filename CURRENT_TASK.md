@@ -1,3 +1,38 @@
+## Settings > Space and storage (`KEY-623`) (2026-12-11). Agent: Claude Code (the user asked for a storage page with usage, a limit warning, capped browser caches, and moving data to another drive)
+- **Page:** new Settings entry `appStorage` ("Space and storage" / "المساحة والتخزين", group general), `src/renderer/components/layout/AppStorageSettings.tsx`. It shows:
+  - the total and per-group sizes (`classifyStoragePath` in `src/shared/app-storage.ts`);
+  - free space on the drive and the data folder, with Open folder and Measure again;
+  - a limit select (none, 5–100 GB, key `storage.limitGb.v1`);
+  - Clear browser caches;
+  - Move to another drive, and Move back.
+- **Limit warning (`src/main/ipc/app-storage.ts`):**
+  - `checkStorageLimit` publishes a `storage` notification at 90% and above 100%, once a day per level. The notification target `storage` opens the page (NotificationCenter).
+  - `startStorageWatch` runs 3 min after start and every 6 h, not in live harness runs.
+- **Browser caches:**
+  - `src/main/data-location-boot.ts` sets the Chromium `disk-cache-size` switch to 200 MB.
+  - `trimBrowserCaches` clears a profile's HTTP and code caches above 300 MB. It only touches `Partitions/*` folders Chromium created.
+- **Moving the data folder:**
+  - **Pointer file:** `<standard userData>.location.json`. `data-location-boot.ts` must stay the FIRST import of `src/main/index.ts`; it sets `userData` before anything reads it.
+  - **The move:** `settleDataLocationAtStart` (`src/main/data-move.ts`) runs first in `whenReady`, before the DB opens. It copies with a progress window (`copyDataFolder`), skipping caches. Chromium state files may be skipped when locked; BagLib's own files must copy, or the move rolls back and the error shows once on the page. On success it writes `path`/`previous`, then relaunches.
+  - **Old folder:** `removeFolderLeftByMove` removes the old folder after the DB opens from the new one (rename to `.removing-*`, then rm; a failure is retried at the next start).
+  - **Missing drive:** a Retry/Quit dialog, never an empty library.
+  - **Target check:** the target must be empty or new, outside the data folder, writable, and on a drive with room. A non-empty folder is replaced by a `BagLib` folder inside it.
+- **Quran packs (user question):** they are not leftover downloads. `quran-reader.ts` opens the pack SQLite files and fonts every time it shows the Quran. `quran/derived` holds rebuildable copies made from them. Both must ship with a prebuilt database. Only the archives that were downloaded are disposable, and those are already deleted after install.
+- **Tests:**
+  - `tests/services/app-storage.test.ts` 7/7;
+  - tsc clean; eslint clean on the changed files; `build:main` and `build:renderer` pass;
+  - full suite 3437: 3436 pass, with the known KEY-355 FTS timing flake passing on rerun.
+- **Live (`scripts/app-storage-live/`, throwaway `.baglib-data` profiles, real AR+EN PDFs from `tests/real-files` added as books):**
+  - AR and EN both PASS, 14 checks each;
+  - covered: a 5.2 GB placeholder pushes usage past a 5 GB limit, which shows "over" and publishes the notification; caches cleared; move to a new folder; restart from it with the books and limit kept; old folder removed; move back; books kept; moved folder removed; 0 console errors;
+  - evidence is in `.baglib-data/key623-evidence`.
+- **Incident:** `npm run build:renderer` rebuilt `out/`, which also holds the dev server's Turbopack cache, so the user's running `npm run dev` crashed. I restarted it in a new terminal tab. Next time, don't run `build:renderer` while the user's dev server is up, or warn first.
+- **Not done:** the Gemini research step was skipped after three Gemini failures earlier the same day. The real profile's Feed caches (405 MB) will be trimmed by the first periodic check.
+- **Files:**
+  - new: `src/shared/app-storage.ts`, `src/main/services/app-storage.ts`, `src/main/ipc/app-storage.ts`, `src/main/data-location-boot.ts`, `src/main/data-move.ts`, `src/renderer/components/layout/AppStorageSettings.tsx`, `tests/services/app-storage.test.ts`, `scripts/app-storage-live/main.cjs`, `scripts/app-storage-live/run.mjs`;
+  - changed: `src/main/index.ts`, `src/preload/index.ts`, `src/shared/notifications.ts`, `src/renderer/components/layout/NotificationCenter.tsx`, `src/renderer/components/layout/SettingsDirectory.tsx`, `src/renderer/components/layout/settings-directory-model.ts`, `src/renderer/translations.ts`, `CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`.
+- **Jira:** KEY-623 (Task, parent KEY-294, label Library), Done after the push.
+
 ## Automatic leftover cleanup (`KEY-622`) and start-up trace fix (`KEY-621`) (2026-12-11). Agent: Claude Code (user: "Yes, add cleanup")
 - **KEY-622 (new `src/main/services/storage-cleanup.ts`):**
   - **What it removes:**
