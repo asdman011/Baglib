@@ -32,7 +32,8 @@
   - `scripts/feed-perf-live/main.cjs`
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-619 (parent KEY-294, label Library).
+- **Jira:** KEY-619 (parent KEY-294, label Library), Done after the push.
+- **Commit:** cb5f3d4b, pushed to origin/feature/library-domain.
 
 ## Review cards from Feed highlights (`KEY-618`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 5, "flashcards from Feed highlights into the spaced-repetition system".
