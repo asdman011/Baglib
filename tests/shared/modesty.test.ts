@@ -116,3 +116,18 @@ test('KEY-638: only embedded web frames are filtered by BagLib, never its own pa
   const code = frameFilterCode('/* bundle */', { active: true, settings: { facesOnly: true, blurAmount: 30 } as never });
   assert.match(code, /BAGLIB_MODESTY = \{"key":"__baglibModesty_[0-9a-f]{12}","status":\{"active":true,"facesOnly":true,"blurPx":30\}\}/);
 });
+
+test('KEY-639: covers for a shared copy keep whole pages, real numbers and boxes inside the page', async () => {
+  const { validCovers, validateExportOptions, filterForExport } = await import('../../src/shared/material-save');
+  assert.equal(validCovers(undefined), null);
+  assert.equal(validCovers([]), null);
+  assert.deepEqual(validCovers([
+    { page: 3, boxes: [{ x: 90, y: -5, width: 30, height: 20 }, { x: 'a', y: 0, width: 1, height: 1 }, { x: 1, y: 1, width: 0, height: 5 }] },
+    { page: 0, boxes: [{ x: 1, y: 1, width: 1, height: 1 }] },
+    { page: 2.5, boxes: [{ x: 1, y: 1, width: 1, height: 1 }] },
+    { page: 4, boxes: [] },
+  ]), [{ page: 3, boxes: [{ x: 90, y: 0, width: 10, height: 20 }] }]);
+  const options = validateExportOptions({ categories: [], pages: { from: 2, to: 3 }, covers: [{ page: 1, boxes: [{ x: 0, y: 0, width: 5, height: 5 }] }, { page: 3, boxes: [{ x: 0, y: 0, width: 5, height: 5 }] }] });
+  assert.deepEqual(filterForExport({ items: [], bookmarks: [] }, options).covers, [{ page: 3, boxes: [{ x: 0, y: 0, width: 5, height: 5 }] }]);
+  assert.equal(filterForExport({ items: [], bookmarks: [] }, validateExportOptions({ categories: [] })).covers, undefined);
+});

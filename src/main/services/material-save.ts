@@ -194,19 +194,22 @@ export class MaterialSaveService {
     return stagedSha;
   }
 
-  private async stage(python: string, source: string, payload: AdditionsPayload): Promise<{ output: string; ocrEmbedded: number; cleanup: () => Promise<void> }> {
+  private async stage(python: string, source: string, payload: AdditionsPayload): Promise<{ output: string; ocrEmbedded: number; covered: number; cleanup: () => Promise<void> }> {
     await mkdir(this.env.staging, { recursive: true });
     const id = randomUUID();
     const input = path.join(this.env.staging, `${id}.json`), output = path.join(this.env.staging, `${id}.pdf`);
     await writeFile(input, JSON.stringify(payload), { flag: 'wx' });
     const cleanup = async () => { await rm(input, { force: true }); await rm(output, { force: true }); };
     try {
-      const result = JSON.parse(await run(python, [this.env.helper, 'write', source, output, input])) as { written: number; bookmarks: number; ocrEmbedded?: number };
+      const result = JSON.parse(await run(python, [this.env.helper, 'write', source, output, input])) as { written: number; bookmarks: number; ocrEmbedded?: number; covered?: number };
       // Validate before anything is published: the output opens, has the same pages, and holds what was written.
       const check = JSON.parse(await run(python, [this.env.helper, 'inspect', output])) as { pages: number; owned: number; ownedOutline: number };
       const before = JSON.parse(await run(python, [this.env.helper, 'inspect', source])) as { pages: number; outside: number };
       if (check.pages !== before.pages || check.owned < result.written || check.ownedOutline !== result.bookmarks) throw new Error('corrupt-output');
-      return { output, ocrEmbedded: result.ocrEmbedded ?? 0, cleanup };
+      // KEY-639: a copy that should hide women but did not draw every patch is never published.
+      const wanted = (payload.covers ?? []).reduce((sum, cover) => sum + cover.boxes.length, 0);
+      if ((result.covered ?? 0) < wanted) throw new Error('corrupt-output');
+      return { output, ocrEmbedded: result.ocrEmbedded ?? 0, covered: result.covered ?? 0, cleanup };
     } catch (error) { await cleanup(); throw error; }
   }
 
@@ -298,7 +301,7 @@ export class MaterialSaveService {
   }
 
   /** An exported copy with only the chosen BagLib additions; the working file and the database are not changed. */
-  async exportCopy(workId: string, options: ExportOptions, destination: string): Promise<{ items: number; bookmarks: number }> {
+  async exportCopy(workId: string, options: ExportOptions, destination: string): Promise<{ items: number; bookmarks: number; covered: number }> {
     const file = this.file(workId);
     if (!file) throw new Error('unsupported');
     const python = this.env.python();
@@ -307,7 +310,7 @@ export class MaterialSaveService {
     const staged = await this.stage(python, file.path, payload);
     try {
       await publishPdfOutput({ staged: staged.output, target: destination, stagedSha256: await fileSha256(staged.output), ...(existsSync(destination) ? { expectedTargetSha256: await fileSha256(destination) } : {}), backup: false });
-      return { items: payload.items.length, bookmarks: payload.bookmarks.length };
+      return { items: payload.items.length, bookmarks: payload.bookmarks.length, covered: staged.covered };
     } finally { await staged.cleanup(); }
   }
 

@@ -1,6 +1,7 @@
 // See run.mjs. KEY-636 live check: pictures inside real PDFs (tests/real-files) are checked; women are covered,
 // clear pictures and pages of text are not; scanned pages are not falsely covered.
-const { app } = require('electron');
+const { app, dialog } = require('electron');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -9,6 +10,9 @@ assert.equal(path.dirname(directory), fs.realpathSync('.baglib-data'));
 app.setPath('userData', directory);
 app.setAppPath(path.resolve(__dirname, '../..'));
 const stage = process.env.BAGLIB_STAGE || 'seed';
+// KEY-639: the export's save window answers by itself with a file in the throwaway profile.
+let exportCount = 0;
+dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(directory, `export-${++exportCount}.pdf`) });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const files = JSON.parse(fs.readFileSync('tests/real-files/manifest.json', 'utf8')).files;
 const books = [
@@ -103,6 +107,61 @@ app.on('browser-window-created', (_, win) => {
     await goTo(memPage); await pause(1000);
     const again = await layerAt(memPage);
     check('a PDF opened again is covered at once from memory', again && !again.includes('pending') && again !== 'locked' && again === books[0].states[memPage].modes, { memPage, again, first: books[0].states[memPage].modes, memory: fs.existsSync(path.join(directory, 'modesty-pdf-memory.json')) });
+    // KEY-639: exporting a copy offers to hide women only when there are some, and the copy carries solid patches.
+    const exportLabel = lang === 'ar' ? 'تصدير نسخة…' : 'Export a copy…', documentLabel = lang === 'ar' ? 'المستند وأدوات PDF' : 'Document & PDF tools';
+    const openExport = async () => {
+      const how = await evaluate(`(() => {
+        const item = document.querySelector('[data-pdf-header-item=export]');
+        if (item) { item.click(); return 'header-item'; }
+        const more = document.querySelector('[data-pdf-header-more]');
+        if (more) { more.click(); return 'more'; }
+        const direct = document.querySelector('[data-export-open]');
+        if (direct) { direct.click(); return 'button'; }
+        const byText = text => [...document.querySelectorAll('button, [role=menuitem]')].find(b => (b.textContent || '').trim() === text || b.getAttribute('aria-label') === text || b.title === text);
+        const found = byText(${JSON.stringify(exportLabel)});
+        if (found) { found.click(); return 'item'; }
+        const menu = byText(${JSON.stringify(documentLabel)});
+        if (menu) { menu.click(); return 'menu'; }
+        return null;
+      })()`);
+      const clickText = async text => evaluate(`(() => { const want = ${JSON.stringify(text)}; const b = [...document.querySelectorAll('button, [role^=menuitem]')].find(b => (b.textContent || '').trim() === want); b?.click(); return !!b; })()`);
+      if (how === 'more') {
+        await pause(400);
+        if (!await evaluate("!!document.querySelector('[data-pdf-header-item=export]') && (document.querySelector('[data-pdf-header-item=export]').click(), true)")) {
+          await clickText(documentLabel); await pause(400); await clickText(exportLabel);
+        }
+      }
+      if (how === 'menu') {
+        await pause(400);
+        await evaluate(`(() => { const b = [...document.querySelectorAll('button, [role=menuitem]')].find(b => (b.textContent || '').trim() === ${JSON.stringify(exportLabel)}); b?.click(); return !!b; })()`);
+      }
+      const items = await evaluate("[...document.querySelectorAll('[data-pdf-header-item]')].map(b => b.dataset.pdfHeaderItem + (b.disabled ? '(off)' : '')).join(',')");
+      await until("!!document.querySelector('[data-export-pdf]')", 'export dialog (' + how + ': ' + items + ')', 50);
+    };
+    await openExport();
+    await until("!!document.querySelector('[data-export-modesty-toggle]')", 'modesty toggle', 900);
+    const offer = await evaluate("({ checked: document.querySelector('[data-export-modesty-toggle]').checked, text: document.querySelector('[data-export-modesty]').innerText })");
+    fs.writeFileSync(path.join(evidence, `export-${lang}.png`), (await win.webContents.capturePage()).toPNG());
+    await evaluate("document.querySelector('[data-export-all-pages]') && document.querySelector('[data-export-go]').click()");
+    await until("!!document.querySelector('[data-export-message]')", 'export done', 1500);
+    const exported = await evaluate("({ state: document.querySelector('[data-export-message]').dataset.exportMessage, text: document.querySelector('[data-export-message]').innerText })");
+    const out = path.join(directory, `export-${exportCount}.pdf`);
+    try { fs.copyFileSync(out, path.join(evidence, `export-${lang}.pdf`)); } catch {}
+    let patches = -1;
+    try { patches = Number(execFileSync(path.resolve('.baglib-data/pdf-engine/python/python.exe'), ['-c', 'import sys, pikepdf\nd = pikepdf.open(sys.argv[1])\nprint(sum(1 for p in d.pages for k, v in (p.obj.get("/Resources", {}).get("/XObject", {}) or {}).items() if v.get("/BagLibCover")))', out]).toString().trim()); } catch (error) { patches = String(error.message).slice(0, 200); }
+    check('exporting offers to hide women (on by default) and the copy has the grey patches as images', offer.checked && exported.state === 'done' && typeof patches === 'number' && patches > 0, { offer, exported, patches });
+    await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.querySelector('[data-export-pdf] button[aria-label]')?.click()"); await pause(600);
+    // The Arabic scanned book has no women: no toggle once its pages are checked.
+    await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label="${libraryLabel}"]')?.click() || document.querySelector('[data-nav-item=library]')?.click()`);
+    await until(`[...document.querySelectorAll('*')].some(e => e.children.length === 0 && e.textContent.includes(${JSON.stringify(books[1].title)}))`, 'library for scan');
+    await evaluate(`(() => { const isRead = b => b.title === '${readLabel}' || b.textContent.trim() === '${readLabel}'; let node = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent.includes(${JSON.stringify(books[1].title)})); while (node && ![...node.querySelectorAll('button')].some(isRead)) node = node.parentElement; [...node.querySelectorAll('button')].find(isRead).click(); })()`);
+    await until("!!document.querySelector('.pdf-page-container canvas[data-pdf-painted-at]')", 'scan reopened', 600);
+    await pause(1500);
+    await openExport();
+    await until("!document.querySelector('[data-export-modesty-progress]') && !!document.querySelector('[data-export-pdf]')", 'scan checked', 1500).catch(() => {});
+    const scanOffer = await evaluate("({ toggle: !!document.querySelector('[data-export-modesty-toggle]'), checking: !!document.querySelector('[data-export-modesty-progress]') })");
+    check('a book without women is exported without any offer to hide them', !scanOffer.toggle && !scanOffer.checking, scanOffer);
+    await evaluate("document.querySelector('[data-export-pdf] button[aria-label]')?.click()"); await pause(400);
     const mag = Object.values(books[0].states), scan = Object.values(books[1].states);
     check('magazine pictures are all checked (none left waiting)', mag.some(s => s.modes) && mag.every(s => !s.modes.includes('pending')), books[0].states);
     check('magazine: some pictures show, and women are covered by patches or blur', /clear/.test(mag.map(s => s.modes).join()) && mag.some(s => s.patches + s.covers > 0), tally);

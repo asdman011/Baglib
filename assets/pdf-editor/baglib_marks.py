@@ -909,6 +909,55 @@ def embed_ocr_text_layer(document, source_path, ocr_pages):
     return embedded_pages, []
 
 
+COVER_GREY = bytes([96, 96, 96])
+
+
+def cover_pictures(document, covers):
+    """KEY-639: solid grey patches over the women the modesty filter found. Each patch is one small image drawn on
+    the page, so the shared copy shows nothing under it, yet anyone may delete the image in a PDF editor; the page's
+    own content is left untouched."""
+    count = len(document.pages)
+    drawn = 0
+    image = None
+    for entry in covers or []:
+        try:
+            page_number = int(entry.get("page", 0))
+        except Exception:
+            continue
+        if page_number < 1 or page_number > count:
+            continue
+        boxes = [box for box in entry.get("boxes", [])[:200] if all(isinstance(box.get(key), (int, float)) for key in ("x", "y", "width", "height"))]
+        if not boxes:
+            continue
+        if image is None:
+            image = pikepdf.Stream(document, COVER_GREY)
+            image.Type = Name.XObject
+            image.Subtype = Name.Image
+            image.Width, image.Height, image.BitsPerComponent = 1, 1, 8
+            image.ColorSpace = Name.DeviceRGB
+            image.BagLibCover = True
+            image = document.make_indirect(image)
+        page = document.pages[page_number - 1]
+        frame = Frame(page)
+        name = pikepdf.Page(page).add_resource(image, Name.XObject, prefix="BagLibCover")
+        ops = []
+        for box in boxes:
+            x = max(0.0, min(100.0, float(box["x"])))
+            y = max(0.0, min(100.0, float(box["y"])))
+            w = max(0.0, min(100.0 - x, float(box["width"])))
+            h = max(0.0, min(100.0 - y, float(box["height"])))
+            if w <= 0 or h <= 0:
+                continue
+            x0, y0, x1, y1 = frame.rect({"x": x, "y": y, "width": w, "height": h})
+            ops.append(f"q {x1 - x0:.3f} 0 0 {y1 - y0:.3f} {x0:.3f} {y0:.3f} cm {name} Do Q")
+            drawn += 1
+        if ops:
+            # The page's own drawing is closed first, so its state never moves the patches.
+            page.contents_add(pikepdf.Stream(document, b"q\n"), prepend=True)
+            page.contents_add(pikepdf.Stream(document, ("Q\n" + "\n".join(ops) + "\n").encode("latin-1")), prepend=False)
+    return drawn
+
+
 def write(source, output, payload_path):
     with open(payload_path, encoding="utf-8") as handle:
         payload = json.load(handle)
@@ -953,9 +1002,10 @@ def write(source, output, payload_path):
                 for entry in bookmarks:
                     # An invisible separator (U+2063) at the start of the title marks the item as BagLib's.
                     outline.root.append(pikepdf.OutlineItem("⁣" + str(entry.get("title") or entry["page"]), int(entry["page"]) - 1))
+        covered = cover_pictures(document, payload.get("covers") or [])
         text_appearances.finish()
         document.save(output, object_stream_mode=pikepdf.ObjectStreamMode.generate, deterministic_id=False)
-    print(json.dumps({"written": written, "bookmarks": len(bookmarks), "ocrEmbedded": ocr_embedded, "warnings": text_appearances.warnings + ocr_warnings}))
+    print(json.dumps({"written": written, "bookmarks": len(bookmarks), "ocrEmbedded": ocr_embedded, "covered": covered, "warnings": text_appearances.warnings + ocr_warnings}))
 
 
 def inspect(path):

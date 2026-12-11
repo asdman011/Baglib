@@ -1,11 +1,12 @@
 'use client';
 import { Layer } from '../ui/Layer';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { AlertTriangle, FileDown, X } from 'lucide-react';
 import { ADDITION_KINDS, COLOR_HEX, EXPORT_CATEGORIES, type AdditionKind, type ExportCategory, type MaterialSaveStatus } from '../../../shared/material-save';
 import type { TranslationKey } from '../../translations';
 import { InfoTip } from '../layout/InfoTip';
+import { scanDocumentCovers, type CoverScan } from './PdfModestyLayer';
 
 type T = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
@@ -63,15 +64,28 @@ export function ExportPdfDialog({ workId, pages, onClose, t, lang, dir }: { work
   const [colors, setColors] = useState<Set<string>>(new Set());
   const [kinds, setKinds] = useState<Set<AdditionKind>>(new Set());
   const [busy, setBusy] = useState(false);
+  // KEY-639: the shared copy can hide women. Offered only when the filter found something to cover in this PDF.
+  const [scan, setScan] = useState<CoverScan | null>(null);
+  const [coverWomen, setCoverWomen] = useState(true);
+  const scanned = useRef<Promise<CoverScan> | null>(null);
+  useEffect(() => {
+    const stop = new AbortController();
+    scanned.current = scanDocumentCovers(setScan, stop.signal, pages);
+    return () => stop.abort();
+  }, [pages]);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const toggle = <V,>(set: Set<V>, value: V) => { const next = new Set(set); if (next.has(value)) next.delete(value); else next.add(value); return next; };
   const info = (label: TranslationKey, text: TranslationKey) => <InfoTip label={label} ariaLabel={t('infoAbout', { label: t(label) })} text={t(text)} />;
   const run = async () => {
     setBusy(true); setMessage(null);
     try {
-      const result = await window.electronAPI.materialSave.exportCopy(workId, { categories: [...categories], pages: range, colors: colors.size ? [...colors] : null, kinds: kinds.size ? [...kinds] : null }, lang);
+      // A copy waits until every page has been checked, so a woman on a page not reached yet is still covered
+      // (covering is the default; the choice is shown as soon as the first one is found).
+      const final = coverWomen && scanned.current ? await scanned.current : null;
+      const covers = final?.covers.length ? final.covers : null;
+      const result = await window.electronAPI.materialSave.exportCopy(workId, { categories: [...categories], pages: range, colors: colors.size ? [...colors] : null, kinds: kinds.size ? [...kinds] : null, covers }, lang);
       if (!result.ok) setMessage({ ok: false, text: result.error === 'engine-missing' ? t('saveStateNoEngine') : t('exportFailed') });
-      else if (result.data) setMessage({ ok: true, text: `${t('exportDone', { path: result.data.path })} · ${t('exportCount', { items: result.data.items, bookmarks: result.data.bookmarks })}` });
+      else if (result.data) setMessage({ ok: true, text: `${t('exportDone', { path: result.data.path })} · ${t('exportCount', { items: result.data.items, bookmarks: result.data.bookmarks })}${result.data.covered ? ` · ${t('exportModestyCovered', { count: result.data.covered })}` : ''}` });
     } catch { setMessage({ ok: false, text: t('exportFailed') }); } finally { setBusy(false); }
   };
   const chip = (active: boolean) => `rounded-full border px-2 py-0.5 text-xs ${active ? 'border-emerald-500 bg-emerald-500/15' : 'border-subtle hover:bg-canvas'}`;
@@ -125,6 +139,11 @@ export function ExportPdfDialog({ workId, pages, onClose, t, lang, dir }: { work
             {ADDITION_KINDS.map(kind => <button key={kind} type="button" data-export-kind={kind} aria-pressed={kinds.has(kind)} onClick={() => setKinds(current => toggle(current, kind))} className={chip(kinds.has(kind))}>{t(kindKeys[kind])}</button>)}
           </div>
         </fieldset>
+        {scan?.covers.length ? <label data-export-modesty className="flex items-start gap-2 rounded-lg border border-subtle p-2 text-xs leading-relaxed">
+          <input type="checkbox" data-export-modesty-toggle checked={coverWomen} onChange={event => setCoverWomen(event.target.checked)} className="mt-0.5" />
+          <span><span className="font-bold">{t('exportModestyToggle')}</span><br /><span className="text-muted">{t('exportModestyFound', { pictures: scan.covers.reduce((n, c) => n + c.boxes.length, 0), pages: scan.covers.length })} {t('exportModestyHint')}</span>
+          {!scan.finished && <><br /><span data-export-modesty-progress className="text-muted">{t('exportModestyChecking', { done: scan.done, total: scan.total })}</span></>}</span>
+        </label> : scan && !scan.finished ? <p data-export-modesty-progress className="text-xs text-muted">{t('exportModestyChecking', { done: scan.done, total: scan.total })}</p> : null}
         <p className="text-xs text-muted">{t('exportViewerNote')}</p>
         {message && <p role={message.ok ? 'status' : 'alert'} data-export-message={message.ok ? 'done' : 'failed'} dir="auto" className={`break-all text-xs ${message.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'}`}>{message.text}</p>}
       </div>

@@ -61,7 +61,7 @@ test('policy and export options are validated', () => {
   assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 2 }), { mode: 'interval', intervalMinutes: 1 });
   assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 8 }), { mode: 'interval', intervalMinutes: 10 });
   assert.deepEqual(validateSavePolicy({ mode: 'interval', intervalMinutes: 120 }), { mode: 'interval', intervalMinutes: 30 });
-  assert.deepEqual(validateExportOptions({ categories: ['textMarks', 'nope'], pages: { from: 2, to: 1 }, colors: ['rose', '#fff'] }), { categories: ['textMarks'], pages: null, colors: ['rose'], kinds: null });
+  assert.deepEqual(validateExportOptions({ categories: ['textMarks', 'nope'], pages: { from: 2, to: 1 }, colors: ['rose', '#fff'] }), { categories: ['textMarks'], pages: null, colors: ['rose'], kinds: null, covers: null });
 });
 
 test('additions come from BagLib records; export keeps only what is chosen, replies only when asked', () => {
@@ -153,7 +153,7 @@ test('export: chosen additions only, excluded text absent from the bytes, workin
     const working = sha(file);
     assert.ok(contains(file, 'سؤال خاص جدا'), 'the question is in the working file');
     const out = path.join(dir, 'export.pdf');
-    assert.deepEqual(await service.exportCopy('w1', { categories: ['textMarks'] }, out), { items: 1, bookmarks: 0 });
+    assert.deepEqual(await service.exportCopy('w1', { categories: ['textMarks'] }, out), { items: 1, bookmarks: 0, covered: 0 });
     assert.equal(inspect(out).owned, 1);
     assert.equal(inspect(out).outside, 1, 'outside annotation preserved');
     assert.equal(contains(out, 'سؤال خاص جدا'), false, 'excluded question removed, not hidden');

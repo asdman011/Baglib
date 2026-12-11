@@ -1,3 +1,18 @@
+## KEY-639: share a PDF with women covered (2026-12-12). Agent: Claude Code. Status: done
+- **Request (user):** a toggle in the share menu to share a PDF with women covered; offered only when the filter found women or blurred pictures; the cover is a solid patch placed as an image a PDF editor can delete; the original stays untouched.
+- **Where:** the existing "Export a copy…" dialog (reader "…" menu > Document & PDF tools), which is BagLib's PDF sharing path. No separate share menu exists for PDFs.
+- **How:**
+  - `PdfModestyLayer.tsx`: `scanDocumentCovers(onProgress, signal, expectedPages)` queues every page of the PDF last read at priority EXPORT (remembered pages are instant) and reports covers in page percent: the woman's boxes when "faces only", otherwise the whole picture (also for nsfw and error results). Pages whose picture list fails become `failed` so the scan always ends.
+  - `FileSaveUi.tsx` (`ExportPdfDialog`): starts the scan on open; shows the toggle (on by default) only once something to cover is found, with counts and progress; Export waits for the scan to finish, so a woman on a page not reached yet is still covered.
+  - `src/shared/material-save.ts`: `PageCovers`, `validCovers` (whole pages, finite numbers, boxes clamped to the page, ≤200 boxes/page), `ExportOptions.covers`, `filterForExport` keeps covers in the chosen page range.
+  - `material-save.ts` (main): `exportCopy` returns `covered`; `stage` refuses to publish when fewer patches were drawn than asked.
+  - `assets/pdf-editor/baglib_marks.py`: `cover_pictures` adds one shared 1x1 grey image XObject (`/BagLibCover true`) and draws it scaled over each box, after wrapping the page's own content in q/Q. Page content is not otherwise changed. No new dependency (pikepdf already used).
+  - Translations ar/en: `exportModestyToggle`, `exportModestyFound`, `exportModestyHint`, `exportModestyChecking`, `exportModestyCovered`.
+- **Files:** assets/pdf-editor/baglib_marks.py, scripts/modesty-pdf-live/main.cjs, src/main/services/material-save.ts, src/preload/index.ts, src/renderer/components/reader/FileSaveUi.tsx, src/renderer/components/reader/PdfModestyLayer.tsx, src/renderer/translations.ts, src/shared/material-save.ts, tests/services/material-save.test.ts, tests/shared/modesty.test.ts.
+- **Checks:** tsc clean; ESLint clean on changed files; build:main and build:renderer OK; full suite 3446/3448 then the two failures fixed (an old export-shape expectation updated; a timing-flaky FTS test passes on rerun), focused rerun 48/48; new unit test for covers. Live AR and EN 10/10 each (`scripts/modesty-pdf-live`, PDF_PAGES=1,2,3,5): toggle offered and on for New Scientist, export holds grey patch images (9), rendered page 5 of the copy shows the patch over the woman; the Arabic scanned book shows no toggle.
+- **Limits:** the scan runs in the open reader; a large book takes a while before Export finishes (progress is shown). The known false positive (New Scientist p.2 dark advert as nsfw) is also covered in the copy. Export from the library without opening the book has no covers.
+- **Commit:** pending.
+
 ## KEY-638: modesty filter fixes after the user's test (2026-12-12). Agent: Claude Code. Status: done
 - **Request:** the user tested KEY-635 and KEY-636 and asked for the following.
   - YouTube embedded in the Feed reader and YouTube playlist items were not filtered.

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
 import type { PagePicture } from '../../../shared/reader-picture';
 import type { ModestyResult } from '../../../shared/modesty';
+import type { PageCovers } from '../../../shared/material-save';
 
 /**
  * BagLib's modesty filter on PDF pages (KEY-636, KEY-638). A page is locked until its pictures are known: each picture
@@ -14,7 +15,7 @@ import type { ModestyResult } from '../../../shared/modesty';
 
 type Mode = 'pending' | 'clear' | 'faces' | 'blur' | 'shown';
 export type PictureCheck = { picture: PagePicture; mode: Mode; result?: ModestyResult; before?: Mode; shownBoxes?: Set<number> };
-type PageState = { items: PictureCheck[] | null; listeners: Set<() => void>; stage: 'idle' | 'queued' | 'running' | 'done' };
+type PageState = { items: PictureCheck[] | null; listeners: Set<() => void>; stage: 'idle' | 'queued' | 'running' | 'done' | 'failed' };
 type Record_ = { pictures: PagePicture[]; results: ModestyResult[] };
 type DocState = { pages: Map<number, PageState>; memory?: Promise<Record<string, Record_>>; background?: ReturnType<typeof setTimeout> };
 type Status = { active: boolean; facesOnly: boolean; blurPx: number; settingsKey: string };
@@ -26,7 +27,7 @@ const LEAST_PIXELS = 48;
 const BACKGROUND_AFTER_MS = 30_000;
 /** Pause between pictures checked in the background, so BagLib stays responsive. */
 const BACKGROUND_GAP_MS = 250;
-const NOW = 0, NEXT = 1, NEAR = 2, THUMB = 3, LATER = 5;
+const NOW = 0, NEXT = 1, NEAR = 2, THUMB = 3, EXPORT = 4, LATER = 5;
 
 const docs = new WeakMap<PdfViewDocument, DocState>();
 let known: Status | null = null;
@@ -69,7 +70,7 @@ const jobKey = (doc: PdfViewDocument, page: number) => `${ids.get(doc) ?? (ids.s
 function want(doc: PdfViewDocument, page: number, priority: number): void {
   if (page < 1 || (doc.numPages && page > doc.numPages)) return;
   const state = pageState(doc, page);
-  if (state.stage === 'done' || state.stage === 'running') return;
+  if (state.stage === 'done' || state.stage === 'running' || state.stage === 'failed') return;
   const key = jobKey(doc, page);
   const queued = waiting.get(key);
   if (queued) queued.priority = Math.min(queued.priority, priority);
@@ -107,7 +108,7 @@ async function checkPage(doc: PdfViewDocument, page: number, priority: number): 
     return;
   }
   let found: PagePicture[];
-  try { found = await doc.pictures(page); } catch { state.stage = 'idle'; return; }
+  try { found = await doc.pictures(page); } catch { state.stage = doc.signal.aborted ? 'idle' : 'failed'; notify(state); return; }
   const items: PictureCheck[] = found
     .filter(p => p.width * p.height >= LEAST_AREA * 100 && (!p.pixelWidth || p.pixelWidth >= LEAST_PIXELS) && (!p.pixelHeight || p.pixelHeight >= LEAST_PIXELS))
     .map(picture => ({ picture, mode: 'pending' }));
@@ -134,6 +135,7 @@ async function checkPage(doc: PdfViewDocument, page: number, priority: number): 
 
 /** The reader is on this page: it first, then the next pages; after half a minute, the whole document. */
 function reading(doc: PdfViewDocument, page: number): void {
+  lastDoc = doc;
   want(doc, page, NOW);
   want(doc, page + 1, NEXT);
   want(doc, page + 2, NEAR);
@@ -145,6 +147,49 @@ function reading(doc: PdfViewDocument, page: number): void {
     for (let p = page + 3; p <= total; p++) want(doc, p, LATER);
     for (let p = 1; p < page - 1; p++) want(doc, p, LATER + 1);
   }, BACKGROUND_AFTER_MS);
+}
+
+let lastDoc: PdfViewDocument | null = null;
+export type CoverScan = { done: number; total: number; covers: PageCovers[]; finished: boolean; active: boolean };
+
+/** What a page hides: the woman's box when only people are covered, otherwise the whole picture. */
+function pageCovers(items: PictureCheck[]): PageCovers['boxes'] {
+  return items.flatMap(({ picture: p, result: r }) => {
+    if (!r || r.verdict === 'clear') return [];
+    if (r.verdict === 'face' && known?.facesOnly && r.boxes.length && r.width && r.height)
+      return r.boxes.map(b => ({ x: p.x + b.x / r.width * p.width, y: p.y + b.y / r.height * p.height, width: b.w / r.width * p.width, height: b.h / r.height * p.height }));
+    return [{ x: p.x, y: p.y, width: p.width, height: p.height }];
+  });
+}
+
+/**
+ * KEY-639: check every page of the PDF open in the reader (remembered pages are instant) and report what must be
+ * covered in a shared copy. Calls back as pages finish; resolves when all are done or the signal stops it.
+ */
+export async function scanDocumentCovers(onProgress: (scan: CoverScan) => void, signal: AbortSignal, expectedPages?: number): Promise<CoverScan> {
+  // The PDF last read must be the one being exported (another open PDF would have another length).
+  const doc = lastDoc && (!expectedPages || lastDoc.numPages === expectedPages) ? lastDoc : null;
+  const status = await filterStatus();
+  const empty = { done: 0, total: 0, covers: [], finished: true, active: status.active };
+  if (!doc || !status.active || doc.signal.aborted) return empty;
+  const total = doc.numPages;
+  for (let p = 1; p <= total; p++) want(doc, p, EXPORT);
+  for (;;) {
+    const pages = docState(doc).pages;
+    let done = 0;
+    const covers: PageCovers[] = [];
+    for (let p = 1; p <= total; p++) {
+      const state = pages.get(p);
+      if (state?.stage !== 'done' && state?.stage !== 'failed') continue;
+      done++;
+      const boxes = state.items ? pageCovers(state.items) : [];
+      if (boxes.length) covers.push({ page: p, boxes });
+    }
+    const scan = { done, total, covers, finished: done >= total, active: true };
+    onProgress(scan);
+    if (scan.finished || signal.aborted || doc.signal.aborted) return scan;
+    await pause(400);
+  }
 }
 
 /** The pictures of a page and what the filter decided about them (null until the page is known). */

@@ -49,7 +49,9 @@ export interface Addition {
   replies: Reply[]; resolved: string | null;
 }
 export interface BookmarkAddition { id: string; page: number; title: string }
-export interface AdditionsPayload { items: Addition[]; bookmarks: BookmarkAddition[]; ocrPages?: import('./types/ocr').OcrPageResult[] }
+/** KEY-639: solid patches over what the modesty filter found, in percent of the page as shown. */
+export interface PageCovers { page: number; boxes: { x: number; y: number; width: number; height: number }[] }
+export interface AdditionsPayload { items: Addition[]; bookmarks: BookmarkAddition[]; ocrPages?: import('./types/ocr').OcrPageResult[]; covers?: PageCovers[] }
 
 export const EMBED_OCR_ON_SAVE_KEY = 'save.embedOcrTextLayer.v1';
 export const ocrEmbedPendingKey = (sourceId: string) => `ocrEmbedPending:${sourceId}`;
@@ -143,7 +145,7 @@ const CATEGORY_OF: Record<AdditionKind, ExportCategory> = {
   stamp: 'stamps', measure: 'shapes', text: 'textBoxes', pin: 'comments', note: 'pageNotes', question: 'questions',
 };
 export const categoryOf = (kind: AdditionKind) => CATEGORY_OF[kind];
-export interface ExportOptions { categories: ExportCategory[]; pages?: { from: number; to: number } | null; colors?: string[] | null; kinds?: AdditionKind[] | null }
+export interface ExportOptions { categories: ExportCategory[]; pages?: { from: number; to: number } | null; colors?: string[] | null; kinds?: AdditionKind[] | null; covers?: PageCovers[] | null }
 
 export function validateExportOptions(input: unknown): ExportOptions {
   const value = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
@@ -153,7 +155,26 @@ export function validateExportOptions(input: unknown): ExportOptions {
   const pages = raw && Number.isInteger(from) && Number.isInteger(to) && from >= 1 && to >= from ? { from, to } : null;
   const colors = Array.isArray(value.colors) ? value.colors.filter((color): color is string => typeof color === 'string' && color in COLOR_HEX) : null;
   const kinds = Array.isArray(value.kinds) ? ADDITION_KINDS.filter(kind => (value.kinds as unknown[]).includes(kind)) : null;
-  return { categories, pages, colors: colors?.length ? colors : null, kinds: kinds?.length ? kinds : null };
+  return { categories, pages, colors: colors?.length ? colors : null, kinds: kinds?.length ? kinds : null, covers: validCovers(value.covers) };
+}
+
+const MAX_COVER_PAGES = 20_000, MAX_COVER_BOXES = 200;
+/** Covers as the reader sent them: whole pages and numbers only, boxes kept inside the page. */
+export function validCovers(input: unknown): PageCovers[] | null {
+  if (!Array.isArray(input) || !input.length) return null;
+  const out: PageCovers[] = [];
+  for (const entry of input.slice(0, MAX_COVER_PAGES)) {
+    const page = Number((entry as PageCovers)?.page);
+    if (!Number.isInteger(page) || page < 1 || !Array.isArray((entry as PageCovers).boxes)) continue;
+    const boxes = (entry as PageCovers).boxes.slice(0, MAX_COVER_BOXES).flatMap(box => {
+      const [x, y, width, height] = [box?.x, box?.y, box?.width, box?.height].map(Number);
+      if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return [];
+      const left = Math.min(100, Math.max(0, x)), top = Math.min(100, Math.max(0, y));
+      return [{ x: left, y: top, width: Math.min(100 - left, width), height: Math.min(100 - top, height) }];
+    });
+    if (boxes.length) out.push({ page, boxes });
+  }
+  return out.length ? out : null;
 }
 
 /**
@@ -168,5 +189,6 @@ export function filterForExport(payload: AdditionsPayload, options: ExportOption
     && (!options.colors || !item.colorId || options.colors.includes(item.colorId))
     && (!options.kinds || options.kinds.includes(item.kind)))
     .map(item => chosen.has('replies') ? item : { ...item, replies: [], resolved: null });
-  return { items, bookmarks: chosen.has('bookmarks') ? payload.bookmarks.filter(bookmark => inPages(bookmark.page)) : [] };
+  const covers = options.covers?.filter(cover => inPages(cover.page));
+  return { items, bookmarks: chosen.has('bookmarks') ? payload.bookmarks.filter(bookmark => inPages(bookmark.page)) : [], ...(covers?.length ? { covers } : {}) };
 }

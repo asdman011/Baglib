@@ -75,6 +75,7 @@ User explicitly authorizes one owned-file commit and normal push per task. KEY-4
 # Implementation Plan
 
 ## Recent Agent Updates
+- 2026-12-12, Claude Code, KEY-639: "Export a copy" of a PDF can hide women: offered only when the modesty filter found some, it puts a removable solid grey image over each one in the copy; the original is untouched. Live AR/EN 10/10.
 - 2026-12-12, Claude Code, KEY-638: modesty filter now reaches embedded frames (YouTube in the reader, framed players), local lecture videos, PDF look-ahead with remembered results and locked pages, one-woman Alt+click toggle; two reader errors fixed. Live AR/EN all pass. KEY-639 (share a PDF with covers) planned, waiting for the user.
 - 2026-12-11, Claude Code, KEY-636: BagLib's modesty filter now covers pictures inside PDFs (women patched, clear pictures shown, scans not flashed, Alt+click to show; page thumbnails blurred while unclear). Live AR/EN 6/6 on real files.
 - 2026-12-11, Claude Code, KEY-635: BagLib's modesty filter now runs inside the integrated browser and Coursera (pictures and playing videos, patches over women, Alt+click to show); HaramBlur is not loaded while it is on. Live-tested AR/EN 8/8; Coursera itself not tested (login).
