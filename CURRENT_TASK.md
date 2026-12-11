@@ -45,7 +45,8 @@
   - `scripts/feed-perf-live/main.cjs`
   - `CURRENT_TASK.md`
   - `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-615 (parent KEY-294, label Library).
+- **Jira:** KEY-615 (parent KEY-294, label Library), Done after the push.
+- **Commit:** 43e1538a, pushed to origin/feature/library-domain.
 
 ## Save to Library properly (`KEY-614`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 1, "saving articles to their library properly".
