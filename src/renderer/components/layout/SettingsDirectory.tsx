@@ -11,6 +11,7 @@ import { SaveSettings } from './SaveSettings';
 import { FeedCleanupSettings } from './FeedCleanupSettings';
 import { FeedReaderBlurSettings } from './FeedReaderBlurSettings';
 import { FeedRssHubSettings } from './FeedRssHubSettings';
+import { FeedSourceListSettings } from './FeedSourceListSettings';
 import { PackStatus, ONBOARDING_KEY, type OnboardingPreferences } from './FirstRunGuide';
 import { SETTINGS_DIRECTORY, SETTINGS_GROUPS, searchSettings } from './settings-directory-model';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
@@ -460,7 +461,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
       {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
       {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
       {panel === 'wird' && <Wird {...modalProps} />}
-      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'feedCleanup', 'feedReaderBlur', 'feedRssHub', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features', 'dictionaries', 'dataExport', 'notifications'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
+      {['theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs', 'folder', 'reader', 'honorifics', 'questions', 'rss', 'feedCleanup', 'feedReaderBlur', 'feedRssHub', 'feedSourceList', 'prayer', 'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'features', 'dictionaries', 'dataExport', 'notifications'].includes(panel || '') && <Modal open onClose={close} size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' ? 'xl' : undefined} title={t(selected?.label || 'settingReader')}>
         {panel === 'theme' && (
           <div data-settings-theme-panel className="space-y-4">
             <p className="text-sm leading-loose text-muted">{t('settingThemeDescription')}</p>
@@ -508,6 +509,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
         {panel === 'feedCleanup' && <FeedCleanupSettings />}
         {panel === 'feedReaderBlur' && <FeedReaderBlurSettings />}
         {panel === 'feedRssHub' && <FeedRssHubSettings />}
+        {panel === 'feedSourceList' && <FeedSourceListSettings />}
         {panel === 'notifications' && <NotificationPrefs />}
         {panel === 'prayer' && (athan?.snapshot ? <Prayer athan={athan} /> : <p role="status">{t('loading')}</p>)}
       </Modal>}

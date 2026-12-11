@@ -1112,6 +1112,10 @@ export const API = {
       ipcRenderer.invoke('feed:get-cleanup'),
     setCleanup: (days: import('../shared/feed').FeedCleanupDays): Promise<{ days: import('../shared/feed').FeedCleanupDays; removed: number }> =>
       ipcRenderer.invoke('feed:set-cleanup', days),
+    registryStatus: (): Promise<import('../shared/feed').FeedRegistryStatus> => ipcRenderer.invoke('feed:registry-status'),
+    registryCheck: (): Promise<import('../shared/feed').FeedRegistryStatus & { changed: boolean; failed: boolean; addedDefaults: number }> =>
+      ipcRenderer.invoke('feed:registry-check'),
+    setRegistryAuto: (on: boolean): Promise<import('../shared/feed').FeedRegistryStatus> => ipcRenderer.invoke('feed:registry-auto', on),
     getRssHub: (): Promise<{ custom: string[]; all: string[] }> => ipcRenderer.invoke('feed:get-rsshub'),
     setRssHub: (servers: string[]): Promise<{ custom: string[]; all: string[] }> => ipcRenderer.invoke('feed:set-rsshub', servers),
     getReaderBlur: (): Promise<{ mode: import('../shared/feed').FeedReaderBlurMode; extensionOn: boolean; active: boolean }> =>

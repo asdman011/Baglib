@@ -526,3 +526,14 @@ export function isBlurExtensionName(name: string | null | undefined): boolean {
 export function feedReaderBlurActive(mode: FeedReaderBlurMode, blurExtensionOn: boolean): boolean {
   return mode === 'on' || (mode === 'auto' && blurExtensionOn);
 }
+
+/** Where the Feed's source list comes from and when it was last checked online (KEY-616). */
+export interface FeedRegistryStatus {
+  autoUpdate: boolean;
+  origin: 'online' | 'bundled';
+  catalogVersion: number;
+  catalogUpdatedAt: string;
+  sourceCount: number;
+  lastCheckedAt: string | null;
+  lastCheckFailed: boolean;
+}

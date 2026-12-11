@@ -33,6 +33,9 @@ import { closeFeedDatabase, getFeedRepository, type FeedItemInput } from '../ser
 import {
   applyOnboardingInterests,
   getDirectoryCatalog,
+  getRegistryStatus,
+  setRegistryAutoUpdate,
+  syncRemoteRegistryIfDue,
   loadBundledManifests,
   subscribeCatalogEntryById,
   toggleRaqaiqWirdSource,
@@ -195,6 +198,22 @@ export function registerFeedIpc(): void {
     }
     return { mode, extensionOn, active: feedReaderBlurActive(mode, extensionOn) };
   };
+  ipcMain.handle('feed:registry-status', (event) => {
+    authorize(event);
+    return getRegistryStatus(getFeedRepository());
+  });
+  ipcMain.handle('feed:registry-check', async (event) => {
+    authorize(event);
+    const repo = getFeedRepository();
+    const result = await syncRemoteRegistryIfDue(repo, currentLanguage, undefined, true);
+    return { ...getRegistryStatus(repo), changed: Boolean(result.changed), failed: Boolean(result.failed), addedDefaults: result.addedDefaults };
+  });
+  ipcMain.handle('feed:registry-auto', (event, on: unknown) => {
+    authorize(event);
+    const repo = getFeedRepository();
+    setRegistryAutoUpdate(repo, on === true);
+    return getRegistryStatus(repo);
+  });
   ipcMain.handle('feed:get-rsshub', (event) => {
     authorize(event);
     return rssHubSettingsState();

@@ -7,6 +7,7 @@ import {
   type FeedCatalogManifest,
   type FeedRecipeEntry,
   type FeedRecipesManifest,
+  type FeedRegistryStatus,
   type FeedSource,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
@@ -204,6 +205,11 @@ export function loadBundledManifests(): {
       recipes = EMBEDDED_RECIPES;
     }
   }
+
+  // KEY-616: a newer list fetched online (kept in the cache file) replaces the bundled one.
+  const online = readOnlineRegistryCache();
+  if (online?.catalog && isNewerManifest(online.catalog, catalog)) catalog = online.catalog;
+  if (online?.recipes && isNewerManifest(online.recipes, recipes)) recipes = online.recipes;
 
   return { catalog, recipes };
 }
@@ -417,18 +423,150 @@ export function applyCatalogAndRecipesMerge(
   return { updatedRecipes, addedDefaults };
 }
 
-/** Syncs optional remote catalog & recipes max once every 24h (never invoked on boot). */
+/**
+ * Online source list (KEY-616). BagLib's catalog and site recipes are published in its public repository; the app
+ * checks them at most once a day while the Feed refreshes, with ETags so an unchanged list costs a 304. A valid newer
+ * list is kept in `<userData>/feed-cache/registry-online.json` and used instead of the bundled copy. Entries that are
+ * not well formed are dropped. The user can turn the automatic check off or check now in Settings.
+ */
+export const DEFAULT_FEED_REGISTRY_URL = 'https://raw.githubusercontent.com/asdman011/Baglib/feature/library-domain/resources/feed-registry';
+const REGISTRY_MAX_BYTES = 2 * 1024 * 1024;
+const SOURCE_TYPES = new Set(['rss', 'youtube_playlist', 'ojs_journal', 'web_selector']);
+const PILLARS = new Set(['akhirah', 'dunya', 'raqaiq']);
+
+interface OnlineRegistryCache {
+  catalog?: FeedCatalogManifest;
+  recipes?: FeedRecipesManifest;
+  catalogEtag?: string | null;
+  recipesEtag?: string | null;
+  checkedAt?: string;
+  error?: string | null;
+}
+
+let registryCacheOverride: string | null = null;
+/** Tests point the cache somewhere else. */
+export function setOnlineRegistryCacheFileForTests(file: string | null): void {
+  registryCacheOverride = file;
+  cachedRead = null;
+}
+
+function onlineRegistryCacheFile(): string | null {
+  if (registryCacheOverride) return registryCacheOverride;
+  let dir = '';
+  try {
+    dir = app?.getPath?.('userData') || '';
+  } catch {
+    dir = '';
+  }
+  if (!dir) dir = process.env.BAGLIB_DATA_DIR || '';
+  return dir ? path.join(dir, 'feed-cache', 'registry-online.json') : null;
+}
+
+let cachedRead: { file: string; mtimeMs: number; data: OnlineRegistryCache } | null = null;
+function readOnlineRegistryCache(): OnlineRegistryCache | null {
+  const file = onlineRegistryCacheFile();
+  if (!file) return null;
+  try {
+    const stat = fs.statSync(file);
+    if (cachedRead && cachedRead.file === file && cachedRead.mtimeMs === stat.mtimeMs) return cachedRead.data;
+    const data = JSON.parse(fs.readFileSync(file, 'utf-8')) as OnlineRegistryCache;
+    cachedRead = { file, mtimeMs: stat.mtimeMs, data };
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function writeOnlineRegistryCache(data: OnlineRegistryCache): void {
+  const file = onlineRegistryCacheFile();
+  if (!file) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(data), 'utf-8');
+  cachedRead = null;
+}
+
+function isNewerManifest(a: { version: number; updated_at: string }, b: { version: number; updated_at: string }): boolean {
+  if (a.version !== b.version) return a.version > b.version;
+  return (Date.parse(a.updated_at) || 0) > (Date.parse(b.updated_at) || 0);
+}
+
+function isHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/** Keeps only well-formed catalog entries; null when the file itself is not a catalog. */
+export function sanitizeCatalogManifest(raw: unknown): FeedCatalogManifest | null {
+  const m = raw as Partial<FeedCatalogManifest> | null;
+  if (!m || typeof m.version !== 'number' || typeof m.updated_at !== 'string' || !Array.isArray(m.sources)) return null;
+  const seen = new Set<string>();
+  const sources = m.sources.filter((e): e is FeedCatalogEntry => {
+    if (!e || typeof e !== 'object') return false;
+    const ok =
+      typeof e.catalog_id === 'string' && e.catalog_id.length > 0 && e.catalog_id.length <= 120 && !seen.has(e.catalog_id) &&
+      typeof e.title_ar === 'string' && typeof e.title_en === 'string' &&
+      isHttpUrl(e.url) && isHttpUrl(e.feed_url) &&
+      SOURCE_TYPES.has(e.source_type) && PILLARS.has(e.domain_pillar) &&
+      typeof e.category_slug === 'string' && Array.isArray(e.interest_tags) &&
+      (e.language === 'ar' || e.language === 'en') && typeof e.is_default_bundle === 'boolean';
+    if (ok) seen.add(e.catalog_id);
+    return ok;
+  });
+  return { version: m.version, updated_at: m.updated_at, sources };
+}
+
+export function sanitizeRecipesManifest(raw: unknown): FeedRecipesManifest | null {
+  const m = raw as Partial<FeedRecipesManifest> | null;
+  if (!m || typeof m.version !== 'number' || typeof m.updated_at !== 'string' || !Array.isArray(m.recipes)) return null;
+  const recipes = m.recipes.filter((r): r is FeedRecipeEntry =>
+    Boolean(r) && typeof r.recipe_id === 'string' && typeof r.version === 'number' && typeof r.domain_pattern === 'string' &&
+    r.domain_pattern.length >= 3 && SOURCE_TYPES.has(r.source_type) && Boolean(r.selector_config) &&
+    typeof r.selector_config.itemSelector === 'string' && typeof r.selector_config.titleSelector === 'string' &&
+    typeof r.selector_config.linkSelector === 'string',
+  );
+  return { version: m.version, updated_at: m.updated_at, recipes };
+}
+
+export function isRegistryAutoUpdateOn(repo: FeedRepository): boolean {
+  return repo.getMeta<boolean>('registry.auto', true) !== false;
+}
+
+export function setRegistryAutoUpdate(repo: FeedRepository, on: boolean): void {
+  repo.setMeta('registry.auto', Boolean(on));
+}
+
+
+export function getRegistryStatus(repo: FeedRepository): FeedRegistryStatus {
+  const { catalog } = loadBundledManifests();
+  const online = readOnlineRegistryCache();
+  return {
+    autoUpdate: isRegistryAutoUpdateOn(repo),
+    origin: online?.catalog && online.catalog.updated_at === catalog.updated_at && online.catalog.version === catalog.version ? 'online' : 'bundled',
+    catalogVersion: catalog.version,
+    catalogUpdatedAt: catalog.updated_at,
+    sourceCount: catalog.sources.length,
+    lastCheckedAt: repo.getOnboardingState().lastRegistrySyncAt,
+    lastCheckFailed: Boolean(online?.error),
+  };
+}
+
+/** Checks the online source list at most once every 24h (never on boot); `force` checks now. */
 export async function syncRemoteRegistryIfDue(
   repo: FeedRepository,
   lang: 'ar' | 'en',
   fetcher?: FeedFetcher,
   force = false,
-): Promise<{ checked: boolean; updatedRecipes: number; addedDefaults: number }> {
+): Promise<{ checked: boolean; updatedRecipes: number; addedDefaults: number; changed?: boolean; failed?: boolean }> {
   const onboarding = repo.getOnboardingState();
-  const baseUrl = onboarding.remoteRegistryUrl?.trim();
-  if (!baseUrl) {
+  if (!force && !isRegistryAutoUpdateOn(repo)) {
     return { checked: false, updatedRecipes: 0, addedDefaults: 0 };
   }
+  const baseUrl = onboarding.remoteRegistryUrl?.trim() || DEFAULT_FEED_REGISTRY_URL;
 
   if (!force && onboarding.lastRegistrySyncAt) {
     const elapsed = Date.now() - Date.parse(onboarding.lastRegistrySyncAt);
@@ -438,31 +576,48 @@ export async function syncRemoteRegistryIfDue(
   }
 
   const normalizedBase = baseUrl.replace(/\/+$/, '');
-  const { catalog: localCatalog, recipes: localRecipes } = loadBundledManifests();
-  let catalog = localCatalog;
-  let recipes = localRecipes;
+  const before = loadBundledManifests();
+  const cache: OnlineRegistryCache = { ...(readOnlineRegistryCache() ?? {}) };
+  let failed = false;
 
   try {
-    const catRes = await conditionalFetchText(`${normalizedBase}/catalog.json`, { fetcher });
-    if (catRes.status === 200 && catRes.text) {
-      const parsed = JSON.parse(catRes.text) as FeedCatalogManifest;
-      if (Array.isArray(parsed?.sources)) catalog = parsed;
+    const catRes = await conditionalFetchText(`${normalizedBase}/catalog.json`, {
+      fetcher, etag: cache.catalog ? cache.catalogEtag ?? null : null, accept: 'application/json', maxBytes: REGISTRY_MAX_BYTES, bypassExtensions: true, allowHiddenBrowserFallback: false,
+    });
+    if (catRes.status === 200) {
+      const parsed = sanitizeCatalogManifest(JSON.parse(catRes.text));
+      if (!parsed) throw new Error('not a catalog');
+      cache.catalog = parsed;
+      cache.catalogEtag = catRes.etag ?? null;
     }
   } catch {
-    // Keep bundled fallback when remote catalog fetch fails
+    failed = true;
   }
 
   try {
-    const recRes = await conditionalFetchText(`${normalizedBase}/recipes.json`, { fetcher });
-    if (recRes.status === 200 && recRes.text) {
-      const parsed = JSON.parse(recRes.text) as FeedRecipesManifest;
-      if (Array.isArray(parsed?.recipes)) recipes = parsed;
+    const recRes = await conditionalFetchText(`${normalizedBase}/recipes.json`, {
+      fetcher, etag: cache.recipes ? cache.recipesEtag ?? null : null, accept: 'application/json', maxBytes: REGISTRY_MAX_BYTES, bypassExtensions: true, allowHiddenBrowserFallback: false,
+    });
+    if (recRes.status === 200) {
+      const parsed = sanitizeRecipesManifest(JSON.parse(recRes.text));
+      if (!parsed) throw new Error('not recipes');
+      cache.recipes = parsed;
+      cache.recipesEtag = recRes.etag ?? null;
     }
   } catch {
-    // Keep bundled fallback when remote recipes fetch fails
+    failed = true;
   }
 
+  const checkedAt = new Date().toISOString();
+  try {
+    writeOnlineRegistryCache({ ...cache, checkedAt, error: failed ? 'fetch-failed' : null });
+  } catch {
+    // The cache is optional
+  }
+  const { catalog, recipes } = loadBundledManifests();
+  const changed = catalog.updated_at !== before.catalog.updated_at || catalog.version !== before.catalog.version ||
+    recipes.updated_at !== before.recipes.updated_at || recipes.version !== before.recipes.version;
   const merged = applyCatalogAndRecipesMerge(repo, catalog, recipes, lang);
-  repo.saveOnboardingState({ lastRegistrySyncAt: new Date().toISOString() });
-  return { checked: true, ...merged };
+  repo.saveOnboardingState({ lastRegistrySyncAt: checkedAt });
+  return { checked: true, ...merged, changed, failed };
 }

@@ -1,3 +1,42 @@
+## Suggested-source list updates itself online (`KEY-616`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
+- **Request:** gap item 2, "online source catalog that updates itself".
+- **Change (`src/main/services/feed/registry.ts`):**
+  - **Default address:** `syncRemoteRegistryIfDue` now uses `DEFAULT_FEED_REGISTRY_URL` (raw GitHub, `asdman011/Baglib`, `feature/library-domain`, `resources/feed-registry`) when no custom address is set. It still runs at most once per 24 h, after a Feed refresh, and never at boot.
+  - **Fetching:** ETag/304 per file, 2 MB cap, bypassing extensions.
+  - **Validation:** `sanitizeCatalogManifest` / `sanitizeRecipesManifest` drop malformed entries (bad URLs, unknown types or pillars, duplicates).
+  - **Cache:** the good list is kept in `<userData>/feed-cache/registry-online.json`. `loadBundledManifests` uses it only when it is newer than the bundled copy (by version, then `updated_at`). Offline or junk responses keep the last good list and mark the check failed.
+  - **Switch:** auto checks can be turned off (Feed meta `registry.auto`, default on); a manual check still works.
+  - **Status:** `getRegistryStatus`.
+- **IPC and preload:** `feed:registry-status` / `feed:registry-check` / `feed:registry-auto` (`registryStatus`, `registryCheck`, `setRegistryAuto`). The `FeedRegistryStatus` type is in `src/shared/feed.ts`.
+- **UI:**
+  - Settings > "Suggested source list" (`FeedSourceListSettings.tsx`): number of sources, list date, last check, the auto switch, and Check now with the result message;
+  - directory entry and add-on manifest;
+  - strings in ar/en.
+- **Schema and dependencies:** no schema change, no new dependency.
+- **Tests:**
+  - `tests/services/feed-registry-online.test.ts` (2) passes: newer replaces, 304 keeps, offline and junk keep, malformed entries dropped, older ignored, off means off.
+  - `feed-adapters.test.ts`: the scheduler test now counts the 2 daily list checks apart from the 4 source fetches.
+  - tsc, `build:renderer` and eslint are clean.
+  - Full suite 3411/3413 before the test update. The two failures were that scheduler count, now fixed (7/7), and the FTS timing flake, which passed 5/5 on rerun.
+  - Live ar/en 16/16: Check now against the real GitHub list said "up to date", with 7 sources and today's date, in RTL and LTR.
+- **Limit:** the default address points at `feature/library-domain`, because `main` does not have `resources/feed-registry` yet (404). Switch it to `main` after the merge.
+- **Files:**
+  - `src/main/services/feed/registry.ts`
+  - `src/main/ipc/feed.ts`
+  - `src/preload/index.ts`
+  - `src/shared/feed.ts`
+  - `src/shared/addons/manifest.ts`
+  - `src/renderer/components/layout/FeedSourceListSettings.tsx` (new)
+  - `src/renderer/components/layout/SettingsDirectory.tsx`
+  - `src/renderer/components/layout/settings-directory-model.ts`
+  - `src/renderer/translations.ts`
+  - `tests/services/feed-registry-online.test.ts` (new)
+  - `tests/services/feed-adapters.test.ts`
+  - `scripts/feed-perf-live/main.cjs`
+  - `CURRENT_TASK.md`
+  - `IMPLEMENTATION_PLAN.md`
+- **Jira:** KEY-616 (parent KEY-294, label Library).
+
 ## RSSHub for sites without feeds (`KEY-615`) (2026-12-11). Agent: Claude Code (user asked Claude directly)
 - **Request:** gap item 3, "RSSHub to follow sites without feeds (really important)".
 - **Research:** official sources were checked directly instead of a Gemini round:

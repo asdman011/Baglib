@@ -195,13 +195,19 @@ test('createFeedSyncScheduler makes zero startup fetches and respects concurrenc
     }
 
     let calls = 0;
+    let registryCalls = 0;
     let inFlight = 0;
     let maxInFlight = 0;
 
     const scheduler = createFeedSyncScheduler(repo, {
       idleDelayMs: 600_000,
       maxConcurrent: 2,
-      fetcher: async () => {
+      fetcher: async (url: string) => {
+        // KEY-616: the daily suggested-source list check runs after a refresh; count it apart from the sources.
+        if (String(url).includes('/feed-registry/')) {
+          registryCalls += 1;
+          return new Response(null, { status: 404 });
+        }
         calls += 1;
         inFlight += 1;
         maxInFlight = Math.max(maxInFlight, inFlight);
@@ -220,6 +226,7 @@ test('createFeedSyncScheduler makes zero startup fetches and respects concurrenc
 
     const syncResult = await scheduler.refreshAll();
     assert.equal(calls, 4);
+    assert.equal(registryCalls, 2, 'the source list and site recipes are checked once after the refresh');
     assert.equal(syncResult.syncedCount, 4);
     assert.ok(maxInFlight <= 2, `Expected max 2 concurrent fetches, got ${maxInFlight}`);
   } finally {
