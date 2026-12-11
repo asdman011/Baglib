@@ -50,7 +50,8 @@
   - `tests/services/feed-fixes-2026-12-11.test.ts` (new)
   - `scripts/feed-perf-live/{main.cjs,run.mjs,profile-top.mjs}` (new)
   - `docs/features/feature - Feed Performance and Extensions.md` (new), this entry, `IMPLEMENTATION_PLAN.md`
-- **Jira:** KEY-607 (parent KEY-294, label Library); Done after push.
+- **Commit:** f80bb55c, pushed to origin/feature/library-domain.
+- **Jira:** KEY-607 (parent KEY-294, label Library); commented and moved to Done after the push.
 
 ## Quiet times and the prayer-time lock (`KEY-606`) (2026-12-10). Agent: Claude Code (user asked directly; follow-up of KEY-603)
 - **Change:**
