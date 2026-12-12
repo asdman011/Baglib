@@ -79,7 +79,7 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark');localStorage.setItem('baglib.lectures.layout','overlay')`);
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     await loadApp();
-    await until('!!window.electronAPI?.personalLists && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.personalLists && !!document.querySelector("[data-app-shell]")');
 
     // Seed: the real PDF as a book, the real video as a lecture, and a note held in a custom list.
     const book = { id: 'listkinds-book', title: path.basename(files.pdf, '.pdf'), author: language === 'ar' ? 'مؤلف' : 'Author', bookType: 'digital', digitalFormat: 'PDF', filePath: files.pdf, categories: [], tags: [], lendingHistory: [] };

@@ -57,12 +57,12 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1280, 900); win.show(); win.focus(); win.webContents.focus();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(lang)})`); win.reload();
-    await until('!!window.electronAPI && !!document.querySelector("footer")'); await key('Escape');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await key('Escape');
     let books = await evaluate('window.electronAPI.getAllBooks()');
     for (const file of files) if (!books.some(b => b.id === file.id)) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: file.id, title: `Study عِلْم — ${file.id}`, bookType: 'digital', digitalFormat: file.format, filePath: file.path })})`);
-    win.reload(); await until('!!window.electronAPI && !!document.querySelector("footer")'); await key('Escape');
+    win.reload(); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await key('Escape');
     books = await evaluate('window.electronAPI.getAllBooks()'); const results = [];
     for (const width of [1280, 480]) {
       win.setContentSize(width, 900);

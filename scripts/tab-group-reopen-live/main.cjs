@@ -30,7 +30,7 @@ app.on('browser-window-created', (_event, win) => {
       };
       const pause = ms => new Promise(r => setTimeout(r, ms));
 
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       win.setContentSize(1280, 820);
       await evalPage(`localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); window.electronAPI?.settings?.set?.('onboarding.v1', { seen: true }).catch(() => {}); true`);
       await win.loadURL('http://localhost:3000');

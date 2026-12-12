@@ -16,7 +16,7 @@ app.on('browser-window-created',(_,owner)=>{
   const chapterOptions=()=>evaluate("[...document.querySelectorAll('.sunnah-chapter-select option')].map(o=>o.textContent)");
   (async()=>{
     const results=[];
-    await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.sunnah && !!document.querySelector("[data-app-shell]")');
     const catalog=(await evaluate('window.electronAPI.sunnah.catalog()')).data;
     const darimi=catalog.collections.find(c=>c.id==='SunanDarimi');const muwatta=catalog.collections.find(c=>c.id==='MuwattaMalik');
     assert.equal(darimi.chapters.length,24,'Darimi: Muqaddima plus 23 kitabs');
@@ -41,7 +41,7 @@ app.on('browser-window-created',(_,owner)=>{
     for(const language of ['ar','en']){
       const L=labels[language];const result={language};
       await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.removeItem('baglib-sunnah-position')`);await owner.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.sunnah && !!document.querySelector("[data-app-shell]")');
       await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(L.sunnah)}]').click()`);
       await until("!!document.querySelector('.sunnah-workspace select')");
       assert.equal(await evaluate("document.querySelector('[dir]').dir"),language==='ar'?'rtl':'ltr');

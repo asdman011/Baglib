@@ -27,7 +27,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'app');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'app');
     const books = [['a', 'كتاب الصبر', 'AR'], ['b', 'كتاب الشكر', 'ara'], ['c', 'كتاب العلم', 'العربية'], ['d', 'Patience', 'EN'], ['e', 'Gratitude', 'ENG'], ['f', 'Knowledge', 'English'], ['g', 'La patience', 'fre']];
     for (const [id, title, language] of books) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id, title, author: 'BagLib', workType: 'book', bookType: 'digital', digitalFormat: 'PDF', categories: [], tags: [], language })})`);
     // A value saved before this change, written straight to the database.

@@ -56,7 +56,7 @@ app.on('browser-window-created', (_, win) => {
     win.focus();
 
     console.log('[live] Waiting for application initial load...');
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     console.log('[live] App shell loaded.');
 
     // 1. Seed Real Files into Database
@@ -241,7 +241,7 @@ app.on('browser-window-created', (_, win) => {
           localStorage.setItem('baglib-theme', ${JSON.stringify(theme)});
         `);
         win.reload();
-        await until('!!window.electronAPI && !!document.querySelector("footer")', 30000);
+        await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")', 30000);
         await dismissSplash();
 
         for (const width of widths) {

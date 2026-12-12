@@ -28,12 +28,12 @@ app.on('browser-window-created', (_, win) => {
   const load = async lang => {
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
   };
   (async () => {
     win.setContentSize(1280, 900);
     win.show();
-    await until('!!window.electronAPI?.cloudSync && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.cloudSync && !!document.querySelector("[data-app-shell]")');
     const file = path.join(directory, 'data', 'baglib.db');
     if (phase === 'make') {
       const db = new Database(file);

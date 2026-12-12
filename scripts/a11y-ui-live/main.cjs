@@ -89,7 +89,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setMinimumSize(320, 400); win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     const { DigitalImportPipelineService } = require('../../src/main/services/digital/digital-import-pipeline.service.ts');
     const pipeline = new DigitalImportPipelineService(undefined, undefined, undefined, undefined, undefined, async () => ({ coverUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1cAAAAASUVORK5CYII=' }));
@@ -256,9 +256,9 @@ app.on('browser-window-created', (_, win) => {
       // Exercise the study-draft editor from a real PDF selection in the whole app.
       const file = files.find(file => file.lang === language);
       await win.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(language)});localStorage.setItem('baglib-theme',${JSON.stringify(theme)})`);
-      await win.loadURL('http://localhost:3000');await until('!!document.querySelector("footer")');
+      await win.loadURL('http://localhost:3000');await until('!!document.querySelector("[data-app-shell]")');
       await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label='+${JSON.stringify(JSON.stringify(text.navLibrary))}+']').click()`);
       await until('!!document.querySelector("[data-view-mode-toggle]")');
       await evaluate(`(()=>{const b=[...document.querySelectorAll('[data-view-mode-toggle] button')].find(e=>e.getAttribute('aria-label')===${JSON.stringify(text.viewGrid)});b.click();})()`);

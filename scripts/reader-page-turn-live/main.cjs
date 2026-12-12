@@ -113,7 +113,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('did-finish-load', () => { void evaluate("window.electronAPI && window.electronAPI.settings.set('onboarding.v1',{seen:true})").catch(() => {}); });
   (async () => {
     win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     const manifest = JSON.parse(fs.readFileSync('tests/real-files/manifest.json', 'utf8'));
     const pick = (lang, folder) => manifest.files.find(file => file.kind === 'pdf' && file.lang === lang && file.path.includes(folder));
     const files = [pick('ar', '/scanned-image-only/'), pick('ar', '/text-layer/'), pick('en', '/text-layer/')];

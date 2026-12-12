@@ -61,13 +61,13 @@ app.on('browser-window-created', (_, owner) => {
   });
   (async () => {
     const matrix = [];
-    await until('!!window.electronAPI?.boards && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.boards && !!document.querySelector("[data-app-shell]")');
     await evaluate("window.electronAPI.studyNotes.save({id:'linked-source',title:'الصَّبر — Patience',content:'Original linked note',aliases:[],tags:[],expectedRevision:0})");
     for (const language of ['ar', 'en']) for (const width of [1280, 480]) {
       owner.setContentSize(1280, 1000);
       await evaluate(`localStorage.setItem('baglib-lang','${language}')`);
       await owner.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI?.boards && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.boards && !!document.querySelector("[data-app-shell]")');
       const id = `board-${language}-${width}`;
       const card = (id, x, y, text) => ({ id, x, y, w: 160, h: 100, kind: 'card', color: 'sky', text });
       const input = { id, title: language === 'ar' ? 'خريطة الصَّبر — Patience' : 'Patience — الصَّبر', preset: 'mind', expectedRevision: 0,

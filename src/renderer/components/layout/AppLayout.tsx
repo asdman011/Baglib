@@ -9,7 +9,6 @@ import { ActionOverlays } from '../actions/ActionOverlays';
 import { AssistantProvider } from '../context/AssistantContext';
 import { MANUSCRIPT_OPEN_EVENT } from '../../../shared/manuscript-transfer';
 import { StudyRhythmLayer } from '../dashboard/StudyRhythm';
-import { StatusBar } from './StatusBar';
 import { NotificationCenter } from './NotificationCenter';
 import { SupportSheet } from './SupportSheet';
 import { HomeDashboardView } from '../dashboard/HomeDashboardView';
@@ -48,6 +47,7 @@ import {
   DeferredSendToManuscriptDialog,
 } from './DeferredOverlays';
 import { ATHAN_STOP_EVENT } from '../../../shared/quiet-times';
+import { ReadinessAlert } from './ReadinessAlert';
 const QuietLockGate = React.lazy(() => import('../security/QuietLockGate').then(m => ({ default: m.QuietLockGate })));
 
 // Lazy-loaded secondary views to dramatically accelerate initial application boot time (<1.5s cold compilation)
@@ -311,6 +311,7 @@ const AppLayoutContent: React.FC = () => {
 
   return (
     <div
+      data-app-shell
       className="flex flex-col h-screen w-screen overflow-hidden bg-canvas text-main select-none font-sans relative"
       dir={dir}
       // KEY-419/420/473: the full-page reader starts below the titlebar (3rem) and the tab row (2.5rem, which now holds the
@@ -353,13 +354,12 @@ const AppLayoutContent: React.FC = () => {
         {companionViews.includes(viewMode) && companion.open && <CompanionNotePane onClose={companion.close} overlay={viewMode === 'reader'} />}
       </div>
 
-      {/* Bottom Status Bar */}
-      {isAddonOn('athan') && (athanState.isPlayingAudio || athanState.audioFailed) && <div role="status" className="absolute bottom-10 end-4 z-[90] rounded-xl border border-subtle bg-surface p-3 text-sm shadow-lg max-w-sm">
+      <ReadinessAlert />
+      {isAddonOn('athan') && (athanState.isPlayingAudio || athanState.audioFailed) && <div role="status" className="absolute bottom-4 end-4 z-[90] rounded-xl border border-subtle bg-surface p-3 text-sm shadow-lg max-w-sm">
         {athanState.audioFailed && <p>{t('athanPlaybackFailed')}</p>}
         <button type="button" className="underline p-2" onClick={athanState.stopAudio}>{t('athanStopAudio')}</button>
         {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
       </div>}
-      <StatusBar />
       {/* KEY-599: notification pop-ups and the center sheet; the bell is in the launcher panel. */}
       <NotificationCenter />
       {researchEditorAvailable && isAddonOn('researchEditor') && <DeferredQuickNoteFrameHost />}

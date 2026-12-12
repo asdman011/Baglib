@@ -28,7 +28,7 @@ app.on('browser-window-created', (_, win) => {
   const load = async (lang, theme = 'light') => {
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}'); localStorage.setItem('baglib-theme', '${theme}')`);
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer') && !!document.querySelector('[data-nav-item=library]')`);
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]') && !!document.querySelector('[data-nav-item=library]')`);
     await pause(1200);
   };
   const open = async (key, lang) => {
@@ -48,7 +48,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1400, 900);
     win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")');
     for (const [key, file] of Object.entries(files)) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: 'live-' + key, title: TITLES[key], author: 'x', workType: 'book', bookType: 'digital', digitalFormat: key.startsWith('epub') ? 'EPUB' : 'PDF', filePath: file })})`).catch(() => {});
     await require('./phases.cjs')[phase](H);
     console.log(phase, 'errors', JSON.stringify(errors.slice(0, 5)));

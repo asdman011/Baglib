@@ -56,7 +56,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1280, 900);
     win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")');
     const books = JSON.parse(fs.readFileSync(path.join(directory, 'books.json'), 'utf8'));
     const get = id => books.find(book => book.id === id);
     const add = book => evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: book.id, title: book.title, author: 'Author', workType: 'book', bookType: 'digital', digitalFormat: 'PDF', filePath: book.file })})`);
@@ -165,7 +165,7 @@ app.on('browser-window-created', (_, win) => {
       for (const lang of ['ar', 'en']) {
         await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
         await win.loadURL('http://localhost:3000');
-        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
         win.webContents.send('study:navigate', 'book:signed#p=1');
         await until('!!document.querySelector("[data-pdf-width]")', 'signed book opens');
         await pause(1500);
@@ -197,7 +197,7 @@ app.on('browser-window-created', (_, win) => {
       for (const lang of ['ar', 'en']) {
         await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
         await win.loadURL('http://localhost:3000');
-        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
         win.webContents.send('study:navigate', 'book:lyrics#p=8');
         await until('!!document.querySelector("[data-pdf-width]")', 'book opens');
         await evaluate("document.querySelector('[data-reader-tools]').click()");
@@ -213,7 +213,7 @@ app.on('browser-window-created', (_, win) => {
       for (const [lang, bookId, word] of [['ar', 'azzam', 'عزام'], ['en', 'lyrics', 'Bronwen']]) {
         await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
         await win.loadURL('http://localhost:3000');
-        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
         win.webContents.send('study:navigate', `book:${bookId}#p=1`);
         await until('!!document.querySelector("[data-pdf-width]")', 'book opens');
         await evaluate("document.querySelector('[data-reader-tools]').click()");
@@ -268,7 +268,7 @@ app.on('browser-window-created', (_, win) => {
         win.setContentSize(width, 900);
         await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
         await win.loadURL('http://localhost:3000');
-        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
         win.webContents.send('study:navigate', 'book:lyrics#p=8');
         await until('!!document.querySelector("[data-pdf-width]")', 'book opens');
         await evaluate("document.querySelector('[data-reader-tools]').click()");

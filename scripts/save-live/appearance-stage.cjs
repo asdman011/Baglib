@@ -12,7 +12,7 @@ module.exports = async function appearanceStage(context) {
   assert.equal(before.owned.length, 0, 'fixture starts without BagLib marks');
   assert.ok(before.foreign.length >= 1);
   const originalHash = sha(book);
-  await until('!!window.electronAPI && !!document.querySelector("footer")');
+  await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
   console.log('AP load', input.language);
   await load(input.language);
   await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: 'save-work', title: 'علم — Save', author: '', workType: 'book', bookType: 'digital', digitalFormat: 'PDF', filePath: book })})`);

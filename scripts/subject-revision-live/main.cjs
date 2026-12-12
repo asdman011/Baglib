@@ -35,7 +35,7 @@ app.on('browser-window-created', (_, win) => {
     win.setMinimumSize(320, 400);
     win.setContentSize(1280, 1000);
     win.show();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     const db = new Database(path.join(profile, 'data', 'baglib.db'));
     try {

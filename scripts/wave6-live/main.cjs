@@ -42,13 +42,13 @@ app.on('browser-window-created',(_,owner)=>{
   const nav=id=>evaluate(`document.querySelector('[data-nav-item="${id}"]').click()`);
   const fill=(label,value)=>evaluate(`(()=>{const element=[...document.querySelectorAll('input,textarea,select')].find(item=>item.getAttribute('aria-label')===${JSON.stringify(label)});if(!element)throw new Error('no field '+${JSON.stringify(label)});const proto=element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:element.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(element,${JSON.stringify(value)});element.dispatchEvent(new Event(element.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);
   const shot=async name=>{await pause(500);owner.webContents.invalidate();await pause(300);fs.writeFileSync(path.join(directory,`${name}.png`),(await owner.webContents.capturePage()).toPNG());};
-  const load=async language=>{owner.setContentSize(1280,900);await evaluate(`localStorage.setItem('baglib-lang','${language}')`);await owner.loadURL('http://localhost:3000');await until('!!window.electronAPI?.lectures && !!document.querySelector("footer")');await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1200);};
+  const load=async language=>{owner.setContentSize(1280,900);await evaluate(`localStorage.setItem('baglib-lang','${language}')`);await owner.loadURL('http://localhost:3000');await until('!!window.electronAPI?.lectures && !!document.querySelector("[data-app-shell]")');await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1200);};
   const letters=text=>text.normalize('NFC').replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/gu,'').replace(/[^ء-يٱ-ۓ\s]/gu,' ').replace(/\s+/gu,' ').trim();
   const distance=(a,b)=>{let prev=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const cur=[i];for(let j=1;j<=b.length;j++)cur.push(Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]!==b[j-1])));prev=cur;}return prev[b.length];};
   (async()=>{
     await new Promise(resolve=>coursera.listen(0,'127.0.0.1',resolve));
     process.env.BAGLIB_COURSERA_API=`http://127.0.0.1:${coursera.address().port}`;
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await load('ar');
     const results={formats:{}};
     for (const file of mediaOnly ? [] : realFiles.pdfs) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: file.id, title: `Wave6 ${file.lang} real PDF`, bookType: 'digital', digitalFormat: 'PDF', workType: 'book', filePath: file.filename, categories: [], tags: [], lendingHistory: [] })})`);

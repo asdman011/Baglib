@@ -67,7 +67,7 @@ app.on('browser-window-created', (_, win) => {
 
   (async () => {
     win.setContentSize(1300, 900);
-    await until('!!window.electronAPI?.dataExport?.run && !!window.electronAPI?.addBook && !!window.electronAPI?.knowledge?.save && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.dataExport?.run && !!window.electronAPI?.addBook && !!window.electronAPI?.knowledge?.save && !!document.querySelector("[data-app-shell]")', 'boot');
     await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true })");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
 
@@ -94,7 +94,7 @@ app.on('browser-window-created', (_, win) => {
     const pdfIdsBefore = sha(pdf.filename);
 
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app-lang');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app-lang');
     await until("!document.querySelector('[data-splash-brand]')", 'splash-clear');
 
     // 1. Settings → Saving

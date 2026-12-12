@@ -70,7 +70,7 @@ app.on('browser-window-created', (_event, owner) => {
 
   (async () => {
     owner.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
 
     if (step === 'ocr-select-highlight') {
       await evaluate(`(async () => {

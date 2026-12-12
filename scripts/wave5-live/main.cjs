@@ -44,7 +44,7 @@ app.on('browser-window-created',(_,owner)=>{
   const noOverflow=async()=>assert.ok(await evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),'page overflows sideways');
   (async()=>{
     await new Promise(resolve=>stub.listen(0,'127.0.0.1',resolve));
-    await until('!!window.electronAPI?.pathways && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.pathways && !!document.querySelector("[data-app-shell]")');
     const db=new Database(path.join(directory,'data','baglib.db'));
     db.prepare("INSERT INTO app_settings(key,value,updated_at) VALUES('ai_settings',?,datetime('now'))").run(JSON.stringify({enabled:true,provider:'ollama',ollamaModel:'stub',ollamaEndpoint:`http://127.0.0.1:${stub.address().port}`}));
     db.prepare("INSERT INTO work(id,title) VALUES('wave5-book','فتح الباري')").run();db.close();
@@ -53,7 +53,7 @@ app.on('browser-window-created',(_,owner)=>{
       const L=labels[language];const result={language};
       owner.setContentSize(1280,900);
       await evaluate(`localStorage.setItem('baglib-lang','${language}')`);await owner.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI?.pathways && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.pathways && !!document.querySelector("[data-app-shell]")');
       await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1500);
 
       console.log('STAGE', language, 'pathways');

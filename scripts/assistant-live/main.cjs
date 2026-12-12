@@ -40,7 +40,7 @@ app.on('browser-window-created', (_, owner) => {
     owner.setContentSize(1280, 900);
     for (let i = 0; i < 150 && (!owner.webContents.getURL().startsWith('http://localhost:3000') || owner.webContents.isLoading()); i++) await pause(200);
     await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000').catch(error => { console.log('Reload readiness retry: '+error.message); });
-    await until('!!window.electronAPI && !!document.querySelector("footer")'); await pause(800);
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await pause(800);
     await evaluate(`document.querySelector('[data-nav-item=notes]').click()`);
     await until("document.querySelectorAll('[data-study-note]').length>=1");
   };
@@ -59,7 +59,7 @@ app.on('browser-window-created', (_, owner) => {
     const results = {};
     const port = await new Promise(resolve => fake.listen(0, '127.0.0.1', () => resolve(fake.address().port)));
     for (let i = 0; i < 150 && (!owner.webContents.getURL().startsWith('http://localhost:3000') || owner.webContents.isLoading()); i++) await pause(200);
-    await until('!!window.electronAPI?.studyNotes && !!document.querySelector("footer")'); await pause(1500);
+    await until('!!window.electronAPI?.studyNotes && !!document.querySelector("[data-app-shell]")'); await pause(1500);
     await evaluate("window.electronAPI.studyNotes.save({id:'evidence',title:'الصبر ضياء',content:'الصبر ضياء كما في الحديث الصحيح.\\nوهو حبس النفس على الطاعة.',aliases:[],tags:[],expectedRevision:0})");
     for (const language of ['ar', 'en']) {
       const result = {};

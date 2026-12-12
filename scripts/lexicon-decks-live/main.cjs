@@ -91,7 +91,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.lexiconDecks && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.lexiconDecks && !!document.querySelector("[data-app-shell]")');
 
     // Verify document directionality (RTL for ar, LTR for en)
     results.docDir = await evaluate(`document.documentElement.dir`);
@@ -139,7 +139,7 @@ app.on('browser-window-created', (_, owner) => {
     );
 
     await loadApp();
-    await until('!!window.electronAPI?.lexiconDecks && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.lexiconDecks && !!document.querySelector("[data-app-shell]")');
     await pause(600);
 
     // -------------------------------------------------------------------------

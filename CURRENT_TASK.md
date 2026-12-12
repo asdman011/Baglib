@@ -1,3 +1,23 @@
+## KEY-659: footer removed for more room (2026-12-12). Implemented by Antigravity, finished by Claude Code. Status: done, pushed
+- **Request (user):** remove the footer to have more space.
+- **Antigravity (Gemini 4 Neon):**
+  - deleted StatusBar.tsx and its unused translation keys;
+  - moved the athan and import floating boxes down to bottom-4;
+  - updated three UI tests.
+  - It stopped at its quota during the full suite, before any commit. That suite's only failure was the old window-visibility test.
+- **Claude Code:**
+  - added ReadinessAlert, a small bottom-centre note shown only when the database, search index or PDF engine is unavailable, so the footer's problem signal is not lost. Restored `feedbackPdfUnavailable` (ar and en);
+  - added `data-app-shell` to the AppLayout root and pointed 186 live scripts' "app loaded" check at it instead of `footer`;
+  - layout-live now checks only the header for overflow and opens Notes from the side menu; layout-scroll-live checks the app frame reaches the window bottom; library-ui-live import looks for `[data-import-resume]` anywhere;
+  - two tests check the note in ar and en: it lists every problem, and stays hidden when all is fine.
+- **Tests:**
+  - tsc root and renderer 0; build:main and build:renderer 0;
+  - full suite 3503/3504 (the old window-visibility failure);
+  - dashboard-quran-live PASS in ar and en; screenshots show no footer.
+- **Not covered:**
+  - library-ui-live import: the import and resume steps pass, then it fails at "Missing button كائن جديد". That is older and unrelated: the New-object button moved into the app launcher. The script needs updating (follow-up).
+  - layout-live has no runner, so it was not run.
+
 ## Agent rules: database changes no longer need the user's yes (2026-12-12). Agent: Claude Code. Status: done, pushed
 - **Request (user):** database changes are not a hard gate any more. Avoiding a database change is the preferred path, but when a feature or bug fix needs one, agents make it without asking.
 - **AGENTS.md:**

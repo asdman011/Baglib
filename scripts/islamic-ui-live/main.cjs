@@ -85,7 +85,7 @@ app.on('browser-window-created', (_, win) => {
     win.focus();
     win.webContents.focus();
     win.setContentSize(1280,900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await sleep(3000);
     if (phase === 'restart') {
       const expected = JSON.parse(fs.readFileSync(path.join(directory,'continue-expected.json'),'utf8'));
@@ -123,7 +123,7 @@ app.on('browser-window-created', (_, win) => {
       win.setContentSize(width,900);
       await evaluate(`localStorage.setItem('baglib-lang','${lang}');localStorage.setItem('baglib-theme','${theme}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       await sleep(3000);
       await navigate('quran');
       await until('!!document.querySelector(".mushaf-svg-surface [data-surah][data-aya]")');

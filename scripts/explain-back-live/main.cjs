@@ -43,11 +43,11 @@ app.on('browser-window-created',(_,win)=>{
  (async()=>{
   win.setContentSize(1280,900);win.show();win.focus();win.webContents.focus();
   const port=await new Promise(resolve=>fake.listen(0,'127.0.0.1',()=>resolve(fake.address().port)));
-  await until('!!window.electronAPI && !!document.querySelector("footer")');
-  await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(lang)})`);win.reload();await until('!!document.querySelector("footer")');
+  await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
+  await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(lang)})`);win.reload();await until('!!document.querySelector("[data-app-shell]")');
   await evaluate(`window.electronAPI.ai.saveSettings({enabled:true,provider:'ollama',ollamaEndpoint:'http://127.0.0.1:${port}',ollamaModel:'fake'})`);
   for(const file of files)await evaluate(`window.electronAPI.addBook(${JSON.stringify({id:file.id,title:'عِلْم Science — '+file.id,bookType:'digital',digitalFormat:'PDF',filePath:file.path})})`);
-  win.reload();await until('!!document.querySelector("footer")');
+  win.reload();await until('!!document.querySelector("[data-app-shell]")');
   const books=await evaluate('window.electronAPI.getAllBooks()'),results=[];
   const invoke=input=>evaluate(`window.electronAPI.studyAssistant.explainBack(${JSON.stringify(input)})`);
   const close=async()=>{await evaluate("document.querySelector('[data-explain-back] header button').click()");await until('!!document.querySelector("[data-study-assistant]")');};

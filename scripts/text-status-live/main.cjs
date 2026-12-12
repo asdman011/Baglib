@@ -100,7 +100,7 @@ async function runSuite(win) {
   win.setContentSize(1280, 840);
   win.show();
 
-  await until(win, '!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'app boot', 360);
+  await until(win, '!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'app boot', 360);
   await evalIn(win, "window.electronAPI.settings.set('onboarding.v1', { seen: true })");
   await evalIn(win, `localStorage.setItem('baglib-lang', ${JSON.stringify(lang)})`);
 

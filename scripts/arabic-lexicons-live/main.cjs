@@ -90,7 +90,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.dictionaryImportArabicLexicons && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.dictionaryImportArabicLexicons && !!document.querySelector("[data-app-shell]")');
 
     results.docDir = await evaluate(`document.documentElement.dir`);
     assert.equal(results.docDir, language === 'ar' ? 'rtl' : 'ltr', 'document dir matches language');

@@ -23,7 +23,7 @@ app.on('browser-window-created', (_, owner) => {
   };
   const results = {};
   (async () => {
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     if (process.env.BAGLIB_MOTION_CHECK) owner.webContents.debugger.attach('1.3');
     for (const language of ['en', 'ar']) {
       await evaluate(`localStorage.setItem('baglib-lang', '${language}')`);
@@ -40,8 +40,8 @@ app.on('browser-window-created', (_, owner) => {
         await pause(650);
         const result = await evaluate(`(() => {
           const header = document.querySelector('header');
-          const footer = document.querySelector('footer');
-          const outside = [...header.querySelectorAll('button'), ...footer.querySelectorAll('button')].filter(element => {
+          // The footer is gone (more room for content); only the header's buttons can overflow now.
+          const outside = [...header.querySelectorAll('button')].filter(element => {
             const box = element.getBoundingClientRect();
             return box.width > 0 && (box.left < -0.5 || box.right > innerWidth + 0.5);
           }).map(element => element.title || element.textContent);
@@ -49,7 +49,7 @@ app.on('browser-window-created', (_, owner) => {
             current: document.querySelectorAll('aside [aria-current="page"]').length,
             direction: getComputedStyle(document.querySelector('aside')).direction };
         })()`);
-        assert.deepEqual(result.outside, [], `${language} ${width} header/footer overflow`);
+        assert.deepEqual(result.outside, [], `${language} ${width} header overflow`);
         assert.equal(result.sections, 3);
         assert.equal(result.current, 1);
         assert.equal(result.direction, language === 'ar' ? 'rtl' : 'ltr');
@@ -57,7 +57,7 @@ app.on('browser-window-created', (_, owner) => {
         fs.writeFileSync(path.join(directory, `${language}-${width}.png`), (await owner.webContents.capturePage()).toPNG());
       }
       const notesLabel = await evaluate("document.querySelector('aside svg.lucide-file-text').closest('button').getAttribute('aria-label')");
-      await evaluate("document.querySelector('footer button').click()");
+      await evaluate("document.querySelector('aside svg.lucide-file-text').closest('button').click()");
       await until(`document.querySelector('aside [aria-current="page"]')?.getAttribute('aria-label') === ${JSON.stringify(notesLabel)}`);
       await evaluate("document.querySelector('header button').click()");
       await until("document.querySelector('aside [aria-current=\"page\"] svg.lucide-layout-dashboard') !== null");

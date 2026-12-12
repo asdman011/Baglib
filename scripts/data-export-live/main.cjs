@@ -129,7 +129,7 @@ app.on('browser-window-created', (_, win) => {
     win.show();
 
     await until(
-      '!!window.electronAPI?.dataExport?.run && !!window.electronAPI?.addBook && !!window.electronAPI?.saveAnnotation && !!document.querySelector("footer")',
+      '!!window.electronAPI?.dataExport?.run && !!window.electronAPI?.addBook && !!window.electronAPI?.saveAnnotation && !!document.querySelector("[data-app-shell]")',
       'boot',
     );
 
@@ -204,7 +204,7 @@ app.on('browser-window-created', (_, win) => {
 
     // Reload so the chosen UI language and seeded data apply cleanly
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app-lang');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app-lang');
     await until("!document.querySelector('[data-splash-brand]')", 'splash-clear');
     await pause(500);
 

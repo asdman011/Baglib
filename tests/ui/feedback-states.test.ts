@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/context/WorkspaceContext';
 import { useToast } from '../../src/renderer/components/ui/Toast';
-import { StatusBar } from '../../src/renderer/components/layout/StatusBar';
+import { useReadiness } from '../../src/renderer/hooks/useReadiness';
 import { PersonalCommentary } from '../../src/renderer/components/knowledge/PersonalCommentary';
 import { SavedCardsPanel } from '../../src/renderer/components/knowledge/SavedCardsPanel';
 import { SearchHubModal } from '../../src/renderer/components/search/SearchHubModal';
@@ -66,7 +66,16 @@ for (const language of ['ar', 'en'] as const) {
 
   test(`readiness reflects the missing PDF engine and recovers in ${language}`, async () => {
     let configured = true;
-    await harness(language, StatusBar, {
+    function ReadinessProbe() {
+      const readiness = useReadiness();
+      const checking = Object.values(readiness).some(value => value === null);
+      const ready = !checking && readiness.database === true && readiness.index === true && readiness.pdf === true;
+      return createElement('div', {
+        'data-readiness': checking ? 'checking' : ready ? 'ready' : 'limited',
+        'data-pdf': String(readiness.pdf),
+      });
+    }
+    await harness(language, ReadinessProbe, {
       getFtsStats: async () => ({ databaseReady: true, indexReady: true }),
       pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured, status: 'stopped' } }) },
     }, async window => {
@@ -75,10 +84,11 @@ for (const language of ['ar', 'en'] as const) {
       await act(async () => window.dispatchEvent(new window.Event('focus')));
       const status = window.document.querySelector('[data-readiness]')!;
       assert.equal(status.getAttribute('data-readiness'), 'limited');
-      assert.ok(status.getAttribute('title')?.includes(translations[language].feedbackPdfUnavailable));
+      assert.equal(status.getAttribute('data-pdf'), 'false');
       configured = true;
       await act(async () => window.dispatchEvent(new window.Event('focus')));
       assert.equal(status.getAttribute('data-readiness'), 'ready');
+      assert.equal(status.getAttribute('data-pdf'), 'true');
     });
   });
 

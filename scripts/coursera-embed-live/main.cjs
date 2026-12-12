@@ -107,7 +107,7 @@ app.on('browser-window-created', (_event, win) => {
       };
       const state = () => evalPage('window.__cembedState');
 
-      await until('!!window.electronAPI?.courses && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.courses && !!document.querySelector("[data-app-shell]")');
       win.setContentSize(1280, 860);
       await evalPage(`localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); window.electronAPI?.settings?.set?.('onboarding.v1', { seen: true }).catch(() => {});`);
       await win.loadURL('http://localhost:3000');

@@ -27,7 +27,7 @@ app.on('browser-window-created', (_, win) => {
   const shot = async name => {
     await pause(700);
     await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))');
-    const dimensions = await evaluate(`({width:innerWidth,height:innerHeight,scrollY,reader:!!document.querySelector('[data-reader-content]'),footerBottom:document.querySelector('footer')?.getBoundingClientRect().bottom,bodyChildren:[...document.body.children].map(e=>({tag:e.tagName,cls:e.className,style:e.getAttribute('style'),rect:e.getBoundingClientRect().toJSON(),display:getComputedStyle(e).display,position:getComputedStyle(e).position,flex:getComputedStyle(e).flex,height:getComputedStyle(e).height})),bodyRect:document.body.getBoundingClientRect().toJSON()})`);
+    const dimensions = await evaluate(`({width:innerWidth,height:innerHeight,scrollY,reader:!!document.querySelector('[data-reader-content]'),footerBottom:document.querySelector('[data-app-shell]')?.getBoundingClientRect().bottom,bodyChildren:[...document.body.children].map(e=>({tag:e.tagName,cls:e.className,style:e.getAttribute('style'),rect:e.getBoundingClientRect().toJSON(),display:getComputedStyle(e).display,position:getComputedStyle(e).position,flex:getComputedStyle(e).flex,height:getComputedStyle(e).height})),bodyRect:document.body.getBoundingClientRect().toJSON()})`);
     captures.push({ name, ...dimensions });
     fs.writeFileSync(path.join(evidence, 'captures.json'), JSON.stringify(captures, null, 2));
     fs.writeFileSync(path.join(evidence, name + '.png'), (await win.webContents.capturePage()).toPNG());
@@ -57,7 +57,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
   (async () => {
     win.setMinimumSize(320, 400); win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`window.electronAPI.settings.set('onboarding.v1',{seen:true});window.electronAPI.settings.set('save.policy.v1',{mode:'manual',intervalMinutes:2})`);
     // Production validator, metadata extractor, hash and repository import. The injected cover
     // renderer omits covers so importing never creates its separate hidden BrowserWindow.
@@ -84,7 +84,7 @@ app.on('browser-window-created', (_, win) => {
       console.log('CASE', prefix);
       await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(language)});localStorage.setItem('baglib-theme',${JSON.stringify(theme)});window.electronAPI.settings.set('shell.navPinned.v1',true)`);
       win.setContentSize(width, 900); await win.loadURL('http://localhost:3000');
-      await until('!!document.querySelector("footer") && !document.querySelector("[data-first-run]")');
+      await until('!!document.querySelector("[data-app-shell]") && !document.querySelector("[data-first-run]")');
       await pause(1400);
       await evaluate('window.confirm=()=>true;void 0');
       await navigate('library'); await until('document.querySelectorAll("[data-library-book-card]").length===2');

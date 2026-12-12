@@ -23,7 +23,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('did-finish-load', () => { evaluate("window.electronAPI?.settings.set('onboarding.v1', {seen: true})").catch(() => {}); });
   (async () => {
     win.show();
-    await until("!!document.querySelector('footer')");
+    await until("!!document.querySelector('[data-app-shell]')");
     const catalog = await evaluate('window.electronAPI.quran.readerCatalog()');
     const source = catalog.data.sources.find(item => item.kind === 'tafsir' && item.title === title);
     const wanted = source?.id;
@@ -41,7 +41,7 @@ app.on('browser-window-created', (_, win) => {
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await evaluate("window.electronAPI.settings.set('quran.readingMode.v1', 'verse')");
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       await pause(600);
       await evaluate("document.querySelector('[data-nav-item=quran]').click()");
       await until("!!document.querySelector('[data-verse-tab=tafsir]')", 'verse list');

@@ -27,11 +27,11 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1280, 900);
     win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")');
     await evaluate("localStorage.setItem('baglib-lang', 'en')");
     for (const [id, format] of [['pdf', 'PDF'], ['epub', 'EPUB']]) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id, title: 'Book ' + id, author: 'A', workType: 'book', bookType: 'digital', digitalFormat: format, filePath: path.join(directory, 'book.' + id) })})`);
     await win.loadURL('http://localhost:3000');
-    await until("document.documentElement.lang === 'en' && !!document.querySelector('footer')");
+    await until("document.documentElement.lang === 'en' && !!document.querySelector('[data-app-shell]')");
     await open('pdf'); await close();
     await open('pdf'); await pause(6000); await goTo(12); await pause(800); await close();
     await open('epub'); await goTo(20); await pause(800); await close();

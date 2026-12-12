@@ -76,7 +76,7 @@ app.on('browser-window-created', (_, win) => {
       await until('!document.querySelector("[data-first-run]")');
       assert.equal((await evaluate(`window.electronAPI.settings.get('onboarding.v1')`)).seen, true);
       await win.loadURL('http://localhost:3000');
-      await until('!!document.querySelector("footer") && !document.querySelector("[data-first-run]")');
+      await until('!!document.querySelector("[data-app-shell]") && !document.querySelector("[data-first-run]")');
       await pause(1700);
       assert.equal(await evaluate('!!document.querySelector("[data-first-run]")'), false);
       // Navigate through the actual shell, then cross-language search.

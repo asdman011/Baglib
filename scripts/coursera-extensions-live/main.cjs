@@ -23,7 +23,7 @@ app.on('browser-window-created', (_, win) => {
   const courseraBackground = () => webContents.getAllWebContents().find(w => !w.isDestroyed() && w.getType() === 'backgroundPage' && w.getURL().includes('background.html') && w.session.getStoragePath()?.includes('coursera'));
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'boot');
     await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     for (const dir of process.env.BAGLIB_EXT_DIRS.split(';')) {
@@ -31,7 +31,7 @@ app.on('browser-window-created', (_, win) => {
       console.log('EXT', JSON.stringify(added && (added.error || added.data?.name)));
     }
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app');
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
     const viaNav = await evaluate("(() => { const e = document.querySelector('[data-nav-item=coursera]'); if (!e) return false; e.click(); return true; })()");
     console.log('OPENED-VIA-NAV', viaNav);

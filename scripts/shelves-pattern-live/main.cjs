@@ -27,7 +27,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1400, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")');
     for (const [id, title, format] of [['s1', 'كتاب الصبر', 'PDF'], ['s2', 'كتاب الشكر', 'EPUB'], ['s3', 'Patience notes', 'PDF']]) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id, title, author: 'x', workType: 'book', bookType: 'digital', digitalFormat: format })})`);
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await open();

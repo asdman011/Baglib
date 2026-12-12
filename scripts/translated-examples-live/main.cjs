@@ -30,7 +30,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1200, 900); win.show();
-    await until('!!window.electronAPI?.quran && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.quran && !!document.querySelector("[data-app-shell]")');
     if (lang === 'ar') {
       for (const [text, language, least] of [['الصبر', 'ar', 5], ['صبر', 'ar', 5], ['رحمة', 'ar', 50], ['من', 'ar', 1000], ['patience', 'en', 10], ['prayers', 'en', 20], ['the', 'en', 3000]]) {
         const start = Date.now(); const result = await evaluate(`window.electronAPI.quran.renderings(${JSON.stringify({ text, language })})`);

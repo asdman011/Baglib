@@ -27,7 +27,7 @@ app.on('browser-window-created', (_, win) => {
   const load = async lang => {
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
     await pause(1500);
   };
   const ask = async query => { const begun = Date.now(); const rows = await evaluate(`window.electronAPI.searchLibraryFullText(${JSON.stringify(query)})`); return { ms: Date.now() - begun, n: rows.length, books: [...new Set(rows.map(r => r.bookTitle))].length, first: rows[0] && `${rows[0].bookTitle.slice(0, 30)} p${rows[0].pageNumber}: ${rows[0].parts.filter(p => p.hit).map(p => p.text).slice(0, 4).join(' | ')}` }; };
@@ -43,7 +43,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1280, 900);
     win.show();
-    await until('!!window.electronAPI?.searchIndex && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.searchIndex && !!document.querySelector("[data-app-shell]")');
     await load('ar');
     const status = () => evaluate('window.electronAPI.searchIndex.status()');
     report.before = { status: await status(), mb: Math.round(size() / 1e6), queries: {} };

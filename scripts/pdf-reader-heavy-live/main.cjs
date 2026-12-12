@@ -66,7 +66,7 @@ app.on('browser-window-created', (_, win) => {
   const openBook = async (file, language) => {
     const library = language === 'ar' ? 'المكتبة' : 'Library';
     const read = language === 'ar' ? 'قراءة' : 'Read';
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await key('Escape');
     await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(library)}]').click()`);
     await until(`[...document.querySelectorAll('h3,h4')].some(e => e.textContent.trim() === ${JSON.stringify(file.title)})`);
@@ -173,7 +173,7 @@ app.on('browser-window-created', (_, win) => {
     const files = JSON.parse(fs.readFileSync(path.join(directory, 'inputs.json'), 'utf8'));
     const report = [];
 
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`window.electronAPI.settings.set('save.policy.v1', { mode: 'manual', intervalMinutes: 2 })`);
     await evaluate(`window.electronAPI.settings.set('onboarding.v1', { seen: true })`);
     for (const file of files) {

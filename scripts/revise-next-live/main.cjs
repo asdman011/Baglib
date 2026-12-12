@@ -125,7 +125,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.revisionRecommendations && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.revisionRecommendations && !!document.querySelector("[data-app-shell]")');
 
     // A real book with two real highlights, marked finished.
     await evaluate(`window.electronAPI.importDigitalFile({ filePath: ${JSON.stringify(realPdf)}, copyToStorage: false })`);
@@ -138,7 +138,7 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`window.electronAPI.updateReadingStatus(${JSON.stringify(book.id)}, 'completed')`);
     const { deckName, emptyName } = seed(book.id);
     await loadApp();
-    await until('!!window.electronAPI?.revisionRecommendations && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.revisionRecommendations && !!document.querySelector("[data-app-shell]")');
 
     // 1. Dashboard list.
     await goDashboard();
@@ -179,7 +179,7 @@ app.on('browser-window-created', (_, owner) => {
     await click(`[data-revise-next-id="narrators:mastered"] [data-revise-next-dismiss]`);
     await until(`!document.querySelector('[data-revise-next-id="narrators:mastered"]')`);
     await loadApp();
-    await until('!!window.electronAPI?.revisionRecommendations && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.revisionRecommendations && !!document.querySelector("[data-app-shell]")');
     await goDashboard();
     await until(`document.querySelectorAll('[data-revise-next-item]').length >= 2`);
     assert.equal(await evaluate(`!!document.querySelector('[data-revise-next-id="narrators:mastered"]')`), false, 'dismissed item stays hidden after reload');

@@ -6,7 +6,6 @@ import { parseHTML } from 'linkedom';
 import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/context/WorkspaceContext';
 import { NotesOverviewView } from '../../src/renderer/components/notes/NotesOverviewView';
 import { SettingsDirectory } from '../../src/renderer/components/layout/SettingsDirectory';
-import { StatusBar } from '../../src/renderer/components/layout/StatusBar';
 import { translations } from '../../src/renderer/translations';
 
 for (const language of ['ar', 'en'] as const) {
@@ -27,7 +26,7 @@ for (const language of ['ar', 'en'] as const) {
       knowledgeHistory: { comments: async () => [], commentCounts: async () => ({}) },
     } });
     let workspace!: ReturnType<typeof useWorkspace>;
-    function Harness() { workspace = useWorkspace(); return createElement('div', { dir: workspace.dir }, createElement(NotesOverviewView), createElement(SettingsDirectory), createElement(StatusBar)); }
+    function Harness() { workspace = useWorkspace(); return createElement('div', { dir: workspace.dir }, createElement(NotesOverviewView), createElement(SettingsDirectory)); }
     const root = createRoot(window.document.getElementById('root')!);
     const reload = async () => act(async () => { window.dispatchEvent(new window.Event('baglib:notes-changed')); await new Promise(resolve => setTimeout(resolve, 15)); });
     try {
@@ -50,8 +49,6 @@ for (const language of ['ar', 'en'] as const) {
       assert.ok(window.document.body.textContent?.includes(translations[language].studyLoadKnowledgeSource));
       failKnowledge = false;
       await reload();
-      assert.ok(window.document.querySelector('footer')?.textContent?.includes(translations[language].localLibraryStorage));
-      assert.ok(!window.document.querySelector('footer')?.textContent?.includes(translations[language].localLibraryReady));
       const before = workspace.theme;
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-settings-entry="theme"]')!.click());
       assert.notEqual(workspace.theme, before);

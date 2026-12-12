@@ -56,7 +56,7 @@ app.on('browser-window-created', (_, win) => {
     win.setContentSize(1300, 900);
     win.show();
 
-    await until('!!window.electronAPI?.addons?.list && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addons?.list && !!document.querySelector("[data-app-shell]")', 'boot');
 
     if (stage === 'stage1') {
       await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true })");
@@ -72,7 +72,7 @@ app.on('browser-window-created', (_, win) => {
       }
 
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app-lang');
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app-lang');
       await until("!document.querySelector('[data-splash-brand]')", 'splash-clear');
       await pause(600);
 
@@ -243,7 +243,7 @@ app.on('browser-window-created', (_, win) => {
     }
 
     // stage2: REAL APP RESTART on the same throwaway profile
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'restart-app');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'restart-app');
     await until("!document.querySelector('[data-splash-brand]')", 'restart-splash');
     await pause(800);
 

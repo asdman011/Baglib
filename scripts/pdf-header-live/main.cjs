@@ -19,7 +19,7 @@ app.on('browser-window-created', (_, owner) => {
   // A fresh window may open maximised or full screen, where setContentSize is ignored.
   const size = async width => { if (owner.isMinimized()) owner.restore(); if (owner.isFullScreen()) owner.setFullScreen(false); if (owner.isMaximized()) owner.unmaximize(); owner.setMinimumSize(320, 400); owner.setContentSize(width, 820); await pause(900); const [actual] = owner.getContentSize(); if (actual !== width) throw new Error(`window is ${actual}px wide, not ${width}px (maximized ${owner.isMaximized()}, full screen ${owner.isFullScreen()})`); };
   const key = value => evaluate(`window.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(value)},bubbles:true}))`);
-  const load = async language => { owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await key('Escape'); await pause(1200); };
+  const load = async language => { owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await key('Escape'); await pause(1200); };
   // Every visible control in the PDF header row (not in an open popover): whether it lies fully inside the window and the header.
   const measure = () => evaluate(`(()=>{
     const header=document.querySelector('[data-reader-markup-bar]').closest('header');const box=header.getBoundingClientRect();const width=document.documentElement.clientWidth;

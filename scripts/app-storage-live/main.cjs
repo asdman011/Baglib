@@ -47,7 +47,7 @@ app.on('browser-window-created', (_, win) => {
   const shot = async name => { await pause(400); fs.writeFileSync(path.join(evidence, `${name}-${lang}.png`), (await win.webContents.capturePage()).toPNG()); };
   const openPanel = async () => {
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app-lang');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app-lang');
     await until("!document.querySelector('[data-splash-brand]')", 'splash');
     await until('!!document.querySelector("[data-nav-item=\\"settings\\"]")', 'settings nav');
     await evaluate('document.querySelector("[data-nav-item=\\"settings\\"]").click()');
@@ -70,7 +70,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1300, 900);
     win.show();
-    await until('!!window.electronAPI?.appStorage && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.appStorage && !!document.querySelector("[data-app-shell]")', 'boot');
     if (state.phase === 'ui') {
       await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true, libraryFolder: 'D:\\\\Private\\\\Books' })");
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);

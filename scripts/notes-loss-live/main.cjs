@@ -54,7 +54,7 @@ app.on('browser-window-created', (_, win) => {
   const load = async lang => {
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
     await until('!!window.__session', 'editor session', 300);
     await pause(1200);
   };
@@ -62,7 +62,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1400, 900);
     win.show();
-    await until('!!window.electronAPI?.studyNotes && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.studyNotes && !!document.querySelector("[data-app-shell]")');
     await load('ar');
     if (phase === 'trip') {
       const trip = async text => bridge.fromEditorMarkdown(await evaluate(`(async () => { const s = window.__session; await s.loadMarkdown(${JSON.stringify(bridge.toEditorMarkdown(text))}); await new Promise(r => setTimeout(r, 60)); return s.getMarkdown(); })()`));

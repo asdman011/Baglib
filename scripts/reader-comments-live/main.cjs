@@ -50,7 +50,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1500, 950);
     win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")');
     for (const [id, file] of Object.entries(files)) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: 'book-' + id, title: 'Book ' + id, author: 'x', workType: 'book', bookType: 'digital', digitalFormat: path.extname(file).slice(1).toUpperCase(), filePath: file })})`).catch(() => {});
     await evaluate("window.electronAPI.settings.set('shell.navPinned.v1', true)");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}'); localStorage.setItem('baglib-theme', 'light')`);

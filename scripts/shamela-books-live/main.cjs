@@ -42,13 +42,13 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.show();
-    await until("!!window.electronAPI && !!document.querySelector('footer')");
+    await until("!!window.electronAPI && !!document.querySelector('[data-app-shell]')");
     const report = {};
     for (const lang of ['ar', 'en']) {
       win.setContentSize(1280, 900);
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       await pause(800);
       const at = Date.now();
       const catalogue = await evaluate('window.electronAPI.shamela.catalogue()');

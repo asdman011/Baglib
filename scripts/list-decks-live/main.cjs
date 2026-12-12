@@ -70,7 +70,7 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     await loadApp();
-    await until('!!window.electronAPI?.personalLists && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.personalLists && !!document.querySelector("[data-app-shell]")');
 
     // 1. A mixed list: a real PDF book, a Bukhari hadith, a real poem and an ayah.
     const book = { id: 'ldeck-book', title: path.basename(pdf, '.pdf'), author: 'عبد الله عزام', bookType: 'digital', digitalFormat: 'PDF', filePath: pdf, categories: [], tags: [], lendingHistory: [] };

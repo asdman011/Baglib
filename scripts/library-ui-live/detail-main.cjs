@@ -56,7 +56,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setMinimumSize(320, 400); win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     await evaluate('(async()=>{for(const book of await window.electronAPI.getAllBooks()){await window.electronAPI.deleteBook(book.id);await window.electronAPI.permanentlyDeleteBook(book.id);}await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="/vendor/pdfjs/pdf.cover.min.js";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});})()');
     const books = [];
@@ -94,7 +94,7 @@ app.on('browser-window-created', (_, win) => {
       await evaluate('localStorage.setItem("baglib-lang",' + JSON.stringify(language) + ');localStorage.setItem("baglib-theme",' + JSON.stringify(theme) + ')');
       win.setContentSize(width, 900);
       await win.loadURL('http://localhost:3000');
-      await until('!!document.querySelector("footer") && !document.querySelector("[data-first-run]")');
+      await until('!!document.querySelector("[data-app-shell]") && !document.querySelector("[data-first-run]")');
       await pause(1600);
       await click('[data-nav-item=library]');
       await until('document.querySelectorAll("[data-card-menu-button]").length===2');
@@ -217,7 +217,7 @@ app.on('browser-window-created', (_, win) => {
       await shot(prefix + '-undo');
       await evaluate('(async()=>{await window.electronAPI.addBook({id:"third-trash",title:"كتاب ثالث Third book",author:"Author",bookType:"physical",categories:[],tags:[],lendingHistory:[]});for(const book of await window.electronAPI.getAllBooks())await window.electronAPI.deleteBook(book.id);})()');
       await win.loadURL('http://localhost:3000');
-      await until('!!document.querySelector("footer")'); await pause(1600);
+      await until('!!document.querySelector("[data-app-shell]")'); await pause(1600);
       await click('[data-nav-item=library]');
       await until('!!document.querySelector("[data-library-dialog=more-menu]")');
       await click('[data-library-dialog=more-menu]');

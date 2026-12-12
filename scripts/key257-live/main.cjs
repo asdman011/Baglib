@@ -124,7 +124,7 @@ app.on('browser-window-created', (_ev, win) => {
         throw new Error(`Timeout waiting for: ${expr}`);
       };
 
-      await until('!!window.electronAPI?.courses && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.courses && !!document.querySelector("[data-app-shell]")');
       win.setContentSize(1280, 900);
       await evalPage(`
         localStorage.setItem('baglib-lang', ${JSON.stringify(language)});

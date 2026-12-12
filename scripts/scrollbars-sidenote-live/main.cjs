@@ -114,7 +114,7 @@ app.on('browser-window-created', (_, win) => {
       win.focus();
 
       console.log('[live] Waiting for application initial load...');
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       await evaluate(`
         (() => {
           const splash = document.querySelector('[data-splash-screen], [data-testid="startup-splash"]');
@@ -211,7 +211,7 @@ app.on('browser-window-created', (_, win) => {
         })})`);
       }
       await win.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI && !!document.querySelector("footer")', 25000);
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")', 25000);
       await evaluate(`
         (() => {
           const splash = document.querySelector('[data-splash-screen], [data-testid="startup-splash"]');

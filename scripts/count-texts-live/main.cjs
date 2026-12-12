@@ -65,7 +65,7 @@ app.on('browser-window-created', (_, win) => {
     win.setMinimumSize(320, 400);
     win.setContentSize(1280, 960);
     win.show();
-    await until('!!window.electronAPI && !!document.querySelector("footer")', 'app ready');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")', 'app ready');
     await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true }).then(() => true)");
 
     // Add 6 lecture entries (by creating 6 copies of the real video) and assign 0, 1, 2, 3, 11, 100 sections to them!

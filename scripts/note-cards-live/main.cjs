@@ -26,7 +26,7 @@ app.on('browser-window-created', (_, owner) => {
     for (let i = 0; i < 150 && (!owner.webContents.getURL().startsWith('http://localhost:3000') || owner.webContents.isLoading()); i++) await pause(200);
     // KEY-317: localStorage needs a page of this origin first.
     await owner.loadURL('http://localhost:3000'); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000');
-    await until('!!window.electronAPI && !!document.querySelector("footer")'); await pause(800);
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await pause(800);
   };
   const queueFronts = () => evaluate('window.electronAPI.knowledgeCards.reviewQueue().then(q=>q.cards.map(c=>c.front))');
   (async () => {

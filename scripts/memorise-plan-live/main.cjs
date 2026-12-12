@@ -44,7 +44,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.quran && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.quran && !!document.querySelector("[data-app-shell]")');
     await start();
     await nav('statistics', "!!document.querySelector('[data-memorise-plans]')");
     check('empty at first', (await count('plans-empty')) === 1);

@@ -13,15 +13,15 @@ app.on('browser-window-created',(_,win)=>{
  const shot=async name=>{win.show();win.focus();win.webContents.focus();await pause(600);fs.writeFileSync(path.join(evidence,`${lang}-${name}.png`),(await win.webContents.capturePage()).toPNG());};
  (async()=>{
   win.setContentSize(1280,900);win.show();win.focus();win.webContents.focus();
-  await until('!!window.electronAPI&&!!document.querySelector("footer")');
-  await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(lang)})`);win.reload();await until('!!window.electronAPI&&!!document.querySelector("footer")');
+  await until('!!window.electronAPI&&!!document.querySelector("[data-app-shell]")');
+  await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(lang)})`);win.reload();await until('!!window.electronAPI&&!!document.querySelector("[data-app-shell]")');
   await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1000);
   const file=files.find(f=>f.lang===lang);const id=`practice-book-${lang}`;
   let books=await evaluate('window.electronAPI.getAllBooks()');
   if(!books.some(b=>b.id===id))await evaluate(`window.electronAPI.addBook({id:${JSON.stringify(id)},title:${JSON.stringify('Practice — '+lang)},bookType:'digital',digitalFormat:'PDF',filePath:${JSON.stringify(file.path)}})`);
   books=await evaluate('window.electronAPI.getAllBooks()');const book=books.find(b=>b.id===id);assert.ok(book.sourceId);
   const sourceRef=require(path.join(evidence,'study-target.cjs')).bookStudyTarget(book,file.page);
-  win.reload();await until('!!window.electronAPI&&!!document.querySelector("footer")');
+  win.reload();await until('!!window.electronAPI&&!!document.querySelector("[data-app-shell]")');
   await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1000);
   // Since KEY-304 the review screen opens from the Notes page (baglib:start-review); history lives in the Cards tab.
   await evaluate("document.querySelector('[data-nav-item=\"notes\"]')?.click()");

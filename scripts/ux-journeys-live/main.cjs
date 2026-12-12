@@ -88,14 +88,14 @@ app.on('browser-window-created', (_, win) => {
     // Return to a known state for the next journey.
     press('Escape');
     await win.loadURL('http://localhost:3000');
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await ready();
   };
 
   (async () => {
     win.setMinimumSize(320, 400);
     win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await ready();
     const manifest = JSON.parse(fs.readFileSync('tests/real-files/manifest.json', 'utf8'));
     const arPdf = manifest.files.find(file => file.kind === 'pdf' && file.lang === 'ar' && file.path.includes('/text-layer/'));
@@ -113,7 +113,7 @@ app.on('browser-window-created', (_, win) => {
       await evaluate('localStorage.setItem("baglib-lang",' + JSON.stringify(config.lang) + ');localStorage.setItem("baglib-theme",' + JSON.stringify(config.theme) + ')');
       win.setContentSize(config.width, 900);
       await win.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       await ready();
 
       // J1 — import an Arabic PDF and an English EPUB; find them, filter by topic and author, mark one as physical.
@@ -122,7 +122,7 @@ app.on('browser-window-created', (_, win) => {
         await step('choose the two files in the import dialog (native picker, driven through the same IPC)', async () => {
           const result = await evaluate('window.electronAPI.importDigitalFiles(' + JSON.stringify([arPdfPath, enEpubPath].map(filePath => ({ filePath, duplicateAction: 'import_anyway' }))) + ',"ux-journeys")');
           if (result.successfulImports !== 2) throw new Error('imported ' + result.successfulImports);
-          await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await ready();
+          await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await ready();
         });
         await ui.nav('library', '[data-library-recent]');
         const books = await evaluate('window.electronAPI.getAllBooks()');
@@ -763,7 +763,7 @@ app.on('browser-window-created', (_, win) => {
           let book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.filePath === filePath);
           if (!book) {
             await evaluate('window.electronAPI.importDigitalFiles(' + JSON.stringify([{ filePath, duplicateAction: 'import_anyway' }]) + ',"ux-journeys")');
-            await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await ready();
+            await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await ready();
             book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.filePath === filePath);
           }
           await ui.nav('library', '[data-library-recent]');
@@ -863,7 +863,7 @@ app.on('browser-window-created', (_, win) => {
         if (!saved.length || !saved[0].quotedText) throw new Error('highlight not saved with its words');
         journey.notes.push('Quran range ' + saved[0].location + ' — ' + saved[0].quotedText.slice(0, 40));
         await shot('J24-quran');
-        await step('reload the app', async () => { await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await ready(); });
+        await step('reload the app', async () => { await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await ready(); });
         await ui.nav('quran', '[data-quran-workspace]');
         await until('document.querySelectorAll("[data-quran-mushaf] [data-baglib-mark=amber]").length===' + selected, 200);
         const marked = await centre('document.querySelector("[data-quran-mushaf] [data-baglib-mark=amber]")');
@@ -989,7 +989,7 @@ app.on('browser-window-created', (_, win) => {
           let book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.filePath === filePath);
           if (!book) {
             await evaluate('window.electronAPI.importDigitalFiles(' + JSON.stringify([{ filePath, duplicateAction: 'import_anyway' }]) + ',"ux-journeys")');
-            await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await ready();
+            await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await ready();
             book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.filePath === filePath);
           }
           await ui.nav('library', '[data-library-recent]');

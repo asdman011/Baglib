@@ -43,7 +43,7 @@ app.on('browser-window-created', (_, win) => {
   const load = async (language, bookLanguage = language) => {
     win.setContentSize(1280, 900);
     await evaluate(`localStorage.setItem('baglib-lang','${language}')`);
-    await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await key('Escape'); await pause(800);
     const library = language === 'ar' ? 'المكتبة' : 'Library';
     await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(library)}]').click()`);
@@ -56,7 +56,7 @@ app.on('browser-window-created', (_, win) => {
   };
   const rows = language => evaluate(`window.electronAPI.knowledge.getByWork('key271-${language}')`);
   (async () => {
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`window.electronAPI.settings.set('save.policy.v1',{mode:'manual',intervalMinutes:2})`);
     if (phase === 'first') for (const language of ['ar', 'en']) await evaluate(`window.electronAPI.addBook({id:'key271-${language}',title:'KEY271 ${language} علم Knowledge',author:'',workType:'book',bookType:'digital',digitalFormat:'PDF',filePath:${JSON.stringify(path.join(directory, language+'.pdf'))}})`);
     const results = {};

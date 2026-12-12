@@ -58,7 +58,7 @@ app.on('browser-window-created', (_, owner) => {
     await owner.loadURL('http://localhost:3000');
     await evaluate(`localStorage.setItem('baglib-lang','${lang}')`);
     await owner.loadURL('http://localhost:3000');
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await pause(800);
   };
 

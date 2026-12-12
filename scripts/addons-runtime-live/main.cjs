@@ -71,7 +71,7 @@ app.on('browser-window-created', (_, win) => {
     win.show();
 
     if (stage === 'measure') {
-      await until('!!window.electronAPI?.addons?.list && !!document.querySelector("footer")', 'measure-boot');
+      await until('!!window.electronAPI?.addons?.list && !!document.querySelector("[data-app-shell]")', 'measure-boot');
       await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
       const firstPaintMs = Date.now() - launchMs;
       if (readyToShowMs === null) readyToShowMs = firstPaintMs;
@@ -107,7 +107,7 @@ app.on('browser-window-created', (_, win) => {
       return;
     }
 
-    await until('!!window.electronAPI?.addons?.list && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addons?.list && !!document.querySelector("[data-app-shell]")', 'boot');
 
     if (stage === 'seed-all-on' || stage === 'seed-all-off') {
       await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true })");
@@ -138,7 +138,7 @@ app.on('browser-window-created', (_, win) => {
       }
 
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app-lang');
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app-lang');
       await until("!document.querySelector('[data-splash-brand]')", 'splash-clear');
       await pause(500);
 
@@ -270,7 +270,7 @@ app.on('browser-window-created', (_, win) => {
     }
 
     // Stage 2: Launch with Athan already turned off
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'stage2-boot');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'stage2-boot');
     await until("!document.querySelector('[data-splash-brand]')", 'stage2-splash-clear');
     await pause(500);
 

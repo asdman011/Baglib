@@ -99,7 +99,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','${theme}')`);
     await loadApp();
-    await until('!!window.electronAPI?.cardNotes && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.cardNotes && !!document.querySelector("[data-app-shell]")');
     await pause(800);
     // Live runs stay in the background unless BAGLIB_LIVE_VISIBLE=1.
     results.windowOnScreen = require('electron').screen.getAllDisplays().some(d => { const b = owner.getBounds(); const r = d.bounds; return b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y; });

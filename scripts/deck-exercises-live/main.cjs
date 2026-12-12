@@ -28,7 +28,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1200, 900); win.show();
-    await until('!!window.electronAPI?.knowledgeCards && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.knowledgeCards && !!document.querySelector("[data-app-shell]")');
     const deck = async (name, cards) => {
       const made = await evaluate(`window.electronAPI.knowledgeCards.createDeck({ name: ${JSON.stringify(name)} })`);
       for (const [word, meaning] of cards) { const result = await evaluate(`window.electronAPI.lexiconDecks.quickAdd(${JSON.stringify({ word, meaning, source: 'live', deckId: made.id, language: 'ar' })})`); assert.ok(result.ok, JSON.stringify(result)); }

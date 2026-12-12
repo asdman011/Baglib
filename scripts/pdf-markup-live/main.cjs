@@ -25,13 +25,13 @@ app.on('browser-window-created', (_, owner) => {
   const until = async (code, tries = 200) => { for (let index = 0; index < tries; index++) { try { if (await evaluate(code)) return; } catch {} await pause(300); } throw new Error(`Timed out: ${code}`); };
   const shot = async name => { await pause(500); owner.webContents.invalidate(); await pause(300); fs.writeFileSync(path.join(directory, `${name}.png`), (await owner.webContents.capturePage()).toPNG()); };
   const key = (value, extra = '') => evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(value)},bubbles:true${extra}}))`);
-  const load = async language => { owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await key('Escape'); await pause(1200); };
+  const load = async language => { owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await key('Escape'); await pause(1200); };
   // Select the whole text of one PDF text-layer span and release the mouse, as a user drag would.
   const selectSpan = index => evaluate(`(()=>{const spans=[...document.querySelectorAll('[data-page-number="${page}"] .textLayer span')].filter(s=>s.textContent.trim().length>3);const span=spans[${index}];if(!span)throw new Error('no span');const range=document.createRange();range.selectNodeContents(span);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);span.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));return span.textContent;})()`);
   const highlightCount = () => evaluate(`window.electronAPI.knowledge.getByWork ? window.electronAPI.knowledge.getByWork('markup-work','highlight').then(rows=>rows.filter(r=>(r.knowledgeType||r.type)==='highlight').length) : -1`);
   (async () => {
     const results = {};
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await load('en');
     await evaluate(`window.electronAPI.addBook({id:'markup-work',title:'علم — Knowledge',author:'',workType:'book',bookType:'digital',digitalFormat:'PDF',filePath:${JSON.stringify(path.join(directory, 'markup.pdf'))}})`);
     for (const language of ['ar', 'en']) {

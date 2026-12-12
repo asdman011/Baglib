@@ -93,7 +93,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.bookRevision && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.bookRevision && !!document.querySelector("[data-app-shell]")');
     await evaluate(`window.electronAPI.ai.saveSettings({ enabled: true, provider: 'ollama', ollamaEndpoint: 'http://127.0.0.1:${port}', ollamaModel: 'fake' })`);
 
     // A real book with a real highlight and a real comment.
@@ -106,7 +106,7 @@ app.on('browser-window-created', (_, owner) => {
     const comment = language === 'ar' ? 'تعليقي: هذه فكرة أريد مراجعتها' : 'My comment: an idea I want to revise';
     await evaluate(`window.electronAPI.saveAnnotation({ bookId: ${JSON.stringify(book.id)}, type: 'note', locationCfiOrPage: '${p2.page}', selectedText: ${JSON.stringify(p2.text)}, noteContent: ${JSON.stringify(comment)}, color: '#ffeb3b' })`);
     await loadApp();
-    await until('!!window.electronAPI?.bookRevision && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.bookRevision && !!document.querySelector("[data-app-shell]")');
     await pause(800);
 
     // 1. Finish the book → "Time to revise!".

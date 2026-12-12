@@ -32,12 +32,12 @@ app.on('browser-window-created', (_, window) => {
   };
   const shot = async name => { await pause(250); fs.writeFileSync(path.join(directory, `${name}.png`), (await window.webContents.capturePage()).toPNG()); };
   (async () => {
-    await waitFor('!!window.electronAPI?.planner && !!document.querySelector("footer")');
+    await waitFor('!!window.electronAPI?.planner && !!document.querySelector("[data-app-shell]")');
     const results = [];
     for (const language of ['ar', 'en']) {
       await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','${language==='ar'?'dark':'light'}')`);
       await window.loadURL('http://localhost:3000');
-      await waitFor('!!window.electronAPI?.planner && !!document.querySelector("footer")');
+      await waitFor('!!window.electronAPI?.planner && !!document.querySelector("[data-app-shell]")');
       const subject = language === 'ar' ? 'الإحصاء' : 'Statistics';
       await evaluate(`window.electronAPI.planner.save({title:'Subject seed',description:'',status:'open',startDate:null,dueDate:null,priority:0,sortOrder:0,references:[],subject:${JSON.stringify(subject)}})`);
       await evaluate(`[...document.querySelectorAll('[data-nav-item]')].find(button=>button.getAttribute('aria-label')===${JSON.stringify(language==='ar'?'المخطط':'Planner')}).click()`);
@@ -205,7 +205,7 @@ app.on('browser-window-created', (_, window) => {
       assert.equal(await evaluate('document.documentElement.dataset.studyPaused'), 'false');
       await evaluate(`(async () => {const saved=await window.electronAPI.settings.get('dashboard.study.rhythm.v1'); await window.electronAPI.settings.set('dashboard.study.rhythm.v1',{...saved,enabled:false}); window.dispatchEvent(new Event('baglib:study-rhythm-changed'));})()`);
       await window.loadURL('http://localhost:3000');
-      await waitFor('!!window.electronAPI?.planner && !!document.querySelector("footer")');
+      await waitFor('!!window.electronAPI?.planner && !!document.querySelector("[data-app-shell]")');
       assert.ok((await evaluate('window.electronAPI.planner.list()')).some(task => task.title === title));
       await evaluate(`window.electronAPI.settings.set('dashboard.study.rhythm.v1',{enabled:false,prayers:false,minutes:15,zikr:'',wird:'',launch:true,intentionAr:'طلاب عمل لا طلاب علم',intentionEn:'Seekers of doing, not knowing'})`);
       await window.loadURL('http://localhost:3000');

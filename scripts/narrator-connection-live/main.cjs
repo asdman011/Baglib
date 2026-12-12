@@ -25,7 +25,7 @@ app.on('browser-window-created', (_, win) => {
   const timed = async code => { const start = Date.now(); const value = await evaluate(code); return { ...value, ms: Date.now() - start }; };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.sunnah && !!document.querySelector("[data-app-shell]")');
     if (lang === 'ar') {
       const named = async text => (await evaluate(`window.electronAPI.sunnah.narratorSearch(${JSON.stringify(text)})`)).data ?? [];
       const some = await named('مالك بن أنس'); check('search by name', some.length > 0, some.slice(0, 3));

@@ -59,7 +59,7 @@ app.on('browser-window-created', (_event, win) => {
     await desk(`localStorage.setItem('baglib-lang', '${lang}')`);
     await desk(`window.electronAPI.feed.completeOnboarding({ interests: [], enableRaqaiqWird: false, lang: '${lang}' })`).catch(() => undefined);
     await win.loadURL('http://localhost:3000');
-    await until(desk, `document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app-lang');
+    await until(desk, `document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app-lang');
     await until(desk, "!document.querySelector('[data-splash-brand]')", 'splash');
     await pause(800);
     await desk("document.querySelector('[data-nav-item=\"library\"]').click()");

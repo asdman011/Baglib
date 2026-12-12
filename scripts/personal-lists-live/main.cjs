@@ -84,7 +84,7 @@ app.on('browser-window-created', (_, owner) => {
       await evaluate(`window.electronAPI.addBook(${JSON.stringify(book)})`);
     }
     await loadApp();
-    await until('!!window.electronAPI?.personalLists && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.personalLists && !!document.querySelector("[data-app-shell]")');
     const initial = await lists();
     assert.deepEqual(initial.map(l => l.id), ['starred'], 'only Starred at first');
 

@@ -43,7 +43,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     const files = JSON.parse(fs.readFileSync(path.join(directory, 'inputs.json')));
     const results = [];
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`window.electronAPI.settings.set('save.policy.v1',{mode:'manual',intervalMinutes:2})`);
     for (const file of files) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: file.id, title: file.title, author: '', workType: 'book', bookType: 'digital', digitalFormat: file.kind.toUpperCase(), filePath: file.filename })})`);
     win.webContents.debugger.attach('1.3');
@@ -53,7 +53,7 @@ app.on('browser-window-created', (_, win) => {
       win.setContentSize(width, 900);
       await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(language)})`);
       await win.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       await key('Escape');
       await pause(600);
       const library = language === 'ar' ? '\u0627\u0644\u0645\u0643\u062a\u0628\u0629' : 'Library';

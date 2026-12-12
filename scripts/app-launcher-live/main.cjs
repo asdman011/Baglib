@@ -29,7 +29,7 @@ app.on('browser-window-created', (_, win) => {
   const inside = () => evaluate("(() => { const r = document.querySelector('[data-app-launcher-panel]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; })()");
   (async () => {
     win.setMinimumSize(320, 400); win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-launcher]')`); await pause(1500);

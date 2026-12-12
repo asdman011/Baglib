@@ -77,7 +77,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.ankiPackage && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.ankiPackage && !!document.querySelector("[data-app-shell]")');
 
     // 1. The dialog opens from the deck manager.
     await goDecks();

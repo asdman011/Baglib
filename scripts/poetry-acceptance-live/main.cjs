@@ -41,7 +41,7 @@ app.on('browser-window-created', (_, win) => {
     win.setContentSize(1280, 900);
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
     await pause(600);
     await click('[data-nav-item=bayan]');
     await until("document.querySelectorAll('[data-bayan-view] article, [data-poetry-id]').length > 0", 'poetry view', 400);
@@ -259,7 +259,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.show();
-    await until("!!document.querySelector('footer')");
+    await until("!!document.querySelector('[data-app-shell]')");
     const results = phase === 'first' ? await first() : await restart();
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ passed: phase, results }));

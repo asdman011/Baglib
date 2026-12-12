@@ -82,7 +82,7 @@ app.on('browser-window-created',(_,win)=>{
   const clipboard=()=>evaluate(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.key316Clipboard=text}}})`);
   (async()=>{
     win.setMinimumSize(320,400);win.setContentSize(1280,900);win.show();win.focus();win.webContents.focus();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     const files=JSON.parse(fs.readFileSync(path.join(directory,'inputs.json')));
     await evaluate(`window.electronAPI.settings.set('save.policy.v1',{mode:'manual',intervalMinutes:2})`);
     for(const file of files)await evaluate(`window.electronAPI.addBook(${JSON.stringify({id:file.id,title:file.title,author:'مُؤَلِّف Author',workType:'book',bookType:'digital',digitalFormat:file.kind==='pdf'?'PDF':'EPUB',filePath:file.filename,categories:[],tags:[],lendingHistory:[],readingStatus:'unread'})})`);
@@ -98,7 +98,7 @@ app.on('browser-window-created',(_,win)=>{
       win.setContentSize(width,900);
       await evaluate(`localStorage.setItem('baglib-lang','${lang}');localStorage.setItem('baglib-theme','${theme}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang==='${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang==='${lang}' && !!document.querySelector('[data-app-shell]')`);
       await clipboard();
       await navigate('library');
       await until('!!document.querySelector("[data-library-book-card]")');

@@ -29,7 +29,7 @@ app.on('browser-window-created', (_, win) => {
   const check = (name, ok, detail) => { checks.push(Boolean(ok)); console.log(ok ? 'PASS' : 'FAIL', lang, name, JSON.stringify(detail)?.slice(0, 700)); };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'boot');
     if (stage === 'seed') {
       await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}'); localStorage.setItem('baglib-first-run-seen', '1')`);
@@ -39,7 +39,7 @@ app.on('browser-window-created', (_, win) => {
       return;
     }
     await win.loadURL(process.env.BAGLIB_DEV_URL || 'http://localhost:3000');
-    await until(`!!document.querySelector('footer')`, 'app');
+    await until(`!!document.querySelector('[data-app-shell]')`, 'app');
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
     const libraryLabel = lang === 'ar' ? 'المكتبة' : 'Library', readLabel = lang === 'ar' ? 'قراءة' : 'Read';
     const tally = {};

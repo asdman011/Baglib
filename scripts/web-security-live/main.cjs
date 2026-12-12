@@ -28,7 +28,7 @@ app.on('browser-window-created', (_, win) => {
   const check = (name, value, more) => { results.push(Boolean(value)); console.log('CHECK', lang, name, value ? 'ok' : 'FAULT', more === undefined ? '' : JSON.stringify(more)); };
   const home = async () => {
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app');
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
   };
   const visit = async id => {
@@ -57,7 +57,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'boot');
     await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     const files = JSON.parse(fs.readFileSync(path.join(directory, 'inputs.json'), 'utf8'));

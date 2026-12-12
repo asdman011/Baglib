@@ -42,7 +42,7 @@ app.on('browser-window-created', (_event, win) => {
       const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
       const base = { description: '', status: 'open', startDate: null, priority: 0, sortOrder: 0, references: [], listId: 'tasks', subject: '', reminderAt: null };
 
-      await untilPage('!!window.electronAPI && !!document.querySelector("footer")');
+      await untilPage('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       win.setContentSize(1280, 900);
       await evalPage(`localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); window.electronAPI?.settings?.set?.('onboarding.v1', { seen: true }).catch(() => {}); true`);
       await win.loadURL('http://localhost:3000');

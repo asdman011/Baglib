@@ -29,7 +29,7 @@ app.on('browser-window-created', (_, win) => {
   const errors = [];
   win.webContents.on('console-message', (_, level, message) => { if (level >= 3) errors.push(message); });
   (async () => {
-    await until('!!window.electronAPI?.athan?.notificationHistory && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.athan?.notificationHistory && !!document.querySelector("[data-app-shell]")');
     await evaluate(`window.electronAPI.settings.set('onboarding.v1',{seen:true})`);
     if (phase === 'restart') {
       const expected = JSON.parse(fs.readFileSync(path.join(evidence, 'expected-history.json'), 'utf8'));

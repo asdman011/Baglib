@@ -74,7 +74,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.deckSync && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.deckSync && !!document.querySelector("[data-app-shell]")');
 
     // A real book in the library.
     await evaluate(`window.electronAPI.importDigitalFile({ filePath: ${JSON.stringify(realPdf)}, copyToStorage: false })`);
@@ -83,7 +83,7 @@ app.on('browser-window-created', (_, owner) => {
     const book = books[0];
     results.book = { id: book.id, title: book.title };
     await loadApp(); // the library list in the UI picks the book up
-    await until('!!window.electronAPI?.deckSync && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.deckSync && !!document.querySelector("[data-app-shell]")');
     await pause(800);
 
     const deckName = language === 'ar' ? 'تظليلاتي' : 'My highlights';

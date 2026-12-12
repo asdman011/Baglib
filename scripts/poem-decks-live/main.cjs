@@ -71,7 +71,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.deckSync && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.deckSync && !!document.querySelector("[data-app-shell]")');
     await pause(800);
 
     // Open al-Bayan and a real long poem: Imru' al-Qays's mu'allaqa.

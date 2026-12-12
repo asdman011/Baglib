@@ -28,7 +28,7 @@ app.on('browser-window-created', (_event, win) => {
         while (Date.now() - start < ms) { try { const v = await fn(); if (v) return v; } catch {} await new Promise(r => setTimeout(r, 250)); }
         throw new Error(`Timeout waiting for: ${label}`);
       };
-      await until(() => evalIn(win, '!!window.electronAPI && !!document.querySelector("footer")'));
+      await until(() => evalIn(win, '!!window.electronAPI && !!document.querySelector("[data-app-shell]")'));
       await evalIn(win, `localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); window.electronAPI?.settings?.set?.('onboarding.v1', { seen: true }).catch(() => {}); true`);
       await win.loadURL('http://localhost:3000');
       await until(() => evalIn(win, `document.documentElement.lang === ${JSON.stringify(language)} && !!window.electronAPI.athan`), 25_000, 'app ready');

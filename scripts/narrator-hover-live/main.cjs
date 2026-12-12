@@ -18,7 +18,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('did-finish-load', () => { evaluate("window.electronAPI?.settings.set('onboarding.v1', {seen: true})").catch(() => {}); });
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")', 'app');
+    await until('!!window.electronAPI?.sunnah && !!document.querySelector("[data-app-shell]")', 'app');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}'`, 'language'); await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(1500);

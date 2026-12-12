@@ -49,7 +49,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'boot');
     if (stage === 'seed') {
       await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
@@ -69,7 +69,7 @@ app.on('browser-window-created', (_, win) => {
     try { const { session } = require('electron'); session.fromPartition('persist:baglib-feed').serviceWorkers.on('console-message', (_e, d) => keepLine(`sw ${String(d.sourceUrl || '').slice(0, 70)}`, String(d.message || ''))); } catch {}
     await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 500 });
     await win.loadURL('http://localhost:3000');
-    await until(`!!document.querySelector('footer')`, 'app');
+    await until(`!!document.querySelector('[data-app-shell]')`, 'app');
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
     await evaluate(RAF_METER);
     await step('open feed', async () => { await evaluate("document.querySelector('[data-nav-item=feed]').click()"); await until("!!document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer')", 'feed items'); });

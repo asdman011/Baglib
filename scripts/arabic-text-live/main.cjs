@@ -119,11 +119,11 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1360, 860);
     win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     for (const [id, file] of [['pdf', files.pdf], ['epub', files.epub]]) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: 'audit-' + id, title: id === 'pdf' ? 'كتاب التدقيق' : 'Audit book', author: 'مؤلف', workType: 'book', bookType: 'digital', digitalFormat: id.toUpperCase(), filePath: file })})`).catch(() => {});
     for (let i = 0; i < 4; i++) await evaluate(`window.electronAPI.studyNotes.save({ title: 'ملاحظة ${i}', content: 'نص #وسم', aliases: [], tags: ['وسم'] })`);
-    const load = async (width, height) => { await evaluate(`localStorage.clear(); localStorage.setItem('baglib-lang', '${lang}'); window.electronAPI?.settings.set('shell.navPinned.v1', true)`).catch(() => {}); win.setMinimumSize(320, 400); win.setContentSize(width, height); await win.loadURL('http://localhost:3000'); await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`); await pause(1500); await closeAll(); };
+    const load = async (width, height) => { await evaluate(`localStorage.clear(); localStorage.setItem('baglib-lang', '${lang}'); window.electronAPI?.settings.set('shell.navPinned.v1', true)`).catch(() => {}); win.setMinimumSize(320, 400); win.setContentSize(width, height); await win.loadURL('http://localhost:3000'); await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`); await pause(1500); await closeAll(); };
     const only = (process.env.BAGLIB_KEY510_VIEWS || '').split(',').filter(Boolean);
     const sizes = (process.env.BAGLIB_KEY510_SIZES || '1360x860').split(',').map(size => size.split('x').map(Number));
     for (const [width, height] of sizes) {

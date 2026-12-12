@@ -35,7 +35,7 @@ app.on('browser-window-created', (_, win) => {
     win.setMinimumSize(320, 400);
     win.setContentSize(1280, 1000);
     win.show();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     const first = await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ title: '\u062a\u064e\u0623\u064e\u0645\u0651\u064f\u0644 Faith 2026', content: 'Mixed-script note body', aliases: [], tags: [] })})`);
     const second = await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ title: 'Reading journal \u0642\u0631\u0627\u0621\u0629', content: 'Another note body', aliases: [], tags: [] })})`);

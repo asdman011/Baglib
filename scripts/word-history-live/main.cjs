@@ -30,7 +30,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1200, 900); win.show();
-    await until('!!window.electronAPI?.quran && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.quran && !!document.querySelector("[data-app-shell]")');
     if (lang === 'ar') {
       for (const [text, root] of [['الصبر', 'صبر'], ['كتاب', 'كتب'], ['رحمة', 'رحم']]) {
         const start = Date.now(); const result = await evaluate(`window.electronAPI.quran.wordFamily(${JSON.stringify(text)})`);

@@ -56,7 +56,7 @@ app.on('browser-window-created', (_, win) => {
     win.focus();
 
     console.log('[live] Waiting for application initial load...');
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     console.log('[live] App shell loaded.');
 
     // 1. Seed Real Files into Database

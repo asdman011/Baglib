@@ -244,7 +244,7 @@ app.on('browser-window-created', (_, win) => {
     win.setMinimumSize(320, 400);
     win.show();
     win.setContentSize(1280, 900);
-    await until("!!window.electronAPI && !!document.querySelector('footer')", 'start', 400);
+    await until("!!window.electronAPI && !!document.querySelector('[data-app-shell]')", 'start', 400);
     await phases[phase]();
   })().catch(async error => { console.error(error, errors); try { await shot('failure'); } catch {} finished = true; app.exit(1); });
 });

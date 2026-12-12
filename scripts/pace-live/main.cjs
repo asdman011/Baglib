@@ -38,7 +38,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.pathways && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.pathways && !!document.querySelector("[data-app-shell]")');
     for (const [id, title, pages] of [['read', 'كتاب الصبر', 100], ['late', 'Patience', 200], ['bare', 'بلا صفحات', undefined]]) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id, title, author: 'x', workType: 'book', bookType: 'digital', digitalFormat: 'PDF', pagesCount: pages })})`);
     const db = new Database(path.join(directory, 'data', 'baglib.db'));
     db.exec("INSERT INTO reading_book_stat(id,title,pages) VALUES('read','كتاب الصبر',100)");

@@ -28,7 +28,7 @@ app.on('browser-window-created', (_, owner) => {
   const until = async (code, tries = 200, every = 300) => { for (let index = 0; index < tries; index++) { try { if (await evaluate(code)) return; } catch {} await pause(every); } throw new Error(`Timed out: ${code}`); };
   const shot = async name => { await pause(500); owner.webContents.invalidate(); await pause(300); fs.writeFileSync(path.join(directory, `${name}.png`), (await owner.webContents.capturePage()).toPNG()); };
   const key = (value, mods = {}) => evaluate(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(value)},ctrlKey:${!!mods.ctrl},shiftKey:${!!mods.shift},bubbles:true}))`);
-  const load = async language => { if (owner.isMinimized()) owner.restore(); owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await key('Escape'); await pause(1200); };
+  const load = async language => { if (owner.isMinimized()) owner.restore(); owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await key('Escape'); await pause(1200); };
   const nav = label => evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(label)}]').click()`);
   const openBook = async language => {
     await nav(labels[language].library);

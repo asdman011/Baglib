@@ -40,7 +40,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.show();
-    await until("!!document.querySelector('footer')");
+    await until("!!document.querySelector('[data-app-shell]')");
     if (phase === 'removed') {
       assert.equal((await list()).find(item => item.id === 'researchEditor').installed, false);
       assert.equal(fs.existsSync(path.join(directory, 'features', 'research-editor')), false);

@@ -60,11 +60,11 @@ async function run(language, port) {
     const page = await cdp(port);
     result.pageUrl = page.url.slice(0, 60);
     await page.send('Network.enable');
-    await page.until('!!window.electronAPI && !!document.querySelector("footer")');
+    await page.until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await page.evaluate(`localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); true`);
     await page.send('Page.reload', {}, 3000);
     await sleep(2500);
-    await page.until('!!window.electronAPI && !!document.querySelector("footer")');
+    await page.until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     result.dir = await page.evaluate('document.documentElement.dir');
     // A fresh profile opens the welcome guide; skip it the way a user would, so the window shows the Quran, not the dialog.
     await page.until(`!!document.querySelector('[data-guide-skip]') || !document.querySelector('[data-first-run]')`, 40, 250).catch(() => {});

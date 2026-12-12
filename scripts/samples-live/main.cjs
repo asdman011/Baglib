@@ -24,7 +24,7 @@ app.on('browser-window-created', (_, win) => {
   const data = async code => { const value = await evaluate(code); return value && typeof value === 'object' && 'ok' in value ? (value.ok ? value.data : { error: value.error }) : value; };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.sunnah && !!document.querySelector("footer")', 'app');
+    await until('!!window.electronAPI?.sunnah && !!document.querySelector("[data-app-shell]")', 'app');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!window.electronAPI?.sunnah`, 'language'); await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(1500);

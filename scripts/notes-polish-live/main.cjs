@@ -23,7 +23,7 @@ app.on('browser-window-created', (_, win) => {
   const click = async selector => { await until(`!!document.querySelector(${JSON.stringify(selector)})`, selector); await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`); await pause(350); };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.studyNotes && !!document.querySelector("footer")', 'app');
+    await until('!!window.electronAPI?.studyNotes && !!document.querySelector("[data-app-shell]")', 'app');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}'); localStorage.setItem('baglib-theme', 'light')`);
     await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ title: lang === 'ar' ? 'ملاحظة على الفاتحة' : 'A note on al-Fatihah', content: (lang === 'ar' ? 'تدبّر قوله تعالى ' : 'Reflect on ') + '[[quran:hafs:1:4|1:4]]\n\n' + (lang === 'ar' ? 'مالك يوم الدين: يوم الجزاء والحساب.' : 'Master of the Day of Judgement: the day of recompense.'), aliases: [], tags: ['tadabbur'] })})`);
     await win.loadURL('http://localhost:3000');

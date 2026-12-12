@@ -34,7 +34,7 @@ app.on('browser-window-created', (_, win) => {
   const state = async () => { const result = await evaluate('window.electronAPI.quran.signInState()'); assert.equal(result.ok, true); return result.data; };
   (async () => {
     win.show();
-    await until("!!document.querySelector('footer')");
+    await until("!!document.querySelector('[data-app-shell]')");
     if (phase === 'sign-in') {
       assert.equal(await state(), false, 'no sign-in on a new profile');
       await evaluate('window.electronAPI.quran.signIn()');
@@ -53,7 +53,7 @@ app.on('browser-window-created', (_, win) => {
         win.setContentSize(1280, 900);
         await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
         await win.loadURL('http://localhost:3000');
-        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+        await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
         await evaluate("document.querySelector('[data-nav-item=quran]').click()");
         await until("!!document.querySelector('[data-quran-reader]')", 'reader');
         const label = lang === 'ar' ? 'موارد القرآن' : 'Quran Resources';

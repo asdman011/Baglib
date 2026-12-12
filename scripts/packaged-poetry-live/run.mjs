@@ -67,10 +67,10 @@ const leftovers = () => fs.existsSync(partitions) ? fs.readdirSync(partitions).f
 try {
   const page = await cdp(9440);
   const open = async language => {
-    await page.until('!!window.electronAPI && !!document.querySelector("footer")');
+    await page.until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await page.evaluate(`window.electronAPI.settings.set('onboarding.v1', { seen: true }); localStorage.setItem('baglib-lang', '${language}'); true`);
     await page.send('Page.reload', {}, 3000); await sleep(2500);
-    await page.until('!!window.electronAPI && !!document.querySelector("footer")');
+    await page.until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await page.evaluate(`document.querySelector('[data-guide-skip]')?.click(); [...document.querySelectorAll('[data-nav-item]')].find(b => b.getAttribute('data-nav-item') === 'bayan')?.click(); true`);
     await page.until('!!document.querySelector("[data-bayan-view]")');
     return page.evaluate('document.querySelector("[data-bayan-view]").dir');

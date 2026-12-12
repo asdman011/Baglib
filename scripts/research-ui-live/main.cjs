@@ -67,7 +67,7 @@ app.on('browser-window-created', (_, win) => {
     win.setMinimumSize(320, 400);
     win.show(); win.focus(); win.webContents.focus();
     win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await sleep(2500);
     for (const book of [
       { id: 'k306-ar-pdf', title: AR_TITLE, author: 'عبد الله عزام', digitalFormat: 'PDF', filePath: AR_PDF },
@@ -80,7 +80,7 @@ app.on('browser-window-created', (_, win) => {
       win.setContentSize(width, 900);
       await evaluate(`localStorage.setItem('baglib-lang','${lang}');localStorage.setItem('baglib-theme','${theme}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       await sleep(2500);
       // A clean slate for this case: no pathways and no personal templates.
       await evaluate(`(async () => { const api = window.electronAPI.pathways; for (const row of await api.list()) await api.remove(row.id); for (const row of await api.templates()) await api.removeTemplate(row.id); })()`);
@@ -141,7 +141,7 @@ app.on('browser-window-created', (_, win) => {
 
       // 7. Back in the space: progress, then "Save as my template" and reuse.
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       await sleep(2000);
       await click('[data-nav-item="pathways"]');
       await until('!!document.querySelector("[data-pathway-row]")');

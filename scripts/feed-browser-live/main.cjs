@@ -36,7 +36,7 @@ app.on('browser-window-created', (_, win) => {
   const shotOf = async (wc, name) => { await pause(400); fs.writeFileSync(path.join(evidence, `${name}-${lang}.png`), (await wc.capturePage()).toPNG()); };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'boot');
     await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     if (stage !== 'launch') {
@@ -63,7 +63,7 @@ app.on('browser-window-created', (_, win) => {
     if (stage === 'seed') { console.log('RESULT', lang, results.every(Boolean) ? 'PASS' : 'FAIL', 'seed'); app.exit(results.every(Boolean) ? 0 : 1); return; }
     }
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`, 'app');
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app');
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
     await evaluate("document.querySelector('[data-nav-item=feed]').click()");
     await until("!!document.querySelector('[data-feed-stream-pane] div.p-3.cursor-pointer')", 'feed items');

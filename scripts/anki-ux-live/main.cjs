@@ -74,12 +74,12 @@ app.on('browser-window-created', (_, win) => {
   const runLanguagePass = async (lang, theme) => {
     console.log(`[anki-ux-live] Starting pass lang=${lang} theme=${theme}`);
     win.setContentSize(1280, 900);
-    await until('!!window.electronAPI?.knowledgeCards?.deckOverview && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.knowledgeCards?.deckOverview && !!document.querySelector("[data-app-shell]")');
     await evaluate(
       `localStorage.setItem('baglib-lang', ${JSON.stringify(lang)}); localStorage.setItem('baglib-theme', ${JSON.stringify(theme)});`,
     );
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === ${JSON.stringify(lang)} && !!window.electronAPI?.knowledgeCards?.deckOverview && !!document.querySelector("footer")`);
+    await until(`document.documentElement.lang === ${JSON.stringify(lang)} && !!window.electronAPI?.knowledgeCards?.deckOverview && !!document.querySelector("[data-app-shell]")`);
     await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
     await pause(600);
 

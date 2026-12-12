@@ -44,11 +44,11 @@ app.on('browser-window-created',(_,win)=>{
  (async()=>{
   win.setContentSize(1280,900);win.show();win.focus();win.webContents.focus();
   const port=await new Promise(resolve=>fake.listen(0,'127.0.0.1',()=>resolve(fake.address().port)));
-  await until('!!window.electronAPI && !!document.querySelector("footer")');
-  await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(lang)})`);win.reload();await until('!!document.querySelector("footer")');
+  await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
+  await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(lang)})`);win.reload();await until('!!document.querySelector("[data-app-shell]")');
   await evaluate(`window.electronAPI.ai.saveSettings({enabled:true,provider:'ollama',ollamaEndpoint:'http://127.0.0.1:${port}',ollamaModel:'fake'})`);
   for(const file of files)await evaluate(`window.electronAPI.addBook(${JSON.stringify({id:file.id,title:`عِلْم Science — ${file.id}`,bookType:'digital',digitalFormat:file.format,filePath:file.path})})`);
-  win.reload();await until('!!document.querySelector("footer")');
+  win.reload();await until('!!document.querySelector("[data-app-shell]")');
   await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
   const books=await evaluate('window.electronAPI.getAllBooks()'), results=[];
   const request=(target,question='Explain')=>({task:'qa',question,language:lang,allowRemote:false,notes:[],books:[],passages:[{target,label:'Spoofed label',text:'FORGED_RENDERER_TEXT'}]});

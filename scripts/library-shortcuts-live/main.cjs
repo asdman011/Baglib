@@ -43,10 +43,10 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await pause(700);
     await win.loadURL('http://localhost:3000');
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     win.webContents.focus();
     await evaluate('window.electronAPI.getAllBooks().then(async books => { for (const book of books) await window.electronAPI.deleteBook(book.id); })');
     const manifest = JSON.parse(fs.readFileSync('tests/real-files/manifest.json', 'utf8'));
@@ -62,7 +62,7 @@ app.on('browser-window-created', (_, win) => {
     for (const lang of ['ar', 'en']) {
       await evaluate('localStorage.setItem("baglib-lang",' + JSON.stringify(lang) + ')');
       await win.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       win.webContents.focus();
       await navigateLibrary();
       assert.equal(await evaluate('document.documentElement.dir'), lang === 'ar' ? 'rtl' : 'ltr');

@@ -97,7 +97,7 @@ app.on('browser-window-created', (_, win) => {
     (async () => {
         win.setMinimumSize(320, 400);
         win.setContentSize(1280, 900);
-        await until('!!window.electronAPI && !!document.querySelector("footer")');
+        await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
         await ready();
         // Fixture writes are confined to the disposable profile.
         await evaluate('window.electronAPI.getAllBooks().then(async books=>{for(const book of books)await window.electronAPI.deleteBook(book.id)})');
@@ -118,7 +118,7 @@ app.on('browser-window-created', (_, win) => {
             for (const theme of ['light', 'dark']) {
                 await evaluate('localStorage.setItem("baglib-lang",' + JSON.stringify(lang) + ');localStorage.setItem("baglib-theme",' + JSON.stringify(theme) + ')');
                 await win.loadURL('http://localhost:3000');
-                await until('!!window.electronAPI && !!document.querySelector("footer")');
+                await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
                 await ready();
                 for (const width of [1280, 480]) {
                     configuration = { lang, theme, width };

@@ -49,7 +49,7 @@ app.on('browser-window-created',(_,owner)=>{
       owner.setContentSize(1280,900);
       for(let i=0;i<180&&(!owner.webContents.getURL().startsWith('http://localhost:3000')||owner.webContents.isLoading());i++)await pause(200);
       await owner.loadURL('http://localhost:3000');await evaluate(`localStorage.setItem('baglib-lang','${language}')`);await owner.loadURL('http://localhost:3000');
-      await until("!!window.electronAPI && !!document.querySelector('footer')");await pause(600);
+      await until("!!window.electronAPI && !!document.querySelector('[data-app-shell]')");await pause(600);
       assert.equal(await evaluate('document.documentElement.dir'),language==='ar'?'rtl':'ltr');
       const online=await owner.webContents.session.fetch('https://example.com').then(()=>true,()=>false);assert.equal(online,false,'external network blocked');
       await evaluate(`(()=>{const b=[...document.querySelectorAll('button[aria-label]')].find(b=>b.getAttribute('aria-label')===${JSON.stringify(language==='ar'?'البحث في القرآن':'Search Quran')});if(!b)throw Error('Search missing');b.click();})()`);

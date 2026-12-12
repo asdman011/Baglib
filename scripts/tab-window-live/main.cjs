@@ -63,7 +63,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.setBounds({ x: -3000, y: 0, width: 1280, height: 900 });
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
 
     const manifest = JSON.parse(fs.readFileSync('tests/real-files/manifest.json', 'utf8'));
     const pdfs = Object.fromEntries(['ar', 'en'].map(lang => [lang, manifest.files.find(file => file.kind === 'pdf' && file.lang === lang && file.path.includes('/text-layer/'))]));

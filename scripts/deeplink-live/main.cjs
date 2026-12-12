@@ -48,7 +48,7 @@ const noteMenuItem = async label => { await noteMenu(); await until(`[...documen
   const quran = () => until("!!document.querySelector('[data-quran-reader]') && [...document.querySelectorAll('input')].some(el=>el.value==='42') && document.body.textContent.includes('2:255')");
   (async () => {
     win.setContentSize(1280, 900); win.show(); win.focus(); win.webContents.focus();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     if (target === 'seed') {
       await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(language)})`);
       await evaluate(`window.electronAPI.addBook({id:'link-book',title:'كِتَاب — Book',author:'',workType:'book',bookType:'digital',digitalFormat:'PDF',filePath:${JSON.stringify(path.join(profile,'pages.pdf'))}})`);

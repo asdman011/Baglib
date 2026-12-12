@@ -23,11 +23,11 @@ app.on('browser-window-created', (_, win) => {
     const server = http.createServer((_request, response) => { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><title>other</title><h1>Another site</h1>'); });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const other = `http://127.0.0.1:${server.address().port}/`;
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     for (const lang of ['ar', 'en']) {
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       for (const view of ['home', 'library', 'quran', 'settings']) { await evaluate(`document.querySelector('[data-nav-item=${view}]')?.click()`); await pause(1500); }
       assert.deepEqual(refusedChannels, [], 'nothing of BagLib is refused');
       // A link, a script and a form cannot put another page where the app is.
@@ -40,7 +40,7 @@ app.on('browser-window-created', (_, win) => {
       // A save sent while the page closes still arrives, and a reload is a page of its own.
       await evaluate(`addEventListener('pagehide', () => window.electronAPI.settings.set('key501.${lang}', 'kept'))`);
       win.webContents.reload(); await pause(1500);
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       assert.equal(await evaluate(`window.electronAPI.settings.get('key501.${lang}')`), 'kept');
     }
     // The small windows work, and keep their pages too.

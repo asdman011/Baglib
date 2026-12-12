@@ -46,7 +46,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400); win.show(); win.focus(); win.webContents.focus();
     const matrix = [];
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     const catalog = await evaluate('window.electronAPI.quran.readerCatalog()');
     assert.equal(catalog.ok, true);
     const scripts = Object.fromEntries(['hafs', 'warsh'].map(profile => [profile, catalog.data.sources.find(s => s.kind === 'script' && s.profile === profile)?.id]));
@@ -59,7 +59,7 @@ app.on('browser-window-created', (_, win) => {
       win.setContentSize(1280, 900);
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       await pause(500);
       await click('[data-nav-item="quran"]');
       await until("!!document.querySelector('.mushaf-svg-surface [data-surah][data-aya]') && !!document.querySelector('[data-reader-profile]')");

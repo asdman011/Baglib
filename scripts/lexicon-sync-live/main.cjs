@@ -77,7 +77,7 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     await loadApp();
-    await until('!!window.electronAPI?.deckSync && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.deckSync && !!document.querySelector("[data-app-shell]")');
 
     const imported = await evaluate(`window.electronAPI.dictionaryImportArabicLexicons({ sourcePath: ${JSON.stringify(packZip)}, lang: ${JSON.stringify(language)} })`);
     assert.ok(Array.isArray(imported) && imported.length === 11, '11 dictionaries imported');

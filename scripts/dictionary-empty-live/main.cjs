@@ -23,7 +23,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('did-finish-load', () => { evaluate("window.electronAPI?.settings.set('onboarding.v1', {seen: true})").catch(() => {}); });
   (async () => {
     win.show();
-    await until("!!document.querySelector('footer')");
+    await until("!!document.querySelector('[data-app-shell]')");
     const load = async lang => {
       win.setContentSize(1280, 900);
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);

@@ -37,7 +37,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('console-message', (_, level, message) => { if (level >= 3 && !message.includes('favicon')) errors.push(message); });
   (async () => {
     win.setMinimumSize(320, 400);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     const manifest = JSON.parse(fs.readFileSync('tests/real-files/manifest.json', 'utf8'));
     const files = ['ar', 'en'].map(lang => manifest.files.find(file => file.kind === 'pdf' && file.lang === lang && file.path.includes('/text-layer/')));
     assert.ok(files.every(Boolean));

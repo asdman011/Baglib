@@ -29,7 +29,7 @@ app.on('browser-window-created', (_, window) => {
   const openBayan = async language => {
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','${language === 'ar' ? 'dark' : 'light'}')`);
     await window.loadURL('http://localhost:3000');
-    await waitFor('!!window.electronAPI?.poetry && !!document.querySelector("footer")');
+    await waitFor('!!window.electronAPI?.poetry && !!document.querySelector("[data-app-shell]")');
     await evaluate(`[...document.querySelectorAll('[data-nav-item]')].find(b => b.getAttribute('data-nav-item') === 'bayan').click()`);
     await waitFor('!!document.querySelector("[data-bayan-view]")', 400, 250);
   };

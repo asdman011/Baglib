@@ -36,7 +36,7 @@ app.on('browser-window-created', (_, win) => {
   const grade = async count => evaluate(`(async () => { let queue = await window.electronAPI.knowledgeCards.reviewQueue(); for (let i = 0; i < ${count}; i++) { const c = queue.cards[0]; queue = await window.electronAPI.knowledgeCards.gradeReview({ id: c.id, revision: c.revision, rating: 3, durationMs: 1 }); } })()`);
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.knowledgeCards && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.knowledgeCards && !!document.querySelector("[data-app-shell]")');
     await evaluate("window.electronAPI.knowledgeCards.createDeck({ name: 'Live' })");
     await evaluate(`(async () => { for (let i = 0; i < 14; i++) { const c = await window.electronAPI.knowledgeCards.save({ front: 'q' + i, back: 'a', sourceKind: 'note', sourceRef: 'note:t' }); await window.electronAPI.knowledgeCards.setMemorizing(c.id, true); } })()`);
     const db = new Database(path.join(directory, 'data', 'baglib.db'));

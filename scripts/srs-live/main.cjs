@@ -21,7 +21,7 @@ app.on('browser-window-created', (_, owner) => {
   };
   (async () => {
     if (process.env.BAGLIB_SRS_RESTART === '1') {
-      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("[data-app-shell]")');
       const saved = await evaluate('window.electronAPI.knowledgeCards.reviewQueue()');
       assert.equal(saved.reviewedToday, 2);
       assert.equal(saved.due, 1);
@@ -32,12 +32,12 @@ app.on('browser-window-created', (_, owner) => {
     }
     const results = [];
     for (const language of ['ar', 'en']) {
-      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("[data-app-shell]")');
       await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
       await pause(1500);
       await evaluate(`localStorage.setItem('baglib-lang','${language}')`);
       await owner.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("[data-app-shell]")');
       await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
       await pause(1500);
       const front = `نَصٌّ محفوظ — Review ${language}`;
@@ -66,7 +66,7 @@ app.on('browser-window-created', (_, owner) => {
       assert.equal(queue.due, 0);
       assert.equal((await evaluate(`window.electronAPI.knowledgeCards.list({search:${JSON.stringify(front)}})`))[0].front, front);
       await owner.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.knowledgeCards?.reviewQueue && !!document.querySelector("[data-app-shell]")');
       assert.equal((await evaluate('window.electronAPI.knowledgeCards.reviewQueue()')).reviewedToday, results.length + 1);
       results.push({ language, reveal: true, grade: true, reload: true, canonicalText: true });
     }

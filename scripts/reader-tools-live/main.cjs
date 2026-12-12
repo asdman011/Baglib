@@ -30,7 +30,7 @@ app.on('browser-window-created', (_, win) => {
   const openBook = async (file, language) => {
     const library = language === 'ar' ? 'المكتبة' : 'Library';
     const read = language === 'ar' ? 'قراءة' : 'Read';
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await key('Escape');
     await evaluate(`document.querySelector('[data-app-launcher-panel] button[aria-label=${JSON.stringify(library)}]').click()`);
     await until(`[...document.querySelectorAll('h3,h4')].some(e=>e.textContent.trim()===${JSON.stringify(file.title)})`);
@@ -44,7 +44,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     const files = JSON.parse(fs.readFileSync(path.join(directory, 'inputs.json')));
     const results = [];
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`window.electronAPI.settings.set('save.policy.v1',{mode:'manual',intervalMinutes:2})`);
     for (const file of files) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: file.id, title: file.title, author: 'مُؤَلِّف Author', workType: 'book', bookType: 'digital', digitalFormat: 'PDF', filePath: file.filename })})`);
     for (const language of ['ar', 'en']) for (const theme of ['light', 'dark']) for (const width of [1280, 480]) for (const file of files) {

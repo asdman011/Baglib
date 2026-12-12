@@ -55,7 +55,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('did-finish-load', () => evaluate("window.electronAPI?.settings.set('onboarding.v1',{seen:true})").catch(() => {}));
   (async () => {
     win.setMinimumSize(320, 400); win.setContentSize(1280, 1000); win.show();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     for (const input of inputs) {
       const result = await evaluate(`window.electronAPI.importDigitalFile({filePath:${JSON.stringify(input.copy)},customTitle:${JSON.stringify('\u0627\u0644\u0644\u0647 ' + input.kind + ' ' + input.lang)}})`);
       assert.equal(result.success, true, 'real copy imported: ' + input.path);

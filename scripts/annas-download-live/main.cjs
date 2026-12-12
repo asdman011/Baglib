@@ -95,7 +95,7 @@ app.on('browser-window-created', (_event, win) => {
       };
       const shot = async name => { win.webContents.invalidate(); await new Promise(r => setTimeout(r, 250)); fs.writeFileSync(path.join(evidence, `${mode}-${name}.png`), (await win.webContents.capturePage()).toPNG()); };
 
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       win.setContentSize(1280, 900);
       await evalPage(`localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); localStorage.removeItem('baglib-annas-preference'); window.electronAPI?.settings?.set?.('onboarding.v1', { seen: true }).catch(() => {}); true`);
       await win.loadURL('http://localhost:3000');

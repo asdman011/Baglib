@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import React, { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/context/WorkspaceContext';
-import { StatusBar } from '../../src/renderer/components/layout/StatusBar';
+import { readReadiness } from '../../src/renderer/hooks/useReadiness';
+import { ReadinessAlert } from '../../src/renderer/components/layout/ReadinessAlert';
 import { BoardsWorkspace } from '../../src/renderer/components/notes/BoardsWorkspace';
 import { StudySourcesSearch } from '../../src/renderer/components/search/StudySourcesSearch';
 import { useUndoFeedback } from '../../src/renderer/hooks/useUndoFeedback';
@@ -34,20 +35,34 @@ async function harness(language: 'ar' | 'en', component: () => React.ReactNode, 
 }
 
 for (const language of ['ar', 'en'] as const) {
-  test(`readiness joins multiple unavailable tools without encoding loss in ${language}`, async () => {
-    await harness(language, StatusBar, {
+  test(`readReadiness reports all probes false when unavailable in ${language}`, async () => {
+    const result = await readReadiness({
+      getFtsStats: async () => ({ databaseReady: false, indexReady: false }),
+      pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured: false } }) },
+    } as never);
+    assert.deepEqual(result, { database: false, index: false, pdf: false });
+  });
+
+  // The footer is gone; a problem now shows as a note in the corner, in the user's language (and nothing when fine).
+  test(`the readiness note lists every unavailable tool in ${language}`, async () => {
+    await harness(language, ReadinessAlert, {
       getFtsStats: async () => ({ databaseReady: false, indexReady: false }),
       pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured: false } }) },
     }, async document => {
-      const status = document.querySelector('[data-readiness]')!;
-      for (const attribute of ['title', 'aria-label']) {
-        const detail = status.getAttribute(attribute)!;
-        assert.equal(detail.includes('?'), false);
-        assert.ok(detail.includes('\u00b7'));
-        assert.ok(detail.includes(translations[language].feedbackDatabaseUnavailable));
-        assert.ok(detail.includes(translations[language].feedbackIndexUnavailable));
-        assert.ok(detail.includes(translations[language].feedbackPdfUnavailable));
-      }
+      const note = document.querySelector('[data-readiness="limited"]')!;
+      assert.ok(note, 'the note shows');
+      const text = note.textContent!;
+      assert.equal(text.includes('?'), false);
+      for (const key of ['feedbackLimited', 'feedbackDatabaseUnavailable', 'feedbackIndexUnavailable', 'feedbackPdfUnavailable'] as const) assert.ok(text.includes(translations[language][key]), key);
+    });
+  });
+
+  test(`the readiness note stays hidden when everything works in ${language}`, async () => {
+    await harness(language, ReadinessAlert, {
+      getFtsStats: async () => ({ databaseReady: true, indexReady: true }),
+      pdfEditor: { engineStatus: async () => ({ ok: true, data: { configured: true, status: 'ready' } }) },
+    }, async document => {
+      assert.equal(document.querySelector('[data-readiness]'), null);
     });
   });
 
@@ -106,4 +121,10 @@ test('bookmark removal uses one shared Undo notification and marks failures have
   assert.ok(reader.includes('<PdfMarksList error={marksError} onRetry='));
   const marks = readFileSync('src/renderer/components/reader/PdfMarksList.tsx', 'utf8');
   assert.ok(marks.includes(': !error && !shown.length'));
+});
+
+test('AppLayout does not import or render removed StatusBar footer', () => {
+  assert.equal(existsSync('src/renderer/components/layout/StatusBar.tsx'), false);
+  const appLayout = readFileSync('src/renderer/components/layout/AppLayout.tsx', 'utf8');
+  assert.equal(appLayout.includes('StatusBar'), false);
 });

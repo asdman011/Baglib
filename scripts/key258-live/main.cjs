@@ -43,7 +43,7 @@ app.on('browser-window-created', (_event, owner) => {
     console.log('[key258-live] window created');
     owner.setContentSize(1280, 900);
     console.log('[key258-live] waiting for electronAPI + footer');
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
 
     const tahafutPath = path.resolve('tests/real-files/pdf/ar/scanned-image-only/تهافت الفلاسفة.pdf');
     // Set Arabic UI, skip onboarding, and add book before reload so Library loads it cleanly

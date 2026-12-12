@@ -60,7 +60,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.webContents.setBackgroundThrottling(false);
     win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
 
     // 1. Copy real files from tests/real-files into throwaway profile workdir
     const workDir = path.join(profileDir, 'hub-work');
@@ -170,7 +170,7 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
     for (const lang of ['ar', 'en']) {
       await evaluate(`localStorage.setItem('baglib-lang','${lang}')`);
       await win.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       await pause(800);
       const workId = lang === 'ar' ? 'hub-work-ar' : 'hub-work-en';
       win.webContents.send('study:navigate', `book:${workId}#p=1`);

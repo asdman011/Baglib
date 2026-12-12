@@ -26,14 +26,14 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.show();
-    await until("!!document.querySelector('footer')");
+    await until("!!document.querySelector('[data-app-shell]')");
     const report = {};
     for (const lang of ['ar', 'en']) {
       win.setContentSize(1280, 900);
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await evaluate("window.electronAPI.settings.set('quran.readingMode.v1', 'arabic')");
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+      await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
       const at = Date.now();
       const catalog = (await evaluate('window.electronAPI.quran.readerCatalog()')).data;
       const layouts = catalog.sources.filter(source => source.kind === 'glyph-layout');

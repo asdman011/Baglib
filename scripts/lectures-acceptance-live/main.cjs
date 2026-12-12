@@ -111,7 +111,7 @@ app.on('browser-window-created', (_, win) => {
     win.setMinimumSize(320, 400);
     win.setContentSize(1280, 960);
     win.show();
-    await until('!!window.electronAPI && !!document.querySelector("footer")', 'app shell ready');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")', 'app shell ready');
     await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true }).then(() => { window.confirm = () => true; return true; })");
 
     if (phase === 'after-kill') {

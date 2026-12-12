@@ -77,7 +77,7 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     await loadApp();
-    await until('!!window.electronAPI?.dictionaryFeatures && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.dictionaryFeatures && !!document.querySelector("[data-app-shell]")');
 
     // 1. Import the real pack (KEY-413 path), then order: Lisān first.
     const imported = await evaluate(`window.electronAPI.dictionaryImportArabicLexicons({ sourcePath: ${JSON.stringify(packZipPath)}, lang: ${JSON.stringify(language)} })`);

@@ -42,7 +42,7 @@ app.on('browser-window-created', (_, win) => {
   const load = async lang => {
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
     await instrument();
   };
   const openHere = async (book, lang) => {
@@ -79,7 +79,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")');
     const books = JSON.parse(fs.readFileSync(path.join(directory, 'books.json'), 'utf8'));
     for (const book of books) await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id: book.id, title: book.title, author: 'Author', workType: 'book', bookType: 'digital', digitalFormat: book.format, filePath: book.file, language: book.language })})`);
     const get = id => books.find(book => book.id === id);

@@ -19,14 +19,14 @@ app.on('browser-window-created',(_,owner)=>{
   };
   const fill=async(selector,value)=>evaluate(`(()=>{const element=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(element,${JSON.stringify(value)});element.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   (async()=>{
-    await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("[data-app-shell]")');
     if(process.env.BAGLIB_WAVE4_REAL_COPY){
       const copy=new Database(path.join(directory,'data','baglib.db'),{readonly:true});
       assert.equal(copy.prepare('SELECT COUNT(*) AS count FROM work').get().count,79);
       assert.equal(copy.pragma('integrity_check',{simple:true}),'ok');copy.close();
       for(const language of ['ar','en']){
         await evaluate(`localStorage.setItem('baglib-lang','${language}')`);await owner.loadURL('http://localhost:3000');
-        await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("footer")');
+        await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("[data-app-shell]")');
         await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1200);
       await evaluate("document.querySelector('[data-nav-item=notes]').click()");
         await until('!!document.querySelector("[data-notes-overview]")');
@@ -42,7 +42,7 @@ app.on('browser-window-created',(_,owner)=>{
     const results=[];
     for(const language of ['ar','en']){
       await evaluate(`localStorage.setItem('baglib-lang','${language}')`);await owner.loadURL('http://localhost:3000');
-      await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("footer")');
+      await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("[data-app-shell]")');
       await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");await pause(1200);
       await evaluate('window.electronAPI.knowledgeHistory.setCapture(true)');
       const original=`  عِلْمٌ — ${language}\nكيف نفهم؟  `;
@@ -191,7 +191,7 @@ app.on('browser-window-created',(_,owner)=>{
       await evaluate(`window.electronAPI.knowledgeHistory.erase('${card.id}',true)`);
       results.push({language,commentarySearch:true,scienceDictionary:true,decks:true,ankiExport:true,cardComment:true,history:true,restore:true,question:true,reflection:true,plannerAction:true,quote:true,trash:true,erase:true,layoutWidths:[480,1280],quoteOutOfReader:true,trashVersionReturnsToReader:true,trashConsentPrompt:true,eraseRefusesLiveNote:true,eraseRemovesBackups:true,unrelatedDraftKept:true});
     }
-    await owner.loadURL('http://localhost:3000');await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("footer")');
+    await owner.loadURL('http://localhost:3000');await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("[data-app-shell]")');
     assert.equal((await evaluate("window.electronAPI.knowledgeHistory.reading('wave4-book')")).reflections.length,2);
     const oldDatabase=process.env.BAGLIB_WAVE4_OLD_DB;
     if(oldDatabase){
@@ -204,7 +204,7 @@ app.on('browser-window-created',(_,owner)=>{
       const oldSchema={books:count('work'),knowledge:count('knowledge'),sessions:count('reading_session'),highestMigration:copy.prepare('SELECT MAX(id) AS id FROM _migrations').get().id,integrity:copy.pragma('integrity_check',{simple:true}),foreignKeyViolations:copy.pragma('foreign_key_check').length};
       copy.close();
       assert.equal(oldSchema.books,79);assert.equal(oldSchema.sessions,215);assert.equal(oldSchema.highestMigration,21);assert.equal(oldSchema.integrity,'ok');
-      await owner.loadURL('http://localhost:3000');await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("footer")');
+      await owner.loadURL('http://localhost:3000');await until('!!window.electronAPI?.knowledgeHistory && !!document.querySelector("[data-app-shell]")');
       assert.ok((await evaluate('window.electronAPI.knowledge.getAll()')).length>0);
       results.push({oldSchemaRestore:oldSchema});
     }

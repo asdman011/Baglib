@@ -52,7 +52,7 @@ app.on('browser-window-created', (_, win) => {
   const groups = () => evaluate("[...document.querySelectorAll('[data-library-group]')].map(e => e.dataset.libraryGroup)");
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.librarySeries && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.librarySeries && !!document.querySelector("[data-app-shell]")');
     for (const [id, title, author, more] of [['sabr', 'كتاب الصبر', 'ابن القيم', { tags: ['فقه', 'رقائق'], readingStatus: 'completed', pagesCount: 90 }], ['patience', 'Patience', 'Smith', { tags: ['Law'], readingStatus: 'reading', pagesCount: 300, language: 'English' }],
       ['ep1', 'Great Speeches Volume I', 'Smith', { tags: [] }], ['ep3', 'Great Speeches Volume III', 'Smith', { tags: ['Law'] }], ['paper', 'كتاب ورقي', '', { bookType: 'physical', room: 'غرفة' }]])
       await evaluate(`window.electronAPI.addBook(${JSON.stringify({ id, title, author, workType: 'book', bookType: 'digital', digitalFormat: 'PDF', categories: [], ...more })})`);

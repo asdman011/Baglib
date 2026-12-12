@@ -53,10 +53,10 @@ app.on('browser-window-created', (_, win) => {
     win.focus();
     win.webContents.focus();
 
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`localStorage.setItem('baglib-lang', ${JSON.stringify(lang)})`);
     win.reload();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
     await pause(800);
 

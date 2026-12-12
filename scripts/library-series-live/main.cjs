@@ -52,7 +52,7 @@ app.on('browser-window-created', (_, win) => {
   win.webContents.on('did-finish-load', () => evaluate("window.electronAPI?.settings.set('onboarding.v1',{seen:true})").catch(() => {}));
   (async () => {
     win.setMinimumSize(320, 400); win.setContentSize(1440, 1100); win.show();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await until(`window.electronAPI.getAllBooks().then(books=>!!books.find(book=>book.id==='${legacyId}')?.coverImage)`);
     await click('[data-nav-item=lectures]');
     for (const lang of ['ar', 'en']) {

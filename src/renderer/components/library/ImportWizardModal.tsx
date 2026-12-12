@@ -176,7 +176,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
       <span role="status" className="ms-2">{importSummary ? t('importBackgroundFinished') : progressEvent ? progressEvent.progressPercentage + '%' : t('importBackgroundHint')}</span>
     </button>;
     const slot = document.getElementById('import-status-slot');
-    return slot ? createPortal(item, slot) : <div className="fixed bottom-10 end-4 z-40 max-w-[calc(100vw-2rem)] rounded-xl border border-subtle bg-surface p-2 shadow-xl">{item}</div>;
+    return slot ? createPortal(item, slot) : <div className="fixed bottom-4 end-4 z-40 max-w-[calc(100vw-2rem)] rounded-xl border border-subtle bg-surface p-2 shadow-xl">{item}</div>;
   }
 
   const formatBytes = (bytes: number): string => {

@@ -51,7 +51,7 @@ app.on('browser-window-created', (_, win) => {
   };
   (async () => {
     win.setMinimumSize(320, 400); win.setContentSize(1280, 900);
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     // Register the exact source IPC implementation in the production app. Only cover
     // generation and per-file pacing are substituted to retain one window and allow
@@ -84,7 +84,7 @@ app.on('browser-window-created', (_, win) => {
       await evaluate('localStorage.setItem("baglib-lang",' + JSON.stringify(language) + ');localStorage.setItem("baglib-theme",' + JSON.stringify(theme) + ');window.electronAPI.settings.set("shell.navPinned.v1",true)');
       win.setContentSize(width, 900);
       await win.loadURL('http://localhost:3000');
-      await until('!!document.querySelector("footer") && !document.querySelector("[data-first-run]")');
+      await until('!!document.querySelector("[data-app-shell]") && !document.querySelector("[data-first-run]")');
       await pause(800);
       await click('[data-nav-item=library]');
       await until('!!document.querySelector("[data-view-mode-toggle]")');
@@ -98,9 +98,9 @@ app.on('browser-window-created', (_, win) => {
       await until('!!document.querySelector("[data-import-cancel]")');
       await trap();
       await key('Escape');
-      await until('!!document.querySelector("footer [data-import-resume]") && !document.querySelector("[data-ui-dialog]")');
+      await until('!!document.querySelector("[data-import-resume]") && !document.querySelector("[data-ui-dialog]")');
       await click('[data-nav-item=notes]');
-      await until('!!document.querySelector("footer [data-import-resume]")');
+      await until('!!document.querySelector("[data-import-resume]")');
       await shot(prefix + '-background');
       // Wait for one real persisted item, then ask the UI to stop the remainder.
       await until('(async()=> (await window.electronAPI.getAllBooks()).length>0)()');
@@ -125,7 +125,7 @@ app.on('browser-window-created', (_, win) => {
       await button(text.scanDuplicatesBtn);
       await until('!!document.querySelector("[data-import-cancel]")');
       await click('[data-import-minimize]');
-      await until('!!document.querySelector("footer [data-import-resume]")');
+      await until('!!document.querySelector("[data-import-resume]")');
       await until('document.querySelector("[data-import-resume]")?.textContent.includes(' + JSON.stringify(text.importBackgroundFinished) + ')');
       await click('[data-import-resume]');
       await until('!!document.querySelector("[data-import-summary]")');

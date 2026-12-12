@@ -38,7 +38,7 @@ app.on('browser-window-created', (_event, win) => {
       const shot = async name => { win.webContents.invalidate(); await pause(250); fs.writeFileSync(path.join(evidence, `${language}-${name}.png`), (await win.webContents.capturePage()).toPNG()); };
       const pad = '[data-dashboard-module="quick-note-scratchpad"]';
 
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       win.setContentSize(1280, 900);
       await evalPage(`localStorage.setItem('baglib-lang', ${JSON.stringify(language)}); window.electronAPI?.settings?.set?.('onboarding.v1', { seen: true }).catch(() => {}); true`);
       await evalPage("window.electronAPI.settings.set('dashboard.layout.v1', { version: 1, modules: ['scratchpad','today','calendar','athan','readingGoals','activeReads','studyProgress','studyInsights','khatmah','studyRhythm'].map(id => ({ id, visible: ['scratchpad','today','calendar','athan'].includes(id) })) })");

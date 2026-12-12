@@ -52,13 +52,14 @@ async function run() {
             probe.style.cssText = 'position:absolute;top:200vh;width:1px;height:40px';
             document.body.appendChild(probe);
             window.scrollTo(0, document.documentElement.scrollHeight);
-            const footer = document.querySelector('footer');
+            // No footer any more: the app's frame itself must reach the bottom of the window.
+            const footer = document.querySelector('[data-app-shell]');
             const result = { scrollY, footerBottom: footer?.getBoundingClientRect().bottom, height: innerHeight, direction: document.documentElement.dir, theme: document.documentElement.classList.contains('dark') };
             probe.remove();
             return result;
           })()`);
           assert.equal(metrics.scrollY, 0, 'actual app document must not scroll');
-          assert.equal(metrics.footerBottom, metrics.height, 'actual app footer must remain visible');
+          assert.equal(metrics.footerBottom, metrics.height, 'the app frame must reach the bottom of the window');
           assert.equal(metrics.direction, language === 'ar' ? 'rtl' : 'ltr');
           assert.equal(metrics.theme, theme === 'dark');
           fs.writeFileSync(path.join(directory, `app-${language}-${theme}.png`), (await window.webContents.capturePage()).toPNG());

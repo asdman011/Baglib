@@ -137,7 +137,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.cardMedia && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.cardMedia && !!document.querySelector("[data-app-shell]")');
     await pause(800);
 
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);

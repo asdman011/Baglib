@@ -30,7 +30,7 @@ app.on('browser-window-created', (_, win) => {
   const load = async lang => {
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
-    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('footer')`);
+    await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`);
   };
   const key = (keyCode, modifiers = []) => { win.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers }); };
   const locked = () => until("!!document.querySelector('[data-app-lock]')", 'the lock');
@@ -61,7 +61,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1280, 900);
     win.show();
-    await until('!!window.electronAPI?.appLock && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.appLock && !!document.querySelector("[data-app-shell]")');
     if (phase === 'set') {
       assert.match(await refused("window.electronAPI.appLock.setLockConfig({ enabled: true })"), /no-way-to-open/u);
       await evaluate(`window.electronAPI.appLock.setMasterPin('${PIN}')`);

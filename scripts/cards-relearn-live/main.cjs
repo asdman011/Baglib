@@ -24,7 +24,7 @@ app.on('browser-window-created', (_, win) => {
   const counts = () => evaluate("['new','learning','due'].map(k => document.querySelector(`[data-srs-${k}-count]`)?.textContent?.trim() ?? null)");
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.knowledgeCards && !!document.querySelector("footer")', 'app');
+    await until('!!window.electronAPI?.knowledgeCards && !!document.querySelector("[data-app-shell]")', 'app');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!window.electronAPI?.knowledgeCards`, 'language'); await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(1200);

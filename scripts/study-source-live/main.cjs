@@ -53,10 +53,10 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setContentSize(1280, 900);
     win.show(); win.focus(); win.webContents.focus();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await evaluate(`localStorage.setItem('baglib-lang',${JSON.stringify(language)})`);
     win.reload();
-    await until('!!window.electronAPI && !!document.querySelector("footer")');
+    await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     let books = await evaluate('window.electronAPI.getAllBooks()');
     if (!books.some(book => book.id === 'source-work')) {
       await evaluate(`window.electronAPI.addBook({id:'source-work',title:'كِتَاب — Source Book',author:'Test',bookType:'digital',digitalFormat:'PDF',filePath:${JSON.stringify(path.join(profile, '0', 'same.pdf'))}})`);
@@ -67,7 +67,7 @@ app.on('browser-window-created', (_, win) => {
       db.prepare('INSERT INTO file_source_detail(source_id,file_path,file_format) VALUES (?,?,?)').run('second-source', path.join(profile, '1', 'same.pdf'), 'PDF');
       db.close();
       win.reload();
-      await until('!!window.electronAPI && !!document.querySelector("footer")');
+      await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
       books = await evaluate('window.electronAPI.getAllBooks()');
     }
     const defaultBook = books.find(book => book.id === 'source-work');

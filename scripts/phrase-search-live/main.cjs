@@ -29,7 +29,7 @@ app.on('browser-window-created', (_, win) => {
   const type = async text => { await evaluate(`(() => { const e = document.querySelector('[data-phrase-search]').closest('[role=dialog]').querySelector('input[type=text]'); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(text)}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`); };
   (async () => {
     win.setContentSize(1200, 900); win.show();
-    await until('!!window.electronAPI?.quran && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.quran && !!document.querySelector("[data-app-shell]")');
     if (lang === 'ar') {
       for (const [source, text, language, least] of [['quran', 'إن الله ?', 'ar', 100], ['quran', 'رب العالمين', 'ar', 20], ['quran', 'يا أيها الذين ?', 'ar', 80], ['quran', 'الحمد ... العالمين', 'ar', 4], ['sunnah', 'الصبر ?', 'ar', 5], ['sunnah', 'إنما الأعمال [بالنيات بالنية]', 'ar', 3], ['sunnah', 'قال ?', 'ar', 100], ['sunnah', 'the best of ?', 'en', 10], ['poetry', 'يا ليل ?', 'ar', 50], ['poetry', 'على قدر ?', 'ar', 20], ['poetry', 'من ?', 'ar', 100]]) {
         const result = await ask(source, text, language);

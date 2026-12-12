@@ -33,7 +33,7 @@ app.on('browser-window-created', (_, win) => {
   const close = async () => { await evaluate("document.querySelector('[data-memorise]').closest('[role=dialog]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await until("!document.querySelector('[data-memorise]')", 'closed', 30); };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.quran && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.quran && !!document.querySelector("[data-app-shell]")');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=quran]')`); await pause(1500);

@@ -71,7 +71,7 @@ app.on('browser-window-created', (_, owner) => {
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await loadApp();
-    await until('!!window.electronAPI?.personDecks && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.personDecks && !!document.querySelector("[data-app-shell]")');
 
     // A real book, with its author set the way the book details form does.
     await evaluate(`window.electronAPI.importDigitalFile({ filePath: ${JSON.stringify(realPdf)}, copyToStorage: false })`);
@@ -80,7 +80,7 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`window.electronAPI.updateBook(${JSON.stringify({ ...book, author: authorName })})`);
     results.book = { title: book.title, author: authorName };
     await loadApp();
-    await until('!!window.electronAPI?.personDecks && !!document.querySelector("footer")');
+    await until('!!window.electronAPI?.personDecks && !!document.querySelector("[data-app-shell]")');
     await pause(800);
 
     // 1. Biography deck from the deck manager.

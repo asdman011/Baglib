@@ -20,7 +20,7 @@ app.on('browser-window-created', (_, win) => {
   const check = (name, ok, detail) => { checks.push(Boolean(ok)); console.log(ok ? 'PASS' : 'FAIL', lang, name, JSON.stringify(detail)?.slice(0, 700)); };
   (async () => {
     win.setContentSize(1300, 900); win.show();
-    await until('!!window.electronAPI?.addBook && !!document.querySelector("footer")', 'boot');
+    await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'boot');
     if (stage === 'seed') {
       await evaluate("window.electronAPI.settings.set('onboarding.v1', {seen: true})");
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
@@ -32,7 +32,7 @@ app.on('browser-window-created', (_, win) => {
       return;
     }
     await win.loadURL(process.env.BAGLIB_DEV_URL || 'http://localhost:3000');
-    await until(`!!document.querySelector('footer')`, 'app');
+    await until(`!!document.querySelector('[data-app-shell]')`, 'app');
     await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(800);
     await evaluate("document.querySelector('[data-nav-item=feed]').click()"); await pause(1500);
     const pages = { women: 'https://en.wikipedia.org/wiki/Hijab', men: 'https://en.wikipedia.org/wiki/The_Beatles', mixed: 'https://ar.wikipedia.org/wiki/%D9%85%D8%A7%D8%B1%D9%8A_%D9%83%D9%88%D8%B1%D9%8A' };

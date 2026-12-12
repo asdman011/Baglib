@@ -18,7 +18,7 @@ app.on('browser-window-created', (_, owner) => {
   const until = async (code, tries = 200) => { for (let index = 0; index < tries; index++) { try { if (await evaluate(code)) return; } catch {} await pause(300); } throw new Error(`Timed out: ${code}`); };
   const shot = async name => { await pause(500); owner.webContents.invalidate(); await pause(300); fs.writeFileSync(path.join(directory, `${name}.png`), (await owner.webContents.capturePage()).toPNG()); };
   const key = value => evaluate(`(document.activeElement||document).dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(value)},bubbles:true,cancelable:true}))`);
-  const load = async language => { owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("footer")'); await key('Escape'); await pause(1200); };
+  const load = async language => { owner.setContentSize(1280, 900); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await owner.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await key('Escape'); await pause(1200); };
   const pick = (selector, value) => evaluate(`(()=>{const s=document.querySelector('${selector}');const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;set.call(s,'${value}');s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const run = async () => { await evaluate("document.querySelector('[data-compare-run]').click()"); await until("!!document.querySelector('[data-compare-summary], [data-compare-error]')", 100); };
   (async () => {

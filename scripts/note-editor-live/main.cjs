@@ -28,7 +28,7 @@ app.on('browser-window-created', (_, owner) => {
       try { await owner.loadURL('http://localhost:3000'); return; } catch (error) { if (attempt === 4) throw error; await pause(500); }
     }
   };
-  const load = async language => { owner.setContentSize(1280, 900); await until('!!window.electronAPI && !!document.querySelector("footer")', 200); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await navigateHome(); await until('!!window.electronAPI && !!document.querySelector("[data-study-note-editor] .cm-content")', 200); await pause(800); };
+  const load = async language => { owner.setContentSize(1280, 900); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")', 200); await evaluate(`localStorage.setItem('baglib-lang','${language}')`); await navigateHome(); await until('!!window.electronAPI && !!document.querySelector("[data-study-note-editor] .cm-content")', 200); await pause(800); };
   const settle = () => pause(1500);
   // Since KEY-304 the Notes page is a list plus an editor; a saved note's links render in its preview.
   const openSavedNote = async id => {
