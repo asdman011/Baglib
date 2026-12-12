@@ -198,7 +198,7 @@ No new database tables or fields are needed for phases 1–4. The inbox lives in
 - **Digital copies are part of the workflow:** after filing, the scanner searches for a digital version of each book (the local Shamela catalogue, Internet Archive, Gutenberg) and the user attaches one with one click; the file joins the same book (physical + digital). Purpose: quoting the book later in reading summaries.
 - **Next step after phase 1: the phone scanner over the local network** (BagLib serves a page on the Wi-Fi; the phone takes high-quality photos and sends them in). Kept for after phase 1 works (D5 now: yes, later).
 - **Barcode (D4):** the user is unsure. Decision by Claude: no new dependency now; printed ISBN digits are read by OCR and checksummed. `zxing-wasm` is reconsidered if real photos show the printed digits are missed.
-- **Vision AI (D1) and key encryption (D2):** not answered yet; phase 1 uses local OCR and online matching only.
+- **Vision AI (D1):** yes (2026-12-12, "Yes, add Gemini"); built as S4 / KEY-629, see §12. **Key encryption (D2):** still unanswered; the scanner adds no new key and uses the Gemini key already stored in AI settings.
 
 ## 11. Phase 1 as built (2026-12-12, Claude Code)
 
@@ -228,3 +228,14 @@ Verified by code, unit tests and a live run (see §11.4); not yet tried with the
 ### 11.4 Verification
 - Unit tests: `tests/shared/book-scanner.test.ts`, `tests/services/book-scanner-pipeline.test.ts`.
 - Live: `node scripts/book-scanner-live/run.mjs` drives the real app in Arabic and English. The stand-in photos are the real cover scans inside `tests/real-files` (the first page image of two Arabic scanned PDFs, the cover image of two English EPUBs), extracted into `.baglib-data/scan-evidence/photos`; no real phone photos exist yet.
+
+## 12. S4: reading covers with Gemini (KEY-629, 2026-12-12, Claude Code)
+
+- **Switch per batch:** "Read covers with Gemini", on the new-batch card and in the batch toolbar; the last choice is remembered. Turning it on needs AI on (add-on and setting), a saved Gemini key, and the reader's yes to sending cover photos to Google. Otherwise a message explains how to add a free AI Studio key and the switch stays off.
+- **Independent of the main AI provider.** The user's main provider is Groq (custom); forcing Gemini as the main provider would have switched their chat AI too. The scanner uses the saved `geminiApiKey` whatever the main provider is, and its own yes (`visionConsent: 'gemini'` in the existing `ai_settings` JSON, like `translationConsent`). The yes given to Gemini as main provider also counts. Another provider's key is never sent to Google.
+- **No new key field, dependency or database field.** The key is the one AI settings already stores (choose Gemini, paste, save, switch back). The call goes through the existing provider service (`x-goog-api-key` header, fallback to the lite models when busy or out of quota); a saved model name that is not one valid Gemini model falls back to `gemini-flash-lite-latest`. The provider service gained picture input (`images`, Gemini only).
+- **What is sent:** the cover photo (and the title page when added), reduced to 1280 px on the long edge, JPEG. Nothing else from the library. The notice under the switch states that on the free tier Google may keep the photos and reviewers may look at them.
+- **Answer checked before use:** strict `responseSchema`, temperature 0; the prompt says to copy text exactly as printed and leave anything not printed empty. `visionFields` drops unknown keys, punctuation-only values, label words (تأليف، تحقيق، by…), ISBNs with a wrong check digit, impossible years and counts; volume words are turned into numbers.
+- **Pipeline:** with the switch on, Gemini reads first. A reading with a title or ISBN replaces local OCR; the catalogue / Shamela match and the "two pieces of evidence" rule are unchanged. When Gemini fails (quota, busy, key, not set up) or finds nothing, local OCR reads the cover and the scan says why Gemini was not used. A scan read by Gemini carries a "Read by Gemini" badge.
+- **Not done:** a daily budget counter ("N left today") and several covers per request; other providers' vision (Claude, OpenAI, Ollama). D2 (encrypting stored keys) is still the user's call.
+

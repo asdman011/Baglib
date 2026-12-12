@@ -4,7 +4,7 @@
  * Filed books can then get a digital copy of the same edition attached for quoting.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookPlus, Camera, CheckCircle2, ChevronRight, FileSearch, Image as ImageIcon, Loader2, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, BookPlus, Camera, CheckCircle2, ChevronRight, FileSearch, Image as ImageIcon, Loader2, RefreshCw, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { Layer } from '../../ui/Layer';
 import { Modal } from '../../ui/Modal';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -12,8 +12,12 @@ import type { TranslationKey } from '../../../translations';
 import { localAssetUrl } from '../../../utils/file-path-helper';
 import { prepareScanPhoto } from '../../../utils/scan-photo';
 import { bookCountLabel, formatLibraryNumber } from '../../../utils/book-count';
+import { aiErrorText } from '../../ai/ai-error-text';
+import { useAddons } from '../../features/useAddons';
+import type { TranslationErrorCode } from '../../../../shared/translation-privacy';
+import type { AISettings } from '../../../../shared/types/ai';
 import {
-  chosenCover, countScans, missingFields, onlineCoverWorse,
+  chosenCover, countScans, missingFields, onlineCoverWorse, visionConsented, visionKey,
   type CoverChoice, type ScanField, type ScanFields, type ScanItem, type ScanReason, type ScanSession, type ScanSessionSummary, type ScanStamp, type ScanStatus,
 } from '../../../../shared/book-scanner';
 
@@ -27,6 +31,7 @@ interface BookScannerModalProps {
 type Filter = 'all' | 'review' | 'ready' | 'filed' | 'covers';
 
 const DEFAULT_COVER_KEY = 'baglib.bookScanner.defaultCover';
+const VISION_KEY = 'baglib.bookScanner.vision';
 const STATUS_KEY: Record<ScanStatus, TranslationKey> = {
   queued: 'scannerStatusQueued', reading: 'scannerStatusReading', searching: 'scannerStatusSearching', ready: 'scannerStatusReady',
   review: 'scannerStatusReview', failed: 'scannerStatusFailed', filed: 'scannerStatusFiled', skipped: 'scannerStatusSkipped',
@@ -86,6 +91,8 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
   const [newName, setNewName] = useState('');
   const [newStamp, setNewStamp] = useState<ScanStamp>({});
   const [newDefault, setNewDefault] = useState<CoverChoice>(savedDefaultCover);
+  const [newVision, setNewVision] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem(VISION_KEY) === 'on');
+  const { isEnabled: addonEnabled } = useAddons();
   const fileInput = useRef<HTMLInputElement>(null);
   const sessionId = session?.id;
 
@@ -123,9 +130,26 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
     try { await work(); } catch { setMessage(t('scannerFailed')); } finally { setBusy(false); }
   };
 
+  /** Turning Gemini on needs the AI add-on, a saved Gemini key (any main provider) and the reader's yes to sending photos to Google. */
+  const visionAllowed = async (): Promise<boolean> => {
+    const settings = addonEnabled('ai') ? await window.electronAPI.ai.getSettings().catch(() => null) as AISettings | null : null;
+    if (!settings || settings.enabled !== true || !visionKey(settings)) { setMessage(t('scannerVisionNeedsGemini')); return false; }
+    if (visionConsented(settings)) return true;
+    if (!window.confirm(t('scannerVisionConsent'))) return false;
+    const saved = await window.electronAPI.ai.saveSettings({ visionConsent: 'gemini' }) as AISettings;
+    window.dispatchEvent(new Event('baglib:ai-settings-changed'));
+    return visionConsented(saved);
+  };
+  const chooseVision = async (on: boolean, apply: (on: boolean) => Promise<void> | void) => {
+    if (on && !(await visionAllowed())) return;
+    setMessage(null);
+    localStorage.setItem(VISION_KEY, on ? 'on' : 'off');
+    await apply(on);
+  };
+
   const createSession = () => run(async () => {
     localStorage.setItem(DEFAULT_COVER_KEY, newDefault);
-    const created = await api.createSession(newName.trim(), newStamp, newDefault);
+    const created = await api.createSession(newName.trim(), newStamp, newDefault, newVision && await visionAllowed());
     setNewName('');
     setSession(created);
     void loadSessions();
@@ -208,6 +232,7 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
                 </div>
               </fieldset>
               <CoverDefault value={newDefault} onChange={setNewDefault} t={t} />
+              <VisionSwitch value={newVision} onChange={on => void chooseVision(on, setNewVision)} t={t} />
               <button type="button" disabled={busy} onClick={() => void createSession()} className="w-full rounded-lg bg-primary text-white py-2 font-medium disabled:opacity-50">{t('scannerStart')}</button>
             </section>
             <section className="space-y-3">
@@ -237,7 +262,10 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
               <button type="button" disabled={busy || counts.ready === 0} onClick={() => void fileBooks()} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 text-emerald-400 px-3 py-1.5 text-sm font-medium disabled:opacity-40">
                 <BookPlus className="w-4 h-4" />{t('scannerFileReady', { count: counts.ready })}
               </button>
-              <div className="ms-auto"><CoverDefault value={session.defaultCover} onChange={choice => void setDefaultCover(choice)} t={t} compact /></div>
+              <div className="ms-auto flex flex-wrap items-center gap-3">
+                <VisionSwitch value={Boolean(session.vision)} onChange={on => void chooseVision(on, async value => { setSession(await api.updateSession(session.id, { vision: value })); })} t={t} compact />
+                <CoverDefault value={session.defaultCover} onChange={choice => void setDefaultCover(choice)} t={t} compact />
+              </div>
             </div>
             <div role="tablist" className="flex gap-1 px-5 pt-2 overflow-x-auto">
               {(['all', 'review', 'ready', 'filed', 'covers'] as Filter[]).map(key => (
@@ -305,6 +333,17 @@ const CoverDefault: React.FC<{ value: CoverChoice; onChange: (choice: CoverChoic
     </div>
     {!compact && <p className="text-xs text-text-tertiary leading-relaxed">{t('scannerDefaultCoverHint')}</p>}
   </fieldset>
+);
+
+/** KEY-629: read covers with Gemini (the reader's own key) instead of local OCR. */
+const VisionSwitch: React.FC<{ value: boolean; onChange: (on: boolean) => void; t: T; compact?: boolean }> = ({ value, onChange, t, compact }) => (
+  <div className={compact ? 'flex items-center gap-2 text-sm' : 'space-y-1'}>
+    <label className="inline-flex items-center gap-2 text-sm text-text-primary cursor-pointer" title={compact ? t('scannerVisionHint') : undefined}>
+      <input type="checkbox" role="switch" checked={value} onChange={event => onChange(event.target.checked)} className="w-4 h-4 accent-primary" />
+      <Sparkles className="w-4 h-4 text-primary" />{t('scannerVision')}
+    </label>
+    {!compact && <p className="text-xs text-text-tertiary leading-relaxed">{t('scannerVisionHint')}</p>}
+  </div>
 );
 
 const SetBar: React.FC<{ count: number; t: T; onClear: () => void; onApply: (set: ScanFields) => void }> = ({ count, t, onClear, onApply }) => {
@@ -381,7 +420,13 @@ const ScanEditor: React.FC<EditorProps> = ({ item, session, busy, t, setMessage,
         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${STATUS_TONE[item.status]}`}>{working(item.status) && <Loader2 className="w-3 h-3 animate-spin" />}{t(STATUS_KEY[item.status])}</span>
         <span className="text-xs text-text-tertiary">{item.matchProvider ? t('scannerMatchedFrom', { source: item.matchProvider }) : item.status !== 'queued' && item.status !== 'reading' ? t('scannerFromCoverOnly') : ''}</span>
         {item.confidence > 0 && <span className="text-xs text-text-tertiary">{t('scannerConfidence', { percent: Math.round(item.confidence * 100) })}</span>}
+        {item.readBy === 'gemini' && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px]"><Sparkles className="w-3 h-3" />{t('scannerReadByGemini')}</span>}
       </div>
+      {item.visionError && (
+        <p className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-text-secondary leading-relaxed">
+          {t('scannerVisionFallback')} {item.visionError === 'vision-empty' ? t('scannerVisionEmpty') : aiErrorText(item.visionError as TranslationErrorCode, t)}
+        </p>
+      )}
       {item.reasons.length > 0 && (
         <ul className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-text-primary">
           {item.reasons.map(reason => <li key={reason} className="leading-relaxed">{t(REASON_KEY[reason])}</li>)}

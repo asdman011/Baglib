@@ -26,6 +26,8 @@ export interface ChatCompletionRequest {
   json?: boolean;
   /** A JSON schema the provider should enforce when it can (Gemini responseSchema). */
   schema?: Record<string, unknown>;
+  /** KEY-629: pictures sent with the prompt (JPEG/PNG, base64). Only Gemini accepts them today. */
+  images?: Array<{ mimeType: string; data: string }>;
 }
 
 /** Fast Gemini models used when the chosen one is overloaded, rate limited, retired or too slow (free tier). */
@@ -96,6 +98,7 @@ export class AIProviderService {
     const provider = settings.provider || 'ollama';
     const privacyError = aiPrivacyError(settings);
     if (privacyError) throw new AiOperationError(privacyError);
+    if (request.images?.length && provider !== 'gemini') throw new AiOperationError('invalid-request');
     request = { ...request, preventRedirect: true, systemPrompt: request.systemPrompt + '\n\n' + AI_SCHOLARLY_POLICY };
 
     try {
@@ -415,7 +418,10 @@ export class AIProviderService {
           signal: controller.signal,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: request.systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: request.userPrompt }] }],
+            contents: [{ role: 'user', parts: [
+              { text: request.userPrompt },
+              ...(request.images ?? []).map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })),
+            ] }],
             generationConfig: {
               temperature: request.temperature ?? settings.temperature ?? 0.7,
               ...(request.json || request.schema ? { responseMimeType: 'application/json' } : {}),

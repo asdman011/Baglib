@@ -14,6 +14,7 @@ tests/real-files/
   epub/en/                     English EPUBs (one large, one small)
   audio/en/<album>/            English audiobook tracks (WMA)
   video/ar/, video/en/         Arabic and English lecture videos (MP4)
+  cover-photos/ar/, cover-photos/en/  phone photos of printed book covers (book scanner)
   manifest.json                path, size, SHA-256, language, text-layer state, notes
 ```
 

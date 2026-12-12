@@ -1423,9 +1423,9 @@ export const API = {
   /** KEY-626..KEY-633: the physical-library scanner (add-on `bookScanner`). */
   bookScanner: {
     listSessions: (): Promise<import('../shared/book-scanner').ScanSessionSummary[]> => ipcRenderer.invoke('book-scanner:list-sessions'),
-    createSession: (name: string, stamp: import('../shared/book-scanner').ScanStamp, defaultCover: import('../shared/book-scanner').CoverChoice): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:create-session', name, stamp, defaultCover),
+    createSession: (name: string, stamp: import('../shared/book-scanner').ScanStamp, defaultCover: import('../shared/book-scanner').CoverChoice, vision = false): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:create-session', name, stamp, defaultCover, vision),
     getSession: (sessionId: string): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:get-session', sessionId),
-    updateSession: (sessionId: string, change: { name?: string; stamp?: import('../shared/book-scanner').ScanStamp; defaultCover?: import('../shared/book-scanner').CoverChoice }): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:update-session', sessionId, change),
+    updateSession: (sessionId: string, change: { name?: string; stamp?: import('../shared/book-scanner').ScanStamp; defaultCover?: import('../shared/book-scanner').CoverChoice; vision?: boolean }): Promise<import('../shared/book-scanner').ScanSession> => ipcRenderer.invoke('book-scanner:update-session', sessionId, change),
     removeSession: (sessionId: string): Promise<boolean> => ipcRenderer.invoke('book-scanner:remove-session', sessionId),
     addPhoto: (sessionId: string, photo: Uint8Array, name: string, ocrCopy?: Uint8Array): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:add-photo', sessionId, photo, name, ocrCopy),
     addImprint: (sessionId: string, itemId: string, photo: Uint8Array): Promise<import('../shared/book-scanner').ScanItem> => ipcRenderer.invoke('book-scanner:add-imprint', sessionId, itemId, photo),

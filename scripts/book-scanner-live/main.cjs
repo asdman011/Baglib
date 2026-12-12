@@ -9,13 +9,15 @@ const profile = process.env.BAGLIB_SCAN_PROFILE;
 const evidence = process.env.BAGLIB_SCAN_EVIDENCE;
 const lang = process.env.BAGLIB_SCAN_LANG === 'en' ? 'en' : 'ar';
 const photos = process.env.BAGLIB_SCAN_PHOTOS;
+// KEY-629: a Gemini key for this run only (never written to the repo); without it the run checks the "set up Gemini" path.
+const geminiKey = process.env.BAGLIB_SCAN_GEMINI_KEY || '';
 app.setPath('userData', profile);
 app.setAppPath(path.resolve(__dirname, '../..'));
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const L = {
-  ar: { more: 'المزيد', menu: 'مسح كتب ورقية', title: 'مسح الكتب الورقية', start: 'ابدأ', fileReady: 'أضف الكتب الجاهزة', covers: 'فحص الأغلفة' },
-  en: { more: 'More', menu: 'Scan paper books', title: 'Scan paper books', start: 'Start', fileReady: 'Add ready books', covers: 'Cover check' },
+  ar: { more: 'المزيد', menu: 'مسح كتب ورقية', title: 'مسح الكتب الورقية', start: 'ابدأ', fileReady: 'أضف الكتب الجاهزة', covers: 'فحص الأغلفة', vision: 'اقرأ الأغلفة بـ Gemini', needs: 'لقراءة الأغلفة بـ Gemini' },
+  en: { more: 'More', menu: 'Scan paper books', title: 'Scan paper books', start: 'Start', fileReady: 'Add ready books', covers: 'Cover check', vision: 'Read covers with Gemini', needs: 'To read covers with Gemini' },
 }[lang];
 let started = false;
 
@@ -65,6 +67,22 @@ app.on('browser-window-created', (_event, win) => {
     await clickText('[role=menuitem]', L.menu);
     await until(`!!document.querySelector('[aria-label=${JSON.stringify(L.title)}]')`, 'scanner-dialog');
     await shot('1-start');
+
+    // KEY-629: the Gemini switch. With no AI set up it explains what to do and stays off.
+    const visionSwitch = `[...document.querySelectorAll('label')].find(l => l.textContent.includes(${JSON.stringify(L.vision)}))?.querySelector('input')`;
+    await evaluate(`${visionSwitch}.click()`);
+    await until(`document.body.textContent.includes(${JSON.stringify(L.needs)})`, 'vision-needs-setup', 30);
+    const visionBlocked = await evaluate(`!${visionSwitch}.checked`);
+    await shot('1b-vision-needs-setup');
+    let visionOn = false;
+    if (geminiKey) {
+      await evaluate(`window.electronAPI.ai.saveSettings({ enabled: true, geminiApiKey: ${JSON.stringify(geminiKey)} })`);
+      await evaluate("window.dispatchEvent(new Event('baglib:ai-settings-changed')); window.confirm = () => true; true");
+      await pause(600);
+      await evaluate(`${visionSwitch}.click()`);
+      await until(`${visionSwitch}.checked`, 'vision-on', 30);
+      visionOn = true;
+    }
 
     // A new batch with a shelf stamp.
     await evaluate(`(() => {
@@ -186,7 +204,8 @@ app.on('browser-window-created', (_event, win) => {
     const layout = await evaluate(`(() => ({ dir: document.documentElement.dir, lang: document.documentElement.lang, dialogDir: document.querySelector('[aria-label=${JSON.stringify(L.title)}] > div, [aria-label=${JSON.stringify(L.title)}]')?.getAttribute('dir') }))()`);
     const result = {
       lang, layout,
-      scans: read.items.map(item => ({ name: item.name, status: item.status, reasons: item.reasons, matchedBy: item.matchedBy, provider: item.matchProvider, confidence: item.confidence, engine: item.engine, fields: item.fields, readLines: item.readLines, onlineCover: item.onlineCover ? item.onlineCover.size : null, photo: item.photo.size, duplicate: item.duplicate })),
+      visionBlocked, visionOn,
+      scans: read.items.map(item => ({ name: item.name, readBy: item.readBy, visionError: item.visionError, status: item.status, reasons: item.reasons, matchedBy: item.matchedBy, provider: item.matchProvider, confidence: item.confidence, engine: item.engine, fields: item.fields, readLines: item.readLines, onlineCover: item.onlineCover ? item.onlineCover.size : null, photo: item.photo.size, duplicate: item.duplicate })),
       corrected, afterEdit: afterEdit.items.map(item => ({ name: item.name, status: item.status, reasons: item.reasons, matchedBy: item.matchedBy, provider: item.matchProvider, confidence: item.confidence, fields: item.fields, onlineCover: item.onlineCover ? item.onlineCover.size : null })),
       readyBefore, outcomes, filedBooks, coverSwitch, digital, attached, consoleErrors,
     };

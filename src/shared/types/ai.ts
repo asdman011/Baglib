@@ -20,6 +20,8 @@ export interface AISettings {
   antiSpoilerCeiling: boolean;
   /** KEY-383: the provider the user allowed sending source text to, as remoteConsentKey() names it. */
   remoteConsent?: string;
+  /** KEY-629: 'gemini' once the user allowed the book scanner to send cover photos to Gemini (any main provider). */
+  visionConsent?: string;
 
   // Ollama local setup
   ollamaEndpoint?: string;

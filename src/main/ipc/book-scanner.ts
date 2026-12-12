@@ -24,8 +24,11 @@ import { ScanPipeline, type CatalogueMatch, type ScanDeps } from '../services/bo
 import { fileScan, switchFiledCover } from '../services/book-scanner/scan-filing';
 import { archiveFileUrl, findDigitalCopies } from '../services/book-scanner/scan-digital';
 import { isbn10ToIsbn13 } from '../../shared/validators/metadata-validator';
+import { AIResearchService } from '../services/ai/ai-research.service';
+import { AIProviderService } from '../services/ai/ai-provider.service';
+import { AiOperationError, aiOperationErrorCode } from '../../shared/ai-errors';
 import {
-  dropEmpty, judgeScan, scanId, volumeKey, type CoverChoice, type ScanField, type ScanFields, type ScanItem, type ScanSession,
+  dropEmpty, judgeScan, scanId, VISION_PROMPT, VISION_SCHEMA, visionConsented, visionFields, visionKey, visionModel, volumeKey, type CoverChoice, type ScanField, type ScanFields, type ScanItem, type ScanSession,
   type ScanStamp, type ShamelaEntry,
 } from '../../shared/book-scanner';
 import type { BookItemInput } from '../../shared/types/work';
@@ -140,8 +143,43 @@ function broadcast(sessionId: string, item: ScanItem | null): void {
   }
 }
 
+/** Whether the AI add-on is on; set when the IPC is registered. */
+let aiAddonEnabled: () => boolean = () => false;
+/** Gemini sees the photo at most this large: enough for cover print, fewer tokens on the free tier. */
+const VISION_LONG_EDGE = 1280;
+
+function visionImage(file: string): { mimeType: string; data: string } {
+  let image = nativeImage.createFromPath(file);
+  if (image.isEmpty()) throw new AiOperationError('invalid-request');
+  const { width, height } = image.getSize();
+  const scale = Math.min(1, VISION_LONG_EDGE / Math.max(width, height));
+  if (scale < 1) image = image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' });
+  return { mimeType: 'image/jpeg', data: image.toJPEG(85).toString('base64') };
+}
+
+/** KEY-629: Gemini reads the cover with the reader's own key, only when AI is on, Gemini is chosen and sending is allowed. */
+async function readCoverWithGemini(photo: string, imprint?: string): Promise<ScanFields> {
+  if (!aiAddonEnabled()) throw new AiOperationError('ai-disabled');
+  const saved = AIResearchService.getInstance().getSettings();
+  if (saved.enabled !== true) throw new AiOperationError('ai-disabled');
+  const key = visionKey(saved);
+  if (!key) throw new AiOperationError('not-configured');
+  if (!visionConsented(saved)) throw new AiOperationError('permission-denied');
+  // Gemini for this call only; the reader's main provider (Groq, Ollama…) is untouched.
+  const settings = { ...saved, provider: 'gemini' as const, geminiApiKey: key, geminiModel: visionModel(saved.geminiModel), remoteConsent: 'gemini' };
+  const images = [visionImage(photo), ...(imprint ? [visionImage(imprint)] : [])];
+  const answer = await AIProviderService.getInstance().generateChatCompletion({
+    systemPrompt: VISION_PROMPT,
+    userPrompt: imprint ? 'The first photo is the cover, the second the title or rights page of the same book.' : 'The photo is the cover of one book.',
+    temperature: 0, schema: VISION_SCHEMA, images,
+  }, settings);
+  return visionFields(JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/gu, '')));
+}
+
 export function scannerDeps(): ScanDeps {
   return {
+    vision: readCoverWithGemini,
+    visionErrorCode: error => error instanceof SyntaxError ? 'provider-error' : aiOperationErrorCode(error),
     async ocr(file) {
       const page = await ocrService.recognizeImage(file, 1, 'auto', readPreferredEngine(settingsRepository));
       return { lines: (page.lines ?? []).map(line => ({ text: line.text, height: line.bbox.height, y: line.bbox.y })), engine: page.engine };
@@ -207,13 +245,16 @@ function rejudge(item: ScanItem): void {
   item.reasons = judgement.reasons;
 }
 
-export function registerBookScannerIpc(): void {
+export function registerBookScannerIpc(isAiEnabled: () => boolean = () => false): void {
+  aiAddonEnabled = isAiEnabled;
   ipcMain.handle('book-scanner:list-sessions', event => { authorize(event); return services().store.list(); });
 
-  ipcMain.handle('book-scanner:create-session', (event, name: unknown, stamp: unknown, defaultCover: unknown) => {
+  ipcMain.handle('book-scanner:create-session', (event, name: unknown, stamp: unknown, defaultCover: unknown, vision: unknown) => {
     authorize(event);
     const label = text(name, 120) || new Date().toLocaleDateString();
-    return services().store.create(label, cleanStamp(stamp as ScanStamp), defaultCover === 'photo' ? 'photo' : 'online');
+    const { store: inbox } = services();
+    const created = inbox.create(label, cleanStamp(stamp as ScanStamp), defaultCover === 'photo' ? 'photo' : 'online');
+    return vision === true ? inbox.update(created.id, session => { session.vision = true; }) : created;
   });
 
   ipcMain.handle('book-scanner:get-session', (event, sessionId: unknown) => {
@@ -228,11 +269,12 @@ export function registerBookScannerIpc(): void {
   ipcMain.handle('book-scanner:update-session', (event, sessionId: unknown, change: unknown) => {
     authorize(event);
     if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    const raw = (change && typeof change === 'object' ? change : {}) as { name?: unknown; stamp?: unknown; defaultCover?: unknown };
+    const raw = (change && typeof change === 'object' ? change : {}) as { name?: unknown; stamp?: unknown; defaultCover?: unknown; vision?: unknown };
     return services().store.update(sessionId, session => {
       if (raw.name !== undefined) session.name = text(raw.name, 120) || session.name;
       if (raw.stamp !== undefined) session.stamp = cleanStamp(raw.stamp as ScanStamp);
       if (raw.defaultCover === 'online' || raw.defaultCover === 'photo') session.defaultCover = raw.defaultCover as CoverChoice;
+      if (typeof raw.vision === 'boolean') session.vision = raw.vision;
     });
   });
 

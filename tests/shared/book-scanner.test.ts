@@ -153,3 +153,66 @@ test('the OCR copy of a dark cover is inverted to dark text on white and stretch
   assert.equal(light[0], 255);
   assert.equal(light[8], 0, 'a light cover is not inverted');
 });
+
+test('KEY-629: Gemini answers are checked field by field before they reach a scan', async () => {
+  const { visionFields, validIsbn, visionLines } = await import('../../src/shared/book-scanner');
+  assert.equal(validIsbn('978-0-14-044915-0'), '9780140449150');
+  assert.equal(validIsbn('٩٧٨٠١٤٠٤٤٩١٥٠'), '9780140449150', 'Arabic-Indic digits');
+  assert.equal(validIsbn('9780140449151'), undefined, 'a wrong check digit is dropped');
+  assert.equal(validIsbn('0-306-40615-2'), '0306406152');
+  const fields = visionFields({
+    title: ' تهافت الفلاسفة ', authors: ['تأليف: أبو حامد الغزالي', 'أبو حامد الغزالي'], muhaqqiq: 'تحقيق سليمان دنيا',
+    edition: 'الطبعة السادسة', editionNumber: 6, yearAsPrinted: '١٤٠٧هـ', gregorianYear: 3020, language: 'AR', isbn: '1234567890',
+    volumeNumber: 'الجزء الثاني', totalVolumes: 0, injected: 'ignored', publisher: '—',
+  });
+  assert.equal(fields.title, 'تهافت الفلاسفة');
+  assert.deepEqual(fields.authors, ['أبو حامد الغزالي'], 'label words removed, repeats merged');
+  assert.equal(fields.muhaqqiq, 'سليمان دنيا');
+  assert.equal(fields.editionNumber, 6);
+  assert.equal(fields.yearLabel, '١٤٠٧هـ');
+  assert.equal(fields.publicationYear, undefined, 'an impossible year is dropped');
+  assert.equal(fields.language, 'ar');
+  assert.equal(fields.isbn, undefined, 'an ISBN with a bad check digit is dropped');
+  assert.equal(fields.volumeNumber, '2');
+  assert.equal(fields.totalVolumes, undefined);
+  assert.equal(fields.publisher, undefined, 'punctuation is not a publisher');
+  assert.equal('injected' in fields, false);
+  assert.deepEqual(visionFields('not an object'), {});
+  assert.deepEqual(visionLines(fields).slice(0, 2), ['تهافت الفلاسفة', 'أبو حامد الغزالي']);
+});
+
+test('a one-word OCR reading never makes a long catalogue title "ready" (real photo, 2026-12-12)', async () => {
+  const { judgeScan, sameTitle, uniqueNames } = await import('../../src/shared/book-scanner');
+  assert.equal(sameTitle('Liesl,', 'Liesl Ritts v. Alez Azar'), false);
+  assert.equal(sameTitle('Guns, Germs, and Steel', 'Guns, germs, and steel : the fates of human societies'), true);
+  assert.equal(sameTitle('رياض الصالحين', 'رياض الصالحين'), true);
+  const judged = judgeScan({ readTitle: 'Liesl,', lineCount: 4, matchedBy: 'catalogue', matchTitle: 'Liesl Ritts v. Alez Azar', matchAuthor: 'Unknown', fields: { title: 'Liesl,' } });
+  assert.equal(judged.status, 'review');
+  assert.ok(judged.reasons.includes('weak-match'));
+  assert.equal(uniqueNames(['Unknown']), undefined);
+  assert.deepEqual(uniqueNames(['Unknown', 'مجهول', 'Jared Diamond']), ['Jared Diamond']);
+});
+
+test('KEY-629: the scanner uses a saved Gemini key whatever the main AI provider is', async () => {
+  const { visionKey, visionConsented, visionModel } = await import('../../src/shared/book-scanner');
+  assert.equal(visionKey({ provider: 'custom', geminiApiKey: ' g-key ' }), 'g-key');
+  assert.equal(visionKey({ provider: 'custom', apiKey: 'openai-key' }), '', 'another provider\'s key is never sent to Google');
+  assert.equal(visionKey({ provider: 'gemini', apiKey: 'g2' }), 'g2');
+  assert.equal(visionConsented({ provider: 'custom', remoteConsent: 'custom|https://api.groq.com/openai/v1' }), false);
+  assert.equal(visionConsented({ provider: 'custom', visionConsent: 'gemini' }), true);
+  assert.equal(visionConsented({ provider: 'gemini', remoteConsent: 'gemini' }), true);
+  assert.equal(visionModel('gemini-pro-latestgemini-flash-lite-latestgemini-flash-lite-latest'), 'gemini-flash-lite-latest');
+  assert.equal(visionModel('models/gemini-3.6-flash'), 'gemini-3.6-flash');
+  assert.equal(visionModel(undefined), 'gemini-flash-lite-latest');
+});
+
+test('KEY-629: a Gemini reading keeps the printed title; the catalogue only fills gaps (real photos, 2026-12-12)', async () => {
+  const { mergeFields, uniqueNames, displayName } = await import('../../src/shared/book-scanner');
+  const gemini = { title: 'شرح ابن عقيل', volumeNumber: '1' };
+  const catalogue = { title: 'مخطوطة شرح ابن عقيل على الألفية', language: 'ar', authors: ['ابن عقيل'] };
+  assert.deepEqual(mergeFields(gemini, catalogue, [], {}, true), { title: 'شرح ابن عقيل', volumeNumber: '1', language: 'ar', authors: ['ابن عقيل'] });
+  assert.equal(mergeFields(gemini, catalogue).title, catalogue.title, 'OCR readings still take the catalogue title');
+  assert.equal(displayName('Diamond, Jared M., author, 1937-'), 'Jared M. Diamond');
+  assert.equal(displayName('Jared M. author Diamond'), 'Jared M. Diamond');
+  assert.equal(uniqueNames(['Unknown Author', 'غير معروف']), undefined);
+});

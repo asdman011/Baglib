@@ -204,3 +204,44 @@ test('digital copies: Shamela for Arabic, open Internet Archive items and Gutenb
   assert.equal(arabic[0].provider, 'shamela');
   assert.equal(arabic[0].shamelaId, 7);
 });
+
+test('KEY-629: with Gemini on, its reading replaces OCR; when it fails, OCR reads and the reason is kept', async () => {
+  const root = temp();
+  const store = new ScanStore(root);
+  const session = store.create('Gemini');
+  store.update(session.id, current => { current.vision = true; });
+  addScan(store, session.id, root, 'scan-0001');
+  addScan(store, session.id, root, 'scan-0002');
+  let ocrCalls = 0;
+  const pipeline = new ScanPipeline(store, deps({
+    ocr: async () => { ocrCalls++; return { lines: lines(['رياض الصالحين', 90], ['للإمام النووي', 30]), engine: 'test' }; },
+    vision: async photo => {
+      if (photo.endsWith('scan-0002.jpg')) throw new Error('HTTP 429: quota');
+      return { title: 'رياض الصالحين', authors: ['النووي'], muhaqqiq: 'شعيب الأرنؤوط', yearLabel: '١٤١٩هـ' };
+    },
+    visionErrorCode: () => 'provider-quota',
+  }), undefined, 1);
+  pipeline.enqueue(session.id, 'scan-0001');
+  pipeline.enqueue(session.id, 'scan-0002');
+  await pipeline.idle();
+  const [byGemini, byOcr] = store.get(session.id).items;
+  assert.equal(byGemini.readBy, 'gemini');
+  assert.equal(byGemini.fields.muhaqqiq, 'شعيب الأرنؤوط');
+  assert.equal(byGemini.status, 'ready', byGemini.reasons.join());
+  assert.equal(byGemini.visionError, undefined);
+  assert.equal(byOcr.readBy, 'ocr');
+  assert.equal(byOcr.visionError, 'provider-quota');
+  assert.equal(byOcr.fields.title, 'رياض الصالحين');
+  assert.equal(ocrCalls, 1, 'OCR ran only for the cover Gemini could not read');
+
+  // With Gemini off for the batch, it is never called.
+  store.update(session.id, current => { current.vision = false; });
+  let called = false;
+  const off = new ScanPipeline(store, deps({ vision: async () => { called = true; return {}; } }));
+  store.updateItem(session.id, 'scan-0001', item => { item.status = 'queued'; });
+  off.enqueue(session.id, 'scan-0001');
+  await off.idle();
+  assert.equal(called, false);
+  assert.equal(store.get(session.id).items[0].readBy, 'ocr');
+  fs.rmSync(root, { recursive: true, force: true });
+});

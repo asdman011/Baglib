@@ -117,6 +117,10 @@ export interface ScanItem {
   filedWorkId?: string;
   digital?: { candidates: DigitalCandidate[]; searchedAt: string; attached?: string; error?: string };
   error?: string;
+  /** Who read the cover: the local OCR engine or Gemini (KEY-629). */
+  readBy?: 'ocr' | 'gemini';
+  /** Why Gemini could not read this cover (an AI error code); local OCR was used instead. */
+  visionError?: string;
 }
 
 export interface ScanStamp { room?: string; bookcase?: string; shelf?: string; shelfSection?: string }
@@ -128,6 +132,8 @@ export interface ScanSession {
   stamp: ScanStamp;
   /** The cover a new scan uses unless the reader switches it: the online one by default. */
   defaultCover: CoverChoice;
+  /** KEY-629: covers are read by Gemini with the reader's own key; local OCR stays the fallback. */
+  vision?: boolean;
   items: ScanItem[];
 }
 
@@ -186,6 +192,28 @@ export function titleSimilarity(first: string | undefined, second: string | unde
   let shared = 0;
   for (const word of a) if (b.has(word)) shared++;
   return shared / Math.min(a.size, b.size) * (2 * Math.min(a.size, b.size) / (a.size + b.size)) ** 0.5;
+}
+
+/**
+ * How much of both titles the shared words cover, 0..1 (shared words over the longer title). A one-word reading never
+ * "matches" a five-word catalogue title this way, which word overlap alone allowed.
+ */
+export function titleCoverage(first: string | undefined, second: string | undefined): number {
+  const words = (text: string | undefined) => new Set(matchKey(text).split(' ').filter(word => word.length > 1).map(word => word.replace(/^ال(?=\S{2,})/u, '')));
+  const cover = (one: Set<string>, other: Set<string>) => {
+    if (!one.size || !other.size) return 0;
+    let shared = 0;
+    for (const word of one) if (other.has(word)) shared++;
+    return shared / Math.max(one.size, other.size);
+  };
+  // A catalogue subtitle after ":" or " - " is not held against the cover.
+  const main = (text: string | undefined) => text?.split(/\s*[:：؛]\s*|\s+[-–—]\s+/u)[0];
+  return Math.max(cover(words(first), words(second)), cover(words(main(first)), words(main(second))));
+}
+
+/** A catalogue title close enough to the cover's to be the same book. */
+export function sameTitle(read: string | undefined, found: string | undefined): boolean {
+  return titleSimilarity(read, found) >= 0.6 && titleCoverage(read, found) >= 0.5;
 }
 
 // ---------------------------------------------------------------------------
@@ -373,23 +401,26 @@ export function plausibleText(text: string): boolean {
 
 /** A catalogue name as printed on covers: "Lanen, William N., author" → "William N. Lanen". Arabic names stay as given. */
 export function displayName(name: string): string {
-  const plain = name.replace(/,?\s*(?:author|editor|translator|ed\.|trans\.)\s*\.?$/iu, '').replace(/,?\s*\d{4}-(?:\d{4})?\.?$/u, '').trim();
+  // Catalogue role words and life dates, wherever they sit: "Diamond, Jared M., author, 1937-" → "Jared M. Diamond".
+  const plain = name.replace(/,?\s*\b(?:author|editor|translator|ed\.|trans\.)(?=[\s,.]|$)\.?/giu, '').replace(/,?\s*\d{4}-(?:\d{4})?\.?/gu, '').replace(/[\s,]+$/u, '').trim();
   const parts = plain.split(/\s*,\s*/u);
   return parts.length === 2 && /^[\p{Script=Latin}\s.'-]+$/u.test(plain.replace(/,/gu, '')) ? `${parts[1]} ${parts[0]}`.trim() : plain;
 }
 
 /** Names without repeats: "William N. Lanen" and "William N Lanen" are one person. */
+/** Catalogue placeholders that are not names. */
+const PLACEHOLDER_NAME = /^(?:unknown(?: author)?|author unknown|anonymous|n\/a|various|مجهول|غير معروف|مؤلف غير معروف)$/iu;
 export function uniqueNames(names: readonly string[] | undefined): string[] | undefined {
   if (!names?.length) return undefined;
   const seen = new Set<string>();
   const out: string[] = [];
   for (const name of names) {
     const key = matchKey(displayName(name)).replace(/\b\p{L}\b/gu, '').replace(/\s+/gu, ' ').trim() || matchKey(name);
-    if (!name.trim() || seen.has(key)) continue;
+    if (!name.trim() || seen.has(key) || PLACEHOLDER_NAME.test(name.trim())) continue;
     seen.add(key);
     out.push(displayName(name));
   }
-  return out;
+  return out.length ? out : undefined;
 }
 
 export function dropEmpty<T extends object>(value: T): T {
@@ -410,13 +441,17 @@ export function dropEmpty<T extends object>(value: T): T {
  * field the reader typed always stays. Edition details come from the cover or rights page first: a catalogue often
  * describes another edition.
  */
-export function mergeFields(cover: ScanFields, catalogue: ScanFields, edited: readonly ScanField[] = [], current: ScanFields = {}): ScanFields {
+/**
+ * The cover's reading plus the catalogue's. OCR readings are rough, so a matched catalogue's title and names win;
+ * a Gemini reading copies the print exactly, so with `coverWins` the catalogue only fills what the cover did not show.
+ */
+export function mergeFields(cover: ScanFields, catalogue: ScanFields, edited: readonly ScanField[] = [], current: ScanFields = {}, coverWins = false): ScanFields {
   const merged: ScanFields = { ...cover };
   const coverFirst: ScanField[] = ['edition', 'editionNumber', 'yearLabel', 'volumeNumber', 'totalVolumes', 'seriesTitle', 'muhaqqiq'];
   for (const key of Object.keys(catalogue) as ScanField[]) {
     const value = catalogue[key];
     if (value === undefined) continue;
-    if (coverFirst.includes(key) && merged[key] !== undefined) continue;
+    if ((coverWins || coverFirst.includes(key)) && merged[key] !== undefined) continue;
     (merged as Record<string, unknown>)[key] = value;
   }
   for (const key of edited) (merged as Record<string, unknown>)[key] = current[key];
@@ -450,7 +485,7 @@ export function judgeScan(input: {
     const title = titleSimilarity(input.readTitle, input.matchTitle);
     const author = input.readAuthor && input.matchAuthor ? titleSimilarity(input.readAuthor, input.matchAuthor) : 0.5;
     confidence = Math.min(0.9, title * 0.75 + author * 0.25);
-    if (title < 0.6 || author < 0.34) reasons.push('weak-match');
+    if (title < 0.6 || author < 0.34 || titleCoverage(input.readTitle, input.matchTitle) < 0.5) reasons.push('weak-match');
   } else if (input.fields.title) reasons.push('no-match');
   if (input.duplicate && !input.keepDuplicate) reasons.push(input.duplicate.physical ? 'same-volume-owned' : 'duplicate');
   if (input.volumeIssue) reasons.push('invalid-volume');
@@ -527,4 +562,118 @@ export function volumeKey(value: string | number | undefined): string {
 export function scanId(): string {
   const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   return random.replace(/[^a-z0-9-]/giu, '');
+}
+
+// ---------------------------------------------------------------------------
+// KEY-629: reading covers with Gemini
+// ---------------------------------------------------------------------------
+
+/** The answer Gemini must give (responseSchema). Every field may be empty; nothing is guessed. */
+export const VISION_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    subtitle: { type: 'string' },
+    authors: { type: 'array', items: { type: 'string' } },
+    muhaqqiq: { type: 'string' },
+    translators: { type: 'array', items: { type: 'string' } },
+    publisher: { type: 'string' },
+    edition: { type: 'string' },
+    editionNumber: { type: 'integer' },
+    yearAsPrinted: { type: 'string' },
+    gregorianYear: { type: 'integer' },
+    language: { type: 'string' },
+    isbn: { type: 'string' },
+    seriesTitle: { type: 'string' },
+    volumeNumber: { type: 'string' },
+    totalVolumes: { type: 'integer' },
+  },
+};
+
+export const VISION_PROMPT = [
+  'You read photos of printed book covers (and, when given, the title or rights page) for a home library catalogue.',
+  'Copy text exactly as printed, in its own script and spelling. Never translate, never transliterate, never complete from memory.',
+  'Leave a field empty when the photo does not show it. Do not guess a publisher, year, ISBN or author that is not printed.',
+  'The photo may be tilted, rotated or upside down, blurred or partly shaded: read it anyway.',
+  'title: the main title only; subtitle: the rest of the title. authors: the author(s) as printed, without words like "تأليف" or "by".',
+  'The author is often printed under or above the title with no label (for a شرح, the شارح); names after تقديم / مقدمة are not authors.',
+  'muhaqqiq: the editor marked تحقيق / حققه / دراسة وتحقيق / edited by. translators: marked ترجمة / translated by.',
+  'edition: the edition statement as printed (e.g. «الطبعة الثانية», "2nd edition"); editionNumber: its number.',
+  'yearAsPrinted: the year exactly as printed (e.g. «١٤٢٥هـ - ٢٠٠٤م»); gregorianYear only when a Gregorian year is printed.',
+  'language: ISO 639-1 code of the title text. isbn: digits (and a final X) only, only when printed.',
+  'seriesTitle, volumeNumber, totalVolumes: for multi-volume sets («الجزء الثالث», «المجلد ٢», "Volume 2 of 5").',
+].join('\n');
+
+/** The Gemini settings the scanner reads covers with: the saved Gemini key, whatever the main AI provider is. */
+export interface VisionSettingsInput { enabled?: boolean; provider?: string; apiKey?: string; geminiApiKey?: string; geminiModel?: string; remoteConsent?: string; visionConsent?: string }
+export function visionKey(settings: VisionSettingsInput): string {
+  return (settings.geminiApiKey || (settings.provider === 'gemini' ? settings.apiKey : '') || '').trim();
+}
+/** Allowed when the reader said yes for the scanner, or already allowed Gemini as the main provider. */
+export function visionConsented(settings: VisionSettingsInput): boolean {
+  return settings.visionConsent === 'gemini' || (settings.provider === 'gemini' && settings.remoteConsent === 'gemini');
+}
+/** A saved model name that looks like one Gemini model; anything else falls back to the light model. */
+export function visionModel(saved: string | undefined): string {
+  const model = (saved || '').trim().replace(/^models\//u, '');
+  return /^gemini-[\w.-]+$/u.test(model) && model.indexOf('gemini', 1) < 0 ? model : 'gemini-flash-lite-latest';
+}
+
+/** ISBN-10 or ISBN-13 with a valid check digit. */
+export function validIsbn(raw: string | undefined): string | undefined {
+  const isbn = latinDigits(raw ?? '').replace(/[^0-9Xx]/gu, '').toUpperCase();
+  if (isbn.length === 13 && /^\d{13}$/u.test(isbn)) {
+    const sum = [...isbn].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+    return sum % 10 === 0 ? isbn : undefined;
+  }
+  if (isbn.length === 10 && /^\d{9}[\dX]$/u.test(isbn)) {
+    const sum = [...isbn].reduce((total, digit, index) => total + (digit === 'X' ? 10 : Number(digit)) * (10 - index), 0);
+    return sum % 11 === 0 ? isbn : undefined;
+  }
+  return undefined;
+}
+
+const VOLUME_WORD = /^(?:ال)?(?:جزء|مجلد)\s+|^vol(?:ume|\.)?\s*/iu;
+const LABEL_WORDS = /^(?:تأليف|تاليف|بقلم|إعداد|اعداد|تحقيق|ترجمة|by|edited by|translated by)\s*[:：]?\s*/iu;
+const visionText = (value: unknown, max = 300): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const text = clean(value).replace(LABEL_WORDS, '');
+  return text && text.length <= max && !NOISE.test(text) ? text : undefined;
+};
+const visionNames = (value: unknown): string[] | undefined =>
+  Array.isArray(value) ? uniqueNames(value.map(entry => visionText(entry, 120)).filter((entry): entry is string => Boolean(entry))) : undefined;
+const visionNumber = (value: unknown, min: number, max: number): number | undefined => {
+  const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(latinDigits(value)) : NaN;
+  return Number.isInteger(number) && number >= min && number <= max ? number : undefined;
+};
+
+/** Gemini's answer checked field by field: unknown keys dropped, bad ISBNs and impossible numbers removed. */
+export function visionFields(raw: unknown): ScanFields {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const answer = raw as Record<string, unknown>;
+  const language = visionText(answer.language, 8)?.toLowerCase();
+  const volume = visionText(answer.volumeNumber, 20);
+  return dropEmpty({
+    title: visionText(answer.title),
+    subtitle: visionText(answer.subtitle),
+    authors: visionNames(answer.authors),
+    muhaqqiq: visionText(answer.muhaqqiq, 120),
+    translators: visionNames(answer.translators),
+    publisher: visionText(answer.publisher, 160),
+    edition: visionText(answer.edition, 80),
+    editionNumber: visionNumber(answer.editionNumber, 1, 200),
+    yearLabel: visionText(answer.yearAsPrinted, 60),
+    publicationYear: visionNumber(answer.gregorianYear, 1450, new Date().getFullYear() + 1),
+    language: language && /^[a-z]{2,3}$/u.test(language) ? language : undefined,
+    isbn: validIsbn(typeof answer.isbn === 'string' ? answer.isbn : undefined),
+    seriesTitle: visionText(answer.seriesTitle),
+    volumeNumber: volume ? String(wordNumber(volume.replace(VOLUME_WORD, '')) ?? volume) : undefined,
+    totalVolumes: visionNumber(answer.totalVolumes, 1, 500),
+  });
+}
+
+/** What Gemini read, as short lines for the "read from the cover" list. */
+export function visionLines(fields: ScanFields): string[] {
+  return [fields.title, fields.subtitle, ...(fields.authors ?? []), fields.muhaqqiq, fields.publisher, fields.edition, fields.yearLabel, fields.isbn]
+    .filter((line): line is string => Boolean(line));
 }

@@ -668,7 +668,7 @@ addonHost.withAddon('webClipper', () => {
   registerWebClipperIpcHandlers();
 });
 addonHost.withAddon('bookScanner', () => {
-  registerBookScannerIpc();
+  registerBookScannerIpc(() => addonHost.isEnabled('ai'));
 });
 addonHost.withAddon('quran', () => {
   registerQuranIpc();

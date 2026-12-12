@@ -50,13 +50,21 @@ function epubCover(file) {
   return { ext: path.extname(cover.name), data: cover.method === 8 ? zlib.inflateRawSync(raw) : raw };
 }
 
+// BAGLIB_SCAN_REAL_PHOTOS=1: the user's phone photos in tests/real-files/cover-photos (KEY-629) instead of stand-ins.
+const realPhotos = process.env.BAGLIB_SCAN_REAL_PHOTOS === '1';
+if (realPhotos) {
+  for (const lang of ['ar', 'en']) {
+    const folder = path.join('tests/real-files/cover-photos', lang);
+    for (const name of fs.readdirSync(folder)) fs.copyFileSync(path.join(folder, name), path.join(photos, name));
+  }
+}
 const arabic = 'tests/real-files/pdf/ar/scanned-image-only';
-for (const [index, name] of ['تهافت الفلاسفة.pdf', 'شرح لغة المحدث - طارق عوض الله.pdf'].entries()) {
+if (!realPhotos) for (const [index, name] of ['تهافت الفلاسفة.pdf', 'شرح لغة المحدث - طارق عوض الله.pdf'].entries()) {
   const jpeg = firstPdfJpeg(path.join(arabic, name));
   if (jpeg) fs.writeFileSync(path.join(photos, `ar-cover-${index + 1}.jpg`), jpeg);
 }
 const english = 'tests/real-files/epub/en';
-for (const [index, name] of fs.readdirSync(english).filter(entry => entry.endsWith('.epub')).entries()) {
+if (!realPhotos) for (const [index, name] of fs.readdirSync(english).filter(entry => entry.endsWith('.epub')).entries()) {
   const cover = epubCover(path.join(english, name));
   fs.writeFileSync(path.join(photos, `en-cover-${index + 1}${cover.ext}`), cover.data);
 }
@@ -96,8 +104,10 @@ try {
       assert.ok(book.room && book.shelf === '2', `${book.title} has the shelf stamp`);
       assert.ok(book.coverExists, `${book.title} has a cover file`);
     }
+    assert.equal(result.visionBlocked, true, 'the Gemini switch stays off until AI is set up');
+    if (process.env.BAGLIB_SCAN_GEMINI_KEY) assert.ok(result.scans.some(scan => scan.readBy === 'gemini'), 'Gemini read at least one cover');
     assert.deepEqual(result.consoleErrors, []);
-    console.log(`[book-scanner-live] ${lang}: ${result.scans.map(scan => `${scan.name} → ${scan.status} «${scan.fields.title ?? ''}»`).join(' | ')}`);
+    console.log(`[book-scanner-live] ${lang}: ${result.scans.map(scan => `${scan.name} → ${scan.status}${scan.readBy ? ` [${scan.readBy}${scan.visionError ? ' ' + scan.visionError : ''}]` : ''} «${scan.fields.title ?? ''}»`).join(' | ')}`);
   }
   exitCode = 0;
 } finally {
