@@ -16997,7 +16997,7 @@ export const translations = {
     cardsEmptyAddButton: "Add card",
     cardsDeckFieldLabel: "Deck",
     cardsDefaultDeckName: "Memorization (default deck)",
-    dashQuranCardTitle: "Al-Quran",
+    dashQuranCardTitle: "Quran",
     dashQuranCardOpenReader: "Open Quran",
     dashQuranCardPageMeta: "Page {page} · Juz {juz}",
     dashQuranCardFromPlan: "Next in your plan",
