@@ -91,6 +91,19 @@ app.on('browser-window-created', (_, win) => {
   };
   const shot = async name => { await pause(250); fs.writeFileSync(path.join(evidence, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
   const problems = [];
+  // KEY-650: with no click or key, how long until the picture filter's cover leaves the page (-1: still there after 10 s).
+  const COVER = '.pdf-native-viewer-container .pdf-page-container [data-pdf-modesty-layer="locked"], .pdf-native-viewer-container .pdf-page-container [data-pdf-modesty="pending"]';
+  const coverGone = async () => {
+    const start = Date.now();
+    while (Date.now() - start < 10000) {
+      if (!await evaluate('!!document.querySelector(' + JSON.stringify(COVER) + ')')) return Date.now() - start;
+      await pause(100);
+    }
+    // Still covered: record what covers it, for the report.
+    lastCoverState = await evaluate('[...document.querySelectorAll(".pdf-native-viewer-container .pdf-page-container [data-pdf-modesty-layer]")].map(el => el.getAttribute("data-pdf-modesty-layer") + " " + [...el.querySelectorAll("[data-pdf-modesty]")].map(c => c.getAttribute("data-pdf-modesty") + ":" + c.getAttribute("data-pdf-modesty-verdict")).join("|"))');
+    return -1;
+  };
+  let lastCoverState = null;
   win.webContents.on('console-message', (event, level, message) => {
     const text = typeof event === 'object' && event && 'message' in event ? event.message : message;
     const lvl = typeof event === 'object' && event && 'level' in event ? event.level : level;
@@ -127,6 +140,8 @@ app.on('browser-window-created', (_, win) => {
       win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
       await until('!!document.querySelector(".pdf-page-container canvas.pdf-canvas[data-pdf-painted-at]")');
       assert.equal(await evaluate('document.documentElement.dir'), language === 'ar' ? 'rtl' : 'ltr');
+      // The first page of a freshly opened book: how long the picture filter covers it (each book opens in a new app).
+      const openCoverMs = await coverGone();
       await evaluate(PROBE);
       await pause(4000);
       // One turn first, unmeasured: the app is still settling right after the book opens.
@@ -168,6 +183,7 @@ app.on('browser-window-created', (_, win) => {
           blurryFrames: blurry.length, coveredFrames: covered.length, filterLockedFrames: locked.length, filterLayerFrames: shown.filter(frame => frame.modesty).length, wrongPictureFrames: wrong.length, lowResFrames: lowRes.length, oldPageFrames: frames.filter(frame => frame.page !== target).length,
           emptyFrames: frames.filter(frame => frame.page === target && !frame.sig).length, firstPaintedFrame: firstPainted,
           sample: shown.slice(0, 8).map(frame => ({ ms: Math.round(frame.t - frames[0].t), sharp: frame.sharp, ratio: frame.ratio, src: frame.source, preview: frame.preview, painted: frame.painted, d: +distance(frame.sig, final.sig).toFixed(1), n: frame.canvases, overlay: frame.overlay })) });
+        turns[turns.length - 1].filterCoverGoneMs = await coverGone();
       }
       await shot(label + '-calm');
 
@@ -179,21 +195,40 @@ app.on('browser-window-created', (_, win) => {
         const found = await evaluate('(() => { const labels = ' + JSON.stringify(menuLabels) + '; const item = [...document.querySelectorAll("[role=menuitem], [role=menuitemcheckbox], button")].find(el => labels.includes(el.textContent.trim())); return item ? item.textContent.trim() : null; })()');
         return found;
       };
+      const clickFilterItem = async () => {
+        const item = '[...document.querySelectorAll("[role=menuitem], [role=menuitemcheckbox], button")].find(el => ' + JSON.stringify(menuLabels) + '.includes(el.textContent.trim()))';
+        if (!await evaluate('!!' + item)) { await evaluate('document.querySelector("[data-pdf-header-more]").click()'); await pause(400); }
+        await evaluate(item + '.click()');
+      };
       const arabicBook = path.basename(path.dirname(path.dirname(file.path))) === 'ar';
       const before = await menuItem();
       assert.equal(before, arabicBook ? menuLabels[0] : menuLabels[1], label + ': menu item for the filter');
       await shot(label + '-menu');
-      await evaluate('(() => { const labels = ' + JSON.stringify(menuLabels) + '; [...document.querySelectorAll("[role=menuitem], [role=menuitemcheckbox], button")].find(el => labels.includes(el.textContent.trim())).click(); })()');
+      await clickFilterItem();
       await pause(1500);
       const saved = await evaluate('window.electronAPI.settings.get("modesty.books.v1", {})');
       assert.equal(saved[book.id], arabicBook, label + ': choice saved for this book (turned on for an Arabic book, off for an English one)');
       const after = await menuItem();
       assert.equal(after, arabicBook ? menuLabels[1] : menuLabels[0], label + ': menu item flipped');
       const layerOn = await evaluate('!!document.querySelector("[data-pdf-modesty-layer]")');
+      // With the filter on, page turns again: the cover must leave every page by itself, with no click.
+      const filterOnTurns = [];
+      if (arabicBook) {
+        press('Escape'); await pause(300); // the menu is open from reading its item
+        await evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()');
+        for (let i = 0; i < 4; i++) {
+          const from = await evaluate(shownPage);
+          press('PageDown');
+          await pause(400);
+          lastCoverState = null;
+          filterOnTurns.push({ from, to: await evaluate(shownPage), coverGoneMs: await coverGone(), coverState: lastCoverState });
+          await pause(1200);
+        }
+      }
       // Back to the default for the measurements that follow.
-      await evaluate('(() => { const labels = ' + JSON.stringify(menuLabels) + '; [...document.querySelectorAll("[role=menuitem], [role=menuitemcheckbox], button")].find(el => labels.includes(el.textContent.trim())).click(); })()');
+      await clickFilterItem();
       await pause(800);
-      const filterMenu = { default: before, switched: after, savedChoice: saved[book.id], layerAfterSwitch: layerOn };
+      const filterMenu = { default: before, switched: after, savedChoice: saved[book.id], layerAfterSwitch: layerOn, filterOnTurns };
       console.log(label, 'filter menu', JSON.stringify(filterMenu));
 
       // 2. Fast paging: 150 turns 15 ms apart, then 100 back 10 ms apart.
@@ -219,15 +254,16 @@ app.on('browser-window-created', (_, win) => {
       const longTasks = await evaluate('window.__turnProbe.long');
       const stalls = mainStalls.splice(0);
       console.log(label, 'main-process stalls', JSON.stringify(stalls), 'turns redone', JSON.stringify(unmeasured));
-      const item = { label, file: file.path, filterMenu, longTasks, mainStalls: stalls, unmeasured, turns, scrolledModeFound: switched, errorsAfterFastPaging: afterPaging, errorsAfterFastScrolling: afterScrolling };
+      const item = { label, file: file.path, openCoverMs, filterMenu, longTasks, mainStalls: stalls, unmeasured, turns, scrolledModeFound: switched, errorsAfterFastPaging: afterPaging, errorsAfterFastScrolling: afterScrolling };
       report.push(item);
-      console.log(label, '[from,to,filterLocked,covered,blurry,wrong,lowRes,oldPage,empty]', JSON.stringify(turns.map(t => [t.from, t.to, t.filterLockedFrames, t.coveredFrames, t.blurryFrames, t.wrongPictureFrames, t.lowResFrames, t.oldPageFrames, t.emptyFrames])), 'errors', afterPaging.length, afterScrolling.length, 'long tasks over 200 ms', JSON.stringify(longTasks.filter(task => task.ms > 200)));
+      console.log(label, '[from,to,filterLocked,covered,blurry,wrong,lowRes,oldPage,empty]', JSON.stringify(turns.map(t => [t.from, t.to, t.filterLockedFrames, t.coveredFrames, t.blurryFrames, t.wrongPictureFrames, t.lowResFrames, t.oldPageFrames, t.emptyFrames])), 'cover gone ms', JSON.stringify(turns.map(t => t.filterCoverGoneMs)), 'first page cover ms', openCoverMs, 'errors', afterPaging.length, afterScrolling.length, 'long tasks over 200 ms', JSON.stringify(longTasks.filter(task => task.ms > 200)));
     }
     fs.writeFileSync(path.join(evidence, 'result.json'), JSON.stringify(report, null, 2));
     if (!measureOnly) {
       for (const item of report) {
         for (const turn of item.turns) {
           assert.ok(turn.to !== turn.from, `${item.label}: page turned ${JSON.stringify(turn)}`);
+          assert.ok(turn.filterCoverGoneMs >= 0 && turn.filterCoverGoneMs < 3000, `${item.label}: the picture filter's cover stayed without a click ${JSON.stringify(turn)}`);
           if (item.label.startsWith('ar-')) assert.equal(turn.filterLockedFrames, 0, `${item.label}: Arabic book covered by the picture filter ${JSON.stringify(turn)}`);
           assert.equal(turn.coveredFrames, 0, `${item.label}: page covered by the loading overlay ${JSON.stringify(turn)}`);
           assert.equal(turn.blurryFrames, 0, `${item.label}: blurry frames ${JSON.stringify(turn)}`);
@@ -236,6 +272,9 @@ app.on('browser-window-created', (_, win) => {
           // A jump of several pages (a held-up press) may show a page not yet prepared; one page on must never be blank.
           if (turn.to === turn.from + 1) assert.equal(turn.emptyFrames, 0, `${item.label}: empty frames ${JSON.stringify(turn)}`);
         }
+        // The first page after switching the filter on waits for the filter to start; the pages after it are checked ahead.
+        for (const [i, turn] of item.filterMenu.filterOnTurns.entries()) assert.ok(turn.coverGoneMs >= 0 && turn.coverGoneMs < (i === 0 ? 15000 : 3000), `${item.label}: filter on, cover stayed without a click ${JSON.stringify(turn)}`);
+        assert.ok(item.openCoverMs >= 0 && item.openCoverMs < 4000, `${item.label}: the first page stayed covered ${item.openCoverMs} ms`);
         assert.deepEqual(item.errorsAfterFastPaging, [], `${item.label}: errors while paging fast`);
         assert.deepEqual(item.errorsAfterFastScrolling, [], `${item.label}: errors while scrolling fast`);
       }

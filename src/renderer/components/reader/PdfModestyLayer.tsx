@@ -15,7 +15,7 @@ import type { PageCovers } from '../../../shared/material-save';
 
 type Mode = 'pending' | 'clear' | 'faces' | 'blur' | 'shown';
 export type PictureCheck = { picture: PagePicture; mode: Mode; result?: ModestyResult; before?: Mode; shownBoxes?: Set<number> };
-type PageState = { items: PictureCheck[] | null; listeners: Set<() => void>; stage: 'idle' | 'queued' | 'running' | 'done' | 'failed' };
+type PageState = { items: PictureCheck[] | null; listeners: Set<() => void>; stage: 'idle' | 'queued' | 'running' | 'done' | 'failed'; attempts?: number };
 type Record_ = { pictures: PagePicture[]; results: ModestyResult[] };
 type DocState = { pages: Map<number, PageState>; memory?: Promise<Record<string, Record_>>; background?: ReturnType<typeof setTimeout> };
 type Status = { active: boolean; facesOnly: boolean; blurPx: number; settingsKey: string };
@@ -109,7 +109,15 @@ async function checkPage(doc: PdfViewDocument, page: number, priority: number): 
     return;
   }
   let found: PagePicture[];
-  try { found = await doc.pictures(page); } catch { state.stage = doc.signal.aborted ? 'idle' : 'failed'; notify(state); return; }
+  try { found = await doc.pictures(page); } catch {
+    if (doc.signal.aborted) { state.stage = 'idle'; notify(state); return; }
+    // KEY-650: the page stayed covered for good after one failed read of its pictures. Try again a few times first.
+    state.attempts = (state.attempts ?? 0) + 1;
+    state.stage = state.attempts < 3 ? 'idle' : 'failed';
+    notify(state);
+    if (state.stage === 'idle') setTimeout(() => { if (!doc.signal.aborted && state.listeners.size) want(doc, page, priority); }, 1500 * state.attempts);
+    return;
+  }
   const items: PictureCheck[] = found
     .filter(p => p.width * p.height >= LEAST_AREA * 100 && (!p.pixelWidth || p.pixelWidth >= LEAST_PIXELS) && (!p.pixelHeight || p.pixelHeight >= LEAST_PIXELS))
     .map(picture => ({ picture, mode: 'pending' }));
@@ -208,6 +216,9 @@ export function usePageModesty(doc: PdfViewDocument | null, page: number, thumbn
     const state = pageState(doc, page);
     const listener = () => setTick(t => t + 1);
     state.listeners.add(listener);
+    // A check that finished between this page's render and now was not heard: read it again once (KEY-650). Without
+    // this the page kept its full cover until anything else (a click) drew it again.
+    listener();
     if (thumbnail) want(doc, page, THUMB); else reading(doc, page);
     return () => { state.listeners.delete(listener); };
   }, [doc, page, thumbnail, on]);

@@ -72,7 +72,7 @@ class ModestyEngineHost {
       });
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       win.webContents.on('will-navigate', event => event.preventDefault());
-      win.webContents.on('render-process-gone', () => { if (this.window === win) this.window = null; });
+      win.webContents.on('render-process-gone', () => { if (this.window === win) { this.window = null; this.warmed = null; } });
       win.on('closed', () => { if (this.window === win) this.window = null; });
       await win.loadURL(`${MODESTY_SCHEME}://-/engine.html`);
       this.window = win;
@@ -108,6 +108,26 @@ class ModestyEngineHost {
     return task;
   }
 
+  /**
+   * Start the engine and load its models ahead of the first picture (KEY-650), once per set of settings. Checks wait
+   * behind it in the queue, so nothing runs twice.
+   */
+  warm(rawSettings?: Partial<ModestySettings>): Promise<void> {
+    const settings = normalizeModestySettings(rawSettings);
+    const key = JSON.stringify([settings.blurFemale, settings.blurMale, settings.nudity, settings.model]);
+    if (this.warmed === key || !modestyModelsPresent()) return Promise.resolve();
+    this.warmed = key;
+    const task = this.queue.then(async () => {
+      try {
+        const win = await this.engine();
+        await win.webContents.executeJavaScript(`window.modestyWarm?.(${JSON.stringify(settings)})`, true);
+      } catch { this.warmed = null; }
+    });
+    this.queue = task.catch(() => undefined);
+    return task;
+  }
+  private warmed: string | null = null;
+
   /** Fetch a picture through a session (so the browser cache is reused) and check it. */
   async checkUrl(url: string, rawSettings?: Partial<ModestySettings>, from: Session = session.defaultSession): Promise<ModestyResult> {
     try {
@@ -131,6 +151,7 @@ class ModestyEngineHost {
   close(): void {
     if (this.window && !this.window.isDestroyed()) this.window.destroy();
     this.window = null;
+    this.warmed = null;
   }
 }
 

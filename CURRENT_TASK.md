@@ -1,3 +1,38 @@
+## KEY-650 follow-up: picture filter cover stayed seconds or until a click (2026-12-12). Agent: Claude Code. Status: done, pushed
+- **Report (user):** after 82aaceed the blur "still happens for a few seconds or until I click on it".
+- **Measured** (scripts/reader-page-turn-live, now timing the filter's cover with no input):
+  - the first page after the filter turns on stayed covered 9–10 s or more;
+  - on the scanned Arabic book it went over 10 s;
+  - the next pages cleared instantly.
+- **Causes:**
+  1. The face-check engine (hidden window + LiteRT + models) only started on the first picture. That cold start took about 9 s while the page sat under its full cover.
+  2. A page could miss the "checked" notice if the check finished between render and subscribe. It then stayed covered until anything redrew it, for example a click.
+  3. One failed read of a page's pictures kept it covered for good.
+- **Fixes:**
+  - The engine gains `modestyWarm`. The engine host gains `warm()`, queued so checks wait behind it, once per settings and reset when the engine goes away. `modesty:status` warms the engine when the filter is active.
+  - `usePageModesty` re-reads once after subscribing.
+  - The picture listing is retried up to 3 times before 'failed'.
+- **Files:**
+  - src/modesty-engine/engine.ts
+  - src/main/services/modesty/engine-host.ts
+  - src/main/ipc/modesty.ts
+  - src/renderer/components/reader/PdfModestyLayer.tsx
+  - scripts/reader-page-turn-live/main.cjs, which now asserts the cover leaves within 3 s of each turn (15 s for the first page after switching the filter on) and within 4 s of opening a book.
+- **Tests:**
+  - Live PASS, real files: ar scanned, ar text, en magazine, in ar and en UI. Evidence: .baglib-data/turn-evidence-GixA1t.
+  - Cover after the filter is switched on: 9–10 s before, 0 ms after. First page of the English magazine: 105 ms.
+  - tsc root and renderer 0; build:main, build:renderer and the engine build 0.
+  - Full suite 3498/3499. The one failure is the old hidden-terminal window test.
+
+## Phase 2 ideas recorded in Jira (2026-12-12). Agent: Claude Code. Status: recorded, nothing built
+- **Request (user):** label the next phase in Jira (community-based learning, gamified and personalised). Create epics and tasks for its ideas, and from now on record every next-phase idea with that label.
+- **Jira:**
+  - created epic KEY-655 (label `phase-2`);
+  - created KEY-656, a leaderboard with no photos;
+  - created KEY-657, pro features for people who pray Fajr in the mosque, checked by phone GPS. It is **PARKED**: the user called it off limits for now, and rejected mosque QR codes as too risky in Egypt;
+  - moved KEY-549 (game-based learning) and KEY-261 (book clubs) under KEY-655 and added `phase-2`.
+- Rule for all agents: a next-phase idea becomes a `phase-2` task under KEY-655; parked ideas are not researched or built.
+
 ## KEY-644: fixed Quran card on the dashboard (2026-12-12). Agent: Antigravity (implementation), Claude Code reviews. Status: ready-for-review
 - **Request:** Keep a fixed, non-removable Quran page preview card on the Today dashboard (`HomeDashboardView.tsx`), opening on the page after the last finished page in the user's daily reading plan (wird/khatmah, wrapping 604 → 1; falling back to last read page in the Quran reader, then page 1), reusing the existing Mushaf renderer, opening the full Quran reader at that page in one click, and hiding cleanly with zero IPC when the Quran add-on is off.
 - **Built:**
@@ -23,7 +58,6 @@
   - `scripts/dashboard-quran-live/main.cjs`
   - `scripts/dashboard-quran-live/run.mjs`
   - `CURRENT_TASK.md`
-
 
 ## KEY-653: fix blank memorisation cards and review screen (2026-12-12). Agent: Antigravity (implementation), Claude Code reviews. Status: ready-for-review
 - **Request:** Reproduce and fix the blank memorisation cards / review screen in both Arabic (RTL) and English (LTR), empty and populated, with clear bilingual empty guidance and working review.
@@ -64,7 +98,6 @@
   - `scripts/memorise-screen-live/run.mjs`
   - `CURRENT_TASK.md`
 
-
 ## KEY-650 / KEY-652 / KEY-654: no blurry or wrong page when turning pages; fast paging checked for errors; picture filter off by default for Arabic books (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user, voice 2026-12-12):** the next page looks blurry for a moment when turning pages (KEY-650, "really important"); errors when scrolling or turning very fast (KEY-652).
 - **Measured first:** new live harness `scripts/reader-page-turn-live/` measures every animation frame for 1.2 s after each turn: shown page, sharpness of the middle 240×240 device pixels against the final drawing, an 8×8 picture signature against the final one, canvas resolution against its shown size, and whether the loading overlay covers a drawn page. It also logs renderer long tasks, main-process event-loop stalls, and every console error after fast paging and fast continuous scrolling.
@@ -90,6 +123,7 @@
   - reader-comments-live fails its zoom frame count and "selection bar" step on the old code too, the same way (3–8 frames under machine load), so it is not caused by this change.
 - **Files (KEY-650/652):** `src/renderer/components/reader/PdfNativeViewer.tsx`, `scripts/reader-page-turn-live/run.mjs`, `scripts/reader-page-turn-live/main.cjs`, `CURRENT_TASK.md`.
 - **Jira:** KEY-650 and KEY-652 moved to In Progress and parented to KEY-190. KEY-654 created (label reader, parent KEY-190).
+- **Commit:** 82aaceed, pushed normally to origin/feature/library-domain (4b9fa4b4..82aaceed). Translations staged with only this task's 4 lines; Antigravity's uncommitted lines stay in the working tree. KEY-650 and KEY-654 moved to Done; KEY-652 stays open for the user's exact error text.
 
 ## KEY-640: the phone as a scanner over home Wi-Fi (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user):**

@@ -23,7 +23,13 @@ export const modestyStatus = () => {
 };
 
 export function registerModestyIpc(): void {
-  ipcMain.handle('modesty:status', (event) => { authorizeAppFrame(event); return modestyStatus(); });
+  ipcMain.handle('modesty:status', (event) => {
+    authorizeAppFrame(event);
+    const status = modestyStatus();
+    // KEY-650: a reader asks this before its first page; get the engine ready so that page is not covered for seconds.
+    if (status.active) void modestyEngine.warm(status.settings);
+    return status;
+  });
   ipcMain.handle('modesty:set-settings', (event, patch: unknown) => {
     authorizeAppFrame(event);
     const next = normalizeModestySettings({ ...modestySettings(), ...(patch && typeof patch === 'object' ? patch : {}) });

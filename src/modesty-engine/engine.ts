@@ -86,9 +86,23 @@ async function check(url: string, rawSettings: unknown, video = false): Promise<
   } finally { bitmap.close(); }
 }
 
-declare global { interface Window { modestyCheck: typeof check; modestyInfo: () => { accelerator: Accel } } }
+declare global { interface Window { modestyCheck: typeof check; modestyInfo: () => { accelerator: Accel }; modestyWarm: (settings: unknown) => Promise<boolean> } }
 window.modestyCheck = (url, settings, video) => check(url, settings, video).catch((error: unknown): ModestyResult => {
   ready = ready && accelerator ? ready : null;
   return { verdict: 'error', width: 0, height: 0, boxes: [], error: error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : String(error) };
 });
 window.modestyInfo = () => ({ accelerator });
+/**
+ * KEY-650: load LiteRT and the models the settings use before the first picture arrives. Loading them took about
+ * 9 s, and the first page stayed covered all that time.
+ */
+window.modestyWarm = async (rawSettings) => {
+  const settings = normalizeModestySettings(rawSettings);
+  try {
+    ready ??= start();
+    await ready;
+    if (settings.nudity) await (nsfwModel ??= compile(MODESTY_MODELS.nsfw.file));
+    if (settings.blurFemale || settings.blurMale) await detector(settings.model).model;
+    return true;
+  } catch { ready = null; return false; }
+};
