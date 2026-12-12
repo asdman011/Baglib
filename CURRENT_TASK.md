@@ -1,3 +1,30 @@
+## KEY-644: fixed Quran card on the dashboard (2026-12-12). Agent: Antigravity (implementation), Claude Code reviews. Status: ready-for-review
+- **Request:** Keep a fixed, non-removable Quran page preview card on the Today dashboard (`HomeDashboardView.tsx`), opening on the page after the last finished page in the user's daily reading plan (wird/khatmah, wrapping 604 → 1; falling back to last read page in the Quran reader, then page 1), reusing the existing Mushaf renderer, opening the full Quran reader at that page in one click, and hiding cleanly with zero IPC when the Quran add-on is off.
+- **Built:**
+  - `src/shared/dashboard-quran.ts`: pure `nextMushafPageAfter`, `lastFinishedPageFromKhatmah`, `resolveDashboardQuranPage` (plan finished up to N → N+1, wrap 604 → 1, recency tie-break between active Khatmah and saved daily Wird, paused plan ignored, fallback to last read page then page 1), and `selectDashboardMushafSource`.
+  - `src/renderer/components/quran/QuranMushafView.tsx`: added backwards-compatible `preview?: boolean` mode reusing the exact Mushaf fonts, V4 dark palette, and RTL rendering without floating controls or nested interactive elements.
+  - `src/renderer/components/dashboard/DashboardQuranCard.tsx` (lazy-loaded): gated on `useAddons().isEnabled('quran')` (returns `null` with 0 Quran IPC calls when off), uses single-flight `getQuranReaderCatalog({ quranEnabled: true })`, renders crisp RTL Mushaf preview in both AR and EN UI, opens full Quran reader on that exact page via `openQuranPage(...)` + `setViewMode('quran')`, and refreshes on `quran.onChanged`, `baglib:quran-wird-changed`, and `baglib:continue-reading`.
+  - `src/renderer/components/dashboard/HomeDashboardView.tsx`: mounted `<LazyDashboardQuranCard />` directly below `<DashboardEssentialStats />` when Quran add-on is enabled (outside `modules` so users cannot hide or remove it; other modules untouched).
+  - `src/renderer/translations.ts`: appended 8 bilingual keys (`dashQuranCardTitle`, `dashQuranCardOpenReader`, `dashQuranCardPageMeta`, `dashQuranCardFromPlan`, `dashQuranCardFromLastRead`, `dashQuranCardFromStart`, `dashQuranCardPreviewHint`, `dashQuranCardSetupPrompt`) in `ar` and `en`.
+- **No new dependency, download, or DB entity/field.**
+- **Checks:**
+  - `tests/ui/dashboard-quran-card.test.ts` (7/7 pass), `home-dashboard.test.ts`, `dashboard-container-layout.test.ts`, `startup-perf.test.ts`, `translation-keys.test.ts`, `renderer-bundle-size.test.ts` (2281.4 KB <= 2408.7 KB): all PASS.
+  - Full suite `node scripts/test-runner.js`: 3498/3499 PASS across 428 suites (1 known pre-existing failure: `tests/main/window-visibility.test.ts` CRLF regex).
+  - `tsc --noEmit`: 0 errors; `npm run build:main`: PASS; `npm run build:renderer`: PASS (0 warnings); ESLint on all KEY-644 files: 0 errors/warnings.
+  - Live `node scripts/dashboard-quran-live/run.mjs` (AR & EN, 1440 px & 360 px, off-screen throwaway profiles under `.baglib-data/dashboard-quran-evidence/`): PASS (`ar` and `en`: `default=1, planPage=21, px=505640, readerPage=21, addonOffHidden=true, errors=0`); all 10 screenshots visually inspected.
+- **Report:** `docs/agent-ops/reports/KEY-644.md`.
+- **Files:**
+  - `src/shared/dashboard-quran.ts`
+  - `src/renderer/components/quran/QuranMushafView.tsx`
+  - `src/renderer/components/dashboard/DashboardQuranCard.tsx`
+  - `src/renderer/components/dashboard/HomeDashboardView.tsx`
+  - `src/renderer/translations.ts`
+  - `tests/ui/dashboard-quran-card.test.ts`
+  - `scripts/dashboard-quran-live/main.cjs`
+  - `scripts/dashboard-quran-live/run.mjs`
+  - `CURRENT_TASK.md`
+
+
 ## KEY-653: fix blank memorisation cards and review screen (2026-12-12). Agent: Antigravity (implementation), Claude Code reviews. Status: ready-for-review
 - **Request:** Reproduce and fix the blank memorisation cards / review screen in both Arabic (RTL) and English (LTR), empty and populated, with clear bilingual empty guidance and working review.
 - **Root causes found (live in Electron):**

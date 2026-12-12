@@ -8502,6 +8502,14 @@ export const translations = {
     cardsEmptyAddButton: "إضافة بطاقة",
     cardsDeckFieldLabel: "الرزمة",
     cardsDefaultDeckName: "الحفظ (الرزمة الافتراضية)",
+    dashQuranCardTitle: "القرآن الكريم",
+    dashQuranCardOpenReader: "فتح المصحف",
+    dashQuranCardPageMeta: "صفحة {page} · الجزء {juz}",
+    dashQuranCardFromPlan: "وردك التالي",
+    dashQuranCardFromLastRead: "آخر قراءة",
+    dashQuranCardFromStart: "بداية المصحف",
+    dashQuranCardPreviewHint: "اضغط لفتح صفحة {page} في قارئ القرآن",
+    dashQuranCardSetupPrompt: "افتح قارئ القرآن لإعداد المصحف وبدء القراءة.",
   },
   en: {
     aiPrivacyConnectionOk: "Provider connection succeeded.",
@@ -17005,6 +17013,14 @@ export const translations = {
     cardsEmptyAddButton: "Add card",
     cardsDeckFieldLabel: "Deck",
     cardsDefaultDeckName: "Memorization (default deck)",
+    dashQuranCardTitle: "Al-Quran",
+    dashQuranCardOpenReader: "Open Quran",
+    dashQuranCardPageMeta: "Page {page} · Juz {juz}",
+    dashQuranCardFromPlan: "Next in your plan",
+    dashQuranCardFromLastRead: "Last read",
+    dashQuranCardFromStart: "Start of Mushaf",
+    dashQuranCardPreviewHint: "Click to open page {page} in the Quran reader",
+    dashQuranCardSetupPrompt: "Open the Quran reader to set up the Mushaf and start reading.",
   }
 };
 

@@ -48,6 +48,9 @@ const LazyReadingStatisticsModal = React.lazy(() =>
 const LazyImportWizardModal = React.lazy(() =>
   import('../library/ImportWizardModal').then((m) => ({ default: m.ImportWizardModal }))
 );
+const LazyDashboardQuranCard = React.lazy(() =>
+  import('./DashboardQuranCard').then((m) => ({ default: m.DashboardQuranCard }))
+);
 
 const headerGregorianFormatters = new Map<string, Intl.DateTimeFormat | null>();
 const headerHijriFormatters = new Map<string, Intl.DateTimeFormat | null>();
@@ -116,6 +119,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
   const addonsReady = addonsLoaded || !addonsApi();
   const feedAddonEnabled = addonsReady && isEnabled('feed');
   const statisticsAddonEnabled = addonsReady && isEnabled('statistics');
+  const quranAddonEnabled = addonsReady && isEnabled('quran');
 
   const [showCompanionTile, setShowCompanionTile] = useState<boolean>(false);
   const [isStatsModalOpen, setIsStatsModalOpen] = useState<boolean>(false);
@@ -414,6 +418,12 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
       )}
 
       <DashboardEssentialStats />
+
+      {quranAddonEnabled && (
+        <React.Suspense fallback={null}>
+          <LazyDashboardQuranCard />
+        </React.Suspense>
+      )}
 
       {raqaiqPreview && (
         <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
