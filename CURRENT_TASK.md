@@ -1,3 +1,14 @@
+## Agent rules: database changes no longer need the user's yes (2026-12-12). Agent: Claude Code. Status: done, pushed
+- **Request (user):** database changes are not a hard gate any more. Avoiding a database change is the preferred path, but when a feature or bug fix needs one, agents make it without asking.
+- **AGENTS.md:**
+  - new "Database changes" rule in section 3: prefer no change; otherwise use a safe migration, keep data intact, update the schema docs, and record it here and in Jira. Dropping tables or columns, or deleting user data, still needs the user's yes;
+  - removed database entities and fields from the hard gates, the rights note, the research rules and the Jira rule;
+  - the Work → Edition → Source model itself, dependencies and downloads stay gated.
+
+## Dashboard drag idea recorded (2026-12-12). Agent: Claude Code. Status: recorded, not built
+- **Request (user):** for the near future, let the user move dashboard cards by dragging. The user asked whether dragging should always be on or come from an edit button, and leaned towards the button.
+- **Recorded:** KEY-658 (label `dashboard`, parent KEY-221, To Do). It recommends an "Edit dashboard" mode. It builds on the existing Customize window and `dashboard.layout.v1`, with no new field. Keyboard and RTL are required. A drag library would need the user's yes.
+
 ## KEY-644 follow-up: Quran card fits its page (2026-12-12). Agent: Claude Code. Status: done, pushed
 - **Request (user, with screenshot):** the dashboard Quran card had huge empty margins beside the page; it should be sized to the page.
 - **Change:**
