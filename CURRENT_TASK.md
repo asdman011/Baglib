@@ -1,3 +1,29 @@
+## KEY-650 / KEY-652 / KEY-654: no blurry or wrong page when turning pages; fast paging checked for errors; picture filter off by default for Arabic books (2026-12-12). Agent: Claude Code. Status: done
+- **Request (user, voice 2026-12-12):** the next page looks blurry for a moment when turning pages (KEY-650, "really important"); errors when scrolling or turning very fast (KEY-652).
+- **Measured first:** new live harness `scripts/reader-page-turn-live/` measures every animation frame for 1.2 s after each turn: shown page, sharpness of the middle 240×240 device pixels against the final drawing, an 8×8 picture signature against the final one, canvas resolution against its shown size, and whether the loading overlay covers a drawn page. It also logs renderer long tasks, main-process event-loop stalls, and every console error after fast paging and fast continuous scrolling.
+- **Causes found (old code, same harness):**
+  1. The loading overlay (`backdrop-blur-xs`) covered every new page from mount until React cleared `isRendering`, also when the page was ready at once: the blur the user sees.
+  2. The prepared next page was never used exactly: its cache key lacked the hidden-annotation suffix, and it was drawn at the current page's fit scale, not the next page's. So a resized copy (≈7% softer) was shown first, then redrawn.
+  3. A pooled canvas was put on the page before it held the new page: for a frame it showed the previous page, then went blank while drawing.
+  4. One blank frame between pages on about half the turns (drawing ran in a passive effect after paint).
+- **Fix (`src/renderer/components/reader/PdfNativeViewer.tsx` only):**
+  - the spinner overlay appears only after 250 ms of real waiting and no longer blurs; `isRendering` starts false;
+  - the scale is derived during render from a per-document page-size map (`pageSizes`/`rememberPageSize`), so a turned-to page whose size is known is fitted in the render that shows it; zoom/view/fit changes capture the reading anchor during render, before the DOM changes (keeps KEY-508);
+  - the next-page preload uses the next page's own fit scale and the same key (`pageBitmapKey`);
+  - a canvas is appended only by `show()`, once it holds this page; the page-drawing and shown-canvas cleanup effects are layout effects, so a ready page is drawn before the first paint.
+- **Results:** after the fix, 24 measured turns (Arabic scanned, Arabic text layer, English text layer; ar and en UI): 0 covered, 0 blurry, 0 wrong-picture, 0 low-resolution, 0 empty frames. Before: overlay over a drawn page, 5–8 soft/wrong frames on some scanned turns, a blank frame on about half the turns.
+- **KEY-652:** 150 turns at 15 ms + 100 back at 10 ms, then 300 + 150 wheel steps at 8 ms in continuous mode, on all three books in 6 runs: 0 renderer console errors, 0 main-process errors, no renderer long task over 200 ms. The user's errors were not reproduced with these files; the harness now asserts zero errors and can be run on the user's book. Open: the exact error text from the user's machine.
+- **KEY-654 (the user, mid-task):** the picture (modesty) filter runs only where it is needed. It is off by default for Arabic books and on for English books and magazines, with a per-book switch in the reader's ⋯ menu. The choice is kept in the settings key `modesty.books.v1` (no DB field).
+  - Found while measuring: a page whose pictures are not yet checked is covered whole by the filter's blur. On scanned Arabic books (each page one picture) every turn began blurred.
+  - Files: `src/shared/modesty.ts` (`isArabicBook`, `modestyDefaultForBook`, `bookModestyOn`, `MODESTY_BOOKS_SETTING`); `src/renderer/components/reader/book-modesty.ts` (new hook); `PdfModestyLayer.tsx` (`ModestyBookContext`; off means no checks and no covers); `FullPageBookReader.tsx` (provider and menu item); `translations.ts` (2 keys, ar and en); `tests/shared/modesty.test.ts`; `tests/ui/settings-directory-coverage.test.ts` (key listed as a per-document choice); `docs/features/modesty-filter/PLAN.md`.
+  - Live: the menu wording is right in ar and en; switching saves; on the scanned Arabic book switching on brings the filter layer back; 0 filter-covered frames on Arabic page turns; the English magazine still blurs faces.
+- **Finding (not fixed, follow-up):** right after a scanned book opens, the main process pauses once for ≈0.37 s; a key press in that moment is lost. Seen in 3 of 6 runs, first book only.
+- **Checks:** reader-page-turn-live PASS with the KEY-654 menu checks (evidence `.baglib-data/turn-evidence-sTy8wh`); reader-pages-live PASS (24 checks); reader unit tests 78/78; modesty and settings-directory tests 14/14; tsc root and renderer 0; build:main 0; build:renderer 0.
+  - Full suite 3488/3491. The 3 failures: KEY-355 FTS timing and the hidden-terminal window test (both long-known); and `every translation key is referenced`, which flags `ankiEmptyDecksHint` from Antigravity's uncommitted KEY-653 work, not these files.
+  - reader-comments-live fails its zoom frame count and "selection bar" step on the old code too, the same way (3–8 frames under machine load), so it is not caused by this change.
+- **Files (KEY-650/652):** `src/renderer/components/reader/PdfNativeViewer.tsx`, `scripts/reader-page-turn-live/run.mjs`, `scripts/reader-page-turn-live/main.cjs`, `CURRENT_TASK.md`.
+- **Jira:** KEY-650 and KEY-652 moved to In Progress and parented to KEY-190. KEY-654 created (label reader, parent KEY-190).
+
 ## KEY-640: the phone as a scanner over home Wi-Fi (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user):**
   - research it first with Gemini;

@@ -185,3 +185,36 @@ export function padBox(d: Detection, width: number, height: number, share = 0.2)
   const x = Math.max(0, d.x - dx), y = Math.max(0, d.y - dy);
   return { ...d, x, y, w: Math.min(width, d.x + d.w + dx) - x, h: Math.min(height, d.y + d.h + dy) - y };
 }
+
+/**
+ * Per-book choice of the modesty filter in the reader (KEY-654, the user, 2026-12-12). Arabic books seldom have pictures
+ * of people, so the filter is off for them unless the reader turns it on in the reader's menu; English books and
+ * magazines (in any language) keep it on. The choice is kept per book under this key: { [bookId]: on }.
+ */
+export const MODESTY_BOOKS_SETTING = 'modesty.books.v1';
+
+export interface ModestyBook { id?: string; language?: string | null; title?: string | null; workType?: string; workTypeId?: string }
+
+const ARABIC_LANGUAGE = /^(ar|ara|arb)(\b|[-_])|arabic|عرب/i;
+const ARABIC_LETTER = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/gu;
+const LATIN_LETTER = /[A-Za-z\u00C0-\u024F]/gu;
+
+/** An Arabic book: by its recorded language, else by the script of its title. */
+export function isArabicBook(book: ModestyBook): boolean {
+  const language = typeof book.language === 'string' ? book.language.trim() : '';
+  if (language) return ARABIC_LANGUAGE.test(language);
+  const title = book.title ?? '';
+  const arabic = title.match(ARABIC_LETTER)?.length ?? 0, latin = title.match(LATIN_LETTER)?.length ?? 0;
+  return arabic > 0 && arabic >= latin;
+}
+
+/** Whether the filter runs for a book when the reader has not chosen: on, except for Arabic books that are not magazines. */
+export function modestyDefaultForBook(book: ModestyBook, periodical: boolean): boolean {
+  return periodical || !isArabicBook(book);
+}
+
+/** The reader's choice for this book, else the default. */
+export function bookModestyOn(choices: unknown, book: ModestyBook, periodical: boolean): boolean {
+  const chosen = book.id && choices && typeof choices === 'object' ? (choices as Record<string, unknown>)[book.id] : undefined;
+  return typeof chosen === 'boolean' ? chosen : modestyDefaultForBook(book, periodical);
+}

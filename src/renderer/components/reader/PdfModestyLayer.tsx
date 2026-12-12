@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
 import type { PagePicture } from '../../../shared/reader-picture';
 import type { ModestyResult } from '../../../shared/modesty';
@@ -30,6 +30,7 @@ const BACKGROUND_GAP_MS = 250;
 const NOW = 0, NEXT = 1, NEAR = 2, THUMB = 3, EXPORT = 4, LATER = 5;
 
 const docs = new WeakMap<PdfViewDocument, DocState>();
+const NO_PICTURES: PictureCheck[] = [];
 let known: Status | null = null;
 let statusAsked: Promise<Status> | null = null;
 const filterStatus = () => statusAsked ??= (window.electronAPI?.modesty?.status?.() ?? Promise.reject(Error('no-api')))
@@ -192,17 +193,25 @@ export async function scanDocumentCovers(onProgress: (scan: CoverScan) => void, 
   }
 }
 
+/**
+ * Whether the filter runs for the book being read (KEY-654): the reader provides it, off by default for Arabic
+ * books. Off, its pages are neither checked nor covered, and nothing is checked in the background.
+ */
+export const ModestyBookContext = createContext(true);
+
 /** The pictures of a page and what the filter decided about them (null until the page is known). */
 export function usePageModesty(doc: PdfViewDocument | null, page: number, thumbnail = false): PictureCheck[] | null {
   const [, setTick] = useState(0);
+  const on = useContext(ModestyBookContext);
   useEffect(() => {
-    if (!doc) return;
+    if (!doc || !on) return;
     const state = pageState(doc, page);
     const listener = () => setTick(t => t + 1);
     state.listeners.add(listener);
     if (thumbnail) want(doc, page, THUMB); else reading(doc, page);
     return () => { state.listeners.delete(listener); };
-  }, [doc, page, thumbnail]);
+  }, [doc, page, thumbnail, on]);
+  if (!on) return NO_PICTURES;
   return doc ? docs.get(doc)?.pages.get(page)?.items ?? null : null;
 }
 

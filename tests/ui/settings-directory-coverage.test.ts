@@ -21,6 +21,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'planner.completedCollapsed.v1', // Per-list collapsed state of the Completed (N) section (KEY-478).
   'planner.prefs.v1', // Planner behaviour switches, managed in the Planner settings popover (KEY-480).
   'quran.readingMode.v1', // Last reading view (KEY-487), changed by the switch in the Quran reader header.
+  'modesty.books.v1', // Per-book picture-filter choice, switched in the reader's menu (KEY-654).
   'planner.mini.position.v1', // Where the planner's small window was last dragged (KEY-469).
   'search.window.position.v1', // Last position and size of the standalone global search window (KEY-581).
   'search.window.alwaysOnTop.v1', // Keep-on-top toggle state of the standalone global search window (KEY-581).

@@ -14,6 +14,7 @@ import { openUrlInFeedBrowser } from '../../utils/feed-navigation';
 import React, { useState, useLayoutEffect, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   ArrowRight,
+  EyeOff,
   BookOpen,
   FileText,
   Plus,
@@ -190,6 +191,8 @@ import { splitExtractedPdfPages } from '../../../shared/utils/pdf-page-split';
 import { saveReaderKnowledge } from '../../libs/reader/save-reader-knowledge';
 import { registerCloseGuard } from '../../utils/close-guard';
 import { ExportPdfDialog, SaveCloseDialog } from './FileSaveUi';
+import { ModestyBookContext } from './PdfModestyLayer';
+import { useBookModesty } from './book-modesty';
 import { Modal } from '../ui/Modal';
 import { createBookQuotePayload, requestSendToManuscript, writeSourceDrag } from '../../../shared/manuscript-transfer';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
@@ -230,6 +233,8 @@ const SourceBookReader: React.FC = () => {
 
   const panels = useReaderPanels();
   const chrome = useReaderChrome(activeBook?.id, panels.activePanel, panels.setters);
+  // The modesty filter for this book: off by default for Arabic books, switched in the menu (KEY-654).
+  const bookModesty = useBookModesty(activeBook);
   const readerSnapshotRef = useRef({ workId: activeBook?.id, sourceId: activeBook?.sourceId, readingPage, splitOrientation });
   useEffect(() => { readerSnapshotRef.current = { workId: activeBook?.id, sourceId: activeBook?.sourceId, readingPage, splitOrientation }; });
   const registerSnapshot = readerTab?.registerSnapshot;
@@ -3795,6 +3800,12 @@ const SourceBookReader: React.FC = () => {
             },
           }] : []),
           ...(pdf?.overflowItems ?? []),
+          ...(bookModesty.filterActive ? [{
+            id: 'menu-book-modesty',
+            label: t(bookModesty.on ? 'readerModestyBookOff' : 'readerModestyBookOn'),
+            icon: <EyeOff className="size-4" />,
+            onClick: bookModesty.toggle,
+          }] : []),
           {
             id: 'menu-study',
             label: t('readerMenuStudy'),
@@ -3832,6 +3843,7 @@ const SourceBookReader: React.FC = () => {
   };
 
   return (
+    <ModestyBookContext.Provider value={bookModesty.on}>
     <div
       role="region"
       aria-label={t('a11yReaderLandmark')}
@@ -5139,5 +5151,6 @@ const SourceBookReader: React.FC = () => {
         />
       )}
     </div>
+    </ModestyBookContext.Provider>
   );
 };

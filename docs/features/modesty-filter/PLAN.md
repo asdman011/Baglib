@@ -95,3 +95,13 @@ Each phase is tested in Arabic and English with real files, then committed and t
 
 - Add `@litertjs/core` 2.6.0 (Google, Apache-2.0, about 47 MB unpacked, mostly WASM). It is the official LiteRT.js runtime, the same one HaramBlur 0.6 runs.
 - Alternative: pull LiteRT's WASM out of the extension. Its JS wrapper is minified into `offscreen.js`, so this would be brittle.
+
+## Per-book default in the reader (KEY-654, the user, 2026-12-12)
+
+- **The user's decision:** Arabic books seldom have pictures of people, so the filter is **off by default for Arabic books**. English books, and magazines in any language, keep it on as before.
+- **What counts as Arabic:** the book's recorded language (`ar`, `ar-…`, `ara`, "Arabic", "عربي…"); with no language recorded, a title written mostly in Arabic letters. A magazine is a work of type *periodical*.
+- **The switch:** while the filter is on in Settings, the reader's ⋯ menu shows "Blur pictures of people in this book" / "Stop blurring pictures in this book". The choice is kept per book in the settings key `modesty.books.v1` (`{ [bookId]: boolean }`). There is no database field.
+- **Effect:** with the filter off for a book, its pages and thumbnails in the reader are neither checked nor covered, and no background checking starts. Until the choices are read, the filter stays on, so a page is never shown uncovered by mistake.
+- **Why it matters for reading:** a page whose pictures are not yet checked is covered whole by a blur. On scanned Arabic books, where each page is one picture, every page turn began blurred (part of KEY-650).
+- **Not changed:** saving or exporting with covers (FileSaveUi) and the filter in other places (feed, browser, lectures).
+- **Verified:** `scripts/reader-page-turn-live/` passes in Arabic and English UI. On the Arabic books the item offers "turn on" and no page turn is covered. On the English magazine it offers "turn off" and faces stay blurred. Switching saves the choice. Unit tests are in `tests/shared/modesty.test.ts`.

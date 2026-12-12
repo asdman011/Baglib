@@ -49,6 +49,22 @@ function bitmapCache(doc: PdfViewDocument): PdfBitmapCache<ImageBitmap> {
   return cache;
 }
 
+/** KEY-650: page sizes already read, so a page turned to is fitted in the render that shows it. */
+const pageSizeMaps = new WeakMap<PdfViewDocument, Map<number, { width: number; height: number }>>();
+function pageSizes(doc: PdfViewDocument): Map<number, { width: number; height: number }> {
+  let sizes = pageSizeMaps.get(doc);
+  if (!sizes) { sizes = new Map(); pageSizeMaps.set(doc, sizes); }
+  return sizes;
+}
+function rememberPageSize(doc: PdfViewDocument, page: number, info: { width: number; height: number }): void {
+  const sizes = pageSizes(doc), known = sizes.get(page);
+  if (!known || known.width !== info.width || known.height !== info.height) sizes.set(page, { width: info.width, height: info.height });
+}
+/** The name a drawn page is kept under; the prepared next page uses the same one, so it is found. */
+function pageBitmapKey(page: number, drawScale: number, dpr: number, hiddenIds = ''): string {
+  return `${page}@${drawScale}@${dpr}@${hiddenIds}`;
+}
+
 /** Encodes a painted page into the small image shown instantly the next time this book opens here. */
 async function encodePreview(bitmap: ImageBitmap, width: number, height: number, pages: number): Promise<PdfViewPreview | null> {
   if (typeof OffscreenCanvas === 'undefined') return null;
@@ -230,7 +246,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
-  const [isRendering, setIsRendering] = useState(true);
+  // KEY-650: the spinner shows only when a page is slow to draw; a page that is ready at once is never covered.
+  const [isRendering, setIsRendering] = useState(false);
   // The page's own size; what is shown follows the scale at once, so zooming never waits for the drawing.
   const [natural, setNatural] = useState<{ width: number; height: number }>(naturalSize ?? { width: 0, height: 0 });
   const dimensions = { width: Math.round(natural.width * scale), height: Math.round(natural.height * scale) };
@@ -279,13 +296,15 @@ const PdfPageItem = React.memo(function PdfPageItem({
     return ids.sort();
   }, [pageHighlights]);
   const hiddenIdsKey = hiddenPdfAnnotationIds.join(',');
-  useEffect(() => () => {
+  // KEY-650: both run before the browser paints, so a page whose picture is ready is drawn in the frame that shows it
+  // (no blank frame between two pages). The first clears the last page before the second decides how to draw.
+  useLayoutEffect(() => () => {
     const last = shown.current;
     shown.current = null;
     if (last) { last.canvas.remove(); canvasPool(last.doc).release(last.canvas); }
   }, [pdfDoc, pageNumber]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let isCancelled = false;
     const renderingAbort = new AbortController();
     const pool = canvasPool(pdfDoc);
@@ -294,10 +313,12 @@ const PdfPageItem = React.memo(function PdfPageItem({
     canvas.dataset.pdfRenderScale = String(scale);
     for (const key of ['pdfPageRequestedAt', 'pdfPageReadyAt', 'pdfRasterStartedAt', 'pdfRasterFinishedAt', 'pdfPreviewPaintedAt']) delete canvas.dataset[key];
     canvas.className = 'pdf-canvas block absolute inset-0 w-full h-full pointer-events-none';
-    // The first drawing of a page is on the page at once; a later one takes the place of the last when it is ready.
+    // A canvas goes on the page only once it holds this page: a reused one still shows the page it drew last (KEY-650).
+    // A later drawing takes the place of the last when it is ready.
     const replacing = shown.current !== null;
-    if (!replacing) canvasHostRef.current?.appendChild(canvas);
+    let slowTimer: ReturnType<typeof setTimeout> | undefined;
     const show = () => {
+      clearTimeout(slowTimer);
       if (shown.current?.canvas === canvas) return;
       const last = shown.current;
       shown.current = { doc: pdfDoc, canvas };
@@ -307,7 +328,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
 
     const renderPage = async () => {
       try {
-        if (!replacing) setIsRendering(true);
+        if (!replacing) slowTimer = setTimeout(() => { if (!isCancelled && shown.current?.canvas !== canvas) setIsRendering(true); }, 250);
         canvas.dataset.pdfPageRequestedAt = String(performance.now());
         const info = await pdfDoc.pageInfo(pageNumber);
         if (isCancelled) return;
@@ -327,7 +348,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
         // 1. Layer 1: Render Canvas (HiDPI)
         const pixelWidth = Math.floor(info.width * drawScale * dpr), pixelHeight = Math.floor(info.height * drawScale * dpr);
         const cache = bitmapCache(pdfDoc);
-        const cacheKey = `${pageNumber}@${drawScale}@${dpr}@${hiddenIdsKey}`;
+        const cacheKey = pageBitmapKey(pageNumber, drawScale, dpr, hiddenIdsKey);
         const cached = cache.get(cacheKey);
         // Several notches of the wheel are drawn once.
         if (replacing && !cached) { await new Promise(resolve => setTimeout(resolve, 60)); if (isCancelled) return; }
@@ -360,6 +381,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
             }
             if (isCancelled) { bitmap?.close(); return; }
             if (!bitmap) {
+              clearTimeout(slowTimer);
               setRenderFailed(true);
               setIsRendering(false);
               return;
@@ -382,6 +404,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
       } catch (err: unknown) {
         if (isCancelled) return;
         console.error(`[PdfNativeViewer] Error rendering page ${pageNumber}:`, err);
+        clearTimeout(slowTimer);
         setRenderFailed(true);
         setIsRendering(false);
       }
@@ -391,6 +414,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
 
     return () => {
       isCancelled = true;
+      clearTimeout(slowTimer);
       renderingAbort.abort();
       if (shown.current?.canvas === canvas) return;
       canvas.remove();
@@ -814,7 +838,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
 
       {/* Loading Overlay */}
       {isRendering && (
-        <div className="absolute inset-0 bg-surface/40 backdrop-blur-xs flex items-center justify-center z-30 pointer-events-none transition-opacity">
+        <div data-pdf-page-loading className="absolute inset-0 bg-surface/40 flex items-center justify-center z-30 pointer-events-none transition-opacity">
           <Loader2 className="w-6 h-6 animate-spin text-pale-sky-500 opacity-60" />
         </div>
       )}
@@ -993,8 +1017,56 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
-  const [calculatedScale, setCalculatedScale] = useState<number>(1.2);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  // 2. Fit to the real page. A page of another size is fitted when it is turned to; reading continuously, the first page
+  // decides, so that the scale does not change while scrolling.
+  // KEY-650: the scale is worked out while rendering. A page whose size is already known (the next page is prepared in
+  // advance) is fitted in the same render it is turned to, so it is drawn once, at its own size, from the prepared picture.
+  const [fitPage, setFitPage] = useState<{ width: number; height: number }>({ width: 595, height: 842 });
+  const [viewSize, setViewSize] = useState<{ width: number; height: number } | null>(null);
+  const fitPageNumber = viewMode === 'scrolled' ? 1 : currentPage;
+  const fitSize = (pdfDoc ? pageSizes(pdfDoc).get(fitPageNumber) : undefined) ?? fitPage;
+  useEffect(() => {
+    if (!pdfDoc || fitPageNumber > pdfDoc.numPages || fitPageNumber < 1) return;
+    let alive = true;
+    void pdfDoc.pageInfo(fitPageNumber).then(info => {
+      rememberPageSize(pdfDoc, fitPageNumber, info);
+      if (alive) setFitPage(previous => Math.abs(previous.width - info.width) < 1 && Math.abs(previous.height - info.height) < 1 ? previous : { width: info.width, height: info.height });
+    }, () => undefined);
+    return () => { alive = false; };
+  }, [pdfDoc, fitPageNumber]);
+
+  // KEY-508: the point under the pointer (or the middle of the view) stays where it is while zooming.
+  const zoomPoint = useRef<{ x: number; y: number; at: number } | null>(null);
+  const anchor = useRef<{ page: string; fx: number; fy: number; x: number; y: number } | null>(null);
+  const captureAnchor = useCallback((container: HTMLElement) => {
+    const view = container.getBoundingClientRect();
+    const recent = zoomPoint.current && performance.now() - zoomPoint.current.at < 600 ? zoomPoint.current : null;
+    const x = recent?.x ?? view.left + view.width / 2, y = recent?.y ?? view.top + view.height / 2;
+    let best: { element: HTMLElement; distance: number; box: DOMRect } | null = null;
+    for (const element of container.querySelectorAll<HTMLElement>('.pdf-page-container')) {
+      const box = element.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const distance = Math.max(box.left - x, 0, x - box.right) + Math.max(box.top - y, 0, y - box.bottom);
+      if (!best || distance < best.distance) best = { element, distance, box };
+    }
+    anchor.current = best ? { page: best.element.dataset.pageNumber ?? '', fx: (x - best.box.left) / best.box.width, fy: (y - best.box.top) / best.box.height, x, y } : null;
+  }, []);
+  // The layout is still the old one while rendering: where the reader looks is taken before a new zoom or view changes the scale.
+  const scaleInputs = useRef({ viewMode, fitMode, zoom });
+  if (scaleInputs.current.viewMode !== viewMode || scaleInputs.current.fitMode !== fitMode || scaleInputs.current.zoom !== zoom) {
+    scaleInputs.current = { viewMode, fitMode, zoom };
+    if (scrollContainerRef.current) captureAnchor(scrollContainerRef.current);
+  }
+  const calculatedScale = useMemo(
+    () => viewSize ? fitScale({ viewMode, fit: fitMode, zoom, page: fitSize, view: viewSize }) : 1.2,
+    [viewMode, fitMode, zoom, fitSize, viewSize],
+  );
+  const updateScale = useCallback((container: HTMLElement | null) => {
+    if (!container?.clientWidth) return;
+    const width = container.clientWidth, height = container.offsetHeight || container.clientHeight;
+    setViewSize(previous => previous && previous.width === width && previous.height === height ? previous : { width, height });
+  }, []);
   // The reader keeps a reference to this element too.
   const attachScroller = useCallback((element: HTMLDivElement | null) => {
     scrollContainerRef.current = element;
@@ -1151,8 +1223,14 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       try {
         await waitForReaderIdle(document, controller.signal, 750);
         const info = await pdfDoc.pageInfo(nextPage);
-        const drawScale = pageRasterScale(info.width, info.height, calculatedScale, dpr);
-        const key = `${nextPage}@${drawScale}@${dpr}`;
+        rememberPageSize(pdfDoc, nextPage, info);
+        // KEY-650: drawn at the scale the next page will have once it is turned to (its own fit), under the name it is looked up by.
+        const view = scrollContainerRef.current;
+        const nextScale = view?.clientWidth
+          ? fitScale({ viewMode, fit: fitMode, zoom, page: info, view: { width: view.clientWidth, height: view.offsetHeight || view.clientHeight } })
+          : calculatedScale;
+        const drawScale = pageRasterScale(info.width, info.height, nextScale, dpr);
+        const key = pageBitmapKey(nextPage, drawScale, dpr);
         if (controller.signal.aborted || cache.get(key)) return;
         const bitmap = await pdfDoc.render(nextPage, drawScale, dpr, controller.signal);
         if (controller.signal.aborted) bitmap?.close();
@@ -1163,45 +1241,8 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
     };
     void preload();
     return () => controller.abort();
-  }, [pdfDoc, currentPage, calculatedScale, viewMode]);
+  }, [pdfDoc, currentPage, calculatedScale, viewMode, fitMode, zoom]);
 
-  // 2. Fit to the real page. A page of another size is fitted when it is turned to; reading continuously, the first page
-  // decides, so that the scale does not change while scrolling.
-  const [fitPage, setFitPage] = useState<{ width: number; height: number }>({ width: 595, height: 842 });
-  const fitPageNumber = viewMode === 'scrolled' ? 1 : currentPage;
-  useEffect(() => {
-    if (!pdfDoc || fitPageNumber > pdfDoc.numPages || fitPageNumber < 1) return;
-    let alive = true;
-    void pdfDoc.pageInfo(fitPageNumber).then(info => {
-      if (alive) setFitPage(previous => Math.abs(previous.width - info.width) < 1 && Math.abs(previous.height - info.height) < 1 ? previous : { width: info.width, height: info.height });
-    }, () => undefined);
-    return () => { alive = false; };
-  }, [pdfDoc, fitPageNumber]);
-
-  // KEY-508: the point under the pointer (or the middle of the view) stays where it is while zooming.
-  const zoomPoint = useRef<{ x: number; y: number; at: number } | null>(null);
-  const anchor = useRef<{ page: string; fx: number; fy: number; x: number; y: number } | null>(null);
-  const captureAnchor = useCallback((container: HTMLElement) => {
-    const view = container.getBoundingClientRect();
-    const recent = zoomPoint.current && performance.now() - zoomPoint.current.at < 600 ? zoomPoint.current : null;
-    const x = recent?.x ?? view.left + view.width / 2, y = recent?.y ?? view.top + view.height / 2;
-    let best: { element: HTMLElement; distance: number; box: DOMRect } | null = null;
-    for (const element of container.querySelectorAll<HTMLElement>('.pdf-page-container')) {
-      const box = element.getBoundingClientRect();
-      if (!box.width || !box.height) continue;
-      const distance = Math.max(box.left - x, 0, x - box.right) + Math.max(box.top - y, 0, y - box.bottom);
-      if (!best || distance < best.distance) best = { element, distance, box };
-    }
-    anchor.current = best ? { page: best.element.dataset.pageNumber ?? '', fx: (x - best.box.left) / best.box.width, fy: (y - best.box.top) / best.box.height, x, y } : null;
-  }, []);
-  const updateScale = useCallback((container: HTMLElement | null) => {
-    if (!container?.clientWidth) return;
-    const next = fitScale({ viewMode, fit: fitMode, zoom, page: fitPage, view: { width: container.clientWidth, height: container.offsetHeight || container.clientHeight } });
-    setCalculatedScale(previous => {
-      if (Math.abs(previous - next) < 0.0005) return previous;
-      return next;
-    });
-  }, [viewMode, zoom, fitMode, fitPage]);
   useLayoutEffect(() => {
     const container = scrollContainerRef.current, point = anchor.current;
     anchor.current = null;
@@ -1622,7 +1663,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
             theme={tintPages ? 'dark' : 'paper'}
             autoCropMargins={autoCropMargins}
             onPagePainted={onPagePainted}
-            naturalSize={fitPage}
+            naturalSize={fitSize}
             pageHighlights={getHighlightsForPage(currentPage)}
             activeSelectionRects={
               activeSelectionInfo && activeSelectionInfo.pageNumber === currentPage
@@ -1681,7 +1722,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
             theme={tintPages ? 'dark' : 'paper'}
             autoCropMargins={autoCropMargins}
             onPagePainted={onPagePainted}
-            naturalSize={fitPage}
+            naturalSize={fitSize}
             pageHighlights={getHighlightsForPage(currentPage)}
             activeSelectionRects={
               activeSelectionInfo && activeSelectionInfo.pageNumber === currentPage

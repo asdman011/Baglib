@@ -131,3 +131,26 @@ test('KEY-639: covers for a shared copy keep whole pages, real numbers and boxes
   assert.deepEqual(filterForExport({ items: [], bookmarks: [] }, options).covers, [{ page: 3, boxes: [{ x: 0, y: 0, width: 5, height: 5 }] }]);
   assert.equal(filterForExport({ items: [], bookmarks: [] }, validateExportOptions({ categories: [] })).covers, undefined);
 });
+
+// KEY-654: off by default for Arabic books, on for other books and magazines; the reader's choice wins.
+test('the filter is off by default for Arabic books and on for English books and magazines', async () => {
+  const { isArabicBook, modestyDefaultForBook, bookModestyOn } = await import('../../src/shared/modesty');
+  assert.equal(isArabicBook({ language: 'ar' }), true);
+  assert.equal(isArabicBook({ language: 'ar-EG' }), true);
+  assert.equal(isArabicBook({ language: 'Arabic' }), true);
+  assert.equal(isArabicBook({ language: 'العربية' }), true);
+  assert.equal(isArabicBook({ language: 'en' }), false);
+  assert.equal(isArabicBook({ language: 'arm' }), false, 'Armenian is not Arabic');
+  // No recorded language: the script of the title decides.
+  assert.equal(isArabicBook({ title: 'تفسير المعوذتين' }), true);
+  assert.equal(isArabicBook({ title: 'New Scientist – 19 November 2016' }), false);
+  assert.equal(isArabicBook({ title: 'Ibn Taymiyya: تفسير' }), false, 'mostly Latin');
+  assert.equal(isArabicBook({}), false);
+  assert.equal(modestyDefaultForBook({ language: 'ar' }, false), false);
+  assert.equal(modestyDefaultForBook({ language: 'ar' }, true), true, 'magazines keep it on');
+  assert.equal(modestyDefaultForBook({ language: 'en' }, false), true);
+  assert.equal(bookModestyOn({ b1: true }, { id: 'b1', language: 'ar' }, false), true, 'turned on in the menu');
+  assert.equal(bookModestyOn({ b2: false }, { id: 'b2', language: 'en' }, false), false, 'turned off in the menu');
+  assert.equal(bookModestyOn({ other: true }, { id: 'b3', language: 'ar' }, false), false);
+  assert.equal(bookModestyOn(null, { id: 'b4', language: 'en' }, false), true);
+});
