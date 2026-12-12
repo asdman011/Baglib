@@ -1,3 +1,16 @@
+## KEY-664: live import test opens New object from the app launcher (2026-12-12). Agent: Antigravity. Status: done, pushed
+- **Request (user):** follow `docs/agent-ops/reports/import-test-fix.antigravity.prompt.txt` (supersedes the "do not fix now" note below).
+- **Change (test only):** `scripts/library-ui-live/import-main.cjs` — before New object → Import book, open the launcher (`[data-app-launcher]`) unless already open and wait for `[data-app-launcher-panel=open]`. `detail-main.cjs` and other library-ui-live scripts had no other old-style New object use. No assertions weakened, no steps skipped.
+- **Tests:** `node scripts/library-ui-live/import-run.mjs` exit 0, evidence `.baglib-data/KEY-300-evidence/2026-12-12T19-48-56-312Z` (AR + EN duplicates screenshots show the second import flow). `node scripts/test-runner.js`: only the known `tests/main/window-visibility.test.ts` failure.
+
+## Feed tasks recorded (2026-12-12). Agent: Claude Code. Status: recorded, not built
+- **Request (user):** record four Feed items. Also: do **not** fix the outdated library-ui-live import test now (New-object button moved to the launcher); it stays open.
+- **Jira** (all under KEY-294, label Library, To Do):
+  - KEY-660, bug: a source's homepage is synced as an article showing every preview. Test with BBC, New Scientist, Al Jazeera and Al Jazeera Arabic.
+  - KEY-661: integrated browser "Save page as article" button, which adds the page to the Feed's Read later list.
+  - KEY-662: filter Feed articles by subject. It builds on the sources' interest tags.
+  - KEY-663: option to show only one article from each source.
+
 ## KEY-659: footer removed for more room (2026-12-12). Implemented by Antigravity, finished by Claude Code. Status: done, pushed
 - **Request (user):** remove the footer to have more space.
 - **Antigravity (Gemini 4 Neon):**

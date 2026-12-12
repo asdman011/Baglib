@@ -140,6 +140,9 @@ app.on('browser-window-created', (_, win) => {
       await button(text.finishAndExploreBtn);
       await until('!document.querySelector("[data-ui-dialog]") && !!document.querySelector("[data-view-mode-toggle]")');
       if (width === 1280 && theme === 'light') {
+        // "New object" lives in the app launcher panel (AppLauncher.tsx), not the header.
+        await evaluate('document.querySelector("[data-app-launcher-panel=open]")||document.querySelector("[data-app-launcher]").click()');
+        await until('!!document.querySelector("[data-app-launcher-panel=open]")');
         await button(text.newObjectButton); await button(text.newObjectImportBook);
         await until('!!document.querySelector("[data-import-minimize]")');
         await button(text.browseFilesBtn);
