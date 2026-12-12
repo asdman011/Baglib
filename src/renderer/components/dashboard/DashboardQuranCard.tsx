@@ -289,7 +289,7 @@ export const DashboardQuranCard: React.FC = () => {
       data-dashboard-quran-page={pageNumber}
       data-dashboard-quran-source={pageSource}
       aria-label={t('dashQuranCardTitle')}
-      className="rounded-2xl border border-emerald-600/25 bg-surface p-3.5 sm:p-4 shadow-xs space-y-3 min-w-0"
+      className="mx-auto w-fit max-w-full rounded-2xl border border-emerald-600/25 bg-surface p-3.5 sm:p-4 shadow-xs space-y-3 min-w-0"
     >
       <header className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -345,7 +345,8 @@ export const DashboardQuranCard: React.FC = () => {
               handleOpenReader();
             }
           }}
-          className="group relative rounded-xl border border-emerald-600/20 bg-white dark:bg-zinc-950 overflow-hidden max-h-[340px] sm:max-h-[380px] cursor-pointer transition-colors hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          // The box hugs the page: no wide empty bands beside it on a wide dashboard.
+          className="group relative mx-auto w-fit max-w-full rounded-xl border border-emerald-600/20 bg-white dark:bg-zinc-950 overflow-hidden max-h-[340px] sm:max-h-[380px] cursor-pointer transition-colors hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           <QuranMushafView
             preview

@@ -1,3 +1,13 @@
+## KEY-644 follow-up: Quran card fits its page (2026-12-12). Agent: Claude Code. Status: done, pushed
+- **Request (user, with screenshot):** the dashboard Quran card had huge empty margins beside the page; it should be sized to the page.
+- **Change:**
+  - The card and its preview box are `w-fit max-w-full mx-auto`, so they hug the page.
+  - The Mushaf preview is a fixed 360 px page, `max-width: 100%`.
+  - Files: DashboardQuranCard.tsx, QuranMushafView.tsx (preview branch only).
+- **Tests:**
+  - scripts/dashboard-quran-live PASS in ar and en at 1440 px and 360 px. Screenshots checked: centred page-width card on desktop, full width on narrow screens.
+  - dashboard card and home dashboard tests 11/11; build:renderer and renderer tsc 0.
+
 ## KEY-650 follow-up: picture filter cover stayed seconds or until a click (2026-12-12). Agent: Claude Code. Status: done, pushed
 - **Report (user):** after 82aaceed the blur "still happens for a few seconds or until I click on it".
 - **Measured** (scripts/reader-page-turn-live, now timing the filter's cover with no input):

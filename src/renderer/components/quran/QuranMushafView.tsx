@@ -260,8 +260,8 @@ export function QuranMushafView({ surahs, controlsHost, page, t, lang, dir, sele
     `}</style>
     {!preview && (controlsHost ? createPortal(<div className="flex flex-wrap items-center gap-2">{controls}</div>, controlsHost) : <div className="absolute left-0 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-2 rounded-2xl bg-surface/95 border border-subtle p-2 shadow-lg max-h-[70dvh] overflow-auto">{controls}</div>)}
     {/* KEY-308: with the controls in the shared header (KEY-305) the floating rail is gone, so the page no longer needs its wide gutters. */}
-    <div className={preview ? 'w-full px-3 sm:px-5 py-3 bg-white dark:bg-zinc-950' : `flex-1 min-h-0 overflow-auto overscroll-contain [scrollbar-gutter:stable_both-edges] bg-white dark:bg-zinc-950 ${controlsHost ? 'px-4 sm:px-8 pt-6 pb-10' : 'px-14 sm:px-20 pt-16 pb-24'}`}>
-      <div ref={surface} className={`mushaf-svg-surface mx-auto text-zinc-900 dark:text-zinc-100 ${preview ? 'pointer-events-none select-none' : ''}`} style={preview ? { width: '100%', maxWidth: '360px', containerType: 'inline-size' } : { width: `${zoom}%`, containerType: 'inline-size', maxWidth: zoom === 100 ? `min(100%, calc((100cqh - ${controlsHost ? '4rem' : '10rem'}) * 0.68))` : undefined }} onClick={preview ? undefined : event => {
+    <div className={preview ? 'px-3 py-3 bg-white dark:bg-zinc-950' : `flex-1 min-h-0 overflow-auto overscroll-contain [scrollbar-gutter:stable_both-edges] bg-white dark:bg-zinc-950 ${controlsHost ? 'px-4 sm:px-8 pt-6 pb-10' : 'px-14 sm:px-20 pt-16 pb-24'}`}>
+      <div ref={surface} className={`mushaf-svg-surface mx-auto text-zinc-900 dark:text-zinc-100 ${preview ? 'pointer-events-none select-none' : ''}`} style={preview ? { width: '360px', maxWidth: '100%', containerType: 'inline-size' } : { width: `${zoom}%`, containerType: 'inline-size', maxWidth: zoom === 100 ? `min(100%, calc((100cqh - ${controlsHost ? '4rem' : '10rem'}) * 0.68))` : undefined }} onClick={preview ? undefined : event => {
         const target = targetAt(event);
         if (suppressClick.current) { suppressClick.current = false; return; }
         if (event.shiftKey) {
