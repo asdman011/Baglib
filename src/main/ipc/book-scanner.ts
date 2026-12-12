@@ -29,9 +29,13 @@ import { AIProviderService } from '../services/ai/ai-provider.service';
 import { AiOperationError, aiOperationErrorCode } from '../../shared/ai-errors';
 import {
   dropEmpty, judgeScan, scanId, VISION_PROMPT, VISION_SCHEMA, visionConsented, visionFields, visionKey, visionModel, volumeKey, type CoverChoice, type ScanField, type ScanFields, type ScanItem, type ScanSession,
-  type ScanStamp, type ShamelaEntry,
+  type ScanStamp, type ShamelaEntry, type PhoneLinkStart,
 } from '../../shared/book-scanner';
 import type { BookItemInput } from '../../shared/types/work';
+import { PhoneLink, lanAddresses, type PhoneScanOptions } from '../services/book-scanner/phone-link';
+import { phonePage } from '../services/book-scanner/phone-page';
+import { encodeQr, qrSvgPath } from '../../shared/qr-code';
+import { ocrPixels } from '../../shared/scan-photo-pixels';
 
 const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 const MAX_DIGITAL_BYTES = 300 * 1024 * 1024;
@@ -137,10 +141,130 @@ function shamela(): readonly ShamelaEntry[] {
 const repo = () => new SqliteWorkRepository(getDatabase());
 const coversFolder = () => path.join(app.getPath('userData'), 'covers');
 
+const changeListeners = new Set<(sessionId: string, item: ScanItem | null) => void>();
+
 function broadcast(sessionId: string, item: ScanItem | null): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) window.webContents.send('book-scanner:changed', { sessionId, item });
   }
+  for (const listener of changeListeners) {
+    try { listener(sessionId, item); } catch (error) { console.warn('[book-scanner] change listener failed:', error); }
+  }
+}
+
+function savePhoto(sessionId: string, bytes: unknown, suffix: string, id: string) {
+  const { store: inbox } = services();
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength < 100 || bytes.byteLength > MAX_PHOTO_BYTES) throw new Error('invalid-photo');
+  const buffer = Buffer.from(bytes);
+  if (buffer[0] !== 0xff || buffer[1] !== 0xd8) throw new Error('invalid-photo'); // JPEG only, as the renderer and the phone page make it
+  const file = path.join(inbox.photosFolder(sessionId), `${id}-${suffix}.jpg`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, buffer);
+  return { path: file, size: imageSize(file) };
+}
+
+/** Adds one cover photo to a batch and queues it for reading. `preset` holds fields the reader chose before the shot. */
+function addScanPhoto(sessionId: string, photo: unknown, name: unknown, ocrCopy: unknown, preset: ScanFields = {}): ScanItem {
+  const { store: inbox, pipeline: queue } = services();
+  inbox.get(sessionId);
+  const id = scanId();
+  const fields = dropEmpty(preset);
+  const edited = FIELD_KEYS.filter(key => fields[key] !== undefined);
+  const item: ScanItem = {
+    id, name: text(name, 200) || id, addedAt: new Date().toISOString(), status: 'queued', reasons: [], fields, confidence: 0,
+    photo: savePhoto(sessionId, photo, 'cover', id), ocrPath: ocrCopy ? savePhoto(sessionId, ocrCopy, 'ocr', id).path : undefined,
+    ...(edited.length ? { edited } : {}),
+  };
+  inbox.update(sessionId, session => { session.items.push(item); });
+  queue.enqueue(sessionId, id);
+  broadcast(sessionId, item);
+  return item;
+}
+
+/** The title or rights page of a scan already in the batch; the scan is read again with it. */
+function addScanImprint(sessionId: string, itemId: string, photo: unknown): ScanItem {
+  const { store: inbox, pipeline: queue } = services();
+  const imprint = savePhoto(sessionId, photo, `imprint-${Date.now().toString(36)}`, itemId);
+  const item = inbox.updateItem(sessionId, itemId, current => {
+    if (current.status === 'filed') throw new Error('already-filed');
+    if (current.imprint && current.imprint.path !== imprint.path && inbox.owns(current.imprint.path)) fs.rmSync(current.imprint.path, { force: true });
+    current.imprint = imprint;
+    current.status = 'queued';
+  });
+  queue.enqueue(sessionId, itemId, true);
+  broadcast(sessionId, item);
+  return item;
+}
+
+/** KEY-640: the high-contrast OCR copy of a phone photo, made here because the phone page sends only the photo. */
+function ocrCopyOf(bytes: Buffer): Buffer | undefined {
+  try {
+    const image = nativeImage.createFromBuffer(bytes);
+    if (image.isEmpty()) return undefined;
+    const { width, height } = image.getSize();
+    const bitmap = Buffer.from(image.toBitmap());
+    for (let at = 0; at + 3 < bitmap.length; at += 4) { const blue = bitmap[at]; bitmap[at] = bitmap[at + 2]; bitmap[at + 2] = blue; } // BGRA to RGBA
+    ocrPixels(new Uint8ClampedArray(bitmap.buffer, bitmap.byteOffset, bitmap.length));
+    return nativeImage.createFromBitmap(bitmap, { width, height }).toJPEG(90);
+  } catch (error) {
+    console.warn('[book-scanner] OCR copy of a phone photo failed:', error);
+    return undefined;
+  }
+}
+
+/** KEY-640: the phone link of the open batch (one at a time). */
+let phoneLink: PhoneLink | null = null;
+let phoneSessionId: string | null = null;
+
+/** Only the live harness may keep the phone link on this computer (no firewall prompt, no network exposure). */
+const phoneHostOverride = () => process.env.BAGLIB_PHONE_LINK_HOST === '127.0.0.1' ? '127.0.0.1' : undefined;
+
+async function startPhoneLink(sessionId: string, requested?: string): Promise<PhoneLinkStart> {
+  const { store: inbox } = services();
+  inbox.get(sessionId);
+  const addresses = lanAddresses();
+  const override = phoneHostOverride();
+  const host = override ?? (requested && addresses.some(entry => entry.address === requested) ? requested : addresses[0]?.address);
+  if (!host) return { ok: false, reason: 'no-network', addresses };
+  await stopPhoneLink();
+  const link = new PhoneLink({
+    page: (nonce, acceptLanguage) => phonePage({ nonce, acceptLanguage, sessionName: inbox.get(sessionId).name }),
+    sessionName: () => inbox.get(sessionId).name,
+    addPhoto: (bytes, options: PhoneScanOptions) => {
+      const preset: ScanFields = cleanFields({ seriesTitle: options.seriesTitle, volumeNumber: options.volumeNumber, totalVolumes: options.totalVolumes });
+      return addScanPhoto(sessionId, bytes, `phone-${new Date().toISOString().slice(11, 19).replace(/:/gu, '')}.jpg`, ocrCopyOf(bytes), preset);
+    },
+    addImprint: (itemId, bytes) => addScanImprint(sessionId, itemId, bytes),
+    getItem: itemId => inbox.get(sessionId).items.find(entry => entry.id === itemId),
+    onChange: listener => {
+      const relay = (changed: string, item: ScanItem | null) => { if (changed === sessionId && item) listener(item); };
+      changeListeners.add(relay);
+      return () => { changeListeners.delete(relay); };
+    },
+    onStopped: () => {
+      if (phoneLink !== link) return;
+      phoneLink = null;
+      phoneSessionId = null;
+      for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('book-scanner:phone-stopped', { sessionId, idle: true });
+    },
+  });
+  try {
+    const url = await link.start(host);
+    phoneLink = link;
+    phoneSessionId = sessionId;
+    const code = encodeQr(url);
+    return { ok: true, url, address: host, addresses, qr: { path: qrSvgPath(code), size: code.size + 8 } };
+  } catch (error) {
+    console.warn('[book-scanner] phone link failed to start:', error);
+    return { ok: false, reason: 'start-failed', addresses };
+  }
+}
+
+async function stopPhoneLink(): Promise<void> {
+  const link = phoneLink;
+  phoneLink = null;
+  phoneSessionId = null;
+  await link?.stop();
 }
 
 /** Whether the AI add-on is on; set when the IPC is registered. */
@@ -247,6 +371,7 @@ function rejudge(item: ScanItem): void {
 
 export function registerBookScannerIpc(isAiEnabled: () => boolean = () => false): void {
   aiAddonEnabled = isAiEnabled;
+  app.on('before-quit', () => { void stopPhoneLink(); });
   ipcMain.handle('book-scanner:list-sessions', event => { authorize(event); return services().store.list(); });
 
   ipcMain.handle('book-scanner:create-session', (event, name: unknown, stamp: unknown, defaultCover: unknown, vision: unknown) => {
@@ -281,53 +406,36 @@ export function registerBookScannerIpc(isAiEnabled: () => boolean = () => false)
   ipcMain.handle('book-scanner:remove-session', (event, sessionId: unknown) => {
     authorize(event);
     if (typeof sessionId !== 'string') throw new Error('invalid-session');
+    if (phoneSessionId === sessionId) void stopPhoneLink();
     services().store.remove(sessionId);
     return true;
   });
-
-  const savePhoto = (sessionId: string, bytes: unknown, suffix: string, id: string) => {
-    const { store: inbox } = services();
-    if (!(bytes instanceof Uint8Array) || bytes.byteLength < 100 || bytes.byteLength > MAX_PHOTO_BYTES) throw new Error('invalid-photo');
-    const buffer = Buffer.from(bytes);
-    if (buffer[0] !== 0xff || buffer[1] !== 0xd8) throw new Error('invalid-photo'); // JPEG only, as the renderer makes it
-    const file = path.join(inbox.photosFolder(sessionId), `${id}-${suffix}.jpg`);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, buffer);
-    return { path: file, size: imageSize(file) };
-  };
 
   /** One photo (bytes of a JPEG the renderer prepared) and its high-contrast copy for OCR. */
   ipcMain.handle('book-scanner:add-photo', (event, sessionId: unknown, photo: unknown, name: unknown, ocrCopy: unknown) => {
     authorize(event);
     if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    const { store: inbox, pipeline: queue } = services();
-    inbox.get(sessionId);
-    const id = scanId();
-    const item: ScanItem = {
-      id, name: text(name, 200) || id, addedAt: new Date().toISOString(), status: 'queued', reasons: [], fields: {}, confidence: 0,
-      photo: savePhoto(sessionId, photo, 'cover', id), ocrPath: ocrCopy ? savePhoto(sessionId, ocrCopy, 'ocr', id).path : undefined,
-    };
-    inbox.update(sessionId, session => { session.items.push(item); });
-    queue.enqueue(sessionId, id);
-    broadcast(sessionId, item);
-    return item;
+    return addScanPhoto(sessionId, photo, name, ocrCopy);
   });
 
   /** The title or rights page of a scan already in the inbox; the scan is read again with it. */
   ipcMain.handle('book-scanner:add-imprint', (event, sessionId: unknown, itemId: unknown, photo: unknown) => {
     authorize(event);
     if (typeof sessionId !== 'string' || typeof itemId !== 'string') throw new Error('invalid-request');
-    const { store: inbox, pipeline: queue } = services();
-    const imprint = savePhoto(sessionId, photo, `imprint-${Date.now().toString(36)}`, itemId);
-    const item = inbox.updateItem(sessionId, itemId, current => {
-      if (current.status === 'filed') throw new Error('already-filed');
-      if (current.imprint && current.imprint.path !== imprint.path && inbox.owns(current.imprint.path)) fs.rmSync(current.imprint.path, { force: true });
-      current.imprint = imprint;
-      current.status = 'queued';
-    });
-    queue.enqueue(sessionId, itemId, true);
-    broadcast(sessionId, item);
-    return item;
+    return addScanImprint(sessionId, itemId, photo);
+  });
+
+  /** KEY-640: starts (or moves to another network) the phone link of a batch; returns its address and QR code. */
+  ipcMain.handle('book-scanner:phone-start', async (event, sessionId: unknown, address: unknown) => {
+    authorize(event);
+    if (typeof sessionId !== 'string') throw new Error('invalid-session');
+    return startPhoneLink(sessionId, typeof address === 'string' ? address : undefined);
+  });
+
+  ipcMain.handle('book-scanner:phone-stop', async event => {
+    authorize(event);
+    await stopPhoneLink();
+    return true;
   });
 
   ipcMain.handle('book-scanner:update-item', (event, sessionId: unknown, itemId: unknown, change: unknown) => {

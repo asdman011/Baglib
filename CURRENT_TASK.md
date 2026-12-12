@@ -1,3 +1,59 @@
+## KEY-640: the phone as a scanner over home Wi-Fi (2026-12-12). Agent: Claude Code. Status: done
+- **Request (user):**
+  - research it first with Gemini;
+  - a QR code opens BagLib's page on the phone, so nothing is typed;
+  - it works on a local Wi-Fi with no internet;
+  - a beautiful responsive page;
+  - per-book options such as "this book is part of a series".
+- **Research:** Gemini Neon High with Search (chat "Electron Phone Scanner"). The plan is in `docs/features/feature - Physical Book Scanner.md` §13.
+  - Key finding: `<input capture>` works over plain http, while `getUserMedia` needs https. So there is no certificate step.
+- **Built:**
+  - **`src/shared/qr-code.ts`:** BagLib's own QR encoder, byte mode, level M, versions 1–10. No dependency.
+  - **`src/main/services/book-scanner/phone-link.ts`:** a Node `http` server.
+    - Listens on the one chosen LAN address on a random port, with a 256-bit token path, constant-time compare, and a 404 for everything else.
+    - Uploads are raw JPEG bodies: Origin must match, 15 MB cap, 2 in parallel, 120 a minute, with an idempotent `X-Upload-Id`.
+    - SSE status for the phone's own scans; strict CSP with nonces, no-referrer, no-store.
+    - Idle stop after 30 minutes. Stopping sends `event: stopped` and closes the socket and streams.
+    - `lanAddresses()` ranks Wi-Fi and Ethernet in private ranges first, and virtual, VPN and link-local adapters last.
+  - **`phone-page.ts`:** a self-contained bilingual page that follows Accept-Language, with an عربي/EN switch, logical CSS and light/dark.
+    - Camera and gallery buttons. The phone turns photos upright and makes a 2000 px JPEG, which also converts HEIC.
+    - "Part of a set": set title, volume and total, with an option to keep them for the next book (volume +1).
+    - A retry queue, live status and "Add title page".
+  - **`ipc/book-scanner.ts`:**
+    - add-photo and add-imprint refactored into `addScanPhoto` / `addScanImprint`, now shared with the phone.
+    - Set options become existing scan fields, marked `edited` so reading never overwrites them.
+    - The OCR copy is made in main (`shared/scan-photo-pixels.ts`, moved from the renderer).
+    - IPC `phone-start` / `phone-stop` and the event `phone-stopped`; the link stops on quit and when the batch is deleted.
+    - `BAGLIB_PHONE_LINK_HOST=127.0.0.1` is honoured only for that exact value (live harness).
+  - **Renderer:** `PhonePanel.tsx` (QR, address with copy, network picker, steps, firewall and guest-Wi-Fi help) and a "Use my phone" button.
+- **No new dependency, download or DB field.**
+- **Checks:**
+  - QR self-check with jsQR in the scratchpad, not in the repo: 35/35 decoded, all versions 1–10 and all 8 masks.
+  - tsc 0, build:main 0, build:renderer 0.
+  - New tests 10/10.
+  - Full suite 3479/3482. The 3 failures: 2 known and unrelated (window-visibility regex, FTS timing), plus library-inline-i18n, which tripped on my `t('reason' in …)` and is fixed; that file now passes.
+  - Live `node scripts/phone-scanner-live/run.mjs` with `BAGLIB_QR_DECODER`, in ar and en, using the user's real cover photos, passed:
+    - the QR on screen decodes to the address;
+    - the phone page is RTL/LTR with no sideways scroll;
+    - set title and volume 1/4, 2/4 kept as the reader's own, and the volume field went to 3;
+    - the title page arrived; the OCR copy was made; photos are at most 2000 px;
+    - status came back to the phone; stop shows the banner and closes the port;
+    - 0 console errors.
+  - Reading was OCR-only (no Gemini key in the run), so the covers ended at "needs a look", as in earlier OCR-only runs.
+- **Not checked:** a real phone over real Wi-Fi, and the Windows Firewall prompt. The live run binds to 127.0.0.1 on purpose, so it does not prompt or expose the PC.
+- **Files:**
+  - docs/features/feature - Physical Book Scanner.md
+  - scripts/phone-scanner-live/run.mjs, scripts/phone-scanner-live/main.cjs
+  - src/main/ipc/book-scanner.ts
+  - src/main/services/book-scanner/phone-link.ts, src/main/services/book-scanner/phone-page.ts
+  - src/preload/index.ts
+  - src/renderer/components/library/scanner/BookScannerModal.tsx, src/renderer/components/library/scanner/PhonePanel.tsx
+  - src/renderer/translations.ts, src/renderer/utils/scan-photo.ts
+  - src/shared/book-scanner.ts, src/shared/qr-code.ts, src/shared/scan-photo-pixels.ts
+  - tests/services/phone-link.test.ts
+  - CURRENT_TASK.md
+- **Commit:** see the commit that adds this entry; recorded in Jira.
+
 ## KEY-643: remove old API keys; keep only the new Gemini key (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user):** "delete any API key in the app and only keep the one that I gave you".
 - **Code:** built-in Google Books key removed (`DEFAULT_GOOGLE_BOOKS_API_KEY = ''`; `GOOGLE_BOOKS_API_KEY` env still works); `google-books-search.provider.ts` sends `key=` only when set; key-fragment fixtures in `tests/services/research-ai.test.ts`, `tests/services/ai-providers.test.ts` and `tests/services/metadata/google-books.provider.test.ts` now fake.
@@ -5,7 +61,7 @@
 - **Checks:** affected tests 43/43 (research-ai, ai-providers, google-books provider, search providers).
 - **Open (user only):** old keys remain in git history (rewrite needs explicit yes); revoke the old Gemini, Google Books and Groq keys in their consoles.
 - **Files:** CURRENT_TASK.md, src/main/services/metadata/providers/google-books.provider.ts, src/main/services/search/providers/google-books-search.provider.ts, tests/services/research-ai.test.ts, tests/services/ai-providers.test.ts, tests/services/metadata/google-books.provider.test.ts.
-- **Commit:** see below.
+- **Commit:** a1fbfca8, pushed to origin/feature/library-domain. Jira KEY-643 Done (comment 10752).
 
 ## KEY-629: book scanner reads covers with Gemini (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user):** "Yes, add Gemini" (decision D1 of the scanner plan), then "test with them" on 8 phone photos the user supplied (5 Arabic, 3 English), and the user's Gemini key pasted in chat for the live test. Rights/consent: the user chose Gemini and agreed to send cover photos to Google (2026-12-12).

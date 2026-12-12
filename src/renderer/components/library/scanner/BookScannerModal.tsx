@@ -4,13 +4,14 @@
  * Filed books can then get a digital copy of the same edition attached for quoting.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookPlus, Camera, CheckCircle2, ChevronRight, FileSearch, Image as ImageIcon, Loader2, RefreshCw, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, BookPlus, Camera, CheckCircle2, ChevronRight, FileSearch, Image as ImageIcon, Loader2, RefreshCw, Smartphone, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { Layer } from '../../ui/Layer';
 import { Modal } from '../../ui/Modal';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import type { TranslationKey } from '../../../translations';
 import { localAssetUrl } from '../../../utils/file-path-helper';
 import { prepareScanPhoto } from '../../../utils/scan-photo';
+import { PhonePanel } from './PhonePanel';
 import { bookCountLabel, formatLibraryNumber } from '../../../utils/book-count';
 import { aiErrorText } from '../../ai/ai-error-text';
 import { useAddons } from '../../features/useAddons';
@@ -88,6 +89,7 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(0);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newStamp, setNewStamp] = useState<ScanStamp>({});
   const [newDefault, setNewDefault] = useState<CoverChoice>(savedDefaultCover);
@@ -102,6 +104,7 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
   }, [api, t]);
 
   useEffect(() => { if (isOpen) void loadSessions(); }, [isOpen, loadSessions]);
+  useEffect(() => { if (!sessionId || !isOpen) setPhoneOpen(false); }, [sessionId, isOpen]);
 
   // The background queue reports each change; a null item means "read the whole session again".
   useEffect(() => {
@@ -259,6 +262,9 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
               <button type="button" onClick={() => fileInput.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-primary text-white px-3 py-1.5 text-sm font-medium">
                 {adding > 0 ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}{t('scannerAddPhotos')}
               </button>
+              <button type="button" onClick={() => setPhoneOpen(true)} data-testid="scanner-phone-open" className="inline-flex items-center gap-2 rounded-lg border border-primary/40 text-primary px-3 py-1.5 text-sm font-medium hover:bg-primary/10">
+                <Smartphone className="w-4 h-4" />{t('scannerPhone')}
+              </button>
               <button type="button" disabled={busy || counts.ready === 0} onClick={() => void fileBooks()} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 text-emerald-400 px-3 py-1.5 text-sm font-medium disabled:opacity-40">
                 <BookPlus className="w-4 h-4" />{t('scannerFileReady', { count: counts.ready })}
               </button>
@@ -312,6 +318,9 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
               </div>
             </div>
           </div>
+        )}
+        {phoneOpen && session && (
+          <PhonePanel sessionId={session.id} t={t} onClose={idle => { setPhoneOpen(false); if (idle) setMessage(t('scannerPhoneStopped')); }} />
         )}
       </div></Modal>
     </div></Layer>

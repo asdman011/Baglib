@@ -1442,6 +1442,14 @@ export const API = {
       ipcRenderer.on('book-scanner:changed', listener);
       return () => { ipcRenderer.removeListener('book-scanner:changed', listener); };
     },
+    /** KEY-640: the phone as a scanner over home Wi-Fi. */
+    phoneStart: (sessionId: string, address?: string): Promise<import('../shared/book-scanner').PhoneLinkStart> => ipcRenderer.invoke('book-scanner:phone-start', sessionId, address),
+    phoneStop: (): Promise<boolean> => ipcRenderer.invoke('book-scanner:phone-stop'),
+    onPhoneStopped: (callback: (event: { sessionId: string; idle: boolean }) => void) => {
+      const listener = (_event: unknown, payload: { sessionId: string; idle: boolean }) => callback(payload);
+      ipcRenderer.on('book-scanner:phone-stopped', listener);
+      return () => { ipcRenderer.removeListener('book-scanner:phone-stopped', listener); };
+    },
   },
   studyInsights: {
     setPaused: paused => ipcRenderer.invoke('study-planner:pause', paused),

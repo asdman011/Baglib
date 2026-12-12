@@ -239,3 +239,78 @@ Verified by code, unit tests and a live run (see §11.4); not yet tried with the
 - **Pipeline:** with the switch on, Gemini reads first. A reading with a title or ISBN replaces local OCR; the catalogue / Shamela match and the "two pieces of evidence" rule are unchanged. When Gemini fails (quota, busy, key, not set up) or finds nothing, local OCR reads the cover and the scan says why Gemini was not used. A scan read by Gemini carries a "Read by Gemini" badge.
 - **Not done:** a daily budget counter ("N left today") and several covers per request; other providers' vision (Claude, OpenAI, Ollama). D2 (encrypting stored keys) is still the user's call.
 
+
+## 13. S9: the phone as a scanner over home Wi-Fi (KEY-640): research and plan (2026-12-12, Claude Code)
+
+The user asked for this on 2026-12-12, which overrides the earlier "later" (D5):
+- the desktop shows a QR code;
+- the phone opens BagLib's page in its browser, without typing an address;
+- it works on a home Wi-Fi with no internet;
+- the page is responsive and good-looking, with per-book options such as "this book is part of a set".
+
+Research: Gemini Neon High with Google Search, chat "Electron Phone Scanner", 2026-12-12. Claude checked the key points against the sources below and the code.
+
+### 13.1 What exists and what we learn
+
+| Project | How it does it | Lesson for BagLib |
+|---|---|---|
+| qrcp (MIT), https://github.com/claudiodangelis/qrcp | Prints a QR code of `http://ip:port/random-path`; the phone needs only its browser. | Zero install on the phone is the right model. It often picks the wrong network adapter (VPN, WSL, Docker), so let the reader switch the address. |
+| miniserve (MIT), https://github.com/svenstaro/miniserve | An upload page in camera mode, a QR code and a random route. | `<input capture>` works over plain http. It listens on every network by default, which is a weakness to avoid. |
+| copyparty (MIT), https://github.com/9001/copyparty | A resumable uploader that survives Wi-Fi drops. | Keep an upload queue with retry on the phone. |
+| LocalSend (Apache-2.0), https://github.com/localsend/localsend | A native app over the local network, with a PIN, a token per file and lockout after failures. | Known bugs: the port still answered after "stop" (issue 3094), and no resume after a dropped connection (issue 3741). BagLib closes the socket for real and retries from the phone. |
+| KDE Connect (GPL), https://kdeconnect.org/ | Native apps. Its "take a photo from the desktop" plugin was removed. | Starting the shot on the phone, not from the PC, is what users understand. |
+| Calibre content server (GPL), https://manual.calibre-ebook.com/faq.html | A local-network web server. | Readers must type the address by hand, which is exactly the problem the QR code solves. |
+| Libib, CLZ, BookBuddy, LibraryThing (proprietary) | Native phone apps with cloud sync and barcode-only scanning. | All of them need the internet or their own app. None do an offline photo inbox in the browser for a home library. |
+
+### 13.2 Camera over plain http (checked)
+
+- **Live viewfinder (`getUserMedia`): blocked.** It only works on https or localhost, and a phone reaches the PC by its home-network address, not localhost. Sources: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia and https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts
+- **A take-photo button (`<input type=file accept=image/* capture=environment>`): works over http** on Android Chrome and iPhone Safari. It opens the phone's own camera app, which takes better photos than a web viewfinder. Sources: https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/capture and https://github.com/svenstaro/miniserve
+- **Self-signed https or a local CA: rejected.** It shows a full-screen warning on every phone, and iPhones are worse. Installing a CA is too much for a home user. Sources: https://github.com/FiloSottile/mkcert and https://stackoverflow.com/questions/57723263
+- **iPhone HEIC:** when the page asks for `image/*`, Safari may hand over HEIC. Safari can decode it into a canvas, so the page re-encodes every photo as JPEG on the phone before upload, upright, with a 2000 px long edge. Android Chrome cannot decode HEIC; the page then shows a clear message.
+
+### 13.3 Decision: how BagLib does it
+
+1. **Server.** Node's own `http` module, no new dependency. It listens only on the one home-network address the reader picks, never on all networks. Port 0 lets the system choose a free one.
+   - It runs only while the scanner's phone panel is open.
+   - It stops on its own after 30 minutes without use.
+   - Stopping closes the socket (avoiding LocalSend issue 3094).
+2. **Pairing.** The QR code holds `http://<address>:<port>/p/<token>`. The token is 32 random bytes and is valid only while this server runs. A new start gives a new token.
+   - Every request outside that path gets a plain 404.
+   - Answers carry `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, a strict CSP with per-page nonces, and `X-Content-Type-Options`.
+3. **Uploads.** The photo is sent as the raw JPEG body (`Content-Type: image/jpeg`).
+   - A cross-site form cannot send that type without a preflight, which the server never grants. The token is also required, and `Origin` must match when present.
+   - Limits: 15 MB per photo, JPEG bytes checked, at most 2 uploads at once, 120 photos a minute.
+   - A per-upload id makes retries safe: the same id never makes a second scan.
+4. **Address.** Lists the home-network IPv4 addresses. It prefers Wi-Fi or Ethernet in private ranges and skips virtual, VPN, WSL, Hyper-V and link-local ones. A dropdown lets the reader switch.
+5. **QR code.** BagLib's own small encoder (byte mode, error-correction level M), written in the repo. It needs no new dependency or download and is drawn as SVG. Tests decode its output with a reference decoder.
+6. **Phone page.** One self-contained page served by BagLib, with no outside files, so it works with no internet.
+   - It follows the phone's language (Arabic RTL or English LTR), with a one-tap عربي / EN switch, and uses logical CSS.
+   - A big take-photo button.
+   - Per-book options before the shot: **"Part of a set"**, then set title, volume number and how many volumes. The set details can stay for the next book, with the volume number going up by one. They become the scan's existing set fields, marked as the reader's own, so nothing overwrites them. No new database field.
+   - A list of this phone's recent scans with live status (reading, ready, needs a look), sent back through Server-Sent Events. If that drops, the page asks again when it comes back to the screen.
+   - "Add the title page" on a scan: sends the imprint photo for that book.
+   - The queue keeps photos in memory with retry and back-off until each is accepted.
+7. **OCR copy.** The desktop makes the high-contrast OCR copy from the uploaded JPEG, using the same pixel routine as the desktop import.
+
+### 13.4 Risks and limits (say them plainly)
+
+- **Windows Firewall.** The first time, Windows asks whether BagLib may receive connections on private networks. The reader must click Allow; BagLib cannot do it for them. If the home Wi-Fi is set as a *public* network, Windows blocks the phone, and the panel says how to fix it.
+- **Router "client isolation"** (common on guest Wi-Fi) blocks the phone from reaching the PC. Nothing in BagLib can fix that; the panel says to use the main Wi-Fi.
+- **No live viewfinder** on the phone (see 13.2). The phone's camera app opens for each photo.
+- Photos queued on the phone are lost if the page is closed before they upload. Not kept in IndexedDB in this phase.
+
+### 13.5 Decisions
+
+No new dependency, download or database field. Uses existing set fields only. The phone server is off unless the reader opens the phone panel.
+
+### 13.6 As built and verified (2026-12-12)
+
+- **Built as planned in 13.3.** The reader opens a batch and clicks **Use my phone**, which shows a QR code, the address, a network picker and help.
+- **Phone page:** "Part of a set" fills the scan's set title, volume and total, kept as the reader's own. "Keep for the next book" moves to the next volume. "Add title page" sends the imprint.
+- **QR self-check:** 35 strings decoded by an independent decoder (jsQR, outside the repo), covering all versions and masks.
+- **Unit tests (`tests/services/phone-link.test.ts`):** token-only paths, CSP, idempotent uploads, refusals (type, origin, size), imprints only for the phone's own scans, SSE, idle stop, address ranking, page language, the QR layout.
+- **Live run (`scripts/phone-scanner-live/run.mjs`)** in Arabic and English with the user's real cover photos, bound to 127.0.0.1. It checked the full path: QR → phone page → set options → two photos → title page → live status → stop.
+- **Still to try on the user's own phone and Wi-Fi:**
+  - the Windows Firewall prompt;
+  - a real camera, including iPhone HEIC.

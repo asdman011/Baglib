@@ -677,3 +677,11 @@ export function visionLines(fields: ScanFields): string[] {
   return [fields.title, fields.subtitle, ...(fields.authors ?? []), fields.muhaqqiq, fields.publisher, fields.edition, fields.yearLabel, fields.isbn]
     .filter((line): line is string => Boolean(line));
 }
+
+/** KEY-640: one home-network address the phone link can listen on. */
+export interface LanAddress { address: string; name: string; preferred: boolean }
+
+/** KEY-640: the answer to starting the phone link. `qr.path` is an SVG path in a `0 0 size size` box. */
+export type PhoneLinkStart =
+  | { ok: true; url: string; address: string; addresses: LanAddress[]; qr: { path: string; size: number } }
+  | { ok: false; reason: 'no-network' | 'start-failed'; addresses: LanAddress[] };
