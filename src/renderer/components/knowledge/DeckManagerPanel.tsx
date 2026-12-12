@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronRight,
   FolderPlus,
   Filter,
+  Plus,
+  RotateCcw,
   Settings,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddonEnabled } from '../features/useAddons';
 import type { TranslationKey } from '../../translations';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -28,6 +33,7 @@ import type { DeckTreeNode, StudiedTodayStats } from '../../../shared/srs';
 export interface DeckManagerPanelProps {
   onSelectDeck?: (deck: DeckTreeNode) => void;
   onStudyDeck?: (deckId: string) => void;
+  onAddCard?: () => void;
 }
 
 interface FlatDeckRow {
@@ -76,11 +82,14 @@ function formatStudiedDuration(
 export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
   onSelectDeck,
   onStudyDeck,
+  onAddCard,
 }) => {
   const { t, dir } = useWorkspace();
+  const ankiEnabled = useAddonEnabled('anki');
   const [tree, setTree] = useState<DeckTreeNode[]>([]);
   const [studied, setStudied] = useState<StudiedTodayStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
 
   // Modals & Popups
@@ -116,26 +125,34 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
       const api = window.electronAPI?.knowledgeCards;
       if (!api?.deckTree) {
         setTree([]);
+        setLoadError(false);
         return;
       }
       const [rows, stats] = await Promise.all([
         api.deckTree(),
-        api.studiedToday ? api.studiedToday() : Promise.resolve(null),
+        api.studiedToday ? api.studiedToday().catch(() => null) : Promise.resolve(null),
       ]);
-      setTree(rows);
+      const safeRows = Array.isArray(rows) ? rows : [];
+      setTree(safeRows);
       setStudied(stats);
+      setLoadError(false);
       const nextCollapsed = new Set<string>();
-      for (const n of collectAllNodes(rows)) {
+      for (const n of collectAllNodes(safeRows)) {
         if (n.collapsed) nextCollapsed.add(n.id);
       }
       setCollapsedIds(nextCollapsed);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    const timer = window.setTimeout(() => {
+      void refresh();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [refresh]);
 
   useEffect(() => {
@@ -250,9 +267,46 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
             <div className="h-7 rounded-lg bg-canvas animate-pulse" />
             <div className="h-7 rounded-lg bg-canvas animate-pulse" />
           </div>
+        ) : loadError ? (
+          <div role="alert" className="px-6 py-10 text-center space-y-3">
+            <div className="inline-flex items-center justify-center size-10 rounded-full bg-danger/10 text-danger">
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-medium text-danger leading-relaxed">{t('srsFailed')}</p>
+            <div className="flex justify-center">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-deck-retry-btn
+                icon={<RotateCcw className="size-3.5" />}
+                onClick={() => void refresh()}
+              >
+                {t('lookupRetry')}
+              </Button>
+            </div>
+          </div>
         ) : flatRows.length === 0 ? (
-          <div className="px-6 py-10 text-center space-y-3">
-            <p className="text-sm text-text-muted leading-relaxed">{t('ankiEmptyDecksHint')}</p>
+          <div data-cards-empty-state aria-label={t('ankiEmptyDecksHint')} className="px-6 py-10 text-center space-y-4">
+            <div className="inline-flex items-center justify-center size-11 rounded-2xl bg-primary/10 text-primary-text">
+              <Sparkles className="size-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5 max-w-md mx-auto">
+              <h2 className="text-base font-semibold text-text leading-relaxed">{t('cardsEmptyTitle')}</h2>
+              <p className="text-sm text-text-muted leading-relaxed">{t('cardsEmptyHowTo')}</p>
+            </div>
+            {onAddCard && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  data-empty-add-card-btn
+                  icon={<Plus className="size-3.5" />}
+                  onClick={onAddCard}
+                >
+                  {t('cardsEmptyAddButton')}
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <div role="list" className="divide-y divide-border/50">
@@ -352,15 +406,17 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
           {t('ankiCreateDeck')}
         </Button>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          data-import-file-btn
-          icon={<Upload className="size-3.5" />}
-          onClick={() => setAnkiDialog({ deck: null })}
-        >
-          {t('ankiImportFile')}
-        </Button>
+        {ankiEnabled && (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-import-file-btn
+            icon={<Upload className="size-3.5" />}
+            onClick={() => setAnkiDialog({ deck: null })}
+          >
+            {t('ankiImportFile')}
+          </Button>
+        )}
 
         <Button
           variant="secondary"

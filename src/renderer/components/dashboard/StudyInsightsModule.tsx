@@ -59,7 +59,7 @@ export function StudyInsightsModule() {
   const today = summary?.days.find(day => day.date === civilDate(new Date()));
   return <section data-study-insights className="border border-subtle rounded-xl bg-surface p-4 space-y-4 min-w-0">
     <h2 className="text-lg font-bold">{t('studyInsightsTitle')}</h2>
-    {reviews && <button type="button" onClick={() => setViewMode('notes')} className="text-sm underline">{t('srsCounts', { due: reviews.due, reviewed: reviews.reviewedToday })}</button>}
+    {reviews && <button type="button" onClick={() => setViewMode('cards')} className="text-sm underline">{t('srsCounts', { due: reviews.due, reviewed: reviews.reviewedToday })}</button>}
     {error && <p role="alert">{t('plannerError')}</p>}
     {!summary ? (error ? <p>{unavailable}</p> : <FeedbackSkeleton />) : <>
       <p className="text-xs text-muted">{t(summary.timeSource === 'sessions' ? 'studySessionSource' : summary.timeSource === 'dwell' ? 'studyDwellSource' : 'studyNoTimeSource')}</p>

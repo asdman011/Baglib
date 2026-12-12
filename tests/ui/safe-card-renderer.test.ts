@@ -182,3 +182,17 @@ test('saved cards list (KEY-393 follow-up): template HTML shows as readable text
   assert.ok(!cardTextForList(io, 'front').includes('<'), 'no markup leaks');
   assert.ok(!cardTextForList(io, 'front').includes('anki.'), 'no script text leaks');
 });
+
+test('safe card renderer (KEY-653): fresh iframe key on srcDoc change and non-looping body height measurement', async () => {
+  const { cardFrameKey } = await import('../../src/renderer/components/knowledge/SafeCardRenderer');
+  const k1 = cardFrameKey('<html><body>front</body></html>');
+  const k2 = cardFrameKey('<html><body>front<hr id=answer>back</body></html>');
+  assert.notEqual(k1, k2, 'changing srcDoc must change the iframe key so sandboxed OOPIFs mount cleanly');
+  assert.equal(k1, cardFrameKey('<html><body>front</body></html>'), 'identical srcDoc keeps a stable key');
+
+  const html = renderToString(
+    React.createElement(SafeCardRenderer, { html: '<div>Question</div>', css: '.card { font-size: 20px; }', side: 'front' }),
+  );
+  assert.ok(html.includes('getBoundingClientRect().height'), 'reportHeight measures body/card bounding height rather than viewport scrollHeight');
+  assert.ok(!html.includes('document.documentElement.scrollHeight || document.body.scrollHeight'), 'must not feed iframe viewport height back into resize');
+});

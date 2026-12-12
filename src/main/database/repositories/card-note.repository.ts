@@ -692,12 +692,13 @@ export class CardNoteRepository {
         .prepare(`SELECT id FROM deck WHERE parent_id IS NULL AND name = ?`)
         .get(deckId) as { id: string } | undefined;
       if (!existingByName) {
+        const defaultName = deckId === 'memorization' ? 'Memorization' : deckId;
         this.db
           .prepare(
             `INSERT OR IGNORE INTO deck (id, name, parent_id, kind, preset_id, created_at, updated_at)
              VALUES (?, ?, NULL, 'normal', NULL, ?, ?)`
           )
-          .run(deckId, deckId, now, now);
+          .run(deckId, defaultName, now, now);
       }
     }
     const maxPos = (

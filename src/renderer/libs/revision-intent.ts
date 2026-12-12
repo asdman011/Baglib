@@ -33,3 +33,26 @@ export type BookRevisionRequest = { mode: 'deck' | 'questions'; workId?: string;
 export function requestBookRevision(detail: BookRevisionRequest): void {
   window.dispatchEvent(new CustomEvent(BOOK_REVISION_EVENT, { detail }));
 }
+
+export const ANKI_VIEW_EVENT = 'baglib:anki-view';
+
+export type AnkiViewIntent = {
+  view?: 'decks' | 'overview' | 'browse' | 'stats' | 'add';
+  deckId?: string | null;
+  search?: string;
+};
+
+let pendingAnkiView: AnkiViewIntent | null = null;
+
+export function queueAnkiView(intent: AnkiViewIntent): void {
+  pendingAnkiView = intent;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ANKI_VIEW_EVENT, { detail: intent }));
+  }
+}
+
+export function takeAnkiView(): AnkiViewIntent | null {
+  const queued = pendingAnkiView;
+  pendingAnkiView = null;
+  return queued;
+}

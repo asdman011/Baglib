@@ -10,6 +10,23 @@ import { ImageOcclusionEditor } from './ImageOcclusionEditor';
 import { generateCards } from '../../../shared/revision/template-engine';
 import { fieldSides, type FieldSide } from '../../../shared/revision/field-sides';
 import type { CardNote, CardNoteType, SaveNoteInput } from '../../../shared/types/card-notes';
+import type { DeckTreeNode } from '../../../shared/srs';
+
+const DEFAULT_MEMORIZATION_DECK_ID = 'memorization';
+
+function flattenNormalDecks(nodes: DeckTreeNode[]): Array<{ id: string; fullName: string }> {
+  const out: Array<{ id: string; fullName: string }> = [];
+  const walk = (list: DeckTreeNode[]) => {
+    for (const node of list) {
+      if (node.kind === 'normal') {
+        out.push({ id: node.id, fullName: node.fullName || node.name });
+        walk(node.children);
+      }
+    }
+  };
+  walk(nodes);
+  return out;
+}
 
 export interface NoteEditorModalProps {
   note?: CardNote | null;
@@ -38,6 +55,8 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [protectSourceText, setProtectSourceText] = useState(false);
   const [decksForNote, setDecksForNote] = useState<string[]>([]);
+  const [availableDecks, setAvailableDecks] = useState<Array<{ id: string; fullName: string }>>([]);
+  const [targetDeckId, setTargetDeckId] = useState<string>(deckId || DEFAULT_MEMORIZATION_DECK_ID);
   const [showSharedPrompt, setShowSharedPrompt] = useState(false);
   const [compareField, setCompareField] = useState<string | null>(null);
   const [previewTab, setPreviewTab] = useState<'front' | 'back'>('front');
@@ -78,6 +97,15 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
           }
           setFields(initialFields);
           setDecksForNote([]);
+          const tree = await window.electronAPI?.knowledgeCards?.deckTree?.().catch(() => [] as DeckTreeNode[]);
+          if (!active) return;
+          const flat = flattenNormalDecks(Array.isArray(tree) ? tree : []);
+          setAvailableDecks(flat);
+          const initialDeck =
+            (deckId && flat.some(d => d.id === deckId) ? deckId : deckId) ||
+            flat[0]?.id ||
+            DEFAULT_MEMORIZATION_DECK_ID;
+          setTargetDeckId(initialDeck);
         }
       } catch (err: unknown) {
         if (active) {
@@ -89,7 +117,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
 
     load();
     return () => { active = false; };
-  }, [isOpen, note, initialNoteTypeId]);
+  }, [isOpen, note, initialNoteTypeId, deckId]);
 
   const selectedType = useMemo(
     () => noteTypes.find(t => t.id === selectedTypeId) || noteTypes[0],
@@ -164,7 +192,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
         id: targetNoteId,
         noteTypeId: selectedTypeId,
         fields,
-        deckId: !targetNoteId ? deckId : undefined,
+        deckId: !targetNoteId ? (targetDeckId || DEFAULT_MEMORIZATION_DECK_ID) : undefined,
       };
 
       const result = await window.electronAPI.cardNotes.saveNote(saveInput);
@@ -238,6 +266,30 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                 ))}
               </select>
             </div>
+
+            {/* Target Deck Selector for new notes */}
+            {!note && (
+              <div>
+                <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  {t('cardsDeckFieldLabel')}
+                </label>
+                <select
+                  value={targetDeckId}
+                  onChange={e => setTargetDeckId(e.target.value)}
+                  data-note-deck-select
+                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                >
+                  {!availableDecks.some(d => d.id === DEFAULT_MEMORIZATION_DECK_ID) && (
+                    <option value={DEFAULT_MEMORIZATION_DECK_ID}>{t('cardsDefaultDeckName')}</option>
+                  )}
+                  {availableDecks.map(d => (
+                    <option key={d.id} value={d.id}>
+                      {d.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Fields Inputs */}
             <div className="space-y-4">

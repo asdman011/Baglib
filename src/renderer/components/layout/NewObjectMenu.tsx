@@ -7,6 +7,7 @@ import { Menu, type MenuItemProps } from '../ui/Menu';
 import { filterNewObjectActions } from './nav-model';
 import { useAddons } from '../features/useAddons';
 import { openQuickNoteModal } from '../../utils/study-navigation';
+import { queueAnkiView } from '../../libs/revision-intent';
 
 export function runNewObjectAction(id: string, { setViewMode, setIsImportWizardOpen }: Pick<ReturnType<typeof useWorkspace>, 'setViewMode' | 'setIsImportWizardOpen'>) {
     switch (id) {
@@ -21,6 +22,7 @@ export function runNewObjectAction(id: string, { setViewMode, setIsImportWizardO
         openQuickNoteModal();
         break;
       case 'new-card':
+        queueAnkiView({ view: 'add' });
         setViewMode('cards');
         window.dispatchEvent(new CustomEvent('baglib:new-card'));
         break;

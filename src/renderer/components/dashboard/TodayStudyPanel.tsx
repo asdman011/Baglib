@@ -26,6 +26,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { requestRevisionIntent } from '../../libs/revision-intent';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { civilDate, addCivilDays } from '../../../shared/study-planner';
 import { navigateStudyReference } from '../../utils/study-navigation';
@@ -331,7 +332,8 @@ export function TodayStudyPanel() {
         );
       } catch {}
     } else if (step.kind === 'srs') {
-      setViewMode('notes');
+      requestRevisionIntent({ kind: 'review', deckId: null });
+      setViewMode('cards');
     } else if (step.kind === 'planner') {
       setViewMode('planner');
     } else if (step.kind === 'pathway') {

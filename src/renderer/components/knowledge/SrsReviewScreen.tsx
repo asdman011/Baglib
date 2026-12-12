@@ -9,6 +9,9 @@ import {
   MoreHorizontal,
   Pause,
   Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
 import { useTabKeysActive, useWorkspace } from '../context/WorkspaceContext';
@@ -739,18 +742,68 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
             <div className="h-8 w-40 mx-auto rounded-lg bg-surface animate-pulse" />
             <div className="h-44 rounded-2xl bg-surface animate-pulse" />
           </div>
+        ) : error && !queue ? (
+          <div role="alert" className="w-full max-w-[560px] rounded-2xl border border-danger/30 bg-surface p-8 text-center space-y-4">
+            <div className="inline-flex items-center justify-center size-11 rounded-full bg-danger/10 text-danger">
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-medium text-danger leading-relaxed">{error}</p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                data-srs-retry-btn
+                icon={<RotateCcw className="size-3.5" />}
+                onClick={() => void load()}
+              >
+                {t('lookupRetry')}
+              </Button>
+              <Button variant="secondary" size="sm" data-srs-return-button onClick={onClose}>
+                {t('ankiNavDecks')}
+              </Button>
+            </div>
+          </div>
         ) : !card ? (
           <div className="w-full max-w-[600px] space-y-6 text-center">
-            <EmptyState
-              icon={<CheckCircle className="size-10 text-emerald-500" />}
-              title={t('ankiCongratsTitle')}
-              description={queue?.nextDue ? `${t('srsNext')} ${new Date(queue.nextDue).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}` : t('srsEmpty')}
-              action={
-                <Button variant="primary" size="sm" data-srs-return-button onClick={onClose}>
-                  {t('ankiNavDecks')}
-                </Button>
-              }
-            />
+            {!queue?.nextDue && (queue?.reviewedToday ?? 0) === 0 ? (
+              <div data-srs-empty-state>
+                <EmptyState
+                  icon={<Sparkles className="size-10 text-primary-text" />}
+                  title={t('cardsEmptyTitle')}
+                  description={t('cardsEmptyHowTo')}
+                  action={
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        data-srs-add-card-btn
+                        icon={<Plus className="size-3.5" />}
+                        onClick={() => {
+                          queueAnkiView({ view: 'add' });
+                          onClose();
+                        }}
+                      >
+                        {t('cardsEmptyAddButton')}
+                      </Button>
+                      <Button variant="secondary" size="sm" data-srs-return-button onClick={onClose}>
+                        {t('ankiNavDecks')}
+                      </Button>
+                    </div>
+                  }
+                />
+              </div>
+            ) : (
+              <EmptyState
+                icon={<CheckCircle className="size-10 text-emerald-500" />}
+                title={t('ankiCongratsTitle')}
+                description={queue?.nextDue ? `${t('srsNext')} ${new Date(queue.nextDue).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}` : t('srsEmpty')}
+                action={
+                  <Button variant="primary" size="sm" data-srs-return-button onClick={onClose}>
+                    {t('ankiNavDecks')}
+                  </Button>
+                }
+              />
+            )}
             <ReviseNextList />
           </div>
         ) : (

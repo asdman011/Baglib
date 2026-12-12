@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAddons } from '../features/useAddons';
+import { AddonRequiredCard } from '../features/AddonRequiredCard';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
@@ -18,23 +20,16 @@ import { SunnahDeckDialog } from './SunnahDeckDialog';
 import { CardDecksPanel } from './CardDecksPanel';
 import { requestBookRevision } from './BookRevisionHost';
 import { StatisticsWorkspace } from '../statistics/StatisticsWorkspace';
+import {
+  ANKI_VIEW_EVENT,
+  queueAnkiView,
+  takeAnkiView,
+  type AnkiViewIntent,
+} from '../../libs/revision-intent';
 import type { PreservedKnowledge } from '../../../shared/types/knowledge-cards';
 import type { DeckTreeNode } from '../../../shared/srs';
 
-export const ANKI_VIEW_EVENT = 'baglib:anki-view';
-
-export type AnkiViewIntent = {
-  view?: 'decks' | 'overview' | 'browse' | 'stats' | 'add';
-  deckId?: string | null;
-  search?: string;
-};
-
-let pendingAnkiView: AnkiViewIntent | null = null;
-
-export function queueAnkiView(intent: AnkiViewIntent): void {
-  pendingAnkiView = intent;
-  window.dispatchEvent(new CustomEvent(ANKI_VIEW_EVENT, { detail: intent }));
-}
+export { ANKI_VIEW_EVENT, queueAnkiView, type AnkiViewIntent };
 
 export interface SavedCardsPanelProps {
   initialSearch?: string;
@@ -46,6 +41,9 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
   onStartReview,
 }) => {
   const { t, dir } = useWorkspace();
+  const { isEnabled: isAddonOn } = useAddons();
+  const ankiEnabled = isAddonOn('anki');
+  const statsEnabled = isAddonOn('statistics');
   const [view, setView] = useState<'decks' | 'overview' | 'browse'>(
     initialSearch ? 'browse' : 'decks',
   );
@@ -105,21 +103,19 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
   }, []);
 
   useEffect(() => {
-    let timer: number | null = null;
-    if (pendingAnkiView) {
-      const queued = pendingAnkiView;
-      pendingAnkiView = null;
-      timer = window.setTimeout(() => applyViewIntent(queued), 0);
-    }
+    const timer = window.setTimeout(() => {
+      const queued = takeAnkiView();
+      if (queued) applyViewIntent(queued);
+    }, 0);
     const onAnkiView = (ev: Event) => {
       const detail = (ev as CustomEvent<AnkiViewIntent>).detail;
       if (!detail) return;
-      pendingAnkiView = null;
+      takeAnkiView();
       applyViewIntent(detail);
     };
     window.addEventListener(ANKI_VIEW_EVENT, onAnkiView);
     return () => {
-      if (timer !== null) window.clearTimeout(timer);
+      window.clearTimeout(timer);
       window.removeEventListener(ANKI_VIEW_EVENT, onAnkiView);
     };
   }, [applyViewIntent]);
@@ -139,7 +135,7 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
         onAdd={() => setAddModalOpen(true)}
         onBrowse={() => setView('browse')}
         onStats={() => setStatsModalOpen(true)}
-        onOpenImportExport={() => setAnkiDialogOpen(true)}
+        onOpenImportExport={ankiEnabled ? () => setAnkiDialogOpen(true) : undefined}
         onOpenNoteTypes={() => setNoteTypeManagerOpen(true)}
         onOpenSyncReview={() => setSyncReviewOpen(true)}
         onOpenBookRevision={() => setSourceGenModalOpen(true)}
@@ -160,6 +156,7 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
             setView('overview');
           }}
           onStudyDeck={(deckId) => onStartReview?.(deckId)}
+          onAddCard={() => setAddModalOpen(true)}
         />
       )}
 
@@ -254,7 +251,7 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
         size="xl"
       >
         <div className="max-h-[78vh] overflow-y-auto pe-1">
-          <StatisticsWorkspace />
+          {statsEnabled ? <StatisticsWorkspace /> : <AddonRequiredCard addonId="statistics" />}
         </div>
       </Modal>
 

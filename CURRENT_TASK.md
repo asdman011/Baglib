@@ -1,3 +1,43 @@
+## KEY-653: fix blank memorisation cards and review screen (2026-12-12). Agent: Antigravity (implementation), Claude Code reviews. Status: ready-for-review
+- **Request:** Reproduce and fix the blank memorisation cards / review screen in both Arabic (RTL) and English (LTR), empty and populated, with clear bilingual empty guidance and working review.
+- **Root causes found (live in Electron):**
+  1. `SafeCardRenderer.tsx` rendered `<iframe sandbox="allow-scripts" srcDoc={srcDoc}>` (an Electron OOPIF) with fallback `css=""` while `cardNotes.getNote()` loaded, then mutated `srcdoc` ~12 ms later when CSS arrived; mutating `srcdoc` mid-boot permanently collapsed the OOPIF layout (`htmlRect = 0x0`, `bodyRect = 0x0`), leaving both front and back of every note-based card visually blank. Also fixed `reportHeight()` measuring `documentElement.scrollHeight` (viewport feedback loop `+20px` per resize) to measure `document.body`/`#card-content` height instead.
+  2. `NoteEditorModal.tsx` had no target deck selector and saved notes with `deckId: undefined` when opened from the Decks view, creating cards without `deck_card` or `srs_state` so Decks remained empty.
+  3. `SavedCardsPanel.tsx` consumed `pendingAnkiView` synchronously before `setTimeout`, dropping queued Add-modal intents under React StrictMode; `DeckManagerPanel.tsx` and `SrsReviewScreen.tsx` lacked clear empty-state guidance and IPC error/retry handling (review showed "Congratulations!" on IPC failure).
+  4. `TodayStudyPanel.tsx` and `StudyInsightsModule.tsx` routed SRS links to `'notes'` instead of `'cards'`; `command-items.ts` omitted `ws:cards`; `src/main/ipc/knowledge-cards.ts` rejected `http://127.0.0.1:3000`.
+- **Fix:**
+  - `SafeCardRenderer.tsx`: exported `cardFrameKey(srcDoc)` and keyed `<iframe>` on it so every `srcDoc` update mounts a clean OOPIF; updated `reportHeight()` to measure body/card height.
+  - `NoteEditorModal.tsx` & `card-note.repository.ts`: added Target Deck `<select data-note-deck-select>` defaulting to `'memorization'` (`'Memorization'`).
+  - `DeckManagerPanel.tsx`, `SrsReviewScreen.tsx`, `SavedCardsPanel.tsx`, `KnowledgeCardsView.tsx`, `revision-intent.ts`, `NewObjectMenu.tsx`, `TodayStudyPanel.tsx`, `StudyInsightsModule.tsx`, `command-items.ts`, `translations.ts`: added bilingual empty guidance (`cardsEmptyTitle`, `cardsEmptyHowTo`, `cardsEmptyAddButton`, `cardsDeckFieldLabel`, `cardsDefaultDeckName`, keeping `ankiEmptyDecksHint`), error+retry alerts, StrictMode-safe intent queue, `anki`/`statistics` add-on guards, and corrected navigation.
+- **No new dependency, download, or DB entity/field.**
+- **Checks:**
+  - `tests/ui/memorise-cards-screen.test.ts` (8/8 failed pre-fix, 8/8 pass post-fix), `tests/ui/safe-card-renderer.test.ts` (10/10 pass), `tests/ui/translation-keys.test.ts` (2/2 pass).
+  - Full suite `node scripts/test-runner.js`: passed except the known pre-existing `tests/main/window-visibility.test.ts` CRLF regex failure (and `ankiEmptyDecksHint`, subsequently fixed and re-verified 2/2 pass).
+  - `tsc --noEmit`: 0 errors; `npm run build:main`: PASS; `npm run build:renderer`: PASS (5 pre-existing `::highlight` warnings); ESLint on all modified files: 0 errors/warnings.
+  - Live `node scripts/memorise-screen-live/run.mjs` (AR & EN, off-screen throwaway profiles under `.baglib-data/memorise-screen-evidence/`): PASS (`ar: frontPx=1257, backPx=3744`; `en: frontPx=1983, backPx=6543`; 0 console/page errors); all 14 screenshots visually inspected.
+- **Report:** `docs/agent-ops/reports/KEY-653.md`.
+- **Files:**
+  - `src/main/database/repositories/card-note.repository.ts`
+  - `src/main/ipc/knowledge-cards.ts`
+  - `src/renderer/components/dashboard/StudyInsightsModule.tsx`
+  - `src/renderer/components/dashboard/TodayStudyPanel.tsx`
+  - `src/renderer/components/knowledge/DeckManagerPanel.tsx`
+  - `src/renderer/components/knowledge/KnowledgeCardsView.tsx`
+  - `src/renderer/components/knowledge/NoteEditorModal.tsx`
+  - `src/renderer/components/knowledge/SafeCardRenderer.tsx`
+  - `src/renderer/components/knowledge/SavedCardsPanel.tsx`
+  - `src/renderer/components/knowledge/SrsReviewScreen.tsx`
+  - `src/renderer/components/layout/NewObjectMenu.tsx`
+  - `src/renderer/components/layout/command-items.ts`
+  - `src/renderer/libs/revision-intent.ts`
+  - `src/renderer/translations.ts`
+  - `tests/ui/memorise-cards-screen.test.ts`
+  - `tests/ui/safe-card-renderer.test.ts`
+  - `scripts/memorise-screen-live/main.cjs`
+  - `scripts/memorise-screen-live/run.mjs`
+  - `CURRENT_TASK.md`
+
+
 ## KEY-650 / KEY-652 / KEY-654: no blurry or wrong page when turning pages; fast paging checked for errors; picture filter off by default for Arabic books (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user, voice 2026-12-12):** the next page looks blurry for a moment when turning pages (KEY-650, "really important"); errors when scrolling or turning very fast (KEY-652).
 - **Measured first:** new live harness `scripts/reader-page-turn-live/` measures every animation frame for 1.2 s after each turn: shown page, sharpness of the middle 240×240 device pixels against the final drawing, an 8×8 picture signature against the final one, canvas resolution against its shown size, and whether the loading overlay covers a drawn page. It also logs renderer long tasks, main-process event-loop stalls, and every console error after fast paging and fast continuous scrolling.

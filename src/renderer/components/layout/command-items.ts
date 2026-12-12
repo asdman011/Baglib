@@ -21,6 +21,7 @@ import {
   BookA,
   Feather,
   Settings,
+  Sparkles,
   Globe,
   type LucideIcon,
 } from 'lucide-react';
@@ -63,6 +64,7 @@ const WORKSPACE_COMMANDS: readonly {
   { id: 'categories', titleKey: 'navCategories', groupKey: 'navLibraryGroup', icon: Layers },
   { id: 'lectures', titleKey: 'lecturesTitle', groupKey: 'navLibraryGroup', icon: Clapperboard },
   { id: 'notes', titleKey: 'navNotes', groupKey: 'navNotesGroup', icon: FileText },
+  { id: 'cards', titleKey: 'navNotesCards', groupKey: 'navNotesGroup', icon: Sparkles },
   { id: 'pathways', titleKey: 'pathwaysTitle', groupKey: 'navResearchGroup', icon: Route },
   { id: 'coursera', titleKey: 'courseraTitle', groupKey: 'navResearchGroup', icon: GraduationCap },
   { id: 'quran', titleKey: 'navQuran', groupKey: 'navIslamicGroup', icon: BookMarked },

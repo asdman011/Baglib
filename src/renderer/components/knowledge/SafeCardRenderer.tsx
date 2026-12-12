@@ -154,6 +154,15 @@ export function filterCardFrameMessage(
   return null;
 }
 
+export function cardFrameKey(srcDoc: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < srcDoc.length; i++) {
+    hash ^= srcDoc.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${srcDoc.length}-${(hash >>> 0).toString(36)}`;
+}
+
 export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
   html,
   css = '',
@@ -344,10 +353,15 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       });
     });
 
-    // Notify parent of content height
+    // Notify parent of content height (measure body/card rather than documentElement.scrollHeight so the iframe viewport never feeds back into itself)
     function reportHeight() {
-      const height = document.documentElement.scrollHeight || document.body.scrollHeight;
-      window.parent.postMessage({ type: 'baglib-card-resize', height, frameId: "${frameId}" }, '*');
+      const card = document.getElementById('card-content');
+      const bodyHeight = document.body ? document.body.getBoundingClientRect().height : 0;
+      const cardHeight = card ? card.getBoundingClientRect().height + 32 : 0;
+      const height = Math.ceil(Math.max(bodyHeight, cardHeight, document.body ? document.body.scrollHeight : 0));
+      if (height > 0) {
+        window.parent.postMessage({ type: 'baglib-card-resize', height, frameId: "${frameId}" }, '*');
+      }
     }
     window.addEventListener('load', reportHeight);
     new ResizeObserver(reportHeight).observe(document.body);
@@ -355,6 +369,8 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
 </body>
 </html>`;
   }, [resolvedHtml, css, rtl, typedAnswer, frameId, theme, ioScript]);
+
+  const frameKey = useMemo(() => cardFrameKey(srcDoc), [srcDoc]);
 
   // Listen to messages from sandboxed frame
   useEffect(() => {
@@ -378,6 +394,7 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
   return (
     <div className={`w-full overflow-hidden ${className}`}>
       <iframe
+        key={frameKey}
         ref={frameRef}
         data-card-frame
         data-card-side={side}

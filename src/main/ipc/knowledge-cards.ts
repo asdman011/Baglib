@@ -32,11 +32,24 @@ import {
 } from '../../shared/types/card-notes';
 
 const repository = () => new KnowledgeCardRepository(getDatabase());
+export function isAllowedKnowledgeCardsFrameUrl(rawUrl: string): boolean {
+  try {
+    const url = new URL(rawUrl);
+    if (url.username || url.password) return false;
+    return (
+      (url.protocol === 'app:' && url.hostname === '-') ||
+      (url.protocol === 'file:' && !url.hostname) ||
+      url.origin === 'http://localhost:3000' ||
+      url.origin === 'http://127.0.0.1:3000'
+    );
+  } catch {
+    return false;
+  }
+}
 const authorize = (event: IpcMainInvokeEvent) => {
   const frame = event.senderFrame;
   if (!frame || frame !== event.sender.mainFrame) throw new Error('invalid-request');
-  const url = new URL(frame.url);
-  if (url.username || url.password || !(url.protocol === 'app:' && url.hostname === '-' || url.protocol === 'file:' && !url.hostname || url.origin === 'http://localhost:3000')) throw new Error('invalid-request');
+  if (!isAllowedKnowledgeCardsFrameUrl(frame.url)) throw new Error('invalid-request');
 };
 const reviewService = (event: IpcMainInvokeEvent) => { authorize(event); return new SrsService(getDatabase()); };
 const deckService = (event: IpcMainInvokeEvent) => { authorize(event); return new CardDeckService(getDatabase()); };

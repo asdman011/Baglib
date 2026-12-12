@@ -5,7 +5,7 @@ import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
 import { peekRevisionIntent, REVISION_INTENT_EVENT, takeRevisionIntent } from '../../libs/revision-intent';
-import { SavedCardsPanel } from './SavedCardsPanel';
+import { queueAnkiView, SavedCardsPanel } from './SavedCardsPanel';
 import { SrsReviewScreen } from './SrsReviewScreen';
 
 /**
@@ -29,6 +29,11 @@ export function KnowledgeCardsView() {
       startReview((e as CustomEvent<{ deckId?: string | null }>).detail?.deckId ?? null);
     };
     const handleShowCards = (e: Event) => { if (isTabEventTarget(tabRef.current, e)) setMode('cards'); };
+    const handleNewCard = (e: Event) => {
+      if (!isTabEventTarget(tabRef.current, e)) return;
+      queueAnkiView({ view: 'add' });
+      setMode('cards');
+    };
     // KEY-412: "Revise next" asks to review a deck, or to open the narrator deck dialog (in the deck list).
     const handleRevisionIntent = (e?: Event) => {
       if (e && !isTabEventTarget(tabRef.current, e)) return;
@@ -40,12 +45,12 @@ export function KnowledgeCardsView() {
     window.addEventListener(REVISION_INTENT_EVENT, handleRevisionIntent);
     window.addEventListener('baglib:start-review', handleStartReview);
     window.addEventListener('baglib:open-cards', handleShowCards);
-    window.addEventListener('baglib:new-card', handleShowCards);
+    window.addEventListener('baglib:new-card', handleNewCard);
     return () => {
       window.removeEventListener(REVISION_INTENT_EVENT, handleRevisionIntent);
       window.removeEventListener('baglib:start-review', handleStartReview);
       window.removeEventListener('baglib:open-cards', handleShowCards);
-      window.removeEventListener('baglib:new-card', handleShowCards);
+      window.removeEventListener('baglib:new-card', handleNewCard);
     };
   }, []);
 

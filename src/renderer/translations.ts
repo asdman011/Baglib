@@ -8497,6 +8497,11 @@ export const translations = {
     globalSearchInsertedNote: "تم الإدراج في الملاحظة المفتوحة",
     globalSearchKeyboardHint: "↑↓ للتنقل · Enter للفتح · Ctrl+C للنسخ · Esc للإغلاق",
     globalSearchMoreCount: "عرض الكل ({count})",
+    cardsEmptyTitle: "لا توجد بطاقات استذكار بعد",
+    cardsEmptyHowTo: "أنشئ بطاقة جديدة بالضغط على «إضافة»، أو حدّد نصًا في الكتب أو القرآن أو السنة أو الرافد وأضفه إلى الحفظ، أو أنشئ رزمة، أو استورد ملف Anki.",
+    cardsEmptyAddButton: "إضافة بطاقة",
+    cardsDeckFieldLabel: "الرزمة",
+    cardsDefaultDeckName: "الحفظ (الرزمة الافتراضية)",
   },
   en: {
     aiPrivacyConnectionOk: "Provider connection succeeded.",
@@ -16995,6 +17000,11 @@ export const translations = {
     globalSearchInsertedNote: "Inserted into open note",
     globalSearchKeyboardHint: "↑↓ navigate · Enter open · Ctrl+C copy · Esc close",
     globalSearchMoreCount: "Show all ({count})",
+    cardsEmptyTitle: "No memorisation cards yet",
+    cardsEmptyHowTo: "Press Add to create a card, highlight or look up text in books, Quran, Sunnah or Feed and add it to memorisation, create a deck, or import an Anki package.",
+    cardsEmptyAddButton: "Add card",
+    cardsDeckFieldLabel: "Deck",
+    cardsDefaultDeckName: "Memorization (default deck)",
   }
 };
 
