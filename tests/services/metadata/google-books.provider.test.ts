@@ -254,7 +254,7 @@ describe('GoogleBooksProvider (Task 5.4 & 5.5)', () => {
     it('retrieves volume details by stripping gb- prefix', async () => {
       (googleBooksClient as unknown).getJson = async (url: string) => {
         assert.ok(url.startsWith('/volumes/kacTBQAAQBAJ'));
-        assert.ok(url.includes('key=AIzaSyDLDKUVqab2CqPBN3QjuzGnE0phS0063UU'));
+        assert.ok(!url.includes('key='), 'no built-in key is sent');
         return {
           id: 'kacTBQAAQBAJ',
           volumeInfo: {

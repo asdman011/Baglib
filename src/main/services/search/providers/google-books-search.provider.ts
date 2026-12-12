@@ -91,7 +91,7 @@ export class GoogleBooksSearchProvider implements ISearchProvider {
       const limit = Math.min(query.limit || 20, 40);
       const startIndex = query.page && query.page > 1 ? (query.page - 1) * limit : 0;
 
-      const url = `/volumes?q=${encodeURIComponent(sanitized.queryString)}&maxResults=${limit}&startIndex=${startIndex}&key=${this.apiKey}`;
+      const url = `/volumes?q=${encodeURIComponent(sanitized.queryString)}&maxResults=${limit}&startIndex=${startIndex}${this.apiKey ? `&key=${encodeURIComponent(this.apiKey)}` : ''}`;
       this.quotaTracker.recordRequest();
 
       const data = await googleBooksClient.getJson<GoogleVolumes>(url);

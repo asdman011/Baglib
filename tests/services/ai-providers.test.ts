@@ -44,7 +44,7 @@ test('OpenAI-style errors map to actionable codes, including a request over the 
   assert.equal(providerErrorCode('OpenAI API error (429): {"error":{"message":"Rate limit reached"}}'), 'provider-quota');
   assert.equal(providerErrorCode('OpenAI API error (401): {"error":{"message":"Invalid API Key"}}'), 'provider-auth');
   assert.equal(providerErrorCode('OpenAI API error (503): Service Unavailable'), 'provider-busy');
-  assert.equal(providerErrorDetail('Invalid key gsk_QkzewR9PNXK1OcsrqllqW provided'), 'Invalid key … provided');
+  assert.equal(providerErrorDetail('Invalid key gsk_FAKEtestKEY000000000000 provided'), 'Invalid key … provided');
 });
 
 test('a model that cannot chat, or needs terms accepted, gets its own clear error', () => {

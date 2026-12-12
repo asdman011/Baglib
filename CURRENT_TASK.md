@@ -1,3 +1,12 @@
+## KEY-643: remove old API keys; keep only the new Gemini key (2026-12-12). Agent: Claude Code. Status: done
+- **Request (user):** "delete any API key in the app and only keep the one that I gave you".
+- **Code:** built-in Google Books key removed (`DEFAULT_GOOGLE_BOOKS_API_KEY = ''`; `GOOGLE_BOOKS_API_KEY` env still works); `google-books-search.provider.ts` sends `key=` only when set; key-fragment fixtures in `tests/services/research-ai.test.ts`, `tests/services/ai-providers.test.ts` and `tests/services/metadata/google-books.provider.test.ts` now fake.
+- **User profile (local, BagLib closed):** `ai_settings.customApiKey` (Groq) cleared in `data/baglib.db` and both `migration-backups` copies (secure_delete, WAL checkpoint TRUNCATE, VACUUM); provider set to `gemini`, `geminiModel` fixed to `gemini-flash-lite-latest`, old Groq consent removed. Scan afterwards: no key patterns left in the profile data or browser storage. The new key is not entered by Claude (credential rule): the user pastes it in AI settings.
+- **Checks:** affected tests 43/43 (research-ai, ai-providers, google-books provider, search providers).
+- **Open (user only):** old keys remain in git history (rewrite needs explicit yes); revoke the old Gemini, Google Books and Groq keys in their consoles.
+- **Files:** CURRENT_TASK.md, src/main/services/metadata/providers/google-books.provider.ts, src/main/services/search/providers/google-books-search.provider.ts, tests/services/research-ai.test.ts, tests/services/ai-providers.test.ts, tests/services/metadata/google-books.provider.test.ts.
+- **Commit:** see below.
+
 ## KEY-629: book scanner reads covers with Gemini (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user):** "Yes, add Gemini" (decision D1 of the scanner plan), then "test with them" on 8 phone photos the user supplied (5 Arabic, 3 English), and the user's Gemini key pasted in chat for the live test. Rights/consent: the user chose Gemini and agreed to send cover photos to Google (2026-12-12).
 - **How:**
@@ -14,7 +23,7 @@
   - Local OCR only on the 8 photos: no cover read well; before the fix ممتلئ بالفراغ was falsely "ready" as an unrelated English record ("Liesl…"); after the fix every unreadable cover waits for review.
   - Gemini on the 8 photos: 7/8 read correctly (both gold calligraphy hardcovers, the shaded paperback, the blurred Sonnets, the translated series book with editors, translator and series). Ready: الرسالة (author, muhaqqiq), ممتلئ بالفراغ, شرح ابن عقيل (volume 1, author, publisher), Sonnets. Needs a look: الجلاد تحت جلدي (no catalogue record), علم الاجتماع الرقمي and Guns, Germs, and Steel (weak catalogue match), 1984 (upside-down vertical title; Gemini found nothing). One earlier run had a busy Gemini model for one cover; the fallback reason was shown.
 - **Limits / open:** الرسالة publisher came out as «دار التراث» while the cover seal reads دار الحديث; check publishers. No daily budget counter yet; one cover per request. The user's saved `geminiModel` value is corrupted ("gemini-pro-latestgemini-flash-lite-latest…"), worked around in the scanner; AI settings model field likely appends text (follow-up). The key is entered in AI settings by choosing Gemini; there is no separate key field. D2 (encrypting stored keys) still open. The key the user pasted is in this chat; regenerating it is advised.
-- **Commit:** pending.
+- **Commit:** 0ac5771e, pushed to origin/feature/library-domain. **Jira:** KEY-629 Done with comment 10751.
 
 ## KEY-639: share a PDF with women covered (2026-12-12). Agent: Claude Code. Status: done
 - **Request (user):** a toggle in the share menu to share a PDF with women covered; offered only when the filter found women or blurred pictures; the cover is a solid patch placed as an image a PDF editor can delete; the original stays untouched.

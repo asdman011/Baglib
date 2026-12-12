@@ -182,7 +182,7 @@ test('provider errors map to actionable codes and never echo a key', async () =>
   assert.equal(providerErrorCode('Gemini request failed: m: no answer within 50 s'), 'provider-busy');
   assert.equal(providerErrorCode('Google Gemini API key is missing.'), 'provider-auth');
   assert.equal(providerErrorCode('HTTP 400: Invalid argument'), 'provider-error');
-  assert.equal(providerErrorDetail('failed ?key=AIzaSyA1234567890abcdefghijk and AQ.Ab8RN6Ji5xuSXljzKv_q'), 'failed ?key=… and …');
+  assert.equal(providerErrorDetail('failed ?key=AIzaSyFAKEtestKEY0000000000 and AQ.FAKEtestKEY0000000000'), 'failed ?key=… and …');
 });
 
 test('study assistant keeps verified citations, drops unverifiable ones, and accepts a one-item array', async () => {

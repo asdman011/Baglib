@@ -6,7 +6,8 @@ import { googleBooksClient } from '../http-client';
 import { QuotaTracker, quotaTracker as defaultQuotaTracker } from '../quotaTracker';
 import { GoogleBooksQuerySanitizer } from './google-books-query-sanitizer';
 
-export const DEFAULT_GOOGLE_BOOKS_API_KEY = 'AIzaSyDLDKUVqab2CqPBN3QjuzGnE0phS0063UU';
+/** No key is built in (removed at the user's request, 2026-12-12): Google Books answers without one, at a lower quota. GOOGLE_BOOKS_API_KEY in the environment still adds one. */
+export const DEFAULT_GOOGLE_BOOKS_API_KEY = '';
 
 function sanitizeHtml(html?: string): string | undefined {
   if (!html) return undefined;
