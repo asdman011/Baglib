@@ -1236,6 +1236,8 @@ export const API = {
       ipcRenderer.on('feed:browser-action', handler);
       return () => { ipcRenderer.removeListener('feed:browser-action', handler); };
     },
+    browserSavePage: (payload?: { url?: string; title?: string }): Promise<import('../shared/feed').FeedSavePageResult> =>
+      ipcRenderer.invoke('feed:browser-save-page', payload),
     browserClose: (): Promise<boolean> => ipcRenderer.invoke('feed:browser-close'),
   },
   pathways: {

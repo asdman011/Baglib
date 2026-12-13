@@ -284,6 +284,10 @@ export interface FeedBrowserActionEvent {
   title: string;
 }
 
+export type FeedSavePageResult =
+  | { ok: true; status: 'saved' | 'already_saved'; item: FeedItem }
+  | { ok: false; reason: 'invalid_url' | 'listing_page' | 'extract_failed'; error?: string };
+
 export interface FeedCountsSnapshot {
   totalUnread: number;
   raqaiqUnread: number;

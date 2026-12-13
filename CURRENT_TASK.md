@@ -1,3 +1,35 @@
+## KEY-661: "Save page as article" in the integrated browser (2026-12-13). Agent: Antigravity. Status: done, pushed
+- **Request:** Add "Save page as article" in the integrated browser that extracts the open page using the Feed article pipeline and adds it to Read later, prevents duplicates, warns on homepages/listing pages (using KEY-660's check), and supports all Feed reader features (highlights, notes, Save to Library, modesty picture filter) in AR and EN.
+- **Built:**
+  - `src/main/services/feed/save-page.ts`: `normalizeArticleUrl` + `saveBrowserPageAsArticle` using `isListingOrHomeUrl`, `looksLikeListingHtml`, `extractReadable`, and `FeedRepository` deduplication.
+  - `src/main/services/feed/feed-browser.ts`: added `captureCurrentPage()` to snapshot the active `WebContentsView` URL, title, and DOM HTML.
+  - `src/main/services/feed/feed-db.ts`: added `findSourceByHost`, `findItemByNormalizedUrl`, `saveClippedArticle`, and excluded synthetic `baglib://saved-browser/%` sources from `listSources(false)`.
+  - `src/main/services/feed/reader-extract.ts`: exported `extractReadable` and `ReadableArticle`.
+  - `src/shared/feed.ts`, `src/main/ipc/feed.ts`, `src/preload/index.ts`: added `FeedSavePageResult`, `feed:browser-save-page` IPC, and `window.electronAPI.feed.browserSavePage`.
+  - `src/renderer/components/feed/FeedReaderPane.tsx`, `src/renderer/components/feed/FeedView.tsx`, `src/renderer/translations.ts`: added toolbar button (`data-feed-save-page-article`), URL context menu item, localized status/warning banner (`data-feed-save-page-status`, clearing only on navigation to a different URL), 6 AR/EN translation keys, and live count/stream refresh via `onPageSaved`.
+  - `tests/services/feed-save-page.test.ts` (7/7 pass) and `scripts/feed-save-page-live/{main.cjs,run.mjs}`.
+- **No new dependency, download, or DB schema change.**
+- **Checks:**
+  - `tsc --noEmit`: 0 errors; `npm run build:main`: PASS; `npm run build:renderer`: PASS.
+  - `tests/services/feed-save-page.test.ts` (7/7), `tests/services/feed-listing-guard.test.ts` (9/9), `tests/ui/translation-keys.test.ts` (2/2): all PASS.
+  - `node scripts/test-runner.js`: 3518/3520 PASS (known pre-existing `window-visibility.test.ts` CRLF failure + known KEY-355 `slash-search-library-measure.test.ts` 15ms timing flake at 15.28ms).
+  - Live `node scripts/feed-save-page-live/run.mjs` (`ar` & `en`, throwaway profiles, `.baglib-data/KEY-661-live/2026-12-13T12-16-36-006Z`): PASS 4/4 in both AR and EN (BBC homepage warning, live BBC article saved to Read later, duplicate detection, Clean Reader open + modesty blur; screenshots inspected).
+- **Files:**
+  - `src/shared/feed.ts`
+  - `src/main/services/feed/save-page.ts`
+  - `src/main/services/feed/feed-browser.ts`
+  - `src/main/services/feed/feed-db.ts`
+  - `src/main/services/feed/reader-extract.ts`
+  - `src/main/ipc/feed.ts`
+  - `src/preload/index.ts`
+  - `src/renderer/translations.ts`
+  - `src/renderer/components/feed/FeedReaderPane.tsx`
+  - `src/renderer/components/feed/FeedView.tsx`
+  - `tests/services/feed-save-page.test.ts`
+  - `scripts/feed-save-page-live/main.cjs`
+  - `scripts/feed-save-page-live/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-660: stop source homepages and section pages from syncing as Feed articles (2026-12-13). Agent: Antigravity. Status: done, pushed
 - **Request:** Fix bug where a source's homepage or section page is synced as a Feed article showing previews; add reusable guard (`isListingOrHomeUrl` + content heuristic), safely clean up already-synced homepage items without touching saved/favourite/listed/annotated items, add unit tests for BBC, New Scientist, Al Jazeera EN & AR, and verify via live sync.
 - **Built:**

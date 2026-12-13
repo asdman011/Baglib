@@ -51,6 +51,7 @@ import {
 } from '../services/feed/knowledge-bridge';
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
 import { isListingOrHomeUrl } from '../services/feed/listing-guard';
+import { saveBrowserPageAsArticle } from '../services/feed/save-page';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
 import { findDoiForItem, lookupOpenAccess } from '../services/feed/open-access';
@@ -776,6 +777,24 @@ export function registerFeedIpc(): void {
     authorize(event);
     return getFeedBrowserService().seekMedia(Number(seconds));
   });
+
+  ipcMain.handle(
+    'feed:browser-save-page',
+    async (
+      event,
+      payload?: { url?: string; title?: string },
+    ): Promise<import('../../shared/feed').FeedSavePageResult> => {
+      authorize(event);
+      const captured = await getFeedBrowserService().captureCurrentPage();
+      const url = (payload?.url || captured?.url || '').trim();
+      const sameUrl = Boolean(captured?.url && (!payload?.url || captured.url === payload.url));
+      return saveBrowserPageAsArticle(getFeedRepository(), {
+        url,
+        title: (payload?.title || (sameUrl ? captured?.title : '') || '').trim(),
+        html: sameUrl ? captured?.html : undefined,
+      });
+    },
+  );
 
   ipcMain.handle('feed:browser-close', (event): boolean => {
     authorize(event);

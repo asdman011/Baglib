@@ -396,6 +396,10 @@ export const FeedView: React.FC = () => {
             await refreshBootstrap();
             await loadItems();
           }}
+          onPageSaved={async () => {
+            await refreshBootstrap();
+            await loadItems();
+          }}
         />
       </div>
 

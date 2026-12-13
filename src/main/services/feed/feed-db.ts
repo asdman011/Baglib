@@ -358,7 +358,7 @@ export class FeedRepository {
         WHERE i.source_id = s.id AND i.is_read = 0 AND i.is_hidden = 0
       ) AS unread_count
       FROM feed_sources s
-      ${includeDismissed ? '' : 'WHERE s.is_dismissed = 0'}
+      ${includeDismissed ? '' : "WHERE s.is_dismissed = 0 AND s.feed_url NOT LIKE 'baglib://saved-browser/%'"}
       ORDER BY s.domain_pillar ASC, s.title ASC
     `).all() as RawFeedSourceRow[];
     return rows.map(mapSource);
@@ -839,6 +839,118 @@ export class FeedRepository {
     if (!row) return null;
     const listRows = this.db.prepare('SELECT list_id FROM feed_item_lists WHERE item_id = ?').all(id) as { list_id: string }[];
     return mapItem(row, listRows.map(r => r.list_id));
+  }
+
+  /** KEY-661: finds an active source matching a site's normalized hostname (ignoring synthetic saved-browser sources). */
+  findSourceByHost(hostKeyFn: (url: string) => string, targetHost: string): FeedSource | null {
+    const sources = this.listSources(false);
+    return sources.find((s) => hostKeyFn(s.url) === targetHost) ?? null;
+  }
+
+  /** KEY-661: finds an existing feed item by exact URL or normalized URL (deduplication when saving from the browser). */
+  findItemByNormalizedUrl(url: string, normalize: (raw: string) => string): FeedItem | null {
+    const exact = this.db.prepare(`
+      SELECT i.id FROM feed_items i
+      JOIN feed_sources s ON s.id = i.source_id
+      WHERE s.is_dismissed = 0 AND i.url = ?
+      ORDER BY i.is_saved_later DESC, i.fetched_at DESC
+      LIMIT 1
+    `).get(url) as { id: string } | undefined;
+    if (exact) return this.getItem(exact.id);
+
+    const targetKey = normalize(url);
+    if (!targetKey) return null;
+    const rows = this.db.prepare(`
+      SELECT i.id, i.url FROM feed_items i
+      JOIN feed_sources s ON s.id = i.source_id
+      WHERE s.is_dismissed = 0
+      ORDER BY i.is_saved_later DESC, i.fetched_at DESC
+    `).all() as { id: string; url: string }[];
+    const hit = rows.find((r) => normalize(r.url) === targetKey);
+    return hit ? this.getItem(hit.id) : null;
+  }
+
+  /** KEY-661: inserts or updates a browser-clipped article straight into Read later and indexes it in FTS5. */
+  saveClippedArticle(sourceId: string, input: FeedItemInput): FeedItem {
+    const now = new Date().toISOString();
+    const guid = (input.guid || input.url || input.title).slice(0, 500);
+    const existing = this.db
+      .prepare('SELECT id FROM feed_items WHERE source_id = ? AND guid = ?')
+      .get(sourceId, guid) as { id: string } | undefined;
+
+    const id = existing?.id || randomUUID();
+    const summary = input.summary ?? '';
+    const mediaType: FeedMediaType = input.mediaType ?? 'article';
+
+    const tx = this.db.transaction(() => {
+      if (existing) {
+        this.db.prepare(`
+          UPDATE feed_items SET
+            title = ?,
+            author = COALESCE(?, author),
+            published_at = COALESCE(?, published_at),
+            url = ?,
+            summary = CASE WHEN length(?) > length(summary) THEN ? ELSE summary END,
+            content_html = COALESCE(?, content_html),
+            content_markdown = COALESCE(?, content_markdown),
+            media_url = COALESCE(?, media_url),
+            media_type = ?,
+            thumbnail_url = COALESCE(NULLIF(?, ''), thumbnail_url),
+            is_saved_later = 1,
+            is_hidden = 0,
+            fetched_at = ?
+          WHERE id = ?
+        `).run(
+          input.title,
+          input.author ?? null,
+          input.publishedAt ?? now,
+          input.url,
+          summary,
+          summary,
+          input.contentHtml ?? null,
+          input.contentMarkdown ?? null,
+          input.mediaUrl ?? null,
+          mediaType,
+          input.thumbnailUrl ?? null,
+          now,
+          id,
+        );
+      } else {
+        this.db.prepare(`
+          INSERT INTO feed_items (
+            id, source_id, guid, title, author, published_at, url, summary,
+            content_html, content_markdown, media_url, media_type, thumbnail_url,
+            is_read, is_favorite, is_saved_later, is_hidden, fetched_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, 0, ?)
+        `).run(
+          id,
+          sourceId,
+          guid,
+          input.title,
+          input.author ?? null,
+          input.publishedAt ?? now,
+          input.url,
+          summary,
+          input.contentHtml ?? null,
+          input.contentMarkdown ?? null,
+          input.mediaUrl ?? null,
+          mediaType,
+          input.thumbnailUrl ?? null,
+          now,
+        );
+      }
+      this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?').run(id);
+      this.db
+        .prepare('INSERT INTO feed_items_fts (item_id, title_norm, summary_norm, content_norm) VALUES (?, ?, ?, ?)')
+        .run(
+          id,
+          normalizeFeedTextForSearch(input.title),
+          normalizeFeedTextForSearch(summary),
+          normalizeFeedTextForSearch(input.contentMarkdown ?? ''),
+        );
+    });
+    tx();
+    return this.getItem(id)!;
   }
 
   listItems(filter: FeedQueryFilter = {}): FeedItem[] {

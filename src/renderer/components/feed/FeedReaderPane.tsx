@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
+  BookmarkPlus,
   BookOpen,
   BookPlus,
   Check,
@@ -82,6 +83,7 @@ interface FeedReaderPaneProps {
   onToggleSavedLater: (item: FeedItem) => Promise<void>;
   onSetItemList: (itemId: string, listId: string, include: boolean) => Promise<void>;
   onPromoteSuccess?: (workId: string) => void;
+  onPageSaved?: (item: FeedItem) => Promise<void> | void;
 }
 
 export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
@@ -94,6 +96,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   onToggleSavedLater,
   onSetItemList,
   onPromoteSuccess,
+  onPageSaved,
 }) => {
   const { t, dir, lang, refreshBooks, openBookForReading } = useWorkspace();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
@@ -115,6 +118,11 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
 
   const [promoting, setPromoting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [savingPage, setSavingPage] = useState(false);
+  const [savePageNotice, setSavePageNotice] = useState<{
+    tone: 'success' | 'info' | 'warning';
+    text: string;
+  } | null>(null);
   const [listMenuOpen, setListMenuOpen] = useState(false);
 
   const [knowledgeItems, setKnowledgeItems] = useState<FeedKnowledgeAnchor[]>([]);
@@ -518,15 +526,70 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     [],
   );
 
+  // Clear the "Save page as article" banner only when navigating from one loaded URL to a different URL.
+  const prevBrowserUrlRef = useRef<string>('');
+  useEffect(() => {
+    const next = browserState.url || '';
+    if (prevBrowserUrlRef.current && next && prevBrowserUrlRef.current !== next) {
+      setSavePageNotice(null);
+    }
+    if (next) prevBrowserUrlRef.current = next;
+  }, [browserState.url]);
+
+  const handleSaveBrowserPage = useCallback(
+    async (explicitUrl?: string) => {
+      if (!feedApi?.browserSavePage || savingPage) return;
+      const targetUrl = (explicitUrl || browserState.url || activeBrowserUrl || '').trim();
+      if (!isValidHttpUrl(targetUrl)) {
+        setSavePageNotice({ tone: 'warning', text: t('feedSavePageFailed') });
+        return;
+      }
+      setSavingPage(true);
+      setSavePageNotice(null);
+      try {
+        const res = await feedApi.browserSavePage({
+          url: targetUrl,
+          title: browserState.title || undefined,
+        });
+        if (res.ok) {
+          if (res.status === 'already_saved') {
+            setSavePageNotice({ tone: 'info', text: t('feedSavePageAlreadySaved') });
+          } else {
+            setSavePageNotice({ tone: 'success', text: t('feedSavePageSaved') });
+            await onPageSaved?.(res.item);
+          }
+        } else if (res.reason === 'listing_page') {
+          setSavePageNotice({ tone: 'warning', text: t('feedSavePageListingWarning') });
+        } else {
+          setSavePageNotice({ tone: 'warning', text: t('feedSavePageFailed') });
+        }
+      } catch {
+        setSavePageNotice({ tone: 'warning', text: t('feedSavePageFailed') });
+      } finally {
+        setSavingPage(false);
+      }
+    },
+    [feedApi, savingPage, browserState.url, browserState.title, activeBrowserUrl, t, onPageSaved],
+  );
+
   const buildUrlContextMenuItems = useCallback(
     (targetUrl: string | null): MenuItemProps[] => {
       const resolved = targetUrl && isValidHttpUrl(targetUrl) ? targetUrl : item?.url || '';
       if (!isValidHttpUrl(resolved)) return [];
       return [
         {
+          id: 'save-page-article',
+          label: t('feedSavePageAsArticle'),
+          icon: <BookmarkPlus className="w-3.5 h-3.5" />,
+          onClick: () => {
+            void handleSaveBrowserPage(resolved);
+          },
+        },
+        {
           id: 'open-internal',
           label: t('feedOpenInInternalBrowser'),
           icon: <Globe className="w-3.5 h-3.5" />,
+          separator: true,
           onClick: () => openInsideIntegratedBrowser(resolved),
         },
         {
@@ -548,7 +611,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
         },
       ];
     },
-    [item?.url, t, openInsideIntegratedBrowser],
+    [item?.url, t, openInsideIntegratedBrowser, handleSaveBrowserPage],
   );
 
   const handleArticleSelection = () => {
@@ -612,6 +675,45 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     </div>
   );
 
+  const savePageButton = (
+    <button
+      type="button"
+      data-feed-save-page-article
+      disabled={savingPage || !isValidHttpUrl(browserState.url || activeBrowserUrl)}
+      aria-label={t('feedSavePageAsArticle')}
+      title={t('feedSavePageAsArticle')}
+      onClick={() => void handleSaveBrowserPage()}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary hover:text-primary-text disabled:opacity-45 cursor-pointer shrink-0 transition-colors"
+    >
+      {savingPage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
+      <span>{savingPage ? t('feedSavingPageAsArticle') : t('feedSavePageAsArticle')}</span>
+    </button>
+  );
+
+  const savePageBanner = savePageNotice ? (
+    <div
+      role="status"
+      data-feed-save-page-status={savePageNotice.tone}
+      className={`px-3 py-1.5 border-b text-xs font-semibold text-start flex items-center justify-between gap-2 shrink-0 ${
+        savePageNotice.tone === 'warning'
+          ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+          : savePageNotice.tone === 'info'
+            ? 'bg-sky-500/10 border-sky-500/30 text-sky-700 dark:text-sky-300'
+            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+      }`}
+    >
+      <span>{savePageNotice.text}</span>
+      <button
+        type="button"
+        aria-label={t('close')}
+        onClick={() => setSavePageNotice(null)}
+        className="rounded p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  ) : null;
+
   if (!item && standaloneBrowserUrl) {
     const BackNavIcon = dir === 'rtl' ? ArrowRight : ArrowLeft;
     const ForwardNavIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
@@ -654,9 +756,18 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
             as="div"
             onOpenMenu={() => [
               {
+                id: 'save-page-article',
+                label: t('feedSavePageAsArticle'),
+                icon: <BookmarkPlus className="w-3.5 h-3.5" />,
+                onClick: () => {
+                  void handleSaveBrowserPage(browserState.url || activeBrowserUrl);
+                },
+              },
+              {
                 id: 'open-external',
                 label: t('feedOpenInExternalBrowser'),
                 icon: <ExternalLink className="w-3.5 h-3.5" />,
+                separator: true,
                 onClick: () => {
                   void window.electronAPI?.openExternal?.(browserState.url || activeBrowserUrl);
                 },
@@ -675,6 +786,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
           >
             <span dir="ltr">{browserState.url || activeBrowserUrl}</span>
           </ContextMenu>
+          {savePageButton}
           {extensionStrip}
           <button
             type="button"
@@ -702,6 +814,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
             </button>
           )}
         </div>
+        {savePageBanner}
         <div className="relative flex-1 min-h-64 bg-surface/30">
           {(!browserState.attached || browserState.loading) && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-text-muted pointer-events-none">
@@ -1053,8 +1166,10 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
               >
                 <span dir="ltr">{browserState.url || activeBrowserUrl}</span>
               </ContextMenu>
+              {savePageButton}
               {extensionStrip}
             </div>
+            {savePageBanner}
 
             <div className="relative flex-1 min-h-64 bg-surface/30">
               {(!browserState.attached || browserState.loading) && (

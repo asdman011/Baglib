@@ -21,7 +21,7 @@ export interface ReaderExtractionResult {
   partial?: boolean;
 }
 
-interface ReadableArticle {
+export interface ReadableArticle {
   cleanHtml: string;
   markdown: string;
   title: string;
@@ -77,7 +77,7 @@ async function extractReadableHere(html: string, url: string, thumbnailUrl: stri
 }
 
 /** Turns a fetched page into Clean Reader's article, in the reader worker so BagLib does not freeze meanwhile. */
-function extractReadable(html: string, url: string, thumbnailUrl: string | null): Promise<ReadableArticle> {
+export function extractReadable(html: string, url: string, thumbnailUrl: string | null): Promise<ReadableArticle> {
   return askReaderWorker('extract', html, url, thumbnailUrl);
 }
 

@@ -963,6 +963,23 @@ export class FeedBrowserService {
     }
   }
 
+  /** KEY-661: snapshots the active browser page (URL, title, live DOM HTML) for Save page as article. */
+  public async captureCurrentPage(): Promise<{ url: string; title: string; html: string } | null> {
+    const entry = this.getActiveEntry();
+    if (!entry) return null;
+    const wc = entry.view.webContents;
+    const url = wc.getURL() || entry.url || '';
+    const title = wc.getTitle() || entry.title || '';
+    let html = '';
+    try {
+      const raw = await wc.executeJavaScript('document.documentElement?.outerHTML || ""');
+      if (typeof raw === 'string') html = raw;
+    } catch {
+      // Caller falls back to fetching the URL over HTTP
+    }
+    return { url, title, html };
+  }
+
   public async getMediaTimestamp(): Promise<number | null> {
     const entry = this.getActiveEntry();
     if (!entry) return null;
