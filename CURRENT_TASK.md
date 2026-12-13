@@ -1,3 +1,9 @@
+## KEY-678: npm run dev stops with EBUSY on the extension preload (2026-12-13). Agent: Claude Code. Status: fixed, verified, pushed
+- **Problem:** `npm run dev` sometimes stops with `EBUSY ... unlink dist\chrome-extension-api.preload.js`. The predev copy writes that file into `dist/`, then tsup's `clean: true` deletes it at once while Windows still holds it (likely a security scan).
+- **Fix:** `tsup.config.ts` now uses `clean: ['!**/chrome-extension-api.preload.js']`. Everything else in `dist/` is still cleaned; the three copies of the preload are left alone.
+- **Checked:** tsup's glob keeps all three copies and still lists the other 34 files for cleaning; `npm run build:main` cleans and builds fine; tsc passes. Not checked: a full `npm run dev` start (the user runs it).
+- **Files:** tsup.config.ts, CURRENT_TASK.md. Jira: KEY-678 (parent KEY-4, label Library).
+
 ## KEY-676: Feed — persist feed tags and durable user subject corrections (2026-12-13). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to Done)
 - **Request:** Follow `docs/agent-ops/reports/KEY-676.antigravity.prompt.txt` and Jira KEY-676: store parsed feed `<category>` tags on `feed_items`, pass them during reclassification and backfill, and persist user subject corrections in a standalone table that survives article cleanup so a future learning step (KEY-677) can use them. Data groundwork only; no new sorting rules, no learning, no UI change.
 - **Built:**
