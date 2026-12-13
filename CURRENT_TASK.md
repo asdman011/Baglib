@@ -1,3 +1,10 @@
+## KEY-662 research: Feed subject filter (2026-12-13). Agent: Claude Code. Status: researched and planned, not built
+- **Research:** Gemini 4 Neon High with Google Search (24 items unsourced, left out or marked). Claude checked the model sizes on Hugging Face.
+- **Plan:** `docs/features/feature - Feed Subject Filter.md`.
+  - Phase 1: feed tags, bilingual keywords, a `feed_item_subjects` table, chips and explainable pills.
+  - Phase 2: on-device e5-small model. It needs the user's yes for the dependency and the ~118 MB download.
+- **Jira:** KEY-662 comment with the plan. KEY-663 is left to another session (user, 2026-12-13).
+
 ## KEY-660 follow-up: guard keeps podcast, video and digest items (2026-12-13). Agent: Antigravity. Status: done, pushed
 - **Request:** Address Claude's KEY-660 review (`docs/agent-ops/reports/KEY-660-fix.antigravity.prompt.txt`): fix false positives where `isListingOrHomeUrl` and `hideListingItems` hid media/document file links (e.g. `.mp3`), video/audio host items (e.g. YouTube Shorts without digits), podcast/video source items, and newsletter/digest articles; make the cleanup conservative, logged, and strictly one-time per profile.
 - **Built:**
