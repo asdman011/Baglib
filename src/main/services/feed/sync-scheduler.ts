@@ -16,6 +16,7 @@ import { fetchYouTubeAdapter } from './adapters/youtube.adapter';
 import { fetchOjsAdapter } from './adapters/ojs.adapter';
 import { fetchWebSelectorAdapter } from './adapters/web-selector.adapter';
 import { syncRemoteRegistryIfDue } from './registry';
+import { isListingOrHomeUrl, looksLikeListingHtml } from './listing-guard';
 
 function parseSelectorConfig(raw: string | null): SelectorConfig | null {
   if (!raw) return null;
@@ -137,7 +138,14 @@ export function createFeedSyncScheduler(
         return { newItems: 0, unchanged: true };
       }
 
-      const inserted = repo.upsertItems(source.id, res.items);
+      // KEY-660: a feed item that links to the site's homepage, feed URL or a section page is not an article.
+      const articles = res.items.filter(
+        (item) =>
+          !isListingOrHomeUrl(item.url, source.url) &&
+          !isListingOrHomeUrl(item.url, source.feedUrl) &&
+          !looksLikeListingHtml(item.contentHtml),
+      );
+      const inserted = repo.upsertItems(source.id, articles);
       repo.recordFetchSuccess(source.id, {
         etag: res.etag ?? null,
         lastModified: res.lastModified ?? null,

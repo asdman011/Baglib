@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import { isValidHttpUrl, type SelectorConfig } from '../../../../shared/feed';
 import type { FeedItemInput } from '../feed-db';
 import { conditionalFetchText, type FeedFetcher } from '../http-fetch';
+import { isListingOrHomeUrl } from '../listing-guard';
 import type { AdapterFetchResult } from './rss.adapter';
 
 const UTILITY_PATH_REGEX =
@@ -94,7 +95,7 @@ export function extractItemsWithSelector(
     const fallbackEl = linkEl.length ? linkEl : node.is('a') ? node : node.find('a[href]').first();
     const rawHref = fallbackEl.attr('href') || (node.is('a') ? node.attr('href') : undefined);
     const url = resolveUrl(rawHref, pageUrl);
-    if (!url || seenUrls.has(url) || isUtilityOrRootUrl(url, pageUrl)) return;
+    if (!url || seenUrls.has(url) || isUtilityOrRootUrl(url, pageUrl) || isListingOrHomeUrl(url, pageUrl)) return;
 
     const explicitTitle = findFirstMatchTextByPriority(node, config.titleSelector);
     const semanticTitle = findFirstMatchTextByPriority(node, '[class*="headline"], h1, h2, h3, h4');

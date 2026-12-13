@@ -6,6 +6,7 @@ import type { FeedItemInput, FeedRepository } from './feed-db';
 import { conditionalFetchText, type FeedFetcher } from './http-fetch';
 import { ensureFeedExtensionsReady, waitAtMost } from '../browser/extension-loader';
 import { extractCoverImageUrl, isLikelyTruncatedContent, sanitizeReaderHtml } from './reader-sanitize';
+import { isListingOrHomeUrl, looksLikeListingHtml } from './listing-guard';
 
 export { extractCoverImageUrl, isLikelyTruncatedContent, isSafeVideoEmbed, sanitizeReaderHtml } from './reader-sanitize';
 
@@ -239,8 +240,15 @@ async function runArticleExtraction(
             timeoutMs: attempt === 0 ? 10_000 : 15_000,
           });
           if (fetched.status === 200 && fetched.text) {
+            const finalUrl = fetched.finalUrl || item.url;
+            // KEY-660: a removed article, consent wall or paywall that redirects to the homepage or a section is
+            // not this article; keep the feed's own text instead of saving the front page.
+            if (finalUrl !== item.url && isListingOrHomeUrl(finalUrl, source?.url) && !isListingOrHomeUrl(item.url, source?.url)) {
+              fetchedAnswer = true;
+              break;
+            }
             htmlToParse = fetched.text;
-            resolvedUrl = fetched.finalUrl || item.url;
+            resolvedUrl = finalUrl;
             fetchedPage = true;
           } else if (fetched.status >= 400 && fetched.status < 500) {
             fetchedAnswer = true;
@@ -269,7 +277,7 @@ async function runArticleExtraction(
       const parsed = await extractReadable(htmlToParse, resolvedUrl, item.thumbnailUrl || null);
       const { cleanHtml, markdown, coverImageUrl } = parsed;
 
-      if (cleanHtml.trim().length > 0 || markdown.length > 0) {
+      if ((cleanHtml.trim().length > 0 || markdown.length > 0) && !looksLikeListingHtml(cleanHtml)) {
         repo.saveExtractedContent(
           item.id,
           cleanHtml,

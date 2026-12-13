@@ -50,6 +50,7 @@ import {
   type SaveFeedKnowledgeInput,
 } from '../services/feed/knowledge-bridge';
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
+import { isListingOrHomeUrl } from '../services/feed/listing-guard';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
 import { findDoiForItem, lookupOpenAccess } from '../services/feed/open-access';
@@ -168,8 +169,10 @@ export function runFeedCleanup(force = false): number {
   lastFeedCleanupAt = now;
   try {
     const repo = getFeedRepository();
-    if (repo.getCleanupDays() === 0) return 0;
     const annotated = new Set(listFeedKnowledge().map((entry) => entry.feedItemId));
+    // KEY-660: hide homepage/section items synced before the check existed (saved, listed and annotated kept).
+    repo.hideListingItems(isListingOrHomeUrl, annotated);
+    if (repo.getCleanupDays() === 0) return 0;
     return repo.pruneOldUnread(annotated, now);
   } catch (error) {
     console.warn('[baglib:feed] Old-news cleanup failed:', error);

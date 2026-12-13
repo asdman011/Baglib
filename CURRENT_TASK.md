@@ -1,3 +1,30 @@
+## KEY-660: stop source homepages and section pages from syncing as Feed articles (2026-12-13). Agent: Antigravity. Status: done, pushed
+- **Request:** Fix bug where a source's homepage or section page is synced as a Feed article showing previews; add reusable guard (`isListingOrHomeUrl` + content heuristic), safely clean up already-synced homepage items without touching saved/favourite/listed/annotated items, add unit tests for BBC, New Scientist, Al Jazeera EN & AR, and verify via live sync.
+- **Built:**
+  - `src/main/services/feed/listing-guard.ts`: pure `isListingOrHomeUrl(url, sourceUrl)`, `looksLikeListingHtml(html)`, and `isListingPage(...)` (reusable by KEY-661).
+  - `src/main/services/feed/sync-scheduler.ts`: filters out items matching `isListingOrHomeUrl(item.url, source.url)`, `isListingOrHomeUrl(item.url, source.feedUrl)`, or `looksLikeListingHtml(item.contentHtml)` before `upsertItems`.
+  - `src/main/services/feed/adapters/web-selector.adapter.ts`: filters out section/homepage links via `isListingOrHomeUrl` during scraping/preview.
+  - `src/main/services/feed/reader-extract.ts`: rejects redirects from an article URL to a homepage/section URL (retaining the feed summary) and refuses to save extracted HTML matching `looksLikeListingHtml`.
+  - `src/main/services/feed/feed-db.ts` & `src/main/ipc/feed.ts`: `hideListingItems` called in `runFeedCleanup` hides already-synced homepage/section items while preserving saved-for-later, favourite, listed, and annotated items.
+  - `tests/services/feed-listing-guard.test.ts` (9/9 pass) and `scripts/feed-listing-live/{main.cjs,run.mjs}`.
+- **No new dependency, download, or DB schema change.**
+- **Checks:**
+  - `tsc --noEmit`: 0 errors; `npm run build:main`: PASS; `npm run build:renderer`: PASS.
+  - `tests/services/feed-listing-guard.test.ts`: 9/9 PASS.
+  - `node scripts/test-runner.js`: 3510/3513 PASS (known pre-existing `tests/main/window-visibility.test.ts` CRLF failure; `dictionary.service.test.ts` passed solo; `slash-search-library-measure.test.ts` known KEY-355 15ms timing flake at 15.89ms).
+  - Live `node scripts/feed-listing-live/run.mjs` (`ar` & `en`, throwaway profiles, `.baglib-data/KEY-660-live/2026-12-13T12-01-06-709Z`): PASS 4/4 sources (BBC 29, New Scientist 10, Al Jazeera EN 25, Al Jazeera AR 25), 0 listing items stored.
+- **Files:**
+  - `src/main/services/feed/listing-guard.ts`
+  - `src/main/services/feed/sync-scheduler.ts`
+  - `src/main/services/feed/adapters/web-selector.adapter.ts`
+  - `src/main/services/feed/reader-extract.ts`
+  - `src/main/services/feed/feed-db.ts`
+  - `src/main/ipc/feed.ts`
+  - `tests/services/feed-listing-guard.test.ts`
+  - `scripts/feed-listing-live/main.cjs`
+  - `scripts/feed-listing-live/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-664: live import test opens New object from the app launcher (2026-12-12). Agent: Antigravity. Status: done, pushed
 - **Request (user):** follow `docs/agent-ops/reports/import-test-fix.antigravity.prompt.txt` (supersedes the "do not fix now" note below).
 - **Change (test only):** `scripts/library-ui-live/import-main.cjs` — before New object → Import book, open the launcher (`[data-app-launcher]`) unless already open and wait for `[data-app-launcher-panel=open]`. `detail-main.cjs` and other library-ui-live scripts had no other old-style New object use. No assertions weakened, no steps skipped.

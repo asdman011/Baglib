@@ -781,6 +781,29 @@ export class FeedRepository {
     return stale.length;
   }
 
+  /**
+   * KEY-660: hides items already synced whose link is the site's homepage or a section/listing page. Never touches
+   * saved-for-later, favourite or listed items, or items in `protectedIds` (notes, quotes, highlights). Hidden, not
+   * deleted, so nothing is lost if the check was wrong. Returns how many were hidden.
+   */
+  hideListingItems(isListing: (url: string, sourceUrl: string) => boolean, protectedIds: ReadonlySet<string>): number {
+    const rows = this.db.prepare(`
+      SELECT i.id, i.url, s.url AS source_url FROM feed_items i
+      JOIN feed_sources s ON s.id = i.source_id
+      WHERE i.is_hidden = 0
+        AND i.is_favorite = 0
+        AND i.is_saved_later = 0
+        AND NOT EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = i.id)
+    `).all() as { id: string; url: string; source_url: string }[];
+    const targets = rows.filter((r) => !protectedIds.has(r.id) && isListing(r.url, r.source_url));
+    if (!targets.length) return 0;
+    const hide = this.db.prepare('UPDATE feed_items SET is_hidden = 1 WHERE id = ?');
+    this.db.transaction(() => {
+      for (const row of targets) hide.run(row.id);
+    })();
+    return targets.length;
+  }
+
   /** Keep at most `cap` non-starred, non-saved-later, non-listed items per source (lowkey-rss retention cap). */
   pruneSourceItems(sourceId: string, cap = FEED_RETENTION_CAP): number {
     const staleRows = this.db.prepare(`
