@@ -1,3 +1,11 @@
+## KEY-675 research: why Feed articles stay Unsorted, and smarter rules without AI (2026-12-13). Agent: Claude Code. Status: research done, task planned (To Do)
+- **Request (user):** look through today's and yesterday's Feed articles (New Scientist, Al Jazeera English, BBC, others), find why so many stay Unsorted, and find a normal (non-AI) way to do better before the cloud AI part (KEY-674).
+- **Done:** ran the Phase 1 classifier over 267 real articles. Sources: a read-only copy of the user's saved feed for 11–12 Dec, plus live BBC top/world/science, New Scientist and Quanta feeds on 13 Dec. Al Jazeera's live feeds refused plain downloads, so its saved items were used. A scratch prototype then took Unsorted from 191 (72%) to 64 (24%): 91 more articles got a subject and 36 went to a new "Outside your subjects" bucket. A hand check found about 93% of the changed decisions right. No app code changed.
+- **Findings and plan:** `docs/features/feature - Feed Subject Filter.md`, section "Phase 1b". Notable bugs: feed tags are not stored on items; `reclassifySourceItems` does not pass categories; رقائق is a Raqaiq false positive.
+- **Prototype for the implementer:** `docs/agent-ops/reports/KEY-675-prototype-classifier.ts` (local only).
+- **Jira:** created KEY-675 (parent KEY-294, label Library, To Do).
+- **Files in this commit:** the plan doc and this entry.
+
 ## KEY-662 Phase 1: Feed subject filter (2026-12-13). Agent: Antigravity. Status: implemented, verified, pushing (Jira stays In Progress; Phase 2 is KEY-674)
 - **Request:** Implement KEY-662 Phase 1 (`docs/agent-ops/reports/KEY-662.antigravity.prompt.txt`): RSS/Atom `<category>` & `<dc:subject>` parsing, bilingual whole-word classifier (no AI, no download, no new dependency), per-source `single`/`mixed` subject mode, `feed_item_subjects` table with migration + one-time background backfill + user lock (`locked = 1`), subject chips row with unread counts & persistence, explainable article pills + popover, AR/EN i18n, unit tests, and live verification.
 - **Built:**

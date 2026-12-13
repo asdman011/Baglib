@@ -42,6 +42,46 @@ Sources already carry subject tags (ScholarlyInterestTag in `src/shared/feed.ts`
 - UI: a row of subject chips above the Feed list (All · …subjects with unread counts… · Unsorted). It combines with the existing filters and is remembered. Up to 2 small pills on each article; clicking a pill shows *why* it got that subject ("feed tag: اقتصاد", "keyword: فقه") and lets the user change it.
 - Clean up old items: classify the existing articles once, in the background.
 
+### Phase 1b: smarter rules, still no AI (KEY-675)
+Measured on 2026-12-13 against 267 real articles: the user's saved feed from 11–12 December, plus today's live BBC (top, world, science), New Scientist and Quanta feeds. Al Jazeera's live feeds refused plain downloads, so its saved items were used. The test was a prototype in a scratch folder; nothing in the app was changed.
+
+**Why so many stayed Unsorted (Phase 1: 191 of 267, 72%)**
+1. **The keyword lists are too short for daily news.** Gaza, Israel, Ukraine, Putin, Trump, Congress, strike and genocide were all missing, and so were Arabic terms such as غزة, الحوثيين, الاحتلال and قصف. Science words were missing too: climate, meteor, asteroid, rocket, whale, tiger, mutation and memory.
+2. **Many articles fall outside the subjects altogether.** About a quarter of Al Jazeera Arabic is under /sport/; BBC also carries celebrity, TV and crime stories. These count as "Unsorted" even though the honest answer is "not one of your subjects".
+3. **The feed's own section is ignored.** Every item in BBC's science_and_environment feed is science, but the item links (bbc.com/news/articles/c…) carry no section, so the hint is lost.
+4. **Feed tags are not stored.** New Scientist sorts 7 of 10 live items using its tags, but only 1 of 11 saved items, because the tags were never saved. Re-sorting after a source-mode change (`reclassifySourceItems`) does not pass categories, so tag evidence is lost even for new items.
+5. **The saved article text is unused.** 51 saved items have the full article body; only the title and short summary are read.
+6. **Two false positives.** رقائق (chips, corn flakes) was sorted as Raqaiq, and تاريخ السينما (history of cinema) as History.
+
+**Prototype rules and their effect (same 267 articles)**
+- Pair a place with an actor or action for world affairs: Yemen + war, غزة + قصف, Israel + minister. A place on its own is not enough, so "Escaped tiger in India" does not become politics.
+- An "Outside your subjects" bucket. It applies when the URL section is sport, culture, motors or lifestyle, or when the title says football, boxing, actor, الدوري, مباراة and similar. It is checked before the keywords, so "Sports Personality" does not count as psychology.
+- The feed URL counts as a weak hint (one point), added to keyword hits from the body.
+- Read the first 1,500 characters of the saved body.
+- Allow English plurals and add the missing science, economy and technology words. Drop رقائق from Raqaiq.
+
+| | Phase 1 | Prototype |
+|---|---|---|
+| Given a subject | 76 (28%) | 167 (63%) |
+| Outside your subjects (sport, celebrity, culture) | – | 36 (13%) |
+| Still Unsorted | 191 (72%) | 64 (24%) |
+
+By source: BBC science went from 9 to 36 of 42; Al Jazeera English from 8 to 31 of 50, plus 8 sport; Al Jazeera Arabic from 28 to 45 of 75, plus 21 sport; New Scientist saved items from 1 to 8 of 11.
+
+A hand check of the ~125 changed articles found about 8 wrong:
+- "Sports Personality" went to Biology; this is fixed by putting the off-topic check first.
+- A factory "plant" went to Biology.
+- A K-pop item went to world affairs because of "military".
+- A cinema article went to Economics and History.
+- "Boltzmann brains" went to Biology instead of Physics.
+
+That is roughly 93% right on the new decisions. What stays Unsorted is mostly crime, accidents and human-interest stories.
+
+**Later, still without AI: learn from the user**
+- A small word-count classifier (naive Bayes), trained on the user's own corrections and on high-confidence automatic subjects. This is how spam filters work: no download, it runs instantly, and it improves as the user corrects chips.
+- It also lets BagLib learn new names such as Eisenkot without anyone updating a list.
+- It needs a few hundred labelled articles first, so it comes after the rules above.
+
 ### Phase 2: cloud AI for Unsorted articles (KEY-674)
 User decision 2026-12-13: no downloaded built-in model. Cloud AI providers sort what Phase 1 leaves Unsorted. See KEY-674. The on-device notes below are kept for reference only.
 - Run multilingual-e5-small int8 in a background utility process, with ONNX Runtime or Transformers.js. Alternatively, EmbeddingGemma on the LiteRT that BagLib already has, to avoid a new runtime.
