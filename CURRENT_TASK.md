@@ -1,3 +1,29 @@
+## KEY-660 follow-up: guard keeps podcast, video and digest items (2026-12-13). Agent: Antigravity. Status: done, pushed
+- **Request:** Address Claude's KEY-660 review (`docs/agent-ops/reports/KEY-660-fix.antigravity.prompt.txt`): fix false positives where `isListingOrHomeUrl` and `hideListingItems` hid media/document file links (e.g. `.mp3`), video/audio host items (e.g. YouTube Shorts without digits), podcast/video source items, and newsletter/digest articles; make the cleanup conservative, logged, and strictly one-time per profile.
+- **Built:**
+  - `src/main/services/feed/listing-guard.ts`:
+    - Any last path segment with a dot and file extension (`.mp3`, `.m4a`, `.mp4`, `.pdf`, `.epub`, etc., excluding `index.*`/`default.*` HTML/server pages) counts as an article (`hasFileExtension`).
+    - Added `classifyMediaHostUrl` for YouTube (`watch`, `shorts`, `live`, `embed`, `youtu.be`), Vimeo, Spotify, SoundCloud, and `podcasts.apple.com` so individual media items are never listings while bare home/channel pages remain listings.
+    - Added `isMediaSource` (`sourceType === 'youtube_playlist'` or podcast/audio/video `categorySlug`) and `shouldDropSyncedItem`: podcast/video sources and `audio`/`video` items skip the URL check entirely; `looksLikeListingHtml` runs during sync only when the item URL is on the same host as the source and has no article-looking segment (keeping newsletter/digest articles while leaving reader-extraction redirect and Save page as article unchanged).
+    - Added `isCleanupListingItem`: hides only items on the source's own host whose URL equals the source homepage, `source.url`, `source.feedUrl`, or a pure section path with no article segment, skipping podcast/video sources and audio/video items.
+  - `src/main/services/feed/sync-scheduler.ts`: switched sync filter to `shouldDropSyncedItem(item, source)`.
+  - `src/main/services/feed/feed-db.ts` & `src/main/ipc/feed.ts`: expanded `hideListingItems` with source/media metadata and added `hideListingItemsOnce` guarded by `feed_meta` key `cleanup.listingGuard.v1.done` (`FEED_LISTING_CLEANUP_META`) with count logging, called from `runFeedCleanup`.
+  - `tests/services/feed-listing-guard.test.ts`: expanded to 13 tests covering file extensions, all 5 video/audio hosts (kept vs bare home/channel), podcast/video source bypass, digest article with 8 short `<h3>` sections, one-time logged cleanup, plus existing BBC, New Scientist, and Al Jazeera EN/AR cases.
+- **No new dependency, download, or DB schema change.**
+- **Checks:**
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main`: PASS.
+  - `tests/services/feed-listing-guard.test.ts` (13/13), `tests/services/feed-save-page.test.ts` (7/7), `tests/ui/settings-directory-coverage.test.ts` (2/2): all PASS.
+  - `node scripts/test-runner.js`: 3523/3524 PASS (only the known pre-existing `tests/main/window-visibility.test.ts` CRLF failure).
+  - Live `node scripts/feed-listing-live/run.mjs` (`ar` & `en`, throwaway profiles, `.baglib-data/KEY-660-live/2026-12-13T13-27-25-842Z`): PASS 4/4 sources (BBC, New Scientist, Al Jazeera EN, Al Jazeera AR), 0 listing items stored, one-time cleanup logged once per profile.
+- **Files:**
+  - `src/main/services/feed/listing-guard.ts`
+  - `src/main/services/feed/sync-scheduler.ts`
+  - `src/main/services/feed/feed-db.ts`
+  - `src/main/ipc/feed.ts`
+  - `tests/services/feed-listing-guard.test.ts`
+  - `CURRENT_TASK.md`
+
 ## KEY-661: "Save page as article" in the integrated browser (2026-12-13). Agent: Antigravity. Status: done, pushed
 - **Request:** Add "Save page as article" in the integrated browser that extracts the open page using the Feed article pipeline and adds it to Read later, prevents duplicates, warns on homepages/listing pages (using KEY-660's check), and supports all Feed reader features (highlights, notes, Save to Library, modesty picture filter) in AR and EN.
 - **Built:**

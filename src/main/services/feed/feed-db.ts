@@ -24,6 +24,8 @@ import {
   type FeedSourceType,
 } from '../../../shared/feed';
 
+export const FEED_LISTING_CLEANUP_META = 'cleanup.listingGuard.v1.done';
+
 export interface FeedItemInput {
   guid: string;
   title: string;
@@ -782,26 +784,87 @@ export class FeedRepository {
   }
 
   /**
-   * KEY-660: hides items already synced whose link is the site's homepage or a section/listing page. Never touches
-   * saved-for-later, favourite or listed items, or items in `protectedIds` (notes, quotes, highlights). Hidden, not
-   * deleted, so nothing is lost if the check was wrong. Returns how many were hidden.
+   * KEY-660: hides items already synced whose link is the site's homepage, feed URL, or a pure section path on the
+   * source's own host. Never touches saved-for-later, favourite or listed items, or items in `protectedIds`
+   * (notes, quotes, highlights). Hidden, not deleted, so nothing is lost if the check was wrong.
    */
-  hideListingItems(isListing: (url: string, sourceUrl: string) => boolean, protectedIds: ReadonlySet<string>): number {
+  hideListingItems(
+    isListing: (item: {
+      url: string;
+      mediaType: string;
+      sourceUrl: string;
+      sourceFeedUrl: string;
+      sourceType: string;
+      categorySlug: string;
+    }) => boolean,
+    protectedIds: ReadonlySet<string>,
+  ): number {
     const rows = this.db.prepare(`
-      SELECT i.id, i.url, s.url AS source_url FROM feed_items i
+      SELECT
+        i.id,
+        i.url,
+        i.media_type AS media_type,
+        s.url AS source_url,
+        s.feed_url AS source_feed_url,
+        s.source_type AS source_type,
+        s.category_slug AS category_slug
+      FROM feed_items i
       JOIN feed_sources s ON s.id = i.source_id
       WHERE i.is_hidden = 0
         AND i.is_favorite = 0
         AND i.is_saved_later = 0
         AND NOT EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = i.id)
-    `).all() as { id: string; url: string; source_url: string }[];
-    const targets = rows.filter((r) => !protectedIds.has(r.id) && isListing(r.url, r.source_url));
+    `).all() as {
+      id: string;
+      url: string;
+      media_type: string;
+      source_url: string;
+      source_feed_url: string;
+      source_type: string;
+      category_slug: string;
+    }[];
+    const targets = rows.filter(
+      (r) =>
+        !protectedIds.has(r.id) &&
+        isListing({
+          url: r.url,
+          mediaType: r.media_type,
+          sourceUrl: r.source_url,
+          sourceFeedUrl: r.source_feed_url,
+          sourceType: r.source_type,
+          categorySlug: r.category_slug,
+        }),
+    );
     if (!targets.length) return 0;
     const hide = this.db.prepare('UPDATE feed_items SET is_hidden = 1 WHERE id = ?');
     this.db.transaction(() => {
       for (const row of targets) hide.run(row.id);
     })();
     return targets.length;
+  }
+
+  /**
+   * KEY-660: runs the listing cleanup at most once per profile (tracked in `feed_meta`) and logs the hidden count.
+   */
+  hideListingItemsOnce(
+    isListing: (item: {
+      url: string;
+      mediaType: string;
+      sourceUrl: string;
+      sourceFeedUrl: string;
+      sourceType: string;
+      categorySlug: string;
+    }) => boolean,
+    protectedIds: ReadonlySet<string>,
+    log: (message: string) => void = (msg) => console.info(msg),
+  ): number {
+    if (this.getMeta<boolean>(FEED_LISTING_CLEANUP_META, false)) {
+      return 0;
+    }
+    const hidden = this.hideListingItems(isListing, protectedIds);
+    this.setMeta(FEED_LISTING_CLEANUP_META, true);
+    log(`[baglib:feed] One-time listing cleanup hid ${hidden} item(s).`);
+    return hidden;
   }
 
   /** Keep at most `cap` non-starred, non-saved-later, non-listed items per source (lowkey-rss retention cap). */

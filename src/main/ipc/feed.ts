@@ -50,7 +50,7 @@ import {
   type SaveFeedKnowledgeInput,
 } from '../services/feed/knowledge-bridge';
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
-import { isListingOrHomeUrl } from '../services/feed/listing-guard';
+import { isCleanupListingItem } from '../services/feed/listing-guard';
 import { saveBrowserPageAsArticle } from '../services/feed/save-page';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
@@ -171,8 +171,8 @@ export function runFeedCleanup(force = false): number {
   try {
     const repo = getFeedRepository();
     const annotated = new Set(listFeedKnowledge().map((entry) => entry.feedItemId));
-    // KEY-660: hide homepage/section items synced before the check existed (saved, listed and annotated kept).
-    repo.hideListingItems(isListingOrHomeUrl, annotated);
+    // KEY-660: one-time per-profile cleanup of homepage/feed/section items on the source's own host.
+    repo.hideListingItemsOnce(isCleanupListingItem, annotated);
     if (repo.getCleanupDays() === 0) return 0;
     return repo.pruneOldUnread(annotated, now);
   } catch (error) {
