@@ -31,12 +31,63 @@ import {
 
 export const FEED_LISTING_CLEANUP_META = 'cleanup.listingGuard.v1.done';
 export const FEED_SUBJECT_BACKFILL_META = 'subjects.backfill.v1.done';
+export const FEED_SUBJECT_CORRECTIONS_CAP = 5000;
 const FEED_SUBJECT_SENTINEL_NONE = '_none';
+const FEED_ITEM_CATEGORIES_MAX = 20;
+const FEED_ITEM_CATEGORY_MAX_CHARS = 80;
+const FEED_CORRECTION_SUMMARY_MAX_CHARS = 600;
 
 export interface FeedItemSubjectInput {
   subject: ScholarlyInterestTag;
   origin: FeedSubjectOrigin;
   evidence: string;
+}
+
+export interface FeedSubjectCorrection {
+  id: string;
+  itemGuid: string;
+  sourceId: string;
+  sourceTitle: string;
+  url: string;
+  title: string;
+  summary: string;
+  categories: string[];
+  autoSubjects: FeedItemSubjectInput[];
+  userSubjects: ScholarlyInterestTag[];
+  createdAt: string;
+}
+
+function serializeCategories(categories?: readonly string[] | null): string | null {
+  if (!categories || categories.length === 0) return null;
+  const cleaned: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of categories) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim().slice(0, FEED_ITEM_CATEGORY_MAX_CHARS);
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    cleaned.push(trimmed);
+    if (cleaned.length >= FEED_ITEM_CATEGORIES_MAX) break;
+  }
+  return cleaned.length > 0 ? JSON.stringify(cleaned) : null;
+}
+
+function parseCategoriesJson(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const result: string[] = [];
+    for (const entry of parsed) {
+      if (typeof entry !== 'string') continue;
+      const trimmed = entry.trim().slice(0, FEED_ITEM_CATEGORY_MAX_CHARS);
+      if (trimmed) result.push(trimmed);
+      if (result.length >= FEED_ITEM_CATEGORIES_MAX) break;
+    }
+    return result;
+  } catch {
+    return [];
+  }
 }
 
 export interface FeedItemInput {
@@ -148,6 +199,7 @@ export function initFeedSchema(db: Database.Database): void {
       media_url TEXT,
       media_type TEXT NOT NULL DEFAULT 'article',
       thumbnail_url TEXT,
+      categories_json TEXT,
       is_read INTEGER NOT NULL DEFAULT 0,
       is_favorite INTEGER NOT NULL DEFAULT 0,
       is_saved_later INTEGER NOT NULL DEFAULT 0,
@@ -183,6 +235,25 @@ export function initFeedSchema(db: Database.Database): void {
 
     CREATE INDEX IF NOT EXISTS idx_feed_item_subjects_subject ON feed_item_subjects(subject);
 
+    CREATE TABLE IF NOT EXISTS feed_subject_corrections (
+      id TEXT PRIMARY KEY,
+      item_guid TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      source_title TEXT NOT NULL DEFAULT '',
+      url TEXT NOT NULL,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      categories_json TEXT,
+      auto_subjects_json TEXT NOT NULL DEFAULT '[]',
+      user_subjects_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_feed_subject_corrections_source_guid
+      ON feed_subject_corrections(source_id, item_guid);
+    CREATE INDEX IF NOT EXISTS idx_feed_subject_corrections_created_at
+      ON feed_subject_corrections(created_at DESC);
+
     CREATE TABLE IF NOT EXISTS feed_rules (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -216,6 +287,12 @@ export function initFeedSchema(db: Database.Database): void {
   }
   if (!cols.some((c) => c.name === 'subject_mode')) {
     db.exec('ALTER TABLE feed_sources ADD COLUMN subject_mode TEXT');
+  }
+
+  // Idempotent migration for existing feed_items tables (KEY-676)
+  const itemCols = db.prepare('PRAGMA table_info(feed_items)').all() as Array<{ name: string }>;
+  if (!itemCols.some((c) => c.name === 'categories_json')) {
+    db.exec('ALTER TABLE feed_items ADD COLUMN categories_json TEXT');
   }
 }
 
@@ -262,6 +339,7 @@ interface RawFeedItemRow {
   media_url: string | null;
   media_type: FeedMediaType;
   thumbnail_url: string | null;
+  categories_json?: string | null;
   is_read: number;
   is_favorite: number;
   is_saved_later: number;
@@ -645,8 +723,8 @@ export class FeedRepository {
       INSERT INTO feed_items (
         id, source_id, guid, title, author, published_at, url, summary,
         content_html, content_markdown, media_url, media_type, thumbnail_url,
-        is_read, is_favorite, is_saved_later, is_hidden, fetched_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        categories_json, is_read, is_favorite, is_saved_later, is_hidden, fetched_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const updateItem = this.db.prepare(`
       UPDATE feed_items SET
@@ -660,6 +738,7 @@ export class FeedRepository {
         thumbnail_url = COALESCE(?, thumbnail_url),
         content_html = COALESCE(?, content_html),
         content_markdown = COALESCE(?, content_markdown),
+        categories_json = COALESCE(?, categories_json),
         fetched_at = ?
       WHERE id = ?
     `);
@@ -676,6 +755,7 @@ export class FeedRepository {
         if (!guid) continue;
         const summary = item.summary ?? '';
         const mediaType: FeedMediaType = item.mediaType ?? 'article';
+        const categoriesJson = serializeCategories(item.categories);
 
         const existing = findExisting.get(sourceId, guid) as
           | { id: string; content_html: string | null; content_markdown: string | null }
@@ -694,6 +774,7 @@ export class FeedRepository {
             item.thumbnailUrl ?? null,
             item.contentHtml ?? null,
             item.contentMarkdown ?? null,
+            categoriesJson,
             now,
             existing.id,
           );
@@ -739,6 +820,7 @@ export class FeedRepository {
             item.mediaUrl ?? null,
             mediaType,
             item.thumbnailUrl ?? null,
+            categoriesJson,
             effects.isRead ? 1 : 0,
             effects.isFavorite ? 1 : 0,
             effects.isSavedLater ? 1 : 0,
@@ -1002,10 +1084,123 @@ export class FeedRepository {
     return this.db.transaction(() => this.writeAutoSubjectsInTx(itemId, subjects))();
   }
 
-  /** KEY-662: save user-chosen subjects (0–2) with origin='user' and locked=1 so sync/backfill never overwrites them. */
+  /** KEY-676: trim durable subject corrections to at most `cap` newest rows. */
+  private trimSubjectCorrectionsInTx(cap = FEED_SUBJECT_CORRECTIONS_CAP): number {
+    const res = this.db.prepare(`
+      DELETE FROM feed_subject_corrections
+      WHERE id IN (
+        SELECT id FROM feed_subject_corrections
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT -1 OFFSET ?
+      )
+    `).run(cap);
+    return res.changes;
+  }
+
+  /** KEY-676: list durable user subject corrections (newest first) for future learning. */
+  listSubjectCorrections(limit = FEED_SUBJECT_CORRECTIONS_CAP): FeedSubjectCorrection[] {
+    const rows = this.db.prepare(`
+      SELECT
+        id, item_guid, source_id, source_title, url, title, summary,
+        categories_json, auto_subjects_json, user_subjects_json, created_at
+      FROM feed_subject_corrections
+      ORDER BY created_at DESC, rowid DESC
+      LIMIT ?
+    `).all(Math.max(0, limit)) as Array<{
+      id: string;
+      item_guid: string;
+      source_id: string;
+      source_title: string;
+      url: string;
+      title: string;
+      summary: string;
+      categories_json: string | null;
+      auto_subjects_json: string;
+      user_subjects_json: string;
+      created_at: string;
+    }>;
+
+    return rows.map((row) => {
+      let autoSubjects: FeedItemSubjectInput[] = [];
+      try {
+        const parsed = JSON.parse(row.auto_subjects_json);
+        if (Array.isArray(parsed)) {
+          autoSubjects = parsed.filter(
+            (e): e is FeedItemSubjectInput =>
+              Boolean(e && typeof e === 'object' && isScholarlyInterestTag((e as { subject?: unknown }).subject)),
+          );
+        }
+      } catch {
+        autoSubjects = [];
+      }
+      let userSubjects: ScholarlyInterestTag[] = [];
+      try {
+        const parsed = JSON.parse(row.user_subjects_json);
+        if (Array.isArray(parsed)) {
+          userSubjects = parsed.filter(isScholarlyInterestTag);
+        }
+      } catch {
+        userSubjects = [];
+      }
+      return {
+        id: row.id,
+        itemGuid: row.item_guid,
+        sourceId: row.source_id,
+        sourceTitle: row.source_title,
+        url: row.url,
+        title: row.title,
+        summary: row.summary,
+        categories: parseCategoriesJson(row.categories_json),
+        autoSubjects,
+        userSubjects,
+        createdAt: row.created_at,
+      };
+    });
+  }
+
+  /** KEY-662 / KEY-676: save user-chosen subjects (0–2) with origin='user' and locked=1 and record a durable correction. */
   setUserItemSubjects(itemId: string, subjects: readonly ScholarlyInterestTag[]): FeedItemSubject[] {
     const clean = Array.from(new Set(subjects.filter(isScholarlyInterestTag))).slice(0, 2);
     this.db.transaction(() => {
+      const itemRow = this.db.prepare(`
+        SELECT
+          i.guid,
+          i.source_id,
+          s.title AS source_title,
+          i.url,
+          i.title,
+          i.summary,
+          i.categories_json
+        FROM feed_items i
+        LEFT JOIN feed_sources s ON s.id = i.source_id
+        WHERE i.id = ?
+      `).get(itemId) as
+        | {
+            guid: string;
+            source_id: string;
+            source_title: string | null;
+            url: string;
+            title: string;
+            summary: string;
+            categories_json: string | null;
+          }
+        | undefined;
+
+      const autoRows = this.db.prepare(`
+        SELECT subject, origin, evidence
+        FROM feed_item_subjects
+        WHERE item_id = ? AND locked = 0
+        ORDER BY rowid ASC
+      `).all(itemId) as Array<{ subject: string; origin: FeedSubjectOrigin; evidence: string }>;
+
+      const autoSubjects: FeedItemSubjectInput[] = autoRows
+        .filter((r) => r.subject !== FEED_SUBJECT_SENTINEL_NONE && isScholarlyInterestTag(r.subject))
+        .map((r) => ({
+          subject: r.subject as ScholarlyInterestTag,
+          origin: r.origin,
+          evidence: r.evidence,
+        }));
+
       this.db.prepare('DELETE FROM feed_item_subjects WHERE item_id = ?').run(itemId);
       const insert = this.db.prepare(`
         INSERT INTO feed_item_subjects (item_id, subject, origin, evidence, locked)
@@ -1018,30 +1213,96 @@ export class FeedRepository {
           insert.run(itemId, subject);
         }
       }
+
+      if (itemRow) {
+        const now = new Date().toISOString();
+        const summaryTrimmed = (itemRow.summary ?? '').slice(0, FEED_CORRECTION_SUMMARY_MAX_CHARS);
+        this.db.prepare(`
+          INSERT INTO feed_subject_corrections (
+            id, item_guid, source_id, source_title, url, title, summary,
+            categories_json, auto_subjects_json, user_subjects_json, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(source_id, item_guid) DO UPDATE SET
+            source_title = excluded.source_title,
+            url = excluded.url,
+            title = excluded.title,
+            summary = excluded.summary,
+            categories_json = COALESCE(excluded.categories_json, feed_subject_corrections.categories_json),
+            user_subjects_json = excluded.user_subjects_json,
+            created_at = excluded.created_at
+        `).run(
+          randomUUID(),
+          itemRow.guid,
+          itemRow.source_id,
+          itemRow.source_title ?? '',
+          itemRow.url,
+          itemRow.title,
+          summaryTrimmed,
+          itemRow.categories_json ?? null,
+          JSON.stringify(autoSubjects),
+          JSON.stringify(clean),
+          now,
+        );
+
+        this.trimSubjectCorrectionsInTx(FEED_SUBJECT_CORRECTIONS_CAP);
+      }
     })();
     return this.getItemSubjects(itemId);
   }
 
-  /** KEY-662: batch-fetch items without any subject rows yet for one-time background backfill. */
-  listItemsWithoutSubjects(limit = 100, afterId = ''): Array<{ id: string; sourceId: string; title: string; summary: string; url: string }> {
-    return this.db.prepare(`
-      SELECT i.id, i.source_id AS sourceId, i.title, i.summary, i.url
+  /** KEY-662 / KEY-676: batch-fetch items without any subject rows yet for one-time background backfill. */
+  listItemsWithoutSubjects(
+    limit = 100,
+    afterId = '',
+  ): Array<{ id: string; sourceId: string; title: string; summary: string; url: string; categories: string[] }> {
+    const rows = this.db.prepare(`
+      SELECT i.id, i.source_id AS sourceId, i.title, i.summary, i.url, i.categories_json
       FROM feed_items i
       WHERE i.id > ?
         AND NOT EXISTS (SELECT 1 FROM feed_item_subjects fis WHERE fis.item_id = i.id)
       ORDER BY i.id ASC
       LIMIT ?
-    `).all(afterId, limit) as Array<{ id: string; sourceId: string; title: string; summary: string; url: string }>;
+    `).all(afterId, limit) as Array<{
+      id: string;
+      sourceId: string;
+      title: string;
+      summary: string;
+      url: string;
+      categories_json: string | null;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      sourceId: row.sourceId,
+      title: row.title,
+      summary: row.summary,
+      url: row.url,
+      categories: parseCategoriesJson(row.categories_json),
+    }));
   }
 
-  /** KEY-662: list unlocked items for a single source when its subject mode changes. */
-  listUnlockedItemsBySource(sourceId: string): Array<{ id: string; title: string; summary: string; url: string }> {
-    return this.db.prepare(`
-      SELECT i.id, i.title, i.summary, i.url
+  /** KEY-662 / KEY-676: list unlocked items for a single source when its subject mode changes. */
+  listUnlockedItemsBySource(
+    sourceId: string,
+  ): Array<{ id: string; title: string; summary: string; url: string; categories: string[] }> {
+    const rows = this.db.prepare(`
+      SELECT i.id, i.title, i.summary, i.url, i.categories_json
       FROM feed_items i
       WHERE i.source_id = ?
         AND NOT EXISTS (SELECT 1 FROM feed_item_subjects fis WHERE fis.item_id = i.id AND fis.locked = 1)
-    `).all(sourceId) as Array<{ id: string; title: string; summary: string; url: string }>;
+    `).all(sourceId) as Array<{
+      id: string;
+      title: string;
+      summary: string;
+      url: string;
+      categories_json: string | null;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      summary: row.summary,
+      url: row.url,
+      categories: parseCategoriesJson(row.categories_json),
+    }));
   }
 
   /** KEY-661: finds an active source matching a site's normalized hostname (ignoring synthetic saved-browser sources). */
@@ -1084,6 +1345,7 @@ export class FeedRepository {
     const id = existing?.id || randomUUID();
     const summary = input.summary ?? '';
     const mediaType: FeedMediaType = input.mediaType ?? 'article';
+    const categoriesJson = serializeCategories(input.categories);
 
     const tx = this.db.transaction(() => {
       if (existing) {
@@ -1099,6 +1361,7 @@ export class FeedRepository {
             media_url = COALESCE(?, media_url),
             media_type = ?,
             thumbnail_url = COALESCE(NULLIF(?, ''), thumbnail_url),
+            categories_json = COALESCE(?, categories_json),
             is_saved_later = 1,
             is_hidden = 0,
             fetched_at = ?
@@ -1115,6 +1378,7 @@ export class FeedRepository {
           input.mediaUrl ?? null,
           mediaType,
           input.thumbnailUrl ?? null,
+          categoriesJson,
           now,
           id,
         );
@@ -1123,8 +1387,8 @@ export class FeedRepository {
           INSERT INTO feed_items (
             id, source_id, guid, title, author, published_at, url, summary,
             content_html, content_markdown, media_url, media_type, thumbnail_url,
-            is_read, is_favorite, is_saved_later, is_hidden, fetched_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, 0, ?)
+            categories_json, is_read, is_favorite, is_saved_later, is_hidden, fetched_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, 0, ?)
         `).run(
           id,
           sourceId,
@@ -1139,6 +1403,7 @@ export class FeedRepository {
           input.mediaUrl ?? null,
           mediaType,
           input.thumbnailUrl ?? null,
+          categoriesJson,
           now,
         );
       }

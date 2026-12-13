@@ -788,3 +788,27 @@ Per-article subject assignments computed at sync time (and backfilled once in th
 | `locked` | INTEGER NOT NULL DEFAULT 0 | `1` for user edits/removals; prevents automatic re-classification |
 
 Primary key `(item_id, subject)`. Secondary index `idx_feed_item_subjects_subject(subject)`.
+
+### `feed_items.categories_json` (KEY-676)
+
+Idempotent column added to `feed_items`: `categories_json TEXT` (nullable JSON array of at most 20 trimmed strings, each capped at 80 characters). Stores the feed's own `<category>` / `<dc:subject>` / JSON Feed `tags` values on insert and update so re-sorting (`reclassifySourceItems`) and the one-time backfill can use them.
+
+### `feed_subject_corrections` (KEY-676)
+
+Durable log of user subject corrections, stored with **no foreign key** to `feed_items` (or `feed_sources`) so training data survives `pruneOldUnread` (14-day cleanup) and `pruneSourceItems` (500-item retention cap). Written inside the same transaction as `setUserItemSubjects`, upserted on `(source_id, item_guid)` so the latest user choice wins while preserving the original `auto_subjects_json` from the first correction, and trimmed after each write to keep at most the newest 5,000 rows.
+
+| Column | Type and constraints | Meaning |
+| --- | --- | --- |
+| `id` | TEXT PRIMARY KEY | UUID of the correction record |
+| `item_guid` | TEXT NOT NULL | Article GUID from `feed_items.guid` |
+| `source_id` | TEXT NOT NULL | Source ID from `feed_items.source_id` (no FK) |
+| `source_title` | TEXT NOT NULL DEFAULT '' | Snapshot of the source title at correction time |
+| `url` | TEXT NOT NULL | Article URL |
+| `title` | TEXT NOT NULL | Article title (canonical, unchanged) |
+| `summary` | TEXT NOT NULL DEFAULT '' | Article summary truncated to at most 600 characters |
+| `categories_json` | TEXT | Nullable JSON array of feed categories copied from `feed_items.categories_json` |
+| `auto_subjects_json` | TEXT NOT NULL DEFAULT '[]' | JSON array of `[{subject, origin, evidence}]` assigned automatically before the user's first correction (preserved on subsequent edits) |
+| `user_subjects_json` | TEXT NOT NULL DEFAULT '[]' | JSON array of the user's chosen `ScholarlyInterestTag`s; `[]` means "none of these" |
+| `created_at` | TEXT NOT NULL | ISO-8601 timestamp of the latest correction |
+
+Unique index `idx_feed_subject_corrections_source_guid(source_id, item_guid)`. Secondary index `idx_feed_subject_corrections_created_at(created_at DESC)`.

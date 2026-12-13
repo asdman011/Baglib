@@ -1,3 +1,30 @@
+## KEY-676: Feed — persist feed tags and durable user subject corrections (2026-12-13). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to Done)
+- **Request:** Follow `docs/agent-ops/reports/KEY-676.antigravity.prompt.txt` and Jira KEY-676: store parsed feed `<category>` tags on `feed_items`, pass them during reclassification and backfill, and persist user subject corrections in a standalone table that survives article cleanup so a future learning step (KEY-677) can use them. Data groundwork only; no new sorting rules, no learning, no UI change.
+- **Built:**
+  - `src/main/services/feed/feed-db.ts`:
+    - Added idempotent migration `feed_items.categories_json TEXT` (nullable JSON array of at most 20 trimmed strings, each capped at 80 characters), written on both insert and update in `upsertItems` (and `saveClippedArticle`), and parsed/returned as `categories: string[]` by `listUnlockedItemsBySource` and `listItemsWithoutSubjects`.
+    - Added `feed_subject_corrections` table with **no foreign key** to `feed_items` (or `feed_sources`), unique index `idx_feed_subject_corrections_source_guid(source_id, item_guid)`, and `idx_feed_subject_corrections_created_at(created_at DESC)`.
+    - Updated `setUserItemSubjects` to snapshot the article metadata (summary capped at 600 chars) and pre-correction non-locked auto subjects (`[{subject, origin, evidence}]`), upsert into `feed_subject_corrections` inside the same transaction (latest `user_subjects_json` wins, `[]` for "none of these", original `auto_subjects_json` preserved on subsequent edits), and trim the table after each write to keep at most the newest 5,000 rows (`FEED_SUBJECT_CORRECTIONS_CAP`). Added `listSubjectCorrections`.
+  - `src/main/services/feed/subject-service.ts`: passed `feedCategories: item.categories` in `reclassifySourceItems`, `backfillFeedSubjectsOnceSync`, and `scheduleFeedSubjectBackfillOnce`.
+  - `docs/data-dictionary.md`: documented `feed_items.categories_json` and `feed_subject_corrections`.
+  - `tests/services/feed-subject-corrections.test.ts`: 5 unit tests covering idempotent migration, category storage/caps on insert & update, `reclassifySourceItems` + backfill using stored categories, survival across `pruneOldUnread` and `pruneSourceItems`, `auto_subjects_json` recording and preservation across repeated corrections, empty `user_subjects_json` for "none", 5,000-row trimming, and unchanged Arabic titles/categories round-trip.
+- **Database change:** In `partitions/baglib_feed.sqlite` (`initFeedSchema`), added idempotent nullable column `feed_items.categories_json TEXT` and new table `feed_subject_corrections` (no foreign key to `feed_items`, unique index on `(source_id, item_guid)`, secondary index on `created_at DESC`, capped at newest 5,000 rows). Existing data preserved; documented in `docs/data-dictionary.md`. No new dependency or download.
+- **Checks:**
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main`: PASS.
+  - `npm run build:renderer`: PASS.
+  - `npx eslint --quiet` on changed TS files: 0 errors/warnings.
+  - `git diff --check`: clean.
+  - Focused tests (`feed-subject-corrections.test.ts` + `feed-subject-classifier.test.ts`): 12/12 PASS.
+  - Full suite (`node scripts/test-runner.js`): 3,535/3,536 PASS (428 suites; only the known pre-existing `tests/main/window-visibility.test.ts` CRLF failure).
+  - Live app run not needed (no UI change).
+- **Files:**
+  - `src/main/services/feed/feed-db.ts`
+  - `src/main/services/feed/subject-service.ts`
+  - `docs/data-dictionary.md`
+  - `tests/services/feed-subject-corrections.test.ts`
+  - `CURRENT_TASK.md`
+
 ## KEY-675 research: why Feed articles stay Unsorted, and smarter rules without AI (2026-12-13). Agent: Claude Code. Status: research done, task planned (To Do)
 - **Request (user):** look through today's and yesterday's Feed articles (New Scientist, Al Jazeera English, BBC, others), find why so many stay Unsorted, and find a normal (non-AI) way to do better before the cloud AI part (KEY-674).
 - **Done:** ran the Phase 1 classifier over 267 real articles. Sources: a read-only copy of the user's saved feed for 11–12 Dec, plus live BBC top/world/science, New Scientist and Quanta feeds on 13 Dec. Al Jazeera's live feeds refused plain downloads, so its saved items were used. A scratch prototype then took Unsorted from 191 (72%) to 64 (24%): 91 more articles got a subject and 36 went to a new "Outside your subjects" bucket. A hand check found about 93% of the changed decisions right. No app code changed.
