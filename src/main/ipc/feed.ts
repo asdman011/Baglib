@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron';
 import {
+  isScholarlyInterestTag,
   isValidHttpUrl,
   shouldShowRaqaiqNudge,
   type FeedBootstrapPayload,
@@ -18,6 +19,7 @@ import {
   type FeedResolveResult,
   type FeedRule,
   type FeedSource,
+  type FeedSourceSubjectMode,
   type FeedSourceType,
   type FeedSyncResult,
   type ScholarlyInterestTag,
@@ -51,6 +53,7 @@ import {
 } from '../services/feed/knowledge-bridge';
 import { createFeedSyncScheduler, type FeedSyncScheduler } from '../services/feed/sync-scheduler';
 import { isCleanupListingItem } from '../services/feed/listing-guard';
+import { reclassifySourceItems, scheduleFeedSubjectBackfillOnce } from '../services/feed/subject-service';
 import { saveBrowserPageAsArticle } from '../services/feed/save-page';
 import { getFeedBrowserService } from '../services/feed/feed-browser';
 import { rssHubSettingsState, setCustomRssHubInstances } from '../services/feed/rsshub-settings';
@@ -209,6 +212,7 @@ export function registerFeedIpc(): void {
     }
     startFeedIdleSync();
     runFeedCleanup();
+    scheduleFeedSubjectBackfillOnce(repo);
     warmFeedExtensions();
     return buildBootstrap(repo);
   });
@@ -411,11 +415,13 @@ export function registerFeedIpc(): void {
           enabled: boolean;
           isRaqaiqWird: boolean;
           bypassExtensions: boolean;
+          subjectMode: FeedSourceSubjectMode | null;
         }>;
       },
     ): FeedSource | null => {
       authorize(event);
       const repo = getFeedRepository();
+      const before = repo.getSource(payload.id);
       const rawPatch = { ...(payload.patch || {}) };
       if (rawPatch.title !== undefined) rawPatch.title = String(rawPatch.title).trim();
       if (rawPatch.url !== undefined) {
@@ -436,7 +442,16 @@ export function registerFeedIpc(): void {
           throw new Error('invalid-source-type');
         }
       }
-      return repo.updateSourceMeta(payload.id, rawPatch);
+      if (rawPatch.subjectMode !== undefined) {
+        if (rawPatch.subjectMode !== null && rawPatch.subjectMode !== 'single' && rawPatch.subjectMode !== 'mixed') {
+          rawPatch.subjectMode = null;
+        }
+      }
+      const updated = repo.updateSourceMeta(payload.id, rawPatch);
+      if (updated && rawPatch.subjectMode !== undefined && before?.subjectMode !== updated.subjectMode) {
+        reclassifySourceItems(repo, updated.id);
+      }
+      return updated;
     },
   );
 
@@ -473,6 +488,22 @@ export function registerFeedIpc(): void {
     ): FeedItem | null => {
       authorize(event);
       return getFeedRepository().updateItemFlags(payload.itemId, payload.patch || {});
+    },
+  );
+
+  ipcMain.handle(
+    'feed:set-item-subjects',
+    (
+      event,
+      payload: { itemId: string; subjects: ScholarlyInterestTag[] },
+    ): FeedItem | null => {
+      authorize(event);
+      const repo = getFeedRepository();
+      const itemId = String(payload?.itemId || '');
+      if (!itemId) return null;
+      const list = Array.isArray(payload?.subjects) ? payload.subjects.filter(isScholarlyInterestTag) : [];
+      repo.setUserItemSubjects(itemId, list);
+      return repo.getItem(itemId);
     },
   );
 

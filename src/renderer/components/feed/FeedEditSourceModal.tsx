@@ -5,6 +5,7 @@ import { Check, Crosshair, Globe, Info, Loader2 } from 'lucide-react';
 import type {
   FeedDomainPillar,
   FeedSource,
+  FeedSourceSubjectMode,
   FeedSourceType,
   SelectorConfig,
 } from '../../../shared/feed';
@@ -44,6 +45,7 @@ export const FeedEditSourceModal: React.FC<FeedEditSourceModalProps> = ({
   const [pillar, setPillar] = useState<FeedDomainPillar>(source.domainPillar);
   const [categorySlug, setCategorySlug] = useState(source.categorySlug);
   const [bypassExtensions, setBypassExtensions] = useState(source.bypassExtensions);
+  const [subjectMode, setSubjectMode] = useState<FeedSourceSubjectMode | ''>(source.subjectMode ?? '');
 
   const [itemSelector, setItemSelector] = useState(initialSelector.itemSelector || 'article');
   const [titleSelector, setTitleSelector] = useState(
@@ -171,6 +173,7 @@ export const FeedEditSourceModal: React.FC<FeedEditSourceModalProps> = ({
           selectorConfigJson: nextSelectorJson,
           isRaqaiqWird: pillar === 'raqaiq',
           bypassExtensions,
+          subjectMode: subjectMode || null,
         },
       });
       if (updated) {
@@ -273,6 +276,19 @@ export const FeedEditSourceModal: React.FC<FeedEditSourceModalProps> = ({
                 onChange={(e) => setCategorySlug(e.target.value)}
                 className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text"
               />
+            </label>
+
+            <label className="space-y-1 text-start sm:col-span-2">
+              <span className="text-xs font-bold text-text-muted">{t('feedSubjectModeLabel')}</span>
+              <select
+                value={subjectMode}
+                onChange={(e) => setSubjectMode(e.target.value as FeedSourceSubjectMode | '')}
+                className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-xs text-text"
+              >
+                <option value="">{t('feedSubjectModeAuto')}</option>
+                <option value="single">{t('feedSubjectModeSingle')}</option>
+                <option value="mixed">{t('feedSubjectModeMixed')}</option>
+              </select>
             </label>
           </div>
 

@@ -1107,6 +1107,7 @@ export const API = {
         enabled: boolean;
         isRaqaiqWird: boolean;
         bypassExtensions: boolean;
+        subjectMode: import('../shared/feed').FeedSourceSubjectMode | null;
       }>;
     }): Promise<import('../shared/feed').FeedSource | null> =>
       ipcRenderer.invoke('feed:update-source', payload),
@@ -1123,6 +1124,11 @@ export const API = {
       patch: { isRead?: boolean; isFavorite?: boolean; isSavedLater?: boolean; isHidden?: boolean };
     }): Promise<import('../shared/feed').FeedItem | null> =>
       ipcRenderer.invoke('feed:update-item-flags', payload),
+    setItemSubjects: (payload: {
+      itemId: string;
+      subjects: import('../shared/feed').ScholarlyInterestTag[];
+    }): Promise<import('../shared/feed').FeedItem | null> =>
+      ipcRenderer.invoke('feed:set-item-subjects', payload),
     markAllRead: (scope?: {
       sourceId?: string;
       pillar?: import('../shared/feed').FeedDomainPillar;

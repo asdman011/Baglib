@@ -18,6 +18,53 @@ function stripTags(html: string): string {
     .trim();
 }
 
+function collectCategoryStrings(value: unknown, out: string[]): void {
+  if (!value) return;
+  if (typeof value === 'string') {
+    const clean = stripTags(value);
+    if (clean) out.push(clean);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectCategoryStrings(item, out);
+    return;
+  }
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const candidates = [obj['@_term'], obj.term, obj['@_label'], obj.label, obj['#text'], obj.value];
+    for (const cand of candidates) {
+      if (typeof cand === 'string') {
+        const clean = stripTags(cand);
+        if (clean) out.push(clean);
+      }
+    }
+  }
+}
+
+function extractCategories(rawEntry: Record<string, unknown>): string[] {
+  const raw: string[] = [];
+  collectCategoryStrings(rawEntry.category, raw);
+  collectCategoryStrings(rawEntry.categories, raw);
+  collectCategoryStrings(rawEntry['dc:subject'], raw);
+  collectCategoryStrings(rawEntry.tags, raw);
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const tag of raw) {
+    // Some feeds pack comma-separated tags inside one <category> or <dc:subject>
+    const parts = tag.includes(',') || tag.includes('،') ? tag.split(/[,،]/u) : [tag];
+    for (const part of parts) {
+      const clean = part.trim();
+      if (!clean || clean.length > 80) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      unique.push(clean);
+    }
+  }
+  return unique;
+}
+
 function extractEntryExtras(rawEntry: Record<string, unknown>): Record<string, unknown> {
   const extras: Record<string, unknown> = {};
   if (rawEntry.author && typeof rawEntry.author === 'object') {
@@ -56,6 +103,10 @@ function extractEntryExtras(rawEntry: Record<string, unknown>): Record<string, u
 
   if (typeof rawEntry['yt:videoId'] === 'string') {
     extras.ytVideoId = rawEntry['yt:videoId'];
+  }
+  const categories = extractCategories(rawEntry);
+  if (categories.length > 0) {
+    extras.categories = categories;
   }
   return extras;
 }
@@ -120,6 +171,10 @@ export function parseFeedPayload(bodyText: string, baseUrl: string, contentType 
     const rawContentHtml = typeof entry.contentHtml === 'string' ? entry.contentHtml : null;
     const summary = stripTags(String(entry.description || rawContentHtml || '')).slice(0, 600);
 
+    const rawCategories = Array.isArray((entry as Record<string, unknown>).categories)
+      ? ((entry as Record<string, unknown>).categories as unknown[]).filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+      : undefined;
+
     items.push({
       guid,
       title,
@@ -131,6 +186,7 @@ export function parseFeedPayload(bodyText: string, baseUrl: string, contentType 
       mediaUrl,
       mediaType,
       thumbnailUrl,
+      categories: rawCategories && rawCategories.length > 0 ? rawCategories : undefined,
     });
   }
 

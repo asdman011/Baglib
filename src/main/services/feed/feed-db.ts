@@ -7,6 +7,7 @@ import {
   evaluateFeedRules,
   FEED_RETENTION_CAP,
   FEED_CLEANUP_KEEP_PER_SOURCE,
+  isScholarlyInterestTag,
   normalizeFeedCleanupDays,
   type FeedCleanupDays,
   normalizeFeedTextForSearch,
@@ -14,6 +15,7 @@ import {
   type FeedDomainPillar,
   type FeedHealthStatus,
   type FeedItem,
+  type FeedItemSubject,
   type FeedList,
   type FeedMediaType,
   type FeedOnboardingState,
@@ -21,10 +23,21 @@ import {
   type FeedRule,
   type FeedSource,
   type FeedSourceOrigin,
+  type FeedSourceSubjectMode,
   type FeedSourceType,
+  type FeedSubjectOrigin,
+  type ScholarlyInterestTag,
 } from '../../../shared/feed';
 
 export const FEED_LISTING_CLEANUP_META = 'cleanup.listingGuard.v1.done';
+export const FEED_SUBJECT_BACKFILL_META = 'subjects.backfill.v1.done';
+const FEED_SUBJECT_SENTINEL_NONE = '_none';
+
+export interface FeedItemSubjectInput {
+  subject: ScholarlyInterestTag;
+  origin: FeedSubjectOrigin;
+  evidence: string;
+}
 
 export interface FeedItemInput {
   guid: string;
@@ -38,6 +51,8 @@ export interface FeedItemInput {
   mediaUrl?: string | null;
   mediaType?: FeedMediaType;
   thumbnailUrl?: string | null;
+  categories?: string[];
+  subjects?: FeedItemSubjectInput[];
 }
 
 export interface UpsertFeedSourceInput {
@@ -52,6 +67,7 @@ export interface UpsertFeedSourceInput {
   enabled?: boolean;
   isRaqaiqWird?: boolean;
   bypassExtensions?: boolean;
+  subjectMode?: FeedSourceSubjectMode | null;
   catalogId?: string | null;
   origin?: FeedSourceOrigin;
   recipeId?: string | null;
@@ -156,6 +172,17 @@ export function initFeedSchema(db: Database.Database): void {
       PRIMARY KEY(item_id, list_id)
     );
 
+    CREATE TABLE IF NOT EXISTS feed_item_subjects (
+      item_id TEXT NOT NULL REFERENCES feed_items(id) ON DELETE CASCADE,
+      subject TEXT NOT NULL,
+      origin TEXT NOT NULL,
+      evidence TEXT NOT NULL DEFAULT '',
+      locked INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(item_id, subject)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_feed_item_subjects_subject ON feed_item_subjects(subject);
+
     CREATE TABLE IF NOT EXISTS feed_rules (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -187,6 +214,9 @@ export function initFeedSchema(db: Database.Database): void {
   if (!cols.some((c) => c.name === 'bypass_extensions')) {
     db.exec('ALTER TABLE feed_sources ADD COLUMN bypass_extensions INTEGER NOT NULL DEFAULT 0');
   }
+  if (!cols.some((c) => c.name === 'subject_mode')) {
+    db.exec('ALTER TABLE feed_sources ADD COLUMN subject_mode TEXT');
+  }
 }
 
 interface RawFeedSourceRow {
@@ -204,6 +234,7 @@ interface RawFeedSourceRow {
   enabled: number;
   is_raqaiq_wird: number;
   bypass_extensions?: number;
+  subject_mode?: string | null;
   catalog_id: string | null;
   origin: FeedSourceOrigin;
   recipe_id: string | null;
@@ -258,6 +289,7 @@ function mapSource(row: RawFeedSourceRow): FeedSource {
     enabled: row.enabled === 1,
     isRaqaiqWird: row.is_raqaiq_wird === 1,
     bypassExtensions: row.bypass_extensions === 1,
+    subjectMode: row.subject_mode === 'single' || row.subject_mode === 'mixed' ? row.subject_mode : null,
     catalogId: row.catalog_id,
     origin: row.origin,
     recipeId: row.recipe_id,
@@ -272,7 +304,7 @@ function mapSource(row: RawFeedSourceRow): FeedSource {
   };
 }
 
-function mapItem(row: RawFeedItemRow, listIds?: string[]): FeedItem {
+function mapItem(row: RawFeedItemRow, listIds?: string[], subjects?: FeedItemSubject[]): FeedItem {
   return {
     id: row.id,
     sourceId: row.source_id,
@@ -297,6 +329,7 @@ function mapItem(row: RawFeedItemRow, listIds?: string[]): FeedItem {
     domainPillar: row.domain_pillar,
     isRaqaiqWird: row.is_raqaiq_wird === 1,
     listIds,
+    subjects,
   };
 }
 
@@ -400,6 +433,7 @@ export class FeedRepository {
           enabled = ?,
           is_raqaiq_wird = ?,
           bypass_extensions = ?,
+          subject_mode = ?,
           catalog_id = COALESCE(?, catalog_id),
           recipe_id = COALESCE(?, recipe_id),
           recipe_version = COALESCE(?, recipe_version),
@@ -417,6 +451,7 @@ export class FeedRepository {
         input.enabled !== undefined ? (input.enabled ? 1 : 0) : (existing.enabled ? 1 : 0),
         input.isRaqaiqWird !== undefined ? (input.isRaqaiqWird ? 1 : 0) : (existing.isRaqaiqWird ? 1 : 0),
         input.bypassExtensions !== undefined ? (input.bypassExtensions ? 1 : 0) : (existing.bypassExtensions ? 1 : 0),
+        input.subjectMode !== undefined ? input.subjectMode : (existing.subjectMode ?? null),
         input.catalogId ?? null,
         input.recipeId ?? null,
         input.recipeVersion ?? existing.recipeVersion,
@@ -431,10 +466,10 @@ export class FeedRepository {
     this.db.prepare(`
       INSERT INTO feed_sources (
         id, title, url, feed_url, source_type, domain_pillar, category_slug,
-        selector_config_json, enabled, is_raqaiq_wird, bypass_extensions, catalog_id, origin,
+        selector_config_json, enabled, is_raqaiq_wird, bypass_extensions, subject_mode, catalog_id, origin,
         recipe_id, recipe_version, is_dismissed, health_status, consecutive_failures,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ok', 0, ?, ?)
     `).run(
       id,
       input.title,
@@ -447,6 +482,7 @@ export class FeedRepository {
       input.enabled === false ? 0 : 1,
       input.isRaqaiqWird ? 1 : 0,
       input.bypassExtensions ? 1 : 0,
+      input.subjectMode ?? null,
       input.catalogId ?? null,
       input.origin ?? 'user_custom',
       input.recipeId ?? null,
@@ -471,6 +507,7 @@ export class FeedRepository {
       enabled: boolean;
       isRaqaiqWird: boolean;
       bypassExtensions: boolean;
+      subjectMode: FeedSourceSubjectMode | null;
       isDismissed: boolean;
       recipeId: string | null;
       recipeVersion: number;
@@ -500,6 +537,7 @@ export class FeedRepository {
         enabled = ?,
         is_raqaiq_wird = ?,
         bypass_extensions = ?,
+        subject_mode = ?,
         is_dismissed = ?,
         recipe_id = ?,
         recipe_version = ?,
@@ -521,6 +559,7 @@ export class FeedRepository {
       patch.enabled !== undefined ? (patch.enabled ? 1 : 0) : (existing.enabled ? 1 : 0),
       patch.isRaqaiqWird !== undefined ? (patch.isRaqaiqWird ? 1 : 0) : (existing.isRaqaiqWird ? 1 : 0),
       patch.bypassExtensions !== undefined ? (patch.bypassExtensions ? 1 : 0) : (existing.bypassExtensions ? 1 : 0),
+      patch.subjectMode !== undefined ? patch.subjectMode : (existing.subjectMode ?? null),
       patch.isDismissed !== undefined ? (patch.isDismissed ? 1 : 0) : (existing.isDismissed ? 1 : 0),
       patch.recipeId !== undefined ? patch.recipeId : existing.recipeId,
       patch.recipeVersion ?? existing.recipeVersion,
@@ -666,6 +705,9 @@ export class FeedRepository {
             normalizeFeedTextForSearch(summary),
             normalizeFeedTextForSearch(contentPlain),
           );
+          if (item.subjects !== undefined) {
+            this.writeAutoSubjectsInTx(existing.id, item.subjects);
+          }
           updated++;
         } else {
           if (skipOld && item.publishedAt) {
@@ -711,6 +753,9 @@ export class FeedRepository {
           );
           for (const listId of effects.listIds) {
             attachList.run(id, listId);
+          }
+          if (item.subjects !== undefined) {
+            this.writeAutoSubjectsInTx(id, item.subjects);
           }
           inserted++;
         }
@@ -901,7 +946,102 @@ export class FeedRepository {
     `).get(id) as RawFeedItemRow | undefined;
     if (!row) return null;
     const listRows = this.db.prepare('SELECT list_id FROM feed_item_lists WHERE item_id = ?').all(id) as { list_id: string }[];
-    return mapItem(row, listRows.map(r => r.list_id));
+    return mapItem(row, listRows.map(r => r.list_id), this.getItemSubjects(id));
+  }
+
+  /** KEY-662: write classifier subjects inside an active transaction, never touching locked rows. */
+  private writeAutoSubjectsInTx(itemId: string, subjects: readonly FeedItemSubjectInput[]): boolean {
+    const hasLocked = this.db
+      .prepare('SELECT 1 FROM feed_item_subjects WHERE item_id = ? AND locked = 1 LIMIT 1')
+      .get(itemId);
+    if (hasLocked) return false;
+
+    this.db.prepare('DELETE FROM feed_item_subjects WHERE item_id = ? AND locked = 0').run(itemId);
+    const seen = new Set<string>();
+    const insert = this.db.prepare(`
+      INSERT OR REPLACE INTO feed_item_subjects (item_id, subject, origin, evidence, locked)
+      VALUES (?, ?, ?, ?, 0)
+    `);
+    let count = 0;
+    for (const entry of subjects) {
+      if (count >= 2) break;
+      if (!isScholarlyInterestTag(entry.subject) || seen.has(entry.subject)) continue;
+      seen.add(entry.subject);
+      insert.run(itemId, entry.subject, entry.origin, (entry.evidence || '').slice(0, 120));
+      count++;
+    }
+    return true;
+  }
+
+  /** KEY-662: returns the item's visible subjects (hiding internal user-cleared sentinel). */
+  getItemSubjects(itemId: string): FeedItemSubject[] {
+    const rows = this.db
+      .prepare('SELECT subject, origin, evidence, locked FROM feed_item_subjects WHERE item_id = ? ORDER BY locked DESC, rowid ASC')
+      .all(itemId) as { subject: string; origin: FeedSubjectOrigin; evidence: string; locked: number }[];
+    return rows
+      .filter((r) => r.subject !== FEED_SUBJECT_SENTINEL_NONE && isScholarlyInterestTag(r.subject))
+      .map((r) => ({
+        subject: r.subject as ScholarlyInterestTag,
+        origin: r.origin,
+        evidence: r.evidence,
+        locked: r.locked === 1,
+      }));
+  }
+
+  /** KEY-662: whether the user has locked this item's subjects (including explicitly clearing them). */
+  isItemSubjectsLocked(itemId: string): boolean {
+    return Boolean(
+      this.db
+        .prepare('SELECT 1 FROM feed_item_subjects WHERE item_id = ? AND locked = 1 LIMIT 1')
+        .get(itemId),
+    );
+  }
+
+  /** KEY-662: write automatic subjects unless the item is locked by the user. */
+  setAutoItemSubjects(itemId: string, subjects: readonly FeedItemSubjectInput[]): boolean {
+    return this.db.transaction(() => this.writeAutoSubjectsInTx(itemId, subjects))();
+  }
+
+  /** KEY-662: save user-chosen subjects (0–2) with origin='user' and locked=1 so sync/backfill never overwrites them. */
+  setUserItemSubjects(itemId: string, subjects: readonly ScholarlyInterestTag[]): FeedItemSubject[] {
+    const clean = Array.from(new Set(subjects.filter(isScholarlyInterestTag))).slice(0, 2);
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM feed_item_subjects WHERE item_id = ?').run(itemId);
+      const insert = this.db.prepare(`
+        INSERT INTO feed_item_subjects (item_id, subject, origin, evidence, locked)
+        VALUES (?, ?, 'user', '', 1)
+      `);
+      if (clean.length === 0) {
+        insert.run(itemId, FEED_SUBJECT_SENTINEL_NONE);
+      } else {
+        for (const subject of clean) {
+          insert.run(itemId, subject);
+        }
+      }
+    })();
+    return this.getItemSubjects(itemId);
+  }
+
+  /** KEY-662: batch-fetch items without any subject rows yet for one-time background backfill. */
+  listItemsWithoutSubjects(limit = 100, afterId = ''): Array<{ id: string; sourceId: string; title: string; summary: string; url: string }> {
+    return this.db.prepare(`
+      SELECT i.id, i.source_id AS sourceId, i.title, i.summary, i.url
+      FROM feed_items i
+      WHERE i.id > ?
+        AND NOT EXISTS (SELECT 1 FROM feed_item_subjects fis WHERE fis.item_id = i.id)
+      ORDER BY i.id ASC
+      LIMIT ?
+    `).all(afterId, limit) as Array<{ id: string; sourceId: string; title: string; summary: string; url: string }>;
+  }
+
+  /** KEY-662: list unlocked items for a single source when its subject mode changes. */
+  listUnlockedItemsBySource(sourceId: string): Array<{ id: string; title: string; summary: string; url: string }> {
+    return this.db.prepare(`
+      SELECT i.id, i.title, i.summary, i.url
+      FROM feed_items i
+      WHERE i.source_id = ?
+        AND NOT EXISTS (SELECT 1 FROM feed_item_subjects fis WHERE fis.item_id = i.id AND fis.locked = 1)
+    `).all(sourceId) as Array<{ id: string; title: string; summary: string; url: string }>;
   }
 
   /** KEY-661: finds an active source matching a site's normalized hostname (ignoring synthetic saved-browser sources). */
@@ -1011,6 +1151,9 @@ export class FeedRepository {
           normalizeFeedTextForSearch(summary),
           normalizeFeedTextForSearch(input.contentMarkdown ?? ''),
         );
+      if (input.subjects !== undefined) {
+        this.writeAutoSubjectsInTx(id, input.subjects);
+      }
     });
     tx();
     return this.getItem(id)!;
@@ -1052,6 +1195,12 @@ export class FeedRepository {
       where.push('i.media_type = ?');
       params.push(filter.mediaType);
     }
+    if (filter.subject === 'unsorted') {
+      where.push(`NOT EXISTS (SELECT 1 FROM feed_item_subjects fis WHERE fis.item_id = i.id AND fis.subject != '${FEED_SUBJECT_SENTINEL_NONE}')`);
+    } else if (filter.subject && filter.subject !== 'all' && isScholarlyInterestTag(filter.subject)) {
+      where.push('EXISTS (SELECT 1 FROM feed_item_subjects fis WHERE fis.item_id = i.id AND fis.subject = ?)');
+      params.push(filter.subject);
+    }
 
     const ftsQuery = filter.search ? buildFtsMatchQuery(filter.search) : '';
     if (ftsQuery) {
@@ -1073,6 +1222,7 @@ export class FeedRepository {
     `).all(...params) as RawFeedItemRow[];
 
     const listMap = new Map<string, string[]>();
+    const subjectMap = new Map<string, FeedItemSubject[]>();
     if (rows.length > 0) {
       const ids = rows.map(r => r.id);
       const placeholders = ids.map(() => '?').join(',');
@@ -1084,9 +1234,24 @@ export class FeedRepository {
         arr.push(link.list_id);
         listMap.set(link.item_id, arr);
       }
+
+      const subjectRows = this.db
+        .prepare(`SELECT item_id, subject, origin, evidence, locked FROM feed_item_subjects WHERE item_id IN (${placeholders}) ORDER BY locked DESC, rowid ASC`)
+        .all(...ids) as { item_id: string; subject: string; origin: FeedSubjectOrigin; evidence: string; locked: number }[];
+      for (const sr of subjectRows) {
+        if (sr.subject === FEED_SUBJECT_SENTINEL_NONE || !isScholarlyInterestTag(sr.subject)) continue;
+        const arr = subjectMap.get(sr.item_id) ?? [];
+        arr.push({
+          subject: sr.subject,
+          origin: sr.origin,
+          evidence: sr.evidence,
+          locked: sr.locked === 1,
+        });
+        subjectMap.set(sr.item_id, arr);
+      }
     }
 
-    return rows.map(row => mapItem(row, listMap.get(row.id) ?? []));
+    return rows.map(row => mapItem(row, listMap.get(row.id) ?? [], subjectMap.get(row.id) ?? []));
   }
 
   saveExtractedContent(
@@ -1180,6 +1345,8 @@ export class FeedRepository {
       favoritesCount: 0,
       bySource: {},
       byPillar: { akhirah: 0, dunya: 0, raqaiq: 0 },
+      bySubject: {},
+      unsortedUnread: 0,
     };
 
     for (const r of rows) {
@@ -1193,6 +1360,38 @@ export class FeedRepository {
         snapshot.raqaiqUnread += unread;
       }
     }
+
+    const subjectCounts = this.db.prepare(`
+      SELECT fis.subject, COUNT(DISTINCT i.id) AS unread_count
+      FROM feed_item_subjects fis
+      JOIN feed_items i ON i.id = fis.item_id
+      JOIN feed_sources s ON s.id = i.source_id
+      WHERE s.is_dismissed = 0
+        AND i.is_hidden = 0
+        AND i.is_read = 0
+        AND fis.subject != '${FEED_SUBJECT_SENTINEL_NONE}'
+      GROUP BY fis.subject
+    `).all() as { subject: string; unread_count: number }[];
+    for (const sc of subjectCounts) {
+      if (isScholarlyInterestTag(sc.subject)) {
+        snapshot.bySubject![sc.subject] = sc.unread_count;
+      }
+    }
+
+    const unsortedRow = this.db.prepare(`
+      SELECT COUNT(*) AS n
+      FROM feed_items i
+      JOIN feed_sources s ON s.id = i.source_id
+      WHERE s.is_dismissed = 0
+        AND i.is_hidden = 0
+        AND i.is_read = 0
+        AND NOT EXISTS (
+          SELECT 1 FROM feed_item_subjects fis
+          WHERE fis.item_id = i.id AND fis.subject != '${FEED_SUBJECT_SENTINEL_NONE}'
+        )
+    `).get() as { n: number };
+    snapshot.unsortedUnread = unsortedRow?.n ?? 0;
+
     return snapshot;
   }
 

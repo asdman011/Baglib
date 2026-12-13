@@ -766,3 +766,25 @@ Migration 038 seeds the `starred` row.
 UNIQUE (list_id, item_kind, item_ref). Indexes: `idx_personal_list_item_item (item_kind, item_ref)` for list chips and section filters, and `idx_personal_list_item_list (list_id, position)` for the list view. Deleting a book does not remove its list rows; the hub then reports the source as unavailable when opened.
 
 Migration 039 (KEY-415, approved 2026-11-19) widened the `item_kind` CHECK. SQLite can't alter a CHECK, so the table was rebuilt with the same columns, every row copied and both indexes recreated. `book` stays the whole work, so section filters for books don't include pages. Lecture moments, notes and pages make no revision cards yet (the KEY-399 `list` adapter skips them).
+
+## Feed partition (`partitions/baglib_feed.sqlite`) — KEY-662
+
+The Scholarly Feed (`الرافد`) keeps its own SQLite partition (`baglib_feed.sqlite`) initialized idempotently by `initFeedSchema` in `src/main/services/feed/feed-db.ts`.
+
+### `feed_sources.subject_mode` (KEY-662)
+
+Idempotent column added to `feed_sources`: `subject_mode TEXT` (`NULL` = auto default, `'single'` = articles inherit source tags, `'mixed'` = each article is classified individually). Auto defaults to `'mixed'` for `world_affairs` sources, sources with 2 or more interest tags, and sources with no specific tag.
+
+### `feed_item_subjects` (KEY-662)
+
+Per-article subject assignments computed at sync time (and backfilled once in the background, tracked by `feed_meta` key `subjects.backfill.v1.done`). Up to 2 subjects per article. Rows with `locked = 1` are never overwritten by sync or backfill.
+
+| Column | Type and constraints | Meaning |
+| --- | --- | --- |
+| `item_id` | TEXT NOT NULL, FK `feed_items(id)` ON DELETE CASCADE | Parent Feed article |
+| `subject` | TEXT NOT NULL | `ScholarlyInterestTag` (`quran`, `hadith`, `fiqh`, `aqeedah`, `arabic`, `raqaiq`, `math`, `physics`, `biology`, `economics`, `history`, `cs_ai`, `world_affairs`), or internal sentinel `_none` when the user explicitly clears all subjects |
+| `origin` | TEXT NOT NULL | `'source' \| 'feed_tag' \| 'keyword' \| 'url' \| 'model' \| 'user'` |
+| `evidence` | TEXT NOT NULL DEFAULT '' | Matched category, URL section, keyword, or source label (shown in the pill popover) |
+| `locked` | INTEGER NOT NULL DEFAULT 0 | `1` for user edits/removals; prevents automatic re-classification |
+
+Primary key `(item_id, subject)`. Secondary index `idx_feed_item_subjects_subject(subject)`.

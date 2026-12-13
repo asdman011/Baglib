@@ -17,6 +17,7 @@ import { fetchOjsAdapter } from './adapters/ojs.adapter';
 import { fetchWebSelectorAdapter } from './adapters/web-selector.adapter';
 import { syncRemoteRegistryIfDue } from './registry';
 import { shouldDropSyncedItem } from './listing-guard';
+import { classifyItemsForSource } from './subject-service';
 
 function parseSelectorConfig(raw: string | null): SelectorConfig | null {
   if (!raw) return null;
@@ -140,7 +141,9 @@ export function createFeedSyncScheduler(
 
       // KEY-660: a feed item that links to the site's homepage, feed URL or a section page is not an article.
       const articles = res.items.filter((item) => !shouldDropSyncedItem(item, source));
-      const inserted = repo.upsertItems(source.id, articles);
+      // KEY-662: classify article subjects at sync time (locked user choices are preserved inside upsertItems).
+      const classified = classifyItemsForSource(source, articles);
+      const inserted = repo.upsertItems(source.id, classified);
       repo.recordFetchSuccess(source.id, {
         etag: res.etag ?? null,
         lastModified: res.lastModified ?? null,

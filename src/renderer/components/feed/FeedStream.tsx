@@ -10,24 +10,42 @@ import {
   Search,
   Star,
 } from 'lucide-react';
-import type { FeedItem, FeedMediaType } from '../../../shared/feed';
+import {
+  SCHOLARLY_DISCIPLINES,
+  type FeedItem,
+  type FeedItemSubject,
+  type FeedMediaType,
+  type FeedSubjectFilter,
+  type ScholarlyInterestTag,
+} from '../../../shared/feed';
 import { useWorkspace } from '../context/WorkspaceContext';
+import type { TranslationKey } from '../../translations';
 import { checkPicture } from '../../utils/modesty-filter';
+import { FeedSubjectPopover } from './FeedSubjectPopover';
+
+const DISCIPLINE_TITLE_KEY = Object.fromEntries(
+  SCHOLARLY_DISCIPLINES.map((d) => [d.tag, d.titleKey]),
+) as unknown as Record<ScholarlyInterestTag, TranslationKey>;
 
 interface FeedStreamProps {
   items: FeedItem[];
   selectedItemId: string | null;
   searchQuery: string;
   mediaFilter: FeedMediaType | 'all';
+  subjectFilter: FeedSubjectFilter;
+  subjectCounts: Partial<Record<ScholarlyInterestTag, number>>;
+  unsortedUnread: number;
   unreadOnly: boolean;
   syncing: boolean;
   syncBanner: string | null;
   onSearchChange: (q: string) => void;
   onMediaFilterChange: (media: FeedMediaType | 'all') => void;
+  onSubjectFilterChange: (subject: FeedSubjectFilter) => void;
   onUnreadOnlyChange: (val: boolean) => void;
   onSelectItem: (item: FeedItem) => void;
   onToggleFavorite: (item: FeedItem) => void;
   onToggleSavedLater: (item: FeedItem) => void;
+  onUpdateItemSubjects: (itemId: string, subjects: ScholarlyInterestTag[]) => void;
   onRefreshAll: () => void;
   onMarkAllRead: () => void;
 }
@@ -37,18 +55,27 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
   selectedItemId,
   searchQuery,
   mediaFilter,
+  subjectFilter,
+  subjectCounts,
+  unsortedUnread,
   unreadOnly,
   syncing,
   syncBanner,
   onSearchChange,
   onMediaFilterChange,
+  onSubjectFilterChange,
   onUnreadOnlyChange,
   onSelectItem,
   onToggleFavorite,
   onToggleSavedLater,
+  onUpdateItemSubjects,
   onRefreshAll,
   onMarkAllRead,
 }) => {
+  const [popoverTarget, setPopoverTarget] = useState<{
+    itemId: string;
+    subject: FeedItemSubject | null;
+  } | null>(null);
   // List pictures follow the Clean Reader picture blur (KEY-613); they are small, so they stay blurred.
   // KEY-624: with BagLib's modesty filter ready, each picture is checked and only those showing a woman (or nudity)
   // stay blurred.
@@ -154,6 +181,80 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
           </label>
         </div>
 
+        {/* KEY-662: Subject filter chips (All · subjects with unread counts · Unsorted) */}
+        <div
+          data-feed-subject-chips
+          className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar"
+        >
+          <button
+            type="button"
+            data-feed-subject-chip="all"
+            aria-pressed={subjectFilter === 'all'}
+            onClick={() => onSubjectFilterChange('all')}
+            className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+              subjectFilter === 'all'
+                ? 'bg-primary text-white'
+                : 'bg-surface border border-border text-text-muted hover:text-text'
+            }`}
+          >
+            <span>{t('feedSubjectAll')}</span>
+          </button>
+
+          {SCHOLARLY_DISCIPLINES.map((disc) => {
+            const count = subjectCounts[disc.tag] ?? 0;
+            if (count === 0 && subjectFilter !== disc.tag) return null;
+            const active = subjectFilter === disc.tag;
+            return (
+              <button
+                key={disc.tag}
+                type="button"
+                data-feed-subject-chip={disc.tag}
+                aria-pressed={active}
+                onClick={() => onSubjectFilterChange(disc.tag)}
+                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-primary text-white'
+                    : 'bg-surface border border-border text-text-muted hover:text-text'
+                }`}
+              >
+                <span>{t(disc.titleKey as TranslationKey)}</span>
+                {count > 0 && (
+                  <span
+                    className={`rounded-full px-1 text-[10px] leading-tight ${
+                      active ? 'bg-white/20 text-white' : 'bg-canvas text-text-muted'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            data-feed-subject-chip="unsorted"
+            aria-pressed={subjectFilter === 'unsorted'}
+            onClick={() => onSubjectFilterChange('unsorted')}
+            className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+              subjectFilter === 'unsorted'
+                ? 'bg-primary text-white'
+                : 'bg-surface border border-border text-text-muted hover:text-text'
+            }`}
+          >
+            <span>{t('feedSubjectUnsorted')}</span>
+            {unsortedUnread > 0 && (
+              <span
+                className={`rounded-full px-1 text-[10px] leading-tight ${
+                  subjectFilter === 'unsorted' ? 'bg-white/20 text-white' : 'bg-canvas text-text-muted'
+                }`}
+              >
+                {unsortedUnread}
+              </span>
+            )}
+          </button>
+        </div>
+
         {syncBanner && (
           <div className="rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary-text text-start">
             {syncBanner}
@@ -169,13 +270,17 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
         ) : (
           items.map((item) => {
             const selected = item.id === selectedItemId;
+            const popoverOpen = popoverTarget?.itemId === item.id;
+            const itemSubjects = (item.subjects ?? []).slice(0, 2);
             return (
               <div
                 key={item.id}
                 onClick={() => onSelectItem(item)}
                 // Rows outside the visible part of the list are not laid out or painted until scrolled to.
-                style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 112px' }}
-                className={`p-3 cursor-pointer transition-colors space-y-1.5 ${
+                style={popoverOpen ? undefined : { contentVisibility: 'auto', containIntrinsicSize: 'auto 124px' }}
+                className={`relative p-3 cursor-pointer transition-colors space-y-1.5 ${
+                  popoverOpen ? 'z-30' : ''
+                } ${
                   selected
                     ? 'bg-primary/10 border-is-2 border-primary'
                     : item.isRead
@@ -229,11 +334,65 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <span className="text-[11px] text-text-muted truncate" dir="auto">
-                    {item.author || ''}
-                  </span>
                   <div
-                    className="flex items-center gap-1"
+                    className="relative flex flex-wrap items-center gap-1 min-w-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {itemSubjects.length > 0 ? (
+                      itemSubjects.map((sub) => {
+                        const isSolid = sub.locked || sub.origin === 'user' || sub.origin === 'source' || sub.origin === 'feed_tag';
+                        return (
+                          <button
+                            key={sub.subject}
+                            type="button"
+                            data-feed-subject-pill={sub.subject}
+                            data-feed-subject-origin={sub.origin}
+                            onClick={() =>
+                              setPopoverTarget((prev) =>
+                                prev?.itemId === item.id && prev.subject?.subject === sub.subject
+                                  ? null
+                                  : { itemId: item.id, subject: sub },
+                              )
+                            }
+                            className={`rounded-full px-2 py-0.5 text-[10px] leading-tight transition-colors cursor-pointer ${
+                              isSolid
+                                ? 'bg-primary/15 text-primary-text border border-primary/30 font-semibold hover:bg-primary/20'
+                                : 'bg-surface text-text-muted border border-border font-medium hover:text-text hover:border-primary/40'
+                            }`}
+                          >
+                            {t(DISCIPLINE_TITLE_KEY[sub.subject])}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <button
+                        type="button"
+                        data-feed-subject-pill="unsorted"
+                        onClick={() =>
+                          setPopoverTarget((prev) =>
+                            prev?.itemId === item.id && prev.subject === null
+                              ? null
+                              : { itemId: item.id, subject: null },
+                          )
+                        }
+                        className="rounded-full px-2 py-0.5 text-[10px] leading-tight bg-surface/60 text-text-muted border border-dashed border-border hover:text-text hover:border-primary/40 transition-colors cursor-pointer"
+                      >
+                        {t('feedSubjectUnsorted')}
+                      </button>
+                    )}
+
+                    {popoverOpen && (
+                      <FeedSubjectPopover
+                        item={item}
+                        activeSubject={popoverTarget.subject}
+                        onSaveSubjects={onUpdateItemSubjects}
+                        onClose={() => setPopoverTarget(null)}
+                      />
+                    )}
+                  </div>
+
+                  <div
+                    className="flex items-center gap-1 shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button

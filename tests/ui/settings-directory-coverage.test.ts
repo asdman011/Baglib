@@ -64,6 +64,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'boards.migration.v1', // One-time idempotent study-board migration state and prompt dismissal (KEY-454).
   'baglib.statistics.prefs.v1', // The Statistics page's own layout choices, kept in the page's local storage and changed on the page itself.
   'baglib.bookScanner.vision', // The scanner's last "Read covers with Gemini" choice, made on the scanner screen itself (KEY-629).
+  'baglib.feed.subjectFilter.v1', // Last selected Feed subject chip, remembered on the Feed screen itself (KEY-662).
   '__baglib_workspace_contexts__', // Not a setting: the global slot that keeps the workspace React contexts across hot reloads.
 ]);
 

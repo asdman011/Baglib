@@ -47,6 +47,38 @@ export const SCHOLARLY_DISCIPLINES: readonly ScholarlyDisciplineDef[] = [
   { tag: 'world_affairs', pillar: 'dunya', titleKey: 'feedInterestWorldAffairs' },
 ] as const;
 
+export type FeedSubjectOrigin = 'source' | 'feed_tag' | 'keyword' | 'url' | 'model' | 'user';
+export type FeedSourceSubjectMode = 'single' | 'mixed';
+export type FeedSubjectFilter = 'all' | 'unsorted' | ScholarlyInterestTag;
+
+export interface FeedItemSubject {
+  subject: ScholarlyInterestTag;
+  origin: FeedSubjectOrigin;
+  evidence: string;
+  locked: boolean;
+}
+
+export const SCHOLARLY_INTEREST_TAGS: readonly ScholarlyInterestTag[] = SCHOLARLY_DISCIPLINES.map((d) => d.tag);
+
+export function isScholarlyInterestTag(value: unknown): value is ScholarlyInterestTag {
+  return typeof value === 'string' && (SCHOLARLY_INTEREST_TAGS as readonly string[]).includes(value);
+}
+
+/**
+ * Resolve whether a source inherits a single subject or classifies each article.
+ * Defaults to 'mixed' for world_affairs sources, sources with 2+ tags, or sources with no specific tag.
+ */
+export function resolveSourceSubjectMode(
+  explicitMode: FeedSourceSubjectMode | null | undefined,
+  sourceTags: readonly ScholarlyInterestTag[],
+): FeedSourceSubjectMode {
+  if (explicitMode === 'single' || explicitMode === 'mixed') return explicitMode;
+  if (sourceTags.length === 0) return 'mixed';
+  if (sourceTags.length >= 2) return 'mixed';
+  if (sourceTags.includes('world_affairs')) return 'mixed';
+  return 'single';
+}
+
 export interface SelectorConfig {
   itemSelector: string;
   titleSelector: string;
@@ -74,6 +106,7 @@ export interface FeedSource {
   enabled: boolean;
   isRaqaiqWird: boolean;
   bypassExtensions: boolean;
+  subjectMode?: FeedSourceSubjectMode | null;
   catalogId: string | null;
   origin: FeedSourceOrigin;
   recipeId: string | null;
@@ -111,6 +144,7 @@ export interface FeedItem {
   domainPillar?: FeedDomainPillar;
   isRaqaiqWird?: boolean;
   listIds?: string[];
+  subjects?: FeedItemSubject[];
 }
 
 export interface FeedList {
@@ -236,6 +270,7 @@ export interface FeedQueryFilter {
   listId?: string;
   unreadOnly?: boolean;
   mediaType?: FeedMediaType;
+  subject?: FeedSubjectFilter;
   search?: string;
   limit?: number;
   offset?: number;
@@ -295,6 +330,8 @@ export interface FeedCountsSnapshot {
   favoritesCount: number;
   bySource: Record<string, number>;
   byPillar: Record<FeedDomainPillar, number>;
+  bySubject?: Partial<Record<ScholarlyInterestTag, number>>;
+  unsortedUnread?: number;
 }
 
 export interface FeedSyncResult {

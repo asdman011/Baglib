@@ -4,14 +4,29 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   FEED_OPEN_URL_EVENT,
+  isScholarlyInterestTag,
   isValidHttpUrl,
   type FeedBootstrapPayload,
   type FeedItem,
   type FeedMediaType,
   type FeedQueryFilter,
   type FeedSource,
+  type FeedSubjectFilter,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
+
+const FEED_SUBJECT_FILTER_KEY = 'baglib.feed.subjectFilter.v1';
+
+function readStoredSubjectFilter(): FeedSubjectFilter {
+  if (typeof window === 'undefined') return 'all';
+  try {
+    const raw = window.localStorage.getItem(FEED_SUBJECT_FILTER_KEY);
+    if (raw === 'all' || raw === 'unsorted' || isScholarlyInterestTag(raw)) return raw;
+  } catch {
+    // Ignore storage failures
+  }
+  return 'all';
+}
 import {
   consumePendingFeedScope,
   consumePendingFeedUrl,
@@ -54,7 +69,17 @@ export const FeedView: React.FC = () => {
   );
   const [searchQuery, setSearchQuery] = useState(() => consumeSourceSearch('feed') ?? '');
   const [mediaFilter, setMediaFilter] = useState<FeedMediaType | 'all'>('all');
+  const [subjectFilter, setSubjectFilterState] = useState<FeedSubjectFilter>(() => readStoredSubjectFilter());
   const [unreadOnly, setUnreadOnly] = useState(false);
+
+  const setSubjectFilter = useCallback((next: FeedSubjectFilter) => {
+    setSubjectFilterState(next);
+    try {
+      window.localStorage.setItem(FEED_SUBJECT_FILTER_KEY, next);
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
 
   useEffect(() => {
     const onSourceSearch = (event: Event) => {
@@ -107,6 +132,7 @@ export const FeedView: React.FC = () => {
       sourceId: selection.sourceId,
       listId: selection.listId,
       mediaType: mediaFilter === 'all' ? undefined : mediaFilter,
+      subject: subjectFilter === 'all' ? undefined : subjectFilter,
       unreadOnly: unreadOnly || selection.smartView === 'all_unread',
       search: searchQuery.trim() || undefined,
       limit: 120,
@@ -114,7 +140,7 @@ export const FeedView: React.FC = () => {
     const rows = await feedApi.listItems(filter);
     setItems(rows);
     setSelectedItem((prev) => (prev ? rows.find((r) => r.id === prev.id) ?? prev : null));
-  }, [feedApi, selection, mediaFilter, unreadOnly, searchQuery]);
+  }, [feedApi, selection, mediaFilter, subjectFilter, unreadOnly, searchQuery]);
 
   // Initial load reads strictly from local baglib_feed.sqlite (zero network fetch at startup!)
   useEffect(() => {
@@ -143,6 +169,7 @@ export const FeedView: React.FC = () => {
       sourceId: selection.sourceId,
       listId: selection.listId,
       mediaType: mediaFilter === 'all' ? undefined : mediaFilter,
+      subject: subjectFilter === 'all' ? undefined : subjectFilter,
       unreadOnly: unreadOnly || selection.smartView === 'all_unread',
       search: searchQuery.trim() || undefined,
       limit: 120,
@@ -158,7 +185,7 @@ export const FeedView: React.FC = () => {
     return () => {
       alive = false;
     };
-  }, [bootstrap?.onboarding.completed, feedApi, selection, mediaFilter, unreadOnly, searchQuery]);
+  }, [bootstrap?.onboarding.completed, feedApi, selection, mediaFilter, subjectFilter, unreadOnly, searchQuery]);
 
   const handleSelectItem = useCallback(
     async (item: FeedItem) => {
@@ -295,6 +322,17 @@ export const FeedView: React.FC = () => {
     await refreshBootstrap();
   };
 
+  const handleUpdateItemSubjects = async (itemId: string, subjects: ScholarlyInterestTag[]) => {
+    if (!feedApi?.setItemSubjects) return;
+    const updated = await feedApi.setItemSubjects({ itemId, subjects });
+    if (updated) {
+      setItems((prev) => prev.map((it) => (it.id === itemId ? updated : it)));
+      setSelectedItem((prev) => (prev?.id === itemId ? updated : prev));
+    }
+    await loadItems();
+    await refreshBootstrap();
+  };
+
   const handleMarkAllRead = async () => {
     if (!feedApi) return;
     await feedApi.markAllRead({
@@ -368,15 +406,20 @@ export const FeedView: React.FC = () => {
           selectedItemId={selectedItem?.id ?? null}
           searchQuery={searchQuery}
           mediaFilter={mediaFilter}
+          subjectFilter={subjectFilter}
+          subjectCounts={bootstrap.counts.bySubject ?? {}}
+          unsortedUnread={bootstrap.counts.unsortedUnread ?? 0}
           unreadOnly={unreadOnly}
           syncing={syncing}
           syncBanner={syncBanner}
           onSearchChange={setSearchQuery}
           onMediaFilterChange={setMediaFilter}
+          onSubjectFilterChange={setSubjectFilter}
           onUnreadOnlyChange={setUnreadOnly}
           onSelectItem={(item) => void handleSelectItem(item)}
           onToggleFavorite={(item) => void handleToggleFavorite(item)}
           onToggleSavedLater={(item) => void handleToggleSavedLater(item)}
+          onUpdateItemSubjects={(itemId, subjects) => void handleUpdateItemSubjects(itemId, subjects)}
           onRefreshAll={() => void handleRefreshScope('all')}
           onMarkAllRead={() => void handleMarkAllRead()}
         />

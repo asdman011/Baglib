@@ -1,3 +1,43 @@
+## KEY-662 Phase 1: Feed subject filter (2026-12-13). Agent: Antigravity. Status: implemented, verified, pushing (Jira stays In Progress; Phase 2 is KEY-674)
+- **Request:** Implement KEY-662 Phase 1 (`docs/agent-ops/reports/KEY-662.antigravity.prompt.txt`): RSS/Atom `<category>` & `<dc:subject>` parsing, bilingual whole-word classifier (no AI, no download, no new dependency), per-source `single`/`mixed` subject mode, `feed_item_subjects` table with migration + one-time background backfill + user lock (`locked = 1`), subject chips row with unread counts & persistence, explainable article pills + popover, AR/EN i18n, unit tests, and live verification.
+- **Built:**
+  - `src/main/services/feed/adapters/rss-parse.ts`: extracts `<category>`, `<dc:subject>`, Atom `<category term/label>`, and JSON Feed `tags` into `FeedItemInput.categories`.
+  - `src/main/services/feed/subject-classifier.ts`: pure bilingual classifier (`classifyFeedItemSubjects`) mapping feed tags, BBC/Al Jazeera EN & AR + general URL sections, and whole-word Arabic (after `normalizeArabicText` with `normalizeTaaMarbuta: false`) & English keywords into up to 2 `ScholarlyInterestTag`s with `origin` (`source | feed_tag | keyword | url`) and `evidence`, leaving unconfident items Unsorted (`[]`).
+  - `src/main/services/feed/subject-service.ts`: resolves source interest tags from the catalog/category, classifies items at sync time, reclassifies unlocked items when a source's `subjectMode` changes, and runs the one-time background backfill (`subjects.backfill.v1.done`).
+  - `src/main/services/feed/feed-db.ts` & `docs/data-dictionary.md`: added `feed_item_subjects(item_id, subject, origin, evidence, locked)` table + index and idempotent `feed_sources.subject_mode` column migration; lock-safe auto-subject writes (never touching `locked = 1` rows, including an internal `_none` sentinel when a user explicitly removes all subjects); `listItems` subject/`unsorted` filter; `getCounts` `bySubject` & `unsortedUnread`.
+  - `src/main/services/feed/sync-scheduler.ts`, `src/main/ipc/feed.ts`, `src/preload/index.ts`, `src/shared/feed.ts`: sync-time classification, background backfill on bootstrap, `feed:set-item-subjects` IPC, `subjectMode` update & reclassify.
+  - `src/renderer/components/feed/{FeedStream,FeedView,FeedSubjectPopover,FeedEditSourceModal}.tsx` & `src/renderer/translations.ts`: subject chip row (`All`, subjects with unread counts, `Unsorted`) combined with existing filters and remembered in `localStorage` (`baglib.feed.subjectFilter.v1`), up to 2 subject pills per article (solid for confirmed/feed-tag/source, faint for keyword/url), click-to-explain popover with Change/Remove saving `origin = 'user'` + `locked = 1`, per-source `Article subject mode` setting in `FeedEditSourceModal`, and 16 AR/EN translation keys using logical CSS.
+  - `tests/services/feed-subject-classifier.test.ts` (7 tests) & `tests/ui/settings-directory-coverage.test.ts` (registered operational key `baglib.feed.subjectFilter.v1`).
+  - `scripts/feed-subject-live/{main.cjs,run.mjs}`: live check syncing BBC, New Scientist, Al Jazeera EN & AR in AR (RTL) and EN (LTR).
+- **Database change:** Added `feed_item_subjects` table + `idx_feed_item_subjects_subject` index and idempotent `feed_sources.subject_mode` column in `partitions/baglib_feed.sqlite` (documented in `docs/data-dictionary.md`). No new dependency or download.
+- **Checks:**
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main`: PASS.
+  - `npm run build:renderer`: PASS.
+  - Focused tests (`feed-subject-classifier`, `settings-directory-coverage`, `translation-keys`): 11/11 PASS.
+  - Full suite (`node scripts/test-runner.js`): 3,530/3,531 PASS (only the known pre-existing `tests/main/window-visibility.test.ts` CRLF failure).
+  - Live `node scripts/feed-subject-live/run.mjs` (`ar` & `en`, throwaway profiles, `.baglib-data/KEY-662-live/2026-12-13T18-03-13-902Z`): PASS in both AR and EN (85 items across BBC, New Scientist, Al Jazeera EN & AR, 6 subject chips with unread counts + Unsorted, explainable popover verified & screenshots inspected in both RTL and LTR, filter persistence verified).
+- **Files:**
+  - `src/shared/feed.ts`
+  - `src/main/services/feed/adapters/rss-parse.ts`
+  - `src/main/services/feed/subject-classifier.ts`
+  - `src/main/services/feed/subject-service.ts`
+  - `src/main/services/feed/feed-db.ts`
+  - `src/main/services/feed/sync-scheduler.ts`
+  - `src/main/ipc/feed.ts`
+  - `src/preload/index.ts`
+  - `src/renderer/components/feed/FeedSubjectPopover.tsx`
+  - `src/renderer/components/feed/FeedStream.tsx`
+  - `src/renderer/components/feed/FeedView.tsx`
+  - `src/renderer/components/feed/FeedEditSourceModal.tsx`
+  - `src/renderer/translations.ts`
+  - `docs/data-dictionary.md`
+  - `tests/services/feed-subject-classifier.test.ts`
+  - `tests/ui/settings-directory-coverage.test.ts`
+  - `scripts/feed-subject-live/main.cjs`
+  - `scripts/feed-subject-live/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-662 research: Feed subject filter (2026-12-13). Agent: Claude Code. Status: researched and planned, not built
 - **Research:** Gemini 4 Neon High with Google Search (24 items unsourced, left out or marked). Claude checked the model sizes on Hugging Face.
 - **Plan:** `docs/features/feature - Feed Subject Filter.md`.
