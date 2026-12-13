@@ -42,7 +42,8 @@ Sources already carry subject tags (ScholarlyInterestTag in `src/shared/feed.ts`
 - UI: a row of subject chips above the Feed list (All · …subjects with unread counts… · Unsorted). It combines with the existing filters and is remembered. Up to 2 small pills on each article; clicking a pill shows *why* it got that subject ("feed tag: اقتصاد", "keyword: فقه") and lets the user change it.
 - Clean up old items: classify the existing articles once, in the background.
 
-### Phase 2: on-device model (needs the user's yes: a new dependency and a 118 MB download)
+### Phase 2: cloud AI for Unsorted articles (KEY-674)
+User decision 2026-12-13: no downloaded built-in model. Cloud AI providers sort what Phase 1 leaves Unsorted. See KEY-674. The on-device notes below are kept for reference only.
 - Run multilingual-e5-small int8 in a background utility process, with ONNX Runtime or Transformers.js. Alternatively, EmbeddingGemma on the LiteRT that BagLib already has, to avoid a new runtime.
 - Use it only for articles Phase 1 left Unsorted, or where its sources disagree.
 - Learn from the user's corrections through subject centres stored locally.
