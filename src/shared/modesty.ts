@@ -193,11 +193,27 @@ export function padBox(d: Detection, width: number, height: number, share = 0.2)
  */
 export const MODESTY_BOOKS_SETTING = 'modesty.books.v1';
 
-export interface ModestyBook { id?: string; language?: string | null; title?: string | null; workType?: string; workTypeId?: string }
+export interface ModestyBook {
+  id?: string;
+  language?: string | null;
+  title?: string | null;
+  workType?: string;
+  workTypeId?: string;
+  digitalFormat?: string | null;
+  filePath?: string | null;
+}
 
 const ARABIC_LANGUAGE = /^(ar|ara|arb)(\b|[-_])|arabic|عرب/i;
 const ARABIC_LETTER = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/gu;
 const LATIN_LETTER = /[A-Za-z\u00C0-\u024F]/gu;
+
+/** Whether this book is a PDF (by recorded format, else by file extension). */
+export function isPdfBook(book: ModestyBook): boolean {
+  const format = typeof book.digitalFormat === 'string' ? book.digitalFormat.trim().toLowerCase() : '';
+  if (format === 'pdf') return true;
+  if (format) return false;
+  return typeof book.filePath === 'string' && /\.pdf$/i.test(book.filePath.trim());
+}
 
 /** An Arabic book: by its recorded language, else by the script of its title. */
 export function isArabicBook(book: ModestyBook): boolean {
@@ -208,8 +224,13 @@ export function isArabicBook(book: ModestyBook): boolean {
   return arabic > 0 && arabic >= latin;
 }
 
-/** Whether the filter runs for a book when the reader has not chosen: on, except for Arabic books that are not magazines. */
+/**
+ * Whether the filter runs for a book when the reader has not chosen:
+ * - PDFs: off by default regardless of detected language or periodical type (KEY-685).
+ * - Other book formats (e.g. EPUB): on, except for Arabic books that are not magazines (KEY-654).
+ */
 export function modestyDefaultForBook(book: ModestyBook, periodical: boolean): boolean {
+  if (isPdfBook(book)) return false;
   return periodical || !isArabicBook(book);
 }
 

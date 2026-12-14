@@ -132,9 +132,10 @@ test('KEY-639: covers for a shared copy keep whole pages, real numbers and boxes
   assert.equal(filterForExport({ items: [], bookmarks: [] }, validateExportOptions({ categories: [] })).covers, undefined);
 });
 
-// KEY-654: off by default for Arabic books, on for other books and magazines; the reader's choice wins.
-test('the filter is off by default for Arabic books and on for English books and magazines', async () => {
-  const { isArabicBook, modestyDefaultForBook, bookModestyOn } = await import('../../src/shared/modesty');
+// KEY-654 & KEY-685: PDFs are off by default regardless of language or periodical type;
+// non-PDFs (e.g. EPUB) keep the language/magazine default; a saved per-book choice always wins.
+test('PDFs default to modesty off regardless of language, saved choices are kept, and non-PDFs keep KEY-654 defaults', async () => {
+  const { isArabicBook, isPdfBook, modestyDefaultForBook, bookModestyOn } = await import('../../src/shared/modesty');
   assert.equal(isArabicBook({ language: 'ar' }), true);
   assert.equal(isArabicBook({ language: 'ar-EG' }), true);
   assert.equal(isArabicBook({ language: 'Arabic' }), true);
@@ -146,8 +147,32 @@ test('the filter is off by default for Arabic books and on for English books and
   assert.equal(isArabicBook({ title: 'New Scientist – 19 November 2016' }), false);
   assert.equal(isArabicBook({ title: 'Ibn Taymiyya: تفسير' }), false, 'mostly Latin');
   assert.equal(isArabicBook({}), false);
+
+  // PDF detection
+  assert.equal(isPdfBook({ digitalFormat: 'PDF' }), true);
+  assert.equal(isPdfBook({ digitalFormat: 'pdf' }), true);
+  assert.equal(isPdfBook({ filePath: 'C:/books/sample.PDF' }), true);
+  assert.equal(isPdfBook({ digitalFormat: 'EPUB', filePath: 'C:/books/sample.epub' }), false);
+  assert.equal(isPdfBook({ digitalFormat: 'EPUB', filePath: 'C:/books/weird.pdf' }), false, 'explicit non-PDF format wins');
+
+  // KEY-685: PDFs are always OFF by default (Arabic, English, mis-tagged, or magazine)
+  assert.equal(modestyDefaultForBook({ language: 'ar', digitalFormat: 'PDF' }, false), false);
+  assert.equal(modestyDefaultForBook({ language: 'en', digitalFormat: 'PDF' }, false), false);
+  assert.equal(modestyDefaultForBook({ language: 'en', digitalFormat: 'PDF' }, true), false, 'PDF magazines default off too');
+  assert.equal(modestyDefaultForBook({ title: 'Why lyrics last', filePath: '/tmp/why.pdf' }, false), false);
+
+  // Saved per-book choice is kept for PDFs
+  assert.equal(bookModestyOn({ p1: true }, { id: 'p1', language: 'ar', digitalFormat: 'PDF' }, false), true, 'saved on kept for Arabic PDF');
+  assert.equal(bookModestyOn({ p2: true }, { id: 'p2', language: 'en', digitalFormat: 'PDF' }, false), true, 'saved on kept for English PDF');
+  assert.equal(bookModestyOn({ p3: false }, { id: 'p3', language: 'en', digitalFormat: 'PDF' }, false), false);
+  assert.equal(bookModestyOn(null, { id: 'p4', language: 'en', digitalFormat: 'PDF' }, false), false);
+
+  // Non-PDFs (EPUB, etc.) keep KEY-654 defaults unchanged
+  assert.equal(modestyDefaultForBook({ language: 'ar', digitalFormat: 'EPUB' }, false), false);
+  assert.equal(modestyDefaultForBook({ language: 'ar', digitalFormat: 'EPUB' }, true), true, 'non-PDF magazines keep it on');
+  assert.equal(modestyDefaultForBook({ language: 'en', digitalFormat: 'EPUB' }, false), true);
   assert.equal(modestyDefaultForBook({ language: 'ar' }, false), false);
-  assert.equal(modestyDefaultForBook({ language: 'ar' }, true), true, 'magazines keep it on');
+  assert.equal(modestyDefaultForBook({ language: 'ar' }, true), true, 'magazines without format keep it on');
   assert.equal(modestyDefaultForBook({ language: 'en' }, false), true);
   assert.equal(bookModestyOn({ b1: true }, { id: 'b1', language: 'ar' }, false), true, 'turned on in the menu');
   assert.equal(bookModestyOn({ b2: false }, { id: 'b2', language: 'en' }, false), false, 'turned off in the menu');

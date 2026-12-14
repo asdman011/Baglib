@@ -1,3 +1,19 @@
+## KEY-685: Modesty filter off by default for every PDF, with calm experimental notice on opt-in (2026-12-14). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to In Review)
+- **Request:** Make the modesty filter OFF by default for every PDF regardless of detected language or periodical type (keeping saved per-book choices in `modesty.books.v1` and leaving Feed, browser, Coursera, lecture videos, and EPUB unchanged), keep the per-book switch in the PDF reader's ⋯ menu, and show a small, calm notice with a "Got it" button each time the user turns it ON from that menu (experimental warning + unexpected blur/behaviour + Alt+click to reveal).
+- **Built:**
+  - `src/shared/modesty.ts`: extended `ModestyBook` with optional `digitalFormat` / `filePath`, added `isPdfBook(book)`, and updated `modestyDefaultForBook(book, periodical)` to return `false` for every PDF regardless of language or periodical type while keeping KEY-654 defaults unchanged for non-PDFs (e.g. EPUB).
+  - `src/renderer/components/reader/book-modesty.ts`: kept PDFs OFF while `modesty.books.v1` is still loading (no initial blur flash), kept non-PDFs ON until loaded, and made `toggle()` return the new boolean state (`next`).
+  - `src/renderer/components/reader/PdfModestyNoticeModal.tsx` & `src/renderer/components/reader/FullPageBookReader.tsx`: added calm RTL/LTR-safe `PdfModestyNoticeModal` (`data-pdf-modesty-notice`, `data-pdf-modesty-notice-dismiss`) shown each time the user turns the filter ON for a PDF from the reader's ⋯ menu (`menu-book-modesty`), with a "Got it" button.
+  - `src/renderer/translations.ts`: added 4 bilingual AR/EN keys (`readerModestyPdfNoticeTitle`, `readerModestyPdfNoticeBody`, `readerModestyPdfNoticeTip`, `readerModestyPdfNoticeGotIt`).
+  - `tests/shared/modesty.test.ts` & `tests/ui/pdf-modesty-notice.test.ts`: verified PDF default-off for Arabic/English/magazines, saved per-book "on" preservation, unchanged non-PDF/EPUB behaviour, and the EN/AR notice + "Got it" dismiss + re-show on subsequent turn-on.
+- **Checks:**
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main`: PASS.
+  - `npm run build:renderer`: PASS.
+  - Focused tests (`modesty.test.ts`, `pdf-modesty-notice.test.ts`, `translation-keys.test.ts`): 16/16 PASS.
+- **Files:**
+  - `src/shared/modesty.ts`, `src/renderer/components/reader/book-modesty.ts`, `src/renderer/components/reader/PdfModestyNoticeModal.tsx`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/translations.ts`, `tests/shared/modesty.test.ts`, `tests/ui/pdf-modesty-notice.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-684: Reader open from Today, ExtensionRouter listener leak, and main-thread stall fixes (2026-12-14). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to In Review)
 - **Request:** Reproduce and fix opening a book from Today falling back to the library, fix the `ExtensionRouter` `WebContents` `'destroyed'` listener leak (`MaxListenersExceededWarning`), and investigate/eliminate main-process stalls during book opening.
 - **Built:**
