@@ -1,10 +1,22 @@
 'use client';
-// KEY-646 (book stack + cards due), KEY-645 (hadith of today), KEY-671 (empty library prompt).
-// Calm by design: the Quran card above stays the one standout element; everything here is quiet.
+// KEY-646 (Today cards), KEY-645 (hadith of today), KEY-671 (empty library prompt).
+// A compact "bento" grid of small cards: the Quran stands tall at the start, the hadith and the next
+// prayer share the first row, the books and the memorisation cards share the second. Each card has
+// its own accent so it is recognisable at a glance; only the Quran card carries a solid button.
 // Research: docs/features/research - Gemini 2026-12-14 v1 plan and Today screen.md (section B).
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, Layers, Library, Plus, ScrollText, CheckCircle2 } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Layers,
+  Library,
+  MoonStar,
+  Plus,
+  ScrollText,
+} from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
@@ -12,6 +24,7 @@ import { openSunnahReference } from '../../utils/study-navigation';
 import { requestRevisionIntent } from '../../libs/revision-intent';
 import { civilDate } from '../../../shared/study-planner';
 import { formatCountText } from '../../../shared/count-format';
+import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
 import {
   TODAY_BOOK_ORDER_KEY,
   TODAY_STACK_VISIBLE,
@@ -24,16 +37,99 @@ import {
 import type { BookItem } from '../../../shared/types/work';
 import type { ReadingBookStat } from '../../../shared/types/reading-statistics';
 import type { SunnahCollectionId, SunnahHadith } from '../../../shared/types/sunnah';
+import type { PrayerName, PrayerStatusSnapshot } from '../../../shared/types/athan';
 import type { TranslationKey } from '../../translations';
 
-const CARD = 'rounded-2xl border border-border bg-surface p-4 sm:p-5';
+// ---------------------------------------------------------------------------
+// Shared card chrome
+// ---------------------------------------------------------------------------
+
+type Tone = 'amber' | 'sky' | 'violet' | 'indigo';
+
+/** Static class strings per accent (kept literal so Tailwind sees them). */
+const TONE: Record<Tone, { card: string; chip: string; bar: string; soft: string }> = {
+  amber: {
+    card: 'border-amber-500/20',
+    chip: 'bg-amber-500/12 border-amber-500/25 text-amber-700 dark:text-amber-300',
+    bar: 'bg-amber-500/70',
+    soft: 'bg-amber-500/10 text-amber-800 dark:text-amber-200',
+  },
+  sky: {
+    card: 'border-sky-500/20',
+    chip: 'bg-sky-500/12 border-sky-500/25 text-sky-700 dark:text-sky-300',
+    bar: 'bg-sky-500/70',
+    soft: 'bg-sky-500/10 text-sky-800 dark:text-sky-200',
+  },
+  violet: {
+    card: 'border-violet-500/20',
+    chip: 'bg-violet-500/12 border-violet-500/25 text-violet-700 dark:text-violet-300',
+    bar: 'bg-violet-500/70',
+    soft: 'bg-violet-500/10 text-violet-800 dark:text-violet-200',
+  },
+  indigo: {
+    card: 'border-indigo-500/20',
+    chip: 'bg-indigo-500/12 border-indigo-500/25 text-indigo-700 dark:text-indigo-300',
+    bar: 'bg-indigo-500/70',
+    soft: 'bg-indigo-500/12 text-indigo-800 dark:text-indigo-200',
+  },
+};
+
 const QUIET_BUTTON =
-  'inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-focus cursor-pointer';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text hover:bg-surface-raised transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer';
+
+function Card({
+  tone,
+  className = '',
+  children,
+  ...rest
+}: { tone: Tone; className?: string; children: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
+  return (
+    <section
+      {...rest}
+      className={`flex h-full min-w-0 flex-col gap-3 rounded-2xl border bg-surface p-4 shadow-xs ${TONE[tone].card} ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+function CardHeader({
+  tone,
+  icon: Icon,
+  title,
+  meta,
+  action,
+}: {
+  tone: Tone;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
+  title: string;
+  meta?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <header className="flex items-center justify-between gap-2 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl border ${TONE[tone].chip}`}>
+          <Icon aria-hidden="true" className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-bold text-text">{title}</h2>
+          {meta && <p className="truncate text-[11px] text-text-muted">{meta}</p>}
+        </div>
+      </div>
+      {action}
+    </header>
+  );
+}
 
 const COLLECTION_LABEL: Partial<Record<SunnahCollectionId, TranslationKey>> = {
   Bukhari: 'sunnahBukhari',
   Muslim: 'sunnahMuslim',
 };
+
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const localDigits = (value: string, lang: string) =>
+  lang === 'ar' ? value.replace(/\d/g, d => ARABIC_DIGITS[Number(d)]) : value;
 
 /** Page number saved for a book, or 0 when unknown (EPUB positions have no page). */
 export function resumePage(loc: string | undefined): number {
@@ -52,10 +148,15 @@ export function resumePage(loc: string | undefined): number {
 // Hadith of today (KEY-645)
 // ---------------------------------------------------------------------------
 
-function HadithOfTodayCard() {
-  const { t, lang, setViewMode } = useWorkspace();
-  const [state, setState] = useState<{ collection: SunnahCollectionId; chapter: number; chapterTitle: string; hadith: SunnahHadith } | null>(null);
+interface HadithOfToday {
+  collection: SunnahCollectionId;
+  chapter: number;
+  chapterTitle: string;
+  hadith: SunnahHadith;
+}
 
+function useHadithOfToday(lang: string): HadithOfToday | null {
+  const [state, setState] = useState<HadithOfToday | null>(null);
   useEffect(() => {
     let alive = true;
     const api = typeof window !== 'undefined' ? window.electronAPI?.sunnah : undefined;
@@ -80,52 +181,119 @@ function HadithOfTodayCard() {
       alive = false;
     };
   }, [lang]);
+  return state;
+}
 
-  if (!state) return null;
-  const { hadith } = state;
+function HadithCard({ data, className }: { data: HadithOfToday; className: string }) {
+  const { t, lang, setViewMode } = useWorkspace();
+  const { hadith } = data;
   const arabic = hadith.text.ar?.matn || hadith.text.ar?.full || '';
   const english = hadith.text.en?.matn || hadith.text.en?.full || '';
-  if (!arabic && !english) return null;
-  const collectionKey = COLLECTION_LABEL[state.collection];
-  const collectionName = collectionKey ? t(collectionKey) : state.collection;
+  const collectionKey = COLLECTION_LABEL[data.collection];
+  const collectionName = collectionKey ? t(collectionKey) : data.collection;
   const grade = (lang === 'ar' ? hadith.grade?.ar : hadith.grade?.en) || '';
-  const source = [collectionName, state.chapterTitle, t('todayHadithNumber', { number: hadith.number }), grade]
+  const source = [collectionName, data.chapterTitle, t('todayHadithNumber', { number: hadith.number }), grade]
     .filter(Boolean)
     .join(' · ');
 
   return (
-    <section data-today-hadith aria-label={t('todayHadithTitle')} className={`${CARD} space-y-3`}>
-      <div className="flex items-center gap-2 text-xs font-semibold text-text-muted">
-        <ScrollText aria-hidden="true" className="h-4 w-4 text-primary-text" />
-        <h2>{t('todayHadithTitle')}</h2>
-      </div>
+    <Card tone="amber" data-today-hadith aria-label={t('todayHadithTitle')} className={className}>
+      <CardHeader tone="amber" icon={ScrollText} title={t('todayHadithTitle')} meta={<bdi data-today-hadith-source>{source}</bdi>} />
       {arabic && (
-        <p dir="rtl" lang="ar" className="font-reading text-lg leading-[2] text-text line-clamp-4 text-start">
+        <p dir="rtl" lang="ar" className="font-reading text-[17px] leading-[2] text-text line-clamp-3 text-start">
           {arabic}
         </p>
       )}
       {lang === 'en' && english && (
-        <p dir="ltr" lang="en" className="text-sm leading-relaxed text-text-muted line-clamp-3">
+        <p dir="ltr" lang="en" className="text-[13px] leading-relaxed text-text-muted line-clamp-2">
           {english}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p data-today-hadith-source className="text-xs text-text-muted min-w-0">
-          <bdi>{source}</bdi>
-        </p>
+      <div className="mt-auto flex justify-end">
         <button
           type="button"
           data-today-hadith-open
           className={QUIET_BUTTON}
           onClick={() => {
-            openSunnahReference({ collection: state.collection, chapter: state.chapter, hadith: hadith.id });
+            openSunnahReference({ collection: data.collection, chapter: data.chapter, hadith: hadith.id });
             setViewMode('sunnah');
           }}
         >
           {t('todayHadithOpen')}
         </button>
       </div>
-    </section>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Next prayer
+// ---------------------------------------------------------------------------
+
+const FIVE_PRAYERS: PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+/** "1 hr, 5 min" / "١ س و٥ د" through Intl units, so plural forms are right in both languages. */
+export function formatRemaining(seconds: number, lang: string): string {
+  const total = Math.max(1, Math.ceil(seconds / 60));
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  const locale = lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US';
+  const unit = (value: number, u: 'hour' | 'minute') =>
+    new Intl.NumberFormat(locale, { style: 'unit', unit: u, unitDisplay: 'short' }).format(value);
+  if (hours === 0) return unit(minutes, 'minute');
+  if (minutes === 0) return unit(hours, 'hour');
+  return `${unit(hours, 'hour')} ${unit(minutes, 'minute')}`;
+}
+
+function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; className: string }) {
+  const { t, lang } = useWorkspace();
+  const effectiveLang = lang === 'ar' ? 'ar' : 'en';
+  const timeFormat = snapshot.settings.localization.timeFormat ?? '12h';
+  const show = (value?: string) => formatPrayerTime(value, timeFormat, effectiveLang);
+  const next = snapshot.nextPrayer;
+  const nextName = PRAYER_LABELS[next.name][effectiveLang];
+  const active = snapshot.activeWindow;
+
+  return (
+    <Card tone="indigo" data-today-prayer aria-label={t('todayPrayerTitle')} className={className}>
+      <CardHeader tone="indigo" icon={MoonStar} title={t('todayPrayerTitle')} meta={snapshot.mosqueName || snapshot.locationLabel} />
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p data-today-prayer-name className="text-2xl font-bold leading-tight text-text">{nextName}</p>
+          <p className="text-xs text-text-muted">
+            {active
+              ? t('todayPrayerNow', { prayer: PRAYER_LABELS[active.prayer][effectiveLang] })
+              : next.isTomorrow
+                ? t('todayPrayerTomorrow')
+                : ' '}
+          </p>
+        </div>
+        <div className="text-end">
+          <p className="text-lg font-semibold tabular-nums text-text">{show(next.time)}</p>
+          <p data-today-prayer-countdown className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${TONE.indigo.soft}`}>
+            {t('todayPrayerIn', { time: formatRemaining(next.remainingSeconds, lang) })}
+          </p>
+        </div>
+      </div>
+      <ol className="mt-auto grid grid-cols-5 gap-1 text-center">
+        {FIVE_PRAYERS.map(name => {
+          const isNext = name === next.name && !next.isTomorrow;
+          return (
+            <li
+              key={name}
+              data-today-prayer-slot={name}
+              aria-current={isNext ? 'time' : undefined}
+              className={`rounded-lg px-0.5 py-1 ${isNext ? TONE.indigo.soft : 'text-text-muted'}`}
+            >
+              <span className="block truncate text-[10px] leading-tight">{PRAYER_LABELS[name][effectiveLang]}</span>
+              <span className="block truncate text-[11px] font-semibold tabular-nums leading-tight">
+                {show(snapshot.times[name]).replace(/\s?(AM|PM|ص|م)$/u, '')}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
   );
 }
 
@@ -133,31 +301,33 @@ function HadithOfTodayCard() {
 // Books for today (KEY-646) and the empty-library prompt (KEY-671)
 // ---------------------------------------------------------------------------
 
-function EmptyLibraryCard({ onAddBooks }: { onAddBooks: () => void }) {
+function EmptyLibraryCard({ onAddBooks, className }: { onAddBooks: () => void; className: string }) {
   const { t } = useWorkspace();
   return (
     <section
       data-today-empty-library
       aria-label={t('todayEmptyLibraryTitle')}
-      className="@min-[52rem]:col-span-2 rounded-2xl border-2 border-dashed border-border bg-surface/60 p-6 text-center space-y-3"
+      className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-sky-500/30 bg-sky-500/[0.03] p-6 text-center ${className}`}
     >
-      <Library aria-hidden="true" className="mx-auto h-8 w-8 text-primary-text" />
-      <h2 className="text-base font-semibold text-text">{t('todayEmptyLibraryTitle')}</h2>
-      <p className="mx-auto max-w-md text-sm leading-relaxed text-text-muted">{t('todayEmptyLibraryBody')}</p>
+      <span className={`flex size-11 items-center justify-center rounded-2xl border ${TONE.sky.chip}`}>
+        <Library aria-hidden="true" className="size-5" />
+      </span>
+      <h2 className="text-base font-bold text-text">{t('todayEmptyLibraryTitle')}</h2>
+      <p className="max-w-md text-sm leading-relaxed text-text-muted">{t('todayEmptyLibraryBody')}</p>
       <button
         type="button"
         data-today-add-first-book
         onClick={onAddBooks}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-focus cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer"
       >
-        <Plus aria-hidden="true" className="h-4 w-4" />
+        <Plus aria-hidden="true" className="size-4" />
         {t('todayEmptyLibraryAction')}
       </button>
     </section>
   );
 }
 
-function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
+function BooksCard({ className }: { className: string }) {
   const { t, lang, books, openBookForReading, setReadingPage, setViewMode } = useWorkspace();
   const statisticsEnabled = useAddonEnabled('statistics');
   const [stats, setStats] = useState<Record<string, ReadingBookStat>>({});
@@ -218,12 +388,10 @@ function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
     [orderedIds],
   );
 
-  // A fresh install holds a few sample paper books with no file; only books that can be opened count here.
-  if (!books.some(book => Boolean(book.filePath))) return <EmptyLibraryCard onAddBooks={onAddBooks} />;
-
   const byId = new Map(books.map(book => [book.id, book] as const));
   const visible = expanded ? orderedIds : orderedIds.slice(0, TODAY_STACK_VISIBLE);
   const hidden = orderedIds.length - visible.length;
+  const numberFormat = (n: number) => n.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
 
   const open = (book: BookItem) => {
     const page = resumePage(book.lastReadLocation);
@@ -231,26 +399,25 @@ function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
     if (page > 1) setReadingPage(page);
   };
 
-  const numberFormat = (n: number) => n.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
-
   return (
-    <section data-today-books aria-label={t('todayBooksTitle')} className={`${CARD} space-y-3`}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-xs font-semibold text-text-muted">
-          <BookOpen aria-hidden="true" className="h-4 w-4 text-primary-text" />
-          {t('todayBooksTitle')}
-        </h2>
-        <button type="button" className="text-xs text-primary-text hover:underline cursor-pointer" onClick={() => setViewMode('library')}>
-          {t('todayBooksLibrary')}
-        </button>
-      </div>
+    <Card tone="sky" data-today-books aria-label={t('todayBooksTitle')} className={className}>
+      <CardHeader
+        tone="sky"
+        icon={BookOpen}
+        title={t('todayBooksTitle')}
+        action={
+          <button type="button" className="text-xs font-semibold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer" onClick={() => setViewMode('library')}>
+            {t('todayBooksLibrary')}
+          </button>
+        }
+      />
 
       {orderedIds.length === 0 ? (
         <p data-today-books-none className="text-sm leading-relaxed text-text-muted">
           {t('todayBooksNoneReading')}
         </p>
       ) : (
-        <ol className="space-y-2">
+        <ol className="space-y-1.5">
           {visible.map((id, index) => {
             const book = byId.get(id);
             if (!book) return null;
@@ -263,15 +430,19 @@ function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
               <li
                 key={id}
                 data-today-book={id}
-                className={`group flex items-center gap-3 rounded-xl ${first ? 'border border-border bg-canvas/50 p-3' : 'px-3 py-2 hover:bg-canvas/50'}`}
+                className={`group flex items-center gap-3 rounded-xl transition-colors ${
+                  first ? 'bg-sky-500/[0.06] p-2.5' : 'px-2.5 py-1.5 hover:bg-canvas/60'
+                }`}
               >
-                {first && (
-                  <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
+                {first ? (
+                  <div className="h-16 w-11 shrink-0 overflow-hidden rounded-md border border-border bg-surface shadow-xs">
                     <BookCoverThumbnail url={book.coverImage} title={book.title} className="h-full w-full object-cover" />
                   </div>
+                ) : (
+                  <span className="w-11 shrink-0 text-center text-xs font-semibold tabular-nums text-text-muted">{numberFormat(index + 1)}</span>
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p dir="auto" className={`truncate text-text ${first ? 'text-sm font-semibold' : 'text-sm'}`} title={book.title}>
+                  <p dir="auto" className={`truncate text-text ${first ? 'text-sm font-bold' : 'text-[13px]'}`} title={book.title}>
                     {book.title}
                   </p>
                   {first && book.author && (
@@ -279,24 +450,22 @@ function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
                       {book.author}
                     </p>
                   )}
-                  <div className="flex items-center gap-2 text-xs text-text-muted">
-                    <span>{where}</span>
-                    {first && (
-                      <span
-                        role="progressbar"
-                        aria-valuenow={percent}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={t('todayBookProgress')}
-                        className="h-1 flex-1 overflow-hidden rounded-full bg-border/60"
-                      >
-                        <span className="block h-full rounded-full bg-primary/70" style={{ width: `${percent}%` }} />
-                      </span>
-                    )}
+                  <div className="flex items-center gap-2 text-[11px] text-text-muted">
+                    <span className="shrink-0">{where}</span>
+                    <span
+                      role="progressbar"
+                      aria-valuenow={percent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={t('todayBookProgress')}
+                      className="h-1 flex-1 overflow-hidden rounded-full bg-border/60"
+                    >
+                      <span className={`block h-full rounded-full ${TONE.sky.bar}`} style={{ width: `${percent}%` }} />
+                    </span>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <div className="flex flex-col opacity-60 group-hover:opacity-100 focus-within:opacity-100">
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex flex-col opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                     <button
                       type="button"
                       data-today-book-up={id}
@@ -305,7 +474,7 @@ function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
                       onClick={() => reorder(id, -1)}
                       className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer"
                     >
-                      <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />
+                      <ChevronUp aria-hidden="true" className="size-3.5" />
                     </button>
                     <button
                       type="button"
@@ -315,7 +484,7 @@ function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
                       onClick={() => reorder(id, 1)}
                       className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer"
                     >
-                      <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+                      <ChevronDown aria-hidden="true" className="size-3.5" />
                     </button>
                   </div>
                   <button type="button" data-today-book-open={id} className={QUIET_BUTTON} onClick={() => open(book)}>
@@ -332,24 +501,22 @@ function TodayBookStack({ onAddBooks }: { onAddBooks: () => void }) {
         <button
           type="button"
           data-today-books-more
-          className="text-xs text-primary-text hover:underline cursor-pointer"
+          className="mt-auto self-start text-xs font-semibold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
           onClick={() => setExpanded(value => !value)}
         >
           {expanded ? t('todayBooksShowLess') : t('todayBooksShowMore', { count: numberFormat(hidden) })}
         </button>
       )}
-    </section>
+    </Card>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Cards due today (KEY-646)
+// Memorisation: cards due today (KEY-646)
 // ---------------------------------------------------------------------------
 
-function TodayCardsDue() {
-  const { t, lang, setViewMode } = useWorkspace();
+function useDueSummary(): DueSummary | null {
   const [summary, setSummary] = useState<DueSummary | null>(null);
-
   useEffect(() => {
     let alive = true;
     const api = typeof window !== 'undefined' ? window.electronAPI?.knowledgeCards : undefined;
@@ -364,34 +531,35 @@ function TodayCardsDue() {
       alive = false;
     };
   }, []);
+  return summary;
+}
 
-  // Day one: no cards exist yet, so there is nothing to show (no empty "0" box).
-  if (!summary || summary.noCardsYet) return null;
+function CardsCard({ summary, className }: { summary: DueSummary; className: string }) {
+  const { t, lang, setViewMode } = useWorkspace();
   const n = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
-
   return (
-    <section data-today-cards aria-label={t('todayCardsTitle')} className={`${CARD} space-y-3`}>
-      <h2 className="flex items-center gap-2 text-xs font-semibold text-text-muted">
-        <Layers aria-hidden="true" className="h-4 w-4 text-primary-text" />
-        {t('todayCardsTitle')}
-      </h2>
+    <Card tone="violet" data-today-cards aria-label={t('todayCardsTitle')} className={className}>
+      <CardHeader tone="violet" icon={Layers} title={t('todayCardsTitle')} />
       {summary.total > 0 ? (
         <>
-          <p data-today-cards-summary className="text-sm text-text">
-            {formatCountText(summary.total, lang === 'ar' ? 'ar' : 'en', {
-              ar: { zero: t('todayCardsReadyZero'), one: t('todayCardsReadyOne'), two: t('todayCardsReadyTwo'), few: t('todayCardsReadyFew'), many: t('todayCardsReadyMany'), other: t('todayCardsReadyOther') },
-              en: { zero: t('todayCardsReadyZero'), one: t('todayCardsReadyOne'), other: t('todayCardsReadyOther') },
-            }, { localizeDigits: true }).replace('{minutes}', n(summary.minutes))}
-          </p>
-          {summary.newCount > 0 && (
-            <p className="text-xs text-text-muted">
-              {t('todayCardsSplit', { review: n(summary.reviewCount), fresh: n(summary.newCount) })}
+          <div className="space-y-1">
+            <p className="text-3xl font-bold leading-none tabular-nums text-text">{n(summary.total)}</p>
+            <p data-today-cards-summary className="text-[13px] text-text-muted">
+              {formatCountText(summary.total, lang === 'ar' ? 'ar' : 'en', {
+                ar: { zero: t('todayCardsReadyZero'), one: t('todayCardsReadyOne'), two: t('todayCardsReadyTwo'), few: t('todayCardsReadyFew'), many: t('todayCardsReadyMany'), other: t('todayCardsReadyOther') },
+                en: { zero: t('todayCardsReadyZero'), one: t('todayCardsReadyOne'), other: t('todayCardsReadyOther') },
+              }, { localizeDigits: true }).replace('{minutes}', n(summary.minutes))}
             </p>
-          )}
+            {summary.newCount > 0 && (
+              <p className="text-[11px] text-text-muted">
+                {t('todayCardsSplit', { review: n(summary.reviewCount), fresh: n(summary.newCount) })}
+              </p>
+            )}
+          </div>
           <button
             type="button"
             data-today-cards-start
-            className={QUIET_BUTTON}
+            className={`mt-auto w-full ${QUIET_BUTTON}`}
             onClick={() => {
               requestRevisionIntent({ kind: 'review', deckId: null });
               setViewMode('cards');
@@ -401,25 +569,73 @@ function TodayCardsDue() {
           </button>
         </>
       ) : (
-        <p data-today-cards-caught-up className="flex items-center gap-2 text-sm text-text-muted">
-          <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-primary-text" />
+        <p data-today-cards-caught-up className="my-auto flex items-center gap-2 text-sm text-text-muted">
+          <CheckCircle2 aria-hidden="true" className="size-4 text-violet-600 dark:text-violet-300" />
           {t('todayCardsCaughtUp')}
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
 // ---------------------------------------------------------------------------
+// The grid
+// ---------------------------------------------------------------------------
 
-/** The calm Today area under the Quran card: hadith, then books and cards side by side. */
-export function TodayFocus({ onAddBooks }: { onAddBooks: () => void }) {
+/** Column span at the widest layout (3 columns beside the Quran). Literal strings for Tailwind. */
+const WIDE_SPAN: Record<1 | 2 | 3, string> = {
+  1: '',
+  2: '@min-[60rem]:col-span-2',
+  3: '@min-[60rem]:col-span-3',
+};
+
+/**
+ * The Today cards. `quran` is the fixed Quran card (null when the Quran add-on is off);
+ * `prayer` is the live prayer snapshot (null when the Athan add-on is off).
+ */
+export function TodayFocus({
+  onAddBooks,
+  quran = null,
+  prayer = null,
+}: {
+  onAddBooks: () => void;
+  quran?: React.ReactNode;
+  prayer?: PrayerStatusSnapshot | null;
+}) {
+  const { lang, books } = useWorkspace();
+  const hadith = useHadithOfToday(lang);
+  const due = useDueSummary();
+
+  const hasHadith = Boolean(hadith && (hadith.hadith.text.ar?.matn || hadith.hadith.text.ar?.full || hadith.hadith.text.en?.matn));
+  const hasPrayer = Boolean(prayer);
+  const hasCards = Boolean(due && !due.noCardsYet);
+  // A fresh install holds a few sample paper books with no file; only books that can be opened count here.
+  const hasLibrary = books.some(book => Boolean(book.filePath));
+  const firstRow = hasHadith || hasPrayer;
+
+  const hadithSpan = WIDE_SPAN[hasPrayer ? 2 : 3];
+  const prayerSpan = WIDE_SPAN[hasHadith ? 1 : 3];
+  const booksSpan = WIDE_SPAN[hasCards ? 2 : 3];
+
   return (
-    <div data-today-focus className="@container space-y-4">
-      <HadithOfTodayCard />
-      <div className="grid grid-cols-1 gap-4 @min-[52rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start">
-        <TodayBookStack onAddBooks={onAddBooks} />
-        <TodayCardsDue />
+    <div data-today-focus className="@container">
+      <div
+        data-today-grid
+        className={`grid grid-cols-1 gap-4 @min-[38rem]:grid-cols-2 ${quran ? '@min-[60rem]:grid-cols-4' : '@min-[60rem]:grid-cols-3'}`}
+      >
+        {quran && (
+          <div data-today-quran-slot className={`min-w-0 ${firstRow ? '@min-[38rem]:row-span-2' : ''}`}>
+            {quran}
+          </div>
+        )}
+        {hasHadith && hadith && <HadithCard data={hadith} className={hadithSpan} />}
+        {hasPrayer && prayer && <PrayerCard snapshot={prayer} className={prayerSpan} />}
+        {hasLibrary ? (
+          <BooksCard className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
+        ) : (
+          <EmptyLibraryCard onAddBooks={onAddBooks} className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
+        )}
+        {hasCards && due && <CardsCard summary={due} className="@min-[38rem]:col-span-2 @min-[60rem]:col-span-1" />}
       </div>
     </div>
   );

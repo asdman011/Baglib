@@ -75,13 +75,14 @@ try {
     assert.equal(result.empty.headerButtons, 1, `${lang}: one visible header action (Add book) plus More`);
     assert.equal(result.filled.books.length, 2, `${lang}: both real books in the stack`);
     assert.equal(result.filled.reordered, true, `${lang}: reorder moves the second book to the top and survives a reload`);
+    assert.equal(result.filled.quranTall, true, `${lang}: Quran card spans two rows beside the others at 1440px`);
     assert.equal(result.filled.cardsPanel, true, `${lang}: cards panel appears once a card exists`);
     assert.equal(result.filled.overflow1440, false, `${lang}: no horizontal overflow at 1440px`);
     assert.equal(result.filled.overflow360, false, `${lang}: no horizontal overflow at 360px`);
     assert.equal(result.filled.readerOpened, true, `${lang}: Resume opens the reader`);
     assert.deepEqual(result.consoleErrors, [], `${lang}: 0 console errors`);
     assert.deepEqual(result.pageErrors, [], `${lang}: 0 page errors`);
-    console.log(`[today-live] ${lang}: PASS hadith=${result.filled.hadith} ${JSON.stringify(result.filled.books)}`);
+    console.log(`[today-live] ${lang}: PASS hadith=${result.filled.hadith} prayer=${result.filled.prayer} ${JSON.stringify(result.filled.books)}`);
   }
   exitCode = 0;
 } finally {

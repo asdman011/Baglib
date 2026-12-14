@@ -123,6 +123,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
   const feedAddonEnabled = addonsReady && isEnabled('feed');
   const statisticsAddonEnabled = addonsReady && isEnabled('statistics');
   const quranAddonEnabled = addonsReady && isEnabled('quran');
+  const athanAddonEnabled = addonsReady && isEnabled('athan');
 
   const [showCompanionTile, setShowCompanionTile] = useState<boolean>(false);
   const [isStatsModalOpen, setIsStatsModalOpen] = useState<boolean>(false);
@@ -443,13 +444,17 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
         />
       )}
 
-      {quranAddonEnabled && (
-        <React.Suspense fallback={null}>
-          <LazyDashboardQuranCard />
-        </React.Suspense>
-      )}
-
-      <TodayFocus onAddBooks={() => setIsImportModalOpen(true)} />
+      <TodayFocus
+        onAddBooks={() => setIsImportModalOpen(true)}
+        quran={
+          quranAddonEnabled ? (
+            <React.Suspense fallback={null}>
+              <LazyDashboardQuranCard />
+            </React.Suspense>
+          ) : null
+        }
+        prayer={athanAddonEnabled ? athanState.snapshot : null}
+      />
 
       {/* Everything below is secondary: numbers and optional modules stay calm under the daily loop. */}
       <div data-dashboard-secondary className="space-y-4 border-t border-border pt-4">

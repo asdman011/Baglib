@@ -77,7 +77,8 @@ app.on('browser-window-created', (_event, win) => {
       return {
         emptyLibrary: !!document.querySelector('[data-today-empty-library]'),
         cardsPanel: !!document.querySelector('[data-today-cards]'),
-        quranBeforeFocus: !quran || !!(quran.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING),
+        quranBeforeFocus: !quran || !!document.querySelector('[data-today-grid]')?.firstElementChild?.matches('[data-today-quran-slot]'),
+        prayer: !!document.querySelector('[data-today-prayer]'),
         headerButtons: [...(header?.querySelectorAll(':scope > div:last-child > button') || [])].length,
         hadith: !!document.querySelector('[data-today-hadith]'),
       };
@@ -105,6 +106,8 @@ app.on('browser-window-created', (_event, win) => {
       reordered: after[0] === before[1],
       cardsPanel: !!(await evaluate("!!document.querySelector('[data-today-cards]')")),
       hadith: await evaluate("!!document.querySelector('[data-today-hadith]')"),
+      prayer: await evaluate("!!document.querySelector('[data-today-prayer]')"),
+      quranTall: await evaluate("(() => { const q = document.querySelector('[data-today-quran-slot]'); const h = document.querySelector('[data-today-hadith]'); return !!q && !!h && q.getBoundingClientRect().height > h.getBoundingClientRect().height * 1.5; })()"),
       overflow1440: await overflow(),
     };
     await shot('2-filled-1440');

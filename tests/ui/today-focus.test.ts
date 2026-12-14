@@ -10,7 +10,8 @@ import {
   pickHadithOfDay,
   summarizeDue,
 } from '../../src/shared/today-focus';
-import { resumePage, TodayFocus } from '../../src/renderer/components/dashboard/TodayFocus';
+import { formatRemaining, resumePage, TodayFocus } from '../../src/renderer/components/dashboard/TodayFocus';
+import { buildPrayerStatusSnapshot, DEFAULT_ATHAN_SETTINGS } from '../../src/shared/athan-calculator';
 import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/context/WorkspaceContext';
 import { translations } from '../../src/renderer/translations';
 import type { SunnahCatalog } from '../../src/shared/types/sunnah';
@@ -76,7 +77,7 @@ test('resume page reads numbers and JSON positions, and ignores EPUB positions',
   assert.equal(resumePage(undefined), 0);
 });
 
-async function renderToday(lang: 'ar' | 'en', books: BookItem[], extra: Record<string, unknown>) {
+async function renderToday(lang: 'ar' | 'en', books: BookItem[], extra: Record<string, unknown>, props: Record<string, unknown> = {}) {
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
   const store = new Map<string, unknown>();
   Object.defineProperty(globalThis, 'window', { configurable: true, value: window });
@@ -100,7 +101,7 @@ async function renderToday(lang: 'ar' | 'en', books: BookItem[], extra: Record<s
   let added = 0;
   function Harness() {
     workspace = useWorkspace();
-    return createElement(TodayFocus, { onAddBooks: () => { added++; } });
+    return createElement(TodayFocus, { onAddBooks: () => { added++; }, ...props });
   }
   const root = createRoot(window.document.getElementById('root')!);
   await act(async () => { root.render(createElement(WorkspaceProvider, null, createElement(Harness))); });
@@ -125,6 +126,9 @@ for (const lang of ['ar', 'en'] as const) {
         }] } }),
       },
       knowledgeCards: { reviewQueue: async () => ({ cards: [], due: 12, newCount: 4, nextDue: null, reviewedToday: 0 }) },
+    }, {
+      quran: createElement('div', { 'data-fake-quran': '' }, 'Quran'),
+      prayer: buildPrayerStatusSnapshot(DEFAULT_ATHAN_SETTINGS, new Date('2026-03-20T10:00:00Z')),
     });
     const doc = env.window.document;
     try {
@@ -144,6 +148,15 @@ for (const lang of ['ar', 'en'] as const) {
       assert.equal(after[0], listed[1]);
       assert.equal((env.store.get('today.bookOrder.v1') as string[])[0], listed[1]);
 
+      // Compact grid: Quran tall at the start, then hadith, prayer, books, cards.
+      const order = [...doc.querySelectorAll('[data-today-grid] > *')].map(el => el.hasAttribute('data-today-quran-slot') ? 'quran' : ['hadith', 'prayer', 'books', 'cards'].find(k => el.hasAttribute(`data-today-${k}`)));
+      assert.deepEqual(order, ['quran', 'hadith', 'prayer', 'books', 'cards']);
+      assert.match(doc.querySelector('[data-today-quran-slot]')!.className, /row-span-2/);
+      const prayerCard = doc.querySelector('[data-today-prayer]');
+      assert.ok(prayerCard);
+      assert.equal(prayerCard.querySelectorAll('[data-today-prayer-slot]').length, 5);
+      assert.ok(doc.querySelector('[data-today-prayer-countdown]')?.textContent?.startsWith(translations[lang].todayPrayerIn.split(' ')[0]));
+      assert.equal(prayerCard.querySelectorAll('[aria-current="time"]').length <= 1, true);
       assert.ok(doc.querySelector('[data-today-cards-summary]')?.textContent?.includes(lang === 'ar' ? '١٢' : '12'));
       assert.equal(doc.querySelector('[data-today-empty-library]'), null);
 
@@ -174,3 +187,11 @@ for (const lang of ['ar', 'en'] as const) {
     }
   });
 }
+
+test('time to the next prayer reads calmly in both languages', () => {
+  assert.equal(formatRemaining(25 * 60, 'en'), '25 min');
+  assert.equal(formatRemaining(65 * 60, 'en'), '1 hr 5 min');
+  assert.equal(formatRemaining(120 * 60, 'en'), '2 hr');
+  assert.equal(formatRemaining(10, 'en'), '1 min');
+  assert.match(formatRemaining(25 * 60, 'ar'), /٢٥/);
+});
