@@ -21,8 +21,16 @@ export function modestyEngineDirectory(): string { return path.join(app.getAppPa
 export function modestyModelDirectory(): string {
   return app.isPackaged ? path.join(process.resourcesPath, 'modesty-models') : path.join(app.getAppPath(), '.baglib-data', 'modesty-models');
 }
+let modelsPresentCache: { dir: string; at: number; present: boolean } | null = null;
 export function modestyModelsPresent(): boolean {
-  return Object.values(MODESTY_MODELS).every(m => fs.existsSync(path.join(modestyModelDirectory(), m.file)));
+  const dir = modestyModelDirectory();
+  const now = Date.now();
+  if (modelsPresentCache && modelsPresentCache.dir === dir && now - modelsPresentCache.at < 30_000) {
+    return modelsPresentCache.present;
+  }
+  const present = Object.values(MODESTY_MODELS).every(m => fs.existsSync(path.join(dir, m.file)));
+  modelsPresentCache = { dir, at: now, present };
+  return present;
 }
 
 /** Resolve an engine address to a file inside the engine or model folder; null when it points elsewhere. */

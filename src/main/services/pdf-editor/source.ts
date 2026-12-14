@@ -1,12 +1,42 @@
 import fs from 'node:fs';
-import { lstat, realpath, open } from 'node:fs/promises';
+import { lstat, realpath, open, stat as statFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 
+const SHA_CACHE_MIN_BYTES = 512 * 1024;
+const SHA_CACHE_LIMIT = 64;
+const shaCache = new Map<string, string>();
+const shaInFlight = new Map<string, Promise<string>>();
+
 export async function fileSha256(filename: string): Promise<string> {
-  const hash = createHash('sha256');
-  for await (const chunk of fs.createReadStream(filename)) hash.update(chunk);
-  return hash.digest('hex');
+  const info = await statFile(filename).catch(() => null);
+  const cacheKey = info && info.isFile() && info.size >= SHA_CACHE_MIN_BYTES
+    ? `${filename}\0${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`
+    : null;
+  if (cacheKey) {
+    const cached = shaCache.get(cacheKey);
+    if (cached) {
+      shaCache.delete(cacheKey);
+      shaCache.set(cacheKey, cached);
+      return cached;
+    }
+    const existing = shaInFlight.get(cacheKey);
+    if (existing) return existing;
+  }
+  const compute = (async () => {
+    const hash = createHash('sha256');
+    for await (const chunk of fs.createReadStream(filename, { highWaterMark: 1024 * 1024 })) hash.update(chunk);
+    const digest = hash.digest('hex');
+    if (cacheKey) {
+      shaCache.set(cacheKey, digest);
+      if (shaCache.size > SHA_CACHE_LIMIT) shaCache.delete(shaCache.keys().next().value as string);
+    }
+    return digest;
+  })().finally(() => {
+    if (cacheKey && shaInFlight.get(cacheKey) === compute) shaInFlight.delete(cacheKey);
+  });
+  if (cacheKey) shaInFlight.set(cacheKey, compute);
+  return compute;
 }
 export interface PdfSource { workId: string | null; sourceId: string | null; editionId: string | null; path: string; sha256: string }
 export async function resolvePdfSource(db: Database, workId: string, sourceId?: string): Promise<PdfSource> {

@@ -393,25 +393,30 @@ export function PdfWorkstationPanel({
     };
   }, []);
 
-  // Subscribe to engine status
+  // Subscribe to engine status (KEY-684: defer past first-page paint in embedded reading mode)
   useEffect(() => {
     if (readOnly || !pdfToolsEnabled) return;
     const editor = window.electronAPI?.pdfEditor;
     if (!editor) return;
-    void editor.engineStatus?.().then(res => {
-      if (res?.ok && res.data) setEngineStatus(res.data);
-    }).catch(() => {});
+    let alive = true;
+    const timer = setTimeout(() => {
+      void editor.engineStatus?.().then(res => {
+        if (alive && res?.ok && res.data) setEngineStatus(res.data);
+      }).catch(() => {});
+    }, embedded && fileUrl ? 600 : 0);
     const unsub = editor.onEngineStatusChanged?.(info => {
       setEngineStatus(info);
     });
     return () => {
+      alive = false;
+      clearTimeout(timer);
       unsub?.();
     };
-  }, [readOnly, pdfToolsEnabled]);
+  }, [readOnly, pdfToolsEnabled, embedded, fileUrl]);
 
-  // Listen to source change for hot reloading
+  // Listen to processor telemetry / watched folders only while the Tools Hub is open (KEY-684)
   useEffect(() => {
-    if (readOnly || !pdfToolsEnabled) return;
+    if (readOnly || !pdfToolsEnabled || !isToolsHubOpen) return;
     let alive = true;
     const refresh = async () => {
       const editor = window.electronAPI?.pdfEditor;
@@ -423,7 +428,7 @@ export function PdfWorkstationPanel({
       } catch {}
     };
     void refresh();
-    const timer = isToolsHubOpen ? setInterval(() => { void refresh(); }, 5000) : undefined;
+    const timer = setInterval(() => { void refresh(); }, 5000);
     return () => { alive = false; clearInterval(timer); };
   }, [isToolsHubOpen, readOnly, pdfToolsEnabled]);
 
@@ -553,7 +558,7 @@ export function PdfWorkstationPanel({
       })().catch(() => {
         if (alive) setError('storage');
       });
-    }, 0);
+    }, embedded && fileUrl ? 600 : 0);
     return () => {
       alive = false;
       clearTimeout(timer);

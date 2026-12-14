@@ -77,8 +77,11 @@ export function useMaterialSave(workId: string | null, enabled: boolean) {
   useEffect(() => {
     if (!enabled || !workId || !api) return;
     let live = true;
-    void api.status(workId).then(result => { if (live && result.ok) setStatus(result.data); }, () => {});
-    return () => { live = false; };
+    // KEY-684: defer initial save-status check past first-page paint so disk/Python checks never compete with opening.
+    const timer = setTimeout(() => {
+      void api.status(workId).then(result => { if (live && result.ok) setStatus(result.data); }, () => {});
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
   }, [api, enabled, workId]);
 
   const changed = useCallback(() => {

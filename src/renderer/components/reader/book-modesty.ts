@@ -11,17 +11,37 @@ import { isPeriodical } from '../../../shared/types/metadata';
  */
 let choices: Record<string, boolean> | null = null;
 let loading: Promise<Record<string, boolean>> | null = null;
+let cachedFilterActive: boolean | null = null;
+let statusLoading: Promise<boolean> | null = null;
 const loadChoices = () => loading ??= (window.electronAPI?.settings?.get?.(MODESTY_BOOKS_SETTING, {}) ?? Promise.resolve({}))
   .then((value: unknown) => (choices = value && typeof value === 'object' ? { ...(value as Record<string, boolean>) } : {}), () => (choices = {}));
+const loadFilterActive = () => statusLoading ??= (window.electronAPI?.modesty?.status?.() ?? Promise.resolve({ active: false }))
+  .then(s => (cachedFilterActive = Boolean(s.active)), () => (cachedFilterActive = false))
+  .finally(() => { statusLoading = null; });
 
 export function useBookModesty(book: (ModestyBook & { workType?: string; workTypeId?: string }) | null) {
   const [, setTick] = useState(0);
-  const [filterActive, setFilterActive] = useState(false);
+  const [filterActive, setFilterActive] = useState(() => cachedFilterActive ?? false);
   useEffect(() => {
     let alive = true;
     if (!choices) void loadChoices().then(() => { if (alive) setTick(t => t + 1); });
-    void window.electronAPI?.modesty?.status?.().then(s => { if (alive) setFilterActive(Boolean(s.active)); }, () => undefined);
-    return () => { alive = false; };
+    if (cachedFilterActive === null) {
+      void loadFilterActive().then(active => { if (alive) setFilterActive(active); });
+    } else {
+      setFilterActive(cachedFilterActive);
+    }
+    const onSettingsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ key?: string }>).detail;
+      if (detail?.key === 'modesty.filter.v1') {
+        cachedFilterActive = null;
+        void loadFilterActive().then(active => { if (alive) setFilterActive(active); });
+      }
+    };
+    window.addEventListener('baglib:settings-changed', onSettingsChanged);
+    return () => {
+      alive = false;
+      window.removeEventListener('baglib:settings-changed', onSettingsChanged);
+    };
   }, []);
   const periodical = book ? isPeriodical(book) : false;
   // Until choices finish loading: PDFs stay off (their default, KEY-685), while non-PDFs stay on so a page is never flashed uncovered.

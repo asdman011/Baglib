@@ -917,6 +917,7 @@ export const API = {
   modesty: {
     status: (): Promise<{ settings: import('../shared/modesty').ModestySettings; available: boolean; active: boolean }> =>
       ipcRenderer.invoke('modesty:status'),
+    warm: (): Promise<boolean> => ipcRenderer.invoke('modesty:warm'),
     setSettings: (patch: Partial<import('../shared/modesty').ModestySettings>): Promise<{ settings: import('../shared/modesty').ModestySettings; available: boolean; active: boolean }> =>
       ipcRenderer.invoke('modesty:set-settings', patch),
     checkUrl: (url: string): Promise<import('../shared/modesty').ModestyResult> => ipcRenderer.invoke('modesty:check-url', url),

@@ -802,7 +802,7 @@ addonHost.registerJob('ocr', {
 {
   // KEY-621: in development, name the code behind each stall (BAGLIB_FREEZE_PROFILE=1 turns it on in a packaged app).
   let longStallSeen = false;
-  if (!app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1') {
+  if ((!app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1') && process.env.BAGLIB_DISABLE_STARTUP_TRACE !== '1') {
     void app.whenReady().then(() => traceStartup({ contentTracing }, path.join(app.getPath('userData'), 'logs', 'startup-trace.json'), () => longStallSeen));
   }
   const freezeProfiler = !app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1' ? startFreezeProfiler() : null;

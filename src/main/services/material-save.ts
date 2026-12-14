@@ -36,6 +36,7 @@ const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 
 export class MaterialSaveService {
   private readonly locks = new Set<string>();
+  private readonly statusInFlight = new Map<string, Promise<MaterialSaveStatus>>();
   private engineChecked: Promise<boolean> | null = null;
   constructor(private readonly env: MaterialSaveEnvironment) {}
   private now() { return this.env.now?.() ?? new Date(); }
@@ -154,7 +155,17 @@ export class MaterialSaveService {
     return { queuedPages };
   }
 
-  async status(workId: string): Promise<MaterialSaveStatus> {
+  status(workId: string): Promise<MaterialSaveStatus> {
+    const existing = this.statusInFlight.get(workId);
+    if (existing) return existing;
+    const task = this.computeStatus(workId).finally(() => {
+      if (this.statusInFlight.get(workId) === task) this.statusInFlight.delete(workId);
+    });
+    this.statusInFlight.set(workId, task);
+    return task;
+  }
+
+  private async computeStatus(workId: string): Promise<MaterialSaveStatus> {
     const file = this.file(workId);
     if (!file) return { supported: false, writable: false, pending: false, lastSavedAt: null, incident: null, backup: null };
     const state = this.state(file.sourceId);
@@ -162,8 +173,9 @@ export class MaterialSaveService {
     const pendingOcr = this.pendingOcrPages(workId, file.sourceId).length > 0;
     // A file BagLib never wrote has nothing pending until there is something to write.
     const pending = pendingOcr || (state?.written_digest ? digest(additionsKey(payload)) !== state.written_digest : payload.items.length + payload.bookmarks.length > 0);
+    const [writable, signed] = await Promise.all([this.writable(), isSignedPdf(file.path)]);
     return {
-      supported: true, writable: await this.writable(), signed: await isSignedPdf(file.path), pending, lastSavedAt: state?.last_saved_at ?? null, incident: state?.incident ?? null,
+      supported: true, writable, signed, pending, lastSavedAt: state?.last_saved_at ?? null, incident: state?.incident ?? null,
       backup: state?.backup_path && existsSync(state.backup_path) ? { path: state.backup_path, expiresAt: state.backup_expires_at } : null,
     };
   }

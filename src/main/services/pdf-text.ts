@@ -1,4 +1,5 @@
 import { utilityProcess } from 'electron';
+import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface PdfText {
@@ -15,15 +16,67 @@ export interface PdfText {
 }
 
 const TIMEOUT_MS = 180_000;
+const CACHE_LIMIT = 4;
 let turn: Promise<unknown> = Promise.resolve();
+const textCache = new Map<string, PdfText | null>();
+const textInFlight = new Map<string, Promise<PdfText | null>>();
+
+async function fileCacheKey(filename: string): Promise<string | null> {
+  try {
+    const canonical = await realpath(filename);
+    const info = await stat(canonical);
+    if (!info.isFile()) return null;
+    return `${canonical}\0${info.size}:${info.mtimeMs}`;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The text of a PDF, read in a process of its own: a file that breaks the reader ends that process, not BagLib.
  * Background work waits for its turn; a book the user opened does not.
+ * KEY-684: in-flight deduplication and a small mtime+size LRU cache ensure `system:extract-pdf-text` and
+ * `BookIndexer` never spawn duplicate utility processes to parse the same PDF back-to-back.
  */
-export function extractPdfText(filename: string, options: { background?: boolean; signal?: AbortSignal } = {}): Promise<PdfText | null> {
-  if (!options.background) return run(filename, options.signal);
-  const next = turn.then(() => run(filename, options.signal));
+export async function extractPdfText(filename: string, options: { background?: boolean; signal?: AbortSignal } = {}): Promise<PdfText | null> {
+  if (options.signal?.aborted) throw new Error('cancelled');
+  const key = await fileCacheKey(filename);
+  if (options.signal?.aborted) throw new Error('cancelled');
+  if (key) {
+    if (textCache.has(key)) {
+      const hit = textCache.get(key) ?? null;
+      textCache.delete(key);
+      textCache.set(key, hit);
+      return hit;
+    }
+    const existing = textInFlight.get(key);
+    if (existing) {
+      if (!options.signal) return existing;
+      return new Promise<PdfText | null>((resolve, reject) => {
+        const onAbort = () => reject(new Error('cancelled'));
+        options.signal!.addEventListener('abort', onAbort, { once: true });
+        existing.then(
+          val => { options.signal!.removeEventListener('abort', onAbort); resolve(val); },
+          err => { options.signal!.removeEventListener('abort', onAbort); reject(err); },
+        );
+      });
+    }
+  }
+  const start = () => {
+    const work = run(filename, options.signal).then(result => {
+      if (key) {
+        textCache.set(key, result);
+        if (textCache.size > CACHE_LIMIT) textCache.delete(textCache.keys().next().value as string);
+      }
+      return result;
+    }).finally(() => {
+      if (key && textInFlight.get(key) === work) textInFlight.delete(key);
+    });
+    if (key) textInFlight.set(key, work);
+    return work;
+  };
+  if (!options.background) return start();
+  const next = turn.then(start);
   turn = next.catch(() => undefined);
   return next;
 }

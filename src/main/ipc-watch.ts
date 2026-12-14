@@ -19,20 +19,76 @@ const done = (id: number) => {
   if (finished.length > 300) finished.shift();
 };
 
+const TIMING_ENABLED = process.env.BAGLIB_IPC_TIMING === '1';
+
+function approxBytes(value: unknown, depth = 0): number {
+  if (value === null || value === undefined) return 0;
+  if (typeof value === 'string') return value.length * 2;
+  if (typeof value === 'number' || typeof value === 'boolean') return 8;
+  if (value instanceof Uint8Array) return value.byteLength;
+  if (value instanceof ArrayBuffer) return value.byteLength;
+  if (depth >= 4) return 32;
+  if (Array.isArray(value)) {
+    let total = 16;
+    const limit = Math.min(value.length, 200);
+    for (let i = 0; i < limit; i++) total += approxBytes(value[i], depth + 1);
+    if (value.length > limit && limit > 0) total = Math.round((total / limit) * value.length);
+    return total;
+  }
+  if (typeof value === 'object') {
+    let total = 32;
+    const entries = Object.entries(value as Record<string, unknown>);
+    const limit = Math.min(entries.length, 100);
+    for (let i = 0; i < limit; i++) {
+      total += entries[i][0].length * 2 + approxBytes(entries[i][1], depth + 1);
+    }
+    return total;
+  }
+  return 0;
+}
+
 const handle = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel: string, listener: Parameters<typeof ipcMain.handle>[1]) =>
   handle(channel, (event, ...args) => {
     const id = ++nextCall;
-    inFlight.set(id, { channel, since: Date.now() });
+    const wallStart = Date.now();
+    inFlight.set(id, { channel, since: wallStart });
+    const argBytes = TIMING_ENABLED ? approxBytes(args) : 0;
     try {
       const started = performance.now();
       const result = listener(event, ...args);
       const held = Math.round(performance.now() - started);
       if (held >= STALL_REPORT_MS) console.warn(`[baglib:freeze] ${channel} held the main process for ${held} ms.`);
-      if (result && typeof (result as Promise<unknown>).finally === 'function') return (result as Promise<unknown>).finally(() => done(id));
+      if (result && typeof (result as Promise<unknown>).then === 'function') {
+        return (result as Promise<unknown>).then(
+          value => {
+            if (TIMING_ENABLED) {
+              const totalMs = Math.round(performance.now() - started);
+              const resBytes = approxBytes(value);
+              console.log(`[baglib:ipc-timing] ${JSON.stringify({ ts: wallStart, channel, syncMs: held, totalMs, argBytes, resBytes })}`);
+            }
+            done(id);
+            return value;
+          },
+          error => {
+            if (TIMING_ENABLED) {
+              const totalMs = Math.round(performance.now() - started);
+              console.log(`[baglib:ipc-timing] ${JSON.stringify({ ts: wallStart, channel, syncMs: held, totalMs, argBytes, resBytes: 0, err: true })}`);
+            }
+            done(id);
+            throw error;
+          },
+        );
+      }
+      if (TIMING_ENABLED) {
+        console.log(`[baglib:ipc-timing] ${JSON.stringify({ ts: wallStart, channel, syncMs: held, totalMs: held, argBytes, resBytes: approxBytes(result) })}`);
+      }
       done(id);
       return result;
     } catch (error) {
+      if (TIMING_ENABLED) {
+        console.log(`[baglib:ipc-timing] ${JSON.stringify({ ts: wallStart, channel, syncMs: -1, totalMs: -1, argBytes, resBytes: 0, err: true })}`);
+      }
       done(id);
       throw error;
     }

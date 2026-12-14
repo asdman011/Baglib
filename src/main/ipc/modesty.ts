@@ -25,10 +25,16 @@ export const modestyStatus = () => {
 export function registerModestyIpc(): void {
   ipcMain.handle('modesty:status', (event) => {
     authorizeAppFrame(event);
+    // KEY-684: keep status read-only; never spawn the hidden WebGPU/LiteRT engine window when
+    // reading a PDF with modesty off (KEY-685) or viewing Settings. Callers that actually turn
+    // the filter on use `modesty:warm` or `modesty:check-*`.
+    return modestyStatus();
+  });
+  ipcMain.handle('modesty:warm', (event) => {
+    authorizeAppFrame(event);
     const status = modestyStatus();
-    // KEY-650: a reader asks this before its first page; get the engine ready so that page is not covered for seconds.
     if (status.active) void modestyEngine.warm(status.settings);
-    return status;
+    return status.active;
   });
   ipcMain.handle('modesty:set-settings', (event, patch: unknown) => {
     authorizeAppFrame(event);

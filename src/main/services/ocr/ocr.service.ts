@@ -42,6 +42,8 @@ export class OcrService {
   // A PaddleOCR-VL worker holds about 4 GB, so pages run one at a time.
   private workerQueue: Promise<unknown> = Promise.resolve();
   private activeWorker: ChildProcess | null = null;
+  private enginesCache: { at: number; data: OcrEngineInfo[] } | null = null;
+  private enginesInFlight: Promise<OcrEngineInfo[]> | null = null;
 
   private constructor() {
     this.tempDir = path.join(os.tmpdir(), 'baglib-ocr');
@@ -201,6 +203,7 @@ export class OcrService {
 
       child.on('close', async (code) => {
         if (code === 0) {
+          this.enginesCache = null;
           const info = await this.getEngineInfo();
           resolve(info);
         } else {
@@ -228,9 +231,22 @@ export class OcrService {
 
   /**
    * Both selectable engines, with what each still needs before it can run.
+   * Cached for 60 s with in-flight deduplication so opening a book never spawns duplicate Python probes (KEY-684).
    */
-  public getEngines(): Promise<OcrEngineInfo[]> {
-    return Promise.all([this.getOcrmypdfInfo(), this.getEngineInfo()]);
+  public getEngines(forceRefresh = false): Promise<OcrEngineInfo[]> {
+    const now = Date.now();
+    if (!forceRefresh && this.enginesCache && now - this.enginesCache.at < 60_000) {
+      return Promise.resolve(this.enginesCache.data);
+    }
+    if (!forceRefresh && this.enginesInFlight) return this.enginesInFlight;
+    const task = Promise.all([this.getOcrmypdfInfo(), this.getEngineInfo()]).then((data) => {
+      this.enginesCache = { at: Date.now(), data };
+      return data;
+    }).finally(() => {
+      if (this.enginesInFlight === task) this.enginesInFlight = null;
+    });
+    this.enginesInFlight = task;
+    return task;
   }
 
   public async getOcrmypdfInfo(): Promise<OcrEngineInfo> {

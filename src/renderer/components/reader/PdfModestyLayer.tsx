@@ -234,9 +234,16 @@ const patch = (left: number, top: number, width: number, height: number, blurPx:
 });
 
 export function PdfModestyLayer({ pdfDoc, pageNumber, container }: { pdfDoc: PdfViewDocument; pageNumber: number; container: React.RefObject<HTMLDivElement | null> }) {
+  const on = useContext(ModestyBookContext);
   const items = usePageModesty(pdfDoc, pageNumber);
   const [blurPx, setBlurPx] = useState(24);
-  useEffect(() => { void filterStatus().then(s => setBlurPx(Math.max(12, Math.round(s.blurPx * 0.8)))); }, []);
+  useEffect(() => {
+    if (!on) return;
+    void filterStatus().then(s => {
+      setBlurPx(Math.max(12, Math.round(s.blurPx * 0.8)));
+      if (s.active) void window.electronAPI?.modesty?.warm?.().catch(() => undefined);
+    });
+  }, [on]);
   const [, setShown] = useState(0);
   useEffect(() => {
     const page = container.current;

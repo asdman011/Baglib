@@ -2,6 +2,8 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 
 const known = new Map<string, { key: string; signed: boolean }>();
+const inFlight = new Map<string, Promise<boolean>>();
+const BYTE_RANGE_MARKER = Buffer.from('/ByteRange', 'latin1');
 
 /**
  * Whether a PDF carries a certificate signature. A signature names the bytes it covers in a /ByteRange that is
@@ -13,12 +15,35 @@ export async function isSignedPdf(filename: string): Promise<boolean> {
   const key = `${info.size}:${info.mtimeMs}`;
   const cached = known.get(filename);
   if (cached?.key === key) return cached.signed;
-  let tail = '', signed = false;
-  for await (const chunk of createReadStream(filename, { highWaterMark: 1024 * 1024 })) {
-    const text = tail + (chunk as Buffer).toString('latin1');
-    if (/\/ByteRange\s*\[\s*\d/u.test(text)) { signed = true; break; }
-    tail = text.slice(-64);
-  }
-  known.set(filename, { key, signed });
-  return signed;
+  const inflightKey = `${filename}\0${key}`;
+  const running = inFlight.get(inflightKey);
+  if (running) return running;
+  const task = (async () => {
+    let tail = Buffer.alloc(0);
+    let signed = false;
+    for await (const rawChunk of createReadStream(filename, { highWaterMark: 1024 * 1024 })) {
+      const chunk = rawChunk as Buffer;
+      // Fast C++ Buffer scan: avoids converting multi-MB chunks into JS strings on unsigned PDFs (KEY-684).
+      const buf = tail.length ? Buffer.concat([tail, chunk]) : chunk;
+      let offset = 0;
+      while (offset < buf.length) {
+        const hit = buf.indexOf(BYTE_RANGE_MARKER, offset);
+        if (hit === -1) break;
+        const snippet = buf.subarray(hit, Math.min(buf.length, hit + 64)).toString('latin1');
+        if (/\/ByteRange\s*\[\s*\d/u.test(snippet)) {
+          signed = true;
+          break;
+        }
+        offset = hit + BYTE_RANGE_MARKER.length;
+      }
+      if (signed) break;
+      tail = buf.length > 64 ? Buffer.from(buf.subarray(buf.length - 64)) : Buffer.from(buf);
+    }
+    known.set(filename, { key, signed });
+    return signed;
+  })().finally(() => {
+    if (inFlight.get(inflightKey) === task) inFlight.delete(inflightKey);
+  });
+  inFlight.set(inflightKey, task);
+  return task;
 }
