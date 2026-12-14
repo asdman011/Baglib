@@ -446,3 +446,37 @@ The first-use guides inside each part are KEY-670, and the empty-library prompt 
 - Arabic flows that move the wrong way.
 - An AGPL tour library.
 - A new dependency in the last three weeks before the ship.
+
+### 10.6 Each part gets its own short onboarding (the user, 14 Dec)
+
+The user asked that every main part have its own onboarding as well, not only the app as a whole:
+- the Quran;
+- the Sunnah;
+- the library;
+- the reader;
+- review.
+
+Each part has many personal settings. The user wants a full overview before use, but kept simple. This widens KEY-670.
+
+- **When it runs:** the first time a part is opened, a small guide of at most three short steps shows inside that screen. It is not a separate tour.
+  - Step 1 says what the part is for, in one sentence, with a small animation.
+  - Step 2 holds the **two or three settings that matter most there, set in place**, with sensible defaults already chosen. Examples:
+    - Quran: mushaf style, reciter, translation;
+    - Sunnah: collection, translation language;
+    - Library: view, sort, folder;
+    - Reader: page or scroll, text size;
+    - Review: cards per day.
+  - Step 3 says where the rest lives ("More options in Settings → …") and has a Done button.
+- **Simple by design:**
+  - Each guide can be skipped and has at most three steps (research: completion collapses after about five).
+  - Defaults work if the user changes nothing.
+  - Only the key settings appear in the guide; everything else stays in Settings.
+- **Full overview:** the app-wide intro (10.3) keeps the big picture. The first-use guides add the detail at the point of use, which is where the research says detail is remembered.
+- **Replay:**
+  - each part has a small "?" or "Show guide again" entry;
+  - Settings → first-run section lists every part's guide, so each can be replayed alone;
+  - "Reset all guides" is also there.
+
+  The flags are stored per part in the existing onboarding preferences, so there is no database change.
+- **Same rules as 10.3:** short animations that never block, reduce motion respected, Arabic mirrored, and all text translated.
+- **Order:** after KEY-669 is reviewed; it is planned for Fri 18 Dec. If week 1 runs late, the plan cuts the Sunnah and review guides first, and the Quran, reader and library guides stay.
