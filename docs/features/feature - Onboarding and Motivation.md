@@ -479,4 +479,4 @@ Each part has many personal settings. The user wants a full overview before use,
 
   The flags are stored per part in the existing onboarding preferences, so there is no database change.
 - **Same rules as 10.3:** short animations that never block, reduce motion respected, Arabic mirrored, and all text translated.
-- **Order:** after KEY-669 is reviewed; it is planned for Fri 18 Dec. If week 1 runs late, the plan cuts the Sunnah and review guides first, and the Quran, reader and library guides stay.
+- **Order (changed 14 Dec):** onboarding should describe finished screens, so KEY-670 moves to week 3 (Sun 27–Mon 28 Dec). KEY-669, already built, gets re-checked then against the final screens. If week 1 runs late, the plan cuts the Sunnah and review guides first, and the Quran, reader and library guides stay.

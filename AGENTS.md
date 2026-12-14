@@ -90,6 +90,27 @@ The user secures the rights to what BagLib uses. When the user picks a resource 
 - **Keep the paperwork tidy.** When code or data is used, keep its licence file and credits in the repo or the About page as the licence asks. That is good housekeeping, not doubt.
 - **This covers rights only.** The other gates stay: new dependencies, downloads and destructive actions still need the user's yes, and the user's real files and secrets are never committed.
 
+## Question every request before acting (set by the user, 2026-12-14)
+
+This rule ranks with "Research first" below. It exists because the user once asked for the onboarding to be built in week 1, and no agent pointed out that onboarding should come last, once the screens it explains are finished. The user wants that kind of obvious problem caught every time.
+
+- **Treat every request as a starting point, not a final answer.** Before acting, ask yourself:
+  - Is this the right thing to do?
+  - Is now the right time, or does it depend on work that isn't finished yet?
+  - Is there a better or simpler way?
+  - What will it cost later: rework, lock-in, a worse product?
+- **Questioning doesn't mean refusing or stalling.**
+  - When you see a better way or a timing problem, say so in one or two plain sentences, recommend the better option, and let the user choose.
+  - When the request is clearly right, just do it.
+- **Look it up, don't guess.**
+  - For anything beyond a small fix, check how others solve it. Use Gemini in the browser as described in "Research and orchestration".
+  - Bring the finding to the user before building.
+  - Agents have been skipping research; apply the research rule every time it fits, not only when reminded.
+- **Order of work matters.**
+  - Polish and explanation layers come after the things they describe. Onboarding, tours, guides and help text come last; so does a screenshot-based visual polish.
+  - Flag any request that would be built on unfinished or soon-to-change parts.
+- **The only exception:** when the user explicitly says to skip this, for example "just do it", "don't question this" or "no research", do exactly what was asked, without hesitation or extra planning.
+
 ## Research first, then plan, then build (set by the user, 2026-12-12)
 
 This rule is one of the most important in this file. It applies to every agent (Claude Code, Antigravity, Codex) and to every major idea, feature, add-on or app-like part added to BagLib. Small fixes and routine tasks skip it.

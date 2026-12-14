@@ -67,7 +67,7 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 - **Sun 13:** agree this list and settle KEY-651. Both were agreed on 13 December.
 - **Mon 14 and Tue 15:** build setup and onboarding, ending with the library import (KEY-669).
 - **Wed 16 and Thu 17:** the highlight popup, and the Today screen with the book stack, due cards and hadith card beside the Quran card, plus the empty-library prompt (KEY-671).
-- **Fri 18:** capture and fix the fast-scroll errors (KEY-652), close KEY-546, and add the first-use guides (KEY-670).
+- **Fri 18:** capture and fix the fast-scroll errors (KEY-652), and close KEY-546. (The first-use guides, KEY-670, moved to week 3 on 14 Dec: onboarding explains finished screens, so it comes last.)
 - **Sat 19:** make the first packaged build and install it from scratch on your own PC.
 
 **Done when** you can do the whole daily loop in the packaged build, and each screen you built this week has its one standout element.
@@ -84,7 +84,7 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 
 ### Week 3, Sun 27 to Thu 31 December: fix and ship
 
-- **Sun 27 and Mon 28:** fix what the testers hit, and walk every version-one screen to check it still has one clear focus and nothing crammed in.
+- **Sun 27 and Mon 28:** fix what the testers hit, build the per-part first-use guides (KEY-670), re-check the onboarding (KEY-669) against the finished screens, and walk every version-one screen to check it still has one clear focus and nothing crammed in.
 - **Tue 29:** final build, then a clean install test in Arabic and in English.
 - **Wed 30:** ship the installer with a short note on how to start.
 - **Thu 31:** spare day.
