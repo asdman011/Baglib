@@ -23,6 +23,7 @@ import { KhatmahDashboardModule, CompanionMiniWidget } from './KhatmahDashboardM
 import { ReadingAnalyticsModule } from './ReadingAnalyticsModule';
 import { StudyInsightsModule } from './StudyInsightsModule';
 import { DashboardEssentialStats } from './DashboardEssentialStats';
+
 import { TodayStudyPanel } from './TodayStudyPanel';
 import { TodayFocus } from './TodayFocus';
 import { StudyProgressPanel } from './StudyProgressPanel';
@@ -108,15 +109,31 @@ function formatHeaderHijri(date: Date, lang: string): string {
 
 type AthanState = ReturnType<typeof useAthan>;
 
-export const HomeDashboardView: React.FC<{ athanState?: AthanState }> = ({ athanState }) =>
-  athanState ? <DashboardContent athanState={athanState} /> : <StandaloneDashboard />;
+/**
+ * Off by design (KEY-646, 14 Dec 2026): Today is only the Quran, hadith, prayer, books and cards for now.
+ * The hidden numbers and modules keep their code; tests switch them back on to keep them covered.
+ */
+const SHOW_SECONDARY_SECTIONS_DEFAULT = false;
 
-function StandaloneDashboard() {
+export const HomeDashboardView: React.FC<{ athanState?: AthanState; showSecondarySections?: boolean }> = ({
+  athanState,
+  showSecondarySections = SHOW_SECONDARY_SECTIONS_DEFAULT,
+}) =>
+  athanState ? (
+    <DashboardContent athanState={athanState} showSecondarySections={showSecondarySections} />
+  ) : (
+    <StandaloneDashboard showSecondarySections={showSecondarySections} />
+  );
+
+function StandaloneDashboard({ showSecondarySections }: { showSecondarySections: boolean }) {
   const athanState = useAthan();
-  return <DashboardContent athanState={athanState} />;
+  return <DashboardContent athanState={athanState} showSecondarySections={showSecondarySections} />;
 }
 
-const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) => {
+const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections: boolean }> = ({
+  athanState,
+  showSecondarySections: SHOW_SECONDARY_SECTIONS,
+}) => {
   const { lang, dir, t, refreshBooks, setViewMode } = useWorkspace();
   const { loaded: addonsLoaded, isEnabled } = useAddons();
   const addonsReady = addonsLoaded || !addonsApi();
@@ -378,8 +395,8 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
               className="absolute end-0 z-20 mt-2 w-64 rounded-2xl border border-border bg-surface p-2 shadow-lg flex flex-col gap-1.5 [&>button]:w-full [&>button]:justify-start"
               onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
             >
-          {/* Customize Layout Button */}
-          <button
+          {/* Customize Layout Button: it arranges the hidden modules, so it hides with them. */}
+          {SHOW_SECONDARY_SECTIONS && <button
             type="button"
             data-dashboard-customize-btn
             onClick={() => setIsCustomizeModalOpen(true)}
@@ -387,7 +404,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-text-muted" />
             <span>{t('dashCustomizeLayout')}</span>
-          </button>
+          </button>}
 
           {/* Prayer Snooze Button (Links to KEY-239 Snooze) */}
           <button
@@ -456,7 +473,9 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
         prayer={athanAddonEnabled ? athanState.snapshot : null}
       />
 
-      {/* Everything below is secondary: numbers and optional modules stay calm under the daily loop. */}
+      {/* KEY-646 (14 Dec 2026, Ammar): Today shows only its cards for now. The numbers, the Raqaiq
+          preview and the optional modules stay in the code, hidden, until they have a clear use. */}
+      {SHOW_SECONDARY_SECTIONS && (
       <div data-dashboard-secondary className="space-y-4 border-t border-border pt-4">
       <DashboardEssentialStats />
 
@@ -503,6 +522,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
           .map((m) => renderModule(m.id))}
       </div>
       </div>
+      )}
 
       {/* Customize Modules Modal */}
       {isCustomizeModalOpen && (

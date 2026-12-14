@@ -207,9 +207,11 @@ for (const lang of ['ar', 'en'] as const) {
     });
 
     let workspace!: ReturnType<typeof useWorkspace>;
+    // KEY-646: the numbers and modules are hidden on Today by default; switch them on to keep them tested.
+    let showSecondarySections: boolean | undefined = true;
     function Harness() {
       workspace = useWorkspace();
-      return createElement('div', null, createElement(AppLauncher), createElement(HomeDashboardView));
+      return createElement('div', null, createElement(AppLauncher), createElement(HomeDashboardView, showSecondarySections === undefined ? {} : { showSecondarySections }));
     }
 
     const root = createRoot(window.document.getElementById('root')!);
@@ -303,6 +305,21 @@ for (const lang of ['ar', 'en'] as const) {
       const saveKbBtn = window.document.querySelector('[data-scratchpad-save]') as HTMLButtonElement | null;
       assert.ok(saveKbBtn);
       assert.equal(createdKnowledgeItems.length, 0);
+
+      // 6. KEY-646: by default Today shows only its cards; the numbers and modules are hidden.
+      showSecondarySections = undefined;
+      await act(async () => {
+        workspace.setViewMode('dashboard');
+        root.render(createElement(WorkspaceProvider, null, createElement(Harness)));
+      });
+      await act(async () => {
+        await new Promise<void>((r) => setTimeout(r, 50));
+      });
+      assert.ok(window.document.querySelector('[data-today-focus]'));
+      assert.equal(window.document.querySelector('[data-dashboard-secondary]'), null);
+      assert.equal(window.document.querySelectorAll('[data-essential-tile]').length, 0);
+      assert.equal(window.document.querySelector('[data-dashboard-modules-grid]'), null);
+      assert.equal(window.document.querySelector('[data-dashboard-customize-btn]'), null);
     } finally {
       await act(async () => root.unmount());
       if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
@@ -449,3 +466,4 @@ test('Athan Module UI: Mawaqit Mosque icon indicator, Active Prayer Window banne
     else Reflect.deleteProperty(globalThis, 'document');
   }
 });
+

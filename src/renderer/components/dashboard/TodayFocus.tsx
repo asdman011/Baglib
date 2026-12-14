@@ -31,6 +31,7 @@ import {
   moveInOrder,
   orderTodayBooks,
   pickHadithOfDay,
+  sharhExplanation,
   summarizeDue,
   type DueSummary,
 } from '../../../shared/today-focus';
@@ -83,8 +84,10 @@ function Card({
   children,
   ...rest
 }: { tone: Tone; className?: string; children: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
+  const { dir } = useWorkspace();
   return (
     <section
+      dir={dir}
       {...rest}
       className={`flex h-full min-w-0 flex-col gap-3 rounded-2xl border bg-surface p-4 shadow-xs ${TONE[tone].card} ${className}`}
     >
@@ -153,6 +156,24 @@ interface HadithOfToday {
   chapter: number;
   chapterTitle: string;
   hadith: SunnahHadith;
+  /** Arabic explanation (sharh) when the library has one for this hadith. */
+  sharh: { text: string; title: string } | null;
+}
+
+/** The sharh for one hadith: the linked commentary book first, then the corpus' own comment. */
+async function loadSharh(hadith: SunnahHadith): Promise<{ text: string; title: string } | null> {
+  const api = window.electronAPI?.sunnah;
+  if (hadith.researchId && api?.research) {
+    try {
+      const research = await api.research(hadith.researchId);
+      const text = research?.ok ? sharhExplanation(research.data.commentary || '') : '';
+      if (text) return { text, title: [research.ok ? research.data.title : '', research.ok ? research.data.author : ''].filter(Boolean).join(' · ') };
+    } catch {
+      // Fall through to the corpus comment.
+    }
+  }
+  const comment = sharhExplanation(hadith.comment || '');
+  return comment ? { text: comment, title: '' } : null;
 }
 
 function useHadithOfToday(lang: string): HadithOfToday | null {
@@ -172,7 +193,10 @@ function useHadithOfToday(lang: string): HadithOfToday | null {
         const hadith = chapter.data.hadiths[pick.offset] ?? chapter.data.hadiths[0];
         if (!hadith) return;
         const chapterTitle = (lang === 'ar' ? chapter.data.title.ar : chapter.data.title.en) || chapter.data.title.ar || '';
-        setState({ collection: pick.collection, chapter: pick.chapter, chapterTitle, hadith });
+        // Arabic readers get the sharh under the hadith; English readers get the translation instead.
+        const sharh = lang === 'ar' ? await loadSharh(hadith) : null;
+        if (!alive) return;
+        setState({ collection: pick.collection, chapter: pick.chapter, chapterTitle, hadith, sharh });
       } catch {
         // No Sunnah pack: the card simply stays hidden.
       }
@@ -203,6 +227,17 @@ function HadithCard({ data, className }: { data: HadithOfToday; className: strin
         <p dir="rtl" lang="ar" className="font-reading text-[17px] leading-[2] text-text line-clamp-3 text-start">
           {arabic}
         </p>
+      )}
+      {lang === 'ar' && data.sharh && (
+        <div data-today-hadith-sharh className="rounded-xl bg-amber-500/[0.06] px-3 py-2">
+          <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+            {t('todayHadithSharh')}
+            {data.sharh.title && <span className="font-normal text-text-muted"> · <bdi>{data.sharh.title}</bdi></span>}
+          </p>
+          <p dir="rtl" lang="ar" className="text-[13px] leading-[1.9] text-text-muted line-clamp-3 text-start">
+            {data.sharh.text}
+          </p>
+        </div>
       )}
       {lang === 'en' && english && (
         <p dir="ltr" lang="en" className="text-[13px] leading-relaxed text-text-muted line-clamp-2">
@@ -302,9 +337,10 @@ function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; c
 // ---------------------------------------------------------------------------
 
 function EmptyLibraryCard({ onAddBooks, className }: { onAddBooks: () => void; className: string }) {
-  const { t } = useWorkspace();
+  const { t, dir } = useWorkspace();
   return (
     <section
+      dir={dir}
       data-today-empty-library
       aria-label={t('todayEmptyLibraryTitle')}
       className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-sky-500/30 bg-sky-500/[0.03] p-6 text-center ${className}`}
@@ -602,7 +638,7 @@ export function TodayFocus({
   quran?: React.ReactNode;
   prayer?: PrayerStatusSnapshot | null;
 }) {
-  const { lang, books } = useWorkspace();
+  const { lang, dir, books } = useWorkspace();
   const hadith = useHadithOfToday(lang);
   const due = useDueSummary();
 
@@ -619,12 +655,15 @@ export function TodayFocus({
 
   return (
     <div data-today-focus className="@container">
+      {/* The grid always runs right to left, so the Quran sits on the right in Arabic and in English
+          (Ammar, 14 Dec 2026). Each card sets the interface direction back for its own content. */}
       <div
         data-today-grid
+        dir="rtl"
         className={`grid grid-cols-1 gap-4 @min-[38rem]:grid-cols-2 ${quran ? '@min-[60rem]:grid-cols-4' : '@min-[60rem]:grid-cols-3'}`}
       >
         {quran && (
-          <div data-today-quran-slot className={`min-w-0 ${firstRow ? '@min-[38rem]:row-span-2' : ''}`}>
+          <div data-today-quran-slot dir={dir} className={`min-w-0 ${firstRow ? '@min-[38rem]:row-span-2' : ''}`}>
             {quran}
           </div>
         )}

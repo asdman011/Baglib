@@ -107,6 +107,9 @@ app.on('browser-window-created', (_event, win) => {
       cardsPanel: !!(await evaluate("!!document.querySelector('[data-today-cards]')")),
       hadith: await evaluate("!!document.querySelector('[data-today-hadith]')"),
       prayer: await evaluate("!!document.querySelector('[data-today-prayer]')"),
+      quranRight: await evaluate("(() => { const q = document.querySelector('[data-today-quran-slot]')?.getBoundingClientRect(); const h = document.querySelector('[data-today-hadith]')?.getBoundingClientRect(); return !!q && !!h && q.left > h.left; })()"),
+      secondaryHidden: await evaluate("!document.querySelector('[data-dashboard-secondary]') && !document.querySelector('[data-essential-tile]')"),
+      sharh: await evaluate("(document.querySelector('[data-today-hadith-sharh]')?.textContent || '').slice(0, 600)"),
       quranTall: await evaluate("(() => { const q = document.querySelector('[data-today-quran-slot]'); const h = document.querySelector('[data-today-hadith]'); return !!q && !!h && q.getBoundingClientRect().height > h.getBoundingClientRect().height * 1.5; })()"),
       overflow1440: await overflow(),
     };

@@ -10,6 +10,7 @@ import {
   pickHadithOfDay,
   summarizeDue,
 } from '../../src/shared/today-focus';
+import { sharhExplanation } from '../../src/shared/today-focus';
 import { formatRemaining, resumePage, TodayFocus } from '../../src/renderer/components/dashboard/TodayFocus';
 import { buildPrayerStatusSnapshot, DEFAULT_ATHAN_SETTINGS } from '../../src/shared/athan-calculator';
 import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/context/WorkspaceContext';
@@ -121,9 +122,10 @@ for (const lang of ['ar', 'en'] as const) {
       sunnah: {
         catalog: async () => ({ ok: true, data: catalog([{ id: 'Bukhari', hadithCount: 1, chapters: [{ number: 1, title: { ar: 'بدء الوحي', en: 'Revelation' }, hadithCount: 1 }] }]) }),
         chapter: async () => ({ ok: true, data: { number: 1, title: { ar: 'بدء الوحي', en: 'Revelation' }, hadithCount: 1, collection: 'Bukhari', hadiths: [{
-          id: 'h1', number: '1', section: { number: '1', title: { ar: '', en: '' } }, comment: '', grade: { ar: '', en: '' },
+          id: 'h1', number: '1', section: { number: '1', title: { ar: '', en: '' } }, comment: '', grade: { ar: '', en: '' }, researchId: 7,
           text: { ar: { full: '', isnad: '', matn: 'إنما الأعمال بالنيات' }, en: { full: '', isnad: '', matn: 'Actions are by intentions' } },
         }] } }),
+        research: async () => ({ ok: true, data: { commentary: 'أي إنما صحة الأعمال بالنيات', title: 'فتح الباري', author: 'ابن حجر' } }),
       },
       knowledgeCards: { reviewQueue: async () => ({ cards: [], due: 12, newCount: 4, nextDue: null, reviewedToday: 0 }) },
     }, {
@@ -136,6 +138,13 @@ for (const lang of ['ar', 'en'] as const) {
       assert.ok(hadith, 'hadith card');
       assert.ok(hadith.textContent?.includes('إنما الأعمال بالنيات'));
       assert.equal(hadith.textContent?.includes('Actions are by intentions'), lang === 'en');
+      // Arabic shows the sharh under the hadith; English shows the translation instead.
+      const sharh = doc.querySelector('[data-today-hadith-sharh]');
+      assert.equal(Boolean(sharh), lang === 'ar');
+      if (sharh) assert.ok(sharh.textContent?.includes('أي إنما صحة الأعمال بالنيات') && sharh.textContent.includes('فتح الباري'));
+      // The grid always runs right to left so the Quran sits on the right; cards keep the interface direction.
+      assert.equal(doc.querySelector('[data-today-grid]')?.getAttribute('dir'), 'rtl');
+      assert.equal(hadith.getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
       assert.ok(doc.querySelector('[data-today-hadith-source]')?.textContent?.includes(translations[lang].sunnahBukhari));
 
       const listed = [...doc.querySelectorAll('[data-today-book]')].map(el => el.getAttribute('data-today-book'));
@@ -194,4 +203,20 @@ test('time to the next prayer reads calmly in both languages', () => {
   assert.equal(formatRemaining(120 * 60, 'en'), '2 hr');
   assert.equal(formatRemaining(10, 'en'), '1 min');
   assert.match(formatRemaining(25 * 60, 'ar'), /٢٥/);
+});
+
+test('the sharh on Today skips the hadith the commentary quotes first', () => {
+  const quoted = '2340 - حَدَّثَنَا عُبَيْدُ اللَّهِ بْنُ مُوسَى أَخْبَرَنَا الْأَوْزَاعِيُّ قَالَ النَّبِيُّ: مَنْ كَانَتْ لَهُ أَرْضٌ فَلْيَزْرَعْهَا [الحديث 2340 - طرفه في: 2632]';
+  const chain = 'قَوْلُهُ: (حَدَّثَنَا الْحُمَيْدِيُّ) هُوَ أَبُو بَكْرٍ عَبْدُ اللَّهِ بْنُ الزُّبَيْرِ. قَوْلُهُ: (بَابُ) سَقَطَ مِنْ رِوَايَةِ الْأَصِيلِيِّ. ';
+  const explanation = 'قَوْلُهُ: (كَانُوا يَزْرَعُونَهَا بِالثُّلُثِ) أَيْ يُكْرُونَ الْأَرْضَ بِجُزْءٍ مِمَّا يَخْرُجُ مِنْهَا.';
+  // Starts at the first phrase about the hadith's own words, past the notes on narrators and chapter.
+  assert.equal(sharhExplanation(`${quoted}\n${chain}${explanation}`), explanation);
+  // Only notes on the chain: start at the first "قوله" anyway (without tashkeel too).
+  assert.ok(sharhExplanation(`12 - حدثنا فلان عن فلان قوله: (حدثنا فلان) ${'هو ابن فلان الثقة '.repeat(3)}`).startsWith('قوله:'));
+  // Only the quoted hadith (with or without the closing bracket): no sharh shown.
+  assert.equal(sharhExplanation(quoted), '');
+  assert.equal(sharhExplanation('2783 - حَدَّثَنَا عَلِيُّ بْنُ عَبْدِ اللَّهِ قَالَ: لَا هِجْرَةَ بَعْدَ الْفَتْحِ وَلَكِنْ جِهَادٌ وَنِيَّةٌ.'), '');
+  // A short comment that does not quote the hadith stays as it is.
+  assert.equal(sharhExplanation('شرح قصير بلا اقتباس للحديث في أوله، يبقى كما هو تماما.'), 'شرح قصير بلا اقتباس للحديث في أوله، يبقى كما هو تماما.');
+  assert.equal(sharhExplanation(''), '');
 });

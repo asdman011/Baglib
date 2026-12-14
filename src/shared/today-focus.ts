@@ -101,3 +101,41 @@ export function summarizeDue(queue: { due: number; newCount?: number; nextDue: s
   const noCardsYet = total === 0 && !queue.nextDue && !(queue.reviewedToday > 0);
   return { total, newCount, reviewCount: total - newCount, minutes, noCardsYet, nextDue: queue.nextDue ?? null };
 }
+
+const TASHKEEL = /[\u064B-\u065F\u0670\u0640]/gu;
+/** "قوله" with or without tashkeel, the word that opens each explained phrase in a sharh. */
+const QAWLUHU = /ق[\u064B-\u065F]*و[\u064B-\u065F]*ل[\u064B-\u065F]*ه[\u064B-\u065F]*\s*:?\s*[({«"]/gu;
+/** Phrases about the chain or the chapter heading, not the words of the hadith. */
+const CHAIN_PHRASE = /^\s*(?:حدثنا|حدثني|حدثه|أخبرنا|أخبرني|اخبرنا|انبانا|أنبأنا|عن\s|باب|بسم|كتاب|وقال|قال\s+حدثنا|تابعه|رواه)/u;
+
+/**
+ * The explanation part of a sharh entry, for the hadith card on Today.
+ * Sharh books such as Fath al-Bari open each entry by quoting the hadith again with its chain
+ * ("2340 - حدثنا …"), then explain it phrase by phrase, each phrase opened by "قوله: (…)". The first
+ * phrases usually discuss the narrators or the chapter heading, so the text starts at the first
+ * "قوله" that explains the hadith's own words (or the first "قوله" when there is none).
+ * An entry that is only the quoted hadith gives "" and the card shows no sharh. Text that does not
+ * start with a quoted hadith (a short comment) is kept as it is.
+ */
+export function sharhExplanation(text: string): string {
+  const source = text.trim();
+  if (!source) return '';
+  const quotesHadith = /^[\d٠-٩]+\s*[-–]\s*/u.test(source);
+  if (!quotesHadith) return source;
+  let first = -1;
+  let start = -1;
+  QAWLUHU.lastIndex = 0;
+  for (let match = QAWLUHU.exec(source); match; match = QAWLUHU.exec(source)) {
+    if (first < 0) first = match.index;
+    const phrase = source.slice(match.index + match[0].length, match.index + match[0].length + 40).replace(TASHKEEL, '');
+    if (!CHAIN_PHRASE.test(phrase)) {
+      start = match.index;
+      break;
+    }
+    if (match.index > 20000) break;
+  }
+  if (start < 0) start = first;
+  if (start < 0) return '';
+  const rest = source.slice(start).trim();
+  return rest.length >= 40 ? rest : '';
+}
