@@ -1020,7 +1020,9 @@ const TabsProvider: React.FC<TabsProviderProps> = ({
   const open = useCallback((location: TabLocation, options?: { afterId?: string; background?: boolean }) => {
     userMutatedRef.current = true;
     const id = allocateId();
-    dispatch({ type: 'open', id, location, now: Date.now(), afterId: options?.afterId, background: options?.background });
+    const action: TabsAction = { type: 'open', id, location, now: Date.now(), afterId: options?.afterId, background: options?.background };
+    stateRef.current = providerTabsReducer(stateRef.current, action);
+    dispatch(action);
     return id;
   }, [allocateId]);
 
@@ -1059,28 +1061,38 @@ const TabsProvider: React.FC<TabsProviderProps> = ({
 
   const activate = useCallback((id: string) => {
     userMutatedRef.current = true;
-    dispatch({ type: 'activate', id, now: Date.now() });
+    const action: TabsAction = { type: 'activate', id, now: Date.now() };
+    stateRef.current = providerTabsReducer(stateRef.current, action);
+    dispatch(action);
   }, []);
 
   const navigate = useCallback((id: string, location: TabLocation) => {
     userMutatedRef.current = true;
-    dispatch({ type: 'navigate', id, location, now: Date.now() });
+    const action: TabsAction = { type: 'navigate', id, location, now: Date.now() };
+    stateRef.current = providerTabsReducer(stateRef.current, action);
+    dispatch(action);
   }, []);
 
   const move = useCallback((id: string, toIndex: number) => {
     userMutatedRef.current = true;
-    dispatch({ type: 'move', id, toIndex });
+    const action: TabsAction = { type: 'move', id, toIndex };
+    stateRef.current = providerTabsReducer(stateRef.current, action);
+    dispatch(action);
   }, []);
 
   const go = useCallback((id: string, index: number) => {
     userMutatedRef.current = true;
-    dispatch({ type: 'go', id, index, now: Date.now() });
+    const action: TabsAction = { type: 'go', id, index, now: Date.now() };
+    stateRef.current = providerTabsReducer(stateRef.current, action);
+    dispatch(action);
   }, []);
 
   const duplicate = useCallback((id: string) => {
     userMutatedRef.current = true;
     const newId = allocateId();
-    dispatch({ type: 'duplicate', id, newId, now: Date.now() });
+    const action: TabsAction = { type: 'duplicate', id, newId, now: Date.now() };
+    stateRef.current = providerTabsReducer(stateRef.current, action);
+    dispatch(action);
     return newId;
   }, [allocateId]);
 

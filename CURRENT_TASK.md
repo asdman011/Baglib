@@ -1,3 +1,22 @@
+## KEY-684: Reader open from Today, ExtensionRouter listener leak, and main-thread stall fixes (2026-12-14). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to In Review)
+- **Request:** Reproduce and fix opening a book from Today falling back to the library, fix the `ExtensionRouter` `WebContents` `'destroyed'` listener leak (`MaxListenersExceededWarning`), and investigate/eliminate main-process stalls during book opening.
+- **Built:**
+  - **ExtensionRouter `'destroyed'` listener leak:** Added `src/main/services/browser/extension-router-guard.ts` (`patchExtensionRouterHostObservation`), wired into `src/main/services/browser/extension-loader.ts` right after creating `ElectronChromeExtensions`. Ensures at most one `WebContents.once('destroyed', ...)` listener is attached per `WebContents` regardless of how many extension listeners are registered, and detaches it automatically when `removeListener` or `filterListeners` leaves 0 remaining frame listeners for that host.
+  - **Startup tab-restore race on Today → Reader open:** Updated `WorkspaceContext.tsx` (`open`, `activate`, `navigate`, `move`, `go`, `duplicate`) to update `stateRef.current = providerTabsReducer(stateRef.current, action)` synchronously (matching `close` and `reopenClosed`) so an in-flight startup `__restore` can never clobber a user's navigation (such as pressing Resume on Today) with stale pre-click `stateRef.current`.
+  - **JSON `lastReadLocation` resume:** Updated `FullPageBookReader.tsx` `getLastLocation` effect to parse both plain page strings (`"12"`) and JSON locations (`{"page":7}`).
+  - **Main-process stalls during opening:**
+    - `src/main/services/modesty/pdf-memory.ts`: converted synchronous `fs.writeFileSync` + `fs.renameSync` in `save()` (which stalled the main thread for 586 ms in our live run) to serialized async `fs.promises.writeFile` + `fs.promises.rename`.
+    - `src/main/services/pdf-editor/tools.ts`: cached filesystem tool discovery (`java/`, `verapdf/`, `stirling/`, `libs/`, `ocr-best/`) for 30 s per root so repeated `pdf-editor:engine-status` polls do not block the main thread with synchronous directory walks.
+    - The 2.5–3.2 s "nothing in JavaScript" stall was traced via Chromium's startup trace to `ThreadControllerImpl::RunTask (electron/shell/common/node_bindings.cc WakeupMainThread)` — a native Electron/Chromium task (same as KEY-621), recorded in `docs/agent-ops/reports/KEY-684-685-652.md`.
+- **Checks:**
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main`: PASS.
+  - `npm run build:renderer`: PASS.
+  - Focused tests (`extension-router-guard.test.ts`, `today-focus.test.ts`, `workspace-tabs-restore.test.ts`): 22/22 PASS.
+  - Off-screen live harness (`node scripts/key684-today-open-live/run.mjs`, AR & EN, 3 real PDFs from `tests/real-files/` at saved pages 12, 7, and 25): PASS, reader stayed open 6+ s on every book, 0 console errors, 0 page errors, 0 `MaxListenersExceededWarning`s.
+- **Files:**
+  - `src/main/services/browser/extension-router-guard.ts`, `src/main/services/browser/extension-loader.ts`, `src/main/services/modesty/pdf-memory.ts`, `src/main/services/pdf-editor/tools.ts`, `src/renderer/components/context/WorkspaceContext.tsx`, `src/renderer/components/reader/FullPageBookReader.tsx`, `tests/services/extension-router-guard.test.ts`, `scripts/key684-today-open-live/main.cjs`, `scripts/key684-today-open-live/run.mjs`, `CURRENT_TASK.md`.
+
 ## KEY-679: Standalone Settings window, grouped sidebar, per-screen ⋯ menu, and Today sharh switches (2026-12-14). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to In Review)
 - **Request:** Follow `docs/agent-ops/reports/KEY-679.antigravity.prompt.txt` and Jira KEY-679: turn Settings into its own standalone Electron window with an Obsidian-style grouped sidebar (`Options` + `Apps`) and rounded option rows; remove the old settings workspace tab; add "Settings for this screen" inside every screen's ⋯ menu (reusing existing ⋯ menus and adding a calm header ⋯ menu only where none existed); and add the two Today hadith sharh switches (KEY-645). No new dependency, no database change.
 - **Built:**

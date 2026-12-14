@@ -2370,8 +2370,15 @@ const SourceBookReader: React.FC = () => {
     if (linkedPage) { setReadingPage(linkedPage); return; }
     let alive = true;
     void window.electronAPI?.reader?.getLastLocation(activeBook.id).then(loc => {
-      const page = parseInt(loc || '', 10);
-      if (alive && page > 0) setReadingPage(page);
+      if (!alive || !loc) return;
+      let page = parseInt(loc, 10);
+      if (!(page > 0) && loc.trim().startsWith('{')) {
+        try {
+          const parsed = JSON.parse(loc) as { page?: unknown };
+          if (typeof parsed.page === 'number' && Number.isFinite(parsed.page)) page = Math.trunc(parsed.page);
+        } catch { /* ignore malformed JSON */ }
+      }
+      if (page > 0) setReadingPage(page);
     }).catch(console.warn);
     return () => { alive = false; };
   }, [activeBook, setReadingPage]);

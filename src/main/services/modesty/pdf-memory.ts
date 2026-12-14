@@ -17,6 +17,7 @@ const MAX_DOCS = 400;
 const MAX_PICTURES = 400;
 let memory: Memory | null = null;
 let saveTimer: NodeJS.Timeout | null = null;
+let saveChain: Promise<void> = Promise.resolve();
 const file = () => path.join(app.getPath('userData'), 'modesty-pdf-memory.json');
 
 function load(): Memory {
@@ -34,10 +35,16 @@ function save(): void {
     saveTimer = null;
     const docs = Object.entries(load().docs).sort((a, b) => b[1].used - a[1].used).slice(0, MAX_DOCS);
     memory = { v: 1, docs: Object.fromEntries(docs) };
-    try {
-      const target = file();
-      fs.writeFileSync(`${target}.tmp`, JSON.stringify(memory)); fs.renameSync(`${target}.tmp`, target);
-    } catch (error) { console.warn('[baglib:modesty] PDF memory not saved:', error); }
+    const payload = JSON.stringify(memory);
+    const target = file();
+    saveChain = saveChain.then(async () => {
+      try {
+        await fs.promises.writeFile(`${target}.tmp`, payload);
+        await fs.promises.rename(`${target}.tmp`, target);
+      } catch (error) {
+        console.warn('[baglib:modesty] PDF memory not saved:', error);
+      }
+    });
   }, 2000);
   saveTimer.unref?.();
 }

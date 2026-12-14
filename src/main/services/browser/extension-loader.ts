@@ -25,6 +25,7 @@ import { FEED_PARTITION } from '../../../shared/feed';
 import { settingsRepository, type ISettingsRepository } from '../../database/repositories/settings.repository';
 import { dnrRuleEngine } from './dnr-shim';
 import { offscreenShim } from './offscreen-shim';
+import { patchExtensionRouterHostObservation } from './extension-router-guard';
 import { ContentShieldService } from '../shield/content-shield.service';
 
 export interface ExtensionSessionLike {
@@ -794,6 +795,7 @@ export class BrowserExtensionLoader {
                 }
               : undefined,
           });
+          patchExtensionRouterHostObservation(host);
           this.chromeExtHosts.set(targetSession, host);
         }
       } catch (err) {

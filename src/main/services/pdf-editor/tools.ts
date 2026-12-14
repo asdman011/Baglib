@@ -6,9 +6,24 @@ import type { PdfEngineTools } from './python';
 import { selectNewestStirlingJar } from './stirling';
 import { bundledPdfEngineRoot, pdfEnginePython } from './engine-root';
 
-export function pdfEngineTools(): PdfEngineTools {
-  const config = settingsRepository.get<Partial<PdfEngineTools>>('pdf-editor.engine.v1') || {};
-  const root = bundledPdfEngineRoot() ?? (app.isPackaged ? path.join(app.getPath('userData'), 'pdf-editor', 'runtime') : path.join(app.getAppPath(), '.baglib-data', 'pdf-engine'));
+interface DiscoveredToolsCache {
+  root: string;
+  at: number;
+  python: string;
+  java: string | undefined;
+  veraPdfJar: string | undefined;
+  stirlingJar: string | undefined;
+  tessdata: string;
+}
+
+const DISCOVERY_TTL_MS = 30_000;
+let discoveryCache: DiscoveredToolsCache | null = null;
+
+function discoverPdfTools(root: string): DiscoveredToolsCache {
+  const now = Date.now();
+  if (discoveryCache && discoveryCache.root === root && now - discoveryCache.at < DISCOVERY_TTL_MS) {
+    return discoveryCache;
+  }
   const python = pdfEnginePython(root);
   const javaRoot = path.join(root, 'java');
   const javaFolders = fs.existsSync(javaRoot)
@@ -24,14 +39,31 @@ export function pdfEngineTools(): PdfEngineTools {
   const validator = path.join(root, 'verapdf');
   let veraPdfJar: string | undefined;
   if (fs.existsSync(path.join(validator, 'bin'))) veraPdfJar = fs.readdirSync(path.join(validator, 'bin')).find(name => /^(greenfield-apps|cli-).*\.jar$/u.test(name));
-  const discoveredStirlingJar = selectNewestStirlingJar(path.join(root, 'stirling')) || selectNewestStirlingJar(path.join(root, 'libs'));
+  const stirlingJar = selectNewestStirlingJar(path.join(root, 'stirling')) || selectNewestStirlingJar(path.join(root, 'libs'));
+  const tessdata = fs.existsSync(path.join(root, 'ocr-best', 'ara.traineddata')) ? path.join(root, 'ocr-best') : path.join(root, 'tessdata');
+  discoveryCache = {
+    root,
+    at: now,
+    python,
+    java,
+    veraPdfJar: veraPdfJar ? path.join(validator, 'bin', veraPdfJar) : undefined,
+    stirlingJar,
+    tessdata,
+  };
+  return discoveryCache;
+}
+
+export function pdfEngineTools(): PdfEngineTools {
+  const config = settingsRepository.get<Partial<PdfEngineTools>>('pdf-editor.engine.v1') || {};
+  const root = bundledPdfEngineRoot() ?? (app.isPackaged ? path.join(app.getPath('userData'), 'pdf-editor', 'runtime') : path.join(app.getAppPath(), '.baglib-data', 'pdf-engine'));
+  const discovered = discoverPdfTools(root);
   return {
-    python: config.python || process.env.BAGLIB_PDF_PYTHON || python,
+    python: config.python || process.env.BAGLIB_PDF_PYTHON || discovered.python,
     script: app.isPackaged ? path.join(process.resourcesPath, 'pdf-editor', 'engine.py') : path.join(app.getAppPath(), 'assets', 'pdf-editor', 'engine.py'),
-    tessdata: config.tessdata || (fs.existsSync(path.join(root, 'ocr-best', 'ara.traineddata')) ? path.join(root, 'ocr-best') : path.join(root, 'tessdata')),
-    java: config.java || java,
-    veraPdfJar: config.veraPdfJar || (veraPdfJar ? path.join(validator, 'bin', veraPdfJar) : undefined),
-    stirlingJar: config.stirlingJar || process.env.BAGLIB_STIRLING_JAR || discoveredStirlingJar,
+    tessdata: config.tessdata || discovered.tessdata,
+    java: config.java || discovered.java,
+    veraPdfJar: config.veraPdfJar || discovered.veraPdfJar,
+    stirlingJar: config.stirlingJar || process.env.BAGLIB_STIRLING_JAR || discovered.stirlingJar,
     stirlingUrl: config.stirlingUrl || process.env.BAGLIB_STIRLING_URL,
     // An installed app's resources may be read-only, and Stirling writes config and logs beside itself.
     stirlingWorkDir: app.isPackaged ? path.join(app.getPath('userData'), 'pdf-editor', 'stirling') : undefined,
