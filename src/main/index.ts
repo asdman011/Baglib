@@ -1,6 +1,7 @@
 // KEY-623: must stay the first import, so a moved data folder is used before anything reads it.
 import './data-location-boot';
-import { STALL_REPORT_MS, requestsSince } from './ipc-watch';
+import { STALL_REPORT_MS, requestsSince, setFreezeLogSink } from './ipc-watch';
+import { getCrashLog, installCrashLogHooks, logCrash, logFreezeLine } from './crash-log-host';
 import { describeStall } from './stall-report';
 import { startFreezeProfiler, traceStartup } from './freeze-profiler';
 import { cleanUpLeftovers } from './services/storage-cleanup';
@@ -122,16 +123,22 @@ import {
 // Before any handler is registered, here or in the IPC files.
 guardIpc(ipcMain, appPageOrigins());
 installPdfDiagnosticFilter();
+setFreezeLogSink(logFreezeLine);
+installCrashLogHooks();
 
 // Global process error boundary to intercept uncaught exceptions and unhandled promise rejections,
 // preventing abrupt Node process exits or terminal crash artifacts during transient network failures.
 process.on('unhandledRejection', (reason: unknown) => {
   const message = errorMessage(reason);
+  const stack = reason instanceof Error ? reason.stack : undefined;
   console.warn('[baglib:process] Intercepted unhandled async rejection:', message);
+  logCrash({ level: 'error', process: 'main', event: 'unhandledRejection', message, stack });
 });
 
 process.on('uncaughtException', (error: Error) => {
-  console.error('[baglib:process] Intercepted uncaught exception:', error?.message || error);
+  const message = error?.message || String(error);
+  console.error('[baglib:process] Intercepted uncaught exception:', message);
+  logCrash({ level: 'error', process: 'main', event: 'uncaughtException', message, stack: error?.stack });
 });
 
 const isDev = !app.isPackaged;
@@ -488,10 +495,16 @@ async function createWindow(options: {
   let unresponsiveSince = 0;
   win.on('unresponsive', () => {
     unresponsiveSince = Date.now();
-    console.warn('[baglib:freeze] The BagLib window stopped responding.');
+    const line = '[baglib:freeze] The BagLib window stopped responding.';
+    console.warn(line);
+    logFreezeLine(line);
   });
   win.on('responsive', () => {
-    if (unresponsiveSince) console.warn(`[baglib:freeze] The BagLib window responds again after ${Date.now() - unresponsiveSince} ms.`);
+    if (unresponsiveSince) {
+      const line = `[baglib:freeze] The BagLib window responds again after ${Date.now() - unresponsiveSince} ms.`;
+      console.warn(line);
+      logFreezeLine(line);
+    }
     unresponsiveSince = 0;
   });
 
@@ -802,10 +815,14 @@ addonHost.registerJob('ocr', {
 {
   // KEY-621: in development, name the code behind each stall (BAGLIB_FREEZE_PROFILE=1 turns it on in a packaged app).
   let longStallSeen = false;
+  const emitFreeze = (line: string) => {
+    console.warn(line);
+    logFreezeLine(line);
+  };
   if ((!app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1') && process.env.BAGLIB_DISABLE_STARTUP_TRACE !== '1') {
-    void app.whenReady().then(() => traceStartup({ contentTracing }, path.join(app.getPath('userData'), 'logs', 'startup-trace.json'), () => longStallSeen));
+    void app.whenReady().then(() => traceStartup({ contentTracing }, path.join(app.getPath('userData'), 'logs', 'startup-trace.json'), () => longStallSeen, 25_000, emitFreeze));
   }
-  const freezeProfiler = !app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1' ? startFreezeProfiler() : null;
+  const freezeProfiler = !app.isPackaged || process.env.BAGLIB_FREEZE_PROFILE === '1' ? startFreezeProfiler(emitFreeze) : null;
   if (!app.isPackaged) {
     // Say where a listener leak comes from, once per kind.
     const leaks = new Set<string>();
@@ -825,7 +842,7 @@ addonHost.registerJob('ocr', {
     const cpuUsage = process.cpuUsage();
     if (stall >= STALL_REPORT_MS) {
       const used = (cpuUsage.user - lastCpuUsage.user + cpuUsage.system - lastCpuUsage.system) / 1000;
-      console.warn(describeStall(stall, requestsSince(lastTick), used, busyPercentBetween(computerBase, cpuTotals())));
+      emitFreeze(describeStall(stall, requestsSince(lastTick), used, busyPercentBetween(computerBase, cpuTotals())));
       freezeProfiler?.report(lastTick + 100, now);
       if (stall >= 2000) longStallSeen = true;
     }
@@ -987,7 +1004,7 @@ app.on('before-quit', event => {
   modestyEngine.close();
   offscreenShim.closeAll();
   ocrService.shutdown();
-  void shutdownMaterialSave().then(() => Promise.allSettled([addonHost.shutdown(), confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop()])).finally(() => {
+  void shutdownMaterialSave().then(() => Promise.allSettled([addonHost.shutdown(), confirmedQuitCleanup.run(), shutdownAudioIpc(), shutdownPdfViewCaches(), stirlingProcessor.stopWatchedFoldersDaemon(), defaultStirlingSidecar.stop(), getCrashLog().flush()])).finally(() => {
     shutdownFeedServices();
     closeDatabase();
     shutdownComplete = true;

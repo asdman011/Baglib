@@ -49,6 +49,7 @@ import {
 } from './DeferredOverlays';
 import { ATHAN_STOP_EVENT } from '../../../shared/quiet-times';
 import { ReadinessAlert } from './ReadinessAlert';
+import { installRendererCrashLog } from '../../utils/renderer-crash-log';
 const QuietLockGate = React.lazy(() => import('../security/QuietLockGate').then(m => ({ default: m.QuietLockGate })));
 
 // Lazy-loaded secondary views to dramatically accelerate initial application boot time (<1.5s cold compilation)
@@ -92,16 +93,19 @@ const SearchMiniWidget = React.lazy(() => import('../search/SearchMiniWidget').t
 const serverWindowMode = () => null;
 
 /** KEY-384: the assistant's state sits above every view, so its conversation survives tab changes. */
-export const AppLayout: React.FC = () => (
-  <AddonsProvider>
-    <AssistantProvider>
-      <AppLayoutContent />
-      <DeferredAppLockHost />
-      {/* KEY-606: the prayer-time / quiet-time lock, in every BagLib window. */}
-      <React.Suspense fallback={null}><QuietLockGate /></React.Suspense>
-    </AssistantProvider>
-  </AddonsProvider>
-);
+export const AppLayout: React.FC = () => {
+  React.useEffect(() => installRendererCrashLog(), []);
+  return (
+    <AddonsProvider>
+      <AssistantProvider>
+        <AppLayoutContent />
+        <DeferredAppLockHost />
+        {/* KEY-606: the prayer-time / quiet-time lock, in every BagLib window. */}
+        <React.Suspense fallback={null}><QuietLockGate /></React.Suspense>
+      </AssistantProvider>
+    </AddonsProvider>
+  );
+};
 
 const AppLayoutContent: React.FC = () => {
   const {

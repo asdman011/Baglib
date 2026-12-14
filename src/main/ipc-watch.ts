@@ -6,6 +6,11 @@ import { ipcMain } from 'electron';
 
 export const STALL_REPORT_MS = 400;
 
+let freezeLogSink: ((line: string) => void) | null = null;
+export function setFreezeLogSink(sink: ((line: string) => void) | null): void {
+  freezeLogSink = sink;
+}
+
 const inFlight = new Map<number, { channel: string; since: number }>();
 // Requests that finished lately: an async handler that blocks after an await ends inside the stall.
 const finished: { channel: string; since: number; end: number }[] = [];
@@ -58,7 +63,11 @@ ipcMain.handle = (channel: string, listener: Parameters<typeof ipcMain.handle>[1
       const started = performance.now();
       const result = listener(event, ...args);
       const held = Math.round(performance.now() - started);
-      if (held >= STALL_REPORT_MS) console.warn(`[baglib:freeze] ${channel} held the main process for ${held} ms.`);
+      if (held >= STALL_REPORT_MS) {
+        const line = `[baglib:freeze] ${channel} held the main process for ${held} ms.`;
+        console.warn(line);
+        freezeLogSink?.(line);
+      }
       if (result && typeof (result as Promise<unknown>).then === 'function') {
         return (result as Promise<unknown>).then(
           value => {

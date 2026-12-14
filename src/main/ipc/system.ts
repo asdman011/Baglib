@@ -21,6 +21,7 @@ import { extractPdfText } from '../services/pdf-text';
 import { renderDocxToViewPdf } from '../services/digital/docx-view.service';
 import { getDatabase } from '../database/connection';
 import { BookTextStatusRepository } from '../database/repositories/book-text-status.repository';
+import { getLogsDirectory } from '../crash-log-host';
 
 export function setupSystemIPC() {
   ipcMain.handle('system:get-info', () => {
@@ -29,12 +30,12 @@ export function setupSystemIPC() {
       arch: process.arch,
       version: app.getVersion(),
       dataLocation: app.getPath('userData'),
-      logsLocation: app.getPath('logs'),
+      logsLocation: getLogsDirectory(),
     };
   });
 
   ipcMain.handle('system:open-logs', async () => {
-    const folder = app.getPath('logs');
+    const folder = getLogsDirectory();
     await fs.promises.mkdir(folder, { recursive: true });
     return shell.openPath(folder);
   });

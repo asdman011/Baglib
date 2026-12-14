@@ -226,6 +226,8 @@ export const API = {
   },
   getSystemInfo: () => ipcRenderer.invoke('system:get-info') as Promise<{ platform: string; arch: string; version: string; dataLocation: string; logsLocation: string }>,
   openLogsFolder: () => ipcRenderer.invoke('system:open-logs') as Promise<string>,
+  reportRendererError: (payload: { event: 'window.onerror' | 'unhandledrejection'; message: string; stack?: string; source?: string; line?: number; column?: number }) =>
+    ipcRenderer.invoke('system:report-renderer-error', payload) as Promise<boolean>,
   openFileDialog: () => ipcRenderer.invoke('system:open-file-dialog', document.documentElement.lang),
   openFilesDialog: () => ipcRenderer.invoke('system:open-files-dialog', document.documentElement.lang),
   openDirectoryDialog: () => ipcRenderer.invoke('system:open-directory-dialog', document.documentElement.lang),

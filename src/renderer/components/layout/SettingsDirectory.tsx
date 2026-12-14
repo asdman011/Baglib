@@ -641,6 +641,15 @@ export function SettingsDirectory({
       case 'about':
         dispatchMain({ type: 'open-support' }, () => setIsSupportSheetOpen(true));
         return;
+      case 'openLogs': {
+        try {
+          const error = await window.electronAPI?.openLogsFolder?.();
+          if (error) setFailed(true);
+        } catch {
+          setFailed(true);
+        }
+        return;
+      }
       case 'library':
       case 'dashboard':
       case 'notes':
@@ -714,6 +723,20 @@ export function SettingsDirectory({
           onClick={() => void open('language')}
         >
           {lang === 'ar' ? 'العربية' : 'English'}
+        </Button>
+      );
+    }
+    if (entry.action === 'openLogs') {
+      return (
+        <Button
+          size="sm"
+          variant="secondary"
+          data-settings-entry={entry.id}
+          data-open-logs-folder
+          data-settings-keys={entry.keys.join(' ')}
+          onClick={() => void open('openLogs')}
+        >
+          {t('supportLogs')}
         </Button>
       );
     }

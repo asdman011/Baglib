@@ -137,6 +137,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'actions', group: 'advanced', section: 'advanced', label: 'settingActions', description: 'settingActionsDescription', action: 'ocr', keys: ['pdf.actions.v1', 'baglib_stirling_favorites'] },
   { id: 'courses', group: 'advanced', section: 'courses', label: 'settingCourses', description: 'settingCoursesDescription', action: 'pathways', keys: ['courses.coursera.account.v1'] },
   { id: 'browserExtensions', group: 'advanced', section: 'advanced', label: 'settingBrowserExtensions', description: 'settingBrowserExtensionsDescription', action: 'browserExtensions', keys: [BROWSER_EXTENSIONS_SETTING] },
+  { id: 'crashLogs', group: 'advanced', section: 'advanced', label: 'settingCrashLogs', description: 'settingCrashLogsDescription', action: 'openLogs', keys: [] },
   { id: 'about', group: 'advanced', section: 'general', label: 'settingAbout', description: 'settingAboutDescription', action: 'about', keys: [] },
 ];
 
