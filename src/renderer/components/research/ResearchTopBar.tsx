@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { Manuscript, ManuscriptDocument, ManuscriptMode } from '../../../shared/manuscripts';
 import { translations } from '../../translations';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -11,6 +12,7 @@ import {
   Star,
   Info,
   MoreHorizontal,
+  Settings,
   Pencil,
   Copy,
   Download,
@@ -435,6 +437,20 @@ export function ResearchTopBar({
                   </button>
                 </>
               )}
+
+              <button
+                type="button"
+                data-screen-settings-entry="notes"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  openSettingsWindow({ section: 'notes' });
+                }}
+                className="research-top-menu-item"
+                role="menuitem"
+              >
+                <Settings className="w-4 h-4" />
+                <span>{t.settingsForThisScreen}</span>
+              </button>
 
               <div className="research-menu-divider" />
 

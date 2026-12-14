@@ -322,6 +322,13 @@ describe('workspace tabs persistence and restore (KEY-423)', () => {
         });
         await flushMicrotasks();
 
+        const workspaceSection = window.document.querySelector('[data-settings-section="workspace"]') as HTMLButtonElement | null;
+        assert.ok(workspaceSection, `workspace settings section exists in ${lang}`);
+        await act(async () => {
+          workspaceSection.click();
+        });
+        await flushMicrotasks();
+
         const entryBtn = window.document.querySelector('[data-settings-entry="workspace"]') as HTMLButtonElement | null;
         assert.ok(entryBtn, `workspace settings entry exists in ${lang}`);
         await act(async () => {

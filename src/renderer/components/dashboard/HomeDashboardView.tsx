@@ -12,8 +12,10 @@ import {
   Heart,
   Plus,
   MoreHorizontal,
+  Settings,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { addonsApi, useAddons } from '../features/useAddons';
 import { FEED_OPEN_SCOPE_EVENT, queuePendingFeedScope } from '../../utils/feed-navigation';
 import type { FeedItem } from '../../../shared/feed';
@@ -443,6 +445,17 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>{t('dashboardPopoutMiniWindow')}</span>
+          </button>
+
+          <div className="my-0.5 border-t border-border" />
+          <button
+            type="button"
+            data-screen-settings-entry="today"
+            onClick={() => openSettingsWindow({ section: 'today' })}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-surface hover:bg-surface-raised border border-border text-text transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+            <span>{t('settingsForThisScreen')}</span>
           </button>
             </div>
           </details>

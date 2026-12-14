@@ -182,6 +182,10 @@ describe('workspace-links (KEY-421 WS-5)', () => {
         await act(async () => { root.render(createElement(WorkspaceProvider, null, createElement(Probe))); });
         await flush();
 
+        const workspaceSection = window.document.querySelector('[data-settings-section="workspace"]') as HTMLButtonElement;
+        await act(async () => { workspaceSection.click(); });
+        await flush();
+
         const entry = window.document.querySelector('[data-settings-entry="workspace"]') as HTMLButtonElement;
         await act(async () => { entry.click(); });
         await flush();

@@ -600,6 +600,32 @@ export const API = {
     delete: (key: string) => ipcRenderer.invoke('settings:delete', key),
     getViewPreferences: () => ipcRenderer.invoke('settings:get-view-preferences'),
     saveViewPreferences: (prefs: Partial<import('../shared/types/library-views').ViewPreferences>) => ipcRenderer.invoke('settings:save-view-preferences', prefs),
+    onChanged: (callback: (payload: { key: string; value: unknown }) => void) => {
+      const listener = (_: unknown, payload: { key: string; value: unknown }) => callback(payload);
+      ipcRenderer.on('settings:changed', listener);
+      return () => { ipcRenderer.removeListener('settings:changed', listener); };
+    },
+  },
+  // KEY-679: Standalone Settings window (?widget=settings)
+  settingsWindow: {
+    open: (options?: { section?: string; panel?: string; query?: string }): Promise<{ open: boolean; reused: boolean }> =>
+      ipcRenderer.invoke('settings-window:open', options),
+    state: (): Promise<{ open: boolean }> =>
+      ipcRenderer.invoke('settings-window:state'),
+    close: (): Promise<{ open: boolean }> =>
+      ipcRenderer.invoke('settings-window:close'),
+    dispatch: (action: import('../main/ipc/settings-window').SettingsWindowMainAction): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke('settings-window:dispatch', action),
+    onNavigate: (callback: (payload: import('../main/ipc/settings-window').SettingsWindowNavigatePayload) => void) => {
+      const listener = (_: unknown, payload: import('../main/ipc/settings-window').SettingsWindowNavigatePayload) => callback(payload);
+      ipcRenderer.on('settings-window:navigate', listener);
+      return () => { ipcRenderer.removeListener('settings-window:navigate', listener); };
+    },
+    onAction: (callback: (action: import('../main/ipc/settings-window').SettingsWindowMainAction) => void) => {
+      const listener = (_: unknown, action: import('../main/ipc/settings-window').SettingsWindowMainAction) => callback(action);
+      ipcRenderer.on('settings-window:action', listener);
+      return () => { ipcRenderer.removeListener('settings-window:action', listener); };
+    },
   },
 
   // Quota & Rate-Limiter Tracking

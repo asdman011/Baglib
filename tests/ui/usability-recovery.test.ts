@@ -50,6 +50,7 @@ for (const language of ['ar', 'en'] as const) {
       failKnowledge = false;
       await reload();
       const before = workspace.theme;
+      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-settings-section="appearance"]')!.click());
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-settings-entry="theme"]')!.click());
       assert.notEqual(workspace.theme, before);
       const search = window.document.querySelector(`input[aria-label="${translations[language].settingsSearch}"]`)!;
@@ -59,6 +60,7 @@ for (const language of ['ar', 'en'] as const) {
       assert.equal(window.document.querySelectorAll('[data-settings-entry]').length, language === 'ar' ? 3 : 1);
       assert.ok(window.document.querySelector('[data-settings-entry="sync"]'));
       await act(async () => props.onChange({ target: { value: '' } }));
+      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-settings-section="quran"]')!.click());
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-settings-entry="quran"]')!.click());
       assert.equal(workspace.viewMode, 'quran');
       empty = true;

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Library, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
 import { CourseNotes } from './CourseNotes';
 import { courseSlugOf } from '../../../shared/course-notes';
@@ -202,6 +203,7 @@ export function CourseraView() {
         <button type="button" className={tool} disabled={!state.url} onClick={() => state.url && void window.electronAPI.openExternal(state.url)} aria-label={t('courseraOpenExternal')} title={t('courseraOpenExternal')} data-coursera-external>
           <ExternalLink className="size-4 rtl:-scale-x-100" />
         </button>
+        <ScreenSettingsMenu screen="coursera" />
       </div>
       {notesOf !== null && <CourseNotes open onClose={() => setNotesOf(null)} initialCourse={notesOf} />}
       {message && <p role="status" className="border-b border-subtle bg-surface px-3 py-1.5 text-xs" data-coursera-message>{message}</p>}

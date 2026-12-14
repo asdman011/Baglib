@@ -168,6 +168,9 @@ export function setupLibraryViewsIPC() {
     if (typeof key !== 'string' || key.startsWith('private.')) return false;
     try {
       settingsRepository.set(key, value);
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send('settings:changed', { key, value });
+      }
       if (key.startsWith('ocrPage:')) {
         try {
           const repo = new BookTextStatusRepository(getDatabase());
@@ -199,7 +202,13 @@ export function setupLibraryViewsIPC() {
   ipcMain.handle('settings:delete', (_, key: string) => {
     if (typeof key !== 'string' || key.startsWith('private.')) return false;
     try {
-      return settingsRepository.delete(key);
+      const deleted = settingsRepository.delete(key);
+      if (deleted) {
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) win.webContents.send('settings:changed', { key, value: undefined });
+        }
+      }
+      return deleted;
     } catch (err) {
       console.error('[baglib/settings-ipc] Failed to delete setting:', key, err);
       return false;

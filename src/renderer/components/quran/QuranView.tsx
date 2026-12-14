@@ -7,6 +7,7 @@ import { QURAN_CATEGORIES, type QuranCategory, type QuranError, type QuranLibrar
 import type { TranslationKey } from '../../translations';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { QuranReaderView } from './QuranReaderView';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { QuranKhatmah } from './QuranKhatmah';
 import { QuranFrequencyPanel } from './QuranFrequencyPanel';
 import { QURAN_OPEN_EVENT } from '../../utils/quran-navigation';
@@ -197,8 +198,9 @@ export function QuranView() {
     window.addEventListener(QURAN_OPEN_EVENT, open);
     return () => window.removeEventListener(QURAN_OPEN_EVENT, open);
   }, []);
-  const navigation = <nav className="flex flex-wrap gap-2 px-4 py-3 border-b border-subtle bg-surface" aria-label={t('navQuran')}>
+  const navigation = <nav className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-subtle bg-surface" aria-label={t('navQuran')}>
       {(['reader', 'resources', 'khatmah', 'frequency'] as const).map(value => <button key={value} type="button" data-quran-view={value} aria-pressed={view === value} onClick={() => setView(value)} className={`rounded-xl px-4 py-2 text-sm ${view === value ? 'bg-pale-sky-600 text-white' : 'border border-subtle'}`}>{t(value === 'reader' ? 'quranRead' : value === 'resources' ? 'quranResources' : value === 'khatmah' ? 'khatmahTitle' : 'quranFrequencyTitle')}</button>)}
+      {view !== 'reader' && <ScreenSettingsMenu screen="quran" className="ms-auto" />}
     </nav>;
   return <div dir={dir} className="flex-1 min-h-0 min-w-0 flex flex-col">
     {view !== 'reader' && navigation}

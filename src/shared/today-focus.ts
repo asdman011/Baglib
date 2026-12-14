@@ -1,10 +1,14 @@
 // KEY-646 / KEY-645 / KEY-671: pure helpers for the calm Today focus area on the dashboard.
 // Research: docs/features/research - Gemini 2026-12-14 v1 plan and Today screen.md (section B).
 
-import type { SunnahCatalog, SunnahCollectionId } from './types/sunnah';
+import type { SunnahCatalog, SunnahCollectionId, SunnahHadith } from './types/sunnah';
 
 /** Settings-store key holding the user's own order of today's books (book ids, top first). */
 export const TODAY_BOOK_ORDER_KEY = 'today.bookOrder.v1';
+/** Settings-store key: show the Arabic sharh on Today's hadith card (default true). */
+export const TODAY_HADITH_SHARH_KEY = 'today.hadith.sharh.v1';
+/** Settings-store key: when today's hadith has no sharh of its own, borrow the grouped earlier hadith's sharh (default false). */
+export const TODAY_HADITH_SHARH_GROUPED_KEY = 'today.hadith.sharhGrouped.v1';
 /** How many books the Today stack shows before "+N more". */
 export const TODAY_STACK_VISIBLE = 3;
 /** The hadith of the day comes from one authenticated collection, first one available. */
@@ -138,4 +142,73 @@ export function sharhExplanation(text: string): string {
   if (start < 0) return '';
   const rest = source.slice(start).trim();
   return rest.length >= 40 ? rest : '';
+}
+
+export interface ResolvedSharh {
+  text: string;
+  title: string;
+  /** Set when the explanation was borrowed from an earlier hadith in the same chapter (Fath al-Bari grouped entries). */
+  sharedFromNumber?: string;
+}
+
+export interface SharhResearchLoader {
+  research?: (id: number) => Promise<{
+    ok: boolean;
+    data?: { commentary?: string; title?: string; author?: string };
+  }>;
+}
+
+/** The sharh for one hadith: the linked commentary book first, then the corpus' own comment. */
+export async function loadSharh(
+  hadith: SunnahHadith | null | undefined,
+  api?: SharhResearchLoader
+): Promise<ResolvedSharh | null> {
+  if (!hadith) return null;
+  if (hadith.researchId && api?.research) {
+    try {
+      const research = await api.research(hadith.researchId);
+      const text = research?.ok ? sharhExplanation(research.data?.commentary || '') : '';
+      if (text) {
+        const title = [research.data?.title || '', research.data?.author || ''].filter(Boolean).join(' · ');
+        return { text, title };
+      }
+    } catch {
+      // Fall through to the corpus comment.
+    }
+  }
+  const comment = sharhExplanation(hadith.comment || '');
+  return comment ? { text: comment, title: '' } : null;
+}
+
+/**
+ * Loads the sharh for today's hadith respecting both Today settings switches:
+ * - `showSharh` (default true): when false, hides the sharh box.
+ * - `fallbackGrouped` (default false): when true and today's hadith has no sharh of its own,
+ *   walks back through earlier hadiths of the same chapter and returns the first non-empty sharh
+ *   tagged with that hadith's number (`sharedFromNumber`).
+ */
+export async function loadSharhWithFallback(
+  hadiths: readonly SunnahHadith[],
+  index: number,
+  options: { showSharh: boolean; fallbackGrouped: boolean },
+  api?: SharhResearchLoader
+): Promise<ResolvedSharh | null> {
+  if (!options.showSharh) return null;
+  const current = hadiths[index];
+  if (!current) return null;
+  const own = await loadSharh(current, api);
+  if (own) return own;
+  if (!options.fallbackGrouped) return null;
+  for (let i = index - 1; i >= 0; i--) {
+    const earlier = hadiths[i];
+    if (!earlier) continue;
+    const candidate = await loadSharh(earlier, api);
+    if (candidate) {
+      return {
+        ...candidate,
+        sharedFromNumber: earlier.number || String(i + 1),
+      };
+    }
+  }
+  return null;
 }

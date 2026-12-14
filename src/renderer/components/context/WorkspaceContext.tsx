@@ -12,6 +12,7 @@ import { matchesShortcut } from '../actions/shortcuts';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BookItem } from '../../types/library';
 import { translations, TranslationKey } from '../../translations';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { removeTempSelectionOverlay, clearActiveSelectionHighlight } from '../../libs/reader/highlight-manager';
 import {
   activeTab as getActiveTab,
@@ -267,13 +268,52 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
         if (savedLang === 'en' || savedLang === 'ar') {
           setLang(savedLang);
           setDir(savedLang === 'ar' ? 'rtl' : 'ltr');
+          if (typeof document !== 'undefined') {
+            document.documentElement.setAttribute('lang', savedLang);
+            document.documentElement.setAttribute('dir', savedLang === 'ar' ? 'rtl' : 'ltr');
+          }
         }
         const savedTheme = localStorage.getItem('baglib-theme');
         if (savedTheme === 'light' || savedTheme === 'dark') {
           setTheme(savedTheme);
+          if (typeof document !== 'undefined') {
+            document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+          }
         }
       } catch {}
     });
+
+    // KEY-679: keep language, direction and theme in sync across windows (main <-> Settings window).
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'baglib-lang' && (event.newValue === 'ar' || event.newValue === 'en')) {
+        const nextLang = event.newValue;
+        const nextDir = nextLang === 'ar' ? 'rtl' : 'ltr';
+        setLang(nextLang);
+        setDir(nextDir);
+        if (typeof document !== 'undefined') {
+          document.documentElement.setAttribute('lang', nextLang);
+          document.documentElement.setAttribute('dir', nextDir);
+        }
+      } else if (event.key === 'baglib-theme' && (event.newValue === 'light' || event.newValue === 'dark')) {
+        const nextTheme = event.newValue;
+        setTheme(nextTheme);
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    const offSettings = window.electronAPI?.settings?.onChanged?.(payload => {
+      if (!payload || typeof payload.key !== 'string') return;
+      window.dispatchEvent(new CustomEvent('baglib:settings-changed', { detail: payload }));
+      if (payload.key === WORKSPACE_PREFS_SETTING && payload.value && typeof payload.value === 'object') {
+        window.dispatchEvent(new CustomEvent('baglib:workspace-prefs-changed', { detail: payload.value }));
+      }
+    });
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      offSettings?.();
+    };
   }, []);
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -1241,6 +1281,10 @@ function useTabScopeState(tabId: string): TabScopeContextType {
   const navigateTab = tabsCtx?.navigate;
 
   const setViewMode = useCallback((mode: WorkspaceViewMode) => {
+    if (mode === 'settings') {
+      openSettingsWindow();
+      return;
+    }
     const apply = () => {
       if (viewModeRef.current === 'reader' && mode !== 'reader') {
         clearReaderSelection();

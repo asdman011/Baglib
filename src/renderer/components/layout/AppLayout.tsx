@@ -31,6 +31,7 @@ import { NewListDialogHost } from '../lists/PersonalListControls';
 import { StartupSplash } from '../StartupSplash';
 import { AddonsProvider, useAddons } from '../features/useAddons';
 import { AddonRequiredCard } from '../features/AddonRequiredCard';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { addonForView, isAddonEnabled } from '../../../shared/addons';
 import {
   DeferredAppLockHost,
@@ -84,8 +85,8 @@ const CategoriesOverviewView = React.lazy(() =>
 );
 
 const subscribeWindowMode = () => () => {};
-// Small widget windows: the companion overlay, (KEY-469) planner keep-on-top window, and (KEY-581) search window.
-const readWindowMode = () => ['companion', 'planner', 'search'].includes(new URLSearchParams(window.location.search).get('widget') ?? '');
+// Small/dedicated widget windows: companion overlay, planner (KEY-469), search (KEY-581), and Settings (KEY-679).
+const readWindowMode = () => ['companion', 'planner', 'search', 'settings'].includes(new URLSearchParams(window.location.search).get('widget') ?? '');
 const PlannerMiniWidget = React.lazy(() => import('../dashboard/PlannerMiniWidget').then(m => ({ default: m.PlannerMiniWidget })));
 const SearchMiniWidget = React.lazy(() => import('../search/SearchMiniWidget').then(m => ({ default: m.SearchMiniWidget })));
 const serverWindowMode = () => null;
@@ -108,6 +109,7 @@ const AppLayoutContent: React.FC = () => {
     researchEditorAvailable,
     viewMode,
     setViewMode,
+    setIsSupportSheetOpen,
     t,
     theme,
     lang,
@@ -161,7 +163,9 @@ const AppLayoutContent: React.FC = () => {
   const [showSplash, setShowSplash] = React.useState<boolean>(true);
   const handleSplashComplete = React.useCallback(() => setShowSplash(false), []);
   const isCompanionWindow = React.useSyncExternalStore(subscribeWindowMode, readWindowMode, serverWindowMode);
-  const athanState = useAthan(isCompanionWindow === false);
+  const widgetMode = isCompanionWindow && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('widget') : null;
+  const isSettingsWindow = widgetMode === 'settings';
+  const athanState = useAthan(isCompanionWindow === false || isSettingsWindow);
   const stopAthan = athanState.stopAudio;
   React.useEffect(() => {
     window.addEventListener(ATHAN_STOP_EVENT, stopAthan);
@@ -208,7 +212,7 @@ const AppLayoutContent: React.FC = () => {
         {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}
         {view === 'notes' && <NotesOverviewView />}
         {view === 'cards' && <KnowledgeCardsView />}
-        {view === 'settings' && <SettingsDirectory athan={athanState} />}
+        {view === 'settings' && <HomeDashboardView athanState={athanState} />}
       </React.Suspense>
     );
   }, [athanState, researchEditorAvailable, enabledMap]);
@@ -259,17 +263,18 @@ const AppLayoutContent: React.FC = () => {
     window.addEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
     const handleOpenSettingsPanel = (event: Event) => {
       const panel = (event as CustomEvent<string>).detail;
-      if (typeof panel === 'string' && panel) {
-        try {
-          sessionStorage.setItem('baglib:pending-settings-panel', panel);
-        } catch {
-          // Ignore storage error
-        }
-      }
-      openForTab('settings');
+      openSettingsWindow(typeof panel === 'string' && panel ? { panel } : undefined);
     };
     window.addEventListener('baglib:open-settings-panel', handleOpenSettingsPanel);
     window.addEventListener('baglib:poetry-open', handlePoetryOpen);
+    const offSettingsAction = isCompanionWindow === false
+      ? window.electronAPI?.settingsWindow?.onAction?.(action => {
+          if (action.type === 'replay-tour') window.dispatchEvent(new Event('baglib:replay-tour'));
+          else if (action.type === 'first-run') window.dispatchEvent(new Event('baglib:first-run'));
+          else if (action.type === 'open-support') setIsSupportSheetOpen(true);
+          else if (action.type === 'open-view') setViewMode(action.view as WorkspaceViewMode);
+        })
+      : undefined;
     return () => {
       window.removeEventListener('dragover', handleWindowDragOver);
       window.removeEventListener('drop', handleWindowDrop);
@@ -282,14 +287,24 @@ const AppLayoutContent: React.FC = () => {
       window.removeEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
       window.removeEventListener('baglib:open-settings-panel', handleOpenSettingsPanel);
       window.removeEventListener('baglib:poetry-open', handlePoetryOpen);
+      offSettingsAction?.();
     };
-  }, [setViewMode, navigateTab]);
+  }, [setViewMode, navigateTab, isCompanionWindow, setIsSupportSheetOpen]);
 
   if (isCompanionWindow === null) return <div className="h-screen w-screen bg-canvas" suppressHydrationWarning />;
-  if (isCompanionWindow && new URLSearchParams(window.location.search).get('widget') === 'planner') {
+  if (isSettingsWindow) {
+    return (
+      <div className="h-screen w-screen overflow-hidden bg-canvas text-main flex flex-col font-sans" dir={dir} suppressHydrationWarning>
+        <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}>
+          <SettingsDirectory athan={athanState} standalone />
+        </React.Suspense>
+      </div>
+    );
+  }
+  if (isCompanionWindow && widgetMode === 'planner') {
     return <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}><PlannerMiniWidget /></React.Suspense>;
   }
-  if (isCompanionWindow && new URLSearchParams(window.location.search).get('widget') === 'search') {
+  if (isCompanionWindow && widgetMode === 'search') {
     return <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}><SearchMiniWidget /></React.Suspense>;
   }
   if (isCompanionWindow) {

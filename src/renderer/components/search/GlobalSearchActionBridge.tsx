@@ -18,6 +18,7 @@ import { useOpenStudyLink } from '../../utils/use-study-link';
 import { executeAppCommand } from '../layout/command-items';
 import { getActiveNoteInfo, insertIntoActiveNote, onActiveNoteChange } from '../../utils/active-note-insert';
 import { queueSourceSearch } from '../../utils/source-search-handoff';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { queuePendingFeedScope } from '../../utils/feed-navigation';
 import { useToast } from '../ui/Toast';
 
@@ -172,8 +173,7 @@ function dispatchShowAll(
       setViewMode('feed');
       return;
     case 'settings':
-      queueSourceSearch('settings', query);
-      setViewMode('settings');
+      openSettingsWindow({ query });
       return;
     case 'commands':
       return;

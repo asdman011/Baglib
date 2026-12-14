@@ -18,10 +18,12 @@ import {
   Globe,
   ChevronDown,
   Layers,
+  Settings,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { AnchoredPopup } from '../ui/Layer';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { useAddons } from '../features/useAddons';
 
 export interface LibraryMoreMenuProps {
@@ -303,6 +305,18 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
               )}
             </>
           )}
+
+          <div className="my-1.5 border-t border-border" />
+          <button
+            type="button"
+            role="menuitem"
+            data-screen-settings-entry="library"
+            onClick={() => handleAction(() => openSettingsWindow({ section: 'library' }))}
+            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
+          >
+            <Settings className="size-3.5 text-text-muted shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('settingsForThisScreen')}</span>
+          </button>
         </AnchoredPopup>
       )}
     </div>

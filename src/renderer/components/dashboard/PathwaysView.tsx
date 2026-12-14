@@ -6,6 +6,7 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, BookOpen, Calendar, Check, CheckCircle2, Edit3, ExternalLink, FileText, Layers, Link2, Network, Pin, PinOff, Play, Plus, Route, Sparkles, Trash2, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
 import { navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
@@ -453,7 +454,7 @@ export function PathwaysView() {
 
   return <div dir={dir} className="flex-1 min-h-0 overflow-auto bg-canvas p-4 sm:p-6" data-pathways-space>
     <div className="@container mx-auto max-w-6xl space-y-4">
-      <header className="flex items-start gap-3"><Route className="mt-1 size-6 shrink-0 text-primary-text" /><div><h1 className="font-display text-xl font-bold leading-relaxed">{t('pathwaysTitle')}</h1><p className="text-xs leading-relaxed text-text-muted">{t('pathwaysIntro')}</p></div></header>
+      <header className="flex items-start justify-between gap-3"><div className="flex items-start gap-3 min-w-0"><Route className="mt-1 size-6 shrink-0 text-primary-text" /><div><h1 className="font-display text-xl font-bold leading-relaxed">{t('pathwaysTitle')}</h1><p className="text-xs leading-relaxed text-text-muted">{t('pathwaysIntro')}</p></div></div><ScreenSettingsMenu screen="pathways" /></header>
       <Tabs tabs={PATHWAY_TABS.map(id => ({ id, label: t(TAB_LABEL[id]) }))} activeTab={tab} onChange={id => { setTab(id as PathwayTab); setNotice(null); }} ariaLabel={t('pathwaysTabsLabel')} className="max-w-full flex-wrap" />
       {failed && <p role="alert" className="text-sm">{t('pathwayError')} <button type="button" className="underline" onClick={() => void load().catch(fail)}>{t('lookupRetry')}</button></p>}
       <p className="text-xs text-text-muted">{t('pathwayContextHint')}</p>

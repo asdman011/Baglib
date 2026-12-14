@@ -6,9 +6,17 @@ import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 import { BROWSER_EXTENSIONS_SETTING } from '../../../shared/browser-extensions';
 import { NOTIFICATION_PREFERENCES_SETTING } from '../../../shared/notification-preferences';
 import { STORAGE_LIMIT_SETTING } from '../../../shared/app-storage';
-import { ADDONS_STATE_SETTING, isSettingEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
+import {
+  ADDONS_STATE_SETTING,
+  isAddonEnabled,
+  isSettingEnabledByAddons,
+  type AddonEnabledMap,
+  type AddonId,
+} from '../../../shared/addons';
 import { MODESTY_SETTING } from '../../../shared/modesty';
+import { TODAY_HADITH_SHARH_GROUPED_KEY, TODAY_HADITH_SHARH_KEY } from '../../../shared/today-focus';
 
+/** Legacy 10 groups kept for backwards-compatible search terms and coverage invariants. */
 export const SETTINGS_GROUPS = [
   { id: 'general', label: 'settingsGroupGeneral' },
   { id: 'appearance', label: 'settingsGroupAppearance' },
@@ -21,66 +29,160 @@ export const SETTINGS_GROUPS = [
   { id: 'privacy', label: 'settingsGroupPrivacy' },
   { id: 'advanced', label: 'settingsGroupAdvanced' },
 ] as const;
+
+/** KEY-679: Sidebar heading groups in the standalone Settings window (Obsidian-style layout). */
+export const SETTINGS_SIDEBAR_GROUPS = [
+  { id: 'options', label: 'settingsSidebarGroupOptions' },
+  { id: 'apps', label: 'settingsSidebarGroupApps' },
+] as const;
+
+export type SettingsSidebarGroupId = typeof SETTINGS_SIDEBAR_GROUPS[number]['id'];
+
+export interface SettingsSectionDef {
+  id: SettingsSectionId;
+  sidebarGroup: SettingsSidebarGroupId;
+  label: TranslationKey;
+  addonId?: AddonId;
+}
+
+export const SETTINGS_SECTIONS = [
+  // Options (general sections)
+  { id: 'general', sidebarGroup: 'options', label: 'settingsSectionGeneral' },
+  { id: 'appearance', sidebarGroup: 'options', label: 'settingsSectionAppearance' },
+  { id: 'workspace', sidebarGroup: 'options', label: 'settingsSectionWorkspace' },
+  { id: 'notifications', sidebarGroup: 'options', label: 'settingsSectionNotifications' },
+  { id: 'storage', sidebarGroup: 'options', label: 'settingsSectionStorage' },
+  { id: 'privacy', sidebarGroup: 'options', label: 'settingsSectionPrivacy' },
+  { id: 'sync', sidebarGroup: 'options', label: 'settingsSectionSync' },
+  { id: 'ai', sidebarGroup: 'options', label: 'settingsSectionAi' },
+  { id: 'advanced', sidebarGroup: 'options', label: 'settingsSectionAdvanced' },
+  // Apps (one section per part of BagLib)
+  { id: 'today', sidebarGroup: 'apps', label: 'settingsSectionToday' },
+  { id: 'library', sidebarGroup: 'apps', label: 'settingsSectionLibrary' },
+  { id: 'reader', sidebarGroup: 'apps', label: 'settingsSectionReader' },
+  { id: 'quran', sidebarGroup: 'apps', label: 'settingsSectionQuran', addonId: 'quran' },
+  { id: 'sunnah', sidebarGroup: 'apps', label: 'settingsSectionSunnah', addonId: 'sunnah' },
+  { id: 'notes', sidebarGroup: 'apps', label: 'settingsSectionNotes' },
+  { id: 'cards', sidebarGroup: 'apps', label: 'settingsSectionCards', addonId: 'anki' },
+  { id: 'courses', sidebarGroup: 'apps', label: 'settingsSectionCourses', addonId: 'courses' },
+  { id: 'feed', sidebarGroup: 'apps', label: 'settingsSectionFeed', addonId: 'feed' },
+  { id: 'prayer', sidebarGroup: 'apps', label: 'settingsSectionPrayer', addonId: 'athan' },
+] as const satisfies readonly {
+  id: string;
+  sidebarGroup: SettingsSidebarGroupId;
+  label: TranslationKey;
+  addonId?: AddonId;
+}[];
+
+export type SettingsSectionId = typeof SETTINGS_SECTIONS[number]['id'];
+
 export interface SettingEntry {
   id: string;
   group: typeof SETTINGS_GROUPS[number]['id'];
+  section: SettingsSectionId;
   label: TranslationKey;
   description: TranslationKey;
   action: string;
   keys: readonly string[];
 }
+
 export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
-  { id: 'advanced', group: 'advanced', label: 'advancedTools', description: 'advancedToolsDescription', action: 'advanced', keys: [ADVANCED_USER_SETTING] },
-  { id: 'language', group: 'general', label: 'settingLanguage', description: 'settingLanguageDescription', action: 'language', keys: ["baglib-lang"] },
-  { id: 'workspace', group: 'general', label: 'settingWorkspace', description: 'settingWorkspaceDescription', action: 'workspace', keys: [WORKSPACE_PREFS_SETTING] },
-  { id: 'notifications', group: 'general', label: 'settingNotifications', description: 'settingNotificationsDescription', action: 'notifications', keys: [NOTIFICATION_PREFERENCES_SETTING] },
-  { id: 'tour', group: 'general', label: 'settingReplayTour', description: 'settingReplayTourDescription', action: 'tour', keys: [] },
-  { id: 'guide', group: 'general', label: 'settingRunSetupAgain', description: 'settingGuideDescription', action: 'guide', keys: ["onboarding.v1"] },
-  { id: 'theme', group: 'appearance', label: 'settingTheme', description: 'settingThemeDescription', action: 'theme', keys: ["baglib-theme"] },
-  { id: 'dashboard', group: 'appearance', label: 'settingDashboard', description: 'settingDashboardDescription', action: 'dashboard', keys: ["dashboard.layout.v1", "dashboard.study.preferences.v1"] },
-  { id: 'folder', group: 'library', label: 'settingFolder', description: 'settingFolderDescription', action: 'folder', keys: [] },
-  { id: 'modestyFilter', group: 'general', label: 'settingModestyFilter', description: 'settingModestyFilterDescription', action: 'modestyFilter', keys: [MODESTY_SETTING] },
-  { id: 'appStorage', group: 'general', label: 'settingAppStorage', description: 'settingAppStorageDescription', action: 'appStorage', keys: [STORAGE_LIMIT_SETTING] },
-  { id: 'storage', group: 'library', label: 'settingStorage', description: 'settingStorageDescription', action: 'storage', keys: [] },
-  { id: 'library', group: 'library', label: 'settingLibrary', description: 'settingLibraryDescription', action: 'library', keys: ["library_view_preferences"] },
-  { id: 'rss', group: 'library', label: 'settingRss', description: 'settingRssDescription', action: 'rss', keys: ["rss.notify.v1"] },
-  { id: 'feedCleanup', group: 'library', label: 'settingFeedCleanup', description: 'settingFeedCleanupDescription', action: 'feedCleanup', keys: ['feed.cleanup.days'] },
-  { id: 'feedSourceList', group: 'library', label: 'settingFeedSourceList', description: 'settingFeedSourceListDescription', action: 'feedSourceList', keys: ['feed.registry.auto'] },
-  { id: 'feedRssHub', group: 'library', label: 'settingFeedRssHub', description: 'settingFeedRssHubDescription', action: 'feedRssHub', keys: ['feed.rsshub.instances'] },
-  { id: 'feedReaderBlur', group: 'library', label: 'settingFeedReaderBlur', description: 'settingFeedReaderBlurDescription', action: 'feedReaderBlur', keys: ['feed.reader.blur'] },
-  { id: 'saving', group: 'reader', label: 'settingSaving', description: 'settingSavingDescription', action: 'saving', keys: ["save.policy.v1", "save.backupFolder.v1", "undo.scope.v1", "save.embedOcrTextLayer.v1"] },
-  { id: 'reader', group: 'reader', label: 'settingReader', description: 'settingReaderDescription', action: 'reader', keys: ['reader.chrome.v1:'] },
-  { id: 'plugins', group: 'reader', label: 'settingPlugins', description: 'settingPluginsDescription', action: 'plugins', keys: ["reader_plugins:state"] },
-  { id: 'notes', group: 'notes', label: 'settingNotes', description: 'settingNotesDescription', action: 'notes', keys: ["baglib-knowledge-card-hover", "baglib.wordLayout.v1", "baglib:sunnah:isnad-scope"] },
-  { id: 'srsRollover', group: 'notes', label: 'settingSrsRollover', description: 'settingSrsRolloverDescription', action: 'srsRollover', keys: ["srs.rolloverHour", "srs.balance.v1", "srs.options.v1"] },
-  { id: 'bookFinished', group: 'notes', label: 'settingBookFinished', description: 'settingBookFinishedDescription', action: 'bookFinished', keys: ['revision.finishedPrompt'] },
-  { id: 'honorifics', group: 'notes', label: 'settingHonorifics', description: 'settingHonorificsDescription', action: 'honorifics', keys: ["notes.honorifics.autoExpand.v1"] },
-  { id: 'questions', group: 'notes', label: 'settingQuestions', description: 'settingQuestionsDescription', action: 'questions', keys: ["knowledge.questions.enabled"] },
-  { id: 'quran', group: 'islamic', label: 'settingProfile', description: 'settingProfileDescription', action: 'quran', keys: [] },
-  { id: 'quranOnline', group: 'islamic', label: 'settingQuranOnline', description: 'settingQuranOnlineDescription', action: 'quranOnline', keys: [QURAN_ONLINE_SETTING] },
-  { id: 'wird', group: 'islamic', label: 'settingWird', description: 'settingWirdDescription', action: 'wird', keys: ["study.wird.v1"] },
-  { id: 'prayer', group: 'islamic', label: 'settingPrayer', description: 'settingPrayerDescription', action: 'prayer', keys: ["athan.settings.v1"] },
-  { id: 'rhythm', group: 'islamic', label: 'settingRhythm', description: 'settingRhythmDescription', action: 'rhythm', keys: ["dashboard.study.rhythm.v1"] },
-  { id: 'weekly', group: 'islamic', label: 'settingWeekly', description: 'settingWeeklyDescription', action: 'dashboard', keys: ['study.rhythm.v1'] },
-  { id: 'features', group: 'general', label: 'settingFeatures', description: 'settingFeaturesDescription', action: 'features', keys: [ADDONS_STATE_SETTING, "sources.feed.v1", "sources.feed.auto.v1", "sources.feed.checked.v1"] },
-  { id: 'packs', group: 'islamic', label: 'settingPacks', description: 'settingPacksDescription', action: 'packs', keys: [] },
-  { id: 'ai', group: 'ai', label: 'settingAi', description: 'settingAiDescription', action: 'ai', keys: ["ai_settings"] },
-  { id: 'searchProviders', group: 'ai', label: 'settingSearchProviders', description: 'settingSearchProvidersDescription', action: 'searchProviders', keys: ['search.providers.*.enabled'] },
-  { id: 'providers', group: 'ai', label: 'settingProviders', description: 'settingProvidersDescription', action: 'providers', keys: ["metadata_providers", "sources.urls.v1", "sources.urls.update.v1"] },
-  { id: 'sync', group: 'sync', label: 'settingSync', description: 'settingSyncDescription', action: 'sync', keys: ["cloud_storage_config"] },
-  { id: 'driveBackup', group: 'sync', label: 'driveBackupTitle', description: 'settingDriveBackupDescription', action: 'driveBackup', keys: [] },
-  { id: 'dataExport', group: 'sync', label: 'settingDataExport', description: 'settingDataExportDescription', action: 'dataExport', keys: [] },
-  { id: 'lock', group: 'privacy', label: 'settingLock', description: 'settingLockDescription', action: 'lock', keys: ["app_lock:config", "app_lock:failures"] },
-  { id: 'ocr', group: 'advanced', label: 'settingOcr', description: 'settingOcrDescription', action: 'ocr', keys: ["ocr.engine.v1", "ocr.layout.v1"] },
-  { id: 'dictionary', group: 'reader', label: 'settingDictionary', description: 'settingDictionaryDescription', action: 'dictionaries', keys: ["dictionary.sciences.v1", "dictionary.order.v1", "dictionary.lexiconPack.v1"] },
-  { id: 'companion', group: 'reader', label: 'settingCompanion', description: 'settingCompanionDescription', action: 'reader', keys: ["baglib.companion.v1"] },
-  { id: 'actions', group: 'advanced', label: 'settingActions', description: 'settingActionsDescription', action: 'ocr', keys: ["pdf.actions.v1", "baglib_stirling_favorites"] },
-  { id: 'courses', group: 'advanced', label: 'settingCourses', description: 'settingCoursesDescription', action: 'pathways', keys: ["courses.coursera.account.v1"] },
-  { id: 'browserExtensions', group: 'advanced', label: 'settingBrowserExtensions', description: 'settingBrowserExtensionsDescription', action: 'browserExtensions', keys: [BROWSER_EXTENSIONS_SETTING] },
-  { id: 'about', group: 'advanced', label: 'settingAbout', description: 'settingAboutDescription', action: 'about', keys: [] },
+  { id: 'advanced', group: 'advanced', section: 'advanced', label: 'advancedTools', description: 'advancedToolsDescription', action: 'advanced', keys: [ADVANCED_USER_SETTING] },
+  { id: 'language', group: 'general', section: 'general', label: 'settingLanguage', description: 'settingLanguageDescription', action: 'language', keys: ['baglib-lang'] },
+  { id: 'workspace', group: 'general', section: 'workspace', label: 'settingWorkspace', description: 'settingWorkspaceDescription', action: 'workspace', keys: [WORKSPACE_PREFS_SETTING] },
+  { id: 'notifications', group: 'general', section: 'notifications', label: 'settingNotifications', description: 'settingNotificationsDescription', action: 'notifications', keys: [NOTIFICATION_PREFERENCES_SETTING] },
+  { id: 'tour', group: 'general', section: 'general', label: 'settingReplayTour', description: 'settingReplayTourDescription', action: 'tour', keys: [] },
+  { id: 'guide', group: 'general', section: 'general', label: 'settingRunSetupAgain', description: 'settingGuideDescription', action: 'guide', keys: ['onboarding.v1'] },
+  { id: 'theme', group: 'appearance', section: 'appearance', label: 'settingTheme', description: 'settingThemeDescription', action: 'theme', keys: ['baglib-theme'] },
+  { id: 'todayHadithSharh', group: 'appearance', section: 'today', label: 'settingTodayHadithSharh', description: 'settingTodayHadithSharhDescription', action: 'todayHadithSharh', keys: [TODAY_HADITH_SHARH_KEY] },
+  { id: 'todayHadithSharhGrouped', group: 'appearance', section: 'today', label: 'settingTodayHadithSharhGrouped', description: 'settingTodayHadithSharhGroupedDescription', action: 'todayHadithSharhGrouped', keys: [TODAY_HADITH_SHARH_GROUPED_KEY] },
+  { id: 'dashboard', group: 'appearance', section: 'today', label: 'settingDashboard', description: 'settingDashboardDescription', action: 'dashboard', keys: ['dashboard.layout.v1', 'dashboard.study.preferences.v1'] },
+  { id: 'folder', group: 'library', section: 'storage', label: 'settingFolder', description: 'settingFolderDescription', action: 'folder', keys: [] },
+  { id: 'modestyFilter', group: 'general', section: 'general', label: 'settingModestyFilter', description: 'settingModestyFilterDescription', action: 'modestyFilter', keys: [MODESTY_SETTING] },
+  { id: 'appStorage', group: 'general', section: 'storage', label: 'settingAppStorage', description: 'settingAppStorageDescription', action: 'appStorage', keys: [STORAGE_LIMIT_SETTING] },
+  { id: 'storage', group: 'library', section: 'storage', label: 'settingStorage', description: 'settingStorageDescription', action: 'storage', keys: [] },
+  { id: 'library', group: 'library', section: 'library', label: 'settingLibrary', description: 'settingLibraryDescription', action: 'library', keys: ['library_view_preferences'] },
+  { id: 'rss', group: 'library', section: 'feed', label: 'settingRss', description: 'settingRssDescription', action: 'rss', keys: ['rss.notify.v1'] },
+  { id: 'feedCleanup', group: 'library', section: 'feed', label: 'settingFeedCleanup', description: 'settingFeedCleanupDescription', action: 'feedCleanup', keys: ['feed.cleanup.days'] },
+  { id: 'feedSourceList', group: 'library', section: 'feed', label: 'settingFeedSourceList', description: 'settingFeedSourceListDescription', action: 'feedSourceList', keys: ['feed.registry.auto'] },
+  { id: 'feedRssHub', group: 'library', section: 'feed', label: 'settingFeedRssHub', description: 'settingFeedRssHubDescription', action: 'feedRssHub', keys: ['feed.rsshub.instances'] },
+  { id: 'feedReaderBlur', group: 'library', section: 'feed', label: 'settingFeedReaderBlur', description: 'settingFeedReaderBlurDescription', action: 'feedReaderBlur', keys: ['feed.reader.blur'] },
+  { id: 'saving', group: 'reader', section: 'reader', label: 'settingSaving', description: 'settingSavingDescription', action: 'saving', keys: ['save.policy.v1', 'save.backupFolder.v1', 'undo.scope.v1', 'save.embedOcrTextLayer.v1'] },
+  { id: 'reader', group: 'reader', section: 'reader', label: 'settingReader', description: 'settingReaderDescription', action: 'reader', keys: ['reader.chrome.v1:'] },
+  { id: 'plugins', group: 'reader', section: 'reader', label: 'settingPlugins', description: 'settingPluginsDescription', action: 'plugins', keys: ['reader_plugins:state'] },
+  { id: 'notes', group: 'notes', section: 'notes', label: 'settingNotes', description: 'settingNotesDescription', action: 'notes', keys: ['baglib-knowledge-card-hover', 'baglib.wordLayout.v1'] },
+  { id: 'sunnah', group: 'islamic', section: 'sunnah', label: 'settingSunnah', description: 'settingSunnahDescription', action: 'sunnah', keys: ['baglib:sunnah:isnad-scope'] },
+  { id: 'srsRollover', group: 'notes', section: 'cards', label: 'settingSrsRollover', description: 'settingSrsRolloverDescription', action: 'srsRollover', keys: ['srs.rolloverHour', 'srs.balance.v1', 'srs.options.v1'] },
+  { id: 'bookFinished', group: 'notes', section: 'cards', label: 'settingBookFinished', description: 'settingBookFinishedDescription', action: 'bookFinished', keys: ['revision.finishedPrompt'] },
+  { id: 'honorifics', group: 'notes', section: 'notes', label: 'settingHonorifics', description: 'settingHonorificsDescription', action: 'honorifics', keys: ['notes.honorifics.autoExpand.v1'] },
+  { id: 'questions', group: 'notes', section: 'notes', label: 'settingQuestions', description: 'settingQuestionsDescription', action: 'questions', keys: ['knowledge.questions.enabled'] },
+  { id: 'quran', group: 'islamic', section: 'quran', label: 'settingProfile', description: 'settingProfileDescription', action: 'quran', keys: [] },
+  { id: 'quranOnline', group: 'islamic', section: 'quran', label: 'settingQuranOnline', description: 'settingQuranOnlineDescription', action: 'quranOnline', keys: [QURAN_ONLINE_SETTING] },
+  { id: 'wird', group: 'islamic', section: 'quran', label: 'settingWird', description: 'settingWirdDescription', action: 'wird', keys: ['study.wird.v1'] },
+  { id: 'prayer', group: 'islamic', section: 'prayer', label: 'settingPrayer', description: 'settingPrayerDescription', action: 'prayer', keys: ['athan.settings.v1'] },
+  { id: 'rhythm', group: 'islamic', section: 'today', label: 'settingRhythm', description: 'settingRhythmDescription', action: 'rhythm', keys: ['dashboard.study.rhythm.v1'] },
+  { id: 'weekly', group: 'islamic', section: 'today', label: 'settingWeekly', description: 'settingWeeklyDescription', action: 'dashboard', keys: ['study.rhythm.v1'] },
+  { id: 'features', group: 'general', section: 'general', label: 'settingFeatures', description: 'settingFeaturesDescription', action: 'features', keys: [ADDONS_STATE_SETTING, 'sources.feed.v1', 'sources.feed.auto.v1', 'sources.feed.checked.v1'] },
+  { id: 'packs', group: 'islamic', section: 'storage', label: 'settingPacks', description: 'settingPacksDescription', action: 'packs', keys: [] },
+  { id: 'ai', group: 'ai', section: 'ai', label: 'settingAi', description: 'settingAiDescription', action: 'ai', keys: ['ai_settings'] },
+  { id: 'searchProviders', group: 'ai', section: 'ai', label: 'settingSearchProviders', description: 'settingSearchProvidersDescription', action: 'searchProviders', keys: ['search.providers.*.enabled'] },
+  { id: 'providers', group: 'ai', section: 'ai', label: 'settingProviders', description: 'settingProvidersDescription', action: 'providers', keys: ['metadata_providers', 'sources.urls.v1', 'sources.urls.update.v1'] },
+  { id: 'sync', group: 'sync', section: 'sync', label: 'settingSync', description: 'settingSyncDescription', action: 'sync', keys: ['cloud_storage_config'] },
+  { id: 'driveBackup', group: 'sync', section: 'sync', label: 'driveBackupTitle', description: 'settingDriveBackupDescription', action: 'driveBackup', keys: [] },
+  { id: 'dataExport', group: 'sync', section: 'sync', label: 'settingDataExport', description: 'settingDataExportDescription', action: 'dataExport', keys: [] },
+  { id: 'lock', group: 'privacy', section: 'privacy', label: 'settingLock', description: 'settingLockDescription', action: 'lock', keys: ['app_lock:config', 'app_lock:failures'] },
+  { id: 'ocr', group: 'advanced', section: 'advanced', label: 'settingOcr', description: 'settingOcrDescription', action: 'ocr', keys: ['ocr.engine.v1', 'ocr.layout.v1'] },
+  { id: 'dictionary', group: 'reader', section: 'reader', label: 'settingDictionary', description: 'settingDictionaryDescription', action: 'dictionaries', keys: ['dictionary.sciences.v1', 'dictionary.order.v1', 'dictionary.lexiconPack.v1'] },
+  { id: 'companion', group: 'reader', section: 'reader', label: 'settingCompanion', description: 'settingCompanionDescription', action: 'reader', keys: ['baglib.companion.v1'] },
+  { id: 'actions', group: 'advanced', section: 'advanced', label: 'settingActions', description: 'settingActionsDescription', action: 'ocr', keys: ['pdf.actions.v1', 'baglib_stirling_favorites'] },
+  { id: 'courses', group: 'advanced', section: 'courses', label: 'settingCourses', description: 'settingCoursesDescription', action: 'pathways', keys: ['courses.coursera.account.v1'] },
+  { id: 'browserExtensions', group: 'advanced', section: 'advanced', label: 'settingBrowserExtensions', description: 'settingBrowserExtensionsDescription', action: 'browserExtensions', keys: [BROWSER_EXTENSIONS_SETTING] },
+  { id: 'about', group: 'advanced', section: 'general', label: 'settingAbout', description: 'settingAboutDescription', action: 'about', keys: [] },
 ];
+
+export function isSettingsSectionId(value: string | null | undefined): value is SettingsSectionId {
+  return Boolean(value && SETTINGS_SECTIONS.some(s => s.id === value));
+}
+
 export function filterSettingsDirectory(enabledAddons?: AddonEnabledMap): readonly SettingEntry[] {
   return SETTINGS_DIRECTORY.filter(entry => isSettingEnabledByAddons(entry.id, enabledAddons));
+}
+
+/** Sections visible in the sidebar: hides any section whose add-on is off or that has no enabled entries. */
+export function visibleSettingsSections(enabledAddons?: AddonEnabledMap): readonly SettingsSectionDef[] {
+  const enabledEntries = filterSettingsDirectory(enabledAddons);
+  const sectionsWithEntries = new Set(enabledEntries.map(e => e.section));
+  return SETTINGS_SECTIONS.filter(section => {
+    if ('addonId' in section && section.addonId && !isAddonEnabled(enabledAddons, section.addonId)) {
+      return false;
+    }
+    return sectionsWithEntries.has(section.id);
+  });
+}
+
+/** Resolves a section id and/or legacy panel name into the sidebar section to select and optional panel to open. */
+export function resolveSettingsTarget(
+  target: { section?: string | null; panel?: string | null },
+  enabledAddons?: AddonEnabledMap
+): { section: SettingsSectionId; panel: string | null } {
+  const visible = visibleSettingsSections(enabledAddons);
+  const visibleIds = new Set<SettingsSectionId>(visible.map(s => s.id));
+  const fallback: SettingsSectionId = visible[0]?.id ?? 'general';
+
+  const panel = target.panel && target.panel.trim() ? target.panel.trim() : null;
+  if (target.section && isSettingsSectionId(target.section) && visibleIds.has(target.section)) {
+    return { section: target.section, panel };
+  }
+  if (panel) {
+    if (isSettingsSectionId(panel) && visibleIds.has(panel)) {
+      return { section: panel, panel: null };
+    }
+    const entry = filterSettingsDirectory(enabledAddons).find(e => e.action === panel || e.id === panel);
+    if (entry && visibleIds.has(entry.section)) {
+      return { section: entry.section, panel };
+    }
+  }
+  return { section: fallback, panel };
 }
 
 export function searchSettings(query: string, enabledAddons?: AddonEnabledMap): readonly SettingEntry[] {
@@ -88,8 +190,9 @@ export function searchSettings(query: string, enabledAddons?: AddonEnabledMap): 
   return filterSettingsDirectory(enabledAddons).filter(entry => {
     const content = normalizeSearchString(['ar', 'en'].map(language => {
       const text = translations[language as 'ar' | 'en'];
-      const group = SETTINGS_GROUPS.find(group => group.id === entry.group)!;
-      return `${text[entry.label]} ${text[entry.description]} ${text[group.label]}`;
+      const group = SETTINGS_GROUPS.find(g => g.id === entry.group)!;
+      const section = SETTINGS_SECTIONS.find(s => s.id === entry.section)!;
+      return `${text[entry.label]} ${text[entry.description]} ${text[group.label]} ${text[section.label]}`;
     }).join(' '));
     return tokens.every(token => content.includes(token));
   });

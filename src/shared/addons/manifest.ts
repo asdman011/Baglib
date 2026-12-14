@@ -142,6 +142,7 @@ export const ADDONS: readonly AddonManifestEntry[] = [
       views: ['sunnah'],
       navItems: ['sunnah'],
       commands: ['ws:sunnah'],
+      settings: ['sunnah'],
       searchScopes: ['sunnah'],
     },
     mainModule: 'sunnah',

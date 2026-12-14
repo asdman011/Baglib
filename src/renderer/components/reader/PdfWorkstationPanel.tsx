@@ -50,7 +50,9 @@ import {
   MoreHorizontal,
   FileDown,
   GitCompare,
+  Settings,
 } from 'lucide-react';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import type {
   PdfCapability,
   PdfJob,
@@ -995,6 +997,7 @@ export function PdfWorkstationPanel({
     { id: 'page-only', label: t('zenModePurePage'), icon: <Maximize2 size={14} />, checked: immersive },
     { id: 'pin-top', label: t('pdfPinTopBar'), icon: <Pin size={14} />, checked: pinnedChrome.includes('top') },
     { id: 'hide-top', label: t('pdfChromeHide', { region: t(chromeLabels.top) }), icon: <X size={14} /> },
+    { id: 'screen-settings', label: t('settingsForThisScreen'), icon: <Settings size={14} /> },
   ];
   const runHeaderItem = (id: string) => {
     setHeaderMenuOpen(false);
@@ -1012,6 +1015,7 @@ export function PdfWorkstationPanel({
     else if (id === 'page-only') { setRevealedEdge(''); setImmersive(value => !value); }
     else if (id === 'pin-top') setPinnedChrome(previous => previous.includes('top') ? previous.filter(item => item !== 'top') : [...previous, 'top']);
     else if (id === 'hide-top') setCollapsedChrome(previous => [...previous.filter(item => item !== 'top'), 'top']);
+    else if (id === 'screen-settings') openSettingsWindow({ section: 'reader' });
   };
 
   return (
@@ -1372,7 +1376,7 @@ export function PdfWorkstationPanel({
             <button type="button" aria-pressed={immersive} title={t('zenModePurePage')} aria-label={t('zenModePurePage')} onClick={event => { event.currentTarget.blur(); setRevealedEdge(''); setImmersive(value => !value); }} className="rounded-lg p-1.5 text-text hover:bg-surface"><Maximize2 size={14} /></button>
             {pinChrome('top')}
           </>}
-          {headerDensity > 0 && <div className="relative shrink-0">
+          <div className="relative shrink-0">
             <button type="button" data-pdf-header-more aria-haspopup="menu" aria-expanded={headerMenuOpen} aria-label={t('pdfHeaderMore')} title={t('pdfHeaderMore')} onClick={() => setHeaderMenuOpen(open => !open)} className={`rounded-lg border border-border p-1.5 text-text hover:bg-surface ${headerMenuOpen ? 'bg-surface' : ''}`}><MoreHorizontal size={14} aria-hidden="true" /></button>
             {headerMenuOpen && <>
               <div className="fixed inset-0 z-40" onClick={() => setHeaderMenuOpen(false)} />
@@ -1406,7 +1410,7 @@ export function PdfWorkstationPanel({
                 </button>)}
               </div>
             </>}
-          </div>}
+          </div>
           {!embedded && (
             <button type="button" aria-label={t('studyClose')} title={t('studyClose')} onClick={onClose} className="rounded-lg p-1.5 text-text-muted hover:text-text hover:bg-canvas"><X size={16} /></button>
           )}

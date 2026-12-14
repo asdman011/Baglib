@@ -253,7 +253,7 @@ export function SunnahView() {
   };
 
   return <section className="sunnah-workspace flex-1 min-h-0 flex flex-col" dir={dir} aria-label={t('navSunnah')}>
-    <IslamicReaderHeader title={t('navSunnah')} t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)} picker={catalog && <div className="grid min-w-0 w-full grid-cols-1 gap-2 sm:grid-cols-3 [&_label]:min-w-0 [&_label>span]:sr-only [&_select]:w-full">      <label><span>{t('sunnahCollection')}</span><select value={position.collection} disabled={importing} onChange={event => {
+    <IslamicReaderHeader title={t('navSunnah')} settingsScreen="sunnah" t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)} picker={catalog && <div className="grid min-w-0 w-full grid-cols-1 gap-2 sm:grid-cols-3 [&_label]:min-w-0 [&_label>span]:sr-only [&_select]:w-full">      <label><span>{t('sunnahCollection')}</span><select value={position.collection} disabled={importing} onChange={event => {
         const next = catalog.collections.find(item => item.id === event.target.value)!;
         setPosition(previous => ({ ...previous, collection: next.id, chapter: next.chapters[0].number, hadith: '' }));
         setQuery('');

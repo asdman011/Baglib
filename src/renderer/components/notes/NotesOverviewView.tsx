@@ -6,6 +6,7 @@ import type { MenuItemProps } from '../ui/Menu';
 import { contextActions } from '../actions/context-actions';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { requestAssistant } from '../ai/AssistantContext';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText,
@@ -636,6 +637,7 @@ export const NotesOverviewView: React.FC = () => {
                 </Button>
               </>
             )}
+            <ScreenSettingsMenu screen="notes" />
           </div>
         </header>
       )}

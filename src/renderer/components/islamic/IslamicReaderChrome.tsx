@@ -3,11 +3,13 @@ import React, { useEffect, useId, useReducer, useRef } from 'react';
 import { BookOpen, Languages, NotebookPen, PanelRight, Settings2, Sparkles, Volume2, X } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import { readerChromeState, type ReaderTab } from './reader-chrome';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
+import type { SettingsScreenId } from '../../utils/settings-navigation';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
-export function IslamicReaderHeader({ title, picker, profile, settings, panelOpen, onPanelToggle, t }: {
+export function IslamicReaderHeader({ title, picker, profile, settings, panelOpen, onPanelToggle, t, settingsScreen }: {
   title: string; picker: React.ReactNode; profile?: React.ReactNode; settings: React.ReactNode;
-  panelOpen: boolean; onPanelToggle: () => void; t: Translate;
+  panelOpen: boolean; onPanelToggle: () => void; t: Translate; settingsScreen?: SettingsScreenId;
 }) {
   const [state, dispatch] = useReducer(readerChromeState, { settings: false, panel: false, tab: 'commentary' });
   const root = useRef<HTMLElement>(null);
@@ -28,6 +30,7 @@ export function IslamicReaderHeader({ title, picker, profile, settings, panelOpe
       {profile && <div className="shrink-0 [&_select]:max-w-28 [&_select]:rounded-lg [&_select]:border [&_select]:border-subtle [&_select]:bg-canvas [&_select]:p-2 [&_select]:text-sm">{profile}</div>}
       <button ref={trigger} type="button" data-reader-settings aria-label={t('quranReadingOptions')} title={t('quranReadingOptions')} aria-expanded={state.settings} aria-controls={id} onClick={() => { if (panelOpen) onPanelToggle(); dispatch({ type:'settings' }); }} className="shrink-0 rounded-lg p-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary"><Settings2 size={18} /></button>
       <button type="button" data-reader-panel-toggle aria-label={t('islamicStudyPanel')} title={t('islamicStudyPanel')} aria-expanded={panelOpen} onClick={() => { dispatch({ type:'close' }); onPanelToggle(); }} className="shrink-0 rounded-lg p-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary"><PanelRight size={18} className="rtl:rotate-180" /></button>
+      {settingsScreen && <ScreenSettingsMenu screen={settingsScreen} />}
     </div>
     <div id={id} hidden={!state.settings} data-reader-settings-popover onClick={event => { if ((event.target as HTMLElement).closest('[data-closes-settings]')) dispatch({ type: 'close' }); }} className="absolute end-3 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[65dvh] overflow-auto overscroll-contain rounded-2xl border border-subtle bg-surface p-4 text-sm leading-loose shadow-xl [&_button]:rounded-lg [&_button]:border [&_button]:border-subtle [&_button]:px-3 [&_button]:py-2 [&_label]:leading-loose">{settings}</div>
   </header>;

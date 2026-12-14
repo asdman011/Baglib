@@ -31,6 +31,7 @@ import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 import type { WorkspaceViewMode } from '../context/WorkspaceContext';
 import { translations, type TranslationKey } from '../../translations';
 import { openQuickNoteModal } from '../../utils/study-navigation';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { scoreMatchExactBeforeFolded } from '../../../shared/global-search';
 import { isCommandEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
 
@@ -134,6 +135,10 @@ export function buildAppCommands(
 }
 
 export function executeAppCommand(commandId: string, ctx: CommandExecutionContext): boolean {
+  if (commandId === 'ws:settings') {
+    openSettingsWindow();
+    return true;
+  }
   if (commandId.startsWith('ws:')) {
     const view = commandId.slice(3) as WorkspaceViewMode;
     ctx.setViewMode(view);

@@ -2,7 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { SETTINGS_DIRECTORY, SETTINGS_GROUPS } from '../../src/renderer/components/layout/settings-directory-model';
+import {
+  SETTINGS_DIRECTORY,
+  SETTINGS_GROUPS,
+  SETTINGS_SECTIONS,
+  SETTINGS_SIDEBAR_GROUPS,
+  resolveSettingsTarget,
+  searchSettings,
+  visibleSettingsSections,
+} from '../../src/renderer/components/layout/settings-directory-model';
+import { ADDONS, type AddonId } from '../../src/shared/addons';
 import { translations } from '../../src/renderer/translations';
 
 // Read registered preference keys from their existing owners. Content records, caches,
@@ -25,6 +34,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'planner.mini.position.v1', // Where the planner's small window was last dragged (KEY-469).
   'today.bookOrder.v1', // Order of the books on Today, changed with the arrows beside each book (KEY-646).
   'search.window.position.v1', // Last position and size of the standalone global search window (KEY-581).
+  'settings.window.position.v1', // Last position and size of the standalone Settings window (KEY-679).
   'search.window.alwaysOnTop.v1', // Keep-on-top toggle state of the standalone global search window (KEY-581).
   'baglib:pending-reader-ocr', // One-shot sessionStorage handoff to open the reader OCR panel from the unsearched-books list (KEY-582).
   'baglib-planner-timer-running', // The planner mini window's running timer, kept on this device while it runs (KEY-469).
@@ -91,4 +101,45 @@ test('all ten groups have reachable entries and localized descriptions', () => {
     assert.ok(translations[language][entry.description].length > 20);
     assert.ok(entry.action);
   }
+});
+
+test('KEY-679: every settings entry maps to exactly one sidebar section and add-on rules hide disabled sections', () => {
+  const sidebarGroupIds = new Set(SETTINGS_SIDEBAR_GROUPS.map(g => g.id));
+  const sectionIds = new Set(SETTINGS_SECTIONS.map(s => s.id));
+  assert.equal(sectionIds.size, SETTINGS_SECTIONS.length, 'section ids must be unique');
+
+  for (const section of SETTINGS_SECTIONS) {
+    assert.ok(sidebarGroupIds.has(section.sidebarGroup), `${section.id} must belong to a valid sidebar group`);
+    for (const language of ['ar', 'en'] as const) {
+      assert.ok(translations[language][section.label].trim(), `${section.id} missing ${language} label`);
+    }
+    assert.ok(
+      SETTINGS_DIRECTORY.some(entry => entry.section === section.id),
+      `section ${section.id} must have at least one entry`
+    );
+  }
+
+  for (const entry of SETTINGS_DIRECTORY) {
+    const matches = SETTINGS_SECTIONS.filter(s => s.id === entry.section);
+    assert.equal(matches.length, 1, `entry ${entry.id} must appear in exactly one section`);
+    assert.ok(searchSettings(translations.en[entry.label]).some(e => e.id === entry.id), `search must find ${entry.id} in en`);
+    assert.ok(searchSettings(translations.ar[entry.label]).some(e => e.id === entry.id), `search must find ${entry.id} in ar`);
+  }
+
+  // Disabling an add-on hides its sidebar section
+  const allOn = Object.fromEntries(ADDONS.map(a => [a.id, true])) as Record<AddonId, boolean>;
+  assert.ok(visibleSettingsSections(allOn).some(s => s.id === 'feed'));
+  assert.ok(visibleSettingsSections(allOn).some(s => s.id === 'quran'));
+  assert.ok(visibleSettingsSections(allOn).some(s => s.id === 'sunnah'));
+  assert.ok(visibleSettingsSections(allOn).some(s => s.id === 'prayer'));
+
+  assert.equal(visibleSettingsSections({ ...allOn, feed: false }).some(s => s.id === 'feed'), false);
+  assert.equal(visibleSettingsSections({ ...allOn, quran: false }).some(s => s.id === 'quran'), false);
+  assert.equal(visibleSettingsSections({ ...allOn, sunnah: false }).some(s => s.id === 'sunnah'), false);
+  assert.equal(visibleSettingsSections({ ...allOn, athan: false }).some(s => s.id === 'prayer'), false);
+
+  // Target resolution falls back cleanly when a section's add-on is off
+  assert.equal(resolveSettingsTarget({ section: 'feed' }, { ...allOn, feed: false }).section, 'general');
+  assert.equal(resolveSettingsTarget({ panel: 'modestyFilter' }, allOn).section, 'general');
+  assert.equal(resolveSettingsTarget({ panel: 'saving' }, allOn).section, 'reader');
 });

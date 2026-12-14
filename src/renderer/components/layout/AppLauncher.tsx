@@ -11,6 +11,7 @@ import { NotificationBadge, NotificationBell, useUnreadNotificationCount } from 
 import { useAddons } from '../features/useAddons';
 import { matchesShortcut, shortcutHint } from '../actions/shortcuts';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 
 /** Each app has its own colour, the same in both themes. */
 const COLORS: Record<string, string> = {
@@ -99,7 +100,8 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
     if (id === 'dictionary') { window.dispatchEvent(new CustomEvent(OPEN_DICTIONARY_EVENT)); return; }
     const item = NAV_ITEMS[id];
     if (!item) return;
-    if (item.actionType === 'searchHub') setSearchHubOpen(true);
+    if (id === 'settings') openSettingsWindow();
+    else if (item.actionType === 'searchHub') setSearchHubOpen(true);
     else if (item.actionType === 'support') setIsSupportSheetOpen(true);
     else if (item.viewMode) {
       setViewMode(item.viewMode);

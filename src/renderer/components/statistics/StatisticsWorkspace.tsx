@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Brain, ChartNoAxesCombined, Gauge, GraduationCap, Layers, Moon, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useAddonEnabled } from '../features/useAddons';
 import { SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
 import { MemorisePlansPanel } from '../knowledge/MemorisePlansPanel';
@@ -209,6 +210,7 @@ export function StatisticsWorkspace() {
           <legend className="sr-only">{t('statisticsRange')}</legend>
           {(Object.keys(RANGE_KEYS) as StatisticsRange[]).map(value => <button type="button" key={value} data-statistics-range={value} aria-pressed={range === value} onClick={() => setRange(value)} className={`rounded-lg px-3 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-focus ${range === value ? 'bg-primary/15 text-primary-text' : 'text-text-muted hover:bg-canvas'}`}>{t(RANGE_KEYS[value])}</button>)}
         </fieldset>
+        <ScreenSettingsMenu screen="statistics" />
       </div>
     </header>
     {optionsOpen && (

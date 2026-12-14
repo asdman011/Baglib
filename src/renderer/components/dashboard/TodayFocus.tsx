@@ -27,13 +27,16 @@ import { formatCountText } from '../../../shared/count-format';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
 import {
   TODAY_BOOK_ORDER_KEY,
+  TODAY_HADITH_SHARH_GROUPED_KEY,
+  TODAY_HADITH_SHARH_KEY,
   TODAY_STACK_VISIBLE,
+  loadSharhWithFallback,
   moveInOrder,
   orderTodayBooks,
   pickHadithOfDay,
-  sharhExplanation,
   summarizeDue,
   type DueSummary,
+  type ResolvedSharh,
 } from '../../../shared/today-focus';
 import type { BookItem } from '../../../shared/types/work';
 import type { ReadingBookStat } from '../../../shared/types/reading-statistics';
@@ -157,44 +160,64 @@ interface HadithOfToday {
   chapterTitle: string;
   hadith: SunnahHadith;
   /** Arabic explanation (sharh) when the library has one for this hadith. */
-  sharh: { text: string; title: string } | null;
-}
-
-/** The sharh for one hadith: the linked commentary book first, then the corpus' own comment. */
-async function loadSharh(hadith: SunnahHadith): Promise<{ text: string; title: string } | null> {
-  const api = window.electronAPI?.sunnah;
-  if (hadith.researchId && api?.research) {
-    try {
-      const research = await api.research(hadith.researchId);
-      const text = research?.ok ? sharhExplanation(research.data.commentary || '') : '';
-      if (text) return { text, title: [research.ok ? research.data.title : '', research.ok ? research.data.author : ''].filter(Boolean).join(' · ') };
-    } catch {
-      // Fall through to the corpus comment.
-    }
-  }
-  const comment = sharhExplanation(hadith.comment || '');
-  return comment ? { text: comment, title: '' } : null;
+  sharh: ResolvedSharh | null;
 }
 
 function useHadithOfToday(lang: string): HadithOfToday | null {
   const [state, setState] = useState<HadithOfToday | null>(null);
+  const [sharhVersion, setSharhVersion] = useState(0);
+
+  useEffect(() => {
+    const bumpIfSharh = (key: unknown) => {
+      if (key === TODAY_HADITH_SHARH_KEY || key === TODAY_HADITH_SHARH_GROUPED_KEY) {
+        setSharhVersion(v => v + 1);
+      }
+    };
+    const onWindowEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ key?: string }>).detail;
+      bumpIfSharh(detail?.key);
+    };
+    window.addEventListener('baglib:settings-changed', onWindowEvent);
+    const offIpc = window.electronAPI?.settings?.onChanged?.(payload => bumpIfSharh(payload?.key));
+    return () => {
+      window.removeEventListener('baglib:settings-changed', onWindowEvent);
+      offIpc?.();
+    };
+  }, []);
+
   useEffect(() => {
     let alive = true;
     const api = typeof window !== 'undefined' ? window.electronAPI?.sunnah : undefined;
     if (!api?.catalog) return;
     void (async () => {
       try {
-        const catalog = await api.catalog();
-        if (!catalog?.ok) return;
+        const settingsApi = window.electronAPI?.settings;
+        const [catalog, savedShowSharh, savedGrouped] = await Promise.all([
+          api.catalog(),
+          settingsApi?.get ? settingsApi.get(TODAY_HADITH_SHARH_KEY, true).catch(() => true) : Promise.resolve(true),
+          settingsApi?.get ? settingsApi.get(TODAY_HADITH_SHARH_GROUPED_KEY, false).catch(() => false) : Promise.resolve(false),
+        ]);
+        if (!alive || !catalog?.ok) return;
         const pick = pickHadithOfDay(catalog.data, civilDate(new Date()));
         if (!pick) return;
         const chapter = await api.chapter(pick.collection, pick.chapter);
         if (!alive || !chapter?.ok) return;
-        const hadith = chapter.data.hadiths[pick.offset] ?? chapter.data.hadiths[0];
+        const hadithIndex = chapter.data.hadiths[pick.offset] ? pick.offset : 0;
+        const hadith = chapter.data.hadiths[hadithIndex];
         if (!hadith) return;
         const chapterTitle = (lang === 'ar' ? chapter.data.title.ar : chapter.data.title.en) || chapter.data.title.ar || '';
+        const showSharh = savedShowSharh !== false;
+        const fallbackGrouped = savedGrouped === true;
         // Arabic readers get the sharh under the hadith; English readers get the translation instead.
-        const sharh = lang === 'ar' ? await loadSharh(hadith) : null;
+        const sharh =
+          lang === 'ar'
+            ? await loadSharhWithFallback(
+                chapter.data.hadiths,
+                hadithIndex,
+                { showSharh, fallbackGrouped },
+                api
+              )
+            : null;
         if (!alive) return;
         setState({ collection: pick.collection, chapter: pick.chapter, chapterTitle, hadith, sharh });
       } catch {
@@ -204,7 +227,7 @@ function useHadithOfToday(lang: string): HadithOfToday | null {
     return () => {
       alive = false;
     };
-  }, [lang]);
+  }, [lang, sharhVersion]);
   return state;
 }
 
@@ -229,9 +252,11 @@ function HadithCard({ data, className }: { data: HadithOfToday; className: strin
         </p>
       )}
       {lang === 'ar' && data.sharh && (
-        <div data-today-hadith-sharh className="rounded-xl bg-amber-500/[0.06] px-3 py-2">
+        <div data-today-hadith-sharh data-today-hadith-sharh-shared={data.sharh.sharedFromNumber || undefined} className="rounded-xl bg-amber-500/[0.06] px-3 py-2">
           <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">
-            {t('todayHadithSharh')}
+            {data.sharh.sharedFromNumber
+              ? t('todayHadithSharhShared', { number: data.sharh.sharedFromNumber })
+              : t('todayHadithSharh')}
             {data.sharh.title && <span className="font-normal text-text-muted"> · <bdi>{data.sharh.title}</bdi></span>}
           </p>
           <p dir="rtl" lang="ar" className="text-[13px] leading-[1.9] text-text-muted line-clamp-3 text-start">

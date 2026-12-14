@@ -5,6 +5,7 @@ import { BookOpen, Camera, Check, Clapperboard, Columns2, Link2, ListPlus, Noteb
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { lectureListRef } from '../../../shared/personal-lists';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { picturesAsWords } from '../../../shared/note-pictures';
@@ -524,7 +525,7 @@ export function LecturesView() {
     <div className="mx-auto max-w-6xl space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3"><Clapperboard className="size-6 text-pale-sky-600 shrink-0 mt-1" /><div><h1 className="font-display text-xl font-bold leading-relaxed">{t('lecturesTitle')}</h1><p className="text-xs text-muted leading-relaxed">{t('lecturesIntro')}</p></div></div>
-        <div className="flex flex-wrap gap-2"><button data-lecture-add-folder type="button" className={button} onClick={() => add(true)}><Plus className="size-4" />{t('importFolder')}</button><button data-lecture-add-file type="button" className={button} onClick={() => add()}><Plus className="size-4" />{t('lectureAdd')}</button></div>
+        <div className="flex flex-wrap items-center gap-2"><button data-lecture-add-folder type="button" className={button} onClick={() => add(true)}><Plus className="size-4" />{t('importFolder')}</button><button data-lecture-add-file type="button" className={button} onClick={() => add()}><Plus className="size-4" />{t('lectureAdd')}</button><ScreenSettingsMenu screen="lectures" /></div>
       </header>
       {dropError && <p data-lecture-drop-error role="alert" className="text-sm leading-relaxed">{t('lectureUnsupportedDrop')}</p>}
       <p className="text-xs text-muted">{t('lectureDropHint')}</p>

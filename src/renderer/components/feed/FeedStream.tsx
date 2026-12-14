@@ -19,6 +19,7 @@ import {
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import type { TranslationKey } from '../../translations';
 import { checkPicture } from '../../utils/modesty-filter';
 import { FeedSubjectPopover } from './FeedSubjectPopover';
@@ -150,6 +151,8 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
           >
             <CheckCheck className="w-3.5 h-3.5" />
           </button>
+
+          <ScreenSettingsMenu screen="feed" />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-1.5">

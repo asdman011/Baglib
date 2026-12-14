@@ -10,6 +10,7 @@ import { matchQueryRanges, parsePlannerTitleDate } from '../../../shared/planner
 import { DEFAULT_PLANNER_PREFERENCES, DEFAULT_TASK_LIST, PLANNER_THEMES, addCivilDays, civilDate, currentOccurrence, defaultSortDirection, inferTaskSubject, isInMyDay, parsePlannerPreferences, parsePlannerSortConfig, plannerReferenceTarget, plannerSuggestions, sortPlannerTasks, type PlannerPreferences, type PlannerSort, type PlannerSortConfig, type StudyTask, type StudyTaskInput, type TaskList, type TaskStep } from '../../../shared/study-planner';
 import type { TranslationKey } from '../../translations';
 import { PLANNER_THEME_STYLES } from './planner-themes';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { matchesKeyCode } from '../actions/shortcuts';
 import { PlannerCalendar } from './PlannerCalendar';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
@@ -598,6 +599,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
                 <div className="border-t border-subtle pt-1" />
                 <button type="button" role="menuitem" data-planner-print className="flex w-full items-center gap-2 text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={printList}><Printer size={14} />{t('plannerPrintList')}</button>
                 <button type="button" role="menuitem" data-planner-copy className="flex w-full items-center gap-2 text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => { void navigator.clipboard?.writeText(listAsText()); setListMenu(false); }}><Copy size={14} />{t('plannerCopyList')}</button>
+                <div className="border-t border-subtle pt-1" />
+                <button type="button" role="menuitem" data-screen-settings-entry="today" className="flex w-full items-center gap-2 text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => { setListMenu(false); openSettingsWindow({ section: 'today' }); }}><Settings size={14} />{t('settingsForThisScreen')}</button>
                 {selectedList && selectedList.id !== DEFAULT_TASK_LIST && <><div className="border-t border-subtle pt-1" /><button type="button" role="menuitem" data-planner-menu-delete-list className="flex w-full items-center gap-2 text-start rounded px-2 py-1.5 text-red-500 hover:bg-canvas" onClick={() => removeListConfirmed(selectedList)}><Trash2 size={14} />{t('plannerDeleteList')}</button></>}
               </div>}
             </div>

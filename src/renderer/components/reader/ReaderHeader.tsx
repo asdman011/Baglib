@@ -1,7 +1,8 @@
 'use client';
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, MoreHorizontal, Save, Wrench, ZoomIn, ZoomOut, Check } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, MoreHorizontal, Save, Settings, Wrench, ZoomIn, ZoomOut, Check } from 'lucide-react';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { Button, IconButton } from '../ui/Button';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { MarkupBarCompact } from './ReaderMarkupBar';
@@ -128,6 +129,13 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
       ],
     },
     ...overflowItems,
+    {
+      id: 'screen-settings',
+      label: t('settingsForThisScreen'),
+      icon: <Settings className="size-4" />,
+      separator: true,
+      onClick: () => openSettingsWindow({ section: 'reader' }),
+    },
   ];
   return <>
     {/* KEY-508: only when the toolbar is away; it stood over the page, and over the search box of the app. */}

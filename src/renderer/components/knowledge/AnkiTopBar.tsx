@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { AnchoredPopup } from '../ui/Layer';
+import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 
 export type AnkiTopView = 'decks' | 'add' | 'browse' | 'stats' | 'review';
 
@@ -286,6 +287,7 @@ export const AnkiTopBar: React.FC<AnkiTopBarProps> = ({
             )}
           </div>
         )}
+        <ScreenSettingsMenu screen="cards" />
       </nav>
     </div>
   );
