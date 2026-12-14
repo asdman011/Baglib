@@ -113,8 +113,8 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 6. **Testers have to be lined up early.** Ask them by 21 December so the installer reaches them on 24 December.
 7. **About 30 tickets sit in review, untested by you.** The reader and review ones get checked in your daily use, and the rest wait.
 8. **Onboarding adds work to week 1.** Setup, onboarding, first-use guides and the empty-library prompt are about two more days of building. Keeping onboarding to a few static screens on top of the existing first-run guide holds the date; if week 1 runs late, cut the Sunnah and review guides first.
-10. **Windows details on other PCs (14 Dec research):** an Arabic Windows user name, 125% or 150% display scaling, and missing fonts. Check them in the Tue 29 clean install.
 9. **Week 3 now holds a polish pass.** It is layout and type size on screens that already exist, not new features. Tester fixes come first; if time runs short, drop spacing and corners, then the text-size pass.
+10. **Windows details on other PCs (14 Dec research):** an Arabic Windows user name, 125% or 150% display scaling, and missing fonts. Check them in the Tue 29 clean install.
 
 ## Decisions, agreed on 13 December
 
