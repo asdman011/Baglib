@@ -26,6 +26,6 @@ describe('Windows started from a hidden terminal (2026-12-04)', () => {
   });
   it('applies to direct app starts and not to live test harnesses', () => {
     const main = fs.readFileSync('src/main/index.ts', 'utf8');
-    assert.match(main, /const liveHarness = isDev && installLiveHarnessWindowMode\(app\);\s*\n(?:\/\/.*\n)?if \(!liveHarness\) installVisibleWindows\(app\);/);
+    assert.match(main, /const liveHarness = isDev && installLiveHarnessWindowMode\(app\);\s*\n(?:\/\/[^\n]*\n)?if \(!liveHarness\) installVisibleWindows\(app\);/);
   });
 });
