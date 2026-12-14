@@ -1,3 +1,18 @@
+## KEY-652: Fast PDF scrolling stress check & regression harness (2026-12-14). Agent: Antigravity. Status: verified (not reproducible on current head), pushing harness (Jira commented, In Review)
+- **Request:** Reproduce Electron errors when scrolling fast through long real PDFs (Arabic and English, mouse wheel bursts and PageDown repeats), capture exact error text, fix at the root if reproduced, or record plainly what was tried if nothing reproduces.
+- **What was tried:** Built and ran off-screen live stress harness `scripts/key652-fast-scroll-live/{main.cjs,run.mjs}` on fresh isolated profiles in both Arabic (RTL) and English (LTR) against two long real PDFs from `tests/real-files/` (`مآلات الخطاب المدني`, 359 pages, 7.1 MB, `maxScroll: 662,896 px`; `Why lyrics last`, 240 pages, 1.1 MB, `maxScroll: 367,817 px`):
+  1. Single-page rapid paging: 120 `PageDown` repeats at 8 ms + 60 `PageUp` repeats at 8 ms.
+  2. Continuous Scroll mode (`تمرير مستمر` / `Continuous Scroll`): 300 downward mouse wheel bursts (`deltaY = -900`, 5 ms apart) + 150 upward bursts (`deltaY = +900`, 5 ms apart).
+  3. Rapid programmatic `scrollTop` jumps across 12 positions spanning 5%–95% of the full scroll height at 20 ms intervals.
+  4. Modesty filter turned ON from the ⋯ menu (also live-verifying KEY-685's experimental notice in AR & EN) + 150 additional downward mouse wheel bursts at 6 ms.
+  5. Closing the reader mid-scroll to exercise unmount / render-task cancellation.
+- **Result:** **Not reproduced.** 0 renderer console errors, 0 `window.onerror` / `unhandledrejection` / `render-process-gone` events, and 0 main-process errors, warnings, or freeze reports in `main.log`.
+- **Checks:**
+  - `node scripts/key652-fast-scroll-live/run.mjs`: PASS (AR & EN).
+  - Full test suite (`node scripts/test-runner.js`): 3,563/3,564 PASS across 430 suites (only the known pre-existing `tests/main/window-visibility.test.ts` CRLF regex failure).
+- **Files:**
+  - `scripts/key652-fast-scroll-live/main.cjs`, `scripts/key652-fast-scroll-live/run.mjs`, `CURRENT_TASK.md`.
+
 ## KEY-685: Modesty filter off by default for every PDF, with calm experimental notice on opt-in (2026-12-14). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to In Review)
 - **Request:** Make the modesty filter OFF by default for every PDF regardless of detected language or periodical type (keeping saved per-book choices in `modesty.books.v1` and leaving Feed, browser, Coursera, lecture videos, and EPUB unchanged), keep the per-book switch in the PDF reader's ⋯ menu, and show a small, calm notice with a "Got it" button each time the user turns it ON from that menu (experimental warning + unexpected blur/behaviour + Alt+click to reveal).
 - **Built:**
