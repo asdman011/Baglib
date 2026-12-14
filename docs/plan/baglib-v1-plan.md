@@ -66,9 +66,9 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 
 - **Sun 13:** agree this list and settle KEY-651. Both were agreed on 13 December.
 - **Mon 14 and Tue 15:** build setup and onboarding, ending with the library import (KEY-669).
-- **Wed 16 and Thu 17:** the highlight popup, and the Today screen with the book stack, due cards and hadith card beside the Quran card, plus the empty-library prompt (KEY-671).
-- **Fri 18:** capture and fix the fast-scroll errors (KEY-652), and close KEY-546. (The first-use guides, KEY-670, moved to week 3 on 14 Dec: onboarding explains finished screens, so it comes last.)
-- **Sat 19:** make the first packaged build and install it from scratch on your own PC.
+- **Wed 16 and Thu 17:** the highlight popup, and the Today screen with the book stack, due cards and hadith card beside the Quran card, plus the empty-library prompt (KEY-671). The Today layout follows the 14 Dec research (polish item 1 is built now, not in week 3): see [the research note](../features/research%20-%20Gemini%202026-12-14%20v1%20plan%20and%20Today%20screen.md).
+- **Fri 18:** capture and fix the fast-scroll errors (KEY-652), and close KEY-546. Add a crash log kept on your own PC, with an "Open logs folder" button in Settings, so a tester's crash can be explained (added 14 Dec; BagLib had none). (The first-use guides, KEY-670, moved to week 3 on 14 Dec: onboarding explains finished screens, so it comes last.)
+- **Sat 19:** first check that the code no longer holds your personal API key (KEY-643), then make the first packaged build and install it from scratch on your own PC.
 
 **Done when** you can do the whole daily loop in the packaged build, and each screen you built this week has its one standout element.
 
@@ -78,7 +78,7 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 - **Fix only what breaks the loop.** Anything else goes to Jira as later.
 - **Mon 21:** line up three people who have never seen Baglib.
 - **Tue 22 and Wed 23:** slim the installer (KEY-591, with your yes) and check that the package holds no API key.
-- **Thu 24:** send the installer to the three testers.
+- **Thu 24:** send the installer to the three testers, only after you have used the slimmed build yourself for at least one morning.
 
 **Done when** a week of mornings runs with nothing that stops the loop.
 
@@ -86,7 +86,7 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 
 - **Sun 27 and Mon 28:** fix what the testers hit, build the per-part first-use guides (KEY-670), re-check the onboarding (KEY-669) against the finished screens, and walk every version-one screen to check it still has one clear focus and nothing crammed in.
 - **Tue 29:** final build, then a clean install test in Arabic and in English.
-- **Wed 30:** ship the installer with a short note on how to start.
+- **Wed 30:** ship the installer with a short note on how to start, a known-issues list (always, even if short), and a "More info → Run anyway" guide with a screenshot, since the installer is not signed.
 - **Thu 31:** spare day.
 
 **Week 3 polish pass (13 Dec):** six layout ideas from the [look review](https://claude.ai/artifact/1QYk5J2zrdM5s4eTEhN5Jy), done alongside the fixes. They change layout and type size only, not colours, fonts or features.
@@ -97,7 +97,9 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 4. **Highlight popup:** the highlight colours plus one labelled "Make card" button, with the other icons behind More. This follows the KEY-651 decision.
 5. **Onboarding:** a welcome screen with the logo and step dots, and "Import my books" as the big last button. It costs least if done while building KEY-669 in week 1.
 6. **Spacing and corners:** one spacing rhythm and fewer corner styles. It touches many files, so cut it first if week 3 runs short.
-7. **Settings screen (KEY-679, added 13 Dec):** a sidebar listing each settings section, with that section's options in the panel on the right, like Obsidian's settings window, so the screen no longer feels cramped. Your Obsidian screenshot is the reference for the layout only.
+7. **Settings screen (KEY-679, added 13 Dec; moved to after version one on 14 Dec, because it touches many files right before the ship):** a sidebar listing each settings section, with that section's options in the panel on the right, like Obsidian's settings window, so the screen no longer feels cramped. Your Obsidian screenshot is the reference for the layout only.
+
+**Layout freeze (14 Dec):** from Thu 24, when testers have the app, only fixes; no new layout changes.
 
 **Done when** the three testers installed it, added a book and finished a first review without asking you anything.
 
@@ -111,6 +113,7 @@ Use Baglib yourself every morning from Monday 14 December, whatever the week. Th
 6. **Testers have to be lined up early.** Ask them by 21 December so the installer reaches them on 24 December.
 7. **About 30 tickets sit in review, untested by you.** The reader and review ones get checked in your daily use, and the rest wait.
 8. **Onboarding adds work to week 1.** Setup, onboarding, first-use guides and the empty-library prompt are about two more days of building. Keeping onboarding to a few static screens on top of the existing first-run guide holds the date; if week 1 runs late, cut the Sunnah and review guides first.
+10. **Windows details on other PCs (14 Dec research):** an Arabic Windows user name, 125% or 150% display scaling, and missing fonts. Check them in the Tue 29 clean install.
 9. **Week 3 now holds a polish pass.** It is layout and type size on screens that already exist, not new features. Tester fixes come first; if time runs short, drop spacing and corners, then the text-size pass.
 
 ## Decisions, agreed on 13 December
