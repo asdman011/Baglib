@@ -366,3 +366,83 @@ RevisionDojo's practice, lessons, Teach Jojo, league page and notifications; Cou
 
 ## 11. Sources
 Live: duolingo.com/register, /welcome, /onboarding/placement/2, /learn; coursera.org. Own: blog.duolingo.com (streak, streak and goal, leagues, friend streak, notifications, half-life, Birdbrain, score, lessons from Asia), blog.coursera.org (Coach, 2021 announcement, Project Helix, AI Series), Coursera *Drivers of Quality in Online Learning* (2020), RevisionDojo's App Store page. Vendor: trophy.so. Third: lennysnewsletter.com (2023, 2024), review.firstround.com (2017), theuxologist.com (2026), growth.design, duoplanet.com, trustpilot.com, emmardesigns.com, lerner.udel.edu. No image or text of these sites was copied into the repository. Screenshots are kept on this computer only (git ignores them), in `docs/agent-ops/reports/onboarding-screenshots/`.
+
+## 10. Version one: an animated onboarding you can replay (KEY-669, 2026-12-14)
+
+The user asked for an animated onboarding that really helps a new user, with a Settings option to run it again. Research: Gemini 4 Neon (high, Google Search on), 14 Dec 2026, followed by Claude's own check of four key sources. The tailored questions and plan maker in section 7 still wait until after version one.
+
+### 10.1 What the research found
+
+- **Short tours get finished; long ones are abandoned.** Chameleon's benchmark: 72% completion for three-step tours and 16% for seven-step tours. Tours the user starts, or that open at the right moment, do 2–3 times better than ones that start on their own. Tours opened from a launcher reach about 67%. Source: https://www.chameleon.io/blog/effective-product-tour-metrics (vendor data; checked 14 Dec).
+- **Help at the point of use beats an upfront tutorial.** NN/g: tutorials interrupt users, are quickly forgotten and are often skipped; contextual help avoids this. Sources: https://www.nngroup.com/articles/onboarding-tutorials/ (checked 14 Dec) and https://www.nngroup.com/articles/mobile-instructional-overlay/.
+- **Carousels get skipped**, and pages that move on by themselves annoy readers. Source: https://www.nngroup.com/articles/designing-effective-carousels/.
+- **Learning by doing works best.**
+  - Duolingo has you do a first lesson before anything else (https://goodux.appcues.com/blog/duolingo-user-onboarding).
+  - Readwise Reader opens a real "Getting started" document that teaches highlighting inside the reader (https://readwise.io/reader/shared/01h6wy3yspqxx8kk3bwcbe1z1x/).
+  - Linear uses a short checklist of real actions (https://supademo.com/user-flow-examples/linear).
+- **Motion must be optional and must never block.**
+  - WCAG 2.3.3 says non-essential motion can trigger vestibular problems, and users need a way to turn it off (https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html, Level AAA; checked 14 Dec).
+  - Apple's HIG says motion must be brief and interruptible (https://developer.apple.com/design/human-interface-guidelines/motion).
+  - Fluent suggests timings of 167–250 ms (https://learn.microsoft.com/en-us/windows/apps/design/motion/timing-and-easing).
+- **Replay.**
+  - VS Code keeps its walkthroughs on the Welcome page and a tour in Help (https://miguelsolorio.com/onboarding/).
+  - Obsidian's sandbox can always be reopened from Help (https://obsidian.md/help/sandbox).
+  - The "done" state must persist, or onboarding returns by mistake on every launch, which angers users (https://github.com/openai/codex/issues/25146).
+- **RTL.** Progress, step order, slide direction and "forward" arrows mirror in Arabic. Clockwise spinners and the digits inside numbers do not. Sources: https://m3.material.io/foundations/layout/bidirectionality-rtl and https://developer.apple.com/design/human-interface-guidelines/right-to-left.
+- **Libraries (licences, for information only).**
+  - Motion, formerly Framer Motion: MIT.
+  - Lottie and Rive runtimes: MIT.
+  - Driver.js: MIT, no dependencies (checked 14 Dec).
+  - React Joyride: MIT.
+  - Shepherd.js and Intro.js: AGPL-3.0, or a paid licence.
+
+  Gemini left 8 items unsourced, mostly Kindle and Quran.com onboarding details. None of them are used here.
+
+### 10.2 Fit with BagLib
+
+- `FirstRunGuide.tsx` (KEY-307) already has four steps: language, folder, packs and import. Settings can already reopen it. Keep it: it is the setup.
+- `src/renderer/app/ui-motion.css` already has shared motion, and it already obeys `prefers-reduced-motion`. **No animation or tour package is needed**, so this adds no dependency. Use CSS animations and the Web Animations API on our own SVG and HTML mock-ups.
+- Adding a long carousel on top of the four setup steps would pass the point where completion collapses. So the animated part stays at three screens, and the rest is taught in place (KEY-670 guides, KEY-671 empty-library prompt).
+
+### 10.3 The design (version one)
+
+1. **Welcome** (the look review's idea): the logo, step dots, and one line on what Baglib is. Skip is always visible.
+2. **Setup:** the existing four steps, unchanged in what they do and restyled to the same frame. The import step stays last, with "Import my books" as the big button. It can be skipped.
+3. **Three animated screens, after setup.** Each has one standout element and one sentence.
+   1. *Your day:* the daily loop drawn as four nodes, Today (Quran and hadith) → read → highlight → review. A soft pulse moves from node to node. The order runs right to left in Arabic.
+   2. *Read and keep:* a small mock reader page in the chosen language. A highlight sweeps across a line, the small popup appears, and the selection slides into a card. This follows the KEY-651 decision.
+   3. *Remember:* a card flips, and "Good" pushes its next review further along a small timeline. One line says everything stays on your computer, with no account.
+
+   The last button is "Open Today".
+4. **Rules.**
+   - Each animation is short (about 0.2–0.6 s per move) and plays once.
+   - The user can click on at any time; nothing waits for an animation.
+   - Back, Next and Skip all work. Esc closes. The arrow keys mirror in RTL.
+   - With reduce motion on, each screen shows its finished state with a fade only.
+   - All text comes from translations, in Arabic and English.
+5. **Replay.** In Settings, under the first-run section:
+   - "Replay the tour" opens the three animated screens without re-running setup;
+   - "Run setup again" keeps today's behaviour.
+
+   Separate stored flags: `introDone` and `setupDone` in the existing onboarding preferences (`ONBOARDING_KEY`). No database change. Finishing or skipping saves the flag, so onboarding never comes back by itself.
+
+### 10.4 Not now
+
+The following come later:
+- a "first day" checklist on Today;
+- a sample booklet to practise on;
+- a Help-menu launcher;
+- spotlight tours;
+- a mascot or character animation;
+- the tailored questions in section 7.
+
+The first-use guides inside each part are KEY-670, and the empty-library prompt is KEY-671.
+
+### 10.5 Risks avoided
+
+- A long carousel, and tours that start on their own and get skipped.
+- Motion that blocks clicks or makes people sick.
+- Onboarding that reappears after it was done.
+- Arabic flows that move the wrong way.
+- An AGPL tour library.
+- A new dependency in the last three weeks before the ship.
