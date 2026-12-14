@@ -87,8 +87,11 @@ export class KnowledgeCardRepository {
       let noteId: string | null = null;
       if (hasCardNote) {
         noteId = randomUUID();
-        const noteTypeId = input.questionKind === 'choice' ? 'stock-multiple-choice' : 'stock-basic';
-        const fields = JSON.stringify({ Front: input.front, Back: input.back });
+        const isCloze = input.noteTypeId === 'stock-cloze';
+        const noteTypeId = isCloze ? 'stock-cloze' : (input.questionKind === 'choice' ? 'stock-multiple-choice' : 'stock-basic');
+        const fields = isCloze
+          ? JSON.stringify({ Text: input.front, 'Back Extra': input.back })
+          : JSON.stringify({ Front: input.front, Back: input.back });
         const isSourceText = ['quran', 'hadith', 'poetry'].includes(input.sourceKind);
         const snapshot = isSourceText ? fields : null;
         this.db.prepare(`INSERT INTO card_note (id, note_type_id, fields_json, guid, source_ref, source_snapshot_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -106,6 +109,13 @@ export class KnowledgeCardRepository {
           .run(id, input.front, input.back, input.sourceKind, input.sourceRef ?? null, input.sourceLabel ?? null, input.language ?? null, input.questionKind ?? 'recall', input.payload ? JSON.stringify(input.payload) : null);
       }
       });
+      if (input.deckId) {
+        const hasDeckTable = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='deck'").get());
+        if (hasDeckTable && this.db.prepare('SELECT 1 FROM deck WHERE id = ?').get(input.deckId)) {
+          const maxPos = (this.db.prepare(`SELECT COALESCE(MAX(position), 0) AS maxPos FROM deck_card WHERE deck_id = ?`).get(input.deckId) as { maxPos: number }).maxPos;
+          this.db.prepare(`INSERT OR IGNORE INTO deck_card (deck_id, knowledge_id, position, added_at) VALUES (?, ?, ?, ?)`).run(input.deckId, id, maxPos + 1, now);
+        }
+      }
       if (input.tags?.length) {
         const hasTagTables = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='knowledge_tag'").get());
         if (hasTagTables) {
@@ -201,11 +211,16 @@ export class KnowledgeCardRepository {
 
       let nextPos = 1;
       if (hasDeckTable) {
-        this.db.prepare(`INSERT OR IGNORE INTO srs_preset (id, name, created_at, updated_at) VALUES ('default', 'Default', ?, ?)`).run(now, now);
-        this.db.prepare(`INSERT OR IGNORE INTO deck (id, name, parent_id, kind, preset_id, created_at, updated_at) VALUES ('memorization', 'Memorization', NULL, 'normal', 'default', ?, ?)`).run(now, now);
-        const maxPos = (this.db.prepare(`SELECT COALESCE(MAX(position), 0) AS maxPos FROM deck_card WHERE deck_id = 'memorization'`).get() as { maxPos: number }).maxPos;
-        nextPos = maxPos + 1;
-        this.db.prepare(`INSERT OR IGNORE INTO deck_card (deck_id, knowledge_id, position, added_at) VALUES ('memorization', ?, ?, ?)`).run(id, nextPos, now);
+        const existingDeck = this.db.prepare(`SELECT position FROM deck_card WHERE knowledge_id = ? LIMIT 1`).get(id) as { position: number } | undefined;
+        if (existingDeck) {
+          nextPos = existingDeck.position || 1;
+        } else {
+          this.db.prepare(`INSERT OR IGNORE INTO srs_preset (id, name, created_at, updated_at) VALUES ('default', 'Default', ?, ?)`).run(now, now);
+          this.db.prepare(`INSERT OR IGNORE INTO deck (id, name, parent_id, kind, preset_id, created_at, updated_at) VALUES ('memorization', 'Memorization', NULL, 'normal', 'default', ?, ?)`).run(now, now);
+          const maxPos = (this.db.prepare(`SELECT COALESCE(MAX(position), 0) AS maxPos FROM deck_card WHERE deck_id = 'memorization'`).get() as { maxPos: number }).maxPos;
+          nextPos = maxPos + 1;
+          this.db.prepare(`INSERT OR IGNORE INTO deck_card (deck_id, knowledge_id, position, added_at) VALUES ('memorization', ?, ?, ?)`).run(id, nextPos, now);
+        }
       }
 
       let resumeState = 'review';

@@ -4,7 +4,7 @@ import { ActionMenu } from '../actions/ActionMenu';
 import { measurementLabel } from '../../../shared/pdf-study-tools';
 import { useWorkspace } from '../context/WorkspaceContext';
 import React, { useEffect, useState } from 'react';
-import { BookmarkPlus, Copy, MessageSquarePlus, Trash2, X } from 'lucide-react';
+import { BookmarkPlus, Copy, Layers, MessageSquarePlus, Trash2, X } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { isEmbeddedMarkLocation } from '../../../shared/pdf-owned-annotations';
 import { patchLocation } from '../../../shared/reader-comments';
@@ -23,8 +23,9 @@ export const shapeKindKeys: Record<ShapeKind, TranslationKey> = {
  * A study shape, text mark, or comment pin opened on the page: its text, colour, delete and comment threads
  * (reply, resolve, reopen) through the same threads as notes (ADR-010, KEY-274).
  */
-export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onDeleted, onDelete, onThreadsChanged, onComment, onImportEmbedded, t }: {
+export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onSaved, onDeleted, onDelete, onThreadsChanged, onComment, onMakeCard, onImportEmbedded, t }: {
   initialContext?: boolean;
+  hasCard?: boolean;
   item: KnowledgeItemDTO;
   at: { x: number; y: number };
   onClose: () => void;
@@ -34,6 +35,8 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
   onThreadsChanged: () => void;
   /** Begins a comment on the same words. */
   onComment?: (item: KnowledgeItemDTO) => void;
+  /** Opens the highlight-to-card popup beside the highlight. */
+  onMakeCard?: (item: KnowledgeItemDTO, at: { x: number; y: number }) => void;
   /** Saves an external PDF highlight/underline into BagLib's own database. */
   onImportEmbedded?: (item: KnowledgeItemDTO) => Promise<KnowledgeItemDTO | null>;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -159,6 +162,7 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
 
   if(contextAt) return <ActionMenu portal surface="mark" t={t} anchor={contextAt} onClose={()=>{setContextAt(null);if(!contextChosen.current)onClose();}} handlers={{
     edit: () => {contextChosen.current=true;setTab('content');},
+    makeCard: onMakeCard && textMark && (item.quotedText || item.noteContent) ? () => {contextChosen.current=true;onMakeCard(item, contextAt);} : undefined,
     comment: () => {contextChosen.current=true;setTab('comments');},
     colors: mark?.shape === 'stamp' ? undefined : {children:HIGHLIGHT_COLORS.map(color=>({id:color.id,label:t(colorKeys[color.id]),icon:<span className="inline-block size-3 rounded-full" style={{backgroundColor:color.hex}} />,onClick:()=>{contextChosen.current=true;return save({color:color.id});}}))},
     delete: () => {contextChosen.current=true;return remove();},
@@ -184,6 +188,16 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
           </span>
         )}
         {locationLabel && <span className="truncate max-w-[150px] text-xs text-muted" title={locationLabel}>{locationLabel}</span>}
+        {hasCard && (
+          <span
+            data-mark-has-card
+            title={t('highlightHasCard')}
+            aria-label={t('highlightHasCard')}
+            className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary-text"
+          >
+            <Layers size={10} aria-hidden="true" />
+          </span>
+        )}
         <button
           type="button"
           data-mark-popover-close
@@ -280,6 +294,17 @@ export function PdfMarkPopover({ item, at, initialContext, onClose, onSaved, onD
                 >
                   <BookmarkPlus size={12} />
                   {t('markSaveToBaglib')}
+                </button>
+              )}
+              {onMakeCard && (item.quotedText || item.noteContent) && (
+                <button
+                  type="button"
+                  data-mark-make-card
+                  onClick={() => onMakeCard(item, at)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-medium text-primary-text hover:bg-primary/20 cursor-pointer"
+                >
+                  <Layers size={12} />
+                  {t('highlightMakeCard')}
                 </button>
               )}
               {onComment && <button type="button" data-mark-comment onClick={() => onComment(item)} className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas"><MessageSquarePlus size={12} />{t('commentAdd')}</button>}

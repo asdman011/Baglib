@@ -5,6 +5,7 @@ import { clampZoom } from '../../libs/reader/pdf-zoom';
 import { Button } from '../ui/Button';
 import { readerEdge } from '../../../shared/reader-immersive';
 import { PdfMarksList } from './PdfMarksList';
+import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { setReaderOverlay, type ReaderOverlay } from '../../../shared/reader-overlay';
 import { matchesShortcut } from '../actions/shortcuts';
 import { useAddonEnabled } from '../features/useAddons';
@@ -198,7 +199,9 @@ export function PdfWorkstationPanel({
     onRedoMark?: () => Promise<boolean>;
     onReloadMarks?: () => Promise<void>;
   };
-  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick'>;
+  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'cardMarkIds' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick'> & {
+    onMakeCard?: (item: KnowledgeItemDTO) => void;
+  };
 }) {
   const { lang, dir, t, theme: appTheme, books, openBookForReading } = useWorkspace();
   const toolbarId = useId();
@@ -1703,6 +1706,8 @@ export function PdfWorkstationPanel({
             {zone2Tab === 'marks' && <PdfMarksList
               items={readerIntegration?.highlights ?? []}
               reviews={comments}
+              cardMarkIds={readerIntegration?.cardMarkIds}
+              onMakeCard={readerIntegration?.onMakeCard}
               t={t}
               onJump={target => { setPage(target); if (!nativeReading) void start('preview', { page: target }); onPageChange?.(target); }}
             />}
@@ -1995,7 +2000,7 @@ export function PdfWorkstationPanel({
             {displayFileUrl && (
               <div className={`pdf-viewport-container w-full h-full${showPagePreview ? ' invisible' : ''}`} dir="ltr">
                 <PdfNativeViewer
-                  {...readerIntegration}
+                  {...(readerIntegration ? (({ onMakeCard: _omitted, ...rest }) => rest)(readerIntegration) : undefined)}
                   onPdfDocLoaded={handlePdfDocument}
                   theme={workstationTheme}
                   tintPages={tintPdfPages}

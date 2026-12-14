@@ -27,7 +27,7 @@ export const CONTEXT_ACTIONS = {
         { id: 'search', labelKey: 'ctxSearchLibrary' }, { id: 'dictionary', labelKey: 'ctxDictionary' },
         { id: 'manuscript', labelKey: 'ctxSendToManuscript' },
     ],
-    mark: [{ id: 'edit', labelKey: 'ctxEdit' }, { id: 'colors', labelKey: 'markColor' }, { id: 'comment', labelKey: 'markKindComments' }, { id: 'delete', labelKey: 'delete', danger: true }],
+    mark: [{ id: 'edit', labelKey: 'ctxEdit' }, { id: 'makeCard', labelKey: 'highlightMakeCard' }, { id: 'colors', labelKey: 'markColor' }, { id: 'comment', labelKey: 'markKindComments' }, { id: 'delete', labelKey: 'delete', danger: true }],
     note: [{ id: 'open', labelKey: 'ctxOpen' }, { id: 'copy', labelKey: 'sunnahCopy' }, { id: 'export', labelKey: 'ctxExport' }, { id: 'explainBack', labelKey: 'explainBackAction' }, { id: 'addToAi', labelKey: 'ctxAddToAiConversation' }, { id: 'srs', labelKey: 'ctxAddSrs' }, { id: 'delete', labelKey: 'delete', danger: true }],
     card: [{ id: 'edit', labelKey: 'ctxEdit' }, { id: 'review', labelKey: 'readerStudyPractice' }, { id: 'srs', labelKey: 'ctxAddSrs' }, { id: 'copy', labelKey: 'sunnahCopy' }, { id: 'delete', labelKey: 'delete', danger: true }],
     board: [{ id: 'open', labelKey: 'ctxOpen' }, { id: 'copy', labelKey: 'sunnahCopy' }, { id: 'edit', labelKey: 'ctxEdit' }, { id: 'delete', labelKey: 'delete', danger: true }],
@@ -35,7 +35,7 @@ export const CONTEXT_ACTIONS = {
 } as const satisfies Record<string, readonly ContextActionDefinition[]>;
 const ACTION_ICONS = { copy: Copy, copyFull: Copy, copyPlain: Copy, copyReference: Copy, share: Share2, comment: MessageSquare, note: FilePenLine, srs: Bookmark, bookmark: Bookmark, link: FilePenLine, colors: Highlighter, search: Search, dictionary: Languages, tafsir: BookOpen, commentary: BookOpen, translation: Languages, delete: Trash2, open: BookOpen, edit: FilePenLine,
     // KEY-308: these fell back to the placeholder Info icon.
-    manuscript: FileText, memorise: EyeOff, explain: Lightbulb, explainBack: MessageSquareQuote, addToAi: Sparkles, practice: Brain, review: History, play: Play, export: Download, import: Upload, card: Layers };
+    manuscript: FileText, memorise: EyeOff, explain: Lightbulb, explainBack: MessageSquareQuote, addToAi: Sparkles, practice: Brain, review: History, play: Play, export: Download, import: Upload, card: Layers, makeCard: Layers };
 export type ContextSurface = keyof typeof CONTEXT_ACTIONS;
 export type ActionHandler = (() => void | Promise<unknown>) | {
     onClick?: () => void | Promise<unknown>;

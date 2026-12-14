@@ -18,6 +18,7 @@ import {
   Clock,
   Sparkles,
   NotebookPen,
+  Layers,
 } from 'lucide-react';
 import type { AnnotationDTO, AnnotationType } from '../../../shared/types/annotation';
 import type { BookBibliographicInfo, BookWithAnnotations } from '../../../shared/types/export';
@@ -43,6 +44,8 @@ interface AnnotationsDrawerProps {
   allBooksWithNotes?: BookWithAnnotations[];
   onJumpToPage: (page: number) => void;
   onDeleteAnnotation: (id: string) => void;
+  onMakeCard?: (annotation: AnnotationDTO) => void;
+  cardMarkIds?: ReadonlySet<string>;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
   direction?: 'rtl' | 'ltr';
   embedded?: boolean;
@@ -64,6 +67,8 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
   allBooksWithNotes,
   onJumpToPage,
   onDeleteAnnotation,
+  onMakeCard,
+  cardMarkIds,
   t,
   direction = 'ltr',
   embedded = false,
@@ -416,10 +421,34 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
                   </div>
                 )}
 
-                {/* Timestamp */}
-                <div className="flex items-center gap-1 text-[9px] text-muted/70 font-mono pt-0.5">
-                  <Clock className="w-2.5 h-2.5" />
-                  <span>{new Date(item.createdAt).toLocaleDateString()}</span>
+                {/* Timestamp & Make a card action */}
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-1 text-[9px] text-muted/70 font-mono">
+                    <Clock className="w-2.5 h-2.5" />
+                    <span>{new Date(item.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  {(item.type === 'highlight' || item.type === 'underline') && item.selectedText && (
+                    cardMarkIds?.has(item.id) ? (
+                      <span
+                        data-annotation-has-card={item.id}
+                        title={t('highlightHasCard')}
+                        aria-label={t('highlightHasCard')}
+                        className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary-text"
+                      >
+                        <Layers className="w-2.5 h-2.5" aria-hidden="true" />
+                      </span>
+                    ) : onMakeCard ? (
+                      <button
+                        type="button"
+                        data-annotation-make-card={item.id}
+                        onClick={() => onMakeCard(item)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-primary-text hover:bg-primary/10 cursor-pointer"
+                      >
+                        <Layers className="w-3 h-3" aria-hidden="true" />
+                        {t('highlightMakeCard')}
+                      </button>
+                    ) : null
+                  )}
                 </div>
               </div>
             );

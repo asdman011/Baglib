@@ -116,6 +116,7 @@ interface PdfNativeViewerProps {
   autoCropMargins?: boolean;
   direction?: 'rtl' | 'ltr';
   highlights?: KnowledgeItemDTO[];
+  cardMarkIds?: ReadonlySet<string>;
   activeSelectionInfo?: PdfSelectionInfo | null;
   /** KEY-508: the menu of a picture; without it pictures are not selectable. */
   onPictureMenu?: PictureMenu;
@@ -210,6 +211,7 @@ interface PdfPageItemProps {
   theme: ReaderTheme;
   autoCropMargins: boolean;
   pageHighlights: KnowledgeItemDTO[];
+  cardMarkIds?: ReadonlySet<string>;
   activeSelectionRects?: NormalizedRect[];
   onHighlightClick?: (highlight: KnowledgeItemDTO, e: React.MouseEvent) => void;
   onPageMeasured?: (pageNum: number, width: number, height: number) => void;
@@ -231,6 +233,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
   theme,
   autoCropMargins,
   pageHighlights,
+  cardMarkIds,
   activeSelectionRects,
   onHighlightClick,
   onPageMeasured,
@@ -738,6 +741,29 @@ const PdfPageItem = React.memo(function PdfPageItem({
                   }}
                 />
               ))}
+              {cardMarkIds?.has(highlight.id) && rects.length > 0 && (
+                <button
+                  type="button"
+                  data-highlight-card-mark={highlight.id}
+                  title={t('highlightHasCard')}
+                  aria-label={t('highlightHasCard')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onHighlightClick?.(highlight, e);
+                  }}
+                  style={{
+                    left: `${Math.min(97, rects[0].x + rects[0].width)}%`,
+                    top: `${Math.max(0, rects[0].y - 0.8)}%`,
+                  }}
+                  className="pointer-events-auto absolute z-10 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/80 bg-primary text-[9px] font-bold text-white shadow-sm cursor-pointer"
+                >
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                    <polyline points="2 17 12 22 22 17" />
+                    <polyline points="2 12 12 17 22 12" />
+                  </svg>
+                </button>
+              )}
             </React.Fragment>
           );
         })}
@@ -975,6 +1001,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   autoCropMargins = false,
   direction = 'ltr',
   highlights = EMPTY_HIGHLIGHTS,
+  cardMarkIds,
   activeSelectionInfo = null,
   onSelectionChange,
   onHighlightClick,
@@ -1629,6 +1656,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
                     onPagePainted={onPagePainted}
                     naturalSize={pageDimensions.get(pageNum)}
                     pageHighlights={getHighlightsForPage(pageNum)}
+                    cardMarkIds={cardMarkIds}
                     activeSelectionRects={
                       activeSelectionInfo && activeSelectionInfo.pageNumber === pageNum
                         ? activeSelectionInfo.rects
@@ -1665,6 +1693,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
             onPagePainted={onPagePainted}
             naturalSize={fitSize}
             pageHighlights={getHighlightsForPage(currentPage)}
+            cardMarkIds={cardMarkIds}
             activeSelectionRects={
               activeSelectionInfo && activeSelectionInfo.pageNumber === currentPage
                 ? activeSelectionInfo.rects
@@ -1690,6 +1719,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
               autoCropMargins={autoCropMargins}
               onPagePainted={onPagePainted}
               pageHighlights={getHighlightsForPage(currentPage + 1)}
+              cardMarkIds={cardMarkIds}
               activeSelectionRects={
                 activeSelectionInfo && activeSelectionInfo.pageNumber === currentPage + 1
                   ? activeSelectionInfo.rects
@@ -1724,6 +1754,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
             onPagePainted={onPagePainted}
             naturalSize={fitSize}
             pageHighlights={getHighlightsForPage(currentPage)}
+            cardMarkIds={cardMarkIds}
             activeSelectionRects={
               activeSelectionInfo && activeSelectionInfo.pageNumber === currentPage
                 ? activeSelectionInfo.rects

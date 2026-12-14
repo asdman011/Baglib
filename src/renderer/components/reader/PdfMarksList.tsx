@@ -3,6 +3,7 @@ import { Button, EmptyState, Skeleton } from '../ui';
 import { measurementLabel } from '../../../shared/pdf-study-tools';
 import { useWorkspace } from '../context/WorkspaceContext';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Layers } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import type { PdfReview } from '../../../shared/types/pdf-collaboration';
 import { filterMarks, markKind, markPage, parseShapeMark, type ListedMark, type MarkFilter, type MarkKind } from '../../../shared/pdf-markup';
@@ -24,7 +25,7 @@ const normalize = (text: string) => normalizeArabicText(text, { normalizeTaaMarb
  * by layer, with Acrobat's filters: layer, type, colour, date, status, search; sorted by chapter for EPUB
  * or by page for PDF (Waves 9.2, 9.3, and KEY-274).
  */
-export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, isReflowable, loading = false, error = false, onRetry, onStartMark, t }: {
+export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, onMakeCard, cardMarkIds, isReflowable, loading = false, error = false, onRetry, onStartMark, t }: {
   loading?: boolean;
   error?: boolean;
   onRetry?: () => void;
@@ -33,6 +34,8 @@ export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, isReflow
   reviews?: PdfReview[];
   onJump: (page: number, cfi?: string) => void;
   onOpenMark?: (item: KnowledgeItemDTO, at: { x: number; y: number }) => void;
+  onMakeCard?: (item: KnowledgeItemDTO) => void;
+  cardMarkIds?: ReadonlySet<string>;
   isReflowable?: boolean;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
@@ -91,8 +94,16 @@ export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, isReflow
 
   const renderMarkRow = (mark: ListedMark) => {
     const originalItem = items.find(k => k.id === mark.id);
+    const hasCard = Boolean(cardMarkIds?.has(mark.id));
+    const canMakeCard = Boolean(
+      onMakeCard &&
+      originalItem &&
+      mark.layer === 'study' &&
+      (mark.kind === 'highlight' || mark.kind === 'underline' || mark.kind === 'strike') &&
+      (originalItem.quotedText || originalItem.noteContent),
+    );
     return (
-      <li key={`${mark.layer}-${mark.id}`}>
+      <li key={`${mark.layer}-${mark.id}`} className="rounded-lg border border-subtle bg-surface hover:bg-canvas transition-colors">
         <button
           type="button"
           data-marks-row={mark.id}
@@ -107,7 +118,7 @@ export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, isReflow
               onOpenMark(originalItem, { x: rect.right, y: rect.top });
             }
           }}
-          className="w-full rounded-lg border border-subtle bg-surface p-2 text-start hover:bg-canvas disabled:cursor-default"
+          className="w-full p-2 text-start disabled:cursor-default cursor-pointer"
         >
           <span className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] text-muted">
             {mark.color && (
@@ -140,6 +151,16 @@ export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, isReflow
                 {t(mark.status === 'open' ? 'marksStatusOpen' : 'marksStatusResolved')}
               </span>
             )}
+            {hasCard && (
+              <span
+                data-marks-row-has-card={mark.id}
+                title={t('highlightHasCard')}
+                aria-label={t('highlightHasCard')}
+                className="ms-auto inline-flex items-center gap-0.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary-text"
+              >
+                <Layers size={10} aria-hidden="true" />
+              </span>
+            )}
           </span>
           {mark.text && (
             <span dir="auto" className="line-clamp-3 block whitespace-pre-wrap leading-relaxed text-main">
@@ -147,6 +168,22 @@ export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, isReflow
             </span>
           )}
         </button>
+        {canMakeCard && !hasCard && originalItem && (
+          <div className="flex justify-end border-t border-subtle/50 px-2 py-1">
+            <button
+              type="button"
+              data-marks-row-make-card={mark.id}
+              onClick={event => {
+                event.stopPropagation();
+                onMakeCard?.(originalItem);
+              }}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-primary-text hover:bg-primary/10 cursor-pointer"
+            >
+              <Layers size={11} aria-hidden="true" />
+              {t('highlightMakeCard')}
+            </button>
+          </div>
+        )}
       </li>
     );
   };

@@ -1,6 +1,8 @@
 import { validateQuestion, type QuestionKind, type QuestionPayload } from '../practice';
 export const CARD_SOURCE_KINDS = ['book', 'quran', 'hadith', 'poetry', 'note', 'term', 'person'] as const;
 export type CardSourceKind = typeof CARD_SOURCE_KINDS[number];
+export const CARD_NOTE_TYPES = ['stock-basic', 'stock-cloze'] as const;
+export type CardNoteTypeId = typeof CARD_NOTE_TYPES[number];
 
 const MAX_CARD_TEXT = 20_000;
 const MAX_CARD_FIELD = 500;
@@ -16,6 +18,10 @@ export interface SaveCardInput {
   language?: string;
   /** Only for cards from a library book. */
   workId?: string;
+  /** Optional note type override ('stock-basic' | 'stock-cloze'). */
+  noteTypeId?: CardNoteTypeId;
+  /** Optional target deck id; falls back to the default memorization deck when omitted. */
+  deckId?: string;
   /** Optional existing tags (e.g. 'ai-generated') stored in knowledge_tag. */
   tags?: string[];
 }
@@ -173,6 +179,14 @@ export function validateCardInput(input: unknown): SaveCardInput {
   const tags = Array.isArray(value.tags)
     ? value.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0 && t.length <= 64).map(t => t.trim()).slice(0, 20)
     : undefined;
+  let noteTypeId: CardNoteTypeId | undefined;
+  if (value.noteTypeId !== undefined && value.noteTypeId !== null && value.noteTypeId !== '') {
+    if (typeof value.noteTypeId !== 'string' || !CARD_NOTE_TYPES.includes(value.noteTypeId as CardNoteTypeId)) {
+      throw new Error('invalid-request');
+    }
+    noteTypeId = value.noteTypeId as CardNoteTypeId;
+  }
+  const deckId = optionalField(value.deckId);
   return {
     ...validateQuestion(value.questionKind, value.payload),
     front,
@@ -182,6 +196,8 @@ export function validateCardInput(input: unknown): SaveCardInput {
     sourceLabel: optionalField(value.sourceLabel),
     language: optionalField(value.language),
     workId: optionalField(value.workId),
+    ...(noteTypeId ? { noteTypeId } : {}),
+    ...(deckId ? { deckId } : {}),
     ...(tags?.length ? { tags } : {}),
   };
 }
