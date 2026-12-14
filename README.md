@@ -24,7 +24,7 @@ Feedback that helps most: architecture and boundaries, data model, security of t
 |---|---|
 | [AGENTS.md](AGENTS.md) | The project's rules: architecture, i18n, Git and verification gates. |
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), [CURRENT_TASK.md](CURRENT_TASK.md) | What is built, what is pending, and dated notes of each change with its tests. |
-| [docs/](docs) | 18 architecture decisions (`ADR-*.md`), the [data dictionary](docs/data-dictionary.md), the [design system](docs/DesignSystem.md). |
+| [docs/](docs) | 18 architecture decisions in [docs/adr/](docs/adr), the [data dictionary](docs/data-model/data-dictionary.md), the [design system](docs/design/DesignSystem.md). |
 | [docs/features/](docs/features) | About 100 feature notes: research, decisions, and what was verified. |
 | [src/main/index.ts](src/main/index.ts) | Electron entry: window, `app://` protocol, content security, IPC registration. |
 | [src/preload/index.ts](src/preload/index.ts) | Everything the interface may ask of the main process (`window.electronAPI`). |
@@ -261,8 +261,8 @@ npm run build:research-editor
 
 Built with Electron, Next.js, React, TypeScript, SQLite (better-sqlite3), PDF.js, foliate-js, CodeMirror, BlockSuite and ts-fsrs.
 
-Before contributing, read [AGENTS.md](AGENTS.md), the [design system](docs/DesignSystem.md) and the [architecture decisions](docs/). Every visible text must exist in Arabic and English, and every change must be checked in both directions.
+Before contributing, read [AGENTS.md](AGENTS.md), the [design system](docs/design/DesignSystem.md) and the [architecture decisions](docs/adr/). Every visible text must exist in Arabic and English, and every change must be checked in both directions.
 
 ## Rights
 
-No licence has been published for BagLib's own code. Third-party components and datasets keep their own licences; see [Legal and Licensing Risks](docs/Legal%20and%20Licensing%20Risks.md) and the [research editor's attributions](research-editor/README.md).
+No licence has been published for BagLib's own code. Third-party components and datasets keep their own licences; see [Legal and Licensing Risks](docs/legal/Legal%20and%20Licensing%20Risks.md) and the [research editor's attributions](research-editor/README.md).

@@ -13,7 +13,7 @@ import { BrowserExtensionLoader } from '../browser/extension-loader';
  *   extensions, added in Settings → Extensions, run here as in any browser — KEY-593);
  * - BagLib's own tools (toolbar, companion notes, progress) live outside the page;
  * - text is read from the page only when the user asks to clip their own selection.
- * See docs/Legal and Licensing Risks.md §4.
+ * See docs/legal/Legal and Licensing Risks.md §4.
  *
  * The view draws above the renderer's DOM, so the renderer hides it whenever its tab is not visible or a BagLib
  * overlay (menu, dialog) needs the space, and shows a still image of the page meanwhile.

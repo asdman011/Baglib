@@ -66,6 +66,14 @@ docs/*
 !docs/*.dbml
 !docs/*.docx
 !docs/features/
+!docs/adr/
+!docs/plan/
+!docs/data-model/
+!docs/design/
+!docs/legal/
+!docs/engineering/
+!docs/agents/
+!docs/research/
 libgen-calibre-store-plugin-main/
 
 # pdf.js vendor assets (generated via copy:pdfjs)

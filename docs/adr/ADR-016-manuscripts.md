@@ -34,7 +34,7 @@ manuscript-assets/<blobId> is the approved folder concept beside the database. R
 
 ## Evidence and references
 
-- [Research Editor Plan revision 2.1](features/feature%20-%20Research%20Editor%20Plan.md), Storage and RE-3, with R3/R6 approvals.
+- [Research Editor Plan revision 2.1](../features/feature%20-%20Research%20Editor%20Plan.md), Storage and RE-3, with R3/R6 approvals.
 - [ADR-008](ADR-008-version-history-and-recovery.md), history schema and recoverable versions.
 - src/main/database/migrations/029_manuscripts.ts and migrations/index.ts.
 - src/main/database/repositories/manuscript.repository.ts, src/shared/manuscript-snapshot.ts and src/shared/manuscripts.ts.

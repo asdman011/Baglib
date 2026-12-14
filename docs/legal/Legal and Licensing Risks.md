@@ -67,7 +67,7 @@ Why it matters (**General**):
 ## 3. Bundled third-party tools
 
 **Recorded:**
-- `docs/pdf-workstation-setup.md` (packaged-build licence and signature table, 2026-11-24);
+- `docs/engineering/pdf-workstation-setup.md` (packaged-build licence and signature table, 2026-11-24);
 - `docs/features/Stirling-PDF.md` §2;
 - `docs/features/PyMuPDF.md`.
 
@@ -209,6 +209,6 @@ The bundled `sunnah_merged_quranlab_v1.sqlite` (about 1.56 GB) mixes these sourc
 4. Add a third-party licence screen and source offers (§3).
 5. Keep written permissions for the bundled Quran, hadith, poetry and Shamela data (§5).
 6. Verify the OAuth apps for Google and Microsoft (§6).
-7. Code-sign the app and the bundled tools (`docs/pdf-workstation-setup.md`).
+7. Code-sign the app and the bundled tools (`docs/engineering/pdf-workstation-setup.md`).
 8. Write a privacy notice (§7).
 9. Have a lawyer review this file.

@@ -82,7 +82,7 @@ The user asked for the whole Coursera site inside BagLib, with BagLib's layout a
   - `src/main/services/courses/coursera-embed.ts` owns one sandboxed `WebContentsView` in the isolated `persist:coursera` session;
   - `src/renderer/components/courses/CourseraView.tsx` places it over a placeholder in the **Coursera** workspace view (navigation → Research → Coursera, the command palette, single-instance tab);
   - the live view draws above the DOM, so it is detached whenever the tab is hidden or a BagLib overlay (`role=dialog|menu|listbox|alertdialog`, `dialog[open]`) is open. A still image (`capturePage`) stays in its place meanwhile.
-- **Browser-like on purpose** (`docs/Legal and Licensing Risks.md` §4):
+- **Browser-like on purpose** (`docs/legal/Legal and Licensing Risks.md` §4):
   - Coursera's pages are unchanged and no script or style is injected;
   - page text is read only when the user presses **Clip to note**, and only their own selection;
   - no video download, no AI on course content.

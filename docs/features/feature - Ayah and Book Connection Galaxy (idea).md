@@ -1,7 +1,7 @@
 # Idea: Ayah and Book Connection Galaxy
 
 **Status:** idea only, recorded 2026-11-24 from the user's description. Nothing is designed or built. It needs a lot of work on layout and UX before any implementation.
-**Jira:** KEY-459. **Recorded by:** Claude Code. **Related:** KEY-252 (munasabah: frequency by root and lemma, and source lines on connections), the research editor mind maps (KEY-364 / ADR-016), `docs/Legal and Licensing Risks.md` §7.
+**Jira:** KEY-459. **Recorded by:** Claude Code. **Related:** KEY-252 (munasabah: frequency by root and lemma, and source lines on connections), the research editor mind maps (KEY-364 / ADR-016), `docs/legal/Legal and Licensing Risks.md` §7.
 **Called by the user:** a major feature for the Quran, and later for books too.
 
 ---
@@ -50,7 +50,7 @@ The user is concerned that **some people will make very bad decisions about conn
 - Other people's links stay separate from scholarly ones and are never mixed in without a label.
 - Possibly a review or curation step, trusted contributors, reporting, and hiding weak links.
 - Automatic suggestions (shared roots, topics, similar wording) are suggestions, never presented as munasabah scholarship. KEY-252 already says munasabah needs a citable source.
-- Legal side: hosting other people's content brings moderation and takedown duties (`docs/Legal and Licensing Risks.md` §7).
+- Legal side: hosting other people's content brings moderation and takedown duties (`docs/legal/Legal and Licensing Risks.md` §7).
 
 ## 3. For books
 

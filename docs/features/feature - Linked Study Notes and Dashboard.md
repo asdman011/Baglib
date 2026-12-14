@@ -12,7 +12,7 @@ Investigated and implemented from Baglib source on 2026-10-26 (Codex). This is a
 
 ## Storage and boundaries
 
-The following settings-backed storage description records the original implementation. ADR-008 and migration 021 superseded it with canonical knowledge-owned study notes and recoverable history. Current `StudyNotesService` reads `knowledge` / `study_note_detail`, with settings retained for legacy conversion and the service's compatibility mode. See `docs/data-dictionary.md` and `docs/ADR-008-version-history-and-recovery.md` for the approved storage contracts.
+The following settings-backed storage description records the original implementation. ADR-008 and migration 021 superseded it with canonical knowledge-owned study notes and recoverable history. Current `StudyNotesService` reads `knowledge` / `study_note_detail`, with settings retained for legacy conversion and the service's compatibility mode. See `docs/data-model/data-dictionary.md` and `docs/adr/ADR-008-version-history-and-recovery.md` for the approved storage contracts.
 
 `StudyNotesService` stores personal note documents in existing SQLite `app_settings` rows named `study.note.v1:<id>`. Each document contains its ID, title, content, aliases, tags, optional work attachment and timestamps. This introduces no SQL table, column, foreign key, canonical library entity or dependency. Each save updates one key rather than replacing a shared array. General, Quran and Sunnah notes do not require fabricated library works.
 
@@ -20,7 +20,7 @@ Book-attached captures also use existing `knowledge.save`/`note_detail` contract
 
 Dashboard and reader-initiated drafts use separate settings keys (`dashboard.scratchpad.draft.v1` and `study.capture.draft.v1`). Opening another reference preserves an existing capture draft and adds the requested reference. Failed saves retain the editor content. Book knowledge writes and settings metadata writes are separate operations; retry uses the same note ID so a partial failure does not generate duplicate notes.
 
-Sacred corpora remain immutable and isolated as required by [ADR-004](../ADR-004-multivolume-works-and-sacred-corpus-partitioning.md) and [ADR-005](../ADR-005-unified-mushaf-reader-and-reading-profile-isolation.md). Quran links encode `hafs` or `warsh`, surah and local ayah number; they never infer global indices. Sunnah links encode the existing collection, chapter and source hadith ID. Source lookup fails explicitly if the corresponding corpus is unavailable.
+Sacred corpora remain immutable and isolated as required by [ADR-004](../adr/ADR-004-multivolume-works-and-sacred-corpus-partitioning.md) and [ADR-005](../adr/ADR-005-unified-mushaf-reader-and-reading-profile-isolation.md). Quran links encode `hafs` or `warsh`, surah and local ayah number; they never infer global indices. Sunnah links encode the existing collection, chapter and source hadith ID. Source lookup fails explicitly if the corresponding corpus is unavailable.
 
 ## Link and search contracts
 

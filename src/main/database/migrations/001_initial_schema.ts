@@ -1,7 +1,7 @@
 /**
  * Migration 001 — Initial Library Domain Schema
  *
- * Strictly matches the approved schema in docs/baglib-library-domain-schema (2).dbml
+ * Strictly matches the approved schema in docs/data-model/baglib-library-domain-schema (2).dbml
  *
  * Tables (24):
  *   1. Core Catalog:       work_type, work, author, work_author, edition, source,

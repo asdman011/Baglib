@@ -109,7 +109,7 @@ For validation install the official [veraPDF CLI](https://docs.verapdf.org/insta
 
 ## Google Drive / OneDrive
 
-Open a PDF → Document workstation → **Cloud files**. Save the registered desktop client ID; this does not open the browser. For Microsoft also specify `common`, `organizations`, `consumers` or the tenant UUID. Details and exact native redirect registration are in [Google Drive](features/Google%20Drive.md) and [Microsoft OneDrive](features/Microsoft%20OneDrive.md).
+Open a PDF → Document workstation → **Cloud files**. Save the registered desktop client ID; this does not open the browser. For Microsoft also specify `common`, `organizations`, `consumers` or the tenant UUID. Details and exact native redirect registration are in [Google Drive](../features/Google%20Drive.md) and [Microsoft OneDrive](../features/Microsoft%20OneDrive.md).
 
 Only press **Connect and sign in through browser** when ready to review the provider's consent screen. The user deferred that step; no real account login was attempted during implementation. Tokens stay encrypted in main-process private settings and never enter renderer status. Disconnect removes local credentials and disables sync; revoke the account grant separately through the provider if needed.
 

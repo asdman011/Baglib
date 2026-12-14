@@ -13,7 +13,7 @@ This matters most: much of what Gemini proposes already exists, so the add-on is
 
 | Area | What exists | Where |
 | :--- | :--- | :--- |
-| Physical copies in the data model | `source.source_type = 'physical'` (and `'hybrid'` when a work also has a file). `physical_source_detail` has `room`, `bookcase`, `shelf`, `shelf_section`, `condition`, `lending_status`, `purchase_date`, `price`. | migrations 001 and 004, `work.repository.ts` `addBook`, `docs/data-dictionary.md` §1.5 |
+| Physical copies in the data model | `source.source_type = 'physical'` (and `'hybrid'` when a work also has a file). `physical_source_detail` has `room`, `bookcase`, `shelf`, `shelf_section`, `condition`, `lending_status`, `purchase_date`, `price`. | migrations 001 and 004, `work.repository.ts` `addBook`, `docs/data-model/data-dictionary.md` §1.5 |
 | Shelf location UI and lists | Location tree, distinct rooms, bookcases and shelves for autocomplete, inventory stats, lending. | `services/physical/physical-library.service.ts`, `ipc/physical.ts` |
 | Contributors with roles | `work_author.role`, including `editor` (labelled محقق / محرر), `translator`, `commentator`. | `shared/types/metadata.ts` `ContributorRole`, `addBook` contributors |
 | Multi-volume sets | ADR-004: each volume is its own Work → Edition → Source; `seriesTitle`, `volumeNumber`, `totalVolumes` live in `work.metadata_json`, Arabic and Persian digits accepted. | `docs/ADR-004-...md`, `BookItemInput` |

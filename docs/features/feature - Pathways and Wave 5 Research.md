@@ -1,6 +1,6 @@
 # Pathways and Wave 5 Research
 
-Wave 5: KEY-247 to KEY-254, under KEY-224, KEY-227 and KEY-228. Implemented in the working tree on 2026-11-02 by Claude Code. Not committed, not pushed and not updated in Jira. Storage decisions are in [ADR-009](../ADR-009-pathways-research-and-curriculum.md).
+Wave 5: KEY-247 to KEY-254, under KEY-224, KEY-227 and KEY-228. Implemented in the working tree on 2026-11-02 by Claude Code. Not committed, not pushed and not updated in Jira. Storage decisions are in [ADR-009](../adr/ADR-009-pathways-research-and-curriculum.md).
 
 ## What each ticket got
 

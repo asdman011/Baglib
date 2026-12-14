@@ -47,7 +47,7 @@ The user reads your final message to learn **what you did and what it means for 
 
 Work non-stop through the task queue. Do not end your session or wait for the user between tasks.
 
-1. Take the next task from the queue in `docs/Agent Prompt - Next Tasks KEY-269-278.md`: the first To Do task whose blockers are done and that no other agent has claimed on the board (`docs/agent-ops/board.md`, see "Roles, board and handover" below). Claim it there before you start.
+1. Take the next task from the queue in `docs/agents/Agent Prompt - Next Tasks KEY-269-278.md`: the first To Do task whose blockers are done and that no other agent has claimed on the board (`docs/agent-ops/board.md`, see "Roles, board and handover" below). Claim it there before you start.
 2. When a task is implemented and verified, write its handoff in `CURRENT_TASK.md` with the exact files it changed. Then commit and push it without asking (see section 2), and immediately take the next task.
 3. Do not stop to ask routine questions. Make the reasonable choice that follows the task description and these rules, and record it.
 4. Stop and ask only at a hard gate: a new dependency, a download, or a destructive action. Database changes are not a gate (see "Database changes" in section 3). While a gate waits for an answer, record it in `CURRENT_TASK.md`, then continue with another unblocked task that does not touch the same files.

@@ -82,7 +82,7 @@ If either default is unavailable, stop and tell the user. Never silently switch 
 
 ## 4. The task queue
 
-The tasks, with their order, blockers and pairs that are safe to run together, are in `docs/Agent Prompt - Next Tasks KEY-269-278.md`. That file is also the prompt you give implementers.
+The tasks, with their order, blockers and pairs that are safe to run together, are in `docs/agents/Agent Prompt - Next Tasks KEY-269-278.md`. That file is also the prompt you give implementers.
 
 **Order:** KEY-278, 269, 270, 273, 277, 276, 275, 274, 272, 271.
 

@@ -34,7 +34,7 @@ REA `list_browser_targets` and `inspect_web_page` observed Chrome 128 / Electron
 
 RE-10 owns the installer checkbox, packaged installer verification and the absent-editor manuscript preview. The development-origin smoke uses the production Next export served on localhost, so Next development HMR has no separate verification claim. The bundle scan establishes engine isolation, without a quantified before/after startup-time benchmark. RE-4 and later editor tasks own additional BlockSuite behavior and source blocks. Work, Edition and Source schema and contracts retain their approved roles.
 
-Related references are [Research Editor Plan](feature%20-%20Research%20Editor%20Plan.md) and [ADR-016](../ADR-016-manuscripts.md).
+Related references are [Research Editor Plan](feature%20-%20Research%20Editor%20Plan.md) and [ADR-016](../adr/ADR-016-manuscripts.md).
 
 ## KEY-366 source-block investigation, 2026-11-14–15 (Codex)
 

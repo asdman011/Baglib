@@ -334,6 +334,6 @@ Rejected alternatives:
 
 ## 6. Approval
 **Approved by the user on 2026-11-17** ("Approve ADR-017"), as written in revision 2 with sections 3.8 and 3.11.
-- `docs/data-dictionary.md` section 5.4 records the approved model.
+- `docs/data-model/data-dictionary.md` section 5.4 records the approved model.
 - KEY-389, KEY-390, KEY-392 and KEY-393 are unblocked.
 - Follow-up decision KEY-406 stays open.

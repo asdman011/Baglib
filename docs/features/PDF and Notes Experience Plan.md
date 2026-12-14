@@ -226,7 +226,7 @@ Separate open finding: the original full save/undo fixture fails its old mark-co
 
 ### 2026-11-05, Claude Code — approval and Wave 8 slice
 
-- Approval: the user approved the plan with the recommended answers. ADR-010 (`docs/ADR-010-comment-threads-resolve-and-anchors.md`) records D3; migration 023 waits for Wave 9. D1 (CodeMirror 6) is approved in principle; the download still needs the user to confirm the stated size (22 packages, about 4.5 MB unpacked per npm registry metadata). Nothing was downloaded.
+- Approval: the user approved the plan with the recommended answers. ADR-010 (`docs/adr/ADR-010-comment-threads-resolve-and-anchors.md`) records D3; migration 023 waits for Wave 9. D1 (CodeMirror 6) is approved in principle; the download still needs the user to confirm the stated size (22 packages, about 4.5 MB unpacked per npm registry metadata). Nothing was downloaded.
 - Correction after reading the workstation code: much of Wave 8 already existed. `PdfWorkstationPanel` already has a four-zone layout (activity rail with view, organize and security modes, a library panel with thumbnails, bookmarks and comments tabs, a tools panel with a grouped directory, a bottom page bar), a tools hub with pipelines, and the selection menu already offers five colours, note, quote, question, knowledge card, dictionary, AI, read aloud and copy citation. A "keep highlighter on" mode existed in code (`isInstantHighlightMode`) but nothing could turn it on, and it did not work for PDFs.
 - Added:
   - `ReaderMarkupBar` in the PDF workstation header: highlight colour, a lock that keeps the highlighter on (Acrobat's keep-tool-selected, Zotero's locked mode), and a shortcuts button. Below the md width only the current colour shows.

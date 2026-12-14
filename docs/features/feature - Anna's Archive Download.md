@@ -106,7 +106,7 @@ Anna's Archive addresses live in the same updatable source URL file as LibGen's 
 
 ## Legal note
 
-See `docs/Legal and Licensing Risks.md` §2. The user chose on 2026-11-25 to keep the shadow-library sources during development. This feature widens that risk and must be part of the pre-release decision.
+See `docs/legal/Legal and Licensing Risks.md` §2. The user chose on 2026-11-25 to keep the shadow-library sources during development. This feature widens that risk and must be part of the pre-release decision.
 
 ## Open questions
 

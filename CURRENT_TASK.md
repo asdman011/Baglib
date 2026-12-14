@@ -1,3 +1,11 @@
+## KEY-681: docs/ organised into topic folders, version-one plan added (2026-12-14). Agent: Claude Code. Status: done, pushed
+- **Request:** save the v1 plan to docs/plan, gather ADRs into docs/adr, sort the other docs by topic with git mv, keep names, fix links, delete nothing.
+- **Plan:** docs/plan/baglib-v1-plan.md exported from the Claude Doc (byte count matched), then updated to the user's Word copy (also committed in docs/plan): no "More tools" switch; everything already built ships visible.
+- **Moves (29, git mv):** 17 ADRs → docs/adr/; Next Steps Plan → docs/plan/; data-dictionary.md/.docx and the .dbml → docs/data-model/; DesignSystem → docs/design/; Legal and Licensing Risks → docs/legal/; pdf-workstation-setup, lint-remediation, data-archive → docs/engineering/; Agent Prompt KEY-269-278 and Claude Orchestrator Prompt → docs/agents/; Ideas from Study and Research Links → docs/research/.
+- **Links:** old paths rewritten in AGENTS.md, README.md, README.ar.md, CURRENT_TASK.md, IMPLEMENTATION_PLAN.md, 12 feature notes, moved files' relative links, and comments in 001_initial_schema.ts and coursera-embed.ts. .gitignore un-ignores the new folders. A repo-wide search found no remaining old paths; the 7 broken relative links left are older and unrelated.
+- **Left in place:** docs/features (120 notes), docs/agent-ops (local), docs/review, and the sample PDF that tests read from docs/.
+- **Jira:** KEY-681 (new epic KEY-680, label Library).
+
 ## KEY-678: npm run dev stops with EBUSY on the extension preload (2026-12-13). Agent: Claude Code. Status: fixed, verified, pushed
 - **Problem:** `npm run dev` sometimes stops with `EBUSY ... unlink dist\chrome-extension-api.preload.js`. The predev copy writes that file into `dist/`, then tsup's `clean: true` deletes it at once while Windows still holds it (likely a security scan).
 - **Fix:** `tsup.config.ts` now uses `clean: ['!**/chrome-extension-api.preload.js']`. Everything else in `dist/` is still cleaned; the three copies of the preload are left alone.
@@ -12,9 +20,9 @@
     - Added `feed_subject_corrections` table with **no foreign key** to `feed_items` (or `feed_sources`), unique index `idx_feed_subject_corrections_source_guid(source_id, item_guid)`, and `idx_feed_subject_corrections_created_at(created_at DESC)`.
     - Updated `setUserItemSubjects` to snapshot the article metadata (summary capped at 600 chars) and pre-correction non-locked auto subjects (`[{subject, origin, evidence}]`), upsert into `feed_subject_corrections` inside the same transaction (latest `user_subjects_json` wins, `[]` for "none of these", original `auto_subjects_json` preserved on subsequent edits), and trim the table after each write to keep at most the newest 5,000 rows (`FEED_SUBJECT_CORRECTIONS_CAP`). Added `listSubjectCorrections`.
   - `src/main/services/feed/subject-service.ts`: passed `feedCategories: item.categories` in `reclassifySourceItems`, `backfillFeedSubjectsOnceSync`, and `scheduleFeedSubjectBackfillOnce`.
-  - `docs/data-dictionary.md`: documented `feed_items.categories_json` and `feed_subject_corrections`.
+  - `docs/data-model/data-dictionary.md`: documented `feed_items.categories_json` and `feed_subject_corrections`.
   - `tests/services/feed-subject-corrections.test.ts`: 5 unit tests covering idempotent migration, category storage/caps on insert & update, `reclassifySourceItems` + backfill using stored categories, survival across `pruneOldUnread` and `pruneSourceItems`, `auto_subjects_json` recording and preservation across repeated corrections, empty `user_subjects_json` for "none", 5,000-row trimming, and unchanged Arabic titles/categories round-trip.
-- **Database change:** In `partitions/baglib_feed.sqlite` (`initFeedSchema`), added idempotent nullable column `feed_items.categories_json TEXT` and new table `feed_subject_corrections` (no foreign key to `feed_items`, unique index on `(source_id, item_guid)`, secondary index on `created_at DESC`, capped at newest 5,000 rows). Existing data preserved; documented in `docs/data-dictionary.md`. No new dependency or download.
+- **Database change:** In `partitions/baglib_feed.sqlite` (`initFeedSchema`), added idempotent nullable column `feed_items.categories_json TEXT` and new table `feed_subject_corrections` (no foreign key to `feed_items`, unique index on `(source_id, item_guid)`, secondary index on `created_at DESC`, capped at newest 5,000 rows). Existing data preserved; documented in `docs/data-model/data-dictionary.md`. No new dependency or download.
 - **Checks:**
   - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
   - `npm run build:main`: PASS.
@@ -27,7 +35,7 @@
 - **Files:**
   - `src/main/services/feed/feed-db.ts`
   - `src/main/services/feed/subject-service.ts`
-  - `docs/data-dictionary.md`
+  - `docs/data-model/data-dictionary.md`
   - `tests/services/feed-subject-corrections.test.ts`
   - `CURRENT_TASK.md`
 
@@ -45,12 +53,12 @@
   - `src/main/services/feed/adapters/rss-parse.ts`: extracts `<category>`, `<dc:subject>`, Atom `<category term/label>`, and JSON Feed `tags` into `FeedItemInput.categories`.
   - `src/main/services/feed/subject-classifier.ts`: pure bilingual classifier (`classifyFeedItemSubjects`) mapping feed tags, BBC/Al Jazeera EN & AR + general URL sections, and whole-word Arabic (after `normalizeArabicText` with `normalizeTaaMarbuta: false`) & English keywords into up to 2 `ScholarlyInterestTag`s with `origin` (`source | feed_tag | keyword | url`) and `evidence`, leaving unconfident items Unsorted (`[]`).
   - `src/main/services/feed/subject-service.ts`: resolves source interest tags from the catalog/category, classifies items at sync time, reclassifies unlocked items when a source's `subjectMode` changes, and runs the one-time background backfill (`subjects.backfill.v1.done`).
-  - `src/main/services/feed/feed-db.ts` & `docs/data-dictionary.md`: added `feed_item_subjects(item_id, subject, origin, evidence, locked)` table + index and idempotent `feed_sources.subject_mode` column migration; lock-safe auto-subject writes (never touching `locked = 1` rows, including an internal `_none` sentinel when a user explicitly removes all subjects); `listItems` subject/`unsorted` filter; `getCounts` `bySubject` & `unsortedUnread`.
+  - `src/main/services/feed/feed-db.ts` & `docs/data-model/data-dictionary.md`: added `feed_item_subjects(item_id, subject, origin, evidence, locked)` table + index and idempotent `feed_sources.subject_mode` column migration; lock-safe auto-subject writes (never touching `locked = 1` rows, including an internal `_none` sentinel when a user explicitly removes all subjects); `listItems` subject/`unsorted` filter; `getCounts` `bySubject` & `unsortedUnread`.
   - `src/main/services/feed/sync-scheduler.ts`, `src/main/ipc/feed.ts`, `src/preload/index.ts`, `src/shared/feed.ts`: sync-time classification, background backfill on bootstrap, `feed:set-item-subjects` IPC, `subjectMode` update & reclassify.
   - `src/renderer/components/feed/{FeedStream,FeedView,FeedSubjectPopover,FeedEditSourceModal}.tsx` & `src/renderer/translations.ts`: subject chip row (`All`, subjects with unread counts, `Unsorted`) combined with existing filters and remembered in `localStorage` (`baglib.feed.subjectFilter.v1`), up to 2 subject pills per article (solid for confirmed/feed-tag/source, faint for keyword/url), click-to-explain popover with Change/Remove saving `origin = 'user'` + `locked = 1`, per-source `Article subject mode` setting in `FeedEditSourceModal`, and 16 AR/EN translation keys using logical CSS.
   - `tests/services/feed-subject-classifier.test.ts` (7 tests) & `tests/ui/settings-directory-coverage.test.ts` (registered operational key `baglib.feed.subjectFilter.v1`).
   - `scripts/feed-subject-live/{main.cjs,run.mjs}`: live check syncing BBC, New Scientist, Al Jazeera EN & AR in AR (RTL) and EN (LTR).
-- **Database change:** Added `feed_item_subjects` table + `idx_feed_item_subjects_subject` index and idempotent `feed_sources.subject_mode` column in `partitions/baglib_feed.sqlite` (documented in `docs/data-dictionary.md`). No new dependency or download.
+- **Database change:** Added `feed_item_subjects` table + `idx_feed_item_subjects_subject` index and idempotent `feed_sources.subject_mode` column in `partitions/baglib_feed.sqlite` (documented in `docs/data-model/data-dictionary.md`). No new dependency or download.
 - **Checks:**
   - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
   - `npm run build:main`: PASS.
@@ -72,7 +80,7 @@
   - `src/renderer/components/feed/FeedView.tsx`
   - `src/renderer/components/feed/FeedEditSourceModal.tsx`
   - `src/renderer/translations.ts`
-  - `docs/data-dictionary.md`
+  - `docs/data-model/data-dictionary.md`
   - `tests/services/feed-subject-classifier.test.ts`
   - `tests/ui/settings-directory-coverage.test.ts`
   - `scripts/feed-subject-live/main.cjs`
@@ -1486,11 +1494,11 @@
 ## Per-book searchable text status & "N books were not searched" notice (`KEY-582`) (2026-12-08, brief `docs/agent-ops/tasks/KEY-582.md`). Agent: Antigravity
 - **Scope:** Approved migration `042_book_text_status.ts` (`book_text_status` table keyed by `work_id`, matching `book_content_fts.book_id` and `BookIndexer`, preserving Work → Edition → Source), pure shared text-status classifier (`src/shared/book-text-status.ts`), main-process hooks (`BookIndexer`, `pdf-text-worker.ts`/`pdf-text.ts`, `system:extract-pdf-text`, `search:index-book-content`, `search:reindex-page-content`, `settings:set` for `ocrPage:*`, and `ocr.service.ts`), grouped search footer notice + expandable list inside `[data-global-search-footer-slot]` (`UnsearchedBooksNotice.tsx`, `GroupedSearchView.tsx`, `GlobalSearchActionBridge.tsx`, `FullPageBookReader.tsx`), optional status badge in `BookDetailOverview.tsx`, and schema/feature docs. No new dependencies, no other schema changes, no bilingual columns, no push, no Jira edits.
 - **Changes:**
-  1. **Migration 042 & Repository (`src/main/database/migrations/042_book_text_status.ts`, `src/main/database/migrations/index.ts`, `src/main/database/repositories/book-text-status.repository.ts`, `docs/data-dictionary.md`, `docs/features/feature - Global Grouped Search.md`):** Added `book_text_status` (`work_id TEXT PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE`, `status` CHECK across 7 values: `searchable`, `partial`, `needs_ocr`, `corrupt_text`, `encrypted`, `unreadable`, `not_indexed`, `pages_with_text`, `page_count`, `file_fingerprint`, `checked_at`, plus `idx_book_text_status_status`). Repository queries all non-deleted digital document works (excluding lectures & audio/video), resolves `work_id` from `source_id` / `ocrPage:*` keys / file paths, and computes the fast SQLite unsearched summary.
+  1. **Migration 042 & Repository (`src/main/database/migrations/042_book_text_status.ts`, `src/main/database/migrations/index.ts`, `src/main/database/repositories/book-text-status.repository.ts`, `docs/data-model/data-dictionary.md`, `docs/features/feature - Global Grouped Search.md`):** Added `book_text_status` (`work_id TEXT PRIMARY KEY REFERENCES work(id) ON DELETE CASCADE`, `status` CHECK across 7 values: `searchable`, `partial`, `needs_ocr`, `corrupt_text`, `encrypted`, `unreadable`, `not_indexed`, `pages_with_text`, `page_count`, `file_fingerprint`, `checked_at`, plus `idx_book_text_status_status`). Repository queries all non-deleted digital document works (excluding lectures & audio/video), resolves `work_id` from `source_id` / `ocrPage:*` keys / file paths, and computes the fast SQLite unsearched summary.
   2. **Pure Shared Classifier (`src/shared/book-text-status.ts`):** Exported thresholds (`MIN_PAGE_LETTERS=8`, `SEARCHABLE_PAGE_RATIO=0.6`, `MIN_CORRUPT_SAMPLE_CHARS=80`, `MIN_LETTER_RATIO=0.45`, `MIN_CLEAN_WORD_RATIO=0.35`, `MAX_STRANGE_CHAR_RATIO=0.3`, Arabic script-mismatch checks) calibrated against real AR/EN/scanned/broken-font PDFs in `tests/real-files/`. Detects broken-font / ASCII-soup PDFs (e.g. `مآلات الخطاب المدني`: `letterRatio=0.287`, `cleanWordRatio=0.199`, `arabicRatio=0`) as `corrupt_text`, PUA/control-char junk and worker-reported `unreadablePageCount` as `corrupt_text`, password errors as `encrypted`, image-only scans as `needs_ocr`, and lifts books out of `needs_ocr` or `corrupt_text` into `partial` / `searchable` as OCR pages (`ocrPage:*`) are added. Exported strict OCR safety guard `canRunOcrForTextStatus` (never allows OCR for `searchable`).
   3. **Worker, Indexer & OCR Hooks (`src/main/pdf-text-worker.ts`, `src/main/services/pdf-text.ts`, `src/main/services/search/book-indexer.ts`, `src/main/ipc/{database,system,library-views}.ts`, `src/main/services/ocr/ocr.service.ts`, `src/preload/index.ts`):** Extended existing `pdf-text-worker.ts` (no new process) with additive `unreadablePageCount`/`rawTotalChars` and preserved `PasswordException` error names. Updated `BookIndexer` (`PDF_TEXT_VERSION=2`) to classify & persist `book_text_status`, re-check on `file_fingerprint` changes, exclude corrupt native text from `book_content_fts` (while keeping user OCR pages), and expose `searchIndex.getBookTextStatus` + `searchIndex.unsearchedSummary` over preload IPC. Wired direct PDF extraction (`system:extract-pdf-text`), non-PDF text indexing (`search:index-book-content` → `searchable`), and OCR updates (`settings:set` `ocrPage:*`, `search:reindex-page-content`, `ocr.service.ts`).
   4. **Footer Notice, List & Details Badge (`src/renderer/components/search/{UnsearchedBooksNotice,GroupedSearchView,GlobalSearchActionBridge}.tsx`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/library/BookDetailOverview.tsx`, `src/shared/global-search.ts`, `src/renderer/translations.ts`):** Rendered quiet pluralized notice (`formatCountText`, 6 Arabic forms + English singular/plural) inside `[data-global-search-footer-slot]` only when `N > 0` and the query ran over `insideBooks`. **Show them** expands a scrollable list showing `<bdi>` book title, localized status in words, broken-text explanation for `corrupt_text`, **Run OCR** for `needs_ocr`/`corrupt_text` (opens existing reader OCR panel via validated `open-book-ocr` action, refused in `GlobalSearchActionBridge` if status is `searchable`), **Index now** for `not_indexed`, and **Check all books** when multiple PDFs are unindexed. Added subtle `[data-detail-text-status]` badge in `BookDetailOverview.tsx`. Registered `'baglib:pending-reader-ocr'` as operational in `tests/ui/settings-directory-coverage.test.ts`.
-- **Exact files changed:** `src/shared/book-text-status.ts`, `src/shared/global-search.ts`, `src/main/database/migrations/042_book_text_status.ts`, `src/main/database/migrations/index.ts`, `src/main/database/repositories/book-text-status.repository.ts`, `src/main/pdf-text-worker.ts`, `src/main/services/pdf-text.ts`, `src/main/services/search/book-indexer.ts`, `src/main/ipc/database.ts`, `src/main/ipc/system.ts`, `src/main/ipc/library-views.ts`, `src/main/services/ocr/ocr.service.ts`, `src/preload/index.ts`, `src/renderer/components/search/UnsearchedBooksNotice.tsx`, `src/renderer/components/search/GroupedSearchView.tsx`, `src/renderer/components/search/GlobalSearchActionBridge.tsx`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/library/BookDetailOverview.tsx`, `src/renderer/translations.ts`, `docs/data-dictionary.md`, `docs/features/feature - Global Grouped Search.md`, `tests/services/book-text-status.test.ts`, `tests/ui/unsearched-books-ui.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `scripts/text-status-live/run.mjs`, `scripts/text-status-live/main.cjs`, `CURRENT_TASK.md`.
+- **Exact files changed:** `src/shared/book-text-status.ts`, `src/shared/global-search.ts`, `src/main/database/migrations/042_book_text_status.ts`, `src/main/database/migrations/index.ts`, `src/main/database/repositories/book-text-status.repository.ts`, `src/main/pdf-text-worker.ts`, `src/main/services/pdf-text.ts`, `src/main/services/search/book-indexer.ts`, `src/main/ipc/database.ts`, `src/main/ipc/system.ts`, `src/main/ipc/library-views.ts`, `src/main/services/ocr/ocr.service.ts`, `src/preload/index.ts`, `src/renderer/components/search/UnsearchedBooksNotice.tsx`, `src/renderer/components/search/GroupedSearchView.tsx`, `src/renderer/components/search/GlobalSearchActionBridge.tsx`, `src/renderer/components/reader/FullPageBookReader.tsx`, `src/renderer/components/library/BookDetailOverview.tsx`, `src/renderer/translations.ts`, `docs/data-model/data-dictionary.md`, `docs/features/feature - Global Grouped Search.md`, `tests/services/book-text-status.test.ts`, `tests/ui/unsearched-books-ui.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `scripts/text-status-live/run.mjs`, `scripts/text-status-live/main.cjs`, `CURRENT_TASK.md`.
 - **Verified (post-final-edit):**
   - `node node_modules/typescript/bin/tsc --noEmit` (root) and `-p src/renderer`: exit 0.
   - `npm run build:main` and `npm run build:renderer`: exit 0.
@@ -1557,7 +1565,7 @@
   - `extension-loader.ts` `ensureBrowsingSessionReady(session, scopeKey)` gives another browsing session the feed browser's enabled extensions: its own host without the feed tab bridge, the preload layers, DNR, the offscreen shim and the ready-to-filter wait. The session joins `attachedFeedSessions`, so adding, enabling and removing an extension reach it too.
   - `coursera-embed.ts` loads the first page after the extensions are ready (Coursera still loads if they fail) and registers the view as an extension tab once the host exists.
   - `content-shield.service.ts` `releaseSession`: Electron gives each session one request hook, and ContentShield's hid every request from uBlock (it counted 0). When a webRequest extension is enabled, the shield steps aside in that session. This is permanent for the run, even if the extension is disabled later.
-  - `docs/Legal and Licensing Risks.md` §4: new row. BagLib injects nothing; the user's own extensions run as in any browser.
+  - `docs/legal/Legal and Licensing Risks.md` §4: new row. BagLib injects nothing; the user's own extensions run as in any browser.
 - **Verified:**
   - New `scripts/coursera-extensions-live` on real coursera.org, AR and EN, with the user's uBlock and HaramBlur: HaramBlur blurs 5–9 photos on the home page; uBlock filters from the first request (3 blocked, none unprocessed); nothing crashed, with the passive progress capture (debugger) attached.
   - Full suite 3302/3303 (the flaky AraMorph test).
@@ -2191,7 +2199,7 @@ Fixes found along the way while building the samples; the user asked for such fi
 
 
 ## Research note, second round (2026-11-30). Agent: Claude Code (side session)
-**Done.** `docs/Ideas from Study and Research Links.md`: refused sites read in the integrated browser, 155 links of the Champagne education page added, ideas built since marked (KEY-517 to 521), new ideas 3.12 to 3.17 and a new order. Nothing built, no Jira task. **Open.** Pages that ask for proof of not being a bot were not passed; listed in section 6. **Files.** That note and this entry.
+**Done.** `docs/research/Ideas from Study and Research Links.md`: refused sites read in the integrated browser, 155 links of the Champagne education page added, ideas built since marked (KEY-517 to 521), new ideas 3.12 to 3.17 and a new order. Nothing built, no Jira task. **Open.** Pages that ask for proof of not being a bot were not passed; listed in section 6. **Files.** That note and this entry.
 
 
 ## KEY-522 (2026-11-30): one app launcher in the corner of the top bar. Agent: Claude Code
@@ -2235,7 +2243,7 @@ Fixes found along the way while building the samples; the user asked for such fi
 **Open.** Not run: the real signed-in Coursera, a real AI provider, the system print window, rotate/delete/combine jobs from the menu (they call the workstation's existing jobs). Older live scripts that press removed controls (`data-reader-study`, the note form of the selection bar, pin popover) need an update before their next use: book-assistant, context-menu, explain-back, key456, reader-study, reader-toolbar, a11y-ui (key456, feedback-ui and ux-journeys were changed and not rerun). During the work four changed files (ai/*, panel-resize-model) once returned to their committed content without a known cause; they were applied again.
 
 ## Research note (2026-11-30): ideas from study, research, flashcard, dictionary and library links. Agent: Claude Code (side session)
-**Done.** `docs/Ideas from Study and Research Links.md`: every link the user sent, with its result, about 70 ideas with size and approval gate, compared with the code. Nothing is built and no Jira task was created; the user chooses first. **Not verified.** About fifty sites refused automated reading or were down (listed in the note); licences marked "memory" must be checked. **Files.** That note and this entry only. The reader changes in this folder belong to another session.
+**Done.** `docs/research/Ideas from Study and Research Links.md`: every link the user sent, with its result, about 70 ideas with size and approval gate, compared with the code. Nothing is built and no Jira task was created; the user chooses first. **Not verified.** About fifty sites refused automated reading or were down (listed in the note); licences marked "memory" must be checked. **Files.** That note and this entry only. The reader changes in this folder belong to another session.
 
 
 ## KEY-511 (2026-11-30): course folders, the user's own note folders, hidden details panel, resizable panels. Agent: Claude Code
@@ -3087,7 +3095,7 @@ I reviewed Antigravity's KEY-475 (616296af), KEY-476 (77a55fa5), KEY-477 (eb8f13
 - `src/renderer/components/dashboard/planner-themes.ts` (new);
 - `src/renderer/components/layout/AppLayout.tsx`;
 - `src/renderer/translations.ts`;
-- `docs/data-dictionary.md`;
+- `docs/data-model/data-dictionary.md`;
 - tests: `planner-microsoft-todo.test.ts` (new); `study-planner.test.ts`, `planner-todo.test.ts` and `quran-wird.test.ts` updated for migration 040; `settings-directory-coverage.test.ts`; `shell-navigation.test.ts`;
 - scripts: `planner-todo-live` (new); `planner-live` and `planner-links-live` updated for the new name.
 
@@ -3366,7 +3374,7 @@ User request: clicking download on an Anna's Archive result should fetch the boo
 - `tests/services/metadata/annas.provider.test.ts`;
 - `scripts/annas-download-live/{main.cjs,run.mjs}` (new);
 - `docs/features/feature - Anna's Archive Download.md` (new);
-- `docs/Legal and Licensing Risks.md` §2.
+- `docs/legal/Legal and Licensing Risks.md` §2.
 
 **Verified:**
 - tsc, `build:main` and `build:renderer` all exit 0. Full suite 2974/2974.
@@ -3384,7 +3392,7 @@ User request: clicking download on an Anna's Archive result should fetch the boo
 
 ## Decision of 2026-11-25: Library Genesis and Anna's Archive. Agent: Claude Code
 
-The user chose **keep for now**: both providers stay in the app during development. This is not a release decision; it comes back before any public or commercial build. Recorded in `docs/Legal and Licensing Risks.md` §2 and §8. No code changed.
+The user chose **keep for now**: both providers stay in the app during development. This is not a release decision; it comes back before any public or commercial build. Recorded in `docs/legal/Legal and Licensing Risks.md` §2 and §8. No code changed.
 
 ## User requests of 2026-11-24 (late): Tabari bug, legal file, galaxy idea, Coursera inside BagLib, 2026-11-25. Agent: Claude Code
 
@@ -3399,7 +3407,7 @@ The user confirmed the OCR layer and the embedded OCR text work in their own tes
   - `tests/services/quran-downloaded-packs.test.ts`.
 - Verified: unit tests, plus copies of the user's real packs (Tabari 2:255 and Arberry 2:255 both read).
 
-**KEY-460: `docs/Legal and Licensing Risks.md`.**
+**KEY-460: `docs/legal/Legal and Licensing Risks.md`.**
 - Inventory of every tool, dataset and website, with risk levels and a release checklist. It collects the earlier concerns (AGPL/GPL, Stirling's proprietary parts, Coursera's Terms, QUL copyright, hadith ODbL and `commercial_ok=False`, adhan CC BY/BY-SA).
 - New findings:
   - **Library Genesis and Anna's Archive search and download is in the app (high risk);**
@@ -3446,7 +3454,7 @@ The user confirmed the OCR layer and the embedded OCR text work in their own tes
 **Packaged build `f71f062b`: pass for what was tested.**
 - **Install:** separate app ID, installed under `.baglib-data`; the real Baghlib install was untouched. Installer 1.86 GB, unpacked 4.43 GB, mostly approved data (Sunnah about 1.56 GB, poetry about 529 MB, QUL) plus the engines.
 - **KEY-371:** Done. A new optional "research and book editor" installer checkbox; when skipped, the app shows a localized message with a read-only preview.
-- **KEY-230:** stays In Progress. Open for the user: a clean machine, code signing, and AGPL/GPL attribution sign-off. The licensing review is in `docs/pdf-workstation-setup.md`.
+- **KEY-230:** stays In Progress. Open for the user: a clean machine, code signing, and AGPL/GPL attribution sign-off. The licensing review is in `docs/engineering/pdf-workstation-setup.md`.
 - **KEY-166:** stays In Progress for the live QUL account sign-in.
 
 **Queue of 2026-11-24 finished:**
@@ -3463,7 +3471,7 @@ The user confirmed the OCR layer and the embedded OCR text work in their own tes
   - **KEY-230**: Embedded Python imports `fontTools 4.68.0` & `uharfbuzz 0.57.0`; `clipHtml` PDF, `ocrRecognizePage` (`322` words on `تهافت الفلاسفة.pdf` p50), `ocrmypdf.exe`, and Stirling `compress` + `repair-metadata` all pass with machine tools stripped from `PATH`; `resources/` (`11,525` files, `4,560,553,204` bytes) untouched; zero leftover processes.
   - **KEY-371**: Full install loads `app://-/research-editor/index.html` offline; skipped install (`SkipResearchEditor=1`, `SkipOcr=1`, `SkipTranscription=1`) removes those resources, shows `[data-research-editor-unavailable="true"]` + read-only manuscript `plain_text` preview in `ar`/`en`, reports `ocrmypdf` `runtimeReady: false` (`missingPackages: ["tesseract"]`), and reports `transcription.status().available === false`.
   - **KEY-166**: `quran.setup()` loads packaged QUL resources (`scripts: 2`), `searchAyahs('الرحمن')` returns `5` hits, and Quran reader opens in `ar` (`rtl`) and `en` (`ltr`).
-- **Licensing & signature audit (`docs/pdf-workstation-setup.md`, `docs/agent-ops/reports/PKG-230-371-166.md`)**: Documented licences and Authenticode status for all bundled third-party binaries and recorded open release/signing/clean-VM questions for the user.
+- **Licensing & signature audit (`docs/engineering/pdf-workstation-setup.md`, `docs/agent-ops/reports/PKG-230-371-166.md`)**: Documented licences and Authenticode status for all bundled third-party binaries and recorded open release/signing/clean-VM questions for the user.
 
 **Tests & Checks:**
 - KEY-440 checks: `tsc --noEmit` 0 errors, `npm run build:main` pass, `npm run build:renderer` pass, `node scripts/test-runner.js --test-concurrency=2`: **2,956/2,956 pass** (412 suites, 0 fail, 0 skipped).
@@ -3472,7 +3480,7 @@ The user confirmed the OCR layer and the embedded OCR text work in their own tes
 - `KEY-230` (In Progress — remains open for clean-VM/signing/licensing decisions), `KEY-371` (In Progress -> transitioning to `Done` after commit & push), `KEY-166` (In Progress — remains open for live QUL account sign-in/download). Adding one comment per issue with commit hash.
 
 **Files:**
-`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/installer/installer.nsh`, `docs/pdf-workstation-setup.md`, `electron-builder.yml`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/components/research/ResearchEditorUnavailable.tsx`, `src/renderer/translations.ts`, `tests/services/installer-script.test.ts`, `tests/services/wave7.test.ts`.
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `assets/installer/installer.nsh`, `docs/engineering/pdf-workstation-setup.md`, `electron-builder.yml`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/components/research/ResearchEditorUnavailable.tsx`, `src/renderer/translations.ts`, `tests/services/installer-script.test.ts`, `tests/services/wave7.test.ts`.
 
 ## KEY-457 (fix 2): Exact 1-based page numbers in in-book search for image-front & normal PDFs — 2026-11-24T22:22+02:00 - Agent: Antigravity
 
@@ -3741,7 +3749,7 @@ The user confirmed the OCR layer and the embedded OCR text work in their own tes
   - Never modifies or deletes original `boards/*.json` files; tracks migrated IDs and `promptDismissed` in `app_settings` (`boards.migration.v1`) for idempotency with no DB schema change.
   - Non-blocking, localized (`ar`/`en`) `BoardMigrationBanner` shown on startup when pending boards exist and Research Editor is installed.
 - **Link redirection (`src/shared/study-notes.ts`, `src/renderer/utils/study-navigation.ts`)**: Added `board:<id>` validation/parsing (`parseBoardTarget`) and `navigateStudyReference` redirection to the migrated canvas document via `boards.resolveMigrated(id)` + `requestOpenManuscriptDocument(documentId)` (with fallback to `baglib:open-boards` when Research Editor is not installed).
-- **Documentation**: Updated gate R6 in `docs/features/feature - Research Editor Plan.md` and `docs/ADR-016-manuscripts.md`.
+- **Documentation**: Updated gate R6 in `docs/features/feature - Research Editor Plan.md` and `docs/adr/ADR-016-manuscripts.md`.
 
 **Tests & Checks:**
 - Focused (`tests/services/board-migration.test.ts`, `tests/ui/nav-model.test.ts`, `tests/ui/notes-workspace-layout.test.ts`, `tests/ui/research-canvas.test.ts`, `tests/ui/translation-keys.test.ts`, `tests/ui/settings-directory-coverage.test.ts`): 28/28 pass.
@@ -3753,7 +3761,7 @@ The user confirmed the OCR layer and the embedded OCR text work in their own tes
 - `KEY-454` transitioned to In Progress (`21`); transitioning to `Done` (`41`) after commit & push with commit hash comment.
 
 **Files:**
-`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/ADR-016-manuscripts.md`, `docs/features/feature - Research Editor Plan.md`, `scripts/key454-live/main.cjs`, `scripts/key454-live/run.mjs`, `src/main/ipc/boards.ts`, `src/main/services/board-migration.service.ts`, `src/preload/index.ts`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/components/layout/TreeDrawer.tsx`, `src/renderer/components/layout/nav-model.ts`, `src/renderer/components/notes/BoardMigrationBanner.tsx`, `src/renderer/components/notes/NotesOverviewView.tsx`, `src/renderer/components/research/ResearchCanvasBar.tsx`, `src/renderer/components/research/ResearchEditorView.tsx`, `src/renderer/translations.ts`, `src/renderer/utils/study-navigation.ts`, `src/shared/board-migration.ts`, `src/shared/boards.ts`, `src/shared/study-notes.ts`, `tests/services/board-migration.test.ts`, `tests/ui/settings-directory-coverage.test.ts`.
+`CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/adr/ADR-016-manuscripts.md`, `docs/features/feature - Research Editor Plan.md`, `scripts/key454-live/main.cjs`, `scripts/key454-live/run.mjs`, `src/main/ipc/boards.ts`, `src/main/services/board-migration.service.ts`, `src/preload/index.ts`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/components/layout/TreeDrawer.tsx`, `src/renderer/components/layout/nav-model.ts`, `src/renderer/components/notes/BoardMigrationBanner.tsx`, `src/renderer/components/notes/NotesOverviewView.tsx`, `src/renderer/components/research/ResearchCanvasBar.tsx`, `src/renderer/components/research/ResearchEditorView.tsx`, `src/renderer/translations.ts`, `src/renderer/utils/study-navigation.ts`, `src/shared/board-migration.ts`, `src/shared/boards.ts`, `src/shared/study-notes.ts`, `tests/services/board-migration.test.ts`, `tests/ui/settings-directory-coverage.test.ts`.
 
 ## User decisions and Antigravity queue, 2026-11-24. Agent: Claude Code (orchestrator)
 
@@ -5173,7 +5181,7 @@ This is planning only, with no code.
 
 **Verified:** documentation only. No tests were needed.
 
-**Files:** docs/features/feature - Multi-tab Workspace.md, docs/ADR-018-multi-tab-workspace.md, CURRENT_TASK.md.
+**Files:** docs/features/feature - Multi-tab Workspace.md, docs/adr/ADR-018-multi-tab-workspace.md, CURRENT_TASK.md.
 
 ---
 
@@ -5182,7 +5190,7 @@ This is planning only, with no code.
 **Request.** The user said "Start WS-1", the first step of the multi-tab workspace (epic KEY-380). No UI and no schema change: everything is stored in `settings` keys.
 
 **What changed:**
-- **`docs/ADR-018-multi-tab-workspace.md` (Accepted).** It records the user's decisions of 2026-11-19:
+- **`docs/adr/ADR-018-multi-tab-workspace.md` (Accepted).** It records the user's decisions of 2026-11-19:
   - the tab model and browser-style history;
   - keep 6 alive, with exemptions;
   - one snapshot format;
@@ -5221,7 +5229,7 @@ This is planning only, with no code.
 
 **Jira:** KEY-417 has a completion comment (10498) and is moved to Done.
 
-**Files:** docs/ADR-018-multi-tab-workspace.md, src/shared/workspace-tabs.ts, tests/shared/workspace-tabs.test.ts, tests/ui/settings-directory-coverage.test.ts, docs/features/feature - Multi-tab Workspace.md, CURRENT_TASK.md.
+**Files:** docs/adr/ADR-018-multi-tab-workspace.md, src/shared/workspace-tabs.ts, tests/shared/workspace-tabs.test.ts, tests/ui/settings-directory-coverage.test.ts, docs/features/feature - Multi-tab Workspace.md, CURRENT_TASK.md.
 
 ---
 
@@ -5274,7 +5282,7 @@ This is planning only, with no code.
 - Lecture, note and page items make no revision cards.
 - A note's label is the title at the time it was added.
 
-**Files:** src/main/database/migrations/039_personal_list_kinds.ts, src/main/database/migrations/index.ts, src/shared/personal-lists.ts, src/main/services/deck-sync.ts, src/renderer/components/lists/PersonalListControls.tsx, src/renderer/components/lectures/LecturesView.tsx, src/renderer/components/reader/FullPageBookReader.tsx, src/renderer/components/notes/NoteEditorPane.tsx, src/renderer/translations.ts, tests/services/personal-list-kinds.test.ts, tests/services/personal-lists.test.ts, scripts/list-kinds-live/run.mjs, scripts/list-kinds-live/main.cjs, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** src/main/database/migrations/039_personal_list_kinds.ts, src/main/database/migrations/index.ts, src/shared/personal-lists.ts, src/main/services/deck-sync.ts, src/renderer/components/lists/PersonalListControls.tsx, src/renderer/components/lectures/LecturesView.tsx, src/renderer/components/reader/FullPageBookReader.tsx, src/renderer/components/notes/NoteEditorPane.tsx, src/renderer/translations.ts, tests/services/personal-list-kinds.test.ts, tests/services/personal-lists.test.ts, scripts/list-kinds-live/run.mjs, scripts/list-kinds-live/main.cjs, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ---
 
@@ -5358,7 +5366,7 @@ This is planning only, with no code.
 
 **Limits:** `diwan` is not built (no data). Following a whole large dictionary is capped at 2,000 cards per subscription.
 
-**Files:** src/main/services/deck-sync.ts, src/main/services/deck-sync-readers.ts, src/main/ipc/knowledge-cards.ts, src/preload/index.ts, src/renderer/components/knowledge/DeckSourcePicker.tsx, src/renderer/components/knowledge/DeckSubscriptionsModal.tsx, src/renderer/translations.ts, tests/services/lexicon-deck-sync.test.ts, tests/services/deck-sync.test.ts, scripts/lexicon-sync-live/run.mjs, scripts/lexicon-sync-live/main.cjs, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** src/main/services/deck-sync.ts, src/main/services/deck-sync-readers.ts, src/main/ipc/knowledge-cards.ts, src/preload/index.ts, src/renderer/components/knowledge/DeckSourcePicker.tsx, src/renderer/components/knowledge/DeckSubscriptionsModal.tsx, src/renderer/translations.ts, tests/services/lexicon-deck-sync.test.ts, tests/services/deck-sync.test.ts, scripts/lexicon-sync-live/run.mjs, scripts/lexicon-sync-live/main.cjs, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ---
 
@@ -5416,7 +5424,7 @@ This is planning only, with no code.
 - Ayah meaning cards need an installed Quran text. The translation and tafsir are used when installed; with neither, the ayah is skipped.
 - The sync-review "changed source" comparison has no re-read for `list-book:` and `quran-meaning:` refs (it shows no new source); this only matters for user-edited cards.
 
-**Files:** src/main/services/deck-sync.ts, src/main/services/deck-sync-readers.ts, src/main/services/deck-sync-scheduler.ts, src/main/ipc/personal-lists.ts, src/preload/index.ts, src/renderer/components/lists/ListDeckDialog.tsx, src/renderer/components/lists/PersonalListsHub.tsx, src/renderer/translations.ts, tests/services/list-decks.test.ts, scripts/list-decks-live/run.mjs, scripts/list-decks-live/main.cjs, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** src/main/services/deck-sync.ts, src/main/services/deck-sync-readers.ts, src/main/services/deck-sync-scheduler.ts, src/main/ipc/personal-lists.ts, src/preload/index.ts, src/renderer/components/lists/ListDeckDialog.tsx, src/renderer/components/lists/PersonalListsHub.tsx, src/renderer/translations.ts, tests/services/list-decks.test.ts, scripts/list-decks-live/run.mjs, scripts/list-decks-live/main.cjs, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ---
 
@@ -5586,7 +5594,7 @@ This is planning only, with no code.
 - The Quran controls are in the ayah inspector and the mushaf right-click menu. There are no per-ayah buttons on the mushaf page itself.
 - Task 8 (KEY-399 "Revise this list") is now unblocked.
 
-**Files:** src/main/database/migrations/038_personal_lists.ts, src/main/database/migrations/index.ts, src/shared/personal-lists.ts, src/shared/catalog-export.ts, src/main/services/personal-lists.ts, src/main/ipc/personal-lists.ts, src/main/index.ts, src/preload/index.ts, src/renderer/libs/personal-lists.ts, src/renderer/components/lists/PersonalListControls.tsx, src/renderer/components/lists/PersonalListsHub.tsx, src/renderer/components/notes/NotesOverviewView.tsx, src/renderer/components/layout/AppLayout.tsx, src/renderer/components/library/LibraryGridView.tsx, src/renderer/components/library/LibraryBookCard.tsx, src/renderer/components/sunnah/SunnahView.tsx, src/renderer/components/sunnah/SunnahChapterView.tsx, src/renderer/components/quran/QuranReaderView.tsx, src/renderer/components/quran/QuranMushafWorkspace.tsx, src/renderer/components/quran/QuranAyahInspector.tsx, src/renderer/components/poetry/BayanView.tsx, src/renderer/components/poetry/PoetryReader.tsx, src/renderer/components/search/StudySourcesSearch.tsx, src/renderer/translations.ts, tests/services/personal-lists.test.ts, scripts/personal-lists-live/run.mjs, scripts/personal-lists-live/main.cjs, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** src/main/database/migrations/038_personal_lists.ts, src/main/database/migrations/index.ts, src/shared/personal-lists.ts, src/shared/catalog-export.ts, src/main/services/personal-lists.ts, src/main/ipc/personal-lists.ts, src/main/index.ts, src/preload/index.ts, src/renderer/libs/personal-lists.ts, src/renderer/components/lists/PersonalListControls.tsx, src/renderer/components/lists/PersonalListsHub.tsx, src/renderer/components/notes/NotesOverviewView.tsx, src/renderer/components/layout/AppLayout.tsx, src/renderer/components/library/LibraryGridView.tsx, src/renderer/components/library/LibraryBookCard.tsx, src/renderer/components/sunnah/SunnahView.tsx, src/renderer/components/sunnah/SunnahChapterView.tsx, src/renderer/components/quran/QuranReaderView.tsx, src/renderer/components/quran/QuranMushafWorkspace.tsx, src/renderer/components/quran/QuranAyahInspector.tsx, src/renderer/components/poetry/BayanView.tsx, src/renderer/components/poetry/PoetryReader.tsx, src/renderer/components/search/StudySourcesSearch.tsx, src/renderer/translations.ts, tests/services/personal-lists.test.ts, scripts/personal-lists-live/run.mjs, scripts/personal-lists-live/main.cjs, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ---
 
@@ -5665,7 +5673,7 @@ This is planning only, with no code.
 - BagLib's own note kinds (`choice`, `context_cloze`) export as normal Anki note types.
 - The final check, importing the exported `.apkg` into Anki itself, is the user's: Anki can't be scripted here.
 
-**Files:** package.json, package-lock.json, src/main/services/anki/protobuf.ts, src/main/services/anki/apkg-reader.ts, src/main/services/anki/apkg-import.ts, src/main/services/anki/apkg-export.ts, src/main/ipc/anki-package.ts, src/main/index.ts, src/preload/index.ts, src/main/services/card-media.ts, src/main/database/migrations/037_anki_orphan_revlog.ts, src/main/database/migrations/index.ts, src/renderer/components/knowledge/AnkiPackageDialog.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/translations.ts, tests/services/anki-package.test.ts, tests/ui/settings-directory-coverage.test.ts, scripts/anki-roundtrip/check.ts, scripts/anki-package-live/run.mjs, scripts/anki-package-live/main.cjs, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** package.json, package-lock.json, src/main/services/anki/protobuf.ts, src/main/services/anki/apkg-reader.ts, src/main/services/anki/apkg-import.ts, src/main/services/anki/apkg-export.ts, src/main/ipc/anki-package.ts, src/main/index.ts, src/preload/index.ts, src/main/services/card-media.ts, src/main/database/migrations/037_anki_orphan_revlog.ts, src/main/database/migrations/index.ts, src/renderer/components/knowledge/AnkiPackageDialog.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/translations.ts, tests/services/anki-package.test.ts, tests/ui/settings-directory-coverage.test.ts, scripts/anki-roundtrip/check.ts, scripts/anki-package-live/run.mjs, scripts/anki-package-live/main.cjs, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 
 **Commit:** see the KEY-392 commit on origin/feature/library-domain (full suite 2,620/2,620 on 2026-11-18).
@@ -5723,7 +5731,7 @@ This is planning only, with no code.
 - `mujamul_shihah` is labelled al-Ṣiḥāḥ (al-Jawharī), following the pack's `Sources.md`. The app's README calls it Mukhtār al-Ṣiḥāḥ.
 - Nothing from the pack is committed.
 
-**Files:** src/main/services/dictionary/arabic-lexicons.ts, src/main/services/dictionary/aramorph.ts, src/main/arabic-lexicons-worker.ts, src/main/services/dictionary/dictionary.service.ts, src/main/ipc/dictionary.ts, src/main/services/lexicon-decks.ts, src/preload/index.ts, src/shared/types/dictionary.ts, src/renderer/components/knowledge/DictionariesPanel.tsx, src/renderer/components/knowledge/KnowledgeCardPopover.tsx, src/renderer/components/reader/DictionaryLookupModal.tsx, src/renderer/translations.ts, tsup.config.ts, tests/services/arabic-lexicons.test.ts, scripts/arabic-lexicons-live/main.cjs, scripts/arabic-lexicons-live/run.mjs, docs/features/feature - Pluggable Offline Dictionary and Encyclopedia Lookup.md, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** src/main/services/dictionary/arabic-lexicons.ts, src/main/services/dictionary/aramorph.ts, src/main/arabic-lexicons-worker.ts, src/main/services/dictionary/dictionary.service.ts, src/main/ipc/dictionary.ts, src/main/services/lexicon-decks.ts, src/preload/index.ts, src/shared/types/dictionary.ts, src/renderer/components/knowledge/DictionariesPanel.tsx, src/renderer/components/knowledge/KnowledgeCardPopover.tsx, src/renderer/components/reader/DictionaryLookupModal.tsx, src/renderer/translations.ts, tsup.config.ts, tests/services/arabic-lexicons.test.ts, scripts/arabic-lexicons-live/main.cjs, scripts/arabic-lexicons-live/run.mjs, docs/features/feature - Pluggable Offline Dictionary and Encyclopedia Lookup.md, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ## KEY-400 Revision Task 9: Lexicon vocabulary, translation cards, quick-add from lookups, Quranic roots and tafsir (no hifz) - 2026-11-18 - Agent: Antigravity
 
@@ -5745,7 +5753,7 @@ This is planning only, with no code.
   - `src/renderer/components/reader/DictionaryLookupModal.tsx`: added search input bar (`[data-dictionary-search-input]`), target deck picker (`[data-quick-add-deck-select]`), and one-click "Add to revision" buttons (`[data-dictionary-quick-add]`, `[data-wikipedia-quick-add]`) with duplicate status feedback.
   - `src/renderer/components/quran/QuranMushafWorkspace.tsx` & `src/renderer/components/quran/QuranFrequencyPanel.tsx`: added `QuranWordQuickAddButton` (`[data-quran-word-quick-add]`) in word meanings, `QuranMakeRootCardButton` (`[data-quran-make-root-card]`) in morphology, per-root `[data-frequency-make-root-card]` and `[data-open-root-deck-dialog]` in `QuranFrequencyPanel.tsx`.
   - `src/renderer/translations.ts`: 51 bilingual Arabic and English keys.
-- **Docs & settings coverage:** updated `docs/data-dictionary.md` (section 5.4) and `tests/ui/settings-directory-coverage.test.ts` (`revision.quickAdd.lastDeckId`).
+- **Docs & settings coverage:** updated `docs/data-model/data-dictionary.md` (section 5.4) and `tests/ui/settings-directory-coverage.test.ts` (`revision.quickAdd.lastDeckId`).
 
 **Verified (2026-11-18):**
 - `node scripts/test-runner.js tests/services/lexicon-decks.test.ts tests/ui/translation-keys.test.ts tests/ui/settings-directory-coverage.test.ts` → **11/11 passed** (7 in `lexicon-decks.test.ts`, 2 in `settings-directory-coverage.test.ts`, 2 in `translation-keys.test.ts`).
@@ -5756,7 +5764,7 @@ This is planning only, with no code.
 **Limits / Open points:**
 - Test with a real Arabic lexicon (for example Lisan al-Arab in StarDict/MDict).
 
-**Files:** src/main/services/lexicon-decks.ts, src/main/ipc/lexicon-decks.ts, src/main/services/dictionary/dictionary.service.ts, src/main/ipc/dictionary.ts, src/shared/types/quran.ts, src/main/services/quran/quran-reader.ts, src/main/services/quran/quran-reader-process.ts, src/main/quran-reader-worker.ts, src/main/ipc/quran.ts, src/main/index.ts, src/preload/index.ts, src/renderer/components/knowledge/LexiconDeckDialog.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/reader/DictionaryLookupModal.tsx, src/renderer/components/quran/QuranMushafWorkspace.tsx, src/renderer/components/quran/QuranFrequencyPanel.tsx, src/renderer/translations.ts, tests/services/lexicon-decks.test.ts, tests/ui/settings-directory-coverage.test.ts, scripts/lexicon-decks-live/main.cjs, scripts/lexicon-decks-live/run.mjs, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** src/main/services/lexicon-decks.ts, src/main/ipc/lexicon-decks.ts, src/main/services/dictionary/dictionary.service.ts, src/main/ipc/dictionary.ts, src/shared/types/quran.ts, src/main/services/quran/quran-reader.ts, src/main/services/quran/quran-reader-process.ts, src/main/quran-reader-worker.ts, src/main/ipc/quran.ts, src/main/index.ts, src/preload/index.ts, src/renderer/components/knowledge/LexiconDeckDialog.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/reader/DictionaryLookupModal.tsx, src/renderer/components/quran/QuranMushafWorkspace.tsx, src/renderer/components/quran/QuranFrequencyPanel.tsx, src/renderer/translations.ts, tests/services/lexicon-decks.test.ts, tests/ui/settings-directory-coverage.test.ts, scripts/lexicon-decks-live/main.cjs, scripts/lexicon-decks-live/run.mjs, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ## KEY-412 "Revise next": rule-based recommendations (layer 1 of KEY-404) - 2026-11-18 - Agent: Claude Code
 
@@ -5789,7 +5797,7 @@ This is planning only, with no code.
   - Strings in ar and en.
 - **Placement decision:** no new Dashboard module. `statistics-workspace.test.ts` (KEY-311) requires a fresh Dashboard to show only Today, calendar and prayer, so the list sits in the Today panel.
 - **Defaults chosen while the user was away** (TBD-3 open questions 2-4): both places, 7-day dismissal, and the coach to send aggregates only. They are recorded in the TBD-3 note and on KEY-404/412.
-- **Docs:** the TBD-3 note (decision and what was built), `docs/data-dictionary.md`, and the settings coverage test, which lists the dismissal key as operational data.
+- **Docs:** the TBD-3 note (decision and what was built), `docs/data-model/data-dictionary.md`, and the settings coverage test, which lists the dismissal key as operational data.
 
 **Verified (2026-11-18):**
 - **New `tests/services/revision-recommendations.test.ts` (4 tests):**
@@ -5811,7 +5819,7 @@ This is planning only, with no code.
 - The narrator rule is global, not per chapter.
 - Arabic counts use the app's existing "N بطاقة" form without plural agreement.
 
-**Files:** src/shared/revision-recommendations.ts, src/main/services/revision-recommendations.ts, src/main/ipc/revision-recommendations.ts, src/main/index.ts, src/preload/index.ts, src/renderer/libs/revision-intent.ts, src/renderer/components/knowledge/ReviseNextList.tsx, src/renderer/components/dashboard/TodayStudyPanel.tsx, src/renderer/components/knowledge/SrsReviewScreen.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/notes/NotesOverviewView.tsx, src/renderer/translations.ts, tests/services/revision-recommendations.test.ts, tests/ui/settings-directory-coverage.test.ts, scripts/revise-next-live/run.mjs, scripts/revise-next-live/main.cjs, docs/features/feature - Revision Recommendations (TBD-3).md, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** src/shared/revision-recommendations.ts, src/main/services/revision-recommendations.ts, src/main/ipc/revision-recommendations.ts, src/main/index.ts, src/preload/index.ts, src/renderer/libs/revision-intent.ts, src/renderer/components/knowledge/ReviseNextList.tsx, src/renderer/components/dashboard/TodayStudyPanel.tsx, src/renderer/components/knowledge/SrsReviewScreen.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/notes/NotesOverviewView.tsx, src/renderer/translations.ts, tests/services/revision-recommendations.test.ts, tests/ui/settings-directory-coverage.test.ts, scripts/revise-next-live/run.mjs, scripts/revise-next-live/main.cjs, docs/features/feature - Revision Recommendations (TBD-3).md, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ## KEY-403 Anki add-ons and AnkiConnect API research (TBD-2) - 2026-11-18 - Agent: Claude Code
 
@@ -5909,7 +5917,7 @@ The investigation doc's TBD-3 section links to it.
 
 **Follow-up seen (not fixed, outside this task):** importing the Arabic PDF titled "…للشيخ عبدالله عزام" also links an author parsed as "العبدالله عزام". The importer's title parsing keeps a stray "ال" when it strips "للشيخ".
 
-**Files:** scripts/person-decks-live/run.mjs, scripts/person-decks-live/main.cjs, src/main/database/migrations/036_person_note_type.ts, src/main/database/migrations/index.ts, src/main/index.ts, src/main/ipc/person-decks.ts, src/main/services/person-decks.ts, src/preload/index.ts, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/knowledge/KnowledgeCardPopover.tsx, src/renderer/components/knowledge/PersonDeckDialog.tsx, src/renderer/components/knowledge/note-type-labels.ts, src/renderer/components/reader/DictionaryLookupModal.tsx, src/renderer/translations.ts, tests/services/person-decks.test.ts, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** scripts/person-decks-live/run.mjs, scripts/person-decks-live/main.cjs, src/main/database/migrations/036_person_note_type.ts, src/main/database/migrations/index.ts, src/main/index.ts, src/main/ipc/person-decks.ts, src/main/services/person-decks.ts, src/preload/index.ts, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/knowledge/KnowledgeCardPopover.tsx, src/renderer/components/knowledge/PersonDeckDialog.tsx, src/renderer/components/knowledge/note-type-labels.ts, src/renderer/components/reader/DictionaryLookupModal.tsx, src/renderer/translations.ts, tests/services/person-decks.test.ts, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ## KEY-398 Book decks, AI questions from highlights and comments, "time to revise" - 2026-11-18 - Agent: Claude Code
 
@@ -5974,7 +5982,7 @@ The investigation doc's TBD-3 section links to it.
 - New highlights are offered on the next "Suggest questions" run. There is no automatic AI call, which would send data without the user asking.
 - The Arabic test PDF's text layer uses presentation forms in visual order, and that text is quoted as stored.
 
-**Files:** scripts/book-revision-live/run.mjs, scripts/book-revision-live/main.cjs, src/main/index.ts, src/main/ipc/book-revision.ts, src/main/ipc/database.ts, src/main/ipc/library-views.ts, src/main/services/book-revision.ts, src/preload/index.ts, src/renderer/components/knowledge/BookQuestionsDialog.tsx, src/renderer/components/knowledge/BookRevisionHost.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/layout/AppLayout.tsx, src/renderer/components/layout/SettingsDirectory.tsx, src/renderer/components/layout/settings-directory-model.ts, src/renderer/components/library/LibraryGridView.tsx, src/renderer/translations.ts, src/shared/book-questions.ts, tests/services/book-revision.test.ts, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** scripts/book-revision-live/run.mjs, scripts/book-revision-live/main.cjs, src/main/index.ts, src/main/ipc/book-revision.ts, src/main/ipc/database.ts, src/main/ipc/library-views.ts, src/main/services/book-revision.ts, src/preload/index.ts, src/renderer/components/knowledge/BookQuestionsDialog.tsx, src/renderer/components/knowledge/BookRevisionHost.tsx, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/layout/AppLayout.tsx, src/renderer/components/layout/SettingsDirectory.tsx, src/renderer/components/layout/settings-directory-model.ts, src/renderer/components/library/LibraryGridView.tsx, src/renderer/translations.ts, src/shared/book-questions.ts, tests/services/book-revision.test.ts, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ## KEY-397 Poetry decks, daily verse chunking and progressive context cloze - 2026-11-18 - Agent: Claude Code
 
@@ -6013,7 +6021,7 @@ The investigation doc's TBD-3 section links to it.
 - Non-bayt (English) poems in verse-by-verse mode are still paired two lines per card, as before.
 - The corpus marks some missing hemistichs with "#"; that text is shown verbatim.
 
-**Files:** scripts/poem-decks-live/run.mjs, scripts/poem-decks-live/main.cjs, scripts/sunnah-decks-live/main.cjs, src/main/database/migrations/035_poem_deck_note_types.ts, src/main/database/migrations/index.ts, src/main/ipc/knowledge-cards.ts, src/main/ipc/poetry.ts, src/main/services/deck-sync.ts, src/preload/index.ts, src/renderer/components/knowledge/PoemDeckDialog.tsx, src/renderer/components/knowledge/SrsReviewPanel.tsx, src/renderer/components/knowledge/SrsReviewScreen.tsx, src/renderer/components/knowledge/note-type-labels.ts, src/renderer/components/poetry/PoetBrowser.tsx, src/renderer/components/poetry/PoetryReader.tsx, src/renderer/translations.ts, src/shared/revision/template-engine.ts, tests/services/poem-decks.test.ts, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** scripts/poem-decks-live/run.mjs, scripts/poem-decks-live/main.cjs, scripts/sunnah-decks-live/main.cjs, src/main/database/migrations/035_poem_deck_note_types.ts, src/main/database/migrations/index.ts, src/main/ipc/knowledge-cards.ts, src/main/ipc/poetry.ts, src/main/services/deck-sync.ts, src/preload/index.ts, src/renderer/components/knowledge/PoemDeckDialog.tsx, src/renderer/components/knowledge/SrsReviewPanel.tsx, src/renderer/components/knowledge/SrsReviewScreen.tsx, src/renderer/components/knowledge/note-type-labels.ts, src/renderer/components/poetry/PoetBrowser.tsx, src/renderer/components/poetry/PoetryReader.tsx, src/renderer/translations.ts, src/shared/revision/template-engine.ts, tests/services/poem-decks.test.ts, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ## KEY-396 Sunnah revision decks and narrator decks - 2026-11-18 - Agent: Claude Code
 
@@ -6025,7 +6033,7 @@ The investigation doc's TBD-3 section links to it.
 - **`narrator-decks.ts` (new):** `NarratorDeckService.generate` builds a narrator deck from a kitab, a bab, or the user's mastered hadith (review state, stability >= 21 days). One note per narrator (`source_ref` `narrator:<id>`), updated in place on regeneration so its schedule is kept; at most 500 per deck. Grade uses the grade text only, never the internal tier code.
 - **Corpus/IPC:** `research-corpus.ts` `narratorIdsForHadiths` (by frequency), `sunnah.service.ts`, `ipc/sunnah.ts` readers (`researchId`, isnad, matn), `deck-sync-readers.ts`, `ipc/knowledge-cards.ts` (`cards` on subscribe, new `knowledge-cards:generate-narrator-deck`), preload.
 - **UI:** `SunnahDeckDialog.tsx` (new; Hadith tab with card checkboxes, Narrator tab with source and field checkboxes), right-click on the kitab heading and on hadiths in `SunnahChapterView.tsx`, "Narrator deck" button in `DeckManagerPanel.tsx`. The dialog mounts only when open. All strings in `translations.ts` / `note-type-labels.ts` (ar + en).
-- **Docs:** `docs/data-dictionary.md` (migration 034, `{label, cards}`, narrator refs).
+- **Docs:** `docs/data-model/data-dictionary.md` (migration 034, `{label, cards}`, narrator refs).
 
 **Tests:** `tests/services/sunnah-decks.test.ts` (new, 5), `tests/services/deck-sync-corpus.test.ts` updated; `scripts/sunnah-decks-live/` (new) and `scripts/deck-sync-live/main.cjs` updated.
 
@@ -6037,7 +6045,7 @@ The investigation doc's TBD-3 section links to it.
 
 **Not built:** choosing hadith cards from the deck manager's "Live sources" window (it defaults to the full card).
 
-**Files:** scripts/deck-sync-live/main.cjs, scripts/sunnah-decks-live/run.mjs, scripts/sunnah-decks-live/main.cjs, src/main/database/migrations/034_sunnah_deck_note_types.ts, src/main/database/migrations/index.ts, src/main/database/repositories/card-note.repository.ts, src/main/ipc/knowledge-cards.ts, src/main/ipc/sunnah.ts, src/main/services/deck-sync-readers.ts, src/main/services/deck-sync.ts, src/main/services/narrator-decks.ts, src/main/services/sunnah/research-corpus.ts, src/main/services/sunnah/sunnah.service.ts, src/preload/index.ts, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/knowledge/SunnahDeckDialog.tsx, src/renderer/components/knowledge/note-type-labels.ts, src/renderer/components/sunnah/SunnahChapterView.tsx, src/renderer/translations.ts, tests/services/deck-sync-corpus.test.ts, tests/services/sunnah-decks.test.ts, docs/data-dictionary.md, CURRENT_TASK.md.
+**Files:** scripts/deck-sync-live/main.cjs, scripts/sunnah-decks-live/run.mjs, scripts/sunnah-decks-live/main.cjs, src/main/database/migrations/034_sunnah_deck_note_types.ts, src/main/database/migrations/index.ts, src/main/database/repositories/card-note.repository.ts, src/main/ipc/knowledge-cards.ts, src/main/ipc/sunnah.ts, src/main/services/deck-sync-readers.ts, src/main/services/deck-sync.ts, src/main/services/narrator-decks.ts, src/main/services/sunnah/research-corpus.ts, src/main/services/sunnah/sunnah.service.ts, src/preload/index.ts, src/renderer/components/knowledge/DeckManagerPanel.tsx, src/renderer/components/knowledge/SunnahDeckDialog.tsx, src/renderer/components/knowledge/note-type-labels.ts, src/renderer/components/sunnah/SunnahChapterView.tsx, src/renderer/translations.ts, tests/services/deck-sync-corpus.test.ts, tests/services/sunnah-decks.test.ts, docs/data-model/data-dictionary.md, CURRENT_TASK.md.
 
 ## KEY-409 Live sync for Sunnah and poetry sources - 2026-11-18 - Agent: Claude Code
 
@@ -6079,7 +6087,7 @@ All three are refused with `unsupported-source`.
 - src/renderer/components/knowledge/DeckSourcePicker.tsx (new), DeckSubscriptionsModal.tsx; src/renderer/translations.ts
 - tests/services/deck-sync-corpus.test.ts (new), tests/services/deck-sync.test.ts
 - scripts/deck-sync-live/run.mjs, main.cjs
-- docs/data-dictionary.md
+- docs/data-model/data-dictionary.md
 
 **Verification:**
 - tsc 0; eslint 0 on every changed file.
@@ -6132,7 +6140,7 @@ All three are refused with `unsupported-source`.
 - src/renderer/components/knowledge/DeckSubscriptionsModal.tsx, SyncReviewModal.tsx (new), DeckManagerPanel.tsx, SavedCardsPanel.tsx, SafeCardRenderer.tsx; src/renderer/translations.ts
 - tests/services/deck-sync.test.ts (new), tests/ui/safe-card-renderer.test.ts
 - scripts/deck-sync-live/run.mjs, main.cjs (new)
-- docs/data-dictionary.md
+- docs/data-model/data-dictionary.md
 
 **Verification:**
 - tsc 0; eslint 0 on every changed file.
@@ -6175,7 +6183,7 @@ All three are refused with `unsupported-source`.
 - Review screens: M toggles masks on the back; strings passed through. Fixed a pre-existing bug: on reveal, the review screens printed a template card's stored HTML back as text under the frame; now hidden when the back is template HTML (`isTemplateHtml`), plain-text backs still show.
 - 34 ar/en translation keys; labels for the new built-in type and fields; ADR-017 3.12; data dictionary 5.4.
 
-**Files:** src/shared/revision/image-occlusion.ts, image-occlusion-frame.ts (new), template-engine.ts; src/main/database/migrations/033_image_occlusion_note_type.ts (new), index.ts; src/main/services/card-media.ts (new), card-decks.ts, sync/library-snapshot.service.ts; src/main/ipc/knowledge-cards.ts; src/preload/index.ts; src/renderer/components/knowledge/ImageOcclusionEditor.tsx (new), NoteEditorModal.tsx, SafeCardRenderer.tsx, SrsReviewScreen.tsx, SrsReviewPanel.tsx, note-type-labels.ts; src/renderer/translations.ts; tests/services/image-occlusion.test.ts, card-media.test.ts (new), library-snapshot.test.ts; tests/ui/safe-card-renderer.test.ts; scripts/image-occlusion-live/run.mjs, main.cjs (new); docs/ADR-017-revision-data-model.md; docs/data-dictionary.md.
+**Files:** src/shared/revision/image-occlusion.ts, image-occlusion-frame.ts (new), template-engine.ts; src/main/database/migrations/033_image_occlusion_note_type.ts (new), index.ts; src/main/services/card-media.ts (new), card-decks.ts, sync/library-snapshot.service.ts; src/main/ipc/knowledge-cards.ts; src/preload/index.ts; src/renderer/components/knowledge/ImageOcclusionEditor.tsx (new), NoteEditorModal.tsx, SafeCardRenderer.tsx, SrsReviewScreen.tsx, SrsReviewPanel.tsx, note-type-labels.ts; src/renderer/translations.ts; tests/services/image-occlusion.test.ts, card-media.test.ts (new), library-snapshot.test.ts; tests/ui/safe-card-renderer.test.ts; scripts/image-occlusion-live/run.mjs, main.cjs (new); docs/adr/ADR-017-revision-data-model.md; docs/data-model/data-dictionary.md.
 
 **Verification:** tsc 0; eslint 0 on every changed file; full suite 2563/2563; unit tests include Anki's own golden strings. `scripts/image-occlusion-live` passes in ar and en through the UI, off-screen, using a page of the scanned Arabic manuscript in tests/real-files rendered by Chromium's PDF viewer (display only, no OCR): 5 shapes drawn with the real mouse (groups 1, 2+2, 3, plus a label), preview pixels show red active and yellow inactive masks, 3 cards saved, review front masks, back highlight with inactive masks kept, M hides masks, a second note in hide-one mode has no inactive masks, export has 2 rows and 1 media file. Evidence: `.baglib-data/key391-evidence/`; Anki files: `.baglib-data/key391-anki/`. Regression harnesses note-types-live, revision-polish-live, scheduler-live and srs-live pass (srs-live needs a running renderer; the first attempt failed only because none was up).
 
@@ -6205,7 +6213,7 @@ All three are refused with `unsupported-source`.
 - Migration 031: decks that share a name (including one named "Memorization") are no longer merged; later ones get " (2)", " (3)".
 - `srs.ts`: a rescheduling filtered deck logs learn/review/relearn, so its answers count toward the daily limits; only preview mode logs `filtered`. `bury_interday` buries only learning siblings whose next step is on a later day, never intraday ones.
 
-**Files:** src/main/database/migrations/030_card_notes.ts, 031_decks_and_scheduler.ts, 032_stock_card_theme.ts (new), index.ts; src/main/services/srs.ts; src/renderer/components/knowledge/SafeCardRenderer.tsx, note-type-labels.ts (new), NoteEditorModal.tsx, NoteTypeManagerModal.tsx, DeckManagerPanel.tsx; src/renderer/translations.ts; tests/services/revision-polish-407.test.ts (new); tests/ui/safe-card-renderer.test.ts; scripts/revision-polish-live/run.mjs and main.cjs (new); docs/data-dictionary.md.
+**Files:** src/main/database/migrations/030_card_notes.ts, 031_decks_and_scheduler.ts, 032_stock_card_theme.ts (new), index.ts; src/main/services/srs.ts; src/renderer/components/knowledge/SafeCardRenderer.tsx, note-type-labels.ts (new), NoteEditorModal.tsx, NoteTypeManagerModal.tsx, DeckManagerPanel.tsx; src/renderer/translations.ts; tests/services/revision-polish-407.test.ts (new); tests/ui/safe-card-renderer.test.ts; scripts/revision-polish-live/run.mjs and main.cjs (new); docs/data-model/data-dictionary.md.
 
 **Verification (real output):**
 - `npx tsc --noEmit`: exit 0. eslint on every changed file: exit 0.
@@ -6226,7 +6234,7 @@ All three are refused with `unsupported-source`.
 
 ## KEY-389 Revision Task 1B: Scheduler Parity with Anki - 2026-11-17T22:53:00+02:00 - Agent: Antigravity
 
-**Request.** Implement Revision Task 1B (`KEY-389`, Epic `KEY-387`) according to `docs/ADR-017-revision-data-model.md` (sections 3.4, 3.5, 3.6, 3.7, 3.8, and 3.9 steps 1, 3, 5, 6):
+**Request.** Implement Revision Task 1B (`KEY-389`, Epic `KEY-387`) according to `docs/adr/ADR-017-revision-data-model.md` (sections 3.4, 3.5, 3.6, 3.7, 3.8, and 3.9 steps 1, 3, 5, 6):
 - Migration 031 (`src/main/database/migrations/031_decks_and_scheduler.ts`): `deck`, `deck_card`, `deck_subscription`, `srs_preset` (with built-in undeletable `'default'` preset); `srs_state` columns (`learning_step`, `buried_until`, `new_position`, `desired_retention`, `idx_srs_state_buried`); `srs_review_log` rebuild (`rating` 0–4 with triggers restricting `rating = 0` to `entry_kind IN ('reset','rescheduled')`, `entry_kind`, `interval`, `last_interval`, `factor`, `anki_id`); moving `collection_type = 'deck'` rows and `knowledge_collection` links into `deck` and `deck_card` keeping shared cards shared; backfilling `srs_state` in state `'new'` for deck cards without one; reversible `down` migration saving rating-0 rows into `srs_review_log_rating0_backup`.
 - Stage 1 (Decks & Presets): `DeckRepository`, `CardDeckService` rewritten onto `deck` and `deck_card` with `Parent::Child` Anki TSV export, `setMemorizing` using the built-in undeletable `'memorization'` deck, and `card-note.repository.ts` / `knowledge-history.ts` updated onto `deck` and `deck_card`.
 - Stage 2 (Scheduler & Statistics): `SrsService` with `srs.rolloverHour` (`4` AM default or `0` midnight), per-preset cached `ts-fsrs` instances with learning/relearning steps, `New` / `Learning` / `Due` queues with daily limits and parent deck capping children, sibling burying of the same `note_id` only, leech tagging (`leech` tag) and optional suspension, filtered decks (`is:due`, `is:new`, `is:learn`, `is:review`, `is:suspended`, `is:buried`, `is:lapsed`, `prop:r<N`, `prop:d>N`, `deck:"name"`, `tag:x`, `source:...`), preview mode when `filter_reschedule = 0`, Forget (`reset`, rating 0) and Set due date (`rescheduled`, rating 0), and the statistics rule (`entry_kind IN ('learn','review','relearn','filtered') AND rating >= 1`) across all 4 statistics services.
@@ -6280,7 +6288,7 @@ All three are refused with `unsupported-source`.
 - `tests/services/srs-gaps.test.ts`
 - `scripts/scheduler-live/run.mjs` (new)
 - `scripts/scheduler-live/main.cjs` (new)
-- `docs/data-dictionary.md`
+- `docs/data-model/data-dictionary.md`
 - `docs/agent-ops/reports/KEY-389.md` (new)
 - `CURRENT_TASK.md`
 
@@ -6335,13 +6343,13 @@ All three are refused with `unsupported-source`.
 - `scripts/note-types-live/run.mjs`
 - `tests/services/card-notes.test.ts`
 - `tests/ui/safe-card-renderer.test.ts`
-- `docs/data-dictionary.md`
+- `docs/data-model/data-dictionary.md`
 - `docs/agent-ops/reports/KEY-390.md`
 - `CURRENT_TASK.md`
 
 ## KEY-390 Note Types and Card Generation - 2026-11-17T20:50:00+02:00 - Agent: Antigravity
 
-**Request.** Implement Revision Task 1C (KEY-390) according to `docs/ADR-017-revision-data-model.md` (sections 3.1, 3.2, 3.3, 3.8, 3.9, 3.11):
+**Request.** Implement Revision Task 1C (KEY-390) according to `docs/adr/ADR-017-revision-data-model.md` (sections 3.1, 3.2, 3.3, 3.8, 3.9, 3.11):
 - Migration 030 creating note tables, altering `card_detail`, seeding 10 built-in stock note types with `source_text` flags, and backfilling existing cards.
 - Template engine supporting Anki syntax, conditionals, modifiers (`text:`, `hint:`, `cloze:` with stack parser, `type:` and `type:nc:` with diacritics normalization, `tts`), progressive context cloze using `poetryBayts()`, and edit-only-adds behavior.
 - Repositories, IPC handlers, and preload bridge (`cardNotes`).
@@ -6391,7 +6399,7 @@ All three are refused with `unsupported-source`.
    - `tests/ui/safe-card-renderer.test.ts` (new)
    - `scripts/note-types-live/run.mjs` (new)
    - `scripts/note-types-live/main.cjs` (new)
-   - `docs/data-dictionary.md`
+   - `docs/data-model/data-dictionary.md`
    - `docs/agent-ops/reports/KEY-390.md` (new)
    - `docs/agent-ops/board.md`
    - `CURRENT_TASK.md`
@@ -6488,7 +6496,7 @@ All three are refused with `unsupported-source`.
 - TBD-4 is recorded in the epic description.
 
 **KEY-388 (2026-11-17).**
-- Drafted `docs/ADR-017-revision-data-model.md` (status Proposed). Moved KEY-388 to In Review and added a summary comment.
+- Drafted `docs/adr/ADR-017-revision-data-model.md` (status Proposed). Moved KEY-388 to In Review and added a summary comment.
 - The ADR recommends option B:
   - 3 new tables: `card_note_type`, `card_note`, `srs_preset`;
   - 12 new columns;
@@ -6535,7 +6543,7 @@ Jira comments were added on KEY-388, 389 and 393.
 
 **ADR-017 approved (2026-11-17, "Approve ADR-017").**
 - Status is Accepted, approved but not yet built.
-- `docs/data-dictionary.md` gains section 5.4, which summarises the approved model and notes that migration 030 is not built yet.
+- `docs/data-model/data-dictionary.md` gains section 5.4, which summarises the approved model and notes that migration 030 is not built yet.
 - KEY-389, 390, 392 and 393 are unblocked. KEY-406 stays open as a future decision.
 - Committed with the investigation doc and this file as **63beb2e**, pushed normally to `origin/feature/library-domain` (a076cf6..63beb2e).
 - KEY-388 moved to **Done** with a comment. KEY-389, 390, 392 and 393 got "unblocked" comments.
@@ -7269,8 +7277,8 @@ Exact committed scope (6 files)
 
 - src/shared/manuscript-snapshot.ts
 - tests/services/manuscripts.test.ts
-- docs/ADR-016-manuscripts.md
-- docs/data-dictionary.md
+- docs/adr/ADR-016-manuscripts.md
+- docs/data-model/data-dictionary.md
 - CURRENT_TASK.md
 - IMPLEMENTATION_PLAN.md
 
@@ -7292,9 +7300,9 @@ Boundaries. Work → Edition → Source is preserved. Only approved fields/relat
 
 Exact task files (23)
 
-- docs/ADR-016-manuscripts.md
-- docs/data-dictionary.md
-- docs/baglib-library-domain-schema (2).dbml
+- docs/adr/ADR-016-manuscripts.md
+- docs/data-model/data-dictionary.md
+- docs/data-model/baglib-library-domain-schema (2).dbml
 - docs/features/feature - Research Editor Plan.md
 - src/main/database/migrations/029_manuscripts.ts
 - src/main/database/migrations/index.ts
@@ -8166,8 +8174,8 @@ Exact files:
 - `src/renderer/translations.ts`
 - `tests/repositories/lecture-series.repository.test.ts`
 - `tests/services/notes-tree.test.ts`
-- `docs/ADR-015-lecture-series.md`
-- `docs/data-dictionary.md`
+- `docs/adr/ADR-015-lecture-series.md`
+- `docs/data-model/data-dictionary.md`
 - `scripts/wave6-live/main.cjs`
 - `scripts/wave6-live/run.mjs`
 - `scripts/wave6-live/series-checks.cjs`
@@ -8213,8 +8221,8 @@ Exact files:
 - `tests/services/lecture-media.test.ts`
 - `tests/services/digital-file-validator.test.ts`
 - `tests/ui/book-drop.test.ts`
-- `docs/ADR-014-lecture-works.md`
-- `docs/data-dictionary.md`
+- `docs/adr/ADR-014-lecture-works.md`
+- `docs/data-model/data-dictionary.md`
 - `scripts/wave6-live/run.mjs`
 - `scripts/wave6-live/main.cjs`
 - `scripts/wave6-live/media-checks.cjs`
@@ -8446,8 +8454,8 @@ Exact task files, with task-only hunks in shared state/translations/preload
 
 - `CURRENT_TASK.md`
 - `IMPLEMENTATION_PLAN.md`
-- `docs/ADR-007-study-planner-storage.md`
-- `docs/data-dictionary.md`
+- `docs/adr/ADR-007-study-planner-storage.md`
+- `docs/data-model/data-dictionary.md`
 - `docs/features/Microsoft To Do.md`
 - `docs/features/feature - Tasks (To Do model).md`
 - `scripts/planner-live/main.cjs`
@@ -11348,7 +11356,7 @@ Exact KEY-271 files/hunks intended for the commit follow.
     - `Tooltip` (accessible viewport-clamped tooltip with hover/focus triggers and Esc dismiss).
   - Migrated shell layout components off hardcoded colors onto semantic tokens: `src/renderer/components/layout/AppLayout.tsx`, `NavigationRail.tsx`, `Titlebar.tsx`, `StatusBar.tsx`, `InfoTip.tsx`. Verified 0 hardcoded hex values in shell files via grep.
   - Updated `src/renderer/app/playground/page.tsx` with RTL/LTR and Light/Dark live toggles, comprehensive primitives gallery, and token swatch inspector.
-  - Updated `docs/DesignSystem.md` documenting Decision D1, semantic token values, contrast ratios, and how to use the primitives.
+  - Updated `docs/design/DesignSystem.md` documenting Decision D1, semantic token values, contrast ratios, and how to use the primitives.
   - Tests:
     - `tests/ui/primitives.test.ts`: 9/9 unit tests pass covering button states, chip selection/removal, badge/card composables, modal focus trap & opener return, sheet logical sides, menu keyboard navigation, tabs roving tabindex, toast with undo, and empty state/skeleton/tooltip.
     - Full test suite: 1,635 / 1,635 tests pass across 330 suites (0 failures, 0 skips).
@@ -11386,7 +11394,7 @@ Exact KEY-271 files/hunks intended for the commit follow.
   - `src/renderer/components/layout/InfoTip.tsx`
   - `src/renderer/app/playground/page.tsx`
   - `tests/ui/primitives.test.ts`
-  - `docs/DesignSystem.md`
+  - `docs/design/DesignSystem.md`
   - `scripts/ui-primitives-live/run.mjs`
   - `scripts/ui-primitives-live/primitives-check.cjs`
   - `docs/agent-ops/reports/KEY-296.md`
@@ -11804,7 +11812,7 @@ Local report: `docs/agent-ops/reports/KEY-282.md`. Evidence: `.baglib-data/k282-
 - Evidence: .baglib-data/key281-zVcTC2/evidence (final); .baglib-data/key281-3Qyv6b/evidence and key281-SNaG5t/evidence (preceding complete runs). No real PDFs were written by these checks; all native profiles were deleted by the harness. Detailed evidence and limits: docs/agent-ops/reports/KEY-281.md.
 - Limits: legacy cards with no entity_version store NULL card_revision; coarse/invalid legacy source references are omitted from attempts rather than guessed. Canonical corpus cards remain verbatim recall cards. Isolated14skips concern Python/PDF/corpus environment; shared final suite has no skips. A populated pre026 fixture was copied and migrated up/down, not a user database. Existing Arabic PDF extraction defects remain as supplied.
 - Exact23task files/hunks:
-  - `docs/data-dictionary.md`
+  - `docs/data-model/data-dictionary.md`
   - `src/main/database/migrations/index.ts`
   - `src/main/database/migrations/026_practice_attempts.ts`
   - `src/main/database/repositories/knowledge-card.repository.ts`
@@ -12061,7 +12069,7 @@ Local report: `docs/agent-ops/reports/KEY-282.md`. Evidence: `.baglib-data/k282-
 - Session `01a1c020-0d37-7191-8026-6aadac0a575d`. Saved FreeText now has removable embedded appearances using Noto Naskh Arabic for Arabic and DejaVu Sans for Latin/fallback, with joined letters, tashkeel including U+06E1, mixed runs, wrapping, RTL/LTR alignment and CropBox/rotation handling. Contents/DA and foreign annotations are preserved. Fonts are subset once per save with ToUnicode and ActualText. Missing shaping imports allow saving with a writer JSON warning.
 - Dispatcher-approved installer correction uses `requirements-shaping.txt` with the two approved pinned wheel/hash lines. Setup installs it with `--require-hashes` after both base installs, matching embedded target flags. Base `requirements.txt` is byte-for-byte equal to HEAD. Packaging's existing wildcard includes the new requirements file, regular Noto font and OFL licence. Three dry runs pass in `.baglib-data/key270-install-y0u36o8l`, using existing base packages read-only and additionally forcing verification of only the two approved cached shaping wheels. Throwaway venv deleted. Log `.baglib-data/key270-install-dry-run.log` retained.
 - Final focused tests pass 12/12 (six appearance tests and six installer tests). Full shared-worktree suite passes 1439/1439, zero skipped. TypeScript, changed-test ESLint, PowerShell parser, Python compile and diff check pass. Earlier main build passed. PDFium 2x `appearances-2x.png`, `rtl-rotation-montage.png` and `ltr-rotation-montage.png` under `.baglib-data/key270-render/` inspected. No dev server/live harness or Jira action in this task. Geometric PDFium/PDF.js extraction of projected appearances reorders some Arabic combining sequences. Direct ToUnicode reconstruction and annotation Contents are exact. Viewer-specific copying and explicit bidi embedding/isolate controls remain documented limits.
-- Exact publication files are `assets/pdf-editor/baglib_marks.py`, `assets/pdf-editor/fonts/NotoNaskhArabic-Regular.ttf`, `assets/pdf-editor/fonts/OFL.txt`, `assets/pdf-editor/requirements-shaping.txt`, `scripts/setup-pdf-engine.ps1`, `tests/services/pdf-freetext-appearance.test.ts`, `tests/services/installer-script.test.ts`, and KEY-270-only hunks in `CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/ADR-012-unified-saving-and-emergency-recovery.md` and `docs/features/PDF and Notes Experience Plan.md`. Local report `docs/agent-ops/reports/KEY-270.md` includes ZIP SHA-256 `6c050ab9bd087d69b733c505a7576e60c528c2f33cd7b91005a5bd7da4514032`, sizes, provenance and inspected PNGs. Concurrent KEY-269/KEY-273 and unrelated work excluded. Commit and normal push to `origin/feature/library-domain` authorized. Stop after push. Publication receipt. Commit `c34b28f3ffe94ac4745d341e435ff884e140159c` pushed successfully to `origin/feature/library-domain` as a normal push, remote verified at that hash. Board marked pushed. Jira left to Claude. Session stopped after publication as requested.
+- Exact publication files are `assets/pdf-editor/baglib_marks.py`, `assets/pdf-editor/fonts/NotoNaskhArabic-Regular.ttf`, `assets/pdf-editor/fonts/OFL.txt`, `assets/pdf-editor/requirements-shaping.txt`, `scripts/setup-pdf-engine.ps1`, `tests/services/pdf-freetext-appearance.test.ts`, `tests/services/installer-script.test.ts`, and KEY-270-only hunks in `CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/adr/ADR-012-unified-saving-and-emergency-recovery.md` and `docs/features/PDF and Notes Experience Plan.md`. Local report `docs/agent-ops/reports/KEY-270.md` includes ZIP SHA-256 `6c050ab9bd087d69b733c505a7576e60c528c2f33cd7b91005a5bd7da4514032`, sizes, provenance and inspected PNGs. Concurrent KEY-269/KEY-273 and unrelated work excluded. Commit and normal push to `origin/feature/library-domain` authorized. Stop after push. Publication receipt. Commit `c34b28f3ffe94ac4745d341e435ff884e140159c` pushed successfully to `origin/feature/library-domain` as a normal push, remote verified at that hash. Board marked pushed. Jira left to Claude. Session stopped after publication as requested.
 
 ## KEY-278 review fix - 2026-11-09, Codex (committed and pushed)
 
@@ -12414,7 +12422,7 @@ Local report: `docs/agent-ops/reports/KEY-282.md`. Evidence: `.baglib-data/k282-
 ## Unified saving, one emergency copy, selective PDF export — 2026-11-05, Claude Code (in progress)
 
 - User request (pasted spec): three save modes (after every change, interval, manual) with Ctrl+S/Save always immediate; recorded-in-BagLib vs saved-into-file; close prompt; exactly one emergency copy per actively edited file (A→B→C), user-chosen folder, 24 h expiry, incidents kept; BagLib marks written into the working PDF as owned, removable annotations; undo/redo of marks across restarts; selective export; information icons ar/en.
-- Decisions by the user: pikepdf (qpdf 12) from the PDF engine, no pdf-lib download; the single emergency copy replaces restore points for every write (existing ones kept); new table material_save_state with ADR-012 (docs/ADR-012-unified-saving-and-emergency-recovery.md).
+- Decisions by the user: pikepdf (qpdf 12) from the PDF engine, no pdf-lib download; the single emergency copy replaces restore points for every write (existing ones kept); new table material_save_state with ADR-012 (docs/adr/ADR-012-unified-saving-and-emergency-recovery.md).
 - Status: design recorded; implementation in progress.
 
 ## Narrow PDF header; ayahs and hadith as assistant sources — 2026-11-05, Claude Code
@@ -12721,11 +12729,11 @@ Local report: `docs/agent-ops/reports/KEY-282.md`. Evidence: `.baglib-data/k282-
 
 - 2026-11-01 Claude Code (user: work on the next step, then: deleting a book must keep its cards, review history and all connected knowledge). KEY-231 was already approved in a parallel side session (`local_04de6aa8`): the three tables, FSRS and `ts-fsrs` 5.3.1 (installed there, not imported yet). That session and this one edited the same folder at once; its unfinished migration was handed over and finished here as migration 019. Implemented, not committed. KEY-232: migration 018 (`card_detail`, `srs_state`, `srs_review_log`), `knowledge-card.repository.ts`, `knowledge-cards:*` IPC, `KnowledgeCardLayer` and `KnowledgeCardPopover` mounted in `AppLayout`, `SavedCardsPanel` in Notes, a Knowledge card button in the reader selection menu. Removed the unmounted mock `KnowledgeCardSection.tsx` and its sample data. Sources: local dictionaries for every text, root and lemma plus tafsir for Mushaf words, narrator profile for hadith, Wikipedia only when the user clicks it. Mushaf SVG text cannot be selected, so Quran cards open by resting the pointer; a checkbox in Notes turns hover off. Migration 019: `former_work_title` on `knowledge` and `annotations`, `annotations` rebuilt with a nullable `book_id`, and a `BEFORE DELETE` trigger on `work` that covers single, trash, empty-trash and bulk deletes. `getAll` on annotations and knowledge leave preserved rows out; Notes lists them under Kept from deleted books. tsc 0, lint 0 errors on the new files, 1206/1206 tests. Real app on a throwaway profile, ar and en: 35/35, including permanently deleting a book and finding its card, memorization and note kept. Found live and fixed: a note was listed twice because saving knowledge also writes an annotation with the same id. Not verified: a real Mushaf or Sunnah page in the live run (the throwaway profile has no Quran packs, so selection and hover ran on injected elements), tafsir, root and narrator sections with real data, the reader menu button, real dictionaries. Limits: `comment` is not offered on cards yet ("add information or comment" in KEY-232), there is no restore link when a deleted book is re-imported, and `reading_session` still cascades with the book, so reading history is deleted. No Git actions.
 
-- 2026-11-01 Claude Code (user: commit and push). Pushed to `origin/feature/library-domain` (`9ccb315..c9c6a9a`): `2c1621b` EPUB images, `ff104ef` engine tools in the installer, `2be825f` setup wizard, `c9c6a9a` docs. The entries below that say "not committed" are now published. `docs/ADR-006-knowledge-cards-and-spaced-repetition.md` and `docs/features/Dataset Delivery Plan.md` stay untracked and belong to other work. (Later correction: the user approved ADR-006 on 2026-11-01.) KEY-230 commented and stays In Progress for the production installer run, all-users mode, setup from empty and the licensing review. A follow-up commit records this entry.
+- 2026-11-01 Claude Code (user: commit and push). Pushed to `origin/feature/library-domain` (`9ccb315..c9c6a9a`): `2c1621b` EPUB images, `ff104ef` engine tools in the installer, `2be825f` setup wizard, `c9c6a9a` docs. The entries below that say "not committed" are now published. `docs/adr/ADR-006-knowledge-cards-and-spaced-repetition.md` and `docs/features/Dataset Delivery Plan.md` stay untracked and belong to other work. (Later correction: the user approved ADR-006 on 2026-11-01.) KEY-230 commented and stays In Progress for the production installer run, all-users mode, setup from empty and the licensing review. A follow-up commit records this entry.
 
 - 2026-11-01 Claude Code (user: replace the silent one-click install with a setup walkthrough, install path and related options). Part of KEY-230, implemented, not committed. `electron-builder.yml` now builds an assisted NSIS wizard in Arabic and English: language, welcome, only me or all users, install folder, options page (desktop shortcut, Start menu shortcut, Open with for books), finish with start now. New `assets/installer/installer.nsh`, `assets/installer/icon.ico` (made from the logo, which is a JPEG named .png) and `tests/services/installer-script.test.ts`. Updates keep the file type choice; unticking or uninstalling also clears the `.ext` value the template leaves dangling. electron-builder ships no Arabic for its install-mode page, so ours replaces it, which needs `warningsAsErrors: false`. Real wizard windows driven on a disposable build with its own app ID and a fake file type: 16/16, Arabic and English; test app, folder and registry keys removed afterwards. Not verified: all-users mode (needs an administrator prompt), Back and Browse, the production installer with real file types, another machine. No schema change. The app does not yet offer a library data location. No Git or Jira actions.
 
-- 2026-11-01 Claude Code (user: work on wave 1, meaning KEY-229 backlog reconcile and KEY-230 engine tools in installers). KEY-229 Done in Jira: KEY-167 Done with evidence; KEY-168 to KEY-171 moved to In Progress with what ships and what is missing; KEY-44, KEY-45, KEY-48, KEY-150, KEY-155 and KEY-211 to KEY-213 unchanged because their open items need hands-on checks; labels added to KEY-46, KEY-47, KEY-50, KEY-52 and KEY-64; KEY-47 and KEY-52 are related, not duplicates. KEY-230 implemented, not committed, still In Progress. Engine tools and OCR workers now ship in `resources` (`electron-builder.yml`, new `pdf-editor/engine-root.ts`). Fixed for packaged builds: `stirling.ts` found engines through a cwd-relative path; OCR workers and Python were looked up under the repo; Stirling wrote config and logs beside its jar, now `<userData>/pdf-editor/stirling`. Embeddable Python 3.12.10 replaces the unmovable venv in installers; `scripts/make-portable-launcher.py` makes `ocrmypdf.exe` movable, needed because Stirling called `ocrmypdf` and failed with `CreateProcess error=2` without it. Setup script gained Java 25 and Stirling (hashes match the GitHub release digests), embeddable Python (MD5 matches python.org), the launcher, a Python 3.12 check, `-WithPaddleOcr` and `curl.exe` downloads, because `Invoke-WebRequest` managed about 20 KB/s against 2.3 MB/s for curl on the same file. EPUB novels no longer collide image paths, with a test. New `tests/services/pdf-engine-root.test.ts`. tsc 0, lint 0 errors on touched files, 1183/1183 tests. Packaged app on a throwaway profile, machine tools removed from PATH: 18/18 for ar and en UI, clip to PDF, OCRmyPDF, Hub compress, repair and OCR, nothing written into resources, no leftover processes. Not verified: setup from empty past the OCR data step (the user stopped downloads; rule saved: ask and state size first), running the NSIS installer (same app ID as the installed Baglib, so it could replace it), any other machine. Local `python` folder was built from the pinned zip plus packages copied from the venv, not by the script. Risks: `docs/pdf-workstation-setup.md` requires a licensing review before distributing these tools; WeasyPrint is unsigned and Tesseract's signature is invalid; Tesseract training tools still ship because the filter did not drop them. No Git actions.
+- 2026-11-01 Claude Code (user: work on wave 1, meaning KEY-229 backlog reconcile and KEY-230 engine tools in installers). KEY-229 Done in Jira: KEY-167 Done with evidence; KEY-168 to KEY-171 moved to In Progress with what ships and what is missing; KEY-44, KEY-45, KEY-48, KEY-150, KEY-155 and KEY-211 to KEY-213 unchanged because their open items need hands-on checks; labels added to KEY-46, KEY-47, KEY-50, KEY-52 and KEY-64; KEY-47 and KEY-52 are related, not duplicates. KEY-230 implemented, not committed, still In Progress. Engine tools and OCR workers now ship in `resources` (`electron-builder.yml`, new `pdf-editor/engine-root.ts`). Fixed for packaged builds: `stirling.ts` found engines through a cwd-relative path; OCR workers and Python were looked up under the repo; Stirling wrote config and logs beside its jar, now `<userData>/pdf-editor/stirling`. Embeddable Python 3.12.10 replaces the unmovable venv in installers; `scripts/make-portable-launcher.py` makes `ocrmypdf.exe` movable, needed because Stirling called `ocrmypdf` and failed with `CreateProcess error=2` without it. Setup script gained Java 25 and Stirling (hashes match the GitHub release digests), embeddable Python (MD5 matches python.org), the launcher, a Python 3.12 check, `-WithPaddleOcr` and `curl.exe` downloads, because `Invoke-WebRequest` managed about 20 KB/s against 2.3 MB/s for curl on the same file. EPUB novels no longer collide image paths, with a test. New `tests/services/pdf-engine-root.test.ts`. tsc 0, lint 0 errors on touched files, 1183/1183 tests. Packaged app on a throwaway profile, machine tools removed from PATH: 18/18 for ar and en UI, clip to PDF, OCRmyPDF, Hub compress, repair and OCR, nothing written into resources, no leftover processes. Not verified: setup from empty past the OCR data step (the user stopped downloads; rule saved: ask and state size first), running the NSIS installer (same app ID as the installed Baglib, so it could replace it), any other machine. Local `python` folder was built from the pinned zip plus packages copied from the venv, not by the script. Risks: `docs/engineering/pdf-workstation-setup.md` requires a licensing review before distributing these tools; WeasyPrint is unsigned and Tesseract's signature is invalid; Tesseract training tools still ship because the filter did not drop them. No Git actions.
 
 - 2026-11-01 Claude Code (user: read the Baglib FigJam mind maps, plan the next tasks and put them in Jira, tagged, with no new tags). Read the board through the Figma plugin API: 470 text items and 271 connectors. Hand-drawn pen arrows are vectors with no endpoints, so those links were read from the pasted image and are inferred. Compared the board with the code and the Jira history. Jira: 9 epics (KEY-220 to KEY-228) and 33 tasks (KEY-229 to KEY-261), all using existing labels, all To Do, 12 Blocks links. Also labelled KEY-215 to KEY-219, which I had left unlabelled. Order: wave 1 KEY-229 backlog reconcile and KEY-230 installers; wave 2 knowledge cards then SRS; wave 3 planner and dashboard; wave 4 version history and rich notes; wave 5 research, curriculum, Quran and Sunnah commentary; wave 6 media viewer and OCR; wave 7 modular install and community. Findings: `KnowledgeCardSection.tsx` is mock data; SRS, To-do, Roadmap and video viewer do not exist; KEY-167 to KEY-171 look stale. KEY-231, KEY-236, KEY-240 and KEY-247 need the user's approval before schema changes. No code changed. No Git actions.
 
@@ -12767,7 +12775,7 @@ Local report: `docs/agent-ops/reports/KEY-282.md`. Evidence: `.baglib-data/k282-
 
 - 2026-10-31 Claude Code fix: every PDF failed with `TypeError: Failed to fetch` in `openPdfByteSource`. Cause: electron-serve 3.0.1 calls `registerSchemesAsPrivileged` in a microtask after ours and the last call replaces the earlier ones in renderers, so `baglib-asset` lost fetch support and requests never reached the handler. Unrelated to the cleanup; the live harness missed it because it does not use electron-serve. `src/main/index.ts` now registers `app`, `baglib-asset` and `local-pdf` in a microtask after `serve()`. Reproduced and fix confirmed in a throwaway Electron script with the real electron-serve (http and `app://-` pages). tsc/build:main/1091tests pass. NOT yet confirmed in the real app (user stopped dev server); no regression test added. No Git actions.
 
-- 2026-10-31 Claude Code cleanup: user-requested move of 80.38GB (363 items) out of the repo into `D:\Ammar's\Projects\Baglib\_archive_datasets`, `_archive_repos`, `_unused_files`; manifest `_archive_manifest.json`, restore notes `docs/data-archive.md`. Nothing deleted. Untracked 205 `src/renderer/out` build files (staged in index) and hardened `.gitignore`. tsc/main+rendererbuild/1091tests pass, Stirling starts. Data rebuild tools now need items restored first. No commits/pushes.
+- 2026-10-31 Claude Code cleanup: user-requested move of 80.38GB (363 items) out of the repo into `D:\Ammar's\Projects\Baglib\_archive_datasets`, `_archive_repos`, `_unused_files`; manifest `_archive_manifest.json`, restore notes `docs/engineering/data-archive.md`. Nothing deleted. Untracked 205 `src/renderer/out` build files (staged in index) and hardened `.gitignore`. tsc/main+rendererbuild/1091tests pass, Stirling starts. Data rebuild tools now need items restored first. No commits/pushes.
 
 - 2026-10-31 Claude Code checkpoint: implemented and verified single worker-hosted pipeline (`PdfViewDocument`, warm spare host, lazy renderer fallback), late-range eviction+failover (native page400 on real641page PDF), atomic version restore (`versions.ts`, native ar/en save+restore), per-page first-paint preview, idle text slicing, 44px top bar/seven-mode rail/RECENT+TYPES+FOLDERS+FILES/DOM-only edge reveal, Stirling contract+output classification+sequential pipelines. 1091tests/tsc/main+rendererbuild pass; native immersive en/ar, restore en/ar, cache hit, corrupt-cache recovery, range failure, annotations pass. Warm reopen23-42ms preview/175-240ms crisp; first-ever open914-1054ms, sub100ms NOT met cold. Scroll: synthetic0/89>17ms twice; real356/359<=16.8ms, 3frames>25ms(max50), mode switch can still drop frames. Remaining: 23 Stirling endpoints disabled by missing gs/weasyprint/tesseract/rar/soffice/qpdf/unoconvert/OpenCV (install is a user decision); ~57 Hub/Tools hardcoded lang ternaries and Hub tool name fields not centralized; 15 pre-existing Hub `any` lint errors; no availability badges in Hub. No Git actions.
 
@@ -13054,7 +13062,7 @@ Local report: `docs/agent-ops/reports/KEY-282.md`. Evidence: `.baglib-data/k282-
   5. **Network Layer & Shield**: Configured `ContentShieldService` to inject `Referer: https://www.youtube-nocookie.com/` for YouTube embeds (cleaning duplicate lowercase referer headers), eliminating YouTube desktop error 153. Added audio MIME mappings (`.m4a`, `.aac`, `.ogg`, `.oga`, `.opus`, `.flac`, `.webm`) to `src/main/index.ts` custom asset protocol handler.
   6. **UI & Recording Experience**: `PoetryNarrations.tsx` integrated in `PoetryReader.tsx` via reader header toggle (`البيان → الإلقاء`), obeying the single-panel state machine. Supports microphone recording via `navigator.mediaDevices.getUserMedia` with echo cancellation / noise suppression, container byte validation, Chromium WebM duration repair, and pre-save audio preview. Online embeds are lazily activated on-click with direct browser link fallback and `allow-forms` sandbox support. Auto-generated file labels correctly strip uppercase extensions (`.MP3`).
   7. **Bilingual UI/UX**: Full Arabic RTL and English LTR support with CSS logical properties (`text-start`, `me-2`, `ms-auto`), bidirectional `<bdi dir="ltr">` isolation for durations/URLs, and 24 centralized translation keys in `src/renderer/translations.ts`.
-  8. **Documentation**: Updated `docs/data-dictionary.md` (table `poetry_narration`, `work.deleted_at`, Section 4 for `bayan_poetry.sqlite`) and added Section `### Human-voice poem narrations — 2026-10-28` to `docs/features/Al-Bayan Poetry.md`.
+  8. **Documentation**: Updated `docs/data-model/data-dictionary.md` (table `poetry_narration`, `work.deleted_at`, Section 4 for `bayan_poetry.sqlite`) and added Section `### Human-voice poem narrations — 2026-10-28` to `docs/features/Al-Bayan Poetry.md`.
   9. **Verification Record**:
      - `node scripts/test-runner.js tests/services/poetry-narration.test.ts`: Passed all 3/3 narration tests covering recordings, local files (lowercase & uppercase extensions), provider link canonicalization (trailing slashes, case-insensitive timestamps, SoundCloud sets/comments), and SQLite persistence / disk isolation.
      - `node scripts/test-runner.js`: Passed all 1,016 application tests across 288 suites (0 failures).
@@ -13631,7 +13639,7 @@ Verification: **29 pytest cases pass**; full six-book run succeeded and printed 
 
 ## Implemented & verified — Stirling-PDF (`v3.2.2`) reverse-engineering report & local loopback/sidecar integration — 2026-10-27, Antigravity
 
-Investigated [`Stirling-Tools/Stirling-PDF`](https://github.com/Stirling-Tools/Stirling-PDF) (`v3.2.2`, released `2026-10-24`) using GitHub source inspection and REA artifact analysis (`ev_9ea0f1d037ff5e7ec057d6a43e054526c4d291f6a4958771a5f14955ab06eb29`, parent `ev_6fbc79761511583313ce5b779b0aed3dbff4d676ab8c1852df81a66d042a227f`), documented all findings in [`docs/features/Stirling-PDF.md`](file:///d:/Ammar%27s/Projects/Baglib/repo/Baglib/docs/features/Stirling-PDF.md), updated [`docs/features/feature - Document Workstation.md`](file:///d:/Ammar%27s/Projects/Baglib/repo/Baglib/docs/features/feature%20-%20Document%20Workstation.md) and [`docs/pdf-workstation-setup.md`](file:///d:/Ammar%27s/Projects/Baglib/repo/Baglib/docs/pdf-workstation-setup.md), and integrated the local Stirling-PDF sidecar/loopback engine adapter into Baglib's PDF workstation:
+Investigated [`Stirling-Tools/Stirling-PDF`](https://github.com/Stirling-Tools/Stirling-PDF) (`v3.2.2`, released `2026-10-24`) using GitHub source inspection and REA artifact analysis (`ev_9ea0f1d037ff5e7ec057d6a43e054526c4d291f6a4958771a5f14955ab06eb29`, parent `ev_6fbc79761511583313ce5b779b0aed3dbff4d676ab8c1852df81a66d042a227f`), documented all findings in [`docs/features/Stirling-PDF.md`](file:///d:/Ammar%27s/Projects/Baglib/repo/Baglib/docs/features/Stirling-PDF.md), updated [`docs/features/feature - Document Workstation.md`](file:///d:/Ammar%27s/Projects/Baglib/repo/Baglib/docs/features/feature%20-%20Document%20Workstation.md) and [`docs/engineering/pdf-workstation-setup.md`](file:///d:/Ammar%27s/Projects/Baglib/repo/Baglib/docs/engineering/pdf-workstation-setup.md), and integrated the local Stirling-PDF sidecar/loopback engine adapter into Baglib's PDF workstation:
 1. **Verified Reverse-Engineering Findings (`docs/features/Stirling-PDF.md`)**:
    - **Licensing Split**: Verified that `app/core/`, `app/common/`, `frontend/src/core/`, and `frontend/src-tauri/` are **MIT-licensed**, whereas `app/proprietary/`, `app/saas/`, and `engine/` are governed by the proprietary **Stirling PDF User License**. Documented the pure MIT build command (`./gradlew :stirling-pdf:bootJar -PstirlingFlavor=core -PdisableAdditional=true`).
    - **Backend & Desktop Sidecar Mechanics**: Documented the Spring Boot 4.1.1 / Jetty HTTP/2 / JDK 25 (`modernJavaVersion = 25`) / PDFBox 3.0.8 / JPDFium 1.1.6 / BouncyCastle 1.85 / veraPDF 1.30.2 stack, Tauri desktop sidecar lifecycle (`frontend/src-tauri/src/commands/backend.rs`: `version_key` JAR selection, `-Xmx2g -DBROWSER_OPEN=false -DSTIRLING_PDF_TAURI_MODE=true -Dserver.port=0 -Dserver.forward-headers-strategy=none -Dsecurity.enableLogin=false -Dsecurity.csrfDisabled=true`, `TAURI_PARENT_PID`, `.backend-stop-<pid>-<timestamp>` shutdown sentinel), and `PdfJsonConversionService` cross-run text replacement mechanics (specifically noting its `minX` left-edge coordinate anchoring trade-off on Arabic RTL lines).
@@ -13667,7 +13675,7 @@ User explicitly expanded scope to remedy the previously reported full-repository
 
 Replaced explicit `any`/redundant casts with domain/SQL/wire/parser contracts, inference and narrowed unknown boundaries. Fixed conditional reader/overlay hooks, prop-state resets, optional bridge checks, audiobook listener lifecycle/recursive speech/sleep timers, memoization, CommonJS imports, immutable declarations and JSX escaping. Added two centralized Arabic/English annotation labels. Next rootDir is configured correctly; require-import exemptions are limited to actual CommonJS entry points. No global type/React rules disabled, schema/dependency/corpus changes, or Git/Jira actions. Unrelated collaborative edits preserved. User-visible improvements: opening a book in an already mounted empty reader keeps hook order stable; form/page resets avoid post-paint cascades; audiobook tracks advance correctly and release listeners.
 
-Verification: **966 full tests passed, zero skipped** (including the new three-track lifecycle regression), standalone TypeScript, complete main/renderer production build, full lint and diff checks pass. Native dashboard `run-mVmyUS` verifies Arabic/English 480/1280, notes/audio/hydration and empty-reader-to-book transition; reader screenshots visually inspected. Native PDF `run-FLWqpy` verifies parser/IPC, bilingual widths, encrypted setup without login and save scenarios. Initial regression/native failures were corrected rather than accepted; see `docs/lint-remediation.md` for actual findings/limits. Earlier PDF-only lint deferral is superseded for error remediation, while cloud/AI configuration deferrals persist. Branch `feature/library-domain`; no staging, commit, push or Jira approval/action.
+Verification: **966 full tests passed, zero skipped** (including the new three-track lifecycle regression), standalone TypeScript, complete main/renderer production build, full lint and diff checks pass. Native dashboard `run-mVmyUS` verifies Arabic/English 480/1280, notes/audio/hydration and empty-reader-to-book transition; reader screenshots visually inspected. Native PDF `run-FLWqpy` verifies parser/IPC, bilingual widths, encrypted setup without login and save scenarios. Initial regression/native failures were corrected rather than accepted; see `docs/engineering/lint-remediation.md` for actual findings/limits. Earlier PDF-only lint deferral is superseded for error remediation, while cloud/AI configuration deferrals persist. Branch `feature/library-domain`; no staging, commit, push or Jira approval/action.
 
 ## PDF suite follow-through — implemented/verified with explicit limits — 2026-10-27, Codex
 
@@ -13701,7 +13709,7 @@ Verification: 962 full tests passed in final combined suite; 11 real Python inte
 
 Limits: Office exports reconstruct layout/font choices; OCR rasterizes forms/vectors and Arabic accuracy was not quantitatively asserted. PDF/UA requires human review; metadata repair cannot fix arbitrary conformance failures, and a positive standards fixture is not certified. Offline revocation/time authority checking is not performed. Local audit cannot protect against OS-account compromise/whole-database deletion. Originals/backups still retain private material after redaction. Full-repo lint remains **1199 existing errors / 375 warnings** after legitimate generated/vendor exclusions; the user explicitly approved reporting this separately instead of repository-wide remediation. Setup script syntax/provisioning paths are supplied; the complete portable binary distribution/installer is not certified.
 
-Documentation: `docs/pdf-workstation-setup.md`, `docs/features/feature - Document Workstation.md`, PyMuPDF/pikepdf/pyHanko/veraPDF/Tesseract/Google Drive/Microsoft OneDrive reports, updated existing PDF.js report/data dictionary. Antigravity's separate OCR research documentation is preserved. No Git/Jira action or inferred approval.
+Documentation: `docs/engineering/pdf-workstation-setup.md`, `docs/features/feature - Document Workstation.md`, PyMuPDF/pikepdf/pyHanko/veraPDF/Tesseract/Google Drive/Microsoft OneDrive reports, updated existing PDF.js report/data dictionary. Antigravity's separate OCR research documentation is preserved. No Git/Jira action or inferred approval.
 
 ## Active request — dashboard, linked study notes, Athan and hydration — 2026-10-26, Codex
 
@@ -13740,12 +13748,12 @@ Designed and implemented the unified, modular **Home Dashboard** (`viewMode = 'd
 ## Active Milestone — Documentation Management: ADR-005 & Data Dictionary Actual Schema Enrichment — 2026-10-26, Antigravity
 
 Managed architectural documentation and unified data dictionary:
-1. **Created ADR-005 (`docs/ADR-005-unified-mushaf-reader-and-reading-profile-isolation.md`)**:
+1. **Created ADR-005 (`docs/adr/ADR-005-unified-mushaf-reader-and-reading-profile-isolation.md`)**:
    - Formally accepted architecture for Unified Mushaf Reader Architecture, Vector Glyph Adapters, and Reading Profile Isolation.
    - Documented reading profile isolation (`hafs-kufi` 6,236 verses vs `warsh-madani` 6,214 verses) rejecting global verse index flattening and enforcing query boundary protection.
    - Documented KFGQPC V4 glyph fonts and 15-line SVG line slot templating with adapted line/page breaks for Warsh, interactive word hit-testing, non-modal study drawers, and gapless audio segment timing synchronization.
    - Documented state isolation in SQLite `app_settings` (`quran.khatmah.v1`) for independent Khatmah reading plans and active dwell tracking.
-2. **Enriched Unified Data Dictionary (`docs/data-dictionary.md`)**:
+2. **Enriched Unified Data Dictionary (`docs/data-model/data-dictionary.md`)**:
    - Mapped actual production SQLite schemas and row counts directly from physical repository databases:
      - `surah-info-ar.db` (Table `surah_infos`: 114 rows).
      - `topics-ar.db` (Table `topics`: 2,512 rows, ontology/thematic hierarchy, ayah lists).
@@ -13760,11 +13768,11 @@ Managed architectural documentation and unified data dictionary:
 ## Completed delivery — Documentation: ADR-004, Unified Data Dictionary, Quran Metadata Feature Doc — 2026-10-26, Antigravity
 
 Documented architectural decisions, schema dictionaries, and localization status:
-1. **ADR-004 (`docs/ADR-004-multivolume-works-and-sacred-corpus-partitioning.md`)**:
+1. **ADR-004 (`docs/adr/ADR-004-multivolume-works-and-sacred-corpus-partitioning.md`)**:
    - Formally documented multi-volume work modeling via existing `metadata_json` (`seriesTitle`, `volumeNumber`, `totalVolumes`), preserving Baglib's Work → Edition → Source core architecture without unapproved SQL table alterations.
    - Documented shielded external ingestion for LibGen: dynamic Referer/User-Agent injection, decompression fallbacks, magic-bytes format correction, and dual MD5/SHA-256 integrity verification.
    - Documented immutable sacred corpus partitioning: isolated local packs for Holy Quran (QPC/QUL) and Sunnah (Six Canonical Hadith Books), ensuring uncorrupted scripture without mixing profane user library data.
-2. **Unified Data Dictionary (`docs/data-dictionary.md`)**:
+2. **Unified Data Dictionary (`docs/data-model/data-dictionary.md`)**:
    - Mapped all entities, primary/foreign keys, indexes, and constraints for Core Library DB (`baglib.db`): `work`, `edition`, `source`, `file_source_detail`, `physical_source_detail`, `author`, `work_author`, `category`, `work_category`, `tag`, `work_tag`, `lending_record`, `annotation`, `app_settings`, and `book_content_fts` (FTS5).
    - Documented Quran SQLite Pack Schemas: `surah_infos` (`surah-info-ar.db`/`en`), `topics` (`topics-ar.db`/`en`), `themes` (`ayah-themes-ar.db`/`en`), `words` (`qpc-hafs.db`/`v4`), and `pages` (`mushaf-layout`).
    - Documented Sunnah Corpus File-Based JSON Store: `catalog.json` manifest and partitioned JSON chapter structure (`${collectionId}-${chapterNumber}.json`) with parallel Arabic/English text, isnad, matn, and scholar grade.

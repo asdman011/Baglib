@@ -36,7 +36,7 @@ The user asked for a plan and tasks to improve the UI and UX of every part of th
 - **The board's mind map** (Quran, Sunnah, poetry, community, library, reader, notes, roadmap, research, version history, statistics, cards, OCR) became features in KEY-220–261. This program **does not add features**. It makes the existing ones look and behave as one designed product.
 
 **Existing design and UX documents:**
-- `docs/DesignSystem.md` ("Baghdad Library": parchment light, Scholar Night dark, Reem Kufi, Tajawal and Amiri);
+- `docs/design/DesignSystem.md` ("Baghdad Library": parchment light, Scholar Night dark, Reem Kufi, Tajawal and Amiri);
 - `docs/features/Usability Inspection.md` (findings U1–U6);
 - `Remaining UI Audit.md`, `Minor Layout Audit.md`, `Shared Workspace Layout.md` and `UI Motion.md`.
 
