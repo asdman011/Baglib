@@ -10,6 +10,8 @@ import {
   Moon,
   CalendarDays,
   Heart,
+  Plus,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { addonsApi, useAddons } from '../features/useAddons';
@@ -22,6 +24,7 @@ import { ReadingAnalyticsModule } from './ReadingAnalyticsModule';
 import { StudyInsightsModule } from './StudyInsightsModule';
 import { DashboardEssentialStats } from './DashboardEssentialStats';
 import { TodayStudyPanel } from './TodayStudyPanel';
+import { TodayFocus } from './TodayFocus';
 import { StudyProgressPanel } from './StudyProgressPanel';
 import { StudyRhythmSettings } from './StudyRhythm';
 import { QuickNoteScratchpad } from './QuickNoteScratchpad';
@@ -351,8 +354,29 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
           </div>
         </div>
 
-        {/* Dashboard Actions: Customize, Snooze, Companion, Popout */}
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* KEY-646: one quiet action in the header; the other controls live under More. */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-dashboard-add-book
+            onClick={() => setIsImportModalOpen(true)}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface hover:bg-surface-raised border border-border text-text transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus aria-hidden="true" className="w-3.5 h-3.5 text-text-muted" />
+            <span>{t('todayAddBook')}</span>
+          </button>
+          <details data-dashboard-more-menu className="relative">
+            <summary
+              aria-label={t('todayMoreActions')}
+              title={t('todayMoreActions')}
+              className="list-none [&::-webkit-details-marker]:hidden px-2 py-1.5 rounded-xl border border-border bg-surface hover:bg-surface-raised text-text-muted hover:text-text cursor-pointer flex items-center"
+            >
+              <MoreHorizontal aria-hidden="true" className="w-4 h-4" />
+            </summary>
+            <div
+              className="absolute end-0 z-20 mt-2 w-64 rounded-2xl border border-border bg-surface p-2 shadow-lg flex flex-col gap-1.5 [&>button]:w-full [&>button]:justify-start"
+              onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+            >
           {/* Customize Layout Button */}
           <button
             type="button"
@@ -402,6 +426,8 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
             <ExternalLink className="w-3.5 h-3.5" />
             <span>{t('dashboardPopoutMiniWindow')}</span>
           </button>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -417,13 +443,17 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
         />
       )}
 
-      <DashboardEssentialStats />
-
       {quranAddonEnabled && (
         <React.Suspense fallback={null}>
           <LazyDashboardQuranCard />
         </React.Suspense>
       )}
+
+      <TodayFocus onAddBooks={() => setIsImportModalOpen(true)} />
+
+      {/* Everything below is secondary: numbers and optional modules stay calm under the daily loop. */}
+      <div data-dashboard-secondary className="space-y-4 border-t border-border pt-4">
+      <DashboardEssentialStats />
 
       {raqaiqPreview && (
         <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -466,6 +496,7 @@ const DashboardContent: React.FC<{ athanState: AthanState }> = ({ athanState }) 
         {modules
           .filter((m) => m.visible)
           .map((m) => renderModule(m.id))}
+      </div>
       </div>
 
       {/* Customize Modules Modal */}
