@@ -1,12 +1,27 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { getQuranReaderCatalog } from '../../utils/quran-catalog';
 import { Button, Modal } from '../ui';
+import {
+  ONBOARDING_KEY,
+  getOnboardingSteps,
+  nextOnboardingPreferences,
+  parseOnboardingPreferences,
+  resolveOnboardingArrowDelta,
+  shouldShowOnboardingOnStartup,
+  type OnboardingMode,
+  type OnboardingPreferences,
+} from '../../../shared/onboarding';
+import {
+  OnboardingDayStage,
+  OnboardingReadStage,
+  OnboardingRememberStage,
+  OnboardingWelcomeStage,
+} from './OnboardingTourStages';
 
-export const ONBOARDING_KEY = 'onboarding.v1';
-export interface OnboardingPreferences { seen: boolean; libraryFolder?: string }
+export { ONBOARDING_KEY, type OnboardingPreferences };
 
 export function PackStatus() {
   const { t } = useWorkspace();
@@ -60,12 +75,30 @@ export function PackStatus() {
 }
 
 export function FirstRunGuide({ ready }: { ready: boolean }) {
-  const { t, theme, lang, toggleTheme, toggleLanguage, setViewMode, setDroppedImportPaths, setIsImportWizardOpen, setIsSupportSheetOpen } = useWorkspace();
+  const {
+    t,
+    dir,
+    theme,
+    lang,
+    toggleTheme,
+    toggleLanguage,
+    setViewMode,
+    setDroppedImportPaths,
+    setIsImportWizardOpen,
+    setIsSupportSheetOpen,
+  } = useWorkspace();
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(0);
+  const [mode, setMode] = useState<OnboardingMode>('full');
+  const [stepIndex, setStepIndex] = useState(0);
+  const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
   const [preferences, setPreferences] = useState<OnboardingPreferences>({ seen: false });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  const steps = getOnboardingSteps(mode);
+  const currentStep = steps[Math.min(stepIndex, steps.length - 1)] ?? steps[0];
+  const isLastStep = stepIndex >= steps.length - 1;
+
   useEffect(() => {
     if (!ready) return;
     // The renderer can also load in a plain browser tab (the dev server), where there is no BagLib bridge: no guide.
@@ -74,34 +107,99 @@ export function FirstRunGuide({ ready }: { ready: boolean }) {
     let alive = true;
     void settings.get(ONBOARDING_KEY).then(value => {
       if (!alive) return;
-      const saved = value && typeof value === 'object' ? value as OnboardingPreferences : { seen: false };
+      const saved = parseOnboardingPreferences(value);
       setPreferences(saved);
-      setOpen(!saved.seen);
+      const startupMode = shouldShowOnboardingOnStartup(value);
+      if (startupMode) {
+        setMode(startupMode);
+        setStepIndex(0);
+        setDirection('forward');
+        setOpen(true);
+      } else {
+        setOpen(false);
+      }
     }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [ready]);
+
   useEffect(() => {
-    const reopen = () => { setStep(0); setFailed(false); setOpen(true); setIsSupportSheetOpen(false); };
-    window.addEventListener('baglib:first-run', reopen);
-    return () => window.removeEventListener('baglib:first-run', reopen);
+    const reopenSetup = () => {
+      setMode('setup');
+      setStepIndex(0);
+      setDirection('forward');
+      setFailed(false);
+      setOpen(true);
+      setIsSupportSheetOpen(false);
+    };
+    const reopenTour = () => {
+      setMode('tour');
+      setStepIndex(0);
+      setDirection('forward');
+      setFailed(false);
+      setOpen(true);
+      setIsSupportSheetOpen(false);
+    };
+    window.addEventListener('baglib:first-run', reopenSetup);
+    window.addEventListener('baglib:replay-tour', reopenTour);
+    return () => {
+      window.removeEventListener('baglib:first-run', reopenSetup);
+      window.removeEventListener('baglib:replay-tour', reopenTour);
+    };
   }, [setIsSupportSheetOpen]);
-  const finish = async (importBooks = false) => {
-    if (busy) return;
-    setBusy(true); setFailed(false);
-    try {
-      const saved = await window.electronAPI.settings.set(ONBOARDING_KEY, { ...preferences, seen: true });
-      if (saved !== true) throw new Error();
-      setOpen(false);
-      if (importBooks) {
-        setViewMode('library');
-        setDroppedImportPaths(preferences.libraryFolder ? [preferences.libraryFolder] : []);
-        setIsImportWizardOpen(true);
+
+  const goStep = useCallback((delta: -1 | 1) => {
+    setStepIndex(current => {
+      const next = current + delta;
+      if (next < 0 || next >= steps.length) return current;
+      setDirection(delta > 0 ? 'forward' : 'backward');
+      return next;
+    });
+  }, [steps.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+        return;
       }
-    } catch { setFailed(true); }
-    finally { setBusy(false); }
+      const delta = resolveOnboardingArrowDelta(event.key, dir);
+      if (delta === 0) return;
+      event.preventDefault();
+      goStep(delta);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, dir, goStep]);
+
+  const finish = async (options?: { importBooks?: boolean; openToday?: boolean }) => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const next = nextOnboardingPreferences(preferences, mode);
+      const saved = await window.electronAPI.settings.set(ONBOARDING_KEY, next);
+      if (saved !== true) throw new Error();
+      setPreferences(next);
+      setOpen(false);
+      if (options?.importBooks) {
+        setViewMode('library');
+        setDroppedImportPaths(next.libraryFolder ? [next.libraryFolder] : []);
+        setIsImportWizardOpen(true);
+      } else if (options?.openToday) {
+        setViewMode('dashboard');
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   };
+
   const chooseFolder = async () => {
-    setBusy(true); setFailed(false);
+    setBusy(true);
+    setFailed(false);
     try {
       const folder = await window.electronAPI.openDirectoryDialog();
       if (folder) {
@@ -109,28 +207,162 @@ export function FirstRunGuide({ ready }: { ready: boolean }) {
         if (await window.electronAPI.settings.set(ONBOARDING_KEY, next) !== true) throw new Error();
         setPreferences(next);
       }
-    } catch { setFailed(true); }
-    finally { setBusy(false); }
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   };
-  const labels = ['settingLanguage', 'settingFolder', 'settingPacks', 'firstRunImport'] as const;
-  return <Modal open={open} onClose={() => { if (!busy) void finish(); }} title={t('firstRunTitle')}>
-    <div data-first-run data-first-run-step={step} className="space-y-5 text-start leading-loose">
-      <h2 className="text-lg font-semibold">{t(labels[step])}</h2>
-      {step === 0 && <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2"><span>{t('settingLanguage')}</span><Button variant="secondary" data-guide-language onClick={toggleLanguage}>{t(lang === 'ar' ? 'bayanArabic' : 'bayanEnglish')}</Button></div>
-        <div className="flex flex-wrap items-center justify-between gap-2"><span>{t('settingTheme')}</span><Button variant="secondary" data-guide-theme onClick={toggleTheme}>{t(theme === 'dark' ? 'themeDark' : 'themeLight')}</Button></div>
-      </div>}
-      {step === 1 && <div className="space-y-3"><p className="text-sm text-muted">{t('firstRunFolderHint')}</p><p dir="auto" className="break-all text-sm">{preferences.libraryFolder}</p><Button variant="secondary" data-guide-folder disabled={busy} onClick={() => void chooseFolder()}>{t('settingFolder')}</Button></div>}
-      {step === 2 && <PackStatus />}
-      {step === 3 && <div className="space-y-3"><p className="text-sm text-muted">{t('settingsLibraryHint')}</p><Button data-guide-import disabled={busy} onClick={() => void finish(true)}>{t('firstRunImport')}</Button></div>}
-      {failed && <p role="alert">{t('studyActionFailed')}</p>}
-      <div className="flex flex-wrap items-center gap-2 border-t border-subtle pt-4">
-        <Button variant="ghost" data-guide-skip disabled={busy} onClick={() => void finish()}>{t('firstRunSkip')}</Button>
-        <div className="ms-auto flex flex-wrap gap-2">
-          {step > 0 && <Button variant="secondary" data-guide-back disabled={busy} onClick={() => setStep(value => value - 1)}>{t('firstRunBack')}</Button>}
-          <Button data-guide-next disabled={busy} onClick={() => step === 3 ? void finish() : setStep(value => value + 1)}>{t(step === 3 ? 'firstRunFinish' : 'firstRunNext')}</Button>
+
+  const progressLabel = t('onboardingStepProgress')
+    .replace('{current}', String(stepIndex + 1))
+    .replace('{total}', String(steps.length));
+
+  const nextButtonLabel = (() => {
+    if (currentStep === 'welcome') return t('onboardingStart');
+    if (isLastStep) {
+      return currentStep === 'intro-remember' ? t('onboardingOpenToday') : t('firstRunFinish');
+    }
+    return t('firstRunNext');
+  })();
+
+  const handlePrimaryNext = () => {
+    if (!isLastStep) {
+      goStep(1);
+      return;
+    }
+    void finish({ openToday: currentStep === 'intro-remember' });
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => { if (!busy) void finish(); }}
+      size="lg"
+      title={t(mode === 'tour' ? 'onboardingTourTitle' : 'firstRunTitle')}
+    >
+      <div
+        data-first-run
+        data-first-run-mode={mode}
+        data-first-run-step={stepIndex}
+        data-first-run-step-id={currentStep}
+        className="space-y-5 text-start leading-loose"
+      >
+        <div
+          role="group"
+          aria-label={progressLabel}
+          className="flex items-center justify-center gap-2 pt-1"
+          data-onboarding-dots
+        >
+          {steps.map((id, index) => (
+            <span
+              key={id}
+              data-onboarding-dot={index}
+              data-active={index === stepIndex ? 'true' : undefined}
+              aria-current={index === stepIndex ? 'step' : undefined}
+              className={`h-2 rounded-full transition-all ${
+                index === stepIndex
+                  ? 'w-6 bg-primary'
+                  : index < stepIndex
+                    ? 'w-2 bg-primary/45'
+                    : 'w-2 bg-border'
+              }`}
+            />
+          ))}
+        </div>
+
+        <div
+          key={`${mode}-${currentStep}`}
+          className={`onboarding-stage ${direction === 'forward' ? 'onboarding-stage-forward' : 'onboarding-stage-backward'}`}
+        >
+          {currentStep === 'welcome' && <OnboardingWelcomeStage t={t} />}
+
+          {currentStep === 'language' && (
+            <div className="space-y-4">
+              <h3 className="font-display text-lg font-semibold text-text">{t('settingLanguage')}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-subtle bg-canvas px-4 py-3">
+                <span>{t('settingLanguage')}</span>
+                <Button variant="secondary" data-guide-language onClick={toggleLanguage}>
+                  {t(lang === 'ar' ? 'bayanArabic' : 'bayanEnglish')}
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-subtle bg-canvas px-4 py-3">
+                <span>{t('settingTheme')}</span>
+                <Button variant="secondary" data-guide-theme onClick={toggleTheme}>
+                  {t(theme === 'dark' ? 'themeDark' : 'themeLight')}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {currentStep === 'folder' && (
+            <div className="space-y-3">
+              <h3 className="font-display text-lg font-semibold text-text">{t('settingFolder')}</h3>
+              <p className="text-sm text-muted">{t('firstRunFolderHint')}</p>
+              {preferences.libraryFolder && (
+                <p dir="auto" className="break-all rounded-lg border border-subtle bg-canvas px-3 py-2 text-sm">
+                  {preferences.libraryFolder}
+                </p>
+              )}
+              <Button variant="secondary" data-guide-folder disabled={busy} onClick={() => void chooseFolder()}>
+                {t('settingFolder')}
+              </Button>
+            </div>
+          )}
+
+          {currentStep === 'packs' && (
+            <div className="space-y-3">
+              <h3 className="font-display text-lg font-semibold text-text">{t('settingPacks')}</h3>
+              <PackStatus />
+            </div>
+          )}
+
+          {currentStep === 'import' && (
+            <div className="space-y-4">
+              <h3 className="font-display text-lg font-semibold text-text">{t('firstRunImport')}</h3>
+              <p className="text-sm text-muted">{t('settingsLibraryHint')}</p>
+              <div className="flex flex-col items-start gap-2 pt-1">
+                <Button
+                  data-guide-import
+                  disabled={busy}
+                  onClick={() => void finish({ importBooks: true })}
+                  className="w-full sm:w-auto px-6 py-3 text-base"
+                >
+                  {t('onboardingImportBooks')}
+                </Button>
+                <p className="text-xs text-muted">{t('onboardingImportSkipHint')}</p>
+              </div>
+            </div>
+          )}
+
+          {currentStep === 'intro-day' && <OnboardingDayStage t={t} dir={dir} />}
+          {currentStep === 'intro-read' && <OnboardingReadStage t={t} dir={dir} />}
+          {currentStep === 'intro-remember' && <OnboardingRememberStage t={t} dir={dir} />}
+        </div>
+
+        {failed && <p role="alert" className="text-sm text-danger">{t('studyActionFailed')}</p>}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-subtle pt-4">
+          <Button variant="ghost" data-guide-skip disabled={busy} onClick={() => void finish()}>
+            {t('firstRunSkip')}
+          </Button>
+          <div className="ms-auto flex flex-wrap gap-2">
+            {stepIndex > 0 && (
+              <Button variant="secondary" data-guide-back disabled={busy} onClick={() => goStep(-1)}>
+                {t('firstRunBack')}
+              </Button>
+            )}
+            <Button
+              data-guide-next
+              data-guide-open-today={currentStep === 'intro-remember' ? 'true' : undefined}
+              disabled={busy}
+              onClick={handlePrimaryNext}
+            >
+              {nextButtonLabel}
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
-  </Modal>;
+    </Modal>
+  );
 }

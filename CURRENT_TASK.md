@@ -1,3 +1,41 @@
+## KEY-669: Version one onboarding — welcome, setup, three animated intro screens, and Settings replay (2026-12-14). Agent: Antigravity. Status: implemented, verified, pushing (Jira moving to In Review)
+- **Request:** Follow `docs/agent-ops/reports/KEY-669.antigravity.prompt.txt` and `docs/features/feature - Onboarding and Motivation.md` §10: add a welcome screen before the existing four-step setup, then three short animated intro screens ("Your day", "Read and keep", "Remember") ending on Today, with `introDone` persistence in `ONBOARDING_KEY` (`onboarding.v1`), Settings → "Replay the tour" & "Run setup again", full AR/RTL + EN/LTR support, reduced-motion support, no new dependency, and no database change.
+- **Built:**
+  - `src/shared/onboarding.ts`: pure onboarding state model (`ONBOARDING_KEY`, `OnboardingPreferences` with `seen` + `introDone` + `libraryFolder`, `FULL_ONBOARDING_STEPS`, `SETUP_ONBOARDING_STEPS`, `TOUR_ONBOARDING_STEPS`, `getOnboardingSteps`, `parseOnboardingPreferences`, `shouldShowOnboardingOnStartup`, `nextOnboardingPreferences`, `resolveOnboardingArrowDelta`). Existing users with `seen: true` never see the intro automatically on startup; finishing or skipping records `introDone: true` so the flow never returns.
+  - `src/renderer/components/layout/OnboardingTourStages.tsx`: inline SVG + HTML stages (`OnboardingWelcomeStage`, `OnboardingDayStage`, `OnboardingReadStage`, `OnboardingRememberStage`) using existing colours and fonts only, with `aria-hidden="true"` on decorative mock-ups and logical CSS properties throughout:
+    - Welcome: BagLib book mark logo, heading, short tagline.
+    - "Your day": 4-node horizontal loop (Today [Quran & hadith] → Read → Highlight → Review) with sequential node lighting and directional pulse connectors mirrored right-to-left in Arabic.
+    - "Read and keep": mock reader page with a UI-language line, reading-direction highlight sweep, floating popup with "Make card", and selection sliding into a review card.
+    - "Remember": 3D card flip, "Good" rating highlight, timeline marker moving further out (`Today` → `4 days` → `12 days`, unmirrored digits, mirrored axis in RTL), and a local-first privacy line ("Everything stays on this computer, with no account.").
+  - `src/renderer/components/layout/FirstRunGuide.tsx`: unified dialog frame (`Modal` + `useDialogFocus` for focus trap, Esc = Skip, and focus return to opener) with step dots across the whole flow, RTL-mirrored ArrowLeft/ArrowRight navigation, always-visible Skip, Back/Next/Open Today controls, existing 4 setup steps preserved (Import step keeps "Import my books" as the large primary button and can be skipped), and listeners for `baglib:first-run` (setup-only) and `baglib:replay-tour` (3 intro screens only).
+  - `src/renderer/app/ui-motion.css`: plain CSS keyframe animations (240–520 ms ease-out, play once, never block clicks/navigation), RTL mirroring via logical properties and `[dir="rtl"]` origins, and `@media (prefers-reduced-motion: reduce)` showing each screen's finished state with an opacity fade only.
+  - `src/renderer/components/layout/settings-directory-model.ts` & `src/renderer/components/layout/SettingsDirectory.tsx`: added Settings → "Replay the tour" (`id: 'tour'`, dispatches `baglib:replay-tour`) beside "Run setup again" (`id: 'guide'`, dispatches `baglib:first-run`).
+  - `src/renderer/translations.ts`: added 32 Arabic and English keys covering Welcome, Import, the 3 animated screens, timeline, privacy note, and Settings replay entries.
+  - `tests/ui/onboarding.test.ts`: 6 unit + DOM tests covering startup/skip/finish/existing-user flag logic, step lists for full/setup/tour modes, RTL arrow mirroring, bilingual key coverage, full DOM walkthrough to Today, and Replay-the-tour DOM check.
+  - `scripts/onboarding-live/{main.cjs,run.mjs}`: off-screen live harness verifying EN & AR full walkthrough (screenshots of all screens + Today), reduced-motion emulation, mid-animation Skip, restart persistence, and Settings → "Replay the tour".
+- **No new dependency, no download, no database change.**
+- **Checks:**
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main`: PASS.
+  - `npm run build:renderer`: PASS (0 errors; only the 5 pre-existing `::highlight` CSS warnings).
+  - `npx eslint --quiet` on all changed TS/TSX files: 0 errors, 0 warnings.
+  - `git diff --check`: clean.
+  - Focused tests (`onboarding`, `translation-keys`, `settings-directory-coverage`, `settings-directory-search`, `motion-set`, `usability-recovery`): 20/20 PASS.
+  - Full suite (`node scripts/test-runner.js`): 3,541/3,542 PASS (428 suites; only the known pre-existing `tests/main/window-visibility.test.ts` CRLF failure).
+  - Live `node scripts/onboarding-live/run.mjs` (EN & AR fresh profiles + restart + reduced-motion emulation + mid-animation Skip + Settings → "Replay the tour"): PASS, 0 console errors; screenshots saved locally under `docs/agent-ops/reports/KEY-669/` and inspected.
+- **Files:**
+  - `src/shared/onboarding.ts`
+  - `src/renderer/components/layout/OnboardingTourStages.tsx`
+  - `src/renderer/components/layout/FirstRunGuide.tsx`
+  - `src/renderer/components/layout/SettingsDirectory.tsx`
+  - `src/renderer/components/layout/settings-directory-model.ts`
+  - `src/renderer/app/ui-motion.css`
+  - `src/renderer/translations.ts`
+  - `tests/ui/onboarding.test.ts`
+  - `scripts/onboarding-live/main.cjs`
+  - `scripts/onboarding-live/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-681: docs/ organised into topic folders, version-one plan added (2026-12-14). Agent: Claude Code. Status: done, pushed
 - **Request:** save the v1 plan to docs/plan, gather ADRs into docs/adr, sort the other docs by topic with git mv, keep names, fix links, delete nothing.
 - **Plan:** docs/plan/baglib-v1-plan.md exported from the Claude Doc (byte count matched), then updated to the user's Word copy (also committed in docs/plan): no "More tools" switch; everything already built ships visible.

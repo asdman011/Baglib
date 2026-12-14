@@ -96,3 +96,229 @@
   width: auto !important;
   height: auto !important;
 }
+
+/* KEY-669: version-one onboarding animations (plain CSS, no new dependency).
+   Each move lasts 200-600ms, eases out, plays once, and never blocks input.
+   Under prefers-reduced-motion: reduce, each screen shows its finished state with an opacity fade only. */
+.onboarding-highlight-sweep {
+  background: color-mix(in srgb, var(--color-warning) 28%, transparent);
+  transform-origin: left center;
+}
+
+:root[dir="rtl"] .onboarding-highlight-sweep,
+[dir="rtl"] .onboarding-highlight-sweep {
+  transform-origin: right center;
+}
+
+.onboarding-loop-pulse {
+  transform-origin: left center;
+}
+
+:root[dir="rtl"] .onboarding-loop-pulse,
+[dir="rtl"] .onboarding-loop-pulse {
+  transform-origin: right center;
+}
+
+.onboarding-flip-scene {
+  perspective: 800px;
+}
+
+.onboarding-flip-card {
+  transform-style: preserve-3d;
+  transform: rotateY(180deg);
+}
+
+.onboarding-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.onboarding-flip-back {
+  transform: rotateY(180deg);
+}
+
+.onboarding-timeline-fill {
+  width: 84%;
+}
+
+.onboarding-timeline-marker {
+  inset-inline-start: 82%;
+}
+
+.onboarding-loop-node {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--border-subtle));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 16%, transparent);
+}
+
+@keyframes baglib-onboarding-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes baglib-onboarding-stage-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--onboarding-slide-x, 12px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes baglib-onboarding-logo {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes baglib-onboarding-node-light {
+  0% {
+    border-color: var(--border-subtle);
+    box-shadow: none;
+    transform: scale(0.97);
+  }
+  60% {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+    transform: scale(1.03);
+  }
+  100% {
+    border-color: color-mix(in srgb, var(--color-primary) 45%, var(--border-subtle));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 16%, transparent);
+    transform: scale(1);
+  }
+}
+
+@keyframes baglib-onboarding-sweep {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes baglib-onboarding-popup {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes baglib-onboarding-card-slide {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--onboarding-card-x, -14px), 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes baglib-onboarding-flip {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+
+@keyframes baglib-onboarding-good-press {
+  0% { transform: scale(1); }
+  45% {
+    transform: scale(0.94);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 30%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-success) 35%, transparent);
+  }
+}
+
+@keyframes baglib-onboarding-timeline-fill {
+  from { width: 18%; }
+  to { width: 84%; }
+}
+
+@keyframes baglib-onboarding-timeline-marker {
+  from { inset-inline-start: 16%; }
+  to { inset-inline-start: 82%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding-stage-forward {
+    --onboarding-slide-x: 12px;
+    animation: baglib-onboarding-stage-enter 240ms var(--ui-motion-ease) both;
+  }
+
+  .onboarding-stage-backward {
+    --onboarding-slide-x: -12px;
+    animation: baglib-onboarding-stage-enter 240ms var(--ui-motion-ease) both;
+  }
+
+  :root[dir="rtl"] .onboarding-stage-forward,
+  [dir="rtl"] .onboarding-stage-forward {
+    --onboarding-slide-x: -12px;
+  }
+
+  :root[dir="rtl"] .onboarding-stage-backward,
+  [dir="rtl"] .onboarding-stage-backward {
+    --onboarding-slide-x: 12px;
+  }
+
+  .onboarding-logo-mark {
+    animation: baglib-onboarding-logo 360ms var(--ui-motion-ease) both;
+  }
+
+  .onboarding-loop-node {
+    animation: baglib-onboarding-node-light 380ms var(--ui-motion-ease) var(--onboarding-node-delay, 120ms) both;
+  }
+
+  .onboarding-loop-pulse {
+    animation: baglib-onboarding-sweep 320ms var(--ui-motion-ease) var(--onboarding-pulse-delay, 360ms) both;
+  }
+
+  .onboarding-highlight-sweep {
+    animation: baglib-onboarding-sweep 500ms var(--ui-motion-ease) 180ms both;
+  }
+
+  .onboarding-highlight-popup {
+    animation: baglib-onboarding-popup 280ms var(--ui-motion-ease) 680ms both;
+  }
+
+  .onboarding-card-slide {
+    --onboarding-card-x: -14px;
+    animation: baglib-onboarding-card-slide 420ms var(--ui-motion-ease) 1020ms both;
+  }
+
+  :root[dir="rtl"] .onboarding-card-slide,
+  [dir="rtl"] .onboarding-card-slide {
+    --onboarding-card-x: 14px;
+  }
+
+  .onboarding-flip-card {
+    animation: baglib-onboarding-flip 520ms var(--ui-motion-ease) 240ms both;
+  }
+
+  .onboarding-good-pill {
+    animation: baglib-onboarding-good-press 280ms var(--ui-motion-ease) 820ms both;
+  }
+
+  .onboarding-timeline-fill {
+    animation: baglib-onboarding-timeline-fill 480ms var(--ui-motion-ease) 1080ms both;
+  }
+
+  .onboarding-timeline-marker {
+    animation: baglib-onboarding-timeline-marker 480ms var(--ui-motion-ease) 1080ms both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-stage {
+    animation: baglib-onboarding-fade 180ms ease-out both !important;
+  }
+}

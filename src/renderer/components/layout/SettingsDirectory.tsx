@@ -412,6 +412,7 @@ export function SettingsDirectory({ athan }: { athan?: ReturnType<typeof useAtha
     switch (action) {
       case 'theme': toggleTheme(); return;
       case 'language': toggleLanguage(); return;
+      case 'tour': window.dispatchEvent(new Event('baglib:replay-tour')); return;
       case 'guide': window.dispatchEvent(new Event('baglib:first-run')); return;
       case 'about': setIsSupportSheetOpen(true); return;
       case 'library': case 'dashboard': case 'notes': case 'quran': case 'pathways': setViewMode(action); return;
