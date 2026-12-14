@@ -9,13 +9,17 @@ import { translations } from '../../renderer/translations';
 
 /** Native dialogs follow the interface language the page reports; anything else falls back to English. */
 export const dialogWords = (language: unknown) => translations[language === 'ar' ? 'ar' : 'en'];
-export const bookFileFilters = (words: ReturnType<typeof dialogWords>) => [
-  { name: words.dialogFilterAllBooks, extensions: ['pdf', 'epub', 'mobi', 'azw3', 'fb2', 'cbz', 'txt', 'html', 'djvu', 'docx'] },
-  { name: words.dialogFilterPdf, extensions: ['pdf'] },
-  { name: words.dialogFilterEbooks, extensions: ['epub', 'mobi', 'azw3', 'fb2', 'cbz'] },
-  { name: words.dialogFilterText, extensions: ['txt', 'html', 'docx'] },
-  { name: words.dialogFilterAll, extensions: ['*'] },
-];
+export const bookFileFilters = (words: ReturnType<typeof dialogWords>, formatHint?: unknown) => {
+  const normalized = typeof formatHint === 'string' ? formatHint.trim().toUpperCase() : '';
+  const allBooks = { name: words.dialogFilterAllBooks, extensions: ['pdf', 'epub', 'mobi', 'azw3', 'fb2', 'cbz', 'txt', 'html', 'djvu', 'docx'] };
+  const pdf = { name: words.dialogFilterPdf, extensions: ['pdf'] };
+  const ebooks = { name: words.dialogFilterEbooks, extensions: ['epub', 'mobi', 'azw3', 'fb2', 'cbz'] };
+  const text = { name: words.dialogFilterText, extensions: ['txt', 'html', 'docx'] };
+  const all = { name: words.dialogFilterAll, extensions: ['*'] };
+  if (normalized === 'PDF') return [pdf, allBooks, all];
+  if (normalized === 'EPUB') return [{ name: 'EPUB', extensions: ['epub'] }, ebooks, allBooks, all];
+  return [allBooks, pdf, ebooks, text, all];
+};
 
 import { extractPdfText } from '../services/pdf-text';
 import { renderDocxToViewPdf } from '../services/digital/docx-view.service';
@@ -56,6 +60,26 @@ export function setupSystemIPC() {
       return null;
     } catch (err) {
       console.error('Error in open-file-dialog:', err);
+      return null;
+    }
+  });
+
+  // Native Electron OS File Picker Dialog with format-specific filter (PDF or EPUB first)
+  ipcMain.handle('system:locate-book-file', async (_event, language?: unknown, formatHint?: unknown) => {
+    try {
+      const words = dialogWords(language);
+      const result = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        title: words.dialogPickBook,
+        filters: bookFileFilters(words, formatHint),
+      });
+
+      if (!result.canceled && result.filePaths.length > 0) {
+        return result.filePaths[0];
+      }
+      return null;
+    } catch (err) {
+      console.error('Error in locate-book-file:', err);
       return null;
     }
   });
@@ -131,6 +155,11 @@ export function setupSystemIPC() {
     }
     return null;
   };
+
+  ipcMain.handle('system:file-exists', async (_event, filePath: unknown) => {
+    if (typeof filePath !== 'string' || !filePath.trim()) return false;
+    return Boolean(await resolveReadableFile(filePath));
+  });
 
   // Safe PDF Base64 Streamer (async, non-blocking)
   ipcMain.handle('system:read-pdf-base64', async (_, filePath: string) => {

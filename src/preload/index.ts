@@ -229,6 +229,8 @@ export const API = {
   reportRendererError: (payload: { event: 'window.onerror' | 'unhandledrejection'; message: string; stack?: string; source?: string; line?: number; column?: number }) =>
     ipcRenderer.invoke('system:report-renderer-error', payload) as Promise<boolean>,
   openFileDialog: () => ipcRenderer.invoke('system:open-file-dialog', document.documentElement.lang),
+  locateBookFile: (formatHint?: string) => ipcRenderer.invoke('system:locate-book-file', document.documentElement.lang, formatHint) as Promise<string | null>,
+  fileExists: (filePath: string) => ipcRenderer.invoke('system:file-exists', filePath) as Promise<boolean>,
   openFilesDialog: () => ipcRenderer.invoke('system:open-files-dialog', document.documentElement.lang),
   openDirectoryDialog: () => ipcRenderer.invoke('system:open-directory-dialog', document.documentElement.lang),
   getPathForFile: (file: File & { path?: string }): string => {

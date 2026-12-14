@@ -12,6 +12,7 @@ import type { PdfViewPreview } from '../../../shared/types/pdf-editor';
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Loader2, AlertCircle } from 'lucide-react';
+import { BookFileMissingScreen, BookLoadErrorScreen, extractLocalPathFromAssetUrl, isMissingPdfError } from './BookFileMissingScreen';
 import type { ReaderTheme, TOCItem } from '../../libs/reader/types';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { getPdfThemeFilter } from '../../libs/reader/typography';
@@ -127,6 +128,12 @@ interface PdfNativeViewerProps {
   ocrShowDebug?: boolean;
   activeOcrWordIndex?: number | null;
   onOcrWordClick?: (pageNumber: number, word: OcrWord, index: number) => void;
+  bookTitle?: string;
+  workId?: string;
+  onFileMissing?: () => void;
+  onRelinked?: (newFilePath: string) => void | Promise<void>;
+  onRemoveFromLibrary?: () => void | Promise<void>;
+  onBackToLibrary?: () => void;
 }
 
 // Semantic colors mapping
@@ -1011,8 +1018,14 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   ocrShowDebug = false,
   activeOcrWordIndex = null,
   onOcrWordClick,
+  bookTitle,
+  workId,
+  onFileMissing,
+  onRelinked,
+  onRemoveFromLibrary,
+  onBackToLibrary,
 }) => {
-  const { t } = useWorkspace();
+  const { t, dir: workspaceDir } = useWorkspace();
   const pdfToolsEnabled = useAddonEnabled('pdfTools');
   const { url: viewingUrl, preview: instantPreview, rejectCachedSource, savePreview } = usePdfViewSource(fileUrl, extractDiskPathFromUrl(fileUrl), useViewCache && pdfToolsEnabled, currentPage);
   const [pdfDoc, setPdfDoc] = useState<PdfViewDocument | null>(null);
@@ -1043,6 +1056,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   }, [savePreview]);
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isFileMissing, setIsFileMissing] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   // 2. Fit to the real page. A page of another size is fitted when it is turned to; reading continuously, the first page
@@ -1182,6 +1196,28 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         return;
       }
 
+      setIsFileMissing(false);
+      setLoadError(null);
+
+      // Pre-check local file existence in main process before pdf.js starts so missing files never log a parsing notice.
+      const localPath = extractLocalPathFromAssetUrl(targetUrl);
+      const fileExists = typeof window !== 'undefined' ? window.electronAPI?.fileExists : undefined;
+      if (localPath && typeof fileExists === 'function') {
+        try {
+          const exists = await fileExists(localPath);
+          if (isCancelled) return;
+          if (!exists) {
+            if (rejectCachedSource()) return;
+            setIsFileMissing(true);
+            setIsLoadingDoc(false);
+            onFileMissing?.();
+            return;
+          }
+        } catch {
+          // If the pre-check itself fails unexpectedly, fall through to pdf.js.
+        }
+      }
+
       try {
         const doc = await PdfViewDocument.open(targetUrl, backgroundWork.signal, () => {
           // A cached derivative failed after opening: the source effect reopens the original at the same page.
@@ -1208,16 +1244,22 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       } catch (err: unknown) {
         if (!isCancelled) {
           if (rejectCachedSource()) return;
+          if (isMissingPdfError(err)) {
+            setIsFileMissing(true);
+            setLoadError(null);
+            setIsLoadingDoc(false);
+            onFileMissing?.();
+            return;
+          }
           const isInvalidPdf =
             (err instanceof Error ? err.name : undefined) === 'InvalidPDFException' ||
-            errorMessage(err)?.includes('Invalid PDF structure') ||
-            errorMessage(err)?.includes('Missing PDF');
+            errorMessage(err)?.includes('Invalid PDF structure');
           if (isInvalidPdf) {
             console.warn('[PdfNativeViewer] PDF parsing notice:', errorMessage(err));
           } else {
             console.error('[PdfNativeViewer] Document load error:', err);
           }
-          setLoadError(errorMessage(err) || t('pdfDocumentLoadFailed'));
+          setLoadError(t('pdfDocumentLoadFailed'));
           setIsLoadingDoc(false);
         }
       }
@@ -1570,7 +1612,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   }, [highlights]);
   const getHighlightsForPage = useCallback((page: number) => pageHighlights.get(page) || EMPTY_HIGHLIGHTS, [pageHighlights]);
 
-  const failed = !isLoadingDoc && (Boolean(loadError) || !pdfDoc);
+  const failed = !isLoadingDoc && !isFileMissing && (Boolean(loadError) || !pdfDoc);
   const numPages = pdfDoc?.numPages ?? 0;
 
   return (
@@ -1613,20 +1655,25 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         </div>
       ))}
 
+      {!isLoadingDoc && isFileMissing && (
+        <BookFileMissingScreen
+          bookTitle={bookTitle}
+          workId={workId}
+          formatHint="PDF"
+          t={t}
+          dir={workspaceDir}
+          onRelinked={onRelinked}
+          onRemoveFromLibrary={onRemoveFromLibrary}
+          onBackToLibrary={onBackToLibrary}
+        />
+      )}
+
       {failed && (
-        <div className="w-full h-full flex flex-col items-center justify-center text-rose-500 gap-3 p-6 text-center select-none">
-          <AlertCircle className="w-10 h-10" />
-          <h3 className="font-bold text-sm">{t('pdfDocumentLoadFailed')}</h3>
-          <p className="text-xs text-muted max-w-md">{t('pdfDocumentLoadHelp')}</p>
-          <button
-            type="button"
-            data-pdf-doc-retry
-            onClick={() => { setLoadError(null); setIsLoadingDoc(true); setReloadTick((n) => n + 1); }}
-            className="rounded-lg border border-border bg-surface px-4 py-1.5 text-xs font-semibold text-main hover:bg-canvas cursor-pointer"
-          >
-            {t('readerRetryPage')}
-          </button>
-        </div>
+        <BookLoadErrorScreen
+          t={t}
+          dir={workspaceDir}
+          onRetry={() => { setLoadError(null); setIsFileMissing(false); setIsLoadingDoc(true); setReloadTick((n) => n + 1); }}
+        />
       )}
 
       {/* 1. Scrolled Continuous View Mode */}

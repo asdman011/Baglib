@@ -122,6 +122,7 @@ export interface WorkspaceGlobalContextType extends WorkspaceGlobalState {
   refreshTags: () => Promise<void>;
   addBook: (book: BookItem) => void;
   updateBook: (book: BookItem) => void;
+  relinkBookPath: (bookId: string, newFilePath: string) => void;
   deleteBook: (bookId: string) => Promise<void>;
   updateBookReadingStatus: (bookId: string, status: import('../../types/library').ReadingStatus, progress?: number) => Promise<void>;
 }
@@ -635,6 +636,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     }
   }, []);
 
+  const relinkBookPath = useCallback((bookId: string, newFilePath: string) => {
+    setBooks((prev) =>
+      prev.map((b) => (b.id === bookId ? { ...b, filePath: newFilePath, storageState: 'available' } : b))
+    );
+    const existing = booksRef.current.find((b) => b.id === bookId);
+    notifyBookUpdate(
+      existing
+        ? { ...existing, filePath: newFilePath, storageState: 'available' }
+        : ({ id: bookId, filePath: newFilePath, storageState: 'available' } as BookItem)
+    );
+    void refreshBooks();
+  }, [notifyBookUpdate, refreshBooks]);
+
   const deleteBook = useCallback(async (bookId: string) => {
     if (typeof window !== 'undefined' && window.electronAPI?.deleteBook) {
       try {
@@ -712,6 +726,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     refreshTags,
     addBook,
     updateBook,
+    relinkBookPath,
     deleteBook,
     updateBookReadingStatus,
   }), [
@@ -743,6 +758,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     refreshTags,
     addBook,
     updateBook,
+    relinkBookPath,
     deleteBook,
     updateBookReadingStatus,
   ]);

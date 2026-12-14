@@ -183,6 +183,7 @@ import {
 import { ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { useOcrEngines } from './useOcrEngines';
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
+import { BookFileMissingScreen, BookLoadErrorScreen } from './BookFileMissingScreen';
 import { useReadingSessions } from '../../hooks/useReadingSessions';
 import { segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
@@ -208,7 +209,7 @@ const clampFontSize = (size: number): number => Math.min(216, Math.max(6, Math.r
 
 export const FullPageBookReader: React.FC = () => {
   const { activeBook } = useWorkspace();
-  return <SourceBookReader key={`${activeBook?.id}:${activeBook?.sourceId ?? activeBook?.filePath ?? ''}`} />;
+  return <SourceBookReader key={`${activeBook?.id}:${activeBook?.sourceId ?? ''}:${activeBook?.filePath ?? ''}`} />;
 };
 
 // Reader state, including OCR results and pending corrections, belongs to the open source.
@@ -225,6 +226,8 @@ const SourceBookReader: React.FC = () => {
     readingPage,
     setReadingPage,
     closeReaderToLibrary,
+    deleteBook,
+    relinkBookPath,
     splitOrientation,
     setSplitOrientation,
     bookNotes,
@@ -241,6 +244,19 @@ const SourceBookReader: React.FC = () => {
   const bookModesty = useBookModesty(activeBook);
   const [showPdfModestyNotice, setShowPdfModestyNotice] = useState(false);
   useEffect(() => { setShowPdfModestyNotice(false); }, [activeBook?.id]);
+  const [fileMissing, setFileMissing] = useState(false);
+  const [documentLoadFailed, setDocumentLoadFailed] = useState(false);
+  const [documentReloadTick, setDocumentReloadTick] = useState(0);
+  const handleRelinkedBook = useCallback((newFilePath: string) => {
+    if (!activeBook?.id) return;
+    setFileMissing(false);
+    setDocumentLoadFailed(false);
+    relinkBookPath(activeBook.id, newFilePath);
+  }, [activeBook?.id, relinkBookPath]);
+  const handleRemoveMissingBook = useCallback(async () => {
+    if (!activeBook?.id) return;
+    await deleteBook(activeBook.id);
+  }, [activeBook?.id, deleteBook]);
   const readerSnapshotRef = useRef({ workId: activeBook?.id, sourceId: activeBook?.sourceId, readingPage, splitOrientation });
   useEffect(() => { readerSnapshotRef.current = { workId: activeBook?.id, sourceId: activeBook?.sourceId, readingPage, splitOrientation }; });
   const registerSnapshot = readerTab?.registerSnapshot;
@@ -1723,17 +1739,35 @@ const SourceBookReader: React.FC = () => {
       setIsLoadingFile(true);
       setIsExtractingText(true);
       setExtractionFailed(false);
+      setFileMissing(false);
+      setDocumentLoadFailed(false);
       setScannedInfo(null);
 
       const filePath = activeBook.filePath;
       const format = detectFormat(filePath);
       setDetectedFormat(format);
 
+      const windowAPI = (window).electronAPI;
+
+      // Pre-check file existence asynchronously in main process before pdf.js or EPUB loader starts.
+      if (windowAPI?.fileExists) {
+        try {
+          const exists = await windowAPI.fileExists(filePath);
+          if (isCancelled) return;
+          if (!exists) {
+            setFileMissing(true);
+            setIsLoadingFile(false);
+            setIsExtractingText(false);
+            return;
+          }
+        } catch {
+          // If the pre-check itself fails unexpectedly, continue to the viewer pipeline.
+        }
+      }
+
       // Construct privileged streaming URL
       const streamUrl = `${readerAssetUrl(filePath)}?revision=${pdfSourceRevision}`;
       setAssetUrl(streamUrl);
-
-      const windowAPI = (window).electronAPI;
 
       let pdfTextSourcePath: string | null = format === 'PDF' ? filePath : null;
 
@@ -1763,10 +1797,13 @@ const SourceBookReader: React.FC = () => {
       } else try {
         // Fetch raw bytes for parser engine
         let bytes: Uint8Array | null = null;
+        let fetchNotFound = false;
         try {
           const res = await fetch(streamUrl, { signal: fetchController.signal });
           if (res.ok) {
             bytes = new Uint8Array(await res.arrayBuffer());
+          } else if (res.status === 404) {
+            fetchNotFound = true;
           }
         } catch (e) {
           if (isCancelled) return;
@@ -1774,7 +1811,7 @@ const SourceBookReader: React.FC = () => {
         }
 
         // Fallback to IPC base64 if fetch fails or is rejected
-        if (!bytes && windowAPI?.readPdfBase64) {
+        if (!bytes && !fetchNotFound && windowAPI?.readPdfBase64) {
           try {
             const b64 = await windowAPI.readPdfBase64(filePath);
             if (b64) {
@@ -1785,6 +1822,17 @@ const SourceBookReader: React.FC = () => {
           } catch (e) {
             console.warn('[baglib:reader] readPdfBase64 fallback failed:', e);
           }
+        }
+
+        if (!bytes && !isCancelled) {
+          if (fetchNotFound) {
+            setFileMissing(true);
+          } else {
+            setDocumentLoadFailed(true);
+          }
+          setIsLoadingFile(false);
+          setIsExtractingText(false);
+          return;
         }
 
         if (bytes && !isCancelled) {
@@ -1829,7 +1877,10 @@ const SourceBookReader: React.FC = () => {
           }
         }
       } catch (err) {
-        console.warn('[baglib:reader] DocumentLoader parsing fallback:', err);
+        if (!isCancelled) {
+          console.warn('[baglib:reader] DocumentLoader parsing fallback:', err);
+          setDocumentLoadFailed(true);
+        }
       }
 
       // If PDF (or DOCX rendered to view-only PDF), run native text extraction for search and read-aloud
@@ -1897,7 +1948,7 @@ const SourceBookReader: React.FC = () => {
       fetchController.abort();
       loadedBook?.destroy?.();
     };
-  }, [activeBook?.filePath, pdfSourceRevision]);
+  }, [activeBook?.filePath, pdfSourceRevision, documentReloadTick]);
 
   // Update Section Content when readingPage changes in reflowable / archive mode
   useEffect(() => {
@@ -2425,7 +2476,7 @@ const SourceBookReader: React.FC = () => {
 
   // Debounced continuous tracking of reading location (2000ms debounce)
   useEffect(() => {
-    if (!activeBook?.id) return;
+    if (!activeBook?.id || fileMissing) return;
     const timer = setTimeout(() => {
       const api = (window).electronAPI;
       if (api?.reader?.updateLastLocation) {
@@ -2433,7 +2484,7 @@ const SourceBookReader: React.FC = () => {
       }
     }, 2000);
     return () => clearTimeout(timer);
-  }, [readingPage, activeBook?.id]);
+  }, [readingPage, activeBook?.id, fileMissing]);
 
   useReadingSessions(activeBook?.id ?? null, readingPage, readerRootRef, ttsAudio.isPlaying || isAutoScrolling);
 
@@ -4490,7 +4541,27 @@ const SourceBookReader: React.FC = () => {
           />
 
           {/* Render Book Content by Format */}
-          {isComic ? (
+          {fileMissing ? (
+            <BookFileMissingScreen
+              bookTitle={activeBook?.title}
+              workId={activeBook?.id}
+              formatHint={detectedFormat || activeBook?.digitalFormat || undefined}
+              t={t}
+              dir={workspaceDir}
+              onRelinked={handleRelinkedBook}
+              onRemoveFromLibrary={handleRemoveMissingBook}
+              onBackToLibrary={closeReaderToLibrary}
+            />
+          ) : documentLoadFailed ? (
+            <BookLoadErrorScreen
+              t={t}
+              dir={workspaceDir}
+              onRetry={() => {
+                setDocumentLoadFailed(false);
+                setDocumentReloadTick((n) => n + 1);
+              }}
+            />
+          ) : isComic ? (
             /* COMIC / ARCHIVE IMAGE VIEWER */
             <div
               className={`w-full flex flex-col items-center justify-center min-h-full ${
@@ -5022,6 +5093,12 @@ const SourceBookReader: React.FC = () => {
                       setActiveOcrWordIndex(idx);
                       if (!isOcrMenuOpen) setIsOcrMenuOpen(true);
                     },
+                    bookTitle: activeBook?.title,
+                    workId: activeBook?.id,
+                    onFileMissing: () => setFileMissing(true),
+                    onRelinked: handleRelinkedBook,
+                    onRemoveFromLibrary: handleRemoveMissingBook,
+                    onBackToLibrary: closeReaderToLibrary,
                   }}
                   ocrIntegration={isDocx ? undefined : {
                     pageResult: ocrPages.get(readingPage) || null,
@@ -5062,6 +5139,12 @@ const SourceBookReader: React.FC = () => {
                 >
                   <PdfNativeViewer
                     fileUrl={pdfBlobUrl}
+                    bookTitle={activeBook?.title}
+                    workId={activeBook?.id}
+                    onFileMissing={() => setFileMissing(true)}
+                    onRelinked={handleRelinkedBook}
+                    onRemoveFromLibrary={handleRemoveMissingBook}
+                    onBackToLibrary={closeReaderToLibrary}
                     currentPage={readingPage}
                     totalPages={maxBookPages}
                     onPageChange={(p) => setReadingPage(p)}

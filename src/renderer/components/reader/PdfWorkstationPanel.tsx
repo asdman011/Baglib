@@ -199,7 +199,7 @@ export function PdfWorkstationPanel({
     onRedoMark?: () => Promise<boolean>;
     onReloadMarks?: () => Promise<void>;
   };
-  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'cardMarkIds' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick'> & {
+  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'cardMarkIds' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick' | 'bookTitle' | 'workId' | 'onFileMissing' | 'onRelinked' | 'onRemoveFromLibrary' | 'onBackToLibrary'> & {
     onMakeCard?: (item: KnowledgeItemDTO) => void;
   };
 }) {
