@@ -497,6 +497,7 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                 <button
                   type="button"
                   role="menuitem"
+                  data-deck-exercises-open={gearDeck.id}
                   onClick={() => {
                     const target = gearDeck;
                     setGearDeck(null);

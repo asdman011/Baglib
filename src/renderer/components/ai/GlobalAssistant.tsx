@@ -59,7 +59,8 @@ export function GlobalAssistant() {
   // The window opens small at the bottom; it can be made a panel along the side.
   const [expanded, setExpanded] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
-  const [book, setBook] = useState<AssistantReader | null>(null);
+  // The assistant is loaded on its first opening (KEY-589), already open: read the book then, not only on a later opening.
+  const [book, setBook] = useState<AssistantReader | null>(() => (open ? assistant.reader() : null));
   if (wasOpen !== open) { setWasOpen(open); if (open) { setExpanded(false); setBook(assistant.reader()); } }
   const reading = viewMode === 'reader' ? book : null;
   const [targetLang, setTargetLang] = useState('ar');

@@ -1,4 +1,4 @@
-// KEY-535 live run. See run.mjs.
+// KEY-535 live run (the exercises open from the deck's gear menu since the 3 Dec deck redesign). See run.mjs.
 const { app } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,10 +39,10 @@ app.on('browser-window-created', (_, win) => {
     const before = await evaluate(`window.electronAPI.knowledgeCards.browse({ deckId: '${big}' })`);
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
     await start();
-    await click(`[data-deck-exercises-open="${small}"]`); await until("!!document.querySelector('[data-exercise]')");
+    await click(`[data-deck-gear="${small}"]`); await click(`[data-deck-exercises-open="${small}"]`); await until("!!document.querySelector('[data-exercise]')");
     check('a small deck says what each needs', JSON.stringify(await evaluate("[...document.querySelectorAll('[data-exercise]')].map(e => e.disabled)")) === '[true,true,false,true]', await evaluate("[...document.querySelectorAll('[data-exercise]')].map(e => e.textContent)"));
     await evaluate("document.querySelector('[data-deck-exercises]').closest('[role=dialog]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await until("!document.querySelector('[data-deck-exercises]')");
-    await click(`[data-deck-exercises-open="${big}"]`); await until("!!document.querySelector('[data-exercise]')");
+    await click(`[data-deck-gear="${big}"]`); await click(`[data-deck-exercises-open="${big}"]`); await until("!!document.querySelector('[data-exercise]')");
     check('all four from seven cards', await evaluate("[...document.querySelectorAll('[data-exercise]')].every(e => !e.disabled)"));
     await shot('exercises');
 
@@ -71,7 +71,7 @@ app.on('browser-window-created', (_, win) => {
       check(`${kind}: the round ends with what was missed`, (await evaluate("document.querySelectorAll('[data-exercise-missed]').length")) === 1 && (kind === 'gap' || asked === total), [asked, await evaluate("document.querySelector('[data-exercise-score]').textContent")]);
       await click('[data-exercise-again]'); check(`${kind}: another round`, await evaluate("!!document.querySelector('[data-exercise-question=\"0\"]')"));
       await evaluate("document.querySelector('[data-deck-exercises]').closest('[role=dialog]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await until("!document.querySelector('[data-deck-exercises]')");
-      await click(`[data-deck-exercises-open="${big}"]`); await until("!!document.querySelector('[data-exercise]')");
+      await click(`[data-deck-gear="${big}"]`); await click(`[data-deck-exercises-open="${big}"]`); await until("!!document.querySelector('[data-exercise]')");
     }
     const after = await evaluate(`window.electronAPI.knowledgeCards.browse({ deckId: '${big}' })`);
     check('the schedule is untouched', JSON.stringify(after.items.map(card => [card.id, card.dueAt, card.state, card.reps])) === JSON.stringify(before.items.map(card => [card.id, card.dueAt, card.state, card.reps])));

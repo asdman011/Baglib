@@ -1,3 +1,21 @@
+## Review of KEY-513, 514, 515, 516, 519, 520, 521, 535 (2026-12-15). Agent: Claude Code. Status: reviewed, one fix, pushing
+
+**Checked against each Jira description, on the current head** (these were built on 30 Nov; much of the reader changed since):
+- Unit tests of these features plus KEY-651's neighbours: 66/66. tsc 0 errors, build:main OK.
+- Live, off-screen, throwaway profiles, Arabic and English: `reader-comments-live` on copies of real files (Arabic PDF with text layer, English PDF, Arabic scan, English EPUB) 57/57 per language after the fix; `memorise-live` 12/12 per language; `srs-balance-live` 6/6 per language; `deck-exercises-live` 20/20 per language after the script fix. Screenshots in `.baglib-data/KEY-5xx-evidence/` looked right in Arabic (exercise window, hidden-words window, easy-day sliders).
+
+**Found and fixed.**
+- KEY-516 regression from KEY-589 (lazy overlays, 10 Dec): `GlobalAssistant` now mounts on its first opening with `open` already true, so `wasOpen !== open` never fired and the reader's reading tools (dictionary, summary, biographies, translation, chat) were missing the first time the assistant was opened in a book, until the pointer entered the window. Fix: `book` state starts from `assistant.reader()` when mounted open. `src/renderer/components/ai/GlobalAssistant.tsx`.
+- KEY-535: the 3 Dec deck redesign moved "Exercises" into each deck's gear menu; the live script still looked for the old button. Added `data-deck-exercises-open` to the gear-menu item and the script now opens the gear first. `DeckManagerPanel.tsx`, `scripts/deck-exercises-live/main.cjs`.
+
+**Not a fault.** The memorise run logs one page error; it comes from the script polling a page-number box before it exists, not from the app.
+
+**Notes (no change).** KEY-519: the interval shown on a button is worked out when the queue loads; after other answers in the same session the day loads change, so the day used can differ by a day from the one shown. Small; left as is. Easy-day sliders read left-to-right in Arabic too (labels match the sliders).
+
+**Not checked.** Real AI provider output, the system print window, rotate/delete/combine jobs from the page menu, the user's real card collection.
+
+**Files.** `src/renderer/components/ai/GlobalAssistant.tsx`, `src/renderer/components/knowledge/DeckManagerPanel.tsx`, `scripts/deck-exercises-live/main.cjs`, this entry.
+
 ## KEY-687: Calm "book file not found" screen in PDF & EPUB readers (2026-12-14). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
 - **Request:** Replace the alarming PDF load error when a book's file is missing (moved/renamed/deleted) with a calm, centered bilingual screen showing the book title, `"We can't find this book's file. It may have been moved or renamed."`, **Locate file…** (PDF/EPUB file picker → `storage:relink-file` → reopen at saved page), **Remove from library** (with confirmation noting the file on disk is not touched), and **Back to library**; detect missing files asynchronously before pdf.js starts (and also treat `MissingPDFException` / `"Missing PDF"` as missing); keep a calmer reworded generic load error with Retry and no technical text for corrupt/unparseable files; apply the same missing-file screen to EPUB. No new dependency, no database change.
 - **Built:**
