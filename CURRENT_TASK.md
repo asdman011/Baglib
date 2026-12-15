@@ -1,4 +1,4 @@
-## Review of KEY-513, 514, 515, 516, 519, 520, 521, 535 (2026-12-15). Agent: Claude Code. Status: reviewed, one fix, pushing
+## Review of KEY-513, 514, 515, 516, 519, 520, 521, 535 (2026-12-15). Agent: Claude Code. Status: reviewed, one fix, pushed 4d380708; all eight moved to Done in Jira with a review comment each (2026-12-15)
 
 **Checked against each Jira description, on the current head** (these were built on 30 Nov; much of the reader changed since):
 - Unit tests of these features plus KEY-651's neighbours: 66/66. tsc 0 errors, build:main OK.
