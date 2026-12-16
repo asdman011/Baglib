@@ -28,6 +28,7 @@ app.on('browser-window-created', (_, win) => {
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=statistics]')`); await pause(1500);
     await evaluate("document.querySelector('[data-nav-item=statistics]').click()");
+    await until("!!document.querySelector('[data-statistics-open-advanced],[data-statistics-advanced]')", 'statistics'); await evaluate("document.querySelector('[data-statistics-open-advanced]')?.click()"); // the advanced view, off by default
     await until("!!document.querySelector('[data-pace]')", 'pace'); await pause(1500);
   };
   const goal = async (kind, target, start, end) => {

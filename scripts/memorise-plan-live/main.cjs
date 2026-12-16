@@ -34,7 +34,8 @@ app.on('browser-window-created', (_, win) => {
   const close = async () => { await evaluate("document.querySelector('[data-memorise]').closest('[role=dialog]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await until("!document.querySelector('[data-memorise]')", 'closed', 30); };
   const plans = () => evaluate("window.electronAPI.settings.get('study.memorise.v1')");
   const day = n => { const d = new Date(Date.now() + n * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const nav = async (id, ready) => { await click(`[data-nav-item=${id}]`); await until(ready, id); await pause(1200); };
+  // Pace and memorising plans are in the advanced Statistics view, which is off by default.
+  const nav = async (id, ready) => { await click(`[data-nav-item=${id}]`); if (id === 'statistics') { await pause(800); await evaluate("document.querySelector('[data-statistics-open-advanced]')?.click()"); } await until(ready, id); await pause(1200); };
   const step = () => evaluate("document.querySelector('[data-memorise-step]')?.dataset.memoriseStep");
   const next = async () => { await click('[data-memorise-step-next]'); await pause(200); };
   const start = async () => {
@@ -67,10 +68,20 @@ app.on('browser-window-created', (_, win) => {
     check('two portions of three ayahs, the place only', made.portions.length === 2 && made.portions[0].from === 255 && !JSON.stringify(made).includes('ٱللَّهُ') && made.source.surah === 2, made.source);
     await close();
 
-    await click('[data-nav-item=dashboard]');
-    await until("!!document.querySelector('[data-today-step^=memorise]')", 'today step'); await pause(800);
-    check('it is a step of today', true);
-    await evaluate("document.querySelector('[data-today-step^=memorise] [data-today-step-open]').click()");
+    // KEY-646 (14 Dec, the user's choice): Today shows only its cards, so the steps list is hidden there.
+    // When it is hidden, today's portion is started from its plan in Statistics instead.
+    await click('[data-nav-item=dashboard]'); await pause(2500);
+    const stepsOnToday = await evaluate("!!document.querySelector('[data-dashboard-secondary]')");
+    if (stepsOnToday) {
+      await until("!!document.querySelector('[data-today-step^=memorise]')", 'today step'); await pause(800);
+      check('it is a step of today', true);
+      await evaluate("document.querySelector('[data-today-step^=memorise] [data-today-step-open]').click()");
+    } else {
+      check('Today keeps to its cards (KEY-646)', await evaluate("!document.querySelector('[data-today-step]')"));
+      await nav('statistics', "!!document.querySelector('[data-memorise-task=learn]')");
+      check('it is a task of its plan', true);
+      await click('[data-memorise-task=learn]');
+    }
     await until("!!document.querySelector('[data-memorise-step]')", 'session'); await pause(600);
     const kinds = [await step()];
     check('it begins with reading, nothing hidden', kinds[0] === 'read' && (await count('hidden')) === 0);
@@ -90,7 +101,7 @@ app.on('browser-window-created', (_, win) => {
     await click('[data-memorise-finish]'); await until("!document.querySelector('[data-memorise]')"); await pause(600);
     const after = (await plans())[0].portions[0];
     check('the result is kept, due tomorrow', after.stage === 1 && after.due === day(1) && after.log[0].seen === 1 && after.log[0].words === whole && after.weak.join() === '1', after);
-    check('today asks for nothing more of it', (await evaluate("document.querySelectorAll('[data-today-step^=memorise]').length")) === 0);
+    check('today asks for nothing more of it', stepsOnToday ? (await evaluate("document.querySelectorAll('[data-today-step^=memorise]').length")) === 0 : (await evaluate("!document.querySelector('[data-memorise-task=learn]')")));
 
     // The next day.
     await evaluate(`window.electronAPI.settings.get('study.memorise.v1').then(all => { all[0].portions[0].due = '${day(0)}'; all[0].portions[0].log[0].day = '${day(-1)}'; return window.electronAPI.settings.set('study.memorise.v1', all); })`);

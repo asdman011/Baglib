@@ -1,5 +1,5 @@
 // KEY-522 live run: the app launcher, with real pointer input. See run.mjs.
-const { app } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -67,12 +67,17 @@ app.on('browser-window-created', (_, win) => {
     check('everything is in it once', ['dashboard','planner','statistics','library','categories','lectures','islamic','quran','sunnah','bayan','dictionary','notes-editor','notes','notes-cards','pathways','coursera','search','settings','support'].every(id => listed.includes(id)) && new Set(listed).size === listed.length, listed);
     check('settings is seen without scrolling', await evaluate("(() => { document.querySelector('[data-app-launcher]').click(); const r = document.querySelector('[data-nav-item=settings]').getBoundingClientRect(); return r.height > 0 && r.bottom < innerHeight; })()") || await (async () => { await pause(300); return evaluate("(() => { const r = document.querySelector('[data-nav-item=settings]').getBoundingClientRect(); return r.height > 0 && r.bottom < innerHeight; })()"); })());
     await key('Escape');
-    const views = { planner: "!!document.querySelector('[data-study-planner]')", statistics: "!!document.querySelector('[data-statistics-workspace]')", library: "!!document.querySelector('[data-library-recent]')", notes: "!!document.querySelector('[data-notes-tab=notes]')", 'notes-cards': "!!document.querySelector('[data-knowledge-cards-view]')", settings: "!!document.querySelector('[data-settings-entry]')", dashboard: "!!document.querySelector('[data-dashboard-view]')" };
+    const views = { planner: "!!document.querySelector('[data-study-planner]')", statistics: "!!document.querySelector('[data-statistics-workspace]')", library: "!!document.querySelector('[data-library-sort]')", notes: "!!document.querySelector('[data-notes-tab=notes]')", 'notes-cards': "!!document.querySelector('[data-knowledge-cards-view]')", settings: "!!document.querySelector('[data-settings-entry]')", dashboard: "!!document.querySelector('[data-dashboard-view]')" };
     for (const id of ['planner','statistics','library','categories','lectures','islamic','quran','sunnah','bayan','notes-editor','notes','notes-cards','pathways','coursera','settings','dashboard']) {
       await evaluate("document.querySelector('[data-app-launcher]').click()"); await until("document.querySelector('[data-app-launcher-panel]').dataset.appLauncherPanel === 'open'");
       await pause(150); press(await at(`[data-nav-item=${id}]`));
       const ready = views[id] ?? `document.querySelector('[data-nav-item="${id}"]').getAttribute('aria-current') === 'page'`;
-      check('opens ' + id, (await until(ready, id, 100).catch(() => false)) && !(await isOpen())); away(); await pause(300);
+      // Since KEY-679 Settings is its own window; it is closed again so the next app opens in this one.
+      const settingsWindow = () => BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && /widget=settings/.test(w.webContents.getURL()));
+      const opened = id === 'settings'
+        ? await (async () => { for (let i = 0; i < 50; i++) { if (settingsWindow()) return true; await pause(200); } return false; })()
+        : await until(ready, id, 100).catch(() => false);
+      check('opens ' + id, opened && !(await isOpen())); settingsWindow()?.close(); away(); await pause(300);
     }
     await key('b'); await evaluate("document.activeElement?.blur()");
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'B', modifiers: ['control'] }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'B', modifiers: ['control'] }); await pause(400);
