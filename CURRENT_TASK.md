@@ -1,3 +1,40 @@
+## Review of the In Review queue, batch 5, Quran, Feed and Antigravity's fixes (2026-12-16, later). Agent: Claude Code. Status: reviewed; script and app commits pushed; Jira updated
+- **Done in Jira, each with a review comment:**
+  - KEY-500: the lock screen showed nothing; fixed in a34f5e28 (`Layer inPlace`).
+  - KEY-391: the M mask toggle was lost in review; fixed in aba64d79.
+  - KEY-489: online check passes.
+  - KEY-699, KEY-700, KEY-701: Antigravity's fixes, reviewed with live reruns.
+  - KEY-554: new `scripts/docx-import-live`.
+  - KEY-555: Feed listing and save-page checks pass in ar and en.
+- **KEY-701 review:**
+  - `image-occlusion-live` passes in ar and en; the card is 678×813 at 1400 px and 414×502 at 480 px.
+  - A frame probe sampled 12 times showed content height equal to frame height, so there is no inner scroll and no resize loop.
+  - The scrollbar visible in the screenshots is part of the test image (a PDF-viewer capture).
+- **KEY-692:** the cleaner (fa1489dd) is accepted: 5/5 tests under the project venv; the samples look right.
+  - Not applied: applying it to the shipped 1.6 GB corpus and rebuilding `hadiths_fts` waits for the user's yes.
+  - Stays In Progress.
+- **KEY-487:** `quran-views-live` was stale.
+  - The footer it waited for is gone, and a still pointer over scrolled content gets no pointerenter.
+  - Fixed in c9db059b: main passes 4/4; the Warsh entry passed twice after one empty-panel failure under machine load, and now logs the screen if a panel is empty.
+  - Criteria 1–6 are met; only hearing play and repeat is left, for the user. Stays In Review.
+- **KEY-557 and KEY-556 are blocked by new bug KEY-702**, filed with label Reader and epic KEY-225:
+  - the real uBlock is ready (readyToFilter, 10 lists) but lets doubleclick through in the integrated browser;
+  - feed-browser-live no longer announces the welcome page;
+  - the KEY-684 router guard is ruled out.
+  - The browser-extensions check now retries for 20 s and prints uBlock's state (41d82570).
+  - KEY-702 was given to Antigravity (Neon high) at about 16:00.
+- **KEY-556:** feed-save-page waits raised to 30 s for live pages (76bc3ffa); 8/8 in ar and en.
+- **KEY-202, KEY-204:** commented that only user-gated items remain (installed build, trusted certificate).
+- **Files (Claude):**
+  - `scripts/quran-views-live/{main,warsh}.cjs`
+  - `scripts/browser-extensions-live/main.cjs`
+  - `scripts/feed-save-page-live/main.cjs`
+  - this entry
+- **Open:**
+  - review KEY-702 when Antigravity finishes, then rerun feed-browser-live and close KEY-556 and KEY-557;
+  - the KEY-692 apply decision;
+  - known flaky timing test: slash-search-library-measure.
+
 ## KEY-692: English hadith joined-word cleaning script & corpus-copy evaluation (2026-12-16). Agent: Antigravity. Status: script & samples ready, shipped corpus untouched (Jira commented, left In Progress)
 - **Cause:** `sunnah_merged_quranlab_v1.sqlite` (built by `tools/hadith-alignment/master_main.py` + `quranlab_merge.py`, bundled by `electron-builder.yml` into `resources/sunnah/sunnah_merged_quranlab_v1.sqlite`, and resolved by `src/main/services/sunnah/research-paths.ts` / `features.ts`) contains run-together English words in `English_Matn` and `English_Hadith` (e.g. Bukhari #6544: `Fire willenter`, `O thepeople`, `butEternity`). Arabic columns are unaffected.
 - **Work done (no new dependencies, no downloads, shipped corpus file NOT modified):**
