@@ -371,6 +371,17 @@ app.whenReady().then(async () => {
       })()`,
       true
     );
+    // What uBlock says about itself, for the report when it does not block.
+    { const bg = require('electron').webContents.getAllWebContents().find(c => c.getType() === 'backgroundPage');
+      console.log('UBO-STATE', JSON.stringify(bg ? await bg.executeJavaScript(`(async () => { const u = self.µBlock || self.ubo || null; return { vapi: typeof vAPI, ubo: !!u, ready: u && u.readyToFilter, lists: u && Object.keys(u.availableFilterLists || {}).filter(k => u.availableFilterLists[k].off !== true).length, count: u && u.staticNetFilteringEngine && u.staticNetFilteringEngine.getFilterCount && u.staticNetFilteringEngine.getFilterCount(), hidden: u && u.userSettings && u.userSettings.advancedUserEnabled, netWhitelist: u && u.netWhitelist ? [...(u.netWhitelist.keys ? u.netWhitelist.keys() : [])].slice(0,10) : null, keys: Object.keys(self).filter(k => /ublock|µ|vapi/i.test(k)) }; })()`, true).catch(e => 'err ' + e.message) : 'no bg')); }
+    // A fresh profile's uBlock loads its filter lists for a few seconds after start: ask again until then.
+    for (let tries = 0; usingRealUbo && !/^blocked:/.test(combinedProbe.mv2Blocked) && tries < 20; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      combinedProbe.mv2Blocked = await wc.executeJavaScript(
+        `fetch(${JSON.stringify(mv2TargetUrl)}, { cache: 'no-store' }).then(r => 'allowed:' + r.status, e => 'blocked:' + (e && e.message || e))`,
+        true
+      );
+    }
     assert.equal(combinedProbe.text, 'Extension Injected', 'MV3 content script must inject DOM element');
     assert.equal(combinedProbe.bg, 'rgb(230, 245, 255)', 'MV3 content CSS must style page');
     assert.match(combinedProbe.mv3Blocked, /^blocked:/, `MV3 DNR must block alongside MV2 (${combinedProbe.mv3Blocked})`);
