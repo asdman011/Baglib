@@ -1,3 +1,20 @@
+## KEY-699: Normalized Arabic Word (`.docx`) view PDF text layer & disabled optional ligatures (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
+- **Cause:** Chromium `printToPDF` (`src/main/services/digital/docx-view.service.ts`) emitted Arabic text in view-only DOCX PDFs as individual Arabic Presentation Form glyphs (`U+FB50–U+FEFF`) in visual left-to-right order (e.g. `ﺔﻳرﺪﻨﻜﺳﻹا` instead of `الإسكندرية`), breaking `.textLayer` copy, selection, WordLookup, and search; optional Arabic font ligatures (`liga`/`clig`) also produced swapped two-letter `/ToUnicode` pairs in `extractPdfText` (`المدن`→`املدن`, `التي`→`اليت`, `في`→`يف`).
+- **Fix (DOCX view PDFs only; no new dependencies, no DB change):**
+  - `src/shared/docx-view.ts`: added `font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;` to `html, body` in `docxToPrintableHtml` so contextual Arabic joining and `rlig` (`لا`/`لإ`/`لأ`) remain visually intact while eliminating swapped two-letter ligature `/ToUnicode` mappings.
+  - `src/main/services/digital/docx-view.service.ts`: bumped `cacheKeyFor` version suffix from `|v1` to `|v2` so older cached view PDFs are rebuilt automatically.
+  - `src/shared/utils/pdf-page-text.ts`: added `isDocxViewPdfUrl(url)` and `normalizeDocxPdfTextContent(content)` reusing `plainLetters`, `once`, `isRtlLine`, and `rtlReadingOrder` to normalize Arabic presentation forms, reorder RTL lines logically (preserving embedded Latin/numbers and combining marks), and merge contiguous glyph pieces into logical word spans with exact visual bounding boxes.
+  - `src/renderer/libs/reader/pdf-view-document.ts`: applied `normalizeDocxPdfTextContent` in `PdfViewDocument.textContent(page)` when `isDocxViewPdfUrl(this.url)` is true (regular PDFs untouched).
+  - `tests/services/docx-view.test.ts`: added unit tests verifying ligature CSS, `isDocxViewPdfUrl`, and `normalizeDocxPdfTextContent` on visual-order Arabic presentation forms (`الإسكندرية والندوة`, mixed `تفتحًا test 123`) and English LTR pass-through.
+- **Checks:**
+  - Focused tests (`tests/services/docx-view.test.ts`, `tests/services/pdf-page-text.test.ts`): **7/7 PASS**.
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main` & `npm run build:renderer`: PASS.
+  - Live check (`BAGLIB_DOCX_AR='F:\كتب\عادات وتقاليد\مدينة الإسكندرية.docx' BAGLIB_DOCX_EN='F:\كتب\Books\Poetry\The Chosen Poems.docx' BAGLIB_DOCX_AR_WORD='الإسكندرية' node scripts/docx-import-live/run.mjs`): **7/7 PASS in Arabic** (`"الإسكندرية• الإسكندرية والندوة• الإسكندرية من أكثر المدن التي وجدت فيها تفتحًا وتبرجًا وكيف ينسى المرء نفسه، وهذا مما يل"`) and **7/7 PASS in English**, 0 renderer errors, originals unchanged; `reader-ar.png` inspected.
+  - Full test suite (`node scripts/test-runner.js`): **3,598/3,599 PASS** across 435 suites (the 1 failure was the known parallel-load timing flake `tests/services/slash-search-library-measure.test.ts` `15.93ms < 15ms`, which passed **5/5** in `4.286ms` on immediate rerun).
+- **Files:**
+  - `src/shared/docx-view.ts`, `src/main/services/digital/docx-view.service.ts`, `src/shared/utils/pdf-page-text.ts`, `src/renderer/libs/reader/pdf-view-document.ts`, `tests/services/docx-view.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-700: Shadow-table & non-blocking `ContentFtsRepository.pageRows()` eliminates 1.7 s indexing freeze (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
 - **Cause:** `ContentFtsRepository.pageRows()` (`src/main/database/repositories/content-fts.repository.ts`) ran `SELECT rowid, page_number FROM book_content_fts WHERE book_id = ?` on an `UNINDEXED` column, scanning all 30,429 FTS rows and their ~300 MB of text overflow pages synchronously on the main process (~1,546 ms cold / 201–215 ms warm on the library copy).
 - **Fix (no DB schema change):**

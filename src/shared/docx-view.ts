@@ -389,6 +389,8 @@ export function docxToPrintableHtml(
     font-family: 'Amiri', 'Noto Naskh Arabic', 'Traditional Arabic', 'Segoe UI', Georgia, serif;
     font-size: 12pt;
     line-height: 1.7;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "clig" 0, "dlig" 0;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

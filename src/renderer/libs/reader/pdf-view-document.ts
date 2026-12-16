@@ -3,6 +3,7 @@ import { openPdfByteSource, type PdfByteSource } from '../../../shared/pdf-byte-
 import { PdfRasterClient, type PdfPageInfo } from '../../../shared/pdf-raster-client';
 import { pagePictures, type PagePicture } from '../../../shared/reader-picture';
 import { extractForeignMarkupAnnotations, renderWithoutOwned, type PdfEmbeddedMark, type RawPdfAnnotation } from '../../../shared/pdf-owned-annotations';
+import { isDocxViewPdfUrl, normalizeDocxPdfTextContent } from '../../../shared/utils/pdf-page-text';
 
 export interface PdfOutlineEntry { title: string; page: number; items: PdfOutlineEntry[] }
 type TextContent = Awaited<ReturnType<pdfjsLib.PDFPageProxy['getTextContent']>>;
@@ -318,9 +319,10 @@ export class PdfViewDocument {
 
   async textContent(page: number): Promise<TextContent> {
     if (this.destroyed) throw new Error('cancelled');
-    if (this.client?.ready) return this.client.call<TextContent>('text', page);
-    const { document } = await this.rendererDocument();
-    return (await document.getPage(page)).getTextContent();
+    const raw = this.client?.ready
+      ? await this.client.call<TextContent>('text', page)
+      : await (await (await this.rendererDocument()).document.getPage(page)).getTextContent();
+    return isDocxViewPdfUrl(this.url) ? normalizeDocxPdfTextContent(raw) : raw;
   }
 
   async outline(): Promise<PdfOutlineEntry[]> {

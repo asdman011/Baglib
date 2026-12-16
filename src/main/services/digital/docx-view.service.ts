@@ -23,7 +23,7 @@ function cacheDirectory(): string {
 function cacheKeyFor(resolvedPath: string, stat: fs.Stats): string {
   return crypto
     .createHash('sha256')
-    .update(`${resolvedPath}|${stat.size}|${stat.mtimeMs}|v1`)
+    .update(`${resolvedPath}|${stat.size}|${stat.mtimeMs}|v2`)
     .digest('hex');
 }
 

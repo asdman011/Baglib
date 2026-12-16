@@ -6,6 +6,7 @@ import path from 'node:path';
 import * as fflate from 'fflate';
 import { DigitalFileValidatorService } from '../../src/main/services/digital/digital-file-validator.service';
 import { docxToPrintableHtml, extractDocxCoreMetadata, extractDocxPlainText } from '../../src/shared/docx-view';
+import { isDocxViewPdfUrl, normalizeDocxPdfTextContent } from '../../src/shared/utils/pdf-page-text';
 
 function buildMinimalDocx(options?: {
   coreXml?: string;
@@ -126,5 +127,81 @@ describe('DOCX support & view-only printable rendering', () => {
     assert.ok(html.includes('<th><p dir="rtl">Column A</p></th>'));
     assert.ok(html.includes('docx-page-break'));
     assert.ok(html.includes('data:image/png;base64,'));
+    assert.ok(html.includes('font-variant-ligatures: none;'));
+    assert.ok(html.includes('"liga" 0'));
+  });
+
+  it('KEY-699: normalizes Chromium printToPDF Arabic presentation forms and visual order into logical plain text', () => {
+    assert.equal(isDocxViewPdfUrl('baglib-asset:///C:/Users/me/docx-view-cache/abc123.pdf?revision=0'), true);
+    assert.equal(isDocxViewPdfUrl('baglib-asset:///C:/Users/me/books/regular.pdf'), false);
+    assert.equal(isDocxViewPdfUrl(null), false);
+
+    // Realistic visual-order presentation-form items as emitted by Chromium printToPDF for "الإسكندرية والندوة"
+    // and a mixed Arabic + Latin/number line "الإسكندرية test 123".
+    const item = (str: string, x: number, y: number, width: number, dir = 'rtl') => ({
+      str,
+      dir,
+      transform: [12, 0, 0, 12, x, y],
+      width,
+      height: 12,
+      fontName: 'g_d0_f1',
+      hasEOL: false,
+    });
+
+    const rawContent = {
+      items: [
+        // Line 1: "والندوة الإسكندرية" visually left-to-right -> logical "الإسكندرية والندوة"
+        item('وة', 467.37, 749.67, 6.13),
+        item('ﺪ', 473.5, 749.67, 4.65),
+        item('ﻨ', 478.15, 749.67, 2.22),
+        item('ﻟ', 480.37, 749.67, 2.0),
+        item('وا', 482.37, 749.67, 4.8),
+        item(' ', 487.18, 749.67, 3.91),
+        item('ﺔ', 490.11, 749.67, 3.34),
+        item('ﻳ', 493.45, 749.67, 2.22),
+        item('ر', 494.23, 749.67, 3.98),
+        item('ﺪ', 498.22, 749.67, 4.65),
+        item('ﻨ', 502.86, 749.67, 2.22),
+        item('ﻜ', 505.08, 749.67, 5.76),
+        item('ﺳ', 510.84, 749.67, 5.75),
+        item('ﻹ', 516.59, 749.67, 5.54),
+        item('ا', 522.13, 749.67, 1.76),
+        // Line 2: mixed Arabic + combining mark + Latin/number ("تفتحًا test 123")
+        item('test 123', 387, 710, 36, 'ltr'),
+        item(' ', 423, 710, 4, 'rtl'),
+        item('ﺎ', 427, 710, 2),
+        item('ً', 430, 706, 0, 'ltr'),
+        item('ﺤ', 429, 710, 6),
+        item('ﺘ', 436, 710, 2),
+        item('ﻔ', 438, 710, 4),
+        item('ﺗ', 441, 710, 2),
+      ],
+      styles: {},
+    };
+
+    const normalized = normalizeDocxPdfTextContent(rawContent);
+    const joined = normalized.items.map(i => i.str).join('');
+
+    assert.ok(joined.includes('الإسكندرية'), `expected الإسكندرية in "${joined}"`);
+    assert.ok(joined.includes('الإسكندرية والندوة'), `expected logical word order in "${joined}"`);
+    assert.ok(joined.includes('تفتحًا'), `expected combining mark preserved in "${joined}"`);
+    assert.ok(joined.includes('test 123'), `expected LTR run preserved in "${joined}"`);
+    assert.equal(/[\uFB50-\uFDFF\uFE70-\uFEFF]/u.test(joined), false, 'no Arabic presentation forms should remain');
+
+    const alexItem = normalized.items.find(i => i.str === 'الإسكندرية');
+    assert.ok(alexItem, 'الإسكندرية should be merged into a single word span');
+    assert.equal(alexItem.dir, 'rtl');
+    assert.ok(alexItem.transform && Math.abs(alexItem.transform[4] - 490.11) < 0.01);
+    assert.ok(alexItem.width && alexItem.width > 30);
+
+    // Pure English LTR lines stay untouched.
+    const enRaw = {
+      items: [item('The Chosen Poems', 72, 740, 120, 'ltr')],
+      styles: {},
+    };
+    const enNorm = normalizeDocxPdfTextContent(enRaw);
+    assert.equal(enNorm.items.length, 1);
+    assert.equal(enNorm.items[0].str, 'The Chosen Poems');
+    assert.equal(enNorm.items[0].dir, 'ltr');
   });
 });
