@@ -1,6 +1,6 @@
 // KEY-233 live check: biographies from the user's own Shamela library (read-only), in ar and en. Throwaway profile; network blocked.
 // Run through run.mjs with BAGLIB_KEY492_ENTRY=scripts/dictionary-empty-live/shamela.cjs. Needs Shamela 4 with Siyar A'lam al-Nubala.
-const { app } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -17,9 +17,11 @@ app.on('browser-window-created', (_, win) => {
   const errors = [];
   win.webContents.on('console-message', (_event, level, message) => { if (level >= 3) errors.push(message); });
   win.webContents.session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => callback({ cancel: !['localhost', '127.0.0.1'].includes(new URL(details.url).hostname) }));
-  const evaluate = code => win.webContents.executeJavaScript(code, true);
+  // Since KEY-679 the Dictionaries panel is in the standalone Settings window: `target` is the window being checked.
+  let target = win;
+  const evaluate = code => target.webContents.executeJavaScript(code, true);
   const until = async (code, tries = 300) => { for (let i = 0; i < tries; i++) { try { if (await evaluate(code)) return; } catch {} await pause(200); } throw Error('Timeout: ' + code + '\n' + await evaluate('document.body.innerText.slice(0, 600)')); };
-  const shot = async name => { await pause(900); win.webContents.invalidate(); await pause(250); fs.writeFileSync(path.join(evidence, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
+  const shot = async name => { await pause(900); target.webContents.invalidate(); await pause(250); fs.writeFileSync(path.join(evidence, name + '.png'), (await target.webContents.capturePage()).toPNG()); };
   win.webContents.on('did-finish-load', () => { evaluate("window.electronAPI?.settings.set('onboarding.v1', {seen: true})").catch(() => {}); });
   (async () => {
     win.setMinimumSize(320, 400);
@@ -34,7 +36,14 @@ app.on('browser-window-created', (_, win) => {
       await win.loadURL('http://localhost:3000');
       await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=notes]')`);
       await pause(600);
-      const open = async () => { await until("(() => { const d = document.querySelector('details[data-dictionaries]'); if (d) { d.open = true; return true; } for (const e of document.querySelectorAll('[data-nav-item=notes]')) e.click(); for (const e of document.querySelectorAll('[data-nav-item=notes-cards]')) e.click(); return false; })()"); await until("!!document.querySelector('[data-shamela]')"); };
+      const open = async () => {
+        target = win;
+        await evaluate("window.electronAPI.settingsWindow.open({ panel: 'dictionaries' })");
+        for (let i = 0; i < 100 && target === win; i++) { await pause(200); target = BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && /widget=settings/.test(w.webContents.getURL())) || win; }
+        assert.notEqual(target, win, 'the Settings window opened');
+        target.setContentSize(1280, 900);
+        await until("!!document.querySelector('details[data-dictionaries]') && (document.querySelector('details[data-dictionaries]').open = true)");
+      };
       await open();
       await evaluate("document.querySelector('[data-shamela-find]').click()");
       await until("document.querySelectorAll('[data-shamela-books] li').length > 3");
@@ -57,12 +66,12 @@ app.on('browser-window-created', (_, win) => {
         if (name === 'سعيد بن المسيب') assert.match(found[0].definitionText, /سير أعلام النبلاء.*، ج \d+، ص \d+/u);
       }
       assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
-      win.setContentSize(480, 900);
+      target.setContentSize(480, 900);
       await pause(500);
       assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
       await evaluate("document.querySelector('[data-shamela]').scrollIntoView({ block: 'center' })");
       await shot('shamela-narrow-' + lang);
-      win.setContentSize(1280, 900);
+      target.close(); target = win;
       // A knowledge card on a scholar's name.
       await evaluate(`window.dispatchEvent(new CustomEvent('baglib:knowledge-card-open', { detail: { text: 'سعيد بن المسيب', context: { kind: 'book' }, x: 300, y: 200 } }))`);
       await until("/سير أعلام النبلاء/.test(document.querySelector('[data-knowledge-card]')?.innerText || '')");
