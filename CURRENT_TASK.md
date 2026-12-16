@@ -1,3 +1,14 @@
+## KEY-705: research and plan for per-area note sorting and grouping (2026-12-16). Agent: Claude Code. Status: plan committed; the task stays To Do (phase 2)
+- Gemini 4 Neon (Thinking High, Search Google on) covered Obsidian, Logseq, Notion, Zotero, Calibre, Readwise, Apple Notes, Bear, Tana, Capacities, Quran apps, Al-Diwan and Shamela, plus datasets and their licences. It reported 13 unsourced items.
+- Spot-checked by fetching: Capacities group-by, the Zotero per-collection thread, the QSAC licence (CC BY 4.0) and Bear's date-preserving import.
+- Plan: `docs/features/feature - Notes sorting and grouping.md`.
+  - Phase 1: a remembered choice per area plus a "group all by year" switch, using data BagLib already has (`revelationPlace`, `eraRank`, poets).
+  - Phase 2: trustworthy written dates on imports.
+  - Phase 3: subjects and tags.
+  - Three decisions are left for the user.
+- No code changed; no database change for Phases 1 and 3.
+- **Files:** `docs/features/feature - Notes sorting and grouping.md`, `CURRENT_TASK.md`.
+
 ## KEY-703: poetry notes are filed under the poet, then the poem (2026-12-16). Agent: Claude Code. Status: pushed; Jira Done after this entry
 - **User request:** "the folder should be named after the poet, not after the poem."
 - **What the user sees:** Notes › Poetry lists poets, sorted by name; each poet folder holds that poet's poems. An untitled poem shows as "Untitled poem (number)" ("قصيدة بلا عنوان (رقم)") instead of repeating the poet's name. A poem whose poet can't be looked up, because the poetry pack is not installed, stays at Poetry › poem after the poets. Once the pack is installed, it moves under its poet on the next change.
