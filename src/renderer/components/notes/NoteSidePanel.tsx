@@ -79,7 +79,7 @@ function NotePanelBody({ request, onClose }: { request: NotePanelRequest; onClos
       <textarea ref={editor} data-note-panel-editor value={draft} dir="auto" rows={6} maxLength={20000} placeholder={t('notePanelPlaceholder')} aria-label={t('notePanelTitle')}
         onChange={event => { setDraft(event.target.value); setStatus(null); }}
         onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void save(); } }}
-        className="w-full resize-y rounded-xl border border-border bg-canvas p-3 text-sm leading-loose focus-visible:outline-2 focus-visible:outline-focus" />
+        className="w-full resize-y rounded-xl border border-border bg-canvas p-3 text-sm leading-loose" />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" data-note-panel-save disabled={!draft.trim() || busy} onClick={() => void save()} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-contrast disabled:opacity-50">{t('notePanelSave')}</button>
         <button type="button" data-note-panel-open-notes onClick={() => { openStudyNote({ content: content() + (draft.trim() ? '' : '\n\n') }); onClose(); }} className="rounded-lg px-3 py-1.5 text-sm text-text-muted hover:bg-canvas hover:text-text">{t('notePanelOpenInNotes')}</button>

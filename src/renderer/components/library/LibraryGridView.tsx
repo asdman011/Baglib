@@ -1222,7 +1222,7 @@ export const LibraryGridView: React.FC = () => {
                   placeholder={t('simpleSearchPlaceholder')}
                   aria-label={t('simpleSearchPlaceholder')}
                   data-simple-search-input
-                  className="w-full bg-canvas border border-border rounded-lg ps-8 pe-7 py-1 text-xs text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-focus outline-none"
+                  className="w-full bg-canvas border border-border rounded-lg ps-8 pe-7 py-1 text-xs text-text placeholder:text-text-muted outline-none transition-colors"
                 />
                 {searchQuery && (
                   <button
@@ -1322,7 +1322,7 @@ export const LibraryGridView: React.FC = () => {
                     placeholder={t('simpleSearchPlaceholder')}
                     aria-label={t('simpleSearchPlaceholder')}
                     data-simple-search-input
-                    className="w-full bg-canvas border border-border rounded-xl ps-8 pe-7 py-1.5 text-xs text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-focus outline-none transition-all shadow-xs"
+                    className="w-full bg-canvas border border-border rounded-xl ps-8 pe-7 py-1.5 text-xs text-text placeholder:text-text-muted outline-none transition-all shadow-xs"
                   />
                   {searchQuery && (
                     <button

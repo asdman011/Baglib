@@ -170,6 +170,11 @@
     --scrollbar-thumb: color-mix(in srgb, var(--color-text-muted-val) 48%, var(--color-border-val));
     --scrollbar-thumb-hover: var(--color-text-muted-val);
     --scrollbar-thumb-active: color-mix(in srgb, var(--color-text-val) 75%, var(--color-text-muted-val));
+
+    /* Calm Focus Tokens (KEY-693) */
+    --focus-field-border: color-mix(in srgb, var(--color-primary-val) 58%, var(--color-border-val));
+    --focus-field-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary-val) 14%, transparent);
+    --focus-control-outline: color-mix(in srgb, var(--color-focus-val) 72%, transparent);
   }
 
   .dark {
@@ -220,6 +225,11 @@
     --scrollbar-thumb: color-mix(in srgb, var(--color-text-muted-val) 62%, var(--color-border-val));
     --scrollbar-thumb-hover: color-mix(in srgb, var(--color-text-muted-val) 45%, var(--color-border-val));
     --scrollbar-thumb-active: var(--color-text-muted-val);
+
+    /* Calm Focus Tokens (KEY-693) */
+    --focus-field-border: color-mix(in srgb, var(--color-primary-text-val) 55%, var(--color-border-val));
+    --focus-field-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary-text-val) 16%, transparent);
+    --focus-control-outline: color-mix(in srgb, var(--color-focus-val) 72%, transparent);
   }
 
   html,
@@ -681,16 +691,69 @@ mark.baglib-comment[data-mark-first]::before { content: ''; position: absolute; 
 [data-reader-chrome="rail"] > div:first-child { flex-direction: column; }
 [data-immersive][data-collapsed-chrome~="rail"] [data-reader-chrome="library"] { inset-inline-start: 0; }
 
-/* KEY-298: one keyboard focus token, including legacy outline-none controls. */
-:where(button, a[href], input, select, textarea, summary, [tabindex], [contenteditable]):focus-visible {
-  outline: 2px solid var(--color-focus) !important;
+/* KEY-298 / KEY-693: calm keyboard-only focus indicator for non-text controls (buttons, links, tabs, checkboxes, etc.). */
+:where(
+  button,
+  a[href],
+  summary,
+  [tabindex],
+  input:is([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="color"])
+):not([contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]):focus-visible {
+  outline: 1.5px solid var(--focus-control-outline) !important;
   outline-offset: 2px !important;
 }
-/* KEY-472: a CodeMirror editor's typing area is a contenteditable inside a box that has its own focus ring; the outline
-   above drew as a blue line across the note (its top and sides hidden by the box). */
-.cm-editor .cm-content:focus-visible { outline: none !important; }
-/* 2026-12-03: a comment window's text box is the only thing in it to type in; the ring drew a blue line round it. */
-[data-comment-window] textarea:focus-visible { outline: none !important; }
+
+/* KEY-693: one calm focus style for text-entry fields — softened theme-accent border + subtle 2px shadow, no outline. */
+:where(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="color"], [type="hidden"]),
+  textarea,
+  select,
+  [contenteditable=""],
+  [contenteditable="true"],
+  [contenteditable="plaintext-only"]
+):focus {
+  outline: 0 none;
+  border-color: var(--focus-field-border);
+  box-shadow: var(--focus-field-shadow);
+}
+:where(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="color"], [type="hidden"]),
+  textarea,
+  select,
+  [contenteditable=""],
+  [contenteditable="true"],
+  [contenteditable="plaintext-only"]
+):focus-visible {
+  outline: 0 none;
+}
+
+/* KEY-693: wrapper-based fields (bordered search boxes, CodeMirror note boxes) show the calm style on :focus-within. */
+:where(.focus-field-shell, [data-study-note-editor]:not([data-bare-editor]), [data-note-box]):focus-within {
+  border-color: var(--focus-field-border);
+  box-shadow: var(--focus-field-shadow);
+}
+/* Bottom-bordered header search bars (e.g. global search, dictionary lookup) shift their bottom border without an outer shadow. */
+:where(.focus-field-bar):focus-within {
+  border-color: var(--focus-field-border);
+}
+:where(.focus-field-shell, .focus-field-bar, [data-study-note-editor], [data-note-box]) :where(input, textarea, select, [contenteditable]):focus,
+:where(.focus-field-shell, .focus-field-bar, [data-study-note-editor], [data-note-box]) :where(input, textarea, select, [contenteditable]):focus-visible {
+  outline: 0 none;
+  box-shadow: none;
+}
+
+/* KEY-472: a CodeMirror editor's typing area is a contenteditable inside its editor box; keep it free of outlines and inner shadows. */
+.cm-editor .cm-content:focus,
+.cm-editor .cm-content:focus-visible {
+  outline: 0 none !important;
+  box-shadow: none;
+}
+/* 2026-12-03: a comment window's text box is the only thing in it to type in; keep it free of outlines. */
+[data-comment-window] textarea:focus,
+[data-comment-window] textarea:focus-visible {
+  outline: 0 none !important;
+  box-shadow: none;
+}
 
 /* KEY-340: passage highlights on hadith text (CSS Custom Highlight API). */
 ::highlight(baglib-sunnah-amber) { background-color: rgb(250 204 21 / .45); }

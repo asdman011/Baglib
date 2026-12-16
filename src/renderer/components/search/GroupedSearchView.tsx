@@ -774,7 +774,7 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
       className="flex flex-col min-h-0 flex-1 overflow-hidden"
     >
       {/* Search Input Row */}
-      <div className={`flex items-center gap-2 border-b border-subtle shrink-0 ${isCompact ? 'px-2.5 py-2' : 'px-4 py-3'}`}>
+      <div className={`focus-field-bar flex items-center gap-2 border-b border-subtle shrink-0 transition-colors ${isCompact ? 'px-2.5 py-2' : 'px-4 py-3'}`}>
         <Search size={17} aria-hidden="true" className="text-muted shrink-0" />
         <input
           ref={inputRef}

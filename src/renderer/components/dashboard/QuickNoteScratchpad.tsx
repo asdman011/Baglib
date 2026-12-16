@@ -463,7 +463,7 @@ export const QuickNoteScratchpad: React.FC<{
       </React.Suspense>
     </div>}
     {/* KEY-472: one box — the text, then the toolbar and the source at its bottom. */}
-    <div data-note-box className="relative rounded-lg border border-subtle bg-canvas focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25">
+    <div data-note-box className="relative rounded-lg border border-subtle bg-canvas transition-colors">
       {!engaged ? (
         <div
           role="textbox"

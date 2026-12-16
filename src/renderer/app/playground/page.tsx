@@ -326,7 +326,7 @@ function PlaygroundContent() {
                       <input
                         type="text"
                         defaultValue={lang === 'ar' ? 'تعريف القياس عند الأصوليين' : 'Definition of Qiyas in Usul'}
-                        className="w-full p-2 bg-canvas border border-border rounded-lg text-text focus:outline-2 focus:outline-focus text-xs"
+                        className="w-full p-2 bg-canvas border border-border rounded-lg text-text text-xs"
                       />
                     </div>
                     <div>
@@ -336,7 +336,7 @@ function PlaygroundContent() {
                       <textarea
                         rows={3}
                         defaultValue={lang === 'ar' ? 'إلحاق فرع بأصل في حكم لعلة جامعة بينهما...' : 'Analogy applied to derived rulings based on shared ratio legis...'}
-                        className="w-full p-2 bg-canvas border border-border rounded-lg text-text focus:outline-2 focus:outline-focus text-xs"
+                        className="w-full p-2 bg-canvas border border-border rounded-lg text-text text-xs"
                       />
                     </div>
                     <div className="flex justify-end gap-2 pt-2">

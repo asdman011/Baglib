@@ -383,7 +383,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                   <select
                     value={cloudConfig.provider}
                     onChange={(e) => setCloudConfig({ ...cloudConfig, provider: e.target.value as CloudProviderType })}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none"
                   >
                     <option value="webdav">{t('uiCloudWebdav')}</option>
                     <option value="nextcloud">Nextcloud / ownCloud</option>
@@ -406,7 +406,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                     value={cloudConfig.remoteBackupFolder || 'Baglib/Backups'}
                     onChange={(e) => setCloudConfig({ ...cloudConfig, remoteBackupFolder: e.target.value })}
                     placeholder="Baglib/Backups"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none"
                   />
                 </div>
               </div>
@@ -660,7 +660,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                   value={newSnapshotDesc}
                   onChange={(e) => setNewSnapshotDesc(e.target.value)}
                   placeholder={t('snapshotDescriptionPlaceholder')}
-                  className="flex-1 px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  className="flex-1 px-3 py-2 text-xs rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 focus:outline-none"
                 />
                 <button
                   onClick={() => void perform(handleCreateSnapshot)}

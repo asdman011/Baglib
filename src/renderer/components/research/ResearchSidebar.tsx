@@ -253,7 +253,7 @@ export function ResearchSidebar({
 
               {/* Inline Sub-chapter creation */}
               {creatingChapterUnder?.manuscriptId === manuscriptId && creatingChapterUnder?.parentId === doc.id && (
-                <form onSubmit={handleCreateChapter} className="p-1.5 ms-4 my-1 flex items-center gap-1.5 bg-surface-base rounded-lg border border-primary/40">
+                <form onSubmit={handleCreateChapter} className="focus-field-shell p-1.5 ms-4 my-1 flex items-center gap-1.5 bg-surface-base rounded-lg border border-primary/40">
                   <input
                     autoFocus
                     type="text"
@@ -536,7 +536,7 @@ export function ResearchSidebar({
 
                     {/* Inline chapter creator directly under manuscript */}
                     {creatingChapterUnder?.manuscriptId === m.id && creatingChapterUnder?.parentId === null && (
-                      <form onSubmit={handleCreateChapter} className="p-1.5 ms-6 my-1 flex items-center gap-1.5 bg-surface-base rounded-lg border border-primary/40">
+                      <form onSubmit={handleCreateChapter} className="focus-field-shell p-1.5 ms-6 my-1 flex items-center gap-1.5 bg-surface-base rounded-lg border border-primary/40">
                         <input
                           autoFocus
                           type="text"

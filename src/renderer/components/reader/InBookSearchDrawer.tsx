@@ -185,7 +185,7 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
               }
             }}
             placeholder={t('searchInBookPlaceholder')}
-            className="w-full ps-9 pe-8 py-2 text-xs rounded-xl border border-subtle bg-canvas text-main outline-none focus:ring-1 focus:ring-pale-sky-500 transition-all placeholder:text-muted/60"
+            className="w-full ps-9 pe-8 py-2 text-xs rounded-xl border border-subtle bg-canvas text-main outline-none transition-all placeholder:text-muted/60"
           />
           {query && (
             <button

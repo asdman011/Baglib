@@ -256,7 +256,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchAnnotations')}
-            className="w-full ps-8 pe-3 py-1.5 rounded-xl border border-subtle bg-surface text-main text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+            className="w-full ps-8 pe-3 py-1.5 rounded-xl border border-subtle bg-surface text-main text-xs outline-none"
           />
           {searchQuery && (
             <button

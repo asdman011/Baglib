@@ -211,7 +211,7 @@ export function ResearchImportModal({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder={t.researchImportSearchNotes}
-                  className="w-full text-sm bg-bg-surface border border-border rounded-lg ps-9 pe-3 py-2 text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                  className="w-full text-sm bg-bg-surface border border-border rounded-lg ps-9 pe-3 py-2 text-text-primary focus:outline-none"
                 />
               </div>
 
@@ -282,7 +282,7 @@ export function ResearchImportModal({
                   value={customTitle}
                   onChange={e => setCustomTitle(e.target.value)}
                   placeholder={t.researchImportChapterTitle}
-                  className="w-full text-sm bg-bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                  className="w-full text-sm bg-bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:outline-none"
                 />
               </div>
 
@@ -312,7 +312,7 @@ export function ResearchImportModal({
                   onChange={e => setMarkdownText(e.target.value)}
                   placeholder={t.researchImportMarkdownPlaceholder}
                   rows={8}
-                  className="w-full text-sm font-mono bg-bg-surface border border-border rounded-lg p-3 text-text-primary focus:outline-none focus:ring-1 focus:ring-brand resize-y leading-relaxed"
+                  className="w-full text-sm font-mono bg-bg-surface border border-border rounded-lg p-3 text-text-primary focus:outline-none resize-y leading-relaxed"
                 />
               </div>
             </div>

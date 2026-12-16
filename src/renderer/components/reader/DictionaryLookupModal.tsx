@@ -376,7 +376,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
             if (suggestOpen && suggestActive >= 0 && suggestions[suggestActive]) pickSuggestion(suggestions[suggestActive]);
             else search(query);
           }}
-          className="relative flex items-center gap-2 px-4 py-2.5 border-b border-subtle bg-canvas/30"
+          className="focus-field-bar relative flex items-center gap-2 px-4 py-2.5 border-b border-subtle bg-canvas/30 transition-colors"
         >
           <Search className="size-4 text-muted shrink-0" />
           <input

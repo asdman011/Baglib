@@ -346,7 +346,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                     placeholder={t.securityPinPlaceholder}
                     maxLength={16}
                     autoFocus
-                    className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 rounded-xl text-center text-lg tracking-widest font-mono placeholder:text-sm placeholder:tracking-normal placeholder:font-sans text-gray-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-4 py-3 bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 rounded-xl text-center text-lg tracking-widest font-mono placeholder:text-sm placeholder:tracking-normal placeholder:font-sans text-gray-900 dark:text-zinc-100 focus:outline-none"
                   />
                   <button
                     type="button"

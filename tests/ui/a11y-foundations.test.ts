@@ -127,9 +127,15 @@ test('KEY-298 empty panels retain Tab focus and use their latest guarded close c
   await dom.unmount();
 });
 
-test('KEY-298 global focus-visible rule uses the focus token across legacy controls', () => {
+test('KEY-298 / KEY-693 global focus rules give text fields a calm focus style and non-text controls a keyboard-only outline', () => {
   const css = readFileSync('src/renderer/app/globals.css', 'utf8');
-  assert.match(css, /:where\(button,[^}]+:focus-visible\s*\{\s*outline: 2px solid var\(--color-focus\) !important;/);
+  assert.match(css, /--focus-field-border:/);
+  assert.match(css, /--focus-field-shadow:/);
+  assert.match(css, /--focus-control-outline:/);
+  assert.match(css, /:where\([\s\S]*?button,[\s\S]*?\):not\([^)]+\):focus-visible\s*\{\s*outline:\s*1\.5px solid var\(--focus-control-outline\) !important;/);
+  assert.match(css, /:where\([\s\S]*?textarea,[\s\S]*?select,[\s\S]*?\):focus\s*\{\s*outline:\s*0 none;\s*border-color:\s*var\(--focus-field-border\);\s*box-shadow:\s*var\(--focus-field-shadow\);/);
+  assert.match(css, /\.cm-editor \.cm-content:focus,\s*\.cm-editor \.cm-content:focus-visible\s*\{\s*outline:\s*0 none !important;/);
+  assert.match(css, /\[data-comment-window\] textarea:focus,\s*\[data-comment-window\] textarea:focus-visible\s*\{\s*outline:\s*0 none !important;/);
 });
 
 function ChildAutofocus() {

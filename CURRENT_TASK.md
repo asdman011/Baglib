@@ -1,3 +1,19 @@
+## KEY-693: calm focus style for text boxes (2026-12-16). Agents: Antigravity (built, hit its quota before committing), Claude Code (finished, verified, committed). Status: pushed; Jira In Review → Done after this entry
+- **Cause:** the KEY-298 rule in globals.css gave every focused input/textarea/contenteditable `outline: 2px solid var(--color-focus) !important` on :focus-visible. Chromium matches :focus-visible on text fields even after a mouse click. About 100 components also added focus:ring-* classes.
+- **Change:**
+  - New tokens `--focus-field-border`, `--focus-field-shadow` and `--focus-control-outline`, for light and dark.
+  - Text-entry fields (text inputs, textarea, select, contenteditable) get a softened accent border plus a 2 px low-opacity shadow, and no outline. The rules are unlayered, so they win over Tailwind utilities without !important.
+  - Wrapper fields use :focus-within (`.focus-field-shell`, `.focus-field-bar`, the note editor and note box).
+  - Buttons, links, tabs and checkboxes keep a keyboard-only :focus-visible outline, now 1.5 px with a softened token.
+  - Per-component focus rings were removed from text fields in about 30 components.
+  - The CodeMirror and comment-window exceptions are kept.
+- **Checks:**
+  - `scripts/focus-style-live` (new): ar/en × light/dark PASS. 7 fields each: global search, library search, settings search, note editor, Feed add-source dialog, dictionary search, reader search and the research editor. It checks no outline after mouse focus and after Tab focus, and that the button keeps its keyboard outline. Claude looked at the screenshots.
+  - tsc 0 errors; build:main and build:renderer pass.
+  - Full runner 3,613/3,614 on the shared working tree. The one failure was KEY-694's count wording, fixed before its commit.
+- **Seen in passing, not part of this task:** in the dark theme, the note editor body renders white in the live harness screenshot. Worth a look.
+- **Files:** `src/renderer/app/globals.css`, `src/renderer/app/playground/page.tsx`, about 30 components under `src/renderer/components` (not ImportWizardModal or LecturesView, which are KEY-694), `tests/ui/a11y-foundations.test.ts`, `scripts/focus-style-live/`.
+
 ## KEY-702: Feed browser uBlock Origin readiness deadlock, MV2/MV3 webRequest race, eager tab-bridge wiring & live check fixes (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
 - **Causes:**
   1. **uBlock WAS filtering `stats.g.doubleclick.net/dc.js`, but redirected `$xhr` to `data:text/plain;base64,Cg==`:** uBlock Origin 1.77.4's `assets/ublock/filters.min.txt:15516` has global rule `||doubleclick.net^$xhr,redirect=noop.txt`. Chromium's `fetch()` follows that local `data:` surrogate redirect with `status: 200` and `res.url === 'data:text/plain;base64,Cg=='`, which `scripts/browser-extensions-live/main.cjs`'s `probeFetch` misread as `allowed:200` instead of a blocked/neutered request.

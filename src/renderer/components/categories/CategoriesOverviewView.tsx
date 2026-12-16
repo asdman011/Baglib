@@ -541,7 +541,7 @@ export const CategoriesOverviewView: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={activeTab === 'categories' ? t('searchCategory') : t('searchTags')}
-            className="w-full bg-surface border border-subtle rounded-xl text-sm ps-9 pe-8 py-2 text-main placeholder:text-muted focus:border-pale-sky-500 focus:ring-1 focus:ring-pale-sky-500/20 outline-none transition-all"
+            className="w-full bg-surface border border-subtle rounded-xl text-sm ps-9 pe-8 py-2 text-main placeholder:text-muted outline-none transition-all"
           />
           {searchQuery && (
             <button

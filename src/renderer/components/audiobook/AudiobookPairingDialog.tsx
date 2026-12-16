@@ -548,7 +548,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                   value={absServerUrl}
                   onChange={(e) => setAbsServerUrl(e.target.value)}
                   placeholder="http://localhost:13378"
-                  className="w-full px-3 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+                  className="w-full px-3 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none"
                 />
               </div>
 
@@ -559,7 +559,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                   value={absApiKey}
                   onChange={(e) => setAbsApiKey(e.target.value)}
                   placeholder={t('audiobookApiKeyPlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+                  className="w-full px-3 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none"
                 />
               </div>
 
@@ -569,7 +569,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                   value={absQuery}
                   onChange={(e) => setAbsQuery(e.target.value)}
                   placeholder={bookTitle}
-                  className="flex-1 px-3 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+                  className="flex-1 px-3 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none"
                 />
                 <button
                   onClick={handleSearchAbs}
@@ -614,7 +614,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                   <select
                     value={selectedEbookAnchor}
                     onChange={(e) => setSelectedEbookAnchor(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+                    className="w-full px-2.5 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none"
                   >
                     {ebookChapters.map((ch, idx) => (
                       <option key={ch.id} value={ch.id}>
@@ -630,7 +630,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                   <select
                     value={selectedAudioAnchor}
                     onChange={(e) => setSelectedAudioAnchor(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+                    className="w-full px-2.5 py-2 rounded-xl border border-subtle bg-canvas text-xs outline-none"
                   >
                     {audioFiles.map((af, idx) => (
                       <option key={af.id} value={af.id}>

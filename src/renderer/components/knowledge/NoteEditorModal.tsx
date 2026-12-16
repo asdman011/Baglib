@@ -257,7 +257,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                 disabled={Boolean(note)}
                 onChange={e => handleTypeChange(e.target.value)}
                 data-note-type-select
-                className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
+                className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main outline-none disabled:opacity-60"
               >
                 {noteTypes.map(nt => (
                   <option key={nt.id} value={nt.id}>
@@ -277,7 +277,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                   value={targetDeckId}
                   onChange={e => setTargetDeckId(e.target.value)}
                   data-note-deck-select
-                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main outline-none"
                 >
                   {!availableDecks.some(d => d.id === DEFAULT_MEMORIZATION_DECK_ID) && (
                     <option value={DEFAULT_MEMORIZATION_DECK_ID}>{t('cardsDefaultDeckName')}</option>
@@ -365,7 +365,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                       value={fields[f.name] ?? ''}
                       onChange={e => handleFieldChange(f.name, e.target.value)}
                       placeholder={isLocked ? t('sourceTextProtected') : ''}
-                      className="w-full bg-canvas border border-subtle rounded-xl p-3 text-sm text-main outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60 disabled:cursor-not-allowed resize-y"
+                      className="w-full bg-canvas border border-subtle rounded-xl p-3 text-sm text-main outline-none disabled:opacity-60 disabled:cursor-not-allowed resize-y"
                     />
                   </div>
                 );

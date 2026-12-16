@@ -888,5 +888,5 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   }), []);
 
   if (!supported) return <textarea ref={fallback} data-scratchpad-textarea data-study-note-editor disabled={disabled} aria-label={ariaLabel} placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} rows={5} dir={dir} className="w-full rounded-lg border border-subtle bg-canvas p-3 text-sm leading-loose resize-y" />;
-  return <div ref={host} dir={dir} data-scratchpad-textarea data-study-note-editor aria-disabled={disabled || undefined} className={bare ? `w-full bg-transparent text-main ${disabled ? 'opacity-60' : ''}` : `w-full rounded-lg border border-subtle bg-canvas text-main ${notesMode ? 'focus-within:border-amber-500/40 focus-within:ring-1 focus-within:ring-amber-500/25' : 'focus-within:ring-2 focus-within:ring-amber-500'} ${disabled ? 'opacity-60' : ''}`} />;
+  return <div ref={host} dir={dir} data-scratchpad-textarea data-study-note-editor data-bare-editor={bare || undefined} aria-disabled={disabled || undefined} className={bare ? `w-full bg-transparent text-main ${disabled ? 'opacity-60' : ''}` : `w-full rounded-lg border border-subtle bg-canvas text-main transition-colors ${disabled ? 'opacity-60' : ''}`} />;
 });

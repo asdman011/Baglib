@@ -124,7 +124,7 @@ export function QuranTopicDrawer({
               placeholder={t('quranTopicSearch')}
               aria-label={t('quranTopicSearch')}
               dir="auto"
-              className="w-full rounded-xl border border-subtle bg-surface pe-3 ps-9 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-subtle bg-surface pe-3 ps-9 py-2 text-xs text-foreground placeholder:text-muted focus:outline-none"
             />
           </div>
         </div>

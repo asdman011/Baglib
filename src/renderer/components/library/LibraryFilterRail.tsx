@@ -153,7 +153,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
           onChange={(e) => onFilterChange({ searchQuery: e.target.value })}
           placeholder={t('filterSearchPlaceholder')}
           aria-label={t('filterSearchPlaceholder')}
-          className="w-full bg-canvas border border-border rounded-xl ps-9 pe-8 py-2 text-xs text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-focus outline-none transition-all"
+          className="w-full bg-canvas border border-border rounded-xl ps-9 pe-8 py-2 text-xs text-text placeholder:text-text-muted outline-none transition-all"
         />
         {filterState.searchQuery && (
           <button
@@ -349,7 +349,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
               <select
                 value={filterState.selectedReadingStatus || 'ALL'}
                 onChange={(e) => onFilterChange({ selectedReadingStatus: e.target.value })}
-                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer focus-visible:outline-focus"
+                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer"
               >
                 <option value="ALL">{t('statusAll') || 'الكل'}</option>
                 <option value="unread">{t('statusUnread') || 'لم يُقرأ'}</option>
@@ -366,7 +366,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
               <select
                 value={filterState.selectedBookType || 'ALL'}
                 onChange={(e) => onFilterChange({ selectedBookType: e.target.value })}
-                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer focus-visible:outline-focus"
+                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer"
               >
                 <option value="ALL">{t('libraryTypeAll')}</option>
                 <option value="digital">{t('libraryTypeDigital')}</option>
@@ -383,7 +383,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
               <select
                 value={filterState.selectedFormat || 'ALL'}
                 onChange={(e) => onFilterChange({ selectedFormat: e.target.value })}
-                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer focus-visible:outline-focus"
+                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer"
               >
                 <option value="ALL">{t('libraryFormatAll')}</option>
                 <option value="PDF">PDF</option>
@@ -408,7 +408,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
                     selectedStorageFilter: e.target.value as 'ALL' | 'HEALTHY' | 'ATTENTION' | 'DUPLICATES',
                   })
                 }
-                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer focus-visible:outline-focus truncate"
+                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer truncate"
               >
                 <option value="ALL">{t('storageFilterAll')}</option>
                 <option value="HEALTHY">{t('storageFilterHealthy')}</option>
@@ -427,7 +427,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
                 <select
                   value={filterState.selectedLocation || 'ALL'}
                   onChange={(e) => onFilterChange({ selectedLocation: e.target.value })}
-                  className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer focus-visible:outline-focus truncate"
+                  className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer truncate"
                 >
                   <option value="ALL">{t('filterLocationAll')}</option>
                   {availableLocations.map((loc) => (
@@ -452,7 +452,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
                     lendingStatus: e.target.value as 'ALL' | 'AVAILABLE' | 'LENT' | 'OVERDUE',
                   })
                 }
-                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer focus-visible:outline-focus truncate"
+                className="w-full bg-canvas border border-border rounded-lg px-2.5 py-1.5 text-xs text-text outline-none cursor-pointer truncate"
               >
                 <option value="ALL">{t('filterLendingAll')}</option>
                 <option value="AVAILABLE">{t('filterLendingAvailable')}</option>

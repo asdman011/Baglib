@@ -175,7 +175,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
           <select
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="bg-surface/80 border border-border/60 text-foreground rounded-lg px-2 py-1 text-xs font-medium focus:ring-1 focus:ring-pale-sky-500 outline-none"
+            className="bg-surface/80 border border-border/60 text-foreground rounded-lg px-2 py-1 text-xs font-medium outline-none"
           >
             {pageSizeOptions.map((opt) => (
               <option key={opt} value={opt}>
@@ -194,7 +194,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
             placeholder={String(currentPage)}
             value={jumpInput}
             onChange={(e) => setJumpInput(e.target.value)}
-            className="w-14 bg-surface/80 border border-border/60 text-foreground rounded-lg px-2 py-1 text-xs text-center focus:ring-1 focus:ring-pale-sky-500 outline-none"
+            className="w-14 bg-surface/80 border border-border/60 text-foreground rounded-lg px-2 py-1 text-xs text-center outline-none"
             title={t('paginationJumpTo')}
           />
           <button

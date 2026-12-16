@@ -189,7 +189,7 @@ export function ResearchExportModal({
                   <select
                     value={pageSize}
                     onChange={e => setPageSize(e.target.value as 'A4' | 'Letter')}
-                    className="w-full text-sm bg-bg-panel border border-border rounded-md px-2.5 py-1.5 text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-full text-sm bg-bg-panel border border-border rounded-md px-2.5 py-1.5 text-text-primary focus:outline-none"
                   >
                     <option value="A4">{t.uiPaperA4}</option>
                     <option value="Letter">{t.uiPaperLetter}</option>
@@ -201,7 +201,7 @@ export function ResearchExportModal({
                   <select
                     value={margins}
                     onChange={e => setMargins(e.target.value as 'normal' | 'narrow' | 'wide')}
-                    className="w-full text-sm bg-bg-panel border border-border rounded-md px-2.5 py-1.5 text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-full text-sm bg-bg-panel border border-border rounded-md px-2.5 py-1.5 text-text-primary focus:outline-none"
                   >
                     <option value="normal">{t.researchExportMarginsNormal}</option>
                     <option value="narrow">{t.researchExportMarginsNarrow}</option>
@@ -216,7 +216,7 @@ export function ResearchExportModal({
                   <select
                     value={footnoteNumbering}
                     onChange={e => setFootnoteNumbering(e.target.value as 'chapter' | 'page')}
-                    className="w-full text-sm bg-bg-panel border border-border rounded-md px-2.5 py-1.5 text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="w-full text-sm bg-bg-panel border border-border rounded-md px-2.5 py-1.5 text-text-primary focus:outline-none"
                   >
                     <option value="chapter">{t.researchExportFootnoteNumberingChapter}</option>
                     <option value="page">{t.researchExportFootnoteNumberingPage}</option>

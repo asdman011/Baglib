@@ -121,7 +121,7 @@ const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose }) => {
         aria-label={t('quickNoteBodyPlaceholder')}
         data-quick-note-body
         maxLength={MAX_NOTE_LENGTH}
-        className="w-full min-h-[260px] sm:min-h-[300px] resize-y rounded-xl border border-subtle bg-canvas p-3.5 font-reading text-base leading-loose text-main placeholder:text-muted outline-none focus:border-primary focus-visible:outline-2 focus-visible:outline-focus transition-colors"
+        className="w-full min-h-[260px] sm:min-h-[300px] resize-y rounded-xl border border-subtle bg-canvas p-3.5 font-reading text-base leading-loose text-main placeholder:text-muted outline-none transition-colors"
       />
 
       {/* Compact Tags + More Fields Toggle */}

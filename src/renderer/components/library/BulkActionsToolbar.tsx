@@ -477,7 +477,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               <select
                 value={targetStatus}
                 onChange={(e) => setTargetStatus(e.target.value as ReadingStatus)}
-                className="w-full bg-surface border border-border/80 text-foreground rounded-xl px-3 py-2 text-sm focus:ring-1 focus:ring-pale-sky-500 outline-none"
+                className="w-full bg-surface border border-border/80 text-foreground rounded-xl px-3 py-2 text-sm outline-none"
               >
                 <option value="unread">{t('statusUnread')}</option>
                 <option value="reading">{t('statusReading')}</option>

@@ -179,7 +179,7 @@ export function PdfToolDirectory({
           <Wrench size={16} className="text-primary-text" />
           <span>{t('pdfDirectoryTitle')}</span>
         </h3>
-        <label className="flex items-center gap-2 rounded-xl border border-border bg-surface text-text px-3 py-1.5 focus-within:ring-2 focus-within:ring-primary shadow-xs">
+        <label className="focus-field-shell flex items-center gap-2 rounded-xl border border-border bg-surface text-text px-3 py-1.5 shadow-xs transition-colors">
           <Search size={14} className="text-text-muted shrink-0" aria-hidden="true" />
           <input
             data-pdf-tool-search

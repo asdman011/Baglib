@@ -311,7 +311,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
                         dir="ltr"
                         value={customMinutes}
                         onChange={(event) => setCustomMinutes(event.target.value)}
-                        className="min-w-0 w-20 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs text-main focus-visible:outline-2 focus-visible:outline-pale-sky-500"
+                        className="min-w-0 w-20 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs text-main"
                       />
                       <button
                         type="submit"
@@ -437,7 +437,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
               <select
                 value={activeVoiceAr || ''}
                 onChange={(e) => onVoiceArChange(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-subtle bg-canvas text-main text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+                className="w-full px-2.5 py-1.5 rounded-xl border border-subtle bg-canvas text-main text-xs outline-none"
               >
                 <option value="">{t('ttsDefaultVoice')}</option>
                 {arVoices.map((v) => (
@@ -454,7 +454,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
               <select
                 value={activeVoiceEn || ''}
                 onChange={(e) => onVoiceEnChange(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-subtle bg-canvas text-main text-xs outline-none focus:ring-1 focus:ring-pale-sky-500"
+                className="w-full px-2.5 py-1.5 rounded-xl border border-subtle bg-canvas text-main text-xs outline-none"
               >
                 <option value="">{t('ttsDefaultVoice')}</option>
                 {enVoices.map((v) => (

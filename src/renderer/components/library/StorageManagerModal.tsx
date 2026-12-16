@@ -533,7 +533,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('storageSearchPaths')}
               aria-label={t('storageSearchPaths')}
-              className="w-full py-1.5 ps-9 pe-3 text-xs rounded-xl border border-border-base dark:border-zinc-700 bg-surface-base dark:bg-zinc-800 text-text-primary dark:text-zinc-100 placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="w-full py-1.5 ps-9 pe-3 text-xs rounded-xl border border-border-base dark:border-zinc-700 bg-surface-base dark:bg-zinc-800 text-text-primary dark:text-zinc-100 placeholder:text-text-muted focus:outline-none"
             />
             {searchQuery && (
               <button

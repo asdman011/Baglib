@@ -733,7 +733,7 @@ function BoardCanvas({
                 maxLength={200}
                 dir="auto"
                 onChange={(event) => updateEdge(selectedEdge.id, { label: event.target.value })}
-                className="w-48 rounded-lg border border-subtle bg-surface px-2.5 py-1 text-xs outline-none focus-visible:outline-focus"
+                className="w-48 rounded-lg border border-subtle bg-surface px-2.5 py-1 text-xs outline-none"
               />
             </label>
           )}

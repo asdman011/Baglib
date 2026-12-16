@@ -768,7 +768,7 @@ export function SettingsDirectory({
         className="flex w-60 shrink-0 flex-col border-ie border-subtle bg-surface/60"
       >
         <div className="border-b border-subtle p-3">
-          <label className="flex items-center gap-2 rounded-xl border border-subtle bg-canvas px-3 py-2 focus-within:border-primary/50">
+          <label className="focus-field-shell flex items-center gap-2 rounded-xl border border-subtle bg-canvas px-3 py-2 transition-colors">
             <Search size={15} aria-hidden="true" className="shrink-0 text-muted" />
             <input
               data-settings-search

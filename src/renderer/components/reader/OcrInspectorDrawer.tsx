@@ -1300,7 +1300,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
                                 if (e.key === 'Enter') handleSaveEdit();
                                 if (e.key === 'Escape') setIsEditing(false);
                               }}
-                              className="w-full px-3 py-2 rounded-lg border border-pale-sky-500 bg-surface text-sm font-serif text-main focus:outline-none focus:ring-2 focus:ring-pale-sky-500/30"
+                              className="w-full px-3 py-2 rounded-lg border border-pale-sky-500 bg-surface text-sm font-serif text-main focus:outline-none"
                             />
                             <div className="flex items-center gap-2">
                               <button
@@ -1398,7 +1398,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
                     value={wordFilter}
                     onChange={(e) => setWordFilter(e.target.value)}
                     placeholder={t('ocrFilterWords')}
-                    className="w-full ps-8 pe-8 py-1.5 rounded-lg border border-subtle bg-canvas text-xs text-main placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-pale-sky-500"
+                    className="w-full ps-8 pe-8 py-1.5 rounded-lg border border-subtle bg-canvas text-xs text-main placeholder:text-muted focus:outline-none"
                   />
                   {wordFilter && (
                     <button

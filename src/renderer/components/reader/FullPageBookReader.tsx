@@ -3770,7 +3770,7 @@ const SourceBookReader: React.FC = () => {
             onChange={(e) =>
               setNoteTargetPage(Math.min(maxBookPages, Math.max(1, parseInt(e.target.value) || 1)))
             }
-            className="w-16 px-2 py-0.5 rounded-lg border border-subtle bg-canvas text-main text-center font-bold font-sans text-xs focus:ring-1 focus:ring-pale-sky-500 outline-none"
+            className="w-16 px-2 py-0.5 rounded-lg border border-subtle bg-canvas text-main text-center font-bold font-sans text-xs outline-none"
           />
           <span className="text-muted text-[10px]">/ {maxBookPages}</span>
         </div>
@@ -3821,7 +3821,7 @@ const SourceBookReader: React.FC = () => {
           onChange={(e) => setNewNoteText(e.target.value)}
           placeholder={t('writeNotePlaceholder')}
           rows={2}
-          className="w-full p-2.5 rounded-xl border border-subtle bg-surface text-main text-xs focus:ring-1 focus:ring-pale-sky-500 outline-none resize-none leading-relaxed"
+          className="w-full p-2.5 rounded-xl border border-subtle bg-surface text-main text-xs outline-none resize-none leading-relaxed"
         />
         <button
           disabled={!newNoteText.trim()}
@@ -4394,7 +4394,7 @@ const SourceBookReader: React.FC = () => {
               <select
                 value={fontFamily}
                 onChange={(e) => setFontFamily(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-subtle bg-canvas text-main text-xs font-medium outline-none focus:ring-1 focus:ring-pale-sky-500"
+                className="w-full px-2.5 py-1.5 rounded-xl border border-subtle bg-canvas text-main text-xs font-medium outline-none"
               >
                 <option value="amiri">{t('fontAmiri')}</option>
                 <option value="scheherazade">{t('fontScheherazade')}</option>

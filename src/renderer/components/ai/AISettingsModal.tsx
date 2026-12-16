@@ -215,7 +215,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.ollamaEndpoint || 'http://127.0.0.1:11434'}
                     onChange={(e) => setSettings({ ...settings, ollamaEndpoint: e.target.value })}
                     placeholder="http://127.0.0.1:11434"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
                 <div>
@@ -227,7 +227,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.ollamaModel || 'llama3.2'}
                     onChange={(e) => setSettings({ ...settings, ollamaModel: e.target.value })}
                     placeholder="llama3.2, mistral, qwen2.5, etc."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
               </>
@@ -244,7 +244,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.baseUrl || 'https://api.openai.com/v1'}
                     onChange={(e) => setSettings({ ...settings, baseUrl: e.target.value })}
                     placeholder={t('aiEndpointPlaceholder')}
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
                 <div>
@@ -256,7 +256,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.apiKey || ''}
                     onChange={(e) => setSettings({ ...settings, apiKey: e.target.value })}
                     placeholder="sk-..."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
                 <div>
@@ -268,7 +268,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.model || 'gpt-4o-mini'}
                     onChange={(e) => setSettings({ ...settings, model: e.target.value })}
                     placeholder="gpt-4o-mini, gpt-4o, etc."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
               </>
@@ -287,7 +287,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.geminiApiKey || ''}
                     onChange={(e) => setSettings({ ...settings, geminiApiKey: e.target.value })}
                     placeholder="AIzaSy..."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
                 <div>
@@ -299,7 +299,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.geminiModel || 'gemini-flash-lite-latest'}
                     onChange={(e) => setSettings({ ...settings, geminiModel: e.target.value })}
                     placeholder="gemini-flash-lite-latest" list="baglib-gemini-models"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                   <datalist id="baglib-gemini-models">
                     {['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-pro-latest', 'gemini-3.1-flash-lite'].map(model => <option key={model} value={model} />)}
@@ -319,7 +319,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.claudeApiKey || ''}
                     onChange={(e) => setSettings({ ...settings, claudeApiKey: e.target.value })}
                     placeholder="sk-ant-..."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
                 <div>
@@ -331,7 +331,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.claudeModel || 'claude-3-5-sonnet-20241022'}
                     onChange={(e) => setSettings({ ...settings, claudeModel: e.target.value })}
                     placeholder="claude-3-5-sonnet-20241022, claude-3-5-haiku-20241022"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
                 </div>
               </>
@@ -378,7 +378,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                       translationProvider: e.target.value as TranslationProviderId,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none"
                 >
                   <option value="llm">{t('aiTranslationProviderLLM')}</option>
                   <option value="deepl">{t('aiTranslationProviderDeepL')}</option>
@@ -391,7 +391,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                 <select
                   value={settings.targetLanguage || 'ar'}
                   onChange={(e) => setSettings({ ...settings, targetLanguage: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none"
                 >
                   <option value="ar">{t('aiTargetLangAr')}</option>
                   <option value="en">{t('aiTargetLangEn')}</option>
@@ -412,7 +412,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                   value={settings.translationApiKey || ''}
                   onChange={(e) => setSettings({ ...settings, translationApiKey: e.target.value })}
                   placeholder={t('aiTranslationKeyPlaceholder')}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                 />
               </div>
             )}
@@ -468,7 +468,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                           },
                         }));
                       }}
-                      className="px-2 py-1 text-xs bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
+                      className="px-2 py-1 text-xs bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-md focus:outline-none shrink-0"
                     >
                       {AI_LEARNING_MODES.map((m) => (
                         <option key={m} value={m}>
