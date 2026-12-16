@@ -1,3 +1,19 @@
+## KEY-691: Cached & non-blocking `BookIndexer.indexedIds()` eliminates `search:index-status` freeze (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
+- **Cause:** `BookIndexer.indexedIds()` (`src/main/services/search/book-indexer.ts`) ran `SELECT DISTINCT book_id FROM book_content_fts` on every `status()` / `todo()` call (scanning all ~300 MB / 30,429 FTS rows, taking ~190 ms warm and ~2 s cold).
+- **Fix:**
+  - `src/main/services/search/book-indexer.ts`: cached the indexed `Set<string>` in memory and persisted it in `app_settings` (`search.indexedIdsCache.v1`, no schema change), keyed on `(count(*), max(id))` from `book_content_fts_docsize` plus the primary-key lookup of FTS5's structure record (`book_content_fts_data WHERE id = 10`) so external writes (`content-fts.repository.ts`, `pdf-editor.ts`, rebuilds) and even single-row delete+insert rowid reuse invalidate the cache; fell back to `SELECT DISTINCT book_id FROM book_content_fts` when `book_content_fts_docsize` is absent; read `c0` directly from `book_content_fts_content` (~40x faster than scanning the virtual table); added `isRunning()`, `warmIndexedIds()` (500-row slices yielding via `setImmediate` so cold start never stalls the event loop), and `statusAsync()`.
+  - `src/main/ipc/database.ts`: wired `search:index-status` to `indexer.statusAsync()` and `search:unsearched-books` to `indexer.isRunning()`.
+  - `tests/services/book-text-status.test.ts`: added unit tests verifying cache hit on repeated `status()`, invalidation on insert, delete of one book, delete+insert (including single-row rowid reuse), persisted cache reuse across `BookIndexer` instances, and fallback when `book_content_fts_docsize` is absent.
+  - `tests/ui/settings-directory-coverage.test.ts`: added `'search.indexedIdsCache.v1'` to the operational-state set.
+- **Checks:**
+  - Focused tests (`book-text-status.test.ts`, `fts-query.test.ts`, `settings-directory-coverage.test.ts`): **21/21 PASS**.
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main` & `npm run build:renderer`: PASS.
+  - Live check (`BAGLIB_KEY504_DB=.baglib-data/KEY-504-copy/baglib.db node scripts/search-live/run.mjs`): **PASS** (`code: 0`, `errors: []`, `profileDeleted: true`), **0 `[baglib:freeze]` lines naming `indexedIds` or `search:index-status`**. (Unrelated note for follow-up: `ContentFtsRepository.pageRows()` logged one 1,715 ms stall during `BookIndexer.book()` on the 300 MB copy.)
+  - Full test suite (`node scripts/test-runner.js`): **3,591/3,593 PASS** across 434 suites before adding `search.indexedIdsCache.v1` to `operational`; both failing tests (`settings-directory-coverage.test.ts` and the parallel-load timing flake in `arabic-lexicons.test.ts`) passed **21/21** on immediate re-run.
+- **Files:**
+  - `src/main/services/search/book-indexer.ts`, `src/main/ipc/database.ts`, `tests/services/book-text-status.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-690: Closed `⋯` screen settings menu no longer hides Coursera or Feed browser (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
 - **Cause:** `ScreenSettingsMenu` (KEY-679) always mounted `<div role="menu">` inside `<details>`; Chromium still reports client rects for it when closed, so `placeholderBounds()` (`CourseraView.tsx`) and `getVisibleBounds()` (`FeedReaderPane.tsx`) treated it as an open overlay and kept the embedded page hidden.
 - **Fix:**

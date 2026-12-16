@@ -727,7 +727,7 @@ export function setupDatabaseIPC() {
   });
 
   const indexer = new BookIndexer(getDatabase, (filename, signal) => extractPdfText(filename, { background: true, signal }), notifyIndexChanged);
-  ipcMain.handle('search:index-status', () => indexer.status());
+  ipcMain.handle('search:index-status', () => indexer.statusAsync());
   ipcMain.handle('search:index-request', (_, bookId: unknown) => { if (typeof bookId === 'string' && bookId.length <= 100) indexer.request(bookId); });
   ipcMain.handle('search:index-all', (_, on: unknown) => indexer.setAll(on === true));
   ipcMain.handle('search:book-text-status', (_, bookId: unknown) => {
@@ -741,7 +741,7 @@ export function setupDatabaseIPC() {
   });
   ipcMain.handle('search:unsearched-books', () => {
     try {
-      return new BookTextStatusRepository(getDatabase()).getUnsearchedSummary(indexer.status().running);
+      return new BookTextStatusRepository(getDatabase()).getUnsearchedSummary(indexer.isRunning());
     } catch (err) {
       console.error('[baglib/db-ipc] Failed to list unsearched books:', err);
       return {

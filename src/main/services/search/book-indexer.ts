@@ -14,6 +14,8 @@ export const PDF_TEXT_VERSION = 2;
 const STATE_KEY = 'search.bookIndex.v1';
 const FOLD_KEY = 'search.foldVersion';
 const ALL_KEY = 'search.indexAll';
+const INDEXED_CACHE_KEY = 'search.indexedIdsCache.v1';
+const INDEXED_SCAN_BATCH = 500;
 
 interface BookState { v: number; path: string; size: number; mtime: number; state: 'text' | 'none' | 'failed'; pages: number }
 interface BookFile { id: string; path: string; title: string; language: string | null; fileHash: string | null }
@@ -36,6 +38,8 @@ export class BookIndexer {
   private working: Promise<void> | null = null;
   private current: string | null = null;
   private left = 0;
+  private indexedCache: { db: Database.Database; key: string; ids: Set<string> } | null = null;
+  private warming: Promise<void> | null = null;
 
   constructor(private db: () => Database.Database, private read: Reader, private changed: () => void = () => {}, private gap = 1500) {}
 
@@ -59,8 +63,119 @@ export class BookIndexer {
     return rows.filter(row => !seen.has(row.id) && (seen.add(row.id), true));
   }
 
+  private ftsCacheKey(db: Database.Database): string | null {
+    let row: { n: number; m: number | null } | undefined;
+    try {
+      row = db.prepare('SELECT count(*) AS n, max(id) AS m FROM book_content_fts_docsize').get() as { n: number; m: number | null } | undefined;
+    } catch {
+      return null;
+    }
+    if (!row) return null;
+    let structHex = '';
+    try {
+      // Primary-key point lookup on FTS5's structure record catches delete+insert even when rowid is reused.
+      const struct = db.prepare('SELECT block FROM book_content_fts_data WHERE id = 10').get() as { block?: Buffer } | undefined;
+      if (struct?.block) structHex = struct.block.toString('hex');
+    } catch {
+      // Optional; (n, m) still tracks count and max rowid.
+    }
+    return `${row.n}:${row.m ?? ''}:${structHex}`;
+  }
+
+  private readPersistedIndexedCache(db: Database.Database, key: string): Set<string> | null {
+    try {
+      const saved = new SqliteSettingsRepository(db).get<{ key: string; ids: string[] } | null>(INDEXED_CACHE_KEY, null);
+      if (saved && saved.key === key && Array.isArray(saved.ids)) {
+        const ids = new Set(saved.ids);
+        this.indexedCache = { db, key, ids };
+        return ids;
+      }
+    } catch {
+      // Ignore if app_settings is unavailable in minimal test DBs.
+    }
+    return null;
+  }
+
+  private writePersistedIndexedCache(db: Database.Database, key: string, ids: Set<string>): void {
+    try {
+      new SqliteSettingsRepository(db).set(INDEXED_CACHE_KEY, { key, ids: [...ids] });
+    } catch {
+      // Best-effort persistence; in-memory cache still holds the result.
+    }
+  }
+
   private indexedIds(): Set<string> {
-    return new Set((this.db().prepare('SELECT DISTINCT book_id AS id FROM book_content_fts').all() as { id: string }[]).map(row => row.id));
+    const db = this.db();
+    const key = this.ftsCacheKey(db);
+    if (key !== null && this.indexedCache && this.indexedCache.db === db && this.indexedCache.key === key) {
+      return this.indexedCache.ids;
+    }
+    if (key !== null) {
+      const persisted = this.readPersistedIndexedCache(db, key);
+      if (persisted) return persisted;
+    }
+    let rows: { id: string }[];
+    if (key !== null) {
+      // Read c0 (book_id) directly from the FTS5 content shadow table so SQLite skips the large
+      // c4/c5 text overflow pages (~40x faster than scanning the virtual table).
+      try {
+        rows = db.prepare('SELECT DISTINCT c0 AS id FROM book_content_fts_content WHERE c0 IS NOT NULL').all() as { id: string }[];
+      } catch {
+        rows = db.prepare('SELECT DISTINCT book_id AS id FROM book_content_fts').all() as { id: string }[];
+      }
+    } else {
+      rows = db.prepare('SELECT DISTINCT book_id AS id FROM book_content_fts').all() as { id: string }[];
+    }
+    const ids = new Set(rows.map(row => row.id));
+    if (key !== null) {
+      this.indexedCache = { db, key, ids };
+      this.writePersistedIndexedCache(db, key, ids);
+    } else {
+      this.indexedCache = null;
+    }
+    return ids;
+  }
+
+  /**
+   * Populates the indexedIds cache in small rowid slices with setImmediate yields so a cold
+   * scan on a large library never stalls the Electron main-process event loop.
+   */
+  async warmIndexedIds(): Promise<void> {
+    if (this.warming) return this.warming;
+    const db = this.db();
+    const key = this.ftsCacheKey(db);
+    if (key === null) return;
+    if (this.indexedCache && this.indexedCache.db === db && this.indexedCache.key === key) return;
+    if (this.readPersistedIndexedCache(db, key)) return;
+
+    this.warming = (async () => {
+      try {
+        const stmt = db.prepare(
+          'SELECT id, c0 FROM book_content_fts_content WHERE id > ? ORDER BY id LIMIT ?'
+        );
+        const ids = new Set<string>();
+        let lastId = 0;
+        for (;;) {
+          const batch = stmt.all(lastId, INDEXED_SCAN_BATCH) as { id: number; c0: string | null }[];
+          for (const row of batch) {
+            if (row.c0) ids.add(row.c0);
+          }
+          if (batch.length < INDEXED_SCAN_BATCH) break;
+          lastId = batch[batch.length - 1].id;
+          await new Promise<void>(resolve => setImmediate(resolve));
+        }
+        const currentKey = this.ftsCacheKey(db);
+        if (currentKey === key) {
+          this.indexedCache = { db, key, ids };
+          this.writePersistedIndexedCache(db, key, ids);
+        }
+      } catch {
+        // Shadow table unavailable (e.g. non-FTS test DB); synchronous fallback handles it.
+      }
+    })().finally(() => {
+      this.warming = null;
+    });
+    return this.warming;
   }
 
   private textStatusRepo() { return new BookTextStatusRepository(this.db()); }
@@ -99,6 +214,15 @@ export class BookIndexer {
   /** Every PDF book, now and later, or only the opened ones. */
   setAll(on: boolean): void { this.settings().set(ALL_KEY, on); if (on) this.start(); this.changed(); }
 
+  /** Whether the background indexing loop is currently active. */
+  isRunning(): boolean { return this.working !== null; }
+
+  /** Non-blocking status for IPC callers: warms the indexedIds cache in slices before reading status(). */
+  async statusAsync(): Promise<SearchIndexStatus> {
+    await this.warmIndexedIds();
+    return this.status();
+  }
+
   status(): SearchIndexStatus {
     const states = this.states(), indexed = this.indexedIds(), files = this.files();
     const waiting = files.filter(file => !indexed.has(file.id) && states[file.id]?.state !== 'none' && this.stateOf(states[file.id], file) === 'todo');
@@ -129,6 +253,7 @@ export class BookIndexer {
     const { signal } = this.stop;
     await this.refold(signal);
     for (;;) {
+      await this.warmIndexedIds();
       const list = this.todo();
       const next = list.find(file => this.asked.has(file.id)) ?? list[0];
       this.left = list.length;

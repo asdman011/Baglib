@@ -455,3 +455,111 @@ describe('KEY-582: migration 042, BookTextStatusRepository, and BookIndexer inte
     }
   });
 });
+
+describe('KEY-691: BookIndexer indexedIds cache', () => {
+  it('reuses cached indexedIds on repeated status() calls and follows external insert, delete, and delete+insert', async () => {
+    const { db, ftsRepo, addWork } = openMigratedDb();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-key691-'));
+    try {
+      const fileA = path.join(dir, 'a.pdf');
+      const fileB = path.join(dir, 'b.pdf');
+      const fileC = path.join(dir, 'c.pdf');
+      fs.writeFileSync(fileA, '%PDF-1.4 a');
+      fs.writeFileSync(fileB, '%PDF-1.4 b');
+      fs.writeFileSync(fileC, '%PDF-1.4 c');
+      addWork('w-a', 'Book A', fileA, 'PDF', 'en');
+      addWork('w-b', 'Book B', fileB, 'PDF', 'en');
+      addWork('w-c', 'Book C', fileC, 'PDF', 'ar');
+
+      let distinctScans = 0;
+      const origPrepare = db.prepare.bind(db);
+      db.prepare = ((sql: string) => {
+        if (/SELECT\s+DISTINCT\s+(?:book_id|c0)/i.test(sql)) distinctScans += 1;
+        return origPrepare(sql);
+      }) as typeof db.prepare;
+
+      const indexer = new BookIndexer(() => db, async () => null, () => {}, 0);
+
+      // Initial empty status scans once, then repeated status() hits the cache.
+      assert.equal(indexer.status().searchable, 0);
+      assert.equal(distinctScans, 1);
+      assert.equal(indexer.status().searchable, 0);
+      assert.equal(distinctScans, 1, 'repeated status() without FTS writes must reuse cache');
+
+      // 1. External insert of Book A
+      ftsRepo.indexBook('w-a', [{ pageNumber: 1, content: 'Alpha text page one' }]);
+      assert.equal(indexer.status().searchable, 1);
+      assert.equal(distinctScans, 2);
+      assert.equal(indexer.status().searchable, 1);
+      assert.equal(distinctScans, 2);
+
+      // Insert Book B as well
+      ftsRepo.indexBook('w-b', [{ pageNumber: 1, content: 'Beta text page one' }]);
+      assert.equal(indexer.status().searchable, 2);
+      assert.equal(distinctScans, 3);
+
+      // 2. Delete of one book (Book A)
+      ftsRepo.deleteBookIndex('w-a');
+      assert.equal(indexer.status().searchable, 1);
+      assert.equal(distinctScans, 4);
+
+      // 3. Delete remaining book (Book B) plus insert Book C without status() in between
+      ftsRepo.deleteBookIndex('w-b');
+      ftsRepo.indexBook('w-c', [{ pageNumber: 1, content: 'نص عربي للصفحة الأولى' }]);
+      const afterSwap = indexer.status();
+      assert.equal(afterSwap.searchable, 1);
+      assert.equal(distinctScans, 5, 'delete + insert must invalidate the cache');
+      // Verify Book C is actually in the cached set and Book B is not (waiting count: 2 unindexed PDFs)
+      assert.equal(afterSwap.books, 3);
+      assert.equal(afterSwap.waiting, 2);
+
+      // Delete Book C plus insert Book A (single-row rowid reuse edge case)
+      ftsRepo.deleteBookIndex('w-c');
+      ftsRepo.indexBook('w-a', [{ pageNumber: 1, content: 'Alpha replacement page' }]);
+      assert.equal(indexer.status().searchable, 1);
+      assert.equal(distinctScans, 6, 'single-row delete + insert reusing rowid must invalidate the cache');
+
+      // A fresh BookIndexer instance on the same DB hits the persisted cache with 0 scans.
+      const secondIndexer = new BookIndexer(() => db, async () => null, () => {}, 0);
+      assert.equal((await secondIndexer.statusAsync()).searchable, 1);
+      assert.equal(distinctScans, 6, 'persisted cache must avoid rescanning on restart');
+
+      await secondIndexer.close();
+      await indexer.close();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+      db.close();
+    }
+  });
+
+  it('falls back to SELECT DISTINCT when book_content_fts_docsize is absent', async () => {
+    const db = new Database(':memory:');
+    try {
+      db.exec(`
+        CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE work (id TEXT PRIMARY KEY, title TEXT NOT NULL, deleted_at TEXT, original_language TEXT);
+        CREATE TABLE edition (id TEXT PRIMARY KEY, work_id TEXT NOT NULL, language TEXT);
+        CREATE TABLE source (id TEXT PRIMARY KEY, edition_id TEXT NOT NULL);
+        CREATE TABLE file_source_detail (source_id TEXT PRIMARY KEY, file_path TEXT, file_format TEXT, file_hash TEXT);
+        CREATE TABLE book_content_fts (book_id TEXT, page_number INTEGER, content TEXT);
+      `);
+      db.prepare("INSERT INTO work (id, title) VALUES ('w-1', 'Plain')").run();
+      db.prepare("INSERT INTO edition (id, work_id) VALUES ('e-1', 'w-1')").run();
+      db.prepare("INSERT INTO source (id, edition_id) VALUES ('s-1', 'e-1')").run();
+      db.prepare("INSERT INTO file_source_detail (source_id, file_path, file_format) VALUES ('s-1', '/nonexistent.pdf', 'PDF')").run();
+
+      const indexer = new BookIndexer(() => db, async () => null, () => {}, 0);
+      assert.equal(indexer.status().searchable, 0);
+
+      db.prepare("INSERT INTO book_content_fts (book_id, page_number, content) VALUES ('w-1', 1, 'hello')").run();
+      assert.equal(indexer.status().searchable, 1);
+
+      db.prepare("DELETE FROM book_content_fts WHERE book_id = 'w-1'").run();
+      assert.equal(indexer.status().searchable, 0);
+
+      await indexer.close();
+    } finally {
+      db.close();
+    }
+  });
+});
