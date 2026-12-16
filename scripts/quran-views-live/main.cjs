@@ -53,6 +53,9 @@ app.on('browser-window-created', (_, win) => {
     const point = await evaluate(`(() => { const e = ${expression}; e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
     await pause(350);
     const again = await evaluate(`(() => { const r = (${expression}).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
+    // Leave first: content scrolled under a still pointer gets :hover but no pointerenter until the pointer moves in.
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: again.x, y: Math.max(5, again.y - 160) });
+    await pause(80);
     win.webContents.sendInputEvent({ type: 'mouseMove', x: again.x - 3, y: again.y });
     await pause(80);
     win.webContents.sendInputEvent({ type: 'mouseMove', x: again.x, y: again.y });
@@ -62,14 +65,14 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400); win.show(); win.webContents.focus();
     const matrix = [];
-    await until(has('footer'));
+    await until(has('[data-nav-item="quran"]'));
     for (const lang of ['ar', 'en']) for (const width of [1280, 480]) {
       const tag = lang + '-' + width;
       win.setContentSize(1280, 900);
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await evaluate("window.electronAPI.settings.set('quran.readingMode.v1', 'arabic')");
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && ${has('footer')}`);
+      await until(`document.documentElement.lang === '${lang}' && ${has('[data-nav-item="quran"]')}`);
       await pause(600);
       await click('[data-nav-item="quran"]');
       await until(has('.mushaf-svg-surface [data-surah][data-aya]'), 'mushaf');

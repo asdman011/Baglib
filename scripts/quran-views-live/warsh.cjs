@@ -28,7 +28,7 @@ app.on('browser-window-created', (_, win) => {
   (async () => {
     win.setMinimumSize(320, 400);
     win.show();
-    await until(has('footer'));
+    await until(has('[data-nav-item="quran"]'));
     const report = {};
     for (const lang of ['ar', 'en']) for (const width of [1280, 480]) {
       const tag = `warsh-${lang}-${width}`;
@@ -36,7 +36,7 @@ app.on('browser-window-created', (_, win) => {
       await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
       await evaluate("window.electronAPI.settings.set('quran.readingMode.v1', 'arabic')");
       await win.loadURL('http://localhost:3000');
-      await until(`document.documentElement.lang === '${lang}' && ${has('footer')}`);
+      await until(`document.documentElement.lang === '${lang}' && ${has('[data-nav-item="quran"]')}`);
       const catalog = (await evaluate('window.electronAPI.quran.readerCatalog()')).data;
       const scripts = catalog.sources.filter(source => source.kind === 'script');
       const hafs = scripts.find(source => source.profile === 'hafs').id, warsh = scripts.find(source => source.profile === 'warsh')?.id;
@@ -89,6 +89,7 @@ app.on('browser-window-created', (_, win) => {
         await click(`[data-verse-window-tab="${tab}"]`);
         await pause(1500);
         tabs[tab] = (await evaluate(`document.querySelector('[data-verse-window-panel="${tab}"]')?.innerText ?? ''`)).slice(0, 260);
+        if (!tabs[tab]) console.log('EMPTY-PANEL', tag, tab, JSON.stringify(await evaluate(`({ win: !!document.querySelector('[data-quran-verse-window]'), panels: [...document.querySelectorAll('[data-verse-window-panel]')].map(e => e.dataset.verseWindowPanel), nav: document.querySelector('[aria-current=page][data-nav-item]')?.dataset.navItem, text: document.body.innerText.slice(0, 120) })`)));
         assert.equal(await evaluate(`!!document.querySelector('[data-verse-window-panel="${tab}"] [role=alert]')`), false, tab + ' error');
       }
       for (const tab of ['tafsir', 'translations', 'meanings', 'grammar', 'topics', 'similar']) assert.match(tabs[tab], lang === 'ar' ? /لم تُطبَّق بيانات حفص/u : /Hafs annotations have not been applied/u, tab);
