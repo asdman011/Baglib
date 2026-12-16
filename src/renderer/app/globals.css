@@ -55,6 +55,18 @@
   --color-danger: var(--color-danger-val);
   --color-focus: var(--color-focus-val);
 
+  /* KEY-704: names the research editor and a few dialogs use. They were never defined, so those
+     screens fell back to hard-coded dark greys, even in the light theme. They now follow the theme. */
+  --color-surface-panel: var(--color-surface-val);
+  --color-surface-base: var(--color-canvas-val);
+  --color-surface-hover: color-mix(in srgb, var(--color-text-val) 6%, transparent);
+  --color-surface-elevated: var(--color-surface-raised-val);
+  --color-border-subtle: var(--color-border-val);
+  --color-border-hover: color-mix(in srgb, var(--color-text-muted-val) 40%, var(--color-border-val));
+  --color-text-main: var(--color-text-val);
+  --color-text-secondary: var(--color-text-muted-val);
+  --color-primary-subtle: color-mix(in srgb, var(--color-primary-text-val) 12%, transparent);
+
   /* Preserved Backwards-Compatible Aliases */
   --color-sidebar: var(--bg-sidebar);
   --color-subtle: var(--border-subtle);

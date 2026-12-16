@@ -84,7 +84,7 @@
 .canvas-bar-btn.active {
   background: var(--color-primary-subtle, rgba(47, 158, 110, 0.15));
   border-color: var(--color-primary, #2f9e6e);
-  color: var(--color-primary, #2f9e6e);
+  color: var(--color-primary-text, #2f9e6e);
   font-weight: 500;
 }
 .linked-board-badge {
@@ -103,7 +103,7 @@
   gap: 0.25rem;
   background: transparent;
   border: 0;
-  color: var(--color-primary, #2f9e6e);
+  color: var(--color-primary-text, #2f9e6e);
   cursor: pointer;
   padding: 0;
   font-family: inherit;
@@ -136,7 +136,7 @@
 .canvas-bar-status {
   margin-inline-start: auto;
   font-size: 0.75rem;
-  color: var(--color-primary, #2f9e6e);
+  color: var(--color-primary-text, #2f9e6e);
   background: var(--color-primary-subtle, rgba(47, 158, 110, 0.12));
   padding: 0.15rem 0.5rem;
   border-radius: 0.25rem;
@@ -360,7 +360,7 @@
 
 .research-sidebar-item.active {
   background-color: var(--color-primary-subtle, rgba(47, 158, 110, 0.15));
-  color: var(--color-primary, #2f9e6e);
+  color: var(--color-primary-text, #2f9e6e);
   font-weight: 500;
 }
 
@@ -507,7 +507,7 @@
 }
 
 .research-top-btn.active {
-  color: var(--color-primary, #2f9e6e);
+  color: var(--color-primary-text, #2f9e6e);
   background-color: var(--color-primary-subtle, rgba(47, 158, 110, 0.12));
 }
 
@@ -744,7 +744,7 @@
 
 .research-toolbar-btn.active {
   background-color: var(--color-primary-subtle, rgba(47, 158, 110, 0.2));
-  color: var(--color-primary, #2f9e6e);
+  color: var(--color-primary-text, #2f9e6e);
 }
 
 .research-toolbar-divider {

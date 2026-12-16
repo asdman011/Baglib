@@ -1,3 +1,18 @@
+## KEY-704: light theme, the Editor's Research Workspace sidebar is light and readable again (2026-12-16). Agent: Claude Code. Status: pushed; Jira Done after this entry
+- **User report:** in the light theme the Editor's sidebar "is still dark … that grey sidebar"; the user asked for a light, elegant colour.
+- **Cause:** the research editor stylesheet and about 18 components asked for colour names the theme never defined. The CSS therefore used its hard-coded dark-grey fallbacks, and the matching Tailwind classes (`bg-surface-panel`, `text-text-main`, …) produced no style at all. The names were `--color-surface-panel`, `--color-surface-base`, `--color-surface-hover`, `--color-surface-elevated`, `--color-border-subtle`, `--color-border-hover`, `--color-text-main`, `--color-text-secondary` and `--color-primary-subtle`.
+- **Fix:**
+  - `globals.css` `@theme` defines those names once, mapped to the existing light and dark tokens. In light the sidebar is cream paper with dark ink; dark is unchanged.
+  - `research-editor.css`: 6 primary-coloured text rules use `--color-primary-text`, which is readable in both themes.
+  - New `tests/ui/theme-token-coverage.test.ts` fails if a component stylesheet uses a `--color-*` name the theme doesn't define.
+  - This also fixes, without further work, the dialogs and panels that used those class names (planner, scanner, OPDS, clipper, storage, research modals).
+- **Checks:**
+  - Off-screen screenshots of the Editor, Notes and Planner in light and dark. Light Editor sidebar: cream with readable labels. Dark: unchanged.
+  - The new test 2/2.
+  - tsc 0 errors; build:main and build:renderer pass; full runner 3,625/3,626 on the first run. The one failure was the KEY-355 FTS timing test, run while two live Electron runs were going; on the second full run after all edits: tsc 0 errors, build:main and build:renderer pass, 3,626/3,626.
+- **Not checked:** each individual dialog that uses the newly defined names, screen by screen; they now get the theme colours instead of nothing.
+- **Files:** `src/renderer/app/globals.css`, `src/renderer/components/research/research-editor.css`, `tests/ui/theme-token-coverage.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-695: Courses card on Today (2026-12-16). Agents: Antigravity (started the data model, hit its quota), Claude Code (finished the model, built the card, wiring, tests and live check). Status: pushed; Jira Done after this entry
 - **What the user sees:** a "Courses in progress" row at the bottom of Today. Each course is one row: its name, an icon for its kind, the next lecture, assignment or step, a progress bar with "done of total", and a muted end date or "behind pace" when a pace is set (KEY-528). No streaks and no red.
   - The most recent course's Continue button is the one standout control.
