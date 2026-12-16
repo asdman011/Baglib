@@ -11,10 +11,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  GraduationCap,
   Layers,
   Library,
   MoonStar,
+  PlayCircle,
   Plus,
+  Route,
   ScrollText,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -22,6 +25,11 @@ import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { openSunnahReference } from '../../utils/study-navigation';
 import { requestRevisionIntent } from '../../libs/revision-intent';
+import { openLecture } from '../../utils/lecture-navigation';
+import { openNewPathway, openPathway } from '../../utils/pathway-navigation';
+import { useTodayCourses } from './useTodayCourses';
+import type { TodayCourseKind, TodayCourseRow } from '../../../shared/today-courses';
+import type { CoursesAPI } from '../../../shared/courses';
 import { civilDate } from '../../../shared/study-planner';
 import { formatCountText } from '../../../shared/count-format';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
@@ -48,7 +56,7 @@ import type { TranslationKey } from '../../translations';
 // Shared card chrome
 // ---------------------------------------------------------------------------
 
-type Tone = 'amber' | 'sky' | 'violet' | 'indigo';
+type Tone = 'amber' | 'sky' | 'violet' | 'indigo' | 'emerald';
 
 /** Static class strings per accent (kept literal so Tailwind sees them). */
 const TONE: Record<Tone, { card: string; chip: string; bar: string; soft: string }> = {
@@ -69,6 +77,12 @@ const TONE: Record<Tone, { card: string; chip: string; bar: string; soft: string
     chip: 'bg-violet-500/12 border-violet-500/25 text-violet-700 dark:text-violet-300',
     bar: 'bg-violet-500/70',
     soft: 'bg-violet-500/10 text-violet-800 dark:text-violet-200',
+  },
+  emerald: {
+    card: 'border-emerald-500/20',
+    chip: 'bg-emerald-500/12 border-emerald-500/25 text-emerald-700 dark:text-emerald-300',
+    bar: 'bg-emerald-500/70',
+    soft: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200',
   },
   indigo: {
     card: 'border-indigo-500/20',
@@ -640,6 +654,178 @@ function CardsCard({ summary, className }: { summary: DueSummary; className: str
 }
 
 // ---------------------------------------------------------------------------
+// Courses in progress (KEY-695): online courses, lecture series and the user's own pathways
+// ---------------------------------------------------------------------------
+
+const COURSE_KIND_ICON: Record<TodayCourseKind, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>> = {
+  coursera: GraduationCap,
+  'lecture-series': PlayCircle,
+  pathway: Route,
+};
+const COURSE_KIND_LABEL: Record<TodayCourseKind, TranslationKey> = {
+  coursera: 'todayCoursesKindOnline',
+  'lecture-series': 'todayCoursesKindSeries',
+  pathway: 'todayCoursesKindPathway',
+};
+
+/** The one standout control on the card: the most recent course's Continue button. */
+const COURSE_CONTINUE_FIRST =
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer';
+
+/** m:ss or h:mm:ss for a saved lecture position. */
+function clockTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+function CoursesCard({ className }: { className: string }) {
+  const { t, lang, setViewMode } = useWorkspace();
+  const { loaded, result, hasAnyCourse } = useTodayCourses();
+  const [expanded, setExpanded] = useState(false);
+  const n = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'short' }),
+    [lang],
+  );
+
+  if (!loaded) return null;
+
+  const open = (row: TodayCourseRow) => {
+    const target = row.openTarget;
+    if (target.kind === 'coursera') {
+      setViewMode('coursera');
+      if (target.url) void (window.electronAPI?.courses as CoursesAPI | undefined)?.viewOpen(target.url).catch(() => {});
+    } else if (target.kind === 'lecture-series') {
+      openLecture({ id: target.lectureId, seconds: target.positionSeconds });
+    } else {
+      openPathway({ id: target.pathwayId, stepId: target.stepId });
+    }
+  };
+
+  const hiddenCount = result.totalUnfinished - result.visible.length;
+  const shownActive = expanded ? result.active : result.visible;
+
+  const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => {
+    const first = index === 0 && !paused;
+    const Icon = COURSE_KIND_ICON[row.kind];
+    const amount = row.progressIsPercent
+      ? `${n(row.percent)}%`
+      : t('todayCoursesProgress', { done: n(row.done), total: n(row.total) });
+    const label = t('todayCoursesProgressLabel', { name: row.name });
+    return (
+      <li
+        key={row.id}
+        data-today-course={row.id}
+        data-today-course-kind={row.kind}
+        className={`group flex items-center gap-3 rounded-xl transition-colors ${first ? 'bg-emerald-500/[0.06] p-2.5' : 'px-2.5 py-1.5 hover:bg-canvas/60'}`}
+      >
+        <span
+          title={t(COURSE_KIND_LABEL[row.kind])}
+          className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${paused ? 'bg-border/40 text-text-muted' : TONE.emerald.soft}`}
+        >
+          <Icon aria-hidden="true" className="size-4" />
+          <span className="sr-only">{t(COURSE_KIND_LABEL[row.kind])}</span>
+        </span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p dir="auto" className={`truncate text-text ${first ? 'text-sm font-bold' : 'text-[13px] font-semibold'}`} title={row.name}>
+            {row.name}
+          </p>
+          {row.nextTitle && (
+            <p data-today-course-next className="truncate text-xs text-text-muted" title={row.nextTitle}>
+              {t('todayCoursesNext')} <bdi dir="auto" className="text-text">{row.nextTitle}</bdi>
+              {row.resumeSeconds > 0 && <> · {t('todayCoursesResumeAt', { time: clockTime(row.resumeSeconds).replace(/\d/g, d => n(Number(d))) })}</>}
+            </p>
+          )}
+          <div className="flex items-center gap-2 text-[11px] text-text-muted">
+            <span data-today-course-amount className="shrink-0 tabular-nums">{amount}</span>
+            <span
+              role="progressbar"
+              aria-valuenow={row.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={label}
+              className="h-1 flex-1 overflow-hidden rounded-full bg-border/60"
+            >
+              <span className={`block h-full rounded-full ${paused ? 'bg-border' : TONE.emerald.bar}`} style={{ width: `${row.percent}%` }} />
+            </span>
+            {row.pace && (
+              <span data-today-course-pace={row.pace.isBehindPace ? 'behind' : 'on'} className="shrink-0">
+                {row.pace.isBehindPace
+                  ? t('todayCoursesBehindPace')
+                  : t('todayCoursesEnds', { date: dateFormat.format(new Date(`${row.pace.endDate}T00:00:00`)) })}
+              </span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          data-today-course-open={row.id}
+          aria-label={`${t('todayCoursesContinue')}: ${row.name}`}
+          className={`shrink-0 ${first ? COURSE_CONTINUE_FIRST : QUIET_BUTTON}`}
+          onClick={() => open(row)}
+        >
+          {t('todayCoursesContinue')}
+        </button>
+      </li>
+    );
+  };
+
+  return (
+    <Card tone="emerald" data-today-courses aria-label={t('todayCoursesTitle')} className={className}>
+      <CardHeader
+        tone="emerald"
+        icon={GraduationCap}
+        title={t('todayCoursesTitle')}
+        action={
+          <button type="button" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer" onClick={() => setViewMode('pathways')}>
+            {t('todayCoursesAll')}
+          </button>
+        }
+      />
+      {result.totalUnfinished === 0 ? (
+        hasAnyCourse ? (
+          <p data-today-courses-caught-up className="my-auto flex items-center gap-2 text-sm text-text-muted">
+            <CheckCircle2 aria-hidden="true" className="size-4 text-emerald-600 dark:text-emerald-300" />
+            {t('todayCoursesCaughtUp')}
+          </p>
+        ) : (
+          <div data-today-courses-empty className="my-auto flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm leading-relaxed text-text-muted">{t('todayCoursesEmpty')}</p>
+            <button type="button" data-today-courses-add className={QUIET_BUTTON} onClick={() => openNewPathway()}>
+              <Plus aria-hidden="true" className="size-3.5" />
+              {t('todayCoursesAdd')}
+            </button>
+          </div>
+        )
+      ) : (
+        <>
+          {shownActive.length > 0 && <ol className="space-y-1.5">{shownActive.map((row, index) => renderRow(row, index, false))}</ol>}
+          {expanded && result.stale.length > 0 && (
+            <div data-today-courses-paused className="space-y-1.5">
+              <p className="px-2.5 text-[11px] font-semibold text-text-muted">{t('todayCoursesPaused')}</p>
+              <ol className="space-y-1.5">{result.stale.map((row, index) => renderRow(row, index, true))}</ol>
+            </div>
+          )}
+          {result.hasMore && (
+            <button
+              type="button"
+              data-today-courses-more
+              className="mt-auto self-start text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+              onClick={() => setExpanded(value => !value)}
+            >
+              {expanded ? t('todayCoursesShowLess') : t('todayCoursesShowAll', { count: n(hiddenCount) })}
+            </button>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // The grid
 // ---------------------------------------------------------------------------
 
@@ -700,6 +886,7 @@ export function TodayFocus({
           <EmptyLibraryCard onAddBooks={onAddBooks} className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
         )}
         {hasCards && due && <CardsCard summary={due} className="@min-[38rem]:col-span-2 @min-[60rem]:col-span-1" />}
+        <CoursesCard className="col-span-full" />
       </div>
     </div>
   );

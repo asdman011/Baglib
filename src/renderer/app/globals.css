@@ -801,3 +801,6 @@ html[data-panel-dragging] iframe { pointer-events: none !important; }
   .notification-popup, .notification-popup[data-leaving] { animation: none; }
   .notification-popup-timer { display: none; }
 }
+
+/* KEY-695: the step a pathway was opened at (from the Today courses card) glows briefly. */
+[data-pathway-item-focus] { box-shadow: var(--focus-field-shadow); border-color: var(--focus-field-border); transition: box-shadow 0.3s, border-color 0.3s; }

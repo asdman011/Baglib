@@ -11,13 +11,14 @@ const KINDS = `c.collection_type IN ('research','curriculum')`;
 const LIST = `SELECT c.id, c.name, COALESCE(c.description,'') AS description, c.collection_type AS kind,
     COUNT(CASE WHEN i.kind='step' AND COALESCE(t.status,'open')<>'cancelled' THEN 1 END) AS steps,
     COUNT(CASE WHEN t.status='completed' THEN 1 END) AS done,
-    COUNT(CASE WHEN i.kind<>'step' THEN 1 END) AS resources
+    COUNT(CASE WHEN i.kind<>'step' THEN 1 END) AS resources,
+    NULLIF(MAX(MAX(COALESCE(t.completed_at,''), COALESCE(t.updated_at,''), COALESCE(i.created_at,''))), '') AS lastActivity
   FROM collection c LEFT JOIN pathway_item i ON i.collection_id=c.id
   LEFT JOIN study_task t ON i.kind='step' AND i.reference='task:'||t.id
   WHERE ${KINDS}`;
 
 interface ItemRow { id: string; collection_id: string; section: string; kind: PathwayItem['kind']; reference: string | null; title: string; url: string | null; pinned: number; sort_order: number; created_at: string; status: string | null }
-const decode = (row: ItemRow): PathwayItem => ({ id: row.id, pathwayId: row.collection_id, section: row.section, kind: row.kind, reference: row.reference, title: row.title, url: row.url, pinned: row.pinned === 1, sortOrder: row.sort_order, createdAt: row.created_at, done: row.status === 'completed' });
+const decode = (row: ItemRow): PathwayItem => ({ id: row.id, pathwayId: row.collection_id, section: row.section, kind: row.kind, reference: row.reference, title: row.title, url: row.url, pinned: row.pinned === 1, sortOrder: row.sort_order, createdAt: row.created_at, done: row.status === 'completed', ...(row.status === 'cancelled' ? { cancelled: true } : {}) });
 
 interface Citation { key: string; title: string; author?: string; publisher?: string; year?: number; url?: string; note?: string }
 const braces = (value: string) => value.replace(/[\\{}]/gu, ' ').replace(/\s+/gu, ' ').trim();

@@ -18,8 +18,10 @@ export interface PathwayItem {
   createdAt: string;
   /** Steps only: the planner task is finished. */
   done: boolean;
+  /** Steps only: true when the linked planner task was cancelled. */
+  cancelled?: boolean;
 }
-export interface Pathway { id: string; name: string; description: string; kind: PathwayKind; steps: number; done: number; resources: number }
+export interface Pathway { id: string; name: string; description: string; kind: PathwayKind; steps: number; done: number; resources: number; lastActivity?: string | null }
 export interface PathwayDetail extends Pathway { items: PathwayItem[] }
 export interface PathwayInput { id?: string; name: string; description: string; kind: PathwayKind; outline?: string }
 export interface PathwayItemInput { pathwayId: string; section: string; kind: 'resource' | 'link'; reference?: string; title: string; url?: string }

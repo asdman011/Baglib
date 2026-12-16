@@ -12,13 +12,14 @@ export class LectureSeriesRepository {
   constructor(private db: Database) {}
   list(): LectureSeries[] {
     const series = this.db.prepare('SELECT id,name,autoplay_next AS autoplayNext,created_at AS createdAt,updated_at AS updatedAt FROM lecture_series ORDER BY created_at,id').all() as Omit<LectureSeries, 'items'>[];
-    const items = this.db.prepare(`SELECT i.series_id AS seriesId,i.work_id AS workId,w.title,COALESCE(p.is_completed,0) AS completed
+    const items = this.db.prepare(`SELECT i.series_id AS seriesId,i.work_id AS workId,w.title,COALESCE(p.is_completed,0) AS completed,
+      COALESCE(p.current_time_seconds,0) AS position,p.last_played_at AS lastPlayedAt
       FROM lecture_series_item i JOIN work w ON w.id=i.work_id
       LEFT JOIN audiobook_playback_progress p ON p.book_id=w.id
-      WHERE w.deleted_at IS NULL AND w.work_type_id='wt-lecture' AND ${MEDIA_WORK} ORDER BY i.position,i.work_id`).all() as { seriesId: string; workId: string; title: string; completed: number }[];
+      WHERE w.deleted_at IS NULL AND w.work_type_id='wt-lecture' AND ${MEDIA_WORK} ORDER BY i.position,i.work_id`).all() as { seriesId: string; workId: string; title: string; completed: number; position: number; lastPlayedAt: string | null }[];
     // KEY-529: a series that holds other material only is the library's, not the lectures'.
     const others = new Set((this.db.prepare('SELECT DISTINCT i.series_id AS id FROM lecture_series_item i JOIN work w ON w.id=i.work_id WHERE w.deleted_at IS NULL').all() as { id: string }[]).map(row => row.id).filter(id => !items.some(item => item.seriesId === id)));
-    return series.filter(row => !others.has(row.id)).map(row => ({ ...row, autoplayNext: !!row.autoplayNext, items: items.filter(item => item.seriesId === row.id).map(item => ({ workId: item.workId, title: item.title, completed: !!item.completed })) }));
+    return series.filter(row => !others.has(row.id)).map(row => ({ ...row, autoplayNext: !!row.autoplayNext, items: items.filter(item => item.seriesId === row.id).map(item => ({ workId: item.workId, title: item.title, completed: !!item.completed, position: item.position, lastPlayedAt: item.lastPlayedAt })) }));
   }
   /** A folder's files share one series. Later imports join the series that already holds files from the
    * same folder (matched by path, never by name); otherwise each import creates its own series. */

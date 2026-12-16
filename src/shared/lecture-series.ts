@@ -1,4 +1,10 @@
-export interface LectureSeriesItem { workId: string; title: string; completed: boolean }
+export interface LectureSeriesItem {
+  workId: string;
+  title: string;
+  completed: boolean;
+  position?: number;
+  lastPlayedAt?: string | null;
+}
 export interface LectureSeries {
   id: string; name: string; autoplayNext: boolean; createdAt: string; updatedAt: string; items: LectureSeriesItem[];
 }

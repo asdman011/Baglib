@@ -5,11 +5,12 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, BookOpen, Calendar, Check, CheckCircle2, Edit3, ExternalLink, FileText, Layers, Link2, Network, Pin, PinOff, Play, Plus, Route, Sparkles, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { PATHWAY_OPEN_EVENT, consumePathway } from '../../utils/pathway-navigation';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { StudyLinkPicker } from '../notes/StudyLinkPicker';
-import { navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
+import { isTabEventTarget, navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
 import { studyLinks } from '../../../shared/study-notes';
 import { parseOutline, type Pathway, type PathwayDetail, type PathwayItem, type PathwayKind, type PathwayTemplate, type ReferenceFormat } from '../../../shared/pathways';
 import { PATHWAY_TABS, copyTemplate, pathwayProgress, percentOf, placeItem, tabMatches, templateFromPathway, type PathwayTab } from '../../../shared/pathway-model';
@@ -378,15 +379,47 @@ export function PathwaysView() {
     apply(snapshot);
     if (select !== undefined) setSelectedId(select && snapshot.list.some(row => row.id === select) ? select : null);
   }, [apply]);
-  useEffect(() => { void fetchSnapshot().then(apply).catch(fail).finally(() => setLoading(false)); void window.electronAPI.pathways.templates().then(setTemplates).catch(fail); }, [apply, fail]);
-  useEffect(() => {
-    const handleNewPathway = () => {
-      setSelectedId(null); setTab('templates');
-      window.setTimeout(() => document.querySelector('[data-pathway-creator]')?.scrollIntoView({ behavior: 'smooth' }), 50);
-    };
-    window.addEventListener('baglib:new-pathway', handleNewPathway);
-    return () => window.removeEventListener('baglib:new-pathway', handleNewPathway);
+  // KEY-695: a pathway opened from elsewhere (the Today courses card) shows with its next step in view.
+  const viewTab = useOptionalTab();
+  const viewTabRef = useRef(viewTab);
+  useEffect(() => { viewTabRef.current = viewTab; }, [viewTab]);
+  const [focusStepId, setFocusStepId] = useState<string | null>(null);
+  const showNewPathway = useCallback(() => {
+    setSelectedId(null); setTab('templates');
+    window.setTimeout(() => document.querySelector('[data-pathway-creator]')?.scrollIntoView({ behavior: 'smooth' }), 50);
   }, []);
+  const openPending = useCallback((event?: Event) => {
+    if (event && !isTabEventTarget(viewTabRef.current, event)) return;
+    const target = consumePathway(viewTabRef.current);
+    if (!target) return;
+    if (target.mode === 'new') { showNewPathway(); return; }
+    setFailed(false); setTab('all'); setSelectedId(target.id); setFocusStepId(target.stepId ?? null);
+  }, [showNewPathway]);
+  useEffect(() => {
+    void fetchSnapshot().then(snapshot => { apply(snapshot); openPending(); }).catch(fail).finally(() => setLoading(false));
+    void window.electronAPI.pathways.templates().then(setTemplates).catch(fail);
+  }, [apply, fail, openPending]);
+  useEffect(() => {
+    window.addEventListener('baglib:new-pathway', showNewPathway);
+    window.addEventListener(PATHWAY_OPEN_EVENT, openPending);
+    return () => {
+      window.removeEventListener('baglib:new-pathway', showNewPathway);
+      window.removeEventListener(PATHWAY_OPEN_EVENT, openPending);
+    };
+  }, [showNewPathway, openPending]);
+  useEffect(() => {
+    if (!focusStepId || !selectedId || !details[selectedId]) return;
+    const timer = window.setTimeout(() => {
+      const step = document.querySelector<HTMLElement>(`[data-pathway-item="${CSS.escape(focusStepId)}"]`);
+      if (step) {
+        step.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        step.setAttribute('data-pathway-item-focus', '');
+        window.setTimeout(() => step.removeAttribute('data-pathway-item-focus'), 2400);
+      }
+      setFocusStepId(null);
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusStepId, selectedId, details]);
 
   const openItem = useCallback<OpenItem>(item => {
     if (item.url) { void window.electronAPI.openExternal(item.url); return; }

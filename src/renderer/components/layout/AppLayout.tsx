@@ -20,6 +20,7 @@ import { WorkspaceTabPanels, WorkspaceTabRow, useWorkspaceTabShortcuts } from '.
 import { useAthan } from '../../hooks/useAthan';
 import { QURAN_OPEN_EVENT } from '../../utils/quran-navigation';
 import { LECTURE_OPEN_EVENT } from '../../utils/lecture-navigation';
+import { PATHWAY_OPEN_EVENT } from '../../utils/pathway-navigation';
 import { LIBRARY_SERIES_OPEN } from '../../libs/library-series';
 import { STUDY_NOTE_OPEN } from '../../utils/study-navigation';
 import { FEED_OPEN_URL_EVENT } from '../../../shared/feed';
@@ -261,6 +262,8 @@ const AppLayoutContent: React.FC = () => {
     window.addEventListener('baglib:sunnah-open', handleSunnahOpen);
     const handleLectureOpen = (event: Event) => openForTab('lectures', event);
     window.addEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
+    const handlePathwayOpen = (event: Event) => openForTab('pathways', event);
+    window.addEventListener(PATHWAY_OPEN_EVENT, handlePathwayOpen);
     const handleSeriesOpen = (event: Event) => openForTab('library', event);
     window.addEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
     const handleFeedUrlOpen = (event: Event) => openForTab('feed', event);
@@ -287,6 +290,7 @@ const AppLayoutContent: React.FC = () => {
       window.removeEventListener('baglib:sunnah-open', handleSunnahOpen);
       window.removeEventListener(MANUSCRIPT_OPEN_EVENT, handleManuscriptOpen);
       window.removeEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
+      window.removeEventListener(PATHWAY_OPEN_EVENT, handlePathwayOpen);
       window.removeEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
       window.removeEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
       window.removeEventListener('baglib:open-settings-panel', handleOpenSettingsPanel);

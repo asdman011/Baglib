@@ -1,3 +1,35 @@
+## KEY-695: Courses card on Today (2026-12-16). Agents: Antigravity (started the data model, hit its quota), Claude Code (finished the model, built the card, wiring, tests and live check). Status: pushed; Jira Done after this entry
+- **What the user sees:** a "Courses in progress" row at the bottom of Today. Each course is one row: its name, an icon for its kind, the next lecture, assignment or step, a progress bar with "done of total", and a muted end date or "behind pace" when a pace is set (KEY-528). No streaks and no red.
+  - The most recent course's Continue button is the one standout control.
+  - At most 4 rows. "Show all (N)" expands in place; courses idle for 60+ days sit under "Paused for over two months".
+  - Finished courses are hidden. A user with no courses sees one line and an "Add a course or lecture series" button, which opens the new-pathway screen. A user whose courses are all finished sees a calm "all finished" line with no button.
+- **Three sources, no database change** (`src/shared/today-courses.ts`, pure):
+  - Coursera (courses add-on snapshot): first unlocked item left; item counts, or a percentage when the items are unknown.
+  - Lecture series: next unfinished lecture plus its saved position. `lecture-series.repository` now also returns `position` and `lastPlayedAt` from `audiobook_playback_progress`.
+  - Pathways, the offline courses: next open step in section order, with cancelled steps skipped. `pathways.ts` LIST adds `lastActivity`; decode marks `cancelled`.
+  - Each source loads on its own (`useTodayCourses`), so a failure hides only its rows.
+- **Opens where the user stopped:**
+  - Coursera: the item URL in the course view.
+  - Lecture: the lecture at its saved second, via `openLecture`.
+  - Pathway: new `utils/pathway-navigation.ts` (open event plus pending target); AppLayout routes it to the pathways view; PathwaysView selects the pathway, scrolls the next step into view and highlights it briefly (`[data-pathway-item-focus]`).
+- **Checks:**
+  - `tests/services/today-courses.test.ts` 9/9.
+  - `tests/ui/today-focus.test.ts` updated for the new grid row, 11/11.
+  - `scripts/courses-card-live` (new) PASS in ar and en, using copies of the real Arabic and English MP4s:
+    - day-one empty state;
+    - series 1/2 with "from 1:15", pathway 1/3 with its next step;
+    - bars fill from the start side;
+    - no overflow at 1280 or 480 px;
+    - the pathway row opens the pathway with the next step in view;
+    - the lecture row opens the next lecture at 75.0 s;
+    - 0 console errors.
+  - tsc 0 errors; build:main and build:renderer pass; full runner 3,621/3,623 before the today-focus test update, 0 failures after it.
+- **Not checked live:** Coursera rows, which need a signed-in Coursera account; the unit tests cover them. Light theme not screenshotted; the card uses the same tone classes as the other Today cards.
+- **Files:**
+  - `src/shared/{today-courses,lecture-series,pathways}.ts`, `src/main/database/repositories/lecture-series.repository.ts`, `src/main/services/pathways.ts`;
+  - `src/renderer/utils/pathway-navigation.ts`, `src/renderer/components/dashboard/{TodayFocus.tsx,useTodayCourses.ts,PathwaysView.tsx}`, `src/renderer/components/layout/AppLayout.tsx`, `src/renderer/app/globals.css` (one rule), `src/renderer/translations.ts`;
+  - `tests/services/today-courses.test.ts`, `tests/ui/today-focus.test.ts`, `scripts/courses-card-live/`.
+
 ## KEY-694: folder names become tags on folder import (2026-12-16). Agents: Antigravity (built, hit its quota before committing), Claude Code (finished, fixed the live script and the count wording, verified, committed). Status: pushed; Jira Done after this entry
 - **Rule (pure, `src/shared/folder-tags.ts`):**
   - The folder the user picked, plus every folder below it down to the file's folder, becomes a flat tag.

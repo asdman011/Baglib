@@ -157,9 +157,9 @@ for (const lang of ['ar', 'en'] as const) {
       assert.equal(after[0], listed[1]);
       assert.equal((env.store.get('today.bookOrder.v1') as string[])[0], listed[1]);
 
-      // Compact grid: Quran tall at the start, then hadith, prayer, books, cards.
-      const order = [...doc.querySelectorAll('[data-today-grid] > *')].map(el => el.hasAttribute('data-today-quran-slot') ? 'quran' : ['hadith', 'prayer', 'books', 'cards'].find(k => el.hasAttribute(`data-today-${k}`)));
-      assert.deepEqual(order, ['quran', 'hadith', 'prayer', 'books', 'cards']);
+      // Compact grid: Quran tall at the start, then hadith, prayer, books, cards, and the courses row (KEY-695).
+      const order = [...doc.querySelectorAll('[data-today-grid] > *')].map(el => el.hasAttribute('data-today-quran-slot') ? 'quran' : ['hadith', 'prayer', 'books', 'cards', 'courses'].find(k => el.hasAttribute(`data-today-${k}`)));
+      assert.deepEqual(order, ['quran', 'hadith', 'prayer', 'books', 'cards', 'courses']);
       assert.match(doc.querySelector('[data-today-quran-slot]')!.className, /row-span-2/);
       const prayerCard = doc.querySelector('[data-today-prayer]');
       assert.ok(prayerCard);
