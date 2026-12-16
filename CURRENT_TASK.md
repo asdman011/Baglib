@@ -1,3 +1,19 @@
+## KEY-690: Closed `⋯` screen settings menu no longer hides Coursera or Feed browser (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
+- **Cause:** `ScreenSettingsMenu` (KEY-679) always mounted `<div role="menu">` inside `<details>`; Chromium still reports client rects for it when closed, so `placeholderBounds()` (`CourseraView.tsx`) and `getVisibleBounds()` (`FeedReaderPane.tsx`) treated it as an open overlay and kept the embedded page hidden.
+- **Fix:**
+  - `src/renderer/components/layout/ScreenSettingsMenu.tsx`: tracked `<details>` open state via `onToggle` and rendered the `role="menu"` panel only while open, keeping styling and `data-screen-more-menu` / `data-screen-settings-entry` attributes unchanged.
+  - `src/renderer/components/courses/CourseraView.tsx` & `src/renderer/components/feed/FeedReaderPane.tsx`: filtered out overlay nodes inside `details:not([open])` in both `placeholderBounds` and exported `getVisibleBounds`.
+  - `tests/ui/embedded-view-overlay.test.ts`: added unit tests verifying `placeholderBounds`, `getVisibleBounds`, and `ScreenSettingsMenu` with closed vs open `<details>`.
+  - `scripts/coursera-embed-live/main.cjs`: guarded two obsolete selectors in the live harness (`data-notes-toggle-panel` removed by KEY-541 and `data-dashboard-secondary` hidden by KEY-646) so the full Coursera live script runs cleanly against current head.
+- **Checks:**
+  - Focused tests (`tests/ui/embedded-view-overlay.test.ts`): **3/3 PASS**.
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main` & `npm run build:renderer`: PASS.
+  - Live checks: `node scripts/coursera-embed-live/run.mjs` **PASS** (AR & EN, 0 errors); `node scripts/feed-save-page-live/run.mjs` **PASS** (AR & EN, opened real BBC article in Feed browser & reader pane). (`scripts/feed-browser-live/run.mjs` was also tried first, but failed in its uBlock welcome-notification seed stage unrelated to overlays.)
+  - Full test suite (`node scripts/test-runner.js`): **3,589/3,591 PASS** across 433 suites (the 2 failures were parallel-load CPU timing flakes in `arabic-lexicons.test.ts` `60.13ms < 50ms` and `slash-search-library-measure.test.ts` `16.03ms < 15ms`, both of which passed **10/10** on immediate re-run).
+- **Files:**
+  - `src/renderer/components/layout/ScreenSettingsMenu.tsx`, `src/renderer/components/courses/CourseraView.tsx`, `src/renderer/components/feed/FeedReaderPane.tsx`, `tests/ui/embedded-view-overlay.test.ts`, `scripts/coursera-embed-live/main.cjs`, `CURRENT_TASK.md`.
+
 ## Review of KEY-513, 514, 515, 516, 519, 520, 521, 535 (2026-12-15). Agent: Claude Code. Status: reviewed, one fix, pushed 4d380708; all eight moved to Done in Jira with a review comment each (2026-12-15)
 
 **Checked against each Jira description, on the current head** (these were built on 30 Nov; much of the reader changed since):

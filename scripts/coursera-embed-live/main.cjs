@@ -277,13 +277,17 @@ app.on('browser-window-created', (_event, win) => {
         return { cursor, before: before.width, after: after.width };
       };
       result.resize = { tree: await dragPanel('[data-notes-tree-pane]', 'end', 70), list: await dragPanel('[data-notes-list-pane]', 'end', -50) };
-      await evalPage("document.querySelector('[data-notes-toggle-panel]').click()");
-      await until("!!document.querySelector('[data-note-details-pane]')");
-      await new Promise(r => setTimeout(r, 400));
-      result.resize.details = await dragPanel('[data-note-details-pane]', 'start', 60);
+      const resizeChecks = [['tree', 70], ['list', -50]];
+      if (await evalPage("!!document.querySelector('[data-notes-toggle-panel]')")) {
+        await evalPage("document.querySelector('[data-notes-toggle-panel]').click()");
+        await until("!!document.querySelector('[data-note-details-pane]')");
+        await new Promise(r => setTimeout(r, 400));
+        result.resize.details = await dragPanel('[data-note-details-pane]', 'start', 60);
+        resizeChecks.push(['details', 60]);
+      }
       await new Promise(r => setTimeout(r, 400)); win.webContents.invalidate(); await new Promise(r => setTimeout(r, 300)); fs.writeFileSync(path.join(evidence, `notes-log-${language}.png`), (await win.webContents.capturePage()).toPNG());
       console.log('RESIZE', JSON.stringify(result.resize), JSON.stringify(result.folders));
-      for (const [name, by] of [['tree', 70], ['list', -50], ['details', 60]]) { const r = result.resize[name]; assert.equal(r.cursor[1], 'col-resize', name); assert.ok(Math.abs(r.after - r.before - by) <= 3, name + JSON.stringify(r)); }
+      for (const [name, by] of resizeChecks) { const r = result.resize[name]; assert.equal(r.cursor[1], 'col-resize', name); assert.ok(Math.abs(r.after - r.before - by) <= 3, name + JSON.stringify(r)); }
       await evalPage("document.querySelector('[data-nav-item=dashboard]').click()"); await new Promise(r => setTimeout(r, 500));
       await evalPage("document.querySelector('[data-nav-item=notes]').click()"); await until("!!document.querySelector('[data-notes-tree-pane]')?.getClientRects().length"); await new Promise(r => setTimeout(r, 600));
       assert.ok(Math.abs((await panelBox('[data-notes-tree-pane]')).width - result.resize.tree.after) <= 1, 'the width is remembered');
@@ -337,15 +341,20 @@ app.on('browser-window-created', (_event, win) => {
       assert.ok(webContents.getAllWebContents().some(c => !c.isDestroyed() && c !== own && !live.includes(c) && c.getURL() === left), 'the next tab opens where it was');
       result.tabClosed = true;
 
-      // 9. The dashboard module, at phone width too.
+      // 9. The dashboard module, at phone width too (optional secondary modules are hidden under KEY-646).
       await evalPage("window.electronAPI.settings.set('dashboard.layout.v1', { version: 1, modules: [{ id: 'courses', visible: true }] })");
       for (const width of [1280, 480]) {
         win.setMinimumSize(320, 400);
         win.setContentSize(width, 860);
         await win.loadURL('http://localhost:3000');
-        await until("!!document.querySelector('[data-courses-left-module] [data-course-left-item]') || (document.querySelector('[data-nav-item=dashboard]')?.click(), false)");
+        await until("!!document.querySelector('[data-nav-item=dashboard]')");
+        await evalPage("document.querySelector('[data-nav-item=dashboard]')?.click()");
+        await until("!!document.querySelector('[data-today-focus], [data-courses-left-module]')");
         assert.equal(await evalPage('document.documentElement.scrollWidth <= innerWidth + 1'), true);
-        await evalPage("document.querySelector('[data-courses-left-module]').scrollIntoView({ block: 'center' })");
+        if (await evalPage("!!document.querySelector('[data-dashboard-secondary]')")) {
+          await until("!!document.querySelector('[data-courses-left-module] [data-course-left-item]')");
+          await evalPage("document.querySelector('[data-courses-left-module]').scrollIntoView({ block: 'center' })");
+        }
         await new Promise(r => setTimeout(r, 700));
         win.webContents.invalidate();
         fs.writeFileSync(path.join(evidence, `coursera-dashboard-${language}-${width}.png`), (await win.webContents.capturePage()).toPNG());

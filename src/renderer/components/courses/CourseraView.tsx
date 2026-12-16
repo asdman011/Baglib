@@ -48,7 +48,9 @@ export function placeholderBounds(element: HTMLElement | null, doc: Document = d
   const rect = element.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return null;
   if (element.closest('[hidden], [aria-hidden="true"], [inert]')) return null;
-  const overlays = [...doc.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(node => !element.contains(node) && node.getClientRects().length > 0);
+  const overlays = [...doc.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(
+    node => !element.contains(node) && !node.closest('details:not([open])') && node.getClientRects().length > 0,
+  );
   if (overlays.length || floatsOver(element, rect, doc)) return null;
   return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
 }
