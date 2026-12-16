@@ -26,10 +26,11 @@ export const LAYER_BASE = 1000;
  * A popup's layer (KEY-509). It is drawn where it is written, or at the top of the page when a column, a scrolling panel
  * or another layer around it would confine it. It is over the bars of the app and over the layer it was opened from.
  */
-export function Layer({ children }: { children: React.ReactNode }) {
+export function Layer({ children, inPlace = false }: { children: React.ReactNode; inPlace?: boolean }) {
   const mark = useRef<HTMLSpanElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<'here' | 'top' | null>(null);
+  // inPlace: a layer that is itself the top of everything (the app lock) stays where it is written, or it would be drawn under it.
+  const [place, setPlace] = useState<'here' | 'top' | null>(inPlace ? 'here' : null);
   useLayoutEffect(() => {
     if (place === null && mark.current) setPlace(confines(mark.current) ? 'top' : 'here');
   }, [place]);

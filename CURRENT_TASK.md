@@ -1,3 +1,46 @@
+## Review of the In Review queue, batches 1-4 and Coursera (2026-12-16). Agent: Claude Code. Status: reviewed; three script commits, one app fix (KEY-500), pushed; Jira updated
+- **Done in Jira after review, with a comment each:**
+  - library: KEY-504, 511, 517, 529, 530, 547;
+  - dictionary and texts: KEY-233, 518, 531, 533, 534, 543;
+  - dashboard and study: KEY-522, 528, 532;
+  - Coursera: KEY-507, 512;
+  - Antigravity's fixes: KEY-690 (55933304) and KEY-691 (549f32c4), both re-checked live by Claude.
+- **Stale live scripts updated** to the current app (8f68ffc9, 16fe9ccb, 1b9a1fdc):
+  - library header (KEY-530) and Settings as its own window (KEY-679);
+  - advanced Statistics view for pace and memorising plans;
+  - Today keeps to its cards (KEY-646), so memorise-plan-live starts the portion from Statistics when the steps list is hidden;
+  - off-screen focusout for the series total.
+- **KEY-554 (.docx import):**
+  - new `scripts/docx-import-live` (50bebe77) using copies of the user's own Word files, which are only read;
+  - English 7/7;
+  - Arabic: the page is drawn, but the text layer is reversed presentation forms → **KEY-699**;
+  - stays In Review.
+- **KEY-500 (app lock): fault found and fixed by Claude.**
+  - Since KEY-509 (e12e3bc7), `Layer` moves a popup to the top of `<body>` when an ancestor confines it. The lock cover is `fixed` with a z-index, so the PIN window was portalled out of the cover and drawn under it (z ~1000 under 2147483000), and also made inert.
+  - Result: the lock screen was blank, with no way to type the PIN.
+  - Fix:
+    - `src/renderer/components/ui/Layer.tsx`: new `inPlace` prop;
+    - `src/renderer/components/security/AppLockModal.tsx`: `<Layer inPlace={isLockScreen}>`;
+    - test `tests/ui/app-lock-layer.test.ts`.
+  - `scripts/app-lock-live` now passes both phases, ar and en. Screenshots checked (Arabic PIN screen; English five-wrong-tries wait).
+- **New bugs filed:**
+  - KEY-690, 691 (fixed by Antigravity);
+  - KEY-692: hadith English text with run-together words, corpus data;
+  - KEY-699: Arabic .docx text layer;
+  - KEY-700: 1.7 s stall in ContentFtsRepository.pageRows.
+  - KEY-699 and KEY-700 were handed to Antigravity (brief at docs/agent-ops/reports/KEY-699-700.antigravity.prompt.txt).
+- **Checks for the KEY-500 fix:**
+  - tsc 0;
+  - build:renderer PASS;
+  - full `node scripts/test-runner.js` 3,597/3,597;
+  - app-lock-live PASS.
+- **Still open:**
+  - KEY-555, 556, 557 (Feed and extensions);
+  - KEY-489 (quran.ai), KEY-391 (image cards);
+  - KEY-487, 202, 204: their remaining parts need the user;
+  - KEY-554, waiting on KEY-699.
+- **Minor follow-up:** one book's language reads "English;Portuguese" and would get its own heading in language groups.
+
 ## KEY-691: Cached & non-blocking `BookIndexer.indexedIds()` eliminates `search:index-status` freeze (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
 - **Cause:** `BookIndexer.indexedIds()` (`src/main/services/search/book-indexer.ts`) ran `SELECT DISTINCT book_id FROM book_content_fts` on every `status()` / `todo()` call (scanning all ~300 MB / 30,429 FTS rows, taking ~190 ms warm and ~2 s cold).
 - **Fix:**

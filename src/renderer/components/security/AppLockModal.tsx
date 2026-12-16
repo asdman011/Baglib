@@ -237,7 +237,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
   };
 
   return (
-    <Layer><Modal open={isOpen} onClose={() => { if (!isLockScreen && !authenticating) onClose(); }} asChild focusRef={dialogRef}><div
+    <Layer inPlace={isLockScreen}><Modal open={isOpen} onClose={() => { if (!isLockScreen && !authenticating) onClose(); }} asChild focusRef={dialogRef}><div
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${isLockScreen ? 'bg-canvas' : 'bg-black/70 backdrop-blur-md'} animate-fade-in ${
         isLockScreen ? 'cursor-default' : ''
       }`}
