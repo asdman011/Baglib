@@ -198,6 +198,10 @@ function buildBootstrap(repo = getFeedRepository()): FeedBootstrapPayload {
 }
 
 export function registerFeedIpc(): void {
+  // Wire the feed browser tab bridge up front (KEY-702) so extensions added from Settings before the Feed opens
+  // still have self-opened welcome/options pages intercepted and announced in BagLib's notifications.
+  getFeedBrowserService();
+
   // 1. Bootstrap & Onboarding (zero startup network calls; arm idle sync only once Feed is opened)
   ipcMain.handle('feed:get-bootstrap', (event, lang?: 'ar' | 'en'): FeedBootstrapPayload => {
     authorize(event);

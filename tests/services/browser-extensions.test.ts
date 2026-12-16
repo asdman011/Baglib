@@ -16,6 +16,7 @@ import {
   BrowserExtensionService,
   type ExtensionSessionLike,
 } from '../../src/main/services/extensions/browser-extension.service';
+import { probeWebContentsReady } from '../../src/main/services/browser/extension-loader';
 import { DnrRuleEngine } from '../../src/main/services/browser/dnr-shim';
 import type { ISettingsRepository } from '../../src/main/database/repositories/settings.repository';
 
@@ -385,5 +386,146 @@ describe('DnrRuleEngine (Layer 3)', () => {
       Accept: 'text/html',
     });
     assert.equal(modified['X-Custom-Ext'], 'active');
+  });
+});
+
+describe('KEY-702 blocker readiness & webRequest ownership guards', () => {
+  it('probeWebContentsReady times out cleanly on a hanging executeJavaScript and aborts on destroyed', async () => {
+    const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+    const makeWc = (opts: { destroyed?: boolean; exec: () => Promise<unknown> }) => ({
+      isDestroyed: () => Boolean(opts.destroyed),
+      executeJavaScript: () => opts.exec(),
+      once(ev: string, fn: (...args: unknown[]) => void) {
+        const set = listeners.get(ev) ?? new Set();
+        set.add(fn);
+        listeners.set(ev, set);
+      },
+      removeListener(ev: string, fn: (...args: unknown[]) => void) {
+        listeners.get(ev)?.delete(fn);
+      },
+    });
+
+    // 1. Resolves true when background page reports ready
+    assert.equal(
+      await probeWebContentsReady(makeWc({ exec: () => Promise.resolve(true) }), 'probe', 500),
+      true,
+    );
+    assert.equal(listeners.get('destroyed')?.size ?? 0, 0);
+
+    // 2. Hanging executeJavaScript (simulating uBlock first-install reload) settles false at timeout
+    const t0 = Date.now();
+    const hung = await probeWebContentsReady(
+      makeWc({ exec: () => new Promise(() => {}) }),
+      'probe',
+      40,
+    );
+    assert.equal(hung, false);
+    assert.ok(Date.now() - t0 < 500, 'must not hang past timeout');
+    assert.equal(listeners.get('destroyed')?.size ?? 0, 0);
+
+    // 3. Emitting destroyed aborts immediately instead of waiting for timeout
+    const t1 = Date.now();
+    const abortedPromise = probeWebContentsReady(
+      makeWc({ exec: () => new Promise(() => {}) }),
+      'probe',
+      2000,
+    );
+    setTimeout(() => {
+      for (const fn of [...(listeners.get('destroyed') ?? [])]) fn();
+    }, 15);
+    assert.equal(await abortedPromise, false);
+    assert.ok(Date.now() - t1 < 500, 'must abort promptly when destroyed');
+    assert.equal(listeners.get('destroyed')?.size ?? 0, 0);
+
+    // 4. Already-destroyed WebContents returns false immediately
+    assert.equal(
+      await probeWebContentsReady(makeWc({ destroyed: true, exec: () => Promise.resolve(true) }), 'probe', 500),
+      false,
+    );
+  });
+
+  it('pre-reserves session.webRequest for MV2 blockers during parallel MV2+MV3 loading and falls back if MV2 fails', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-ext-race-'));
+    try {
+      const mv2Dir = path.join(tempRoot, 'mv2-blocker');
+      const mv3Dir = path.join(tempRoot, 'mv3-dnr');
+      writeManifest(mv2Dir, {
+        manifest_version: 2,
+        name: 'Slow MV2 Blocker',
+        version: '1.0.0',
+        permissions: ['webRequest', 'webRequestBlocking', '<all_urls>'],
+      });
+      writeManifest(mv3Dir, {
+        manifest_version: 3,
+        name: 'Fast MV3 DNR',
+        version: '1.0.0',
+        permissions: ['declarativeNetRequest'],
+        declarative_net_request: {
+          rule_resources: [{ id: 'r1', enabled: true, path: 'rules.json' }],
+        },
+      });
+      fs.writeFileSync(
+        path.join(mv3Dir, 'rules.json'),
+        JSON.stringify([{ id: 1, action: { type: 'block' }, condition: { urlFilter: '||ads.test^' } }]),
+        'utf8',
+      );
+
+      const makeSessionWithWebRequest = (failMv2: boolean) => {
+        const loaded = new Map<string, { id: string; name: string }>();
+        const wrCalls: Array<'attach' | 'detach'> = [];
+        let seq = 0;
+        return {
+          wrCalls,
+          webRequest: {
+            onBeforeRequest: (filterOrNull: unknown) => {
+              wrCalls.push(filterOrNull === null ? 'detach' : 'attach');
+            },
+            onBeforeSendHeaders: () => {},
+            onHeadersReceived: () => {},
+          },
+          async loadExtension(extPath: string) {
+            if (extPath === mv2Dir) {
+              await new Promise((r) => setTimeout(r, 40));
+              if (failMv2) throw new Error('MV2 failed');
+            }
+            const id = `ext-${++seq}`;
+            loaded.set(id, { id, name: path.basename(extPath) });
+            return { id, name: path.basename(extPath) };
+          },
+          removeExtension(id: string) {
+            loaded.delete(id);
+          },
+          getAllExtensions() {
+            return Array.from(loaded.values());
+          },
+        };
+      };
+
+      // Case 1: MV2 succeeds after fast MV3 -> DNR must NEVER transiently attach session.webRequest
+      const repo1 = createMemorySettingsRepo();
+      repo1.set(BROWSER_EXTENSIONS_SETTING, [
+        { id: 'mv2', path: mv2Dir, name: 'Slow MV2 Blocker', version: '1.0.0', manifestVersion: 2, hasWebRequest: true, enabled: true, addedAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'mv3', path: mv3Dir, name: 'Fast MV3 DNR', version: '1.0.0', manifestVersion: 3, hasDeclarativeNetRequest: true, enabled: true, addedAt: '2026-01-01T00:00:00.000Z' },
+      ]);
+      const ses1 = makeSessionWithWebRequest(false);
+      const loader1 = new BrowserExtensionService(repo1);
+      loader1.attachToSession(ses1);
+      await loader1.ensureFeedExtensionsReady();
+      assert.deepEqual(ses1.wrCalls, [], 'DNR must not transiently attach webRequest while MV2 blocker is loading');
+
+      // Case 2: MV2 fails -> DNR cleanly attaches after load completes
+      const repo2 = createMemorySettingsRepo();
+      repo2.set(BROWSER_EXTENSIONS_SETTING, [
+        { id: 'mv2', path: mv2Dir, name: 'Slow MV2 Blocker', version: '1.0.0', manifestVersion: 2, hasWebRequest: true, enabled: true, addedAt: '2026-01-01T00:00:00.000Z' },
+        { id: 'mv3', path: mv3Dir, name: 'Fast MV3 DNR', version: '1.0.0', manifestVersion: 3, hasDeclarativeNetRequest: true, enabled: true, addedAt: '2026-01-01T00:00:00.000Z' },
+      ]);
+      const ses2 = makeSessionWithWebRequest(true);
+      const loader2 = new BrowserExtensionService(repo2);
+      loader2.attachToSession(ses2);
+      await loader2.ensureFeedExtensionsReady();
+      assert.deepEqual(ses2.wrCalls, ['attach'], 'DNR must attach once MV2 blocker fails to load');
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });

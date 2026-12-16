@@ -42,9 +42,29 @@ app.on('browser-window-created', (_, win) => {
     if (stage !== 'launch') {
     const added = await evaluate(`window.electronAPI.browserExtensions.addPath(${JSON.stringify(process.env.BAGLIB_UBO_DIR)})`);
     check('uBlock is added', added && added.ok !== false, added && (added.error || added.data?.name));
-    for (const dir of (process.env.BAGLIB_EXTRA_EXT_DIRS || '').split(';').filter(Boolean)) {
+    const extraDirs = (process.env.BAGLIB_EXTRA_EXT_DIRS || '').split(';').filter(Boolean);
+    for (const dir of extraDirs) {
       const more = await evaluate(`window.electronAPI.browserExtensions.addPath(${JSON.stringify(dir)})`);
       console.log('EXTRA-EXT', dir, JSON.stringify(more && (more.error || more.data?.name)));
+    }
+    // uBlock Origin does not open a first-run page on install. When no extra extension (like Bypass Paywalls Clean)
+    // is passed, install a tiny throwaway extension in the temp profile whose onInstalled opens a welcome page so
+    // the notification-interception check (KEY-586) is exercised deterministically, then remove it after seed.
+    let welcomeProbeId = null;
+    if (stage === 'seed' && extraDirs.length === 0) {
+      const probeDir = path.join(directory, 'welcome-probe-ext');
+      fs.mkdirSync(probeDir, { recursive: true });
+      fs.writeFileSync(path.join(probeDir, 'manifest.json'), JSON.stringify({
+        manifest_version: 2,
+        name: 'BagLib Welcome Probe',
+        version: '1.0.0',
+        permissions: ['tabs', 'storage'],
+        background: { scripts: ['bg.js'], persistent: true },
+      }, null, 2), 'utf8');
+      fs.writeFileSync(path.join(probeDir, 'welcome.html'), '<!doctype html><html><body>Welcome</body></html>', 'utf8');
+      fs.writeFileSync(path.join(probeDir, 'bg.js'), 'chrome.runtime.onInstalled.addListener(() => { chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") }); });\n', 'utf8');
+      const probeRes = await evaluate(`window.electronAPI.browserExtensions.addPath(${JSON.stringify(probeDir)})`);
+      if (probeRes && probeRes.ok && probeRes.data?.id) welcomeProbeId = probeRes.data.id;
     }
     await evaluate(`window.electronAPI.feed.completeOnboarding({ interests: [], enableRaqaiqWird: false, lang: '${lang}' })`);
     const feedUrl = process.env.BAGLIB_FEED_URL || 'https://feeds.bbci.co.uk/news/world/rss.xml';
@@ -59,6 +79,9 @@ app.on('browser-window-created', (_, win) => {
       const extNotes = notes.filter(n => n.kind === 'extension').map(n => n.title);
       check("an extension's own welcome/settings page opens no window", extWindows.length === 0, extWindows);
       check("it is announced in BagLib's notifications instead", extNotes.length > 0, extNotes);
+      if (welcomeProbeId) {
+        await evaluate(`window.electronAPI.browserExtensions.remove(${JSON.stringify(welcomeProbeId)})`);
+      }
     }
     if (stage === 'seed') { console.log('RESULT', lang, results.every(Boolean) ? 'PASS' : 'FAIL', 'seed'); app.exit(results.every(Boolean) ? 0 : 1); return; }
     }

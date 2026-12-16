@@ -47,6 +47,58 @@ export interface BrowserTabBridge {
   getHostWindow?: () => BrowserWindow | null;
 }
 
+export interface BlockerProbeWebContentsLike {
+  isDestroyed(): boolean;
+  executeJavaScript(code: string, userGesture?: boolean): Promise<unknown>;
+  once?(event: string, listener: (...args: unknown[]) => void): unknown;
+  removeListener?(event: string, listener: (...args: unknown[]) => void): unknown;
+}
+
+/**
+ * Evaluates a readiness probe against an extension background page with a hard timeout and
+ * destroy/crash abort guards (KEY-702). On first install, uBlock Origin calls `vAPI.app.restart()`
+ * (`chrome.runtime.reload()`), which reloads its background page mid-`executeJavaScript`; without
+ * this guard Electron's promise can hang indefinitely and deadlock `ensureFeedExtensionsReady()`.
+ */
+export async function probeWebContentsReady(
+  wc: BlockerProbeWebContentsLike,
+  probe: string,
+  timeoutMs: number,
+): Promise<boolean> {
+  if (!wc || wc.isDestroyed() || timeoutMs <= 0) return false;
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        wc.removeListener?.('destroyed', onAbort);
+        wc.removeListener?.('render-process-gone', onAbort);
+      } catch {
+        // Ignore teardown errors
+      }
+      resolve(value);
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    try {
+      wc.once?.('destroyed', onAbort);
+      wc.once?.('render-process-gone', onAbort);
+    } catch {
+      // Safe fallback for minimal mocks
+    }
+    try {
+      void wc.executeJavaScript(probe, true).then(
+        (result) => finish(result === true),
+        () => finish(false),
+      );
+    } catch {
+      finish(false);
+    }
+  });
+}
+
 interface CoreBootGuardState {
   consecutiveCrashes: number;
   active: boolean;
@@ -127,6 +179,7 @@ export class BrowserExtensionLoader {
   private readonly chromeExtHosts = new WeakMap<ExtensionSessionLike, unknown>();
   private readonly layer2PreInstalled = new WeakSet<ExtensionSessionLike>();
   private readonly layer2PostInstalled = new WeakSet<ExtensionSessionLike>();
+  private readonly pendingBlockerLoads = new Map<ExtensionSessionLike, number>();
 
   private feedReadyPromise: Promise<void> | null = null;
   private feedReadyComplete = false;
@@ -304,13 +357,17 @@ export class BrowserExtensionLoader {
     const pending = new Set(blockerIds);
     while (pending.size > 0 && Date.now() < deadline) {
       for (const wc of webContents.getAllWebContents()) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) break;
         if (wc.isDestroyed() || (wc.session as unknown) !== targetSession) continue;
         const match = /^chrome-extension:\/\/([a-p]{32})\//u.exec(wc.getURL());
         if (!match || !pending.has(match[1]) || wc.getType() !== 'backgroundPage') continue;
-        const ready = await wc.executeJavaScript(probe, true).catch(() => false);
-        if (ready === true) pending.delete(match[1]);
+        const ready = await probeWebContentsReady(wc, probe, Math.min(1000, remainingMs));
+        if (ready) pending.delete(match[1]);
       }
-      if (pending.size > 0) await new Promise((resolve) => setTimeout(resolve, 150));
+      if (pending.size > 0 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(150, Math.max(0, deadline - Date.now()))));
+      }
     }
   }
 
@@ -780,6 +837,10 @@ export class BrowserExtensionLoader {
             createTab: isFeedSession
               ? async (details: { url?: string; active?: boolean }) => {
                   if (this.tabBridge.createTab) return this.tabBridge.createTab(details);
+                  const rawUrl = typeof details?.url === 'string' ? details.url : '';
+                  if (rawUrl.startsWith('chrome-extension://')) {
+                    throw new Error('extension-page-not-opened');
+                  }
                   const win = this.tabBridge.getHostWindow?.() ?? BrowserWindow.getAllWindows()[0];
                   return [win.webContents, win];
                 }
@@ -818,11 +879,33 @@ export class BrowserExtensionLoader {
     offscreenShim.attachToSession(targetSession as unknown as Session);
   }
 
+  private isRecordReplaced(record: BrowserExtensionRecord): boolean {
+    try {
+      return Boolean(BrowserExtensionLoader.replacedBy?.(record));
+    } catch {
+      return false;
+    }
+  }
+
   private async loadEnabledForScope(targetSession: ExtensionSessionLike, mode: 'feed' | 'core'): Promise<void> {
     const records = this.readRecords().filter((r) =>
       mode === 'feed' ? r.enabled : r.enabled && r.scope === 'whole_app',
     );
-    await Promise.all(records.map((record) => this.loadRecordIntoSessionWithTimeout(record, targetSession)));
+    const hasPendingBlocker = records.some((r) => r.hasWebRequest && !this.isRecordReplaced(r));
+    if (hasPendingBlocker) {
+      this.pendingBlockerLoads.set(targetSession, (this.pendingBlockerLoads.get(targetSession) ?? 0) + 1);
+      this.syncWebRequestOwner(targetSession);
+    }
+    try {
+      await Promise.all(records.map((record) => this.loadRecordIntoSessionWithTimeout(record, targetSession)));
+    } finally {
+      if (hasPendingBlocker) {
+        const nextCount = (this.pendingBlockerLoads.get(targetSession) ?? 1) - 1;
+        if (nextCount <= 0) this.pendingBlockerLoads.delete(targetSession);
+        else this.pendingBlockerLoads.set(targetSession, nextCount);
+        this.syncWebRequestOwner(targetSession);
+      }
+    }
   }
 
   private async loadRecordIntoTargetSessions(record: BrowserExtensionRecord): Promise<void> {
@@ -941,11 +1024,14 @@ export class BrowserExtensionLoader {
    */
   private syncWebRequestOwner(targetSession: ExtensionSessionLike): void {
     const ids = new Set(this.getExtensionsFromSession(targetSession).map((e) => e.id));
-    const blockerLoaded = this.readRecords().some((record) => {
-      if (!record.enabled || !record.hasWebRequest) return false;
-      const runtimeId = this.runtimeIdsBySession.get(record.id)?.get(targetSession);
-      return Boolean(runtimeId && ids.has(runtimeId));
-    });
+    const blockerPending = (this.pendingBlockerLoads.get(targetSession) ?? 0) > 0;
+    const blockerLoaded =
+      blockerPending ||
+      this.readRecords().some((record) => {
+        if (!record.enabled || !record.hasWebRequest) return false;
+        const runtimeId = this.runtimeIdsBySession.get(record.id)?.get(targetSession);
+        return Boolean(runtimeId && ids.has(runtimeId));
+      });
     try {
       dnrRuleEngine.setSessionHasMv2WebRequest(targetSession as unknown as Session, blockerLoaded);
     } catch {

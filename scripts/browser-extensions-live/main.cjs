@@ -348,14 +348,21 @@ app.whenReady().then(async () => {
     const mv2TargetUrl = usingRealUbo
       ? 'https://stats.g.doubleclick.net/dc.js'
       : 'https://mv2-blocked.example.test/ad.js';
+    const mv2HardCancelUrl = usingRealUbo
+      ? 'https://adservice.google.com/adsid/integrator.js'
+      : null;
     const combinedProbe = await wc.executeJavaScript(
       `(async () => {
         const probeFetch = async (targetUrl) => {
           const ac = new AbortController();
           const timer = setTimeout(() => ac.abort('timeout'), 3000);
           try {
-            const res = await fetch(targetUrl, { signal: ac.signal });
+            const res = await fetch(targetUrl, { signal: ac.signal, cache: 'no-store' });
             clearTimeout(timer);
+            // uBlock's $xhr,redirect=noop.txt neuters doubleclick.net requests to a local data: URI (never contacting the tracker).
+            if (typeof res.url === 'string' && res.url.startsWith('data:')) {
+              return 'blocked:redirected-data';
+            }
             return 'allowed:' + res.status;
           } catch (err) {
             clearTimeout(timer);
@@ -367,6 +374,7 @@ app.whenReady().then(async () => {
           bg: getComputedStyle(document.body).backgroundColor,
           mv3Blocked: await probeFetch('https://mv3-blocked.example.test/script.js'),
           mv2Blocked: await probeFetch(${JSON.stringify(mv2TargetUrl)}),
+          mv2HardCanceled: ${mv2HardCancelUrl ? `await probeFetch(${JSON.stringify(mv2HardCancelUrl)})` : 'null'},
         };
       })()`,
       true
@@ -375,12 +383,20 @@ app.whenReady().then(async () => {
     { const bg = require('electron').webContents.getAllWebContents().find(c => c.getType() === 'backgroundPage');
       console.log('UBO-STATE', JSON.stringify(bg ? await bg.executeJavaScript(`(async () => { const u = self.µBlock || self.ubo || null; return { vapi: typeof vAPI, ubo: !!u, ready: u && u.readyToFilter, lists: u && Object.keys(u.availableFilterLists || {}).filter(k => u.availableFilterLists[k].off !== true).length, count: u && u.staticNetFilteringEngine && u.staticNetFilteringEngine.getFilterCount && u.staticNetFilteringEngine.getFilterCount(), hidden: u && u.userSettings && u.userSettings.advancedUserEnabled, netWhitelist: u && u.netWhitelist ? [...(u.netWhitelist.keys ? u.netWhitelist.keys() : [])].slice(0,10) : null, keys: Object.keys(self).filter(k => /ublock|µ|vapi/i.test(k)) }; })()`, true).catch(e => 'err ' + e.message) : 'no bg')); }
     // A fresh profile's uBlock loads its filter lists for a few seconds after start: ask again until then.
-    for (let tries = 0; usingRealUbo && !/^blocked:/.test(combinedProbe.mv2Blocked) && tries < 20; tries++) {
+    for (let tries = 0; usingRealUbo && (!/^blocked:/.test(combinedProbe.mv2Blocked) || !/^blocked:/.test(combinedProbe.mv2HardCanceled || '')) && tries < 20; tries++) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      combinedProbe.mv2Blocked = await wc.executeJavaScript(
-        `fetch(${JSON.stringify(mv2TargetUrl)}, { cache: 'no-store' }).then(r => 'allowed:' + r.status, e => 'blocked:' + (e && e.message || e))`,
-        true
-      );
+      if (!/^blocked:/.test(combinedProbe.mv2Blocked)) {
+        combinedProbe.mv2Blocked = await wc.executeJavaScript(
+          `fetch(${JSON.stringify(mv2TargetUrl)}, { cache: 'no-store' }).then(r => (typeof r.url === 'string' && r.url.startsWith('data:')) ? 'blocked:redirected-data' : 'allowed:' + r.status, e => 'blocked:' + (e && e.message || e))`,
+          true
+        );
+      }
+      if (mv2HardCancelUrl && !/^blocked:/.test(combinedProbe.mv2HardCanceled || '')) {
+        combinedProbe.mv2HardCanceled = await wc.executeJavaScript(
+          `fetch(${JSON.stringify(mv2HardCancelUrl)}, { cache: 'no-store' }).then(r => (typeof r.url === 'string' && r.url.startsWith('data:')) ? 'blocked:redirected-data' : 'allowed:' + r.status, e => 'blocked:' + (e && e.message || e))`,
+          true
+        );
+      }
     }
     assert.equal(combinedProbe.text, 'Extension Injected', 'MV3 content script must inject DOM element');
     assert.equal(combinedProbe.bg, 'rgb(230, 245, 255)', 'MV3 content CSS must style page');
@@ -390,6 +406,13 @@ app.whenReady().then(async () => {
       /^blocked:/,
       `${usingRealUbo ? 'uBlock Origin' : 'MV2 webRequest'} must block alongside MV3 DNR (${combinedProbe.mv2Blocked})`
     );
+    if (mv2HardCancelUrl) {
+      assert.match(
+        combinedProbe.mv2HardCanceled,
+        /^blocked:(?!redirected-data)/,
+        `uBlock Origin must hard-cancel non-redirected tracker requests (${combinedProbe.mv2HardCanceled})`
+      );
+    }
     console.log('CHECK 4/7 PASS: MV3 DNR + content script/CSS AND MV2/uBlock Origin blocked simultaneously inside WebContentsView');
 
     // 5: Whole-App opt-in loads into defaultSession and reverting unloads from defaultSession
