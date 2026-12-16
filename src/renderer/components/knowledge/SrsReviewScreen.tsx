@@ -650,6 +650,13 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       if (matchesKeyCode(e, 'r')) {
         e.preventDefault();
         replayAudio();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchesKeyCode(e, 'm')) {
+        // Image occlusion: M shows or hides the masks, as in Anki (KEY-391). The card's own frame only hears keys
+        // pressed inside it, so the screen passes M on to it.
+        e.preventDefault();
+        document
+          .querySelectorAll<HTMLIFrameElement>('[data-srs-review-screen] iframe[data-card-frame]')
+          .forEach((frame) => frame.contentWindow?.postMessage({ type: 'baglib-io-toggle' }, '*'));
       } else if (matchesKeyCode(e, 'i')) {
         e.preventDefault();
         void handleOpenCardInfo();

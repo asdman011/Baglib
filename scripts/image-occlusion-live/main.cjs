@@ -132,7 +132,7 @@ app.on('browser-window-created', (_, owner) => {
     results.realImage = await renderRealPage();
     assert.ok(results.realImage.darkShare > 0.005, `real page rendered with ink (${results.realImage.darkShare})`);
 
-    owner.setContentSize(1400, 950);
+    owner.setContentSize(1400, 1500); // tall enough that the whole picture fits in the card editor without scrolling
     for (let i = 0; i < 150 && (!owner.webContents.getURL().startsWith('http://localhost:3000') || owner.webContents.isLoading()); i++) await pause(200);
     await loadApp();
     await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
@@ -143,35 +143,44 @@ app.on('browser-window-created', (_, owner) => {
     await evaluate(`document.querySelector('[data-nav-item="notes"]')?.click()`);
     await until(`!!document.querySelector('[data-nav-item=notes-cards]')`);
     await evaluate(`document.querySelector('[data-nav-item=notes-cards]').click()`);
-    await until(`!!document.querySelector('button[data-new-note-btn]')`);
+    await until(`!!document.querySelector('[data-anki-nav=add]')`);
 
     // --- Note 1: hide all, guess one ---
     const createNote = async (mode, draw) => {
-      await evaluate(`document.querySelector('button[data-new-note-btn]').click()`);
+      await evaluate(`document.querySelector('[data-anki-nav=add]').click()`);
       await until(`!!document.querySelector('[data-note-type-select]')`);
       await evaluate(`(()=>{const s=document.querySelector('[data-note-type-select]');const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set;set.call(s,'stock-image-occlusion');s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
       await until(`!!document.querySelector('[data-io-pick-image]')`);
       await evaluate(`document.querySelector('[data-io-pick-image]').click()`);
       await until(`!!document.querySelector('[data-io-canvas]')`);
-      await pause(500);
+      // Draw only once the picture is laid out: the canvas grows when it loads.
+      let last = '';
+      for (let i = 0; i < 40; i++) { const now = JSON.stringify(await canvasRect()); if (now === last && JSON.parse(now).h > 100) break; last = now; await pause(250); }
+      await pause(300);
       await evaluate(`document.querySelector('[data-io-mode="${mode}"]').click()`);
       await draw();
       await pause(400);
     };
 
     await createNote('hide-all', async () => {
-      const r = await canvasRect();
+      // The canvas can move as the shape list grows: measure it again before each step.
+      let r = await canvasRect();
       const at = (fx, fy) => [r.x + r.w * fx, r.y + r.h * fy];
       await evaluate(`document.querySelector('[data-io-tool="rect"]').click()`);
       await drag(...at(0.1, 0.1), ...at(0.4, 0.2));
       await drag(...at(0.55, 0.3), ...at(0.85, 0.4));
       await evaluate(`document.querySelector('[data-io-tool="ellipse"]').click()`);
+      await pause(200); r = await canvasRect();
       await drag(...at(0.5, 0.6), ...at(0.8, 0.75));
       // Group the second rectangle with the ellipse: select tool, click one, Shift+click the other.
       await evaluate(`document.querySelector('[data-io-tool="select"]').click()`);
-      await click(...at(0.7, 0.35));
-      await mouse('mouseDown', ...at(0.65, 0.675), { modifiers: ['shift'] });
-      await mouse('mouseUp', ...at(0.65, 0.675), { modifiers: ['shift'] });
+      await pause(200); r = await canvasRect();
+      // Aim at where the shapes are now drawn.
+      const centre = nth => evaluate(`(()=>{const e=[...document.querySelectorAll('[data-io-canvas] [data-shape-id]')][${nth}];const b=e.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2];})()`);
+      const [rect2, ellipse] = [await centre(1), await centre(2)];
+      await click(...rect2);
+      await mouse('mouseDown', ...ellipse, { modifiers: ['shift'] });
+      await mouse('mouseUp', ...ellipse, { modifiers: ['shift'] });
       await evaluate(`document.querySelector('[data-io-group]').click()`);
       // Polygon by keyboard shortcut P, three clicks and Enter.
       await evaluate(`document.querySelector('[data-io-canvas]').focus()`);
@@ -196,7 +205,7 @@ app.on('browser-window-created', (_, owner) => {
     results.note1Shapes = shapesInfo;
     assert.equal(shapesInfo.length, 5, `5 shapes drawn: ${JSON.stringify(shapesInfo)}`);
     const ordinals = shapesInfo.map(s => s.ordinal);
-    assert.deepEqual(ordinals, [1, 2, 2, 3, 0], 'rect 1; rect 2 + ellipse grouped as 2; polygon 3; text label 0');
+    assert.deepEqual(ordinals, [1, 2, 2, 3, 0], 'rect 1; rect 2 + ellipse grouped as 2; polygon 3; text label 0 ' + JSON.stringify(shapesInfo));
     results.note1Summary = await evaluate(`document.querySelector('[data-io-summary]').textContent`);
     await shot('01-editor-hide-all');
 
@@ -218,11 +227,14 @@ app.on('browser-window-created', (_, owner) => {
     const deck = await evaluate(`window.electronAPI.knowledgeCards.createDeck({ name: ${JSON.stringify(language === 'ar' ? 'إخفاء الصور' : 'Image occlusion')} })`);
     await evaluate(`window.electronAPI.cardNotes.linkDeck(${JSON.stringify(note1.id)}, ${JSON.stringify(deck.id)})`);
     await evaluate(`window.dispatchEvent(new Event('baglib:knowledge-card-saved'))`);
-    await until(`!!document.querySelector('[data-deck-study=${JSON.stringify(deck.id)}]')`, 100).catch(async () => {
+    // Since the Anki-style cards screen: the deck list opens a deck's overview, which has "Study now".
+    await until(`!!document.querySelector('[data-deck-open=${JSON.stringify(deck.id)}]')`, 100).catch(async () => {
       await evaluate(`document.querySelector('[data-nav-item=notes-cards]').click()`);
     });
-    await until(`!!document.querySelector('[data-deck-study=${JSON.stringify(deck.id)}]')`);
-    await evaluate(`document.querySelector('[data-deck-study=${JSON.stringify(deck.id)}]').click()`);
+    await until(`!!document.querySelector('[data-deck-open=${JSON.stringify(deck.id)}]')`);
+    await evaluate(`document.querySelector('[data-deck-open=${JSON.stringify(deck.id)}]').click()`);
+    await until(`!!document.querySelector('[data-deck-study-now=${JSON.stringify(deck.id)}]')`);
+    await evaluate(`document.querySelector('[data-deck-study-now=${JSON.stringify(deck.id)}]').click()`);
     await until(`!!document.querySelector('[data-srs-review-screen] iframe[data-card-frame]')`);
     results.reviewFront = await maskPixels('[data-srs-review-screen] iframe[data-card-frame]');
     assert.ok(results.reviewFront.active > 500 && results.reviewFront.inactive > 500, `review front masks: ${JSON.stringify(results.reviewFront)}`);
@@ -248,7 +260,7 @@ app.on('browser-window-created', (_, owner) => {
     await until(`!document.querySelector('[data-srs-review-screen]')`).catch(() => {});
 
     // --- Note 2: hide one, guess one ---
-    await until(`!!document.querySelector('button[data-new-note-btn]')`);
+    await until(`!!document.querySelector('[data-anki-nav=add]')`);
     await createNote('hide-one', async () => {
       const r = await canvasRect();
       const at = (fx, fy) => [r.x + r.w * fx, r.y + r.h * fy];
