@@ -103,7 +103,7 @@ app.on('browser-window-created', (_event, win) => {
       const untilEmbed = async (test, label, ms = 20_000) => {
         const start = Date.now();
         while (Date.now() - start < ms) { const c = embedded(); if (c && await test(c)) return c; await new Promise(r => setTimeout(r, 200)); }
-        throw new Error(`Timeout waiting for embedded page: ${label}`);
+        throw new Error(`Timeout waiting for embedded page: ${label} ` + JSON.stringify(webContents.getAllWebContents().map(c => [c.getURL().slice(0, 80), c.getTitle().slice(0, 40), c.isLoading()])) + ' ' + JSON.stringify(await evalPage("(async () => { const p = document.querySelector('[data-coursera-placeholder]'); const r = p?.getBoundingClientRect(); return { r: r && [r.width, r.height], hidden: !!p?.closest('[hidden], [aria-hidden=\"true\"], [inert]'), raf: await Promise.race([new Promise(r => requestAnimationFrame(() => r('raf-ok'))), new Promise(r => setTimeout(() => r('raf-none'), 1500))]), vis: document.visibilityState, dialogs: [...document.querySelectorAll('[role=dialog], [role=menu], [role=listbox], [role=alertdialog], dialog[open], [data-floating-overlay]')].filter(n => n.getClientRects().length).map(n => n.outerHTML.slice(0, 160)) }; })()").catch(e => String(e))));
       };
       const state = () => evalPage('window.__cembedState');
 

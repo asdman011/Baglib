@@ -23,7 +23,7 @@ app.on('browser-window-created', (_, win) => {
   const open = async () => {
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=library]')`); await pause(1200);
-    await evaluate("document.querySelector('[data-nav-item=library]').click()"); await until("!!document.querySelector('[data-library-recent]')"); await pause(1200);
+    await evaluate("document.querySelector('[data-nav-item=library]').click()"); await until("!!document.querySelector('[data-library-sort]')"); await pause(1200); // KEY-530 replaced the recent/opened/imported line with the sort control
   };
   (async () => {
     win.setContentSize(1400, 900); win.show();

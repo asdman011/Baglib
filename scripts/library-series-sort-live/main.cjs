@@ -73,8 +73,8 @@ app.on('browser-window-created', (_, win) => {
     await click('[data-new-series-create]');
     await until("!!document.querySelector('[data-series-sheet]')"); await pause(600);
     check('a series of one part', (await parts()).length === 1);
-    await set('[data-series-total]', '4'); await evaluate("document.querySelector('[data-series-total]').blur()"); await pause(700);
-    check('the three missing parts are named', JSON.stringify(await evaluate("[...document.querySelectorAll('[data-series-missing-part]')].map(e => e.dataset.seriesMissingPart)")) === '["2","3","4"]');
+    await set('[data-series-total]', '4'); await evaluate("document.querySelector('[data-series-total]').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))"); await until("document.querySelectorAll('[data-series-missing-part]').length === 3", 'missing parts', 60).catch(() => {});
+    check('the three missing parts are named', JSON.stringify(await evaluate("[...document.querySelectorAll('[data-series-missing-part]')].map(e => e.dataset.seriesMissingPart)")) === '["2","3","4"]', await evaluate("[...document.querySelectorAll('[data-series-missing-part]')].map(e => e.dataset.seriesMissingPart)"));
     await shot('series-missing');
     choices.push(files.filter(file => file !== first));
     await click('[data-series-add-toggle]'); await click('[data-series-import]');
@@ -104,7 +104,7 @@ app.on('browser-window-created', (_, win) => {
     await evaluate("window.electronAPI.personalLists.invoke('create', 'شرعي')");
     await open();
     check('its card has a star, lists and a menu', await evaluate("(() => { const c = document.querySelector('[data-library-series]'); return !!c.querySelector('[data-list-star][aria-pressed=true]') && !!c.querySelector('[data-list-add]') && !!c.querySelector('[data-series-menu]'); })()"));
-    check('one entry for four volumes', (await evaluate("document.querySelectorAll('[data-library-book-card]').length")) === 10);
+    check('one entry for four volumes', (await evaluate("[...document.querySelectorAll('[data-library-book-card]')].filter(e => (e.getAttribute('aria-label') || '').includes('المعايير')).length")) === 1, await evaluate("[...document.querySelectorAll('[data-library-book-card]')].map(e => e.getAttribute('aria-label'))"));
     await click('[data-library-series] [data-list-add]'); await click('[data-list-menu] input'); await pause(400);
     const held = await evaluate(`window.electronAPI.personalLists.invoke('membership', 'book', ['book:series-${own.id}'])`);
     check('added to a list', Object.values(held.data)[0].length === 2, held.data);
