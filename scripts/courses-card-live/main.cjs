@@ -140,6 +140,38 @@ app.on('browser-window-created', (_event, win) => {
     win.setContentSize(1280, 900);
     await pause(600);
 
+    // 2b. Light theme: same card, readable text and a visible bar.
+    const setTheme = (theme) => evaluate(`(() => {
+      localStorage.setItem('baglib-theme', ${JSON.stringify(theme)});
+      document.documentElement.classList.toggle('dark', ${JSON.stringify(theme === 'dark')});
+    })()`);
+    await setTheme('light');
+    await pause(500);
+    await evaluate("document.querySelector('[data-today-courses]').scrollIntoView({ block: 'center' })");
+    const light = await evaluate(`(() => {
+      const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
+      const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const bgOf = (el) => { while (el) { const c = rgba(getComputedStyle(el).backgroundColor); if (c[3] === 255) return c; el = el.parentElement; } return [255, 255, 255, 255]; };
+      const ratio = (el) => { const a = lum(rgba(getComputedStyle(el).color)), b = lum(bgOf(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+      const card = document.querySelector('[data-today-courses]');
+      const texts = [card.querySelector('h2'), ...card.querySelectorAll('[data-today-course] p'), ...card.querySelectorAll('[data-today-course-amount]'), ...card.querySelectorAll('[data-today-course-open]')];
+      return {
+        dark: document.documentElement.classList.contains('dark'),
+        minContrast: Math.min(...texts.map(ratio)),
+        rows: card.querySelectorAll('[data-today-course]').length,
+      };
+    })()`);
+    await shot('2b-light-1280');
+    win.setContentSize(480, 900);
+    await pause(700);
+    await evaluate("document.querySelector('[data-today-courses]').scrollIntoView({ block: 'center' })");
+    await pause(300);
+    await shot('3b-light-480');
+    win.setContentSize(1280, 900);
+    await setTheme('dark');
+    await pause(500);
+
     // 3. The pathway row opens the pathway at its next step.
     await evaluate(`document.querySelector('[data-today-course-open="pathway:${created.id}"]').click()`);
     await until('!!document.querySelector(\'[data-pathways-space]\')', 'pathways view');
@@ -163,7 +195,7 @@ app.on('browser-window-created', (_event, win) => {
     const dir = await evaluate('document.documentElement.dir');
     fs.writeFileSync(
       path.join(evidence, `result-${lang}.json`),
-      JSON.stringify({ dir, dayOne, filled, narrow, pathwayOpen, lectureOpen, seriesId: series.id, pathwayId: created.id, consoleErrors, pageErrors }, null, 2),
+      JSON.stringify({ dir, dayOne, filled, narrow, light, pathwayOpen, lectureOpen, seriesId: series.id, pathwayId: created.id, consoleErrors, pageErrors }, null, 2),
     );
     app.exit(0);
   })().catch(async (err) => {
