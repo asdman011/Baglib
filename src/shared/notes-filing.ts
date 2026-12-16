@@ -22,6 +22,8 @@ export interface NotesFiling {
   order: Map<string, number>;
   /** Place of a note in its course. */
   position: Map<string, number>;
+  /** Poet of each poem by poem id, so poetry notes are filed Poetry › poet › poem (KEY-703). */
+  poets?: ReadonlyMap<string, { id: string; name: string }>;
 }
 
 export function readNoteFolders(value: unknown): NoteFoldersState {

@@ -32,6 +32,8 @@ export function folderName(path: string, t: Translate, lang: string, labels: Map
     return labels.get(path) || t('notesChapter', { number: Number(parts[2]).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') });
   }
   if (root === 'library') return books.find(book => book.id === parts[1])?.title || labels.get(path) || t('notesFolderLibrary');
+  // KEY-703: an untitled poem inside its poet's folder gets a plain name instead of repeating the poet.
+  if (root === 'poetry' && parts.length === 3) return labels.get(path) || t('notesPoem', { number: Number(parts[2]).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { useGrouping: false }) });
   return labels.get(path) || parts[parts.length - 1];
 }
 

@@ -63,6 +63,7 @@ import {
   consumeNotesFolder,
 } from '../../utils/study-navigation';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
+import { usePoemPoets } from '../../hooks/usePoemPoets';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import {
   DEFAULT_WORD_LAYOUT,
@@ -142,7 +143,10 @@ export const NotesOverviewView: React.FC = () => {
     return () => { alive = false; };
   }, []);
   const noteFoldersState = useNoteFolders(notes);
-  const { filing } = noteFoldersState;
+  const baseFiling = noteFoldersState.filing;
+  // KEY-703: poetry notes are filed under their poet.
+  const poemPoets = usePoemPoets(notes);
+  const filing = useMemo(() => (poemPoets.size ? { ...baseFiling, poets: poemPoets } : baseFiling), [baseFiling, poemPoets]);
   const [naming, setNaming] = useState<{ parent: string | null } | { rename: string } | null>(null);
   const foldersKnown = noteFoldersState.ready;
   // A folder that is gone is not kept open.

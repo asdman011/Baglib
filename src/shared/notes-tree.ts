@@ -1,6 +1,7 @@
 /**
  * KEY-338: the Notes tab as folders. Each note is filed under the sources it is about:
- * Quran › surah, Sunnah › collection › chapter, Library › book, Poetry › poem, Lectures › lecture, or Other.
+ * Quran › surah, Sunnah › collection › chapter, Library › book, Poetry › poet › poem, Lectures › lecture, or Other.
+ * A poem whose poet is not known yet (the poetry pack is not installed) stays at Poetry › poem.
  * Folder paths are '/'-joined ids, e.g. 'quran/2', 'sunnah/Bukhari/1', 'library/<workId>'.
  */
 import { parseBookTarget, parseQuranTarget, studyLinks } from './study-notes';
@@ -31,9 +32,22 @@ export function targetFolder(target: string, series: readonly LectureSeries[] = 
   return null;
 }
 
+/** The poem id of a poetry target, or null. */
+export function poemOfTarget(target: string): string | null {
+  return /^poetry:ashaar:(\d+):/u.exec(target)?.[1] ?? null;
+}
+
+/** Where a target is filed, with poems moved under their poet when the poet is known (KEY-703). */
+export function filedFolder(target: string, series: readonly LectureSeries[] = [], filing?: NotesFiling): string | null {
+  const folder = targetFolder(target, series);
+  const poem = folder?.startsWith('poetry/') ? poemOfTarget(target) : null;
+  const poet = poem ? filing?.poets?.get(poem) : undefined;
+  return poet ? `poetry/poet-${poet.id}/${poem}` : folder;
+}
+
 /** Every folder a note belongs in; a note about nothing in particular goes under Other. */
 export function noteFolders(note: TreeNote, series: readonly LectureSeries[] = [], filing?: NotesFiling): string[] {
-  const folders = new Set(noteTargets(note).map(target => targetFolder(target, series)).filter((folder): folder is string => !!folder));
+  const folders = new Set(noteTargets(note).map(target => filedFolder(target, series, filing)).filter((folder): folder is string => !!folder));
   if (note.workId) folders.add(`library/${note.workId}`);
   for (const path of filing?.folders.get(note.id) ?? []) folders.add(path);
   return folders.size ? [...folders] : ['other'];
@@ -69,6 +83,15 @@ export function childFolders(counts: Map<string, number>, path: string, filing?:
   const children = [...counts.keys()].filter(key => key.startsWith(path + '/') && key.split('/').length === depth);
   // Folders with names of their own go by the place they have, and then by name.
   if (filing && /^(?:my|courses)(?:\/|$)/u.test(path)) return children.sort((a, b) => (filing.order.get(a) ?? 1e9) - (filing.order.get(b) ?? 1e9) || (filing.labels.get(a) ?? a).localeCompare(filing.labels.get(b) ?? b, undefined, { numeric: true }));
+  // Poets go by name (KEY-703); a poem whose poet is unknown comes after them.
+  if (path === 'poetry' && filing?.poets?.size) {
+    const names = new Map([...filing.poets.values()].map(poet => [`poetry/poet-${poet.id}`, poet.name]));
+    return children.sort((a, b) => {
+      const x = names.get(a), y = names.get(b);
+      if (x && y) return x.localeCompare(y, 'ar');
+      return x ? -1 : y ? 1 : Number(a.split('/').pop()) - Number(b.split('/').pop());
+    });
+  }
   return children.sort((a, b) => {
     const x = a.split('/').pop()!, y = b.split('/').pop()!;
     const nx = Number(x), ny = Number(y);
@@ -83,9 +106,15 @@ export function folderLabels(notes: TreeNote[], series: readonly LectureSeries[]
     labels.set(`lectures/series-${group.id}`, group.name);
     for (const item of group.items) labels.set(`lectures/series-${group.id}/${item.workId}`, item.title);
   }
+  for (const poet of filing?.poets?.values() ?? []) labels.set(`poetry/poet-${poet.id}`, poet.name);
   for (const note of notes) for (const link of studyLinks(note.content)) {
-    const folder = targetFolder(link.target, series);
-    if (folder && !labels.has(folder) && link.label && link.label !== link.target) labels.set(folder, link.label.replace(/\s*·\s*\d+:\d+(?::\d+)?\s*$/u, '').trim());
+    const folder = filedFolder(link.target, series, filing);
+    if (!folder || labels.has(folder) || !link.label || link.label === link.target) continue;
+    const label = link.label.replace(/\s*·\s*\d+:\d+(?::\d+)?\s*$/u, '').trim();
+    // An untitled poem's link carries only its poet's name; under the poet's folder that adds nothing.
+    const poet = /^poetry\/poet-([^/]+)\/\d+$/u.exec(folder)?.[1];
+    if (poet && labels.get(`poetry/poet-${poet}`) === label) continue;
+    labels.set(folder, label);
   }
   return labels;
 }
@@ -94,7 +123,7 @@ export function folderLabels(notes: TreeNote[], series: readonly LectureSeries[]
 export function notePosition(note: TreeNote, path: string, series: readonly LectureSeries[] = [], filing?: NotesFiling): number {
   if (path.startsWith('courses/')) return filing?.position.get(note.id) ?? Number.MAX_SAFE_INTEGER;
   for (const target of noteTargets(note)) {
-    const folder = targetFolder(target, series);
+    const folder = filedFolder(target, series, filing);
     if (!folder || !(folder === path || folder.startsWith(path + '/') || path.startsWith(folder))) continue;
     const quran = parseQuranTarget(target);
     if (quran) return quran.surah * 1000 + quran.from;

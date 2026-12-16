@@ -1,3 +1,21 @@
+## KEY-703: poetry notes are filed under the poet, then the poem (2026-12-16). Agent: Claude Code. Status: pushed; Jira Done after this entry
+- **User request:** "the folder should be named after the poet, not after the poem."
+- **What the user sees:** Notes › Poetry lists poets, sorted by name; each poet folder holds that poet's poems. An untitled poem shows as "Untitled poem (number)" ("قصيدة بلا عنوان (رقم)") instead of repeating the poet's name. A poem whose poet can't be looked up, because the poetry pack is not installed, stays at Poetry › poem after the poets. Once the pack is installed, it moves under its poet on the next change.
+- **How:**
+  - `NotesFiling.poets` maps poem id to poet.
+  - `notes-tree.ts`: new `filedFolder`/`poemOfTarget`, used by `noteFolders`, `folderLabels` and `notePosition`. `childFolders('poetry')` sorts poets by Arabic name with unknown poems last.
+  - New `hooks/usePoemPoets.ts` looks each poem up once per session (`poetry.detail`) and remembers only found poems.
+  - `NotesOverviewView` passes the poets in.
+  - `NotesFolderTree.folderName` has the untitled-poem fallback, with a new `notesPoem` key in ar and en.
+  - No database change; note links are unchanged.
+- **Checks:**
+  - `tests/services/notes-tree.test.ts` has a new case for the poet › poem order, the unknown poet and the untitled label. notes-tree + notes-filing pass.
+  - Live, off-screen, on a throwaway copy of the installed poetry corpus: saved notes on two poems by one poet and one by another. The tree showed Poetry › poet › poem for both poets, untitled poems with the new label, in Arabic (light) and English (dark).
+  - tsc 0 errors; build:main and build:renderer pass; full runner 3,626/3,626.
+- **Not done:** Markdown export (main process) still files poetry notes by poem. The phase-2 sorting task KEY-705 covers per-area grouping. A remembered selection of an old poem-level folder opens empty until another folder is picked.
+- **Files:** `src/shared/notes-filing.ts`, `src/shared/notes-tree.ts`, `src/renderer/hooks/usePoemPoets.ts`, `src/renderer/components/notes/NotesOverviewView.tsx`, `src/renderer/components/notes/NotesFolderTree.tsx`, `src/renderer/translations.ts`, `tests/services/notes-tree.test.ts`, `CURRENT_TASK.md`.
+- **Jira:** KEY-703 created and Done; KEY-704 created and Done; KEY-705 created (phase-2, epic KEY-655, To Do), the per-area note sorting the user asked to research first.
+
 ## KEY-704: light theme, the Editor's Research Workspace sidebar is light and readable again (2026-12-16). Agent: Claude Code. Status: pushed; Jira Done after this entry
 - **User report:** in the light theme the Editor's sidebar "is still dark … that grey sidebar"; the user asked for a light, elegant colour.
 - **Cause:** the research editor stylesheet and about 18 components asked for colour names the theme never defined. The CSS therefore used its hard-coded dark-grey fallbacks, and the matching Tailwind classes (`bg-surface-panel`, `text-text-main`, …) produced no style at all. The names were `--color-surface-panel`, `--color-surface-base`, `--color-surface-hover`, `--color-surface-elevated`, `--color-border-subtle`, `--color-border-hover`, `--color-text-main`, `--color-text-secondary` and `--color-primary-subtle`.

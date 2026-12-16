@@ -75,3 +75,28 @@ test('remembered lecture folders follow assignment and survive series deletion',
   assert.equal(resolveLectureFolder('quran/2', [group]), 'quran/2');
   assert.equal(resolveLectureFolder(null, [group]), null);
 });
+
+// KEY-703: poetry notes are filed Poetry › poet › poem, poets sorted by name.
+test('poetry notes are filed under their poet, then the poem', () => {
+  const poets = new Map([['12', { id: '5', name: 'المتنبي' }], ['30', { id: '2', name: 'أبو تمام' }], ['31', { id: '2', name: 'أبو تمام' }]]);
+  const filing = { folders: new Map(), labels: new Map(), known: [], order: new Map(), position: new Map(), poets };
+  const notes = [
+    note('a', '[[poetry:ashaar:12:3:4|على قدر أهل العزم]]'),
+    note('b', '[[poetry:ashaar:30:1:2|السيف أصدق أنباء]]'),
+    note('c', '[[poetry:ashaar:31:0:1|قصيدة أخرى]]'),
+    note('d', '[[poetry:ashaar:99:0:1|قصيدة بلا شاعر معروف]]'),
+  ];
+  assert.deepEqual(noteFolders(notes[0], [], filing), ['poetry/poet-5/12']);
+  assert.deepEqual(noteFolders(notes[3], [], filing), ['poetry/99'], 'a poem whose poet is unknown stays at Poetry › poem');
+  const counts = folderCounts(notes, [], filing);
+  assert.equal(counts.get('poetry/poet-2'), 2);
+  assert.deepEqual(childFolders(counts, 'poetry', filing), ['poetry/poet-2', 'poetry/poet-5', 'poetry/99'], 'poets by name (أبو تمام before المتنبي), unknown last');
+  assert.deepEqual(childFolders(counts, 'poetry/poet-2', filing), ['poetry/poet-2/30', 'poetry/poet-2/31']);
+  const labels = folderLabels(notes, [], filing);
+  assert.equal(labels.get('poetry/poet-5'), 'المتنبي');
+  assert.equal(labels.get('poetry/poet-5/12'), 'على قدر أهل العزم');
+  assert.deepEqual(notesInFolder(notes, 'poetry/poet-2', [], filing).map(n => n.id), ['b', 'c']);
+  assert.equal(notePosition(notes[1], 'poetry/poet-2', [], filing), 1);
+  const untitled = note('e', '[[poetry:ashaar:12:0:0|المتنبي]]');
+  assert.equal(folderLabels([untitled], [], filing).has('poetry/poet-5/12'), false, 'an untitled poem does not repeat its poet as its name');
+});
