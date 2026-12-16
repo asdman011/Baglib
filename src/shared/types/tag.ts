@@ -2,10 +2,12 @@
  * Baglib — Tag Domain Types
  */
 
+export type TagOrigin = 'manual' | 'calibre' | 'import' | 'ai' | 'folder';
+
 export interface Tag {
   id: string;
   name: string;
-  origin?: 'manual' | 'calibre' | 'import' | 'ai';
+  origin?: TagOrigin;
   category?: string | null;
 }
 
@@ -15,7 +17,7 @@ export interface TagWithCount extends Tag {
 
 export interface TagCreateInput {
   name: string;
-  origin?: 'manual' | 'calibre' | 'import' | 'ai';
+  origin?: TagOrigin;
   category?: string | null;
 }
 

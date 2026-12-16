@@ -1,4 +1,5 @@
 import { LectureSeriesRepository } from './lecture-series.repository';
+import { SqliteTagRepository } from './tag.repository';
 import crypto from 'node:crypto';
 import { withWorkPreservation } from '../../services/knowledge-history';
 import fs from 'fs';
@@ -35,6 +36,10 @@ export class SqliteWorkRepository implements IWorkRepository {
 
   assignImportedLectureSeries(selected: string[], imported: { path: string; workId: string }[], folders: string[] = []): void {
     new LectureSeriesRepository(this.db).importFiles(selected, imported, folders);
+  }
+
+  applyFolderTagsBatch(assignments: readonly { workId: string; tags: readonly string[] }[]): { tagsCreated: number; linksAdded: number } {
+    return new SqliteTagRepository(this.db).applyFolderTagsBatch(assignments);
   }
 
   getDetailSummary(workId: string): import('../../../shared/types/work').BookDetailSummary | null {
@@ -842,6 +847,15 @@ export class SqliteWorkRepository implements IWorkRepository {
       if (Object.prototype.hasOwnProperty.call(data, 'volumeNumber') && (data.volumeNumber === undefined || data.volumeNumber === null || String(data.volumeNumber).trim() === '')) delete existingMeta.volumeNumber;
       if (Object.prototype.hasOwnProperty.call(data, 'seriesTitle') && (data.seriesTitle === undefined || data.seriesTitle === null || String(data.seriesTitle).trim() === '')) delete existingMeta.seriesTitle;
       if (workTypeKey === 'book' && bookVolumeIssue(existingMeta)) throw new Error('invalid-volume-metadata');
+
+      if (existingWork && data.id && (Array.isArray(data.tags) || Array.isArray(data.categories))) {
+        const rawTags = (Array.isArray(data.tags) ? data.tags : data.categories!).filter(
+          (t): t is string => typeof t === 'string'
+        );
+        const resolvedTags = new SqliteTagRepository(this.db).syncWorkTags(data.id, rawTags);
+        existingMeta.tags = resolvedTags;
+        existingMeta.categories = resolvedTags;
+      }
 
       const metadataJson = Object.keys(existingMeta).length > 0 ? JSON.stringify(existingMeta) : null;
       const description = data.description !== undefined ? data.description : (data.abstract || (data).description || existingWork?.description || null);

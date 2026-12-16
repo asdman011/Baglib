@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DigitalFormat } from '../../shared/types/work';
 
-export interface StagedImportFile { id: string; name: string; path: string; size: number; format: DigitalFormat }
+export interface StagedImportFile { id: string; name: string; path: string; size: number; format: DigitalFormat; folderRoot?: string }
 
 function formatForName(name: string): DigitalFormat {
   const extension = name.split('.').pop()?.toLowerCase();

@@ -450,7 +450,7 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
 
 /** Local lectures and talks. Audiobooks stay in the reader, paired with their text. */
 export function LecturesView() {
-  const { t, dir, refreshBooks } = useWorkspace();
+  const { t, dir, refreshBooks, refreshTags } = useWorkspace();
   const [dropError, setDropError] = useState(false);
   const dropping = useRef(false);
   const [series, setSeries] = useState<LectureSeries[]>([]);
@@ -503,6 +503,7 @@ export function LecturesView() {
     setLectures(await api.list());
     if (added[0]) setSelected({ id: added[0].id, seek: null });
     await refreshBooks();
+    await refreshTags();
     await refreshSeries();
   };
   const add = (folder = false) => { void api.add(folder).then(acceptAdded).catch(error => { if (String(error).includes('unsupported-media')) setDropError(true); else setFailed(true); }); };

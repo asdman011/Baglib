@@ -1,8 +1,9 @@
-interface TagRow { id: string; name: string; origin: 'manual' | 'calibre' | 'import' | 'ai'; category?: string; workCount: number; usage_count: number; usageCount: number; }
+interface TagRow { id: string; name: string; origin: 'manual' | 'calibre' | 'import' | 'ai' | 'folder'; category?: string; workCount: number; usage_count: number; usageCount: number; }
 import type { Database } from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { withKnowledgeHistory } from '../../services/knowledge-history';
 import { getDatabase } from '../connection';
+import { normalizeTagMatchKey } from '../../../shared/folder-tags';
 import type {
   Tag,
   TagWithCount,
@@ -286,6 +287,175 @@ export class SqliteTagRepository implements ITagRepository {
     });
 
     return withKnowledgeHistory(db,(db.prepare('SELECT knowledge_id AS id FROM knowledge_tag WHERE tag_id=?').all(sourceTagId) as {id:string}[]).map(row=>row.id),'tag-merge',()=>tx());
+  }
+
+  /**
+   * Applies folder-derived tags to newly created Works in a single database transaction.
+   * Reuses existing tags matching after trimming and Arabic normalization (keeping ة/ه distinct),
+   * creates missing tags with origin 'folder', links via INSERT OR IGNORE, and syncs metadata_json.tags.
+   */
+  public applyFolderTagsBatch(
+    assignments: readonly { workId: string; tags: readonly string[] }[]
+  ): { tagsCreated: number; linksAdded: number } {
+    if (!assignments || assignments.length === 0) {
+      return { tagsCreated: 0, linksAdded: 0 };
+    }
+
+    const db = this.getDb();
+    const tx = db.transaction(() => {
+      const existingRows = db
+        .prepare('SELECT id, name FROM tag ORDER BY rowid ASC')
+        .all() as { id: string; name: string }[];
+      const tagByKey = new Map<string, { id: string; name: string }>();
+      for (const row of existingRows) {
+        const key = normalizeTagMatchKey(row.name);
+        if (key && !tagByKey.has(key)) {
+          tagByKey.set(key, { id: row.id, name: row.name });
+        }
+      }
+
+      const insertTag = db.prepare(
+        'INSERT OR IGNORE INTO tag (id, name, origin, category) VALUES (?, ?, ?, ?)'
+      );
+      const selectExactTag = db.prepare('SELECT id, name FROM tag WHERE name = ?');
+      const insertWorkTag = db.prepare(
+        'INSERT OR IGNORE INTO work_tag (work_id, tag_id) VALUES (?, ?)'
+      );
+      const selectWorkMeta = db.prepare('SELECT metadata_json FROM work WHERE id = ?');
+      const updateWorkMeta = db.prepare('UPDATE work SET metadata_json = ? WHERE id = ?');
+
+      let tagsCreated = 0;
+      let linksAdded = 0;
+
+      for (const assignment of assignments) {
+        const { workId, tags } = assignment;
+        if (!workId || !tags || tags.length === 0) continue;
+
+        const workRow = selectWorkMeta.get(workId) as { metadata_json?: string } | undefined;
+        if (!workRow) continue;
+
+        const resolvedNames: string[] = [];
+        const seenWorkKeys = new Set<string>();
+
+        for (const rawName of tags) {
+          const trimmed = (rawName || '').trim();
+          const key = normalizeTagMatchKey(trimmed);
+          if (!key || seenWorkKeys.has(key)) continue;
+          seenWorkKeys.add(key);
+
+          let tag = tagByKey.get(key);
+          if (!tag) {
+            const newId = randomUUID();
+            const info = insertTag.run(newId, trimmed, 'folder', 'subject');
+            if (info.changes > 0) {
+              tag = { id: newId, name: trimmed };
+              tagsCreated++;
+            } else {
+              const fallback = selectExactTag.get(trimmed) as { id: string; name: string } | undefined;
+              if (fallback) tag = fallback;
+            }
+            if (tag) {
+              tagByKey.set(key, tag);
+            }
+          }
+
+          if (tag) {
+            const linkInfo = insertWorkTag.run(workId, tag.id);
+            linksAdded += linkInfo.changes;
+            resolvedNames.push(tag.name);
+          }
+        }
+
+        if (resolvedNames.length > 0) {
+          let meta: Record<string, unknown> = {};
+          if (workRow.metadata_json) {
+            try {
+              meta = JSON.parse(workRow.metadata_json) as Record<string, unknown>;
+            } catch {
+              meta = {};
+            }
+          }
+          const currentTags: string[] = Array.isArray(meta.tags)
+            ? meta.tags.filter((t): t is string => typeof t === 'string')
+            : [];
+          const existingMetaKeys = new Set(
+            currentTags.map((t) => normalizeTagMatchKey(t)).filter(Boolean)
+          );
+          for (const tagName of resolvedNames) {
+            const key = normalizeTagMatchKey(tagName);
+            if (key && !existingMetaKeys.has(key)) {
+              existingMetaKeys.add(key);
+              currentTags.push(tagName);
+            }
+          }
+          meta.tags = currentTags;
+          updateWorkMeta.run(JSON.stringify(meta), workId);
+        }
+      }
+
+      return { tagsCreated, linksAdded };
+    });
+
+    return tx();
+  }
+
+  /**
+   * Synchronizes work_tag rows for a single Work to match the provided tag names.
+   * Reuses existing tags after trimming & Arabic normalization and creates missing ones with origin 'manual'.
+   */
+  public syncWorkTags(workId: string, rawTags: readonly string[]): string[] {
+    const db = this.getDb();
+    const existingRows = db
+      .prepare('SELECT id, name FROM tag ORDER BY rowid ASC')
+      .all() as { id: string; name: string }[];
+    const tagByKey = new Map<string, { id: string; name: string }>();
+    for (const row of existingRows) {
+      const key = normalizeTagMatchKey(row.name);
+      if (key && !tagByKey.has(key)) {
+        tagByKey.set(key, { id: row.id, name: row.name });
+      }
+    }
+
+    const insertTag = db.prepare(
+      'INSERT OR IGNORE INTO tag (id, name, origin, category) VALUES (?, ?, ?, ?)'
+    );
+    const selectExactTag = db.prepare('SELECT id, name FROM tag WHERE name = ?');
+    const insertWorkTag = db.prepare(
+      'INSERT OR IGNORE INTO work_tag (work_id, tag_id) VALUES (?, ?)'
+    );
+
+    db.prepare('DELETE FROM work_tag WHERE work_id = ?').run(workId);
+
+    const resolvedNames: string[] = [];
+    const seenKeys = new Set<string>();
+    for (const rawName of rawTags) {
+      const trimmed = (rawName || '').trim();
+      const key = normalizeTagMatchKey(trimmed);
+      if (!key || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+
+      let tag = tagByKey.get(key);
+      if (!tag) {
+        const newId = randomUUID();
+        const info = insertTag.run(newId, trimmed, 'manual', 'subject');
+        if (info.changes > 0) {
+          tag = { id: newId, name: trimmed };
+        } else {
+          const fallback = selectExactTag.get(trimmed) as { id: string; name: string } | undefined;
+          if (fallback) tag = fallback;
+        }
+        if (tag) {
+          tagByKey.set(key, tag);
+        }
+      }
+
+      if (tag) {
+        insertWorkTag.run(workId, tag.id);
+        resolvedNames.push(tag.name);
+      }
+    }
+
+    return resolvedNames;
   }
 }
 

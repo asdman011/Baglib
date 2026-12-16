@@ -1,3 +1,32 @@
+## KEY-694: folder names become tags on folder import (2026-12-16). Agents: Antigravity (built, hit its quota before committing), Claude Code (finished, fixed the live script and the count wording, verified, committed). Status: pushed; Jira Done after this entry
+- **Rule (pure, `src/shared/folder-tags.ts`):**
+  - The folder the user picked, plus every folder below it down to the file's folder, becomes a flat tag.
+  - Skipped: drive roots, hidden folders (`.` or `$`), Users/Desktop/Downloads/Documents/OneDrive and their Arabic Windows names, and "New folder"/"مجلد جديد" with numbered copies.
+  - Names are matched with the shared Arabic normaliser, keeping ة/ه distinct, and the first spelling is kept.
+- **Main side:**
+  - Discovery keeps each file's `folderRoot`.
+  - The import pipeline and the lecture-folder import tag the Work of each newly imported item (`tag.origin = 'folder'`, `work_tag` INSERT OR IGNORE, one transaction per batch).
+  - Files skipped as duplicates get nothing, so a tag removed by hand is never re-added.
+  - No database change.
+- **Import screen:**
+  - "Add folder names as tags" checkbox, on by default and remembered (`library.importFolderTags.v1`);
+  - preview line "Tags: … and others (N)" with `bdi dir="auto"`, in ar and en.
+- **Checks:**
+  - `tests/services/folder-tags.test.ts`: 12/12.
+  - `scripts/folder-tags-live` (new), ar and en, on copies of real files (Arabic PDF, English EPUB, Arabic MP4, plus .js and .py):
+    - the user's example gives exactly كتب, علوم البلاغة, للمبتدئين;
+    - "New folder (3)" and ".hidden" are skipped;
+    - code files are not imported or tagged;
+    - re-importing adds 0 tags and 0 links;
+    - a tag removed by hand is not re-added;
+    - 0 renderer errors.
+  - tsc 0 errors, build:renderer passes, and the full runner passed apart from the count-wording rule, now fixed ("+{count} more" became "and others ({count})").
+- **Files:**
+  - `src/shared/folder-tags.ts`, `src/shared/types/{tag,digital-file}.ts`;
+  - `src/main/database/repositories/{tag,work}.repository.ts`, `src/main/ipc/digital.ts`, `src/main/services/digital/{import-files,digital-import-pipeline.service}.ts`, `src/main/services/lectures/lecture-library.ts`;
+  - `src/preload/index.ts`, `src/renderer/hooks/useImportStaging.ts`, `src/renderer/components/library/ImportWizardModal.tsx`, `src/renderer/components/lectures/LecturesView.tsx`, `src/renderer/translations.ts`;
+  - `tests/services/folder-tags.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `scripts/folder-tags-live/`.
+
 ## KEY-693: calm focus style for text boxes (2026-12-16). Agents: Antigravity (built, hit its quota before committing), Claude Code (finished, verified, committed). Status: pushed; Jira In Review → Done after this entry
 - **Cause:** the KEY-298 rule in globals.css gave every focused input/textarea/contenteditable `outline: 2px solid var(--color-focus) !important` on :focus-visible. Chromium matches :focus-visible on text fields even after a mouse click. About 100 components also added focus:ring-* classes.
 - **Change:**

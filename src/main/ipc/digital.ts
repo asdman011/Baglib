@@ -22,6 +22,8 @@ export function setupDigitalIPC(): void {
   confirmedQuitCleanup.registerDrain(() => queue.close());
   const batches = new Map<string, AbortController>();
   const folderSelections = new Map<number, Set<string>>();
+  const folderRoots = new Map<number, Map<string, string>>();
+  const pathKey = (value: string) => (process.platform === 'win32' ? value.toLowerCase() : value);
   ipcMain.handle('digital:cancel-import', (event, jobId: string) => {
     if (typeof jobId !== 'string') return false;
     const controller = batches.get(event.sender.id + ':' + jobId);
@@ -34,11 +36,21 @@ export function setupDigitalIPC(): void {
     const discovery = await discoverImportFiles(paths);
     if (!folderSelections.has(event.sender.id)) {
       folderSelections.set(event.sender.id, new Set());
-      event.sender.once('destroyed', () => folderSelections.delete(event.sender.id));
+      folderRoots.set(event.sender.id, new Map());
+      event.sender.once('destroyed', () => {
+        folderSelections.delete(event.sender.id);
+        folderRoots.delete(event.sender.id);
+      });
     }
     const folders = folderSelections.get(event.sender.id)!;
+    const roots = folderRoots.get(event.sender.id)!;
     // A fresh direct-file discovery supersedes stale folder provenance from a dismissed wizard.
-    for (const file of discovery.files) folders.delete(path.dirname(file.path));
+    for (const file of discovery.files) {
+      folders.delete(path.dirname(file.path));
+      const key = pathKey(file.path);
+      if (file.folderRoot) roots.set(key, file.folderRoot);
+      else roots.delete(key);
+    }
     for (const input of paths) {
       if (!(await stat(input).catch(() => null))?.isDirectory()) continue;
       for (const file of discovery.files) {
@@ -142,8 +154,16 @@ export function setupDigitalIPC(): void {
         return { totalFiles: 0, successfulImports: 0, failedImports: 0, skippedImports: 0, results: [] };
       }
       const folders = [...(folderSelections.get(event.sender.id) ?? [])];
+      const senderRoots = new Map(folderRoots.get(event.sender.id) ?? []);
       folderSelections.get(event.sender.id)?.clear();
-      return await enqueue(() => pipeline.importFiles(optionsList, (progress) => {
+      folderRoots.get(event.sender.id)?.clear();
+      const effectiveOptions = optionsList.map((opt) => {
+        if (!opt || typeof opt.filePath !== 'string' || opt.addFolderTags === false) return opt;
+        if (typeof opt.folderRoot === 'string' && opt.folderRoot.trim()) return opt;
+        const trackedRoot = senderRoots.get(pathKey(opt.filePath));
+        return trackedRoot ? { ...opt, folderRoot: trackedRoot } : opt;
+      });
+      return await enqueue(() => pipeline.importFiles(effectiveOptions, (progress) => {
         try {
           if (!event.sender.isDestroyed()) {
             event.sender.send('digital:import-progress', { ...progress, jobId });

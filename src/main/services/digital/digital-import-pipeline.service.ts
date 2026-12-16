@@ -1,4 +1,5 @@
 import { LECTURE_EXTENSIONS } from '../../../shared/lectures';
+import { extractFolderTags } from '../../../shared/folder-tags';
 import { cancelledImport, summarizeImports } from '../../../shared/import-batch';
 import { errorCode } from '../../../shared/errors';
 import path from 'path';
@@ -83,7 +84,11 @@ export class DigitalImportPipelineService {
    * 3. Computes SHA-256 content hash.
    * 4. Orchestrates atomic database transaction: creates work, author, edition, source, and file_source_detail.
    */
-  public async importFile(options: DigitalImportOptions, onCreated?: (workId: string) => void): Promise<DigitalImportResult> {
+  public async importFile(
+    options: DigitalImportOptions,
+    onCreated?: (workId: string) => void,
+    deferFolderTags = false
+  ): Promise<DigitalImportResult> {
     const { filePath } = options;
     const fileName = path.basename(filePath);
 
@@ -377,6 +382,12 @@ export class DigitalImportPipelineService {
       // 6. Execute atomic insertion via repository
       const createdBook = this.getRepository().addBook(bookInput);
       onCreated?.(createdBook.id);
+      if (!deferFolderTags && options.addFolderTags !== false && options.folderRoot) {
+        const folderTags = extractFolderTags(filePath, options.folderRoot);
+        if (folderTags.length > 0) {
+          this.getRepository().applyFolderTagsBatch?.([{ workId: createdBook.id, tags: folderTags }]);
+        }
+      }
 
       return {
         success: true,
@@ -466,7 +477,7 @@ export class DigitalImportPipelineService {
           progressPercentage: Math.round((i / totalFiles) * 100),
         });
 
-        const result = await this.importFile(opt, id => created.add(id));
+        const result = await this.importFile(opt, id => created.add(id), true);
         results.push({ ...result, extractedMetadata: result.extractedMetadata ? { ...result.extractedMetadata, coverDataUrl: undefined } : undefined });
 
         const status = result.skipped ? 'skipped' : (result.success ? 'completed' : 'failed');
@@ -498,6 +509,21 @@ export class DigitalImportPipelineService {
           error: errResult.error,
         });
       }
+    }
+
+    const folderTagAssignments: { workId: string; tags: string[] }[] = [];
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+      const opt = optionsList[i];
+      if (!result?.success || !result.workId || !created.has(result.workId)) continue;
+      if (!opt || opt.addFolderTags === false || !opt.folderRoot) continue;
+      const tags = extractFolderTags(result.filePath, opt.folderRoot);
+      if (tags.length > 0) {
+        folderTagAssignments.push({ workId: result.workId, tags });
+      }
+    }
+    if (folderTagAssignments.length > 0) {
+      this.getRepository().applyFolderTagsBatch?.(folderTagAssignments);
     }
 
     const imported = results.filter(result =>

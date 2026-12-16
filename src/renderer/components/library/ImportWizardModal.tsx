@@ -3,11 +3,12 @@
 import { Layer } from '../ui/Layer';
 import { importErrorKey, importDuplicateReasonKey } from '../../utils/import-errors';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { importResultCounts } from '../../../shared/import-batch';
+import { IMPORT_FOLDER_TAGS_SETTING, summarizeFolderTags } from '../../../shared/folder-tags';
 import { Modal } from '../ui/Modal';
 import {
   UploadCloud,
@@ -45,6 +46,7 @@ export interface StagedFileItem {
   path: string;
   size: number;
   format: DigitalFormat;
+  folderRoot?: string;
 }
 
 interface ImportWizardModalProps {
@@ -73,7 +75,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
   initialPaths,
   requestId = 0,
 }) => {
-  const { t, dir, lang, refreshBooks, setViewMode } = useWorkspace();
+  const { t, dir, lang, refreshBooks, refreshTags, setViewMode } = useWorkspace();
   const { showToast, dismissToast } = useToast();
   const completionToast = useRef<string | null>(null);
   const jobId = useRef<string | null>(null);
@@ -106,9 +108,16 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
   const [batchReadingStatus, setBatchReadingStatus] = useState<
     'unread' | 'reading' | 'completed'
   >('unread');
+  const [addFolderTags, setAddFolderTags] = useState<boolean>(true);
   const [categoriesList, setCategoriesList] = useState<
     { id: string; nameAr: string; nameEn: string }[]
   >([]);
+  const folderTagPreview = useMemo(() => summarizeFolderTags(stagedFiles, 5), [stagedFiles]);
+
+  const handleToggleFolderTags = (checked: boolean) => {
+    setAddFolderTags(checked);
+    void window.electronAPI?.settings?.set?.(IMPORT_FOLDER_TAGS_SETTING, checked).catch(() => {});
+  };
 
   // Duplicate Resolution States
   const [isScanningDuplicates, setIsScanningDuplicates] = useState(false);
@@ -126,13 +135,20 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
     if (isOpen && initialPaths?.length) void addPaths(initialPaths);
   }, [isOpen, initialPaths, addPaths]);
 
-  // Load category options on modal open
+  // Load category options and remembered folder-tag preference on modal open
   useEffect(() => {
     if (isOpen && typeof window !== 'undefined' && window.electronAPI) {
+      let alive = true;
+      window.electronAPI.settings
+        ?.get?.(IMPORT_FOLDER_TAGS_SETTING, true)
+        .then((saved) => {
+          if (alive && typeof saved === 'boolean') setAddFolderTags(saved);
+        })
+        .catch(() => {});
       window.electronAPI
         .getCategoryTree()
         .then((tree) => {
-          if (Array.isArray(tree)) {
+          if (alive && Array.isArray(tree)) {
             const flat: { id: string; nameAr: string; nameEn: string }[] = [];
             const walk = (nodes: import('../../../shared/types/category').CategoryNode[]) => {
               for (const n of nodes) {
@@ -145,6 +161,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
           }
         })
         .catch(console.error);
+      return () => { alive = false; };
     }
   }, [isOpen]);
 
@@ -344,6 +361,8 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
       }
       const optionsList = stagedFiles.map((s) => ({
         filePath: s.path,
+        folderRoot: s.folderRoot,
+        addFolderTags,
         targetFormat: s.format,
         primaryCategoryId: batchCategory || undefined,
         readingStatus: batchReadingStatus,
@@ -364,6 +383,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
       // A failed refresh must never send a completed batch back to the import action.
       try {
         await refreshBooks();
+        await refreshTags();
         onImportComplete?.();
       } catch {
         showToast({ message: t('importRefreshFailed'), type: 'warning' });
@@ -684,6 +704,51 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
                           <option value="completed">{t('statusCompleted')}</option>
                         </select>
                       </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-subtle/60 space-y-1.5">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-main cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          data-import-folder-tags
+                          checked={addFolderTags}
+                          onChange={(e) => handleToggleFolderTags(e.target.checked)}
+                          className="size-4 rounded border-subtle accent-pale-sky-500 cursor-pointer"
+                        />
+                        <span>{t('importAddFolderTags')}</span>
+                      </label>
+                      {addFolderTags && folderTagPreview.shown.length > 0 && (
+                        <p
+                          data-import-folder-tags-preview
+                          className="text-[11px] leading-relaxed text-muted flex flex-wrap items-center gap-1"
+                        >
+                          <span className="font-semibold text-main/80">
+                            {t('importFolderTagsPreviewLabel')}
+                          </span>
+                          {folderTagPreview.shown.map((tagName, idx) => (
+                            <React.Fragment key={`${tagName}-${idx}`}>
+                              {idx > 0 && (
+                                <span aria-hidden="true" className="opacity-60">
+                                  ·
+                                </span>
+                              )}
+                              <bdi dir="auto" className="text-main">
+                                {tagName}
+                              </bdi>
+                            </React.Fragment>
+                          ))}
+                          {folderTagPreview.extraCount > 0 && (
+                            <>
+                              <span aria-hidden="true" className="opacity-60">
+                                ·
+                              </span>
+                              <span>
+                                {t('importFolderTagsMore', { count: folderTagPreview.extraCount })}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

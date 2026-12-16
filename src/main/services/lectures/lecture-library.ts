@@ -1,4 +1,6 @@
 import { LectureSeriesRepository } from '../../database/repositories/lecture-series.repository';
+import { SqliteTagRepository } from '../../database/repositories/tag.repository';
+import { extractFolderTags, IMPORT_FOLDER_TAGS_SETTING } from '../../../shared/folder-tags';
 import type { Database } from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -65,21 +67,28 @@ export class LectureLibrary {
     return lecture;
   }
 
-  async add(files: string[]): Promise<Lecture[]> {
+  async add(files: string[], options?: { addFolderTags?: boolean }): Promise<Lecture[]> {
     this.list();
     const added: Lecture[] = [];
     const folders: string[] = [];
     const selected: string[] = [];
-    const collect = async (input: string): Promise<void> => {
+    const folderRoots = new Map<string, string>();
+    const collect = async (input: string, root?: string): Promise<void> => {
       const info = await stat(input);
       if (info.isDirectory()) {
-        folders.push(path.resolve(input));
+        const resolvedDir = path.resolve(input);
+        const nextRoot = root ?? resolvedDir;
+        folders.push(resolvedDir);
         for (const entry of await readdir(input, { withFileTypes: true })) {
           if (!entry.isSymbolicLink() && (entry.isDirectory() || (LECTURE_EXTENSIONS as readonly string[]).includes(path.extname(entry.name).toLowerCase()))) {
-            await collect(path.join(input, entry.name));
+            await collect(path.join(input, entry.name), nextRoot);
           }
         }
-      } else if (info.isFile() && (LECTURE_EXTENSIONS as readonly string[]).includes(path.extname(input).toLowerCase())) selected.push(path.resolve(input));
+      } else if (info.isFile() && (LECTURE_EXTENSIONS as readonly string[]).includes(path.extname(input).toLowerCase())) {
+        const canonical = path.resolve(input);
+        selected.push(canonical);
+        if (root && !folderRoots.has(canonical)) folderRoots.set(canonical, root);
+      }
     };
     for (const file of files) await collect(file);
     for (const file of new Set(selected)) {
@@ -98,6 +107,19 @@ export class LectureLibrary {
         this.store([...(this.settings.get<Lecture[]>(LIBRARY_KEY) ?? []), lecture]);
         added.push(lecture);
       })();
+    }
+    const shouldTagFolders = options?.addFolderTags ?? (this.settings.get<boolean>(IMPORT_FOLDER_TAGS_SETTING, true) !== false);
+    if (shouldTagFolders && added.length > 0) {
+      const assignments: { workId: string; tags: string[] }[] = [];
+      for (const item of added) {
+        const root = folderRoots.get(item.path);
+        if (!root) continue;
+        const tags = extractFolderTags(item.path, root);
+        if (tags.length > 0) assignments.push({ workId: item.id, tags });
+      }
+      if (assignments.length > 0) {
+        new SqliteTagRepository(this.db).applyFolderTagsBatch(assignments);
+      }
     }
     new LectureSeriesRepository(this.db).importFiles(selected, added.map(item => ({ path: item.path, workId: item.id })), folders);
     return added;

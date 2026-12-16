@@ -255,8 +255,22 @@ export interface ImportProgressEvent {
   error?: string;
 }
 
+export interface DiscoveredImportFile {
+  path: string;
+  name: string;
+  size: number;
+  folderRoot?: string;
+}
+
+export interface ImportFileDiscovery {
+  files: DiscoveredImportFile[];
+  errors: { path: string; code: string }[];
+}
+
 export interface DigitalImportOptions {
   filePath: string;
+  folderRoot?: string;
+  addFolderTags?: boolean;
   skipExactDuplicatesOnly?: boolean;
   targetFormat?: DigitalFormat;
   customTitle?: string;
