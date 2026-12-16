@@ -238,7 +238,20 @@ app.on('browser-window-created', (_, owner) => {
     await until(`!!document.querySelector('[data-srs-review-screen] iframe[data-card-frame]')`);
     results.reviewFront = await maskPixels('[data-srs-review-screen] iframe[data-card-frame]');
     assert.ok(results.reviewFront.active > 500 && results.reviewFront.inactive > 500, `review front masks: ${JSON.stringify(results.reviewFront)}`);
+    results.reviewFrontBox1400 = await evaluate(`(()=>{const r=document.querySelector('[data-srs-review-screen] iframe[data-card-frame]').getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height)};})()`);
+    assert.ok(results.reviewFrontBox1400.w >= 550 && results.reviewFrontBox1400.h >= 600, `review frame fills card width at 1400px: ${JSON.stringify(results.reviewFrontBox1400)}`);
     await shot('02-review-front-hide-all');
+
+    // KEY-701: narrow 480px window check — image and masks stay aligned and fit without horizontal overflow.
+    owner.setContentSize(480, 900);
+    await pause(900);
+    results.reviewFrontBox480 = await evaluate(`(()=>{const f=document.querySelector('[data-srs-review-screen] iframe[data-card-frame]');const r=f.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height),overflow:Math.max(0,document.documentElement.scrollWidth-window.innerWidth)};})()`);
+    assert.ok(results.reviewFrontBox480.w >= 300 && results.reviewFrontBox480.w <= 480 && results.reviewFrontBox480.h >= 340, `review frame adapts cleanly at 480px: ${JSON.stringify(results.reviewFrontBox480)}`);
+    results.reviewFront480 = await maskPixels('[data-srs-review-screen] iframe[data-card-frame]');
+    assert.ok(results.reviewFront480.active > 500 && results.reviewFront480.inactive > 500, `review front masks at 480px: ${JSON.stringify(results.reviewFront480)}`);
+    await shot('06-review-front-480');
+    owner.setContentSize(1400, 1500);
+    await pause(900);
 
     // Confidence then reveal (keyboard), then the back: active shape becomes a highlight outline.
     await key('3');

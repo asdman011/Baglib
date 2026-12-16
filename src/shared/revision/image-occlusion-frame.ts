@@ -15,6 +15,29 @@ export interface ImageOcclusionFrameStrings {
   noImage: string;
 }
 
+export interface ImageOcclusionDisplaySize {
+  width: number;
+  height: number;
+}
+
+/**
+ * Computes the CSS display size for an image occlusion card (KEY-701):
+ * takes the card's available width up to the image's own natural width, preserving aspect ratio.
+ */
+export function computeImageOcclusionSize(
+  naturalWidth: number,
+  naturalHeight: number,
+  availableWidth: number
+): ImageOcclusionDisplaySize {
+  if (!Number.isFinite(naturalWidth) || !Number.isFinite(naturalHeight) || naturalWidth <= 0 || naturalHeight <= 0) {
+    return { width: 0, height: 0 };
+  }
+  const maxWidth = Number.isFinite(availableWidth) && availableWidth > 0 ? availableWidth : naturalWidth;
+  const width = Math.min(naturalWidth, maxWidth);
+  const height = (width * naturalHeight) / naturalWidth;
+  return { width, height };
+}
+
 export const DEFAULT_IMAGE_OCCLUSION_FRAME_STRINGS: ImageOcclusionFrameStrings = {
   toggleMasks: 'Toggle Masks',
   noImage: 'No image to show.',
@@ -123,6 +146,15 @@ const SCRIPT = String.raw`
     var count = 0; try { count = document.querySelectorAll('.cloze, .cloze-inactive, .cloze-highlight').length; } catch (e) {}
     canvas.setAttribute('data-baglib-drawn', String(count));
   }
+  function computeDisplaySize(naturalWidth, naturalHeight, availableWidth) {
+    if (!isFinite(naturalWidth) || !isFinite(naturalHeight) || naturalWidth <= 0 || naturalHeight <= 0) {
+      return { width: 0, height: 0 };
+    }
+    var maxW = isFinite(availableWidth) && availableWidth > 0 ? availableWidth : naturalWidth;
+    var width = Math.min(naturalWidth, maxW);
+    var height = (width * naturalHeight) / naturalWidth;
+    return { width: width, height: height };
+  }
   function optimumSize(img, canvas) {
     var ratio = window.devicePixelRatio || 1;
     var cw = canvas.clientWidth * ratio, ch = canvas.clientHeight * ratio;
@@ -130,7 +162,7 @@ const SCRIPT = String.raw`
     var width = img.naturalWidth * scale, height = img.naturalHeight * scale;
     var max = 4096 * 4096;
     if (width * height > max) { var k = Math.sqrt(max) / Math.sqrt(width * height); width *= k; height *= k; }
-    return { width: Math.floor(width), height: Math.floor(height) };
+    return { width: Math.max(1, Math.floor(width)), height: Math.max(1, Math.floor(height)) };
   }
   function toggleMasks() {
     var canvas = document.getElementById('image-occlusion-canvas');
@@ -139,12 +171,20 @@ const SCRIPT = String.raw`
     canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
     drawShapes(canvas, hide);
   }
+  var lastAvailW = 0;
   function inner() {
     var canvas = document.getElementById('image-occlusion-canvas');
     if (!canvas) return;
     var container = document.getElementById('image-occlusion-container');
     var img = document.querySelector('#image-occlusion-container img');
     if (!img || !img.naturalWidth) { if (container) container.textContent = STRINGS.noImage; return; }
+    var parent = container.parentElement || document.body;
+    var availW = parent ? parent.clientWidth : 0;
+    lastAvailW = availW;
+    var display = computeDisplaySize(img.naturalWidth, img.naturalHeight, availW);
+    container.style.width = display.width + 'px';
+    container.style.height = display.height + 'px';
+    container.style.maxWidth = '100%';
     container.style.aspectRatio = String(img.naturalWidth / img.naturalHeight);
     var size = optimumSize(img, canvas);
     canvas.width = size.width; canvas.height = size.height;
@@ -166,14 +206,21 @@ const SCRIPT = String.raw`
         if (b && b.style.display !== 'none') toggleMasks();
       });
       window.addEventListener('resize', function () { requestAnimationFrame(inner); });
+      if (typeof ResizeObserver !== 'undefined' && parent) {
+        new ResizeObserver(function () {
+          var nextW = parent.clientWidth;
+          if (nextW > 0 && Math.abs(nextW - lastAvailW) >= 1) requestAnimationFrame(inner);
+        }).observe(parent);
+      }
       oneTime = true;
     }
-    hide = false;
-    drawShapes(canvas, false);
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    drawShapes(canvas, hide);
   }
   function setup() {
     var err = document.getElementById('err');
     if (err) err.textContent = '';
+    hide = false;
     var img = document.querySelector('#image-occlusion-container img');
     var go = function () { requestAnimationFrame(inner); };
     if (!img || img.complete) go();

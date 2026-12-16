@@ -1,3 +1,20 @@
+## KEY-701: Image occlusion cards fill card width up to natural size in review and editor preview (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
+- **Cause:** `SafeCardRenderer.tsx` constrained `#image-occlusion-container` with `max-height: calc(95vh - 40px)`. Inside the auto-sizing sandboxed iframe (`minHeight: 140px`), `95vh` resolved against the iframe's own viewport height (~140–310 px) rather than the app window, shrinking portrait pages (884×1041) to ~150 px wide; in addition, `SrsReviewScreen.tsx` and `NoteEditorModal.tsx` used `justify-center` on `overflow-y-auto` flex columns (which clips the top of tall cards when scrolling), and `image-occlusion-frame.ts` reset `hide = false` on window resize (un-toggling `M`).
+- **Fix (no new dependencies, no DB change, iframe sandbox & messages unchanged):**
+  - `src/shared/revision/image-occlusion-frame.ts`: exported pure `computeImageOcclusionSize(naturalWidth, naturalHeight, availableWidth)` (card available width up to natural size, preserving aspect ratio) and used the same rule (`computeDisplaySize`) in the inlined frame script; preserved `hide` across resizes (resetting only in `setup()`); added a `ResizeObserver` on the container parent so width changes redraw masks and labels in exact alignment.
+  - `src/renderer/components/knowledge/SafeCardRenderer.tsx`: replaced `#image-occlusion-container { max-height: calc(95vh - 40px) }` with `width: 100%; max-width: 100%;`.
+  - `src/renderer/components/knowledge/SrsReviewScreen.tsx` & `src/renderer/components/knowledge/NoteEditorModal.tsx`: replaced `justify-center` on scroll containers with `my-auto` on children (`shrink-0` on preview box) so short cards stay centered while tall image-occlusion cards scroll cleanly from the top.
+  - `tests/ui/safe-card-renderer.test.ts`: added unit tests for `computeImageOcclusionSize` (desktop 1400 px, narrow 480 px, small image not upscaled, landscape, invalid inputs) and verified `95vh` is absent from `SafeCardRenderer`.
+  - `scripts/image-occlusion-live/main.cjs`: added 1400 px review-frame size assertions (`w >= 550`, `h >= 600`) and a 480 px narrow-window check + screenshot (`06-review-front-480-{ar,en}.png`).
+- **Checks:**
+  - Focused tests (`tests/ui/safe-card-renderer.test.ts`): **11/11 PASS**.
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main` & `npm run build:renderer`: PASS.
+  - Live check (`node scripts/image-occlusion-live/run.mjs`): **PASS** in AR and EN (`reviewFrontBox1400: 678×813`, `reviewFrontBox480: 414×502, overflow: 0`, `rendererErrors: []`, masks & labels & `M` toggle verified; screenshots `01-editor-hide-all`, `02-review-front-hide-all`, `03-review-back`, `04-review-masks-toggled`, `06-review-front-480` inspected in AR/EN).
+  - Full test suite (`node scripts/test-runner.js`): **3,599/3,600 PASS** across 435 suites (1 known parallel timing flake `tests/services/slash-search-library-measure.test.ts` `21.71ms < 15ms`, passed **5/5** in `4.853ms` on rerun).
+- **Files:**
+  - `src/shared/revision/image-occlusion-frame.ts`, `src/renderer/components/knowledge/SafeCardRenderer.tsx`, `src/renderer/components/knowledge/SrsReviewScreen.tsx`, `src/renderer/components/knowledge/NoteEditorModal.tsx`, `tests/ui/safe-card-renderer.test.ts`, `scripts/image-occlusion-live/main.cjs`, `CURRENT_TASK.md`.
+
 ## KEY-699: Normalized Arabic Word (`.docx`) view PDF text layer & disabled optional ligatures (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
 - **Cause:** Chromium `printToPDF` (`src/main/services/digital/docx-view.service.ts`) emitted Arabic text in view-only DOCX PDFs as individual Arabic Presentation Form glyphs (`U+FB50–U+FEFF`) in visual left-to-right order (e.g. `ﺔﻳرﺪﻨﻜﺳﻹا` instead of `الإسكندرية`), breaking `.textLayer` copy, selection, WordLookup, and search; optional Arabic font ligatures (`liga`/`clig`) also produced swapped two-letter `/ToUnicode` pairs in `extractPdfText` (`المدن`→`املدن`, `التي`→`اليت`, `في`→`يف`).
 - **Fix (DOCX view PDFs only; no new dependencies, no DB change):**

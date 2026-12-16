@@ -196,3 +196,40 @@ test('safe card renderer (KEY-653): fresh iframe key on srcDoc change and non-lo
   assert.ok(html.includes('getBoundingClientRect().height'), 'reportHeight measures body/card bounding height rather than viewport scrollHeight');
   assert.ok(!html.includes('document.documentElement.scrollHeight || document.body.scrollHeight'), 'must not feed iframe viewport height back into resize');
 });
+
+test('image occlusion sizing (KEY-701): fills card width up to natural size and avoids 95vh iframe cap', async () => {
+  const { computeImageOcclusionSize } = await import('../../src/shared/revision/image-occlusion-frame');
+
+  // Portrait scanned page (884 x 1041) inside ~680px review card fills available width
+  const desktop = computeImageOcclusionSize(884, 1041, 680);
+  assert.equal(desktop.width, 680);
+  assert.ok(Math.abs(desktop.height - (680 * 1041) / 884) < 0.01);
+
+  // Narrow 480px window (~368px available) shrinks proportionally without overflow
+  const narrow = computeImageOcclusionSize(884, 1041, 368);
+  assert.equal(narrow.width, 368);
+  assert.ok(Math.abs(narrow.height - (368 * 1041) / 884) < 0.01);
+
+  // Small image is not upscaled beyond its natural width
+  const small = computeImageOcclusionSize(300, 200, 680);
+  assert.deepEqual(small, { width: 300, height: 200 });
+
+  // Landscape image wider than card scales down to available width
+  const landscape = computeImageOcclusionSize(1600, 900, 640);
+  assert.deepEqual(landscape, { width: 640, height: 360 });
+
+  // Non-positive or invalid inputs fail safely
+  assert.deepEqual(computeImageOcclusionSize(0, 100, 640), { width: 0, height: 0 });
+  assert.deepEqual(computeImageOcclusionSize(884, 1041, 0), { width: 884, height: 1041 });
+
+  // SafeCardRenderer no longer caps #image-occlusion-container with calc(95vh - 40px)
+  const html = renderToString(
+    React.createElement(SafeCardRenderer, {
+      html: '<div id="image-occlusion-container"><canvas id="image-occlusion-canvas"></canvas></div>',
+      side: 'front',
+      theme: 'dark',
+    }),
+  );
+  assert.ok(!html.includes('95vh'), 'must not constrain image occlusion container height with iframe vh');
+  assert.ok(html.includes('computeDisplaySize'), 'frame script includes width-based display sizing');
+});

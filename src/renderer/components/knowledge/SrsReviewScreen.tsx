@@ -742,15 +742,15 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       {/* Main Card Stage */}
       <div
         ref={cardStageRef}
-        className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-6 flex flex-col items-center justify-center"
+        className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-6 flex flex-col items-center"
       >
         {loading && !queue ? (
-          <div className="w-full max-w-[740px] space-y-4">
+          <div className="w-full max-w-[740px] my-auto space-y-4">
             <div className="h-8 w-40 mx-auto rounded-lg bg-surface animate-pulse" />
             <div className="h-44 rounded-2xl bg-surface animate-pulse" />
           </div>
         ) : error && !queue ? (
-          <div role="alert" className="w-full max-w-[560px] rounded-2xl border border-danger/30 bg-surface p-8 text-center space-y-4">
+          <div role="alert" className="w-full max-w-[560px] my-auto rounded-2xl border border-danger/30 bg-surface p-8 text-center space-y-4">
             <div className="inline-flex items-center justify-center size-11 rounded-full bg-danger/10 text-danger">
               <AlertTriangle className="size-5" aria-hidden="true" />
             </div>
@@ -771,7 +771,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
             </div>
           </div>
         ) : !card ? (
-          <div className="w-full max-w-[600px] space-y-6 text-center">
+          <div className="w-full max-w-[600px] my-auto space-y-6 text-center">
             {!queue?.nextDue && (queue?.reviewedToday ?? 0) === 0 ? (
               <div data-srs-empty-state>
                 <EmptyState
@@ -814,7 +814,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
             <ReviseNextList />
           </div>
         ) : (
-          <div data-srs-card={card.id} className="w-full max-w-[760px] mx-auto space-y-6">
+          <div data-srs-card={card.id} className="w-full max-w-[760px] mx-auto my-auto space-y-6">
             {/* Hidden or subtle kind indicator for accessibility and practice cards */}
             {(card.questionKind ?? 'recall') === 'recall' ? (
               <span className="sr-only">{t(kindKey(card.questionKind ?? 'recall'))}</span>

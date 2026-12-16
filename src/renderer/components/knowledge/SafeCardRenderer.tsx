@@ -321,8 +321,8 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       font-size: 1rem;
       margin: 0 4px;
     }
-    /* Image occlusion layout (Anki review.scss), applied to every card like Anki does. */
-    #image-occlusion-container { position: relative; margin: 0 auto; max-height: calc(95vh - 40px); }
+    /* Image occlusion layout (Anki review.scss), sized to card width up to natural size (KEY-701). */
+    #image-occlusion-container { position: relative; margin: 0 auto; width: 100%; max-width: 100%; }
     #image-occlusion-container img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: unset; max-height: unset; }
     #image-occlusion-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
     #toggle { margin-top: 12px; padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--fg); cursor: pointer; font: inherit; font-size: 0.9em; }

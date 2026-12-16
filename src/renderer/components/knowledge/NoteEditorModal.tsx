@@ -424,18 +424,18 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             )}
 
             {/* Sandbox Card Frame */}
-            <div className="flex-1 flex flex-col justify-center items-center p-4 bg-surface rounded-2xl border border-subtle shadow-xs min-h-[260px]">
+            <div className="flex-1 shrink-0 flex flex-col items-center p-4 bg-surface rounded-2xl border border-subtle shadow-xs min-h-[260px]">
               {currentPreviewCard ? (
                 <SafeCardRenderer
                   html={previewTab === 'front' ? currentPreviewCard.front : currentPreviewCard.back}
                   css={selectedType?.css}
                   side={previewTab}
                   rtl={selectedType?.fields[0]?.rtl}
-                  className="w-full"
+                  className="w-full my-auto"
                   ioStrings={ioStrings}
                 />
               ) : (
-                <p className="text-xs text-muted italic">{t('noteEditorFrontEmpty')}</p>
+                <p className="text-xs text-muted italic my-auto">{t('noteEditorFrontEmpty')}</p>
               )}
             </div>
           </div>
