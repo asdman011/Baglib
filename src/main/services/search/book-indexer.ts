@@ -299,7 +299,8 @@ export class BookIndexer {
       pages = splitExtractedPdfPages(extracted.text);
       const hasValidNativeText = !classification.nativeTextCorrupt && pages.some(page => /\p{L}/u.test(page));
       const repo = new ContentFtsRepository(this.db());
-      const rows = repo.pageRows(file.id);
+      const rows = await repo.pageRowsAsync(file.id, signal);
+      if (signal.aborted) return;
 
       if (hasValidNativeText) {
         state = 'text';

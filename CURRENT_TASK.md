@@ -1,3 +1,19 @@
+## KEY-700: Shadow-table & non-blocking `ContentFtsRepository.pageRows()` eliminates 1.7 s indexing freeze (2026-12-16). Agent: Antigravity. Status: implemented, verified, pushing (Jira commented, In Review)
+- **Cause:** `ContentFtsRepository.pageRows()` (`src/main/database/repositories/content-fts.repository.ts`) ran `SELECT rowid, page_number FROM book_content_fts WHERE book_id = ?` on an `UNINDEXED` column, scanning all 30,429 FTS rows and their ~300 MB of text overflow pages synchronously on the main process (~1,546 ms cold / 201–215 ms warm on the library copy).
+- **Fix (no DB schema change):**
+  - `src/main/database/repositories/content-fts.repository.ts`: updated `pageRows()` to read `id, c1` directly from the FTS5 content shadow table (`book_content_fts_content WHERE c0 = ?`), skipping text overflow pages (with fallback to `book_content_fts` when the shadow table is absent) and mutating bucket arrays in place; added `pageRowsAsync(bookId, signal, batchSize = 500)` which scans `book_content_fts_content` in 500-row `id` slices yielding via `setImmediate` (falling back to `pageRows()` if the shadow table is absent).
+  - `src/main/services/search/book-indexer.ts`: updated `BookIndexer.book()` to await `repo.pageRowsAsync(file.id, signal)` with an abort check.
+  - `tests/services/book-text-status.test.ts`: added unit tests verifying `pageRows()` and `pageRowsAsync()` match the virtual-table query across multiple books, page/book deletes, and `putPages()`/`indexBook()` inserts, plus fallback when `book_content_fts_content` is absent.
+- **Checks:**
+  - Largest-book benchmark on `.baglib-data/KEY-504-copy/baglib.db` (`2c87daf7-078c-44ba-a23f-7bf8717c475d`, 1,371 pages): before **1,546.26 ms** cold / **201–215 ms** warm -> after `pageRows()` **88.1 ms** (67–102 ms warm), `pageRowsAsync()` **102.72 ms** total with **6.42 ms** max event-loop lag (`mapsEqual: true`).
+  - Focused tests (`tests/services/book-text-status.test.ts`): **15/15 PASS**.
+  - `node node_modules/typescript/bin/tsc --noEmit`: 0 errors.
+  - `npm run build:main` & `npm run build:renderer`: PASS.
+  - Full test suite (`node scripts/test-runner.js`): **3,597/3,597 PASS** (0 failures across 435 suites).
+  - Live check (`BAGLIB_KEY504_DB=.baglib-data/KEY-504-copy/baglib.db node scripts/search-live/run.mjs`): **PASS** (`code: 0`, `errors: []`, `profileDeleted: true`), **0 `[baglib:freeze]` blocks naming `pageRows`**.
+- **Files:**
+  - `src/main/database/repositories/content-fts.repository.ts`, `src/main/services/search/book-indexer.ts`, `tests/services/book-text-status.test.ts`, `CURRENT_TASK.md`.
+
 ## Review of the In Review queue, batches 1-4 and Coursera (2026-12-16). Agent: Claude Code. Status: reviewed; three script commits, one app fix (KEY-500), pushed; Jira updated
 - **Done in Jira after review, with a comment each:**
   - library: KEY-504, 511, 517, 529, 530, 547;

@@ -94,9 +94,55 @@ export class ContentFtsRepository {
   /** The rows of a book by page. */
   public pageRows(bookId: string): Map<number, number[]> {
     const rows = new Map<number, number[]>();
-    for (const row of this.db.prepare('SELECT rowid AS id, page_number AS page FROM book_content_fts WHERE book_id = ?').all(bookId) as { id: number; page: number | string }[]) {
+    let list: { id: number; page: number | string }[];
+    try {
+      // Read c0 (book_id) and c1 (page_number) directly from the FTS5 content shadow table
+      // so SQLite skips reading the large c4/c5 text overflow pages.
+      list = this.db
+        .prepare('SELECT id, c1 AS page FROM book_content_fts_content WHERE c0 = ?')
+        .all(bookId) as { id: number; page: number | string }[];
+    } catch {
+      list = this.db
+        .prepare('SELECT rowid AS id, page_number AS page FROM book_content_fts WHERE book_id = ?')
+        .all(bookId) as { id: number; page: number | string }[];
+    }
+    for (const row of list) {
       const page = Number(row.page);
-      rows.set(page, [...rows.get(page) ?? [], row.id]);
+      const existing = rows.get(page);
+      if (existing) existing.push(row.id);
+      else rows.set(page, [row.id]);
+    }
+    return rows;
+  }
+
+  /**
+   * Non-blocking version of pageRows(): scans the FTS5 content shadow table in small rowid
+   * slices yielding via setImmediate so large libraries never stall the main-process event loop.
+   */
+  public async pageRowsAsync(bookId: string, signal?: AbortSignal, batchSize = 500): Promise<Map<number, number[]>> {
+    let stmt: Database.Statement;
+    try {
+      stmt = this.db.prepare(
+        'SELECT id, c0, c1 AS page FROM book_content_fts_content WHERE id > ? ORDER BY id LIMIT ?'
+      );
+    } catch {
+      return this.pageRows(bookId);
+    }
+    const rows = new Map<number, number[]>();
+    let lastId = 0;
+    for (;;) {
+      if (signal?.aborted) return rows;
+      const batch = stmt.all(lastId, batchSize) as { id: number; c0: string | null; page: number | string }[];
+      for (const row of batch) {
+        if (row.c0 !== bookId) continue;
+        const page = Number(row.page);
+        const existing = rows.get(page);
+        if (existing) existing.push(row.id);
+        else rows.set(page, [row.id]);
+      }
+      if (batch.length < batchSize) break;
+      lastId = batch[batch.length - 1].id;
+      await new Promise<void>(resolve => setImmediate(resolve));
     }
     return rows;
   }

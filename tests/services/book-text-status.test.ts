@@ -563,3 +563,78 @@ describe('KEY-691: BookIndexer indexedIds cache', () => {
     }
   });
 });
+
+describe('KEY-700: ContentFtsRepository.pageRows & pageRowsAsync', () => {
+  it('returns the exact same rowid map as the FTS virtual table across multiple books, deletes, and inserts', async () => {
+    const { db, ftsRepo } = openMigratedDb();
+    try {
+      const expectedFromVirtualTable = (bookId: string): Map<number, number[]> => {
+        const map = new Map<number, number[]>();
+        const rows = db
+          .prepare('SELECT rowid AS id, page_number AS page FROM book_content_fts WHERE book_id = ?')
+          .all(bookId) as { id: number; page: number | string }[];
+        for (const r of rows) {
+          const p = Number(r.page);
+          map.set(p, [...(map.get(p) ?? []), r.id]);
+        }
+        return map;
+      };
+
+      ftsRepo.indexBook('book-a', [
+        { pageNumber: 1, content: 'First page of book A' },
+        { pageNumber: 2, content: 'Second page of book A' },
+        { pageNumber: 5, content: 'Fifth page of book A' },
+      ]);
+      ftsRepo.indexBook('book-b', [
+        { pageNumber: 1, content: 'الصفحة الأولى من الكتاب ب' },
+        { pageNumber: 2, content: 'الصفحة الثانية من الكتاب ب' },
+      ]);
+      ftsRepo.indexBook('book-c', [
+        { pageNumber: 10, content: 'Tenth page of book C' },
+      ]);
+
+      for (const id of ['book-a', 'book-b', 'book-c', 'book-missing']) {
+        const expected = expectedFromVirtualTable(id);
+        assert.deepEqual(ftsRepo.pageRows(id), expected, `sync pageRows mismatch for ${id}`);
+        assert.deepEqual(await ftsRepo.pageRowsAsync(id, undefined, 2), expected, `async pageRows mismatch for ${id}`);
+      }
+
+      // Delete one page from book-a, delete book-b completely, and insert/replace pages via putPages
+      ftsRepo.deletePage('book-a', 2);
+      ftsRepo.deleteBookIndex('book-b');
+      ftsRepo.putPages('book-a', [
+        { pageNumber: 1, content: 'Replaced first page of book A' },
+        { pageNumber: 3, content: 'Newly inserted third page of book A' },
+      ]);
+      ftsRepo.indexBook('book-b', [
+        { pageNumber: 4, content: 'صفحة جديدة للكتاب ب' },
+      ]);
+
+      for (const id of ['book-a', 'book-b', 'book-c']) {
+        const expected = expectedFromVirtualTable(id);
+        assert.deepEqual(ftsRepo.pageRows(id), expected, `sync pageRows mismatch after mutations for ${id}`);
+        assert.deepEqual(await ftsRepo.pageRowsAsync(id, undefined, 2), expected, `async pageRows mismatch after mutations for ${id}`);
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  it('falls back to querying book_content_fts when book_content_fts_content shadow table is absent', async () => {
+    const db = new Database(':memory:');
+    try {
+      db.exec(`CREATE TABLE book_content_fts (book_id TEXT, page_number INTEGER, content TEXT);`);
+      db.prepare("INSERT INTO book_content_fts (book_id, page_number, content) VALUES ('w-1', 1, 'hello')").run();
+      db.prepare("INSERT INTO book_content_fts (book_id, page_number, content) VALUES ('w-1', 2, 'world')").run();
+      db.prepare("INSERT INTO book_content_fts (book_id, page_number, content) VALUES ('w-2', 1, 'other')").run();
+
+      const repo = new ContentFtsRepository(db);
+      const syncMap = repo.pageRows('w-1');
+      const asyncMap = await repo.pageRowsAsync('w-1');
+      assert.deepEqual(syncMap, new Map([[1, [1]], [2, [2]]]));
+      assert.deepEqual(asyncMap, syncMap);
+    } finally {
+      db.close();
+    }
+  });
+});
