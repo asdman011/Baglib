@@ -1,3 +1,8 @@
+## KEY-705: user decisions recorded; full research copied into Jira (2026-12-16). Agent: Claude Code. Status: plan only, To Do (phase 2)
+- **User decisions:** year groups offer both Hijri and Gregorian, with a switch; the "group all by year" switch lives in Notes. Still open: whether to bundle QSAC for ayah subjects.
+- **Jira:** the KEY-705 description now holds the full research record, so it can be reviewed or reproduced: the method and prompt, findings for each app with links, datasets and licences, the 13 unsourced items, the lessons applied, the plan and the decisions.
+- **Files:** `docs/features/feature - Notes sorting and grouping.md`, `CURRENT_TASK.md`.
+
 ## KEY-705: research and plan for per-area note sorting and grouping (2026-12-16). Agent: Claude Code. Status: plan committed; the task stays To Do (phase 2)
 - Gemini 4 Neon (Thinking High, Search Google on) covered Obsidian, Logseq, Notion, Zotero, Calibre, Readwise, Apple Notes, Bear, Tana, Capacities, Quran apps, Al-Diwan and Shamela, plus datasets and their licences. It reported 13 unsourced items.
 - Spot-checked by fetching: Capacities group-by, the Zotero per-collection thread, the QSAC licence (CC BY 4.0) and Bear's date-preserving import.

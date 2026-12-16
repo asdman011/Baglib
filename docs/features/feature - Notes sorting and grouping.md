@@ -96,10 +96,12 @@ Gemini listed 13 unsourced items, mostly how Quran apps and Calibre treat import
 - **Overlapping eras and several subjects per ayah:** a note shows in each group it belongs to, with a mark so the count isn't confusing.
 - **Speed:** groups are built from the notes already loaded. The tree code is pure and tested. Above ~10k notes, compute the counts in SQL.
 
-## Decisions for the user
+## Decisions
 
-1. Year groups by Gregorian year, Hijri year, or both as a switch?
-2. Should "group all by year" be a switch in Notes, or a Settings option?
-3. Quran subjects: use the installed ayah-topics pack only, or also bundle QSAC (CC BY 4.0, a download, so it needs a yes)?
+1. **Decided by the user (2026-12-16):** year groups offer **both Hijri and Gregorian**, with a switch between them.
+2. **Decided by the user (2026-12-16):** the "group all by year" switch lives **in Notes** (at the folder list), not in Settings.
+3. **Open:** Quran subjects from the installed ayah-topics pack only, or also bundle QSAC (CC BY 4.0, a download, so it needs a yes)? Decide when Phase 3 starts.
+
+The full research record (sources, findings per app, unsourced items) is also in the Jira task KEY-705, so it can be reviewed or reproduced at implementation time.
 
 Database: no change is needed for Phases 1 and 3. Phase 2 may add one optional field, recorded here as the choice to make then.
