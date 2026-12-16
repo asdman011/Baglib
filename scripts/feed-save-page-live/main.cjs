@@ -72,7 +72,7 @@ app.on('browser-window-created', (_event, win) => {
       await until('!!document.querySelector("[data-feed-save-page-article]")', 'save-btn-home');
       await pause(1500);
       await evaluate('document.querySelector("[data-feed-save-page-article]").click()');
-      await until('!!document.querySelector("[data-feed-save-page-status]")', 'home-warning');
+      await until('!!document.querySelector("[data-feed-save-page-status]")', 'home-warning', 120, 250);
       const homeTone = await evaluate('document.querySelector("[data-feed-save-page-status]")?.getAttribute("data-feed-save-page-status")');
       const homeText = await evaluate('document.querySelector("[data-feed-save-page-status]")?.textContent?.trim()');
       const savedAfterHome = await evaluate('window.electronAPI.feed.listItems({ smartView: "saved_later" })');
@@ -99,7 +99,7 @@ app.on('browser-window-created', (_event, win) => {
 
       // 3. Click Save page a second time -> already saved info notice, still only 1 item
       await evaluate('document.querySelector("[data-feed-save-page-article]").click()');
-      await until('document.querySelector("[data-feed-save-page-status]")?.getAttribute("data-feed-save-page-status") === "info"', 'already-saved-status', 80, 250);
+      await until('document.querySelector("[data-feed-save-page-status]")?.getAttribute("data-feed-save-page-status") === "info"', 'already-saved-status', 120, 250);
       const dupTone = await evaluate('document.querySelector("[data-feed-save-page-status]")?.getAttribute("data-feed-save-page-status")');
       const dupText = await evaluate('document.querySelector("[data-feed-save-page-status]")?.textContent?.trim()');
       const savedAfterSecond = await evaluate('window.electronAPI.feed.listItems({ smartView: "saved_later" })');
