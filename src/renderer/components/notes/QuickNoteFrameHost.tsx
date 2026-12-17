@@ -6,6 +6,10 @@ import { useToastOptional } from '../ui/Toast';
 import { keptPictures } from '../../libs/note-pictures';
 import { MAX_PICTURE_BYTES, PICTURE_TYPES } from '../../../shared/note-pictures';
 import type { ResearchEditorBridge } from '../../../shared/research-editor';
+import { createResearchSourceSearch } from '../research/source-search';
+import { collectionKeys } from '../../utils/sunnah-collections';
+import { translations } from '../../translations';
+import { useOpenStudyLink } from '../../utils/use-study-link';
 import {
   quickNoteFrame,
   type QuickNoteFormatCommand,
@@ -28,7 +32,11 @@ const getServerDemand = () => false;
  * a quick-note or note editor is actually engaged, avoiding loading the research editor at launch.
  */
 export const QuickNoteFrameHost: React.FC = () => {
-  const { theme, lang, dir, t } = useWorkspace();
+  const { theme, lang, dir, t, books } = useWorkspace();
+  // KEY-715: the notes log's "/" menu lists resources (Quran, hadith, poetry, books…) as the Editor's does.
+  const { openLink } = useOpenStudyLink();
+  const current = useRef({ books, lang, openLink });
+  useLayoutEffect(() => { current.current = { books, lang, openLink }; }, [books, lang, openLink]);
   const toast = useToastOptional();
   const needed = useSyncExternalStore(subscribeDemand, getDemand, getServerDemand);
   const warn = useRef((_why: 'kind' | 'size') => {});
@@ -68,6 +76,16 @@ export const QuickNoteFrameHost: React.FC = () => {
         delete: async () => {},
         list: () => window.electronAPI.researchEditor.blobs.list(),
       },
+      sources: createResearchSourceSearch(
+        window.electronAPI,
+        () => current.current.books,
+        url => current.current.openLink(url),
+        id => {
+          const key = collectionKeys[id as keyof typeof collectionKeys];
+          return key ? translations[current.current.lang][key] : id;
+        },
+        () => current.current.lang,
+      ),
       quickNote: {
         onMarkdownChange: md => {
           quickNoteFrame.emitMarkdownChange(md);

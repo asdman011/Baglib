@@ -1,3 +1,17 @@
+## KEY-715 (part 1) and KEY-692 (2026-12-17). Agent: Claude Code. Status: slash menu pushed; corpus cleaned locally
+- **KEY-715, slash menu in the notes log:** the notes-log BlockSuite frame (`QuickNoteFrameHost`) had no `sources` bridge, so `baglib:sources` slash items (`when: () => Boolean(bridge?.sources)`) were hidden.
+  - The frame now gets the same `createResearchSourceSearch` bridge as the Editor; links open through `useOpenStudyLink`.
+  - The separate notes editor is kept, as the user asked (2026-12-17). Moving the canvas into the notes log is next.
+  - Live check (throwaway profile, off-screen): the "/" menu lists Quran, hadith, poetry, book quote, dictionary, people and Wikipedia. Picking Quran opens its search, and "الرحمن" returns 8 results. Checked in Arabic and English.
+- **KEY-692, English hadith joins (user: "rebuild the dataset if it is only the English"):**
+  - Ran `clean_english_joins.py --apply --allow-in-place` on the local build corpus `tools/hadith-alignment/data/output/sunnah_merged_quranlab_v1.sqlite` (not tracked in Git). The original is backed up in `.baglib-data/key692-backup/`.
+  - Results: `thepeople` 68→0, `willenter` 1→0, `ofthe ` 95→0. Arabic unchanged (73,325 rows; Arabic_Hadith total length 36,738,344 before and after).
+  - `rebuild_sunnah_fts.py` was rerun and its verification passes; the FTS "thepeople" query returns 0, while "the people" returns 3,935.
+  - Today's English hadith card reads cleanly. No dataset goes to GitHub.
+  - The user's installed app keeps its own copy until the next build or install.
+- **Checks:** tsc 0 errors; build:main and build:renderer pass; test-runner: 0 failures.
+- **Files:** `src/renderer/components/notes/QuickNoteFrameHost.tsx`, `CURRENT_TASK.md`.
+
 ## KEY-714: stop over-trimming lecture and media titles; one-off startup repair (2026-12-17). Agent: Antigravity. Status: pushed; Jira In Review
 - **Cause:** `FilenameParser.extractArabicCulturalAttributes` matched `ط\.?\s*` with both dot and space optional, so any Arabic word starting with `ط` (like `طرق` in `تعدد طرق تربية الأطفال...`) was treated as a publisher prefix and stripped the rest of the title down to one word (`تعدد`). Inline role markers (`by`, `تحقيق`, `للـ`) also matched inside prose titles.
 - **Fix:**
