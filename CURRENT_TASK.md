@@ -1,3 +1,26 @@
+## KEY-732: lectures play at once; the face filter joins in when ready, with a switch in the ⋯ menu (2026-12-17). Agent: Claude Code. Status: pushed
+- **Request (Ammar):**
+  - don't hold a lecture blurred while the filter starts; play it on click, run the filter in the background, and apply its covers once it works;
+  - add an on/off switch in the Lectures ⋯ menu;
+  - the filter is an add-on, so a missing filter must never crash the app.
+  - This replaces the KEY-638/KEY-731 rule "blurred until the first frame is checked" for lectures; Ammar chose it.
+- **Done (`VideoModestyOverlay.tsx`):**
+  - the 'pending' state no longer blurs. Only a nudity verdict (or a face verdict without faces-only) blurs; women's faces get moving patches as before.
+  - Verdict 'error' (models missing, engine failed) and frames that can't be read now leave the lecture uncovered instead of blurred.
+  - A missing `modesty` API or `checkBytes` simply turns the filter off.
+- **Switch:**
+  - new setting `modesty.lectures.v1` `{ enabled }`, default on, with `useLectureBlur()` / `setLectureBlur()`. Turning it on warms the engine; turning it off removes covers at once.
+  - `ScreenSettingsMenu` items take an optional `checked` and are then drawn as a switch (`menuitemcheckbox`).
+  - The Lectures menu shows "Blur faces in lectures" / «تمويه الوجوه في المحاضرات» only when the filter is installed and on.
+  - The settings-directory coverage list is updated.
+- **Checks:**
+  - tsc, build:main, build:renderer; full runner 3,655/3,655. New `tests/ui/video-modesty-overlay.test.ts` covers: no blur while starting, nudity still blurs, error/throw/missing API leave it uncovered, the switch turns off/on and is saved.
+  - Live with the real Arabic lecture, AR dark + EN light, fresh profiles, lecture picked at once:
+    - the picture shows in 0.23–0.33 s, never blurred;
+    - it plays at once, and the filter joined after 12.3 s (cold engine) while playing;
+    - the ⋯ menu shows Import, the switch (on) and Settings, inside the window in both languages.
+- **Files:** `src/renderer/components/modesty/VideoModestyOverlay.tsx`, `src/renderer/components/layout/ScreenSettingsMenu.tsx`, `src/renderer/components/lectures/LecturesView.tsx`, `src/renderer/translations.ts`, `tests/ui/settings-directory-coverage.test.ts`, `tests/ui/video-modesty-overlay.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-731: lectures no longer stay blurred for seconds while the face filter starts (2026-12-17). Agent: Claude Code. Status: pushed
 - **Cause:** with the modesty filter on, a lecture stays blurred until its first frame has been checked (by design). That first check started the filter engine cold. Measured in off-screen runs with a fresh profile:
   - engine load: ~1.5 s;

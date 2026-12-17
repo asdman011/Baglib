@@ -9,6 +9,8 @@ export interface ScreenSettingsMenuItem {
   id: string;
   label: string;
   icon?: React.ReactNode;
+  /** KEY-732: set for an on/off item; the menu draws it as a switch. */
+  checked?: boolean;
   onSelect: () => void;
 }
 
@@ -51,7 +53,8 @@ export const ScreenSettingsMenu: React.FC<{
             <button
               key={item.id}
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+              aria-checked={item.checked}
               data-screen-menu-item={item.id}
               onClick={item.onSelect}
               className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-start text-text hover:bg-surface-raised transition-colors cursor-pointer"
@@ -61,7 +64,12 @@ export const ScreenSettingsMenu: React.FC<{
                   {item.icon}
                 </span>
               )}
-              <span>{item.label}</span>
+              <span className="flex-1">{item.label}</span>
+              {item.checked !== undefined && (
+                <span aria-hidden="true" data-screen-menu-switch={item.checked ? 'on' : 'off'} className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${item.checked ? 'bg-pale-sky-500' : 'bg-border'}`}>
+                  <span className={`absolute top-0.5 size-3 rounded-full bg-white shadow transition-[inset-inline-start] ${item.checked ? 'start-[0.875rem]' : 'start-0.5'}`} />
+                </span>
+              )}
             </button>
           ))}
           <button

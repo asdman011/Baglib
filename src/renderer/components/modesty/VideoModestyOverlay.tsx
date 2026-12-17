@@ -3,10 +3,11 @@ import React, { useEffect, useState } from 'react';
 import type { ModestyResult } from '../../../shared/modesty';
 
 /**
- * BagLib's modesty filter on its own video players (KEY-638: local lectures). The video stays blurred until a frame
- * has been checked; while it plays a frame is checked about every 1.5 s and women are covered by patches that move
- * with them; nudity, or a video whose frames cannot be read, stays blurred. Alt+click shows the video, and Alt+click
- * again covers it again. Nothing is changed in the file itself.
+ * BagLib's modesty filter on its own video players (KEY-638: local lectures). KEY-732: the lecture plays at once;
+ * the filter starts in the background and its covers appear as soon as a frame has been checked. While it plays a
+ * frame is checked about every 1.5 s and women are covered by patches that move with them; nudity blurs the whole
+ * picture. The filter is an add-on: when it is missing, off for lectures, fails or cannot read the video, the lecture
+ * simply plays. Alt+click shows the video, and Alt+click again covers it again. Nothing is changed in the file itself.
  */
 type Mode = 'pending' | 'clear' | 'faces' | 'blur';
 const EVERY_MS = 1500;
@@ -22,7 +23,38 @@ const filterStatus = () => asked ??= (window.electronAPI?.modesty?.status?.() ??
  * time. The Lectures screen calls this when it opens, so the models are usually ready before a lecture is chosen.
  */
 export function warmVideoModesty(): void {
-  void filterStatus().then(s => { if (s.active) void window.electronAPI?.modesty?.warm?.().catch(() => undefined); });
+  void Promise.all([filterStatus(), readLectureBlur()]).then(([s, on]) => {
+    if (s.active && (lectureBlur ?? on)) void Promise.resolve(window.electronAPI?.modesty?.warm?.()).catch(() => undefined);
+  }).catch(() => undefined);
+}
+
+/** KEY-732: the Lectures ⋯ menu's switch for the filter on lectures, kept in settings; on unless turned off. */
+export const LECTURE_MODESTY_KEY = 'modesty.lectures.v1';
+let lectureBlur: boolean | null = null;
+const lectureBlurListeners = new Set<(on: boolean) => void>();
+let lectureBlurRead: Promise<boolean> | null = null;
+const readLectureBlur = () => lectureBlurRead ??= Promise.resolve(window.electronAPI?.settings?.get?.(LECTURE_MODESTY_KEY, { enabled: true }))
+  .then(v => (lectureBlur = !(v && typeof v === 'object' && (v as { enabled?: unknown }).enabled === false)), () => (lectureBlur = true));
+
+export function setLectureBlur(on: boolean): void {
+  lectureBlur = on;
+  for (const listener of lectureBlurListeners) listener(on);
+  void Promise.resolve(window.electronAPI?.settings?.set?.(LECTURE_MODESTY_KEY, { enabled: on })).catch(() => undefined);
+  if (on) warmVideoModesty();
+}
+
+/** Whether the filter can run here at all, and whether it is on for lectures. */
+export function useLectureBlur(): { available: boolean; on: boolean } {
+  const [available, setAvailable] = useState(false);
+  const [on, setOn] = useState(lectureBlur ?? true);
+  useEffect(() => {
+    let alive = true;
+    void filterStatus().then(s => { if (alive) setAvailable(s.active); });
+    void readLectureBlur().then(v => { if (alive) setOn(lectureBlur ?? v); });
+    lectureBlurListeners.add(setOn);
+    return () => { alive = false; lectureBlurListeners.delete(setOn); };
+  }, []);
+  return { available, on };
 }
 
 async function frameBytes(video: HTMLVideoElement): Promise<Uint8Array | null> {
@@ -38,11 +70,13 @@ export function VideoModestyOverlay({ video, audio = false }: { video: React.Ref
   const [status, setStatus] = useState<{ active: boolean; facesOnly: boolean; blurPx: number } | null>(null);
   const [state, setState] = useState<{ mode: Mode; result?: ModestyResult; shown: boolean }>({ mode: 'pending', shown: false });
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const { on } = useLectureBlur();
   useEffect(() => { warmVideoModesty(); void filterStatus().then(setStatus); }, []);
 
   useEffect(() => {
     const el = video.current;
-    if (!el || audio || !status?.active) return;
+    const check = window.electronAPI?.modesty?.checkBytes;
+    if (!el || audio || !status?.active || !on || !check) return;
     let alive = true, busy = false, unreadable = false, lastCovered = 0;
     const sample = async () => {
       if (!alive || busy || unreadable || el.readyState < 2 || !el.videoWidth) return;
@@ -50,16 +84,17 @@ export function VideoModestyOverlay({ video, audio = false }: { video: React.Ref
       try {
         const bytes = await frameBytes(el);
         if (!bytes || !alive) return;
-        const result = await window.electronAPI.modesty.checkBytes(bytes, true);
-        if (!alive) return;
+        const result = await check(bytes, true);
+        // The filter could not check this frame (missing, starting over, failed): the lecture keeps playing as it is.
+        if (!alive || !result || result.verdict === 'error') return;
         const mode: Mode = result.verdict === 'clear' ? 'clear' : result.verdict === 'face' && status.facesOnly && result.boxes.length && result.width ? 'faces' : 'blur';
         // One frame where she is missed does not uncover her: covers stay for HOLD_MS after she was last seen.
         if (mode === 'clear' && Date.now() - lastCovered < HOLD_MS) return;
         if (mode !== 'clear') lastCovered = Date.now();
         setState(previous => ({ ...previous, mode, result }));
       } catch {
+        // Frames this player cannot read are not checked; the lecture plays uncovered rather than stuck.
         unreadable = true;
-        setState(previous => ({ ...previous, mode: 'blur' }));
       } finally { busy = false; }
     };
     const onSource = () => { unreadable = false; lastCovered = 0; setState({ mode: 'pending', shown: false }); };
@@ -84,13 +119,13 @@ export function VideoModestyOverlay({ video, audio = false }: { video: React.Ref
       el.removeEventListener('click', toggle, true);
       clearInterval(timer); resize.disconnect();
     };
-  }, [video, audio, status]);
+  }, [video, audio, status, on]);
 
-  const covered = Boolean(status?.active && !audio && !state.shown);
+  const covered = Boolean(status?.active && on && !audio && !state.shown);
   useEffect(() => {
     const el = video.current;
     if (!el) return;
-    el.style.setProperty('filter', covered && (state.mode === 'pending' || state.mode === 'blur') ? `blur(${status?.blurPx ?? 30}px)` : '');
+    el.style.setProperty('filter', covered && state.mode === 'blur' ? `blur(${status?.blurPx ?? 30}px)` : '');
     el.setAttribute('data-modesty', state.shown ? 'shown' : state.mode);
     return () => { el.style.removeProperty('filter'); };
   }, [video, covered, state.mode, state.shown, status?.blurPx]);

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Camera, Check, Columns2, FolderInput, Link2, ListPlus, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { BookOpen, Camera, Check, Columns2, EyeOff, FolderInput, Link2, ListPlus, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { lectureListRef } from '../../../shared/personal-lists';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
@@ -29,7 +29,7 @@ import { LectureContinueNext } from './LectureContinueNext';
 import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
 import { LectureTranscript } from './LectureTranscript';
 import { LectureMediaControls } from './LectureMediaControls';
-import { VideoModestyOverlay, warmVideoModesty } from '../modesty/VideoModestyOverlay';
+import { setLectureBlur, useLectureBlur, VideoModestyOverlay, warmVideoModesty } from '../modesty/VideoModestyOverlay';
 import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 
 const button = 'inline-flex items-center gap-1.5 rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-50';
@@ -465,6 +465,7 @@ export function LecturesView() {
   const tab = useOptionalTab();
   const tabRef = useRef(tab);
   useEffect(() => { warmVideoModesty(); }, []);
+  const lectureBlur = useLectureBlur();
   useEffect(() => { tabRef.current = tab; }, [tab]);
   const selectedRef = useRef(selected);
   useEffect(() => { selectedRef.current = selected; });
@@ -537,6 +538,14 @@ export function LecturesView() {
           icon: <FolderInput className="size-3.5" />,
           onSelect: () => add(true),
         },
+        // KEY-732: only when the picture filter is installed and on; otherwise there is nothing to switch.
+        ...(lectureBlur.available ? [{
+          id: 'lecture-face-blur',
+          label: t('lectureFaceBlur'),
+          icon: <EyeOff className="size-3.5" />,
+          checked: lectureBlur.on,
+          onSelect: () => setLectureBlur(!lectureBlur.on),
+        }] : []),
       ]}
     />
   );
