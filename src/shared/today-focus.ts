@@ -5,6 +5,8 @@ import type { SunnahCatalog, SunnahCollectionId, SunnahHadith } from './types/su
 
 /** Settings-store key holding the user's own order of today's books (book ids, top first). */
 export const TODAY_BOOK_ORDER_KEY = 'today.bookOrder.v1';
+/** Settings-store key: the user's own order of Today's courses (KEY-720), ids as in TodayCourseRow.id. */
+export const TODAY_COURSE_ORDER_KEY = 'today.courseOrder.v1';
 /** Settings-store key: show the Arabic sharh on Today's hadith card (default true). */
 export const TODAY_HADITH_SHARH_KEY = 'today.hadith.sharh.v1';
 /** Settings-store key: when today's hadith has no sharh of its own, borrow the grouped earlier hadith's sharh (default false). */

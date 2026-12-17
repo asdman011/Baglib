@@ -42,6 +42,8 @@ export interface CourseProgress {
   completed: boolean;
   lastActivity: string | null;
   url: string | null;
+  /** KEY-720: the course's own picture, when the site gave one. */
+  imageUrl?: string;
   left?: CourseLeft;
 }
 

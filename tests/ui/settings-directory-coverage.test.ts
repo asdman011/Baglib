@@ -33,6 +33,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'modesty.books.v1', // Per-book picture-filter choice, switched in the reader's menu (KEY-654).
   'planner.mini.position.v1', // Where the planner's small window was last dragged (KEY-469).
   'today.bookOrder.v1', // Order of the books on Today, changed with the arrows beside each book (KEY-646).
+  'today.courseOrder.v1', // Order of the courses on Today, changed with the arrows in the course list (KEY-720).
   'search.window.position.v1', // Last position and size of the standalone global search window (KEY-581).
   'search.indexedIdsCache.v1', // Cached set of indexed FTS book IDs keyed on docsize/structure (KEY-691).
   'settings.window.position.v1', // Last position and size of the standalone Settings window (KEY-679).

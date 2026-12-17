@@ -150,6 +150,7 @@ export function mergeCourseProgress(courses: CourseProgress[]): CourseProgress[]
       completed: existing.completed || item.completed || bestProgress >= 100,
       lastActivity: bestActivity,
       url: existing.url ?? item.url,
+      ...(existing.imageUrl ?? item.imageUrl ? { imageUrl: existing.imageUrl ?? item.imageUrl } : {}),
     });
   }
   return [...byId.values()];

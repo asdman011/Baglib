@@ -8,7 +8,7 @@ export const COURSERA_PARTITION = 'persist:coursera';
 const DEFAULT_MIN_SYNC_MS = 5000;
 const MAX_OUTLINES = 20;
 const PAUSE_MS = 300;
-const MEMBERSHIPS = '/api/memberships.v1?q=me&limit=100&includes=courseId,courses.v1&fields=courseId,role,enrolledTimestamp,lastAccessedTimestamp,courses.v1(name,slug,courseType)';
+const MEMBERSHIPS = '/api/memberships.v1?q=me&limit=100&includes=courseId,courses.v1&fields=courseId,role,enrolledTimestamp,lastAccessedTimestamp,courses.v1(name,slug,courseType,photoUrl)';
 
 const ALLOWED_COURSERA_HOSTS = new Set([
   'www.coursera.org',
@@ -84,6 +84,17 @@ interface CourseMeta {
   slug?: string;
   type: string;
   program: string;
+  /** KEY-720: the course's own picture (an https address on Coursera's image servers). */
+  photoUrl?: string;
+}
+
+/** Only an https picture address is kept; anything else is dropped. */
+function safePhotoUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  try {
+    const url = new URL(raw.trim());
+    return url.protocol === 'https:' && raw.length <= 2000 ? url.toString() : undefined;
+  } catch { return undefined; }
 }
 
 interface ProgressRecord {
@@ -123,6 +134,7 @@ function collectMeta(obj: Record<string, unknown>, metaMap: Map<string, CourseMe
     : typeof obj.type === 'string' && obj.type.trim() ? obj.type.trim()
     : 'Course';
   const program = typeof obj.programName === 'string' ? obj.programName.trim() : '';
+  const photoUrl = safePhotoUrl(obj.photoUrl ?? obj.imageUrl ?? obj.promoPhoto);
 
   const existing = metaMap.get(id);
   metaMap.set(id, {
@@ -131,6 +143,7 @@ function collectMeta(obj: Record<string, unknown>, metaMap: Map<string, CourseMe
     slug: existing?.slug || slug,
     type: existing?.type || type,
     program: existing?.program || program,
+    ...(existing?.photoUrl || photoUrl ? { photoUrl: existing?.photoUrl || photoUrl } : {}),
   });
 }
 
@@ -253,6 +266,7 @@ export function parseCourseraWebResponses(payloads: unknown[], baseUrl = COURSER
       completed,
       lastActivity: prog?.lastActivity ?? null,
       url,
+      ...(meta?.photoUrl ? { imageUrl: meta.photoUrl } : {}),
     });
   }
 

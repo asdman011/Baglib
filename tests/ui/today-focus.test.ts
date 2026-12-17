@@ -147,9 +147,13 @@ for (const lang of ['ar', 'en'] as const) {
       assert.equal(hadith.getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
       assert.ok(doc.querySelector('[data-today-hadith-source]')?.textContent?.includes(translations[lang].sunnahBukhari));
 
+      // KEY-720: the main view shows only the book to read now; the others are behind "more".
+      assert.equal(doc.querySelectorAll('[data-today-book]').length, 1, 'one book in the main view');
+      assert.ok(doc.querySelector('[data-today-book-spotlight]'));
+      assert.ok(doc.querySelector('[data-today-books-more]')?.textContent?.includes(lang === 'ar' ? '٣' : '3'));
+      await act(async () => { (doc.querySelector('[data-today-books-more]') as HTMLButtonElement).click(); });
       const listed = [...doc.querySelectorAll('[data-today-book]')].map(el => el.getAttribute('data-today-book'));
-      assert.equal(listed.length, 3, 'three books shown before "+N more"');
-      assert.ok(doc.querySelector('[data-today-books-more]')?.textContent?.includes(lang === 'ar' ? '١' : '1'));
+      assert.equal(listed.length, 4, 'the full list after "more"');
 
       // Move the second book to the top; the order is saved in settings.
       await act(async () => { (doc.querySelector(`[data-today-book-up="${listed[1]}"]`) as HTMLButtonElement).click(); });
@@ -157,9 +161,10 @@ for (const lang of ['ar', 'en'] as const) {
       assert.equal(after[0], listed[1]);
       assert.equal((env.store.get('today.bookOrder.v1') as string[])[0], listed[1]);
 
-      // Compact grid: Quran tall at the start, then hadith, prayer, books, cards, and the courses row (KEY-695).
+      // Compact grid: Quran tall at the start, then hadith, prayer, books and cards; courses sit in their own row (KEY-720).
       const order = [...doc.querySelectorAll('[data-today-grid] > *')].map(el => el.hasAttribute('data-today-quran-slot') ? 'quran' : ['hadith', 'prayer', 'books', 'cards', 'courses'].find(k => el.hasAttribute(`data-today-${k}`)));
-      assert.deepEqual(order, ['quran', 'hadith', 'prayer', 'books', 'cards', 'courses']);
+      assert.deepEqual(order, ['quran', 'hadith', 'prayer', 'books', 'cards']);
+      assert.ok(doc.querySelector('[data-today-courses-row] [data-today-courses]'));
       assert.match(doc.querySelector('[data-today-quran-slot]')!.className, /row-span-2/);
       const prayerCard = doc.querySelector('[data-today-prayer]');
       assert.ok(prayerCard);

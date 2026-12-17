@@ -35,9 +35,9 @@ import { formatCountText } from '../../../shared/count-format';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
 import {
   TODAY_BOOK_ORDER_KEY,
+  TODAY_COURSE_ORDER_KEY,
   TODAY_HADITH_SHARH_GROUPED_KEY,
   TODAY_HADITH_SHARH_KEY,
-  TODAY_STACK_VISIBLE,
   loadSharhWithFallback,
   moveInOrder,
   orderTodayBooks,
@@ -402,6 +402,10 @@ function EmptyLibraryCard({ onAddBooks, className }: { onAddBooks: () => void; c
   );
 }
 
+/** The one standout control on the books card's main view (KEY-720). */
+const BOOK_CONTINUE_FIRST =
+  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-800 dark:text-sky-200 hover:bg-sky-500/25 transition-colors cursor-pointer';
+
 function BooksCard({ className }: { className: string }) {
   const { t, lang, books, openBookForReading, setReadingPage, setViewMode } = useWorkspace();
   const statisticsEnabled = useAddonEnabled('statistics');
@@ -464,14 +468,49 @@ function BooksCard({ className }: { className: string }) {
   );
 
   const byId = new Map(books.map(book => [book.id, book] as const));
-  const visible = expanded ? orderedIds : orderedIds.slice(0, TODAY_STACK_VISIBLE);
-  const hidden = orderedIds.length - visible.length;
+  // KEY-720: the book to read now takes the card; the others are behind "show more".
+  const visible = orderedIds;
+  const hidden = orderedIds.length - 1;
   const numberFormat = (n: number) => n.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
 
   const open = (book: BookItem) => {
     const page = resumePage(book.lastReadLocation);
     openBookForReading(book);
     if (page > 1) setReadingPage(page);
+  };
+
+  const progressOf = (book: BookItem) => {
+    const page = resumePage(book.lastReadLocation);
+    const total = book.pagesCount || stats[book.id]?.pages || 0;
+    const percent = Math.min(100, Math.max(0, Math.round(book.readingProgress || (page && total ? (page / total) * 100 : 0))));
+    return { page, percent, where: page > 0 ? t('todayBookPage', { page: numberFormat(page) }) : `${numberFormat(percent)}%` };
+  };
+
+  /** The book to read now: it takes most of the card (KEY-720 main view). */
+  const renderSpotlight = (book: BookItem) => {
+    const { percent, where } = progressOf(book);
+    return (
+      <div data-today-book={book.id} data-today-book-spotlight className="flex min-h-0 flex-1 gap-4 rounded-xl bg-sky-500/[0.06] p-3">
+        <div className="aspect-[2/3] w-24 shrink-0 self-start overflow-hidden rounded-md border border-border bg-surface shadow-xs @min-[30rem]:w-28">
+          <BookCoverThumbnail url={book.coverImage} title={book.title} className="h-full w-full object-cover" />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <p dir="auto" className="line-clamp-2 text-base font-bold leading-snug text-text" title={book.title}>{book.title}</p>
+          {book.author && <p dir="auto" className="truncate text-xs text-text-muted">{book.author}</p>}
+          <div className="mt-auto space-y-2">
+            <div className="flex items-center gap-2 text-[11px] text-text-muted">
+              <span className="shrink-0">{where}</span>
+              <span role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={t('todayBookProgress')} className="h-1.5 flex-1 overflow-hidden rounded-full bg-border/60">
+                <span className={`block h-full rounded-full ${TONE.sky.bar}`} style={{ width: `${percent}%` }} />
+              </span>
+            </div>
+            <button type="button" data-today-book-open={book.id} className={BOOK_CONTINUE_FIRST} onClick={() => open(book)}>
+              {t('todayBookResume')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -491,8 +530,10 @@ function BooksCard({ className }: { className: string }) {
         <p data-today-books-none className="text-sm leading-relaxed text-text-muted">
           {t('todayBooksNoneReading')}
         </p>
+      ) : !expanded && byId.get(orderedIds[0]) ? (
+        renderSpotlight(byId.get(orderedIds[0])!)
       ) : (
-        <ol className="space-y-1.5">
+        <ol data-today-books-list className="-mx-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1">
           {visible.map((id, index) => {
             const book = byId.get(id);
             if (!book) return null;
@@ -572,11 +613,12 @@ function BooksCard({ className }: { className: string }) {
         </ol>
       )}
 
-      {(hidden > 0 || expanded) && orderedIds.length > TODAY_STACK_VISIBLE && (
+      {orderedIds.length > 1 && (
         <button
           type="button"
           data-today-books-more
-          className="mt-auto self-start text-xs font-semibold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
+          aria-expanded={expanded}
+          className="self-start text-xs font-semibold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
           onClick={() => setExpanded(value => !value)}
         >
           {expanded ? t('todayBooksShowLess') : t('todayBooksShowMore', { count: numberFormat(hidden) })}
@@ -685,6 +727,14 @@ function CoursesCard({ className }: { className: string }) {
   const { t, lang, setViewMode } = useWorkspace();
   const { loaded, result, hasAnyCourse } = useTodayCourses();
   const [expanded, setExpanded] = useState(false);
+  const [savedOrder, setSavedOrder] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.settings?.get?.(TODAY_COURSE_ORDER_KEY, [])
+      .then(value => { if (alive && Array.isArray(value)) setSavedOrder(value.filter((id): id is string => typeof id === 'string')); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const n = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
   const dateFormat = useMemo(
     () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'short' }),
@@ -705,76 +755,144 @@ function CoursesCard({ className }: { className: string }) {
     }
   };
 
-  const hiddenCount = result.totalUnfinished - result.visible.length;
-  const shownActive = expanded ? result.active : result.visible;
+  // KEY-720: the user's own order first (arrows), then the most recently active.
+  const activeById = new Map(result.active.map(row => [row.id, row] as const));
+  const ordered = orderTodayBooks(result.active.map(row => ({ id: row.id, active: true, lastOpenMs: row.lastActivityMs })), savedOrder)
+    .map(id => activeById.get(id))
+    .filter((row): row is TodayCourseRow => Boolean(row));
+  const reorder = (id: string, delta: -1 | 1) => {
+    const next = moveInOrder(ordered.map(row => row.id), id, delta);
+    setSavedOrder(next);
+    void window.electronAPI?.settings?.set?.(TODAY_COURSE_ORDER_KEY, next);
+  };
+  const moreCount = ordered.length - 1 + result.stale.length;
 
-  const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => {
-    const first = index === 0 && !paused;
+  const amountOf = (row: TodayCourseRow) => row.progressIsPercent
+    ? `${n(row.percent)}%`
+    : t('todayCoursesProgress', { done: n(row.done), total: n(row.total) });
+
+  const whereLine = (row: TodayCourseRow, className: string) => row.nextTitle ? (
+    <p data-today-course-next={row.nextState} className={className} title={row.nextTitle}>
+      {t(row.nextState === 'current' ? 'todayCoursesCurrent' : 'todayCoursesNext')} <bdi dir="auto" className="text-text">{row.nextTitle}</bdi>
+      {row.resumeSeconds > 0 && <> · {t('todayCoursesResumeAt', { time: clockTime(row.resumeSeconds).replace(/\d/g, d => n(Number(d))) })}</>}
+    </p>
+  ) : null;
+
+  const paceLine = (row: TodayCourseRow) => row.pace ? (
+    <span data-today-course-pace={row.pace.isBehindPace ? 'behind' : 'on'} className="shrink-0">
+      {row.pace.isBehindPace
+        ? t('todayCoursesBehindPace')
+        : t('todayCoursesEnds', { date: dateFormat.format(new Date(`${row.pace.endDate}T00:00:00`)) })}
+    </span>
+  ) : null;
+
+  const bar = (row: TodayCourseRow, paused: boolean, height: string) => (
+    <span
+      role="progressbar"
+      aria-valuenow={row.percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={t('todayCoursesProgressLabel', { name: row.name })}
+      className={`${height} flex-1 overflow-hidden rounded-full bg-border/60`}
+    >
+      <span className={`block h-full rounded-full ${paused ? 'bg-border' : TONE.emerald.bar}`} style={{ width: `${row.percent}%` }} />
+    </span>
+  );
+
+  /** The course to work on now: it takes most of the card (KEY-720 main view). */
+  const renderSpotlight = (row: TodayCourseRow) => {
     const Icon = COURSE_KIND_ICON[row.kind];
-    const amount = row.progressIsPercent
-      ? `${n(row.percent)}%`
-      : t('todayCoursesProgress', { done: n(row.done), total: n(row.total) });
-    const label = t('todayCoursesProgressLabel', { name: row.name });
+    return (
+      <div data-today-course={row.id} data-today-course-kind={row.kind} data-today-course-spotlight className="flex min-h-0 flex-1 gap-4 rounded-xl bg-emerald-500/[0.06] p-3">
+        <div className="relative aspect-[4/3] w-32 shrink-0 self-start overflow-hidden rounded-lg border border-border bg-surface @min-[30rem]:w-40">
+          {row.imageUrl ? (
+            <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+          ) : (
+            <span className={`flex h-full w-full items-center justify-center ${TONE.emerald.soft}`}>
+              <Icon aria-hidden="true" className="size-9" />
+            </span>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{t(COURSE_KIND_LABEL[row.kind])}</p>
+          <p dir="auto" className="line-clamp-2 text-base font-bold leading-snug text-text" title={row.name}>{row.name}</p>
+          {whereLine(row, 'line-clamp-2 text-xs leading-relaxed text-text-muted')}
+          <div className="mt-auto space-y-2">
+            <div className="flex items-center gap-2 text-[11px] text-text-muted">
+              <span data-today-course-amount className="shrink-0 tabular-nums">{amountOf(row)}</span>
+              {bar(row, false, 'h-1.5')}
+              {paceLine(row)}
+            </div>
+            <button
+              type="button"
+              data-today-course-open={row.id}
+              aria-label={`${t('todayCoursesContinue')}: ${row.name}`}
+              className={COURSE_CONTINUE_FIRST}
+              onClick={() => open(row)}
+            >
+              {t('todayCoursesContinue')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  /** One line of the expanded list (KEY-720): smaller, so more courses show at once. */
+  const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => {
+    const Icon = COURSE_KIND_ICON[row.kind];
     return (
       <li
         key={row.id}
         data-today-course={row.id}
         data-today-course-kind={row.kind}
-        className={`group flex items-center gap-3 rounded-xl transition-colors ${first ? 'bg-emerald-500/[0.06] p-2.5' : 'px-2.5 py-1.5 hover:bg-canvas/60'}`}
+        className="group flex items-center gap-3 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-canvas/60"
       >
         <span
           title={t(COURSE_KIND_LABEL[row.kind])}
-          className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${paused ? 'bg-border/40 text-text-muted' : TONE.emerald.soft}`}
+          className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg ${paused ? 'bg-border/40 text-text-muted' : TONE.emerald.soft}`}
         >
-          <Icon aria-hidden="true" className="size-4" />
+          {row.imageUrl
+            ? <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+            : <Icon aria-hidden="true" className="size-4" />}
           <span className="sr-only">{t(COURSE_KIND_LABEL[row.kind])}</span>
         </span>
         <div className="min-w-0 flex-1 space-y-1">
-          <p dir="auto" className={`truncate text-text ${first ? 'text-sm font-bold' : 'text-[13px] font-semibold'}`} title={row.name}>
-            {row.name}
-          </p>
-          {row.nextTitle && (
-            <p data-today-course-next={row.nextState} className="truncate text-xs text-text-muted" title={row.nextTitle}>
-              {t(row.nextState === 'current' ? 'todayCoursesCurrent' : 'todayCoursesNext')} <bdi dir="auto" className="text-text">{row.nextTitle}</bdi>
-              {row.resumeSeconds > 0 && <> · {t('todayCoursesResumeAt', { time: clockTime(row.resumeSeconds).replace(/\d/g, d => n(Number(d))) })}</>}
-            </p>
-          )}
+          <p dir="auto" className="truncate text-[13px] font-semibold text-text" title={row.name}>{row.name}</p>
+          {whereLine(row, 'truncate text-xs text-text-muted')}
           <div className="flex items-center gap-2 text-[11px] text-text-muted">
-            <span data-today-course-amount className="shrink-0 tabular-nums">{amount}</span>
-            <span
-              role="progressbar"
-              aria-valuenow={row.percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={label}
-              className="h-1 flex-1 overflow-hidden rounded-full bg-border/60"
-            >
-              <span className={`block h-full rounded-full ${paused ? 'bg-border' : TONE.emerald.bar}`} style={{ width: `${row.percent}%` }} />
-            </span>
-            {row.pace && (
-              <span data-today-course-pace={row.pace.isBehindPace ? 'behind' : 'on'} className="shrink-0">
-                {row.pace.isBehindPace
-                  ? t('todayCoursesBehindPace')
-                  : t('todayCoursesEnds', { date: dateFormat.format(new Date(`${row.pace.endDate}T00:00:00`)) })}
-              </span>
-            )}
+            <span data-today-course-amount className="shrink-0 tabular-nums">{amountOf(row)}</span>
+            {bar(row, paused, 'h-1')}
+            {paceLine(row)}
           </div>
         </div>
-        <button
-          type="button"
-          data-today-course-open={row.id}
-          aria-label={`${t('todayCoursesContinue')}: ${row.name}`}
-          className={`shrink-0 ${first ? COURSE_CONTINUE_FIRST : QUIET_BUTTON}`}
-          onClick={() => open(row)}
-        >
-          {t('todayCoursesContinue')}
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!paused && (
+            <div className="flex flex-col opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+              <button type="button" data-today-course-up={row.id} aria-label={t('todayCoursesMoveUp')} disabled={index === 0} onClick={() => reorder(row.id, -1)} className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer">
+                <ChevronUp aria-hidden="true" className="size-3.5" />
+              </button>
+              <button type="button" data-today-course-down={row.id} aria-label={t('todayCoursesMoveDown')} disabled={index === ordered.length - 1} onClick={() => reorder(row.id, 1)} className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer">
+                <ChevronDown aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            data-today-course-open={row.id}
+            aria-label={`${t('todayCoursesContinue')}: ${row.name}`}
+            className={`shrink-0 ${index === 0 && !paused ? COURSE_CONTINUE_FIRST : QUIET_BUTTON}`}
+            onClick={() => open(row)}
+          >
+            {t('todayCoursesContinue')}
+          </button>
+        </div>
       </li>
     );
   };
 
   return (
-    <Card tone="emerald" data-today-courses aria-label={t('todayCoursesTitle')} className={className}>
+    <Card tone="emerald" data-today-courses data-today-courses-view={expanded ? 'list' : 'focus'} aria-label={t('todayCoursesTitle')} className={className}>
       <CardHeader
         tone="emerald"
         icon={GraduationCap}
@@ -802,21 +920,26 @@ function CoursesCard({ className }: { className: string }) {
         )
       ) : (
         <>
-          {shownActive.length > 0 && <ol className="space-y-1.5">{shownActive.map((row, index) => renderRow(row, index, false))}</ol>}
-          {expanded && result.stale.length > 0 && (
-            <div data-today-courses-paused className="space-y-1.5">
-              <p className="px-2.5 text-[11px] font-semibold text-text-muted">{t('todayCoursesPaused')}</p>
-              <ol className="space-y-1.5">{result.stale.map((row, index) => renderRow(row, index, true))}</ol>
+          {!expanded && ordered[0] ? renderSpotlight(ordered[0]) : (
+            <div data-today-courses-list className="-mx-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1">
+              {ordered.length > 0 && <ol className="space-y-1">{ordered.map((row, index) => renderRow(row, index, false))}</ol>}
+              {result.stale.length > 0 && (
+                <div data-today-courses-paused className="space-y-1">
+                  <p className="px-2.5 text-[11px] font-semibold text-text-muted">{t('todayCoursesPaused')}</p>
+                  <ol className="space-y-1">{result.stale.map((row, index) => renderRow(row, index, true))}</ol>
+                </div>
+              )}
             </div>
           )}
-          {result.hasMore && (
+          {moreCount > 0 && (
             <button
               type="button"
               data-today-courses-more
-              className="mt-auto self-start text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+              aria-expanded={expanded}
+              className="self-start text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
               onClick={() => setExpanded(value => !value)}
             >
-              {expanded ? t('todayCoursesShowLess') : t('todayCoursesShowAll', { count: n(hiddenCount) })}
+              {expanded ? t('todayCoursesShowLess') : t('todayCoursesShowMore', { count: n(moreCount) })}
             </button>
           )}
         </>
@@ -830,6 +953,9 @@ function CoursesCard({ className }: { className: string }) {
 // ---------------------------------------------------------------------------
 
 /** Column span at the widest layout (3 columns beside the Quran). Literal strings for Tailwind. */
+/** KEY-720: the courses, books and scratchpad cards keep one fixed height and never grow. */
+const TODAY_FIXED_HEIGHT = 'h-[22rem]';
+
 const WIDE_SPAN: Record<1 | 2 | 3, string> = {
   1: '',
   2: '@min-[60rem]:col-span-2',
@@ -844,9 +970,12 @@ export function TodayFocus({
   onAddBooks,
   quran = null,
   prayer = null,
+  scratchpad = null,
 }: {
   onAddBooks: () => void;
   quran?: React.ReactNode;
+  /** KEY-720: the scratchpad beside the courses card (null hides it). */
+  scratchpad?: React.ReactNode;
   prayer?: PrayerStatusSnapshot | null;
 }) {
   const { lang, dir, books } = useWorkspace();
@@ -881,12 +1010,16 @@ export function TodayFocus({
         {hasHadith && hadith && <HadithCard data={hadith} className={hadithSpan} />}
         {hasPrayer && prayer && <PrayerCard snapshot={prayer} className={prayerSpan} />}
         {hasLibrary ? (
-          <BooksCard className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
+          <BooksCard className={`@min-[38rem]:col-span-2 ${booksSpan} ${TODAY_FIXED_HEIGHT}`} />
         ) : (
           <EmptyLibraryCard onAddBooks={onAddBooks} className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
         )}
         {hasCards && due && <CardsCard summary={due} className="@min-[38rem]:col-span-2 @min-[60rem]:col-span-1" />}
-        <CoursesCard className="col-span-full" />
+      </div>
+      {/* KEY-720: courses take half the row at a fixed height; the scratchpad takes the other half. */}
+      <div data-today-courses-row dir={dir} className="mt-4 grid grid-cols-1 gap-4 @min-[38rem]:grid-cols-2">
+        <CoursesCard className={TODAY_FIXED_HEIGHT} />
+        {scratchpad && <div data-today-scratchpad className={`min-w-0 ${TODAY_FIXED_HEIGHT}`}>{scratchpad}</div>}
       </div>
     </div>
   );

@@ -55,6 +55,8 @@ export interface TodayCourseRow {
    * one is not opened yet.
    */
   nextState: 'current' | 'next';
+  /** KEY-720: the course's own picture (Coursera), or null to show the kind's icon. */
+  imageUrl: string | null;
   /** Saved resume position in seconds for lecture series (0 when starting at the beginning). */
   resumeSeconds: number;
   done: number;
@@ -186,6 +188,7 @@ function fromCourseraCourse(
     nextKind: nextItem?.kind ?? 'lecture',
     nextSection: nextItem?.module || null,
     nextState: nextItem?.started ? 'current' : 'next',
+    imageUrl: course.imageUrl ?? null,
     resumeSeconds: 0,
     done,
     total,
@@ -242,6 +245,7 @@ function fromLectureSeries(
     nextKind: 'lecture',
     nextSection: null,
     nextState: resumeSeconds > 0 ? 'current' : 'next',
+    imageUrl: null,
     resumeSeconds,
     done,
     total,
@@ -319,6 +323,7 @@ function fromPathway(
     nextKind: 'step',
     nextSection: nextStep.section || null,
     nextState: 'next',
+    imageUrl: null,
     resumeSeconds: 0,
     done,
     total,

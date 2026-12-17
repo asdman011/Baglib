@@ -114,7 +114,9 @@ export const QuickNoteScratchpad: React.FC<{
   companion?: boolean;
   /** Text to start each new line with, e.g. the lecture time while a lecture plays. */
   lineStamp?: () => string | null;
-}> = ({ initialNote, initialContent, onSaved, autoFocus, draftKey: ownDraftKey, companion, lineStamp }) => {
+  /** KEY-720: beside the courses card on Today: a fixed height, small margins, and most of it for writing. */
+  fill?: boolean;
+}> = ({ initialNote, initialContent, onSaved, autoFocus, draftKey: ownDraftKey, companion, lineStamp, fill }) => {
   const { books, dir, t, lang, refreshTags, allTags, researchEditorAvailable, theme } = useWorkspace();
   const [asMarkdown, setAsMarkdown] = useState(false);
   const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
@@ -446,6 +448,7 @@ export const QuickNoteScratchpad: React.FC<{
     insert(prefix, suffix);
     setFormatOpen(false);
   }, [insert]);
+  const editorHeight = fill ? 'h-[14rem] min-h-[14rem]' : 'min-h-[10.5rem]';
   const toolButton = ([Icon, label, prefix, suffix]: Tool, index: number) => <button type="button" key={`${label}-${index}`} data-note-tool={label} title={t(label)} aria-label={t(label)} className="p-1.5 rounded hover:bg-canvas" onMouseDown={event => event.preventDefault()} onClick={() => insert(prefix, suffix)}><Icon size={14} /></button>;
   const editorToolButton = ([Icon, label, command]: EditorTool, index: number) => {
     const needsSelection = command === 'link' && !formatState.hasSelection;
@@ -454,8 +457,8 @@ export const QuickNoteScratchpad: React.FC<{
   };
   if (!ready) return <FeedbackSkeleton />;
 
-  return <section data-dashboard-module="quick-note-scratchpad" aria-label={t('dashScratchpadTitle')} className="rounded-2xl border border-subtle bg-surface p-4 space-y-3 min-w-0">
-    <header className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display font-bold leading-relaxed">{t('dashScratchpadTitle')}</h2><span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span></header>
+  return <section data-dashboard-module="quick-note-scratchpad" data-scratchpad-fill={fill || undefined} aria-label={t('dashScratchpadTitle')} className={fill ? 'flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-subtle bg-surface p-3 shadow-xs' : 'rounded-2xl border border-subtle bg-surface p-4 space-y-3 min-w-0'}>
+    <header className="flex flex-wrap items-center justify-between gap-2"><h2 className={fill ? 'text-sm font-bold text-text' : 'font-display font-bold leading-relaxed'}>{t('dashScratchpadTitle')}</h2><span className="flex items-center gap-2"><span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span>{fill && <><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas">{t('dashScratchpadClear')}</button><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"><Save size={13} />{t('dashScratchpadSaveToKb')}</button></>}</span></header>
     {linksOpen && <div className="relative rounded-lg border border-subtle p-2">
       <button type="button" aria-label={t('dashScratchpadClear')} className="absolute top-1 [inset-inline-end:0.25rem] p-1 text-muted" onClick={() => setLinksOpen(null)}><X size={12} /></button>
       <React.Suspense fallback={<FeedbackSkeleton />}>
@@ -475,7 +478,7 @@ export const QuickNoteScratchpad: React.FC<{
           dir={effectiveDir}
           onClick={() => engageEditor(true)}
           onFocus={() => engageEditor(true)}
-          className="min-h-[10.5rem] w-full cursor-text overflow-y-auto rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed focus:outline-none"
+          className={`${editorHeight} w-full cursor-text overflow-y-auto rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed focus:outline-none`}
         >
           {content ? (
             <span dir="auto" className="block whitespace-pre-wrap break-words text-main">{picturesAsWords(content)}</span>
@@ -486,7 +489,7 @@ export const QuickNoteScratchpad: React.FC<{
       ) : useBlockSuite ? (
         <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}>
           <div className="relative">
-            <div ref={slotRef} data-quicknote-editor-slot aria-label={t('dashScratchpadTitle')} dir={effectiveDir} className="min-h-[10.5rem] w-full rounded-t-lg" />
+            <div ref={slotRef} data-quicknote-editor-slot aria-label={t('dashScratchpadTitle')} dir={effectiveDir} className={`${editorHeight} w-full rounded-t-lg`} />
             {frameHere && !frameReady && (
               <textarea
                 data-quicknote-loading-input
@@ -505,7 +508,7 @@ export const QuickNoteScratchpad: React.FC<{
           </div>
         </NoteFramePlace>
       ) : (
-        <React.Suspense fallback={<div className="min-h-[10.5rem] w-full rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed text-main whitespace-pre-wrap" dir={effectiveDir}>{picturesAsWords(content)}</div>}>
+        <React.Suspense fallback={<div className={`${editorHeight} w-full rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed text-main whitespace-pre-wrap`} dir={effectiveDir}>{picturesAsWords(content)}</div>}>
   <LazyStudyNoteEditor ref={editor} notesMode bare tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder="" value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={Boolean(autoFocus || focusOnEngage)} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
         scopes: { quran: t('navQuran'), sunnah: t('navSunnah'), albayan: t('navBayan'), notes: t('notesTabNotes'), books: t('pdfTypeBook'), lectures: t('notesFolderLectures'), dictionary: t('slashScopeDictionary'), people: t('slashScopePeople'), wikipedia: t('slashScopeWikipedia') },
         loading: t('quranLoading'),
@@ -585,6 +588,6 @@ export const QuickNoteScratchpad: React.FC<{
         </div>
       </div>
     </div>
-    <div className="flex flex-wrap gap-2"><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 text-white px-4 py-2 text-sm disabled:opacity-40"><Save size={15} />{t('dashScratchpadSaveToKb')}</button><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-3 py-2 text-xs">{t('dashScratchpadClear')}</button></div>
+    {!fill && <div className="flex flex-wrap gap-2"><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 text-white px-4 py-2 text-sm disabled:opacity-40"><Save size={15} />{t('dashScratchpadSaveToKb')}</button><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-3 py-2 text-xs">{t('dashScratchpadClear')}</button></div>}
   </section>;
 };

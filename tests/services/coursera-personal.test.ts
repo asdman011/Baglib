@@ -269,3 +269,17 @@ test('KEY-718: "up next" is after the furthest item finished, not an item skippe
   // Nothing finished yet: the first item.
   assert.equal(courseLeft(outline, { elements: [{ items: { a: { progressState: 'NotStarted' } } }] }, 'fiqh-101', 'https://www.coursera.org')!.resumeId, 'a');
 });
+
+test('KEY-720: the course picture comes through when it is an https address, and is dropped otherwise', () => {
+  const parsed = parseCourseraWebResponses([{
+    elements: [{ id: '1~c1', courseId: 'c1' }, { id: '1~c2', courseId: 'c2' }],
+    linked: { 'courses.v1': [
+      { id: 'c1', slug: 'one', name: 'One', photoUrl: 'https://d3njjcbhbojbot.cloudfront.net/api/one.png' },
+      { id: 'c2', slug: 'two', name: 'Two', photoUrl: 'javascript:alert(1)' },
+    ] },
+  }, { elements: [{ id: '1~c1', overall: 0.2 }, { id: '1~c2', overall: 0.5 }] }]);
+  const one = parsed.find(course => course.id === 'c1');
+  const two = parsed.find(course => course.id === 'c2');
+  assert.equal(one?.imageUrl, 'https://d3njjcbhbojbot.cloudfront.net/api/one.png');
+  assert.equal(two?.imageUrl, undefined);
+});

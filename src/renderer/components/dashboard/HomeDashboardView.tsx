@@ -484,6 +484,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
           ) : null
         }
         prayer={athanAddonEnabled ? athanState.snapshot : null}
+        scratchpad={<QuickNoteScratchpad fill />}
       />
 
       {/* KEY-646 (14 Dec 2026, Ammar): Today shows only its cards for now. The numbers, the Raqaiq
