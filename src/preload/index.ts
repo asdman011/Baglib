@@ -1728,14 +1728,15 @@ export const API = {
     canvas: {
       get: (id: string) => ipcRenderer.invoke('study-notes:canvas-get', id) as Promise<import('../shared/study-notes').StudyNoteCanvas | null>,
       save: (id: string, value: { snapshot: string; markdownHash: string; mode: 'page' | 'edgeless' }) => ipcRenderer.invoke('study-notes:canvas-save', id, value) as Promise<void>,
+      ids: () => ipcRenderer.invoke('study-notes:canvas-ids') as Promise<string[]>,
     },
     exportMarkdown: (ids?: string[]) => ipcRenderer.invoke('study-notes:export-markdown', ids) as Promise<{ folder: string; count: number } | null>,
-    exportOpenFormat: (ids: string[], format: 'markdown' | 'csv' | 'latex') => ipcRenderer.invoke('study-notes:export-open-format', ids, format) as Promise<{ folder: string; count: number } | null>,
+    exportOpenFormat: (ids: string[], format: 'markdown' | 'csv' | 'latex', canvas?: 'ar' | 'en') => ipcRenderer.invoke('study-notes:export-open-format', ids, format, null, canvas) as Promise<({ folder: string; count: number } & { canvases?: number; canvasesFailed?: number }) | null>,
     importMarkdown: () => ipcRenderer.invoke('study-notes:import-markdown') as Promise<{ count: number } | null>,
-    exportFolders: (ids: string[], folders: Record<string, string[]>) => ipcRenderer.invoke('study-notes:export-open-format', ids, 'markdown', folders) as Promise<{ folder: string; count: number } | null>,
+    exportFolders: (ids: string[], folders: Record<string, string[]>, canvas?: 'ar' | 'en') => ipcRenderer.invoke('study-notes:export-open-format', ids, 'markdown', folders, canvas) as Promise<({ folder: string; count: number } & { canvases?: number; canvasesFailed?: number }) | null>,
     importPrepare: (kind: 'markdown' | 'folder' | 'docx' | 'csv') => ipcRenderer.invoke('study-notes:import-prepare', kind) as Promise<{ token: string; count: number; titles: string[] } | null>,
     importCommit: (token: string, attach?: { target: string; label: string }) => ipcRenderer.invoke('study-notes:import-commit', token, attach) as Promise<{ count: number }>,
-    exportWord: (ids: string[], language: string, layout?: import('../shared/word-export').WordLayout) => ipcRenderer.invoke('study-notes:export-word', ids, language, layout) as Promise<{ file: string; count: number } | null>,
+    exportWord: (ids: string[], language: string, layout?: import('../shared/word-export').WordLayout, canvas?: 'ar' | 'en') => ipcRenderer.invoke('study-notes:export-word', ids, language, layout, canvas) as Promise<({ file: string; count: number } & { canvases?: number; canvasesFailed?: number }) | null>,
     onChanged: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on('study-notes:changed', listener);

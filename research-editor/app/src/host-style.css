@@ -26,3 +26,18 @@ html[data-quick-note='true'] affine-editor-container,
 html[data-quick-note='true'] rich-text,
 html[data-quick-note='true'] .inline-editor,
 html[data-quick-note='true'] *:focus { outline: none !important; }
+
+/* KEY-736: a canvas printed to a PDF page shows the drawing only, on white, edge to edge. */
+html[data-canvas-print='true'] { color-scheme: light; }
+html[data-canvas-print='true'], html[data-canvas-print='true'] body { margin: 0; overflow: hidden; background: #fff !important; }
+@page { margin: 0; }
+html[data-canvas-print='true'] edgeless-toolbar-widget,
+html[data-canvas-print='true'] affine-edgeless-zoom-toolbar-widget,
+html[data-canvas-print='true'] edgeless-zoom-toolbar,
+html[data-canvas-print='true'] affine-toolbar-widget,
+html[data-canvas-print='true'] affine-edgeless-selected-rect-widget,
+html[data-canvas-print='true'] edgeless-navigator-black-background,
+html[data-canvas-print='true'] edgeless-dragging-area-rect,
+html[data-canvas-print='true'] affine-drag-handle-widget,
+html[data-canvas-print='true'] affine-viewport-overlay-widget { display: none !important; }
+html[data-canvas-print='true'] .edgeless-background { background-image: none !important; background-color: #fff !important; }

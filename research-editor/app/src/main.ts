@@ -49,7 +49,7 @@ import {
   Transformer,
 } from '@blocksuite/affine/store';
 import { TestWorkspace } from '@blocksuite/affine/store/test';
-import { MemoryBlobSource } from '@blocksuite/affine/sync';
+import { MemoryBlobSource, type BlobSource } from '@blocksuite/affine/sync';
 import type { TestAffineEditorContainer } from '@blocksuite/integration-test';
 import { effects as editorEffects } from '@blocksuite/integration-test/effects';
 import { getTestStoreManager } from '@blocksuite/integration-test/store';
@@ -75,12 +75,28 @@ function applyLanguageFromQuery() {
 
 const blobs = bridge ? new BaglibBlobSource(bridge.blobs) : undefined;
 
+/**
+ * KEY-736: `?print=canvas` opens the editor in a hidden window of BagLib's main process, which prints one note's canvas
+ * to a PDF page. It has no host: the pictures it shows are the ones handed to it, and it changes nothing.
+ */
+const printMode = !bridge && new URLSearchParams(location.search).get('print') === 'canvas';
+const printPictures = new Map<string, Blob>();
+const printBlobSource: BlobSource = {
+  name: 'baglib-canvas-print',
+  readonly: true,
+  get: async key => printPictures.get(key) ?? null,
+  set: async key => key,
+  delete: async () => undefined,
+  list: async () => [...printPictures.keys()],
+};
+if (printMode) { document.documentElement.dataset.canvasPrint = 'true'; document.documentElement.dataset.theme = 'light'; }
+
 function createWorkspace() {
   const workspace = new TestWorkspace({
     id: 'baglib-research',
     idGenerator: nanoid,
     // Standalone smoke tests use memory. Hosted documents use the parent filesystem bridge.
-    blobSources: { main: blobs ?? new MemoryBlobSource() },
+    blobSources: { main: blobs ?? (printMode ? printBlobSource : new MemoryBlobSource()) },
   });
   workspace.storeExtensions = [...storeManager.get('store'), ...sourceStoreExtensions(), ...noteEmbedStoreExtensions(), ...voiceNoteStoreExtensions(), ...apparatusStoreExtensions()];
   workspace.start();
@@ -947,9 +963,69 @@ async function mount() {
     await bridge.connect(session);
   }
 
+  const gfxOf = () => {
+    const host = editor.querySelector('editor-host') as { std?: { getOptional?: (id: unknown) => unknown } } | null;
+    return host?.std?.getOptional?.(GfxControllerIdentifier) as {
+      elementsBound: { x: number; y: number; w: number; h: number };
+      gfxElements: unknown[];
+      viewport: { width: number; height: number; zoom: number; setViewport: (zoom: number, center: [number, number]) => void; onResize: () => void };
+    } | undefined;
+  };
+  const frames = (count: number) => new Promise<void>(resolve => {
+    const step = (left: number) => left ? requestAnimationFrame(() => step(left - 1)) : resolve();
+    step(count);
+  });
+
   // Retained for the isolated offline smoke test and native verification.
   (window as unknown as { __baglibResearchEditor: unknown }).__baglibResearchEditor = {
     ready: true,
+    /** KEY-736: opens a note's canvas for printing; gives back the area its drawings take, or null when it is empty. */
+    async printCanvas(input: { snapshot: string; markdown: string; textMatches: boolean; pictures: { id: string; type: string; data: string }[] }) {
+      if (!printMode) throw new Error('not-print-mode');
+      printPictures.clear();
+      for (const picture of input.pictures) printPictures.set(picture.id, new Blob([Uint8Array.from(atob(picture.data), c => c.charCodeAt(0))], { type: picture.type }));
+      await session.loadNoteCanvas(input.snapshot, input.markdown, 'edgeless', input.textMatches);
+      editor.doc.readonly = true;
+      for (let tries = 0; tries < 100 && !gfxOf()?.viewport; tries++) await frames(2);
+      await frames(4);
+      const gfx = gfxOf();
+      if (!gfx?.gfxElements.length) return null;
+      const { x, y, w, h } = gfx.elementsBound;
+      return { x, y, w, h };
+    },
+    /** KEY-736: shows exactly this area at this zoom, once the window has the page's size, and waits for its pictures. */
+    async frameCanvas(area: { x: number; y: number; w: number; h: number }, zoom: number) {
+      const gfx = gfxOf();
+      if (!gfx) throw new Error('no-canvas');
+      gfx.viewport.setViewport(zoom, [area.x + area.w / 2, area.y + area.h / 2]);
+      await frames(6);
+      await Promise.all([...document.querySelectorAll('img')].map(img => img.decode().catch(() => undefined)));
+      await document.fonts.ready;
+      await frames(4);
+      return { width: gfx.viewport.width, height: gfx.viewport.height, zoom: gfx.viewport.zoom };
+    },
+    /**
+     * KEY-736: from here the canvas stays as it is shown. Printing gives the page another resolution, and the editor
+     * would measure itself again in the middle of it, see no room and print an empty page.
+     */
+    holdCanvas() {
+      const gfx = gfxOf();
+      if (gfx) {
+        const viewport = gfx.viewport as unknown as Record<string, unknown>;
+        for (const name of ['onResize', '_completeResize', '_forceCompleteResize']) viewport[name] = () => undefined;
+      }
+      // Every layer around the drawing keeps the size it has on screen, also where print styles would let it shrink.
+      const layers = new Set<HTMLElement>();
+      for (const start of editor.querySelectorAll<HTMLElement>('canvas, .affine-edgeless-viewport, .edgeless-background')) {
+        for (let element: HTMLElement | null = start; element; element = element.parentElement) layers.add(element);
+      }
+      for (const element of [document.documentElement, document.body, app, editor, ...layers]) {
+        const { width, height } = element.getBoundingClientRect();
+        element.style.setProperty('width', `${width}px`, 'important');
+        element.style.setProperty('height', `${height}px`, 'important');
+      }
+      return Boolean(gfx);
+    },
     async exportSources() {
       const job = transformer();
       const original = job.docToSnapshot(editor.doc);

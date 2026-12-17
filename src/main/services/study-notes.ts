@@ -61,6 +61,11 @@ export class StudyNotesService {
     const row = this.db.prepare('SELECT snapshot, markdown_hash AS markdownHash, mode, updated_at AS updatedAt FROM study_note_canvas WHERE knowledge_id=?').get(id) as StudyNoteCanvas | undefined;
     return row ?? null;
   }
+  /** KEY-736: the notes that have a canvas. */
+  canvasIds(): string[] {
+    if (!this.db) return [];
+    return (this.db.prepare("SELECT c.knowledge_id AS id FROM study_note_canvas c JOIN knowledge k ON k.id = c.knowledge_id WHERE k.knowledge_type='study_note' AND k.deleted_at IS NULL").all() as { id: string }[]).map(row => row.id);
+  }
   /** KEY-715: keeps the canvas beside the note. The note itself must exist; its Markdown is saved by `save`. */
   saveCanvas(id: string, value: { snapshot: string; markdownHash: string; mode: StudyNoteCanvasMode }): void {
     if (typeof id !== 'string' || !/^[\w-]{1,180}$/u.test(id)) throw new Error('invalid-note');

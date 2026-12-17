@@ -23,6 +23,11 @@ import { randomUUID } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { extractVoiceIdsFromMarkdown } from '../../shared/voice-notes';
 import { getVoiceNotesService } from './transcription';
+import { CanvasPrinter, freeFileName } from '../services/note-canvas-pdf';
+import type { StudyNote } from '../../shared/study-notes';
+
+/** KEY-736: the export language when the canvases are wanted too, from untrusted input; null when they are not. */
+const canvasLanguage = (value: unknown): 'ar' | 'en' | null => value === 'ar' || value === 'en' ? value : null;
 
 /** Only the app's own top-level page may write files to disk. */
 const authorize = (event: IpcMainInvokeEvent) => {
@@ -71,16 +76,46 @@ export function registerStudyNotesIpc(): void {
     authorize(event);
     service().saveCanvas(id as string, value as { snapshot: string; markdownHash: string; mode: 'page' | 'edgeless' });
   });
+  ipcMain.handle('study-notes:canvas-ids', event => {
+    authorize(event);
+    return service().canvasIds();
+  });
+  /**
+   * KEY-736: each note that has a canvas, also as one PDF page, at the file `place` names for it. A canvas that cannot
+   * be printed is counted and left out; the rest of the export is kept.
+   */
+  const writeCanvases = async (event: IpcMainInvokeEvent, notes: StudyNote[], lang: 'ar' | 'en', place: (note: StudyNote, index: number) => string) => {
+    const wanted = notes.map((note, index) => ({ note, index, canvas: service().getCanvas(note.id) })).filter(row => row.canvas);
+    if (!wanted.length) return { canvases: 0, canvasesFailed: 0 };
+    const url = new URL(`/research-editor/index.html?mode=quicknote&print=canvas&lang=${lang}`, event.senderFrame!.url).toString();
+    const printer = new CanvasPrinter(url, assets());
+    let canvases = 0, canvasesFailed = 0;
+    try {
+      for (const { note, index, canvas } of wanted) {
+        try {
+          const pdf = await printer.print(note.content, canvas!);
+          if (!pdf) continue;
+          await writeFile(freeFileName(place(note, index)), pdf, { flag: 'wx' });
+          canvases++;
+        } catch (error) {
+          canvasesFailed++;
+          console.error('[baglib/canvas-pdf]', error);
+        }
+      }
+    } finally { printer.close(); }
+    return { canvases, canvasesFailed };
+  };
   ipcMain.handle('study-notes:remove', (_, id: string) => {
     // Recordings stay: the note can be restored from the trash.
     service().remove(id);
     changed();
   });
   // Every export uses a fresh folder, preserving the user's existing files.
-  const exportOpenFormat = async (event: IpcMainInvokeEvent, ids: unknown, format: unknown = 'markdown', folders?: unknown) => {
+  const exportOpenFormat = async (event: IpcMainInvokeEvent, ids: unknown, format: unknown = 'markdown', folders?: unknown, canvas?: unknown) => {
     authorize(event);
     if (!['markdown', 'csv', 'latex'].includes(format as string)) throw new Error('invalid-request');
     // KEY-345: Markdown can be written as a folder tree mirroring the Notes tab: { noteId: [folder names] }.
+    if (folders === null) folders = undefined;
     if (folders !== undefined && (format !== 'markdown' || !folders || typeof folders !== 'object' || Array.isArray(folders)
       || Object.values(folders as Record<string, unknown>).some(value => !Array.isArray(value) || value.length > 6 || value.some(part => typeof part !== 'string' || part.length > 200)))) throw new Error('invalid-request');
     if (ids !== undefined && (!Array.isArray(ids) || ids.length > 100_000 || ids.some(id => typeof id !== 'string'))) throw new Error('invalid-request');
@@ -112,7 +147,12 @@ export function registerStudyNotesIpc(): void {
       if (parts.length) await mkdir(target, { recursive: true });
       await writeFile(path.join(target, file.name), file.text, { encoding: 'utf8', flag: 'wx' });
     }
-    return { folder, count: notes.length };
+    // KEY-736: a Markdown note's canvas lies beside it under the same name; with one file, beside that file.
+    const lang = canvasLanguage(canvas);
+    const pages = lang ? await writeCanvases(event, notes, lang, (note, index) => format === 'markdown'
+      ? path.join(folder, ...(tree?.[note.id]?.map(safeFolderName) ?? []), files[index].name.replace(/\.md$/u, '') + '.pdf')
+      : path.join(folder, `${safeFolderName(note.title || note.id)}.pdf`)) : null;
+    return { folder, count: notes.length, ...pages };
   };
   ipcMain.handle('study-notes:export-markdown', (event, ids: unknown) => exportOpenFormat(event, ids));
   ipcMain.handle('study-notes:export-open-format', exportOpenFormat);
@@ -250,7 +290,7 @@ export function registerStudyNotesIpc(): void {
     return { count: notes.length };
   });
   // Word export (S8): the chosen notes as one .docx at a path the user picks; headings in the interface language.
-  ipcMain.handle('study-notes:export-word', async (event, ids: unknown, language: unknown, layout: unknown) => {
+  ipcMain.handle('study-notes:export-word', async (event, ids: unknown, language: unknown, layout: unknown, canvas?: unknown) => {
     authorize(event);
     if (!Array.isArray(ids) || ids.length > 100_000 || ids.some(id => typeof id !== 'string')) throw new Error('invalid-request');
     const wanted = new Set(ids as string[]);
@@ -271,6 +311,9 @@ export function registerStudyNotesIpc(): void {
     }, lang === 'ar', today, wordLayout(layout), await picturesOfNotes(notes, assets()));
     const file = choice.filePath.toLowerCase().endsWith('.docx') ? choice.filePath : `${choice.filePath}.docx`;
     await writeFile(file, buffer);
-    return { file, count: notes.length };
+    // KEY-736: the canvases beside the Word file: "<file> - <note>.pdf".
+    const canvasLang = canvasLanguage(canvas);
+    const pages = canvasLang ? await writeCanvases(event, notes, canvasLang, note => path.join(path.dirname(file), `${path.basename(file, '.docx')} - ${safeFolderName(note.title || note.id)}.pdf`)) : null;
+    return { file, count: notes.length, ...pages };
   });
 }

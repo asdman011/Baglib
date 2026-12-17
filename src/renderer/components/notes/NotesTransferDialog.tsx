@@ -5,7 +5,7 @@
  * (Markdown) or as one file (Word, CSV, LaTeX). Import reads any Markdown, an Obsidian vault, a Word document or
  * BagLib's CSV, shows how many notes it found, and attaches them to the open folder.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import type { TranslationKey } from '../../translations';
@@ -24,22 +24,65 @@ export function folderTarget(folder: string | null): string | null {
   return null;
 }
 
-export function NotesExportDialog({ open, onClose, t, folderTitle, ids, folders, onDone, onWord }: {
-  open: boolean; onClose: () => void; t: Translate; folderTitle: string; ids: string[];
+/** KEY-736: the result of an export, with the canvases printed beside it. */
+export type CanvasPages = { canvases?: number; canvasesFailed?: number };
+const CANVAS_CHOICE_KEY = 'notes.export.canvas.v1';
+export const savedCanvasChoice = (): boolean => { try { return localStorage.getItem(CANVAS_CHOICE_KEY) === '1'; } catch { return false; } };
+const keepCanvasChoice = (value: boolean) => { try { localStorage.setItem(CANVAS_CHOICE_KEY, value ? '1' : '0'); } catch {} };
+
+/** KEY-736: how many of these notes have a canvas, read when `open`. */
+export function useCanvasNotes(ids: string[] | null, open: boolean): number {
+  const [count, setCount] = useState(0);
+  const key = open && ids ? ids.join('\n') : '';
+  useEffect(() => {
+    if (!key) { setCount(0); return; }
+    let live = true;
+    const wanted = key.split('\n');
+    void window.electronAPI?.studyNotes?.canvas?.ids?.()
+      .then(found => { if (live) { const have = new Set(found); setCount(wanted.filter(id => have.has(id)).length); } })
+      .catch(() => { if (live) setCount(0); });
+    return () => { live = false; };
+  }, [key]);
+  return count;
+}
+
+/** KEY-736: "Also export the canvas as a PDF page", shown only when a chosen note has a canvas. */
+export function CanvasExportOption({ count, checked, onChange, t }: { count: number; checked: boolean; onChange: (value: boolean) => void; t: Translate }) {
+  if (!count) return null;
+  return <label className="flex items-start gap-2" data-notes-export-canvas={count}>
+    <input type="checkbox" className="mt-1" checked={checked} onChange={event => { keepCanvasChoice(event.target.checked); onChange(event.target.checked); }} />
+    <span>{t('notesExportCanvas')}<span className="block text-xs text-muted">{t('notesExportCanvasHint', { count })}</span></span>
+  </label>;
+}
+
+/** KEY-736: the line under an export that says how many canvases became PDF pages. */
+export function CanvasPagesNote({ result, t }: { result: CanvasPages; t: Translate }) {
+  if (!result.canvases && !result.canvasesFailed) return null;
+  return <span className="block" data-notes-canvas-exported={result.canvases ?? 0}>
+    {result.canvases ? t('notesCanvasExported', { count: result.canvases }) : null}
+    {result.canvasesFailed ? <> {t('notesCanvasFailed', { count: result.canvasesFailed })}</> : null}
+  </span>;
+}
+
+export function NotesExportDialog({ open, onClose, t, lang, folderTitle, ids, folders, onDone, onWord }: {
+  open: boolean; onClose: () => void; t: Translate; lang: 'ar' | 'en'; folderTitle: string; ids: string[];
   /** Folder names for each note (relative to the open folder), for the folder-tree layout. */
   folders: Record<string, string[]>;
-  onDone: (result: { folder: string; count: number }) => void;
-  onWord: () => void;
+  onDone: (result: { folder: string; count: number } & CanvasPages) => void;
+  onWord: (canvas: boolean) => void;
 }) {
   const [layout, setLayout] = useState<'folders' | 'file'>('folders');
   const [format, setFormat] = useState<'word' | 'csv' | 'latex'>('word');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const canvasCount = useCanvasNotes(ids, open);
+  const [canvas, setCanvas] = useState(savedCanvasChoice);
   const go = async () => {
     setBusy(true); setFailed(false);
     try {
-      if (layout === 'file' && format === 'word') { onWord(); onClose(); return; }
-      const result = layout === 'folders' ? await window.electronAPI.studyNotes.exportFolders(ids, folders) : await window.electronAPI.studyNotes.exportOpenFormat(ids, format as 'csv' | 'latex');
+      const pages = canvas && canvasCount ? lang : undefined;
+      if (layout === 'file' && format === 'word') { onWord(Boolean(pages)); onClose(); return; }
+      const result = layout === 'folders' ? await window.electronAPI.studyNotes.exportFolders(ids, folders, pages) : await window.electronAPI.studyNotes.exportOpenFormat(ids, format as 'csv' | 'latex', pages);
       if (result) { onDone(result); onClose(); }
     } catch { setFailed(true); } finally { setBusy(false); }
   };
@@ -54,6 +97,7 @@ export function NotesExportDialog({ open, onClose, t, folderTitle, ids, folders,
         <select data-notes-export-format value={format} onChange={event => setFormat(event.target.value as typeof format)} className="rounded-lg border border-subtle bg-surface p-2 text-start">
           <option value="word">Word (.docx)</option><option value="csv">{t('notesFormatCsv')}</option><option value="latex">{t('notesFormatLatex')}</option>
         </select></label>}
+      <CanvasExportOption count={canvasCount} checked={canvas} onChange={setCanvas} t={t} />
       {failed && <p role="alert" className="text-danger">{t('studyActionFailed')}</p>}
       <Button variant="primary" disabled={busy || !ids.length} onClick={() => void go()} data-notes-export-go>{t('wordExportGo')}</Button>
     </div>

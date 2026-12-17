@@ -38,7 +38,7 @@ import type { LectureSeries } from '../../../shared/lecture-series';
 import { NOTE_DRAG_TYPE, NameForm, NotesFolderTree, folderName } from './NotesFolderTree';
 import { useNoteFolders } from '../../hooks/useNoteFolders';
 import { noteFolderOf, noteFolderPath } from '../../../shared/notes-filing';
-import { NotesExportDialog, NotesImportDialog } from './NotesTransferDialog';
+import { CanvasExportOption, CanvasPagesNote, NotesExportDialog, NotesImportDialog, savedCanvasChoice, useCanvasNotes, type CanvasPages } from './NotesTransferDialog';
 import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, childFolders, targetFolder, resolveLectureFolder, NOTES_ROOTS } from '../../../shared/notes-tree';
 import { NoteDetailsPane, NoteDetailsPopover } from './NoteDetailsPane';
 import { KnowledgeTools } from './KnowledgeTools';
@@ -196,8 +196,11 @@ export const NotesOverviewView: React.FC = () => {
 
   // Modals & Exports
   const { openWith: openAssistant } = useAssistant();
-  const [exported, setExported] = useState<{ folder: string; count: number } | null>(null);
-  const [wordExported, setWordExported] = useState<{ file: string; count: number } | null>(null);
+  const [exported, setExported] = useState<({ folder: string; count: number } & CanvasPages) | null>(null);
+  const [wordExported, setWordExported] = useState<({ file: string; count: number } & CanvasPages) | null>(null);
+  // KEY-736: whether the canvases go with the Word file or the open-format export.
+  const [wordCanvas, setWordCanvas] = useState(false);
+  const [openCanvas, setOpenCanvas] = useState(false);
   const [wordOptions, setWordOptions] = useState<WordLayout | null>(null);
   const [wordNoteId, setWordNoteId] = useState<string | null>(null);
   const [openExportIds, setOpenExportIds] = useState<string[] | null>(null);
@@ -488,8 +491,13 @@ export const NotesOverviewView: React.FC = () => {
     }
   };
 
+  const wordExportIds = useMemo(() => wordOptions ? (wordNoteId ? [wordNoteId] : filteredNotes.map(note => note.id)) : null, [wordOptions, wordNoteId, filteredNotes]);
+  const wordCanvasCount = useCanvasNotes(wordExportIds, wordOptions !== null);
+  const openCanvasCount = useCanvasNotes(openExportIds, openExportIds !== null);
+
   const exportMarkdown = (ids = filteredNotes.map((n) => n.id)) => {
     setActionError(false);
+    setOpenCanvas(savedCanvasChoice());
     setOpenFormat('markdown');
     setOpenExportIds(ids);
   };
@@ -501,7 +509,7 @@ export const NotesOverviewView: React.FC = () => {
     setExported(null);
     setWordExported(null);
     try {
-      const result = await window.electronAPI.studyNotes.exportOpenFormat(openExportIds, openFormat);
+      const result = await window.electronAPI.studyNotes.exportOpenFormat(openExportIds, openFormat, openCanvas && openCanvasCount ? lang : undefined);
       if (result) { setExported(result); setOpenExportIds(null); }
     } catch {
       setActionError(true);
@@ -520,7 +528,7 @@ export const NotesOverviewView: React.FC = () => {
     } catch {}
     try {
       const ids = wordNoteId ? [wordNoteId] : filteredNotes.map((n) => n.id);
-      const result = await window.electronAPI.studyNotes.exportWord(ids, lang, layout);
+      const result = await window.electronAPI.studyNotes.exportWord(ids, lang, layout, wordCanvas && wordCanvasCount ? lang : undefined);
       if (result) setWordExported(result);
     } catch {
       setActionError(true);
@@ -672,6 +680,7 @@ export const NotesOverviewView: React.FC = () => {
             />
             {t('wordContents')}
           </label>
+          <CanvasExportOption count={wordCanvasCount} checked={wordCanvas} onChange={setWordCanvas} t={t} />
           <label className="flex flex-col gap-1 text-xs">
             {t('wordPageSize')}
             <select
@@ -714,7 +723,7 @@ export const NotesOverviewView: React.FC = () => {
       )}
 
       <NotesExportDialog open={transfer === 'export'} onClose={() => setTransfer(null)} t={t} folderTitle={folderTitle} ids={filteredNotes.map(note => note.id)} folders={exportFolders}
-        onDone={result => setExported(result)} onWord={() => { setWordNoteId(null); setWordOptions(savedWordLayout()); }} />
+        lang={lang} onDone={result => setExported(result)} onWord={canvas => { setWordNoteId(null); setWordCanvas(canvas); setWordOptions(savedWordLayout()); }} />
       <NotesImportDialog open={transfer === 'import'} onClose={() => setTransfer(null)} t={t} folder={folder} folderTitle={folderTitle} onDone={count => { setImported(count); void refresh(); }} />
       <Modal open={openExportIds !== null} onClose={() => { if (!formatBusy) setOpenExportIds(null); }} title={t('notesOpenFormats')}>
         <div className="space-y-4 p-4 text-sm leading-relaxed" data-notes-format-options>
@@ -728,6 +737,7 @@ export const NotesOverviewView: React.FC = () => {
           </label>
           <p data-notes-format-loss>{t(openFormat === 'markdown' ? 'notesMarkdownLoss' : openFormat === 'csv' ? 'notesCsvLoss' : 'notesLatexLoss')}</p>
           <p>{t('notesAllFormatsLoss')}</p>
+          <CanvasExportOption count={openCanvasCount} checked={openCanvas} onChange={setOpenCanvas} t={t} />
           {actionError && <p role="alert" className="text-danger">{t('studyActionFailed')}</p>}
           <Button variant="primary" disabled={formatBusy} onClick={() => void exportOpenFormat()} data-notes-format-go>{t('wordExportGo')}</Button>
         </div>
@@ -744,6 +754,7 @@ export const NotesOverviewView: React.FC = () => {
           <bdi dir="ltr" className="break-all font-mono">
             {wordExported.file}
           </bdi>
+          <CanvasPagesNote result={wordExported} t={t} />
         </p>
       )}
 
@@ -757,6 +768,7 @@ export const NotesOverviewView: React.FC = () => {
           <bdi dir="ltr" className="break-all font-mono">
             {exported.folder}
           </bdi>
+          <CanvasPagesNote result={exported} t={t} />
         </p>
       )}
 
@@ -1056,6 +1068,7 @@ export const NotesOverviewView: React.FC = () => {
                 onOpenAssistant={() => openAssistant(activeNote ? { sources: [{ target: `note:${activeNote.id}`, label: activeNote.title || activeNote.content.slice(0, 60) }] } : undefined)}
                 onExportMarkdown={() => void exportMarkdown(activeNote ? [activeNote.id] : [])}
                 onExportWord={() => {
+                  setWordCanvas(savedCanvasChoice());
                   if (activeNote) setWordNoteId(activeNote.id);
                   setWordOptions(savedWordLayout());
                 }}

@@ -37,6 +37,8 @@ export interface StudyNoteCanvas { snapshot: string; markdownHash: string; mode:
 export interface StudyNoteCanvasAPI {
   get(noteId: string): Promise<StudyNoteCanvas | null>;
   save(noteId: string, value: { snapshot: string; markdownHash: string; mode: StudyNoteCanvasMode }): Promise<void>;
+  /** KEY-736: the notes that have a canvas. */
+  ids?(): Promise<string[]>;
 }
 /** The largest canvas kept (pictures are stored apart, so this is text and shapes only). */
 export const MAX_NOTE_CANVAS_BYTES = 8_000_000;
