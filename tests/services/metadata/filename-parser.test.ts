@@ -259,7 +259,7 @@ describe('KEY-714 Over-Trimmed Title Repair', () => {
     );
     assert.strictEqual(
       matchOverTrimmedTitle(
-        'Step by',
+        'Step',
         '/media/03 - Step by step guide to building a calm reading habit.mp4'
       ),
       'Step by step guide to building a calm reading habit'
@@ -280,6 +280,15 @@ describe('KEY-714 Over-Trimmed Title Repair', () => {
     // User-renamed unrelated title
     assert.strictEqual(
       matchOverTrimmedTitle('محاضرة مهمة', 'D:/Lectures/تعدد طرق تربية الأطفال وما بينها.mp4'),
+      null
+    );
+    // A short title the user chose: the old rules never cut before "for" (review of KEY-714)
+    assert.strictEqual(
+      matchOverTrimmedTitle('Physics', 'D:/Books/Physics for Scientists and Engineers.pdf'),
+      null
+    );
+    assert.strictEqual(
+      matchOverTrimmedTitle('مقاطع', 'D:/Lectures/مقاطع عن التربية الحديثة للأبناء.mp4'),
       null
     );
     // Legitimately short cleaned title (2 words)

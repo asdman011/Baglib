@@ -5,6 +5,8 @@ import { FilenameParser } from './filename-parser';
 
 export const OVER_TRIMMED_TITLE_REPAIR_FLAG = 'library.repairOverTrimmedTitles.v1';
 
+const LEGACY_CUT_WORD = /^(?:ط|لل|by$|edited$|translated$|تحقيق$|تأليف$|بقلم$|شرح$|ترجمة$|إعداد$)/iu;
+
 function normalizeSpaces(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
 }
@@ -37,6 +39,11 @@ export function matchOverTrimmedTitle(storedTitle: string, filePath: string): st
   const boundaryChar = cleanedLower.charAt(storedLower.length);
   // Require a word boundary (space or punctuation) right after the stored prefix
   if (!/[\s.,:;!?،؛\-–—()[\]]/.test(boundaryChar)) return null;
+
+  // Only where the old rules cut (review of KEY-714): a word starting with ط (read as a publisher mark), or a role
+  // word such as "by" / تحقيق / لل… taken for an author. A short title the user chose stays as it is.
+  const nextWord = cleaned.slice(stored.length).replace(/^[\s.,:;!?،؛\-–—()[\]]+/u, '').split(/\s+/u)[0] ?? '';
+  if (!LEGACY_CUT_WORD.test(nextWord)) return null;
 
   return cleaned;
 }

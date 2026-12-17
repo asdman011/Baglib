@@ -1,3 +1,12 @@
+## Review of KEY-714, KEY-716, KEY-722 (Antigravity) (2026-12-17). Agent: Claude Code. Status: reviewed-pass, one fix pushed
+- **KEY-716 (`eb9fd43b`): pass.** The menu is placed inside the window in RTL and LTR at 1280 and 700 px. The Arabic 700 px screenshot was checked: titles keep their start.
+- **KEY-722 (`289989f7`): pass.** The pre-commit hook and the repo test block new data files and files over 5 MB; today's 51 samples are allowlisted. The hook is installed via `core.hooksPath`.
+- **KEY-714 (`001bf8c0`): pass with one fix.**
+  - The start-up title repair would also have overwritten a short title the user chose on purpose (e.g. "Physics" for "Physics for Scientists…"), since nothing records hand edits.
+  - It now restores only where the old rules cut: the next word starts with ط or لل, or is a role word (by, تحقيق, تأليف, بقلم, شرح, ترجمة, إعداد…). Tests were added.
+- **Checks:** filename-parser tests 27/27; tsc 0 errors; build:main passes.
+- **Files:** `src/main/services/metadata/title-repair.ts`, `tests/services/metadata/filename-parser.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-722: guard against datasets and large files reaching GitHub (2026-12-17). Agent: Antigravity. Status: pushed; Jira In Review
 - **Goal:** Prevent datasets, media files, or >5 MB binaries from being tracked or committed while keeping the existing 51 files under `samples/` (and the existing adhan MP3 asset) intact.
 - **Changes:**
