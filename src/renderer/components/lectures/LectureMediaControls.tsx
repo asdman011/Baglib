@@ -5,9 +5,9 @@ import { Captions, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw
 import { useWorkspace } from '../context/WorkspaceContext';
 import { clockTime, PLAYBACK_RATES, type LectureSection } from '../../../shared/lectures';
 import { matchesKeyCode } from '../actions/shortcuts';
+import { INITIAL_MEDIA_PLAYBACK_STATE, readMediaPlaybackState } from './lecture-media-state';
 
 const iconButton = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40';
-const initialState = { playing: false, now: 0, duration: 0, volume: 1, muted: false, rate: 1, buffered: [] as { start: number; end: number }[], fullscreen: false, captions: false, hasCaptions: false };
 
 export function LectureMediaControls({ audio, study, sections, onSave, subtitleControls, children }: {
   audio: boolean;
@@ -22,7 +22,7 @@ export function LectureMediaControls({ audio, study, sections, onSave, subtitleC
   const media = useRef<HTMLVideoElement | null>(null);
   const speedMenu = useRef<HTMLDetailsElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [state, setState] = useState(initialState);
+  const [state, setState] = useState(INITIAL_MEDIA_PLAYBACK_STATE);
   const [visible, setVisible] = useState(true);
   const [hover, setHover] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -44,17 +44,9 @@ export function LectureMediaControls({ audio, study, sections, onSave, subtitleC
     if (!element) return;
     let alive = true;
     const sync = () => {
-      const duration = Number.isFinite(element.duration) ? element.duration : 0;
-      const buffered = Array.from({ length: element.buffered.length }, (_, index) => ({ start: element.buffered.start(index), end: element.buffered.end(index) }));
-      const tracks = Array.from(element.textTracks);
-      setState({
-        playing: !element.paused && !element.ended, now: element.currentTime, duration,
-        volume: element.volume, muted: element.muted, rate: element.playbackRate, buffered,
-        fullscreen: document.fullscreenElement === container.current,
-        captions: tracks.some(track => track.mode === 'showing'), hasCaptions: tracks.length > 0,
-      });
+      setState(readMediaPlaybackState(element, document.fullscreenElement === container.current));
     };
-    const events = ['play', 'pause', 'ended', 'timeupdate', 'seeked', 'loadedmetadata', 'durationchange', 'volumechange', 'ratechange', 'progress'] as const;
+    const events = ['play', 'pause', 'ended', 'timeupdate', 'seeked', 'loadedmetadata', 'durationchange', 'volumechange', 'ratechange'] as const;
     for (const name of events) element.addEventListener(name, sync);
     element.addEventListener('play', wake);
     element.addEventListener('pause', wake);
@@ -163,14 +155,13 @@ export function LectureMediaControls({ audio, study, sections, onSave, subtitleC
       <button data-lecture-center-play type="button" className="pointer-events-auto flex size-14 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80" aria-label={t(state.playing ? 'lecturePause' : 'lecturePlay')} title={t(state.playing ? 'lecturePause' : 'lecturePlay')} onClick={play}>{state.playing ? <Pause size={28} /> : <Play size={28} />}</button>
     </div>}</div>
     <div data-lecture-control-bar dir="ltr" className={'z-10 space-y-1 px-2 py-2 transition-opacity ' + (audio || study ? 'relative bg-neutral-950' : 'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent pt-8') + (showControls ? ' opacity-100' : ' pointer-events-none opacity-0')} inert={!showControls}>
-      <div dir="ltr" className="relative h-5" data-lecture-timeline-wrapper onPointerLeave={() => setHover(null)}>
+      <div dir="ltr" className="relative h-5 rounded-md has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-pale-sky-400" data-lecture-timeline-wrapper onPointerLeave={() => setHover(null)}>
         <div className="pointer-events-none absolute inset-x-0 top-2 h-1 rounded-full bg-white/25">
-          {state.buffered.map((range, index) => <span key={index} className="absolute top-0 h-full bg-white/35" style={{ insetInlineStart: (state.duration ? range.start / state.duration * 100 : 0) + '%', width: (state.duration ? (range.end - range.start) / state.duration * 100 : 0) + '%' }} />)}
-          <span className="absolute start-0 top-0 h-full bg-pale-sky-400" style={{ width: timePercent + '%' }} />
+          <span data-lecture-timeline-played className="absolute start-0 top-0 h-full rounded-full bg-pale-sky-400" style={{ width: timePercent + '%' }} />
           {sections.filter(section => state.duration && section.start <= state.duration).map((section, index) => <span key={index} data-lecture-chapter-tick className="absolute top-[-3px] h-2.5 w-0.5 bg-white" style={{ insetInlineStart: Math.min(99.5, section.start / state.duration * 100) + '%' }} />)}
         </div>
         <input data-lecture-timeline type="range" min={0} max={state.duration || 0} step={0.1} value={state.now} disabled={!state.duration} aria-label={t('lectureSeek')} aria-valuetext={clockTime(state.now) + ' / ' + clockTime(state.duration)}
-          className="absolute inset-0 m-0 h-5 w-full cursor-pointer opacity-0 focus-visible:opacity-100"
+          className="absolute inset-0 m-0 h-5 w-full cursor-pointer opacity-0"
           onChange={event => seek(Number(event.target.value))} onPointerMove={event => { const bounds = event.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(1, (event.clientX - bounds.x) / bounds.width)) * state.duration); }} />
         {hover !== null && <output data-lecture-hover-time className="pointer-events-none absolute bottom-full rounded bg-black/90 px-2 py-1 text-xs" style={{ insetInlineStart: Math.max(0, Math.min(85, state.duration ? hover / state.duration * 100 : 0)) + '%' }}>{clockTime(hover)}</output>}
       </div>

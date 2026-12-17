@@ -5,6 +5,13 @@ import { MoreHorizontal, Settings } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { openSettingsWindow, SCREEN_SETTINGS_SECTION, type SettingsScreenId } from '../../utils/settings-navigation';
 
+export interface ScreenSettingsMenuItem {
+  id: string;
+  label: string;
+  icon?: React.ReactNode;
+  onSelect: () => void;
+}
+
 /**
  * KEY-679: Calm header ⋯ menu for screens that do not already have a header ⋯ menu.
  * Styled to match Today's `data-dashboard-more-menu`.
@@ -12,7 +19,8 @@ import { openSettingsWindow, SCREEN_SETTINGS_SECTION, type SettingsScreenId } fr
 export const ScreenSettingsMenu: React.FC<{
   screen: SettingsScreenId;
   className?: string;
-}> = ({ screen, className = '' }) => {
+  items?: ScreenSettingsMenuItem[];
+}> = ({ screen, className = '', items }) => {
   const { t } = useWorkspace();
   const section = SCREEN_SETTINGS_SECTION[screen];
   const [open, setOpen] = React.useState(false);
@@ -39,6 +47,23 @@ export const ScreenSettingsMenu: React.FC<{
             setOpen(false);
           }}
         >
+          {items?.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="menuitem"
+              data-screen-menu-item={item.id}
+              onClick={item.onSelect}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-start text-text hover:bg-surface-raised transition-colors cursor-pointer"
+            >
+              {item.icon && (
+                <span aria-hidden="true" className="text-text-muted shrink-0 flex items-center">
+                  {item.icon}
+                </span>
+              )}
+              <span>{item.label}</span>
+            </button>
+          ))}
           <button
             type="button"
             role="menuitem"

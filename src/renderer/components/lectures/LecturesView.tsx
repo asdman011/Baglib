@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Camera, Check, Clapperboard, Columns2, Link2, ListPlus, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { BookOpen, Camera, Check, Columns2, FolderInput, Link2, ListPlus, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { lectureListRef } from '../../../shared/personal-lists';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
@@ -42,9 +42,10 @@ function extractNoteBody(content: string, lectureId: string): string {
   return content.replace(new RegExp(`!?\\[\\[(?:[^:\\]|]+::)?media:${lectureId}:[^\\]]+\\]\\]\\s*`, 'gu'), '').trim();
 }
 
-function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, series }: {
+function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, series, menu }: {
   lecture: Lecture; seek: number | null; onChanged: (lecture: Lecture) => void;
   series: LectureSeries | undefined; next: ReturnType<typeof nextSeriesLecture>; onNext: () => void; onProgress: () => Promise<void>; autoplay: boolean;
+  menu: React.ReactNode;
 }) {
   const { t, dir, books, openBookForReading } = useWorkspace();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
@@ -321,7 +322,10 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
         <h2 dir="auto" className="font-display text-lg font-bold break-words">{lecture.title}</h2>
         {(lecture.completed || ended !== null) && <span data-lecture-completed className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{t('lectureCompleted')}</span>}
       </div>
-      <button data-lecture-layout-switch type="button" className={button} aria-pressed={layout === 'study'} onClick={switchLayout}><Columns2 size={16} />{t(layout === 'study' ? 'lectureOverlayLayout' : 'lectureStudyLayout')}</button>
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <button data-lecture-layout-switch type="button" className={button} aria-pressed={layout === 'study'} onClick={switchLayout}><Columns2 size={16} />{t(layout === 'study' ? 'lectureOverlayLayout' : 'lectureStudyLayout')}</button>
+        {menu}
+      </div>
     </div>
     {lecture.missing && (
       <div role="alert" data-lecture-missing className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm">
@@ -522,21 +526,28 @@ export function LecturesView() {
   };
   const remove = (id: string) => { if (window.confirm(t('lectureRemoveConfirm'))) void api.remove(id).then(() => { setLectures(current => current.filter(item => item.id !== id)); setSelected(null); void refreshSeries(); void refreshBooks(); }).catch(() => setFailed(true)); };
 
-  return <div dir={dir} data-lecture-drop onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={event => void drop(event)} className="flex-1 min-h-0 overflow-auto bg-canvas p-4 sm:p-6">
-    <div className="mx-auto max-w-6xl space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3"><Clapperboard className="size-6 text-pale-sky-600 shrink-0 mt-1" /><div><h1 className="font-display text-xl font-bold leading-relaxed">{t('lecturesTitle')}</h1><p className="text-xs text-muted leading-relaxed">{t('lecturesIntro')}</p></div></div>
-        <div className="flex flex-wrap items-center gap-2"><button data-lecture-add-folder type="button" className={button} onClick={() => add(true)}><Plus className="size-4" />{t('importFolder')}</button><button data-lecture-add-file type="button" className={button} onClick={() => add()}><Plus className="size-4" />{t('lectureAdd')}</button><ScreenSettingsMenu screen="lectures" /></div>
-      </header>
-      {dropError && <p data-lecture-drop-error role="alert" className="text-sm leading-relaxed">{t('lectureUnsupportedDrop')}</p>}
-      <p className="text-xs text-muted">{t('lectureDropHint')}</p>
-      {failed && <p role="alert" className="text-sm">{t('pathwayError')}</p>}
-      <div className="grid gap-4 lg:grid-cols-[var(--lecture-list,18rem)_minmax(0,1fr)]">
-        <LectureSeriesList lectures={lectures} series={series} selected={selected?.id} onSelect={id => setSelected({ id, seek: null })} onRemove={remove} onChanged={refreshSeries} />
-        <main className="min-w-0 rounded-xl border border-subtle bg-surface p-4">
-          {lecture ? <Player key={`${lecture.id}:${selected?.seek}`} lecture={lecture} series={series.find(group => group.items.some(item => item.workId === lecture.id))} seek={selected?.seek ?? null} autoplay={!!selected?.autoplay} next={nextSeriesLecture(series, lecture.id)} onNext={() => { const next = nextSeriesLecture(series, lecture.id); if (next) setSelected({ id: next.next.workId, seek: 0, autoplay: true }); }} onProgress={refreshSeries} onChanged={updated => setLectures(current => current.map(item => item.id === updated.id ? updated : item))} /> : <p className="text-sm text-muted">{t('lecturePick')}</p>}
-        </main>
-      </div>
+  const screenMenu = (
+    <ScreenSettingsMenu
+      screen="lectures"
+      items={[
+        {
+          id: 'import-lectures',
+          label: t('lectureImport'),
+          icon: <FolderInput className="size-3.5" />,
+          onSelect: () => add(true),
+        },
+      ]}
+    />
+  );
+
+  return <div dir={dir} data-lecture-drop onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={event => void drop(event)} className="flex-1 min-h-0 flex flex-col bg-canvas overflow-hidden">
+    {dropError && <p data-lecture-drop-error role="alert" className="shrink-0 mx-4 mt-2 text-sm leading-relaxed text-danger">{t('lectureUnsupportedDrop')}</p>}
+    {failed && <p role="alert" className="shrink-0 mx-4 mt-2 text-sm text-danger">{t('pathwayError')}</p>}
+    <div className="flex-1 min-h-0 flex overflow-hidden">
+      <LectureSeriesList lectures={lectures} series={series} selected={selected?.id} onSelect={id => setSelected({ id, seek: null })} onRemove={remove} onChanged={refreshSeries} />
+      <main className="flex-1 min-w-0 overflow-y-auto p-4">
+        {lecture ? <Player key={`${lecture.id}:${selected?.seek}`} lecture={lecture} series={series.find(group => group.items.some(item => item.workId === lecture.id))} seek={selected?.seek ?? null} autoplay={!!selected?.autoplay} next={nextSeriesLecture(series, lecture.id)} onNext={() => { const next = nextSeriesLecture(series, lecture.id); if (next) setSelected({ id: next.next.workId, seek: 0, autoplay: true }); }} onProgress={refreshSeries} onChanged={updated => setLectures(current => current.map(item => item.id === updated.id ? updated : item))} menu={screenMenu} /> : <div className="flex items-start justify-between gap-3"><p className="pt-1.5 text-sm text-muted">{t('lecturePick')}</p>{screenMenu}</div>}
+      </main>
     </div>
   </div>;
 }

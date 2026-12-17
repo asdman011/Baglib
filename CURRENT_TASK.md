@@ -1,3 +1,18 @@
+## KEY-728: Lectures folder sidebar, no header, Import in ⋯ menu, timeline bar and seek crash (2026-12-17). Agent: Antigravity. Status: pushed
+- **Done:**
+  - Split the Lectures sidebar into a narrow Notes-style folder column (`data-lecture-folder-pane`: All lectures, user series without automatic grouping, No series, each with localized counts and amber selected highlight) beside the active folder lecture list (`data-lecture-series-list`) and player (`LectureSeriesList.tsx`, `LecturesView.tsx`).
+  - Series actions (Rename, Autoplay next, `CoursePictureButton`, Delete) live in the selected series folder `⋯` portal popover (`bg-surface-raised`) and right-click context menu; creating a series uses the `+` button at the top of the folder column.
+  - Removed the Lectures screen header (`Clapperboard`, `lecturesTitle` h1, `lecturesIntro`) and the separate Add/Import folder buttons. Removed unused translation keys (`lecturesIntro`, `lectureAdd`, `lectureOther`) and added AR/EN keys (`lectureFoldersLabel`, `lectureFolderAll`, `lectureImport`, `lectureSeriesOptions`, `lectureSeriesEmpty`).
+  - Added optional `items` prop to `ScreenSettingsMenu.tsx` (rendered above Settings for this screen); wired Lectures Import item (`add(true)`) into the top-end `⋯` menu while keeping file drag-and-drop intact.
+  - Removed the `bg-white/35` buffered overlay and `focus-visible:opacity-100` on the native timeline range input in `LectureMediaControls.tsx`; kept keyboard focus ring on `[data-lecture-timeline-wrapper]`.
+  - Added defensive `readMediaPlaybackState` helper (`lecture-media-state.ts`) that never reads `element.buffered`, eliminating the fast-seek `IndexSizeError` on `TimeRanges`.
+- **Checks:**
+  - `tsc --noEmit` (0 errors), `npm run build:main`, `npm run build:renderer`: PASS.
+  - Focused tests (`lecture-folders`, `lecture-player`, `embedded-view-overlay`, `translation-keys`): 13/13 PASS.
+  - Full runner (`node scripts/test-runner.js`): 3,651/3,651 PASS (443 suites, 0 failures).
+  - Off-screen live (`scripts/key728-live/run.mjs`) with real Arabic video in `tests/real-files/video/ar` (unmodified), Arabic (dark) and English (light) at 1400×900 and 1000×800: PASS, 30 consecutive fast seeks with 0 `IndexSizeError`s, all 10 screenshots inspected.
+- **Files:** `src/renderer/components/lectures/LecturesView.tsx`, `src/renderer/components/lectures/LectureSeriesList.tsx`, `src/renderer/components/lectures/LectureMediaControls.tsx`, `src/renderer/components/lectures/lecture-media-state.ts`, `src/renderer/components/layout/ScreenSettingsMenu.tsx`, `src/renderer/translations.ts`, `tests/ui/lecture-folders.test.ts`, `scripts/key728-live/main.cjs`, `scripts/key728-live/run.mjs`, `CURRENT_TASK.md`.
+
 ## KEY-729: starting a lecture no longer freezes the app (2026-12-17). Agent: Claude Code. Status: pushed
 - **Problem (Ammar's log):** a 2642 ms main-process stall in `lectures:subtitles` → `indexLectureTranscript` → `indexBook`. Every lecture open re-indexed its subtitles, and the re-index starts with `DELETE FROM book_content_fts WHERE book_id=?`, which scans the whole FTS table (`book_id` is UNINDEXED).
 - **Done:** new `src/main/services/lectures/transcript-index.ts` → `indexLectureTranscriptIfChanged`.
