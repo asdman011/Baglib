@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// KEY-722: Pre-commit hook preventing datasets, media, or >5 MB binaries from being committed.
+const { execFileSync } = require('node:child_process');
+const path = require('node:path');
+
+const MAX_BYTES = 5 * 1024 * 1024;
+const DATA_EXTENSIONS = new Set([
+  '.sqlite', '.db', '.zip', '.gz', '.parquet', '.jsonl', '.csv',
+  '.pdf', '.epub', '.mp4', '.mp3', '.onnx', '.traineddata',
+]);
+
+const ALLOWED_LARGE_FILES = new Set([
+  'samples/books/تهافت الفلاسفة.pdf',
+  'samples/quran/QUL Developer Resources/1-Quran Script, Font & Mushaf Layouts/Hafs/Font/woff2.zip',
+  'samples/quran/QUL Developer Resources/2-Tafsir/ar-tafsir-ibn-kathir.db.zip',
+]);
+
+const ALLOWED_DATA_FILES = new Set([
+  'samples/books/تفسير الموعذتين لابن تيمية.pdf',
+  'samples/books/تهافت الفلاسفة.pdf',
+  'samples/poetry-pack/bayan_poetry-v1.sqlite.gz',
+  'samples/quran/QUL Developer Resources/1-Quran Script, Font & Mushaf Layouts/Hafs/Font/woff2.zip',
+  'samples/quran/QUL Developer Resources/1-Quran Script, Font & Mushaf Layouts/Hafs/Layout/qpc-v4-tajweed-15-lines.db.zip',
+  'samples/quran/QUL Developer Resources/1-Quran Script, Font & Mushaf Layouts/Hafs/Script/qpc-hafs-word-by-word.db.zip',
+  'samples/quran/QUL Developer Resources/1-Quran Script, Font & Mushaf Layouts/Hafs/Script/qpc-v4.db.zip',
+  'samples/quran/QUL Developer Resources/2-Tafsir/ar-tafsir-ibn-kathir.db.zip',
+  'samples/quran/QUL Developer Resources/4-Translation & Transliteration/Translation/colored-english-wbw-translation.db.zip',
+  'samples/quran/QUL Developer Resources/4-Translation & Transliteration/Translation/en-sahih-international-inline-footnotes.db.zip',
+  'samples/quran/QUL Developer Resources/4-Translation & Transliteration/Translation/english-wbw-translation.db.zip',
+  'samples/quran/QUL Developer Resources/4-Translation & Transliteration/Transliteration/en-transliteration-rtf.db.zip',
+  'samples/quran/QUL Developer Resources/4-Translation & Transliteration/Transliteration/english-wbw-transliteration.db.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-ayah.sqlite.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-hizb.sqlite.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-juz.sqlite.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-manzil.sqlite.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-rub.sqlite.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-ruku.sqlite.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-sajda.sqlite.zip',
+  'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-surah-name.sqlite.zip',
+  'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/ayah-themes-ar.db',
+  'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/baglib-quran-arabic-metadata.zip',
+  'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/surah-info-ar.db',
+  'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/topics-ar.db',
+  'samples/quran/QUL Developer Resources/Ayah theme/ayah-themes.db.zip',
+  'samples/quran/QUL Developer Resources/Quranic Grammar and Morphology/ayah-lemma.db.zip',
+  'samples/quran/QUL Developer Resources/Quranic Grammar and Morphology/ayah-root.db.zip',
+  'samples/quran/QUL Developer Resources/Quranic Grammar and Morphology/ayah-stem.db.zip',
+  'samples/quran/QUL Developer Resources/Quranic Grammar and Morphology/word-lemma.db.zip',
+  'samples/quran/QUL Developer Resources/Quranic Grammar and Morphology/word-root.db.zip',
+  'samples/quran/QUL Developer Resources/Quranic Grammar and Morphology/word-stem.db.zip',
+  'samples/quran/QUL Developer Resources/Similiar ayahs/matching-ayah.db.zip',
+  'samples/quran/QUL Developer Resources/Surah information/surah-info-en.db.zip',
+  'samples/quran/QUL Developer Resources/Topics and concepts in the Quran/topics.db.zip',
+  'samples/sunnah/sunnah_merged_quranlab_v1.sqlite',
+  'src/renderer/public/assets/audio/adhan-short-aaqib-azeez.mp3',
+]);
+
+const stagedRaw = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACM', '-z'], {
+  maxBuffer: 50 * 1024 * 1024,
+}).toString('utf8');
+
+const stagedFiles = stagedRaw.split('\0').filter(Boolean);
+const violations = [];
+
+for (const file of stagedFiles) {
+  const normalized = file.replace(/\\/g, '/');
+  const ext = path.extname(normalized).toLowerCase();
+
+  if (DATA_EXTENSIONS.has(ext) && !ALLOWED_DATA_FILES.has(normalized)) {
+    violations.push(`Disallowed data extension (${ext}): ${normalized}`);
+  }
+
+  let size = 0;
+  try {
+    const out = execFileSync('git', ['cat-file', '-s', `:${normalized}`], { encoding: 'utf8' }).trim();
+    size = Number(out) || 0;
+  } catch {
+    continue;
+  }
+
+  if (size > MAX_BYTES && !ALLOWED_LARGE_FILES.has(normalized)) {
+    const mb = (size / (1024 * 1024)).toFixed(2);
+    violations.push(`File exceeds 5 MB (${mb} MB): ${normalized}`);
+  }
+}
+
+if (violations.length > 0) {
+  console.error('\n[BagLib pre-commit guard] Commit blocked to prevent datasets or large files from reaching GitHub:\n');
+  for (const v of violations) console.error('  - ' + v);
+  console.error('\nUnstage these files before committing (see KEY-722 / tests/services/repo-data-guard.test.ts).\n');
+  process.exit(1);
+}
+
+process.exit(0);

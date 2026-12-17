@@ -1,3 +1,11 @@
+## KEY-722: guard against datasets and large files reaching GitHub (2026-12-17). Agent: Antigravity. Status: pushed; Jira In Review
+- **Goal:** Prevent datasets, media files, or >5 MB binaries from being tracked or committed while keeping the existing 51 files under `samples/` (and the existing adhan MP3 asset) intact.
+- **Changes:**
+  - `tests/services/repo-data-guard.test.ts`: runs `git ls-files -z` and fails if any tracked file exceeds 5 MB (outside the 3 existing allowlisted files) or uses a data extension (`.sqlite`, `.db`, `.zip`, `.gz`, `.parquet`, `.jsonl`, `.csv`, `.pdf`, `.epub`, `.mp4`, `.mp3`, `.onnx`, `.traineddata`) outside the 37 existing allowlisted paths; also unit-tests synthetic violations.
+  - `scripts/git-hooks/pre-commit`: enforces the exact same size (>5 MB via `git cat-file -s :<path>`) and data-extension rules on staged files; installed locally via `git config core.hooksPath scripts/git-hooks`.
+- **Checks:** `tests/services/repo-data-guard.test.ts` 2/2 PASS; `scripts/git-hooks/pre-commit` verified live on commit; `tsc --noEmit` 0 errors; `build:main` & `build:renderer` PASS; full `node scripts/test-runner.js` 3,640/3,641 (+7/7 standalone rerun of `repo-data-guard.test.ts` and `slash-search-library-measure.test.ts` CPU flake).
+- **Files:** `tests/services/repo-data-guard.test.ts`, `scripts/git-hooks/pre-commit`, `CURRENT_TASK.md`.
+
 ## KEY-717 + KEY-718: Today's courses card continues where you are (2026-12-17). Agent: Claude Code. Status: pushed
 - **KEY-718 (Up next pointed at an old skipped item):**
   - `courseLeft` (coursera-outline.ts) now records `resumeId`: the first open item after the furthest finished item, in course order. That is Coursera's own "up next", with no extra requests.
