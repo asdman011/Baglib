@@ -6,6 +6,7 @@ import { toggleLink } from '@blocksuite/affine/inlines/link';
 import { TextSelection } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { sourceSchemas, sourceStoreExtensions, sourceViewExtensions } from './blocks';
+import { sourceLabels } from './blocks/dictionary';
 import { noteEmbedSchema, noteEmbedStoreExtensions, noteEmbedViewExtensions } from './blocks/note-embed';
 import { voiceNoteSchema, voiceNoteStoreExtensions, voiceNoteViewExtensions } from './blocks/voice-note';
 import { VOICE_NOTE_FLAVOUR } from '../../../src/shared/voice-notes';
@@ -27,6 +28,7 @@ import { SOURCE_DRAG_TYPE, readSourceDrag } from '../../../src/shared/manuscript
 
 import type { DocMode } from '@blocksuite/affine/model';
 import { AffineSchemas } from '@blocksuite/affine/schemas';
+import { ParagraphBlockConfigExtension } from '@blocksuite/affine/blocks/paragraph';
 import {
   DocModeProvider,
   EditorSettingExtension,
@@ -200,6 +202,16 @@ async function mount() {
     ...canvasExtensions(),
     ...apparatusViewExtensions(),
     FontConfigExtension(BaglibCanvasTextFonts),
+    // The empty-line hint in the app's language (AFFiNE's own is English only). Read on each render, so it follows the app.
+    ParagraphBlockConfigExtension({
+      getPlaceholder: model => {
+        const type = model.props.type;
+        const words = sourceLabels();
+        if (type === 'text') return words.placeholder;
+        const level = /^h([1-6])$/u.exec(type)?.[1];
+        return level ? `${words.heading} ${document.documentElement.lang === 'ar' ? '٠١٢٣٤٥٦'[Number(level)] : level}` : '';
+      },
+    }),
     EditorSettingExtension({ setting$: editorSettings() }),
     ParseDocUrlExtension({ parseDocUrl: () => undefined }),
     {

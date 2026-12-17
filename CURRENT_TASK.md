@@ -1,3 +1,15 @@
+## KEY-727: Arabic hint on empty editor lines (2026-12-17). Agent: Claude Code. Status: pushed
+- **Problem:** AFFiNE's paragraph placeholder ("Type '/' for commands", "Heading 1–6") was English-only, including in Arabic mode. This affected the notes log, the Today notepad and the Editor.
+- **Done:**
+  - `research-editor/app/src/main.ts` registers `ParagraphBlockConfigExtension({ getPlaceholder })`. Config extensions use `di.override`, so this replaces AFFiNE's default without a vendor patch.
+  - The words come from the editor's own dictionary (`blocks/dictionary.ts`, new keys `placeholder` and `heading`), read from `document.documentElement.lang` on each render. Arabic heading numbers use Arabic-Indic digits.
+- **Checks:**
+  - Research editor built; check:vendor OK; full runner 3,646/3,646.
+  - Live in the notes log:
+    - AR (dark): «اكتب «/» لعرض الأوامر» and «عنوان ٢».
+    - EN (light): "Type '/' for commands" and "Heading 2".
+- **Files:** `research-editor/app/src/main.ts`, `research-editor/app/src/blocks/dictionary.ts`, `CURRENT_TASK.md`.
+
 ## KEY-723: thumbnail for a lecture list, delivered by KEY-724 (2026-12-17). Agent: Claude Code. Status: done
 - **Request (Ammar, 2026-12-17):** start KEY-723.
 - **Finding:** a "lecture list (folder)" is a lecture series (`resolveLectureFolder` maps folders to series). KEY-724's Choose/Change/Remove picture button on each series group (commit c3e6ab7d) is exactly what KEY-723 asks for. No new code.
