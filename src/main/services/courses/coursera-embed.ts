@@ -62,6 +62,9 @@ export class CourseraEmbed {
   private signedIn = false;
   /** Where the page was when its tab was closed. */
   private leftAt: string | null = null;
+  /** KEY-717: while the first page has not been asked for yet, the page to load then instead of the start page. */
+  private firstPage: string | null = null;
+  private firstLoadPending = false;
 
   constructor(private readonly hooks: CourseraEmbedHooks) {}
 
@@ -103,6 +106,8 @@ export class CourseraEmbed {
     this.view = view;
     const start = this.leftAt ?? this.home();
     this.leftAt = null;
+    this.firstPage = null;
+    this.firstLoadPending = true;
     // The reader's own browser extensions (content blocker, modesty filter) run here too, as in the feed's browser
     // (KEY-593). Wait for them first so the first page is already filtered; Coursera still loads if they fail.
     // Usually started at launch (warmBrowsingExtensions); a cold start waits at most 2.5 s, then the page loads and
@@ -111,10 +116,13 @@ export class CourseraEmbed {
     extensionsReady.catch(error => console.warn('[baglib:coursera] Extensions not loaded:', error));
     void waitAtMost(extensionsReady, 2500)
       .then(() => {
+        // A page opened meanwhile (Continue on Today's courses card) wins over the start page (KEY-717).
+        const first = this.firstPage ?? start;
+        if (this.view === view) { this.firstLoadPending = false; this.firstPage = null; }
         if (contents.isDestroyed()) return;
         // Now that the extension host exists, register the page as a tab of its window (show() may have run first).
         if (this.host && !this.host.isDestroyed()) this.registerExtensionTab(this.host);
-        return contents.loadURL(start);
+        return contents.loadURL(first);
       })
       .catch(() => undefined);
     return view;
@@ -200,6 +208,8 @@ export class CourseraEmbed {
 
   async open(url: string): Promise<CourseraViewState> {
     const contents = this.ensureView().webContents;
+    // The view is still waiting to load its first page: load this one then, not the start page over it (KEY-717).
+    if (this.firstLoadPending) { this.firstPage = url; return this.publish(); }
     contents.stop();
     await contents.loadURL(url).catch(() => undefined);
     return this.publish();

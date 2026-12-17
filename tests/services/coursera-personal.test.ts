@@ -255,3 +255,17 @@ test('KEY-257: sync reads only enrolled courses and leaves out what was merely b
   assert.equal(snapshot.courses.find(course => course.id === 'c3')!.left?.known, false);
   assert.equal(asked.length, 5);
 });
+
+test('KEY-718: "up next" is after the furthest item finished, not an item skipped early; KEY-717: an opened item is marked started', () => {
+  // a (module 1, a survey) was skipped; b and d were finished, so the learner is at e... which is locked, so nothing after d is open.
+  const skipped = courseLeft(outline, { elements: [{ items: { b: { progressState: 'Completed' }, c: { progressState: 'Completed' } } }] }, 'fiqh-101', 'https://www.coursera.org')!;
+  assert.equal(skipped.items[0].id, 'a');
+  assert.equal(skipped.resumeId, 'd');
+  // Partway through d.
+  const partway = courseLeft(outline, { elements: [{ items: { a: { progressState: 'Completed' }, d: { progressState: 'Started' } } }] }, 'fiqh-101', 'https://www.coursera.org')!;
+  assert.equal(partway.resumeId, 'b');
+  assert.equal(partway.items.find(item => item.id === 'd')!.started, true);
+  assert.equal(partway.items.find(item => item.id === 'b')!.started, undefined);
+  // Nothing finished yet: the first item.
+  assert.equal(courseLeft(outline, { elements: [{ items: { a: { progressState: 'NotStarted' } } }] }, 'fiqh-101', 'https://www.coursera.org')!.resumeId, 'a');
+});

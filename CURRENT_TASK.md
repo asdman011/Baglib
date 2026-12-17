@@ -1,3 +1,19 @@
+## KEY-717 + KEY-718: Today's courses card continues where you are (2026-12-17). Agent: Claude Code. Status: pushed
+- **KEY-718 (Up next pointed at an old skipped item):**
+  - `courseLeft` (coursera-outline.ts) now records `resumeId`: the first open item after the furthest finished item, in course order. That is Coursera's own "up next", with no extra requests.
+  - `itemStates` also reads `Started` items.
+  - The card uses `resumeId`, falling back to the first unlocked item for snapshots taken before this change.
+- **KEY-717:**
+  - **Continue opened the course home instead of the lecture** when the Coursera view was not open yet: `ensureView` loaded the start page after the extension wait (up to 2.5 s), on top of the item URL that `open()` had just loaded. Now `open()` during that wait sets the first page instead (`firstPage` / `firstLoadPending` in coursera-embed.ts).
+  - **Labels:** rows carry `nextState`. "Current:" / "الحالي:" shows when partway (a Coursera item `Started`, or a lecture with a saved position); otherwise "Next:" / "التالي:". Pathway steps are always Next. The books card has no Next label, so it is unchanged.
+  - The Arabic button text is now "تابع", as the ticket asks.
+- **Checks:**
+  - New unit tests in coursera-personal.test.ts and today-courses.test.ts.
+  - tsc 0 errors; build:main and build:renderer pass; full runner 3,641/3,641.
+  - Live (throwaway profile, sample Coursera snapshot at module 5): the card reads "Current: Introduction to PageRank" in English and "الحالي: Introduction to PageRank" in Arabic.
+  - Not verified live: opening the real Coursera item. That needs the user's signed-in Coursera.
+- **Files:** `src/main/services/courses/coursera-embed.ts`, `src/main/services/courses/coursera-outline.ts`, `src/shared/courses.ts`, `src/shared/today-courses.ts`, `src/renderer/components/dashboard/TodayFocus.tsx`, `src/renderer/translations.ts`, `tests/services/coursera-personal.test.ts`, `tests/services/today-courses.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-716: keep the new-tab (+) menu inside the window in RTL and LTR (2026-12-17). Agent: Antigravity. Status: pushed; Jira In Review
 - **Cause:** `TabBar.tsx` anchored the quick-open dropdown with `absolute top-full [inset-inline-end:0]`, so in LTR with few tabs (and RTL with many tabs) the 288 px menu extended past the window edge, cutting off titles and hiding the start of Arabic titles.
 - **Fix:**

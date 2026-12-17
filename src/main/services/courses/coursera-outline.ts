@@ -26,8 +26,8 @@ const object = (value: unknown): Json | null => value && typeof value === 'objec
 const list = (value: unknown): Json[] => Array.isArray(value) ? value.map(object).filter((item): item is Json => item !== null) : [];
 const text = (value: unknown, max = 300): string => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
-/** Finished items by id, or null when the answer says nothing about single items. */
-export function finishedItems(progress: unknown): Set<string> | null {
+/** Finished and started items by id, or null when the answer says nothing about single items. */
+export function itemStates(progress: unknown): { done: Set<string>; started: Set<string> } | null {
   const root = object(progress);
   const record = list(root?.elements)[0] ?? root;
   if (!record) return null;
@@ -41,12 +41,20 @@ export function finishedItems(progress: unknown): Set<string> | null {
   if (!entries.length) for (const item of list(root?.elements)) if (item.itemId !== undefined && (item.progressState !== undefined || item.completed !== undefined)) entries.push([text(item.itemId), item]);
   if (!entries.length) return null;
   const done = new Set<string>();
+  const started = new Set<string>();
   for (const [rawId, item] of entries) {
     const id = rawId.includes('~') ? rawId.split('~').pop()! : rawId;
+    if (!id) continue;
     const state = String(item.progressState ?? item.state ?? item.status ?? '').toLowerCase();
-    if (id && (state === 'completed' || state === 'complete' || state === 'passed' || item.completed === true || item.isCompleted === true || item.isPassed === true)) done.add(id);
+    if (state === 'completed' || state === 'complete' || state === 'passed' || item.completed === true || item.isCompleted === true || item.isPassed === true) done.add(id);
+    else if (state === 'started' || state === 'inprogress' || state === 'in_progress' || state === 'in-progress') started.add(id);
   }
-  return done;
+  return { done, started };
+}
+
+/** Finished items by id, or null when the answer says nothing about single items. */
+export function finishedItems(progress: unknown): Set<string> | null {
+  return itemStates(progress)?.done ?? null;
 }
 
 /** Course percentage from the progress answer, when it gives one. */
@@ -77,7 +85,12 @@ export function courseLeft(materials: unknown, progress: unknown, slug: string, 
     }
   }
   const ordered = [...items].sort((first, second) => (itemOrder.get(String(first.id)) ?? Infinity) - (itemOrder.get(String(second.id)) ?? Infinity) || 0);
-  const done = finishedItems(progress);
+  const states = itemStates(progress);
+  const done = states?.done ?? null;
+  // KEY-718: the learner is after the furthest item finished, not at an item skipped early on (a survey in module 1).
+  let furthest = -1;
+  for (const id of done ?? []) furthest = Math.max(furthest, itemOrder.get(id) ?? -1);
+  let resumeId: string | undefined;
   const left: CourseLeftItem[] = [];
   let finished = 0;
   let minutesLeft = 0;
@@ -86,6 +99,9 @@ export function courseLeft(materials: unknown, progress: unknown, slug: string, 
     const id = text(item.id, 100);
     if (!id) continue;
     if (done?.has(id)) { finished++; continue; }
+    const started = states?.started.has(id) ?? false;
+    // The first open item after the furthest finished one.
+    if (!resumeId && (itemOrder.get(id) ?? Infinity) > furthest && item.isLocked !== true) resumeId = id;
     const kind = KINDS[text(object(item.contentSummary)?.typeName, 60)] ?? 'other';
     const minutes = typeof item.timeCommitment === 'number' && item.timeCommitment > 0 ? Math.max(1, Math.round(item.timeCommitment / 60000)) : null;
     counts[kind] = (counts[kind] ?? 0) + 1;
@@ -97,7 +113,9 @@ export function courseLeft(materials: unknown, progress: unknown, slug: string, 
       locked: item.isLocked === true,
       optional: text(item.trackId, 40) === 'honors',
       url: `${base}/learn/${encodeURIComponent(slug)}/item/${encodeURIComponent(id)}`,
+      ...(started ? { started: true } : {}),
     });
   }
-  return { known: done !== null, total: finished + Object.values(counts).reduce((sum, count) => sum + count, 0), finished, minutesLeft, counts, items: left };
+  if (resumeId && !left.some(item => item.id === resumeId)) resumeId = undefined;
+  return { known: done !== null, total: finished + Object.values(counts).reduce((sum, count) => sum + count, 0), finished, minutesLeft, counts, items: left, ...(resumeId ? { resumeId } : {}) };
 }

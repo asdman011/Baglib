@@ -50,6 +50,11 @@ export interface TodayCourseRow {
   nextKind: TodayCourseNextKind;
   /** Optional section or module heading for the next item. */
   nextSection: string | null;
+  /**
+   * KEY-717: "current" when the learner is partway through that item, "next" when the last one was finished and this
+   * one is not opened yet.
+   */
+  nextState: 'current' | 'next';
   /** Saved resume position in seconds for lecture series (0 when starting at the beginning). */
   resumeSeconds: number;
   done: number;
@@ -155,8 +160,9 @@ function fromCourseraCourse(
     : Math.min(100, Math.max(0, Math.round(course.progress || 0)));
   const percent = hasItemCounts ? safePercent(done, total) : done;
 
+  // KEY-718: where the learner is (Coursera's own "up next"), not the first item ever skipped.
   const nextItem = left?.items?.length
-    ? left.items.find(item => !item.locked) ?? left.items[0]
+    ? (left.resumeId ? left.items.find(item => item.id === left.resumeId) : undefined) ?? left.items.find(item => !item.locked) ?? left.items[0]
     : null;
 
   const lastActivityMs =
@@ -179,6 +185,7 @@ function fromCourseraCourse(
     nextTitle: nextItem?.name ?? null,
     nextKind: nextItem?.kind ?? 'lecture',
     nextSection: nextItem?.module || null,
+    nextState: nextItem?.started ? 'current' : 'next',
     resumeSeconds: 0,
     done,
     total,
@@ -234,6 +241,7 @@ function fromLectureSeries(
     nextTitle: nextItem.title,
     nextKind: 'lecture',
     nextSection: null,
+    nextState: resumeSeconds > 0 ? 'current' : 'next',
     resumeSeconds,
     done,
     total,
@@ -310,6 +318,7 @@ function fromPathway(
     nextTitle: nextStep.title,
     nextKind: 'step',
     nextSection: nextStep.section || null,
+    nextState: 'next',
     resumeSeconds: 0,
     done,
     total,

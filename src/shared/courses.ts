@@ -17,6 +17,8 @@ export interface CourseLeftItem {
   locked: boolean;
   optional: boolean;
   url: string;
+  /** KEY-717: the learner has opened this item but not finished it. */
+  started?: boolean;
 }
 
 /** What is not finished yet in a course, in course order. `known` is false when the site did not say which items are done. */
@@ -27,6 +29,8 @@ export interface CourseLeft {
   minutesLeft: number;
   counts: Partial<Record<CourseItemKind, number>>;
   items: CourseLeftItem[];
+  /** KEY-718: where the learner is: the item after the furthest one finished (Coursera's own "up next"). */
+  resumeId?: string;
 }
 
 export interface CourseProgress {

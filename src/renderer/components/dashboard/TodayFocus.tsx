@@ -734,8 +734,8 @@ function CoursesCard({ className }: { className: string }) {
             {row.name}
           </p>
           {row.nextTitle && (
-            <p data-today-course-next className="truncate text-xs text-text-muted" title={row.nextTitle}>
-              {t('todayCoursesNext')} <bdi dir="auto" className="text-text">{row.nextTitle}</bdi>
+            <p data-today-course-next={row.nextState} className="truncate text-xs text-text-muted" title={row.nextTitle}>
+              {t(row.nextState === 'current' ? 'todayCoursesCurrent' : 'todayCoursesNext')} <bdi dir="auto" className="text-text">{row.nextTitle}</bdi>
               {row.resumeSeconds > 0 && <> · {t('todayCoursesResumeAt', { time: clockTime(row.resumeSeconds).replace(/\d/g, d => n(Number(d))) })}</>}
             </p>
           )}

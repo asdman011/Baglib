@@ -156,3 +156,21 @@ test('PathwayService reports cancelled steps and a last-activity time for the ca
   assert.ok(Date.parse(listed.lastActivity!) > 0);
   db.close();
 });
+
+test('KEY-717/718: Coursera shows where the learner is, labelled Current when partway and Next otherwise', () => {
+  const items = [
+    { id: 'survey', kind: 'other' as const, name: 'Pre-course survey', module: 'Module 1', minutes: 5, locked: false, optional: false, url: 'https://x/survey' },
+    { id: 'pagerank', kind: 'lecture' as const, name: 'Introduction to PageRank', module: 'Module 5', minutes: 10, locked: false, optional: false, url: 'https://x/pagerank' },
+  ];
+  const at = (started: boolean) => buildTodayCourses({ nowMs: NOW, today: TODAY, coursera: snapshot([course({
+    id: 'm4ml', left: { known: true, total: 40, finished: 28, minutesLeft: 15, counts: {}, resumeId: 'pagerank', items: started ? [items[0], { ...items[1], started: true }] : items },
+  })]) }).visible[0];
+  assert.equal(at(false).nextTitle, 'Introduction to PageRank');
+  assert.deepEqual(at(false).openTarget, { kind: 'coursera', courseId: 'm4ml', url: 'https://x/pagerank' });
+  assert.equal(at(false).nextState, 'next');
+  assert.equal(at(true).nextState, 'current');
+  // Lectures: partway through is Current, not started is Next.
+  const lectures = (position: number) => buildTodayCourses({ nowMs: NOW, today: TODAY, lectureSeries: [series('s', [{ workId: 'w1', title: 'One', position, completed: false } as LectureSeries['items'][number]])] }).visible[0];
+  assert.equal(lectures(120).nextState, 'current');
+  assert.equal(lectures(0).nextState, 'next');
+});
