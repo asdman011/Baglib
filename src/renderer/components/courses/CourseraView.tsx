@@ -7,7 +7,7 @@ import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
 import { CourseNotes } from './CourseNotes';
 import { courseSlugOf } from '../../../shared/course-notes';
-import { COURSES_SYNCED, CoursesLeft, unfinishedCourses, useCourseSnapshot } from './CoursesLeft';
+import { COURSES_SYNCED, CoursesLeft, refreshCourseraInBackground, unfinishedCourses, useCourseSnapshot } from './CoursesLeft';
 import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, CoursesAPI } from '../../../shared/courses';
 
 /**
@@ -111,6 +111,8 @@ export function CourseraView() {
       window.removeEventListener('resize', schedule);
       off();
       if (shown.current) api.viewHide();
+      // KEY-734: the learner may have moved on in a course; bring the Today card and pathways up to date.
+      if (shown.current) void refreshCourseraInBackground(true);
       shown.current = false;
       last.current = null;
     };

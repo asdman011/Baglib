@@ -1,3 +1,17 @@
+## KEY-734: Today course cards show the lesson you're on, in a Coursera-style card (2026-12-17). Agent: Claude Code. Status: pushed
+- **Request (Ammar):** the Today courses card (and the pathway) didn't show the lesson he is on; copy Coursera's "In progress" card for every course kind, at wide, compact and row sizes (compact is his favourite).
+- **Cause:** his saved Coursera copy dated from 2026-11-30 and only refreshed on a manual Sync. It also predates the KEY-718 resume marker, so the card fell back to the first open item (an optional pre-course survey) instead of "Introduction to PageRank".
+- **Done:**
+  - `CoursesLeft.tsx`: `courseraSnapshotStale` (6 h) + `refreshCourseraInBackground` (only when signed in, single in-flight, 10-min gap, errors swallowed). Called when a stale copy loads, and on leaving the Coursera screen (`CourseraView.tsx`). `ICONS`/`LABELS` exported as `COURSE_ITEM_ICONS`/`COURSE_ITEM_LABELS`.
+  - `today-courses.ts`: next item = resume mark → started item → first unlocked → first. New row fields `nextMinutes` and `provider` (Coursera program).
+  - `TodayFocus.tsx`: one `renderCourse` for spotlight and list: provider line with picture, title, "kind · N% complete · done of total · pace", bar, next-item box (title, singular kind, minutes, resume time) with Resume. Container queries: compact (<24rem, full-width Resume), medium, wide (≥38rem, box beside the course). The first course gets a solid Resume.
+  - `translations.ts`: `todayCoursesResume`, `todayCoursesPercentDone`, `todayCoursesStepLabel`, `todayCoursesItem*` (AR/EN); removed the now-unused `todayCoursesContinue`.
+  - Tests: `today-courses.test.ts`, resume-mark/started fallback and stale check.
+- **Checks:** tsc, build:main, build:renderer PASS; full runner 3,662/3,662 PASS. Live off-screen (throwaway profile, Coursera copy shaped like Linear Algebra + a real-file lecture series), AR dark and EN light at 1400/1000/720 wide and the expanded list: right next item ("Introduction to PageRank · Lecture (8 min)"), no overflow.
+- **Not verified:** compared against Ammar's real Coursera account; the browser pane is not signed in to Coursera.
+- **Files:** `src/renderer/components/courses/CoursesLeft.tsx`, `src/renderer/components/courses/CourseraView.tsx`, `src/renderer/components/dashboard/TodayFocus.tsx`, `src/renderer/translations.ts`, `src/shared/today-courses.ts`, `tests/services/today-courses.test.ts`, `CURRENT_TASK.md`.
+- **Review of KEY-733 (Antigravity, 2afafaa6):** PASS by Claude. Spec met; the stale `todayCoursesContinue` failure it noted is fixed here.
+
 ## KEY-733: Planner sidebar, inline new list/group, suggestions side panel, settings moved, slimmer task panel (2026-12-17). Agent: Antigravity. Status: pushed
 - **Done:**
   - Sidebar (`StudyPlannerView.tsx`): fixed two lists (**My Day**, **All**), separator line, user lists and collapsible groups; removed **Important** from sidebar (falls back to All if remembered; stars and move-starred-to-top unchanged). Fixed **New list** and new-group icon button to the bottom of the sidebar (`data-planner-sidebar-footer`), with only the lists list scrolling. Moved Subject filter and Rename/Edit list into the list `⋯` menu (with active subject chip in header).

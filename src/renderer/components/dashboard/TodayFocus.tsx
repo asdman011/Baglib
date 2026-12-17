@@ -13,6 +13,7 @@ import {
   ChevronUp,
   GraduationCap,
   Layers,
+  ListChecks,
   Library,
   MoonStar,
   PlayCircle,
@@ -28,6 +29,7 @@ import { requestRevisionIntent } from '../../libs/revision-intent';
 import { openLecture } from '../../utils/lecture-navigation';
 import { openNewPathway, openPathway } from '../../utils/pathway-navigation';
 import { useTodayCourses } from './useTodayCourses';
+import { COURSE_ITEM_ICONS } from '../courses/CoursesLeft';
 import type { TodayCourseKind, TodayCourseRow } from '../../../shared/today-courses';
 import type { CoursesAPI } from '../../../shared/courses';
 import { civilDate } from '../../../shared/study-planner';
@@ -710,9 +712,14 @@ const COURSE_KIND_LABEL: Record<TodayCourseKind, TranslationKey> = {
   pathway: 'todayCoursesKindPathway',
 };
 
-/** The one standout control on the card: the most recent course's Continue button. */
-const COURSE_CONTINUE_FIRST =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/25 transition-colors cursor-pointer';
+/** KEY-734: what the next item is, singular ("Lecture", not the "Lectures" filter label). */
+const NEXT_ITEM_LABEL: Record<TodayCourseRow['nextKind'], TranslationKey> = {
+  lecture: 'todayCoursesItemLecture', reading: 'todayCoursesItemReading', quiz: 'todayCoursesItemQuiz', assignment: 'todayCoursesItemAssignment',
+  lab: 'todayCoursesItemLab', discussion: 'todayCoursesItemDiscussion', other: 'todayCoursesItemOther', step: 'todayCoursesStepLabel',
+};
+/** KEY-734: the solid Resume button of the course on top, like Coursera's. */
+const COURSE_RESUME_FIRST =
+  'inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer';
 
 /** m:ss or h:mm:ss for a saved lecture position. */
 function clockTime(seconds: number): string {
@@ -771,13 +778,6 @@ function CoursesCard({ className }: { className: string }) {
     ? `${n(row.percent)}%`
     : t('todayCoursesProgress', { done: n(row.done), total: n(row.total) });
 
-  const whereLine = (row: TodayCourseRow, className: string) => row.nextTitle ? (
-    <p data-today-course-next={row.nextState} className={className} title={row.nextTitle}>
-      {t(row.nextState === 'current' ? 'todayCoursesCurrent' : 'todayCoursesNext')} <bdi dir="auto" className="text-text">{row.nextTitle}</bdi>
-      {row.resumeSeconds > 0 && <> · {t('todayCoursesResumeAt', { time: clockTime(row.resumeSeconds).replace(/\d/g, d => n(Number(d))) })}</>}
-    </p>
-  ) : null;
-
   const paceLine = (row: TodayCourseRow) => row.pace ? (
     <span data-today-course-pace={row.pace.isBehindPace ? 'behind' : 'on'} className="shrink-0">
       {row.pace.isBehindPace
@@ -810,89 +810,93 @@ function CoursesCard({ className }: { className: string }) {
     return <Icon aria-hidden="true" className={iconSize} />;
   };
 
-  /** The course to work on now: it takes most of the card (KEY-720 main view). */
-  const renderSpotlight = (row: TodayCourseRow) => {
+  /** What the next item is and how long it takes, under its title in the "next" box (KEY-734). */
+  const nextMeta = (row: TodayCourseRow) => {
+    const Icon = row.nextKind === 'step' ? ListChecks : COURSE_ITEM_ICONS[row.nextKind];
+    const kind = t(NEXT_ITEM_LABEL[row.nextKind]);
+    const minutes = row.nextMinutes ? ` (${t('coursesMinutes', { minutes: n(row.nextMinutes) })})` : '';
     return (
-      <div data-today-course={row.id} data-today-course-kind={row.kind} data-today-course-spotlight className="flex min-h-0 flex-1 gap-4 rounded-xl bg-emerald-500/[0.06] p-3">
-        <div className="relative aspect-[4/3] w-32 shrink-0 self-start overflow-hidden rounded-lg border border-border bg-surface @min-[30rem]:w-40">
-          <span className={`flex h-full w-full items-center justify-center ${TONE.emerald.soft}`}>
-            {pictureOf(row, row.name, 'h-full w-full object-cover', 'size-9')}
-          </span>
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{t(COURSE_KIND_LABEL[row.kind])}</p>
-          <p dir="auto" className="line-clamp-2 text-base font-bold leading-snug text-text" title={row.name}>{row.name}</p>
-          {whereLine(row, 'line-clamp-2 text-xs leading-relaxed text-text-muted')}
-          <div className="mt-auto space-y-2">
-            <div className="flex items-center gap-2 text-[11px] text-text-muted">
-              <span data-today-course-amount className="shrink-0 tabular-nums">{amountOf(row)}</span>
-              {bar(row, false, 'h-1.5')}
-              {paceLine(row)}
-            </div>
-            <button
-              type="button"
-              data-today-course-open={row.id}
-              aria-label={`${t('todayCoursesContinue')}: ${row.name}`}
-              className={COURSE_CONTINUE_FIRST}
-              onClick={() => open(row)}
-            >
-              {t('todayCoursesContinue')}
-            </button>
-          </div>
-        </div>
-      </div>
+      <p className="flex min-w-0 items-center gap-1 text-[11px] text-text-muted">
+        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="truncate">{kind}{minutes}{row.resumeSeconds > 0 && <> · {t('todayCoursesResumeAt', { time: clockTime(row.resumeSeconds).replace(/\d/g, d => n(Number(d))) })}</>}</span>
+      </p>
     );
   };
 
-  /** One line of the expanded list (KEY-720): smaller, so more courses show at once. */
-  const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => {
+  /**
+   * KEY-734: one course, laid out like Coursera's "In progress" card for every kind (Coursera, lecture series,
+   * pathway). It follows its own width: compact (the box under the course, a full-width Resume), medium (Resume beside
+   * the next item) and wide (the next-item box beside the course, like Coursera's list row).
+   */
+  const renderCourse = (row: TodayCourseRow, index: number, paused: boolean, spotlight: boolean) => {
+    // The kind shows once: in the meta line when a provider names the course, else on the line above the title.
+    const meta = [
+      ...(row.provider ? [t(COURSE_KIND_LABEL[row.kind])] : []),
+      t('todayCoursesPercentDone', { percent: `${n(row.percent)}%` }),
+      ...(row.progressIsPercent ? [] : [amountOf(row)]),
+    ];
     return (
-      <li
-        key={row.id}
+      <div
         data-today-course={row.id}
         data-today-course-kind={row.kind}
-        className="group flex items-center gap-3 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-canvas/60"
+        {...(spotlight ? { 'data-today-course-spotlight': '' } : {})}
+        className={`@container group relative min-w-0 rounded-xl border border-border bg-surface/70 ${spotlight ? 'flex min-h-0 flex-1 flex-col overflow-y-auto p-3' : 'p-2.5'}`}
       >
-        <span
-          title={t(COURSE_KIND_LABEL[row.kind])}
-          className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg ${paused ? 'bg-border/40 text-text-muted' : TONE.emerald.soft}`}
-        >
-          {pictureOf(row, row.name, 'h-full w-full object-cover', 'size-4')}
-          <span className="sr-only">{t(COURSE_KIND_LABEL[row.kind])}</span>
-        </span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p dir="auto" className="truncate text-[13px] font-semibold text-text" title={row.name}>{row.name}</p>
-          {whereLine(row, 'truncate text-xs text-text-muted')}
-          <div className="flex items-center gap-2 text-[11px] text-text-muted">
-            <span data-today-course-amount className="shrink-0 tabular-nums">{amountOf(row)}</span>
-            {bar(row, paused, 'h-1')}
-            {paceLine(row)}
+        <div className={`flex flex-col @min-[38rem]:flex-row @min-[38rem]:items-center ${spotlight ? 'gap-3' : 'gap-2'}`}>
+          <div className={`min-w-0 flex-1 ${spotlight ? 'space-y-1.5' : 'space-y-1'}`}>
+            <div className="flex items-center gap-2 pe-12">
+              <span className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border ${paused ? 'bg-border/40 text-text-muted' : TONE.emerald.soft}`}>
+                {pictureOf(row, row.name, 'h-full w-full object-cover', 'size-4')}
+              </span>
+              <p dir="auto" className="min-w-0 truncate text-xs text-text-muted" title={row.provider ?? undefined}>{row.provider ?? t(COURSE_KIND_LABEL[row.kind])}</p>
+            </div>
+            <p dir="auto" className={`line-clamp-2 font-bold leading-snug text-text ${spotlight ? 'text-[15px]' : 'text-[13px]'}`} title={row.name}>{row.name}</p>
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-muted">
+              <span data-today-course-amount className="tabular-nums">{meta.join(' · ')}</span>
+              {row.pace && <><span aria-hidden="true">·</span>{paceLine(row)}</>}
+            </p>
+            <div className="flex items-center pe-0 @min-[38rem]:pe-6">{bar(row, paused, spotlight ? 'h-2' : 'h-1.5')}</div>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {!paused && (
-            <div className="flex flex-col opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-              <button type="button" data-today-course-up={row.id} aria-label={t('todayCoursesMoveUp')} disabled={index === 0} onClick={() => reorder(row.id, -1)} className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer">
-                <ChevronUp aria-hidden="true" className="size-3.5" />
-              </button>
-              <button type="button" data-today-course-down={row.id} aria-label={t('todayCoursesMoveDown')} disabled={index === ordered.length - 1} onClick={() => reorder(row.id, 1)} className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer">
-                <ChevronDown aria-hidden="true" className="size-3.5" />
+          {row.nextTitle && (
+            <div data-today-course-next-box className={`flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-canvas/50 @min-[24rem]:flex-row @min-[24rem]:items-center @min-[38rem]:w-[46%] @min-[38rem]:shrink-0 ${spotlight ? 'p-2.5' : 'p-2'}`}>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p data-today-course-next={row.nextState} dir="auto" className="line-clamp-2 text-[13px] font-semibold leading-snug text-text" title={row.nextTitle}>
+                  <span className="sr-only">{t(row.nextState === 'current' ? 'todayCoursesCurrent' : 'todayCoursesNext')} </span>{row.nextTitle}
+                </p>
+                {nextMeta(row)}
+              </div>
+              <button
+                type="button"
+                data-today-course-open={row.id}
+                aria-label={`${t('todayCoursesResume')}: ${row.name}`}
+                className={`w-full shrink-0 @min-[24rem]:w-auto ${index === 0 && !paused ? COURSE_RESUME_FIRST : QUIET_BUTTON}`}
+                onClick={() => open(row)}
+              >
+                {t('todayCoursesResume')}
               </button>
             </div>
           )}
-          <button
-            type="button"
-            data-today-course-open={row.id}
-            aria-label={`${t('todayCoursesContinue')}: ${row.name}`}
-            className={`shrink-0 ${index === 0 && !paused ? COURSE_CONTINUE_FIRST : QUIET_BUTTON}`}
-            onClick={() => open(row)}
-          >
-            {t('todayCoursesContinue')}
-          </button>
+          {!row.nextTitle && (
+            <button type="button" data-today-course-open={row.id} aria-label={`${t('todayCoursesResume')}: ${row.name}`} className={`self-start ${index === 0 && !paused ? COURSE_RESUME_FIRST : QUIET_BUTTON}`} onClick={() => open(row)}>
+              {t('todayCoursesResume')}
+            </button>
+          )}
         </div>
-      </li>
+        {!spotlight && !paused && (
+          <div className="absolute top-2 end-2 flex opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            <button type="button" data-today-course-up={row.id} aria-label={t('todayCoursesMoveUp')} disabled={index === 0} onClick={() => reorder(row.id, -1)} className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer">
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            </button>
+            <button type="button" data-today-course-down={row.id} aria-label={t('todayCoursesMoveDown')} disabled={index === ordered.length - 1} onClick={() => reorder(row.id, 1)} className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer">
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
     );
   };
+  const renderSpotlight = (row: TodayCourseRow) => renderCourse(row, 0, false, true);
+  const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => <li key={row.id}>{renderCourse(row, index, paused, false)}</li>;
 
   return (
     <Card tone="emerald" data-today-courses data-today-courses-view={expanded ? 'list' : 'focus'} aria-label={t('todayCoursesTitle')} className={className}>
@@ -925,11 +929,11 @@ function CoursesCard({ className }: { className: string }) {
         <>
           {!expanded && ordered[0] ? renderSpotlight(ordered[0]) : (
             <div data-today-courses-list className="-mx-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1">
-              {ordered.length > 0 && <ol className="space-y-1">{ordered.map((row, index) => renderRow(row, index, false))}</ol>}
+              {ordered.length > 0 && <ol className="space-y-2">{ordered.map((row, index) => renderRow(row, index, false))}</ol>}
               {result.stale.length > 0 && (
                 <div data-today-courses-paused className="space-y-1">
                   <p className="px-2.5 text-[11px] font-semibold text-text-muted">{t('todayCoursesPaused')}</p>
-                  <ol className="space-y-1">{result.stale.map((row, index) => renderRow(row, index, true))}</ol>
+                  <ol className="space-y-2">{result.stale.map((row, index) => renderRow(row, index, true))}</ol>
                 </div>
               )}
             </div>

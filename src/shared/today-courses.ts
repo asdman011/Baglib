@@ -55,6 +55,10 @@ export interface TodayCourseRow {
    * one is not opened yet.
    */
   nextState: 'current' | 'next';
+  /** KEY-734: how long the next item takes, when the source says (Coursera items). */
+  nextMinutes: number | null;
+  /** KEY-734: the line above the title: the Coursera program, or null to show the kind. */
+  provider: string | null;
   /** KEY-720: the course's own picture (Coursera), or the one the user chose (KEY-724); null shows the kind's icon. */
   imageUrl: string | null;
   /** Saved resume position in seconds for lecture series (0 when starting at the beginning). */
@@ -166,7 +170,9 @@ function fromCourseraCourse(
 
   // KEY-718: where the learner is (Coursera's own "up next"), not the first item ever skipped.
   const nextItem = left?.items?.length
-    ? (left.resumeId ? left.items.find(item => item.id === left.resumeId) : undefined) ?? left.items.find(item => !item.locked) ?? left.items[0]
+    ? (left.resumeId ? left.items.find(item => item.id === left.resumeId) : undefined)
+      // KEY-734: a copy saved before KEY-718 has no resume mark; an item already started beats a survey skipped early on.
+      ?? left.items.find(item => item.started && !item.locked) ?? left.items.find(item => !item.locked) ?? left.items[0]
     : null;
 
   const lastActivityMs =
@@ -190,6 +196,8 @@ function fromCourseraCourse(
     nextKind: nextItem?.kind ?? 'lecture',
     nextSection: nextItem?.module || null,
     nextState: nextItem?.started ? 'current' : 'next',
+    nextMinutes: nextItem?.minutes ?? null,
+    provider: course.program?.trim() || null,
     imageUrl: course.imageUrl ?? null,
     resumeSeconds: 0,
     done,
@@ -247,6 +255,8 @@ function fromLectureSeries(
     nextKind: 'lecture',
     nextSection: null,
     nextState: resumeSeconds > 0 ? 'current' : 'next',
+    nextMinutes: null,
+    provider: null,
     imageUrl: null,
     resumeSeconds,
     done,
@@ -325,6 +335,8 @@ function fromPathway(
     nextKind: 'step',
     nextSection: nextStep.section || null,
     nextState: 'next',
+    nextMinutes: null,
+    provider: null,
     imageUrl: null,
     resumeSeconds: 0,
     done,

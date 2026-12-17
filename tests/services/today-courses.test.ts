@@ -51,6 +51,18 @@ test('Coursera course shows its first unlocked item, item progress and opens tha
   assert.deepEqual(row.openTarget, { kind: 'coursera', courseId: 'ml', url: 'https://x/b' });
 });
 
+test('KEY-734: the next item is where the learner stopped; without a resume mark a started item beats an early survey', () => {
+  const items = [
+    { id: 'sv', kind: 'other' as const, name: 'Complete our short pre-course survey', module: 'Week 1', minutes: 10, locked: false, optional: false, url: 'https://x/sv' },
+    { id: 'pr', kind: 'lecture' as const, name: 'Introduction to PageRank', module: 'Week 5', minutes: 8, locked: false, optional: false, url: 'https://x/pr' },
+  ];
+  const withMark = buildTodayCourses({ nowMs: NOW, today: TODAY, coursera: snapshot([course({ id: 'la', program: 'Imperial College London', left: { known: true, total: 68, finished: 52, minutesLeft: 60, counts: {}, resumeId: 'pr', items } })]) }).visible[0];
+  assert.deepEqual([withMark.nextTitle, withMark.nextMinutes, withMark.provider], ['Introduction to PageRank', 8, 'Imperial College London']);
+  const oldCopy = buildTodayCourses({ nowMs: NOW, today: TODAY, coursera: snapshot([course({ id: 'la', left: { known: true, total: 68, finished: 52, minutesLeft: 60, counts: {}, items: [items[0], { ...items[1], started: true }] } })]) }).visible[0];
+  assert.equal(oldCopy.nextTitle, 'Introduction to PageRank');
+  assert.equal(oldCopy.provider, null);
+});
+
 test('Coursera course without item names falls back to its percentage and course link', () => {
   const row = buildTodayCourses({ nowMs: NOW, today: TODAY, coursera: snapshot([course({ id: 'c1', progress: 55 })]) }).visible[0];
   assert.equal(row.nextTitle, null);
@@ -173,4 +185,12 @@ test('KEY-717/718: Coursera shows where the learner is, labelled Current when pa
   const lectures = (position: number) => buildTodayCourses({ nowMs: NOW, today: TODAY, lectureSeries: [series('s', [{ workId: 'w1', title: 'One', position, completed: false } as LectureSeries['items'][number]])] }).visible[0];
   assert.equal(lectures(120).nextState, 'current');
   assert.equal(lectures(0).nextState, 'next');
+});
+
+test('KEY-734: a Coursera copy older than six hours (or without a date) counts as stale', async () => {
+  const { courseraSnapshotStale, COURSERA_STALE_MS } = await import('../../src/renderer/components/courses/CoursesLeft');
+  const at = (ms: number) => ({ importedAt: new Date(ms).toISOString(), learner: '', organizationId: '', courses: [] });
+  assert.equal(courseraSnapshotStale(at(NOW - COURSERA_STALE_MS + 60_000), NOW), false);
+  assert.equal(courseraSnapshotStale(at(NOW - COURSERA_STALE_MS - 60_000), NOW), true);
+  assert.equal(courseraSnapshotStale({ importedAt: '', learner: '', organizationId: '', courses: [] }, NOW), true);
 });
