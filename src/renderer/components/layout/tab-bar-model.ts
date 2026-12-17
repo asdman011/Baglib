@@ -156,3 +156,47 @@ export function mergeTargetAt(pointerX: number, rects: readonly TabSpan[], dragg
   }
   return null;
 }
+
+export interface QuickOpenPosition {
+  left: number;
+  top: number;
+  maxHeight: number;
+  maxWidth: number;
+}
+
+/**
+ * KEY-716: keeps the quick-open (+ button) menu completely inside the app window
+ * in both RTL and LTR. Prefers extending into the open side after the + button,
+ * flips to the opposite edge if that would overflow, and clamps to the viewport.
+ */
+export function computeQuickOpenPosition(
+  anchor: { left: number; right: number; bottom: number },
+  menuWidth: number,
+  viewport: { width: number; height: number },
+  dir: 'rtl' | 'ltr',
+  margin = 8,
+): QuickOpenPosition {
+  const maxWidth = Math.max(160, viewport.width - margin * 2);
+  const width = Math.min(menuWidth > 0 ? menuWidth : 288, maxWidth);
+
+  let left: number;
+  if (dir === 'rtl') {
+    // Prefer aligning menu's right edge with anchor's right edge (extending leftward);
+    // flip to anchor's left edge if it would overflow the left window edge.
+    const alignedRight = anchor.right - width;
+    left = alignedRight >= margin ? alignedRight : anchor.left;
+  } else {
+    // Prefer aligning menu's left edge with anchor's left edge (extending rightward);
+    // flip to anchor's right edge if it would overflow the right window edge.
+    const alignedLeft = anchor.left;
+    left = alignedLeft + width <= viewport.width - margin ? alignedLeft : anchor.right - width;
+  }
+
+  // Final viewport clamp so the menu can never clip past either horizontal edge.
+  left = Math.max(margin, Math.min(left, viewport.width - margin - width));
+
+  const top = Math.max(margin, anchor.bottom);
+  const maxHeight = Math.max(120, viewport.height - top - margin);
+
+  return { left, top, maxHeight, maxWidth };
+}

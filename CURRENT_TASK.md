@@ -1,3 +1,15 @@
+## KEY-716: keep the new-tab (+) menu inside the window in RTL and LTR (2026-12-17). Agent: Antigravity. Status: pushed; Jira In Review
+- **Cause:** `TabBar.tsx` anchored the quick-open dropdown with `absolute top-full [inset-inline-end:0]`, so in LTR with few tabs (and RTL with many tabs) the 288 px menu extended past the window edge, cutting off titles and hiding the start of Arabic titles.
+- **Fix:**
+  - `src/renderer/components/layout/tab-bar-model.ts`: added `computeQuickOpenPosition` to align the menu toward the open side after `+`, flip when it would overflow, clamp within an 8 px viewport margin, and cap `maxHeight` / `maxWidth` to the window.
+  - `src/renderer/components/layout/TabBar.tsx`: measured the `+` anchor and menu wrapper in `useLayoutEffect` (and on window resize) and positioned the fixed wrapper inside the viewport.
+  - `src/renderer/components/layout/QuickOpenPanel.tsx`: added `overflow-y-auto min-h-0 max-w-full` for vertical scrolling when capped, `title={label}` on each item button, and `min-w-0 truncate text-start` with `dir="auto"` on item titles.
+- **Checks:**
+  - `tests/ui/tab-history-quick-open.test.ts` + `tab-bar.test.ts` + `tab-bar-model.test.ts`: 53/53 PASS.
+  - Off-screen live check (`scripts/quick-open-live/run.mjs`): PASS in AR (RTL) & EN (LTR) at 1280 px and 700 px (1 tab & 6 tabs, 0 console errors). All 4 screenshots in `.baglib-data/key716-evidence/{ar-1280,ar-700,en-1280,en-700}.png` inspected.
+  - `tsc --noEmit` 0 errors; `build:main` & `build:renderer` PASS; full `node scripts/test-runner.js` 3,635/3,637 (+15/15 rerun of `phone-link.test.ts` and `slash-search-library-measure.test.ts` parallel-load flakes).
+- **Files:** `src/renderer/components/layout/tab-bar-model.ts`, `src/renderer/components/layout/TabBar.tsx`, `src/renderer/components/layout/QuickOpenPanel.tsx`, `tests/ui/tab-history-quick-open.test.ts`, `scripts/quick-open-live/main.cjs`, `scripts/quick-open-live/run.mjs`, `CURRENT_TASK.md`.
+
 ## KEY-715 (part 1) and KEY-692 (2026-12-17). Agent: Claude Code. Status: slash menu pushed; corpus cleaned locally
 - **KEY-715, slash menu in the notes log:** the notes-log BlockSuite frame (`QuickNoteFrameHost`) had no `sources` bridge, so `baglib:sources` slash items (`when: () => Boolean(bridge?.sources)`) were hidden.
   - The frame now gets the same `createResearchSourceSearch` bridge as the Editor; links open through `useOpenStudyLink`.

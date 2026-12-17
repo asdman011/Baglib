@@ -18,7 +18,7 @@ import { currentLocation, type TabGroup, type TabGroupColor, type WorkspaceTab }
 import { isOutsideWindowBounds } from '../../../shared/workspace-window-transfer';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui/Menu';
-import { DRAG_THRESHOLD_PX, dragSlotShift, dropIndex, mergeTargetAt, slotShiftPx, tabIcon, tabLabel, type TabSpan } from './tab-bar-model';
+import { computeQuickOpenPosition, DRAG_THRESHOLD_PX, dragSlotShift, dropIndex, mergeTargetAt, slotShiftPx, tabIcon, tabLabel, type QuickOpenPosition, type TabSpan } from './tab-bar-model';
 import { edgeZone } from './split-model';
 
 export interface TabBarProps {
@@ -117,6 +117,9 @@ export const TabBar: React.FC<TabBarProps> = ({
   const suppressClick = React.useRef(false);
   const [announcement, setAnnouncement] = React.useState('');
   const [quickOpen, setQuickOpen] = React.useState<null | 'hover' | 'keyboard'>(null);
+  const quickAnchorRef = React.useRef<HTMLDivElement>(null);
+  const quickMenuWrapRef = React.useRef<HTMLDivElement>(null);
+  const [quickPos, setQuickPos] = React.useState<QuickOpenPosition | null>(null);
   // Whether the pointer rests on the + button; the panel follows it after a short delay.
   const [hovering, setHovering] = React.useState(false);
   React.useEffect(() => {
@@ -124,6 +127,26 @@ export const TabBar: React.FC<TabBarProps> = ({
     if (hovering && !quickOpen) { const id = setTimeout(() => setQuickOpen('hover'), QUICK_OPEN_DELAY_MS); return () => clearTimeout(id); }
     if (!hovering && quickOpen === 'hover') { const id = setTimeout(() => setQuickOpen(null), QUICK_OPEN_CLOSE_MS); return () => clearTimeout(id); }
   }, [hovering, quickOpen, renderQuickOpen]);
+  // KEY-716: measure the + anchor and the menu so it flips/shifts inside the window in both RTL and LTR.
+  React.useLayoutEffect(() => {
+    if (!quickOpen || !renderQuickOpen) { setQuickPos(null); return; }
+    const updatePosition = () => {
+      const anchorEl = quickAnchorRef.current;
+      if (!anchorEl || typeof window === 'undefined') return;
+      const anchorRect = anchorEl.getBoundingClientRect();
+      const menuRect = quickMenuWrapRef.current?.getBoundingClientRect();
+      const measuredWidth = menuRect && menuRect.width > 0 ? menuRect.width : 288;
+      setQuickPos(computeQuickOpenPosition(
+        anchorRect,
+        measuredWidth,
+        { width: window.innerWidth, height: window.innerHeight },
+        dir,
+      ));
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, [quickOpen, renderQuickOpen, dir, tabs.length]);
   // Closing also forgets the hover, so the panel doesn't reopen until the pointer comes back.
   const closeQuickOpen = () => { setHovering(false); setQuickOpen(null); };
 
@@ -406,6 +429,7 @@ export const TabBar: React.FC<TabBarProps> = ({
         })}
       </div>
       <div
+        ref={quickAnchorRef}
         className="relative shrink-0"
         data-quick-open-anchor
         onMouseEnter={() => setHovering(true)}
@@ -425,7 +449,17 @@ export const TabBar: React.FC<TabBarProps> = ({
           <Plus className="h-4 w-4" aria-hidden="true" />
         </button>
         {quickOpen && renderQuickOpen && (
-          <div className="absolute top-full z-50 pt-1 [inset-inline-end:0]">
+          <div
+            ref={quickMenuWrapRef}
+            data-quick-open-wrapper
+            className="fixed z-50 flex flex-col pt-1"
+            style={quickPos ? {
+              left: `${quickPos.left}px`,
+              top: `${quickPos.top}px`,
+              maxHeight: `${quickPos.maxHeight}px`,
+              maxWidth: `${quickPos.maxWidth}px`,
+            } : { visibility: 'hidden' }}
+          >
             {renderQuickOpen({ close: closeQuickOpen, autoFocus: quickOpen === 'keyboard' })}
           </div>
         )}

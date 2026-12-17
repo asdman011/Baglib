@@ -6,7 +6,7 @@ import { parseHTML } from 'linkedom';
 import { TabHistoryStrip } from '../../src/renderer/components/layout/TabHistoryStrip';
 import { QuickOpenPanel } from '../../src/renderer/components/layout/QuickOpenPanel';
 import { TabBar } from '../../src/renderer/components/layout/TabBar';
-import { historyShortcut, mouseHistoryButton, HISTORY_HOLD_MS } from '../../src/renderer/components/layout/tab-bar-model';
+import { computeQuickOpenPosition, historyShortcut, mouseHistoryButton, HISTORY_HOLD_MS } from '../../src/renderer/components/layout/tab-bar-model';
 import { translations, type TranslationKey } from '../../src/renderer/translations';
 import { EMPTY_TABS, activeTab, rankDestinations, tabsReducer, type RecentItem, type TabLocation, type TabsState } from '../../src/shared/workspace-tabs';
 
@@ -192,6 +192,34 @@ for (const lang of ['ar', 'en'] as const) {
       } finally { restore(); }
     });
 
+    it('KEY-716: gives long titles ellipsis, a title attribute, dir="auto", and vertical scrolling', async () => {
+      const { window, root, restore } = setup();
+      const longEn = 'New Scientist International Edition: 3 May 2026 — Deep Dive Into Quantum Computing';
+      const longAr = 'تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع للمهندس أيمن عبد الرحيم';
+      try {
+        await act(async () => root.render(createElement(QuickOpenPanel, {
+          destinations: ['library'],
+          recent: [
+            { view: 'reader', target: 'book:en', title: longEn, openedAt: 10 },
+            { view: 'reader', target: 'book:ar', title: longAr, openedAt: 9 },
+          ],
+          t: tr(lang),
+          onOpen: () => {},
+          onClose: () => {},
+        })));
+        const panel = window.document.querySelector('[data-quick-open]')!;
+        assert.ok(panel.getAttribute('class')!.includes('overflow-y-auto'));
+        const recents = [...panel.querySelectorAll('[data-quick-open-item="recent"]')];
+        assert.equal(recents[0].getAttribute('title'), longEn);
+        assert.equal(recents[1].getAttribute('title'), longAr);
+        for (const btn of recents) {
+          const span = btn.querySelector('span')!;
+          assert.equal(span.getAttribute('dir'), 'auto');
+          assert.ok(span.getAttribute('class')!.includes('truncate'));
+        }
+      } finally { restore(); }
+    });
+
     it('opens from the + button on hover or ↓, and a click on + still opens a new tab', async () => {
       const { window, root, restore } = setup();
       const log: string[] = [];
@@ -221,3 +249,40 @@ for (const lang of ['ar', 'en'] as const) {
     });
   });
 }
+
+describe('KEY-716 computeQuickOpenPosition', () => {
+  it('keeps the menu inside the window in LTR and flips near the right edge', () => {
+    // LTR with 1 tab: anchor near left edge -> opens rightward without clipping left
+    const leftEdge = computeQuickOpenPosition({ left: 160, right: 188, bottom: 40 }, 288, { width: 1280, height: 800 }, 'ltr');
+    assert.equal(leftEdge.left, 160);
+    assert.ok(leftEdge.left >= 8 && leftEdge.left + 288 <= 1280 - 8);
+    assert.equal(leftEdge.top, 40);
+    assert.equal(leftEdge.maxHeight, 800 - 40 - 8);
+
+    // LTR with many tabs: anchor near right edge -> flips leftward
+    const rightEdge = computeQuickOpenPosition({ left: 1180, right: 1208, bottom: 40 }, 288, { width: 1280, height: 800 }, 'ltr');
+    assert.equal(rightEdge.left, 1208 - 288);
+    assert.ok(rightEdge.left >= 8 && rightEdge.left + 288 <= 1280 - 8);
+  });
+
+  it('keeps the menu inside the window in RTL and flips near the left edge', () => {
+    // RTL with 1 tab: anchor near right edge -> opens leftward
+    const rightEdge = computeQuickOpenPosition({ left: 1080, right: 1108, bottom: 40 }, 288, { width: 1280, height: 800 }, 'rtl');
+    assert.equal(rightEdge.left, 1108 - 288);
+    assert.ok(rightEdge.left >= 8 && rightEdge.left + 288 <= 1280 - 8);
+
+    // RTL with many tabs: anchor near left edge -> flips rightward so it never clips left
+    const leftEdge = computeQuickOpenPosition({ left: 48, right: 76, bottom: 40 }, 288, { width: 1280, height: 800 }, 'rtl');
+    assert.equal(leftEdge.left, 48);
+    assert.ok(leftEdge.left >= 8 && leftEdge.left + 288 <= 1280 - 8);
+  });
+
+  it('clamps inside narrow (700px) and short windows', () => {
+    const narrowRtl = computeQuickOpenPosition({ left: 12, right: 40, bottom: 40 }, 288, { width: 700, height: 400 }, 'rtl');
+    assert.ok(narrowRtl.left >= 8 && narrowRtl.left + 288 <= 700 - 8);
+    assert.equal(narrowRtl.maxHeight, 400 - 40 - 8);
+
+    const narrowLtr = computeQuickOpenPosition({ left: 660, right: 688, bottom: 40 }, 288, { width: 700, height: 400 }, 'ltr');
+    assert.ok(narrowLtr.left >= 8 && narrowLtr.left + 288 <= 700 - 8);
+  });
+});
