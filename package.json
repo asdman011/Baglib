@@ -9,7 +9,7 @@
     "prebuild": "npm run copy:pdfjs && node scripts/copy-extension-assets.js",
     "dev:next": "next dev src/renderer -p 3000 -H 127.0.0.1",
     "dev:electron": "tsup --watch --onSuccess \"node scripts/build-modesty-engine.mjs && electron .\"",
-    "dev": "concurrently -k -s first \"npm run dev:next\" \"wait-on http://127.0.0.1:3000 && npm run dev:electron\"",
+    "dev": "concurrently -k -s first \"npm run dev:next\" \"npm run dev:electron\"",
     "build:main": "tsup",
     "build:renderer": "next build src/renderer",
     "build": "npm run build:main && npm run build:renderer",

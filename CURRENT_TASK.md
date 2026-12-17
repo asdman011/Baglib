@@ -1,3 +1,12 @@
+## KEY-730: why BagLib takes 7–10 s to start, and a faster dev start (2026-12-17). Agent: Claude Code. Status: pushed
+- **Measured** with off-screen runs; times count from the launch command.
+  - **BagLib itself is not the slow part.** With a copy of Ammar's real database (300 MB) and installed add-ons, Electron start → home screen filled takes about 2.4–3 s: main code loaded 0.6 s, window 0.8 s, page 1.7 s, home 2.4 s. That is the 2–4 s Ammar remembers.
+  - **The rest is the dev launch (`npm run dev`).** It first waited for the Next page server (~2.8 s cold), then ran a full clean `tsup` build of 22 entries (~1.7 s alone, more while Next compiles), then built the modesty engine, and only then started Electron. Old order: home screen at 9.1 / 9.7 s.
+  - **A one-off 4 s stall.** On 17 Dec, `backupBeforeMigrations` copied and checksummed the 300 MB database before a new migration. This happens only on the first start after pulling a database update, not on every start.
+- **Done:** in `package.json`, `dev` no longer waits for the page server before building the main code. The build runs in parallel with Next, and Electron's own dev-URL retry loop (already there in createWindow) waits for the page. New order: home screen at 7.7 / 8.6 s, about 1 s faster.
+- **Not changed:** the packaged app (no dev server, no build at start). The pre-migration backup is kept; it protects data.
+- **Files:** `package.json`, `CURRENT_TASK.md`.
+
 ## KEY-728: Lectures folder sidebar, no header, Import in ⋯ menu, timeline bar and seek crash (2026-12-17). Agent: Antigravity. Status: pushed
 - **Done:**
   - Split the Lectures sidebar into a narrow Notes-style folder column (`data-lecture-folder-pane`: All lectures, user series without automatic grouping, No series, each with localized counts and amber selected highlight) beside the active folder lecture list (`data-lecture-series-list`) and player (`LectureSeriesList.tsx`, `LecturesView.tsx`).
