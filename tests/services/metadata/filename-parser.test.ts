@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import Database from 'better-sqlite3';
 import { FilenameParser } from '../../../src/main/services/metadata/filename-parser';
+import { mergeMediaMetadata } from '../../../src/main/services/lectures/media-metadata';
+import {
+  matchOverTrimmedTitle,
+  repairOverTrimmedTitles,
+  OVER_TRIMMED_TITLE_REPAIR_FLAG,
+} from '../../../src/main/services/metadata/title-repair';
 
 describe('FilenameParser Unit Tests', () => {
   it('parses "Clean Code - Robert C. Martin.epub" correctly', () => {
@@ -176,6 +183,171 @@ describe('FilenameParser Unit Tests', () => {
     assert.deepStrictEqual(FilenameParser.parse('رسالة في الفقه للدكتور محمد علي.pdf').authors, ['محمد علي']);
     assert.deepStrictEqual(FilenameParser.parse('إحياء علوم الدين للغزالي.pdf').authors, ['الغزالي']);
     assert.deepStrictEqual(FilenameParser.parse('المقدمة لابن خلدون.pdf').authors, ['ابن خلدون']);
+  });
+
+  // KEY-714: Over-trimming & sentence-dot preservation
+  it('KEY-714: preserves Arabic lecture title with sentence dots and word starting with ط (with and without dots)', () => {
+    const withDots = FilenameParser.parse(
+      'تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع للمهندس أيمن عبد الرحيم.mp4'
+    );
+    assert.strictEqual(
+      withDots.title,
+      'تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع'
+    );
+    assert.deepStrictEqual(withDots.authors, ['أيمن عبد الرحيم']);
+
+    const withoutDots = FilenameParser.parse(
+      'تعدد طرق تربية الأطفال وما بينها ومن بينها العقاب مقطع ممتع للمهندس أيمن عبد الرحيم.mp4'
+    );
+    assert.strictEqual(
+      withoutDots.title,
+      'تعدد طرق تربية الأطفال وما بينها ومن بينها العقاب مقطع ممتع'
+    );
+    assert.strictEqual(withoutDots.publisher, undefined);
+    assert.deepStrictEqual(withoutDots.authors, ['أيمن عبد الرحيم']);
+
+    const viaMedia = mergeMediaMetadata(
+      '01. تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع للمهندس أيمن عبد الرحيم.mp4',
+      {}
+    );
+    assert.strictEqual(
+      viaMedia.title,
+      'تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع'
+    );
+    assert.strictEqual(viaMedia.speaker, 'أيمن عبد الرحيم');
+  });
+
+  it('KEY-714: preserves English titles with sentence dots and inline "by" phrases', () => {
+    const stepByStep = FilenameParser.parse(
+      '03 - Step by step guide to building a calm reading habit. Notes for beginners.mp4'
+    );
+    assert.strictEqual(
+      stepByStep.title,
+      'Step by step guide to building a calm reading habit. Notes for beginners'
+    );
+    assert.deepStrictEqual(stepByStep.authors, []);
+
+    const withTrailingAuthor = FilenameParser.parse(
+      'Living by the book. A practical talk on daily study - John Smith.mp4'
+    );
+    assert.strictEqual(
+      withTrailingAuthor.title,
+      'Living by the book. A practical talk on daily study'
+    );
+    assert.deepStrictEqual(withTrailingAuthor.authors, ['John Smith']);
+  });
+
+  it('KEY-714: never cuts prose Arabic titles containing تحقيق or للـ down to a single word', () => {
+    const res1 = FilenameParser.parse('كيفية تحقيق الأهداف في الحياة اليومية والعملية.mp4');
+    assert.strictEqual(res1.title, 'كيفية تحقيق الأهداف في الحياة اليومية والعملية');
+    assert.strictEqual(res1.investigator, undefined);
+
+    const res2 = FilenameParser.parse('مقدمة للعلوم الشرعية واللغوية والتاريخية المعاصرة.mp4');
+    assert.strictEqual(res2.title, 'مقدمة للعلوم الشرعية واللغوية والتاريخية المعاصرة');
+    assert.deepStrictEqual(res2.authors, []);
+  });
+});
+
+describe('KEY-714 Over-Trimmed Title Repair', () => {
+  it('matches 1- or 2-word stored titles that are word-boundary prefixes of the cleaned filename', () => {
+    assert.strictEqual(
+      matchOverTrimmedTitle(
+        'تعدد',
+        'D:/Lectures/تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع للمهندس أيمن عبد الرحيم.mp4'
+      ),
+      'تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع'
+    );
+    assert.strictEqual(
+      matchOverTrimmedTitle(
+        'Step by',
+        '/media/03 - Step by step guide to building a calm reading habit.mp4'
+      ),
+      'Step by step guide to building a calm reading habit'
+    );
+  });
+
+  it('rejects non-prefixes, mid-word prefixes, 3+ word titles, and legitimately short titles', () => {
+    // 3-word stored title: leave untouched
+    assert.strictEqual(
+      matchOverTrimmedTitle('تعدد طرق تربية', 'D:/Lectures/تعدد طرق تربية الأطفال وما بينها.mp4'),
+      null
+    );
+    // Mid-word prefix ("تعد" is not a word boundary in "تعدد")
+    assert.strictEqual(
+      matchOverTrimmedTitle('تعد', 'D:/Lectures/تعدد طرق تربية الأطفال وما بينها.mp4'),
+      null
+    );
+    // User-renamed unrelated title
+    assert.strictEqual(
+      matchOverTrimmedTitle('محاضرة مهمة', 'D:/Lectures/تعدد طرق تربية الأطفال وما بينها.mp4'),
+      null
+    );
+    // Legitimately short cleaned title (2 words)
+    assert.strictEqual(
+      matchOverTrimmedTitle('Clean', 'D:/Books/Clean Code - Robert C. Martin.epub'),
+      null
+    );
+  });
+
+  it('runs once at startup, updates only work.title, and respects the settings guard flag', () => {
+    const db = new Database(':memory:');
+    db.exec(`
+      CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT);
+      CREATE TABLE work (id TEXT PRIMARY KEY, title TEXT, language TEXT, deleted_at TEXT);
+      CREATE TABLE edition (id TEXT PRIMARY KEY, work_id TEXT);
+      CREATE TABLE source (id TEXT PRIMARY KEY, edition_id TEXT);
+      CREATE TABLE file_source_detail (source_id TEXT PRIMARY KEY, file_path TEXT);
+    `);
+
+    db.prepare(`INSERT INTO work (id, title, language, deleted_at) VALUES (?, ?, ?, NULL)`).run(
+      'w1',
+      'تعدد',
+      'ar'
+    );
+    db.prepare(`INSERT INTO edition (id, work_id) VALUES ('e1', 'w1')`).run();
+    db.prepare(`INSERT INTO source (id, edition_id) VALUES ('s1', 'e1')`).run();
+    db.prepare(`INSERT INTO file_source_detail (source_id, file_path) VALUES ('s1', ?)`).run(
+      'D:/Lectures/تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع للمهندس أيمن عبد الرحيم.mp4'
+    );
+
+    db.prepare(`INSERT INTO work (id, title, language, deleted_at) VALUES (?, ?, ?, NULL)`).run(
+      'w2',
+      'عنوان مخصص',
+      'ar'
+    );
+    db.prepare(`INSERT INTO edition (id, work_id) VALUES ('e2', 'w2')`).run();
+    db.prepare(`INSERT INTO source (id, edition_id) VALUES ('s2', 'e2')`).run();
+    db.prepare(`INSERT INTO file_source_detail (source_id, file_path) VALUES ('s2', ?)`).run(
+      'D:/Lectures/تعدد طرق تربية الأطفال وما بينها.mp4'
+    );
+
+    const firstRun = repairOverTrimmedTitles(db);
+    assert.deepStrictEqual(firstRun, { skipped: false, repaired: 1 });
+
+    const row1 = db.prepare('SELECT title, language FROM work WHERE id = ?').get('w1') as { title: string; language: string };
+    assert.strictEqual(row1.title, 'تعدد طرق تربية الأطفال وما بينها. ومن بينها العقاب. مقطع ممتع');
+    assert.strictEqual(row1.language, 'ar');
+
+    const row2 = db.prepare('SELECT title FROM work WHERE id = ?').get('w2') as { title: string };
+    assert.strictEqual(row2.title, 'عنوان مخصص');
+
+    // Verify settings flag was written
+    const flag = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(OVER_TRIMMED_TITLE_REPAIR_FLAG) as { value: string };
+    assert.strictEqual(JSON.parse(flag.value), true);
+
+    // Second run must be skipped even if another broken row is inserted later
+    db.prepare(`INSERT INTO work (id, title, language, deleted_at) VALUES ('w3', 'Step', 'en', NULL)`).run();
+    db.prepare(`INSERT INTO edition (id, work_id) VALUES ('e3', 'w3')`).run();
+    db.prepare(`INSERT INTO source (id, edition_id) VALUES ('s3', 'e3')`).run();
+    db.prepare(`INSERT INTO file_source_detail (source_id, file_path) VALUES ('s3', ?)`).run(
+      '/media/Step by step guide to calm reading.mp4'
+    );
+    const secondRun = repairOverTrimmedTitles(db);
+    assert.deepStrictEqual(secondRun, { skipped: true, repaired: 0 });
+    const row3 = db.prepare('SELECT title FROM work WHERE id = ?').get('w3') as { title: string };
+    assert.strictEqual(row3.title, 'Step');
+
+    db.close();
   });
 });
 

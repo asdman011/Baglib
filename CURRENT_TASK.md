@@ -1,3 +1,12 @@
+## KEY-714: stop over-trimming lecture and media titles; one-off startup repair (2026-12-17). Agent: Antigravity. Status: pushed; Jira In Review
+- **Cause:** `FilenameParser.extractArabicCulturalAttributes` matched `ط\.?\s*` with both dot and space optional, so any Arabic word starting with `ط` (like `طرق` in `تعدد طرق تربية الأطفال...`) was treated as a publisher prefix and stripped the rest of the title down to one word (`تعدد`). Inline role markers (`by`, `تحقيق`, `للـ`) also matched inside prose titles.
+- **Fix:**
+  - `src/main/services/metadata/filename-parser.ts`: required a literal dot or whitespace after `ط` (`ط\.\s*|ط\s+|طبعة\s+`), anchored segment role prefixes at `^`, bounded inline Arabic cultural matches (<= 5 words, no prose prepositions/title words), added `للمهندس` honorific, protected sentence dots (`". "`) and prose `by` phrases, and added an over-trimming guard (< 3 words or < 40% of original words without a structured separator) falling back to original minus extension, tracker tags, track numbers, and trailing `" - author"`.
+  - `src/main/services/lectures/media-metadata.ts`: only strip real alphanumeric file extensions so sentence dots are never treated as extensions.
+  - `src/main/services/metadata/title-repair.ts` + `src/main/index.ts`: one-off startup repair guarded by `library.repairOverTrimmedTitles.v1` restoring 1-2 word stored titles that are word-boundary prefixes of a longer cleaned filename (updating only `work.title`).
+- **Checks:** `tests/services/metadata/filename-parser.test.ts` + `pdf-metadata-reconciler.test.ts` + `digital-import-pipeline.test.ts` 55/55 PASS; `tsc --noEmit` 0 errors; `build:main` & `build:renderer` PASS; full `node scripts/test-runner.js` 3,632/3,632 PASS.
+- **Files:** `src/main/services/metadata/filename-parser.ts`, `src/main/services/metadata/title-repair.ts`, `src/main/services/lectures/media-metadata.ts`, `src/main/index.ts`, `tests/services/metadata/filename-parser.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-705: user decisions recorded; full research copied into Jira (2026-12-16). Agent: Claude Code. Status: plan only, To Do (phase 2)
 - **User decisions:** year groups offer both Hijri and Gregorian, with a switch; the "group all by year" switch lives in Notes. Still open: whether to bundle QSAC for ayah subjects.
 - **Jira:** the KEY-705 description now holds the full research record, so it can be reviewed or reproduced: the method and prompt, findings for each app with links, datasets and licences, the 13 unsourced items, the lessons applied, the plan and the decisions.

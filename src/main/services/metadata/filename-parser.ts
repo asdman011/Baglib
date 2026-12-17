@@ -87,18 +87,18 @@ export function normalizePublisherSeparators(raw: string): string {
   return str.replace(/\s+/g, ' ').trim();
 }
 
-// Arabic role markers
-const ARABIC_TRANSLATOR_PREFIX = /(?:^|\s)(?:ترجمة|المترجم|نقل|تعريب)(?::|\s)\s*/i;
-const ARABIC_AUTHOR_PREFIX = /(?:^|\s)(?:بقلم|تأليف|لـ|للمؤلف|المؤلف)(?::|\s)\s*/i;
+// Arabic role markers (anchored at segment start so words inside titles never match)
+const ARABIC_TRANSLATOR_PREFIX = /^\s*(?:ترجمة|المترجم|نقل|تعريب)(?::|\s)\s*/i;
+const ARABIC_AUTHOR_PREFIX = /^\s*(?:بقلم|تأليف|لـ|للمؤلف|المؤلف)(?::|\s)\s*/i;
 const ARABIC_PUBLISHER_LABEL_PREFIX = /^(?:دار\s+النشر|الناشر)\s*:\s*/i;
-const ARABIC_PUBLISHER_PREFIX = /(?:^|\s)(?:دار\s+النشر|الناشر)(?::|\s)\s*/i;
+const ARABIC_PUBLISHER_PREFIX = /^\s*(?:دار\s+النشر|الناشر)(?::|\s)\s*/i;
 const ARABIC_PUBLISHER_FULL_PREFIX = /^(?:دار\s+|منشورات\s+|مؤسسة\s+|مطبعة\s+|مركز\s+|مكتبة\s+|دار\s+النشر$)/i;
 const ARABIC_EDITION_PATTERN = /(?:الطبعة\s+[^\s\-\(\)\[\]]+|ط\s*\d+)/i;
 
-// English role markers
-const ENGLISH_TRANSLATOR_PREFIX = /(?:^|\s)(?:translated\s+by|translator:?)\s+/i;
-const ENGLISH_AUTHOR_PREFIX = /(?:^|\s)(?:written\s+by|by|author:?)\s+/i;
-const ENGLISH_PUBLISHER_PREFIX = /(?:^|\s)(?:published\s+by|publisher:?)\s+/i;
+// English role markers (anchored at segment start so words like "by" inside titles never match)
+const ENGLISH_TRANSLATOR_PREFIX = /^\s*(?:translated\s+by|translator:?)\s+/i;
+const ENGLISH_AUTHOR_PREFIX = /^\s*(?:written\s+by|by|author:?)\s+/i;
+const ENGLISH_PUBLISHER_PREFIX = /^\s*(?:published\s+by|publisher:?)\s+/i;
 const ENGLISH_EDITION_PATTERN = /(?:\b\d+(?:st|nd|rd|th)?\s+(?:ed\.?|edition)\b|\b(?:first|second|third|fourth|fifth|revised|anniversary)\s+edition\b)/i;
 
 // Known global publisher names & imprints (expanded with real-world libraries)
@@ -295,10 +295,11 @@ export class FilenameParser {
     workingString = workingString.replace(/^\[\d{5,8}\]\s*---\s*/, '');
     workingString = workingString.replace(/^\d{2,4}-\d{2}-\d{4}-\d{6}/, ''); // Download timestamp "31-10-2020-084952"
 
-    // Strip leading track / index / series prefixes (e.g., "01 - ", "01. ", "[01] ", "Vol. 1 - ", "3716 - ")
-    const LEADING_INDEX_REGEX = /^(?:\[\s*\d{1,5}\s*\]|\(\s*\d{1,5}\s*\)|\b(?:vol|v|part|ch|ج|العدد|الجزء)\.?\s*\d{1,5}\s*[-–—.]?|\d{1,5}\s*[-–—.]\s*)\s*/i;
+    // Strip leading track / index / series prefixes (e.g., "01 - ", "01. ", "01) ", "[01] ", "Vol. 1 - ", "3716 - ")
+    const LEADING_INDEX_REGEX = /^(?:\[\s*\d{1,5}\s*\]|\(\s*\d{1,5}\s*\)|\b(?:vol|v|part|ch|ج|العدد|الجزء)\.?\s*\d{1,5}\s*[-–—.]?|\d{1,5}\s*[-–—.)]\s*)\s*/i;
     workingString = workingString.replace(LEADING_INDEX_REGEX, '');
     workingString = workingString.replace(/\s+/g, ' ').trim();
+    const baseAfterRemovableNoise = workingString;
 
     // Determine language affinity
     const hasArabic = /[\u0600-\u06FF]/.test(workingString);
@@ -330,22 +331,59 @@ export class FilenameParser {
     const semanticResult = this.extractSemanticFields(workingString, {
       hasYear: !!extractedYear,
       hasEdition: !!editionResult.edition,
+      hasIsbn: !!isbnResult.isbn,
       existingPublisher: extractedPublisher,
       existingAuthors: arabicCultural.authors,
       existingInvestigator: arabicCultural.investigator,
     });
 
     // Merge publishers and authors
-    const finalPublisher = extractedPublisher || semanticResult.publisher || arabicCultural.publisher;
-    const finalPublisherConfidence = extractedPublisher ? publisherConfidence : semanticResult.publisherConfidence;
-    const finalAuthors = semanticResult.authors.length > 0 ? semanticResult.authors : arabicCultural.authors;
-    const finalAuthorConfidence = semanticResult.authors.length > 0 ? semanticResult.authorConfidence : arabicCultural.authorConfidence;
-    const finalTranslators = [...semanticResult.translators, ...arabicCultural.translators];
-    const finalTranslatorConfidence = Math.max(semanticResult.translatorConfidence, arabicCultural.translatorConfidence);
+    let finalPublisher = extractedPublisher || semanticResult.publisher || arabicCultural.publisher;
+    let finalPublisherConfidence = extractedPublisher ? publisherConfidence : semanticResult.publisherConfidence;
+    let finalAuthors = semanticResult.authors.length > 0 ? semanticResult.authors : arabicCultural.authors;
+    let finalAuthorConfidence = semanticResult.authors.length > 0 ? semanticResult.authorConfidence : arabicCultural.authorConfidence;
+    let finalTranslators = [...semanticResult.translators, ...arabicCultural.translators];
+    let finalTranslatorConfidence = Math.max(semanticResult.translatorConfidence, arabicCultural.translatorConfidence);
+    let finalInvestigator = arabicCultural.investigator;
+    let finalInvestigatorConfidence = arabicCultural.investigatorConfidence;
+    let finalTitle = semanticResult.title;
+    let finalTitleConfidence = semanticResult.titleConfidence;
+
+    // 10.5. Over-trimming guard (KEY-714):
+    // Never cut a multi-word title down to a single word or lose >60% of its words unless
+    // the removed portion was cleanly separated structured metadata (brackets, dash segments, etc.).
+    const origWordCount = this.countWords(baseAfterRemovableNoise);
+    const cleanedWordCount = this.countWords(finalTitle ?? '');
+    const isOverTrimmed =
+      origWordCount >= 3 &&
+      (cleanedWordCount < 3 || cleanedWordCount / origWordCount < 0.4);
+
+    if (isOverTrimmed && !semanticResult.usedStructuredSplit) {
+      const safeTitle = this.buildSafeFallbackTitle(baseAfterRemovableNoise);
+      if (this.countWords(safeTitle) > cleanedWordCount) {
+        finalTitle = safeTitle;
+        finalTitleConfidence = Math.min(finalTitleConfidence || 0.6, 0.7);
+        // Clear inline heuristic extractions that caused the over-trimming
+        if (!extractedPublisher && !semanticResult.publisher) {
+          finalPublisher = undefined;
+          finalPublisherConfidence = 0;
+        }
+        if (semanticResult.authors.length === 0) {
+          finalAuthors = [];
+          finalAuthorConfidence = 0;
+        }
+        if (semanticResult.translators.length === 0) {
+          finalTranslators = [];
+          finalTranslatorConfidence = 0;
+        }
+        finalInvestigator = undefined;
+        finalInvestigatorConfidence = 0;
+      }
+    }
 
     // 11. Calculate overall confidence
     const overallConfidence = this.calculateOverallConfidence({
-      titleConfidence: semanticResult.titleConfidence,
+      titleConfidence: finalTitleConfidence,
       authorConfidence: finalAuthorConfidence,
       isbnConfidence: isbnResult.confidence,
       yearConfidence,
@@ -356,8 +394,8 @@ export class FilenameParser {
     return {
       originalFilename: rawBaseName,
       cleanedFilename: workingString,
-      title: semanticResult.title,
-      titleConfidence: semanticResult.titleConfidence,
+      title: finalTitle,
+      titleConfidence: finalTitleConfidence,
       authors: finalAuthors,
       authorConfidence: finalAuthorConfidence,
       translators: finalTranslators,
@@ -374,8 +412,8 @@ export class FilenameParser {
       isbnConfidence: isbnResult.confidence,
       language,
       overallConfidence,
-      investigator: arabicCultural.investigator,
-      investigatorConfidence: arabicCultural.investigatorConfidence,
+      investigator: finalInvestigator,
+      investigatorConfidence: finalInvestigatorConfidence,
     };
   }
 
@@ -590,7 +628,7 @@ export class FilenameParser {
     );
     if (invMatch) {
       const rawInv = invMatch[1].replace(/^(?:الدكتور|الأستاذ|الشيخ|الإمام)\s+/, '').trim();
-      if (rawInv.length >= 3 && !/^(?:دار|طبعة|مكتبة)/.test(rawInv)) {
+      if (rawInv.length >= 3 && this.countWords(rawInv) <= 5 && !/^(?:دار|طبعة|مكتبة)/.test(rawInv)) {
         investigator = rawInv;
         investigatorConfidence = 0.9;
         working = working.replace(invMatch[0], ' ');
@@ -601,7 +639,7 @@ export class FilenameParser {
     const transMatch = working.match(/(?:\s+[-_]?\s*|\s+)ترجمة\s+([\p{L}\s]+?)(?:\s*[-_]\s*|\s*$)/u);
     if (transMatch) {
       const transName = transMatch[1].trim();
-      if (transName.length >= 3) {
+      if (transName.length >= 3 && this.countWords(transName) <= 5) {
         translators.push(transName);
         translatorConfidence = 0.95;
         working = working.replace(transMatch[0], ' ');
@@ -609,21 +647,21 @@ export class FilenameParser {
     }
 
     // 3. Arabic Publisher (`ط المعارف` / `ط. دار المعارف` / `طبعة دار سينا`)
-    // Must be preceded by start or space and followed by dot or space to avoid matching letters inside words (e.g. مصطفى)
-    const pubMatch = working.match(/(?:^|\s)(?:ط\.?\s*|ط\s+|طبعة\s+)(دار\s+[\p{L}\s]+|[\p{L}\s]+?)(?:\s*[-_]\s*|\s*$)/u);
+    // Must be preceded by start or space and followed by a literal dot or space so words starting with ط (e.g. طرق) never match.
+    const pubMatch = working.match(/(?:^|\s)(?:ط\.\s*|ط\s+|طبعة\s+)(دار\s+[\p{L}\s]+|[\p{L}\s]+?)(?:\s*[-_]\s*|\s*$)/u);
     if (pubMatch) {
       let pubName = pubMatch[1].trim();
       if (pubName.startsWith('المعارف')) pubName = 'دار المعارف';
-      if (pubName.length >= 3 && !/^(?:الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة)/.test(pubName)) {
+      if (pubName.length >= 3 && this.countWords(pubName) <= 5 && !/^(?:الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة)/.test(pubName)) {
         publisher = pubName;
         working = working.replace(pubMatch[0], ' ');
       }
     }
 
-    // 4. Arabic Attribution Particle (`لـ` / `للـ` / `لأبي` / `لابن` / `للشيخ` / `للأستاذ` / `للدكتور`)
+    // 4. Arabic Attribution Particle (`لـ` / `للـ` / `لأبي` / `لابن` / `للشيخ` / `للأستاذ` / `للدكتور` / `للمهندس`)
     // Preceded by boundary, requiring definite article or specific honorific
     const arAuthorMatch = working.match(
-      /(?:[،,]\s*|\s+[-_]\s*|\s+)(لـ\s*|للشيخ\s+|للإمام\s+|للدكتور\s+|للأستاذ\s+|للعلامة\s+|للسيد\s+|للقاضي\s+|لأبي\s+|لابن\s+|لل(?=[\p{L}]))([\p{L}\s]+?)(?:\s*[-_]\s*|\s*$)/u
+      /(?:[،,]\s*|\s+[-_]\s*|\s+)(لـ\s*|للشيخ\s+|للإمام\s+|للدكتور\s+|للأستاذ\s+|للمهندس\s+|للعلامة\s+|للسيد\s+|للقاضي\s+|لأبي\s+|لابن\s+|لل(?=[\p{L}]))([\p{L}\s]+?)(?:\s*[-_]\s*|\s*$)/u
     );
     if (arAuthorMatch) {
       const particle = arAuthorMatch[1].trim();
@@ -638,8 +676,16 @@ export class FilenameParser {
       // Strip honorific prayers: "رحمه الله", "رضي الله عنه", "حفظه الله", "عفا عنه"
       candidate = candidate.replace(/\s*(?:رحمه\s+الله|رضي\s+الله\s+عنه|حفظه\s+الله|عفا\s+عنه).*$/, '').trim();
 
-      // Guard against non-authors (poetic meters, publishers, parts)
-      if (candidate.length >= 3 && !/^(?:طبعة|دار|تحقيق|مجلد|جزء|كتاب|امية|يلى|نخبة)/.test(candidate)) {
+      // Guard against non-authors (poetic meters, publishers, parts, or long prose clauses)
+      const normCandidate = candidate.replace(/[\u064B-\u065F\u0670]/g, '');
+      const hasProsePreposition = /(?:^|\s)(?:في|على|إلى|من|عن|حول)(?:\s|$)/.test(normCandidate);
+      if (
+        candidate.length >= 3 &&
+        this.countWords(candidate) <= 5 &&
+        !hasProsePreposition &&
+        !ARABIC_NON_AUTHOR_TITLE_WORDS.test(normCandidate) &&
+        !/^(?:طبعة|دار|تحقيق|مجلد|جزء|كتاب|امية|يلى|نخبة)/.test(candidate)
+      ) {
         authors.push(candidate);
         authorConfidence = 0.85;
         working = working.replace(arAuthorMatch[0], ' ');
@@ -765,6 +811,7 @@ export class FilenameParser {
     context: {
       hasYear: boolean;
       hasEdition: boolean;
+      hasIsbn?: boolean;
       existingPublisher?: string;
       existingAuthors?: string[];
       existingInvestigator?: string;
@@ -778,6 +825,7 @@ export class FilenameParser {
     translatorConfidence: number;
     publisher?: string;
     publisherConfidence: number;
+    usedStructuredSplit: boolean;
   } {
     const authors: string[] = context.existingAuthors ? [...context.existingAuthors] : [];
     const translators: string[] = [];
@@ -785,6 +833,7 @@ export class FilenameParser {
     let authorConfidence = authors.length > 0 ? 0.85 : 0;
     let translatorConfidence = 0;
     let publisherConfidence = publisher ? 0.85 : 0;
+    let usedStructuredSplit = Boolean(context.existingPublisher || context.hasYear || context.hasEdition || context.hasIsbn);
 
     let working = text;
 
@@ -806,6 +855,7 @@ export class FilenameParser {
           authorConfidence = 0.85;
         }
         working = remainder;
+        usedStructuredSplit = true;
       }
     }
 
@@ -818,29 +868,41 @@ export class FilenameParser {
           publisher = candidateInside.replace(ARABIC_PUBLISHER_PREFIX, '').replace(ENGLISH_PUBLISHER_PREFIX, '').trim();
           publisherConfidence = 0.9;
           working = parenAuthorMatch[1].trim();
+          usedStructuredSplit = true;
         } else if (ARABIC_TRANSLATOR_PREFIX.test(candidateInside) || ENGLISH_TRANSLATOR_PREFIX.test(candidateInside)) {
           const transName = candidateInside.replace(ARABIC_TRANSLATOR_PREFIX, '').replace(ENGLISH_TRANSLATOR_PREFIX, '').trim();
           translators.push(...this.splitMultiAuthors(transName));
           translatorConfidence = 0.95;
           working = parenAuthorMatch[1].trim();
+          usedStructuredSplit = true;
         } else if (FilenameParser.isRecognizedSubtitle(candidateInside)) {
           working = `${parenAuthorMatch[1].trim()}: ${candidateInside}`;
         } else if (FilenameParser.isLikelyPersonName(candidateInside) || /,\s*|\s+(?:and|&|و)\s+/i.test(candidateInside)) {
           authors.push(...this.splitMultiAuthors(candidateInside));
           authorConfidence = 0.85;
           working = parenAuthorMatch[1].trim();
+          usedStructuredSplit = true;
         }
       }
     }
 
     // 3. Check explicit author connector phrases: "Clean Code by Robert C. Martin", "CAPITAL ... BY KARL MARX", "عبقرية الصديق بقلم عباس العقاد"
-    const byAuthorMatch = working.match(/^(.+?)\s+(?:written\s+by|by)\s+([^\-\(\)\[\]]+)$/i);
+    const byAuthorMatch = working.match(/^(.+?)\s+(written\s+by|by)\s+([^\-\(\)\[\]]+)$/i);
     const arabicByAuthorMatch = !byAuthorMatch ? working.match(/^(.+?)\s+(?:بقلم|تأليف|لـ|للمؤلف)\s+([^\-\(\)\[\]]+)$/i) : null;
     if (byAuthorMatch) {
       const titleCandidate = byAuthorMatch[1].trim();
-      const authorCandidate = byAuthorMatch[2].trim();
-      if (titleCandidate && authorCandidate) {
-        authors.push(...this.splitMultiAuthors(authorCandidate));
+      const connector = byAuthorMatch[2].trim().toLowerCase();
+      const authorCandidate = byAuthorMatch[3].trim();
+      // Ignore single-letter initials (e.g. "Robert C. Martin") and honorifics ("Dr. Smith")
+      const hasSentenceDot = /(?:\b[a-zA-Z]{3,}|[\u0600-\u06FF]{2,})\.\s+/.test(authorCandidate) &&
+        !/^(?:Dr|Prof|Mr|Ms|Mrs|Rev|Hon)\.\s+/i.test(authorCandidate);
+      const authorParts = this.splitMultiAuthors(authorCandidate);
+      const looksLikeAuthor =
+        !hasSentenceDot &&
+        authorParts.length > 0 &&
+        (connector === 'written by' || authorParts.every((part) => FilenameParser.isLikelyPersonName(part)));
+      if (titleCandidate && authorCandidate && looksLikeAuthor) {
+        authors.push(...authorParts);
         return {
           title: this.cleanTitle(titleCandidate),
           titleConfidence: 0.85,
@@ -850,12 +912,14 @@ export class FilenameParser {
           translatorConfidence,
           publisher,
           publisherConfidence,
+          usedStructuredSplit: true,
         };
       }
     } else if (arabicByAuthorMatch) {
       const titleCandidate = arabicByAuthorMatch[1].trim();
       const authorCandidate = arabicByAuthorMatch[2].trim();
-      if (titleCandidate && authorCandidate) {
+      const hasSentenceDot = /\.\s+/.test(authorCandidate);
+      if (titleCandidate && authorCandidate && !hasSentenceDot && this.countWords(authorCandidate) <= 6) {
         authors.push(...this.splitMultiAuthors(authorCandidate));
         return {
           title: this.cleanTitle(titleCandidate),
@@ -866,6 +930,7 @@ export class FilenameParser {
           translatorConfidence,
           publisher,
           publisherConfidence,
+          usedStructuredSplit: true,
         };
       }
     }
@@ -895,6 +960,7 @@ export class FilenameParser {
             translatorConfidence,
             publisher,
             publisherConfidence,
+            usedStructuredSplit: true,
           };
         }
       }
@@ -905,6 +971,9 @@ export class FilenameParser {
       .split(/\s*[-–—~]\s+|\s+[-–—~]\s*/)
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
+    if (segments.length > 1) {
+      usedStructuredSplit = true;
+    }
 
     let title: string | undefined;
     let titleConfidence = 0;
@@ -912,21 +981,22 @@ export class FilenameParser {
     const unassignedSegments: string[] = [];
 
     for (const segment of segments) {
-      if (ARABIC_TRANSLATOR_PREFIX.test(segment) || ENGLISH_TRANSLATOR_PREFIX.test(segment)) {
+      const isLeadingRoleSegment = segments.length > 1;
+      if (isLeadingRoleSegment && (ARABIC_TRANSLATOR_PREFIX.test(segment) || ENGLISH_TRANSLATOR_PREFIX.test(segment))) {
         const transName = segment.replace(ARABIC_TRANSLATOR_PREFIX, '').replace(ENGLISH_TRANSLATOR_PREFIX, '').trim();
         translators.push(...this.splitMultiAuthors(transName));
         translatorConfidence = 0.95;
-      } else if (ARABIC_AUTHOR_PREFIX.test(segment) || ENGLISH_AUTHOR_PREFIX.test(segment)) {
+      } else if (isLeadingRoleSegment && (ARABIC_AUTHOR_PREFIX.test(segment) || ENGLISH_AUTHOR_PREFIX.test(segment))) {
         const authorName = segment.replace(ARABIC_AUTHOR_PREFIX, '').replace(ENGLISH_AUTHOR_PREFIX, '').trim();
         authors.push(...this.splitMultiAuthors(authorName));
         authorConfidence = 0.9;
       } else if (ARABIC_PUBLISHER_LABEL_PREFIX.test(segment)) {
         publisher = segment.replace(ARABIC_PUBLISHER_LABEL_PREFIX, '').trim();
         publisherConfidence = 0.9;
-      } else if (ARABIC_PUBLISHER_FULL_PREFIX.test(segment)) {
+      } else if (isLeadingRoleSegment && ARABIC_PUBLISHER_FULL_PREFIX.test(segment)) {
         publisher = segment.trim();
         publisherConfidence = 0.9;
-      } else if (ENGLISH_PUBLISHER_PREFIX.test(segment)) {
+      } else if (isLeadingRoleSegment && ENGLISH_PUBLISHER_PREFIX.test(segment)) {
         publisher = segment.replace(ENGLISH_PUBLISHER_PREFIX, '').trim();
         publisherConfidence = 0.9;
       } else {
@@ -1135,7 +1205,36 @@ export class FilenameParser {
       translatorConfidence,
       publisher,
       publisherConfidence,
+      usedStructuredSplit,
     };
+  }
+
+  private static countWords(text: string): number {
+    if (!text) return 0;
+    return text.trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  /**
+   * Keeps the original filename minus only clearly removable parts:
+   * file extension (already stripped), tracker tags, leading track numbers,
+   * and an unambiguous trailing " - author" segment.
+   */
+  private static buildSafeFallbackTitle(baseAfterRemovableNoise: string): string {
+    let candidate = baseAfterRemovableNoise.trim();
+    const trailingDash = candidate.match(/^(.+?)\s+[-–—]\s+([^-–—]+)$/);
+    if (trailingDash) {
+      const head = trailingDash[1].trim();
+      const tail = trailingDash[2].trim();
+      if (
+        head &&
+        (FilenameParser.isLikelyPersonName(tail) ||
+          ARABIC_AUTHOR_PREFIX.test(tail) ||
+          ENGLISH_AUTHOR_PREFIX.test(tail))
+      ) {
+        candidate = head;
+      }
+    }
+    return this.cleanTitle(candidate);
   }
 
   /**

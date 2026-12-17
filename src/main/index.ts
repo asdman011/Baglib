@@ -100,7 +100,8 @@ import { pdfEngineTools } from './services/pdf-editor/tools';
 import { stirlingProcessor } from './services/pdf-editor/processor';
 import { ocrService } from './services/ocr/ocr.service';
 import { isKhatmahRemindersRunning, startKhatmahReminders, stopKhatmahReminders } from './services/quran/khatmah-reminders';
-import { applyPendingDatabase, initializeDatabase, closeDatabase } from "./database";
+import { applyPendingDatabase, initializeDatabase, closeDatabase, getDatabase } from "./database";
+import { repairOverTrimmedTitles } from './services/metadata/title-repair';
 import { settingsRepository } from './database/repositories/settings.repository';
 import { ContentShieldService } from "./services/shield/content-shield.service";
 import { BrowserExtensionLoader, warmBrowsingExtensions } from "./services/browser/extension-loader";
@@ -909,6 +910,12 @@ app.whenReady().then(async () => {
   try {
     await initializeDatabase();
     if (shutdownStarted) return;
+    try {
+      const repair = repairOverTrimmedTitles(getDatabase());
+      if (repair.repaired > 0) console.info(`[baglib:titles] Restored ${repair.repaired} over-trimmed title(s) from original filenames.`);
+    } catch (err) {
+      console.warn('[baglib:titles] Over-trimmed title repair skipped:', errorMessage(err));
+    }
     await initializeMaterialSave();
     if (shutdownStarted) return;
     startPlannerReminders();
