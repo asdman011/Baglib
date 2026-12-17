@@ -17,6 +17,14 @@ let asked: Promise<{ active: boolean; facesOnly: boolean; blurPx: number }> | nu
 const filterStatus = () => asked ??= (window.electronAPI?.modesty?.status?.() ?? Promise.reject(Error('no-api')))
   .then(s => ({ active: s.active, facesOnly: s.settings.facesOnly, blurPx: s.settings.blurAmount }), () => ({ active: false, facesOnly: true, blurPx: 30 }));
 
+/**
+ * KEY-731: loading the filter's models takes several seconds the first time, and a lecture stayed blurred all that
+ * time. The Lectures screen calls this when it opens, so the models are usually ready before a lecture is chosen.
+ */
+export function warmVideoModesty(): void {
+  void filterStatus().then(s => { if (s.active) void window.electronAPI?.modesty?.warm?.().catch(() => undefined); });
+}
+
 async function frameBytes(video: HTMLVideoElement): Promise<Uint8Array | null> {
   const scale = Math.min(1, FRAME_SIDE / Math.max(video.videoWidth, video.videoHeight));
   const canvas = document.createElement('canvas');
@@ -30,7 +38,7 @@ export function VideoModestyOverlay({ video, audio = false }: { video: React.Ref
   const [status, setStatus] = useState<{ active: boolean; facesOnly: boolean; blurPx: number } | null>(null);
   const [state, setState] = useState<{ mode: Mode; result?: ModestyResult; shown: boolean }>({ mode: 'pending', shown: false });
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  useEffect(() => { void filterStatus().then(setStatus); }, []);
+  useEffect(() => { warmVideoModesty(); void filterStatus().then(setStatus); }, []);
 
   useEffect(() => {
     const el = video.current;

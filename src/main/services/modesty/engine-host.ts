@@ -10,7 +10,8 @@ import path from 'node:path';
 import { MODESTY_MODELS, normalizeModestySettings, type ModestyResult, type ModestySettings } from '../../../shared/modesty';
 
 export const MODESTY_SCHEME = 'baglib-modesty';
-const PARTITION = 'baglib-modesty';
+// KEY-731: a saved (persist:) partition keeps the graphics card's compiled programs between starts.
+const PARTITION = 'persist:baglib-modesty';
 const MAX_PICTURE_BYTES = 25 * 1024 * 1024;
 const CACHE_LIMIT = 3000;
 const CHECK_TIMEOUT_MS = 60_000;

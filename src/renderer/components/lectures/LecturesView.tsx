@@ -29,7 +29,7 @@ import { LectureContinueNext } from './LectureContinueNext';
 import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
 import { LectureTranscript } from './LectureTranscript';
 import { LectureMediaControls } from './LectureMediaControls';
-import { VideoModestyOverlay } from '../modesty/VideoModestyOverlay';
+import { VideoModestyOverlay, warmVideoModesty } from '../modesty/VideoModestyOverlay';
 import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 
 const button = 'inline-flex items-center gap-1.5 rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-50';
@@ -464,6 +464,7 @@ export function LecturesView() {
   const api = window.electronAPI.lectures;
   const tab = useOptionalTab();
   const tabRef = useRef(tab);
+  useEffect(() => { warmVideoModesty(); }, []);
   useEffect(() => { tabRef.current = tab; }, [tab]);
   const selectedRef = useRef(selected);
   useEffect(() => { selectedRef.current = selected; });

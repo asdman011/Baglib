@@ -86,6 +86,17 @@ async function check(url: string, rawSettings: unknown, video = false): Promise<
   } finally { bitmap.close(); }
 }
 
+/**
+ * KEY-731: the first run of a model on the graphics card builds its programs (about 12 s on a fresh profile, 3-7 s
+ * later), and the first video frame waited behind it. Warming runs each model once on a blank picture instead.
+ */
+const warmedRuns = new WeakSet<CompiledModel>();
+async function firstRun(model: CompiledModel, size: number): Promise<void> {
+  if (warmedRuns.has(model)) return;
+  await run(model, new Float32Array(size * size * 3), size);
+  warmedRuns.add(model);
+}
+
 declare global { interface Window { modestyCheck: typeof check; modestyInfo: () => { accelerator: Accel }; modestyWarm: (settings: unknown) => Promise<boolean> } }
 window.modestyCheck = (url, settings, video) => check(url, settings, video).catch((error: unknown): ModestyResult => {
   ready = ready && accelerator ? ready : null;
@@ -101,8 +112,8 @@ window.modestyWarm = async (rawSettings) => {
   try {
     ready ??= start();
     await ready;
-    if (settings.nudity) await (nsfwModel ??= compile(MODESTY_MODELS.nsfw.file));
-    if (settings.blurFemale || settings.blurMale) await detector(settings.model).model;
+    if (settings.nudity) await firstRun(await (nsfwModel ??= compile(MODESTY_MODELS.nsfw.file)), MODESTY_MODELS.nsfw.size);
+    if (settings.blurFemale || settings.blurMale) { const { key, model } = detector(settings.model); await firstRun(await model, MODESTY_MODELS[key].size); }
     return true;
   } catch { ready = null; return false; }
 };

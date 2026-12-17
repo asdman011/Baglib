@@ -1,3 +1,21 @@
+## KEY-731: lectures no longer stay blurred for seconds while the face filter starts (2026-12-17). Agent: Claude Code. Status: pushed
+- **Cause:** with the modesty filter on, a lecture stays blurred until its first frame has been checked (by design). That first check started the filter engine cold. Measured in off-screen runs with a fresh profile:
+  - engine load: ~1.5 s;
+  - first run of the models on the graphics card (WebGPU programs built): nsfw ~6.3 s, detector ~4.6–8.8 s;
+  - total: the lecture unblurred after 11.7–14.4 s. Once warm, a check takes ~9–90 ms and a lecture unblurs in ~0.3 s.
+  - The KEY-650 `modestyWarm` only compiled the models and never ran them, and the video player never called warm.
+- **Done:**
+  - `src/modesty-engine/engine.ts`: `modestyWarm` runs each model once on a blank input (`firstRun`), so the program build happens during warm-up.
+  - `src/main/services/modesty/engine-host.ts`: the engine session is now `persist:baglib-modesty`, so Chromium keeps the compiled GPU programs on disk. The in-memory partition dropped them on every start. Later starts: first check ~7 s instead of ~11.7 s.
+  - `VideoModestyOverlay.tsx`: new `warmVideoModesty()`, called when the overlay mounts and when the Lectures screen opens (`LecturesView.tsx`), only when the filter is active.
+- **Checks:**
+  - tsc, build:main, build:renderer, modesty engine build; full runner 3,651/3,651.
+  - Live, real Arabic lecture, AR dark + EN light, fresh profiles:
+    - lecture picked 12 s after opening Lectures: unblurred in 0.28 s (AR) / 2.5 s (EN, the video itself loaded slowly that run);
+    - lecture picked at once: still ~10 s on a fresh profile.
+- **Open:** a lecture opened within a few seconds of starting BagLib can still be blurred while the engine warms. Warming in the background soon after start would remove that, at the cost of some graphics work at every start; asked Ammar.
+- **Files:** `src/modesty-engine/engine.ts`, `src/main/services/modesty/engine-host.ts`, `src/renderer/components/modesty/VideoModestyOverlay.tsx`, `src/renderer/components/lectures/LecturesView.tsx`, `CURRENT_TASK.md`.
+
 ## KEY-730: why BagLib takes 7–10 s to start, and a faster dev start (2026-12-17). Agent: Claude Code. Status: pushed
 - **Measured** with off-screen runs; times count from the launch command.
   - **BagLib itself is not the slow part.** With a copy of Ammar's real database (300 MB) and installed add-ons, Electron start → home screen filled takes about 2.4–3 s: main code loaded 0.6 s, window 0.8 s, page 1.7 s, home 2.4 s. That is the 2–4 s Ammar remembers.
