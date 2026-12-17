@@ -3,7 +3,7 @@ import { open, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { companionSubtitleNames, MAX_SUBTITLE_BYTES, parseSubtitles, type SubtitleCue } from '../../../shared/subtitles';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
-import { ContentFtsRepository } from '../../database/repositories/content-fts.repository';
+import { indexLectureTranscriptIfChanged } from './transcript-index';
 
 const SUBTITLE_KEY = 'media.lecture-subtitles.v1';
 export interface LoadedSubtitles { path: string; cues: SubtitleCue[] }
@@ -60,12 +60,9 @@ export class LectureSubtitles {
       }
     }
     if (result && result.cues && result.cues.length > 0) {
-      try {
-        const repo = new ContentFtsRepository(this.db);
-        repo.indexLectureTranscript(id, result.cues);
-      } catch (err) {
-        console.warn('[LectureSubtitles] Failed to index transcript in FTS:', err);
-      }
+      // KEY-729: the lecture does not wait for its search text; an unchanged transcript is not written again.
+      void indexLectureTranscriptIfChanged(this.db, id, result.cues)
+        .catch(err => console.warn('[LectureSubtitles] Failed to index transcript in FTS:', err));
     }
     return result;
   }

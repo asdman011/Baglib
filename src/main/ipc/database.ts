@@ -1,4 +1,5 @@
 import { BookIndexer } from '../services/search/book-indexer';
+import { indexLectureTranscriptIfChanged } from '../services/lectures/transcript-index';
 import { LibrarySearchProcess } from '../services/search/library-search-process';
 import { BookTextStatusRepository } from '../database/repositories/book-text-status.repository';
 import { extractPdfText } from '../services/pdf-text';
@@ -716,9 +717,10 @@ export function setupDatabaseIPC() {
 
   ipcMain.handle('search:index-lecture-transcript', (_, lectureId: string, cues: import('../../shared/subtitles').SubtitleCue[]) => {
     try {
-      const db = getDatabase();
-      const repo = new (ipcModule3.ContentFtsRepository)(db);
-      repo.indexLectureTranscript(lectureId, cues);
+      if (typeof lectureId !== 'string' || !Array.isArray(cues)) return false;
+      // KEY-729: unchanged transcripts are not written again (the rewrite froze the app for seconds).
+      void indexLectureTranscriptIfChanged(getDatabase(), lectureId, cues)
+        .catch(err => console.error('[baglib/db-ipc] Failed to index lecture transcript:', err));
       return true;
     } catch (err) {
       console.error('[baglib/db-ipc] Failed to index lecture transcript:', err);

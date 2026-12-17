@@ -1,3 +1,20 @@
+## KEY-729: starting a lecture no longer freezes the app (2026-12-17). Agent: Claude Code. Status: pushed
+- **Problem (Ammar's log):** a 2642 ms main-process stall in `lectures:subtitles` → `indexLectureTranscript` → `indexBook`. Every lecture open re-indexed its subtitles, and the re-index starts with `DELETE FROM book_content_fts WHERE book_id=?`, which scans the whole FTS table (`book_id` is UNINDEXED).
+- **Done:** new `src/main/services/lectures/transcript-index.ts` → `indexLectureTranscriptIfChanged`.
+  - **Skip when unchanged:** a transcript fingerprint (sha256 of start seconds and text) is kept in `book_text_status.file_fingerprint` for the lecture Work. A matching fingerprint skips indexing.
+  - **When it changed:** old rows are found with the existing sliced `pageRowsAsync` (yields between slices), then deleted by rowid and rewritten in one short transaction (`fresh: true`).
+  - **No double indexing:** calls for the same lecture are serialised.
+  - **Lecture doesn't wait:** `LectureSubtitles.load` and `search:index-lecture-transcript` (slash menu) no longer wait for indexing.
+  - `search:delete-book-content` already clears the status row, so a removed index is rebuilt on the next open.
+  - No schema change.
+- **Checks:**
+  - tsc, build:main; full runner 3,651/3,651 (new `tests/services/lecture-transcript-index.test.ts`: index once, skip unchanged, no `WHERE book_id` delete ever, concurrent opens index once, still searchable).
+  - Live: a copy of the real Arabic lecture with 600 generated Arabic cues, and 150,000 filler rows in the search table.
+    - First open: 126 ms. The background index took 5 s in slices; the slowest app reply meanwhile was 131 ms.
+    - Later opens: 12–217 ms; no reindex.
+    - All 600 cues are searchable.
+- **Files:** `src/main/services/lectures/transcript-index.ts`, `src/main/services/lectures/subtitles.ts`, `src/main/ipc/database.ts`, `tests/services/lecture-transcript-index.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-727: Arabic hint on empty editor lines (2026-12-17). Agent: Claude Code. Status: pushed
 - **Problem:** AFFiNE's paragraph placeholder ("Type '/' for commands", "Heading 1–6") was English-only, including in Arabic mode. This affected the notes log, the Today notepad and the Editor.
 - **Done:**
