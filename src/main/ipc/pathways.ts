@@ -4,6 +4,7 @@ import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electro
 import { writeFile } from 'node:fs/promises';
 import { getDatabase } from '../database/connection';
 import { PathwayService } from '../services/pathways';
+import { copyCoursePicture } from '../services/course-pictures';
 import { StudyPrerequisitesService } from '../services/study-prerequisites.service';
 import { CurriculumExamService } from '../services/curriculum-exam.service';
 import { AIResearchService } from '../services/ai/ai-research.service';
@@ -38,6 +39,15 @@ const shortText = (value: unknown, max: number) => {
 };
 
 export function registerPathwayIpc(): void {
+  // KEY-724: a picture for a lecture course or a pathway on Today. Copied into the profile; null when cancelled.
+  ipcMain.handle('course-pictures:choose', async (event) => {
+    service(event);
+    const options = { properties: ['openFile'] as 'openFile'[], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] };
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
+    const picked = choice.canceled ? undefined : choice.filePaths[0];
+    return picked ? copyCoursePicture(picked) : null;
+  });
   ipcMain.handle('pathways:list', event => service(event).list());
   ipcMain.handle('pathways:get', (event, id: unknown) => service(event).get(pathwayId(id)));
   ipcMain.handle('pathways:save', (event, input: unknown) => service(event).save(validatePathway(input)));

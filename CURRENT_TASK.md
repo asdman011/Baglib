@@ -1,3 +1,31 @@
+## KEY-724: optional picture for offline lecture courses and own pathways on Today (2026-12-17). Agent: Claude Code. Status: pushed
+- **Request (Ammar, 2026-12-17):** start KEY-724. The picture is optional and never prompted.
+- **Done:**
+  - New `src/shared/course-pictures.ts`:
+    - setting `today.coursePictures.v1`, a map of Today row ids (`series:<uuid>`, `pathway:<uuid>`) to a picture path;
+    - `readCoursePictures` validation, `withCoursePicture`;
+    - `pictureType` magic-byte check (PNG, JPEG, WebP, GIF);
+    - 10 MB cap.
+  - Main: `copyCoursePicture` copies the chosen file into the profile's `covers/` folder through the existing `persistCoverBuffer`. The user's file is only read.
+  - IPC `course-pictures:choose` (main-frame check, image open dialog); preload `coursePictures.choose`.
+  - `buildTodayCourses({pictures})` fills `imageUrl` for lecture-series and pathway rows (never Coursera). `useTodayCourses` loads the setting.
+  - The Today card shows local pictures through `BookCoverThumbnail` (baglib-asset URL), and https ones as before.
+  - New `CoursePictureButton` (Choose/Change/Remove, small thumbnail, error line) in the lecture-series group and the pathway header.
+  - AR/EN strings `coursePicture*`; setting added to the settings-directory coverage list.
+  - No database change.
+- **Checks:**
+  - tsc, build:main and build:renderer pass; full runner 3,646/3,646 (new `tests/services/course-pictures.test.ts`).
+  - Live harness (file dialog stubbed with a generated PNG), EN light and AR dark:
+    1. the card shows the icon;
+    2. Choose picture copies the file into the throwaway profile's covers folder, byte for byte;
+    3. the button changes to Change/Remove with a thumbnail;
+    4. Today shows the picture, loaded;
+    5. Remove empties the setting, the user file is kept, and the icon is back.
+- **Open:**
+  - The lecture-series button was not live-checked, because it needs a lecture media file in a series. Its row picture is covered by the unit test.
+  - A removed picture's copy stays in `covers/` (shared, hash-named, like book covers).
+- **Files:** `src/shared/course-pictures.ts`, `src/shared/today-courses.ts`, `src/main/services/course-pictures.ts`, `src/main/ipc/pathways.ts`, `src/preload/index.ts`, `src/renderer/components/courses/CoursePictureButton.tsx`, `src/renderer/components/lectures/LectureSeriesList.tsx`, `src/renderer/components/dashboard/PathwaysView.tsx`, `src/renderer/components/dashboard/TodayFocus.tsx`, `src/renderer/components/dashboard/useTodayCourses.ts`, `src/renderer/translations.ts`, `tests/services/course-pictures.test.ts`, `tests/ui/settings-directory-coverage.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-715 (part 2): notes log notes open as a page or a canvas (2026-12-17). Agent: Claude Code. Status: pushed
 - **Request (Ammar, 2026-12-17):** option A, a Page/Canvas switch in the notes log. The editor itself should be the same as the Editor's; only the sidebar and top options differ. Watch search and export. Don't remove the separate Editor.
 - **Done:**

@@ -55,7 +55,7 @@ export interface TodayCourseRow {
    * one is not opened yet.
    */
   nextState: 'current' | 'next';
-  /** KEY-720: the course's own picture (Coursera), or null to show the kind's icon. */
+  /** KEY-720: the course's own picture (Coursera), or the one the user chose (KEY-724); null shows the kind's icon. */
   imageUrl: string | null;
   /** Saved resume position in seconds for lecture series (0 when starting at the beginning). */
   resumeSeconds: number;
@@ -89,6 +89,8 @@ export interface TodayCoursesInput {
   today?: string;
   /** Maximum rows shown on the card (defaults to 4). */
   limit?: number;
+  /** KEY-724: pictures the user chose for lecture series and pathways, by row id. */
+  pictures?: Readonly<Record<string, string>> | null;
   /** Inactivity window in days after which a course moves under "Show all" (defaults to 60). */
   staleDays?: number;
 }
@@ -386,6 +388,12 @@ export function buildTodayCourses(input: TodayCoursesInput): TodayCoursesResult 
       const row = fromPathway(pathway, paceByKey, today);
       if (row) rows.push(row);
     }
+  }
+
+  const pictures = input.pictures ?? {};
+  for (const row of rows) {
+    const chosen = row.kind !== 'coursera' ? pictures[row.id] : undefined;
+    if (chosen) row.imageUrl = chosen;
   }
 
   const byRecent = (a: TodayCourseRow, b: TodayCourseRow) =>

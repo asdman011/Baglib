@@ -1,4 +1,5 @@
 'use client';
+import { CoursePictureButton } from '../courses/CoursePictureButton';
 import { useRemoteConsent } from '../ai/useRemoteConsent';
 import { useLearningMode } from '../ai/useLearningMode';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
@@ -249,6 +250,7 @@ function Detail({ pathway, onChange, onRemoved, onError, onOpen, onSaveTemplate 
             <div className="min-w-0 space-y-1">
               <h2 dir="auto" className="font-display text-lg font-bold break-words" data-pathway-title>{pathway.name}</h2>
               <p className="text-xs text-text-muted">{kindLabel}</p>
+              <div className="pt-1"><CoursePictureButton kind="pathway" id={pathway.id} title={pathway.name} /></div>
               {examConfig?.examDate && (
                 <div data-pathway-exam-badge className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning">
                   <Calendar className="size-3" />

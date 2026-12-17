@@ -6,6 +6,7 @@ import { ContextMenu } from '../ui/ContextMenu';
 import { requestAssistant } from '../ai/AssistantContext';
 import type { Lecture } from '../../../shared/lectures';
 import type { LectureSeries } from '../../../shared/lecture-series';
+import { CoursePictureButton } from '../courses/CoursePictureButton';
 const button = 'rounded-lg border border-subtle px-2 py-1 text-xs disabled:opacity-40';
 
 function SeriesGroup({ series, onUpdate, children }: { series: LectureSeries; onUpdate: () => Promise<void>; children: ReactNode }) {
@@ -23,6 +24,7 @@ function SeriesGroup({ series, onUpdate, children }: { series: LectureSeries; on
       <button data-series-delete type="button" className={button} title={t('lectureSeriesDelete')} aria-label={t('lectureSeriesDelete')} onClick={() => { if (window.confirm(t('lectureSeriesDeleteConfirm'))) void apply(window.electronAPI.lectures.series.remove(series.id)); }}><Trash2 size={12} /></button>
     </form>
     <label className="my-2 flex items-center gap-2 text-xs leading-relaxed"><input data-series-autoplay type="checkbox" checked={series.autoplayNext} onChange={event => void apply(window.electronAPI.lectures.series.update(series.id, { autoplayNext: event.target.checked }))} />{t('lectureSeriesAutoplay')}</label>
+    <div className="mb-2"><CoursePictureButton kind="series" id={series.id} title={series.name} /></div>
     {failed && <p role="alert" className="text-xs">{t('lectureSeriesError')}</p>}
     {children}
   </details>;

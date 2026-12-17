@@ -799,10 +799,11 @@ function CoursesCard({ className }: { className: string }) {
     </span>
   );
 
-  /** The course's picture: Coursera's own, or the cover of the lecture to watch next (2026-12-17). */
+  /** The course's picture: Coursera's own or the user's choice (KEY-724), else the cover of the lecture to watch next. */
   const pictureOf = (row: TodayCourseRow, title: string, className: string, iconSize: string) => {
     const Icon = COURSE_KIND_ICON[row.kind];
-    if (row.imageUrl) return <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={className} />;
+    if (row.imageUrl && /^https:/u.test(row.imageUrl)) return <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={className} />;
+    if (row.imageUrl) return <BookCoverThumbnail url={row.imageUrl} title={title} className={className} />;
     const lectureId = row.openTarget.kind === 'lecture-series' ? row.openTarget.lectureId : null;
     const cover = lectureId ? books.find(book => book.id === lectureId)?.coverImage : undefined;
     if (cover) return <BookCoverThumbnail url={cover} title={title} className={className} />;

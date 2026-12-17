@@ -1294,6 +1294,10 @@ export const API = {
     removeTemplate: id => ipcRenderer.invoke('pathways:remove-template', id),
     draft: (subject, language) => ipcRenderer.invoke('pathways:draft', subject, language),
   } satisfies import('../shared/pathways').PathwaysAPI,
+  /** KEY-724: choose a picture for a lecture course or pathway; resolves to the profile copy's path, or null. */
+  coursePictures: {
+    choose: (): Promise<string | null> => ipcRenderer.invoke('course-pictures:choose'),
+  },
   pathwayPrerequisites: {
     get: (pathwayId: string): Promise<import('../shared/study-prerequisites').PrerequisitesMap> =>
       ipcRenderer.invoke('pathways:get-prerequisites', pathwayId),

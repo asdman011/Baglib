@@ -9,6 +9,7 @@ import { PACE_SETTING, readPaceGoals, type PaceGoal } from '../../../shared/pace
 import type { LectureSeries } from '../../../shared/lecture-series';
 import type { Lecture } from '../../../shared/lectures';
 import type { PathwayDetail } from '../../../shared/pathways';
+import { COURSE_PICTURES_KEY, readCoursePictures, type CoursePictures } from '../../../shared/course-pictures';
 
 export interface TodayCoursesState {
   /** False until every local source has answered (or failed). */
@@ -24,7 +25,8 @@ export function useTodayCourses(): TodayCoursesState {
   const [lectures, setLectures] = useState<Lecture[] | null>(null);
   const [pathways, setPathways] = useState<PathwayDetail[] | null>(null);
   const [paceGoals, setPaceGoals] = useState<PaceGoal[] | null>(null);
-  const [pending, setPending] = useState(4);
+  const [pictures, setPictures] = useState<CoursePictures>({});
+  const [pending, setPending] = useState(5);
 
   useEffect(() => {
     let alive = true;
@@ -47,12 +49,13 @@ export function useTodayCourses(): TodayCoursesState {
       value => setPathways(value),
     );
     run(api?.settings?.get ? () => api.settings.get(PACE_SETTING) : undefined, value => setPaceGoals(readPaceGoals(value)));
+    run(api?.settings?.get ? () => api.settings.get(COURSE_PICTURES_KEY, {}) : undefined, value => setPictures(readCoursePictures(value)));
     return () => { alive = false; };
   }, []);
 
   const result = useMemo(
-    () => buildTodayCourses({ coursera, lectureSeries: series, lectures, pathways, paceGoals }),
-    [coursera, series, lectures, pathways, paceGoals],
+    () => buildTodayCourses({ coursera, lectureSeries: series, lectures, pathways, paceGoals, pictures }),
+    [coursera, series, lectures, pathways, paceGoals, pictures],
   );
 
   const hasAnyCourse =
