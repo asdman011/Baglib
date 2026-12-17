@@ -4,8 +4,7 @@ import { Bell, CalendarDays, ChevronDown, Clock, MoreVertical, Plus, Star, Sun, 
 import { useToast } from '../ui/Toast';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
-import { studyLinks } from '../../../shared/study-notes';
-import { StudyLinkPicker } from '../notes/StudyLinkPicker';
+import { PlannerLinkSearch } from './PlannerLinkSearch';
 import { DEFAULT_PLANNER_PREFERENCES, DEFAULT_TASK_LIST, MAX_TASK_STEPS, civilDate, currentOccurrence, daysBetweenCivilDates, referenceTaskSubject, type PlannerPreferences, type StudyTask, type StudyTaskInput, type TaskList, type TaskStep } from '../../../shared/study-planner';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 import { playPlannerCompletionSound } from './planner-sound';
@@ -319,15 +318,18 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
         {more && <div className="space-y-2">
           <label className="block text-sm">{t('plannerSubject')}<input data-planner-detail-subject type="text" list={datalistId} dir="auto" maxLength={300} className={`${control} block w-full`} value={details.subject || ''} onChange={event => updateDetails(prev => ({ ...prev, subject: event.target.value }))} /></label>
           <datalist id={datalistId}>{subjects.map(name => <option key={name} value={name} />)}</datalist>
-          <label className="block text-sm">{t('plannerStart')}<input type="date" min="1900-01-01" max="2200-12-31" className={`${control} block w-full`} value={details.startDate || ''} onChange={event => updateDetails(prev => ({ ...prev, startDate: event.target.value || null }))} /></label>
-          <p className="text-xs text-muted leading-relaxed">{t('plannerDateHint')}</p>
-          <label className="block text-sm">{t('plannerPriority')}<select className={`${control} block w-full`} value={details.priority} onChange={event => updateDetails(prev => ({ ...prev, priority: Number(event.target.value) }))}>{[0, 1, 2, 3].map(value => <option key={value} value={value}>{t(value === 0 ? 'plannerNormal' : value === 1 ? 'plannerLow' : value === 2 ? 'plannerHigh' : 'plannerUrgent')}</option>)}</select></label>
-          <label className="block text-sm">{t('plannerStatus')}<select className={`${control} block w-full`} value={details.status} onChange={event => updateDetails(prev => ({ ...prev, status: event.target.value as StudyTask['status'] }))}><option value="open">{t('plannerOpen')}</option><option value="completed">{t('plannerCompleted')}</option><option value="cancelled">{t('plannerCancelled')}</option></select></label>
-          <p className="text-sm">{t('plannerLinks')}</p><StudyLinkPicker notes={notes} onInsert={text => {
-            const links = studyLinks(text);
-            const inferred = links.map(link => referenceTaskSubject(link.target, books, { quran: t('plannerQuranSubject'), sunnah: t('plannerSunnahSubject'), poetry: t('plannerPoetrySubject') })).find(Boolean);
-            updateDetails(previous => ({ ...previous, subject: previous.subject || inferred || '', references: [...previous.references, ...links.map(link => ({ target: link.target, label: link.label }))].slice(0, 20) }));
-          }} />
+          <label className="block text-sm">{t('plannerPriority')}<select data-planner-detail-priority className={`${control} block w-full`} value={details.priority} onChange={event => updateDetails(prev => ({ ...prev, priority: Number(event.target.value) }))}>{[0, 1, 2, 3].map(value => <option key={value} value={value}>{t(value === 0 ? 'plannerNormal' : value === 1 ? 'plannerLow' : value === 2 ? 'plannerHigh' : 'plannerUrgent')}</option>)}</select></label>
+          <div className="space-y-1">
+            <p className="text-sm">{t('plannerLinks')}</p>
+            <PlannerLinkSearch notes={notes} onSelect={match => {
+              const inferred = referenceTaskSubject(match.target, books, { quran: t('plannerQuranSubject'), sunnah: t('plannerSunnahSubject'), poetry: t('plannerPoetrySubject') });
+              updateDetails(previous => ({
+                ...previous,
+                subject: previous.subject || inferred || '',
+                references: [...previous.references, { target: match.target, label: match.label }].slice(0, 20),
+              }));
+            }} />
+          </div>
         </div>}
         {details.references.map((reference, index) => <div key={`${reference.target}-${index}`} className="flex gap-2 flex-wrap text-sm min-w-0"><span dir="auto" className="break-all flex-1">{reference.label}</span>{reference.target.startsWith('quran:') && <label><input type="checkbox" checked={reference.scope === 'surah'} onChange={event => updateDetails(prev => ({ ...prev, references: prev.references.map((item, position) => position === index ? { target: item.target, label: item.label, ...(event.target.checked ? { scope: 'surah' as const } : {}) } : item) }))} /> {t('plannerWholeSurah')}</label>}<button type="button" className="underline" onClick={() => updateDetails(prev => ({ ...prev, references: prev.references.filter((_, position) => index !== position) }))}>{t('plannerRemoveLink')}</button></div>)}
       </fieldset>

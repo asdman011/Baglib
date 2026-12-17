@@ -25,7 +25,7 @@ export const SCREEN_SETTINGS_SECTION = {
   coursera: 'courses',
   feed: 'feed',
   statistics: 'today',
-  planner: 'today',
+  planner: 'planner',
   bayan: 'storage',
 } as const satisfies Record<string, SettingsSectionId>;
 

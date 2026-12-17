@@ -33,6 +33,12 @@ import { QuranOnlineSwitch } from '../quran/QuranOnline';
 import { StudyRhythmSettings } from '../dashboard/StudyRhythm';
 import { TODAY_HADITH_SHARH_GROUPED_KEY, TODAY_HADITH_SHARH_KEY } from '../../../shared/today-focus';
 import {
+  DEFAULT_PLANNER_PREFERENCES,
+  PLANNER_PREFS_KEY,
+  parsePlannerPreferences,
+  type PlannerPreferences,
+} from '../../../shared/study-planner';
+import {
   DEFAULT_WORKSPACE_PREFS,
   parsePrefs,
   restoreFocusEnabled,
@@ -61,6 +67,17 @@ const INLINE_BOOLEAN_SETTINGS: Record<string, { settingKey: string; fallback: bo
   honorifics: { settingKey: 'notes.honorifics.autoExpand.v1', fallback: true },
   questions: { settingKey: 'knowledge.questions.enabled', fallback: false },
   rss: { settingKey: 'rss.notify.v1', fallback: false },
+};
+
+const INLINE_PLANNER_PREF_SETTINGS: Record<string, keyof PlannerPreferences> = {
+  plannerAddNewOnTop: 'addNewTasksOnTop',
+  plannerMoveStarredToTop: 'moveStarredToTop',
+  plannerConfirmBeforeDeleting: 'confirmBeforeDeleting',
+  plannerPlayCompletionSound: 'playCompletionSound',
+  plannerRecognizeDates: 'recognizeDatesInTitles',
+  plannerRemoveDates: 'removeDatesFromTitles',
+  plannerShowDueTodayInMyDay: 'showDueTodayInMyDay',
+  plannerHideCompletedInSearch: 'hideCompletedInSearch',
 };
 
 function QuranOnlineSettings() {
@@ -172,6 +189,104 @@ function InlineSettingSwitch({
         disabled={busy}
         data-settings-entry={entryId}
         data-settings-switch={settingKey}
+        onClick={() => void toggle()}
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 ${
+          value ? 'border-primary bg-primary' : 'border-subtle bg-canvas'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none inline-block size-4 rounded-full bg-white shadow-xs transition-transform ${
+            value ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-1 rtl:-translate-x-1'
+          }`}
+        />
+      </button>
+      {failed && <p role="alert" className="text-[11px] text-danger">{t('studyActionFailed')}</p>}
+    </div>
+  );
+}
+
+/** Inline toggle switch for a single boolean field inside `planner.prefs.v1`. */
+function InlinePlannerPrefSwitch({
+  entryId,
+  prefKey,
+  label,
+}: {
+  entryId: string;
+  prefKey: keyof PlannerPreferences;
+  label: string;
+}) {
+  const { t } = useWorkspace();
+  const [value, setValue] = useState(DEFAULT_PLANNER_PREFERENCES[prefKey]);
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const settingsApi = typeof window !== 'undefined' ? window.electronAPI?.settings : undefined;
+    if (!settingsApi?.get) {
+      setBusy(false);
+      return;
+    }
+    void settingsApi.get(PLANNER_PREFS_KEY).then(
+      saved => {
+        if (alive) {
+          setValue(parsePlannerPreferences(saved)[prefKey]);
+          setBusy(false);
+        }
+      },
+      () => {
+        if (alive) {
+          setFailed(true);
+          setBusy(false);
+        }
+      },
+    );
+    const onChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ key?: string; value?: unknown }>).detail;
+      if (detail?.key === PLANNER_PREFS_KEY) {
+        setValue(parsePlannerPreferences(detail.value)[prefKey]);
+      }
+    };
+    window.addEventListener('baglib:settings-changed', onChanged);
+    return () => {
+      alive = false;
+      window.removeEventListener('baglib:settings-changed', onChanged);
+    };
+  }, [prefKey]);
+
+  const toggle = async () => {
+    const nextVal = !value;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const settingsApi = window.electronAPI?.settings;
+      const currentRaw = settingsApi?.get ? await settingsApi.get(PLANNER_PREFS_KEY) : undefined;
+      const current = parsePlannerPreferences(currentRaw);
+      const nextPrefs: PlannerPreferences = { ...current, [prefKey]: nextVal };
+      if (settingsApi?.set) {
+        if ((await settingsApi.set(PLANNER_PREFS_KEY, nextPrefs)) !== true) throw new Error();
+      }
+      setValue(nextVal);
+      window.dispatchEvent(new CustomEvent('baglib:settings-changed', { detail: { key: PLANNER_PREFS_KEY, value: nextPrefs } }));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={value}
+        aria-label={label}
+        disabled={busy}
+        data-settings-entry={entryId}
+        data-planner-pref={prefKey}
+        data-settings-switch={`${PLANNER_PREFS_KEY}:${prefKey}`}
         onClick={() => void toggle()}
         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 ${
           value ? 'border-primary bg-primary' : 'border-subtle bg-canvas'
@@ -696,6 +811,16 @@ export function SettingsDirectory({
           entryId={entry.id}
           settingKey={inlineSwitch.settingKey}
           fallback={inlineSwitch.fallback}
+          label={t(entry.label)}
+        />
+      );
+    }
+    const plannerPrefKey = INLINE_PLANNER_PREF_SETTINGS[entry.id];
+    if (plannerPrefKey) {
+      return (
+        <InlinePlannerPrefSwitch
+          entryId={entry.id}
+          prefKey={plannerPrefKey}
           label={t(entry.label)}
         />
       );

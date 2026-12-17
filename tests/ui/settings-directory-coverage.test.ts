@@ -28,7 +28,6 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'companion.widget.position.v1', // Where the companion desktop overlay was last dragged (KEY-464).
   'planner.sort.v1', // Each planner list's Sort by choice, chosen in the list menu (KEY-469).
   'planner.completedCollapsed.v1', // Per-list collapsed state of the Completed (N) section (KEY-478).
-  'planner.prefs.v1', // Planner behaviour switches, managed in the Planner settings popover (KEY-480).
   'quran.readingMode.v1', // Last reading view (KEY-487), changed by the switch in the Quran reader header.
   'modesty.books.v1', // Per-book picture-filter choice, switched in the reader's menu (KEY-654).
   'modesty.lectures.v1', // Picture filter on lectures, switched in the Lectures ⋯ menu (KEY-732).

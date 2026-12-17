@@ -249,6 +249,8 @@ export function isInMyDay(task: Pick<StudyTask, 'myDay' | 'dueDate'>, today: str
 }
 
 /** KEY-480: Planner preferences persisted in app settings under `planner.prefs.v1`. */
+export const PLANNER_PREFS_KEY = 'planner.prefs.v1';
+
 export interface PlannerPreferences {
   addNewTasksOnTop: boolean;
   moveStarredToTop: boolean;
@@ -340,12 +342,84 @@ export function sortPlannerTasks<T extends Pick<StudyTask, 'sortOrder' | 'create
   return [...tasks].sort((a, b) => Number(a.status !== 'open') - Number(b.status !== 'open') || compare[sort](a, b) * sign || manual(a, b));
 }
 
+type SuggestionTask = Pick<StudyTask, 'id' | 'status' | 'dueDate' | 'myDay' | 'important' | 'createdAt'> & Partial<Pick<StudyTask, 'title' | 'listId' | 'recurrence'>>;
+
+function repeatingSeriesKey(task: SuggestionTask): string | null {
+  if (!task.recurrence) return null;
+  const r = task.recurrence;
+  const weekdays = r.weekdays ? [...r.weekdays].sort((a, b) => a - b) : null;
+  return JSON.stringify([
+    (task.title ?? '').trim().toLowerCase(),
+    task.listId || DEFAULT_TASK_LIST,
+    r.kind,
+    r.interval ?? null,
+    r.unit ?? null,
+    weekdays,
+  ]);
+}
+
+/**
+ * KEY-733: Ensure a repeating task series never appears more than once among open suggestions.
+ * Keeps only the single earliest open occurrence (smallest dueDate, then earliest createdAt, then id).
+ */
+export function deduplicateRepeatingTasks<T extends SuggestionTask>(tasks: T[]): T[] {
+  const earliestBySeries = new Map<string, T>();
+  for (const task of tasks) {
+    const key = repeatingSeriesKey(task);
+    if (!key) continue;
+    const existing = earliestBySeries.get(key);
+    if (!existing) {
+      earliestBySeries.set(key, task);
+    } else {
+      const cmp = (task.dueDate ?? '9999-99-99').localeCompare(existing.dueDate ?? '9999-99-99')
+        || task.createdAt.localeCompare(existing.createdAt)
+        || task.id.localeCompare(existing.id);
+      if (cmp < 0) earliestBySeries.set(key, task);
+    }
+  }
+  const keptRepeating = new Set(earliestBySeries.values());
+  return tasks.filter(task => !task.recurrence || keptRepeating.has(task));
+}
+
 /** KEY-469 My Day suggestions: open tasks not in today's My Day, overdue first, then due soon, then starred. */
-export function plannerSuggestions<T extends Pick<StudyTask, 'id' | 'status' | 'dueDate' | 'myDay' | 'important' | 'createdAt'>>(tasks: T[], today: string, limit = 10): T[] {
+export function plannerSuggestions<T extends SuggestionTask>(tasks: T[], today: string, limit = 10): T[] {
   const soon = civilDate(addCivilDays(parseCivilDate(today), 3));
   const rank = (task: T) => task.dueDate && task.dueDate < today ? 0 : task.dueDate && task.dueDate <= soon ? 1 : task.important ? 2 : 3;
-  return tasks
-    .filter(task => task.status === 'open' && !isInMyDay(task, today) && rank(task) < 3)
+  const openNotMyDay = deduplicateRepeatingTasks(
+    tasks.filter(task => task.status === 'open' && !isInMyDay(task, today))
+  );
+  return openNotMyDay
+    .filter(task => rank(task) < 3)
     .sort((a, b) => rank(a) - rank(b) || (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || a.createdAt.localeCompare(b.createdAt))
     .slice(0, limit);
+}
+
+/** KEY-733: Microsoft To Do style grouped suggestions for the My Day side panel. */
+export function plannerSuggestionSections<T extends SuggestionTask>(
+  tasks: T[],
+  today: string,
+  options?: { recentDays?: number; includeDueTodayInMyDay?: boolean },
+): { earlier: T[]; later: T[]; recent: T[] } {
+  const recentDays = options?.recentDays ?? 7;
+  const includeDueToday = options?.includeDueTodayInMyDay ?? true;
+  const cutoff = civilDate(addCivilDays(parseCivilDate(today), -recentDays));
+  const candidates = deduplicateRepeatingTasks(
+    tasks.filter(task => task.status === 'open' && !isInMyDay(task, today, includeDueToday))
+  );
+  const earlier: T[] = [];
+  const later: T[] = [];
+  const recent: T[] = [];
+  for (const task of candidates) {
+    if (task.dueDate && task.dueDate < today) {
+      earlier.push(task);
+    } else if (task.dueDate && task.dueDate > today) {
+      later.push(task);
+    } else if (task.createdAt.slice(0, 10) >= cutoff) {
+      recent.push(task);
+    }
+  }
+  earlier.sort((a, b) => (b.dueDate ?? '').localeCompare(a.dueDate ?? '') || a.createdAt.localeCompare(b.createdAt));
+  later.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '') || a.createdAt.localeCompare(b.createdAt));
+  recent.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { earlier, later, recent };
 }

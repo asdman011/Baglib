@@ -15,6 +15,7 @@ import {
 } from '../../../shared/addons';
 import { MODESTY_SETTING } from '../../../shared/modesty';
 import { TODAY_HADITH_SHARH_GROUPED_KEY, TODAY_HADITH_SHARH_KEY } from '../../../shared/today-focus';
+import { PLANNER_PREFS_KEY } from '../../../shared/study-planner';
 
 /** Legacy 10 groups kept for backwards-compatible search terms and coverage invariants. */
 export const SETTINGS_GROUPS = [
@@ -58,6 +59,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'advanced', sidebarGroup: 'options', label: 'settingsSectionAdvanced' },
   // Apps (one section per part of BagLib)
   { id: 'today', sidebarGroup: 'apps', label: 'settingsSectionToday' },
+  { id: 'planner', sidebarGroup: 'apps', label: 'settingsSectionPlanner' },
   { id: 'library', sidebarGroup: 'apps', label: 'settingsSectionLibrary' },
   { id: 'reader', sidebarGroup: 'apps', label: 'settingsSectionReader' },
   { id: 'quran', sidebarGroup: 'apps', label: 'settingsSectionQuran', addonId: 'quran' },
@@ -96,6 +98,14 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'theme', group: 'appearance', section: 'appearance', label: 'settingTheme', description: 'settingThemeDescription', action: 'theme', keys: ['baglib-theme'] },
   { id: 'todayHadithSharh', group: 'appearance', section: 'today', label: 'settingTodayHadithSharh', description: 'settingTodayHadithSharhDescription', action: 'todayHadithSharh', keys: [TODAY_HADITH_SHARH_KEY] },
   { id: 'todayHadithSharhGrouped', group: 'appearance', section: 'today', label: 'settingTodayHadithSharhGrouped', description: 'settingTodayHadithSharhGroupedDescription', action: 'todayHadithSharhGrouped', keys: [TODAY_HADITH_SHARH_GROUPED_KEY] },
+  { id: 'plannerAddNewOnTop', group: 'general', section: 'planner', label: 'plannerPrefAddNewOnTop', description: 'plannerPrefAddNewOnTopDesc', action: 'plannerAddNewOnTop', keys: [PLANNER_PREFS_KEY] },
+  { id: 'plannerMoveStarredToTop', group: 'general', section: 'planner', label: 'plannerPrefMoveStarredToTop', description: 'plannerPrefMoveStarredToTopDesc', action: 'plannerMoveStarredToTop', keys: [PLANNER_PREFS_KEY] },
+  { id: 'plannerConfirmBeforeDeleting', group: 'general', section: 'planner', label: 'plannerPrefConfirmBeforeDeleting', description: 'plannerPrefConfirmBeforeDeletingDesc', action: 'plannerConfirmBeforeDeleting', keys: [PLANNER_PREFS_KEY] },
+  { id: 'plannerPlayCompletionSound', group: 'general', section: 'planner', label: 'plannerPrefPlayCompletionSound', description: 'plannerPrefPlayCompletionSoundDesc', action: 'plannerPlayCompletionSound', keys: [PLANNER_PREFS_KEY] },
+  { id: 'plannerRecognizeDates', group: 'general', section: 'planner', label: 'plannerPrefRecognizeDates', description: 'plannerPrefRecognizeDatesDesc', action: 'plannerRecognizeDates', keys: [PLANNER_PREFS_KEY] },
+  { id: 'plannerRemoveDates', group: 'general', section: 'planner', label: 'plannerPrefRemoveDates', description: 'plannerPrefRemoveDatesDesc', action: 'plannerRemoveDates', keys: [PLANNER_PREFS_KEY] },
+  { id: 'plannerShowDueTodayInMyDay', group: 'general', section: 'planner', label: 'plannerPrefShowDueTodayInMyDay', description: 'plannerPrefShowDueTodayInMyDayDesc', action: 'plannerShowDueTodayInMyDay', keys: [PLANNER_PREFS_KEY] },
+  { id: 'plannerHideCompletedInSearch', group: 'general', section: 'planner', label: 'plannerPrefHideCompletedInSearch', description: 'plannerPrefHideCompletedInSearchDesc', action: 'plannerHideCompletedInSearch', keys: [PLANNER_PREFS_KEY] },
   { id: 'dashboard', group: 'appearance', section: 'today', label: 'settingDashboard', description: 'settingDashboardDescription', action: 'dashboard', keys: ['dashboard.layout.v1', 'dashboard.study.preferences.v1'] },
   { id: 'folder', group: 'library', section: 'storage', label: 'settingFolder', description: 'settingFolderDescription', action: 'folder', keys: [] },
   { id: 'modestyFilter', group: 'general', section: 'general', label: 'settingModestyFilter', description: 'settingModestyFilterDescription', action: 'modestyFilter', keys: [MODESTY_SETTING] },
