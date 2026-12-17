@@ -6,6 +6,9 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { CourseNotes, useOpenCoursera } from '../courses/CourseNotes';
 import { isCourseraPage } from '../../../shared/course-notes';
 import { COURSES_SYNCED, CourseLeftList } from '../courses/CoursesLeft';
+import { CourseCard, useOpenCourse } from '../courses/CourseCard';
+import { fromCourseraCourse } from '../../../shared/today-courses';
+import { civilDate } from '../../../shared/study-planner';
 import type { CourseSessionStatus, CourseSnapshot } from '../../../shared/courses';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 w-full';
@@ -34,6 +37,7 @@ export function OnlineCoursesPanel() {
   const [busy, setBusy] = useState(false);
   const [notesOf, setNotesOf] = useState<string | null>(null);
   const openCoursera = useOpenCoursera();
+  const openCourse = useOpenCourse();
 
   useEffect(() => {
     void api.account().then(saved => {
@@ -41,7 +45,10 @@ export function OnlineCoursesPanel() {
       setAccount(current => ({ ...current, organizationId: saved.organizationId, learner: saved.learner }));
     }).catch(() => setError('coursera-unavailable'));
     void api.sessionStatus().then(setSessionState).catch(() => {});
-    void api.snapshot().then(setSnapshot).catch(() => {});
+    const load = () => { void api.snapshot().then(setSnapshot).catch(() => {}); };
+    load();
+    window.addEventListener(COURSES_SYNCED, load);
+    return () => window.removeEventListener(COURSES_SYNCED, load);
   }, [api]);
 
   const fail = (cause: unknown) => {
@@ -170,7 +177,17 @@ export function OnlineCoursesPanel() {
           <>
             <p className="text-xs text-muted">{t('coursesImportedAt', { date: date(snapshot.importedAt), count: snapshot.courses.length })}</p>
             <ul className="space-y-2">
-              {snapshot.courses.map(course => (
+              {snapshot.courses.map(course => {
+                // KEY-735: a course being taken looks as it does on Today and on Coursera.
+                const row = snapshot.provider === 'coursera' ? fromCourseraCourse(course, snapshot.importedAt, new Map(), civilDate(new Date())) : null;
+                if (row) return <li key={course.id} data-course-item className="space-y-2">
+                  <CourseCard row={row} onOpen={openCourse} />
+                  <div className="space-y-1 px-2.5">
+                    <button type="button" data-course-item-notes={course.id} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text hover:underline" onClick={() => setNotesOf(course.id)}><NotebookPen className="size-3.5" />{t('courseNotesOfCourse')}</button>
+                    {course.left && <CourseLeftList course={course} />}
+                  </div>
+                </li>;
+                return (
                 <li key={course.id} data-course-item className="space-y-1 rounded-lg border border-subtle p-2">
                   <div className="flex items-start justify-between gap-2">
                     <span dir="auto" className="text-sm font-bold break-words">{course.name}</span>
@@ -192,7 +209,8 @@ export function OnlineCoursesPanel() {
                   {snapshot.provider === 'coursera' && <button type="button" data-course-item-notes={course.id} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text hover:underline" onClick={() => setNotesOf(course.id)}><NotebookPen className="size-3.5" />{t('courseNotesOfCourse')}</button>}
                   {!course.completed && course.left && <CourseLeftList course={course} />}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </>
         )}

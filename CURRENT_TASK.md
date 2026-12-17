@@ -1,3 +1,18 @@
+## KEY-735: course cards show Coursera's own next item, progress, provider and estimate (2026-12-17). Agent: Claude Code. Status: pushed
+- **Request (Ammar):** compare BagLib's course cards with his signed-in Coursera "My Learning" page and copy its cards and layout.
+- **Found (read-only, on his page):** the saved copy was weeks old. Every course's last visit was dropped in `collectProgress`, so Today's cards tied and sorted by name. Provider, certificate, "Course 1 of 4", estimated completion and Coursera's own next item were never read. One course being taken was not in memberships.v1.
+- **Change:**
+  - New `src/main/services/courses/coursera-my-learning.ts`: Coursera's own GraphQL query for the In Progress cards (POST `/graphql-gateway?opname=BagLibMyLearning`, limit 8 per page with cursor paging, at most 6 pages). It has a safe parser (https only, `/learn/` paths only, ISO duration floored to minutes) and a merge that puts Coursera's answer over the outline guess.
+  - `coursera-worker.ts`: the hidden sync page still sends GET only, plus that one exact query (`isMyLearningRequest`); any other POST gets 405.
+  - `coursera-personal.ts`: keeps `lastAccessedTimestamp`; a failed query leaves the old sync working.
+  - `CourseProgress` gets optional `partner`, `partnerLogo`, `position`, `next`, `estimatedCompletion`. No database change, because the snapshot lives in app_settings.
+  - New shared `src/renderer/components/courses/CourseCard.tsx`, used by Today (`TodayFocus.tsx`) and the Pathways course list (`OnlineCoursesPanel.tsx`, which now reloads on COURSES_SYNCED). The card shows the logo (contain), "Course 1 of 4 · 35% complete · Estimated completion", "Not started" with "Get started", and Video / Graded / Peer-graded / Practice assignment labels (AR and EN).
+  - `CoursesLeft.tsx`: the "left" list starts at the item the learner is on.
+- **Checks:** tsc clean; build:main and build:renderer pass; full runner in three parallel parts, 3,667/3,667. Live AR dark / EN light at 1400/1000/720, the expanded list and the Pathways panel, with a seeded made-up snapshot: card text, order and layout correct.
+- **Not checked:** a real sync against his account in the app. Coursera's answer shape was verified in the browser only. His saved copy refreshes on the next sync.
+- **Files:** the eleven files above, plus `tests/services/coursera-my-learning.test.ts`, `tests/services/coursera-personal.test.ts`, `src/renderer/translations.ts`, `src/shared/today-courses.ts`, `CURRENT_TASK.md`.
+- **Jira:** KEY-735 created (Bug, `Dashboard`, epic KEY-221). KEY-736 created for the canvas PDF export (Task, `Notes-Taking`, epic KEY-223), in progress.
+
 ## KEY-734: Today course cards show the lesson you're on, in a Coursera-style card (2026-12-17). Agent: Claude Code. Status: pushed
 - **Request (Ammar):** the Today courses card (and the pathway) didn't show the lesson he is on; copy Coursera's "In progress" card for every course kind, at wide, compact and row sizes (compact is his favourite).
 - **Cause:** his saved Coursera copy dated from 2026-11-30 and only refreshed on a manual Sync. It also predates the KEY-718 resume marker, so the card fell back to the first open item (an optional pre-course survey) instead of "Introduction to PageRank".

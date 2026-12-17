@@ -253,7 +253,7 @@ test('KEY-257: sync reads only enrolled courses and leaves out what was merely b
   const one = snapshot.courses.find(course => course.id === 'c1')!;
   assert.deepEqual([one.progress, one.left?.items.length, one.left?.items[0].url], [20, 4, 'https://example.test/learn/one/item/b']);
   assert.equal(snapshot.courses.find(course => course.id === 'c3')!.left?.known, false);
-  assert.equal(asked.length, 5);
+  assert.equal(asked.length, 6); // The list, the In Progress cards (KEY-735, not answered here), and two for each course.
 });
 
 test('KEY-718: "up next" is after the furthest item finished, not an item skipped early; KEY-717: an opened item is marked started', () => {

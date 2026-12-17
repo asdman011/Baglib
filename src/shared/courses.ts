@@ -33,6 +33,17 @@ export interface CourseLeft {
   resumeId?: string;
 }
 
+/** KEY-735: the item Coursera itself says comes next, as its "In Progress" card shows it. */
+export interface CourseNextItem {
+  id: string;
+  name: string;
+  kind: CourseItemKind;
+  /** Coursera's finer name for the kind, when it has one. */
+  detail?: 'video' | 'graded' | 'peer' | 'practice';
+  minutes: number | null;
+  url: string;
+}
+
 export interface CourseProgress {
   id: string;
   name: string;
@@ -44,6 +55,12 @@ export interface CourseProgress {
   url: string | null;
   /** KEY-720: the course's own picture, when the site gave one. */
   imageUrl?: string;
+  /** KEY-735: from Coursera's own card: who gives the course, its logo, its place in a certificate, and what is next. */
+  partner?: string;
+  partnerLogo?: string;
+  position?: { index: number; total: number };
+  next?: CourseNextItem;
+  estimatedCompletion?: string;
   left?: CourseLeft;
 }
 

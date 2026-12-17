@@ -1,10 +1,12 @@
 import { WebContentsView, type WebContents } from 'electron';
+import { isMyLearningRequest } from './coursera-my-learning';
 import { COURSERA_PARTITION, COURSERA_WEB, type FetchLike } from './coursera-personal';
 
 /**
  * A Coursera page nobody sees, for syncing (KEY-507). Coursera refuses the learner's own data to requests made outside
  * its pages (403 "Not Authorized" although signed in), so the requests are made from one of its pages, as the site does
- * itself. It is apart from the Coursera tab: a lecture that plays there is never left. Read-only: GET requests only.
+ * itself. It is apart from the Coursera tab: a lecture that plays there is never left. Read-only: GET requests, and the
+ * one query KEY-735 reads the "In Progress" cards with, which Coursera only takes by POST.
  */
 const IDLE_MS = 60_000;
 const LOAD_MS = 30_000;
@@ -66,7 +68,12 @@ export class CourseraWorker {
 
   private async fetch(contents: WebContents, outside: FetchLike, url: string, init?: RequestInit): Promise<Response> {
     if (contents.isDestroyed() || new URL(url).origin !== new URL(this.hooks.webBase()).origin) return outside(url, init);
-    const code = `fetch(${JSON.stringify(url)}, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } }).then(async r => ({ status: r.status, type: r.headers.get('content-type') || '', body: (await r.text()).slice(0, 20000000) }))`;
+    const query = init?.method === 'POST';
+    if (query && !isMyLearningRequest(url, init?.body)) return new Response(null, { status: 405 });
+    const request = query
+      ? { method: 'POST', credentials: 'include', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: init!.body as string }
+      : { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } };
+    const code = `fetch(${JSON.stringify(url)}, ${JSON.stringify(request)}).then(async r => ({ status: r.status, type: r.headers.get('content-type') || '', body: (await r.text()).slice(0, 20000000) }))`;
     const answer = await contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code }], false) as { status: number; type: string; body: string };
     return new Response([204, 205, 304].includes(answer.status) ? null : answer.body, { status: answer.status < 200 ? 500 : answer.status, headers: { 'content-type': answer.type } });
   }

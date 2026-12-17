@@ -13,12 +13,9 @@ import {
   ChevronUp,
   GraduationCap,
   Layers,
-  ListChecks,
   Library,
   MoonStar,
-  PlayCircle,
   Plus,
-  Route,
   ScrollText,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -26,12 +23,10 @@ import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { openSunnahReference } from '../../utils/study-navigation';
 import { requestRevisionIntent } from '../../libs/revision-intent';
-import { openLecture } from '../../utils/lecture-navigation';
-import { openNewPathway, openPathway } from '../../utils/pathway-navigation';
+import { openNewPathway } from '../../utils/pathway-navigation';
 import { useTodayCourses } from './useTodayCourses';
-import { COURSE_ITEM_ICONS } from '../courses/CoursesLeft';
-import type { TodayCourseKind, TodayCourseRow } from '../../../shared/today-courses';
-import type { CoursesAPI } from '../../../shared/courses';
+import { CourseCard, useOpenCourse } from '../courses/CourseCard';
+import type { TodayCourseRow } from '../../../shared/today-courses';
 import { civilDate } from '../../../shared/study-planner';
 import { formatCountText } from '../../../shared/count-format';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
@@ -701,37 +696,8 @@ function CardsCard({ summary, className }: { summary: DueSummary; className: str
 // Courses in progress (KEY-695): online courses, lecture series and the user's own pathways
 // ---------------------------------------------------------------------------
 
-const COURSE_KIND_ICON: Record<TodayCourseKind, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>> = {
-  coursera: GraduationCap,
-  'lecture-series': PlayCircle,
-  pathway: Route,
-};
-const COURSE_KIND_LABEL: Record<TodayCourseKind, TranslationKey> = {
-  coursera: 'todayCoursesKindOnline',
-  'lecture-series': 'todayCoursesKindSeries',
-  pathway: 'todayCoursesKindPathway',
-};
-
-/** KEY-734: what the next item is, singular ("Lecture", not the "Lectures" filter label). */
-const NEXT_ITEM_LABEL: Record<TodayCourseRow['nextKind'], TranslationKey> = {
-  lecture: 'todayCoursesItemLecture', reading: 'todayCoursesItemReading', quiz: 'todayCoursesItemQuiz', assignment: 'todayCoursesItemAssignment',
-  lab: 'todayCoursesItemLab', discussion: 'todayCoursesItemDiscussion', other: 'todayCoursesItemOther', step: 'todayCoursesStepLabel',
-};
-/** KEY-734: the solid Resume button of the course on top, like Coursera's. */
-const COURSE_RESUME_FIRST =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer';
-
-/** m:ss or h:mm:ss for a saved lecture position. */
-function clockTime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const sec = String(total % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-}
-
 function CoursesCard({ className }: { className: string }) {
-  const { t, lang, setViewMode, books } = useWorkspace();
+  const { t, lang, setViewMode } = useWorkspace();
   const { loaded, result, hasAnyCourse } = useTodayCourses();
   const [expanded, setExpanded] = useState(false);
   const [savedOrder, setSavedOrder] = useState<string[]>([]);
@@ -743,24 +709,9 @@ function CoursesCard({ className }: { className: string }) {
     return () => { alive = false; };
   }, []);
   const n = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
-  const dateFormat = useMemo(
-    () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-GB', { day: 'numeric', month: 'short' }),
-    [lang],
-  );
+  const open = useOpenCourse();
 
   if (!loaded) return null;
-
-  const open = (row: TodayCourseRow) => {
-    const target = row.openTarget;
-    if (target.kind === 'coursera') {
-      setViewMode('coursera');
-      if (target.url) void (window.electronAPI?.courses as CoursesAPI | undefined)?.viewOpen(target.url).catch(() => {});
-    } else if (target.kind === 'lecture-series') {
-      openLecture({ id: target.lectureId, seconds: target.positionSeconds });
-    } else {
-      openPathway({ id: target.pathwayId, stepId: target.stepId });
-    }
-  };
 
   // KEY-720: the user's own order first (arrows), then the most recently active.
   const activeById = new Map(result.active.map(row => [row.id, row] as const));
@@ -774,116 +725,16 @@ function CoursesCard({ className }: { className: string }) {
   };
   const moreCount = ordered.length - 1 + result.stale.length;
 
-  const amountOf = (row: TodayCourseRow) => row.progressIsPercent
-    ? `${n(row.percent)}%`
-    : t('todayCoursesProgress', { done: n(row.done), total: n(row.total) });
-
-  const paceLine = (row: TodayCourseRow) => row.pace ? (
-    <span data-today-course-pace={row.pace.isBehindPace ? 'behind' : 'on'} className="shrink-0">
-      {row.pace.isBehindPace
-        ? t('todayCoursesBehindPace')
-        : t('todayCoursesEnds', { date: dateFormat.format(new Date(`${row.pace.endDate}T00:00:00`)) })}
-    </span>
-  ) : null;
-
-  const bar = (row: TodayCourseRow, paused: boolean, height: string) => (
-    <span
-      role="progressbar"
-      aria-valuenow={row.percent}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label={t('todayCoursesProgressLabel', { name: row.name })}
-      className={`${height} flex-1 overflow-hidden rounded-full bg-border/60`}
-    >
-      <span className={`block h-full rounded-full ${paused ? 'bg-border' : TONE.emerald.bar}`} style={{ width: `${row.percent}%` }} />
-    </span>
-  );
-
-  /** The course's picture: Coursera's own or the user's choice (KEY-724), else the cover of the lecture to watch next. */
-  const pictureOf = (row: TodayCourseRow, title: string, className: string, iconSize: string) => {
-    const Icon = COURSE_KIND_ICON[row.kind];
-    if (row.imageUrl && /^https:/u.test(row.imageUrl)) return <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={className} />;
-    if (row.imageUrl) return <BookCoverThumbnail url={row.imageUrl} title={title} className={className} />;
-    const lectureId = row.openTarget.kind === 'lecture-series' ? row.openTarget.lectureId : null;
-    const cover = lectureId ? books.find(book => book.id === lectureId)?.coverImage : undefined;
-    if (cover) return <BookCoverThumbnail url={cover} title={title} className={className} />;
-    return <Icon aria-hidden="true" className={iconSize} />;
-  };
-
-  /** What the next item is and how long it takes, under its title in the "next" box (KEY-734). */
-  const nextMeta = (row: TodayCourseRow) => {
-    const Icon = row.nextKind === 'step' ? ListChecks : COURSE_ITEM_ICONS[row.nextKind];
-    const kind = t(NEXT_ITEM_LABEL[row.nextKind]);
-    const minutes = row.nextMinutes ? ` (${t('coursesMinutes', { minutes: n(row.nextMinutes) })})` : '';
-    return (
-      <p className="flex min-w-0 items-center gap-1 text-[11px] text-text-muted">
-        <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="truncate">{kind}{minutes}{row.resumeSeconds > 0 && <> · {t('todayCoursesResumeAt', { time: clockTime(row.resumeSeconds).replace(/\d/g, d => n(Number(d))) })}</>}</span>
-      </p>
-    );
-  };
-
-  /**
-   * KEY-734: one course, laid out like Coursera's "In progress" card for every kind (Coursera, lecture series,
-   * pathway). It follows its own width: compact (the box under the course, a full-width Resume), medium (Resume beside
-   * the next item) and wide (the next-item box beside the course, like Coursera's list row).
-   */
-  const renderCourse = (row: TodayCourseRow, index: number, paused: boolean, spotlight: boolean) => {
-    // The kind shows once: in the meta line when a provider names the course, else on the line above the title.
-    const meta = [
-      ...(row.provider ? [t(COURSE_KIND_LABEL[row.kind])] : []),
-      t('todayCoursesPercentDone', { percent: `${n(row.percent)}%` }),
-      ...(row.progressIsPercent ? [] : [amountOf(row)]),
-    ];
-    return (
-      <div
-        data-today-course={row.id}
-        data-today-course-kind={row.kind}
-        {...(spotlight ? { 'data-today-course-spotlight': '' } : {})}
-        className={`@container group relative min-w-0 rounded-xl border border-border bg-surface/70 ${spotlight ? 'flex min-h-0 flex-1 flex-col overflow-y-auto p-3' : 'p-2.5'}`}
-      >
-        <div className={`flex flex-col @min-[38rem]:flex-row @min-[38rem]:items-center ${spotlight ? 'gap-3' : 'gap-2'}`}>
-          <div className={`min-w-0 flex-1 ${spotlight ? 'space-y-1.5' : 'space-y-1'}`}>
-            <div className="flex items-center gap-2 pe-12">
-              <span className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border ${paused ? 'bg-border/40 text-text-muted' : TONE.emerald.soft}`}>
-                {pictureOf(row, row.name, 'h-full w-full object-cover', 'size-4')}
-              </span>
-              <p dir="auto" className="min-w-0 truncate text-xs text-text-muted" title={row.provider ?? undefined}>{row.provider ?? t(COURSE_KIND_LABEL[row.kind])}</p>
-            </div>
-            <p dir="auto" className={`line-clamp-2 font-bold leading-snug text-text ${spotlight ? 'text-[15px]' : 'text-[13px]'}`} title={row.name}>{row.name}</p>
-            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-muted">
-              <span data-today-course-amount className="tabular-nums">{meta.join(' · ')}</span>
-              {row.pace && <><span aria-hidden="true">·</span>{paceLine(row)}</>}
-            </p>
-            <div className="flex items-center pe-0 @min-[38rem]:pe-6">{bar(row, paused, spotlight ? 'h-2' : 'h-1.5')}</div>
-          </div>
-          {row.nextTitle && (
-            <div data-today-course-next-box className={`flex min-w-0 flex-col gap-2 rounded-lg border border-border/70 bg-canvas/50 @min-[24rem]:flex-row @min-[24rem]:items-center @min-[38rem]:w-[46%] @min-[38rem]:shrink-0 ${spotlight ? 'p-2.5' : 'p-2'}`}>
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p data-today-course-next={row.nextState} dir="auto" className="line-clamp-2 text-[13px] font-semibold leading-snug text-text" title={row.nextTitle}>
-                  <span className="sr-only">{t(row.nextState === 'current' ? 'todayCoursesCurrent' : 'todayCoursesNext')} </span>{row.nextTitle}
-                </p>
-                {nextMeta(row)}
-              </div>
-              <button
-                type="button"
-                data-today-course-open={row.id}
-                aria-label={`${t('todayCoursesResume')}: ${row.name}`}
-                className={`w-full shrink-0 @min-[24rem]:w-auto ${index === 0 && !paused ? COURSE_RESUME_FIRST : QUIET_BUTTON}`}
-                onClick={() => open(row)}
-              >
-                {t('todayCoursesResume')}
-              </button>
-            </div>
-          )}
-          {!row.nextTitle && (
-            <button type="button" data-today-course-open={row.id} aria-label={`${t('todayCoursesResume')}: ${row.name}`} className={`self-start ${index === 0 && !paused ? COURSE_RESUME_FIRST : QUIET_BUTTON}`} onClick={() => open(row)}>
-              {t('todayCoursesResume')}
-            </button>
-          )}
-        </div>
-        {!spotlight && !paused && (
-          <div className="absolute top-2 end-2 flex opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+  const renderSpotlight = (row: TodayCourseRow) => <CourseCard row={row} main large className="min-h-0 flex-1 overflow-y-auto" onOpen={open} />;
+  const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => (
+    <li key={row.id}>
+      <CourseCard
+        row={row}
+        main={index === 0}
+        muted={paused}
+        onOpen={open}
+        corner={paused ? undefined : (
+          <div className="flex opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
             <button type="button" data-today-course-up={row.id} aria-label={t('todayCoursesMoveUp')} disabled={index === 0} onClick={() => reorder(row.id, -1)} className="rounded p-0.5 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer">
               <ChevronUp aria-hidden="true" className="size-3.5" />
             </button>
@@ -892,11 +743,9 @@ function CoursesCard({ className }: { className: string }) {
             </button>
           </div>
         )}
-      </div>
-    );
-  };
-  const renderSpotlight = (row: TodayCourseRow) => renderCourse(row, 0, false, true);
-  const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => <li key={row.id}>{renderCourse(row, index, paused, false)}</li>;
+      />
+    </li>
+  );
 
   return (
     <Card tone="emerald" data-today-courses data-today-courses-view={expanded ? 'list' : 'focus'} aria-label={t('todayCoursesTitle')} className={className}>

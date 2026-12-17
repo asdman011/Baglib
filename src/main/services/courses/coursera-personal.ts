@@ -1,6 +1,7 @@
 import type { CourseProgress, CourseSnapshot } from '../../../shared/courses';
 import { allowedExternalUrl } from '../../ipc/external-url';
 import { courseLeft, overallProgress } from './coursera-outline';
+import { applyMyLearning, readMyLearning } from './coursera-my-learning';
 import { mergeCourseProgress, parseTimestamp, safeCourseUrl } from './personal-export';
 
 export const COURSERA_WEB = 'https://www.coursera.org';
@@ -344,6 +345,19 @@ export class CourseraPersonalClient {
       if (!state.reachable && passivePayloads.length === 0) throw new Error('coursera-unavailable');
     }
 
+    // KEY-735: the list names the last visit of each course; without it every course looked equally recent.
+    for (const enrolment of enrolments) {
+      const course = courses.find(item => item.id === enrolment.courseId);
+      if (course && enrolment.last) course.lastActivity = parseTimestamp(enrolment.last) ?? course.lastActivity;
+    }
+    const post = async (path: string, body: string): Promise<unknown> => {
+      try {
+        const res = await fetcher(`${this.base}${path}`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body });
+        return res.ok && /json/iu.test(res.headers.get('content-type') ?? '') ? await res.json() as unknown : null;
+      } catch { return null; }
+    };
+    const cards = await readMyLearning(post, this.base, () => this.pause());
+
     // Read-only, one request at a time, and only for the learner's own courses.
     for (const enrolment of enrolments.slice(0, MAX_OUTLINES)) {
       const course = courses.find(item => item.id === enrolment.courseId);
@@ -364,7 +378,7 @@ export class CourseraPersonalClient {
       organizationId: '',
       provider: 'coursera',
       importMode: 'personal-session',
-      courses,
+      courses: cards ? applyMyLearning(courses, cards) : courses,
     };
   }
 }

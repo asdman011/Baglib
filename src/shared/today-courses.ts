@@ -10,7 +10,7 @@
  * orders most recently active first, and caps visible rows at 4 before "Show all".
  */
 
-import type { CourseItemKind, CourseProgress, CourseSnapshot } from './courses';
+import type { CourseItemKind, CourseNextItem, CourseProgress, CourseSnapshot } from './courses';
 import type { LectureSeries } from './lecture-series';
 import type { Lecture } from './lectures';
 import type { PathwayDetail, PathwayItem } from './pathways';
@@ -57,8 +57,16 @@ export interface TodayCourseRow {
   nextState: 'current' | 'next';
   /** KEY-734: how long the next item takes, when the source says (Coursera items). */
   nextMinutes: number | null;
-  /** KEY-734: the line above the title: the Coursera program, or null to show the kind. */
+  /** KEY-735: Coursera's finer name for the next item ("Graded Assignment"), when it has one. */
+  nextDetail: CourseNextItem['detail'] | null;
+  /** KEY-734: the line above the title: the certificate or university, or null to show the kind. */
   provider: string | null;
+  /** KEY-735: the provider's logo, shown beside its name. */
+  logoUrl: string | null;
+  /** KEY-735: "Course 1 of 4" of a certificate. */
+  position: { index: number; total: number } | null;
+  /** KEY-735: the completion date Coursera estimates (ISO). */
+  estimatedCompletion: string | null;
   /** KEY-720: the course's own picture (Coursera), or the one the user chose (KEY-724); null shows the kind's icon. */
   imageUrl: string | null;
   /** Saved resume position in seconds for lecture series (0 when starting at the beginning). */
@@ -150,7 +158,7 @@ function resolveCoursePace(
   };
 }
 
-function fromCourseraCourse(
+export function fromCourseraCourse(
   course: CourseProgress,
   snapshotImportedAt: string | undefined,
   paceByKey: ReadonlyMap<string, PaceGoal>,
@@ -166,17 +174,19 @@ function fromCourseraCourse(
   const done = hasItemCounts
     ? Math.max(0, Math.min(total, left!.finished))
     : Math.min(100, Math.max(0, Math.round(course.progress || 0)));
-  const percent = hasItemCounts ? safePercent(done, total) : done;
+  // KEY-735: with Coursera's own card, its percentage and next item are shown as they are there.
+  const own = course.next;
+  const percent = own ? safePercent(course.progress, 100) : hasItemCounts ? safePercent(done, total) : done;
 
   // KEY-718: where the learner is (Coursera's own "up next"), not the first item ever skipped.
-  const nextItem = left?.items?.length
+  const nextItem = own ? { ...own, module: left?.items.find(item => item.id === own.id)?.module ?? '', started: Boolean(left?.items.find(item => item.id === own.id)?.started) } : left?.items?.length
     ? (left.resumeId ? left.items.find(item => item.id === left.resumeId) : undefined)
       // KEY-734: a copy saved before KEY-718 has no resume mark; an item already started beats a survey skipped early on.
       ?? left.items.find(item => item.started && !item.locked) ?? left.items.find(item => !item.locked) ?? left.items[0]
     : null;
 
   const lastActivityMs =
-    parseTimestampMs(course.lastActivity) || parseTimestampMs(snapshotImportedAt);
+    parseTimestampMs(course.lastActivity) || (own ? 0 : parseTimestampMs(snapshotImportedAt));
 
   const goal = paceByKey.get(`course:${course.id}`);
   const paceInfo = resolveCoursePace(
@@ -197,7 +207,11 @@ function fromCourseraCourse(
     nextSection: nextItem?.module || null,
     nextState: nextItem?.started ? 'current' : 'next',
     nextMinutes: nextItem?.minutes ?? null,
-    provider: course.program?.trim() || null,
+    nextDetail: own?.detail ?? null,
+    provider: course.program?.trim() || course.partner?.trim() || null,
+    logoUrl: course.partnerLogo ?? null,
+    position: course.position ?? null,
+    estimatedCompletion: course.estimatedCompletion ?? null,
     imageUrl: course.imageUrl ?? null,
     resumeSeconds: 0,
     done,
@@ -256,7 +270,11 @@ function fromLectureSeries(
     nextSection: null,
     nextState: resumeSeconds > 0 ? 'current' : 'next',
     nextMinutes: null,
+    nextDetail: null,
     provider: null,
+    logoUrl: null,
+    position: null,
+    estimatedCompletion: null,
     imageUrl: null,
     resumeSeconds,
     done,
@@ -336,7 +354,11 @@ function fromPathway(
     nextSection: nextStep.section || null,
     nextState: 'next',
     nextMinutes: null,
+    nextDetail: null,
     provider: null,
+    logoUrl: null,
+    position: null,
+    estimatedCompletion: null,
     imageUrl: null,
     resumeSeconds: 0,
     done,

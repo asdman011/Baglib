@@ -87,7 +87,10 @@ export function CourseLeftList({ course, limit = 5 }: { course: CourseProgress; 
   if (!left.known) return <p className="text-xs leading-relaxed text-muted" data-course-left-unknown>{t('coursesLeftUnknown', { count: number(left.total) })}</p>;
   const count = left.total - left.finished;
   if (!count) return <p className="text-xs text-muted">{t('coursesNothingLeft')}</p>;
-  const shown = left.items.filter(item => kind === 'all' || item.kind === kind);
+  // KEY-735: the list starts where the learner is; what was skipped before it comes after.
+  const here = left.items.findIndex(item => item.id === (course.next?.id ?? left.resumeId));
+  const inOrder = here > 0 ? [...left.items.slice(here), ...left.items.slice(0, here)] : left.items;
+  const shown = inOrder.filter(item => kind === 'all' || item.kind === kind);
   const chip = (active: boolean) => `rounded-full border px-2 py-0.5 text-xs ${active ? 'border-primary bg-primary/10 text-primary-text' : 'border-subtle text-muted hover:bg-canvas'}`;
   return <div className="space-y-2" data-course-left={course.id}>
     <p className="text-xs text-muted" data-course-left-summary>
