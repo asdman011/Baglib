@@ -90,3 +90,9 @@ test('a sync asks for every page of cards and keeps the last visits; without the
   assert.deepEqual([row.provider, row.percent, row.nextTitle, row.nextDetail, row.nextMinutes, row.estimatedCompletion], ['Imperial College London', 76, 'Introduction to PageRank', 'video', 8, '2026-12-17T21:59:59.000Z']);
   assert.deepEqual([today.stale[0].provider, today.stale[0].position], ['Excel Skills for Business', { index: 1, total: 2 }]);
 });
+
+test('KEY-735: courses keep the order Coursera shows them in; others follow', () => {
+  const course = (id: string): CourseProgress => ({ id, name: id, type: 'v2.ondemand', program: '', progress: 10, completed: false, lastActivity: null, url: `${BASE}/learn/${id}` });
+  const merged = applyMyLearning([course('old'), course('la'), course('ex1')], parseMyLearning(answer([single, certificate]), BASE)!.courses);
+  assert.deepEqual(merged.map(item => item.id), ['la', 'ex1', 'old']);
+});

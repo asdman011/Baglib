@@ -152,5 +152,7 @@ export function applyMyLearning(courses: CourseProgress[], cards: readonly MyLea
     return { ...course, ...exact, completed: course.completed || completed, lastActivity: lastActivity ?? course.lastActivity, url: course.url ?? url, ...(course.imageUrl ?? imageUrl ? { imageUrl: course.imageUrl ?? imageUrl } : {}) };
   });
   for (const card of cards) if (card.next && !merged.some(course => course.id === card.id)) merged.push({ type: 'v2.ondemand', ...card });
-  return merged;
+  // Keep Coursera's own order (last worked on first); courses it did not list follow in their old order.
+  const place = (course: CourseProgress) => { const at = cards.findIndex(card => card.id === course.id); return at < 0 ? cards.length : at; };
+  return merged.map((course, at) => ({ course, at })).sort((a, b) => place(a.course) - place(b.course) || a.at - b.at).map(item => item.course);
 }
