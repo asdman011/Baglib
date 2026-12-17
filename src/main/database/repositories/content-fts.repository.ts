@@ -18,7 +18,11 @@ export class ContentFtsRepository {
    * Indexes pages of a book into the FTS5 virtual table.
    * Runs inside a transaction and replaces any existing indexed pages for this book.
    */
-  public indexBook(bookId: string, pages: IndexedBookPage[]): void {
+  /**
+   * `fresh`: the caller knows nothing is indexed under this id yet, so the old rows are not looked for.
+   * Looking means reading the whole index (book_id is not indexed), seconds on a large library (2026-12-17).
+   */
+  public indexBook(bookId: string, pages: IndexedBookPage[], options: { fresh?: boolean } = {}): void {
     if (!bookId || !pages || pages.length === 0) return;
 
     const deleteStmt = this.db.prepare('DELETE FROM book_content_fts WHERE book_id = ?');
@@ -34,7 +38,7 @@ export class ContentFtsRepository {
     `);
 
     const transaction = this.db.transaction((pageList: IndexedBookPage[]) => {
-      deleteStmt.run(bookId);
+      if (!options.fresh) deleteStmt.run(bookId);
 
       for (const p of pageList) {
         if (!p.content || !p.content.trim()) continue;
@@ -60,7 +64,7 @@ export class ContentFtsRepository {
    * Groups subtitle cues into sentence/paragraph passages so searches and quotes
    * return complete sentences with exact start timestamps.
    */
-  public indexLectureTranscript(lectureId: string, cues: import('../../../shared/subtitles').SubtitleCue[]): void {
+  public indexLectureTranscript(lectureId: string, cues: import('../../../shared/subtitles').SubtitleCue[], options: { fresh?: boolean } = {}): void {
     if (!lectureId || !cues || cues.length === 0) return;
     const valid = cues.filter(c => c.text && c.text.trim());
     if (!valid.length) return;
@@ -88,7 +92,7 @@ export class ContentFtsRepository {
       }
     }
 
-    this.indexBook(lectureId, pages);
+    this.indexBook(lectureId, pages, options);
   }
 
   /** The rows of a book by page. */

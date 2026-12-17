@@ -1,3 +1,22 @@
+## KEY-725 + KEY-726: Today notepad and courses fixes; voice-note transcription and save freeze (2026-12-17). Agent: Claude Code. Status: pushed
+- **KEY-725 (Today):**
+  - `quick-note-frame.ts` `syncGeometry` trims the fixed-position editor frame (`clipPath: inset`) to what every scrolling parent shows, and hides it when nothing shows. `followPlace()` re-syncs once a frame while the place moves without resizing.
+  - The frame stays hidden until the first note is drawn (`shownOnce`, reset on disconnect), so no white flash. The loading textarea shows meanwhile.
+  - `QuickNoteScratchpad fill`: the note box is a flex column filling the card, and the editor slot is `h-full`. `NoteFramePlace` takes a `className`. A new tools toggle (`data-note-tools-toggle`, localStorage `baglib.scratchpad.toolsHidden`, `noteToolsHide/Show` AR/EN) folds the toolbar and source row away.
+  - `TODAY_FIXED_HEIGHT` is `h-[22rem]! max-h-[22rem]`, because `h-full` in Card beat the fixed height when the list was long.
+  - The lecture-series row shows the next lecture's cover (`books[].coverImage` via `BookCoverThumbnail`); otherwise the icon.
+- **KEY-726 (voice notes):**
+  - `TranscribeFileRequest.waitMs` (capped at 10 min): `transcribeFile` waits for the running job instead of throwing `transcription-busy` at once. The job is claimed before any await, so two waiters never both start.
+  - The voice recorder's final pass waits 3 min; decoder jobs (retranscribe, slash auto-transcribe) wait 1 min. Live chunks still skip when busy.
+  - `ContentFtsRepository.indexBook/indexLectureTranscript` take `{ fresh }` to skip the full-index `DELETE ... WHERE book_id = ?` scan (`book_id` is UNINDEXED in FTS5). `VoiceNoteService` passes it for notes that had no words before, and skips the delete for empty new notes. This removes the 3.4 s save freeze.
+  - The tab crash was not reproduced. The user's dev log shows Electron restarting from file-change rebuilds at that time (agents' edits under `src/main`); `build:renderer` also deletes `out/dev`, which restarts Next.
+- **Checks:**
+  - tsc, build:main and build:renderer pass; full runner 3,642/3,642.
+  - Live (off-screen, sample data, 10 courses): the list stays 352 px with 10 rows; the note box sits inside its card (box 825–1117 within card 778–1130); the frame stays within the box. Scrolled 60 px under the panel top, the frame clips `inset(60px 0 0)`. Checked EN light and AR dark.
+  - Not live-checked: a real lecture cover, and a real recording with Whisper.
+- **Noticed, not fixed:** the editor's "Type '/' for commands" hint is English in Arabic mode.
+- **Files:** `src/renderer/libs/quick-note-frame.ts`, `src/renderer/components/notes/NoteFramePlace.tsx`, `src/renderer/components/dashboard/QuickNoteScratchpad.tsx`, `src/renderer/components/dashboard/TodayFocus.tsx`, `src/renderer/translations.ts`, `src/shared/transcription.ts`, `src/main/services/transcription/transcription.service.ts`, `src/main/services/transcription/voice-notes.ts`, `src/main/database/repositories/content-fts.repository.ts`, `src/renderer/utils/voice-recorder.ts`, `src/renderer/utils/audio-transcribe-decoder.ts`, `tests/services/transcription.test.ts`, `CURRENT_TASK.md`.
+
 ## KEY-720: Today's courses and books cards get a main view; the scratchpad sits beside courses (2026-12-17). Agent: Claude Code. Status: pushed
 - **Request (Ammar, 2026-12-17):** the top course/book takes most of its card with a picture and progress; the compact list moves behind "show more"; the cards keep a fixed height; courses take half the row and a compact scratchpad the other half, mostly writing space; arrows set the order. Coursera courses use their own picture; online thumbnails; an optional user-chosen picture for offline courses/pathways (never prompted) falls back to the icon.
 - **Done:**

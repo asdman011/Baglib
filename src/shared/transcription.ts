@@ -57,6 +57,11 @@ export interface TranscribeFileRequest {
   audioDurationSeconds?: number;
   /** Optional directory where persistent .vtt / .srt files should be saved. */
   outputDir?: string;
+  /**
+   * How long to wait for another transcription to finish before giving up with `transcription-busy`
+   * (milliseconds, at most 10 minutes). Without it a second job is refused at once.
+   */
+  waitMs?: number;
 }
 
 export interface TranscribeChunkRequest {

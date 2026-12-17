@@ -420,6 +420,8 @@ export class VoiceRecorderSession {
               language: this.language,
               model: status.selectedModel,
               audioDurationSeconds: durationSeconds,
+              // Another transcription may still be running (a live piece, a lecture): wait for it.
+              waitMs: 180_000,
             });
             finalCues = finalizeTranscriptCues(res.cues);
             usedModel = res.model;

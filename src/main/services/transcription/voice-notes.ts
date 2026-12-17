@@ -62,15 +62,16 @@ export class VoiceNotesService {
     return path.join(this.dir, `${voiceId}.json`);
   }
 
-  private indexTranscript(voiceId: string, cues: readonly VoiceTranscriptCue[]): void {
+  /** `wasIndexed`: the note had words before, so its old rows must be found and replaced. */
+  private indexTranscript(voiceId: string, cues: readonly VoiceTranscriptCue[], wasIndexed = true): void {
     const db = this.getDb?.();
     if (!db) return;
     try {
       const repo = new ContentFtsRepository(db);
       const nonEmpty = cues.filter(c => c.text.trim().length > 0);
       if (nonEmpty.length > 0) {
-        repo.indexLectureTranscript(`voice:${voiceId}`, nonEmpty);
-      } else {
+        repo.indexLectureTranscript(`voice:${voiceId}`, nonEmpty, { fresh: !wasIndexed });
+      } else if (wasIndexed) {
         repo.deleteBookIndex(`voice:${voiceId}`);
       }
     } catch {
@@ -144,7 +145,8 @@ export class VoiceNotesService {
     const tempMeta = `${meta}.tmp`;
     await fsp.writeFile(tempMeta, JSON.stringify(record, null, 2), 'utf8');
     await fsp.rename(tempMeta, meta);
-    this.indexTranscript(record.id, record.cues);
+    // A new note, or one that had no words, has nothing in the index to replace.
+    this.indexTranscript(record.id, record.cues, Boolean(existing?.cues?.some(cue => cue.text.trim())));
     return record;
   }
 
@@ -188,7 +190,7 @@ export class VoiceNotesService {
     const tempMeta = `${meta}.tmp`;
     await fsp.writeFile(tempMeta, JSON.stringify(updated, null, 2), 'utf8');
     await fsp.rename(tempMeta, meta);
-    this.indexTranscript(voiceId, updated.cues);
+    this.indexTranscript(voiceId, updated.cues, Boolean(existing.cues?.some(cue => cue.text.trim())));
     return updated;
   }
 
@@ -213,7 +215,7 @@ export class VoiceNotesService {
     const tempMeta = `${meta}.tmp`;
     await fsp.writeFile(tempMeta, JSON.stringify(updated, null, 2), 'utf8');
     await fsp.rename(tempMeta, meta);
-    this.indexTranscript(voiceId, updated.cues);
+    this.indexTranscript(voiceId, updated.cues, Boolean(existing.cues?.some(cue => cue.text.trim())));
     return updated;
   }
 

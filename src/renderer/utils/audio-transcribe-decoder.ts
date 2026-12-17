@@ -183,6 +183,7 @@ export async function decodeAndTranscribeMedia(
         language: options.language,
         model: options.model,
         audioDurationSeconds: targetDuration,
+        waitMs: 60_000,
       });
     } finally {
       options.signal?.removeEventListener('abort', onAbort);

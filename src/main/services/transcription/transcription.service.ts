@@ -327,15 +327,17 @@ export class TranscriptionService {
     onProgress?: (progress: TranscriptionProgress) => void
   ): Promise<TranscriptionResult> {
     if (this.activeJob) {
-      throw new Error('transcription-busy');
+      // A job that may wait (the last pass of a voice note) waits for the engine instead of losing its
+      // transcript (2026-12-17); others are still refused at once.
+      const waitMs = typeof request.waitMs === 'number' && Number.isFinite(request.waitMs) ? Math.min(Math.max(0, request.waitMs), 600_000) : 0;
+      const until = Date.now() + waitMs;
+      while (this.activeJob && Date.now() < until) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      if (this.activeJob) throw new Error('transcription-busy');
     }
 
-    let uploadSession: WavUploadSession | null = null;
-    if (request.uploadId) {
-      uploadSession = await this.finalizeWavUpload(request.uploadId);
-    }
-
-    const tempWorkDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'baglib-whisper-job-'));
+    // The engine is taken before anything is awaited, so two jobs that waited never both start.
     const jobId = request.jobId || crypto.randomUUID();
     const startedAt = Date.now();
     const job: ActiveJob = {
@@ -346,6 +348,18 @@ export class TranscriptionService {
       startedAt,
     };
     this.activeJob = job;
+
+    let uploadSession: WavUploadSession | null = null;
+    let tempWorkDir: string;
+    try {
+      if (request.uploadId) {
+        uploadSession = await this.finalizeWavUpload(request.uploadId);
+      }
+      tempWorkDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'baglib-whisper-job-'));
+    } catch (error) {
+      if (this.activeJob === job) this.activeJob = null;
+      throw error;
+    }
 
     const notify = (stage: TranscriptionProgress['stage'], percentage: number, error?: string) => {
       const payload: TranscriptionProgress = {

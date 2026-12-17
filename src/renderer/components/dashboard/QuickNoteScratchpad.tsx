@@ -5,7 +5,7 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { relationLabels } from '../../utils/relation-labels';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ListTodo, SquareCode, SeparatorHorizontal, Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X, Info } from 'lucide-react';
+import { ListTodo, SquareCode, SeparatorHorizontal, Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, Link2, Video, Superscript, Heading, MessageSquareWarning, Braces, MoreHorizontal, Type, Save, Paperclip, X, Info, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import type { StudyNoteEditorHandle } from '../../libs/note-editor-handle';
@@ -122,6 +122,8 @@ export const QuickNoteScratchpad: React.FC<{
   const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
   const [engaged, setEngaged] = useState(() => Boolean(autoFocus || companion || initialNote));
   const [frameReady, setFrameReady] = useState(false);
+  // The tools under the note can be folded away for more room to write (2026-12-17); remembered on this computer.
+  const [toolsHidden, setToolsHidden] = useState(() => { try { return window.localStorage.getItem('baglib.scratchpad.toolsHidden') === '1'; } catch { return false; } });
   const [frameHere, setFrameHere] = useState(true);
   const [focusOnEngage, setFocusOnEngage] = useState(() => Boolean(autoFocus));
   const engageEditor = (shouldFocus = true) => {
@@ -448,7 +450,12 @@ export const QuickNoteScratchpad: React.FC<{
     insert(prefix, suffix);
     setFormatOpen(false);
   }, [insert]);
-  const editorHeight = fill ? 'h-[14rem] min-h-[14rem]' : 'min-h-[10.5rem]';
+  const toolsToggle = (
+    <button type="button" data-note-tools-toggle aria-pressed={toolsHidden} title={t(toolsHidden ? 'noteToolsShow' : 'noteToolsHide')} aria-label={t(toolsHidden ? 'noteToolsShow' : 'noteToolsHide')} onClick={() => setToolsHidden(value => { const next = !value; try { window.localStorage.setItem('baglib.scratchpad.toolsHidden', next ? '1' : '0'); } catch {} return next; })} className="rounded-lg border border-subtle p-1 text-muted hover:bg-canvas">
+      {toolsHidden ? <ChevronsUp size={14} aria-hidden /> : <ChevronsDown size={14} aria-hidden />}
+    </button>
+  );
+  const editorHeight = fill ? 'h-full min-h-[6rem]' : 'min-h-[10.5rem]';
   const toolButton = ([Icon, label, prefix, suffix]: Tool, index: number) => <button type="button" key={`${label}-${index}`} data-note-tool={label} title={t(label)} aria-label={t(label)} className="p-1.5 rounded hover:bg-canvas" onMouseDown={event => event.preventDefault()} onClick={() => insert(prefix, suffix)}><Icon size={14} /></button>;
   const editorToolButton = ([Icon, label, command]: EditorTool, index: number) => {
     const needsSelection = command === 'link' && !formatState.hasSelection;
@@ -458,7 +465,7 @@ export const QuickNoteScratchpad: React.FC<{
   if (!ready) return <FeedbackSkeleton />;
 
   return <section data-dashboard-module="quick-note-scratchpad" data-scratchpad-fill={fill || undefined} aria-label={t('dashScratchpadTitle')} className={fill ? 'flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-subtle bg-surface p-3 shadow-xs' : 'rounded-2xl border border-subtle bg-surface p-4 space-y-3 min-w-0'}>
-    <header className="flex flex-wrap items-center justify-between gap-2"><h2 className={fill ? 'text-sm font-bold text-text' : 'font-display font-bold leading-relaxed'}>{t('dashScratchpadTitle')}</h2><span className="flex items-center gap-2"><span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span>{fill && <><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas">{t('dashScratchpadClear')}</button><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"><Save size={13} />{t('dashScratchpadSaveToKb')}</button></>}</span></header>
+    <header className="flex flex-wrap items-center justify-between gap-2"><h2 className={fill ? 'text-sm font-bold text-text' : 'font-display font-bold leading-relaxed'}>{t('dashScratchpadTitle')}</h2><span className="flex items-center gap-2">{toolsToggle}<span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span>{fill && <><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas">{t('dashScratchpadClear')}</button><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"><Save size={13} />{t('dashScratchpadSaveToKb')}</button></>}</span></header>
     {linksOpen && <div className="relative rounded-lg border border-subtle p-2">
       <button type="button" aria-label={t('dashScratchpadClear')} className="absolute top-1 [inset-inline-end:0.25rem] p-1 text-muted" onClick={() => setLinksOpen(null)}><X size={12} /></button>
       <React.Suspense fallback={<FeedbackSkeleton />}>
@@ -466,7 +473,7 @@ export const QuickNoteScratchpad: React.FC<{
       </React.Suspense>
     </div>}
     {/* KEY-472: one box — the text, then the toolbar and the source at its bottom. */}
-    <div data-note-box className="relative rounded-lg border border-subtle bg-canvas transition-colors">
+    <div data-note-box className={`relative rounded-lg border border-subtle bg-canvas transition-colors ${fill ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
       {!engaged ? (
         <div
           role="textbox"
@@ -478,7 +485,7 @@ export const QuickNoteScratchpad: React.FC<{
           dir={effectiveDir}
           onClick={() => engageEditor(true)}
           onFocus={() => engageEditor(true)}
-          className={`${editorHeight} w-full cursor-text overflow-y-auto rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed focus:outline-none`}
+          className={`${editorHeight} ${fill ? 'flex-1' : ''} w-full cursor-text overflow-y-auto rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed focus:outline-none`}
         >
           {content ? (
             <span dir="auto" className="block whitespace-pre-wrap break-words text-main">{picturesAsWords(content)}</span>
@@ -487,8 +494,8 @@ export const QuickNoteScratchpad: React.FC<{
           )}
         </div>
       ) : useBlockSuite ? (
-        <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}>
-          <div className="relative">
+        <NoteFramePlace className={fill ? 'min-h-0 flex-1' : ''} active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}>
+          <div className={fill ? 'relative h-full' : 'relative'}>
             <div ref={slotRef} data-quicknote-editor-slot aria-label={t('dashScratchpadTitle')} dir={effectiveDir} className={`${editorHeight} w-full rounded-t-lg`} />
             {frameHere && !frameReady && (
               <textarea
@@ -552,7 +559,7 @@ export const QuickNoteScratchpad: React.FC<{
           ))}
         </div>
       )}
-      <div data-note-bottom className="border-t border-subtle/60 px-2 py-1.5 space-y-1.5">
+      {!toolsHidden && <div data-note-bottom className="border-t border-subtle/60 px-2 py-1.5 space-y-1.5">
         <div data-note-toolbar={extended ? 'extended' : 'simple'} className="relative flex flex-wrap items-center gap-0.5">
           {useBlockSuite ? (extended ? EDITOR_EXTENDED_TOOLS : EDITOR_SIMPLE_TOOLS).map(editorToolButton) : (extended ? EXTENDED_TOOLS : SIMPLE_TOOLS).map(toolButton)}
           <div className="relative">
@@ -586,7 +593,7 @@ export const QuickNoteScratchpad: React.FC<{
           <select aria-label={t('dashScratchpadAttachBook')} value={workId} disabled={!!initialNote?.workId || !!initialNote?.knowledgeId} onChange={event => setWorkId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs"><option value="">{t('dashScratchpadGeneralNote')}</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
           <button type="button" data-scratchpad-add-source aria-expanded={linksOpen === 'source'} onClick={() => setLinksOpen(value => value === 'source' ? null : 'source')} className="rounded-lg border border-subtle px-2 py-1.5 hover:bg-canvas">{t('noteAddSource')}</button>
         </div>
-      </div>
+      </div>}
     </div>
     {!fill && <div className="flex flex-wrap gap-2"><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 text-white px-4 py-2 text-sm disabled:opacity-40"><Save size={15} />{t('dashScratchpadSaveToKb')}</button><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-3 py-2 text-xs">{t('dashScratchpadClear')}</button></div>}
   </section>;

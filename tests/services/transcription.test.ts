@@ -303,6 +303,15 @@ describe('KEY-377 TranscriptionService job runner, chunk API (KEY-451), and canc
         /transcription-busy/u
       );
 
+      // A job that may wait waits its turn, and gives up only when its wait runs out (2026-12-17).
+      const waitedFrom = Date.now();
+      await assert.rejects(
+        () => service.transcribeFile({ wavPath, language: 'en', waitMs: 300 }),
+        /transcription-busy/u
+      );
+      assert.ok(Date.now() - waitedFrom >= 250, 'it waited before giving up');
+      assert.equal(service.isBusy(), true, 'the running job is untouched');
+
       // Cancel active job
       const cancelRes = await service.cancel('job-cancel-1');
       assert.equal(cancelRes.cancelled, true);

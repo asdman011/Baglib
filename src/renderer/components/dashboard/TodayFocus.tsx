@@ -724,7 +724,7 @@ function clockTime(seconds: number): string {
 }
 
 function CoursesCard({ className }: { className: string }) {
-  const { t, lang, setViewMode } = useWorkspace();
+  const { t, lang, setViewMode, books } = useWorkspace();
   const { loaded, result, hasAnyCourse } = useTodayCourses();
   const [expanded, setExpanded] = useState(false);
   const [savedOrder, setSavedOrder] = useState<string[]>([]);
@@ -799,19 +799,24 @@ function CoursesCard({ className }: { className: string }) {
     </span>
   );
 
+  /** The course's picture: Coursera's own, or the cover of the lecture to watch next (2026-12-17). */
+  const pictureOf = (row: TodayCourseRow, title: string, className: string, iconSize: string) => {
+    const Icon = COURSE_KIND_ICON[row.kind];
+    if (row.imageUrl) return <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className={className} />;
+    const lectureId = row.openTarget.kind === 'lecture-series' ? row.openTarget.lectureId : null;
+    const cover = lectureId ? books.find(book => book.id === lectureId)?.coverImage : undefined;
+    if (cover) return <BookCoverThumbnail url={cover} title={title} className={className} />;
+    return <Icon aria-hidden="true" className={iconSize} />;
+  };
+
   /** The course to work on now: it takes most of the card (KEY-720 main view). */
   const renderSpotlight = (row: TodayCourseRow) => {
-    const Icon = COURSE_KIND_ICON[row.kind];
     return (
       <div data-today-course={row.id} data-today-course-kind={row.kind} data-today-course-spotlight className="flex min-h-0 flex-1 gap-4 rounded-xl bg-emerald-500/[0.06] p-3">
         <div className="relative aspect-[4/3] w-32 shrink-0 self-start overflow-hidden rounded-lg border border-border bg-surface @min-[30rem]:w-40">
-          {row.imageUrl ? (
-            <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-          ) : (
-            <span className={`flex h-full w-full items-center justify-center ${TONE.emerald.soft}`}>
-              <Icon aria-hidden="true" className="size-9" />
-            </span>
-          )}
+          <span className={`flex h-full w-full items-center justify-center ${TONE.emerald.soft}`}>
+            {pictureOf(row, row.name, 'h-full w-full object-cover', 'size-9')}
+          </span>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{t(COURSE_KIND_LABEL[row.kind])}</p>
@@ -840,7 +845,6 @@ function CoursesCard({ className }: { className: string }) {
 
   /** One line of the expanded list (KEY-720): smaller, so more courses show at once. */
   const renderRow = (row: TodayCourseRow, index: number, paused: boolean) => {
-    const Icon = COURSE_KIND_ICON[row.kind];
     return (
       <li
         key={row.id}
@@ -852,9 +856,7 @@ function CoursesCard({ className }: { className: string }) {
           title={t(COURSE_KIND_LABEL[row.kind])}
           className={`flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg ${paused ? 'bg-border/40 text-text-muted' : TONE.emerald.soft}`}
         >
-          {row.imageUrl
-            ? <img src={row.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-            : <Icon aria-hidden="true" className="size-4" />}
+          {pictureOf(row, row.name, 'h-full w-full object-cover', 'size-4')}
           <span className="sr-only">{t(COURSE_KIND_LABEL[row.kind])}</span>
         </span>
         <div className="min-w-0 flex-1 space-y-1">
@@ -954,7 +956,7 @@ function CoursesCard({ className }: { className: string }) {
 
 /** Column span at the widest layout (3 columns beside the Quran). Literal strings for Tailwind. */
 /** KEY-720: the courses, books and scratchpad cards keep one fixed height and never grow. */
-const TODAY_FIXED_HEIGHT = 'h-[22rem]';
+const TODAY_FIXED_HEIGHT = 'h-[22rem]! max-h-[22rem]';
 
 const WIDE_SPAN: Record<1 | 2 | 3, string> = {
   1: '',

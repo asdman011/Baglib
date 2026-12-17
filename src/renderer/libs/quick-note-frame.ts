@@ -65,13 +65,19 @@ class QuickNoteFrameController {
       const latestMarkdown = this.callbacks?.content?.() ?? pending.markdown;
       void this.inTurn(() => this.applyLoad(latestMarkdown, pending.autoFocus));
     } else if (this.activeSlot) {
+      this.shownOnce = true;
+      this.syncGeometry();
       this.callbacks?.onReady?.();
     }
   }
 
   disconnectSession() {
     this.session = null;
+    this.shownOnce = false;
   }
+
+  /** The editor stays out of sight until it has drawn its first note, so a blank white page never flashes (2026-12-17). */
+  private shownOnce = false;
 
   setAppearance(value: ResearchEditorAppearance) {
     this.appearanceValue = value;
@@ -190,6 +196,7 @@ class QuickNoteFrameController {
       const back = await this.read() ?? '';
       if (markdown.trim() && !keptByEditor(markdown, back)) { this.callbacks?.onUnsafe?.(); return; }
       this.baseline = back;
+      this.shownOnce = true;
       this.syncGeometry();
       this.callbacks?.onReady?.();
       if (autoFocus) {
@@ -396,8 +403,25 @@ class QuickNoteFrameController {
       return;
     }
     const inCompanion = !!slot.closest('[data-companion-pane]');
+    // The editor floats over the page, so a scrolling panel does not hide it. Trim it to what its place
+    // shows inside every scrolling parent, or it covers the cards around it (2026-12-17).
+    let visTop = rect.top, visBottom = rect.bottom, visLeft = rect.left, visRight = rect.right;
+    for (let parent = slot.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      if (!/(auto|scroll|hidden|clip)/.test(`${style.overflowY}${style.overflowX}`)) continue;
+      const box = parent.getBoundingClientRect();
+      visTop = Math.max(visTop, box.top); visBottom = Math.min(visBottom, box.bottom);
+      visLeft = Math.max(visLeft, box.left); visRight = Math.min(visRight, box.right);
+    }
+    if (!this.shownOnce || visBottom - visTop < 4 || visRight - visLeft < 4) {
+      iframe.style.visibility = 'hidden';
+      iframe.style.pointerEvents = 'none';
+      return;
+    }
     iframe.style.position = 'fixed';
-    iframe.style.clipPath = '';
+    iframe.style.clipPath = visTop > rect.top || visBottom < rect.bottom || visLeft > rect.left || visRight < rect.right
+      ? `inset(${Math.round(visTop - rect.top)}px ${Math.round(rect.right - visRight)}px ${Math.round(rect.bottom - visBottom)}px ${Math.round(visLeft - rect.left)}px)`
+      : '';
     iframe.style.zIndex = slot.closest('[data-floating-note]') ? '71' : inCompanion ? '61' : '20';
     iframe.style.left = `${Math.round(rect.left)}px`;
     iframe.style.top = `${Math.round(rect.top)}px`;
@@ -405,6 +429,24 @@ class QuickNoteFrameController {
     iframe.style.height = `${Math.round(rect.height)}px`;
     iframe.style.visibility = 'visible';
     iframe.style.pointerEvents = 'auto';
+    this.followPlace();
+  }
+
+  private following = 0;
+  /** While the editor is shown, it checks once a frame whether its place moved, and follows it. */
+  private followPlace() {
+    if (this.following || typeof requestAnimationFrame === 'undefined') return;
+    let last = '';
+    const step = () => {
+      const slot = this.activeSlot;
+      if (!slot || !slot.isConnected || !this.iframe || this.iframe.style.visibility === 'hidden') { this.following = 0; return; }
+      const r = slot.getBoundingClientRect();
+      const now = `${r.left},${r.top},${r.width},${r.height}`;
+      if (last && now !== last) { last = now; this.following = 0; this.syncGeometry(); return; }
+      last = now;
+      this.following = requestAnimationFrame(step);
+    };
+    this.following = requestAnimationFrame(step);
   }
 }
 
