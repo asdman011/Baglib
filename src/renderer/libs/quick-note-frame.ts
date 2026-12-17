@@ -1,5 +1,6 @@
 import { fromEditorMarkdown, keptByEditor, toEditorMarkdown } from '../../shared/note-editor-markdown';
 import type { QuickNoteFormatCommand, QuickNoteFormatState, ResearchEditorAppearance, ResearchEditorSession } from '../../shared/research-editor';
+import { noteMarkdownHash, type StudyNoteCanvas, type StudyNoteCanvasMode } from '../../shared/study-notes';
 
 export type { QuickNoteFormatCommand, QuickNoteFormatState };
 
@@ -20,6 +21,10 @@ export interface QuickNoteSlotCallbacks {
   onUnsafe?: () => void;
   /** The last text has been handed over and the place is free. */
   onReleased?: () => void;
+  /** KEY-715: the note's saved canvas, read when the note is opened here. */
+  loadCanvas?: () => Promise<StudyNoteCanvas | null>;
+  /** KEY-715: something in the note changed, also when only the canvas changed. */
+  onDocChange?: () => void;
 }
 
 class QuickNoteFrameController {
@@ -192,7 +197,12 @@ class QuickNoteFrameController {
     this.baseline = null;
     this.clearFocusRetry();
     try {
-      await this.session.loadMarkdown?.(toEditorMarkdown(markdown));
+      const canvas = await this.callbacks?.loadCanvas?.().catch(() => null) ?? null;
+      if (canvas && this.session.loadNoteCanvas) {
+        await this.session.loadNoteCanvas(canvas.snapshot, toEditorMarkdown(markdown), canvas.mode, canvas.markdownHash === noteMarkdownHash(markdown));
+      } else {
+        await this.session.loadMarkdown?.(toEditorMarkdown(markdown));
+      }
       const back = await this.read() ?? '';
       if (markdown.trim() && !keptByEditor(markdown, back)) { this.callbacks?.onUnsafe?.(); return; }
       this.baseline = back;
@@ -357,6 +367,32 @@ class QuickNoteFrameController {
 
   replaceHashTag(slot: HTMLElement | null, tag: string): boolean {
     return this.here(slot) && (this.session?.replaceHashTag?.(tag) ?? false);
+  }
+
+  /** KEY-715: the note changed in the editor (text or canvas). */
+  emitDocChange() {
+    if (this.syncing || this.baseline === null) return;
+    this.callbacks?.onDocChange?.();
+  }
+
+  /** KEY-715: which view the note shows: its page or its canvas. */
+  get mode(): StudyNoteCanvasMode {
+    return this.session?.mode === 'edgeless' ? 'edgeless' : 'page';
+  }
+
+  /** KEY-715: shows the note's page or its canvas; the same note, two views. */
+  setMode(mode: StudyNoteCanvasMode): Promise<void> {
+    return this.inTurn(async () => { await this.session?.setMode?.(mode); this.syncGeometry(); });
+  }
+
+  /** KEY-715: the note as a snapshot (text and canvas) for keeping beside its Markdown, or null while none is open. */
+  noteSnapshot(slot: HTMLElement | null): Promise<{ snapshot: string; mode: StudyNoteCanvasMode; markdownHash: string } | null> {
+    return this.inTurn(async () => {
+      if (!slot || this.activeSlot !== slot || !this.session?.snapshot || this.baseline === null) return null;
+      const value = await this.session.snapshot();
+      const markdown = await this.read();
+      return value && markdown !== null ? { snapshot: JSON.stringify(value), mode: this.mode, markdownHash: noteMarkdownHash(markdown) } : null;
+    });
   }
 
   emitMarkdownChange(raw: string) {

@@ -262,6 +262,8 @@ async function mount() {
     if (!quickNoteMode) refreshApparatus();
     if (loading || !bridge) return;
     if (quickNoteMode && bridge.quickNote?.onMarkdownChange) {
+      // KEY-715: a canvas changes without its text changing (a shape moved); the host keeps the canvas then.
+      bridge.quickNote.onDocChange?.();
       scheduled = scheduled.catch(() => undefined).then(async () => {
         if (loading) return;
         const md = await session.getMarkdown();
@@ -428,6 +430,13 @@ async function mount() {
     setMode(mode: DocMode) {
       editor.switchEditor(mode);
       return editor.updateComplete;
+    },
+    /** KEY-715: which view shows, and the whole note (text and canvas) as a snapshot for the host to keep. */
+    get mode(): DocMode {
+      return editor.mode;
+    },
+    async snapshot() {
+      return transformer().docToSnapshot(editor.doc) ?? null;
     },
     async arrangeSources(options?: { lang?: 'ar' | 'en' }) {
       const lang = options?.lang ?? bridge?.appearance?.()?.lang ?? ((document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl') ? 'ar' : 'en');
@@ -608,6 +617,63 @@ async function mount() {
         loading = false;
       }
     },
+    /**
+     * KEY-715: opens a note that has a canvas. The canvas snapshot keeps shapes, connectors, frames and canvas-only
+     * text boxes. When the note's text was changed elsewhere (`textMatches` false), its page text is rebuilt from the
+     * Markdown and everything only on the canvas is kept, so neither the text nor the drawing is lost.
+     */
+    async loadNoteCanvas(snapshotText: string, markdown: string, mode: DocMode, textMatches: boolean) {
+      loading = true;
+      lastCaret = null;
+      const previous = workspace;
+      observedDoc.off('update', changed);
+      const next = createWorkspace();
+      workspace = next;
+      try {
+        const snapshot = JSON.parse(snapshotText) as { meta: { id: string }; blocks: { flavour: string; props?: Record<string, unknown>; children: Array<{ flavour: string; props?: Record<string, unknown>; children: unknown[] }> } };
+        if (!snapshot?.blocks || !Array.isArray(snapshot.blocks.children) || !snapshot.meta?.id) throw new Error('snapshot-import-failed');
+        const job = transformer();
+        if (!textMatches) {
+          const adapter = new MarkdownAdapter(job, editor.doc.provider);
+          const pictures = picturesIn(markdown);
+          const fromText = await adapter.toDocSnapshot({ file: pictures.markdown, assets: job.assetsManager });
+          pictures.place(fromText.blocks);
+          const textNote = (fromText.blocks.children as typeof snapshot.blocks.children).find(child => child.flavour === 'affine:note');
+          const onPage = (child: { flavour: string; props?: Record<string, unknown> }) => child.flavour === 'affine:note' && child.props?.displayMode !== 'edgeless';
+          const at = snapshot.blocks.children.findIndex(onPage);
+          const kept = at >= 0 ? snapshot.blocks.children[at] : undefined;
+          snapshot.blocks.children = snapshot.blocks.children.filter(child => !onPage(child));
+          if (textNote) {
+            const note = kept ? { ...kept, children: textNote.children } : textNote;
+            snapshot.blocks.children.splice(at >= 0 ? at : snapshot.blocks.children.length, 0, note);
+          }
+        }
+        next.meta.setDocMeta(snapshot.meta.id, snapshot.meta as never);
+        const loaded = await job.snapshotToDoc(snapshot as never);
+        if (!loaded) throw new Error('snapshot-import-failed');
+        loaded.get(FeatureFlagService).setFlag('enable_advanced_block_visibility', true);
+        loaded.get(ImageProxyService).setImageProxyURL('');
+        loaded.resetHistory();
+        editor.doc = loaded;
+        seenMindmaps.clear();
+        syncMindmapRtlDefault(loaded, true);
+        editor.switchEditor(mode);
+        await editor.updateComplete;
+        previous.forceStop();
+        previous.dispose();
+        scheduled = Promise.resolve();
+        observedDoc = loaded.spaceDoc;
+        observedDoc.on('update', changed);
+      } catch (error) {
+        next.forceStop();
+        next.dispose();
+        workspace = previous;
+        observedDoc.on('update', changed);
+        throw error;
+      } finally {
+        loading = false;
+      }
+    },
     async getMarkdown() {
       const job = transformer();
       const snapshot = job.docToSnapshot(editor.doc);
@@ -615,6 +681,15 @@ async function mount() {
       // A note has no page title; the adapter would write one as a heading ("# Untitled") over the note's own text.
       const title = snapshot.blocks.props.title as { delta?: unknown[] } | undefined;
       if (quickNoteMode && title?.delta) title.delta = [];
+      // KEY-715: the note's text is its page, the same in both views. In the canvas view the adapter would add
+      // canvas-only text boxes and shape labels and drop page-only notes, so the text (and its search and export)
+      // would change with the view. Drawings stay in the canvas snapshot.
+      if (quickNoteMode) {
+        const blocks = snapshot.blocks as { children: Array<{ flavour: string; props: Record<string, unknown> }> };
+        blocks.children = blocks.children
+          .filter(child => child.flavour !== 'affine:surface' && !(child.flavour === 'affine:note' && child.props?.displayMode === 'edgeless'))
+          .map(child => child.flavour === 'affine:note' && child.props?.displayMode === 'doc' ? { ...child, props: { ...child.props, displayMode: 'both' } } : child);
+      }
       const withPictures = picturesOut(snapshot.blocks);
       const result = await new MarkdownAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot });
       return withPictures(result.file || '').replace(/\n+$/u, '');

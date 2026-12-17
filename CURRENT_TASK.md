@@ -1,3 +1,29 @@
+## KEY-715 (part 2): notes log notes open as a page or a canvas (2026-12-17). Agent: Claude Code. Status: pushed
+- **Request (Ammar, 2026-12-17):** option A, a Page/Canvas switch in the notes log. The editor itself should be the same as the Editor's; only the sidebar and top options differ. Watch search and export. Don't remove the separate Editor.
+- **Done:**
+  - Migration 043 `study_note_canvas` (knowledge_id FK cascade, snapshot ≤ 8 MB, markdown_hash, mode, updated_at).
+  - `StudyNotesService.getCanvas/saveCanvas`; IPC `study-notes:canvas-get/save` (authorized main frame); preload `studyNotes.canvas`.
+  - `noteMarkdownHash` (FNV-1a) in shared study-notes.
+  - Research editor (app/src only, no vendor change):
+    - `loadNoteCanvas` loads the snapshot. On a hash mismatch it rebuilds the page notes from the Markdown and keeps the surface and edgeless-only notes.
+    - The session now exposes `mode` and `snapshot()`; before, only the test hook had them.
+    - `onDocChange` fires on every change.
+    - In quick-note mode `getMarkdown` exports the page only: it drops the surface and edgeless-only notes and treats doc-only notes as both. Before, the canvas view added shape labels ("Rect, with text label") and canvas text to the note's Markdown.
+  - `quick-note-frame`: callbacks `loadCanvas`/`onDocChange`; `setMode`, `mode`, `noteSnapshot(slot)` (with the hash of the read-back Markdown).
+  - `NoteEditorPane`:
+    - the Page/Canvas switch (`data-note-mode`), disabled until the note is saved (`noteCanvasSaveFirst` AR/EN);
+    - in canvas view the editor slot is `h-[calc(100vh-22rem)]`;
+    - the snapshot is kept 0.8 s after a change once a canvas exists, and flushed on unmount before release.
+  - Data dictionary and `docs/features/feature - Notes log canvas.md` updated.
+- **Checks:**
+  - tsc, build:main, build:renderer and build:research-editor pass; check:vendor OK; full runner 3,643/3,643 (new canvas service test).
+  - Live harness, EN light and AR dark: switch to canvas, draw a rect and a canvas-only note, snapshot saved (shape and edgeless note in it), Markdown unchanged, reopened as canvas with the shape, outside text change rebuilt with the shape kept, back to page. AFFiNE's canvas tool bar shows inside the window.
+- **Open:**
+  - The Editor's host-side canvas tools (arrange sources, task board, linked boards) are not in the notes log.
+  - Canvas-only text is not searched or exported.
+  - The separate Editor stays (the user's decision).
+- **Files:** `src/main/database/migrations/043_study_note_canvas.ts`, `src/main/database/migrations/index.ts`, `src/main/services/study-notes.ts`, `src/main/ipc/study-notes.ts`, `src/preload/index.ts`, `src/shared/study-notes.ts`, `src/shared/research-editor.ts`, `research-editor/app/src/main.ts`, `src/renderer/libs/quick-note-frame.ts`, `src/renderer/components/notes/QuickNoteFrameHost.tsx`, `src/renderer/components/notes/NoteEditorPane.tsx`, `src/renderer/translations.ts`, `tests/services/study-notes.test.ts`, `docs/data-model/data-dictionary.md`, `docs/features/feature - Notes log canvas.md`, `CURRENT_TASK.md`.
+
 ## KEY-725 + KEY-726: Today notepad and courses fixes; voice-note transcription and save freeze (2026-12-17). Agent: Claude Code. Status: pushed
 - **KEY-725 (Today):**
   - `quick-note-frame.ts` `syncGeometry` trims the fixed-position editor frame (`clipPath: inset`) to what every scrolling parent shows, and hides it when nothing shows. `followPlace()` re-syncs once a frame while the place moves without resizing.

@@ -1721,6 +1721,10 @@ export const API = {
     list: () => ipcRenderer.invoke('study-notes:list') as Promise<import('../shared/study-notes').StudyNote[]>,
     save: (input: StudyNoteInput) => ipcRenderer.invoke('study-notes:save', input) as Promise<import('../shared/study-notes').StudyNote>,
     remove: (id: string) => ipcRenderer.invoke('study-notes:remove', id) as Promise<void>,
+    canvas: {
+      get: (id: string) => ipcRenderer.invoke('study-notes:canvas-get', id) as Promise<import('../shared/study-notes').StudyNoteCanvas | null>,
+      save: (id: string, value: { snapshot: string; markdownHash: string; mode: 'page' | 'edgeless' }) => ipcRenderer.invoke('study-notes:canvas-save', id, value) as Promise<void>,
+    },
     exportMarkdown: (ids?: string[]) => ipcRenderer.invoke('study-notes:export-markdown', ids) as Promise<{ folder: string; count: number } | null>,
     exportOpenFormat: (ids: string[], format: 'markdown' | 'csv' | 'latex') => ipcRenderer.invoke('study-notes:export-open-format', ids, format) as Promise<{ folder: string; count: number } | null>,
     importMarkdown: () => ipcRenderer.invoke('study-notes:import-markdown') as Promise<{ count: number } | null>,

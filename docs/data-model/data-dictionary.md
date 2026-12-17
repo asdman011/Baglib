@@ -812,3 +812,17 @@ Durable log of user subject corrections, stored with **no foreign key** to `feed
 | `created_at` | TEXT NOT NULL | ISO-8601 timestamp of the latest correction |
 
 Unique index `idx_feed_subject_corrections_source_guid(source_id, item_guid)`. Secondary index `idx_feed_subject_corrections_created_at(created_at DESC)`.
+
+## Note canvas — migration 043, 2026-12-17 (KEY-715)
+
+`study_note_canvas` keeps the canvas of a note in the notes log: AFFiNE's edgeless view of the same note, with its shapes, connectors, frames and canvas-only text boxes.
+
+- **Columns:**
+  - `knowledge_id` (primary key, references `knowledge(id)` on delete cascade);
+  - `snapshot` (the BlockSuite doc snapshot as JSON, at most 8 MB; pictures stay in the research-editor asset store);
+  - `markdown_hash` (FNV-1a of the note's Markdown when the canvas was saved, `noteMarkdownHash`);
+  - `mode` (`page` or `edgeless`, the view the note opens in);
+  - `updated_at`.
+- **What stays the same:** the note's text is still `study_note_detail.content` (Markdown), so search, links, history, trash and export are unchanged. A row exists only once the canvas has been used.
+- **Opening a note:** if the stored Markdown's hash matches, the note opens from the snapshot. If not, the text was changed elsewhere: the page notes are rebuilt from the Markdown and the canvas-only items are kept.
+- **Limits:** text written only on the canvas (canvas-only notes, shape labels) is not in the Markdown, so it is not searched or exported. The table is not part of note history.

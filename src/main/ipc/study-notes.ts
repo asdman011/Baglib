@@ -62,6 +62,15 @@ export function registerStudyNotesIpc(): void {
     changed();
     return note;
   });
+  // KEY-715: a note's canvas, kept beside its Markdown. No 'changed' event: the text did not change.
+  ipcMain.handle('study-notes:canvas-get', (event, id: unknown) => {
+    authorize(event);
+    return service().getCanvas(id as string);
+  });
+  ipcMain.handle('study-notes:canvas-save', (event, id: unknown, value: unknown) => {
+    authorize(event);
+    service().saveCanvas(id as string, value as { snapshot: string; markdownHash: string; mode: 'page' | 'edgeless' });
+  });
   ipcMain.handle('study-notes:remove', (_, id: string) => {
     // Recordings stay: the note can be restored from the trash.
     service().remove(id);

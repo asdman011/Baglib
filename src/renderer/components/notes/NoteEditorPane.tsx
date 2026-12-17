@@ -19,6 +19,8 @@ import {
   Download,
   FileType,
   MessageSquareQuote,
+  FileText,
+  Frame,
 } from 'lucide-react';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { useTabOptional, useWorkspace, type TabSnapshotSaveReason } from '../context/WorkspaceContext';
@@ -113,6 +115,26 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
   };
   const [frameHere, setFrameHere] = useState(true);
+  // KEY-715: the note shows its page or its canvas; the canvas is kept beside the note once it has been used.
+  const [noteMode, setNoteMode] = useState<'page' | 'edgeless'>('page');
+  const hasCanvasRef = useRef(false);
+  const canvasTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepCanvas = () => {
+    if (canvasTimerRef.current) { clearTimeout(canvasTimerRef.current); canvasTimerRef.current = null; }
+    const id = note?.id;
+    const api = window.electronAPI?.studyNotes?.canvas;
+    if (!id || !api || !hasCanvasRef.current) return;
+    void quickNoteFrame.noteSnapshot(slotRef.current)
+      .then(value => value ? api.save(id, value) : undefined)
+      .catch(error => console.error('[baglib/note-canvas]', error));
+  };
+  const switchNoteMode = async (mode: 'page' | 'edgeless') => {
+    if (!note?.id || mode === noteMode) return;
+    hasCanvasRef.current = true;
+    await quickNoteFrame.setMode(mode);
+    setNoteMode(mode);
+    keepCanvas();
+  };
   const slotRef = useRef<HTMLDivElement>(null);
   const { notes: hookNotes } = useStudyNotes();
   const notes = propNotes || hookNotes;
@@ -330,6 +352,10 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note?.id, note?.title, useBlockSuite]);
+  const keepCanvasRef = useRef(keepCanvas);
+  keepCanvasRef.current = keepCanvas;
+  const noteIdRef = useRef(note?.id);
+  noteIdRef.current = note?.id;
   const effectiveFrameDir = detectTextDirection(content, dir);
   useEffect(() => {
     if (!useBlockSuite || preview || !slotRef.current) return;
@@ -352,8 +378,24 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
       onActive: setFrameHere,
       onUnsafe: () => setAsMarkdown(true),
       onReleased: () => keeperRef.current.released(),
+      loadCanvas: async () => {
+        const id = noteIdRef.current;
+        const row = id ? await window.electronAPI?.studyNotes?.canvas?.get(id) ?? null : null;
+        hasCanvasRef.current = Boolean(row);
+        setNoteMode(row?.mode ?? 'page');
+        return row;
+      },
+      onDocChange: () => {
+        if (!hasCanvasRef.current) return;
+        if (canvasTimerRef.current) clearTimeout(canvasTimerRef.current);
+        canvasTimerRef.current = setTimeout(() => keepCanvasRef.current(), 800);
+      },
     });
-    return () => quickNoteFrame.release(slot);
+    return () => {
+      // The last canvas change is kept before the editor leaves this note.
+      if (canvasTimerRef.current) keepCanvasRef.current();
+      quickNoteFrame.release(slot);
+    };
     // The pane is remounted per note, so the note's markdown is loaded once per mount (and again after preview).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useBlockSuite, preview]);
@@ -554,6 +596,26 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 ms-auto" data-note-editor-actions>
+          {/* KEY-715: the same note as a page or as a canvas, as in the Editor. */}
+          {useBlockSuite && !preview && (
+            <div role="group" aria-label={t('researchPageMode')} data-note-mode-switch={noteMode} className="inline-flex items-center rounded-lg border border-subtle bg-canvas p-0.5">
+              {([['page', FileText, 'researchPageMode'], ['edgeless', Frame, 'researchEdgelessMode']] as const).map(([mode, Icon, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  data-note-mode={mode}
+                  aria-pressed={noteMode === mode}
+                  disabled={!note}
+                  title={note ? t(label) : t('noteCanvasSaveFirst')}
+                  aria-label={t(label)}
+                  onClick={() => void switchNoteMode(mode)}
+                  className={`rounded-md p-1.5 transition-colors disabled:opacity-40 ${noteMode === mode ? 'bg-surface text-main shadow-xs' : 'text-muted hover:text-main'}`}
+                >
+                  <Icon className="size-3.5" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
           {/* Save Status pill */}
           <span className="text-[11px] font-sans px-2 py-0.5 rounded-full bg-canvas border border-subtle text-muted tabular-nums">
             <span data-note-save-state={keeper.state()}>{saving || keeper.state() === 'saving' ? t('notesSaving') : keeper.state() === 'failed' ? t('noteSaveFailedKept') : keeper.state() === 'too-long' ? t('noteTooLong') : keeper.state() === 'conflict' ? t('noteConflictShort') : isDirty ? t('notesUnsaved') : t('notesSaved')}</span>
@@ -787,7 +849,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
             />
             <NotePictureButton labelled onFiles={files => void addPictures(files)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted hover:text-main hover:bg-canvas" />
             </div>
-            {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className="w-full h-[60vh] min-h-[16rem] rounded-lg" /></NoteFramePlace> : <StudyNoteEditor
+            {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className={`w-full ${noteMode === 'edgeless' ? 'h-[calc(100vh-22rem)] min-h-[20rem]' : 'h-[60vh] min-h-[16rem]'} rounded-lg`} /></NoteFramePlace> : <StudyNoteEditor
               ref={editorRef}
               value={content}
               onChange={(newVal) => {

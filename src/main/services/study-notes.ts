@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ISettingsRepository } from '../database/repositories/settings.repository';
-import type { StudyNote, StudyNoteInput } from '../../shared/study-notes';
+import { MAX_NOTE_CANVAS_BYTES, type StudyNote, type StudyNoteCanvas, type StudyNoteCanvasMode, type StudyNoteInput } from '../../shared/study-notes';
 import type { Database } from 'better-sqlite3';
 import { SqliteKnowledgeRepository } from '../database/repositories/knowledge.repository';
 import { headRevision, withKnowledgeHistory, trashKnowledge } from './knowledge-history';
@@ -53,6 +53,25 @@ export class StudyNotesService {
     }
     this.settings.set(prefix + id, note);
     return note;
+  }
+  /** KEY-715: the note's canvas, or null when it never had one (or the database is not available). */
+  getCanvas(id: string): StudyNoteCanvas | null {
+    if (typeof id !== 'string' || !/^[\w-]{1,180}$/u.test(id)) throw new Error('invalid-note');
+    if (!this.db) return null;
+    const row = this.db.prepare('SELECT snapshot, markdown_hash AS markdownHash, mode, updated_at AS updatedAt FROM study_note_canvas WHERE knowledge_id=?').get(id) as StudyNoteCanvas | undefined;
+    return row ?? null;
+  }
+  /** KEY-715: keeps the canvas beside the note. The note itself must exist; its Markdown is saved by `save`. */
+  saveCanvas(id: string, value: { snapshot: string; markdownHash: string; mode: StudyNoteCanvasMode }): void {
+    if (typeof id !== 'string' || !/^[\w-]{1,180}$/u.test(id)) throw new Error('invalid-note');
+    if (!value || typeof value.snapshot !== 'string' || !value.snapshot.startsWith('{') || value.snapshot.length > MAX_NOTE_CANVAS_BYTES) throw new Error('invalid-canvas');
+    if (typeof value.markdownHash !== 'string' || !/^[0-9a-f]{1,8}-[0-9a-f]{1,8}$/u.test(value.markdownHash)) throw new Error('invalid-canvas');
+    if (value.mode !== 'page' && value.mode !== 'edgeless') throw new Error('invalid-canvas');
+    if (!this.db) return;
+    if (!this.db.prepare("SELECT 1 FROM knowledge WHERE id=? AND knowledge_type='study_note'").get(id)) throw new Error('invalid-note');
+    this.db.prepare(`INSERT INTO study_note_canvas(knowledge_id, snapshot, markdown_hash, mode, updated_at) VALUES(?,?,?,?,?)
+      ON CONFLICT(knowledge_id) DO UPDATE SET snapshot=excluded.snapshot, markdown_hash=excluded.markdown_hash, mode=excluded.mode, updated_at=excluded.updated_at`)
+      .run(id, value.snapshot, value.markdownHash, value.mode, new Date().toISOString());
   }
   remove(id: string): void {
     if (typeof id !== 'string' || !/^[\w-]{1,180}$/u.test(id)) throw new Error('invalid-note');

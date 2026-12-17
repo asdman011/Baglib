@@ -27,6 +27,29 @@ export interface StudyNotesAPI {
   list(): Promise<StudyNote[]>;
   save(note: StudyNoteInput): Promise<StudyNote>;
   remove(id: string): Promise<void>;
+  /** KEY-715: the note's canvas, kept beside its Markdown once the canvas has been used. */
+  canvas?: StudyNoteCanvasAPI;
+}
+
+/** KEY-715: a note's canvas (the edgeless view of the same note), with the hash of the Markdown it matches. */
+export type StudyNoteCanvasMode = 'page' | 'edgeless';
+export interface StudyNoteCanvas { snapshot: string; markdownHash: string; mode: StudyNoteCanvasMode; updatedAt: string }
+export interface StudyNoteCanvasAPI {
+  get(noteId: string): Promise<StudyNoteCanvas | null>;
+  save(noteId: string, value: { snapshot: string; markdownHash: string; mode: StudyNoteCanvasMode }): Promise<void>;
+}
+/** The largest canvas kept (pictures are stored apart, so this is text and shapes only). */
+export const MAX_NOTE_CANVAS_BYTES = 8_000_000;
+
+/** Stable hash of a note's Markdown (FNV-1a, 32-bit, hex), so a canvas knows whether the text changed elsewhere. */
+export function noteMarkdownHash(markdown: string): string {
+  let h = 0x811c9dc5;
+  const text = markdown.replace(/\s+$/u, '');
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${text.length.toString(16)}-${(h >>> 0).toString(16)}`;
 }
 /**
  * A link may name how the note relates to its target, inside the link text (decision S4):

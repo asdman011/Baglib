@@ -1,6 +1,6 @@
 # Notes log canvas (KEY-715, part 2)
 
-Status: plan, 2026-12-17, Claude Code. Part 1 (the slash menu lists resources in the notes log) shipped in `edb4a89c`.
+Status: option A built, 2026-12-17, Claude Code (chosen by Ammar the same day). Part 1 (the slash menu lists resources in the notes log) shipped in `edb4a89c`.
 
 ## The request
 - **Ammar, 2026-12-16 and 17:** keep the notes log as the one place for notes and move the Editor's canvas into it.
@@ -29,3 +29,12 @@ Status: plan, 2026-12-17, Claude Code. Part 1 (the slash menu lists resources in
 
 ## Decision needed from Ammar
 A, B or C. The database change for A needs no approval, since it only adds fields.
+
+## Built (2026-12-17, option A)
+- **Storage.** Migration 043 adds `study_note_canvas` (snapshot, markdown hash, mode). The canvas is kept beside the note, not in `study_note_detail`, so note history, search and export are untouched.
+- **Switch.** A Page/Canvas switch in the note's header, with the Editor's icons. It is off for a note that has not been saved yet. The canvas fills the pane, with AFFiNE's own canvas tool bar.
+- **Saving.** Once the canvas has been used, every change (also a moved shape) keeps the snapshot after 0.8 s, and once more when the note is closed.
+- **Text stays text.** In both views the note's Markdown is its page only: canvas-only text boxes, shape labels and drawings are left out, and page-only notes are kept. Before this the adapter wrote different text in the canvas view.
+- **Changed elsewhere.** If the Markdown's hash differs when the note opens (edited on Today, restored from history, imported), the page text is rebuilt from the Markdown and the drawing is kept.
+- **Not carried over:** the Editor's own top-bar canvas tools (arrange sources, task board, linked boards). Text only on the canvas is not searched or exported.
+- **Verified live (EN light, AR dark):** switch, draw, saved snapshot, clean Markdown, reopen as canvas with the drawing, outside text change with the drawing kept, back to page.

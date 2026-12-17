@@ -97,6 +97,7 @@ export const QuickNoteFrameHost: React.FC = () => {
         onHashQuery: query => quickNoteFrame.emitHashQuery(query),
         onFormatState: state => quickNoteFrame.emitFormatState(state),
         onSaveShortcut: () => quickNoteFrame.emitSaveShortcut(),
+        onDocChange: () => quickNoteFrame.emitDocChange(),
       },
     };
     quickNoteFrame.attachIframe(iframeRef.current);

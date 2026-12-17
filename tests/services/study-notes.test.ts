@@ -45,3 +45,46 @@ test('automatic headings show the thought or reference label rather than raw lin
   assert.equal(studyNoteHeading('![[note:some-long-id|Guidance]]\n[[quran:hafs:2:255|البقرة]]\n\n## تأمل — Reflection'), 'تأمل — Reflection');
   assert.equal(studyNoteHeading('[[sunnah:Bukhari:1:Bukhari:1:1|حديث النيات]]'), 'حديث النيات');
 });
+
+test('KEY-715: a note keeps its canvas beside its Markdown, and the canvas goes with the note', async () => {
+  const { migrations } = await import('../../src/main/database/migrations');
+  const { runMigrations } = await import('../../src/main/database/migrator');
+  const { noteMarkdownHash } = await import('../../src/shared/study-notes');
+  const db = new Database(':memory:');
+  db.pragma('foreign_keys = ON');
+  runMigrations(db, migrations);
+  const service = new StudyNotesService(new SqliteSettingsRepository(db), db);
+  const note = service.save({ title: 'لوحة', content: 'نص الملاحظة', aliases: [], tags: [] });
+  assert.equal(service.getCanvas(note.id), null, 'no canvas until one is used');
+
+  const snapshot = JSON.stringify({ type: 'page', meta: { id: 'doc' }, blocks: { flavour: 'affine:page', children: [] } });
+  const hash = noteMarkdownHash(note.content);
+  service.saveCanvas(note.id, { snapshot, markdownHash: hash, mode: 'edgeless' });
+  const kept = service.getCanvas(note.id);
+  assert.equal(kept?.snapshot, snapshot);
+  assert.equal(kept?.mode, 'edgeless');
+  assert.equal(kept?.markdownHash, hash);
+  // The note's text, and so search and export, are unchanged.
+  assert.equal(service.list(note.id)[0].content, 'نص الملاحظة');
+
+  // Saved again: one row, updated.
+  service.saveCanvas(note.id, { snapshot, markdownHash: hash, mode: 'page' });
+  assert.equal(service.getCanvas(note.id)?.mode, 'page');
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM study_note_canvas').get() as { n: number }).n, 1);
+
+  // Bad input is refused, and a canvas needs an existing note.
+  assert.throws(() => service.saveCanvas(note.id, { snapshot: 'not json', markdownHash: hash, mode: 'page' }), /invalid-canvas/);
+  assert.throws(() => service.saveCanvas(note.id, { snapshot, markdownHash: 'x', mode: 'page' }), /invalid-canvas/);
+  assert.throws(() => service.saveCanvas(note.id, { snapshot, markdownHash: hash, mode: 'other' as 'page' }), /invalid-canvas/);
+  assert.throws(() => service.saveCanvas('missing-note', { snapshot, markdownHash: hash, mode: 'page' }), /invalid-note/);
+  assert.throws(() => service.getCanvas('../bad'), /invalid-note/);
+
+  // The hash changes with the text and ignores trailing blank lines.
+  assert.notEqual(noteMarkdownHash('a'), noteMarkdownHash('b'));
+  assert.equal(noteMarkdownHash('a\n\n'), noteMarkdownHash('a'));
+
+  // Deleting the note for good takes its canvas with it.
+  db.prepare('DELETE FROM knowledge WHERE id=?').run(note.id);
+  assert.equal(service.getCanvas(note.id), null);
+  db.close();
+});

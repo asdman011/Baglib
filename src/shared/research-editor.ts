@@ -43,6 +43,11 @@ export interface ResearchEditorSession {
   insertVoiceNote?(voiceId: string, title: string, transcriptText?: string): Promise<string>;
   /** KEY-477: quick-note mode (markdown load/export, toolbar formatting, hashtag completion). */
   loadMarkdown?(markdown: string): Promise<void>;
+  /** KEY-715: opens a note from its canvas snapshot; when the text changed elsewhere it is rebuilt from the Markdown. */
+  loadNoteCanvas?(snapshot: string, markdown: string, mode: ManuscriptMode, textMatches: boolean): Promise<void>;
+  /** KEY-715: the note as a snapshot (text and canvas), and which view is showing. */
+  snapshot?(): Promise<unknown>;
+  readonly mode?: ManuscriptMode;
   getMarkdown?(): Promise<string>;
   focusEditor?(): void;
   execFormat?(command: QuickNoteFormatCommand): boolean;
@@ -108,6 +113,8 @@ export interface ResearchEditorBridge {
     onHashQuery?(query: string | null): void;
     onFormatState?(state: QuickNoteFormatState): void;
     onSaveShortcut?(): void;
+    /** KEY-715: anything in the note changed, also on the canvas where the text stays the same. */
+    onDocChange?(): void;
   };
 }
 /** KEY-477/482: commands the quick note's toolbar runs in the AFFINE editor (never markdown syntax). */
