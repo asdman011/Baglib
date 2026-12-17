@@ -1,3 +1,14 @@
+## KEY-723: thumbnail for a lecture list, delivered by KEY-724 (2026-12-17). Agent: Claude Code. Status: done
+- **Request (Ammar, 2026-12-17):** start KEY-723.
+- **Finding:** a "lecture list (folder)" is a lecture series (`resolveLectureFolder` maps folders to series). KEY-724's Choose/Change/Remove picture button on each series group (commit c3e6ab7d) is exactly what KEY-723 asks for. No new code.
+- **Live check (EN light, AR dark):**
+  - The real Arabic video from `tests/real-files/video/ar` was added as a lecture and placed in a new series; the file was used in place and not changed.
+  - Today first showed the lecture's own cover.
+  - Choose picture copied the picture into the profile, and Today showed it.
+  - Remove cleared it, and the lecture cover came back.
+  - The first AR run stopped at a screenshot capture error; the rerun passed fully.
+- **Jira:** comment added, moved to Done (label stays phase-2).
+
 ## KEY-724: optional picture for offline lecture courses and own pathways on Today (2026-12-17). Agent: Claude Code. Status: pushed
 - **Request (Ammar, 2026-12-17):** start KEY-724. The picture is optional and never prompted.
 - **Done:**
