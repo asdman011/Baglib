@@ -2,6 +2,8 @@ import { defineConfig } from 'tsup';
 
 export default defineConfig({
   entry: [
+    // KEY-740: boot.ts is the app entry (package.json main); it turns on the compile cache, then loads index.js.
+    'src/main/boot.ts',
     'src/main/index.ts',
     'src/main/metadata-worker.ts',
     'src/main/pdf-text-worker.ts',

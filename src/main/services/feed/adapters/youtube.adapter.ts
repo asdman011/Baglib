@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadCheerio } from '../../../lazy-libs';
 import { extractYouTubePlaylistId } from '../../../../shared/feed';
 import { conditionalFetchText, type FeedFetcher } from '../http-fetch';
 import { fetchRssAdapter, type AdapterFetchResult } from './rss.adapter';
@@ -26,7 +26,7 @@ export function buildYouTubeFeedUrl(params: { playlistId?: string; channelId?: s
 }
 
 export function extractYouTubeChannelIdFromHtml(html: string): { channelId: string; title?: string } | null {
-  const $ = cheerio.load(html);
+  const $ = loadCheerio().load(html);
   const metaChannel =
     $('meta[itemprop="channelId"]').attr('content') ||
     $('meta[itemprop="identifier"]').attr('content');

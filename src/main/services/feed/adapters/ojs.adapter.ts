@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadCheerio } from '../../../lazy-libs';
 import type { SelectorConfig } from '../../../../shared/feed';
 import type { FeedItemInput } from '../feed-db';
 import { conditionalFetchText, type FeedFetcher } from '../http-fetch';
@@ -37,7 +37,7 @@ export function normalizeOjsRssUrl(inputUrl: string): { archiveUrl: string; rssU
 }
 
 export function extractLatestOjsIssueUrls(archiveHtml: string, archiveUrl: string, maxIssues = 2): string[] {
-  const $ = cheerio.load(archiveHtml);
+  const $ = loadCheerio().load(archiveHtml);
   const issueUrls: string[] = [];
   const seen = new Set<string>();
   $("a[href*='/issue/view/']").each((_i, el) => {

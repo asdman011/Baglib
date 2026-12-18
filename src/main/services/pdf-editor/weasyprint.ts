@@ -1,5 +1,4 @@
 import { spawn } from 'child_process';
-import { lookup } from 'dns/promises';
 import { BlockList, isIP } from 'net';
 import { writeFile } from 'fs/promises';
 import os from 'os';
@@ -71,7 +70,7 @@ export function renderHtmlToPdf(html: string, options: RenderOptions = {}): Prom
 
 async function assertPublicHost(url: URL): Promise<void> {
   const host = url.hostname.replace(/^\[|\]$/gu, '');
-  const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true }).catch(() => []);
+  const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await (await import('node:dns/promises')).lookup(host, { all: true }).catch(() => []);
   if (addresses.length === 0) throw new Error('invalid-request');
   for (const { address, family } of addresses) {
     if (privateAddresses.check(address, family === 6 ? 'ipv6' : 'ipv4')) throw new Error('invalid-request');

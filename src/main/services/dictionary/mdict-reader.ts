@@ -7,7 +7,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { MDX, MDD } from 'js-mdict';
+import type { MDX, MDD } from 'js-mdict';
+import { loadMdict } from '../../lazy-libs';
 
 export interface MdictEntry {
   headword: string;
@@ -26,7 +27,7 @@ export class MdictReader {
       throw new Error(`MDict file not found at ${mdxPath}`);
     }
 
-    this.mdx = new MDX(mdxPath);
+    this.mdx = new (loadMdict().MDX)(mdxPath);
     this.title = this.mdx.header?.Title || path.basename(mdxPath, '.mdx');
     this.description = this.mdx.header?.Description || '';
 
@@ -43,7 +44,7 @@ export class MdictReader {
     for (const mddPath of mddList) {
       if (fs.existsSync(mddPath)) {
         try {
-          this.mdds.push(new MDD(mddPath));
+          this.mdds.push(new (loadMdict().MDD)(mddPath));
         } catch (err) {
           console.warn('[MdictReader] Failed to load MDD companion:', mddPath, err);
         }

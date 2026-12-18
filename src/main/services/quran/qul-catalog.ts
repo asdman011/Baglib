@@ -1,5 +1,5 @@
 import type { PhraseSlot, TextWord } from '../../../shared/phrase-search';
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../../lazy-libs';
 import { QURAN_CATEGORIES, type QuranCategory, type QuranResource } from '../../../shared/types/quran';
 
 export const QUL_ORIGIN = 'https://qul.tarteel.ai';

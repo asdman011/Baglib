@@ -1,4 +1,5 @@
-import * as cheerio from 'cheerio';
+import type { CheerioAPI } from 'cheerio';
+import { loadCheerio } from '../../lazy-libs';
 import { extractYouTubeVideoId, isValidHttpUrl } from '../../../shared/feed';
 
 /*
@@ -97,7 +98,7 @@ const MATHML_ATTRIBUTES = new Set([
  * thrown away with the rest of the unsafe markup, leaving holes in sentences. MathML is kept with only layout
  * markup; TeX sources are shown as their text, so the formula is still there to read.
  */
-function keepEquations($: cheerio.CheerioAPI): void {
+function keepEquations($: CheerioAPI): void {
   $('script[type^="math/tex"]').each((_, el) => {
     const node = $(el);
     const tex = node.text().trim();
@@ -132,7 +133,7 @@ function keepEquations($: cheerio.CheerioAPI): void {
  */
 export function sanitizeReaderHtml(rawHtml: string, baseUrl?: string): string {
   if (!rawHtml) return '';
-  const $ = cheerio.load(rawHtml, null, false);
+  const $ = loadCheerio().load(rawHtml, null, false);
   keepEquations($);
   $(
     'script, style, object, embed, applet, form, input, button, textarea, select, noscript, meta, link, base, frame, frameset, template, svg, portal',
@@ -280,7 +281,7 @@ export function isLikelyTruncatedContent(
   if (!contentHtml || !contentHtml.trim()) return true;
   if (!contentMarkdown || !contentMarkdown.trim()) return true;
 
-  const plain = cheerio
+  const plain = loadCheerio()
     .load(contentHtml, null, false)
     .text()
     .replace(/\s+/g, ' ')
@@ -307,7 +308,7 @@ export function extractCoverImageUrl(
   }
 
   if (rawHtml) {
-    const $ = cheerio.load(rawHtml);
+    const $ = loadCheerio().load(rawHtml);
     const metaCandidates = [
       $('meta[property="og:image:secure_url"]').attr('content'),
       $('meta[property="og:image"]').attr('content'),
@@ -327,7 +328,7 @@ export function extractCoverImageUrl(
   }
 
   if (rawHtml) {
-    const $ = cheerio.load(rawHtml, null, false);
+    const $ = loadCheerio().load(rawHtml, null, false);
     const firstImg = $('img[src]').first().attr('src');
     const resolved = resolveMaybeRelativeUrl(firstImg, baseUrl);
     if (resolved) return resolved;

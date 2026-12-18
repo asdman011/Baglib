@@ -92,9 +92,15 @@ export function startAthanScheduler(): void {
   if (athanSchedulerCleanup) return;
   const service = getAthanService();
   service.startScheduler(15_000);
+  // KEY-740: the reminders below match whole minutes, so the full check (three days of prayer times and two settings
+  // reads) runs once per new minute; snoozes are still checked every second.
+  let lastMinute = -1;
   const checkOtherReminders = () => {
     try {
       notificationService.checkSnoozes();
+      const minuteNow = Math.floor(Date.now() / 60_000);
+      if (minuteNow === lastMinute) return;
+      lastMinute = minuteNow;
       const state = service.getState();
       const now = new Date();
       const clock = prayerClock(now, state.coordinates.timezone);

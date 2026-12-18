@@ -2,7 +2,7 @@ import { errorMessage } from '../../../shared/errors';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../../lazy-libs';
 import type {
   ClipFormat,
   ClipOptions,

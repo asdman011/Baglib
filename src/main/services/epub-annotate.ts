@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
-import { DOMParser } from 'linkedom';
+import { DOMParser } from '../lazy-libs';
 import { COLOR_HEX } from '../../shared/material-save';
 import { parseEpubLocation } from '../../shared/epub-marks';
 

@@ -1,5 +1,6 @@
 import { isInternalBaglibUrl } from '../../../shared/browser-extensions';
 import { FEED_PARTITION } from '../../../shared/feed';
+import { isPartitionSession } from '../browser/partition-session';
 import { errorMessage } from '../../../shared/errors';
 import { isMirrorUrl, mirrorReferer, mirrorRequestPatterns, primaryLibgenOrigin } from '../../../shared/source-urls';
 import { sourceUrls } from '../source-urls';
@@ -159,15 +160,8 @@ export class ContentShieldService {
     // Do NOT attach ContentShield's session.webRequest listeners onto persist:baglib-feed:
     // Electron only permits one webRequest handler per session, so attaching here would override
     // MV2 chrome.webRequest extensions and Layer 3 DNR rules on the Integrated Browser session.
-    if (typeof session !== 'undefined' && typeof session.fromPartition === 'function') {
-      try {
-        if (targetSession === session.fromPartition(FEED_PARTITION)) {
-          return;
-        }
-      } catch {
-        // Safe fallback
-      }
-    }
+    // KEY-740: recognised by its folder, so this check doesn't create the Feed session at start.
+    if (isPartitionSession(targetSession, FEED_PARTITION)) return;
 
     const file = sourceUrls.file();
 

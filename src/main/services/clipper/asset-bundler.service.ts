@@ -1,5 +1,5 @@
 import path from 'path';
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../../lazy-libs';
 import type { ClippedImage } from '../../../shared/types/web-clipper';
 
 export const MAX_ASSET_BYTES = 5 * 1024 * 1024; // 5 MB per asset

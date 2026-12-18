@@ -25,7 +25,7 @@
  */
 
 import type { Database } from 'better-sqlite3';
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../lazy-libs';
 import { CardNoteRepository } from '../database/repositories/card-note.repository';
 import { DeckRepository } from '../database/repositories/deck.repository';
 import { SqliteSettingsRepository } from '../database/repositories/settings.repository';

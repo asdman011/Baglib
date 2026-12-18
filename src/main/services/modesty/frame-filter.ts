@@ -73,12 +73,12 @@ async function serveFrame(frame: WebFrameMain, contents: WebContents, status: St
 }
 
 /** Start filtering embedded frames of BagLib's windows and of the web sessions given. */
-export function installFrameFilter(webSessions: () => Session[], currentStatus: () => Status, address: (v: unknown) => string | null): void {
+export function installFrameFilter(isWebSession: (ses: Session) => boolean, currentStatus: () => Status, address: (v: unknown) => string | null): void {
   const watched = new WeakSet<WebContents>();
   const watch = (contents: WebContents) => {
     if (watched.has(contents) || contents.isDestroyed()) return;
     const appWindow = contents.session === session.defaultSession;
-    if (!appWindow && !webSessions().includes(contents.session)) return;
+    if (!appWindow && !isWebSession(contents.session)) return;
     watched.add(contents);
     let busy = false;
     const sweep = async () => {

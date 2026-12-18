@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { getDatabase, getDatabasePath } from '../database/connection';
 import { researchEditorAssets } from '../services/research-editor-assets';
-import { ManuscriptExportService } from '../services/manuscript-export.service';
 import { ManuscriptImportService } from '../services/manuscript-import.service';
 import type {
   ManuscriptExportOptions,
@@ -30,6 +29,8 @@ export function registerManuscriptExportIpc(): void {
       authorize(event);
       const db = getDatabase();
       const assets = researchEditorAssets(getDatabasePath());
+      // KEY-740: the exporter (and its Word library) loads when an export starts, not at app start.
+      const { ManuscriptExportService } = await import('../services/manuscript-export.service');
       const service = new ManuscriptExportService(db, assets);
       const result = await service.export(options);
 

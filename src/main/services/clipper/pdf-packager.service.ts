@@ -1,4 +1,4 @@
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../../lazy-libs';
 import type { ClippedArticle, ClippedImage, EpubChapterInput } from '../../../shared/types/web-clipper';
 import { renderHtmlToPdf } from '../pdf-editor/weasyprint';
 

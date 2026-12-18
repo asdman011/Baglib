@@ -1,5 +1,6 @@
-import { parseHTML } from 'linkedom';
-import { Readability } from '@mozilla/readability';
+import { parseHTML } from '../../lazy-libs';
+import type { Readability } from '@mozilla/readability';
+import { loadReadability } from '../../lazy-libs';
 import type { ClippedArticle } from '../../../shared/types/web-clipper';
 
 export class ReadabilityExtractorService {
@@ -73,7 +74,7 @@ export class ReadabilityExtractorService {
     // Run Mozilla Readability
     let parsed: ReturnType<Readability['parse']> = null;
     try {
-      const reader = new Readability(document);
+      const reader = new (loadReadability().Readability)(document);
       parsed = reader.parse();
     } catch {
       parsed = null;

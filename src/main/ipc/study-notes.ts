@@ -12,7 +12,6 @@ import { getDatabase, getDatabasePath } from '../database/connection';
 import { researchEditorAssets } from '../services/research-editor-assets';
 import { MAX_PICTURE_BYTES, pictureText, pictureTypeOf } from '../../shared/note-pictures';
 import { LocalPictures, keepPictures, pictureIdOf, pictureSize, picturesOfNotes, type PictureFile } from '../services/note-pictures';
-import { notesToDocx } from '../services/notes-docx';
 import { wordLayout } from '../../shared/word-export';
 import { translations } from '../../renderer/translations';
 import { exportNotesAsCsv, exportNotesAsLatex, importNotesFromMarkdown } from '../../shared/note-open-formats';
@@ -305,6 +304,7 @@ export function registerStudyNotesIpc(): void {
     const choice = await (owner ? dialog.showSaveDialog(owner, options) : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return null;
     const books = workTitles(notes);
+    const { notesToDocx } = await import('../services/notes-docx'); // KEY-740: Word library on first export
     const buffer = await notesToDocx(notes, books, {
       title: text.docxTitle, contents: text.docxContents, exported: text.docxExported, book: text.docxBook, tags: text.docxTags, aliases: text.docxAliases, updated: text.docxUpdated,
       relations: { supports: text.relationSupports, refutes: text.relationRefutes, explains: text.relationExplains, answers: text.relationAnswers, example: text.relationExample, contrasts: text.relationContrasts, questions: text.relationQuestions },

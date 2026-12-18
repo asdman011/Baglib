@@ -1,5 +1,5 @@
 import { resolveRssHubCandidates, type RadarRules } from './rsshub';
-import * as cheerio from 'cheerio';
+import { loadCheerio } from '../../lazy-libs';
 import {
   extractYouTubePlaylistId,
   isValidHttpUrl,
@@ -349,7 +349,7 @@ export async function resolveFeedSource(
 
       if (trimmed.length > 0 && !trimmed.startsWith('<?xml') && !trimmed.startsWith('<rss') && !trimmed.startsWith('<feed')) {
         lastHtmlText = trimmed;
-        const $ = cheerio.load(trimmed);
+        const $ = loadCheerio().load(trimmed);
         lastPageTitle = $('title').first().text().trim() || lastPageTitle;
         const generator = $('meta[name="generator"]').attr('content') || '';
         const isOjsPage = /open journal systems/i.test(generator);

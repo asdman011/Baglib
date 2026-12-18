@@ -1,4 +1,5 @@
-import { ipcMain, session, type IpcMainEvent, type IpcMainInvokeEvent, type Session } from 'electron';
+import { app, ipcMain, session, type IpcMainEvent, type IpcMainInvokeEvent, type Session } from 'electron';
+import { isPartitionSession } from '../services/browser/partition-session';
 import fs from 'node:fs';
 import path from 'node:path';
 import { allowPageChannels } from '../ipc-guard';
@@ -69,11 +70,12 @@ export function registerModestyIpc(): void {
 
 /** The browsing sessions BagLib's page filter runs in (KEY-635): the integrated browser and Coursera. */
 const PAGE_PARTITIONS = [FEED_PARTITION, FEED_CLEAN_PARTITION, COURSERA_PARTITION];
-const pageSessions = () => PAGE_PARTITIONS.map(name => session.fromPartition(name));
+// KEY-740: these sessions are recognised by their folder, not opened, so BagLib's start doesn't create them.
+const isPageSession = (ses: Session | null | undefined) => PAGE_PARTITIONS.some(name => isPartitionSession(ses, name));
 const fromFilteredPage = (event: IpcMainInvokeEvent | IpcMainEvent): boolean => {
   try {
     const url = new URL(event.senderFrame?.url || '');
-    return (url.protocol === 'https:' || url.protocol === 'http:') && pageSessions().includes(event.sender.session);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && isPageSession(event.sender.session);
   } catch { return false; }
 };
 const failed = (error: string): ModestyResult => ({ verdict: 'error', width: 0, height: 0, boxes: [], error });
@@ -96,15 +98,29 @@ function findPreload(): string | null {
     .find(file => fs.existsSync(file)) ?? null;
 }
 
-/** Load the page filter into the integrated browser and Coursera (only answers when the filter is on). */
+/**
+ * Load the page filter into the integrated browser and Coursera (only answers when the filter is on). KEY-740: the
+ * filter is added when each of those sessions is first created, so start-up no longer opens them. Call this before
+ * anything can open them (it is cheap: it only listens).
+ */
 export function installPageFilter(): void {
   const preload = findPreload();
   if (!preload) { console.warn('[baglib:modesty] Page filter script not found; web pages are not filtered.'); return; }
-  for (const ses of pageSessions() as (Session & { registerPreloadScript?: (s: { id: string; type: 'frame'; filePath: string }) => void })[]) {
-    try { ses.registerPreloadScript?.({ id: 'baglib-modesty-page', type: 'frame', filePath: preload }); } catch (error) { console.warn('[baglib:modesty] Page filter not loaded:', error); }
-  }
+  const done = new WeakSet<Session>();
+  const addTo = (ses: Session) => {
+    if (done.has(ses) || !isPageSession(ses)) return;
+    done.add(ses);
+    try {
+      (ses as Session & { registerPreloadScript?: (s: { id: string; type: 'frame'; filePath: string }) => void })
+        .registerPreloadScript?.({ id: 'baglib-modesty-page', type: 'frame', filePath: preload });
+    } catch (error) { console.warn('[baglib:modesty] Page filter not loaded:', error); }
+  };
+  app.on('session-created', addTo);
+  // A safety net for a session opened before this ran: every page is created before it loads, so its session still
+  // gets the filter in time.
+  app.on('web-contents-created', (_event, contents) => addTo(contents.session));
   // Embedded frames (YouTube in the Feed reader, players framed by web pages) are filtered by BagLib itself.
-  installFrameFilter(pageSessions, modestyStatus, pagePictureAddress);
+  installFrameFilter(isPageSession, modestyStatus, pagePictureAddress);
 }
 
 export function registerModestyPageIpc(): void {

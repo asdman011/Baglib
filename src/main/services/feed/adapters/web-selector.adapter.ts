@@ -1,4 +1,5 @@
-import * as cheerio from 'cheerio';
+import type { CheerioAPI } from 'cheerio';
+import { loadCheerio } from '../../../lazy-libs';
 import { isValidHttpUrl, type SelectorConfig } from '../../../../shared/feed';
 import type { FeedItemInput } from '../feed-db';
 import { conditionalFetchText, type FeedFetcher } from '../http-fetch';
@@ -26,7 +27,7 @@ function cleanText(raw: string | undefined | null): string {
 }
 
 function findFirstMatchTextByPriority(
-  $node: ReturnType<cheerio.CheerioAPI>,
+  $node: ReturnType<CheerioAPI>,
   selectorList: string | undefined,
 ): string {
   if (!selectorList) return '';
@@ -65,7 +66,7 @@ export function extractItemsWithSelector(
   pageUrl: string,
   config: SelectorConfig,
 ): { pageTitle?: string; items: FeedItemInput[] } {
-  const $ = cheerio.load(html);
+  const $ = loadCheerio().load(html);
   $('script, style, noscript, template').remove();
 
   const pageTitle = cleanText($('title').first().text()) || undefined;
@@ -161,7 +162,7 @@ export function detectArticleListSelector(
   baseUrl: string,
 ): { selectorConfig: SelectorConfig; sampleCount: number } | null {
   if (!html || !isValidHttpUrl(baseUrl)) return null;
-  const $ = cheerio.load(html);
+  const $ = loadCheerio().load(html);
   $('script, style, noscript, template').remove();
 
   const baseHost = (() => {

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
-import { DOMParser } from 'linkedom';
+import { DOMParser } from '../lazy-libs';
 import { getDatabase } from '../database/connection';
 import { inspectPdfFile } from './pdf-editor/inspection';
 import { extractPdfPageTexts } from './pdf-editor/accessibility';

@@ -8,4 +8,10 @@ fs.mkdirSync(path.join(out, 'wasm'), { recursive: true });
 await build({ entryPoints: [path.join(root, 'src/modesty-engine/engine.ts')], bundle: true, format: 'esm', target: 'es2022', platform: 'browser', outfile: path.join(out, 'engine.js'), logLevel: 'warning' });
 fs.copyFileSync(path.join(root, 'src/modesty-engine/engine.html'), path.join(out, 'engine.html'));
 const wasm = path.join(root, 'node_modules/@litertjs/core/wasm');
-for (const f of fs.readdirSync(wasm)) fs.copyFileSync(path.join(wasm, f), path.join(out, 'wasm', f));
+// KEY-740: the engine calls loadLiteRt() without the threads or jspi options, so LiteRT only ever loads the plain
+// (relaxed SIMD) build or its compat fallback. The threaded and JSPI builds (~25 MB) are not shipped.
+const unused = /_(threaded|jspi)_internal\./;
+for (const f of fs.readdirSync(wasm)) {
+  if (unused.test(f)) { fs.rmSync(path.join(out, 'wasm', f), { force: true }); continue; }
+  fs.copyFileSync(path.join(wasm, f), path.join(out, 'wasm', f));
+}

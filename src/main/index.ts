@@ -143,6 +143,8 @@ process.on('uncaughtException', (error: Error) => {
 });
 
 const isDev = !app.isPackaged;
+// KEY-740: an unpacked run can load the built page (app://) like the installed app, so start-up timing measures what users get.
+const useDevServer = isDev && process.env.BAGLIB_RENDERER !== 'export';
 // Live test harnesses keep their windows off-screen and unfocused (BAGLIB_LIVE_VISIBLE=1 to watch).
 const liveHarness = isDev && installLiveHarnessWindowMode(app);
 // A direct `npm run dev` or app start shows its windows even when the terminal started the process hidden.
@@ -512,10 +514,10 @@ async function createWindow(options: {
   if (options.secondary) {
     // One attempt, not awaited: the first window already proved the page loads, and the transfer broker must record
     // the waiting tab before the page's renderer can ask for it.
-    void (isDev ? win.loadURL(process.env.BAGLIB_DEV_URL || 'http://localhost:3000') : loadApp(win)).catch(() => undefined);
+    void (useDevServer ? win.loadURL(process.env.BAGLIB_DEV_URL || 'http://localhost:3000') : loadApp(win)).catch(() => undefined);
     return win;
   }
-  if (isDev) {
+  if (useDevServer) {
     const devUrl = process.env.BAGLIB_DEV_URL || "http://localhost:3000";
     let loaded = false;
     const maxRetries = 60;
@@ -916,14 +918,9 @@ app.whenReady().then(async () => {
     } catch (err) {
       console.warn('[baglib:titles] Over-trimmed title repair skipped:', errorMessage(err));
     }
-    await initializeMaterialSave();
-    if (shutdownStarted) return;
-    startPlannerReminders();
+    // The page's first requests go through the add-on host, so it starts before the window.
     addonHost.start();
     console.log("[baglib] Database initialized successfully.");
-    installPageFilter();
-    if (!isLiveHarnessRun()) startStorageWatch();
-    void removeFolderLeftByMove().catch(error => console.warn('[baglib:storage] Old data folder not removed:', errorMessage(error)));
   } catch (e) {
     console.error("[baglib] Database initialization failed:", e);
     const language = app.getLocale().startsWith('ar') ? 'ar' : 'en';
@@ -940,17 +937,11 @@ app.whenReady().then(async () => {
     console.error("Protocol registration error:", e);
   }
 
-  // Live harnesses start with empty dictionaries unless they ask for this.
-  if (!isLiveHarnessRun() || process.env.BAGLIB_LEXICON_AUTO === '1') setTimeout(() => { if (!shutdownStarted) void installSuppliedLexicons(); }, 5000);
+  // The page filter only listens for the Feed and Courses sessions (KEY-740), so it goes before anything can open them.
+  installPageFilter();
 
-  // KEY-622: remove old update backups and failed poetry imports, after the start has settled.
-  if (!isLiveHarnessRun()) setTimeout(() => {
-    if (shutdownStarted) return;
-    void cleanUpLeftovers(app.getPath('userData'), path.dirname(getDatabasePath())).then(({ removed, bytes }) => {
-      if (removed.length) console.info(`[baglib:cleanup] Removed ${removed.length} leftovers, ${Math.round(bytes / 1048576)} MB freed.`);
-    }).catch(error => console.warn('[baglib:cleanup] Cleanup skipped:', errorMessage(error)));
-  }, 120_000).unref?.();
-
+  // KEY-740: open the window now, so Chromium starts its page and GPU processes while the rest of the start runs.
+  // The page needs about 150 ms before its first request; the work below doesn't serve it.
   createWindow();
   try {
     const prefs = parsePrefs(settingsRepository.get(WORKSPACE_PREFS_SETTING));
@@ -965,6 +956,29 @@ app.whenReady().then(async () => {
   } catch (err) {
     console.warn('[baglib:tabs] Failed to restore secondary windows:', errorMessage(err));
   }
+
+  // After the window: save recovery (a save the page asks for meanwhile waits in its queue), planner reminders and the
+  // storage watch.
+  try {
+    await initializeMaterialSave();
+    if (shutdownStarted) return;
+    startPlannerReminders();
+    if (!isLiveHarnessRun()) startStorageWatch();
+    void removeFolderLeftByMove().catch(error => console.warn('[baglib:storage] Old data folder not removed:', errorMessage(error)));
+  } catch (e) {
+    console.error('[baglib] Start-up step after the window failed:', errorMessage(e));
+  }
+
+  // Live harnesses start with empty dictionaries unless they ask for this.
+  if (!isLiveHarnessRun() || process.env.BAGLIB_LEXICON_AUTO === '1') setTimeout(() => { if (!shutdownStarted) void installSuppliedLexicons(); }, 5000);
+
+  // KEY-622: remove old update backups and failed poetry imports, after the start has settled.
+  if (!isLiveHarnessRun()) setTimeout(() => {
+    if (shutdownStarted) return;
+    void cleanUpLeftovers(app.getPath('userData'), path.dirname(getDatabasePath())).then(({ removed, bytes }) => {
+      if (removed.length) console.info(`[baglib:cleanup] Removed ${removed.length} leftovers, ${Math.round(bytes / 1048576)} MB freed.`);
+    }).catch(error => console.warn('[baglib:cleanup] Cleanup skipped:', errorMessage(error)));
+  }, 120_000).unref?.();
 });
 
 app.on("window-all-closed", () => {

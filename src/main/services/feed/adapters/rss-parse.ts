@@ -1,4 +1,5 @@
-import { extractFromJson, extractFromXml, type FeedData, type FeedEntry } from '@extractus/feed-extractor';
+import type { FeedData, FeedEntry } from '@extractus/feed-extractor';
+import { extractFromJson, extractFromXml } from '../../../lazy-libs';
 import type { FeedMediaType } from '../../../../shared/feed';
 import type { FeedItemInput } from '../feed-db';
 

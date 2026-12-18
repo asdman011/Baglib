@@ -2,7 +2,7 @@ import { errorMessage } from '../../../shared/errors';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../../lazy-libs';
 import type { OPDSCatalog, OPDSEntry, OPDSFeed, OPDSLink, OPDSDownloadResult } from '../../../shared/types/opds';
 import { DigitalImportPipelineService } from '../digital/digital-import-pipeline.service';
 

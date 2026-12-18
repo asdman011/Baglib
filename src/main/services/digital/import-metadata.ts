@@ -1,7 +1,7 @@
 import { isValidIsbn } from '../../../shared/validators/metadata-validator';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { DOMParser } from 'linkedom';
+import { DOMParser } from '../../lazy-libs';
 import yauzl from 'yauzl';
 import type { ExtractedEbookMetadata } from '../../../shared/types/digital-file';
 

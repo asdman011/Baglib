@@ -17,7 +17,7 @@ import { sourceUrls } from '../source-urls';
  */
 
 import { isValidIsbn } from '../../../shared/validators/metadata-validator';
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../../lazy-libs';
 import type { EnrichmentCandidateEdition } from '../../../shared/types/enrichment';
 
 interface LibgenRecord {

@@ -1,5 +1,5 @@
 import { open, rm } from 'node:fs/promises';
-import { parseHTML } from 'linkedom';
+import { parseHTML } from '../../lazy-libs';
 import type { QuranResource } from '../../../shared/types/quran';
 import { QUL_ORIGIN, parseResourceDetails } from './qul-catalog';
 
