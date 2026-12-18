@@ -6,7 +6,7 @@ import { unzip } from 'fflate';
 import { SUNNAH_COLLECTION_IDS, type SunnahCatalog, type SunnahChapter, type SunnahCollectionId, type SunnahHadith } from '../../../shared/types/sunnah';
 import { parseLkChapter } from './lk-corpus';
 import { SunnahResearchCorpus } from './research-corpus';
-import { chapterSummariesOffThread } from './chapter-summaries';
+import { cachedChapterSummaries } from './chapter-summaries';
 import type { SunnahResearchQuery } from '../../../shared/types/sunnah';
 
 const entryPattern = /^(?:[^/]+\/)?(Bukhari|Muslim|AbuDaud|Tirmizi|Nesai|IbnMaja)\/Chapter(\d+)\.csv$/;
@@ -85,8 +85,8 @@ export class SunnahService {
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     if (!selected.legacy) {
       const filename = (selected.filename ? [selected.filename] : this.researchPaths).find(file => existsSync(file));
-      // KEY-602: the chapter count runs in a worker; the rest of opening is quick.
-      this.researchCorpus = filename ? new SunnahResearchCorpus(filename, await chapterSummariesOffThread(filename)) : null;
+      // KEY-602: the chapter count runs in a worker; KEY-740: and is kept in the profile, so it runs once per corpus file.
+      this.researchCorpus = filename ? new SunnahResearchCorpus(filename, await cachedChapterSummaries(filename, this.root)) : null;
       if (selected.filename && !this.researchCorpus) throw new Error('Selected research corpus is unavailable');
       if (this.researchCorpus) return this.researchCorpus.catalog;
     }

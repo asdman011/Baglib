@@ -29,3 +29,33 @@ describe('KEY-602: Sunnah chapter counts can be read off the main process', () =
     assert.equal(await chapterSummariesOffThread(dbPath, 5000), undefined);
   });
 });
+
+describe('KEY-740: chapter counts are kept in the profile', () => {
+  it('counts once per corpus file and counts again when the file changes', async () => {
+    const { mkdtempSync, writeFileSync, rmSync, utimesSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { cachedChapterSummaries } = await import('../../src/main/services/sunnah/chapter-summaries');
+    const dir = mkdtempSync(join(tmpdir(), 'baglib-chapters-'));
+    try {
+      const corpus = join(dir, 'corpus.sqlite');
+      writeFileSync(corpus, 'one');
+      let counted = 0;
+      const count = async () => { counted++; return [{ book_key: 'Bukhari', chapter: 1, count: 7 }]; };
+      const first = await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
+      const second = await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
+      assert.equal(counted, 1);
+      assert.deepEqual(second, first);
+      writeFileSync(corpus, 'changed');
+      utimesSync(corpus, new Date(), new Date(Date.now() + 5000));
+      await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
+      assert.equal(counted, 2);
+      writeFileSync(join(dir, 'profile', 'chapter-summaries.v1.json'), '{broken');
+      await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
+      assert.equal(counted, 3);
+      // Nothing is kept when counting fails, so the next start tries again.
+      const none = await cachedChapterSummaries(join(dir, 'missing.sqlite'), join(dir, 'other'), async () => undefined);
+      assert.equal(none, undefined);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
