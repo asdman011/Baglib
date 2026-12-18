@@ -28,6 +28,7 @@ import { useTodayCourses } from './useTodayCourses';
 import { CourseCard, useOpenCourse } from '../courses/CourseCard';
 import type { TodayCourseRow } from '../../../shared/today-courses';
 import { civilDate } from '../../../shared/study-planner';
+import { readLastTodayCard, readTodayCard, writeTodayCard } from '../../utils/today-card-cache';
 import { formatCountText } from '../../../shared/count-format';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
 import {
@@ -174,8 +175,19 @@ interface HadithOfToday {
   sharh: ResolvedSharh | null;
 }
 
+// KEY-740: today's hadith is remembered for the day, so the next start shows it at once without opening the Sunnah corpus.
+const HADITH_CARD = 'hadith';
+const hadithCardKey = (day: string, lang: string, showSharh: boolean, grouped: boolean) =>
+  `${day}|${lang}|${showSharh ? 1 : 0}|${grouped ? 1 : 0}`;
+
+function cachedHadithFor(lang: string): HadithOfToday | null {
+  const last = readLastTodayCard<HadithOfToday>(HADITH_CARD);
+  return last && last.key.startsWith(`${civilDate(new Date())}|${lang}|`) ? last.value : null;
+}
+
 function useHadithOfToday(lang: string): HadithOfToday | null {
-  const [state, setState] = useState<HadithOfToday | null>(null);
+  // Today is drawn only in the window (not in the prebuilt page), so the remembered hadith can be read on first render.
+  const [state, setState] = useState<HadithOfToday | null>(() => (typeof window === 'undefined' ? null : cachedHadithFor(lang)));
   const [sharhVersion, setSharhVersion] = useState(0);
 
   useEffect(() => {
@@ -203,13 +215,21 @@ function useHadithOfToday(lang: string): HadithOfToday | null {
     void (async () => {
       try {
         const settingsApi = window.electronAPI?.settings;
-        const [catalog, savedShowSharh, savedGrouped] = await Promise.all([
-          api.catalog(),
+        const [savedShowSharh, savedGrouped] = await Promise.all([
           settingsApi?.get ? settingsApi.get(TODAY_HADITH_SHARH_KEY, true).catch(() => true) : Promise.resolve(true),
           settingsApi?.get ? settingsApi.get(TODAY_HADITH_SHARH_GROUPED_KEY, false).catch(() => false) : Promise.resolve(false),
         ]);
+        if (!alive) return;
+        const cacheKey = hadithCardKey(civilDate(new Date()), lang, savedShowSharh !== false, savedGrouped === true);
+        const cached = readTodayCard<HadithOfToday>(HADITH_CARD, cacheKey);
+        if (cached) {
+          setState(cached);
+          return;
+        }
+        const catalog = await api.catalog();
         if (!alive || !catalog?.ok) return;
-        const pick = pickHadithOfDay(catalog.data, civilDate(new Date()));
+        const day = civilDate(new Date());
+        const pick = pickHadithOfDay(catalog.data, day);
         if (!pick) return;
         const chapter = await api.chapter(pick.collection, pick.chapter);
         if (!alive || !chapter?.ok) return;
@@ -230,7 +250,9 @@ function useHadithOfToday(lang: string): HadithOfToday | null {
               )
             : null;
         if (!alive) return;
-        setState({ collection: pick.collection, chapter: pick.chapter, chapterTitle, hadith, sharh });
+        const value: HadithOfToday = { collection: pick.collection, chapter: pick.chapter, chapterTitle, hadith, sharh };
+        writeTodayCard(HADITH_CARD, hadithCardKey(day, lang, showSharh, fallbackGrouped), value);
+        setState(value);
       } catch {
         // No Sunnah pack: the card simply stays hidden.
       }

@@ -133,13 +133,14 @@ export const QuickNoteScratchpad: React.FC<{
   useOpenStudyLink();
   const slashLabels = { link: t('slashLink'), card: t('slashCard'), quran: t('slashQuran'), hadith: t('slashHadith'), poem: t('slashPoem'), heading: t('studyHeading'), quote: t('studyQuote'), list: t('studyList'), table: t('slashTable'), calloutNote: t('slashCalloutNote'), calloutTip: t('slashCalloutTip'), calloutWarning: t('slashCalloutWarning'), date: t('slashDate'), salla: t('slashSalla'), azza: t('slashAzza'), subhanahu: t('slashSubhanahu'), radiyaHu: t('slashRadiyaHu'), radiyaHa: t('slashRadiyaHa'), rahimahu: t('slashRahimahu') };
   const draftKey = ownDraftKey ?? (initialContent !== undefined ? 'study.capture.draft.v1' : DRAFT_KEY);
-  const { notes } = useStudyNotes();
   const [title, setTitle] = useState(initialNote?.title || '');
   const [content, setContent] = useState(initialNote?.content || initialContent || '');
   const [tagsInput, setTagsInput] = useState(initialNote?.tags.join(', ') || '');
   const [aliasesInput, setAliasesInput] = useState(initialNote?.aliases.join(', ') || '');
   const [workId, setWorkId] = useState(initialNote?.workId || '');
   const [linksOpen, setLinksOpen] = useState<null | 'insert' | 'source'>(null);
+  // KEY-740: the note list feeds the editor's links and the link picker, so it is read once the notepad is in use.
+  const { notes } = useStudyNotes({ enabled: engaged || linksOpen !== null || Boolean(initialNote) });
   // KEY-467: the simple toolbar by default; the extended one is chosen from the ⋯ menu (remembered on this device).
   const [extended, setExtended] = useState(() => { try { return localStorage.getItem('baglib-quicknote-toolbar') === 'extended'; } catch { return false; } });
   const [moreOpen, setMoreOpen] = useState(false);

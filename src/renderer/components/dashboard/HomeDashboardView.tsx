@@ -175,10 +175,13 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
     []
   );
 
+  // KEY-740: the streak and the Raqaiq preview show only in the hidden secondary sections or the companion tile, so
+  // they aren't asked for at start (the Raqaiq query also opened the Feed database).
+  const wantsStreak = SHOW_SECONDARY_SECTIONS || showCompanionTile;
   useEffect(() => {
     let alive = true;
     const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-    if (statisticsAddonEnabled && api?.statistics?.getStreakStats) {
+    if (wantsStreak && statisticsAddonEnabled && api?.statistics?.getStreakStats) {
       api.statistics
         .getStreakStats()
         .then((stats) => {
@@ -188,7 +191,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
         })
         .catch(() => {});
     }
-    if (feedAddonEnabled && api?.feed?.listItems) {
+    if (SHOW_SECONDARY_SECTIONS && feedAddonEnabled && api?.feed?.listItems) {
       api.feed
         .listItems({ smartView: 'raqaiq', unreadOnly: true, limit: 1 })
         .then((rows) => {
@@ -201,7 +204,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
     return () => {
       alive = false;
     };
-  }, [feedAddonEnabled, statisticsAddonEnabled]);
+  }, [feedAddonEnabled, statisticsAddonEnabled, wantsStreak, SHOW_SECONDARY_SECTIONS]);
 
   // Today dual date: Gregorian & Hijri
   const today = useMemo(() => new Date(), []);

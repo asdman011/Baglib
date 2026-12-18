@@ -8,6 +8,7 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { QuranMushafView } from '../quran/QuranMushafView';
 import { resolveJuzForPage } from './KhatmahDashboardModule';
 import { getQuranReaderCatalog } from '../../utils/quran-catalog';
+import { clearTodayCard, readTodayCard, whenIdle, writeTodayCard } from '../../utils/today-card-cache';
 import { openQuranPage } from '../../utils/quran-navigation';
 import {
   loadQuranContinueReading,
@@ -42,6 +43,15 @@ const DASHBOARD_SURAHS = SURAH_NAMES_AR.map((arabic, index) => ({
 
 const NOOP = () => {};
 
+// KEY-740: the card remembers the page it last showed. A new start paints that page at once and checks for a newer one
+// once the page is idle, so the Quran reader isn't started while Today is still drawing.
+const QURAN_CARD = 'quran';
+const QURAN_CARD_SLOT = 'last';
+function cachedQuranCard(): LoadedCardState | null {
+  const value = readTodayCard<LoadedCardState>(QURAN_CARD, QURAN_CARD_SLOT);
+  return value && typeof value.pageNumber === 'number' && typeof value.layout === 'string' ? value : null;
+}
+
 interface LoadedCardState {
   pageNumber: number;
   pageSource: DashboardQuranPageSource;
@@ -65,7 +75,9 @@ export const DashboardQuranCard: React.FC = () => {
   const addonsReady = addonsLoaded || !addonsApi();
   const quranEnabled = addonsReady && isEnabled('quran');
 
-  const [state, setState] = useState<LoadedCardState | null>(null);
+  // The remembered page is read on first render (Today isn't in the prebuilt page, so nothing to hydrate).
+  const [state, setState] = useState<LoadedCardState | null>(() => (typeof window === 'undefined' ? null : cachedQuranCard()));
+  const startedFromCache = useRef(state !== null);
   const [loading, setLoading] = useState<boolean>(false);
   const [refreshTick, setRefreshTick] = useState<number>(0);
   const requestVersion = useRef(0);
@@ -198,7 +210,7 @@ export const DashboardQuranCard: React.FC = () => {
         }
 
         if (!mushafSource || !quranApi.mushafPage) {
-          setState({
+          const next: LoadedCardState = {
             pageNumber: targetPage,
             pageSource: resolution.source,
             mushafPage: null,
@@ -207,7 +219,9 @@ export const DashboardQuranCard: React.FC = () => {
             khatmahId: activeKhatmah?.id,
             juzEndPages: activeKhatmah?.binding?.juzEndPages,
             noLayoutInstalled: true,
-          });
+          };
+          clearTodayCard(QURAN_CARD);
+          setState(next);
           return;
         }
 
@@ -220,7 +234,7 @@ export const DashboardQuranCard: React.FC = () => {
           .catch(() => null);
         if (!alive || version !== requestVersion.current) return;
 
-        setState({
+        const next: LoadedCardState = {
           pageNumber: targetPage,
           pageSource: resolution.source,
           mushafPage: pageRes?.ok ? pageRes.data : null,
@@ -229,7 +243,10 @@ export const DashboardQuranCard: React.FC = () => {
           khatmahId: activeKhatmah?.id,
           juzEndPages: activeKhatmah?.binding?.juzEndPages,
           noLayoutInstalled: !(pageRes?.ok && pageRes.data),
-        });
+        };
+        if (next.mushafPage) writeTodayCard(QURAN_CARD, QURAN_CARD_SLOT, next);
+        else clearTodayCard(QURAN_CARD);
+        setState(next);
       } finally {
         if (alive && version === requestVersion.current) {
           setLoading(false);
@@ -237,10 +254,16 @@ export const DashboardQuranCard: React.FC = () => {
       }
     };
 
-    const timer = window.setTimeout(() => void load(), 0);
+    // First load of this mount: show the remembered page now and refresh when idle. Later refreshes (a reading
+    // change, a new plan) load straight away.
+    const fromCache = refreshTick === 0 && startedFromCache.current;
+    const cancel = fromCache ? whenIdle(() => void load()) : (() => {
+      const timer = window.setTimeout(() => void load(), 0);
+      return () => window.clearTimeout(timer);
+    })();
     return () => {
       alive = false;
-      window.clearTimeout(timer);
+      cancel();
     };
   }, [quranEnabled, refreshTick]);
 

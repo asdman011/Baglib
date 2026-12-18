@@ -5,7 +5,8 @@ import { studyNoteHeading } from '../../shared/study-notes';
 import type { KnowledgeItemDTO } from '../../shared/types/knowledge';
 import { useWorkspace } from '../components/context/WorkspaceContext';
 
-export function useStudyNotes() {
+/** `enabled: false` waits to read the notes until a caller needs them (KEY-740: Today's notepad reads them when used). */
+export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
   const { bookNotes } = useWorkspace();
   const [saved, setSaved] = useState<StudyNote[]>([]);
   const [knowledge, setKnowledge] = useState<KnowledgeItemDTO[]>([]);
@@ -33,12 +34,13 @@ export function useStudyNotes() {
     setLoading(false);
   }, []);
   useEffect(() => {
+    if (!enabled) return;
     const timer = setTimeout(() => void refresh(), 0);
     const unsubscribe = window.electronAPI?.studyNotes?.onChanged(() => void refresh());
     const update = () => void refresh();
     window.addEventListener('baglib:notes-changed', update);
     return () => { invalidate(); clearTimeout(timer); unsubscribe?.(); window.removeEventListener('baglib:notes-changed', update); };
-  }, [refresh, invalidate]);
+  }, [refresh, invalidate, enabled]);
   const notes = useMemo(() => {
     const all = new Map<string, StudyNote>();
     if (!loadedKnowledge) for (const note of bookNotes) all.set(note.id, { id: note.id, title: studyNoteHeading(note.content), content: note.content, aliases: [], tags: [], workId: note.bookId, createdAt: note.createdAt, updatedAt: note.createdAt });
