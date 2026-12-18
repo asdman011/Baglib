@@ -1,3 +1,10 @@
+## KEY-740 follow-up: no freeze on the first start — related hadiths looked up by id (2026-12-18). Agent: Claude Code. Status: pushed
+- **Asked:** Ammar: "Yes, fix it" (the ~3 s freeze on the very first start).
+- **Cause** (packaged app with `BAGLIB_FREEZE_PROFILE=1`, fresh profile, files pushed out of the OS cache): 3242 ms on the main process in `SunnahResearchCorpus.research` (`sunnah:research`, Today's sharh) — related hadiths used `ORDER BY id LIMIT 1 OFFSET n`, walking the table. Not the Quran setup (its unzip already runs in `quran-worker`).
+- **Fix:** `src/main/services/sunnah/research-corpus.ts`: `denseIds` set at open (lone MIN/MAX on rowid + total of chapter counts); research looks the row up by `id = position + 1`, OFFSET kept as fallback. Test in `tests/services/sunnah-chapter-summaries.test.ts` compares both on 40 real hadiths.
+- **Measured** (installer rebuilt, `release/key740`): very first start, Today filled 1354–1646 ms (was 10.8–15.3 s); no freeze logged.
+- **Checks:** tsc, build:main pass; Sunnah tests 72/72; eslint clean apart from an older warning. `baglib://` handler restored; throwaway profiles deleted.
+
 ## KEY-740 follow-up: first start after installing — hadith worker no longer recounts chapters; counts shipped with the installer (2026-12-18). Agent: Claude Code. Status: pushed
 - **Asked:** Ammar: "Yes, fix it" (first start after install), then "measure first, then decide" on caching tomorrow's hadith.
 - **Cause found** (CDP probe timing each request after pushing files out of the OS cache): `sunnah:chapter` runs in the hadith worker (`src/main/sunnah-search-worker.ts`), which built its own `SunnahResearchCorpus` and ran the full chapter GROUP BY — 8–10 s cold, 0.5 s warm.

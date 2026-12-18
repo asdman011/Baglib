@@ -181,7 +181,9 @@ Then the first start after installing (follow-up, same day). Probing each reques
 
 Measured after the fixes: cold chapter load 8.2–10.6 s → 0.12–0.17 s. Very first start after the build: hadith 10.8–15.3 s → **4.2 s**. A new day's first start on the library copy: hadith 1.45 s → **1.14 s** (median), ~0.3 s after the splash. Background caching of tomorrow's hadith was considered and **not built**: the gap left is ~0.3 s, and on a real new day the Quran card keeps its page.
 
-Left on the very first start: the main process is blocked ~2.9 s by the Quran first-run setup unpacking its bundled packs with `unzipSync` (`services/quran/install-package.ts`), logged by the stall monitor with `quran:reader-catalog` running. Once per install; the fix (unpack off the main process) is a separate change.
+The ~3 s freeze left on the very first start was **not** the Quran setup (its unpacking already runs in a worker). With `BAGLIB_FREEZE_PROFILE=1` the packaged app's freeze monitor showed 3242 ms inside `SunnahResearchCorpus.research` on the main process: related hadiths were fetched with `ORDER BY id LIMIT 1 OFFSET n`, which walks every row before n. The corpus ids are gapless (1..73,325; 638/638 sampled links matched id = position + 1), so the corpus checks that once at open (lone MIN and MAX on the rowid, total from the chapter counts) and looks the row up by id, keeping OFFSET for a corpus with gaps. A test compares both lookups on 40 hadiths of the real corpus.
+
+Measured after this fix, installed build, fresh profile, files out of memory: **Today filled 1354–1646 ms on the very first start** (was 10.8–15.3 s), no freeze logged.
 
 Not covered: a cold start after a reboot, first-run font scan on another PC, and code signing.
 

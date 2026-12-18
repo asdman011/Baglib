@@ -36,6 +36,8 @@ export class SunnahResearchCorpus {
   private hasSourceBooks = false;
   /** KEY-740: where each chapter's rows lie (first and last id), so a chapter is read without reading its whole book. */
   private chapterRanges = new Map<string, [number, number]>();
+  /** KEY-740: ids run 1..N with no gaps, so the row at a given position is the one with id position+1. */
+  private denseIds = false;
   private stats?: Promise<SunnahStatistics>;
   readonly catalog: SunnahCatalog;
   /** `summaries` may come from {@link readChapterSummaries} run elsewhere (KEY-602: off the main process). */
@@ -54,6 +56,14 @@ export class SunnahResearchCorpus {
       // A corpus attached by the user may predate the matched-word column.
       this.hasRootWords = (this.db.pragma('table_info(quran_hadith_root_bridge)') as { name: string }[]).some(item => item.name === 'matched_words_json');
       summaries ??= readChapterSummaries(this.db);
+      // Cheap: a lone MIN or MAX reads one end of the rowid tree (both in one query would scan the table), and the
+      // chapter counts add up to the row count.
+      const bounds = {
+        low: (this.db.prepare('SELECT MIN(id) AS v FROM hadiths').get() as { v: number | null }).v,
+        high: (this.db.prepare('SELECT MAX(id) AS v FROM hadiths').get() as { v: number | null }).v,
+      };
+      const total = summaries.reduce((sum, row) => sum + Number(row.count || 0), 0);
+      this.denseIds = bounds.low === 1 && bounds.high === total;
       for (const row of summaries) {
         const first = Number(row.first_id), last = Number(row.last_id);
         if (Number.isSafeInteger(first) && Number.isSafeInteger(last) && first <= last) this.chapterRanges.set(`${row.book_key}|${Number(row.chapter)}`, [first, last]);
@@ -333,7 +343,11 @@ export class SunnahResearchCorpus {
     const related: SunnahSearchHit[] = [];
     for (const link of links.slice(0, 5)) {
       // Repeated edition references stay distinct; output row index is the identity.
-      const target = link.output_row_index === undefined ? undefined : this.db.prepare(`SELECT ${baseColumns} FROM hadiths ORDER BY id LIMIT 1 OFFSET ?`).get(link.output_row_index) as Row | undefined;
+      // KEY-740: OFFSET walks every row before it (3.2 s cold on the main process for one hadith's links); with gapless
+      // ids the same row is a direct lookup. The book and number check below stays either way.
+      const target = link.output_row_index === undefined ? undefined : (this.denseIds
+        ? this.db.prepare(`SELECT ${baseColumns} FROM hadiths WHERE id=?`).get(link.output_row_index + 1)
+        : this.db.prepare(`SELECT ${baseColumns} FROM hadiths ORDER BY id LIMIT 1 OFFSET ?`).get(link.output_row_index)) as Row | undefined;
       if (target && target.book_key === link.book && String(target.Hadith_number) === String(link.hadith_number)) related.push({ ...this.hit(target), similarity: link.similarity });
     }
     // Review records point at their candidates; those rows are never changed by the link.

@@ -107,3 +107,27 @@ describe('KEY-740: a chapter is read from its own id range', () => {
     } finally { ranged.close(); whole.close(); }
   });
 });
+
+describe('KEY-740: related hadiths are found by id, not by walking the table', () => {
+  it('gives the same related hadiths as the position lookup', { skip: !existsSync(dbPath) }, () => {
+    const db = new Database(dbPath, { readonly: true });
+    const summaries = readChapterSummaries(db);
+    const ids = (db.prepare("SELECT id FROM hadiths WHERE Itqan_Corroborating_Hadiths_JSON LIKE '%output_row_index%' ORDER BY id LIMIT 40").all() as { id: number }[]).map(r => r.id);
+    db.close();
+    const direct = new SunnahResearchCorpus(dbPath, summaries);
+    const walked = new SunnahResearchCorpus(dbPath, summaries);
+    // The real corpus has gapless ids; the second copy is made to use the old position lookup.
+    assert.equal((direct as unknown as { denseIds: boolean }).denseIds, true);
+    (walked as unknown as { denseIds: boolean }).denseIds = false;
+    try {
+      assert.equal(ids.length, 40);
+      let related = 0;
+      for (const id of ids) {
+        const a = direct.research(id);
+        related += a.related.length;
+        assert.deepEqual(a.related, walked.research(id).related, String(id));
+      }
+      assert.ok(related > 0);
+    } finally { direct.close(); walked.close(); }
+  });
+});
