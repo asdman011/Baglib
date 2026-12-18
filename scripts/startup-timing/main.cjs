@@ -52,11 +52,16 @@ app.on('browser-window-created', (_, win) => {
   });
   (async () => {
     for (let i = 0; i < 600; i++) {
-      const s = await ev(`(() => { const splash = document.querySelector('[role="dialog"][aria-modal="true"]'); return { body: document.body ? document.body.innerText.length : 0, splash: !!splash, nav: !!document.querySelector('nav, aside, [data-dashboard-view]') }; })()`);
+      const s = await ev(`(() => { const q = x => !!document.querySelector(x); const splash = document.querySelector('[role="dialog"][aria-modal="true"]'); return { body: document.body ? document.body.innerText.length : 0, splash: !!splash, nav: q('nav, aside, [data-dashboard-view]'), books: q('[data-today-books-list], [data-today-books-none], [data-today-empty-library]'), hadith: q('[data-today-hadith]'), quran: q('[data-dashboard-quran-preview], [data-dashboard-quran-setup]') }; })()`);
       if (s && s.body > 0) mark('firstContent');
       if (s && s.splash) mark('splashShown');
       if (s && s.nav) mark('appShellPresent');
-      if (s && s.nav && !s.splash && ('splashShown' in marks || i >= 4)) { mark('splashGone'); break; }
+      if (s && s.nav && !s.splash && ('splashShown' in marks || i >= 4)) mark('splashGone');
+      // KEY-740: Today's own cards, so the time to a filled home screen is measured, not only the shell.
+      if (s && s.books) mark('todayBooks');
+      if (s && s.hadith) mark('todayHadith');
+      if (s && s.quran) mark('todayQuran');
+      if ('splashGone' in marks && 'todayHadith' in marks && 'todayQuran' in marks) { mark('todayFilled'); break; }
       await new Promise(r => setTimeout(r, 25));
     }
     await new Promise(r => setTimeout(r, 3000));
@@ -79,4 +84,5 @@ app.on('browser-window-created', (_, win) => {
     app.exit(0);
   })();
 });
-require(path.join(repo, 'dist/main/index.js'));
+// KEY-740: start through the app's real entry (compile cache on) unless BAGLIB_BOOT=0.
+require(path.join(repo, process.env.BAGLIB_BOOT === '0' ? 'dist/main/index.js' : 'dist/main/boot.js'));

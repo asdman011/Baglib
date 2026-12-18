@@ -67,7 +67,8 @@ function stopRendererServer() {
 }
 
 try {
-  await ensureRendererServer();
+  // BAGLIB_RENDERER=export times the built page (npm run build:renderer) instead of the dev server.
+  if (process.env.BAGLIB_RENDERER !== 'export') await ensureRendererServer();
   for (let i = 1; i <= runs; i++) {
     const env = {
       ...process.env,

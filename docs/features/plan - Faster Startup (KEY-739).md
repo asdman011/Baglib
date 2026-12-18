@@ -1,6 +1,6 @@
 # Plan: make BagLib start faster (KEY-739)
 
-Status: **plan, 2026-12-18 (Claude Code)**. Two research passes ran at the same time: Antigravity (Gemini 4 Neon high) audited BagLib's code, and Gemini 4 Neon (high, Google Search on) in the browser researched other apps and Electron practice with sources. Claude checked both: the code claims against the code and by measurement, the key outside links by opening them. Building waits for the user's choice in section 6.
+Status: **phases 1–7 built and measured in KEY-740, 2026-12-18 (Claude Code); results in section 8.** Phase 0's trace and phase 8 ride with KEY-621 and the first packaged build (KEY-591). Originally: plan, 2026-12-18 (Claude Code). Two research passes ran at the same time: Antigravity (Gemini 4 Neon high) audited BagLib's code, and Gemini 4 Neon (high, Google Search on) in the browser researched other apps and Electron practice with sources. Claude checked both: the code claims against the code and by measurement, the key outside links by opening them. Building waits for the user's choice in section 6.
 
 Architecture kept as it is: Electron main process + Next.js static-export page + add-on host + better-sqlite3, and Work → Edition → Source. Nothing here swaps a framework, adds a dependency or changes the database schema.
 
@@ -133,3 +133,31 @@ What's not recommended:
 - Electron-builder `files` lists only five `node_modules` packages, while the main bundle loads cheerio, linkedom and others from `node_modules`. Check that the first packaged build includes them (they're production dependencies, so electron-builder should add them, but nobody has checked a packaged build yet).
 - Whether the KEY-621 freeze is the Feed/Coursera session start (trace, phase 0).
 - Whether Node's compile cache works inside `app.asar` (phase 6, packaged build).
+
+## 8. Results (KEY-740, 2026-12-18, Claude Code)
+
+Measured with `scripts/startup-timing` (`BAGLIB_RENDERER=export`, the built page as in a packaged app) on a throwaway copy of the real profile (300 MB library, Sunnah corpus, Quran packs). Warm runs, median of runs 2–4; milliseconds from process start.
+
+| Mark | Before | After |
+|---|---|---|
+| Electron ready | 610 | 296 |
+| Window created | 686 | 333 |
+| Page ready to show | 839 | 552 |
+| Splash gone | 1180 | 869 |
+| Hadith of today shown | 2197 | 828 |
+| Quran card shown | 2219 | 1091 |
+| Today fully filled | ~2200 | **1091** |
+| Requests from the page at start | 109 | 102 |
+
+Main-file load (time to `require` the bundle, `Module._load` timed): ~370 ms → ~157 ms with lazy libraries → ~110–120 ms with the compile cache.
+
+What each phase did:
+- **1 + 5, Today.** Today's hadith and the last Quran page are remembered (`src/renderer/utils/today-card-cache.ts`) and shown on first render; the hadith is keyed by civil date, language and the two sharh settings, the Quran card refreshes in idle time. The streak stats and the hidden Raqaiq preview are asked for only when they are shown; the notepad loads its notes when it is used. Kept: the prayer-times gate (under 1 ms) and the splash fade (it overlaps a screen that is already drawn).
+- **2, lazy libraries.** `src/main/lazy-libs.ts` loads cheerio, linkedom, the feed extractor, js-mdict and Readability on first use (20 call sites switched, call shapes unchanged); the Word exporters and `dns/promises` load when used. A unit test fails if a heavy library is imported at the top of a main-process module again. `defuddle` was already a dynamic import. UI text stays in main: the gain was small once the compile cache was on.
+- **3, window first.** The window opens right after the database, the add-on host and the asset protocols; save recovery, planner reminders and the storage watch run after it (~45 ms moved). The page filter only listens now, so it is installed before the window.
+- **4, Feed/Coursera sessions.** Nothing opens them at start any more: the page filter is added when each session is created (`session-created`), and the page filter, frame filter and content shield recognise them by their folder (`src/main/services/browser/partition-session.ts`) instead of calling `session.fromPartition`. The KEY-613 ad-blocker warm-up at 4 s / 7 s is kept: it runs after Today is filled and saves the first Feed page a wait.
+- **6, compile cache.** `src/main/boot.ts` is the new entry (`package.json` `main`): it turns on Node's compile cache under the profile and writes it 8 s after start (Electron's exit skips Node's own write). Minifying was tried and **rejected**: about 10 ms slower here, and crash stacks become unreadable.
+- **7, clean-ups.** The reminder check still looks at snoozes every second but does the full prayer/rhythm check once per new minute. The modesty engine ships only the two LiteRT builds it can load (plain and compat); the threaded and JSPI builds (~24 MB) are dropped. Not done: a lighter "today's books" query (no measured cost) and removing `plugins: true` (no measured cost; it may still be needed for PDFs shown inside pages).
+
+Not covered yet: a cold start after a reboot, and the packaged app (compile cache inside `app.asar`, Defender, first-run fonts). Both belong to phase 8 with the first packaged build, which needs the user's go-ahead.
+
