@@ -174,7 +174,14 @@ The packaged build was checked: the entry is `boot.js`, the compile cache works 
 
 Found and fixed on the way: the hadith library counts every chapter when it opens (a GROUP BY over all 73,325 hadiths, reading most of the 1.5 GB file): ~0.5 s warm and many seconds after a restart, on every new day's first start. The counts are now kept in the profile (`cachedChapterSummaries`, keyed by the file's path, size and time). A new day's first start went from 2133–2311 ms to 1452–1790 ms (hadith).
 
-Still slow: the very first start after installing shows the hadith after 11–12 s. A fresh start with the file already read once takes 1.7–2.1 s with or without saved counts, so the time is the first read of the newly written 1.5 GB file from disk (and possibly Defender scanning it), which happens once. The rest of Today is usable meanwhile (splash gone at 1.6–1.9 s). Shipping the chapter counts with the installer would avoid most of that first read (*idea, not measured*).
+Then the first start after installing (follow-up, same day). Probing each request over CDP after pushing the files out of the OS cache found the real cause: **chapters are loaded in the hadith worker, which opened its own copy of the corpus and counted every chapter again without the saved counts** — 8–10 s when the file isn't in memory, 0.5 s when it is (so warm runs hid it). Fixes:
+- The worker gets the chapter counts from the main process (`SunnahSearchProcess` takes them; `ipc/sunnah.ts` `summariesFor`).
+- The installer ships the counts (`scripts/sunnah-chapters/build.mjs`, run by `npm run package`; `<corpus>.chapters.json` in resources/sunnah), used only when its stamp (size + SHA-256 of the first MiB) matches the shipped file. Profile cache bumped to v2.
+- A chapter is read from its own id range (counts now carry `first_id`/`last_id`; `NOT INDEXED` keeps SQLite on the rowid range), instead of every row of its book. A test compares every 10th chapter and the one non-contiguous chapter against the old query.
+
+Measured after the fixes: cold chapter load 8.2–10.6 s → 0.12–0.17 s. Very first start after the build: hadith 10.8–15.3 s → **4.2 s**. A new day's first start on the library copy: hadith 1.45 s → **1.14 s** (median), ~0.3 s after the splash. Background caching of tomorrow's hadith was considered and **not built**: the gap left is ~0.3 s, and on a real new day the Quran card keeps its page.
+
+Left on the very first start: the main process is blocked ~2.9 s by the Quran first-run setup unpacking its bundled packs with `unzipSync` (`services/quran/install-package.ts`), logged by the stall monitor with `quran:reader-catalog` running. Once per install; the fix (unpack off the main process) is a separate change.
 
 Not covered: a cold start after a reboot, first-run font scan on another PC, and code signing.
 
