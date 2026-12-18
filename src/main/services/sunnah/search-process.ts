@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import path from 'node:path';
+import type { ChapterSummaryRow } from './research-corpus';
 import type { NarratorConnection } from '../../../shared/narrator-path';
 import type { HadithPairs, RenderingQuery } from '../../../shared/renderings';
 import type { PhraseQuery, PhraseResult } from '../../../shared/phrase-search';
@@ -10,7 +11,8 @@ export class SunnahSearchProcess {
   private timeout?: ReturnType<typeof setTimeout>;
   private idle?: ReturnType<typeof setTimeout>;
   private pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
-  constructor(private filename: string) {}
+  /** KEY-740: `summaries` are the corpus's chapter counts, so the worker doesn't count them again (8–10 s cold). */
+  constructor(private filename: string, private summaries?: ChapterSummaryRow[]) {}
   search(query: SunnahResearchQuery): Promise<SunnahSearchHit[]> { return this.ask({ query }) as Promise<SunnahSearchHit[]>; }
   phrase(phrase: PhraseQuery): Promise<PhraseResult> { return this.ask({ phrase }) as Promise<PhraseResult>; }
   pairs(pairs: RenderingQuery): Promise<HadithPairs> { return this.ask({ pairs }) as Promise<HadithPairs>; }
@@ -24,7 +26,7 @@ export class SunnahSearchProcess {
     if (this.pending.size) return Promise.reject(new Error('busy'));
     clearTimeout(this.idle);
     if (!this.worker) {
-      const worker = new Worker(path.join(__dirname, 'sunnah-search-worker.js'), { workerData: { filename: this.filename } });
+      const worker = new Worker(path.join(__dirname, 'sunnah-search-worker.js'), { workerData: { filename: this.filename, summaries: this.summaries } });
       this.worker = worker;
       worker.on('message', message => {
         const job = this.pending.get(message.id); if (!job) return;

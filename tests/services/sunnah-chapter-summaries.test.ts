@@ -41,7 +41,7 @@ describe('KEY-740: chapter counts are kept in the profile', () => {
       const corpus = join(dir, 'corpus.sqlite');
       writeFileSync(corpus, 'one');
       let counted = 0;
-      const count = async () => { counted++; return [{ book_key: 'Bukhari', chapter: 1, count: 7 }]; };
+      const count = async () => { counted++; return [{ book_key: 'Bukhari', chapter: 1, count: 7, first_id: 1, last_id: 7 }]; };
       const first = await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
       const second = await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
       assert.equal(counted, 1);
@@ -50,12 +50,60 @@ describe('KEY-740: chapter counts are kept in the profile', () => {
       utimesSync(corpus, new Date(), new Date(Date.now() + 5000));
       await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
       assert.equal(counted, 2);
-      writeFileSync(join(dir, 'profile', 'chapter-summaries.v1.json'), '{broken');
+      writeFileSync(join(dir, 'profile', 'chapter-summaries.v2.json'), '{broken');
       await cachedChapterSummaries(corpus, join(dir, 'profile'), count);
       assert.equal(counted, 3);
       // Nothing is kept when counting fails, so the next start tries again.
       const none = await cachedChapterSummaries(join(dir, 'missing.sqlite'), join(dir, 'other'), async () => undefined);
       assert.equal(none, undefined);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('KEY-740: chapter counts shipped with the installer', () => {
+  it('are used only for the exact corpus file they were counted from', async () => {
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { cachedChapterSummaries, corpusStamp, shippedChaptersFile } = await import('../../src/main/services/sunnah/chapter-summaries');
+    const dir = mkdtempSync(join(tmpdir(), 'baglib-shipped-'));
+    try {
+      const corpus = join(dir, 'corpus.sqlite');
+      writeFileSync(corpus, 'SQLite format 3\0 the shipped corpus');
+      assert.equal(shippedChaptersFile(corpus), join(dir, 'corpus.chapters.json'));
+      const rows = [{ book_key: 'Muslim', chapter: 2, count: 3, first_id: 10, last_id: 12 }];
+      writeFileSync(shippedChaptersFile(corpus), JSON.stringify({ version: 2, stamp: await corpusStamp(corpus), rows }));
+      let counted = 0;
+      const count = async () => { counted++; return [{ book_key: 'Muslim', chapter: 2, count: 99, first_id: 10, last_id: 12 }]; };
+      assert.deepEqual(await cachedChapterSummaries(corpus, join(dir, 'p1'), count), rows);
+      assert.equal(counted, 0);
+      // A different file of any kind (same size or not) is counted, not given the shipped numbers.
+      writeFileSync(corpus, 'SQLite format 3\0 the shipped corpuX');
+      assert.equal((await cachedChapterSummaries(corpus, join(dir, 'p2'), count))?.[0]?.count, 99);
+      assert.equal(counted, 1);
+      writeFileSync(shippedChaptersFile(corpus), '{damaged');
+      await cachedChapterSummaries(corpus, join(dir, 'p3'), count);
+      assert.equal(counted, 2);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('KEY-740: a chapter is read from its own id range', () => {
+  it('returns the same hadiths as reading the whole book', { skip: !existsSync(dbPath) }, () => {
+    const db = new Database(dbPath, { readonly: true });
+    const summaries = readChapterSummaries(db);
+    db.close();
+    assert.ok(summaries.every(row => Number.isSafeInteger(Number(row.first_id)) && Number(row.first_id) <= Number(row.last_id)));
+    const withoutRanges = summaries.map(row => Object.fromEntries(Object.entries(row).filter(([name]) => name !== 'first_id' && name !== 'last_id')));
+    const ranged = new SunnahResearchCorpus(dbPath, summaries);
+    const whole = new SunnahResearchCorpus(dbPath, withoutRanges);
+    try {
+      const all = ranged.catalog.collections.flatMap(c => c.chapters.map(ch => ({ id: c.id, number: ch.number })));
+      // Every 10th chapter, plus each chapter whose id range also holds other chapters' rows.
+      const spread = summaries.filter(r => Number(r.last_id) - Number(r.first_id) + 1 !== Number(r.count)).map(r => String(r.chapter));
+      const sample = all.filter((c, i) => i % 10 === 0 || spread.includes(String(c.number)));
+      assert.ok(sample.length > 50);
+      for (const { id, number } of sample) assert.deepEqual(ranged.chapter(id, number), whole.chapter(id, number), `${id} ${number}`);
+    } finally { ranged.close(); whole.close(); }
   });
 });

@@ -13,7 +13,7 @@
     "build:main": "tsup",
     "build:renderer": "next build src/renderer",
     "build": "npm run build:main && npm run build:renderer",
-    "package": "npm run build && electron-builder",
+    "package": "npm run build && node scripts/sunnah-chapters/build.mjs && electron-builder",
     "start": "next start",
     "test": "node scripts/test-runner.js",
     "test:tts:live": "node scripts/tts-live/run.mjs",

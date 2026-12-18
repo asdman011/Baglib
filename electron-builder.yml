@@ -17,6 +17,12 @@ extraResources:
   # The owners authorized bundling it; it is built locally by tools/hadith-alignment and never committed.
   - from: tools/hadith-alignment/data/output/sunnah_merged_quranlab_v1.sqlite
     to: sunnah/sunnah_merged_quranlab_v1.sqlite
+  # KEY-740: its chapter counts, written by scripts/sunnah-chapters/build.mjs (npm run package runs it), so the first
+  # start after installing doesn't read the whole file to count them. Used only when they match the shipped file.
+  - from: .baglib-data/sunnah-chapters
+    to: sunnah
+    filter:
+      - "*.chapters.json"
   # KEY-264: the basic Quran packs (every local QUL resource except recitation audio, about 290 MB), installed
   # on first run from resources/quran. Audio (3.9 GB) stays an in-app download. Local only; never committed.
   - from: repos/Quran/QUL Developer Resources

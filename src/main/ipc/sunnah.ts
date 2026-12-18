@@ -3,6 +3,7 @@ import { validPhraseQuery } from '../../shared/phrase-search';
 import { validRenderingQuery } from '../../shared/renderings';
 import { slashLane } from '../services/slash-search-jobs';
 import { SunnahSearchProcess } from '../services/sunnah/search-process';
+import { cachedChapterSummaries } from '../services/sunnah/chapter-summaries';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
@@ -69,10 +70,15 @@ export function registerSunnahIpc(): void {
     try { selected = JSON.parse(await (await import('node:fs/promises')).readFile(path.join(app.getPath('userData'), 'sunnah', 'research-source.json'), 'utf8')).filename; } catch { /* default attached corpus */ }
     return [selected, ...sunnahResearchPaths({ packaged: app.isPackaged, userData: app.getPath('userData'), appPath: app.getAppPath(), resourcesPath: process.resourcesPath })].find(file => file && existsSync(file));
   };
+  // KEY-740: hadith workers get the chapter counts the service keeps, instead of counting the whole table again.
+  const summariesFor = async (filename: string) => {
+    await getService().catalog().catch(() => null);
+    return cachedChapterSummaries(filename, path.join(app.getPath('userData'), 'sunnah'));
+  };
   const phraseWorker = async (): Promise<SunnahSearchProcess | null> => {
     const filename = await corpusFile();
     if (!filename) return null;
-    if (phraseFile !== filename) { phraseSearch?.close(); phraseSearch = new SunnahSearchProcess(filename); phraseFile = filename; }
+    if (phraseFile !== filename) { phraseSearch?.close(); phraseSearch = new SunnahSearchProcess(filename, await summariesFor(filename)); phraseFile = filename; }
     phraseSearch!.cancel();
     return phraseSearch!;
   };
@@ -85,7 +91,7 @@ export function registerSunnahIpc(): void {
     const run = screenQueue.then(async () => {
       const filename = await corpusFile();
       if (!filename) throw new Error('read-failed');
-      if (screenFile !== filename) { screenSearch?.close(); screenSearch = new SunnahSearchProcess(filename); screenFile = filename; }
+      if (screenFile !== filename) { screenSearch?.close(); screenSearch = new SunnahSearchProcess(filename, await summariesFor(filename)); screenFile = filename; }
       return job(screenSearch!);
     });
     screenQueue = run.catch(() => undefined);
@@ -140,7 +146,7 @@ export function registerSunnahIpc(): void {
       if (mine !== peopleLatest) return [];
       const filename = await corpusFile();
       if (!filename) return [];
-      if (peopleFile !== filename) { peopleSearch?.close(); peopleSearch = new SunnahSearchProcess(filename); peopleFile = filename; }
+      if (peopleFile !== filename) { peopleSearch?.close(); peopleSearch = new SunnahSearchProcess(filename, await summariesFor(filename)); peopleFile = filename; }
       return peopleSearch!.people(query, limit).catch(() => []);
     });
     peopleQueue = run.catch(() => undefined);
@@ -200,7 +206,7 @@ export function registerSunnahIpc(): void {
     if (!slashSearch) {
       const filename = await corpusFile();
       if (!filename) throw new Error('read-failed');
-      slashSearch = new SunnahSearchProcess(filename);
+      slashSearch = new SunnahSearchProcess(filename, await summariesFor(filename));
     }
     const searchWorker = slashSearch;
     return slashSunnah(query.requestId, () => searchWorker.search(query));

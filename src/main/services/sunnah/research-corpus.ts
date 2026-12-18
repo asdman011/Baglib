@@ -34,6 +34,8 @@ export class SunnahResearchCorpus {
   private hasRootWords = false;
   private merged = false;
   private hasSourceBooks = false;
+  /** KEY-740: where each chapter's rows lie (first and last id), so a chapter is read without reading its whole book. */
+  private chapterRanges = new Map<string, [number, number]>();
   private stats?: Promise<SunnahStatistics>;
   readonly catalog: SunnahCatalog;
   /** `summaries` may come from {@link readChapterSummaries} run elsewhere (KEY-602: off the main process). */
@@ -52,6 +54,10 @@ export class SunnahResearchCorpus {
       // A corpus attached by the user may predate the matched-word column.
       this.hasRootWords = (this.db.pragma('table_info(quran_hadith_root_bridge)') as { name: string }[]).some(item => item.name === 'matched_words_json');
       summaries ??= readChapterSummaries(this.db);
+      for (const row of summaries) {
+        const first = Number(row.first_id), last = Number(row.last_id);
+        if (Number.isSafeInteger(first) && Number.isSafeInteger(last) && first <= last) this.chapterRanges.set(`${row.book_key}|${Number(row.chapter)}`, [first, last]);
+      }
       const info = statSync(filename);
       const fingerprint = createHash('sha256').update(JSON.stringify([info.size, info.mtimeMs, summaries])).digest('hex');
       this.catalog = { version: 1, sha256: fingerprint, importedAt: info.mtime.toISOString(), hadithCount: 0, research: true, collections: [] };
@@ -110,7 +116,14 @@ export class SunnahResearchCorpus {
     if (!Number.isSafeInteger(number) || number < 0) throw new Error('Invalid chapter');
     const summary = this.catalog.collections.find(item => item.id === collection)?.chapters.find(item => item.number === number);
     if (!summary) throw new Error('Missing chapter');
-    const rows = this.db.prepare(`SELECT ${baseColumns} FROM hadiths WHERE book_key=? AND ${chapterExpr}=? ORDER BY id`).all(this.key(collection), number) as Row[];
+    // KEY-740: with the chapter's id range known, read only that stretch of the table (NOT INDEXED keeps SQLite on the
+    // rowid range; the book index would read every row of the book: 9.9 s cold for a 41-hadith chapter). The book and
+    // chapter filters stay, so the rows are the same either way.
+    const key = this.key(collection);
+    const range = this.chapterRanges.get(`${key}|${number}`);
+    const rows = (range
+      ? this.db.prepare(`SELECT ${baseColumns} FROM hadiths NOT INDEXED WHERE id BETWEEN ? AND ? AND book_key=? AND ${chapterExpr}=? ORDER BY id`).all(range[0], range[1], key, number)
+      : this.db.prepare(`SELECT ${baseColumns} FROM hadiths WHERE book_key=? AND ${chapterExpr}=? ORDER BY id`).all(key, number)) as Row[];
     return { ...summary, collection, hadiths: rows.map((row, index) => this.record(row, index + 1)) };
   }
   private hit(row: Row): SunnahSearchHit {
@@ -577,5 +590,5 @@ export type ChapterSummaryRow = Record<string, string | number | null>;
 
 /** KEY-602: the chapter list of every collection, counted over all hadiths: the slow part of opening a corpus. */
 export function readChapterSummaries(db: Database.Database): ChapterSummaryRow[] {
-  return db.prepare(`SELECT book_key,${chapterExpr} AS chapter,Chapter_Arabic,Chapter_English,COUNT(*) AS count FROM hadiths GROUP BY book_key,${chapterExpr} ORDER BY chapter`).all() as ChapterSummaryRow[];
+  return db.prepare(`SELECT book_key,${chapterExpr} AS chapter,Chapter_Arabic,Chapter_English,COUNT(*) AS count,MIN(id) AS first_id,MAX(id) AS last_id FROM hadiths GROUP BY book_key,${chapterExpr} ORDER BY chapter`).all() as ChapterSummaryRow[];
 }
