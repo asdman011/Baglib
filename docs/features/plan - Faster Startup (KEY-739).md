@@ -159,5 +159,22 @@ What each phase did:
 - **6, compile cache.** `src/main/boot.ts` is the new entry (`package.json` `main`): it turns on Node's compile cache under the profile and writes it 8 s after start (Electron's exit skips Node's own write). Minifying was tried and **rejected**: about 10 ms slower here, and crash stacks become unreadable.
 - **7, clean-ups.** The reminder check still looks at snoozes every second but does the full prayer/rhythm check once per new minute. The modesty engine ships only the two LiteRT builds it can load (plain and compat); the threaded and JSPI builds (~24 MB) are dropped. Not done: a lighter "today's books" query (no measured cost) and removing `plugins: true` (no measured cost; it may still be needed for PDFs shown inside pages).
 
-Not covered yet: a cold start after a reboot, and the packaged app (compile cache inside `app.asar`, Defender, first-run fonts). Both belong to phase 8 with the first packaged build, which needs the user's go-ahead.
+### Installed app (phase 8, 2026-12-18, with the user's go-ahead)
+
+Installer built with `electron-builder --win nsis` into `release/key740` (2.1 GB; the 3 December build was left in place). Timed with `scripts/startup-timing/packaged.mjs`: it starts the installed files unchanged (`release/key740/win-unpacked/Baglib.exe`, what the installer lays down) with `--user-data-dir` set to a throwaway profile, window off-screen, marks over the DevTools protocol, in ms from launch. The NSIS installer itself was not run: it would have replaced the user's own installed copy. Running the packaged exe re-points the `baglib://` link handler (HKCU) to it; the earlier value was put back after the runs.
+
+| Case | Splash gone | Hadith | Quran | Today filled |
+|---|---|---|---|---|
+| Fresh profile, very first start after the build | 1558–1911 | 10778–12236 | 1891–2231 | 10778–12236 |
+| Fresh profile, later starts (median) | 727 | 672 | 1015 | 1015 |
+| Copy of the user's library, warm (median) | 783 | 734 | 1022 | 1022 |
+| Copy of the user's library, a new day's first start (cards not cached; median) | 762 | 1452 | 1715 | 1715 |
+
+The packaged build was checked: the entry is `boot.js`, the compile cache works (folder written in the profile), cheerio and linkedom are inside `app.asar`, and only the two used LiteRT builds ship. This closes the first open check in section 7.
+
+Found and fixed on the way: the hadith library counts every chapter when it opens (a GROUP BY over all 73,325 hadiths, reading most of the 1.5 GB file): ~0.5 s warm and many seconds after a restart, on every new day's first start. The counts are now kept in the profile (`cachedChapterSummaries`, keyed by the file's path, size and time). A new day's first start went from 2133–2311 ms to 1452–1790 ms (hadith).
+
+Still slow: the very first start after installing shows the hadith after 11–12 s. A fresh start with the file already read once takes 1.7–2.1 s with or without saved counts, so the time is the first read of the newly written 1.5 GB file from disk (and possibly Defender scanning it), which happens once. The rest of Today is usable meanwhile (splash gone at 1.6–1.9 s). Shipping the chapter counts with the installer would avoid most of that first read (*idea, not measured*).
+
+Not covered: a cold start after a reboot, first-run font scan on another PC, and code signing.
 
