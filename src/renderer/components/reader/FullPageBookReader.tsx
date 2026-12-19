@@ -93,6 +93,7 @@ import { getOcrStatusChipInfo, type OcrStatusState } from './pdf-tool-catalogue'
 import { ZenCornerHotspots } from './ZenCornerHotspots';
 import { ReaderShortcutSheet } from './ReaderMarkupBar';
 import { ReaderToolDock, useToolDockPrefs } from './ReaderToolDock';
+import { useOpenFiles } from './useOpenFiles';
 // KEY-749: reading mode's bar loads the first time reading mode is turned on.
 const ReaderReadingPill = React.lazy(() => import('./ReaderReadingPill').then(module => ({ default: module.ReaderReadingPill })));
 import { PdfMarkupProvider } from './PdfMarkupLayer';
@@ -453,6 +454,17 @@ const SourceBookReader: React.FC = () => {
   const [dockPrefs, setDockPrefs] = useToolDockPrefs();
   // KEY-749, layout C: reading mode swaps the top bar and the dock for a small bar at the foot of the page.
   const [readingMode, setReadingMode] = useState(false);
+  // KEY-750: Ctrl+O opens files from anywhere in the reader, as the Menu's Open… does.
+  const { openFiles } = useOpenFiles();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!matchesShortcut(event, 'reader-open', 'reader')) return;
+      event.preventDefault();
+      void openFiles();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openFiles]);
   const isInstantHighlightMode = isTextTool(markupTool);
   const toggleMarkupLock = useCallback(() => {
     if (markupLocked) { setMarkupLocked(false); setMarkupTool('select'); }

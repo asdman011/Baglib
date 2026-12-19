@@ -29,6 +29,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
     { id: 'reader-find', key: 'f', code: 'KeyF', mod: true, scopes: ['reader'], labelKey: 'shortcutFind' },
     { id: 'reader-save', key: 's', code: 'KeyS', mod: true, scopes: ['reader'], labelKey: 'shortcutSave' },
     { id: 'reader-focus', key: 'F11', scopes: ['reader'], labelKey: 'shortcutPageOnly' },
+    { id: 'reader-open', key: 'o', code: 'KeyO', mod: true, scopes: ['reader'], labelKey: 'readerOpenFiles' },
     { id: 'reader-undo', key: 'z', code: 'KeyZ', mod: true, scopes: ['reader'], labelKey: 'undo' },
     { id: 'reader-redo', key: 'z', code: 'KeyZ', mod: true, shift: true, scopes: ['reader'], labelKey: 'pdfPageEditorRedo' },
     { id: 'reader-redo-alt', key: 'y', code: 'KeyY', mod: true, scopes: ['reader'], labelKey: 'pdfPageEditorRedo' },

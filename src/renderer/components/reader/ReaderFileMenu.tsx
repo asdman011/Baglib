@@ -1,7 +1,8 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, Clock, Combine, FileDown, FileOutput, FilePlus2, Lock, Save } from 'lucide-react';
+import { ChevronDown, Clock, Combine, FileDown, FileOutput, FilePlus2, FolderOpen, Lock, Save } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useOpenFiles } from './useOpenFiles';
 import { lastOpened, recentlyOpened } from '../../../shared/recent-books';
 import { PdfWorkstationPanel } from './PdfWorkstationPanel';
 
@@ -20,6 +21,7 @@ export interface ReaderFileMenuProps {
  */
 export function ReaderFileMenu({ currentBookId, onSave, saveDisabled, onExportPdf, onSaveAsOther, onCombine, onProtect }: ReaderFileMenuProps) {
   const { t, books, openBookForReading, refreshBooks } = useWorkspace();
+  const { openFiles, opening } = useOpenFiles();
   const [openedAt, setOpenedAt] = useState<ReadonlyMap<string, number>>(new Map());
   const [recentOpen, setRecentOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -35,6 +37,9 @@ export function ReaderFileMenu({ currentBookId, onSave, saveDisabled, onExportPd
     <div data-reader-file-menu className="space-y-1 border-b border-border pb-3">
       <div role="group" aria-label={t('readerFileSection')}>
         <div className={heading}>{t('readerFileSection')}</div>
+        <button type="button" data-reader-open-files className={row} disabled={opening} onClick={() => { void openFiles(); }}>
+          <FolderOpen size={15} className="shrink-0 text-text-muted" /><span className="flex-1">{t('readerOpenFiles')}</span><kbd className="text-[10px] text-text-muted" dir="ltr">Ctrl+O</kbd>
+        </button>
         <button type="button" data-reader-recent aria-expanded={recentOpen} className={row} onClick={() => setRecentOpen(value => !value)}>
           <Clock size={15} className="shrink-0 text-text-muted" /><span className="flex-1">{t('readerRecentFiles')}</span>
           <ChevronDown size={14} className={`shrink-0 text-text-muted transition-transform motion-reduce:transition-none ${recentOpen ? 'rotate-180' : ''}`} />

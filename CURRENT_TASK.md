@@ -1,3 +1,25 @@
+## KEY-750: reader Menu Open… (and Ctrl+O) opens one or more files at once; details and covers in the background (2026-12-19). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** add Open… to the Menu with the same behaviour as adding a new material, multiple files at once through the system file window, opening right away with metadata and cover fetching in the background.
+- **Done:**
+  - `libs/library/open-files.ts`: `quickBookFromPath` (file-name title, format from the extension, the same category/tag Add material gives); `splitPickedFiles` (files already in the Library, compared case- and slash-insensitive, are opened rather than added; repeats are dropped); `detailsPatch` (fills only fields still at the first guess or empty); `fillDetailsLater` (offline metadata, then the first-page cover for PDF/DOCX, one file at a time).
+  - `components/reader/useOpenFiles.ts`: `openFilesDialog` (the existing multi-select window with book filters), `addBook` for each new file, then one reader tab per file (`tabs.open`, background, first activated). A book already open in a tab is activated instead of duplicated.
+  - ReaderFileMenu: Open… is the first File entry (shows Ctrl+O). FullPageBookReader: Ctrl+O handler.
+  - shortcuts.ts: `reader-open` (Ctrl+O, reader scope). Translations `readerOpenFiles` ar/en.
+- **Checks:**
+  - tsc 0 errors; build:main and build:renderer pass; full suite 3707/3707 pass (new `tests/ui/open-files.test.ts`, 4 tests).
+  - Live off-screen `node scripts/key750-live/run.mjs`, ar/dark and en/light: PASS. The harness answers the file window with a real Arabic PDF and a real English EPUB.
+  - Both opened in their own tabs in about 0.7 s, with the first one shown. The PDF cover, the real titles and the authors arrived afterwards.
+  - Ctrl+O on the same files added no tabs or books; 0 console errors.
+- **Open:** a tab keeps its file-name title until it is reopened; the Library shows the real title at once.
+- **Files:**
+  - `src/renderer/libs/library/open-files.ts`
+  - `src/renderer/components/reader/{useOpenFiles.ts,ReaderFileMenu.tsx,FullPageBookReader.tsx}`
+  - `src/renderer/components/actions/shortcuts.ts`
+  - `src/renderer/translations.ts` (readerOpenFiles)
+  - `tests/ui/open-files.test.ts`
+  - `scripts/key750-live/{run.mjs,main.cjs}`
+  - this entry
+
 ## KEY-749: reader layout — slim bar with Menu/Edit/Organize/Convert, Menu panel, floating tool dock, reading mode, true Full view (2026-12-19). Agent: Claude Code. Status: pushed (`4c8d75d4`), Jira KEY-749 Done with a comment
 - **Request (user, 2026-12-19):** keep all three layouts (A everyday bar + floating dock, C optional reading-mode pill, B true full screen via F11/Full view only); no book title in the bar (it is on the app tab); one row: Back, ☰ Menu, Edit, Organize, Convert; Menu opens a side panel like Acrobat (file section, save section, then all tools); everything mirrors in Arabic; the dock can be dragged, reset, faded, hidden and customised. Design canvas: claude.ai artifact 40a9462a-3404-4799-8a5d-3607bbe7a7e6. Plan: `docs/features/plan - Reader layout and floating toolbar (KEY-749).md` ("What was built").
 - **Done:**
