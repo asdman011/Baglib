@@ -147,6 +147,10 @@ export interface PdfToolDirectoryProps {
   onRunAction?: (action: PdfAction) => void;
   ocrIntegration?: OcrIntegrationProps;
   defaultSection?: PdfToolSectionId;
+  /** KEY-749: Edit, Organize or Convert in the reader's bar show only their own tools (a search still looks at all). */
+  onlySection?: PdfToolSectionId;
+  /** KEY-749: the Menu's file and save sections, shown above the tools. */
+  prefix?: React.ReactNode;
 }
 
 export function PdfToolDirectory({
@@ -157,6 +161,8 @@ export function PdfToolDirectory({
   ocrIntegration,
   defaultSection,
   labels,
+  onlySection,
+  prefix,
 }: PdfToolDirectoryProps) {
   const { t } = useWorkspace();
   const [query, setQuery] = useState('');
@@ -172,12 +178,13 @@ export function PdfToolDirectory({
   const allTools = searchPdfTools(query, t);
 
   return (
-    <section ref={directoryRef} data-pdf-tool-directory className="space-y-4">
+    <section ref={directoryRef} data-pdf-tool-directory data-pdf-tool-only={onlySection} className="space-y-4">
+      {prefix}
       {/* Header and Search Field */}
       <div className="space-y-2">
         <h3 className="text-sm font-bold text-text flex items-center gap-2">
           <Wrench size={16} className="text-primary-text" />
-          <span>{t('pdfDirectoryTitle')}</span>
+          <span>{t(onlySection ? PDF_TOOL_SECTIONS.find(section => section.id === onlySection)?.nameKey ?? 'pdfDirectoryTitle' : 'pdfDirectoryTitle')}</span>
         </h3>
         <label className="focus-field-shell flex items-center gap-2 rounded-xl border border-border bg-surface text-text px-3 py-1.5 shadow-xs transition-colors">
           <Search size={14} className="text-text-muted shrink-0" aria-hidden="true" />
@@ -197,7 +204,7 @@ export function PdfToolDirectory({
       <div className="space-y-5">
         {PDF_TOOL_SECTIONS.map((section) => {
           const sectionTools = allTools.filter((tool) => tool.section === section.id);
-          const filtered = sectionTools;
+          const filtered = onlySection && !query.trim() && section.id !== onlySection ? [] : sectionTools;
           if (filtered.length === 0) return null;
 
           return (

@@ -14,7 +14,8 @@ export const colorKeys: Record<string, TranslationKey> = {
   amber: 'markupColorAmber', emerald: 'markupColorEmerald', rose: 'markupColorRose', sky: 'markupColorSky', violet: 'markupColorViolet',
 };
 
-const tools: { id: MarkupTool; icon: typeof Highlighter; label: TranslationKey }[] = [
+/** Every markup tool with its icon and name; the floating dock (KEY-749) draws from the same list. */
+export const MARKUP_TOOLS: { id: MarkupTool; icon: typeof Highlighter; label: TranslationKey }[] = [
   { id: 'select', icon: MousePointer2, label: 'markupToolSelect' },
   { id: 'highlight', icon: Highlighter, label: 'markupToolHighlight' },
   { id: 'underline', icon: Underline, label: 'markupToolUnderline' },
@@ -28,6 +29,7 @@ const tools: { id: MarkupTool; icon: typeof Highlighter; label: TranslationKey }
   { id: 'stamp', icon: Stamp, label: 'markupToolStamp' },
   { id: 'measure', icon: Ruler, label: 'markupToolMeasure' },
 ];
+const tools = MARKUP_TOOLS;
 const COMPACT: MarkupTool[] = ['select', 'highlight', 'underline', 'strike', 'comment', 'text'];
 
 /**

@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 import { Layer } from '../ui/Layer';
 import { useProgressFeedback } from '../../hooks/useProgressFeedback';
 import { PictureActions } from './PictureActions';
@@ -90,7 +91,10 @@ import chromeStyles from './reader-chrome.module.css';
 import { Chip } from '../ui/Chip';
 import { getOcrStatusChipInfo, type OcrStatusState } from './pdf-tool-catalogue';
 import { ZenCornerHotspots } from './ZenCornerHotspots';
-import { ReaderMarkupBar, ReaderShortcutSheet } from './ReaderMarkupBar';
+import { ReaderShortcutSheet } from './ReaderMarkupBar';
+import { ReaderToolDock, useToolDockPrefs } from './ReaderToolDock';
+// KEY-749: reading mode's bar loads the first time reading mode is turned on.
+const ReaderReadingPill = React.lazy(() => import('./ReaderReadingPill').then(module => ({ default: module.ReaderReadingPill })));
 import { PdfMarkupProvider } from './PdfMarkupLayer';
 import { PdfMarkPopover } from './PdfMarkPopover';
 import { HighlightToCardPopover, type HighlightToCardTarget } from './HighlightToCardPopover';
@@ -201,6 +205,7 @@ import { PdfModestyNoticeModal } from './PdfModestyNoticeModal';
 import { Modal } from '../ui/Modal';
 import { createBookQuotePayload, requestSendToManuscript, writeSourceDrag } from '../../../shared/manuscript-transfer';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
+import { onFullScreenExit, setWindowFullScreen } from '../../libs/reader/window-full-screen';
 
 const PDF_TEXT_DELAY_MS = 2500;
 
@@ -283,6 +288,9 @@ const SourceBookReader: React.FC = () => {
     });
   }, [registerSnapshot, setReadingPage, setSplitOrientation]);
   const [focusMode, setFocusMode] = useState(false);
+  // KEY-749: Esc, or the OS, can end true full screen; Full view ends with it. Closing the reader leaves full screen.
+  useEffect(() => onFullScreenExit(() => setFocusMode(false)), []);
+  useEffect(() => () => { void setWindowFullScreen(false); }, []);
   const [pdfReviews, setPdfReviews] = useState<PdfReview[]>([]);
   const isDocumentPanelOpen = panels.activePanel === 'document';
   const setIsDocumentPanelOpen = panels.setters.document;
@@ -441,6 +449,10 @@ const SourceBookReader: React.FC = () => {
   // old "keep highlighter on": a selection is saved at once in that style.
   const [markupTool, setMarkupTool] = useState<MarkupTool>('select');
   const [markupLocked, setMarkupLocked] = useState(false);
+  // KEY-749: the floating tool dock beside the page; its tools, place, fading and hiding are kept across books.
+  const [dockPrefs, setDockPrefs] = useToolDockPrefs();
+  // KEY-749, layout C: reading mode swaps the top bar and the dock for a small bar at the foot of the page.
+  const [readingMode, setReadingMode] = useState(false);
   const isInstantHighlightMode = isTextTool(markupTool);
   const toggleMarkupLock = useCallback(() => {
     if (markupLocked) { setMarkupLocked(false); setMarkupTool('select'); }
@@ -3874,6 +3886,8 @@ const SourceBookReader: React.FC = () => {
     setIsTopBarVisible(false);
     setIsBottomBarVisible(false);
     if (focus) panels.close();
+    // KEY-749: Full view is the window's true full screen, not only BagLib's bars hidden.
+    void setWindowFullScreen(focus);
   };
   const pictureRect = (selected: SelectedPicture): Promise<number[]> | null => {
     const place = selected.picture;
@@ -3935,6 +3949,17 @@ const SourceBookReader: React.FC = () => {
       </span>
     ) : undefined;
 
+    if (readingMode && !focusMode) {
+      const pill = <ReaderReadingPill dir={workspaceDir} page={readingPage} total={maxBookPages} onPage={page => setReadingPage(page)}
+        zoom={pdf?.zoom ?? Math.round(readerFontSize / 18 * 100)}
+        onZoom={pdf?.onZoom ?? (value => setReaderFontSize(clampFontSize(clampZoom(value, 33, 1200) * 18 / 100)))}
+        onLibrary={handleCloseReader}
+        onTools={pdf?.onOpenTools && !isDocx ? () => { setReadingMode(false); panels.close(); pdf.onOpenTools?.('menu'); } : undefined}
+        onFullView={() => { setReadingMode(false); changeFocusMode(true); }}
+        onExit={() => setReadingMode(false)} t={t} />;
+      const lazyPill = <React.Suspense fallback={null}>{pill}</React.Suspense>;
+      return readerRootRef.current ? createPortal(lazyPill, readerRootRef.current) : lazyPill;
+    }
     return (
       <ReaderHeader title={activeBook.title} author={activeBook.author} format={effectiveFormat} dir={workspaceDir}
         page={readingPage} total={maxBookPages} onPage={page => setReadingPage(page)}
@@ -3947,14 +3972,13 @@ const SourceBookReader: React.FC = () => {
         onClose={handleCloseReader} onPanel={() => { pdf?.closeTools(); chrome.open ? panels.close() : chrome.select(chrome.tab); }} panelOpen={chrome.open}
         onSearch={() => { pdf?.closeTools(); chrome.select('search'); }}
         onTools={isDocx ? undefined : () => { panels.close(); if (pdf?.onTools) pdf.onTools(); else if (!pdf) handleToggleSettings(); }}
+        onOpenTools={pdf?.onOpenTools && !isDocx ? section => { panels.close(); pdf.onOpenTools?.(section); } : undefined} toolsSection={pdf?.toolsSection}
         onSave={pdf?.onSave} saveState={pdf?.saveState} saveLabel={pdf?.saveLabel} saveDisabled={pdf?.saveDisabled}
-        focusMode={focusMode} onFocusMode={changeFocusMode} visible={!focusMode || isTopBarVisible || isSettingsOpen}
+        focusMode={focusMode} onFocusMode={changeFocusMode} onReadingMode={() => { panels.close(); pdf?.closeTools(); setReadingMode(true); }} visible={!focusMode || isTopBarVisible || isSettingsOpen}
         onMouseEnter={() => { isTopBarHoveredRef.current = true; }} onMouseLeave={() => { isTopBarHoveredRef.current = false; }}
-        markupBar={<ReaderMarkupBar color={activeHighlightColor} onColor={setActiveHighlightColor} tool={markupTool} onTool={chooseMarkupTool}
-          locked={markupLocked} onToggleLock={toggleMarkupLock} allowedTools={isReflowable || isDocx ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
-          onShowShortcuts={() => setShowReaderShortcuts(true)} t={t} />}
         ocrChip={ocrChip}
         overflowItems={[
+          ...(dockPrefs.hidden ? [{ id: 'reader-show-dock', label: t('readerDockShow'), onClick: () => setDockPrefs({ ...dockPrefs, hidden: false }) }] : []),
           ...(previousJumpPage !== null ? [{
             label: t('jumpToPreviousNotice', { page: previousJumpPage }),
             onClick: () => {
@@ -4021,7 +4045,7 @@ const SourceBookReader: React.FC = () => {
       data-reader-focus-mode={focusMode || undefined}
       dir={workspaceDir}
       onClick={handleViewportClick}
-      className={`${chromeStyles.reader} fixed bottom-0 start-0 top-[var(--workspace-reader-top,0px)] z-50 overflow-hidden bg-canvas text-main font-sans select-none flex flex-col ${
+      className={`${chromeStyles.reader} fixed bottom-0 start-0 top-[var(--workspace-reader-top,0px)] ${focusMode ? 'z-[999]' : 'z-50'} overflow-hidden bg-canvas text-main font-sans select-none flex flex-col ${
         isIdle ? 'cursor-none' : 'cursor-auto'
       }`}
       style={{ ...(getViewportCssVariables({
@@ -4034,7 +4058,7 @@ const SourceBookReader: React.FC = () => {
         contrast,
         fontFamily: getFontFamilyStyle(),
       // The companion note pane, when open, takes the end edge; the reader ends where it starts.
-      }) as React.CSSProperties), ...({ '--reader-panel-width': `${chrome.width}px` } as React.CSSProperties), insetInlineEnd: 'var(--companion-width, 0px)' }}
+      }) as React.CSSProperties), ...({ '--reader-panel-width': `${chrome.width}px` } as React.CSSProperties), insetInlineEnd: focusMode ? 0 : 'var(--companion-width, 0px)', ...(focusMode ? { top: 0 } : {}) }}
     >
       {/* Dynamic Screen-Reader Live Region for Page Transitions (KEY-149) */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -4051,6 +4075,10 @@ const SourceBookReader: React.FC = () => {
       {/* Floating Zen Top Bar */}
       {isDocumentPanelOpen && effectiveFormat === 'PDF' && legacyPdfWork === activeBook.id && <PdfWorkstationPanel key={activeBook.id} workId={activeBook.id} sourceId={currentSourceId ?? undefined} onClose={() => setIsDocumentPanelOpen(false)} />}
       {!isPdfLikeReader && renderChrome()}
+      {!focusMode && !readingMode && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
+        color={activeHighlightColor} onColor={setActiveHighlightColor} locked={markupLocked} onToggleLock={toggleMarkupLock}
+        allowedTools={isReflowable || isDocx ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
+        onShowShortcuts={() => setShowReaderShortcuts(true)} dir={workspaceDir} t={t} />}
 
       {/* Zen Corner Hotspots */}
       {!isPdfLikeReader && !focusMode && (
@@ -5049,16 +5077,6 @@ const SourceBookReader: React.FC = () => {
                       window.dispatchEvent(new Event('baglib:notes-changed'));
                     } }}
                   readingActions={{ onReadAloud: () => startReadAloud(), onAutoScroll: handleToggleAutoScroll, autoScrolling: isAutoScrolling, onBookmark: () => { void handleToggleBookmark(); }, bookmarked: isCurrentPageBookmarked, onSearch: () => panels.setters['search'](true), onCompare: () => setCompareOpen(true) }}
-                  markupBar={<ReaderMarkupBar
-                    color={activeHighlightColor}
-                    onColor={setActiveHighlightColor}
-                    locked={markupLocked}
-                    onToggleLock={toggleMarkupLock}
-                    tool={markupTool}
-                    onTool={chooseMarkupTool}
-                    onShowShortcuts={() => setShowReaderShortcuts(true)}
-                    t={t}
-                  />}
                   readerIntegration={{
                     highlights: itemsOnPage,
                     cardMarkIds,

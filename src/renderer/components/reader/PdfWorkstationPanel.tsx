@@ -78,6 +78,9 @@ import { useOverflowLevel } from '../../hooks/useOverflowLevel';
 import type { FileSaveState, SaveNotice } from '../../hooks/useMaterialSave';
 import type { MaterialSaveStatus } from '../../../shared/material-save';
 import { SaveIncidentBanner } from './FileSaveUi';
+// KEY-749: the Menu's file section loads when the Menu is first opened.
+const ReaderFileMenu = React.lazy(() => import('./ReaderFileMenu').then(module => ({ default: module.ReaderFileMenu })));
+import type { ReaderToolsSection } from './ReaderHeader';
 import { PdfNativeViewer } from './PdfNativeViewer';
 import { PdfSavedActions } from './PdfSavedActions';
 import type { PdfToolSectionId } from './pdf-tool-catalogue';
@@ -167,7 +170,7 @@ export function PdfWorkstationPanel({
   onReviewsChange,
   ocrIntegration,
 }: {
-  renderReaderHeader?: (controls: Pick<ReaderHeaderProps, 'viewMode' | 'onViewMode' | 'zoom' | 'onZoom' | 'fitMode' | 'onFitMode' | 'redactPicture' | 'editPicture' | 'openTool' | 'pageOperation' | 'onFit' | 'onReflow' | 'onTools' | 'onSave' | 'saveState' | 'saveLabel' | 'saveDisabled' | 'overflowItems'> & { closeTools: () => void; openOcrTool?: () => void }) => React.ReactNode;
+  renderReaderHeader?: (controls: Pick<ReaderHeaderProps, 'viewMode' | 'onViewMode' | 'zoom' | 'onZoom' | 'fitMode' | 'onFitMode' | 'redactPicture' | 'editPicture' | 'openTool' | 'pageOperation' | 'onFit' | 'onReflow' | 'onTools' | 'onOpenTools' | 'toolsSection' | 'onSave' | 'saveState' | 'saveLabel' | 'saveDisabled' | 'overflowItems'> & { closeTools: () => void; openOcrTool?: () => void }) => React.ReactNode;
   focusMode?: boolean;
   onReviewsChange?: (reviews: PdfReview[]) => void;
   workId?: string;
@@ -283,6 +286,8 @@ export function PdfWorkstationPanel({
   const [isPoliciesOpen, setIsPoliciesOpen] = useState(false);
   const [hubInitialTool, setHubInitialTool] = useState<string | undefined>();
   const [directorySection, setDirectorySection] = useState<PdfToolSectionId | undefined>(undefined);
+  // KEY-749: which button of the reader's bar opened the tools: the Menu (file, save, then all tools) or one group.
+  const [barSection, setBarSection] = useState<ReaderToolsSection | undefined>(undefined);
   const [toolDirectoryOpen, setToolDirectoryOpen] = useState(true);
   const [engineStatus, setEngineStatus] = useState<StirlingEngineInfo>({ status: 'stopped', version: '3.2.2' });
   const [viewMode, setViewMode] = useState<'single' | 'double' | 'scroll'>('single');
@@ -1117,8 +1122,15 @@ export function PdfWorkstationPanel({
         },
         onFit: () => { setZoom(100); setFitMode(previous => previous === 'page' ? 'width' : 'page'); },
         onReflow: readOnly ? undefined : () => setIsReflowModalOpen(true),
-        onTools: readOnly ? undefined : () => { setReaderToolsVisible(value => !value); setTool('inspect'); setToolDirectoryOpen(true); setDirectorySection(undefined); setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools')); },
-        closeTools: () => { setReaderToolsVisible(false); setTool('inspect'); },
+        onTools: readOnly ? undefined : () => { setReaderToolsVisible(value => !value); setTool('inspect'); setToolDirectoryOpen(true); setDirectorySection(undefined); setBarSection(undefined); setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools')); },
+        toolsSection: readerToolsVisible && toolDirectoryOpen ? barSection : undefined,
+        onOpenTools: readOnly ? undefined : section => {
+          const same = readerToolsVisible && toolDirectoryOpen && barSection === section;
+          setReaderToolsVisible(!same); setTool('inspect'); setToolDirectoryOpen(true); setBarSection(same ? undefined : section);
+          setDirectorySection(section === 'menu' ? undefined : section);
+          setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
+        },
+        closeTools: () => { setReaderToolsVisible(false); setTool('inspect'); setBarSection(undefined); },
         openOcrTool: readOnly ? undefined : () => {
           setReaderToolsVisible(true);
           setToolDirectoryOpen(true);
@@ -2185,8 +2197,10 @@ export function PdfWorkstationPanel({
           </div>
         </div>
 
-        {!readOnly && (!renderReaderHeader || readerToolsVisible || tool !== 'inspect') && <aside data-reader-chrome="tools" className={`w-[290px] shrink-0 border-s border-border bg-surface text-text ${
-          renderReaderHeader ? 'absolute end-0 top-14 bottom-0 z-40 max-w-full flex shadow-2xl' : mode === 'organize' ? 'hidden md:flex' : 'flex'
+        {!readOnly && (!renderReaderHeader || readerToolsVisible || tool !== 'inspect') && <aside data-reader-chrome="tools" data-tools-side={renderReaderHeader && barSection ? 'start' : 'end'} className={`w-[290px] shrink-0 ${renderReaderHeader && barSection ? '' : 'border-s'} border-border bg-surface text-text ${
+          // KEY-749: opened from Menu, Edit, Organize or Convert, the panel slides in on the bar's start side, beside
+          // those buttons, as in Acrobat (mirrored in Arabic); the wrench still opens it on the end side.
+          renderReaderHeader ? `absolute ${barSection ? 'start-0 border-e z-50' : 'end-0 z-40'} top-11 bottom-0 max-w-full flex shadow-2xl` : mode === 'organize' ? 'hidden md:flex' : 'flex'
         } flex-col min-h-0 overflow-y-auto p-3 space-y-3.5 text-sm select-none backdrop-blur-md`}>
           {renderReaderHeader ? (
             <div className="flex items-center justify-between border-b border-border pb-2">
@@ -2232,6 +2246,13 @@ export function PdfWorkstationPanel({
               disabled={!session || starting || job?.state === 'running'}
               ocrIntegration={ocrIntegration}
               defaultSection={directorySection}
+              onlySection={barSection && barSection !== 'menu' ? barSection : undefined}
+              prefix={barSection === 'menu' ? <React.Suspense fallback={null}><ReaderFileMenu currentBookId={workId}
+                onSave={readOnly ? undefined : () => { void handleQuickSave(); }} saveDisabled={readOnly || !session || starting || job?.state === 'running'}
+                onExportPdf={!readOnly && fileSave ? fileSave.onExport : undefined}
+                onSaveAsOther={() => { setBarSection('convert'); setDirectorySection('convert'); }}
+                onCombine={() => { setHubInitialTool('merge'); setIsToolsHubOpen(true); }}
+                onProtect={() => { setHubInitialTool('add-password'); setIsToolsHubOpen(true); }} /></React.Suspense> : undefined}
               onSelect={(selected, selectedMode) => {
                 if (selected === 'convert-file-pdf') {
                   setHubInitialTool('convert-file-to-pdf');

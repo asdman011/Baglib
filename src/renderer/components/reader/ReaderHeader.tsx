@@ -1,7 +1,7 @@
 'use client';
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, MoreHorizontal, Save, Settings, Wrench, ZoomIn, ZoomOut, Check } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, Menu as MenuIcon, BookOpenText, MoreHorizontal, Save, Settings, Wrench, ZoomIn, ZoomOut, Check } from 'lucide-react';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import { Button, IconButton } from '../ui/Button';
 import { Menu, type MenuItemProps } from '../ui/Menu';
@@ -13,6 +13,12 @@ import type { PictureEdit } from '../../../shared/reader-picture';
 import type { PdfFeature } from '../../../shared/types/pdf-editor';
 import type { StirlingWorkstationMode } from './PdfWorkstationTools';
 import { formatReaderNumber, parseReaderPage } from './reader-chrome-state';
+
+/** KEY-749: what a button of the reader's bar opens: the Menu (file, save, then all tools) or one group of tools. */
+export type ReaderToolsSection = 'menu' | 'annotate' | 'organize' | 'convert';
+export const READER_BAR_SECTIONS: readonly { id: ReaderToolsSection; label: TranslationKey }[] = [
+  { id: 'menu', label: 'readerBarMenu' }, { id: 'annotate', label: 'readerBarEdit' }, { id: 'organize', label: 'readerBarOrganize' }, { id: 'convert', label: 'readerBarConvert' },
+];
 
 export interface ReaderHeaderProps {
   title: string; author?: string; format: string; dir: 'rtl' | 'ltr';
@@ -26,8 +32,12 @@ export interface ReaderHeaderProps {
   /** KEY-515: a tool of the workstation, and changes to one page, from the menu of the page. */
   openTool?: (tool: PdfFeature, mode: StirlingWorkstationMode) => void; pageOperation?: (kind: 'rotate' | 'delete', page: number) => void;
   onClose: () => void; onPanel: () => void; panelOpen?: boolean; onSearch: () => void; onTools?: () => void;
+  /** KEY-749: Menu, Edit, Organize and Convert, where the document has tools (PDF). */
+  onOpenTools?: (section: ReaderToolsSection) => void; toolsSection?: ReaderToolsSection;
   onSave?: () => void; saveState?: string; saveLabel?: string; saveDisabled?: boolean;
   focusMode?: boolean; onFocusMode?: (focus: boolean) => void;
+  /** KEY-749, layout C: the top bar and the dock step aside for one small bar at the foot of the page. */
+  onReadingMode?: () => void;
   visible?: boolean; onMouseEnter?: () => void; onMouseLeave?: () => void;
   markupBar?: React.ReactNode; overflowItems?: MenuItemProps[];
   ocrChip?: React.ReactNode;
@@ -35,8 +45,8 @@ export interface ReaderHeaderProps {
 }
 
 export function ReaderHeader({ title, author, format, dir, page, total, onPage, viewMode, onViewMode, zoom = 100, onZoom, onFit, onReflow, zoomRange = [MIN_ZOOM, MAX_ZOOM], fitMode, onFitMode,
-  onClose, onPanel, panelOpen, onSearch, onTools, onSave, saveState = 'recorded', saveLabel, saveDisabled,
-  focusMode = false, onFocusMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, t }: ReaderHeaderProps) {
+  onClose, onPanel, panelOpen, onSearch, onTools, onOpenTools, toolsSection, onSave, saveState = 'recorded', saveLabel, saveDisabled,
+  focusMode = false, onFocusMode, onReadingMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, t }: ReaderHeaderProps) {
   const [hasFocus, setHasFocus] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -145,15 +155,23 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
     <header ref={headerRef} id={toolbarId} data-reader-top-bar data-reader-shared-header data-pdf-header={format === 'PDF' ? '' : undefined} role="toolbar" aria-label={t('a11yToolbarLandmark')} dir={dir}
       onFocusCapture={() => setHasFocus(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHasFocus(false); }}
       onMouseEnter={() => { setPeek(true); onMouseEnter?.(); }} onMouseLeave={() => { setPeek(false); onMouseLeave?.(); }}
-      className={`${focusMode ? 'absolute top-0 inset-x-0' : 'relative'} @container z-40 flex h-14 min-h-14 w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 text-text backdrop-blur-xl select-none transition-[transform,opacity] duration-200 motion-reduce:transition-none`}
+      className={`${focusMode ? 'absolute top-0 inset-x-0' : 'relative'} @container z-40 flex h-11 min-h-11 w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 text-text backdrop-blur-xl select-none transition-[transform,opacity] duration-200 motion-reduce:transition-none`}
       style={{ transform: shown ? 'translateY(0)' : 'translateY(-110%)', opacity: shown ? 1 : 0, pointerEvents: shown ? 'auto' : 'none' }}>
-      {/* Start Zone: Back + Book Identity */}
-      <div className="min-w-0 flex-1 flex items-center gap-2">
+      {/* Start Zone: Back, then the bar's task buttons (KEY-749). The title is on the app's tab already. */}
+      <div className="min-w-0 flex-1 flex items-center gap-1" title={[title, author].filter(Boolean).join(' · ')}>
         <IconButton size="sm" label={t('backToLibrary')} onClick={onClose} className="shrink-0"><ArrowLeft className="size-4 rtl:rotate-180" /></IconButton>
-        <div className="min-w-0 flex-1 text-start" title={[title, author].filter(Boolean).join(' · ')}>
-          <h2 className="truncate text-xs font-bold leading-relaxed" dir="auto">{title}</h2>
-          {author && <p className="truncate text-[10px] text-text-muted leading-relaxed" dir="auto">{author}</p>}
-        </div>
+        {onOpenTools && <>
+          <span className="h-4 w-px shrink-0 bg-border/70 mx-1" aria-hidden="true" />
+          <nav aria-label={t('readerBarMenu')} className="flex min-w-0 items-center gap-0.5 overflow-hidden">
+            {READER_BAR_SECTIONS.map(section => (
+              <Button key={section.id} size="sm" variant="ghost" data-reader-bar-section={section.id} aria-pressed={toolsSection === section.id}
+                onClick={() => onOpenTools(section.id)}
+                className={`shrink-0 gap-1.5 px-2.5 text-xs font-medium ${toolsSection === section.id ? 'bg-primary/15 text-primary-text' : 'text-text'} ${section.id === 'menu' ? '' : 'hidden @min-[760px]:inline-flex'}`}>
+                {section.id === 'menu' && <MenuIcon className="size-4" />}{t(section.label)}
+              </Button>
+            ))}
+          </nav>
+        </>}
       </div>
 
       {/* Center Zone: Natural Reading Controls Pill (Page Navigation + View Mode + Zoom) */}
@@ -237,7 +255,8 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
         <span data-reader-ocr-status-slot className="inline-flex shrink-0 empty:hidden">{ocrChip}</span>
         <span data-pdf-save-state={saveState} role="status" title={saveLabel ?? t('readerMarksRecorded')} className={saveState === 'saving' || saveState === 'staged' || saveState === 'incident' ? 'inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning' : 'sr-only'}><Check className="size-3" />{saveLabel ?? t('readerMarksRecorded')}</span>
         {onSave && <IconButton size="sm" label={t('pdfSaveDocument')} data-reader-save disabled={saveDisabled} onClick={onSave} className="shrink-0"><Save className="size-4" /></IconButton>}
-        {onFocusMode && <IconButton size="sm" label={t('zenModePurePage')} aria-keyshortcuts="F11" aria-pressed={focusMode} data-reader-focus-toggle onClick={event => { event.currentTarget.blur(); setPinned(false); setPeek(false); onFocusMode(!focusMode); }} className="shrink-0"><Maximize2 className="size-4" /></IconButton>}
+        {onReadingMode && !focusMode && <IconButton size="sm" label={t('readerReadingMode')} data-reader-reading-mode onClick={event => { event.currentTarget.blur(); onReadingMode(); }} className="shrink-0"><BookOpenText className="size-4" /></IconButton>}
+        {onFocusMode && <Button size="sm" variant="ghost" aria-label={t('zenModePurePage')} title={`${t('zenModePurePage')} (F11)`} aria-keyshortcuts="F11" aria-pressed={focusMode} data-reader-focus-toggle onClick={event => { event.currentTarget.blur(); setPinned(false); setPeek(false); onFocusMode(!focusMode); }} className="shrink-0 gap-1.5 px-2 text-xs"><Maximize2 className="size-4" /><span className="hidden @min-[1180px]:inline">{t('zenModePurePage')}</span></Button>}
         <Menu portal align="end" trigger={props => <IconButton {...props} size="sm" label={t('pdfHeaderMore')} data-pdf-header-more className="shrink-0"><MoreHorizontal className="size-4" /></IconButton>} items={overflow} className="max-h-[75vh] overflow-y-auto" />
       </div>
     </header>
