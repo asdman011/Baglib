@@ -4,7 +4,6 @@ import React, { useState, useRef } from 'react';
 import {
   MoreHorizontal,
   Plus,
-  UploadCloud,
   FolderPlus,
   Camera,
   Scissors,
@@ -29,8 +28,6 @@ import { useAddons } from '../features/useAddons';
 export interface LibraryMoreMenuProps {
   onAddNewBook?: () => void;
   onNewSeries?: () => void;
-  onOpenImportWizard?: () => void;
-  onOpenOnlineLibrary: () => void;
   onImportFolder: () => void;
   onOpenScanner: () => void;
   onOpenWebClipper: () => void;
@@ -50,8 +47,6 @@ export interface LibraryMoreMenuProps {
 export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   onAddNewBook,
   onNewSeries,
-  onOpenImportWizard,
-  onOpenOnlineLibrary,
   onImportFolder,
   onOpenScanner,
   onOpenWebClipper,
@@ -116,6 +111,7 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
             <button
               type="button"
               role="menuitem"
+              data-library-add-material
               onClick={() => handleAction(onAddNewBook)}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
             >
@@ -129,30 +125,10 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
               <span className="truncate">{t('seriesNew')}</span>
             </button>
           )}
-          {onOpenImportWizard && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => handleAction(onOpenImportWizard)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-            >
-              <UploadCloud className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-              <span className="truncate">{t('importWizardTitle')}</span>
-            </button>
-          )}
           <button
             type="button"
             role="menuitem"
-            data-library-online
-            onClick={() => handleAction(onOpenOnlineLibrary)}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
-          >
-            <Globe className="size-3.5 text-primary-text shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('openLibraryHubBtn')}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
+            data-library-import-folder
             onClick={() => handleAction(onImportFolder)}
             className="w-full flex items-center gap-2.5 px-3 py-2 text-start hover:bg-canvas transition-colors cursor-pointer text-text"
           >

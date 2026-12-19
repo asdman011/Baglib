@@ -24,7 +24,6 @@ import {
   ArrowUpDown,
   FolderOpen
 } from 'lucide-react';
-import { RssFeedsPanel } from './RssFeedsPanel';
 import { ShamelaBooksPanel } from './ShamelaBooksPanel';
 import { shamelaPage, shamelaTitle, type ShamelaBook, type ShamelaDownloadResult } from '../../../shared/shamela-books';
 import { BookItem } from '../../types/library';
@@ -49,7 +48,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
   const { lang, dir, t } = useWorkspace();
 
   const [activeSource, setActiveSource] = useState<
-    'LibGen' | 'AnnasArchive' | 'Shamela' | 'Noor Library' | 'Inoreader'
+    'LibGen' | 'AnnasArchive' | 'Shamela' | 'Noor Library'
   >('LibGen');
   const [searchQuery, setSearchQuery] = useState('');
   const [importedId, setImportedId] = useState<string | null>(null);
@@ -157,12 +156,6 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
       color: 'text-pale-sky-500',
       desc: t('onlineNoorDesc'),
     },
-    {
-      id: 'Inoreader',
-      label: t('rssTabLabel'),
-      color: 'text-orange-500',
-      desc: t('rssTabDesc'),
-    },
   ];
 
   const onlineResults = [
@@ -178,7 +171,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
   ];
 
   const filteredLocalResults = onlineResults.filter(
-    (item) => item.source === activeSource || activeSource === 'Inoreader'
+    (item) => item.source === activeSource
   );
 
   // Sort function prioritizing PDF & EPUB in relevance
@@ -493,6 +486,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
   return (
     <Layer><div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
       <Modal asChild open={true} onClose={onClose} label={t('onlineHubTitle')}><div
+        data-online-library-hub
         className="w-full max-w-4xl bg-surface border border-subtle rounded-3xl shadow-2xl overflow-hidden flex flex-col h-[85vh] font-sans"
         dir={dir}
       >
@@ -885,7 +879,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
           ) : activeSource === 'Shamela' ? (
             /* KEY-495: every Shamela book, taken one at a time as an EPUB */
             <ShamelaBooksPanel onDownloaded={handleShamelaDownload} onMessage={(message, isError, path) => setDownloadToast({ message, path, isError })} />
-          ) : activeSource !== 'Inoreader' ? (
+          ) : (
             /* Other Online Sources */
             <>
               {/* Search Bar */}
@@ -944,9 +938,6 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
                 ))}
               </div>
             </>
-          ) : (
-            /* KEY-50: the user's registered RSS and Atom feeds */
-            <RssFeedsPanel />
           )}
         </div>
 

@@ -11,11 +11,13 @@ describe('UI Material Import & Metadata Actions Tests', () => {
       assert.strictEqual(translations.en.addBook.includes('+'), false);
     });
 
-    it('verifies openLibraryHubBtn and openLibraryHubTooltip exist for Open Library & RSS action', () => {
-      assert.strictEqual(translations.ar.openLibraryHubBtn, 'المكتبات المفتوحة & RSS');
-      assert.strictEqual(translations.en.openLibraryHubBtn, 'Open Library & RSS');
-      assert.ok(translations.ar.openLibraryHubTooltip.length > 0);
-      assert.ok(translations.en.openLibraryHubTooltip.length > 0);
+    it('verifies openLibraryHubBtn and openLibraryHubTooltip are renamed to Online libraries without RSS', () => {
+      assert.strictEqual(translations.ar.openLibraryHubBtn, 'المكتبات عبر الإنترنت');
+      assert.strictEqual(translations.en.openLibraryHubBtn, 'Online libraries');
+      assert.strictEqual(translations.ar.openLibraryHubBtn.includes('RSS'), false);
+      assert.strictEqual(translations.en.openLibraryHubBtn.includes('RSS'), false);
+      assert.strictEqual(translations.ar.openLibraryHubTooltip.includes('RSS'), false);
+      assert.strictEqual(translations.en.openLibraryHubTooltip.includes('RSS'), false);
     });
 
     it('verifies removeLinkedFile translation exists in Arabic and English', () => {

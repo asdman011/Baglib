@@ -63,7 +63,6 @@ const CARD_ACTION_ICONS: Record<CardActionIcon, LucideIcon> = {
 };
 import { BookDetailModal } from './BookDetailModal';
 import { BookVolumeBadge } from './BookVolumesPanel';
-import { OnlineLibraryHub } from './OnlineLibraryHub';
 import { StorageManagerModal } from './StorageManagerModal';
 import { TrashBinModal } from './TrashBinModal';
 import { CloudSyncModal } from '../sync/CloudSyncModal';
@@ -367,7 +366,6 @@ export const LibraryGridView: React.FC = () => {
   const [isImportingBook, setIsImportingBook] = useState(false);
   const dropImporting = useRef(false);
   const [importMessage, setImportMessage] = useState<string>('');
-  const [isOnlineHubOpen, setIsOnlineHubOpen] = useState(false);
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
   const { isImportWizardOpen, setIsImportWizardOpen, setDroppedImportPaths } = useWorkspace();
   const [isCloudSyncModalOpen, setIsCloudSyncModalOpen] = useState(false);
@@ -1017,34 +1015,6 @@ export const LibraryGridView: React.FC = () => {
     }
   };
 
-  const handleImportOnlineBook = (partialBook: Partial<BookItem>) => {
-    const imported: BookItem = {
-      id: partialBook.id || `book-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-      title: partialBook.title || 'كتاب مستورد',
-      author: partialBook.author || t('noAuthor'),
-      publisher: partialBook.publisher,
-      digitalFormat: partialBook.digitalFormat || 'PDF',
-      bookType: 'digital',
-      readingStatus: 'unread',
-      readingProgress: 0,
-      language: partialBook.language,
-      categories: partialBook.categories || ['مستورد من الإنترنت'],
-      tags: partialBook.tags || ['#مستورد_رقمي'],
-      lendingHistory: [],
-      onlineSource: partialBook.onlineSource,
-      sourceUrl: partialBook.sourceUrl,
-      filePath: partialBook.filePath,
-      fileSize: partialBook.fileSize,
-      fileHash: partialBook.fileHash,
-      coverImage: partialBook.coverImage,
-      isbn: partialBook.isbn,
-      publicationYear: partialBook.publicationYear,
-    };
-    addBook(imported);
-    setSaveToast(t('libraryDownloadAdded', { title: imported.title }));
-
-  };
-
   const bookMenu = (book: BookItem): MenuItemProps[] => {
     if (selectedBookIds.size > 1 && selectedBookIds.has(book.id)) {
       return [
@@ -1391,12 +1361,10 @@ export const LibraryGridView: React.FC = () => {
                   )}
                 </Button>
 
-                {/* ⋯ More Actions Menu (with Add Material and Import Wizard) */}
+                {/* ⋯ More Actions Menu */}
                 <LibraryMoreMenu
                   onAddNewBook={handleAddNewBook}
                   onNewSeries={() => setNewSeriesFrom([])}
-                  onOpenImportWizard={() => setIsImportWizardOpen(true)}
-                  onOpenOnlineLibrary={() => setIsOnlineHubOpen(true)}
                   onImportFolder={async () => {
                     try {
                       const folder = await window.electronAPI?.openDirectoryDialog?.();
@@ -2141,13 +2109,6 @@ export const LibraryGridView: React.FC = () => {
         onSave={handleSaveBook}
         onDelete={handleDeleteBook}
         onOpenVolume={(volume, create) => { setSelectedBook(volume); setIsNewBook(create); }}
-      />
-
-      {/* Online Library Hub Modal */}
-      <OnlineLibraryHub
-        isOpen={isOnlineHubOpen}
-        onClose={() => setIsOnlineHubOpen(false)}
-        onImportBook={handleImportOnlineBook}
       />
 
       {/* Trash Bin Modal (KEY-45) */}

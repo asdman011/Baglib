@@ -1062,6 +1062,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
 
             <button
               type="button"
+              data-online-libraries-btn
               onClick={() => setIsOnlineHubOpen(true)}
               aria-label={t('openLibraryHubTooltip')} title={t('openLibraryHubTooltip')}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pale-sky-500/10 border border-pale-sky-500/30 text-pale-sky-600 dark:text-pale-sky-300 text-xs font-bold hover:bg-pale-sky-500/20 transition-all cursor-pointer"
@@ -1399,6 +1400,24 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                       placeholder={t('coverImagePlaceholder')}
                       className="flex-1 min-w-[140px] p-2 rounded-xl bg-surface border border-subtle text-main outline-none focus:border-pale-sky-500 text-xs font-mono"
                     />
+                    <button
+                      type="button"
+                      data-choose-cover-image
+                      onClick={async () => {
+                        try {
+                          const chosen = await window.electronAPI?.coursePictures?.choose?.();
+                          if (chosen) handleInputChange('coverImage', chosen);
+                        } catch {
+                          // ignore picker failure
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-subtle bg-surface hover:bg-canvas text-main text-xs font-bold transition-all cursor-pointer shrink-0 shadow-xs"
+                      aria-label={t('coursePictureChoose')}
+                      title={t('coursePictureChoose')}
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-pale-sky-500" />
+                      <span>{t('coursePictureChoose')}</span>
+                    </button>
                     {formData.filePath && formData.filePath.toLowerCase().endsWith('.pdf') && (
                       <button
                         type="button"
