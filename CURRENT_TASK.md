@@ -1,3 +1,53 @@
+## KEY-754: Pathways redesigned from scratch and built (2026-12-19). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** build the four approved mockup screens and keep them as clean.
+  - Research sources get a Sort menu and a Filter button next to All / Unread / Pinned.
+  - Pathways with exams or deadlines are the featured picks. One whose last stage is final review becomes the main focus, ahead of earlier-stage ones with exams.
+  - Creating a pathway offers a deadline, and the last stage can be the final review.
+  - Online courses (Coursera for now) sit under All pathways.
+  - Research with Gemini first: done; findings and sources in the plan.
+- **Plan:** `docs/features/feature - Pathways redesign (KEY-754).md`.
+- **Done:**
+  - `src/shared/pathway-focus.ts`: stages and locks, pace (Friday a rest day by default), the focus order, review days, the fit check, deadline presets, and source type/sort/filter/counts.
+    - Focus order: final review first, then nearest exam or deadline, then the most recent.
+    - Read marks are kept in the settings store under `pathways.sourcesRead.v1`.
+  - New UI in `src/renderer/components/dashboard/pathways/`:
+    - `PathwaysHome`, `CurriculumPage`, `ResearchPage`, `NewPathwayDialog`, `DeadlineFields` (with the deadline dialog), `PathwayPageTop`, `pathway-ui`.
+    - `PathwaysView.tsx` is now only the loader and router.
+    - `PathwayTemplateGallery.tsx` keeps only the built-in template list.
+  - The exam setting gains `finalReview`. The save now merges over the stored setting, so the re-plan window no longer drops `finalReview` or the step minutes. Research projects may store a deadline in the same setting; re-plan stays curriculum only.
+  - Strings: the new `pw*` keys in ar and en. English counts are written as label: number, as the count-text rule asks. 28 old Pathways strings that nothing uses were removed from both languages.
+  - No database change, no new dependency.
+- **Checks:**
+  - tsc 0 errors; build:main and build:renderer pass.
+  - Full suite 3723/3724. The one failure is the Arabic word analyser's 50 ms speed limit (82 ms under load); it passes 3/3 alone and is unrelated.
+  - New tests: `tests/services/pathway-focus.test.ts` (11), plus the merge-on-save and research deadline case in `tests/services/curriculum-exam.test.ts`.
+  - Updated: `tests/ui/pathway-add-source.test.ts`, `tests/ui/dashboard-calendar.test.ts` (Pathways itself may read research deadlines now), `tests/ui/settings-directory-coverage.test.ts`.
+  - Live `node scripts/key754-live/run.mjs`, ar and en, off-screen, with two real PDFs: PASS. It checks:
+    - final review as the focus;
+    - Coming up in date order;
+    - online courses after all pathways;
+    - final-review folding and Show all stages;
+    - Sort by title;
+    - Filter by type, Pinned, Unread and mark-as-read saved;
+    - the create dialog with one month: fits, final review saved, stages in order;
+    - no sideways scroll at 520 px;
+    - no console errors.
+  - Screenshots in `.baglib-data/key754-evidence` were reviewed. Fixed after review: cramped Arabic day names, cut-off stage labels, and a doubled "Final review" label.
+- **Open:**
+  - The older Pathways live scripts still use the old screen's buttons (listed in the plan's build status).
+  - The 0.35 s titlebar delay question from KEY-751 is still unanswered.
+- **Files:**
+  - `src/shared/{pathway-focus.ts,curriculum-exam.ts}`
+  - `src/main/services/curriculum-exam.service.ts`
+  - `src/renderer/components/dashboard/{PathwaysView.tsx,PathwayTemplateGallery.tsx}`
+  - `src/renderer/components/dashboard/pathways/*`
+  - `src/renderer/translations.ts`
+  - `tests/services/{pathway-focus.test.ts,curriculum-exam.test.ts}`
+  - `tests/ui/{pathway-add-source,dashboard-calendar,settings-directory-coverage}.test.ts`
+  - `scripts/key754-live/{main.cjs,run.mjs}`
+  - the plan doc
+  - this entry
+
 ## KEY-753: remove the reader selection menu's "Drag to manuscript" button (2026-12-19). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** remove the "Drag to manuscript" button; it has no use for them.
 - **Done:**

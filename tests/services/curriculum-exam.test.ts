@@ -329,6 +329,24 @@ describe('Curriculum Exam & Adaptive Re-planning (KEY-285)', () => {
       assert.equal(loaded.defaultStepMinutes, 30);
     });
 
+    it('KEY-754: a later save keeps the final review choice, and a research project may have a deadline', () => {
+      db.prepare("INSERT INTO collection (id, name, description, collection_type) VALUES ('p1', 'Grammar', '', 'curriculum')").run();
+      db.prepare("INSERT INTO collection (id, name, description, collection_type) VALUES ('r1', 'Paper', '', 'research')").run();
+
+      service.saveExamConfig({ pathwayId: 'p1', examDate: '2026-12-24', availableMinutesPerDay: { 5: 0 }, defaultStepMinutes: 45, finalReview: true });
+      // The re-plan window saves without these two fields; they must stay.
+      const saved = service.saveExamConfig({ pathwayId: 'p1', examDate: '2026-12-26', availableMinutesPerDay: { 5: 0, 4: 0 } });
+      assert.equal(saved.examDate, '2026-12-26');
+      assert.equal(saved.finalReview, true);
+      assert.equal(saved.defaultStepMinutes, 45);
+      assert.equal(service.getExamConfig('p1').availableMinutesPerDay[4], 0);
+
+      const deadline = service.saveExamConfig({ pathwayId: 'r1', examDate: '2027-01-15', availableMinutesPerDay: {} });
+      assert.equal(deadline.examDate, '2027-01-15');
+      assert.equal(service.getExamConfig('r1').examDate, '2027-01-15');
+      assert.throws(() => validateExamConfig({ pathwayId: 'p1', finalReview: 'yes' }));
+    });
+
     it('cleans up exam settings when pathway is removed', () => {
       db.prepare("INSERT INTO collection (id, name, description, collection_type) VALUES ('p1', 'Stats', '', 'curriculum')").run();
 

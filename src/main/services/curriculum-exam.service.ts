@@ -42,8 +42,16 @@ export class CurriculumExamService {
     if (!row) throw new Error('invalid-request');
   }
 
+  /** KEY-754: a research project keeps a deadline in the same settings as a curriculum's exam date. */
+  private assertAnyPathway(pathwayId: string): void {
+    const row = this.db
+      .prepare("SELECT 1 FROM collection WHERE id = ? AND collection_type IN ('curriculum','research')")
+      .get(pathwayId);
+    if (!row) throw new Error('invalid-request');
+  }
+
   getExamConfig(pathwayId: string): CurriculumExamConfig {
-    this.assertPathway(pathwayId);
+    this.assertAnyPathway(pathwayId);
     const key = `${EXAM_SETTINGS_PREFIX}${pathwayId}`;
     const raw = this.settings.get<unknown>(key, null);
     if (raw && typeof raw === 'object') {
@@ -61,8 +69,13 @@ export class CurriculumExamService {
   }
 
   saveExamConfig(configInput: unknown): CurriculumExamConfig {
-    const validated = validateExamConfig(configInput);
-    this.assertPathway(validated.pathwayId);
+    // KEY-754: a save that leaves a field out (the exam window sends no final-review choice) keeps the stored value.
+    const input = configInput && typeof configInput === 'object' ? configInput as Record<string, unknown> : {};
+    const storedKey = typeof input.pathwayId === 'string' ? `${EXAM_SETTINGS_PREFIX}${input.pathwayId.trim()}` : null;
+    const stored = storedKey ? this.settings.get<unknown>(storedKey, null) : null;
+    const merged = stored && typeof stored === 'object' ? { ...(stored as Record<string, unknown>), ...input } : configInput;
+    const validated = validateExamConfig(merged);
+    this.assertAnyPathway(validated.pathwayId);
     const key = `${EXAM_SETTINGS_PREFIX}${validated.pathwayId}`;
     this.settings.set(key, validated);
     return validated;

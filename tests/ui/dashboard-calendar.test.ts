@@ -28,8 +28,9 @@ test('Dashboard calendar formats Arabic Hijri day digits without errors', () => 
 
 test('Dashboard calendar asks for exam dates of curriculum pathways only (research pathways have no exam)', async () => {
   const { readFileSync } = await import('node:fs');
-  // The exam service rejects a research pathway with "invalid-request", which the main process logs as a handler error.
-  const callers = ['dashboard/DashboardCalendarModule.tsx', 'statistics/StatisticsWorkspace.tsx', 'dashboard/PathwaysView.tsx'];
+  // The calendar and Statistics show exam dates only. The Pathways screen itself also reads a research project's
+  // deadline, which shares the same setting since KEY-754, so it is no longer listed here.
+  const callers = ['dashboard/DashboardCalendarModule.tsx', 'statistics/StatisticsWorkspace.tsx'];
   for (const file of callers) {
     const source = readFileSync(new URL(`../../src/renderer/components/${file}`, import.meta.url), 'utf8');
     for (const match of source.matchAll(/pathwayExam\??\.getConfig(?:\?\.)?\(/gu)) {

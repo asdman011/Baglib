@@ -8,6 +8,8 @@ export interface CurriculumExamConfig {
   examDate: string | null; // 'YYYY-MM-DD'
   availableMinutesPerDay: Record<number, number>; // 0=Sun..6=Sat -> minutes
   defaultStepMinutes: number; // default e.g. 30
+  /** KEY-754: the last stage is kept for review; in its days the pathway becomes the focus and shows review only. */
+  finalReview?: boolean;
 }
 
 export const DEFAULT_STEP_MINUTES = 30;
@@ -70,11 +72,14 @@ export function validateExamConfig(input: unknown): CurriculumExamConfig {
     defaultStepMinutes = num;
   }
 
+  if (value.finalReview !== undefined && typeof value.finalReview !== 'boolean') throw new Error('invalid-request');
+
   return {
     pathwayId: value.pathwayId.trim(),
     examDate,
     availableMinutesPerDay: availableMinutes,
     defaultStepMinutes,
+    ...(value.finalReview ? { finalReview: true } : {}),
   };
 }
 
