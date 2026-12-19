@@ -79,6 +79,7 @@ try {
     assert.equal(r.activeTitle, r.firstPickedTitle, 'the first picked file is shown');
     assert.ok(r.openMs < 5000, `opened in ${r.openMs} ms`);
     assert.equal(r.coverLater, true, 'the PDF cover was filled in the background');
+    assert.equal(r.tabTitleUpdated, true, `the tab shows the real title (${r.tabTitleNow})`);
     assert.equal(r.ctrlONoDuplicates, true, 'Ctrl+O on files already open adds no tabs or books');
     assert.deepEqual(r.consoleErrors, [], `${lang}: 0 console errors`);
     assert.deepEqual(r.pageErrors, [], `${lang}: 0 page errors`);

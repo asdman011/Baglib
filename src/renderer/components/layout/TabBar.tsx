@@ -23,6 +23,8 @@ import { edgeZone } from './split-model';
 
 export interface TabBarProps {
   tabs: WorkspaceTab[];
+  /** KEY-752: a book's current title, for reader tabs. */
+  bookTitle?: (id: string) => string | undefined;
   activeId: string | null;
   dir: 'rtl' | 'ltr';
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -106,7 +108,7 @@ function previewOrder(tabs: WorkspaceTab[], drag: DragState | null): WorkspaceTa
 }
 
 export const TabBar: React.FC<TabBarProps> = ({
-  tabs, activeId, dir, t, onActivate, onClose, onMove, onNew, asleep, playing, endSlot,
+  tabs, bookTitle, activeId, dir, t, onActivate, onClose, onMove, onNew, asleep, playing, endSlot,
   renderQuickOpen, onDropToEdge, onOpenBeside, selectedIds, onTabClick, onClearSelection,
   onExtendSelection, getTabMenuItems, onMoveSelection, groups, onToggleGroupCollapse,
   getGroupMenuItems, onMoveGroup, onDetachTab, onDropOnTab,
@@ -354,7 +356,7 @@ export const TabBar: React.FC<TabBarProps> = ({
 
           const location = currentLocation(tab);
           const Icon = tabIcon(location.view);
-          const label = tabLabel(tab, t);
+          const label = tabLabel(tab, t, bookTitle);
           const active = tab.id === activeId;
           const selected = selectedIds ? selectedIds.has(tab.id) : active;
           const dragging = drag?.moved && drag.id === tab.id;

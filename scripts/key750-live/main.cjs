@@ -119,6 +119,11 @@ app.on('browser-window-created', (_event, win) => {
     let cover = false;
     for (let i = 0; i < 60 && !cover; i += 1) { const all = await books(); cover = !!all.find(b => (b.filePath || '').includes('مآلات'))?.coverImage; if (!cover) await pause(500); }
     r.coverLater = cover;
+    // KEY-752: the tab's title follows the real title read in the background.
+    let liveTitle = '';
+    for (let i = 0; i < 20 && liveTitle !== 'مآلات الخطاب المدني'; i += 1) { liveTitle = await evaluate("(document.querySelector('[role=tablist] [role=tab][aria-selected=true]')?.textContent || '').trim()"); if (liveTitle !== 'مآلات الخطاب المدني') await pause(300); }
+    r.tabTitleUpdated = liveTitle === 'مآلات الخطاب المدني';
+    r.tabTitleNow = liveTitle;
     r.foundDetails = (await books()).map(b => ({ title: b.title, author: b.author, cover: !!b.coverImage, format: b.digitalFormat }));
     // Ctrl+O again with the same two files: they are already open, so nothing new appears.
     await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', code: 'KeyO', ctrlKey: true, bubbles: true }))");

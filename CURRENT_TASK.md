@@ -1,3 +1,18 @@
+## KEY-752: reader tabs show the book's current title (2026-12-19). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** the tab title should update when the real book title arrives (KEY-750 follow-up).
+- **Done:**
+  - `tabLabel` (tab-bar-model) takes an optional `bookTitle(id)`. For a reader tab whose target parses as a book, it shows that book's current Library title when it is known and not empty.
+  - WorkspaceTabRow builds the lookup from `books` and passes it to TabBar and to its own list, share and menu labels.
+  - The stored tab title is unchanged, so other views and restore still have it.
+- **Checks:**
+  - tsc 0 errors; build:main and build:renderer pass; full suite 3713/3713 pass (new `tests/ui/tab-live-title.test.ts`).
+  - Live `node scripts/key750-live/run.mjs`, ar/dark and en/light: PASS. Its new check confirms the tab changes from the file name to the real title "مآلات الخطاب المدني".
+- **Files:**
+  - `src/renderer/components/layout/{tab-bar-model.ts,TabBar.tsx,WorkspaceTabs.tsx}`
+  - `tests/ui/tab-live-title.test.ts`
+  - `scripts/key750-live/{main.cjs,run.mjs}`
+  - this entry
+
 ## KEY-751: tabs bar hidden by default; greyed tools with Convert to PDF; dock fixes; comments in Full view; F11 from reading mode (2026-12-19). Agent: Claude Code. Status: verified, pushing
 - **Request (user):**
   - Hide the tabs bar by default (except the dashboard). Reveal it on hover near the top, with buttons at the end of the tabs bar and beside the search box to keep it shown. In full screen both bars hide.

@@ -6,6 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { FileQuestion } from 'lucide-react';
 import { NAV_ITEMS } from './nav-model';
 import type { TranslationKey } from '../../translations';
+import { parseBookTarget } from '../../../shared/study-notes';
 import { currentLocation, type TabLocation, type TabsState, type WorkspaceTab, type WorkspaceView } from '../../../shared/workspace-tabs';
 
 export type TabCommand =
@@ -91,9 +92,18 @@ export function locationLabel(location: Pick<TabLocation, 'view' | 'title'>, t: 
   return key ? t(key) : t('workspaceTabUntitled');
 }
 
-/** The tab's own title, or the name of its view. */
-export function tabLabel(tab: WorkspaceTab, t: (key: TranslationKey) => string): string {
-  return locationLabel(currentLocation(tab), t);
+/**
+ * The tab's own title, or the name of its view. KEY-752: a reader tab shows its book's current title from the
+ * Library when `bookTitle` knows it, so the title follows details read after the tab opened, and renames.
+ */
+export function tabLabel(tab: WorkspaceTab, t: (key: TranslationKey) => string, bookTitle?: (id: string) => string | undefined): string {
+  const location = currentLocation(tab);
+  if (bookTitle && location.view === 'reader' && location.target) {
+    const id = parseBookTarget(location.target)?.id;
+    const live = id ? bookTitle(id)?.trim() : undefined;
+    if (live) return live;
+  }
+  return locationLabel(location, t);
 }
 
 // KEY-420 (WS-4): back and forward inside a tab.

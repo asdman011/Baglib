@@ -95,6 +95,8 @@ export const WorkspaceTabRow: React.FC = () => {
   const { dir, lang, t, books } = useWorkspace();
   const { enabledMap } = useAddons();
   const topChrome = useTopChromeOptional();
+  // KEY-752: reader tabs show the book's current title (details read after opening, renames).
+  const bookTitle = React.useMemo(() => { const titles = new Map(books.map(book => [book.id, book.title])); return (id: string) => titles.get(id); }, [books]);
   const { state, open, activate, move, duplicate, reopenClosed, closedTabs, dispatchTabs, prefs, go } = useTabs();
   const focused = activeTab(state);
   const toast = useToastOptional();
@@ -153,7 +155,7 @@ export const WorkspaceTabRow: React.FC = () => {
     const items = rawTargets
       .map(ref => {
         const tab = state.tabs.find(item => currentLocation(item).target === ref);
-        return tabTargetToListItem(ref, tab ? tabLabel(tab, t) : ref);
+        return tabTargetToListItem(ref, tab ? tabLabel(tab, t, bookTitle) : ref);
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
     if (items.length === 0) {
@@ -167,7 +169,7 @@ export const WorkspaceTabRow: React.FC = () => {
         : t('workspaceTabListAdded', { added: items.length }),
       type: 'success',
     });
-  }, [state, t, toast]);
+  }, [state, t, toast, bookTitle]);
 
   const submitNewList = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -375,7 +377,7 @@ export const WorkspaceTabRow: React.FC = () => {
     const aiSources = targets
       .map(id => state.tabs.find(tab => tab.id === id))
       .filter((tab): tab is WorkspaceTab => Boolean(tab))
-      .map(tab => tabTargetToListItem(currentLocation(tab).target ?? '', tabLabel(tab, t)))
+      .map(tab => tabTargetToListItem(currentLocation(tab).target ?? '', tabLabel(tab, t, bookTitle)))
       .filter((item): item is NonNullable<ReturnType<typeof tabTargetToListItem>> => Boolean(item))
       .map(item => ({ target: item.itemRef, label: item.label }));
     if (aiSources.length > 0) {
@@ -392,7 +394,7 @@ export const WorkspaceTabRow: React.FC = () => {
       label: t('workspaceTabCopyLinks'),
       icon: <Copy className="h-3.5 w-3.5" aria-hidden="true" />,
       onClick: () => {
-        void formatTabsLinksWithAnnotations(state, targets, tab => tabLabel(tab, t), lang, t, shareSourceOnly)
+        void formatTabsLinksWithAnnotations(state, targets, tab => tabLabel(tab, t, bookTitle), lang, t, shareSourceOnly)
           .then(text => navigator.clipboard?.writeText(text))
           .catch(() => {});
         toast?.showToast({ message: t('workspaceTabLinksCopied', { count: targets.length }), type: 'success' });
@@ -402,7 +404,7 @@ export const WorkspaceTabRow: React.FC = () => {
           id: 'copy-links-default',
           label: shareSourceOnly ? t('workspaceTabCopyLinksSourceOnly') : t('workspaceTabCopyLinksWithAnnotations'),
           onClick: () => {
-            void formatTabsLinksWithAnnotations(state, targets, tab => tabLabel(tab, t), lang, t, shareSourceOnly)
+            void formatTabsLinksWithAnnotations(state, targets, tab => tabLabel(tab, t, bookTitle), lang, t, shareSourceOnly)
               .then(text => navigator.clipboard?.writeText(text))
               .catch(() => {});
             toast?.showToast({ message: t('workspaceTabLinksCopied', { count: targets.length }), type: 'success' });
@@ -412,7 +414,7 @@ export const WorkspaceTabRow: React.FC = () => {
           id: 'copy-links-alternate',
           label: shareSourceOnly ? t('workspaceTabCopyLinksWithAnnotations') : t('workspaceTabCopyLinksSourceOnly'),
           onClick: () => {
-            void formatTabsLinksWithAnnotations(state, targets, tab => tabLabel(tab, t), lang, t, !shareSourceOnly)
+            void formatTabsLinksWithAnnotations(state, targets, tab => tabLabel(tab, t, bookTitle), lang, t, !shareSourceOnly)
               .then(text => navigator.clipboard?.writeText(text))
               .catch(() => {});
             toast?.showToast({ message: t('workspaceTabLinksCopied', { count: targets.length }), type: 'success' });
@@ -472,7 +474,7 @@ export const WorkspaceTabRow: React.FC = () => {
       onClick: () => reopenClosed(),
     });
     return items;
-  }, [state, selection, t, open, duplicate, activate, dispatchTabs, openBeside, toast, lists, addTabsToList, closeMany, moveOut, closedTabs.length, reopenClosed]);
+  }, [state, selection, t, open, duplicate, activate, dispatchTabs, openBeside, toast, lists, addTabsToList, closeMany, moveOut, closedTabs.length, reopenClosed, bookTitle]);
 
   return (
     <div className="relative z-[61] flex h-10 shrink-0 items-center gap-1 border-b border-subtle bg-surface/80 px-2 sm:px-3" data-workspace-tab-row>
@@ -483,6 +485,7 @@ export const WorkspaceTabRow: React.FC = () => {
       </div>
       <TabBar
         tabs={state.tabs}
+        bookTitle={bookTitle}
         activeId={state.activeId}
         dir={dir}
         t={t}
