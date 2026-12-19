@@ -172,10 +172,40 @@ describe('Library Filter Model (KEY-299)', () => {
     assert.ok(topics.some((t) => t.id === '#تاريخ'));
   });
 
-  it('finds the featured book prioritizing in-progress reading', () => {
-    const featured = getFeaturedBook(sampleBooks);
-    assert.ok(featured);
-    assert.equal(featured?.id, 'book-1', 'book-1 is reading with 63% progress, should be featured');
+  it('finds the featured book using KEY-744 rules (recently opened unfinished, else newest with cover)', () => {
+    // Without openedAt, picks most recently added book with a cover
+    const fallbackFeatured = getFeaturedBook(sampleBooks);
+    assert.equal(fallbackFeatured?.id, 'book-1');
+
+    // Most recently opened unfinished book wins over a 95% reading book opened earlier,
+    // even if the newly opened book still has readingStatus: 'unread'.
+    const booksWith95: BookItem[] = [
+      { ...sampleBooks[0], id: 'stuck-95', readingStatus: 'reading', readingProgress: 95, createdAt: '2026-01-01T00:00:00Z' },
+      { ...sampleBooks[1], id: 'just-opened', readingStatus: 'unread', readingProgress: 5, createdAt: '2026-02-01T00:00:00Z' },
+      { ...sampleBooks[2], id: 'just-finished', readingStatus: 'completed', readingProgress: 100, createdAt: '2026-03-01T00:00:00Z' },
+    ];
+    const opened = new Map<string, number>([
+      ['stuck-95', 1000],
+      ['just-opened', 2000],
+      ['just-finished', 3000], // completed must be skipped even though opened most recently
+    ]);
+    assert.equal(getFeaturedBook(booksWith95, opened)?.id, 'just-opened');
+
+    // A book at 100% progress is also treated as finished even if readingStatus wasn't flipped
+    const progress100: BookItem[] = [
+      { ...sampleBooks[0], id: 'p100', readingStatus: 'reading', readingProgress: 100, coverImage: 'covers/a.jpg', createdAt: '2026-01-01T00:00:00Z' },
+      { ...sampleBooks[1], id: 'newer-cover', readingStatus: 'unread', readingProgress: 0, coverImage: 'covers/b.jpg', createdAt: '2026-05-01T00:00:00Z' },
+    ];
+    assert.equal(getFeaturedBook(progress100, new Map([['p100', 5000]]))?.id, 'newer-cover');
+
+    // No openedAt -> newest added with cover beats older reading book with cover
+    const newestCoverList: BookItem[] = [
+      { ...sampleBooks[0], id: 'old-reading', readingStatus: 'reading', readingProgress: 90, coverImage: 'covers/old.jpg', createdAt: '2026-01-01T00:00:00Z' },
+      { ...sampleBooks[1], id: 'newest-no-cover', readingStatus: 'unread', coverImage: undefined, createdAt: '2026-06-01T00:00:00Z' },
+      { ...sampleBooks[1], id: 'newest-with-cover', readingStatus: 'unread', coverImage: 'covers/new.jpg', createdAt: '2026-04-01T00:00:00Z' },
+    ];
+    assert.equal(getFeaturedBook(newestCoverList)?.id, 'newest-with-cover');
+    assert.equal(getFeaturedBook([]), null);
   });
 
   it('combines filters correctly: topic + author', () => {

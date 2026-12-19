@@ -27,6 +27,7 @@ import { isUnableToolReply, looksLikeActionRequest, matchActionFollowUp, type Ai
 import { searchCorpus, type CorpusOption } from '../../utils/corpus-lookup';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { openStudyNote } from '../../utils/study-navigation';
+import { requestBookRevision } from '../../libs/revision-intent';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { TranslationKey } from '../../translations';
@@ -330,6 +331,17 @@ export function GlobalAssistant() {
     setMessages(current => current.map(item => (item.id === message.id && item.role === 'cards' ? { ...item, state: { ...item.state, [index]: 'added' } } : item)));
   };
   const explainable = sources.filter(ref => passageKind(ref.target));
+  const attachedBooks = useMemo(
+    () =>
+      sources
+        .map(ref => {
+          const parsed = parseBookTarget(ref.target);
+          return parsed ? { id: parsed.id, label: ref.label } : null;
+        })
+        .filter((item): item is { id: string; label: string } => item !== null),
+    [sources],
+  );
+  const attachedBook = attachedBooks.length > 0 ? attachedBooks[attachedBooks.length - 1] : null;
   const confirmActionPlan = async (message: ActionPlanMessage, selections?: ActionSelections) => {
     const prevView = viewMode;
     setMessages(current => current.map(item => (item.id === message.id && item.role === 'action-plan' ? { ...item, status: 'running', error: undefined } : item)));
@@ -638,6 +650,19 @@ export function GlobalAssistant() {
             className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors disabled:opacity-40 ${actionsMode ? 'border-primary bg-primary/15 font-semibold text-primary-text' : 'border-subtle bg-canvas hover:border-primary/50 hover:text-primary-text'}`}>{t('aiActionsMode')}</button>
           {actions.map(([key, labelKey]) => <button key={key} type="button" disabled={busy || learningMode === 'off'} onMouseDown={event => event.preventDefault()} onClick={() => void send(draft, key, t(labelKey))} data-research-ai-action={key}
             className="rounded-full border border-subtle bg-canvas px-2.5 py-0.5 text-[11px] transition-colors hover:border-primary/50 hover:text-primary-text disabled:opacity-40">{t(labelKey)}</button>)}
+          {attachedBook && (
+            <button
+              type="button"
+              data-assistant-book-revision-questions={attachedBook.id}
+              disabled={busy || learningMode === 'off'}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => requestBookRevision({ mode: 'questions', workId: attachedBook.id, title: attachedBook.label })}
+              className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary-text transition-colors hover:bg-primary/20 disabled:opacity-40"
+            >
+              <Sparkles className="size-3" aria-hidden="true" />
+              {t('bookReviseQuestions')}
+            </button>
+          )}
         </div>
         <form onSubmit={event => { event.preventDefault(); void send(draft); }} className="flex items-end gap-2 rounded-xl border border-subtle bg-canvas p-1.5 focus-within:border-primary">
           <textarea rows={1} dir="auto" disabled={learningMode === 'off'} value={draft} onChange={event => setDraft(event.target.value)} data-research-ai-input

@@ -246,29 +246,77 @@ export function getAvailableTopicsWithCounts(
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, lang));
 }
 
+function createdAtMs(book: BookItem): number {
+  if (!book.createdAt) return 0;
+  const parsed = new Date(book.createdAt).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function isUnfinishedBook(book: BookItem): boolean {
+  if (book.readingStatus === 'completed') return false;
+  if (typeof book.readingProgress === 'number' && book.readingProgress >= 100) return false;
+  return true;
+}
+
 /**
- * Finds the featured book to display (the book in progress or most recently opened/added).
+ * Finds the featured book to display (KEY-744):
+ * 1. Most recently opened unfinished book (via openedAt map, independent of readingStatus).
+ * 2. Else the most recently added book with a cover.
+ * 3. Else the most recently added book (or first book).
  */
-export function getFeaturedBook(books: BookItem[]): BookItem | null {
+export function getFeaturedBook(
+  books: BookItem[],
+  openedAt?: ReadonlyMap<string, number>
+): BookItem | null {
   if (!books || books.length === 0) return null;
 
-  // 1. Prioritize books currently in progress
-  const inProgress = books.filter(
-    (b) => b.readingStatus === 'reading' && typeof b.readingProgress === 'number'
-  );
-  if (inProgress.length > 0) {
-    // Sort by highest progress or has description/cover
-    return inProgress.sort((a, b) => (b.readingProgress || 0) - (a.readingProgress || 0))[0];
+  // 1. Most recently opened unfinished book
+  if (openedAt && openedAt.size > 0) {
+    let bestOpened: BookItem | null = null;
+    let bestOpenedTime = 0;
+    let bestCreatedTime = -1;
+    for (const book of books) {
+      if (!isUnfinishedBook(book)) continue;
+      const openedTime = openedAt.get(book.id) ?? 0;
+      if (openedTime <= 0) continue;
+      const created = createdAtMs(book);
+      if (openedTime > bestOpenedTime || (openedTime === bestOpenedTime && created > bestCreatedTime)) {
+        bestOpened = book;
+        bestOpenedTime = openedTime;
+        bestCreatedTime = created;
+      }
+    }
+    if (bestOpened) return bestOpened;
   }
 
-  // 2. Prioritize books with a cover image and description
-  const richBooks = books.filter((b) => b.coverImage && b.description);
-  if (richBooks.length > 0) {
-    return richBooks[0];
+  // 2. Most recently added book with a cover
+  const withCover = books.filter((b) => Boolean(b.coverImage && b.coverImage.trim()));
+  if (withCover.length > 0) {
+    let newestCover = withCover[0];
+    let newestCoverTime = createdAtMs(newestCover);
+    for (let i = 1; i < withCover.length; i++) {
+      const candidate = withCover[i];
+      const t = createdAtMs(candidate);
+      if (t > newestCoverTime) {
+        newestCover = candidate;
+        newestCoverTime = t;
+      }
+    }
+    return newestCover;
   }
 
-  // 3. Fallback to first book
-  return books[0];
+  // 3. Fallback: most recently added book (or first book)
+  let newest = books[0];
+  let newestTime = createdAtMs(newest);
+  for (let i = 1; i < books.length; i++) {
+    const candidate = books[i];
+    const t = createdAtMs(candidate);
+    if (t > newestTime) {
+      newest = candidate;
+      newestTime = t;
+    }
+  }
+  return newest;
 }
 
 /**

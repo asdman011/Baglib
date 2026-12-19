@@ -84,6 +84,7 @@ interface BookDetailModalProps {
   book: BookItem | null;
   isOpen: boolean;
   initialTab?: 'info' | 'physical' | 'classification' | 'lending';
+  initialEditing?: boolean;
   isNew?: boolean;
   allCategories?: { id: string; nameAr: string; nameEn: string }[];
   onClose: () => void;
@@ -97,6 +98,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   isOpen,
   isNew,
   initialTab = 'info',
+  initialEditing = false,
   onClose,
   onSave,
   onDelete,
@@ -215,7 +217,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
 
   // Sync state when book changes
   const [previousBookForm, setPreviousBookForm] = useState<readonly unknown[] | null>(null);
-  const inputsBookForm = [book, isOpen];
+  const inputsBookForm = [book, isOpen, initialTab, initialEditing];
   if (previousBookForm === null || inputsBookForm.some((value, index) => !Object.is(value, previousBookForm[index]))) {
     setPreviousBookForm(inputsBookForm);
     if (book) {
@@ -232,7 +234,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
       setInitialSnapshot(JSON.stringify(initial));
       setShowConfirmDiscard(false);
       setActiveTab(initialTab);
-      setEditing(isCreateMode || initialTab !== 'info');
+      setEditing(isCreateMode || Boolean(initialEditing) || initialTab !== 'info');
       setCurrentPdfPage(1);
       setPdfCoverPages([]);
       setIsExtractingPdfCover(false);

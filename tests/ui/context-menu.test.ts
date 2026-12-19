@@ -123,11 +123,11 @@ test('the extended library action list binds callbacks without running them or c
     const book = { id: 'menu-book', title: 'العِلْم Knowledge', author: 'Author', bookType: 'physical' as const, categories: [], tags: [], lendingHistory: [] };
     const calls: string[] = [];
     const items = getCardActions(book, {
-        onRead: () => {}, onOpenDetails: () => {},
+        onOpenDetails: () => {},
         onAction: id => { calls.push(id); },
     }, key => key);
     assert.deepEqual(calls, []);
-    for (const id of ['read', 'last', 'details', 'metadata', 'category', 'tags', 'physical', 'wishlist', 'duplicates', 'folder', 'export']) {
+    for (const id of ['last', 'details', 'metadata', 'folder', 'add-to-series', 'classification', 'revise-deck', 'add-to-ai', 'export']) {
         assert.ok(items.some(item => item.id === id), id);
     }
     assert.ok(items.find(item => item.id === 'folder')!.disabledReason);

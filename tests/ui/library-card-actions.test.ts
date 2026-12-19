@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getCardActions, CardActionHandlers } from '../../src/renderer/components/library/library-card-actions';
+import {
+  getCardActions,
+  composeBookMenu,
+  type CardActionHandlers,
+} from '../../src/renderer/components/library/library-card-actions';
 import type { BookItem } from '../../src/types/library';
 import type { TranslationKey } from '../../src/renderer/translations';
+import type { MenuItemProps } from '../../src/renderer/components/ui/Menu';
 
 const mockBook: BookItem = {
   id: 'book-1',
   title: 'مقدمة ابن خلدون',
   author: 'ابن خلدون',
-  bookType: 'physical',
+  bookType: 'digital',
+  filePath: 'C:/books/muqaddima.pdf',
   categories: ['تاريخ'],
   readingStatus: 'unread',
   lendingHistory: [],
@@ -16,92 +22,147 @@ const mockBook: BookItem = {
 };
 
 const mockTranslations: Record<string, string> = {
-  readBook: 'قراءة',
+  ctxLastPage: 'المتابعة من آخر صفحة',
   bookDetailsBtn: 'تفاصيل الكتاب',
+  ctxEditMetadata: 'تعديل البيانات',
+  ctxShowFolder: 'إظهار الملف في المجلد',
+  ctxUnavailable: 'غير متاح',
+  ctxAddToSeries: 'إضافة إلى سلسلة…',
+  ctxClassify: 'الوسوم والتصنيفات والمجموعات',
   readingStatus: 'حالة القراءة',
   statusUnread: 'لم يُقرأ',
   statusReading: 'قيد القراءة',
   statusCompleted: 'تمت قراءته',
-  lendBookBtn: 'إعارة الكتاب',
-  returnBookBtn: 'تسجيل الإرجاع',
+  bookReviseDeck: 'أنشئ مجموعة مراجعة من هذا الكتاب',
+  ctxAddToAiConversation: 'إضافة إلى الذكاء الاصطناعي',
+  ctxExport: 'تصدير',
   delete: 'حذف',
 };
 
 const t = (key: TranslationKey) => mockTranslations[key] || key;
 
-test('Library Card Actions (KEY-310)', async (tSub) => {
-  await tSub.test('generates expected baseline actions for resting book', () => {
-    let readCalled = false;
-    let detailsCalled = false;
-    let statusCalled = false;
-    let lendCalled = false;
-    let deleteCalled = false;
-
+test('Library Card Actions (KEY-744)', async (tSub) => {
+  await tSub.test('generates exact ordered actions and excludes removed entries', () => {
+    const called: string[] = [];
     const handlers: CardActionHandlers = {
-      onRead: () => { readCalled = true; },
-      onOpenDetails: () => { detailsCalled = true; },
-      onUpdateReadingStatus: () => { statusCalled = true; },
-      onLend: () => { lendCalled = true; },
-      onDelete: () => { deleteCalled = true; },
+      onContinueLastPage: () => { called.push('last'); },
+      onOpenDetails: () => { called.push('details'); },
+      onEditMetadata: () => { called.push('metadata'); },
+      onShowInFolder: () => { called.push('folder'); },
+      onAddToSeries: () => { called.push('add-to-series'); },
+      onOpenClassification: () => { called.push('classification'); },
+      onUpdateReadingStatus: (_id, next) => { called.push(`status:${next}`); },
+      onMakeRevisionDeck: () => { called.push('revise-deck'); },
+      onAddToAi: () => { called.push('add-to-ai'); },
+      onExport: () => { called.push('export'); },
+      onDelete: () => { called.push('delete'); },
     };
 
     const actions = getCardActions(mockBook, handlers, t);
-    assert.strictEqual(actions.length, 5);
+    assert.deepEqual(
+      actions.map((a) => a.id),
+      [
+        'last',
+        'details',
+        'metadata',
+        'folder',
+        'add-to-series',
+        'classification',
+        'toggle-status',
+        'revise-deck',
+        'add-to-ai',
+        'export',
+        'delete',
+      ]
+    );
 
-    const readAction = actions.find((a) => a.id === 'read');
-    assert.ok(readAction);
-    assert.strictEqual(readAction.label, 'قراءة');
-    readAction.onSelect();
-    assert.strictEqual(readCalled, true);
+    // Removed actions must never appear
+    for (const removed of ['read', 'lend', 'physical', 'wishlist', 'duplicates', 'revise-questions', 'tags', 'category']) {
+      assert.equal(actions.some((a) => a.id === removed), false, `removed action ${removed} must not exist`);
+    }
 
-    const detailsAction = actions.find((a) => a.id === 'details');
-    assert.ok(detailsAction);
-    detailsAction.onSelect();
-    assert.strictEqual(detailsCalled, true);
+    // Delete is last, alone in danger group, with danger styling and a separator
+    const last = actions[actions.length - 1];
+    assert.equal(last.id, 'delete');
+    assert.equal(last.group, 'danger');
+    assert.equal(last.danger, true);
+    assert.equal(last.separator, true);
 
-    const statusAction = actions.find((a) => a.id === 'toggle-status');
-    assert.ok(statusAction);
-    assert.match(statusAction.label, /قيد القراءة/);
-    statusAction.onSelect();
-    assert.strictEqual(statusCalled, true);
-
-    const lendAction = actions.find((a) => a.id === 'lend');
-    assert.ok(lendAction);
-    assert.strictEqual(lendAction.label, 'إعارة الكتاب');
-    lendAction.onSelect();
-    assert.strictEqual(lendCalled, true);
-
-    const deleteAction = actions.find((a) => a.id === 'delete');
-    assert.ok(deleteAction);
-    assert.strictEqual(deleteAction.danger, true);
-    deleteAction.onSelect();
-    assert.strictEqual(deleteCalled, true);
+    for (const action of actions) {
+      action.onSelect();
+    }
+    assert.deepEqual(called, [
+      'last',
+      'details',
+      'metadata',
+      'folder',
+      'add-to-series',
+      'classification',
+      'status:reading',
+      'revise-deck',
+      'add-to-ai',
+      'export',
+      'delete',
+    ]);
   });
 
-  await tSub.test('handles returning book when actively lent', () => {
-    const lentBook: BookItem = {
-      ...mockBook,
-      lendingHistory: [
-        {
-          id: 'lend-1',
-          borrowerName: 'محمد',
-          borrowDate: new Date().toISOString(),
-          dueDate: new Date().toISOString(),
-          isReturned: false,
-        },
-      ],
-    };
+  await tSub.test('composeBookMenu places Star and Add to list at start of organize group with exact separators', () => {
+    const noop = () => {};
+    const actions = getCardActions(mockBook, {
+      onContinueLastPage: noop,
+      onOpenDetails: noop,
+      onEditMetadata: noop,
+      onShowInFolder: noop,
+      onAddToSeries: noop,
+      onOpenClassification: noop,
+      onUpdateReadingStatus: noop,
+      onMakeRevisionDeck: noop,
+      onAddToAi: noop,
+      onExport: noop,
+      onDelete: noop,
+    }, t);
 
-    const handlers: CardActionHandlers = {
-      onRead: () => {},
+    const listItems: MenuItemProps[] = [
+      { id: 'list-star', label: 'Star', onClick: noop },
+      { id: 'list-add', label: 'Add to list', children: [] },
+    ];
+
+    const composed = composeBookMenu(actions, listItems);
+    assert.deepEqual(
+      composed.map((item) => item.id),
+      [
+        'last',
+        'details',
+        'metadata',
+        'folder',
+        'list-star',
+        'list-add',
+        'add-to-series',
+        'classification',
+        'toggle-status',
+        'revise-deck',
+        'add-to-ai',
+        'export',
+        'delete',
+      ]
+    );
+
+    // Separators appear ONLY on the first item of each group after group 1
+    const separatedIds = composed.filter((item) => item.separator).map((item) => item.id);
+    assert.deepEqual(separatedIds, ['list-star', 'revise-deck', 'export', 'delete']);
+    assert.equal(composed[composed.length - 1].id, 'delete');
+    assert.equal(composed[composed.length - 1].danger, true);
+  });
+
+  await tSub.test('disables Show in folder when book has no filePath', () => {
+    const physicalBook: BookItem = { ...mockBook, bookType: 'physical', filePath: undefined };
+    const actions = getCardActions(physicalBook, {
       onOpenDetails: () => {},
-      onLend: () => {},
-    };
-
-    const actions = getCardActions(lentBook, handlers, t);
-    const lendAction = actions.find((a) => a.id === 'lend');
-    assert.ok(lendAction);
-    assert.strictEqual(lendAction.label, 'تسجيل الإرجاع');
+      onShowInFolder: () => {},
+    }, t);
+    const folder = actions.find((a) => a.id === 'folder');
+    assert.ok(folder);
+    assert.equal(folder.disabledReason, 'غير متاح');
   });
 
   await tSub.test('cycles reading status from reading to completed', () => {
@@ -112,7 +173,6 @@ test('Library Card Actions (KEY-310)', async (tSub) => {
 
     let nextStatusResult = '';
     const handlers: CardActionHandlers = {
-      onRead: () => {},
       onOpenDetails: () => {},
       onUpdateReadingStatus: (_id, s) => { nextStatusResult = s; },
     };

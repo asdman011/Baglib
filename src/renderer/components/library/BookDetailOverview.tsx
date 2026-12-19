@@ -102,7 +102,7 @@ export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocu
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button data-detail-edit variant="secondary" onClick={() => onEdit('info')}>{t('editMaterialTitle')}</Button>
+        <Button data-detail-edit variant="secondary" onClick={() => onEdit('info')}>{t('ctxEditMetadata')}</Button>
         <div>
           <Button variant="secondary" aria-expanded={actionsExpanded} onClick={() => setActionsExpanded(value => !value)}>{t('detailMoreActions')}</Button>
           {actionsExpanded && <div className="flex flex-wrap gap-2 pt-2">

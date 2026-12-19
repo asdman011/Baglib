@@ -11,7 +11,7 @@ import { LibraryBookCover } from './LibraryBookCover';
 import { Badge } from '../ui/Badge';
 import { Chip } from '../ui/Chip';
 import { isRecentBook, getBookSourceBadgeType } from './library-filter-model';
-import { getCardActions } from './library-card-actions';
+import { getCardActions, composeBookMenu } from './library-card-actions';
 
 import { ContextMenu } from '../ui/ContextMenu';
 import { Menu, type MenuItemProps } from '../ui/Menu';
@@ -53,20 +53,17 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
   const actions = getCardActions(
     book,
     {
-      onRead: onOpenBook,
+      onContinueLastPage: onOpenBook,
       onOpenDetails,
       onUpdateReadingStatus,
-      onLend,
+      onAddToAi: (item) => requestAssistant({ sources: [{ target: bookStudyTarget({ id: item.id, sourceId: item.sourceId }), label: item.title }] }),
       onDelete,
     },
     t
   );
 
   const [openedItems, setOpenedItems] = useState<MenuItemProps[]>([]);
-  const defaultItems: MenuItemProps[] = [
-    ...actions.map(action => ({ id: action.id, label: action.label, danger: action.danger, onClick: action.onSelect })),
-    { id: 'add-to-ai', label: t('ctxAddToAiConversation'), onClick: () => requestAssistant({ sources: [{ target: bookStudyTarget({ id: book.id, sourceId: book.sourceId }), label: book.title }] }) },
-  ];
+  const defaultItems: MenuItemProps[] = composeBookMenu(actions);
   // Single Subject / Category Chip (or physical/digital fallback)
   const singleChipLabel: string | null = (() => {
     if (book.primaryCategory) {

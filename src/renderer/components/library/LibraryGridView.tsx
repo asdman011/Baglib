@@ -6,7 +6,7 @@ import { bookStudyTarget } from '../../../shared/study-notes';
 import React, { createElement, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import { ContextMenu } from '../ui/ContextMenu';
 import { Menu } from '../ui/Menu';
-import { getCardActions, type CardActionIcon } from './library-card-actions';
+import { getCardActions, composeBookMenu, type CardActionIcon } from './library-card-actions';
 import type { MenuItemProps } from '../ui/Menu';
 import { librarySeriesEntries, seriesListRef, type LibraryEntry, type LibrarySeriesEntry } from '../../../shared/library-series';
 import { missingParts } from '../../../shared/series-parts';
@@ -38,14 +38,10 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Bookmark,
-  ArrowLeftRight,
+  BookOpenCheck,
   History,
   FilePenLine,
   FolderTree,
-  Tags,
-  BookMarked,
-  Heart,
-  CopyCheck,
   Download,
   type LucideIcon,
   Layers,
@@ -61,9 +57,9 @@ import { libraryNavigationIndex } from './library-keyboard';
 import { bookCountLabel } from '../../utils/book-count';
 import { BookItem } from '../../types/library';
 
-/** One icon per card action, so the right-click and ⋯ menus are scannable (KEY-308). */
+/** One icon per card action, so the right-click and ⋯ menus are scannable (KEY-308, KEY-744). */
 const CARD_ACTION_ICONS: Record<CardActionIcon, LucideIcon> = {
-  BookOpen, Info, Bookmark, ArrowLeftRight, Trash2, History, FilePenLine, FolderTree, Tags, BookMarked, Heart, CopyCheck, FolderOpen, Download,
+  History, Info, FilePenLine, FolderOpen, Layers, FolderTree, Bookmark, BookOpenCheck, Sparkles, Download, Trash2,
 };
 import { BookDetailModal } from './BookDetailModal';
 import { BookVolumeBadge } from './BookVolumesPanel';
@@ -162,7 +158,7 @@ export const LibraryGridView: React.FC = () => {
     window.addEventListener(LIBRARY_SERIES_OPEN, open);
     return () => { clearTimeout(timer); window.removeEventListener(LIBRARY_SERIES_OPEN, open); };
   }, []);
-  const [seriesWork, setSeriesWork] = useState<string | null>(null);
+  const [seriesWorkBook, setSeriesWorkBook] = useState<BookItem | null>(null);
   const [openedAt, setOpenedAt] = useState<ReadonlyMap<string, number>>(new Map());
   useEffect(() => {
     let alive = true;
@@ -361,6 +357,7 @@ export const LibraryGridView: React.FC = () => {
   // Modal States
   const [selectedBook, setSelectedBook] = useState<BookItem | null>(null);
   const [detailTab, setDetailTab] = useState<'info' | 'physical' | 'classification' | 'lending'>('info');
+  const [detailEditing, setDetailEditing] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isNewBook, setIsNewBook] = useState(false);
   const setSaveToast = (message: string | null) => { if (message) showToast({ message, type: 'success' }); };
@@ -514,8 +511,8 @@ export const LibraryGridView: React.FC = () => {
   }, [books, selectedBookIds]);
 
   const featuredBook = useMemo(() => {
-    return getFeaturedBook(books);
-  }, [books]);
+    return getFeaturedBook(books, openedAt);
+  }, [books, openedAt]);
   const featuredVisible = !!featuredBook && filteredAndSortedBooks.some(book => book.id === featuredBook.id);
 
   const collectionTitle = useMemo(() => {
@@ -1060,32 +1057,23 @@ export const LibraryGridView: React.FC = () => {
       ];
     }
     const actions = getCardActions(book, {
-      onRead: handleSafeOpenBook,
-      onOpenDetails: item => { setDetailTab('info'); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
-      onLend: item => { if(item.lendingHistory?.some(entry => !entry.isReturned))setQuickReturnBook(item);else setQuickLendBook(item); },
-      onDelete: handleDeleteBook,
-      onUpdateReadingStatus: updateBookReadingStatus,
-      onAction: async (id, item) => {
-        if (id === 'last') { handleSafeOpenBook(item); return; }
-        if (id === 'folder' && item.filePath) { await window.electronAPI.showItemInFolder(item.filePath); return; }
-        if (id === 'duplicates') { setSelectedStorageFilter('DUPLICATES'); return; }
-        if (id === 'export') { exportBooks([item]); return; }
-        if (id === 'wishlist') { await updateBook({ ...item, tags: [...new Set([...item.tags, '#wishlist'])] }); return; }
-        setDetailTab(id === 'category' || id === 'tags' ? 'classification' : id === 'physical' ? 'physical' : 'info');
-        setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true);
+      onContinueLastPage: handleSafeOpenBook,
+      onOpenDetails: item => { setDetailTab('info'); setDetailEditing(false); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
+      onEditMetadata: item => { setDetailTab('info'); setDetailEditing(true); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
+      onShowInFolder: async item => { if (item.filePath) await window.electronAPI.showItemInFolder(item.filePath); },
+      onAddToSeries: item => {
+        if (storedSeries.length > 0) setSeriesWorkBook(item);
+        else setNewSeriesFrom([item]);
       },
+      onOpenClassification: item => { setDetailTab('classification'); setDetailEditing(true); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
+      onUpdateReadingStatus: updateBookReadingStatus,
+      onMakeRevisionDeck: item => requestBookRevision({ mode: 'deck', workId: item.id }),
+      onAddToAi: item => requestAssistant({ sources: [{ target: bookStudyTarget({ id: item.id, sourceId: item.sourceId }), label: item.title }] }),
+      onExport: item => exportBooks([item]),
+      onDelete: handleDeleteBook,
     }, t);
-    const items = actions.map(action => ({ id: action.id, label: action.label, icon: createElement(CARD_ACTION_ICONS[action.icon] ?? Info, { size: 14 }), danger: action.danger, disabled: !!action.disabledReason, disabledReason: action.disabledReason, onClick: action.onSelect }));
-    // KEY-529: any material can be a part of a series.
-    items.push({ id: 'series-new', label: t('seriesFromBook'), icon: createElement(Layers, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => setNewSeriesFrom([book]) });
-    if (storedSeries.length) items.push({ id: 'lecture-series', label: t('lectureAddToSeries'), icon: createElement(Plus, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => setSeriesWork(book.id) });
-    // KEY-398: revise this book.
-    items.push({ id: 'add-to-ai', label: t('ctxAddToAiConversation'), icon: createElement(Sparkles, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => requestAssistant({ sources: [{ target: bookStudyTarget({ id: book.id, sourceId: book.sourceId }), label: book.title }] }) });
-    items.push({ id: 'revise-deck', label: t('bookReviseDeck'), icon: createElement(Layers, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => requestBookRevision({ mode: 'deck', workId: book.id }) });
-    items.push({ id: 'revise-questions', label: t('bookReviseQuestions'), icon: createElement(Sparkles, { size: 14 }), danger: false, disabled: false, disabledReason: undefined, onClick: () => requestBookRevision({ mode: 'questions', workId: book.id, title: book.title }) });
-    // KEY-386: Star and "Add to list".
-    items.push(...listMenuItems(bookListItem(book), personalListsAll, bookMembership[bookListRef(book.id)] ?? [], t).map(item => ({ danger: false, disabled: false, disabledReason: undefined, ...item })) as typeof items);
-    return items;
+    const listItems = listMenuItems(bookListItem(book), personalListsAll, bookMembership[bookListRef(book.id)] ?? [], t);
+    return composeBookMenu(actions, listItems, icon => createElement(CARD_ACTION_ICONS[icon] ?? Info, { size: 14 }));
   };
   const exportBooks = (items: BookItem[]) => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' }));
@@ -1147,7 +1135,15 @@ export const LibraryGridView: React.FC = () => {
         listControls={seriesControls(openedEntry)} onClose={() => openSeries(null)} onOpenBook={book => { openSeries(null); void handleSafeOpenBook(book); }}
         onStored={id => openSeries('lecture-series-' + id)} onRemoved={() => void removeSeries(openedEntry)} />}
       {newSeriesFrom && <NewSeriesDialog from={newSeriesFrom} books={books} series={storedSeries} onClose={() => setNewSeriesFrom(null)} onMade={id => { setNewSeriesFrom(null); handleClearSelection(); openSeries('lecture-series-' + id); }} />}
-      <LectureSeriesPicker workId={seriesWork} onClose={() => { setSeriesWork(null); void refreshBooks(); }} />
+      <LectureSeriesPicker
+        workId={seriesWorkBook?.id ?? null}
+        onClose={() => { setSeriesWorkBook(null); void refreshBooks(); }}
+        onNewSeries={() => {
+          const item = seriesWorkBook;
+          setSeriesWorkBook(null);
+          if (item) setNewSeriesFrom([item]);
+        }}
+      />
       {/* Drag & Drop Visual Overlay */}
       {isDragActive && (
         <div className="absolute inset-0 z-50 bg-canvas/85 backdrop-blur-md flex flex-col items-center justify-center p-8 border-2 border-dashed border-primary rounded-2xl animate-in fade-in duration-200 pointer-events-none">
@@ -1566,6 +1562,8 @@ export const LibraryGridView: React.FC = () => {
               book={featuredBook}
               onOpenBook={handleSafeOpenBook}
               onOpenDetails={(b) => {
+                setDetailTab('info');
+                setDetailEditing(false);
                 setSelectedBook(b);
                 setIsNewBook(false);
                 setIsDetailModalOpen(true);
@@ -1608,6 +1606,8 @@ export const LibraryGridView: React.FC = () => {
                     onToggleSelect={handleToggleSelectBook}
                     onOpenBook={handleSafeOpenBook}
                     onOpenDetails={(b) => {
+                      setDetailTab('info');
+                      setDetailEditing(false);
                       setSelectedBook(b);
                       setIsNewBook(false);
                       setIsDetailModalOpen(true);
@@ -2127,6 +2127,7 @@ export const LibraryGridView: React.FC = () => {
       {/* Book Detail & Edit Modal */}
       <BookDetailModal
         initialTab={detailTab}
+        initialEditing={detailEditing}
         book={selectedBook}
         isOpen={isDetailModalOpen}
         isNew={isNewBook}
@@ -2134,6 +2135,8 @@ export const LibraryGridView: React.FC = () => {
         onClose={() => {
           setIsDetailModalOpen(false);
           setIsNewBook(false);
+          setDetailEditing(false);
+          setDetailTab('info');
         }}
         onSave={handleSaveBook}
         onDelete={handleDeleteBook}

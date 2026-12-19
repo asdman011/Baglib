@@ -4,7 +4,7 @@ import { getCardActions } from '../../src/renderer/components/library/library-ca
 import type { BookItem } from '../../src/types/library';
 import type { TranslationKey } from '../../src/renderer/translations';
 
-// KEY-308: the card's right-click and ⋯ menus showed one placeholder ⓘ icon for every action.
+// KEY-308 & KEY-744: every card menu action has its own icon, and only Book details uses Info.
 const book: BookItem = {
   id: 'book-1', title: 'مقدمة ابن خلدون', author: 'ابن خلدون', bookType: 'digital', filePath: 'C:/books/a.pdf',
   categories: [], readingStatus: 'unread', lendingHistory: [], tags: [],
@@ -14,19 +14,42 @@ const noop = () => {};
 
 test('every library card action has its own icon, and only Book details uses Info', () => {
   const actions = getCardActions(book, {
-    onRead: noop, onOpenDetails: noop, onUpdateReadingStatus: noop, onLend: noop, onDelete: noop, onAction: noop,
+    onContinueLastPage: noop,
+    onOpenDetails: noop,
+    onEditMetadata: noop,
+    onShowInFolder: noop,
+    onAddToSeries: noop,
+    onOpenClassification: noop,
+    onUpdateReadingStatus: noop,
+    onMakeRevisionDeck: noop,
+    onAddToAi: noop,
+    onExport: noop,
+    onDelete: noop,
   }, t);
-  assert.equal(actions.length, 14);
+  assert.equal(actions.length, 11);
   const icons = actions.map(action => action.icon);
   assert.equal(new Set(icons).size, icons.length, 'icons repeat: ' + icons.join(', '));
   assert.deepEqual(actions.filter(action => action.icon === 'Info').map(action => action.id), ['details']);
 });
 
-test('the extra actions keep their order and their icons', () => {
-  const actions = getCardActions(book, { onRead: noop, onOpenDetails: noop, onAction: noop }, t);
+test('the book card actions keep their KEY-744 order and their icons', () => {
+  const actions = getCardActions(book, {
+    onOpenDetails: noop,
+    onUpdateReadingStatus: noop,
+    onDelete: noop,
+    onAction: noop,
+  }, t);
   assert.deepEqual(actions.map(action => [action.id, action.icon]), [
-    ['read', 'BookOpen'], ['details', 'Info'],
-    ['last', 'History'], ['metadata', 'FilePenLine'], ['category', 'FolderTree'], ['tags', 'Tags'],
-    ['physical', 'BookMarked'], ['wishlist', 'Heart'], ['duplicates', 'CopyCheck'], ['folder', 'FolderOpen'], ['export', 'Download'],
+    ['last', 'History'],
+    ['details', 'Info'],
+    ['metadata', 'FilePenLine'],
+    ['folder', 'FolderOpen'],
+    ['add-to-series', 'Layers'],
+    ['classification', 'FolderTree'],
+    ['toggle-status', 'Bookmark'],
+    ['revise-deck', 'BookOpenCheck'],
+    ['add-to-ai', 'Sparkles'],
+    ['export', 'Download'],
+    ['delete', 'Trash2'],
   ]);
 });

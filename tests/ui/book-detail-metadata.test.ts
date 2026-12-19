@@ -44,10 +44,15 @@ for (const language of ['ar', 'en'] as const) {
       assert.ok(window.document.querySelector('[data-detail-reading-log]'));
       assert.equal(window.document.querySelector('[data-detail-cards]')?.textContent, (61).toLocaleString(language));
       assert.ok(window.document.querySelector('[data-book-detail-overview]'));
+      assert.equal(window.document.querySelector('[data-detail-edit]')?.textContent?.trim(), translations[language].ctxEditMetadata);
       const before = window.document.querySelector<HTMLElement>('[data-cover-zoom]')!.style.width;
       await act(async () => button(translations[language].readerZoomIn).click());
       assert.notEqual(window.document.querySelector<HTMLElement>('[data-cover-zoom]')!.style.width, before);
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-detail-edit]')!.click());
+      assert.ok(window.document.querySelector('input'));
+      // KEY-744: initialEditing opens the edit form directly (skipping BookDetailOverview)
+      await act(async () => root.render(createElement(WorkspaceProvider, null, createElement(Harness), createElement(BookDetailModal, { isOpen: true, book, isNew: false, initialTab: 'info', initialEditing: true, onClose() {}, onSave() {}, onDelete() {} }))));
+      assert.equal(window.document.querySelector('[data-book-detail-overview]'), null);
       assert.ok(window.document.querySelector('input'));
       let applied: Partial<BookItem> = {};
       await act(async () => root.render(createElement(WorkspaceProvider, null, createElement(MetadataDiffModal, { isOpen: true, currentBook: book, incomingWork: { workId: 'candidate', title: 'Incoming', authors: ['Another'], editions: [] }, onClose() {}, onApply(updates) { applied = updates; } }))));
