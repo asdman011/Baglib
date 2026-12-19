@@ -1,3 +1,41 @@
+## KEY-751: tabs bar hidden by default; greyed tools with Convert to PDF; dock fixes; comments in Full view; F11 from reading mode (2026-12-19). Agent: Claude Code. Status: verified, pushing
+- **Request (user):**
+  - Hide the tabs bar by default (except the dashboard). Reveal it on hover near the top, with buttons at the end of the tabs bar and beside the search box to keep it shown. In full screen both bars hide.
+  - Put full screen in a fixed place beside language/theme, and drop the reader's corner pop-up.
+  - Grey out Menu/Edit/Organize/Convert for non-PDF books, with a tip and a Convert to PDF button.
+  - Add a show/hide button for the floating toolbar on the reader bar. Fix the Fade label, and make reader shortcuts show only the reader's.
+  - Comments must work in Full view, and F11 must work from reading mode.
+- **Done:**
+  - **Top bars:** `libs/layout/top-chrome.ts` holds the layout rules (`topChromeLayout`, tabs-pinned storage `baglib.layout.tabsPinned.v1`, `isFullScreenWindow`).
+    - `components/layout/TopChrome.tsx` holds the bars. A hidden tabs bar slides out from under the titlebar when the pointer touches the top edge, after a 350 ms rest on the titlebar, or on Tab/F6 keyboard moves; it hides 300 ms after the pointer leaves.
+    - The holder passes the pointer through, so the reader's bar under a hidden tabs bar stays clickable. That bug was found by the live real-click check and fixed.
+    - AppLayout sets `--workspace-reader-top` from the layout. The titlebar gets the tabs toggle beside the search box and full screen before language; the tab row gets a toggle at its end.
+  - **Corner pop-up:** ZenCornerHotspots loses its hover pop-up; the bookmarked-page ribbon stays.
+  - **Greyed tools and Convert to PDF:** in ReaderHeader, a non-PDF book shows the four sections greyed (`aria-disabled`), with a hover/focus/click tip and a Convert to PDF button.
+    - `handleSaveBookAsPdf(open)` uses the new IPC `pdf-export:docx` for Word files (the saved display PDF), or the existing book export for paginated books.
+    - With `open`, the copy is added through `useOpenFiles().openPaths` with the source book's title, author and cover, and opened in a tab.
+  - **Floating toolbar:** a dock toggle on the reader bar. The Fade tick is now at the end of its line.
+  - **Reader shortcuts:** `ShortcutList` takes `scopes`; the reader sheet lists only reader scopes and no longer autofocuses the bottom Close button (that focus is what made it open at the end).
+  - **Comments in Full view:** comment windows move to z-1000/1001, above Full view's z-999. A reader whose tab is not focused hides its comment windows.
+  - **F11 from reading mode:** handled by the reader itself, since the bar's F11 handler is not mounted then.
+- **Checks:**
+  - tsc 0 errors; build:main and build:renderer pass; full suite 3711/3711 pass (new `tests/ui/top-chrome.test.ts`, and the settings directory list now includes the new key).
+  - Live off-screen `node scripts/key751-live/run.mjs`, ar/dark and en/light: PASS, 22 checks each, 0 console errors. It used real files: the Arabic and English text-layer PDFs and a real English EPUB, converted to PDF and opened with tools.
+- **Open:**
+  - A quick pass over the titlebar doesn't show the tabs; a rest of 0.35 s does. Tell me if that delay should change.
+  - A converted copy is a separate Library entry, not a second source of the same work.
+- **Files:**
+  - `src/renderer/libs/layout/top-chrome.ts`
+  - `src/renderer/components/layout/{TopChrome.tsx,AppLayout.tsx,Titlebar.tsx,WorkspaceTabs.tsx}`
+  - `src/renderer/components/reader/{ReaderHeader.tsx,FullPageBookReader.tsx,ReaderComments.tsx,ReaderToolDock.tsx,ReaderMarkupBar.tsx,ZenCornerHotspots.tsx,useOpenFiles.ts}`
+  - `src/renderer/components/actions/ShortcutList.tsx`
+  - `src/main/ipc/pdf-export.ts`
+  - `src/preload/index.ts`
+  - `src/renderer/translations.ts`
+  - `tests/ui/{top-chrome.test.ts,settings-directory-coverage.test.ts}`
+  - `scripts/key751-live/{run.mjs,main.cjs}`
+  - this entry
+
 ## KEY-750: reader Menu Open… (and Ctrl+O) opens one or more files at once; details and covers in the background (2026-12-19). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** add Open… to the Menu with the same behaviour as adding a new material, multiple files at once through the system file window, opening right away with metadata and cover fetching in the background.
 - **Done:**

@@ -1,7 +1,7 @@
 'use client';
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, Menu as MenuIcon, BookOpenText, MoreHorizontal, Save, Settings, Wrench, ZoomIn, ZoomOut, Check } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, Menu as MenuIcon, BookOpenText, MoreHorizontal, Save, Settings, Wrench, ZoomIn, ZoomOut, Check, FileType2, PencilRuler } from 'lucide-react';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import { Button, IconButton } from '../ui/Button';
 import { Menu, type MenuItemProps } from '../ui/Menu';
@@ -34,6 +34,10 @@ export interface ReaderHeaderProps {
   onClose: () => void; onPanel: () => void; panelOpen?: boolean; onSearch: () => void; onTools?: () => void;
   /** KEY-749: Menu, Edit, Organize and Convert, where the document has tools (PDF). */
   onOpenTools?: (section: ReaderToolsSection) => void; toolsSection?: ReaderToolsSection;
+  /** KEY-751: a book that is not a PDF shows the same buttons greyed out; their tip offers Convert to PDF. */
+  onConvertToPdf?: () => void; converting?: boolean;
+  /** KEY-751: shows or hides the floating tool dock, which can otherwise only come back from the More menu. */
+  dockShown?: boolean; onToggleDock?: () => void;
   onSave?: () => void; saveState?: string; saveLabel?: string; saveDisabled?: boolean;
   focusMode?: boolean; onFocusMode?: (focus: boolean) => void;
   /** KEY-749, layout C: the top bar and the dock step aside for one small bar at the foot of the page. */
@@ -45,7 +49,7 @@ export interface ReaderHeaderProps {
 }
 
 export function ReaderHeader({ title, author, format, dir, page, total, onPage, viewMode, onViewMode, zoom = 100, onZoom, onFit, onReflow, zoomRange = [MIN_ZOOM, MAX_ZOOM], fitMode, onFitMode,
-  onClose, onPanel, panelOpen, onSearch, onTools, onOpenTools, toolsSection, onSave, saveState = 'recorded', saveLabel, saveDisabled,
+  onClose, onPanel, panelOpen, onSearch, onTools, onOpenTools, toolsSection, onConvertToPdf, converting = false, dockShown, onToggleDock, onSave, saveState = 'recorded', saveLabel, saveDisabled,
   focusMode = false, onFocusMode, onReadingMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, t }: ReaderHeaderProps) {
   const [hasFocus, setHasFocus] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -53,6 +57,10 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
   const [goTo, setGoTo] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const toolbarId = useId();
+  // KEY-751: the tip under the greyed buttons of a book that is not a PDF.
+  const [notPdfTip, setNotPdfTip] = useState(false);
+  const tipTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(tipTimer.current), []);
   const shown = visible || hasFocus || pinned || peek;
   useEffect(() => {
     const el = headerRef.current;
@@ -172,6 +180,34 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
             ))}
           </nav>
         </>}
+        {!onOpenTools && onConvertToPdf && <>
+          <span className="h-4 w-px shrink-0 bg-border/70 mx-1" aria-hidden="true" />
+          <div className="relative flex min-w-0 items-center" data-reader-not-pdf
+            onMouseEnter={() => { window.clearTimeout(tipTimer.current); setNotPdfTip(true); }}
+            onMouseLeave={() => { window.clearTimeout(tipTimer.current); tipTimer.current = window.setTimeout(() => setNotPdfTip(false), 250); }}
+            onFocusCapture={() => { window.clearTimeout(tipTimer.current); setNotPdfTip(true); }}
+            onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setNotPdfTip(false); }}
+            onKeyDown={event => { if (event.key === 'Escape') setNotPdfTip(false); }}>
+            <nav aria-label={t('readerBarMenu')} className="flex min-w-0 items-center gap-0.5 overflow-hidden">
+              {READER_BAR_SECTIONS.map(section => (
+                <Button key={section.id} size="sm" variant="ghost" data-reader-bar-section={section.id} aria-disabled="true" aria-describedby={`${toolbarId}-not-pdf`}
+                  onClick={() => setNotPdfTip(true)}
+                  className={`shrink-0 cursor-default gap-1.5 px-2.5 text-xs font-medium text-text-muted opacity-50 hover:bg-transparent ${section.id === 'menu' ? '' : 'hidden @min-[760px]:inline-flex'}`}>
+                  {section.id === 'menu' && <MenuIcon className="size-4" />}{t(section.label)}
+                </Button>
+              ))}
+            </nav>
+            {/* The tip opens under the greyed buttons on hover or keyboard focus; the padding bridges the gap so the pointer can reach its button. */}
+            <div className={`absolute start-0 top-full z-50 pt-1.5 transition-opacity duration-150 ${notPdfTip ? 'visible opacity-100' : 'invisible opacity-0'}`}>
+              <div id={`${toolbarId}-not-pdf`} role="tooltip" data-reader-not-pdf-tip className="w-72 rounded-xl border border-border bg-surface p-3 text-xs leading-relaxed text-text shadow-lg">
+                <p>{t('readerNotPdfTip')}</p>
+                <Button size="sm" variant="primary" data-reader-convert-pdf disabled={converting} onClick={onConvertToPdf} className="mt-2 gap-1.5">
+                  <FileType2 className="size-4" aria-hidden="true" />{t('readerConvertToPdf')}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </>}
       </div>
 
       {/* Center Zone: Natural Reading Controls Pill (Page Navigation + View Mode + Zoom) */}
@@ -255,6 +291,8 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
         <span data-reader-ocr-status-slot className="inline-flex shrink-0 empty:hidden">{ocrChip}</span>
         <span data-pdf-save-state={saveState} role="status" title={saveLabel ?? t('readerMarksRecorded')} className={saveState === 'saving' || saveState === 'staged' || saveState === 'incident' ? 'inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning' : 'sr-only'}><Check className="size-3" />{saveLabel ?? t('readerMarksRecorded')}</span>
         {onSave && <IconButton size="sm" label={t('pdfSaveDocument')} data-reader-save disabled={saveDisabled} onClick={onSave} className="shrink-0"><Save className="size-4" /></IconButton>}
+        {onToggleDock && !focusMode && <IconButton size="sm" label={t(dockShown ? 'readerDockHide' : 'readerDockShow')} aria-pressed={!!dockShown} data-reader-dock-toggle onClick={event => { event.currentTarget.blur(); onToggleDock(); }}
+          className={`shrink-0 ${dockShown ? 'bg-primary/15 text-primary-text' : ''}`}><PencilRuler className="size-4" /></IconButton>}
         {onReadingMode && !focusMode && <IconButton size="sm" label={t('readerReadingMode')} data-reader-reading-mode onClick={event => { event.currentTarget.blur(); onReadingMode(); }} className="shrink-0"><BookOpenText className="size-4" /></IconButton>}
         {onFocusMode && <Button size="sm" variant="ghost" aria-label={t('zenModePurePage')} title={`${t('zenModePurePage')} (F11)`} aria-keyshortcuts="F11" aria-pressed={focusMode} data-reader-focus-toggle onClick={event => { event.currentTarget.blur(); setPinned(false); setPeek(false); onFocusMode(!focusMode); }} className="shrink-0 gap-1.5 px-2 text-xs"><Maximize2 className="size-4" /><span className="hidden @min-[1180px]:inline">{t('zenModePurePage')}</span></Button>}
         <Menu portal align="end" trigger={props => <IconButton {...props} size="sm" label={t('pdfHeaderMore')} data-pdf-header-more className="shrink-0"><MoreHorizontal className="size-4" /></IconButton>} items={overflow} className="max-h-[75vh] overflow-y-auto" />

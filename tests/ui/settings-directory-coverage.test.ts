@@ -82,6 +82,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'baglib.bookScanner.vision', // The scanner's last "Read covers with Gemini" choice, made on the scanner screen itself (KEY-629).
   'baglib.feed.subjectFilter.v1', // Last selected Feed subject chip, remembered on the Feed screen itself (KEY-662).
   'baglib.reader.toolDock.v1', // The reader's floating tool dock: its tools, place, fading and hiding, changed on the dock itself (KEY-749).
+  'baglib.layout.tabsPinned.v1', // Whether the tabs bar stays shown, changed with the buttons on the tabs bar and the titlebar (KEY-751).
   '__baglib_workspace_contexts__', // Not a setting: the global slot that keeps the workspace React contexts across hot reloads.
 ]);
 

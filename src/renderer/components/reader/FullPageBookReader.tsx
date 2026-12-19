@@ -454,8 +454,20 @@ const SourceBookReader: React.FC = () => {
   const [dockPrefs, setDockPrefs] = useToolDockPrefs();
   // KEY-749, layout C: reading mode swaps the top bar and the dock for a small bar at the foot of the page.
   const [readingMode, setReadingMode] = useState(false);
+  // KEY-751: in reading mode the bar (and its F11 handler) is gone, so F11 still reaches Full view from here.
+  const fullViewFromReadingRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!readingMode) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || !matchesShortcut(event, 'reader-focus', 'reader')) return;
+      event.preventDefault();
+      fullViewFromReadingRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [readingMode]);
   // KEY-750: Ctrl+O opens files from anywhere in the reader, as the Menu's Open… does.
-  const { openFiles } = useOpenFiles();
+  const { openFiles, openPaths } = useOpenFiles();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!matchesShortcut(event, 'reader-open', 'reader')) return;
@@ -2222,24 +2234,30 @@ const SourceBookReader: React.FC = () => {
     ttsAudio.playSentence(startIndex);
   };
 
-  const handleSaveBookAsPdf = async () => {
+  /** KEY-751: `open` (Convert to PDF) adds the saved PDF to the Library with this book's details and opens it, so the PDF tools work on it. */
+  const handleSaveBookAsPdf = async (open = false) => {
     if (!activeBook || isSavingPdf) return;
     setIsSavingPdf(true);
     setShowToast(t('readerSavePdfBusy'));
     try {
-      const chapters = await Promise.all(chaptersFromPages(paginatedPages).map(async chapter => ({
-        ...chapter,
-        contentHtml: await inlineBlobImages(chapter.contentHtml),
-      })));
-      const saved = await window.electronAPI?.pdfExport?.saveBook({
-        title: activeBook.title,
-        author: activeBook.author,
-        language: activeBook.language,
-        direction: readerDirection,
-        contentsLabel: t('tableOfContents'),
-        chapters,
-      });
-      if (saved?.ok) setShowToast(t('readerSavePdfDone'));
+      const saved = isDocx && activeBook.filePath
+        ? await window.electronAPI?.pdfExport?.saveDocx({ filePath: activeBook.filePath, title: activeBook.title })
+        : await window.electronAPI?.pdfExport?.saveBook({
+          title: activeBook.title,
+          author: activeBook.author,
+          language: activeBook.language,
+          direction: readerDirection,
+          contentsLabel: t('tableOfContents'),
+          chapters: await Promise.all(chaptersFromPages(paginatedPages).map(async chapter => ({
+            ...chapter,
+            contentHtml: await inlineBlobImages(chapter.contentHtml),
+          }))),
+        });
+      if (saved?.ok && open) {
+        setShowToast(t('readerConvertPdfDone'));
+        await openPaths([saved.filePath], { title: activeBook.title, author: activeBook.author, coverImage: activeBook.coverImage, language: activeBook.language, digitalFormat: 'PDF' });
+      }
+      else if (saved?.ok) setShowToast(t('readerSavePdfDone'));
       else if (saved?.error === 'cancelled') setShowToast(null);
       else setShowToast(t(saved?.error === 'engine-missing' ? 'clipPdfEngineMissing' : 'readerSavePdfFailed'));
     } catch (error) {
@@ -3901,6 +3919,7 @@ const SourceBookReader: React.FC = () => {
     // KEY-749: Full view is the window's true full screen, not only BagLib's bars hidden.
     void setWindowFullScreen(focus);
   };
+  fullViewFromReadingRef.current = () => { setReadingMode(false); changeFocusMode(true); };
   const pictureRect = (selected: SelectedPicture): Promise<number[]> | null => {
     const place = selected.picture;
     if (!place || !pdfDocProxy) return null;
@@ -3985,6 +4004,8 @@ const SourceBookReader: React.FC = () => {
         onSearch={() => { pdf?.closeTools(); chrome.select('search'); }}
         onTools={isDocx ? undefined : () => { panels.close(); if (pdf?.onTools) pdf.onTools(); else if (!pdf) handleToggleSettings(); }}
         onOpenTools={pdf?.onOpenTools && !isDocx ? section => { panels.close(); pdf.onOpenTools?.(section); } : undefined} toolsSection={pdf?.toolsSection}
+        onConvertToPdf={(isDocx && activeBook.filePath) || (!pdf && paginatedPages.length) ? () => { void handleSaveBookAsPdf(true); } : undefined} converting={isSavingPdf}
+        dockShown={!dockPrefs.hidden} onToggleDock={() => setDockPrefs({ ...dockPrefs, hidden: !dockPrefs.hidden })}
         onSave={pdf?.onSave} saveState={pdf?.saveState} saveLabel={pdf?.saveLabel} saveDisabled={pdf?.saveDisabled}
         focusMode={focusMode} onFocusMode={changeFocusMode} onReadingMode={() => { panels.close(); pdf?.closeTools(); setReadingMode(true); }} visible={!focusMode || isTopBarVisible || isSettingsOpen}
         onMouseEnter={() => { isTopBarHoveredRef.current = true; }} onMouseLeave={() => { isTopBarHoveredRef.current = false; }}
@@ -5257,7 +5278,7 @@ const SourceBookReader: React.FC = () => {
 
       {/* The mark that is open is seen on the page. */}
       {openMark && <style>{`[data-mark-id="${CSS.escape(openMark.item.id)}"]{outline:2px solid #2563eb;outline-offset:1px}`}</style>}
-      <ReaderComments ref={commentsRef} items={knowledgeItems} draft={commentDraft?.item ?? null} draftAt={commentDraft?.at ?? null}
+      <ReaderComments ref={commentsRef} hidden={readerTab ? !readerTab.isFocused : false} items={knowledgeItems} draft={commentDraft?.item ?? null} draftAt={commentDraft?.at ?? null}
         onDraft={item => setCommentDraft(current => item && current ? { ...current, item } : null)}
         onSaved={saved => setKnowledgeItems(previous => previous.some(item => item.id === saved.id) ? previous.map(item => item.id === saved.id ? saved : item) : [saved, ...previous])}
         onDelete={id => handleDeleteKnowledgeItem(id)} onThreadsChanged={refreshMarkCounts}

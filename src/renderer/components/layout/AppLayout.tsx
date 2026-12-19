@@ -5,6 +5,7 @@ import { CompanionNotePane, CompanionToggle, isCompanionShortcut, useCompanionPa
 import { COMPANION_OPEN } from '../../utils/companion-context';
 import React from 'react';
 import { Titlebar } from './Titlebar';
+import { TopChrome, useTopChrome } from './TopChrome';
 import { ActionOverlays } from '../actions/ActionOverlays';
 import { AssistantProvider } from '../context/AssistantContext';
 import { MANUSCRIPT_OPEN_EVENT } from '../../../shared/manuscript-transfer';
@@ -299,6 +300,9 @@ const AppLayoutContent: React.FC = () => {
     };
   }, [setViewMode, navigateTab, isCompanionWindow, setIsSupportSheetOpen]);
 
+  // KEY-751: the titlebar and the tabs bar; the tabs bar is hidden until the pointer comes up to it.
+  const topChrome = useTopChrome(viewMode);
+
   if (isCompanionWindow === null) return <div className="h-screen w-screen bg-canvas" suppressHydrationWarning />;
   if (isSettingsWindow) {
     return (
@@ -337,9 +341,9 @@ const AppLayoutContent: React.FC = () => {
       data-app-shell
       className="flex flex-col h-screen w-screen overflow-hidden bg-canvas text-main select-none font-sans relative"
       dir={dir}
-      // KEY-419/420/473: the full-page reader starts below the titlebar (3rem) and the tab row (2.5rem, which now holds the
-      // back/forward arrows too), so the tabs and the arrows stay visible while reading.
-      style={{ '--workspace-reader-top': '5.5rem' } as React.CSSProperties}
+      // KEY-419/420/473/751: the full-page reader starts below the bars that keep their place: the titlebar (3rem) and,
+      // when the reader keeps it shown, the tab row (2.5rem, with the back/forward arrows). A hidden tabs bar slides over it.
+      style={{ '--workspace-reader-top': `${topChrome.layout.reservedRem}rem` } as React.CSSProperties}
       suppressHydrationWarning
     >
       <StudyDeepLinkBridge />
@@ -359,10 +363,8 @@ const AppLayoutContent: React.FC = () => {
       {/* Subtle Arabesque Pattern Texture Overlay */}
       <div className="absolute inset-0 bg-arabesque-pattern pointer-events-none z-0" />
 
-      {/* Zone 1: Titlebar */}
-      <Titlebar />
-      {/* KEY-419: the workspace tab bar */}
-      <WorkspaceTabRow />
+      {/* Zone 1: Titlebar, then the workspace tab bar (KEY-419), held together so the tabs bar can hide (KEY-751) */}
+      <TopChrome state={topChrome} titlebar={<Titlebar />} tabs={<WorkspaceTabRow />} />
 
       {/* Main Body: the navigation is the launcher in the titlebar (KEY-522) */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">

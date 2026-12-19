@@ -9,7 +9,12 @@ import {
   Command,
   Eye,
   ChevronRight,
+  Maximize2,
+  Minimize2,
+  PanelTopClose,
+  PanelTopOpen,
 } from 'lucide-react';
+import { useTopChromeOptional } from './TopChrome';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
 import { openQuranAyah } from '../../utils/quran-navigation';
@@ -37,6 +42,7 @@ export const Titlebar: React.FC = () => {
     t,
   } = useWorkspace();
   const { isEnabled: isAddonOn } = useAddons();
+  const topChrome = useTopChromeOptional();
   const [sunnahSearch, setSunnahSearch] = React.useState(false);
   const [quranSearch, setQuranSearch] = React.useState(false);
   const [quranQuery, setQuranQuery] = React.useState('');
@@ -150,6 +156,18 @@ export const Titlebar: React.FC = () => {
             <span>K</span>
           </button>
         </div>
+        {/* KEY-751: keeps the tabs bar shown, or lets it hide under this bar again. */}
+        {topChrome && <button
+          type="button"
+          onClick={topChrome.toggleTabsPinned}
+          title={t(topChrome.tabsPinned ? 'tabsBarHide' : 'tabsBarKeep')}
+          aria-label={t(topChrome.tabsPinned ? 'tabsBarHide' : 'tabsBarKeep')}
+          aria-pressed={topChrome.tabsPinned}
+          data-titlebar-tabs-toggle
+          className={`shrink-0 p-1.5 rounded-lg transition-colors ${topChrome.tabsPinned ? 'bg-primary/15 text-primary-text' : 'text-muted hover:text-main hover:bg-canvas'}`}
+        >
+          {topChrome.tabsPinned ? <PanelTopClose className="w-4 h-4" /> : <PanelTopOpen className="w-4 h-4" />}
+        </button>}
       </div>
 
       {quranSearch && (
@@ -232,6 +250,19 @@ export const Titlebar: React.FC = () => {
         >
           <Eye className="w-4 h-4" />
         </button>
+
+        {/* KEY-751: full screen for the whole app, in a fixed place beside language and theme. */}
+        {topChrome && <button
+          type="button"
+          onClick={topChrome.toggleFullScreen}
+          title={t('fullscreenToggle')}
+          aria-label={t('fullscreenToggle')}
+          aria-pressed={topChrome.fullScreen}
+          data-titlebar-full-screen
+          className="p-1.5 rounded-lg text-muted hover:text-main hover:bg-canvas transition-colors"
+        >
+          {topChrome.fullScreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+        </button>}
 
         {/* Language Switcher (AR / EN) */}
         <button

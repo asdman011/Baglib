@@ -873,6 +873,7 @@ export const API = {
   pdfExport: {
     saveBook: (input: import('../shared/types/web-clipper').PdfExportBookInput) => ipcRenderer.invoke('pdf-export:book', input),
     saveHtml: (input: import('../shared/types/web-clipper').PdfExportHtmlInput) => ipcRenderer.invoke('pdf-export:html', input),
+    saveDocx: (input: { filePath: string; title?: string }): Promise<import('../shared/types/web-clipper').PdfExportResult> => ipcRenderer.invoke('pdf-export:docx', input),
   },
 
   // Reading Statistics & Analytics Dashboard (KEY-149)

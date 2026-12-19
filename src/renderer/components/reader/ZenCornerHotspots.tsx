@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Bookmark, Maximize2, Minimize2, ChevronLeft, ChevronRight } from 'lucide-react';
+import React from 'react';
+import { Bookmark, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 
 interface ZenCornerHotspotsProps {
@@ -25,29 +25,11 @@ export const ZenCornerHotspots: React.FC<ZenCornerHotspotsProps> = ({
   canGoNext,
   t,
 }) => {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  useEffect(() => {
-    const handleFsChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener('fullscreenchange', handleFsChange);
-    return () => document.removeEventListener('fullscreenchange', handleFsChange);
-  }, []);
-
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(console.warn);
-    } else {
-      document.exitFullscreen().catch(console.warn);
-    }
-  };
-
   return (
     <>
       {/* Top-End Corner Hotspot (64px x 64px) */}
       <div
-        className="fixed top-0 end-0 w-20 h-20 z-40 flex items-start justify-end p-2.5 pointer-events-auto group select-none"
+        className="fixed top-0 end-0 w-20 h-20 z-40 flex items-start justify-end p-2.5 pointer-events-none select-none"
         aria-label={t('zenCornerActions')}
       >
         {/* Bookmark Ribbon Hanging from Top Page Margin */}
@@ -55,37 +37,12 @@ export const ZenCornerHotspots: React.FC<ZenCornerHotspotsProps> = ({
           <div
             onClick={onToggleBookmark}
             title={t('oneClickBookmark')}
-            className="absolute top-0 end-4 w-6 h-10 bg-amber-500 shadow-md rounded-b flex items-end justify-center pb-1 text-white z-20 cursor-pointer hover:h-11 transition-all"
+            className="pointer-events-auto absolute top-0 end-4 w-6 h-10 bg-amber-500 shadow-md rounded-b flex items-end justify-center pb-1 text-white z-20 cursor-pointer hover:h-11 transition-all"
           >
             <Bookmark className="w-3.5 h-3.5 fill-current" />
           </div>
         )}
 
-        {/* Hover Controls (Bookmark Ribbon toggle & Fullscreen F11) */}
-        <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 backdrop-blur-md bg-surface/85 border border-subtle/70 rounded-full p-1 shadow-lg">
-          <button
-            onClick={onToggleBookmark}
-            title={t('oneClickBookmark')}
-            className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-              isCurrentPageBookmarked
-                ? 'bg-amber-500 text-white'
-                : 'text-muted hover:text-amber-500 hover:bg-canvas'
-            }`}
-           aria-label={t('oneClickBookmark')}>
-            <Bookmark className={`w-3.5 h-3.5 ${isCurrentPageBookmarked ? 'fill-current' : ''}`} />
-          </button>
-          <button
-            onClick={toggleFullscreen}
-            title={t('fullscreenToggle')}
-            className="p-1.5 rounded-full text-muted hover:text-main hover:bg-canvas transition-colors cursor-pointer"
-           aria-label={t('fullscreenToggle')}>
-            {isFullscreen ? (
-              <Minimize2 className="w-3.5 h-3.5" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
       </div>
 
       {/* Bottom-Start Corner Hotspot (Turn Backward in LTR / Forward in RTL) */}

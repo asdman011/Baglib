@@ -1,7 +1,7 @@
 'use client';
 import { AnchoredPopup, Layer } from '../ui/Layer';
 import { matchesShortcut } from '../actions/shortcuts';
-import { ShortcutList } from '../actions/ShortcutList';
+import { READER_SHORTCUT_SCOPES, ShortcutList } from '../actions/ShortcutList';
 import { Modal } from '../ui/Modal';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Stamp, Ruler, ChevronDown, Circle, Palette, Highlighter, Keyboard, Lock, LockOpen, MessageSquarePlus, MousePointer2, MoveUpRight, Square, SquareDashed, Strikethrough, Type, Underline } from 'lucide-react';
@@ -149,8 +149,8 @@ export function ReaderShortcutSheet({ onClose, t }: { onClose: () => void; t: (k
   return <Layer><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
     <Modal open={true} onClose={onClose} asChild label={t('readerShortcutsTitle')}><div role="dialog" aria-modal="true" aria-labelledby="reader-shortcuts-title" data-reader-shortcuts className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-4 text-main shadow-2xl" onClick={event => event.stopPropagation()}>
       <h2 id="reader-shortcuts-title" className="mb-3 text-sm font-bold">{t('readerShortcutsTitle')}</h2>
-      <ShortcutList t={t} />
-      <button type="button" autoFocus onClick={onClose} className="mt-4 w-full rounded-lg border border-subtle py-1.5 text-xs font-semibold hover:bg-canvas">{t('close')}</button>
+      <ShortcutList t={t} scopes={READER_SHORTCUT_SCOPES} />
+      <button type="button" onClick={onClose} className="mt-4 w-full rounded-lg border border-subtle py-1.5 text-xs font-semibold hover:bg-canvas">{t('close')}</button>
     </div></Modal>
   </div></Layer>;
 }

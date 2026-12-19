@@ -1,6 +1,6 @@
 'use client';
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GripHorizontal, Keyboard, Lock, LockOpen, MoreHorizontal } from 'lucide-react';
+import { Check, GripHorizontal, Keyboard, Lock, LockOpen, MoreHorizontal } from 'lucide-react';
 import { AnchoredPopup } from '../ui/Layer';
 import { IconButton } from '../ui/Button';
 import { Menu } from '../ui/Menu';
@@ -169,7 +169,7 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
           items={[
             { id: 'dock-customize', label: t('readerDockCustomize'), onClick: () => setCustomizing(true) },
             { id: 'dock-reset-position', label: t('readerDockResetPosition'), disabled: !prefs.position, onClick: () => onPrefs({ ...prefs, position: null }) },
-            { id: 'dock-fade', label: <span className="flex items-center gap-2"><span aria-hidden="true" className="w-3">{prefs.fade ? '✓' : ''}</span>{t('readerDockFade')}</span>, onClick: () => onPrefs({ ...prefs, fade: !prefs.fade }) },
+            { id: 'dock-fade', label: <span className="flex items-center justify-between gap-3">{t('readerDockFade')}{prefs.fade && <Check size={14} aria-hidden="true" />}</span>, onClick: () => onPrefs({ ...prefs, fade: !prefs.fade }) },
             { id: 'dock-shortcuts', label: t('readerShortcutsTitle'), icon: <Keyboard size={14} />, separator: true, onClick: onShowShortcuts },
             { id: 'dock-hide', label: t('readerDockHide'), separator: true, onClick: () => onPrefs({ ...prefs, hidden: true }) },
           ]} />

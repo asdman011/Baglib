@@ -47,11 +47,13 @@ interface Props {
   onDelete: (id: string) => Promise<boolean>;
   onThreadsChanged: () => void;
   onOpenPanel: () => void;
+  /** KEY-751: a reader in a tab that is not in front keeps its windows but does not show them over the other tab. */
+  hidden?: boolean;
 }
 
 type Open = Record<string, { x: number; y: number; expanded: boolean; reply?: number }>;
 
-export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, onDelete, onThreadsChanged, onOpenPanel }: Props) {
+export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, onDelete, onThreadsChanged, onOpenPanel, hidden = false }: Props) {
   const { t } = useWorkspace();
   const [open, setOpen] = useState<Open>({});
   const [menuFor, setMenuFor] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number } } | null>(null);
@@ -173,6 +175,7 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
   }));
   const makeDefault = (item: KnowledgeItemDTO) => { const color = commentPlace(item)?.color; try { if (color) localStorage.setItem(COLOR_KEY, color); } catch { /* this session only */ } };
   const remove = async (item: KnowledgeItemDTO) => { if (await onDelete(item.id)) close(item.id); };
+  if (hidden) return null;
   const shown = (item: KnowledgeItemDTO) => items.find(entry => entry.id === item.id) ?? item;
 
   const hovered = hover ? items.find(item => item.id === hover.id) : undefined;
@@ -212,7 +215,7 @@ function HoverNote({ item, x, y }: { item: KnowledgeItemDTO; x: number; y: numbe
   }, [x, y, item.noteContent]);
   const color = commentPlace(item)?.color ?? DEFAULT_COMMENT_COLOR;
   return createPortal(<div ref={box} role="tooltip" data-comment-hover={item.id} dir={dir} style={{ left: place?.left ?? x, top: place?.top ?? y, visibility: place ? 'visible' : 'hidden', borderColor: hex(color) }}
-    className="pointer-events-none fixed z-[75] max-w-[16rem] rounded border bg-surface-raised px-3 py-2 text-xs leading-relaxed text-main shadow-lg">
+    className="pointer-events-none fixed z-[1001] max-w-[16rem] rounded border bg-surface-raised px-3 py-2 text-xs leading-relaxed text-main shadow-lg">
     <b className="block">{t('commentYou')}</b>
     <p dir="auto" className="line-clamp-6 whitespace-pre-wrap break-words">{item.noteContent || t('commentEmpty')}</p>
   </div>, document.body);
@@ -338,7 +341,7 @@ function CommentWindow({ item, place, save, onClose, onExpand, onPosted, onThrea
   return createPortal(<div ref={panel} role="dialog" aria-modal="false" aria-label={t('commentOne')} data-comment-window={item.id} data-floating-note={expanded || undefined} dir={dir}
     style={{ left: at.x, top: at.y, width: expanded ? 'min(460px, calc(100vw - 16px))' : 264, visibility: placed ? 'visible' : 'hidden', borderTopColor: hex(own?.color ?? DEFAULT_COMMENT_COLOR) }}
     onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') leave(); }} onMouseUp={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
-    className={`fixed z-[70] flex flex-col rounded-lg border border-t-4 border-subtle bg-surface text-xs text-main shadow-2xl ${expanded ? 'max-h-[min(560px,calc(100dvh-16px))]' : 'max-h-[min(420px,calc(100dvh-16px))]'}`}>
+    className={`fixed z-[1000] flex flex-col rounded-lg border border-t-4 border-subtle bg-surface text-xs text-main shadow-2xl ${expanded ? 'max-h-[min(560px,calc(100dvh-16px))]' : 'max-h-[min(420px,calc(100dvh-16px))]'}`}>
     <header onPointerDown={drag} data-comment-drag className="flex shrink-0 cursor-move touch-none items-center gap-2 px-3 pt-2">
       <b>{t('commentYou')}</b><span className="truncate text-[11px] text-muted">{when(isDraft ? new Date().toISOString() : item.createdAt)}</span>
       {own && own.status !== 'none' && <span data-comment-status={own.status} className="truncate rounded-full bg-primary/10 px-1.5 text-[10px] text-primary-text">{t(STATUS_KEYS[own.status])}</span>}

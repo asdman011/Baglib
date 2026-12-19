@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
-import { writeFile } from 'fs/promises';
+import { access, readFile, writeFile } from 'fs/promises';
+import { renderDocxToViewPdf } from '../services/digital/docx-view.service';
 import { PdfPackagerService } from '../services/clipper/pdf-packager.service';
 import { renderHtmlToPdf } from '../services/pdf-editor/weasyprint';
 import type { PdfExportBookInput, PdfExportHtmlInput, PdfExportResult } from '../../shared/types/web-clipper';
@@ -23,6 +24,15 @@ export function registerPdfExportIpcHandlers(): void {
   ipcMain.handle('pdf-export:book', (event, input: PdfExportBookInput) => {
     if (typeof input?.title !== 'string' || !Array.isArray(input.chapters) || input.chapters.length === 0) return { ok: false, error: 'engine-failed' };
     return saveRenderedPdf(event, input.title, () => PdfPackagerService.getInstance().packageChapters(input.chapters, input));
+  });
+
+  // KEY-751: a Word file is shown through a PDF made from it; Convert to PDF saves that PDF where the reader chooses.
+  ipcMain.handle('pdf-export:docx', async (event, input: { filePath?: unknown; title?: unknown }) => {
+    if (typeof input?.filePath !== 'string' || !/\.docx$/i.test(input.filePath)) return { ok: false, error: 'engine-failed' };
+    const source = input.filePath;
+    try { await access(source); } catch { return { ok: false, error: 'engine-failed' }; }
+    const name = typeof input.title === 'string' && input.title.trim() ? input.title : source.replace(/^.*[\\/]/, '').replace(/\.docx$/i, '');
+    return saveRenderedPdf(event, name, async () => readFile((await renderDocxToViewPdf(source)).pdfPath));
   });
 
   ipcMain.handle('pdf-export:html', (event, input: PdfExportHtmlInput) => {
