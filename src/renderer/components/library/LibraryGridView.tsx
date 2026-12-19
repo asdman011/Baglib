@@ -227,33 +227,40 @@ export const LibraryGridView: React.FC = () => {
   const [selectedAuthors, setSelectedAuthors] = useState<string[]>([]);
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState<boolean>(false);
   const [isAdvancedFiltersOpen, setIsAdvancedFiltersOpen] = useState<boolean>(false);
-  const [scrollHeader, setScrollHeader] = useState<ScrollHeaderState>({
+  const scrollHeaderRef = useRef<ScrollHeaderState>({
     isCollapsed: false,
     lastScrollTop: 0,
   });
+  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
+  const expandScrollHeader = useCallback(() => {
+    scrollHeaderRef.current = { ...scrollHeaderRef.current, isCollapsed: false };
+    setIsHeaderCollapsed(false);
+  }, []);
+  const handleLibraryScrollTop = useCallback((scrollTop: number) => {
+    const next = computeScrollHeaderState(scrollHeaderRef.current, scrollTop);
+    scrollHeaderRef.current = next;
+    setIsHeaderCollapsed(prev => (prev === next.isCollapsed ? prev : next.isCollapsed));
+  }, []);
   const libraryViewRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const headerFocusRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const previous = headerFocusRef.current;
-    if (scrollHeader.isCollapsed || !previous) return;
+    if (isHeaderCollapsed || !previous) return;
     headerFocusRef.current = null;
     const label = previous.getAttribute('aria-label');
     const replacement = Array.from(document.querySelectorAll<HTMLElement>('[data-library-controls] input, [data-library-controls] button, [data-library-controls] select'))
       .find(control => control.tagName === previous.tagName && control.getAttribute('aria-label') === label);
     replacement?.focus({ preventScroll: true });
-  }, [scrollHeader.isCollapsed]);
+  }, [isHeaderCollapsed]);
 
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const handleNativeScroll = () => {
-      const st = el.scrollTop;
-      setScrollHeader((prev) => computeScrollHeaderState(prev, st));
-    };
+    const handleNativeScroll = () => handleLibraryScrollTop(el.scrollTop);
     el.addEventListener('scroll', handleNativeScroll, { passive: true });
     return () => el.removeEventListener('scroll', handleNativeScroll);
-  }, []);
+  }, [handleLibraryScrollTop]);
 
   // Load View Preferences from SQLite app_settings on mount (Story 9: 9.7)
   useEffect(() => {
@@ -1149,14 +1156,14 @@ export const LibraryGridView: React.FC = () => {
       <div
         data-library-controls
         onFocus={event => {
-          if (scrollHeader.isCollapsed) {
+          if (isHeaderCollapsed) {
             headerFocusRef.current = event.target as HTMLElement;
-            setScrollHeader(prev => ({ ...prev, isCollapsed: false }));
+            expandScrollHeader();
           }
         }}
         className="sticky top-0 z-20 border-b border-border/70 bg-surface/95 backdrop-blur-md shrink-0 transition-all duration-300 ease-in-out motion-reduce:transition-none"
       >
-        {scrollHeader.isCollapsed ? (
+        {isHeaderCollapsed ? (
           /* SLIM STICKY BAR: Visible when scrolled down (Collection title + search field + essential tools) */
           <div
             data-library-sticky-header
@@ -1165,7 +1172,7 @@ export const LibraryGridView: React.FC = () => {
             {/* Title & Volume Count */}
             <div
               className="flex items-center gap-2 min-w-0 shrink max-w-[35%] sm:max-w-xs cursor-pointer select-none"
-              onClick={() => setScrollHeader((prev) => ({ ...prev, isCollapsed: false }))}
+              onClick={expandScrollHeader}
               title={collectionTitle}
             >
               <h2 className="font-display font-bold text-sm sm:text-base text-text truncate">
@@ -1517,10 +1524,6 @@ export const LibraryGridView: React.FC = () => {
           className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6"
           data-library-scroll-container
           onKeyDown={handleBookNavigation}
-          onScroll={(e) => {
-            const st = e.currentTarget.scrollTop;
-            setScrollHeader((prev) => computeScrollHeaderState(prev, st));
-          }}
         >
           <ListFilterBar kind="book" lists={personalListsAll} filter={bookListFilter} />
           {/* Featured Card (Shown on page 1 in Grid mode when not actively searching) */}

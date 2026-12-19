@@ -48,12 +48,29 @@ export async function resolveDroppedFilePath(file: File): Promise<string> {
   return resolvedPath || file.name;
 }
 
+export interface FormatCoverUrlOptions {
+  /** Request a cached ~360px JPEG thumbnail for local `baglib-asset://` images (KEY-746). */
+  thumb?: boolean;
+}
+
+function appendThumbQuery(assetUrl: string): string {
+  const hashIdx = assetUrl.indexOf('#');
+  const base = hashIdx === -1 ? assetUrl : assetUrl.slice(0, hashIdx);
+  const hash = hashIdx === -1 ? '' : assetUrl.slice(hashIdx);
+  const qIdx = base.indexOf('?');
+  if (qIdx === -1) return `${base}?thumb=1${hash}`;
+  const params = new URLSearchParams(base.slice(qIdx + 1));
+  if (!params.has('thumb')) params.set('thumb', '1');
+  return `${base.slice(0, qIdx)}?${params.toString()}${hash}`;
+}
+
 /**
  * Safely format a cover image URL for renderer <img> tags.
  * Resolves local filesystem paths (e.g. C:\... or /...) to the registered `baglib-asset://` custom scheme,
  * while allowing data: URLs, http/https, and blob: URLs to pass through untouched.
+ * When `options.thumb` is true, appends `?thumb=1` only to local `baglib-asset://` URLs.
  */
-export function formatCoverUrl(coverUrl?: string | null): string {
+export function formatCoverUrl(coverUrl?: string | null, options?: FormatCoverUrlOptions): string {
   if (!coverUrl) return '';
   const trimmed = coverUrl.trim();
   if (!trimmed) return '';
@@ -61,15 +78,18 @@ export function formatCoverUrl(coverUrl?: string | null): string {
     trimmed.startsWith('data:') ||
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
-    trimmed.startsWith('baglib-asset://') ||
     trimmed.startsWith('local-pdf://') ||
     trimmed.startsWith('blob:')
   ) {
     return trimmed;
   }
+  if (trimmed.startsWith('baglib-asset://')) {
+    return options?.thumb ? appendThumbQuery(trimmed) : trimmed;
+  }
   // Windows absolute path (e.g. C:\... or C:/...) or POSIX absolute path (/...)
   if (/^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('\\\\')) {
-    return `baglib-asset://${trimmed.replace(/\\/g, '/')}`;
+    const assetUrl = `baglib-asset://${trimmed.replace(/\\/g, '/')}`;
+    return options?.thumb ? appendThumbQuery(assetUrl) : assetUrl;
   }
   return trimmed;
 }

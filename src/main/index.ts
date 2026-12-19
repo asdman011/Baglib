@@ -110,6 +110,7 @@ import { COURSERA_PARTITION } from "./services/courses/coursera-personal";
 import { offscreenShim } from "./services/browser/offscreen-shim";
 import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
 import { streamAssetResponse } from './services/digital/asset-range';
+import { getOrCreateCoverThumbnail } from './services/cover-thumbnail.service';
 import { createWindowRegistry } from './window-registry';
 import { createTabTransferBroker } from './workspace-windows';
 import {
@@ -356,19 +357,38 @@ async function handleAssetProtocolRequest(request: Request): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers: { ...corsHeaders, Allow: 'GET, HEAD, OPTIONS' } });
   try {
     let rawPath = request.url.replace(/^(baglib-asset|local-pdf):\/\//, '');
-    const questionIndex = rawPath.indexOf('?');
-    if (questionIndex !== -1) rawPath = rawPath.slice(0, questionIndex);
     const hashIndex = rawPath.indexOf('#');
     if (hashIndex !== -1) rawPath = rawPath.slice(0, hashIndex);
+    let queryString = '';
+    const questionIndex = rawPath.indexOf('?');
+    if (questionIndex !== -1) {
+      queryString = rawPath.slice(questionIndex + 1);
+      rawPath = rawPath.slice(0, questionIndex);
+    }
 
     const filePath = resolveLocalFilePath(rawPath);
     if (!filePath) {
       return new Response("File not found on disk", { status: 404 });
     }
 
+    const wantsThumb = queryString.length > 0 && new URLSearchParams(queryString).get('thumb') === '1';
+    if (wantsThumb) {
+      const thumbsDir = path.join(app.getPath('userData'), 'covers', 'thumbs');
+      const thumb = await getOrCreateCoverThumbnail(filePath, { thumbsDir });
+      if (thumb) {
+        return await streamAssetResponse(request, thumb.path, thumb.mimeType, {
+          ...corsHeaders,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        });
+      }
+    }
+
     const ext = path.extname(filePath).toLowerCase();
     const mimeType = MIME_BY_EXT[ext] || 'application/octet-stream';
-    return await streamAssetResponse(request, filePath, mimeType, corsHeaders);
+    const extraHeaders = mimeType.startsWith('image/')
+      ? { ...corsHeaders, 'Cache-Control': 'private, max-age=3600' }
+      : corsHeaders;
+    return await streamAssetResponse(request, filePath, mimeType, extraHeaders);
   } catch (err: unknown) {
     console.error('[baglib:protocol] Error streaming asset:', err);
     return new Response('Internal asset streaming error', { status: 500 });

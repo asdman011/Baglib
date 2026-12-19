@@ -13,6 +13,8 @@ export interface LibraryBookCoverProps {
   className?: string;
   aspectRatio?: string;
   noCoverLabel?: string;
+  /** Use cached downscaled thumbnails for local covers (default true for grid/list cards, KEY-746). */
+  thumb?: boolean;
 }
 
 export const LibraryBookCover: React.FC<LibraryBookCoverProps> = ({
@@ -21,6 +23,7 @@ export const LibraryBookCover: React.FC<LibraryBookCoverProps> = ({
   className = '',
   aspectRatio = 'aspect-[2/3]',
   noCoverLabel,
+  thumb = true,
 }) => {
   let t: ((k: TranslationKey) => string) | undefined;
   try {
@@ -33,7 +36,7 @@ export const LibraryBookCover: React.FC<LibraryBookCoverProps> = ({
   const [hasFailed, setHasFailed] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  const formattedUrl = url && !hasFailed ? formatCoverUrl(url) : undefined;
+  const formattedUrl = url && !hasFailed ? formatCoverUrl(url, { thumb }) : undefined;
   const resolvedNoCoverLabel = noCoverLabel || (t ? t('noCoverText') : 'بدون غلاف');
 
   return (

@@ -97,7 +97,7 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
           onOpenBook(book);
         }
       }}
-      className={`group relative bg-surface border rounded-2xl flex flex-col justify-between transition-all duration-200 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-focus outline-none select-none ${
+      className={`group relative bg-surface border rounded-2xl flex flex-col justify-between [content-visibility:auto] [contain-intrinsic-size:200px_340px] transition-[border-color,box-shadow] duration-150 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-focus outline-none select-none ${
         isCompact ? 'p-2.5 rounded-xl' : isSpacious ? 'p-5 rounded-3xl' : 'p-3.5'
       } ${
         isSelected
@@ -137,9 +137,7 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
 
         {/* Hover / Focus Overlay on Cover */}
         <div
-          className={`absolute inset-0 bg-black/45 backdrop-blur-[1px] transition-opacity flex items-center justify-center gap-2 p-2 z-20 ${
-            'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-focus-within:opacity-100'
-          }`}
+          className="absolute inset-0 bg-black/45 transition-opacity flex items-center justify-center gap-2 p-2 z-20 pointer-events-none opacity-0 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-visible:opacity-100 group-focus-within:opacity-100 group-focus-within:pointer-events-auto"
         >
           {/* Primary Read Button */}
           <button
