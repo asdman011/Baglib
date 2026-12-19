@@ -861,8 +861,8 @@ export const LibraryGridView: React.FC = () => {
         }
       }
 
-      // Automatically extract cover from PDF if not already discovered
-      if (ext === 'PDF') {
+      // Automatically extract cover from PDF or DOCX if not already discovered
+      if (ext === 'PDF' || ext === 'DOCX') {
         try {
           if (windowAPI?.extractPdfCover) {
             const extRes = await windowAPI.extractPdfCover(fullPath, 1);

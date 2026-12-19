@@ -6,6 +6,7 @@ import path from 'path';
 import { hashImportFile } from './import-files';
 import { app } from 'electron';
 import { getPdfPageCoverService } from '../metadata/pdf-page-cover.service';
+import { renderDocxToViewPdf } from './docx-view.service';
 import type { DigitalFormat } from '../../../shared/types/work';
 import { DigitalFileValidatorService } from './digital-file-validator.service';
 import { EbookMetadataExtractorService } from './ebook-metadata-extractor.service';
@@ -37,7 +38,8 @@ export class DigitalImportPipelineService {
     extractor?: EbookMetadataExtractorService,
     quotaTracker: QuotaTracker = defaultQuotaTracker,
     duplicateDetector?: DuplicateDetectorService,
-    private readonly pdfCoverRenderer?: (filePath: string) => Promise<{ coverUrl: string }>
+    private readonly pdfCoverRenderer?: (filePath: string) => Promise<{ coverUrl: string; documentPages?: number }>,
+    private readonly docxToPdfRenderer?: (filePath: string) => Promise<{ pdfPath: string }>
   ) {
     this.validator = validator || DigitalFileValidatorService.getInstance();
     this.extractor = extractor || EbookMetadataExtractorService.getInstance();
@@ -73,6 +75,25 @@ export class DigitalImportPipelineService {
         const cover = this.pdfCoverRenderer ? await this.pdfCoverRenderer(filePath) : await getPdfPageCoverService().render(filePath, 1);
         return { ...metadata, coverBuffer: undefined, coverDataUrl: undefined, coverPath: cover.coverUrl };
       } catch (error) { throw Object.assign(new Error(`PDF cover rendering failed: ${String(error)}`), { code: 'METADATA_ERROR' }); }
+    }
+    if (format === 'DOCX' && (this.docxToPdfRenderer || this.pdfCoverRenderer || app?.isReady?.())) {
+      try {
+        const converted = this.docxToPdfRenderer
+          ? await this.docxToPdfRenderer(filePath)
+          : await renderDocxToViewPdf(filePath);
+        const cover = this.pdfCoverRenderer
+          ? await this.pdfCoverRenderer(converted.pdfPath)
+          : await getPdfPageCoverService().render(converted.pdfPath, 1);
+        return {
+          ...metadata,
+          coverBuffer: undefined,
+          coverDataUrl: undefined,
+          coverPath: cover.coverUrl,
+          pagesCount: metadata.pagesCount || cover.documentPages,
+        };
+      } catch (error) {
+        console.warn('[DigitalImportPipeline] DOCX first-page cover rendering failed:', error);
+      }
     }
     return metadata;
   }

@@ -106,7 +106,7 @@ export function setupDatabaseIPC() {
         bookData.metadataProvenance?.fieldSources?.coverImage?.status !== 'user_override' &&
         bookData.filePath &&
         typeof bookData.filePath === 'string' &&
-        bookData.filePath.toLowerCase().endsWith('.pdf')
+        (bookData.filePath.toLowerCase().endsWith('.pdf') || bookData.filePath.toLowerCase().endsWith('.docx'))
       ) {
         try {
           const pdfRes = await coverResolverService.extractPdfCover(bookData.filePath);
@@ -114,7 +114,7 @@ export function setupDatabaseIPC() {
             bookData.coverImage = pdfRes.coverUrl;
           }
         } catch (pdfErr) {
-          console.warn('[baglib/db-ipc] Auto PDF cover extraction fallback error:', pdfErr);
+          console.warn('[baglib/db-ipc] Auto PDF/DOCX cover extraction fallback error:', pdfErr);
         }
       }
       const db = getDatabase();
@@ -137,7 +137,7 @@ export function setupDatabaseIPC() {
         bookData.metadataProvenance?.fieldSources?.coverImage?.status !== 'user_override' &&
         bookData.filePath &&
         typeof bookData.filePath === 'string' &&
-        bookData.filePath.toLowerCase().endsWith('.pdf')
+        (bookData.filePath.toLowerCase().endsWith('.pdf') || bookData.filePath.toLowerCase().endsWith('.docx'))
       ) {
         try {
           const pdfRes = await coverResolverService.extractPdfCover(bookData.filePath);
@@ -145,7 +145,7 @@ export function setupDatabaseIPC() {
             bookData.coverImage = pdfRes.coverUrl;
           }
         } catch (pdfErr) {
-          console.warn('[baglib/db-ipc] Auto PDF cover extraction fallback error:', pdfErr);
+          console.warn('[baglib/db-ipc] Auto PDF/DOCX cover extraction fallback error:', pdfErr);
         }
       }
       const db = getDatabase();

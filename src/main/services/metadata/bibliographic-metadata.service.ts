@@ -339,11 +339,14 @@ export class BibliographicMetadataService {
       let localCoverUrl: string | undefined;
       let localCoverSource: CoverResolutionResult['source'] = 'none';
 
-      if (embeddedMeta?.coverBuffer && !params.filePath?.toLowerCase().endsWith('.pdf')) {
+      const isPageCoverDoc = Boolean(
+        params.filePath && (params.filePath.toLowerCase().endsWith('.pdf') || params.filePath.toLowerCase().endsWith('.docx'))
+      );
+      if (embeddedMeta?.coverBuffer && !isPageCoverDoc) {
         const mime = embeddedMeta.coverMimeType || 'image/jpeg';
         localCoverUrl = `data:${mime};base64,${embeddedMeta.coverBuffer.toString('base64')}`;
         localCoverSource = 'embedded';
-      } else if (params.filePath && params.filePath.toLowerCase().endsWith('.pdf')) {
+      } else if (params.filePath && isPageCoverDoc) {
         try {
           const directPdfCover = await coverResolverService.extractPdfCover(params.filePath);
           if (directPdfCover?.coverUrl) {
@@ -351,7 +354,7 @@ export class BibliographicMetadataService {
             localCoverSource = 'embedded';
           }
         } catch (pdfErr) {
-          console.warn('[BibliographicMetadataService] Direct PDF cover fallback failed in offline mode:', pdfErr);
+          console.warn('[BibliographicMetadataService] Direct PDF/DOCX cover fallback failed in offline mode:', pdfErr);
         }
       } else if (params.filePath && params.filePath.toLowerCase().endsWith('.epub')) {
         try {
@@ -573,8 +576,11 @@ export class BibliographicMetadataService {
       verified: false,
     };
 
+    const isPageCoverDocOnline = Boolean(
+      params.filePath && (params.filePath.toLowerCase().endsWith('.pdf') || params.filePath.toLowerCase().endsWith('.docx'))
+    );
     try {
-      coverResolution = params.filePath?.toLowerCase().endsWith('.pdf') ? await coverResolverService.extractPdfCover(params.filePath, 1) : await coverResolverService.resolveCover({
+      coverResolution = isPageCoverDocOnline && params.filePath ? await coverResolverService.extractPdfCover(params.filePath, 1) : await coverResolverService.resolveCover({
         isbn: finalIsbn,
         providerCoverUrl: matchedEdition?.coverUrl,
         title: finalTitle,
@@ -587,7 +593,7 @@ export class BibliographicMetadataService {
       console.warn('[BibliographicMetadataService] Cover resolution failure:', coverErr);
     }
 
-    if (!coverResolution.coverUrl && params.filePath && params.filePath.toLowerCase().endsWith('.pdf')) {
+    if (!coverResolution.coverUrl && params.filePath && isPageCoverDocOnline) {
       try {
         const directPdfCover = await coverResolverService.extractPdfCover(params.filePath);
         if (directPdfCover && directPdfCover.coverUrl) {
@@ -598,7 +604,7 @@ export class BibliographicMetadataService {
           };
         }
       } catch (directErr) {
-        console.warn('[BibliographicMetadataService] Direct PDF cover fallback failed:', directErr);
+        console.warn('[BibliographicMetadataService] Direct PDF/DOCX cover fallback failed:', directErr);
       }
     } else if (!coverResolution.coverUrl && params.filePath && params.filePath.toLowerCase().endsWith('.epub')) {
       try {

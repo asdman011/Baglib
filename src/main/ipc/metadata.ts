@@ -315,7 +315,13 @@ export function setupMetadataIPC() {
    * Render the first five complete PDF pages for manual cover selection.
    */
   ipcMain.handle('library:extract-pdf-cover-pages', async (_event, filePath: string) => {
-    try { return { success: true, pages: await getPdfPageCoverService().renderPages(filePath) }; }
+    try {
+      const resolved = resolveCandidatePath(filePath) || filePath;
+      const targetPdf = resolved.toLowerCase().endsWith('.docx')
+        ? (await (await import('../services/digital/docx-view.service')).renderDocxToViewPdf(resolved)).pdfPath
+        : resolved;
+      return { success: true, pages: await getPdfPageCoverService().renderPages(targetPdf) };
+    }
     catch (error) { console.error('[baglib:pdf-covers]', error); return { success: false, pages: [] }; }
   });
   ipcMain.handle('library:extract-pdf-cover', async (_, filePath: string, pageIndex?: number) => {

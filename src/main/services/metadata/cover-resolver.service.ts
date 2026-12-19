@@ -19,6 +19,7 @@ import { BAGLIB_USER_AGENT } from './http-client';
 import { isValidIsbn } from '../../../shared/validators/metadata-validator';
 import { getPdfPageCoverService, type PdfPageCover } from './pdf-page-cover.service';
 import { EpubCoverExtractor } from './epub-cover-extractor.service';
+import { renderDocxToViewPdf } from '../digital/docx-view.service';
 
 export interface CoverResolutionOptions {
   isbn?: string;
@@ -65,7 +66,10 @@ interface CacheEntry {
 }
 
 export class CoverResolverService {
-  constructor(private readonly pdfRenderer: (filePath: string, page: number) => Promise<PdfPageCover> = (filePath, page) => getPdfPageCoverService().render(filePath, page)) {}
+  constructor(
+    private readonly pdfRenderer: (filePath: string, page: number) => Promise<PdfPageCover> = (filePath, page) => getPdfPageCoverService().render(filePath, page),
+    private readonly docxToPdf: (filePath: string) => Promise<{ pdfPath: string }> = renderDocxToViewPdf,
+  ) {}
   private cache = new Map<string, CacheEntry>();
   private readonly POSITIVE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
   private readonly NEGATIVE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -474,7 +478,7 @@ export class CoverResolverService {
   }
 
   /**
-   * Renders a complete local PDF page as cover art.
+   * Renders a complete local PDF (or DOCX converted to view-only PDF, KEY-747) page as cover art.
    * Allows specifying pageIndex (1-based) to switch to next or previous pages.
    */
   async extractPdfCover(
@@ -482,7 +486,10 @@ export class CoverResolverService {
     pageIndex: number = 1
   ): Promise<CoverResolutionResult & { currentPage?: number; totalPages?: number; pageNumber?: number }> {
     try {
-      const extracted = await this.pdfRenderer(filePath, pageIndex);
+      const targetPdfPath = filePath.toLowerCase().endsWith('.docx')
+        ? (await this.docxToPdf(filePath)).pdfPath
+        : filePath;
+      const extracted = await this.pdfRenderer(targetPdfPath, pageIndex);
       if (extracted) {
         return {
           coverUrl: extracted.coverUrl,

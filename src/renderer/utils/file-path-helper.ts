@@ -64,10 +64,25 @@ function appendThumbQuery(assetUrl: string): string {
   return `${base.slice(0, qIdx)}?${params.toString()}${hash}`;
 }
 
+function fileUrlToLocalPath(fileUrl: string): string | null {
+  try {
+    const parsed = new URL(fileUrl);
+    if (parsed.protocol !== 'file:') return null;
+    let decoded = decodeURIComponent(parsed.pathname);
+    // Windows file:///C:/... has a leading slash before drive letter
+    if (/^\/[a-zA-Z]:[\\/]/.test(decoded)) {
+      decoded = decoded.slice(1);
+    }
+    return decoded || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Safely format a cover image URL for renderer <img> tags.
- * Resolves local filesystem paths (e.g. C:\... or /...) to the registered `baglib-asset://` custom scheme,
- * while allowing data: URLs, http/https, and blob: URLs to pass through untouched.
+ * Resolves local filesystem paths (e.g. C:\... or /...) and legacy `file://` URLs to the registered
+ * `baglib-asset://` custom scheme, while allowing data: URLs, http/https, and blob: URLs to pass through untouched.
  * When `options.thumb` is true, appends `?thumb=1` only to local `baglib-asset://` URLs.
  */
 export function formatCoverUrl(coverUrl?: string | null, options?: FormatCoverUrlOptions): string {
@@ -85,6 +100,13 @@ export function formatCoverUrl(coverUrl?: string | null, options?: FormatCoverUr
   }
   if (trimmed.startsWith('baglib-asset://')) {
     return options?.thumb ? appendThumbQuery(trimmed) : trimmed;
+  }
+  if (trimmed.startsWith('file://')) {
+    const localPath = fileUrlToLocalPath(trimmed);
+    if (localPath) {
+      const assetUrl = `baglib-asset://${localPath.replace(/\\/g, '/')}`;
+      return options?.thumb ? appendThumbQuery(assetUrl) : assetUrl;
+    }
   }
   // Windows absolute path (e.g. C:\... or C:/...) or POSIX absolute path (/...)
   if (/^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('\\\\')) {

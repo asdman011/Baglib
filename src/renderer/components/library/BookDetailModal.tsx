@@ -249,7 +249,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
       const initial = book;
       pdfCoverRequest.current++;
       const initialCoverRequest = pdfCoverRequest.current;
-      if (!initial.coverImage && initial.filePath && initial.filePath.toLowerCase().endsWith('.pdf')) {
+      if (!initial.coverImage && initial.filePath && (initial.filePath.toLowerCase().endsWith('.pdf') || initial.filePath.toLowerCase().endsWith('.docx'))) {
         renderPdfPage(initial.filePath, 1)
           .then((res) => {
             if (initialCoverRequest !== pdfCoverRequest.current) return;
@@ -397,8 +397,8 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
       }
     }
 
-    // Automatically extract page 1 of the imported PDF as cover if not found via discovery
-    if (ext === 'PDF') {
+    // Automatically extract page 1 of the imported PDF or DOCX as cover if not found via discovery
+    if (ext === 'PDF' || ext === 'DOCX') {
       try {
         const pdfPageRes = await renderPdfPage(fullPath, 1);
         if (pdfPageRes?.success && pdfPageRes.coverUrl) {
@@ -2638,7 +2638,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                   if (
                     !toSave.coverImage &&
                     toSave.filePath &&
-                    toSave.filePath.toLowerCase().endsWith('.pdf') &&
+                    (toSave.filePath.toLowerCase().endsWith('.pdf') || toSave.filePath.toLowerCase().endsWith('.docx')) &&
                     typeof window.electronAPI?.extractPdfCover === 'function'
                   ) {
                     try {

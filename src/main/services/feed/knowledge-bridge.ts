@@ -1,7 +1,6 @@
 import { findDoiForItem, lookupOpenAccess } from './open-access';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { app, net, session } from 'electron';
 import { AssetBundlerService } from '../clipper/asset-bundler.service';
 import type { ClippedImage } from '../../../shared/types/web-clipper';
@@ -19,7 +18,7 @@ import {
 } from '../../../shared/feed';
 import type { FeedRepository } from './feed-db';
 import { buildDesktopHeaders, conditionalFetchText } from './http-fetch';
-import { extractArticleContent, isLikelyTruncatedContent } from './reader-extract';
+import { extractArticleContent, extractCoverImageUrl, isLikelyTruncatedContent } from './reader-extract';
 
 interface StoredFeedLocationAnchor {
   kind: 'feed';
@@ -231,9 +230,11 @@ function detectImageExt(buf: Buffer, contentType: string): string | null {
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
   if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp';
+  if (buf.subarray(0, 4).toString('ascii') === 'GIF8') return 'gif';
   if (contentType.includes('image/jpeg')) return 'jpg';
   if (contentType.includes('image/png')) return 'png';
   if (contentType.includes('image/webp')) return 'webp';
+  if (contentType.includes('image/gif')) return 'gif';
   return null;
 }
 
@@ -241,20 +242,42 @@ export async function downloadAndCacheCover(
   candidates: string[],
   itemId: string,
   outDir = getPromotedDir(),
+  options?: {
+    fetcher?: (url: string, init: RequestInit) => Promise<Response>;
+    referer?: string;
+  },
 ): Promise<string | null> {
   const coversDir = path.join(outDir, 'covers');
   fs.mkdirSync(coversDir, { recursive: true });
-  const fetcher = net && typeof net.fetch === 'function' ? net.fetch : fetch;
+  const feedSession = (() => {
+    if (options?.fetcher) return null;
+    try {
+      return session?.fromPartition?.(FEED_PARTITION) ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  const fetcher: (url: string, init: RequestInit) => Promise<Response> =
+    options?.fetcher ??
+    (feedSession && typeof feedSession.fetch === 'function'
+      ? (url, init) => feedSession.fetch(url, init)
+      : net && typeof net.fetch === 'function'
+        ? (url, init) => net.fetch(url, init)
+        : (url, init) => fetch(url, init));
 
   for (const rawUrl of candidates) {
     if (!rawUrl || !isValidHttpUrl(rawUrl)) continue;
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 10_000);
+      const headers = buildDesktopHeaders('image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8');
+      if (options?.referer && isValidHttpUrl(options.referer)) {
+        headers['Referer'] = options.referer;
+      }
       const res = await fetcher(rawUrl, {
         redirect: 'follow',
         signal: controller.signal,
-        headers: buildDesktopHeaders('image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8'),
+        headers,
       }).finally(() => clearTimeout(timer));
       if (!res.ok) continue;
       const ab = await res.arrayBuffer();
@@ -263,7 +286,8 @@ export async function downloadAndCacheCover(
       if (!ext) continue;
       const coverPath = path.join(coversDir, `${sanitizeFilename(itemId)}.${ext}`);
       fs.writeFileSync(coverPath, buf);
-      return pathToFileURL(coverPath).href;
+      // KEY-747: return a clean local filesystem path (not a file:// URL blocked by webSecurity: true).
+      return coverPath;
     } catch {
       // Try next cover candidate
     }
@@ -271,18 +295,47 @@ export async function downloadAndCacheCover(
   return null;
 }
 
-function buildCoverCandidateUrls(item: FeedItem, extractedCoverUrl?: string | null): string[] {
+export function persistBundledCoverFallback(
+  offlineImages: readonly ClippedImage[],
+  itemId: string,
+  outDir = getPromotedDir(),
+): string | null {
+  for (const img of offlineImages) {
+    if (!img?.data || img.data.byteLength < 12) continue;
+    const buf = Buffer.isBuffer(img.data) ? img.data : Buffer.from(img.data);
+    const ext = detectImageExt(buf, (img.mimeType || '').toLowerCase());
+    if (!ext) continue;
+    const coversDir = path.join(outDir, 'covers');
+    fs.mkdirSync(coversDir, { recursive: true });
+    const coverPath = path.join(coversDir, `${sanitizeFilename(itemId)}.${ext}`);
+    fs.writeFileSync(coverPath, buf);
+    return coverPath;
+  }
+  return null;
+}
+
+export function extractFeedCoverCandidates(
+  item: Pick<FeedItem, 'url' | 'thumbnailUrl' | 'contentHtml'>,
+  extractedCoverUrl?: string | null,
+  extraHtmls: readonly (string | null | undefined)[] = [],
+): string[] {
   const candidates: string[] = [];
+  const push = (url: string | null | undefined) => {
+    if (!url || !isValidHttpUrl(url)) return;
+    if (!candidates.includes(url)) candidates.push(url);
+  };
   const ytId = extractYouTubeVideoId(item.url);
   if (ytId) {
-    candidates.push(
-      `https://i.ytimg.com/vi/${ytId}/maxresdefault.jpg`,
-      `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
-    );
+    push(`https://i.ytimg.com/vi/${ytId}/maxresdefault.jpg`);
+    push(`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`);
   }
-  if (extractedCoverUrl) candidates.push(extractedCoverUrl);
-  if (item.thumbnailUrl && !candidates.includes(item.thumbnailUrl)) {
-    candidates.push(item.thumbnailUrl);
+  push(extractedCoverUrl);
+  for (const html of extraHtmls) {
+    if (html) push(extractCoverImageUrl(html, item.url));
+  }
+  push(item.thumbnailUrl);
+  if (item.contentHtml) {
+    push(extractCoverImageUrl(item.contentHtml, item.url));
   }
   return candidates;
 }
@@ -455,8 +508,9 @@ async function promoteFeedItemCore(
         tags: ['feed-promoted'],
         duplicateAction: 'skip',
       });
-      const cachedCover = item.thumbnailUrl
-        ? await downloadAndCacheCover([item.thumbnailUrl], item.id, outDir)
+      const pdfCoverCandidates = extractFeedCoverCandidates(item, null, [pageHtml]);
+      const cachedCover = pdfCoverCandidates.length
+        ? await downloadAndCacheCover(pdfCoverCandidates, item.id, outDir, { referer: item.url })
         : null;
       persistWorkCoverAndSource(imported.workId, cachedCover, item);
       return {
@@ -464,7 +518,7 @@ async function promoteFeedItemCore(
         workId: imported.workId,
         filePath: pdfPath,
         format: 'PDF',
-        coverUrl: cachedCover,
+        coverUrl: cachedCover || imported.extractedMetadata?.coverDataUrl || null,
         error: imported.error,
       };
     }
@@ -473,8 +527,8 @@ async function promoteFeedItemCore(
   // 2. Full Clean Reader extraction (never settle for a 1-paragraph RSS snippet!)
   const forceFull = isLikelyTruncatedContent(item.contentHtml, item.contentMarkdown);
   const extracted = await extractArticleContent(feedRepo, item, { forceRefresh: forceFull });
-  const coverCandidates = buildCoverCandidateUrls(item, extracted.coverImageUrl);
-  const cachedCover = await downloadAndCacheCover(coverCandidates, item.id, outDir);
+  const coverCandidates = extractFeedCoverCandidates(item, extracted.coverImageUrl, [pageHtml, extracted.contentHtml]);
+  let cachedCover = await downloadAndCacheCover(coverCandidates, item.id, outDir, { referer: item.url });
 
   const ytId = extractYouTubeVideoId(item.url);
   const videoBlock = ytId
@@ -495,6 +549,9 @@ async function promoteFeedItemCore(
     offlineImages = bundled.images;
   } catch {
     // keep the online pictures
+  }
+  if (!cachedCover && offlineImages.length > 0) {
+    cachedCover = persistBundledCoverFallback(offlineImages, item.id, outDir);
   }
   const contentHtml = `${videoBlock}${bodyWithLocalImages}${canonicalFooter}`;
 
