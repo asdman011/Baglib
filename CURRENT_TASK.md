@@ -1,3 +1,18 @@
+## KEY-753: remove the reader selection menu's "Drag to manuscript" button (2026-12-19). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** remove the "Drag to manuscript" button; it has no use for them.
+- **Done:**
+  - Removed the drag handle from ZenSelectionMenu: the `onDragSourceStart` prop, the reader's `onDragSelectionToManuscript` and the unused imports.
+  - Removed its unit test case.
+  - "Send to manuscript" in the selection menu still sends the passage. The Quran ayah handles are unchanged.
+- **Checks:**
+  - tsc 0 errors; build:renderer passes.
+  - Full suite 3711/3712. The one failure, `tests/services/poetry-pack.test.ts`, was an ENOTEMPTY temp-folder cleanup under load; it passed 3/3 when rerun alone and is unrelated.
+- **Open:** `scripts/source-drag-live` still drags the book handle; that step no longer applies.
+- **Files:**
+  - `src/renderer/components/reader/{ZenSelectionMenu.tsx,FullPageBookReader.tsx}`
+  - `tests/ui/source-drag-handles.test.ts`
+  - this entry
+
 ## KEY-752: reader tabs show the book's current title (2026-12-19). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** the tab title should update when the real book title arrives (KEY-750 follow-up).
 - **Done:**

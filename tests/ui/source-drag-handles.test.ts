@@ -6,8 +6,7 @@ import { parseHTML } from 'linkedom';
 import { SunnahChapterView } from '../../src/renderer/components/sunnah/SunnahChapterView';
 import { QuranPassageView } from '../../src/renderer/components/quran/QuranReaderView';
 import { QuranAyahInspector } from '../../src/renderer/components/quran/QuranAyahInspector';
-import { ZenSelectionMenu } from '../../src/renderer/components/reader/ZenSelectionMenu';
-import { readSourceDrag, writeSourceDrag, createBookQuotePayload, SOURCE_DRAG_TYPE } from '../../src/shared/manuscript-transfer';
+import { readSourceDrag } from '../../src/shared/manuscript-transfer';
 
 function setupDom() {
   const { window } = parseHTML('<!doctype html><html><body><div id="root"></div></body></html>');
@@ -158,49 +157,6 @@ describe('KEY-381: reader source drag handles', () => {
       const inspectorPayload = readSourceDrag(inspectorTransfer.dataTransfer);
       assert.equal(inspectorPayload?.kind, 'ayah');
       assert.equal(inspectorPayload?.props.url, 'quran:hafs:1:2');
-    } finally {
-      restore();
-    }
-  });
-
-  it('renders a draggable book selection handle in ZenSelectionMenu and allows mousedown without preventDefault', async () => {
-    const { window, root, restore } = setupDom();
-    try {
-      await act(async () => root.render(createElement(ZenSelectionMenu, {
-        selectedText: 'Selected passage from book',
-        readingPage: 12,
-        bookTitle: 'Test Book',
-        onApplyHighlight: () => {},
-        onSaveNote: () => {},
-        onSaveQuote: () => {},
-        onSaveQuestion: () => {},
-        onOpenDictionary: () => {},
-        onOpenKnowledgeCard: () => {},
-        onOpenAI: () => {},
-        onPlayTTS: () => {},
-        onDragSourceStart: event => {
-          writeSourceDrag(event.dataTransfer, createBookQuotePayload({ book: { id: 'b1', title: 'Test Book' }, text: 'Selected passage from book', page: 12 }));
-        },
-        onClose: () => {},
-        t: t as never,
-      })));
-
-      const dialog = window.document.querySelector('[role="dialog"]')!;
-      const handle = window.document.querySelector('[data-source-drag-handle="book"]')!;
-      assert.ok(handle);
-      assert.equal(handle.getAttribute('draggable'), 'true');
-
-      // Outer menu mousedown must NOT preventDefault when target is the drag handle.
-      let preventedOnHandle = false;
-      fireReactHandler(dialog, 'onMouseDown', { target: handle, preventDefault: () => { preventedOnHandle = true; } });
-      assert.equal(preventedOnHandle, false, 'mousedown on drag handle must not be preventDefaulted');
-
-      const { dataTransfer, store } = fakeDataTransfer();
-      fireReactHandler(handle, 'onDragStart', { dataTransfer });
-      assert.ok(store.has(SOURCE_DRAG_TYPE));
-      const payload = readSourceDrag(dataTransfer);
-      assert.equal(payload?.kind, 'book-quote');
-      assert.equal(payload?.props.url, 'book:b1#p=12');
     } finally {
       restore();
     }

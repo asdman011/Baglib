@@ -14,7 +14,6 @@ import {
   Check,
   Underline,
   Strikethrough,
-  GripVertical,
 } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import { colorKeys } from './ReaderMarkupBar';
@@ -39,7 +38,6 @@ export interface ZenSelectionMenuProps {
   onOpenKnowledgeCard: () => void;
   onOpenAI: () => void;
   onPlayTTS: () => void;
-  onDragSourceStart?: (event: React.DragEvent<HTMLButtonElement>) => void;
   onClose: () => void;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
@@ -61,7 +59,6 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
   onOpenKnowledgeCard,
   onOpenAI,
   onPlayTTS,
-  onDragSourceStart,
   onClose,
   t,
 }) => {
@@ -309,23 +306,6 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                aria-label={t('copyScholarlyCitation')}>
                 {copiedCitation ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
               </button>
-
-              {onDragSourceStart && (
-                <button
-                  type="button"
-                  draggable
-                  data-source-drag-handle="book"
-                  onMouseDown={(e) => {
-                    e.stopPropagation();
-                  }}
-                  onDragStart={onDragSourceStart}
-                  title={t('dragToManuscript')}
-                  aria-label={t('dragToManuscript')}
-                  className="p-1.5 rounded-xl hover:bg-canvas text-muted hover:text-main transition-colors cursor-grab active:cursor-grabbing"
-                >
-                  <GripVertical className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              )}
 
               <div className="h-4 w-px bg-subtle/50 mx-0.5" />
 

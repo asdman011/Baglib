@@ -204,7 +204,7 @@ import { ModestyBookContext } from './PdfModestyLayer';
 import { useBookModesty } from './book-modesty';
 import { PdfModestyNoticeModal } from './PdfModestyNoticeModal';
 import { Modal } from '../ui/Modal';
-import { createBookQuotePayload, requestSendToManuscript, writeSourceDrag } from '../../../shared/manuscript-transfer';
+import { createBookQuotePayload, requestSendToManuscript } from '../../../shared/manuscript-transfer';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { onFullScreenExit, setWindowFullScreen } from '../../libs/reader/window-full-screen';
 
@@ -3627,11 +3627,6 @@ const SourceBookReader: React.FC = () => {
     dictionary: () => { closeAllPanelsExcept();setDictionaryLookupWord(selectedText);setIsDictionaryModalOpen(true); },
     manuscript: activeBook ? () => { const page = pendingSelection?.pageNumber ?? pdfSelectionInfo?.pageNumber ?? readingPage; const epub = isReflowable && activeRange ? selectionStudyLocation(paginatedPages, activeRange, readingPage) : null; requestSendToManuscript(createBookQuotePayload({ book: { id: activeBook.id, title: activeBook.title }, text: selectedText, page: epub ? undefined : Number(page) || undefined, cfi: epub?.cfi, chapter: epub?.chapter })); } : undefined,
   };
-  const onDragSelectionToManuscript = activeBook ? (event: React.DragEvent<HTMLButtonElement>) => {
-    const page = pendingSelection?.pageNumber ?? pdfSelectionInfo?.pageNumber ?? readingPage;
-    const epub = isReflowable && activeRange ? selectionStudyLocation(paginatedPages, activeRange, readingPage) : null;
-    writeSourceDrag(event.dataTransfer, createBookQuotePayload({ book: { id: activeBook.id, title: activeBook.title }, text: selectedText, page: epub ? undefined : Number(page) || undefined, cfi: epub?.cfi, chapter: epub?.chapter }));
-  } : undefined;
   const renderSelectionPopover = () => {
     if (!activeBook || !selectedText || isInstantHighlightMode) return null;
     return (
@@ -3651,7 +3646,6 @@ const SourceBookReader: React.FC = () => {
         onSaveQuestion={(questionText) =>
           handleSaveKnowledge('question', undefined, questionText)
         }
-        onDragSourceStart={onDragSelectionToManuscript}
         onOpenKnowledgeCard={() => {
           const selection = window.getSelection();
           const bounds = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
