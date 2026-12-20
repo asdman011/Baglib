@@ -200,7 +200,21 @@ def ocrmypdf_worker(image: Path, layout: str, no_preprocess: bool = False) -> st
     return json.loads(result.stdout.decode("utf-8"))["text"]
 
 
+WARAQA = ROOT / ".baglib-data" / "waraqa" / "venv" / "Scripts" / "waraqa.exe"
+
+
+def waraqa(image: Path, version) -> str:
+    """KEY-688: iEasyBooks Waraqa (Apache-2.0) in its own venv, whole-page mode; the text comes from book.txt."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        env = {**__import__("os").environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        subprocess.run([str(WARAQA), "--page", "--version", version, "--page-separator", "", str(image), "-o", folder], capture_output=True, env=env, check=True)
+        return (Path(folder) / "book.txt").read_text(encoding="utf-8")
+
+
 ENGINES = {
+    "waraqa": (waraqa, "v1"),
+    "waraqa-int8": (waraqa, "v1-int8"),
     "tesseract-psm3": (lambda image, _: tesseract(image, 3), None),
     "tesseract-psm4": (lambda image, _: tesseract(image, 4), None),
     "tesseract-psm6": (lambda image, _: tesseract(image, 6), None),

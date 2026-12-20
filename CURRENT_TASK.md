@@ -1,3 +1,9 @@
+## KEY-688: Waraqa installed and benchmarked on real scans (2026-12-20). Agent: Claude Code. Status: benchmark done; the user's decision is pending; not integrated
+- **Request (user):** download the Arabic OCR recorded for after v1 (iEasyBooks Waraqa) and work on it now. The user approved the download.
+- **Installed:** `waraqa` 0.1.2 into its own venv, `.baglib-data/waraqa/venv` (352 MB of packages). Its models (224 MB) are in the Hugging Face cache. Nothing is committed from these.
+- **Benchmark:** `scripts/ocr-benchmark/benchmark.py` gains the engines `waraqa` and `waraqa-int8`. On the 9 hand-checked real pages, Waraqa's average letter CER is 2.8% and word error 5.4%. The current default worker gets 11.5% / 25.9%, Tesseract psm6 9.2% / 24.7%, and PaddleOCR-VL 11.5% / 32.7%. Waraqa takes 5.6 s per page and peaks at about 1 GB of memory. Full table and sizes: the KEY-688 section in `docs/features/feature - Lectures, OCR Benchmark and Modular Install.md`.
+- **Next:** the user chooses the path (Arabic default / option / drop). Then: an engine worker, an optional download, an About notice, ar/en UI checks and tests.
+
 ## KEY-768: deep live test of the performance wave + three fixes (2026-12-20). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** test the five points KEY-766 left not fully tested and fix the errors found. Mid-task, the user also reported that the reader's floating toolbar sat on top of the open side menu.
 - **New check `scripts/perf-deep-live/`** (`run.mjs` runs ar then en; `ONLY=ar` runs one language). It covers:

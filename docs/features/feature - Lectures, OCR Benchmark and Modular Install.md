@@ -203,3 +203,47 @@ Supersedes "Python and the PDF engine cannot be skipped yet" and "still hard-cod
 - **Part downloads:** `feed.mjs pack` builds the ZIP files and records size and SHA-256; upload them, put the addresses in `links.json`, sign.
 - **Preview videos:** put an 11-character YouTube id per part and language under `videos` in `links.json`.
 - **Why signed:** parts contain programs. With the signature any ordinary host can be used, and a changed host or file installs nothing.
+
+## KEY-688 Waraqa benchmark on real scans, 2026-12-20 (Claude Code)
+
+**Source:** https://github.com/ieasybooks/waraqa. Package `waraqa` 0.1.2 from PyPI; models from https://huggingface.co/ieasybooks-org/waraqa. Licence Apache-2.0. Rights: cleared by the user (2026-12-16). The user approved the download on 2026-12-20.
+
+**Install for the test:** its own venv at `.baglib-data/waraqa/venv`, created from the PDF engine Python 3.12, so the engine venv is untouched.
+
+**Measured size on disk** (verified on this machine):
+
+| Part | Size | Role |
+|---|---|---|
+| `book/layout.onnx` | 171.8 MB | Docling Heron turath layout: headings, body, footnotes, margins, columns |
+| `models/v1.onnx` | 24.3 MB | the line reader (the "24 MB" in the README tagline) |
+| `book/english.onnx` | 7.9 MB | Latin fallback reader |
+| `book/tables.onnx` | 7.8 MB | SLANet+ tables |
+| `book/couplets.onnx` | 7.7 MB | poetry couplet pairing |
+| `book/lines.onnx` | 4.8 MB | PP-OCRv5 line detector |
+| **Models total** | **224 MB** | |
+| Python packages | 352 MB | onnxruntime, opencv-headless, numpy, pikepdf, pypdfium2, lxml and others. Several are already in the PDF engine venv, so a shared install would be smaller. |
+
+The "24 MB" headline counts only the line reader. Whole-page OCR needs the line finder and the layout model too.
+
+**Benchmark:** `scripts/ocr-benchmark/benchmark.py`, real set. 9 hand-checked pages from 3 scanned books in `tests/real-files/pdf/ar/scanned-image-only/`: tafsir, tahafut and the muhaddith manual (poetry). Engines `waraqa` and `waraqa-int8` were added. CPU only. Averages over 9 pages (PaddleOCR-VL over the 2 pages it has runs for):
+
+| Engine | Letter CER | Word error | Words read | CER with marks | Seconds/page |
+|---|---|---|---|---|---|
+| **Waraqa v1** | **2.8%** | **5.4%** | **94.9%** | **4.3%** | 5.6 |
+| Waraqa v1-int8 | 2.8% | 5.4% | 94.9% | 4.2% | 6.4 |
+| Tesseract psm6 | 9.2% | 24.7% | 77.0% | 23.6% | 1.1 |
+| ocrmypdf-worker (today's default) | 11.5% | 25.9% | 75.6% | 29.2% | 4.3 |
+| PaddleOCR-VL (2 pages) | 11.5% | 32.7% | 67.7% | 25.1% | 280 |
+
+- Waraqa beats every current engine on every page.
+- The biggest gain is on the hard poetry manual: muhaddith_p30 is 5.0% CER, against 45.5% for the worker and 20.7% for PaddleOCR-VL.
+- Reading order error is 0% except for 0.7% on one page.
+- Peak memory for one page is about 1.0 GB, against about 4 GB for PaddleOCR-VL.
+- INT8 gives the same accuracy with a 10 MB smaller reader, and was not faster here.
+
+**Not tested yet:**
+- the searchable-PDF output and its size (the page-image mode writes text formats only; a whole-PDF run is next);
+- `--workers` speed;
+- English pages.
+
+**Decision pending with the user:** make it the Arabic default, add it as an option, or drop it.
