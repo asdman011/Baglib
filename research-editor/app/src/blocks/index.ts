@@ -11,6 +11,7 @@ import { emptySourceProps, type ResearchSourceKind, type ResearchSourceProps, ty
 import { bridge } from '../bridge';
 import { sourceAliases, sourceLabels } from './dictionary';
 import { sourceMarkdownAst, sourceHtmlAst } from './exporters';
+import { insertSourceInline } from './inline-source';
 
 export const sourceKinds: ResearchSourceKind[] = ['ayah', 'hadith', 'verse', 'book-quote'];
 export const slashSourceKinds: ResearchSourceKind[] = ['ayah', 'hadith', 'verse', 'book-quote', 'dictionary', 'people', 'wikipedia'];
@@ -44,10 +45,42 @@ class SourceBlock extends CaptionedBlockComponent<SourceModel> {
     .source-text, td { font-family:'Noto Naskh Arabic',serif; font-size:1.25em; line-height:2.1; white-space:pre-wrap; overflow-wrap:anywhere; }
     table { width:100%; table-layout:fixed; border-collapse:collapse; } td { width:50%; padding-inline:8px; vertical-align:top; }
     a { color:inherit; line-height:1.8; } .grade { margin-inline-start:8px; }
+    .source-card { position:relative; }
+    .to-text { position:absolute; inset-block-start:6px; inset-inline-end:6px; display:flex; align-items:center; justify-content:center; width:26px; height:26px;
+      border:0; border-radius:7px; background:transparent; color:inherit; opacity:.45; cursor:pointer; }
+    .source-card:hover .to-text, .to-text:focus-visible { opacity:1; background:rgba(47,158,110,.16); }
   `;
   private appearanceOff?: () => void;
   override connectedCallback() { super.connectedCallback(); this.contentEditable = 'false'; this.appearanceOff = bridge?.subscribeAppearance(() => this.requestUpdate()); }
   override disconnectedCallback() { super.disconnectedCallback(); this.appearanceOff?.(); }
+  /** KEY-758: the card becomes words in the sentence around it (the text before and after it joined again). */
+  private toText(event: Event) {
+    event.preventDefault(); event.stopPropagation();
+    const store = this.model.store; if (store.readonly) return;
+    const parent = store.getParent(this.model); if (!parent) return;
+    const kind = this.model.flavour.slice(7); const props = this.model.props;
+    const at = parent.children.indexOf(this.model);
+    const plain = (block: BlockModel | undefined) => block?.flavour === 'affine:paragraph' && (block.props as { type?: string }).type === 'text' && (block.props as { text?: unknown }).text instanceof Text
+      ? block as BlockModel & { props: { text: Text } } : null;
+    const before = plain(parent.children[at - 1]); const after = plain(parent.children[at + 1]);
+    store.captureSync();
+    if (before) {
+      insertSourceInline(before.props.text, before.props.text.length, kind, props);
+      if (after) {
+        // The slash command split the line around the card; join it back.
+        const tail = after.props.text.toDelta();
+        if (tail.length && !/^\s/u.test(after.props.text.toString()) && !/\s$/u.test(before.props.text.toString())) before.props.text.insert(' ', before.props.text.length, {} as never);
+        for (const op of tail) if (typeof op.insert === 'string') before.props.text.insert(op.insert, before.props.text.length, (op.attributes ?? {}) as never);
+        store.deleteBlock(after);
+      }
+    } else {
+      const text = new Text();
+      insertSourceInline(text, 0, kind, props);
+      store.addBlock('affine:paragraph', { type: 'text', text }, parent, at);
+    }
+    store.deleteBlock(this.model);
+    store.captureSync();
+  }
   private openSource(event: Event) { event.preventDefault(); event.stopPropagation(); void bridge?.sources?.open(this.model.props.url).catch(bridge.error); }
   override renderBlock() {
     const p = this.model.props; const kind = this.model.flavour.slice(7);
@@ -55,6 +88,9 @@ class SourceBlock extends CaptionedBlockComponent<SourceModel> {
       ${kind === 'verse' ? html`<table dir="rtl"><tbody>${p.verses.map(v => html`<tr><td dir="auto">${v.sadr}</td><td dir="auto">${v.ajuz}</td></tr>`)}</tbody></table>`
         : html`<div class="source-text" dir="auto">${kind === 'ayah' ? '﴿' + p.text + '﴾' : p.text}</div>`}
       <figcaption dir="auto"><a href=${p.url} title=${sourceLabels().open}>${p.label}</a><span class="grade">${p.grade}</span></figcaption>
+      ${bridge?.quoteInline && !this.model.store.readonly ? html`<button type="button" class="to-text" data-source-to-text title=${sourceLabels().toText} aria-label=${sourceLabels().toText} @click=${this.toText}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m16 15 3 3-3 3"/><path d="M19 18h-5"/></svg>
+      </button>` : null}
     </figure>`;
   }
 }
@@ -216,6 +252,13 @@ export function sourceViewExtensions(): ExtensionType[] {
             pText.insert('\n', pText.length);
             pText.insert(picked.props.url, pText.length, { link: picked.props.url });
             model.store.addBlock('affine:paragraph', { type: 'quote', text: pText }, parent, position);
+          } else if (bridge?.quoteInline?.() && text instanceof Text) {
+            // KEY-758: the user chose to keep quotes in their own sentence: the words go in at the caret, no card.
+            const caret = insertSourceInline(text, text.length, kind, JSON.parse(JSON.stringify(picked.props)) as ResearchSourceProps);
+            for (const op of suffix.toDelta()) if (typeof op.insert === 'string') text.insert(op.insert, text.length, (op.attributes ?? {}) as never);
+            model.store.captureSync();
+            setTimeout(() => { getInlineEditorByModel(std, model)?.setInlineRange({ index: caret, length: 0 }); }, 50);
+            return;
           } else {
             model.store.addBlock('baglib:' + kind, JSON.parse(JSON.stringify(picked.props)) as ResearchSourceProps, parent, position);
           }

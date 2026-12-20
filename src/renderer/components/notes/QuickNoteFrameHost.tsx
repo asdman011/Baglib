@@ -12,6 +12,7 @@ import { translations } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { retranscribeVoiceNote } from '../../utils/voice-recorder';
 import { localAssetUrl } from '../../utils/file-path-helper';
+import { quoteInline } from '../../libs/quote-insert-preference';
 import {
   quickNoteFrame,
   type QuickNoteFormatCommand,
@@ -53,6 +54,7 @@ export const QuickNoteFrameHost: React.FC = () => {
     if (!needed) return;
     const win = window as QuickNoteBridgeWindow;
     let cards = 0;
+    quoteInline(); // loads the choice now, so the first insertion already follows it
     win.__baglibQuickNoteBridge = {
       appearance: () => quickNoteFrame.getAppearance(),
       subscribeAppearance: listener => quickNoteFrame.subscribeAppearance(listener),
@@ -88,6 +90,8 @@ export const QuickNoteFrameHost: React.FC = () => {
         },
         () => current.current.lang,
       ),
+      // KEY-758: the user's choice of card or sentence for an ayah, hadith or poem; present, so cards offer the move.
+      quoteInline: () => quoteInline(),
       // KEY-757: a recording in a note plays here and shows its transcript, as in the research editor.
       voiceNotes: {
         get: id => window.electronAPI.voiceNotes.get(id),

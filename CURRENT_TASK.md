@@ -1,3 +1,21 @@
+## KEY-758: ayahs, hadith and poems in notes as a card or inside the sentence (2026-12-20). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** in the notes log and notes editor, a setting to choose between the highlighted view and the text. Also a small button, with no label, on a highlighted quote that turns it into normal text.
+- **No database change:** setting key `notes.quoteInline.v1` (boolean, default false) in the settings store.
+- **Changed:**
+  - `src/renderer/libs/quote-insert-preference.ts` (new): synchronous `quoteInline()`, loaded once and kept current via `settings.onChanged`.
+  - `settings-directory-model.ts`, `SettingsDirectory.tsx`, `translations.ts`: the Notes setting `quoteInline` (inline switch and panel), in ar and en.
+  - `src/shared/research-editor.ts`: optional `quoteInline()` on the editor bridge (notes only). `QuickNoteFrameHost.tsx` provides it.
+  - `research-editor/app/src/blocks/inline-source.ts` (new): `insertSourceInline`, which writes the words in their marks plus the reference linked in brackets. Plain parts are given `{}` formatting so the link doesn't spread. RLM marks wrap Arabic words.
+  - `research-editor/app/src/blocks/index.ts`: the slash pick goes into the sentence when the setting is on. Source cards get the `[data-source-to-text]` icon button when the bridge has `quoteInline`; it moves the card into the paragraph before it and joins the paragraph after.
+  - `research-editor/app/src/blocks/dictionary.ts`: the button's tooltip text.
+  - `src/renderer/components/notes/slash-search-extension.ts`: `inlineQuote` for the plain editor (Quran, Sunnah, poetry scopes).
+  - Tests: `tests/ui/quote-inline.test.ts`. New `scripts/quote-inline-live/`.
+- **Checks:**
+  - quote-inline-live passes in ar and en: the button has no text and has a tooltip; one click gives "before ﴿ayah﴾ (reference) after" in one line; the saved note has the link only on the reference; the setting reaches the editor at once. Screenshots reviewed: brackets are right in the English line.
+  - build:research-editor, build:main, build:renderer and tsc pass; test-runner 3729/3729.
+- **Not covered live:** the "/" search pick with the setting on. It needs installed Quran and hadith packs in the throwaway profile. It uses the same helper as the button, which was checked live.
+- **Jira:** KEY-758 (label UI, epic KEY-583).
+
 ## KEY-757: voice recordings in notes play again, with their transcript (2026-12-20). Agent: Claude Code. Status: verified, pushing
 - **Report (user):** a recording in the notes log showed as "![[voice:<id>|…]]" text between brackets and could not be opened. Fix it and show the transcript.
 - **Cause:** the rich notes editor imported the token as text, and its bridge had no `voiceNotes`, so no block could play there.

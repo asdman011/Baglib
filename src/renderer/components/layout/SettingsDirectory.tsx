@@ -65,6 +65,7 @@ const INLINE_BOOLEAN_SETTINGS: Record<string, { settingKey: string; fallback: bo
   todayHadithSharhGrouped: { settingKey: TODAY_HADITH_SHARH_GROUPED_KEY, fallback: false },
   bookFinished: { settingKey: 'revision.finishedPrompt', fallback: true },
   honorifics: { settingKey: 'notes.honorifics.autoExpand.v1', fallback: true },
+  quoteInline: { settingKey: 'notes.quoteInline.v1', fallback: false },
   questions: { settingKey: 'knowledge.questions.enabled', fallback: false },
   rss: { settingKey: 'rss.notify.v1', fallback: false },
 };
@@ -1005,7 +1006,7 @@ export function SettingsDirectory({
           {panel === 'wird' && <Wird {...modalProps} />}
           {[
             'theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs',
-            'folder', 'reader', 'honorifics', 'questions', 'rss', 'feedCleanup', 'feedReaderBlur',
+            'folder', 'reader', 'honorifics', 'quoteInline', 'questions', 'rss', 'feedCleanup', 'feedReaderBlur',
             'feedRssHub', 'feedSourceList', 'modestyFilter', 'appStorage', 'prayer',
             'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline',
             'features', 'dictionaries', 'dataExport', 'notifications', 'todayHadithSharh',
@@ -1067,6 +1068,7 @@ export function SettingsDirectory({
               {panel === 'todayHadithSharhGrouped' && <PreferenceToggle settingKey={TODAY_HADITH_SHARH_GROUPED_KEY} fallback={false} />}
               {panel === 'bookFinished' && <PreferenceToggle settingKey="revision.finishedPrompt" fallback />}
               {panel === 'honorifics' && <PreferenceToggle settingKey="notes.honorifics.autoExpand.v1" fallback />}
+              {panel === 'quoteInline' && <PreferenceToggle settingKey="notes.quoteInline.v1" fallback={false} />}
               {panel === 'questions' && <PreferenceToggle settingKey="knowledge.questions.enabled" fallback={false} />}
               {panel === 'rss' && <PreferenceToggle settingKey="rss.notify.v1" fallback={false} />}
               {panel === 'feedCleanup' && <FeedCleanupSettings />}

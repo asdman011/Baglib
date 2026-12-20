@@ -124,6 +124,7 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'sunnah', group: 'islamic', section: 'sunnah', label: 'settingSunnah', description: 'settingSunnahDescription', action: 'sunnah', keys: ['baglib:sunnah:isnad-scope'] },
   { id: 'srsRollover', group: 'notes', section: 'cards', label: 'settingSrsRollover', description: 'settingSrsRolloverDescription', action: 'srsRollover', keys: ['srs.rolloverHour', 'srs.balance.v1', 'srs.options.v1'] },
   { id: 'bookFinished', group: 'notes', section: 'cards', label: 'settingBookFinished', description: 'settingBookFinishedDescription', action: 'bookFinished', keys: ['revision.finishedPrompt'] },
+  { id: 'quoteInline', group: 'notes', section: 'notes', label: 'settingQuoteInline', description: 'settingQuoteInlineDescription', action: 'quoteInline', keys: ['notes.quoteInline.v1'] },
   { id: 'honorifics', group: 'notes', section: 'notes', label: 'settingHonorifics', description: 'settingHonorificsDescription', action: 'honorifics', keys: ['notes.honorifics.autoExpand.v1'] },
   { id: 'questions', group: 'notes', section: 'notes', label: 'settingQuestions', description: 'settingQuestionsDescription', action: 'questions', keys: ['knowledge.questions.enabled'] },
   { id: 'quran', group: 'islamic', section: 'quran', label: 'settingProfile', description: 'settingProfileDescription', action: 'quran', keys: [] },

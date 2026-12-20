@@ -108,6 +108,11 @@ export interface ResearchEditorBridge {
   error(error: unknown): void;
   blobs: ResearchEditorAssets;
   linkPreview?(url: string): Promise<ResearchLinkPreview>;
+  /**
+   * KEY-758: notes only. Whether a Quran ayah, hadith or poem from the "/" menu goes into the sentence (true) or into a
+   * card of its own (false). Present means the cards also offer to move themselves into the text.
+   */
+  quoteInline?(): boolean;
   quickNote?: {
     onMarkdownChange?(markdown: string): void;
     onHashQuery?(query: string | null): void;

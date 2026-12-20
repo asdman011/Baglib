@@ -4,6 +4,17 @@ import { closeCompletion } from '@codemirror/autocomplete';
 import { SLASH_SCOPES, moveSelection, parseSlashCommand, suggestScopes, type SlashScope } from '../../../shared/slash-command';
 import { matchSlashCommands } from '../../../shared/note-slash-commands';
 import { searchSlashDatasets, slashResultInsert, slashResultLink, defaultWikipediaLang, type SlashResult, type SlashSearchInput } from '../../utils/slash-search';
+import { quoteInline } from '../../libs/quote-insert-preference';
+
+/** A "> " quote with its reference on the last line, as one run of text: `words (reference) `. */
+export function inlineQuote(quote: string, before: string): string {
+  const lines = quote.split(/\r?\n/u).map(line => line.replace(/^>\s?/u, '').trim()).filter(Boolean);
+  const reference = lines.length > 1 ? lines.pop()! : '';
+  const joined = lines.join(' ');
+  // Arabic words in an English sentence: invisible right-to-left marks keep ﴿ ﴾ and « » on their own sides.
+  const words = /\p{Script=Arabic}/u.test(joined) ? `\u200f${joined}\u200f` : joined;
+  return `${before && !/\s/u.test(before) ? ' ' : ''}${words}${reference ? ` (${reference})` : ''} `;
+}
 import { cancelMaterialOcr, getMaterialOcrState, prepareSlashMaterial, runMaterialOcr, searchSlashMaterial, type SlashMaterial } from '../../utils/slash-material';
 import { getSunnahIsnadScope, setSunnahIsnadScope } from '../../utils/corpus-lookup';
 import { clockTime } from '../../../shared/lectures';
@@ -636,7 +647,9 @@ export function slashSearchExtension(config: () => Config): Extension {
     }
     const result = item.result;
     const value = result ? item.action === 'link' ? slashResultLink(result) : slashResultInsert(result) : `/${item.scope} `;
-    const insert = result?.quote ? `${current.from > view.state.doc.lineAt(current.from).from ? '\n' : ''}${value}\n` : value;
+    // KEY-758: the user may keep an ayah, hadith or poem in the sentence: its words, then its reference in brackets.
+    const inline = !!result?.quote && item.action !== 'link' && (result.scope === 'quran' || result.scope === 'sunnah' || result.scope === 'albayan') && quoteInline();
+    const insert = inline ? inlineQuote(value, view.state.sliceDoc(Math.max(0, current.from - 1), current.from)) : result?.quote ? `${current.from > view.state.doc.lineAt(current.from).from ? '\n' : ''}${value}\n` : value;
     active.material = undefined;
     view.dispatch({ changes: { from: current.from, to: current.to, insert }, selection: { anchor: current.from + insert.length }, userEvent: 'input.complete', annotations: slashInsertion.of(true) }); view.focus(); return true;
   };
