@@ -40,12 +40,14 @@ const SPECIAL_DAY_DOT: Record<HijriSpecialDay['kind'], string> = {
   fast: 'bg-sky-500',
   season: 'bg-violet-500',
 };
-import type { CurriculumExamConfig } from '../../../shared/curriculum-exam';
+import { pathwayDates, type CurriculumExamConfig } from '../../../shared/curriculum-exam';
 
 export interface CalendarExamItem {
   pathwayId: string;
   pathwayTitle: string;
   examDate: string; // YYYY-MM-DD
+  /** KEY-756: one pathway can have several dates. */
+  key?: string;
 }
 
 interface HijriFormatters {
@@ -257,11 +259,14 @@ export const DashboardCalendarModule: React.FC = () => {
           for (const p of loadedPathways.filter(row => row?.kind === 'curriculum')) {
             try {
               const config: CurriculumExamConfig = await api.pathwayExam.getConfig(p.id);
-              if (config && config.examDate) {
+              // KEY-756: every date of the pathway, earlier exams (named) as well as the main one.
+              for (const row of pathwayDates(config)) {
+                const name = p.name || p.title || p.id; // KEY-308: pathways carry `name`; `title` was always undefined, so the UUID showed.
                 examResults.push({
                   pathwayId: p.id,
-                  pathwayTitle: p.name || p.title || p.id, // KEY-308: pathways carry `name`; `title` was always undefined, so the UUID showed.
-                  examDate: config.examDate,
+                  pathwayTitle: row.label ? `${name} · ${row.label}` : name,
+                  examDate: row.date,
+                  key: `${p.id}:${row.id}`,
                 });
               }
             } catch {}
@@ -582,7 +587,7 @@ export const DashboardCalendarModule: React.FC = () => {
                   {/* Exams */}
                   {selectedDayExams.map((exam) => (
                     <div
-                      key={exam.pathwayId}
+                      key={exam.key ?? exam.pathwayId}
                       className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-xs font-medium text-amber-700 dark:text-amber-300"
                     >
                       <div className="flex items-center gap-2">

@@ -4,7 +4,7 @@ import {
   pathwayStages, currentStage, deadlineInfo, pathwayFocus, planFit, presetDate, studyDaysBefore,
   querySources, sourceCounts, sourceType, readSourceMarks, DEFAULT_SOURCE_QUERY,
 } from '../../src/shared/pathway-focus';
-import { validateExamConfig, type CurriculumExamConfig } from '../../src/shared/curriculum-exam';
+import { nextPathwayDate, pathwayDates, validateExamConfig, type CurriculumExamConfig } from '../../src/shared/curriculum-exam';
 import type { PathwayDetail, PathwayItem } from '../../src/shared/pathways';
 
 let order = 0;
@@ -133,4 +133,35 @@ test('Arabic titles sort in Arabic order', () => {
 test('read marks load only valid ids', () => {
   assert.deepEqual([...readSourceMarks(['a', 3, '', 'b'])], ['a', 'b']);
   assert.equal(readSourceMarks('x').size, 0);
+});
+
+test('KEY-756: several dates in one pathway; it follows the next one and an earlier exam counts only its stages', () => {
+  const stored = validateExamConfig({
+    pathwayId: 'uni', examDate: '2027-06-20', finalReview: true,
+    milestones: [
+      { id: 'mid2', label: 'Midterm 2', date: '2027-04-10' },
+      { id: 'mid1', label: 'Midterm 1', date: '2026-12-30', untilStage: 'One' },
+      { id: 'fin1', label: 'Final 1', date: '2027-02-01', untilStage: 'Two' },
+    ],
+  });
+  // Kept earliest first, the main date last.
+  assert.deepEqual(pathwayDates(stored).map(row => row.label ?? 'main'), ['Midterm 1', 'Final 1', 'Midterm 2', 'main']);
+  assert.equal(nextPathwayDate(stored, '2026-12-19')!.id, 'mid1');
+  assert.equal(nextPathwayDate(stored, '2027-01-02')!.id, 'fin1');
+  assert.equal(nextPathwayDate(stored, '2027-06-20')!.main, true);
+  // Every date has passed: the last one, so the pathway shows as past.
+  assert.equal(nextPathwayDate(stored, '2027-07-01')!.main, true);
+
+  const p = staged('uni', [1, 0, 0]);
+  const entry = pathwayFocus({ pathways: [p], configs: { uni: stored }, today: '2026-12-19' }).featured!;
+  assert.equal(entry.deadline!.date, '2026-12-30');
+  assert.equal(entry.deadline!.label, 'Midterm 1');
+  assert.equal(entry.deadline!.remaining, 2, 'only stage One counts for Midterm 1');
+  assert.equal(entry.deadline!.later, 3);
+  assert.equal(entry.finalReview, false, 'final review belongs to the main date only');
+
+  // Saving without the earlier dates keeps none; bad rows are refused.
+  assert.equal(validateExamConfig({ pathwayId: 'uni', examDate: '2027-06-20' }).milestones, undefined);
+  assert.throws(() => validateExamConfig({ pathwayId: 'uni', examDate: null, milestones: [{ id: 'x', label: '', date: '2027-13-40' }] }));
+  assert.throws(() => validateExamConfig({ pathwayId: 'uni', examDate: null, milestones: [{ id: 'x', date: '2027-01-01' }, { id: 'x', date: '2027-02-01' }] }));
 });

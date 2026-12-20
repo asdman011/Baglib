@@ -73,7 +73,7 @@ export function ResearchPage({ pathway, entry, config, actions, readMarks, onTog
 
     <header className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center gap-2"><KindTag kind="research" /><CoursePictureButton kind="pathway" id={pathway.id} title={pathway.name} />
-        {entry.deadline && <span className="text-sm font-bold text-accent" data-pathway-exam-badge>{t('pwDeadlineOn', { date: dates.short(entry.deadline.date) })} · {deadlineText('research', entry.deadline)}</span>}
+        {entry.deadline && <span className="text-sm font-bold text-accent" data-pathway-exam-badge>{(entry.deadline.label ? t('pwNamedOn', { name: entry.deadline.label, date: dates.short(entry.deadline.date) }) : t('pwDeadlineOn', { date: dates.short(entry.deadline.date) }))} · {deadlineText('research', entry.deadline, false)}</span>}
       </div>
       <h1 dir="auto" data-pathway-title className="font-serif text-4xl font-bold leading-[1.5]">{pathway.name}</h1>
       {editing

@@ -399,5 +399,26 @@ describe('Curriculum Exam & Adaptive Re-planning (KEY-285)', () => {
       assert.equal(t1.due_date, '2026-11-10');
       assert.equal(t2.due_date, '2026-11-11');
     });
+
+    it('KEY-756: re-plans for the next of several dates, only the stages an earlier exam covers', async () => {
+      db.prepare("INSERT INTO collection (id, name, description, collection_type) VALUES ('p1', 'Stats', '', 'curriculum')").run();
+      const now = new Date().toISOString();
+      [['t1', 'S1'], ['t2', 'S1'], ['t3', 'S2'], ['t4', 'S2']].forEach(([task, section], index) => {
+        db.prepare("INSERT INTO study_task (id, title, status, created_at, updated_at) VALUES (?, ?, 'open', ?, ?)").run(task, task, now, now);
+        db.prepare("INSERT INTO pathway_item (id, collection_id, section, kind, reference, title, sort_order, created_at) VALUES (?, 'p1', ?, 'step', ?, ?, ?, ?)").run(`i${index}`, section, `task:${task}`, task, index, now);
+      });
+      const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+      service.saveExamConfig({
+        pathwayId: 'p1', examDate: day(60), availableMinutesPerDay: { 0: 60, 1: 60, 2: 60, 3: 60, 4: 60, 5: 0, 6: 60 }, defaultStepMinutes: 30,
+        milestones: [{ id: 'mid', label: 'Midterm', date: day(14), untilStage: 'S1' }],
+      });
+      assert.equal(service.getExamConfig('p1').milestones?.length, 1);
+      const preview = await service.getReplanPreview('p1', 'en');
+      assert.equal(preview.examDate, day(14));
+      assert.deepEqual(preview.suggestedSchedule.map(row => row.taskId).sort(), ['t1', 't2']);
+      // A save from the exam window, which knows nothing of earlier dates, keeps them.
+      service.saveExamConfig({ pathwayId: 'p1', examDate: day(61) });
+      assert.equal(service.getExamConfig('p1').milestones?.[0]?.label, 'Midterm');
+    });
   });
 });

@@ -1,3 +1,19 @@
+## KEY-756: several exams or deadlines in one pathway (2026-12-20). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** midterms, then a final, then more midterms: several dates in one pathway.
+- **No database change:** the exam config JSON gains optional `milestones` ({id, label, date, untilStage?}, max 20), validated in `src/shared/curriculum-exam.ts` (`pathwayDates`, `nextPathwayDate`, `validateMilestones`). A save without `milestones` keeps the stored ones.
+- **Changed:**
+  - `src/shared/pathway-focus.ts`: focus follows the next date still ahead. Remaining steps count only stages up to `untilStage`. The deadline carries label, main and later. Final review only applies before the main date.
+  - `src/main/services/curriculum-exam.service.ts`: re-plan targets the next date and its stages.
+  - `pathways/DeadlineFields.tsx`: "Earlier exams / deadlines" rows (name, date, covers-up-to stage, remove) and an add button.
+  - `pathway-ui.tsx`, `CurriculumPage.tsx`, `ResearchPage.tsx`: named badge ("Midterm 1 on Tue 29 Dec · Days left: 9 · Later dates: 2"). The page badge does not repeat the name.
+  - `DashboardCalendarModule.tsx`: every date on the calendar.
+  - `StatisticsWorkspace.tsx`: the countdown is to the next date.
+  - `translations.ts`: pwNamedIn … pwMilestoneRemove, pwDaysLeft and pwIsToday, in ar and en.
+  - Tests: `tests/services/pathway-focus.test.ts` and `tests/services/curriculum-exam.test.ts` (re-plan covers only S1; a later save keeps milestones).
+  - `scripts/key754-live/main.cjs`: step 6 adds two midterms in the dialog and checks the saved config and the badge.
+- **Checks:** pathway-focus and curriculum-exam tests 25/25. tsc clean; build:main and build:renderer pass. Full test-runner earlier: 3725/3726 (the one failure is the unfinished KEY-758 setting, not in this commit). key754-live passes in ar and en; the dialog and badge screenshots were reviewed.
+- **Jira:** KEY-756 created (label UI, epic KEY-583).
+
 ## KEY-755: older live checks moved to the redesigned Pathways screen (2026-12-20). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** "Update the order pathway. Yes." Update the live scripts that still clicked the old Pathways screen (listed in the KEY-754 plan).
 - **Changed:**

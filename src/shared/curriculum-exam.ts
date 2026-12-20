@@ -10,6 +10,70 @@ export interface CurriculumExamConfig {
   defaultStepMinutes: number; // default e.g. 30
   /** KEY-754: the last stage is kept for review; in its days the pathway becomes the focus and shows review only. */
   finalReview?: boolean;
+  /**
+   * KEY-756: earlier exams or deadlines before `examDate` (a midterm, then a final, then another midterm...).
+   * `examDate` stays the last, main date; the pathway follows whichever date comes next.
+   */
+  milestones?: PathwayMilestone[];
+}
+
+/** KEY-756: one earlier exam or deadline of a pathway. */
+export interface PathwayMilestone {
+  id: string;
+  /** The user's own name for it, e.g. "Midterm 1". */
+  label: string;
+  date: string; // 'YYYY-MM-DD'
+  /** The last stage it covers; empty means the whole pathway. */
+  untilStage?: string;
+}
+
+export const MAX_MILESTONES = 20;
+
+/** One date of a pathway, as the screens show it: an earlier milestone, or the main exam date (`main`). */
+export interface PathwayDateEntry {
+  id: string;
+  label: string | null;
+  date: string;
+  untilStage: string | null;
+  main: boolean;
+}
+
+/** Every date of a pathway, earliest first. */
+export function pathwayDates(config: Pick<CurriculumExamConfig, 'examDate' | 'milestones'> | null | undefined): PathwayDateEntry[] {
+  if (!config) return [];
+  const rows: PathwayDateEntry[] = (config.milestones ?? []).map(row => ({ id: row.id, label: row.label || null, date: row.date, untilStage: row.untilStage || null, main: false }));
+  if (config.examDate) rows.push({ id: 'main', label: null, date: config.examDate, untilStage: null, main: true });
+  return rows.sort((a, b) => a.date.localeCompare(b.date) || Number(a.main) - Number(b.main));
+}
+
+/** The next date on or after today; when every date has passed, the last one (so a past exam still shows as past). */
+export function nextPathwayDate(config: Pick<CurriculumExamConfig, 'examDate' | 'milestones'> | null | undefined, today: string): PathwayDateEntry | null {
+  const rows = pathwayDates(config);
+  return rows.find(row => row.date >= today) ?? rows[rows.length - 1] ?? null;
+}
+
+/** The config with `examDate` set to the next date, for the pace, the focus and the re-plan. */
+export function withNextDate<T extends Pick<CurriculumExamConfig, 'examDate' | 'milestones'>>(config: T, today: string): T {
+  const next = nextPathwayDate(config, today);
+  return next ? { ...config, examDate: next.date } : config;
+}
+
+function validateMilestones(input: unknown): PathwayMilestone[] {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input) || input.length > MAX_MILESTONES) throw new Error('invalid-request');
+  const seen = new Set<string>();
+  return input.map(raw => {
+    if (!raw || typeof raw !== 'object') throw new Error('invalid-request');
+    const row = raw as Record<string, unknown>;
+    if (typeof row.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/u.test(row.id) || seen.has(row.id)) throw new Error('invalid-request');
+    seen.add(row.id);
+    if (typeof row.date !== 'string') throw new Error('invalid-request');
+    parseCivilDate(row.date);
+    const label = typeof row.label === 'string' ? row.label.trim().slice(0, 80) : '';
+    if (row.untilStage !== undefined && row.untilStage !== null && typeof row.untilStage !== 'string') throw new Error('invalid-request');
+    const untilStage = typeof row.untilStage === 'string' ? row.untilStage.slice(0, 200) : '';
+    return { id: row.id, label, date: row.date, ...(untilStage ? { untilStage } : {}) };
+  }).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export const DEFAULT_STEP_MINUTES = 30;
@@ -73,6 +137,7 @@ export function validateExamConfig(input: unknown): CurriculumExamConfig {
   }
 
   if (value.finalReview !== undefined && typeof value.finalReview !== 'boolean') throw new Error('invalid-request');
+  const milestones = validateMilestones(value.milestones);
 
   return {
     pathwayId: value.pathwayId.trim(),
@@ -80,6 +145,7 @@ export function validateExamConfig(input: unknown): CurriculumExamConfig {
     availableMinutesPerDay: availableMinutes,
     defaultStepMinutes,
     ...(value.finalReview ? { finalReview: true } : {}),
+    ...(milestones.length ? { milestones } : {}),
   };
 }
 

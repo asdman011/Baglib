@@ -3,11 +3,12 @@
 // field; study days with Friday off by default; the last stage kept for final review; and a fit check before saving.
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Button, Modal } from '../../ui';
 import { useToast } from '../../ui/Toast';
 import { DEADLINE_PRESETS, planFit, presetDate, type DeadlinePresetId } from '../../../../shared/pathway-focus';
-import { DEFAULT_WEEKDAY_MINUTES, DEFAULT_STUDY_DAY_MINUTES, type CurriculumExamConfig } from '../../../../shared/curriculum-exam';
+import { DEFAULT_WEEKDAY_MINUTES, DEFAULT_STUDY_DAY_MINUTES, MAX_MILESTONES, type CurriculumExamConfig, type PathwayMilestone } from '../../../../shared/curriculum-exam';
 import { addCivilDays, civilDate, parseCivilDate } from '../../../../shared/study-planner';
 import type { PathwayKind } from '../../../../shared/pathways';
 import type { TranslationKey } from '../../../translations';
@@ -17,14 +18,19 @@ export interface DeadlineValue {
   date: string | null;
   minutes: Record<number, number>;
   finalReview: boolean;
+  /** KEY-756: earlier exams or deadlines before the main date. */
+  milestones: PathwayMilestone[];
 }
 
-export const emptyDeadline = (): DeadlineValue => ({ date: null, minutes: { ...DEFAULT_WEEKDAY_MINUTES }, finalReview: true });
+export const emptyDeadline = (): DeadlineValue => ({ date: null, minutes: { ...DEFAULT_WEEKDAY_MINUTES }, finalReview: true, milestones: [] });
 export const deadlineFromConfig = (config: CurriculumExamConfig | null): DeadlineValue => ({
   date: config?.examDate ?? null,
   minutes: { ...DEFAULT_WEEKDAY_MINUTES, ...(config?.availableMinutesPerDay ?? {}) },
   finalReview: config ? Boolean(config.finalReview) : true,
+  milestones: config?.milestones ? config.milestones.map(row => ({ ...row })) : [],
 });
+
+const newMilestoneId = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 /** Saturday first, as the week is laid out in the planner. */
 const WEEK = [6, 0, 1, 2, 3, 4, 5];
@@ -51,6 +57,7 @@ export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
     return new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en-GB', { weekday: 'short' }).format(addCivilDays(base, (weekday + 1) % 7));
   };
   const legend = t(kind === 'research' ? 'pwDeadline' : 'pwDeadlineLegend');
+  const stages = useMemo(() => [...new Set(outline.map(row => row.section))].filter(Boolean), [outline]);
   return <fieldset className="flex flex-col gap-3" data-pathway-deadline>
     <legend className="mb-1 text-sm font-bold">{legend} <span className="font-normal text-text-muted">{t('pwOptional')}</span></legend>
     <div className="flex flex-wrap gap-2">
@@ -81,6 +88,7 @@ export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
         <input type="checkbox" checked={value.finalReview} onChange={event => onChange({ ...value, finalReview: event.target.checked })} data-deadline-final-review className="mt-1 size-5 shrink-0 accent-[var(--color-primary)]" />
         <span><strong>{t('pwKeepFinalReview')}</strong> {t('pwKeepFinalReviewHint')}</span>
       </label>}
+      <Milestones kind={kind} value={value} onChange={onChange} stages={stages} />
       {fit && outline.length > 0 && <p role="status" data-deadline-fit={fit.fits ? 'fits' : 'tight'}
         className={`rounded-xl px-3 py-2.5 text-sm leading-relaxed ${fit.fits ? 'bg-primary/10 text-primary-text' : 'bg-accent/12 text-text'}`}>
         {fit.studyDays === 0 ? t('pwNoDays')
@@ -91,8 +99,50 @@ export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
   </fieldset>;
 }
 
+/** KEY-756: earlier exams (a midterm before the final), each with a name, a date and the stage it covers up to. */
+function Milestones({ kind, value, onChange, stages }: { kind: PathwayKind; value: DeadlineValue; onChange: (next: DeadlineValue) => void; stages: string[] }) {
+  const { t } = useWorkspace();
+  const dates = useDates();
+  const today = civilDate(new Date());
+  const set = (id: string, patch: Partial<PathwayMilestone>) => onChange({ ...value, milestones: value.milestones.map(row => row.id === id ? { ...row, ...patch } : row) });
+  const add = () => onChange({ ...value, milestones: [...value.milestones, { id: newMilestoneId(), label: '', date: '' }] });
+  const remove = (id: string) => onChange({ ...value, milestones: value.milestones.filter(row => row.id !== id) });
+  const showStages = kind === 'curriculum' && stages.length >= 2;
+  return <div className="flex flex-col gap-2" data-deadline-milestones>
+    <div>
+      <span className="text-sm font-bold">{t(kind === 'research' ? 'pwEarlierDeadlines' : 'pwEarlierExams')}</span>
+      <p className="text-xs text-text-muted">{t('pwEarlierHint')}</p>
+    </div>
+    {value.milestones.map(row => <div key={row.id} data-deadline-milestone={row.id} className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-canvas/50 p-2.5">
+      <label className="flex min-w-36 flex-1 flex-col gap-1 text-xs">{t('pwMilestoneName')}
+        <input className={field} value={row.label} maxLength={80} dir="auto" placeholder={t('pwMilestonePlaceholder')} data-milestone-name
+          onChange={event => set(row.id, { label: event.target.value })} />
+      </label>
+      <label className="flex flex-col gap-1 text-xs">{t('pwDate')}
+        <input type="date" className={field} min={civilDate(addCivilDays(parseCivilDate(today), 1))} value={row.date} data-milestone-date
+          onChange={event => set(row.id, { date: event.target.value })} />
+      </label>
+      {showStages && <label className="flex min-w-36 flex-col gap-1 text-xs">{t('pwMilestoneCovers')}
+        <select className={field} value={row.untilStage ?? ''} data-milestone-stage onChange={event => set(row.id, { untilStage: event.target.value || undefined })}>
+          <option value="">{t('pwMilestoneWhole')}</option>
+          {stages.map(stage => <option key={stage} value={stage}>{stage}</option>)}
+        </select>
+      </label>}
+      <button type="button" aria-label={t('pwMilestoneRemove')} title={t('pwMilestoneRemove')} data-milestone-remove onClick={() => remove(row.id)}
+        className="mb-1 rounded-lg p-2 text-text-muted hover:bg-surface-hover hover:text-text"><X className="size-4" aria-hidden="true" /></button>
+      {row.date && <span className="basis-full text-xs text-text-muted">{dates.long(row.date)}</span>}
+    </div>)}
+    {value.milestones.length < MAX_MILESTONES && <button type="button" data-deadline-milestone-add onClick={add}
+      className="inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1.5 text-sm font-semibold text-primary-text hover:bg-primary/10">
+      <Plus className="size-4" aria-hidden="true" />{t(kind === 'research' ? 'pwAddEarlierDeadline' : 'pwAddEarlierExam')}
+    </button>}
+  </div>;
+}
+
 export async function saveDeadline(pathwayId: string, value: DeadlineValue): Promise<CurriculumExamConfig | null> {
-  return await window.electronAPI.pathwayExam?.saveConfig?.({ pathwayId, examDate: value.date, availableMinutesPerDay: value.minutes, finalReview: value.finalReview }) ?? null;
+  // An earlier date with no day picked is left out; with no main date there are no earlier ones either.
+  const milestones = value.date ? value.milestones.filter(row => row.date).map(row => ({ id: row.id, label: row.label.trim(), date: row.date, ...(row.untilStage ? { untilStage: row.untilStage } : {}) })) : [];
+  return await window.electronAPI.pathwayExam?.saveConfig?.({ pathwayId, examDate: value.date, availableMinutesPerDay: value.minutes, finalReview: value.finalReview, milestones }) ?? null;
 }
 
 /** The date of an existing pathway, changed from its own page. */

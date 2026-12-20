@@ -232,6 +232,41 @@ app.on('browser-window-created', (_, win) => {
     const prereqs = await evaluate(`window.electronAPI.pathwayPrerequisites.get(${JSON.stringify(createdId)})`);
     assert.ok(Object.keys(prereqs).length >= 1, 'stages open in order');
     await shot('11-created');
+
+    // 6. KEY-756: several dates in one pathway. A midterm covering the first stage, then a second one, before the final.
+    const setField = (selector, value) => evaluate(`(() => {
+      const [row, field] = ${JSON.stringify(selector)}.split(' ');
+      const at = Number((row.match(/:nth-of-type\\((\\d)\\)/) || [0, 1])[1]) - 1;
+      const el = document.querySelectorAll('[data-deadline-milestone]')[at].querySelector(field);
+      const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(value)});
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await click('[data-pathway-exam-btn]');
+    await until('!!document.querySelector("[data-pathway-deadline-dialog] [data-deadline-milestones]")');
+    const midterm = ar ? 'الاختبار النصفي الأول' : 'Midterm 1';
+    await click('[data-deadline-milestone-add]');
+    await setField('[data-deadline-milestone]:nth-of-type(1) [data-milestone-name]', midterm);
+    await setField('[data-deadline-milestone]:nth-of-type(1) [data-milestone-date]', civil(9));
+    const firstStage = await evaluate(`(() => { const s = document.querySelector('[data-deadline-milestone] [data-milestone-stage]'); return s ? s.options[1]?.value ?? '' : null; })()`);
+    if (firstStage) await setField('[data-deadline-milestone]:nth-of-type(1) [data-milestone-stage]', firstStage);
+    await click('[data-deadline-milestone-add]');
+    await setField('[data-deadline-milestone]:nth-of-type(2) [data-milestone-name]', ar ? 'الاختبار النصفي الثاني' : 'Midterm 2');
+    await setField('[data-deadline-milestone]:nth-of-type(2) [data-milestone-date]', civil(20));
+    await pause(400);
+    await shot('13-several-dates-dialog');
+    await click('[data-deadline-save]');
+    await until('!document.querySelector("[data-pathway-deadline-dialog]")');
+    const saved = await evaluate(`window.electronAPI.pathwayExam.getConfig(${JSON.stringify(createdId)})`);
+    console.log('[live] milestones', JSON.stringify(saved.milestones));
+    assert.equal(saved.examDate, civil(30), 'the main exam stays');
+    assert.equal(saved.milestones.length, 2);
+    assert.equal(saved.milestones[0].label, midterm);
+    if (firstStage) assert.equal(saved.milestones[0].untilStage, firstStage);
+    await until(`(document.querySelector('[data-pathway-exam-badge]')?.textContent || '').includes(${JSON.stringify(midterm)})`);
+    const badge = await evaluate(`document.querySelector('[data-pathway-exam-badge]').textContent`);
+    console.log('[live] badge', badge);
+    await shot('14-several-dates-badge');
     await click('[data-pathway-back]');
     win.setContentSize(520, 880);
     await pause(700);

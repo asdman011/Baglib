@@ -4,6 +4,7 @@ import {
   EXAM_SETTINGS_PREFIX,
   validateExamConfig,
   computeAdaptiveReplan,
+  nextPathwayDate,
   type CurriculumExamConfig,
   type PlanStepItem,
   type ReplanResult,
@@ -83,7 +84,11 @@ export class CurriculumExamService {
 
   async getReplanPreview(pathwayId: string, lang: 'ar' | 'en' = 'en'): Promise<ReplanResult> {
     this.assertPathway(pathwayId);
-    const config = this.getExamConfig(pathwayId);
+    // KEY-756: the re-plan aims at the next date; an earlier exam covers only its stages.
+    const today = civilDate(new Date());
+    const stored = this.getExamConfig(pathwayId);
+    const nextDate = nextPathwayDate(stored, today);
+    const config: CurriculumExamConfig = nextDate ? { ...stored, examDate: nextDate.date } : stored;
 
     // Load rhythm settings for rest days
     const rhythmRaw = this.settings.get<WeeklyRhythmConfig>(
@@ -128,7 +133,13 @@ export class CurriculumExamService {
       }
     >();
 
-    for (const r of rows) {
+    let planned = rows;
+    if (nextDate?.untilStage) {
+      const order = [...new Set(rows.map(r => r.section || ''))];
+      const until = order.indexOf(nextDate.untilStage);
+      if (until >= 0) planned = rows.filter(r => order.indexOf(r.section || '') <= until);
+    }
+    for (const r of planned) {
       const sectionName = r.section || '';
       let cached = sectionMasteryCache.get(sectionName);
 
@@ -160,7 +171,7 @@ export class CurriculumExamService {
       steps: stepItems,
       examConfig: config,
       restDays,
-      todayStr: civilDate(new Date()),
+      todayStr: today,
       lang,
     });
   }

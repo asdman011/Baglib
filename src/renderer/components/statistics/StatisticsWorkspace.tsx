@@ -24,7 +24,7 @@ import {
 } from '../../../shared/statistics-workspace';
 import { civilDate, parseCivilDate } from '../../../shared/study-planner';
 import type { Pathway } from '../../../shared/pathways';
-import type { CurriculumExamConfig } from '../../../shared/curriculum-exam';
+import { nextPathwayDate, type CurriculumExamConfig } from '../../../shared/curriculum-exam';
 import type { KhatmahPlan } from '../../../shared/types/khatmah';
 import type { QuranWirdConfig } from '../../../shared/quran-wird';
 import type { TranslationKey } from '../../translations';
@@ -437,11 +437,13 @@ export function StatisticsWorkspace() {
           {!detailsLoaded && <p role="status">{t('plannerLoading')}</p>}
           {detailsLoaded && !paths.length && empty}
           <div className="grid md:grid-cols-2 gap-4">{paths.map(path => {
-            const days = examCountdown(path.exam?.examDate || null, today);
+            // KEY-756: the next of the pathway's dates (an earlier exam before the final).
+            const nextDate = path.exam ? nextPathwayDate(path.exam, today)?.date ?? null : null;
+            const days = examCountdown(nextDate, today);
             const examLabel = days === null ? t('statisticsNoExam') : days < 0 ? t('statisticsExamPassed') : t('statisticsDaysRemaining', { count: number(days) });
             return <div key={path.id} className="space-y-2 min-w-0">
               <ProgressRing title={path.name} value={path.done} total={path.steps} detail={t('statisticsSteps')} />
-              {path.kind === 'curriculum' && <p className="text-xs text-text-muted px-2 leading-relaxed">{t('statisticsExam')} · {examLabel}{path.exam?.examDate && <> · <time>{date(path.exam.examDate)}</time></>}</p>}
+              {path.kind === 'curriculum' && <p className="text-xs text-text-muted px-2 leading-relaxed">{t('statisticsExam')} · {examLabel}{nextDate && <> · <time>{date(nextDate)}</time></>}</p>}
             </div>;
           })}</div>
           <p className="text-xs text-text-muted">{t('statisticsPathwayHint')}</p>

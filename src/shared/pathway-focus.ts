@@ -13,7 +13,7 @@
 
 import type { PathwayDetail, PathwayItem, PathwayKind } from './pathways';
 import { addCivilDays, civilDate, parseCivilDate } from './study-planner';
-import { DEFAULT_STEP_MINUTES, DEFAULT_WEEKDAY_MINUTES, type CurriculumExamConfig } from './curriculum-exam';
+import { DEFAULT_STEP_MINUTES, DEFAULT_WEEKDAY_MINUTES, nextPathwayDate, pathwayDates, type CurriculumExamConfig } from './curriculum-exam';
 import type { PrerequisitesMap } from './study-prerequisites';
 
 const DAY_MS = 86_400_000;
@@ -91,6 +91,12 @@ export interface PathwayDeadlineInfo {
   /** Steps per study day needed to finish in time. */
   perDay: number;
   pace: PacePosition;
+  /** KEY-756: the user's name for this date (an earlier exam), or null for the main exam date or deadline. */
+  label?: string | null;
+  /** KEY-756: whether this is the main (last) date, not an earlier exam. */
+  main?: boolean;
+  /** KEY-756: how many more dates come after this one. */
+  later?: number;
 }
 
 export function deadlineInfo(
@@ -139,9 +145,19 @@ export function focusEntry(pathway: PathwayDetail, config: CurriculumExamConfig 
   const complete = total > 0 && done === total;
   const ordered = [...pathway.items].sort((a, b) => a.sortOrder - b.sortOrder);
   const next = ordered.find(item => item.kind === 'step' && !item.done) ?? null;
-  const deadline = complete ? null : deadlineInfo(config, total - done, today);
+  // KEY-756: the pathway follows its next date; an earlier exam counts only the steps of the stages it covers.
+  const nextDate = nextPathwayDate(config, today);
+  let remaining = total - done;
+  if (nextDate?.untilStage) {
+    const until = stages.findIndex(row => row.name === nextDate.untilStage);
+    if (until >= 0) remaining = stages.slice(0, until + 1).reduce((sum, row) => sum + row.total - row.done, 0);
+  }
+  const base = complete || !config || !nextDate ? null : deadlineInfo({ ...config, examDate: nextDate.date }, remaining, today);
+  const deadline = base && nextDate
+    ? { ...base, label: nextDate.label, main: nextDate.main, later: pathwayDates(config).filter(row => row.date > nextDate.date).length }
+    : null;
   const finalReview = Boolean(config?.finalReview) && stages.length >= 2 && !complete && stage?.index === stages.length - 1
-    && deadline !== null && deadline.daysLeft >= 0;
+    && deadline !== null && deadline.daysLeft >= 0 && deadline.main !== false;
   const lastActivityMs = pathway.lastActivity ? Date.parse(pathway.lastActivity) || 0 : 0;
   return { id: pathway.id, name: pathway.name, kind: pathway.kind, stages, stage, done, total, complete, next, deadline, finalReview, lastActivityMs };
 }

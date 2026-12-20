@@ -73,7 +73,7 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, onBac
     {entry.total > 0 && <section aria-label={t('pwStepsDone', { done: entry.done, total: entry.total })} data-pathway-progress className="flex flex-col gap-3.5 rounded-2xl border border-border bg-surface-raised px-6 py-5">
       <div className="flex flex-wrap justify-between gap-2 text-[15px]">
         <span>{t('pwStepsDone', { done: dates.number(entry.done), total: dates.number(entry.total) })}</span>
-        {info && <span data-pathway-exam-badge className="font-bold text-accent">{t('pwExamOn', { date: dates.short(info.date) })} · {deadlineText('curriculum', info)}</span>}
+        {info && <span data-pathway-exam-badge className="font-bold text-accent">{(info.label ? t('pwNamedOn', { name: info.label, date: dates.short(info.date) }) : t('pwExamOn', { date: dates.short(info.date) }))} · {deadlineText('curriculum', info, false)}</span>}
       </div>
       <div className="flex gap-1.5" aria-hidden="true">
         {entry.stages.map(stage => <div key={stage.name} className="h-2.5 overflow-hidden rounded-full bg-border/60" style={{ flex: `${stage.total / totalSteps} 1 0` }}>

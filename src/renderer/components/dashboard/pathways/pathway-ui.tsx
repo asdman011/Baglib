@@ -53,10 +53,15 @@ export function useDates() {
 export function useDeadlineText() {
   const { t } = useWorkspace();
   const dates = useDates();
-  return (kind: PathwayKind, info: PathwayDeadlineInfo) => {
-    if (info.daysLeft === 0) return t(kind === 'research' ? 'pwDeadlineToday' : 'pwExamToday');
+  // `named: false` where the date's name is already shown beside it (the page badge).
+  return (kind: PathwayKind, info: PathwayDeadlineInfo, named = true) => {
+    // KEY-756: an earlier exam is named ("Midterm 1 today"); the main date keeps the plain wording.
+    const later = info.later && info.daysLeft >= 0 ? ` · ${t('pwLaterDates', { count: dates.number(info.later) })}` : '';
     if (info.daysLeft < 0) return t('pwPast');
-    return t(kind === 'research' ? 'pwDeadlineIn' : 'pwExamIn', { days: dates.number(info.daysLeft) });
+    if (info.label && !named) return (info.daysLeft === 0 ? t('pwIsToday') : t('pwDaysLeft', { days: dates.number(info.daysLeft) })) + later;
+    if (info.label) return (info.daysLeft === 0 ? t('pwNamedToday', { name: info.label }) : t('pwNamedIn', { name: info.label, days: dates.number(info.daysLeft) })) + later;
+    if (info.daysLeft === 0) return t(kind === 'research' ? 'pwDeadlineToday' : 'pwExamToday') + later;
+    return t(kind === 'research' ? 'pwDeadlineIn' : 'pwExamIn', { days: dates.number(info.daysLeft) }) + later;
   };
 }
 
