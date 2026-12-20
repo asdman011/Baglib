@@ -1,3 +1,17 @@
+## KEY-762: perf wave 3 — lazy-load heavy Library and Reader dialogs on first open (2026-12-20). Agent: Antigravity. Status: verified, pushing
+- **Request:** load heavy Library and Reader dialogs (PDF workshop tools, book comparison, scanner, cloud sync, online catalogs, audio pairing, etc.) only when opened using `React.lazy`, matching top-level screens.
+- **No database change, no new dependency.**
+- **Changed:**
+  - `src/renderer/components/library/LibraryGridView.tsx`: converted 15 modals/dialogs (`StirlingToolsHub`, `BookScannerModal`, `CloudSyncModal`, `OPDSHubModal`, `WebClipperModal`, `MetadataAuditModal`, `BookDetailModal`, `StorageManagerModal`, `TrashBinModal`, `ReadingStatisticsModal`, `AppLockModal`, `LendBookModal`, `ReturnBookModal`, `LibrarySeriesSheet`, `NewSeriesDialog`) to `React.lazy` + conditional `<React.Suspense fallback={null}>`.
+  - `src/renderer/components/reader/FullPageBookReader.tsx`: converted 13 heavy dialogs/panels (`PdfCompareDialog`, `AudiobookPairingDialog`, `CloudSyncModal`, `ReaderPluginsModal`, `AISettingsModal`, `DictionaryLookupModal`, `PdfAccessibilityDrawer`, `PdfReflowModal`, `OcrInspectorDrawer`, `TTSLyricsView`, `RSVPOverlay`, `SplitPaneReader`, `PdfWorkstationPanel`) to `React.lazy` + conditional `<React.Suspense fallback={null}>`.
+  - `src/renderer/components/reader/PdfWorkstationPanel.tsx`, `PdfWorkstationTools.tsx`, `ReaderFileMenu.tsx`, `PdfCreationLauncher.tsx`: lazy-loaded `StirlingToolsHub`, `PdfWorkstationTools`, `PdfPageEditor`, `PdfAccessibilityDrawer`, `PdfReflowModal`, `PdfCloudPanel`, and `PdfWorkstationPanel`.
+  - Tests & live harness: `tests/ui/lazy-dialogs.test.ts`, `scripts/perf-lazy-dialogs-live/{main.cjs,run.mjs}`, report in `docs/agent-ops/reports/PERF-WAVE.md`.
+- **Measurements (Next.js production chunks):**
+  - `FullPageBookReader` chunk: 1,360.0 KB → 299.6 KB (-78.0%).
+  - `LibraryGridView` chunk: 449.8 KB → 121.9 KB (-72.9%).
+- **Checks:** `tsc --noEmit` 0 errors; `npm run build:main` & `npm run build:renderer` PASS; `node scripts/test-runner.js --test-concurrency=4` 3737/3737 PASS; `node scripts/perf-lazy-dialogs-live/run.mjs` PASS in `ar/dark` and `en/light` (real PDFs, lazy Book Details + PDF Workshop Tools hub verified, screenshots inspected).
+- **Jira:** KEY-762 (label `performance`, epic KEY-583).
+
 ## KEY-761: perf wave 2 — Notes screen loads only notes, updates saved notes in place, and windows list rows (2026-12-20). Agent: Antigravity. Status: verified, pushing
 - **Request:** load only notes on the Notes screen (not highlights, quotes, bookmarks, and questions), update a saved note in place instead of reloading everything, and draw only visible rows (windowing) keeping the existing look and keyboard behaviour.
 - **No database change, no new dependency.**

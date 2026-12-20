@@ -85,18 +85,22 @@ import { PdfNativeViewer } from './PdfNativeViewer';
 import { PdfSavedActions } from './PdfSavedActions';
 import type { PdfToolSectionId } from './pdf-tool-catalogue';
 import { PdfToolDirectory, type OcrIntegrationProps } from './PdfToolDirectory';
-import { PdfAccessibilityDrawer } from './PdfAccessibilityDrawer';
-import { PdfReflowModal } from './PdfReflowModal';
 import { PdfReadingOrderOverlay } from './PdfReadingOrderOverlay';
 import type {
   PdfAccessibilityReadingOrderItem,
   PdfAccessibilityBaseReport,
 } from '../../../shared/types/pdf-accessibility';
-import { PdfWorkstationTools, type PdfCanvasUse, type StirlingWorkstationMode } from './PdfWorkstationTools';
-import { StirlingToolsHub } from '../pdf-workstation/StirlingToolsHub';
-import { PdfPageEditor, type PdfPageEditorHandle } from './PdfPageEditor';
+import type { PdfCanvasUse, StirlingWorkstationMode } from './PdfWorkstationTools';
+import type { PdfPageEditorHandle } from './PdfPageEditor';
 import { PdfPageThumbnail } from './PdfPageThumbnail';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
+
+// KEY-762: heavy PDF workstation tools and dialogs load on first open.
+const PdfAccessibilityDrawer = React.lazy(() => import('./PdfAccessibilityDrawer').then(m => ({ default: m.PdfAccessibilityDrawer })));
+const PdfReflowModal = React.lazy(() => import('./PdfReflowModal').then(m => ({ default: m.PdfReflowModal })));
+const PdfWorkstationTools = React.lazy(() => import('./PdfWorkstationTools').then(m => ({ default: m.PdfWorkstationTools })));
+const StirlingToolsHub = React.lazy(() => import('../pdf-workstation/StirlingToolsHub').then(m => ({ default: m.StirlingToolsHub })));
+const PdfPageEditor = React.lazy(() => import('./PdfPageEditor').then(m => ({ default: m.PdfPageEditor })));
 
 const featureKeys: Record<PdfCapability['feature'], TranslationKey> = {
   preview: 'pdfSuitePreview',
@@ -1982,6 +1986,7 @@ export function PdfWorkstationPanel({
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden relative" style={{ backgroundColor: workstationTheme === 'dark' ? '#111317' : workstationTheme === 'sepia' ? '#eae5db' : '#eef1f5' }}>
           {session && (mode === 'organize' || organizerOpenedFor === session.id) && (
             <div aria-hidden={mode !== 'organize' || undefined} style={{ display: mode === 'organize' ? 'flex' : 'none' }} className="w-full h-full overflow-hidden flex-col">
+              <React.Suspense fallback={null}>
               <PdfPageEditor
                 ref={pageEditorRef}
                 key={`${session.id}:${totalPages}`}
@@ -2009,6 +2014,7 @@ export function PdfWorkstationPanel({
                   void start('organize', { pages: sanitizedPlan });
                 }}
               />
+              </React.Suspense>
             </div>
           )}
           <div className={mode === 'organize' && session ? 'absolute inset-0 invisible pointer-events-none flex flex-col' : 'contents'}>
@@ -2276,7 +2282,8 @@ export function PdfWorkstationPanel({
             </Button>
           )}
           {session && !toolDirectoryOpen && (
-            <PdfWorkstationTools
+            <React.Suspense fallback={null}>
+              <PdfWorkstationTools
               getOrganizerPages={mode === 'organize' ? () => {
                 if (pageEditorRef.current?.sessionId !== session.id) throw new Error('Organizer unavailable');
                 return pageEditorRef.current.getPages();
@@ -2310,6 +2317,7 @@ export function PdfWorkstationPanel({
               }}
               onSource={src => extraSessions.current.push(src.id)}
             />
+            </React.Suspense>
           )}
 
           {/* Job State & Diagnostics */}
@@ -2442,15 +2450,17 @@ export function PdfWorkstationPanel({
 
       {/* Standalone Stirling-PDF Tools & Processor Hub Modal */}
       {isToolsHubOpen && (
-        <StirlingToolsHub
-          initialView={hubView}
-          initialToolId={hubInitialTool}
-          actionsPanel={<PdfSavedActions disabled={!session || starting || job?.state === 'running'} available={capabilities.filter(item => item.available).map(item => item.feature)} labels={featureKeys} onRun={action => { setIsToolsHubOpen(false); void start('saved-action', { action }); }} />}
-          onClose={() => { setHubView('columns'); setHubInitialTool(undefined); setIsToolsHubOpen(false); }}
-          onOpenInWorkstation={() => {
-            setIsToolsHubOpen(false);
-          }}
-        />
+        <React.Suspense fallback={null}>
+          <StirlingToolsHub
+            initialView={hubView}
+            initialToolId={hubInitialTool}
+            actionsPanel={<PdfSavedActions disabled={!session || starting || job?.state === 'running'} available={capabilities.filter(item => item.available).map(item => item.feature)} labels={featureKeys} onRun={action => { setIsToolsHubOpen(false); void start('saved-action', { action }); }} />}
+            onClose={() => { setHubView('columns'); setHubInitialTool(undefined); setIsToolsHubOpen(false); }}
+            onOpenInWorkstation={() => {
+              setIsToolsHubOpen(false);
+            }}
+          />
+        </React.Suspense>
       )}
 
       {/* Version History Drawer */}
@@ -2725,49 +2735,55 @@ export function PdfWorkstationPanel({
       )}
 
       {tool === 'accessibility' && (
-        <PdfAccessibilityDrawer
-          isOpen={true}
-          onClose={() => setTool('inspect')}
-          filePath={filePath || session?.filename || fileUrl}
-          workId={workId || session?.workId || undefined}
-          readingPage={preview?.page || initialPage || 1}
-          onOpenReflow={() => setIsReflowModalOpen(true)}
-          showReadingOrder={showReadingOrderOverlay}
-          onToggleReadingOrder={(show, order, isTagged) => {
-            setShowReadingOrderOverlay(show);
-            if (order) setReadingOrderItems(order);
-            if (isTagged !== undefined) setIsReadingOrderTagged(isTagged);
-          }}
-          onReportLoaded={(rep) => setA11yReport(rep.base)}
-        />
+        <React.Suspense fallback={null}>
+          <PdfAccessibilityDrawer
+            isOpen={true}
+            onClose={() => setTool('inspect')}
+            filePath={filePath || session?.filename || fileUrl}
+            workId={workId || session?.workId || undefined}
+            readingPage={preview?.page || initialPage || 1}
+            onOpenReflow={() => setIsReflowModalOpen(true)}
+            showReadingOrder={showReadingOrderOverlay}
+            onToggleReadingOrder={(show, order, isTagged) => {
+              setShowReadingOrderOverlay(show);
+              if (order) setReadingOrderItems(order);
+              if (isTagged !== undefined) setIsReadingOrderTagged(isTagged);
+            }}
+            onReportLoaded={(rep) => setA11yReport(rep.base)}
+          />
+        </React.Suspense>
       )}
 
-      <PdfReflowModal
-        isOpen={isReflowModalOpen}
-        onClose={() => setIsReflowModalOpen(false)}
-        currentPage={preview?.page || initialPage || 1}
-        totalPages={totalPages || 1}
-        onPageChange={(p) => {
-          if (onPageChange) onPageChange(p);
-          if (preview) setPreview({ ...preview, page: p });
-        }}
-        pageText={
-          a11yReport?.pageTexts?.[String(preview?.page || initialPage || 1)] ||
-          inspection?.pages.find(p => p.page === (preview?.page || initialPage || 1))?.text ||
-          (typeof document !== 'undefined'
-            ? Array.from(document.querySelectorAll('.textLayer span'))
-                .map(s => s.textContent || '')
-                .join(' ')
-                .trim()
-            : '') ||
-          ''
-        }
-        hasUnmappedGlyphs={
-          Boolean(a11yReport?.pageHasUnmapped?.[String(preview?.page || initialPage || 1)])
-        }
-        docTitle={session?.filename}
-        defaultDirection={lang === 'ar' ? 'rtl' : 'ltr'}
-      />
+      {isReflowModalOpen && (
+        <React.Suspense fallback={null}>
+          <PdfReflowModal
+            isOpen={isReflowModalOpen}
+            onClose={() => setIsReflowModalOpen(false)}
+            currentPage={preview?.page || initialPage || 1}
+            totalPages={totalPages || 1}
+            onPageChange={(p) => {
+              if (onPageChange) onPageChange(p);
+              if (preview) setPreview({ ...preview, page: p });
+            }}
+            pageText={
+              a11yReport?.pageTexts?.[String(preview?.page || initialPage || 1)] ||
+              inspection?.pages.find(p => p.page === (preview?.page || initialPage || 1))?.text ||
+              (typeof document !== 'undefined'
+                ? Array.from(document.querySelectorAll('.textLayer span'))
+                    .map(s => s.textContent || '')
+                    .join(' ')
+                    .trim()
+                : '') ||
+              ''
+            }
+            hasUnmappedGlyphs={
+              Boolean(a11yReport?.pageHasUnmapped?.[String(preview?.page || initialPage || 1)])
+            }
+            docTitle={session?.filename}
+            defaultDirection={lang === 'ar' ? 'rtl' : 'ltr'}
+          />
+        </React.Suspense>
+      )}
     </aside>
   );
 }

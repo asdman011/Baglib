@@ -4,7 +4,7 @@ import { ChevronDown, Clock, Combine, FileDown, FileOutput, FilePlus2, FolderOpe
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useOpenFiles } from './useOpenFiles';
 import { lastOpened, recentlyOpened } from '../../../shared/recent-books';
-import { PdfWorkstationPanel } from './PdfWorkstationPanel';
+const PdfWorkstationPanel = React.lazy(() => import('./PdfWorkstationPanel').then(m => ({ default: m.PdfWorkstationPanel })));
 
 export interface ReaderFileMenuProps {
   currentBookId?: string;
@@ -82,7 +82,11 @@ export function ReaderFileMenu({ currentBookId, onSave, saveDisabled, onExportPd
           <Lock size={15} className="shrink-0 text-text-muted" /><span className="flex-1">{t('readerProtectPassword')}</span>
         </button>
       </div>
-      {creating && <PdfWorkstationPanel onClose={() => { setCreating(false); void refreshBooks(); }} />}
+      {creating && (
+        <React.Suspense fallback={null}>
+          <PdfWorkstationPanel onClose={() => { setCreating(false); void refreshBooks(); }} />
+        </React.Suspense>
+      )}
     </div>
   );
 }

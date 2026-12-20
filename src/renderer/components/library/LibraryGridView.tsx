@@ -14,8 +14,6 @@ import { NO_GROUP, groupBooks, isGrouped, pageGroups } from '../../../shared/lib
 import { LIBRARY_SERIES_OPEN, consumeLibrarySeries, librarySeries, useLibrarySeries } from '../../libs/library-series';
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
-import { LibrarySeriesSheet } from './LibrarySeriesSheet';
-import { NewSeriesDialog } from './NewSeriesDialog';
 import { LibrarySortSelect } from './LibrarySortSelect';
 import { wheelDensity, CARD_DENSITIES, ROW_DENSITIES } from '../../../shared/library-density';
 import { LibrarySeriesCard } from './LibrarySeriesCard';
@@ -61,22 +59,26 @@ import { BookItem } from '../../types/library';
 const CARD_ACTION_ICONS: Record<CardActionIcon, LucideIcon> = {
   History, Info, FilePenLine, FolderOpen, Layers, FolderTree, Bookmark, BookOpenCheck, Sparkles, Download, Trash2,
 };
-import { BookDetailModal } from './BookDetailModal';
 import { BookVolumeBadge } from './BookVolumesPanel';
-import { StorageManagerModal } from './StorageManagerModal';
-import { TrashBinModal } from './TrashBinModal';
-import { CloudSyncModal } from '../sync/CloudSyncModal';
-import { OPDSHubModal } from '../opds/OPDSHubModal';
-import { WebClipperModal } from '../clipper/WebClipperModal';
-import { BookScannerModal } from './scanner/BookScannerModal';
-import { ReadingStatisticsModal } from '../statistics/ReadingStatisticsModal';
-import { AppLockModal } from '../security/AppLockModal';
-import { LendBookModal } from './LendBookModal';
-import { ReturnBookModal } from './ReturnBookModal';
 import { PaginationBar } from './PaginationBar';
 import { BulkActionsToolbar } from './BulkActionsToolbar';
-import { StirlingToolsHub } from '../pdf-workstation/StirlingToolsHub';
-import { MetadataAuditModal } from './MetadataAuditModal';
+
+// KEY-762: heavy Library dialogs load on first open instead of bloating the initial Library bundle.
+const LibrarySeriesSheet = React.lazy(() => import('./LibrarySeriesSheet').then(m => ({ default: m.LibrarySeriesSheet })));
+const NewSeriesDialog = React.lazy(() => import('./NewSeriesDialog').then(m => ({ default: m.NewSeriesDialog })));
+const BookDetailModal = React.lazy(() => import('./BookDetailModal').then(m => ({ default: m.BookDetailModal })));
+const StorageManagerModal = React.lazy(() => import('./StorageManagerModal').then(m => ({ default: m.StorageManagerModal })));
+const TrashBinModal = React.lazy(() => import('./TrashBinModal').then(m => ({ default: m.TrashBinModal })));
+const CloudSyncModal = React.lazy(() => import('../sync/CloudSyncModal').then(m => ({ default: m.CloudSyncModal })));
+const OPDSHubModal = React.lazy(() => import('../opds/OPDSHubModal').then(m => ({ default: m.OPDSHubModal })));
+const WebClipperModal = React.lazy(() => import('../clipper/WebClipperModal').then(m => ({ default: m.WebClipperModal })));
+const BookScannerModal = React.lazy(() => import('./scanner/BookScannerModal').then(m => ({ default: m.BookScannerModal })));
+const ReadingStatisticsModal = React.lazy(() => import('../statistics/ReadingStatisticsModal').then(m => ({ default: m.ReadingStatisticsModal })));
+const AppLockModal = React.lazy(() => import('../security/AppLockModal').then(m => ({ default: m.AppLockModal })));
+const LendBookModal = React.lazy(() => import('./LendBookModal').then(m => ({ default: m.LendBookModal })));
+const ReturnBookModal = React.lazy(() => import('./ReturnBookModal').then(m => ({ default: m.ReturnBookModal })));
+const StirlingToolsHub = React.lazy(() => import('../pdf-workstation/StirlingToolsHub').then(m => ({ default: m.StirlingToolsHub })));
+const MetadataAuditModal = React.lazy(() => import('./MetadataAuditModal').then(m => ({ default: m.MetadataAuditModal })));
 import { LibraryBookCover } from './LibraryBookCover';
 import { FeaturedBookCard } from './FeaturedBookCard';
 import { LibraryShelves } from './LibraryShelves';
@@ -1108,10 +1110,18 @@ export const LibraryGridView: React.FC = () => {
       onDrop={handleDrop}
       className="flex-1 flex flex-col h-full bg-canvas overflow-hidden font-sans select-none relative"
     >
-      {openedEntry && <LibrarySeriesSheet key={openedEntry.id} entry={openedEntry} total={openedEntry.seriesId ? seriesTotals[openedEntry.seriesId] : undefined} series={storedSeries} books={books} startAdding={openedSeries?.adding}
-        listControls={seriesControls(openedEntry)} onClose={() => openSeries(null)} onOpenBook={book => { openSeries(null); void handleSafeOpenBook(book); }}
-        onStored={id => openSeries('lecture-series-' + id)} onRemoved={() => void removeSeries(openedEntry)} />}
-      {newSeriesFrom && <NewSeriesDialog from={newSeriesFrom} books={books} series={storedSeries} onClose={() => setNewSeriesFrom(null)} onMade={id => { setNewSeriesFrom(null); handleClearSelection(); openSeries('lecture-series-' + id); }} />}
+      {openedEntry && (
+        <React.Suspense fallback={null}>
+          <LibrarySeriesSheet key={openedEntry.id} entry={openedEntry} total={openedEntry.seriesId ? seriesTotals[openedEntry.seriesId] : undefined} series={storedSeries} books={books} startAdding={openedSeries?.adding}
+            listControls={seriesControls(openedEntry)} onClose={() => openSeries(null)} onOpenBook={book => { openSeries(null); void handleSafeOpenBook(book); }}
+            onStored={id => openSeries('lecture-series-' + id)} onRemoved={() => void removeSeries(openedEntry)} />
+        </React.Suspense>
+      )}
+      {newSeriesFrom && (
+        <React.Suspense fallback={null}>
+          <NewSeriesDialog from={newSeriesFrom} books={books} series={storedSeries} onClose={() => setNewSeriesFrom(null)} onMade={id => { setNewSeriesFrom(null); handleClearSelection(); openSeries('lecture-series-' + id); }} />
+        </React.Suspense>
+      )}
       <LectureSeriesPicker
         workId={seriesWorkBook?.id ?? null}
         onClose={() => { setSeriesWorkBook(null); void refreshBooks(); }}
@@ -2096,140 +2106,188 @@ export const LibraryGridView: React.FC = () => {
       />
 
       {/* Book Detail & Edit Modal */}
-      <BookDetailModal
-        initialTab={detailTab}
-        initialEditing={detailEditing}
-        book={selectedBook}
-        isOpen={isDetailModalOpen}
-        isNew={isNewBook}
-        allCategories={allCategories}
-        onClose={() => {
-          setIsDetailModalOpen(false);
-          setIsNewBook(false);
-          setDetailEditing(false);
-          setDetailTab('info');
-        }}
-        onSave={handleSaveBook}
-        onDelete={handleDeleteBook}
-        onOpenVolume={(volume, create) => { setSelectedBook(volume); setIsNewBook(create); }}
-      />
+      {isDetailModalOpen && (
+        <React.Suspense fallback={null}>
+          <BookDetailModal
+            initialTab={detailTab}
+            initialEditing={detailEditing}
+            book={selectedBook}
+            isOpen={isDetailModalOpen}
+            isNew={isNewBook}
+            allCategories={allCategories}
+            onClose={() => {
+              setIsDetailModalOpen(false);
+              setIsNewBook(false);
+              setDetailEditing(false);
+              setDetailTab('info');
+            }}
+            onSave={handleSaveBook}
+            onDelete={handleDeleteBook}
+            onOpenVolume={(volume, create) => { setSelectedBook(volume); setIsNewBook(create); }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Trash Bin Modal (KEY-45) */}
-      <TrashBinModal
-        isOpen={isTrashModalOpen}
-        onClose={() => {
-          setIsTrashModalOpen(false);
-          void refreshTrashCount();
-        }}
-        onRestored={() => {
-          void refreshBooks();
-          void refreshTrashCount();
-        }}
-      />
+      {isTrashModalOpen && (
+        <React.Suspense fallback={null}>
+          <TrashBinModal
+            isOpen={isTrashModalOpen}
+            onClose={() => {
+              setIsTrashModalOpen(false);
+              void refreshTrashCount();
+            }}
+            onRestored={() => {
+              void refreshBooks();
+              void refreshTrashCount();
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Storage Cleaner Modal */}
-      <StorageManagerModal
-        isOpen={isStorageModalOpen}
-        onClose={() => setIsStorageModalOpen(false)}
-        books={books}
-        onRemoveDuplicate={deleteBook}
-      />
+      {isStorageModalOpen && (
+        <React.Suspense fallback={null}>
+          <StorageManagerModal
+            isOpen={isStorageModalOpen}
+            onClose={() => setIsStorageModalOpen(false)}
+            books={books}
+            onRemoveDuplicate={deleteBook}
+          />
+        </React.Suspense>
+      )}
 
       {/* Cloud Backup Modal (KEY-147) */}
-      <CloudSyncModal
-        isOpen={isCloudSyncModalOpen}
-        onClose={() => setIsCloudSyncModalOpen(false)}
-      />
+      {isCloudSyncModalOpen && (
+        <React.Suspense fallback={null}>
+          <CloudSyncModal
+            isOpen={isCloudSyncModalOpen}
+            onClose={() => setIsCloudSyncModalOpen(false)}
+          />
+        </React.Suspense>
+      )}
 
       {/* OPDS Hub & Wireless Feed Server Modal (KEY-148) */}
-      <OPDSHubModal
-        isOpen={isOpdsHubOpen}
-        onClose={() => setIsOpdsHubOpen(false)}
-        onBookImported={() => refreshBooks()}
-      />
+      {isOpdsHubOpen && (
+        <React.Suspense fallback={null}>
+          <OPDSHubModal
+            isOpen={isOpdsHubOpen}
+            onClose={() => setIsOpdsHubOpen(false)}
+            onBookImported={() => refreshBooks()}
+          />
+        </React.Suspense>
+      )}
 
       {/* Web Clipper & Serialized Novel Ingestion Modal (KEY-148) */}
-      <WebClipperModal
-        isOpen={isWebClipperOpen}
-        onClose={() => setIsWebClipperOpen(false)}
-        onBookClipped={() => refreshBooks()}
-      />
+      {isWebClipperOpen && (
+        <React.Suspense fallback={null}>
+          <WebClipperModal
+            isOpen={isWebClipperOpen}
+            onClose={() => setIsWebClipperOpen(false)}
+            onBookClipped={() => refreshBooks()}
+          />
+        </React.Suspense>
+      )}
 
       {/* Physical library scanner (KEY-626..KEY-633) */}
-      <BookScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} onLibraryChanged={() => refreshBooks()} />
+      {isScannerOpen && (
+        <React.Suspense fallback={null}>
+          <BookScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} onLibraryChanged={() => refreshBooks()} />
+        </React.Suspense>
+      )}
 
       {/* Reading Statistics Dashboard Modal (KEY-149) */}
-      <ReadingStatisticsModal
-        isOpen={isStatsModalOpen}
-        onClose={() => setIsStatsModalOpen(false)}
-        lang={lang}
-      />
+      {isStatsModalOpen && (
+        <React.Suspense fallback={null}>
+          <ReadingStatisticsModal
+            isOpen={isStatsModalOpen}
+            onClose={() => setIsStatsModalOpen(false)}
+            lang={lang}
+          />
+        </React.Suspense>
+      )}
 
       {/* App Lock & Security Settings Modal (KEY-149) */}
-      <AppLockModal
-        isOpen={isSecurityModalOpen}
-        isLockScreen={false}
-        onClose={() => setIsSecurityModalOpen(false)}
-        lang={lang}
-      />
+      {isSecurityModalOpen && (
+        <React.Suspense fallback={null}>
+          <AppLockModal
+            isOpen={isSecurityModalOpen}
+            isLockScreen={false}
+            onClose={() => setIsSecurityModalOpen(false)}
+            lang={lang}
+          />
+        </React.Suspense>
+      )}
 
       {/* Quick Lend Book Modal (Story 8) */}
-      <LendBookModal
-        isOpen={!!quickLendBook}
-        book={quickLendBook}
-        onClose={() => setQuickLendBook(null)}
-        onSuccess={() => {
-          setSaveToast(t('lendSuccess'));
+      {!!quickLendBook && (
+        <React.Suspense fallback={null}>
+          <LendBookModal
+            isOpen={!!quickLendBook}
+            book={quickLendBook}
+            onClose={() => setQuickLendBook(null)}
+            onSuccess={() => {
+              setSaveToast(t('lendSuccess'));
 
-          refreshBooks();
-        }}
-      />
+              refreshBooks();
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Quick Return Book Modal (Story 8) */}
-      <ReturnBookModal
-        isOpen={!!quickReturnBook}
-        book={quickReturnBook}
-        onClose={() => setQuickReturnBook(null)}
-        onSuccess={() => {
-          setSaveToast(t('returnSuccess'));
+      {!!quickReturnBook && (
+        <React.Suspense fallback={null}>
+          <ReturnBookModal
+            isOpen={!!quickReturnBook}
+            book={quickReturnBook}
+            onClose={() => setQuickReturnBook(null)}
+            onSuccess={() => {
+              setSaveToast(t('returnSuccess'));
 
-          refreshBooks();
-        }}
-      />
+              refreshBooks();
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Library Metadata Audit & Refresh Modal */}
       {isAuditModalOpen && (
-        <MetadataAuditModal
-          isOpen={isAuditModalOpen}
-          onClose={() => {
-            setIsAuditModalOpen(false);
-            refreshBooks();
-          }}
-          booksToAudit={booksToAudit}
-          onUpdateBook={async (b) => {
-            await updateBook(b);
-          }}
-          allCategories={allCategories}
-        />
+        <React.Suspense fallback={null}>
+          <MetadataAuditModal
+            isOpen={isAuditModalOpen}
+            onClose={() => {
+              setIsAuditModalOpen(false);
+              refreshBooks();
+            }}
+            booksToAudit={booksToAudit}
+            onUpdateBook={async (b) => {
+              await updateBook(b);
+            }}
+            allCategories={allCategories}
+          />
+        </React.Suspense>
       )}
 
       {/* Standalone Stirling-PDF Tools & Processor Hub Modal */}
       {isStirlingHubOpen && (
-        <StirlingToolsHub
-          onClose={() => {
-            setIsStirlingHubOpen(false);
-            void refreshBooks();
-          }}
-          onOpenInWorkstation={(filePath) => {
-            setIsStirlingHubOpen(false);
-            const matchingBook = books.find(b => b.filePath === filePath);
-            if (matchingBook) {
-              openBookForReading(matchingBook);
-            } else {
+        <React.Suspense fallback={null}>
+          <StirlingToolsHub
+            onClose={() => {
+              setIsStirlingHubOpen(false);
               void refreshBooks();
-            }
-          }}
-        />
+            }}
+            onOpenInWorkstation={(filePath) => {
+              setIsStirlingHubOpen(false);
+              const matchingBook = books.find(b => b.filePath === filePath);
+              if (matchingBook) {
+                openBookForReading(matchingBook);
+              } else {
+                void refreshBooks();
+              }
+            }}
+          />
+        </React.Suspense>
       )}
 
       {/* Book Import & Discovery Progress Floating Pill */}

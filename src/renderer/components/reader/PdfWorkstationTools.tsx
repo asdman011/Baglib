@@ -8,7 +8,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { AlertTriangle, Plus, Trash2, Eye, ShieldAlert, Sparkles, Check, Layers, Image as ImageIcon } from 'lucide-react';
 import { PdfInkPad } from './PdfInkPad';
-import { PdfCloudPanel } from './PdfCloudPanel';
+const PdfCloudPanel = React.lazy(() => import('./PdfCloudPanel').then(m => ({ default: m.PdfCloudPanel })));
 import { PdfReviewPanel } from './PdfReviewPanel';
 import { PdfAuditViewer } from './PdfAuditViewer';
 import { PdfTocEditor } from './PdfTocEditor';
@@ -267,7 +267,7 @@ export function PdfWorkstationTools({
     });
   };
 
-  if (tool === 'cloud') return <PdfCloudPanel session={session} output={output} />;
+  if (tool === 'cloud') return <React.Suspense fallback={null}><PdfCloudPanel session={session} output={output} /></React.Suspense>;
   if (tool === 'edit-toc') return <PdfTocEditor busy={busy} totalPages={inspection?.totalPages} initialOutline={inspection?.outline} onApply={payload => apply('edit-toc', payload)} />;
   if (tool === 'review' || tool === 'summarize') return <PdfReviewPanel session={session} page={page} rect={rect} ai={tool === 'summarize'} onPage={onPage} run={run} />;
 

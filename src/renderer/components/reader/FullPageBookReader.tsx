@@ -105,7 +105,20 @@ import { COMMENT_DRAFT, ReaderComments, commentColor, type ReaderCommentsHandle 
 import { DocumentPropertiesDialog, PagePointerTools, PrintPagesDialog, ReaderPageMenu, type PagePointer } from './ReaderPageMenu';
 import { commentPlace, locationColor, patchLocation } from '../../../shared/reader-comments';
 import { clearTextMarks, squeeze, wordsOccurrence, wrapWords } from '../../libs/reader/text-marks';
-import { PdfCompareDialog } from './PdfCompareDialog';
+// KEY-762: heavy Reader dialogs load only when opened.
+const PdfCompareDialog = React.lazy(() => import('./PdfCompareDialog').then(m => ({ default: m.PdfCompareDialog })));
+const RSVPOverlay = React.lazy(() => import('./RSVPOverlay').then(m => ({ default: m.RSVPOverlay })));
+const SplitPaneReader = React.lazy(() => import('./SplitPaneReader').then(m => ({ default: m.SplitPaneReader })));
+const DictionaryLookupModal = React.lazy(() => import('./DictionaryLookupModal').then(m => ({ default: m.DictionaryLookupModal })));
+const AISettingsModal = React.lazy(() => import('../ai/AISettingsModal').then(m => ({ default: m.AISettingsModal })));
+const TTSLyricsView = React.lazy(() => import('../tts/TTSLyricsView').then(m => ({ default: m.TTSLyricsView })));
+const AudiobookPairingDialog = React.lazy(() => import('../audiobook/AudiobookPairingDialog').then(m => ({ default: m.AudiobookPairingDialog })));
+const CloudSyncModal = React.lazy(() => import('../sync/CloudSyncModal').then(m => ({ default: m.CloudSyncModal })));
+const ReaderPluginsModal = React.lazy(() => import('../plugins/ReaderPluginsModal').then(m => ({ default: m.ReaderPluginsModal })));
+const PdfWorkstationPanel = React.lazy(() => import('./PdfWorkstationPanel').then(m => ({ default: m.PdfWorkstationPanel })));
+const OcrInspectorDrawer = React.lazy(() => import('./OcrInspectorDrawer').then(m => ({ default: m.OcrInspectorDrawer })));
+const PdfAccessibilityDrawer = React.lazy(() => import('./PdfAccessibilityDrawer').then(m => ({ default: m.PdfAccessibilityDrawer })));
+const PdfReflowModal = React.lazy(() => import('./PdfReflowModal').then(m => ({ default: m.PdfReflowModal })));
 import { isTextTool, markPage, shapeLocation, textStyleOf, type MarkupTool, type ShapeMark, type TextStyle } from '../../../shared/pdf-markup';
 import {
   buildEpubCfi,
@@ -134,19 +147,11 @@ import { ZenFootnotePopover } from './ZenFootnotePopover';
 import type { KnowledgeItemDTO, KnowledgeType } from '../../../shared/types/knowledge';
 import { ReadingRuler } from './ReadingRuler';
 import { ParagraphOverlay } from './ParagraphOverlay';
-import { RSVPOverlay } from './RSVPOverlay';
-import { SplitPaneReader } from './SplitPaneReader';
 import { AnnotationsDrawer } from './AnnotationsDrawer';
 import { InkCanvasOverlay } from './InkCanvasOverlay';
 import { InBookSearchDrawer } from './InBookSearchDrawer';
-import { DictionaryLookupModal } from './DictionaryLookupModal';
-import { AISettingsModal } from '../ai/AISettingsModal';
 import { useTTSAudio, type TTSProviderNoticeKind } from '../../hooks/useTTSAudio';
 import { TTSMiniPlayer } from '../tts/TTSMiniPlayer';
-import { TTSLyricsView } from '../tts/TTSLyricsView';
-import { AudiobookPairingDialog } from '../audiobook/AudiobookPairingDialog';
-import { CloudSyncModal } from '../sync/CloudSyncModal';
-import { ReaderPluginsModal } from '../plugins/ReaderPluginsModal';
 import type { AudiobookPairingData } from '../../../shared/types/audio';
 import type { OcrPageResult, OcrDocumentResult, OcrLanguage } from '../../../shared/types/ocr';
 import type { SearchableSection } from '../../libs/search/in-book-search';
@@ -166,10 +171,6 @@ import {
   HIGHLIGHT_COLORS,
 } from '../../libs/reader/highlight-manager';
 import { useReaderPanels } from './useReaderPanels';
-import { PdfWorkstationPanel } from './PdfWorkstationPanel';
-import { OcrInspectorDrawer } from './OcrInspectorDrawer';
-import { PdfAccessibilityDrawer } from './PdfAccessibilityDrawer';
-import { PdfReflowModal } from './PdfReflowModal';
 import { PdfReadingOrderOverlay } from './PdfReadingOrderOverlay';
 import type {
   PdfAccessibilityReadingOrderItem,
@@ -3873,14 +3874,16 @@ const SourceBookReader: React.FC = () => {
 
   if (isParallelReading && activeBook) {
     return (
-      <SplitPaneReader
-        primaryBook={activeBook}
-        availableBooks={books}
-        orientation={parallelOrientation}
-        onOrientationChange={setParallelOrientation}
-        onClose={() => setIsParallelReading(false)}
-        t={t}
-      />
+      <React.Suspense fallback={null}>
+        <SplitPaneReader
+          primaryBook={activeBook}
+          availableBooks={books}
+          orientation={parallelOrientation}
+          onOrientationChange={setParallelOrientation}
+          onClose={() => setIsParallelReading(false)}
+          t={t}
+        />
+      </React.Suspense>
     );
   }
 
@@ -4100,7 +4103,11 @@ const SourceBookReader: React.FC = () => {
       )}
 
       {/* Floating Zen Top Bar */}
-      {isDocumentPanelOpen && effectiveFormat === 'PDF' && legacyPdfWork === activeBook.id && <PdfWorkstationPanel key={activeBook.id} workId={activeBook.id} sourceId={currentSourceId ?? undefined} onClose={() => setIsDocumentPanelOpen(false)} />}
+      {isDocumentPanelOpen && effectiveFormat === 'PDF' && legacyPdfWork === activeBook.id && (
+        <React.Suspense fallback={null}>
+          <PdfWorkstationPanel key={activeBook.id} workId={activeBook.id} sourceId={currentSourceId ?? undefined} onClose={() => setIsDocumentPanelOpen(false)} />
+        </React.Suspense>
+      )}
       {!isPdfLikeReader && renderChrome()}
       {!focusMode && !readingMode && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
         color={activeHighlightColor} onColor={setActiveHighlightColor} locked={markupLocked} onToggleLock={toggleMarkupLock}
@@ -4208,108 +4215,128 @@ const SourceBookReader: React.FC = () => {
         {/* Slide-out In-Book Full-Text Search Drawer (KEY-140) */}
 
         {/* Pluggable Offline Dictionary & Encyclopedia Modal (KEY-142) */}
-        <DictionaryLookupModal
-          isOpen={isDictionaryModalOpen}
-          onClose={() => setIsDictionaryModalOpen(false)}
-          word={dictionaryLookupWord}
-          bookLang={activeBook?.language || 'ar'}
-          t={t}
-        />
+        {isDictionaryModalOpen && (
+          <React.Suspense fallback={null}>
+            <DictionaryLookupModal
+              isOpen={isDictionaryModalOpen}
+              onClose={() => setIsDictionaryModalOpen(false)}
+              word={dictionaryLookupWord}
+              bookLang={activeBook?.language || 'ar'}
+              t={t}
+            />
+          </React.Suspense>
+        )}
 
         {/* AI & Translation BYOK Settings Modal (KEY-143) */}
-        <AISettingsModal
-          isOpen={isAISettingsOpen}
-          onClose={() => setIsAISettingsOpen(false)}
-          t={t}
-        />
+        {isAISettingsOpen && (
+          <React.Suspense fallback={null}>
+            <AISettingsModal
+              isOpen={isAISettingsOpen}
+              onClose={() => setIsAISettingsOpen(false)}
+              t={t}
+            />
+          </React.Suspense>
+        )}
 
         {/* Layout & OCR Inspector Drawer */}
-        <OcrInspectorDrawer
-          isOpen={isOcrMenuOpen}
-          onClose={() => {
-            setIsOcrMenuOpen(false);
-            setActiveOcrWordIndex(null);
-          }}
-          pageResult={ocrPages.get(readingPage) || null}
-          readingPage={readingPage}
-          sourceId={currentSourceId}
-          bookId={currentSourceId ? activeBook?.id : undefined}
-          sourcesCount={sourcesCount}
-          isOcrRunning={isOcrRunning}
-          onRunOcrPage={() => handleRunOcrPage(readingPage)}
-          showBoundingBoxes={showOcrDebug}
-          onToggleBoundingBoxes={() => setShowOcrDebug(prev => !prev)}
-          activeWordIndex={activeOcrWordIndex}
-          onSelectWord={(idx) => {
-            setActiveOcrWordIndex(idx);
-            if (idx !== null && !showOcrDebug) {
-              setShowOcrDebug(true);
-            }
-          }}
-          onUpdatePageResult={(updated) => {
-            setOcrPages((prev) => new Map(prev).set(readingPage, updated));
-            const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
-            if (scopeKey && window.electronAPI?.settings?.get && window.electronAPI?.settings?.set) {
-              void savePersistedOcrPage(scopeKey, updated, window.electronAPI.settings.get, window.electronAPI.settings.set);
-            }
-            setExtractedPages((prev) => {
-              const next = [...prev];
-              while (next.length < readingPage) next.push('');
-              next[readingPage - 1] = updated.text;
-              return next;
-            });
-          }}
-          engines={ocrEngines}
-          selectedEngine={ocrEngine}
-          onSelectEngine={selectOcrEngine}
-          onEnginesChanged={refreshOcrEngines}
-          canEmbedTextLayer={embeddableOcrPages.length > 0 && isPdfWorkstationActive}
-          onEmbedTextLayer={() => void handleEmbedOcrTextLayer()}
-        />
+        {isOcrMenuOpen && (
+          <React.Suspense fallback={null}>
+            <OcrInspectorDrawer
+              isOpen={isOcrMenuOpen}
+              onClose={() => {
+                setIsOcrMenuOpen(false);
+                setActiveOcrWordIndex(null);
+              }}
+              pageResult={ocrPages.get(readingPage) || null}
+              readingPage={readingPage}
+              sourceId={currentSourceId}
+              bookId={currentSourceId ? activeBook?.id : undefined}
+              sourcesCount={sourcesCount}
+              isOcrRunning={isOcrRunning}
+              onRunOcrPage={() => handleRunOcrPage(readingPage)}
+              showBoundingBoxes={showOcrDebug}
+              onToggleBoundingBoxes={() => setShowOcrDebug(prev => !prev)}
+              activeWordIndex={activeOcrWordIndex}
+              onSelectWord={(idx) => {
+                setActiveOcrWordIndex(idx);
+                if (idx !== null && !showOcrDebug) {
+                  setShowOcrDebug(true);
+                }
+              }}
+              onUpdatePageResult={(updated) => {
+                setOcrPages((prev) => new Map(prev).set(readingPage, updated));
+                const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
+                if (scopeKey && window.electronAPI?.settings?.get && window.electronAPI?.settings?.set) {
+                  void savePersistedOcrPage(scopeKey, updated, window.electronAPI.settings.get, window.electronAPI.settings.set);
+                }
+                setExtractedPages((prev) => {
+                  const next = [...prev];
+                  while (next.length < readingPage) next.push('');
+                  next[readingPage - 1] = updated.text;
+                  return next;
+                });
+              }}
+              engines={ocrEngines}
+              selectedEngine={ocrEngine}
+              onSelectEngine={selectOcrEngine}
+              onEnginesChanged={refreshOcrEngines}
+              canEmbedTextLayer={embeddableOcrPages.length > 0 && isPdfWorkstationActive}
+              onEmbedTextLayer={() => void handleEmbedOcrTextLayer()}
+            />
+          </React.Suspense>
+        )}
 
         {/* PDF Accessibility Drawer */}
-        <PdfAccessibilityDrawer
-          isOpen={isAccessibilityDrawerOpen}
-          onClose={() => {
-            setIsAccessibilityDrawerOpen(false);
-          }}
-          filePath={activeBook?.filePath}
-          workId={activeBook?.id}
-          readingPage={readingPage}
-          onOpenOcr={() => {
-            setIsAccessibilityDrawerOpen(false);
-            setIsOcrMenuOpen(true);
-          }}
-          onOpenReflow={() => {
-            setIsReflowModalOpen(true);
-          }}
-          showReadingOrder={showReadingOrderOverlay}
-          onToggleReadingOrder={(show, order, isTagged) => {
-            setShowReadingOrderOverlay(show);
-            if (order) setReadingOrderItems(order);
-            if (isTagged !== undefined) setIsReadingOrderTagged(isTagged);
-          }}
-          onReportLoaded={(rep) => setA11yReport(rep.base)}
-        />
+        {isAccessibilityDrawerOpen && (
+          <React.Suspense fallback={null}>
+            <PdfAccessibilityDrawer
+              isOpen={isAccessibilityDrawerOpen}
+              onClose={() => {
+                setIsAccessibilityDrawerOpen(false);
+              }}
+              filePath={activeBook?.filePath}
+              workId={activeBook?.id}
+              readingPage={readingPage}
+              onOpenOcr={() => {
+                setIsAccessibilityDrawerOpen(false);
+                setIsOcrMenuOpen(true);
+              }}
+              onOpenReflow={() => {
+                setIsReflowModalOpen(true);
+              }}
+              showReadingOrder={showReadingOrderOverlay}
+              onToggleReadingOrder={(show, order, isTagged) => {
+                setShowReadingOrderOverlay(show);
+                if (order) setReadingOrderItems(order);
+                if (isTagged !== undefined) setIsReadingOrderTagged(isTagged);
+              }}
+              onReportLoaded={(rep) => setA11yReport(rep.base)}
+            />
+          </React.Suspense>
+        )}
 
         {/* PDF Reflow & Read-Aloud Modal */}
-        <PdfReflowModal
-          isOpen={isReflowModalOpen}
-          onClose={() => setIsReflowModalOpen(false)}
-          currentPage={readingPage}
-          totalPages={maxBookPages}
-          onPageChange={(p) => setReadingPage(p)}
-          pageText={
-            a11yReport?.pageTexts?.[String(readingPage)] ||
-            extractedPages[readingPage - 1] ||
-            ''
-          }
-          hasUnmappedGlyphs={
-            Boolean(a11yReport?.pageHasUnmapped?.[String(readingPage)])
-          }
-          docTitle={activeBook?.title}
-          defaultDirection={readerDirection}
-        />
+        {isReflowModalOpen && (
+          <React.Suspense fallback={null}>
+            <PdfReflowModal
+              isOpen={isReflowModalOpen}
+              onClose={() => setIsReflowModalOpen(false)}
+              currentPage={readingPage}
+              totalPages={maxBookPages}
+              onPageChange={(p) => setReadingPage(p)}
+              pageText={
+                a11yReport?.pageTexts?.[String(readingPage)] ||
+                extractedPages[readingPage - 1] ||
+                ''
+              }
+              hasUnmappedGlyphs={
+                Boolean(a11yReport?.pageHasUnmapped?.[String(readingPage)])
+              }
+              docTitle={activeBook?.title}
+              defaultDirection={readerDirection}
+            />
+          </React.Suspense>
+        )}
 
         {/* TTS & Audiobook Mini Player (KEY-145) */}
         {isTTSPlayerActive && (
@@ -4363,41 +4390,57 @@ const SourceBookReader: React.FC = () => {
         )}
 
         {/* Synchronized Read-Along Karaoke Lyrics Overlay (KEY-145) */}
-        <TTSLyricsView
-          aboveWorkstation={isPdfLikeReader}
-          isOpen={isTTSLyricsOpen}
-          onClose={() => setIsTTSLyricsOpen(false)}
-          sentences={ttsAudio.sentences}
-          currentSentenceIndex={ttsAudio.currentSentenceIndex}
-          activeWord={ttsAudio.activeWord}
-          onSelectSentence={(idx) => ttsAudio.playSentence(idx)}
-          isPlaying={ttsAudio.isPlaying}
-        />
+        {isTTSLyricsOpen && (
+          <React.Suspense fallback={null}>
+            <TTSLyricsView
+              aboveWorkstation={isPdfLikeReader}
+              isOpen={isTTSLyricsOpen}
+              onClose={() => setIsTTSLyricsOpen(false)}
+              sentences={ttsAudio.sentences}
+              currentSentenceIndex={ttsAudio.currentSentenceIndex}
+              activeWord={ttsAudio.activeWord}
+              onSelectSentence={(idx) => ttsAudio.playSentence(idx)}
+              isPlaying={ttsAudio.isPlaying}
+            />
+          </React.Suspense>
+        )}
 
         {/* 5-Step Audiobook Pairing Wizard (KEY-145) */}
-        <AudiobookPairingDialog
-          isOpen={isPairingDialogOpen}
-          bookId={activeBook?.id || ''}
-          bookTitle={activeBook?.title || ''}
-          toc={bookDoc?.toc || []}
-          onClose={() => setIsPairingDialogOpen(false)}
-          onPairingSaved={(pairing) => {
-            ttsAudio.loadAudiobook(pairing);
-            setIsTTSPlayerActive(true);
-          }}
-        />
+        {isPairingDialogOpen && (
+          <React.Suspense fallback={null}>
+            <AudiobookPairingDialog
+              isOpen={isPairingDialogOpen}
+              bookId={activeBook?.id || ''}
+              bookTitle={activeBook?.title || ''}
+              toc={bookDoc?.toc || []}
+              onClose={() => setIsPairingDialogOpen(false)}
+              onPairingSaved={(pairing) => {
+                ttsAudio.loadAudiobook(pairing);
+                setIsTTSPlayerActive(true);
+              }}
+            />
+          </React.Suspense>
+        )}
 
         {/* Cloud Backup Modal (KEY-147) */}
-        <CloudSyncModal isOpen={isCloudSyncModalOpen}
-          onClose={() => setIsCloudSyncModalOpen(false)}
-        />
+        {isCloudSyncModalOpen && (
+          <React.Suspense fallback={null}>
+            <CloudSyncModal isOpen={isCloudSyncModalOpen}
+              onClose={() => setIsCloudSyncModalOpen(false)}
+            />
+          </React.Suspense>
+        )}
 
         {/* Reader Plugins & Extensibility Modal (KEY-149) */}
-        <ReaderPluginsModal
-          isOpen={isPluginsModalOpen}
-          onClose={() => setIsPluginsModalOpen(false)}
-          lang={readerDirection === 'rtl' ? 'ar' : 'en'}
-        />
+        {isPluginsModalOpen && (
+          <React.Suspense fallback={null}>
+            <ReaderPluginsModal
+              isOpen={isPluginsModalOpen}
+              onClose={() => setIsPluginsModalOpen(false)}
+              lang={readerDirection === 'rtl' ? 'ar' : 'en'}
+            />
+          </React.Suspense>
+        )}
 
         {/* Floating Typography Settings Popover */}
         {isSettingsOpen && (
@@ -4576,13 +4619,15 @@ const SourceBookReader: React.FC = () => {
           )}
 
           {activeFocusAid === 'rsvp' && (
-            <RSVPOverlay
-              text={rsvpFullText}
-              initialWpm={320}
-              direction={readerDirection}
-              theme={readerTheme}
-              onClose={() => setActiveFocusAid('none')}
-            />
+            <React.Suspense fallback={null}>
+              <RSVPOverlay
+                text={rsvpFullText}
+                initialWpm={320}
+                direction={readerDirection}
+                theme={readerTheme}
+                onClose={() => setActiveFocusAid('none')}
+              />
+            </React.Suspense>
           )}
 
           {/* Freehand Stylus Ink Canvas Overlay (KEY-137) */}
@@ -5073,6 +5118,7 @@ const SourceBookReader: React.FC = () => {
                   },
                   onOpen: (item, at) => { refreshMarkCounts(); openAnyMark(item, at); },
                 }}>
+                <React.Suspense fallback={null}>
                 <PdfWorkstationPanel
                   key={`embedded-${activeBook.id}`}
                   embedded
@@ -5165,6 +5211,7 @@ const SourceBookReader: React.FC = () => {
                     onEmbedTextLayer: () => void handleEmbedOcrTextLayer(),
                   }}
                 />
+                </React.Suspense>
                 {showReadingOrderOverlay && (
                   <PdfReadingOrderOverlay
                     pageNumber={readingPage}
@@ -5174,7 +5221,11 @@ const SourceBookReader: React.FC = () => {
                 )}
                 {closePrompt && <SaveCloseDialog title={activeBook.title} busy={closeSaving} t={t} onSave={() => closePrompt('save')} onDiscard={() => closePrompt('discard')} onCancel={() => closePrompt('cancel')} />}
                 {exportOpen && <ExportPdfDialog workId={activeBook.id} pages={maxBookPages} t={t} lang={workspaceLang} dir={workspaceDir} onClose={() => setExportOpen(false)} />}
-                {compareOpen && <PdfCompareDialog workId={activeBook.id} onClose={() => setCompareOpen(false)} onJump={page => setReadingPage(Math.min(maxBookPages, Math.max(1, page)))} />}
+                {compareOpen && (
+                  <React.Suspense fallback={null}>
+                    <PdfCompareDialog workId={activeBook.id} onClose={() => setCompareOpen(false)} onJump={page => setReadingPage(Math.min(maxBookPages, Math.max(1, page)))} />
+                  </React.Suspense>
+                )}
                 </PdfMarkupProvider>
               ) : pdfBlobUrl ? (
                 <div
