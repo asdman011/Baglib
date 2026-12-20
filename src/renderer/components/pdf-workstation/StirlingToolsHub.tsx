@@ -819,6 +819,20 @@ export function StirlingToolsHub({
 
   // Pipeline Builder State
   const [isCreatingPipeline, setIsCreatingPipeline] = useState(false);
+  // KEY-768: Escape closes the hub like the app's other windows, unless one of its own dialogs is open
+  // (that dialog closes first) or a tool is still running.
+  const escapeCloses = !selectedTool && !isConnectingFolder && !isCreatingPipeline;
+  useEffect(() => {
+    if (!escapeCloses) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [escapeCloses, onClose]);
   const [editingPipeline, setEditingPipeline] = useState<StirlingPipeline | null>(null);
   const [pipelineName, setPipelineName] = useState('');
   const [pipelineDesc, setPipelineDesc] = useState('');

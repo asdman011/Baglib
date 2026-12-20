@@ -4591,9 +4591,10 @@ const SourceBookReader: React.FC = () => {
           ref={contentContainerRef}
           onClick={handleContentClick}
           className={`flex-1 flex flex-col items-center justify-start relative w-full h-full min-h-0 select-text ${isPdfLikeReader ? 'p-0 overflow-hidden' : isReflowable ? 'p-0 overflow-y-auto overflow-x-hidden' : 'p-3 sm:p-6 overflow-y-auto'}`}
-          style={{
-            filter: `brightness(${brightness}%) contrast(${contrast}%)`,
-          }}
+          // KEY-768: a CSS filter makes this area its own layer, so the side menu inside it could not cover the
+          // floating toolbar. Apply it only when the reader actually changed brightness or contrast.
+          data-reader-filtered={brightness !== 100 || contrast !== 100 || undefined}
+          style={brightness !== 100 || contrast !== 100 ? { filter: `brightness(${brightness}%) contrast(${contrast}%)` } : undefined}
         >
           {/* Visual Focus Aids Overlays */}
           <ReadingRuler

@@ -134,10 +134,33 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
     return () => { window.clearInterval(timer); window.removeEventListener('resize', locate); };
   }, [dir, prefs.hidden, prefs.position]);
 
+  // KEY-768: while the Menu panel is open on the start side, the dock moves out to sit just beside the panel's
+  // edge (as Adobe Acrobat does) instead of being covered, and returns when the panel closes. A dock the reader
+  // moved keeps its place unless the panel would cover it. The panel's edge is checked often so the move is prompt.
+  const [menuEdge, setMenuEdge] = useState(0);
+  useEffect(() => {
+    if (prefs.hidden) return;
+    const measure = () => {
+      const area = dockRef.current?.offsetParent as HTMLElement | null;
+      const panel = area?.querySelector<HTMLElement>('[data-reader-chrome="tools"][data-tools-side="start"]');
+      let edge = 0;
+      if (area && panel) {
+        const box = area.getBoundingClientRect(); const rect = panel.getBoundingClientRect();
+        if (rect.width > 0) edge = Math.round(dir === 'rtl' ? box.right - rect.left : rect.right - box.left) + 12;
+      }
+      setMenuEdge(current => (Math.abs(current - edge) < 2 ? current : edge));
+    };
+    measure();
+    const timer = window.setInterval(measure, 200);
+    return () => window.clearInterval(timer);
+  }, [dir, prefs.hidden]);
+
   if (prefs.hidden) return null;
+  const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const slide: React.CSSProperties = dragging || reduceMotion ? {} : { transition: 'inset-inline-start 180ms ease-out, opacity 300ms' };
   const place: React.CSSProperties = position
-    ? { insetInlineStart: position.x, top: position.y }
-    : { insetInlineStart: homeX ?? DOCK_MARGIN, top: '50%', transform: 'translateY(-50%)' };
+    ? { insetInlineStart: dragging ? position.x : Math.max(position.x, menuEdge), top: position.y, ...slide }
+    : { insetInlineStart: Math.max(homeX ?? DOCK_MARGIN, menuEdge), top: '50%', transform: 'translateY(-50%)', ...slide };
   const swatch = HIGHLIGHT_COLORS.find(entry => entry.id === color)?.hex;
   return (
     <>

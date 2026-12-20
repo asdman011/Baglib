@@ -1145,7 +1145,7 @@ export const NotesOverviewView: React.FC = () => {
                       paddingBottom: noteWindow.bottomSpacerPx,
                     }}
                   >
-                    {visibleNotes.map((note) => {
+                    {visibleNotes.map((note, drawnIndex) => {
                       const isSelected = (!creatingNew && activeNote?.id === note.id) || selectedId === note.id;
                       const book = note.workId ? bookById.get(note.workId) : undefined;
                       const commentsCount = openComments[note.id] ?? 0;
@@ -1156,6 +1156,9 @@ export const NotesOverviewView: React.FC = () => {
                           ref={(el) => measureNoteRow(note.id, el)}
                           role="option"
                           aria-selected={isSelected}
+                          // Only some rows are drawn; screen readers still hear "note 40 of 300".
+                          aria-setsize={filteredNoteIds.length}
+                          aria-posinset={noteWindow.startIndex + drawnIndex + 1}
                           draggable
                           onDragStart={event => { event.dataTransfer.setData(NOTE_DRAG_TYPE, note.id); event.dataTransfer.effectAllowed = 'copy'; }}
                           onOpenMenu={() => [...contextActions('note', {

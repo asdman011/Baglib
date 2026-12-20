@@ -1,3 +1,25 @@
+## KEY-768: deep live test of the performance wave + three fixes (2026-12-20). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** test the five points KEY-766 left not fully tested and fix the errors found. Mid-task, the user also reported that the reader's floating toolbar sat on top of the open side menu.
+- **New check `scripts/perf-deep-live/`** (`run.mjs` runs ar then en; `ONLY=ar` runs one language). It covers:
+  - the Notes list by keyboard;
+  - a real import of all 9 PDF/EPUB files, checking their covers;
+  - every Library "More" item;
+  - every Reader top-bar and floating-toolbar button, and every More sub-menu item;
+  - two books in two tabs, through tab, theme and language switches.
+  
+  `probe.cjs` and `probe-run.mjs` are the menu/toolbar layering probe.
+- **Fixes:**
+  - `NotesOverviewView.tsx`: rows get `aria-setsize`/`aria-posinset`.
+  - `StirlingToolsHub.tsx`: Escape closes the hub, unless one of its own dialogs is open.
+  - `FullPageBookReader.tsx`: the content viewport applies its brightness/contrast filter only when the setting is not 100%. The filter had made the viewport its own stacking context, which put the side menu under the z-40 tool dock. The viewport gets `data-reader-filtered` while a filter is on.
+  - `ReaderToolDock.tsx`: following the user's Adobe-style suggestion, the dock slides to sit just past the open start-side Menu panel's edge and returns when the panel closes. A dock the reader moved keeps its place unless the panel would cover it. The panel edge is polled every 200 ms. The slide is 180 ms, with none under reduced motion.
+- **Checks:**
+  - tsc, build:main and build:renderer pass.
+  - test-runner: 3735/3735. One run had a single flaky failure, which passed on two reruns.
+  - perf-deep-live passes in ar and en.
+  - Probe at 820 px wide: the dock moves beside the menu with no overlap (ar 684→474, en 82→302) and returns when the menu closes. At 1360 px the dock already sits clear of the menu and stays put.
+- **Jira:** KEY-768. (KEY-767 was already taken.)
+
 ## KEY-766: performance wave reviewed and risk-tested (2026-12-20). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** test whether Antigravity's six performance changes (KEY-759, 761–765) are safe, fix any bugs, and keep step 6 (state split) only if it passes.
 - **Checks:**
