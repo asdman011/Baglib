@@ -70,13 +70,13 @@ app.on('browser-window-created', (_event, win) => {
       id: row.getAttribute('data-today-course'),
       kind: row.getAttribute('data-today-course-kind'),
       name: row.querySelector('p')?.textContent || '',
-      next: row.querySelector('[data-today-course-next]')?.textContent || '',
+      next: (row.querySelector('[data-today-course-next-box]') || row.querySelector('[data-today-course-next]'))?.textContent || '',
       amount: row.querySelector('[data-today-course-amount]')?.textContent || '',
       bar: row.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'),
-      barWidth: row.querySelector('[role="progressbar"] > span')?.style.width || '',
+      barWidth: row.querySelector('[role="progressbar"] > :first-child')?.style.width || '',
       fillStartsAtStart: (() => {
         const track = row.querySelector('[role="progressbar"]')?.getBoundingClientRect();
-        const fill = row.querySelector('[role="progressbar"] > span')?.getBoundingClientRect();
+        const fill = row.querySelector('[role="progressbar"] > :first-child')?.getBoundingClientRect();
         if (!track || !fill) return null;
         return document.documentElement.dir === 'rtl' ? Math.abs(track.right - fill.right) < 1.5 : Math.abs(track.left - fill.left) < 1.5;
       })(),
@@ -129,6 +129,9 @@ app.on('browser-window-created', (_event, win) => {
     const expectedStep = steps[1];
 
     await reload();
+    // KEY-720: the card shows the latest course up front; "show more" lists them all.
+    await evaluate("document.querySelector('[data-today-courses-more][aria-expanded=false]')?.click()");
+    await pause(400);
     const filled = await cardInfo();
     await shot('2-filled-1280');
     win.setContentSize(480, 900);
@@ -159,6 +162,7 @@ app.on('browser-window-created', (_event, win) => {
       return {
         dark: document.documentElement.classList.contains('dark'),
         minContrast: Math.min(...texts.map(ratio)),
+        faintest: (() => { const el = texts.reduce((a, b) => (ratio(b) < ratio(a) ? b : a)); return [el.tagName, el.className.slice(0, 90), el.textContent.slice(0, 40), getComputedStyle(el).color].join(' | '); })(),
         rows: card.querySelectorAll('[data-today-course]').length,
       };
     })()`);
@@ -177,7 +181,8 @@ app.on('browser-window-created', (_event, win) => {
     await until('!!document.querySelector(\'[data-pathways-space]\')', 'pathways view');
     await until(`!!document.querySelector('[data-pathway-item="${expectedStep.id}"][data-pathway-item-focus]')`, 'next step focused', 40).catch(() => {});
     const pathwayOpen = await evaluate(`(() => ({
-      selected: document.querySelector('[data-pathway-row="${created.id}"] [aria-current="true"]') !== null,
+      // KEY-754: the pathway opens on its own page.
+      selected: document.querySelector('[data-pathway-title-id]')?.getAttribute('data-pathway-title-id') === ${JSON.stringify(created.id)},
       stepFocused: !!document.querySelector('[data-pathway-item="${expectedStep.id}"][data-pathway-item-focus]'),
       stepVisible: (() => { const r = document.querySelector('[data-pathway-item="${expectedStep.id}"]')?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight; })(),
     }))()`);
@@ -185,6 +190,9 @@ app.on('browser-window-created', (_event, win) => {
 
     // 4. The lecture row opens the next lecture at its saved second.
     await goToday();
+    // KEY-720: only the most recent course is shown up front; the pathway just opened is now that one.
+    await evaluate(`(() => { const more = document.querySelector('[data-today-courses-more][aria-expanded=false]'); if (more && !document.querySelector('[data-today-course-open="series:${series.id}"]')) more.click(); })()`);
+    await until(`!!document.querySelector('[data-today-course-open="series:${series.id}"]')`, 'lecture row again');
     await evaluate(`document.querySelector('[data-today-course-open="series:${series.id}"]').click()`);
     await until('!!document.querySelector(\'[data-lecture-player]\')', 'lecture player');
     await until("(() => { const m = document.querySelector('[data-lecture-player]'); return !!m && m.readyState >= 1 && m.currentTime > 1; })()", 'seeked', 60).catch(() => {});

@@ -149,4 +149,4 @@ What does not fit, and is left out:
 - Kept from the old screen: prerequisites (with the cycle warning), stage rename and delete, step reorder, pin, done, remove, export, save as template, planner link, AI draft with consent, course picture, deep links from Today, "Add a source for this step", and the Coursera account and import panel (under "Account and import").
 - Dropped on purpose: the Templates tab (templates now sit in the New pathway dialog) and the three-column layout.
 - Checked live in Arabic and English with `node scripts/key754-live/run.mjs` (real PDFs from `tests/real-files`).
-- Older live scripts that still click the old screen's buttons: curriculum-exam-live, prerequisites-live, research-ui-live, feedback-ui-live, ux-journeys-live, wave5-live, panel-resize-live, courses-card-live. They need updating before their next use.
+- The older live scripts (curriculum-exam-live, prerequisites-live, research-ui-live, feedback-ui-live, ux-journeys-live, wave5-live, panel-resize-live, courses-card-live) were moved to the new screen in KEY-755 and pass in Arabic and English.

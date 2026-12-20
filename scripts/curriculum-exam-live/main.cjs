@@ -42,6 +42,12 @@ app.on('browser-window-created', (_, win) => {
     throw new Error(`Timeout waiting for: ${code}`);
   };
 
+  // KEY-754: "Exam & schedule" now sets the date; the re-plan window is under the page's More menu.
+  const openReplan = async () => {
+    await evaluate('document.querySelector("[data-pathway-more]").click()');
+    await until('!!document.querySelector("[data-menu-action=replan]:not([aria-disabled])")');
+    await evaluate('document.querySelector("[data-menu-action=replan]").click()');
+  };
   const shot = async (name) => {
     win.show();
     win.focus();
@@ -191,14 +197,13 @@ app.on('browser-window-created', (_, win) => {
     win.setContentSize(1280, 900);
     await pause(800);
 
-    const pathwaysLabel = isAr ? 'المسارات' : 'Pathways';
-    await until(`!!document.querySelector('button[aria-label="${pathwaysLabel}"]')`);
-    await evaluate(`document.querySelector('button[aria-label="${pathwaysLabel}"]').click()`);
+    await until('!!document.querySelector("[data-nav-item=pathways]")');
+    await evaluate('document.querySelector("[data-nav-item=pathways]").click()');
     await pause(800);
 
-    // Click on our pathway in the sidebar list
-    await until('!!document.querySelector("aside ul button")');
-    await evaluate('document.querySelector("aside ul button").click()');
+    // KEY-754: open the pathway's card on the All pathways screen
+    await until(`!!document.querySelector('[data-pathway-row="${pathwayId}"]')`);
+    await evaluate(`document.querySelector('[data-pathway-row="${pathwayId}"]').click()`);
     await pause(800);
 
     // Verify Exam Badge & Button
@@ -210,7 +215,7 @@ app.on('browser-window-created', (_, win) => {
     // Phase 2: Open Exam & Re-Plan Modal (1280px)
     // -------------------------------------------------------------------------
     console.log('[live] Opening Curriculum Exam Modal...');
-    await evaluate('document.querySelector("[data-pathway-exam-btn]").click()');
+    await openReplan();
     await until('!!document.querySelector("[data-curriculum-exam-modal]")', 10000, 'Curriculum Exam Modal');
     await pause(600);
     await shot('02-exam-modal-initial-1280');
@@ -244,7 +249,7 @@ app.on('browser-window-created', (_, win) => {
     // Phase 4: Test Deadline That Cannot Fit & Weak Section Prioritization
     // -------------------------------------------------------------------------
     console.log('[live] Testing deadline that cannot fit...');
-    await evaluate('document.querySelector("[data-pathway-exam-btn]").click()');
+    await openReplan();
     await until('!!document.querySelector("[data-curriculum-exam-modal]")', 10000, 'Curriculum Exam Modal reopen');
     await until('!document.querySelector("[data-replan-preview-btn]:disabled")', 10000, 'Preview button enabled');
 

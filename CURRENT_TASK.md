@@ -1,3 +1,21 @@
+## KEY-755: older live checks moved to the redesigned Pathways screen (2026-12-20). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** "Update the order pathway. Yes." Update the live scripts that still clicked the old Pathways screen (listed in the KEY-754 plan).
+- **Changed:**
+  - `scripts/research-ui-live/main.cjs`: new create flow; reader wait on `[data-reader-shared-header]` (markup bar became the dock, KEY-751).
+  - `scripts/prerequisites-live/main.cjs`: seeds one step per section (stages come from steps); prereqs via the stage context menu; Today hint optional (KEY-646 hid it), service hint still asserted; onboarding marked seen.
+  - `scripts/curriculum-exam-live/main.cjs`: row, then More → replan.
+  - `scripts/feedback-ui-live/main.cjs`: saved cards via the nav item; planner delete by the Delete key; Today checks on the TodayFocus markers; visible windows only.
+  - `scripts/panel-resize-live/main.cjs`: Pathways drag steps removed (no panels there now).
+  - `scripts/courses-card-live/main.cjs`, `run.mjs`: "show more" in focus mode, next box, progress fill, failure message.
+  - `scripts/wave5-live/main.cjs`: Pathways stage rewritten; `BAGLIB_WAVE5_ONLY=pathways`.
+  - `scripts/ux-journeys-live/main.cjs`: J6, J13, J14 on the new dialog; capture retry for UnknownVizError; J14 matches the planner task by id.
+  - `src/renderer/components/dashboard/pathways/PathwaysHome.tsx`: card right-click menu (open, delete with confirm and toast).
+  - `src/renderer/components/courses/CourseCard.tsx`: Resume button emerald-700 (contrast 3.65 → 5.36).
+  - `docs/features/feature - Pathways redesign (KEY-754).md`: old-scripts note updated.
+- **Checks:** all PASS in ar and en: research-ui (8/8), curriculum-exam, prerequisites, courses-card, feedback-ui (8 rounds), wave5 Pathways stage, ux-journeys J6/J13/J14 (8/8 rounds each). tsc clean; build:main and build:renderer pass; test-runner 3725/3726 (the one failure is the unfinished KEY-758 setting key in the working copy, not in this commit).
+- **Open, separate problems:** panel-resize: lecture list and Islamic study panels don't resize; wave5 frequency stage times out; ux-journeys J1: library recent shelf missing.
+- **Jira:** KEY-755 created (label testing, epic KEY-583).
+
 ## KEY-754: Pathways redesigned from scratch and built (2026-12-19). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** build the four approved mockup screens and keep them as clean.
   - Research sources get a Sort menu and a Filter button next to All / Unread / Pinned.

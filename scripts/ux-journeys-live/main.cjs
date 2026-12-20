@@ -32,7 +32,9 @@ app.on('browser-window-created', (_, win) => {
   const tr = key => translations[configuration.lang][key];
   const ready = async () => { await until('!document.querySelector("[data-splash-brand]")'); await evaluate('document.fonts.ready'); await pause(300); };
   win.webContents.on('did-finish-load', () => { void evaluate("window.electronAPI && window.electronAPI.settings.set('onboarding.v1',{seen:true})").catch(() => { }); });
-  const shot = async name => fs.writeFileSync(path.join(evidence, [configuration.lang, configuration.theme, configuration.width, name].join('-') + '.png'), (await win.webContents.capturePage()).toPNG());
+  // A capture can fail while the off-screen window is not painting ("UnknownVizError"): repaint and try again.
+  const capture = async () => { for (let i = 0; ; i++) { try { return await win.webContents.capturePage(); } catch (error) { if (i >= 3) throw error; win.webContents.invalidate(); await pause(400); } } };
+  const shot = async name => fs.writeFileSync(path.join(evidence, [configuration.lang, configuration.theme, configuration.width, name].join('-') + '.png'), (await capture()).toPNG());
 
   // One journey: named steps, each one user action. Time and step count are recorded.
   let journey;
@@ -296,8 +298,10 @@ app.on('browser-window-created', (_, win) => {
       // J6 — build a curriculum from a template and follow its first step.
       await journeyRun(6, 'Curriculum from a template, first step', async () => {
         await ui.nav('pathways', '[data-pathways-space]');
-        await ui.clickText('open "Templates"', '[role=tab]', tr('pathwaysTabTemplates'));
-        await ui.click('use the first template', '[data-template-use]');
+        // KEY-754: templates live in the New pathway dialog.
+        await ui.click('choose "New pathway"', '[data-pathway-new]');
+        await ui.click('use the staged curriculum template', '[data-template-use=staged]');
+        await ui.click('create it', '[data-pathway-create-submit]');
         await until('!!document.querySelector("[data-pathway-next]")', 200);
         await shot('J6-pathway');
         if (!await has('[data-pathway-continue-main]')) {
@@ -483,17 +487,20 @@ app.on('browser-window-created', (_, win) => {
         const books = await evaluate('window.electronAPI.getAllBooks()');
         const enTitle = books.find(book => book.filePath === enEpubPath)?.title || books[0]?.title || '';
         await ui.nav('pathways', '[data-pathways-space]');
-        await ui.clickText('open "Templates"', '[role=tab]', tr('pathwaysTabTemplates'));
-        await ui.click('use the research template', '[data-template-use]');
-        await until('!!document.querySelector("[data-pathway-next]")', 200);
-        await ui.click('choose "Add a source for this step"', '[data-pathway-add-source]');
+        await ui.click('choose "New pathway"', '[data-pathway-new]');
+        await ui.click('use the research template', '[data-template-use=research]');
+        await ui.click('create it', '[data-pathway-create-submit]');
+        await until('!!document.querySelector("[data-pathway-page=research]")', 200);
+        await ui.click('choose "Add a source"', '[data-pathway-add-source-open]');
         await ui.type('search the books', '[data-pathway-resource-picker] [data-study-link-picker] input', '/books ' + enTitle.split(/\s+/).slice(0, 2).join(' '));
         await ui.clickText('pick the book', '[data-pathway-resource-picker] [data-study-link-picker] button', enTitle.slice(0, 20));
         await until('!!document.querySelector("[data-pathway-item-kind=resource]")');
         await ui.type('name a link', '[data-pathway-link-input]', config.lang === 'ar' ? 'مكتبة الشاملة' : 'Shamela library');
         await ui.type('give its address', 'input[aria-label=' + JSON.stringify(tr('pathwayLinkUrl')) + ']', 'https://shamela.ws/');
         await ui.clickText('add the link', 'button', tr('pathwayAddLink'));
-        await until('!!document.querySelector("[data-pathway-end] [data-pathway-item-kind=link]")');
+        await until('!!document.querySelector("[data-pathway-item-kind=link]")');
+        await ui.click('open the Steps tab', '[data-pathway-tab=steps]');
+        await until('document.querySelectorAll("[data-pathway-item-kind=step]").length > 1');
         // Order: move the second step up through its row menu.
         const order = () => evaluate('[...document.querySelectorAll("[data-pathway-item-kind=step]")].map(e=>e.dataset.pathwayItem)');
         const before = await order();
@@ -503,7 +510,7 @@ app.on('browser-window-created', (_, win) => {
         const after = await order();
         if (after[0] !== before[1] || after[1] !== before[0]) throw new Error('order did not change: ' + JSON.stringify({ before: before.slice(0, 2), after: after.slice(0, 2) }));
         for (const [format, action] of [['bib', 'export-bib'], ['md', 'export-md']]) {
-          await step('open the pathway menu', async () => { await evaluate('(()=>{const e=document.querySelector("[data-pathway-next]").parentElement;const r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:r.left+10,clientY:r.top+10}));})()'); await until('!!document.querySelector(\'[data-menu-action="' + action + '"]\')'); });
+          await step('open the pathway "More" menu', async () => { await evaluate('document.querySelector("[data-pathway-more]").click()'); await until('!!document.querySelector(\'[data-menu-action="' + action + '"]\')'); });
           await ui.click('export ' + format, '[data-menu-action="' + action + '"]');
           for (let i = 0; i < 40 && !fs.readdirSync(exportDir).some(f => f.endsWith('.' + format)); i++) await pause(150);
           const file = fs.readdirSync(exportDir).find(f => f.endsWith('.' + format));
@@ -526,18 +533,19 @@ app.on('browser-window-created', (_, win) => {
           const saved = await evaluate('window.electronAPI.ai.getSettings()');
           await evaluate('window.electronAPI.ai.saveSettings(' + JSON.stringify({ ...(saved || {}), enabled: true, provider: 'ollama', ollamaModel: 'stub', ollamaEndpoint: 'http://127.0.0.1:' + stub.address().port }) + ')');
           await ui.nav('pathways', '[data-pathways-space]');
-          await ui.clickText('open "Templates"', '[role=tab]', tr('pathwaysTabTemplates'));
-          await ui.type('type a subject', '[data-pathway-creator-form] input[aria-label=' + JSON.stringify(tr('pathwayAiSubject')) + ']', config.lang === 'ar' ? 'أصول الفقه' : 'Principles of jurisprudence');
-          await ui.clickText('choose "Draft with AI"', '[data-pathway-creator-form] button', tr('pathwayAiDraft'));
-          await until('document.querySelector("[data-pathway-creator-form] textarea")?.value.includes(' + JSON.stringify(outline.split('\n')[1].slice(2)) + ')', 120);
+          await ui.click('choose "New pathway"', '[data-pathway-new]');
+          await ui.click('choose "Draft with AI"', '[data-pathway-create-mode=ai]');
+          await ui.type('type a subject', '[data-pathway-create] input[aria-label=' + JSON.stringify(tr('pathwayAiSubject')) + ']', config.lang === 'ar' ? 'أصول الفقه' : 'Principles of jurisprudence');
+          await ui.clickText('draft it', '[data-pathway-create] button', tr('pathwayAiDraft'));
+          await until('document.querySelector("[data-pathway-outline]")?.value.includes(' + JSON.stringify(outline.split('\n')[1].slice(2)) + ')', 120);
           const extra = config.lang === 'ar' ? '\n- مراجعة الملاحظات' : '\n- Review the notes';
           await step('edit the draft (add a step)', async () => {
-            const current = await evaluate('document.querySelector("[data-pathway-creator-form] textarea").value');
-            await evaluate('(()=>{const e=document.querySelector("[data-pathway-creator-form] textarea");Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(e,' + JSON.stringify(current + extra) + ');e.dispatchEvent(new Event("input",{bubbles:true}));})()');
+            const current = await evaluate('document.querySelector("[data-pathway-outline]").value');
+            await evaluate('(()=>{const e=document.querySelector("[data-pathway-outline]");Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(e,' + JSON.stringify(current + extra) + ');e.dispatchEvent(new Event("input",{bubbles:true}));})()');
           });
           const name = (config.lang === 'ar' ? 'منهج تجريبي ' : 'Trial curriculum ') + config.theme + config.width;
-          await ui.type('name it', '[data-pathway-creator-form] input[aria-label=' + JSON.stringify(tr('pathwayName')) + ']', name);
-          await ui.clickText('create it', '[data-pathway-creator-form] button', tr('pathwayCreate'));
+          await ui.type('name it', '[data-pathway-name]', name);
+          await ui.click('create it', '[data-pathway-create-submit]');
           await until('!!document.querySelector("[data-pathway-next]")', 200);
           const pathway = (await evaluate('window.electronAPI.pathways.list()')).find(item => item.name === name);
           if (!pathway) throw new Error('pathway not created');
@@ -547,11 +555,13 @@ app.on('browser-window-created', (_, win) => {
           journey.notes.push('AI-drafted curriculum "' + name + '" has ' + steps.length + ' steps, kind ' + pathway.kind);
           // Progress tied to the planner: finish the first step in the Study planner, then see it counted here.
           await ui.nav('planner', '[data-study-planner]');
-          const task = (await evaluate('window.electronAPI.planner.list()')).find(item => item.title === steps[0].title);
+          // The step's own task: earlier rounds leave tasks with the same title.
+          const taskId = String(steps[0].reference || '').replace(/^task:/u, '');
+          const task = (await evaluate('window.electronAPI.planner.list()')).find(item => item.id === taskId);
           if (!task) throw new Error('the step is not in the planner');
           await step('mark the step done in the planner', async () => { await evaluate('window.electronAPI.planner.save(' + JSON.stringify({ ...task, expectedUpdatedAt: task.updatedAt, status: 'completed' }) + ')'); });
           await ui.nav('pathways', '[data-pathways-space]');
-          await ui.click('open the curriculum', '[data-pathway-row="' + pathway.id + '"] button');
+          await ui.click('open the curriculum', '[data-pathway-row="' + pathway.id + '"]');
           await until('(window.electronAPI.pathways.get(' + JSON.stringify(pathway.id) + ').then(d=>d.done===1))');
           await until('[...document.querySelectorAll("[data-pathway-progress], [role=progressbar]")].some(e=>/1/.test(e.getAttribute("aria-valuenow")||e.textContent))', 60);
           await shot('J14-curriculum');

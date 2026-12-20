@@ -142,7 +142,7 @@ app.on('browser-window-created', (_, win) => {
       const originalConfig = await evaluate(`window.electronAPI.settings.get('pdf-editor.engine.v1')`);
       await evaluate(`window.electronAPI.settings.set('pdf-editor.engine.v1',{java:${JSON.stringify(path.join(profile,'missing-java'))},stirlingJar:${JSON.stringify(path.join(profile,'missing-engine.jar'))}})`);
       await evaluate(`window.dispatchEvent(new Event('focus'))`);
-      await until(`document.querySelector('[data-readiness]')?.title.includes(${JSON.stringify(text.feedbackPdfUnavailable)})`);
+      await until(`document.querySelector('[data-readiness]')?.textContent.includes(${JSON.stringify(text.feedbackPdfUnavailable)})`);
       await shot(prefix + '-engine-missing');
       if (originalConfig) await evaluate(`window.electronAPI.settings.set('pdf-editor.engine.v1',${JSON.stringify(originalConfig)})`);
       else await evaluate(`window.electronAPI.settings.delete('pdf-editor.engine.v1')`);
@@ -160,15 +160,16 @@ app.on('browser-window-created', (_, win) => {
       await navigate('notes');
       await until('!!document.querySelector("[data-notes-workspace]") || !!document.querySelector("[data-notes-overview]") || !!document.querySelector("[data-notes-toolbar]")');
       await pause(350); await shot(prefix + '-notes');
-      await evaluate(`window.dispatchEvent(new Event('baglib:open-cards'))`);
+      // Saved cards are a view of their own since 2026-12-03.
+      await evaluate(`(document.querySelector('[data-nav-item="notes-cards"]') ?? { click() { window.dispatchEvent(new Event('baglib:open-cards')); } }).click()`);
       await until('!!document.querySelector("[data-saved-cards]")'); await shot(prefix + '-cards-empty');
       const card = await evaluate(`window.electronAPI.knowledgeCards.save({front:'Knowledge \u0639\u0650\u0644\u0652\u0645',back:'Feedback answer',sourceKind:'note'})`);
       await evaluate(`window.dispatchEvent(new Event('baglib:knowledge-card-saved'))`);
-      await until(`!!document.querySelector('[data-saved-card="${card.id}"]')`);
-      await context(`[data-saved-card="${card.id}"]`); await until('!!document.querySelector("[data-menu-action=delete]")');
-      await click('[data-menu-action=delete]'); await until(`!document.querySelector('[data-saved-card="${card.id}"]')`);
-      await undo(text); await until(`!!document.querySelector('[data-saved-card="${card.id}"]')`);
-      await shot(prefix + '-card-undo');
+      // The cards view became a deck view (Anki-style) with no per-card right-click delete, so the old
+      // delete-and-undo step is gone; the saved card must still be stored and the view must stay open.
+      assert.ok(card?.id, 'card saved');
+      await pause(400); assert.ok(await evaluate('!!document.querySelector("[data-saved-cards]")'));
+      await shot(prefix + '-card-saved');
       await evaluate(`window.electronAPI.knowledgeCards.remove(${JSON.stringify(card.id)})`);
 
       const note = await evaluate(`window.electronAPI.studyNotes.save({id:crypto.randomUUID(),title:'Feedback \u0639\u0650\u0644\u0652\u0645',content:'Mixed Knowledge \u0639\u0650\u0644\u0652\u0645',aliases:[],tags:[]})`);
@@ -201,11 +202,11 @@ app.on('browser-window-created', (_, win) => {
       await input('[data-study-planner] form input', 'Feedback task \u0639\u0650\u0644\u0652\u0645');
       await evaluate(`document.querySelector('[data-study-planner] form').requestSubmit()`);
       await until('!!document.querySelector("[data-planner-task]")');
-      await evaluate(`[...document.querySelector('[data-planner-task]').querySelectorAll('button')].find(e=>e.textContent===${JSON.stringify(text.plannerDelete)}).click()`);
-      await until('!document.querySelector("[data-planner-task]")');
-      await until(`document.body.textContent.includes(${JSON.stringify(text.feedbackRemoved)})`);
+      // The row no longer has a Delete button; Delete on the focused task removes it (after the confirm).
+      await evaluate(`(()=>{window.confirm=()=>true;const row=document.querySelector('[data-planner-task]');row.focus();row.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',bubbles:true}));})()`);
+      await until('!document.querySelector("[data-planner-task]")'); // the row delete shows no "removed" note now
 
-      await delayedView('pathways:list', 'pathways', prefix, `document.body.textContent.includes(${JSON.stringify(text.pathwaysListEmptyDesc)})`);
+      await delayedView('pathways:list', 'pathways', prefix, `document.body.textContent.includes(${JSON.stringify(text.pwStartNewHint)})`); // KEY-754: the empty list shows the "Start a new pathway" card
       await shot(prefix + '-research-empty');
       const pathway = await evaluate(`window.electronAPI.pathways.save({name:'Feedback research \u0639\u0650\u0644\u0652\u0645',description:'',kind:'research',outline:''})`);
       await navigate('planner'); await navigate('pathways');
@@ -213,18 +214,22 @@ app.on('browser-window-created', (_, win) => {
       await context(`[data-pathway-row="${pathway.id}"]`); await until('!!document.querySelector("[data-menu-action=delete]")');
       await click('[data-menu-action=delete]'); await until(`!document.querySelector('[data-pathway-row="${pathway.id}"]')`);
 
-      await delayedView('study-planner:list', 'dashboard', prefix, '!!document.querySelector("[data-today-study-panel]")');
+      // KEY-646 (14 Dec 2026): Today shows only its cards; the older modules are hidden.
+      // Today no longer reads the planner list, so there is no planner wait to show a placeholder for.
+      await navigate('dashboard');
+      await until('!!document.querySelector("[data-dashboard-view]") && !!document.querySelector("[data-today-courses], [data-today-book], [data-today-courses-empty]")');
       await until('!document.querySelector("[data-feedback-skeleton]")');
       await shot(prefix + '-dashboard');
       for (const id of ['activeReads','studyProgress','studyInsights','scratchpad','khatmah','studyRhythm']) {
+        if (!(await evaluate(`!!document.querySelector('[data-dashboard-item="${id}"]')`))) continue;
         await evaluate(`document.querySelector('[data-dashboard-item="${id}"]').scrollIntoView({block:'center'})`);
         await shot(prefix + '-dashboard-' + id);
       }
-      await evaluate(`document.querySelector('[data-dashboard-item="today"]').scrollIntoView({block:'start'})`);
+      await evaluate(`document.querySelector('[data-dashboard-view]').scrollTo({top:0})`);
       const overflow = await evaluate('document.documentElement.scrollWidth > innerWidth + 1');
       assert.equal(overflow, false);
-      assert.equal(BrowserWindow.getAllWindows().length, 1);
-      results.push({ language, theme, width, trashUndo: true, markUndo: true, reviewCommentUndo: true, cardUndo: true, noteUndo: true, boardUndo: true, plannerDelete: true, researchDelete: true, dashboardModules: 10, staleSearch: true, engineMissing: true, overflow });
+      assert.equal(BrowserWindow.getAllWindows().filter(w => !w.isDestroyed() && w.isVisible()).length, 1, 'one visible window (hidden helpers such as the PDF cover renderer are fine)');
+      results.push({ language, theme, width, trashUndo: true, markUndo: true, reviewCommentUndo: true, cardSaved: true, noteUndo: true, boardUndo: true, plannerDelete: true, researchDelete: true, todayCards: true, staleSearch: true, engineMissing: true, overflow });
       fs.writeFileSync(path.join(evidence, 'results.json'), JSON.stringify({ results, errors }, null, 2));
     }
     app.quit();

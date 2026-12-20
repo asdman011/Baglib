@@ -36,10 +36,15 @@ app.on('browser-window-created',(_,owner)=>{
     await until(`!!document.querySelector('[data-menu-action="${action}"]')`);
     await evaluate(`document.querySelector('[data-menu-action="${action}"]').click()`);
   };
+  // KEY-754: templates, the own outline and the AI draft live in the New pathway dialog.
   const templates = async () => {
     await evaluate("window.dispatchEvent(new CustomEvent('baglib:new-pathway'))");
-    await until('!!document.querySelector("[data-template-card=research]")');
+    await until('!!document.querySelector("[data-pathway-create] [data-template-card=research]")');
   };
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const setField = (selector, value) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  const more = async action => { await click('[data-pathway-more]'); await until(`!!document.querySelector('[data-menu-action="${action}"]')`); await click(`[data-menu-action="${action}"]`); };
+  const fileAppears = async file => { for (let index = 0; index < 50 && !fs.existsSync(file); index++) await pause(200); assert.ok(fs.existsSync(file), 'exported ' + file); };
   const shot=async name=>{await pause(500);owner.webContents.invalidate();await pause(300);await fs.promises.writeFile(path.join(directory,`${name}.png`),(await owner.webContents.capturePage()).toPNG());};
   const noOverflow=async()=>assert.ok(await evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),'page overflows sideways');
   (async()=>{
@@ -58,28 +63,30 @@ app.on('browser-window-created',(_,owner)=>{
 
       console.log('STAGE', language, 'pathways');
       // KEY-248 and KEY-249 through the real view
-      await evaluate("document.querySelector('[data-nav-item=pathways]').click()");await until('!!document.querySelector("[data-pathways-space]")');await templates();await menu('[data-template-card=research]', 'customize');
-      assert.equal(await evaluate("document.querySelector('[dir]').dir"),language==='ar'?'rtl':'ltr');
-      await fill(L.name,`بحث ${language}`);
-      await until("document.querySelector('textarea').value.includes('#')");
-      await press(L.create);await until(`document.querySelector('[data-pathway-title]')?.textContent===${JSON.stringify(`بحث ${language}`)}`);
+      await evaluate("document.querySelector('[data-nav-item=pathways]').click()");await until('!!document.querySelector("[data-pathways-space]")');await templates();await click('[data-template-use=research]');
+      assert.equal(await evaluate("document.querySelector('[data-pathway-create]').dir"),language==='ar'?'rtl':'ltr');
+      await setField('[data-pathway-name]',`بحث ${language}`);
+      await click('[data-pathway-create-submit]');await until(`document.querySelector('[data-pathway-title]')?.textContent===${JSON.stringify(`بحث ${language}`)}`);
       const list=await evaluate('window.electronAPI.pathways.list()');
       const research=list.find(item=>item.name===`بحث ${language}`);assert.equal(research.kind,'research');assert.equal(research.steps,8);
+      await click('[data-pathway-add-source-open]');
       await fill(L.linkTitle,'مقال عن الموضوع');await fill(L.linkUrl,'https://example.com/مقال');await press(L.addLink);
-      await until(`[...document.querySelectorAll('button')].some(b=>b.textContent==='مقال عن الموضوع')`);
+      await until(`document.querySelector('[data-source-list]')?.textContent.includes('مقال عن الموضوع')`);
       await menu('[data-pathway-item-kind=link]', 'pin');await until(`window.electronAPI.pathways.get('${research.id}').then(row=>row.items.some(item=>item.pinned))`);
       await evaluate(`window.electronAPI.pathways.addItem({pathwayId:'${research.id}',section:'',kind:'resource',reference:'book:wave5-book',title:'فتح الباري'})`);
-      await fill(L.step,'خطوة مضافة');await press(L.addStep);await until(`document.body.textContent.includes('خطوة مضافة')`);
-      await evaluate("document.querySelector('main input[type=checkbox]').click()");
-      await until(`document.querySelector('[data-pathway-progress] [role=progressbar]')?.getAttribute('aria-valuenow')==='1'`);
+      await click('[data-pathway-tab=steps]');await until('!!document.querySelector(\'[data-pathway-add-step=""]\')');
+      await evaluate(`[...document.querySelectorAll('[data-pathway-add-step=""]')].pop().click()`);await until('!!document.querySelector("[data-pathway-step-input]")');
+      await setField('[data-pathway-step-input]','خطوة مضافة');await evaluate("document.querySelector('[data-pathway-step-input]').form.requestSubmit()");await until(`document.body.textContent.includes('خطوة مضافة')`);
+      await evaluate("document.querySelector('[data-pathway-steps-panel] input[type=checkbox], [role=tabpanel] input[type=checkbox]').click()");
+      await until(`window.electronAPI.pathways.get('${research.id}').then(row=>row.done===1)`);
       const before=(await evaluate(`window.electronAPI.pathways.get('${research.id}')`)).items.map(item=>item.id);
       await menu('[data-pathway-item-kind=step]', 'down');
       await until(`window.electronAPI.pathways.get('${research.id}').then(row=>row.items.map(item=>item.id).join()!==${JSON.stringify(before.join())})`);
       const detail=await evaluate(`window.electronAPI.pathways.get('${research.id}')`);
       assert.equal(detail.items.filter(item=>item.pinned).length,1);assert.equal(detail.done,1);assert.notDeepEqual(detail.items.map(item=>item.id),before);
-      await menu('[data-pathway-header] [data-context-surface]', 'export-bib');await until(`!!document.querySelector('[data-pathway-header] [role=status]')`);
+      await more('export-bib');await fileAppears(path.join(directory,`بحث ${language}.bib`));await pause(300);
       const bib=fs.readFileSync(path.join(directory,`بحث ${language}.bib`),'utf8');assert.match(bib,/فتح الباري/u);assert.match(bib,/url = \{https:\/\/example.com/u);
-      await menu('[data-pathway-header] [data-context-surface]', 'export-md');await pause(400);assert.match(fs.readFileSync(path.join(directory,`بحث ${language}.md`),'utf8'),/مقال عن الموضوع/u);
+      await click('[data-pathway-export-md]');await fileAppears(path.join(directory,`بحث ${language}.md`));await pause(300);assert.match(fs.readFileSync(path.join(directory,`بحث ${language}.md`),'utf8'),/مقال عن الموضوع/u);
       await noOverflow();await shot(`pathways-${language}-1280`);
       owner.setContentSize(480,1000);await pause(500);await noOverflow();await shot(`pathways-${language}-480`);owner.setContentSize(1280,900);
       const tasks=await evaluate('window.electronAPI.planner.list()');
@@ -88,13 +95,15 @@ app.on('browser-window-created',(_,owner)=>{
       assert.equal((await evaluate(`window.electronAPI.pathways.get('${research.id}')`)).done,2);
       result.pathways={steps:detail.steps,planner:true,bibtex:true,markdown:true};
 
-      await templates();await fill(L.ai,'أصول الفقه');await press(L.draft);
-      await until(`document.querySelector('textarea').value.includes('قراءة المقدمة')`);
-      await fill(L.name,`منهج ${language}`);await press(L.create);await until(`document.querySelector('[data-pathway-title]')?.textContent===${JSON.stringify(`منهج ${language}`)}`);
+      await templates();await click('[data-pathway-create-mode=ai]');await fill(L.ai,'أصول الفقه');await press(L.draft);
+      await until(`document.querySelector('[data-pathway-outline]')?.value.includes('قراءة المقدمة')`);
+      await setField('[data-pathway-name]',`منهج ${language}`);await click('[data-pathway-create-submit]');await until(`document.querySelector('[data-pathway-title]')?.textContent===${JSON.stringify(`منهج ${language}`)}`);
       assert.equal((await evaluate('window.electronAPI.pathways.list()')).find(item=>item.name===`منهج ${language}`).kind,'curriculum');
-      await templates();await fill(L.ai,'stub-fail');await press(L.draft);await until("document.querySelector('[role=alert]')");
+      await templates();await click('[data-pathway-create-mode=ai]');await fill(L.ai,'stub-fail');await press(L.draft);await until("document.querySelector('[data-pathway-create] [role=alert]')");
+      await click('[data-pathway-create] header button');await until("!document.querySelector('[data-pathway-create]')");
       result.aiDraft={draft:true,refusedEmpty:true};
 
+      if(process.env.BAGLIB_WAVE5_ONLY==='pathways'){results.push(result);console.log(JSON.stringify(result));continue;} // run only the Pathways stage
       console.log('STAGE', language, 'discovery');
       // KEY-250
       await evaluate("document.querySelector('[data-nav-item=search]').click()");await until(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===${JSON.stringify(L.sources)})`);

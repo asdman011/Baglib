@@ -82,9 +82,7 @@ app.on('browser-window-created', (_, win) => {
     await view('library', 2000);
     await byName('/Advanced filters|تصفية متقدمة|مرشحات متقدمة|فلاتر متقدمة/i'); await pause(700);
     await drag('library filters', '[data-library-filters-pane]', 'end');
-    await view('pathways', 2000);
-    await drag('pathway list', '[data-pathway-list]', 'end');
-    await drag('pathway end', '[data-pathway-end]', 'start');
+    // KEY-754: Pathways is one column now, with no side panels to resize.
     await view('lectures', 1500);
     await drag('lecture list', '[data-lecture-series-list]', 'end');
     await view('sunnah', 2500);

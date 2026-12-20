@@ -103,7 +103,7 @@ try {
     assert.equal(r.narrow.overflow, false, `${lang}: no horizontal overflow at 480px`);
     assert.equal(r.light.dark, false, `${lang}: light theme applied`);
     assert.equal(r.light.rows, 2, `${lang}: both rows in light theme`);
-    assert.ok(r.light.minContrast >= 4.5, `${lang}: light theme text contrast >= 4.5 (got ${r.light.minContrast.toFixed(2)})`);
+    assert.ok(r.light.minContrast >= 4.5, `${lang}: light theme text contrast >= 4.5 (got ${r.light.minContrast.toFixed(2)}: ${r.light.faintest})`);
     assert.equal(r.pathwayOpen.selected, true, `${lang}: pathway row opens that pathway`);
     assert.equal(r.pathwayOpen.stepFocused && r.pathwayOpen.stepVisible, true, `${lang}: the next step is in view and highlighted`);
     assert.ok(r.lectureOpen.src.includes(r.lectureOpen.expectedFile), `${lang}: the next lecture opens (${r.lectureOpen.src})`);
@@ -113,6 +113,8 @@ try {
     console.log(`[courses-card-live] ${lang}: PASS rows=${r.filled.rows.map((row) => `${row.kind}:${row.amount}`).join(', ')} lecture=${r.lectureOpen.time.toFixed(1)}s lightContrast=${r.light.minContrast.toFixed(2)}`);
   }
   exitCode = 0;
+} catch (error) {
+  console.error('[courses-card-live] FAIL', error.message);
 } finally {
   await Promise.race([
     (async () => {

@@ -31,7 +31,7 @@ const DETAIL_LABEL: Record<NonNullable<TodayCourseRow['nextDetail']>, Translatio
 };
 
 const RESUME = 'inline-flex shrink-0 items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer';
-const RESUME_MAIN = 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600';
+const RESUME_MAIN = 'bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-emerald-700 dark:hover:bg-emerald-600';
 const RESUME_QUIET = 'border border-border bg-surface text-text hover:bg-surface-raised';
 
 /** m:ss or h:mm:ss for a saved lecture position. */

@@ -4,7 +4,9 @@
 // pathway, then the online courses.
 
 import React, { useMemo, useState } from 'react';
-import { BookOpen, CalendarDays, GraduationCap, Plus, Search } from 'lucide-react';
+import { BookOpen, CalendarDays, ExternalLink, GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
+import { ContextMenu } from '../../ui/ContextMenu';
+import { useToast } from '../../ui/Toast';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useAddons } from '../../features/useAddons';
 import { normalizeArabicForSearch } from '../../../../shared/poetry';
@@ -22,9 +24,14 @@ type Show = 'all' | 'curriculum' | 'research';
 export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data: PathwaysData; focus: PathwayFocus; actions: PathwayActions; onOpen: (id: string) => void; onCreate: () => void }) {
   const { t } = useWorkspace();
   const { isEnabled } = useAddons();
+  const { showToast } = useToast();
   const [show, setShow] = useState<Show>('all');
   const [query, setQuery] = useState('');
   const counts = { all: focus.all.length, curriculum: focus.all.filter(row => row.kind === 'curriculum').length, research: focus.all.filter(row => row.kind === 'research').length };
+  const remove = (id: string) => {
+    if (!window.confirm(t('pathwayDeleteConfirm'))) return;
+    void window.electronAPI.pathways.remove(id).then(() => { showToast({ message: t('feedbackRemoved') }); actions.refresh(); }).catch(actions.fail);
+  };
   const needle = normalizeArabicForSearch(query.trim().toLowerCase());
   const visible = focus.all.filter(row => (show === 'all' || row.kind === show) && (!needle || normalizeArabicForSearch(row.name.toLowerCase()).includes(needle)));
 
@@ -66,7 +73,10 @@ export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data:
       </div>
       {needle && visible.length === 0 && <p className="text-sm text-text-muted">{t('pwNoMatch')}</p>}
       <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]" data-pathway-list>
-        {visible.map(entry => <li key={entry.id}><PathwayCard entry={entry} data={data} onOpen={onOpen} /></li>)}
+        {visible.map(entry => <ContextMenu as="li" key={entry.id} className="list-none outline-none" items={[
+          { id: 'open', label: t('pathwayMenuOpen'), icon: <ExternalLink className="size-4 rtl:-scale-x-100" />, onClick: () => onOpen(entry.id) },
+          { id: 'delete', label: t('pathwayDelete'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => remove(entry.id) },
+        ]}><PathwayCard entry={entry} data={data} onOpen={onOpen} /></ContextMenu>)}
         {!needle && <li>
           <button type="button" onClick={onCreate} data-pathway-new-card className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border-hover p-5 text-center text-text-muted hover:bg-surface-hover">
             <Plus className="size-7" aria-hidden="true" />

@@ -38,6 +38,12 @@ app.on('browser-window-created', (_, win) => {
     throw new Error(`Timeout waiting for: ${code}`);
   };
 
+  const openCurriculum = async () => {
+    await until('!!document.querySelector("[data-pathway-page=curriculum]") || !!document.querySelector("[data-pathway-row]")');
+    if (!(await evaluate('!!document.querySelector("[data-pathway-page=curriculum]")'))) await evaluate('document.querySelector("[data-pathway-row]").click()');
+    await until('!!document.querySelector("[data-pathway-page=curriculum] [data-pathway-stage]")');
+    await pause(600);
+  };
   const shot = async (name) => {
     win.show();
     win.focus();
@@ -115,6 +121,13 @@ app.on('browser-window-created', (_, win) => {
         isAr ? 'قراءة نموذج الانحدار الخطي' : 'Reading Linear Regression Models'
       );
 
+      // KEY-754: stages are groups of steps, so each section also gets one step to tick off.
+      const stepTitles = isAr ? ['حل تمارين التباين', 'حل تمارين التغاير', 'حل تمارين الانحدار'] : ['Variance exercises', 'Covariance exercises', 'Regression exercises'];
+      [secVariance, secCovariance, secRegression].forEach((section, index) => {
+        db.prepare(`INSERT OR REPLACE INTO study_task (id, title, description, status, created_at, updated_at) VALUES (?, ?, '', 'open', datetime('now'), datetime('now'))`).run(`t-step-${index}`, stepTitles[index]);
+        db.prepare(`INSERT OR REPLACE INTO pathway_item (id, collection_id, section, kind, reference, title, sort_order, created_at) VALUES (?, ?, ?, 'step', ?, ?, ?, datetime('now'))`).run(`step-${index}`, pathwayId, section, `task:t-step-${index}`, stepTitles[index], 10 + index);
+      });
+
       // Save initial prerequisites:
       // Covariance -> Variance
       // Regression -> Covariance, Variance
@@ -147,7 +160,8 @@ app.on('browser-window-created', (_, win) => {
       db.close();
     }
 
-    // Refresh view
+    // Refresh view (the welcome guide is marked seen first, so it cannot cover the screenshots)
+    await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true })");
     win.reload();
     await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")');
     await pause(1000);
@@ -158,31 +172,35 @@ app.on('browser-window-created', (_, win) => {
     win.setContentSize(1280, 900);
     await pause(800);
 
-    await until('!!document.querySelector("[data-today-prereq-hint]")');
-    const hintText = await evaluate('document.querySelector("[data-today-prereq-hint]").innerText');
-    console.log(`[live] Found Today Revisit Hint: ${hintText.replace(/\n+/g, ' ')}`);
-    assert.ok(hintText.includes(secVariance), 'Hint recommends weakest prerequisite (Variance)');
-    assert.ok(hintText.includes(secRegression), 'Hint mentions struggling section (Regression)');
-
-    await shot('01-today-prereq-hint-1280');
+    // KEY-646 (14 Dec 2026) hid Today's older modules, the revisit hint with them. The service must still
+    // produce the hint; the Today steps run only when the hint is on screen.
+    const hints = await evaluate('window.electronAPI.pathwayPrerequisites.getHints()');
+    assert.ok(hints.some(h => h.weakestPrerequisite === secVariance && h.failingSection === secRegression), 'Service recommends Variance for Regression');
+    const todayHint = await until('!!document.querySelector("[data-today-prereq-hint]")', 8000).then(() => true, () => false);
+    console.log(`[live] Today shows the revisit hint: ${todayHint}`);
+    if (todayHint) {
+      const hintText = await evaluate('document.querySelector("[data-today-prereq-hint]").innerText');
+      assert.ok(hintText.includes(secVariance), 'Hint recommends weakest prerequisite (Variance)');
+      assert.ok(hintText.includes(secRegression), 'Hint mentions struggling section (Regression)');
+      await shot('01-today-prereq-hint-1280');
+    }
 
     // -------------------------------------------------------------------------
     // Phase 2: Verify Pathways View Prerequisites & Cycle Rejection (1280px)
     // -------------------------------------------------------------------------
     // Click the revisit button directly on the hint to navigate to Pathways view!
-    await evaluate('document.querySelector("[data-today-prereq-revisit]").click()');
+    if (todayHint) await evaluate('document.querySelector("[data-today-prereq-revisit]").click()');
+    else await evaluate('document.querySelector("[data-nav-item=pathways]").click()');
     await pause(800);
 
-    // Select the curriculum pathway in the sidebar list
-    await until('!!document.querySelector("aside ul button")');
-    await evaluate('document.querySelector("aside ul button").click()');
-    await pause(600);
-
-    await until('!!document.querySelector("[data-pathway-prereq-edit]")');
+    // KEY-754: the hint opens the pathway's own page; from the list, open its card.
+    await openCurriculum();
     await shot('02-pathways-curriculum-sections-1280');
 
-    // Click to edit dependencies for Variance to test cycle detection
-    await evaluate(`document.querySelector('[data-pathway-prereq-edit="${secVariance}"]').click()`);
+    // Edit Variance's prerequisites from its stage menu to test cycle detection
+    await evaluate(`(() => { const e = document.querySelector('[data-pathway-stage="${secVariance}"] > div'); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 20 })); })()`);
+    await until('!!document.querySelector("[data-menu-action=prereqs]")');
+    await evaluate('document.querySelector("[data-menu-action=prereqs]").click()');
     await pause(500);
     await until(`!!document.querySelector('[data-pathway-prereq-selector="${secVariance}"]')`);
 
@@ -201,6 +219,7 @@ app.on('browser-window-created', (_, win) => {
     // -------------------------------------------------------------------------
     // Phase 3: Verify Dismissal on Today Panel (1280px)
     // -------------------------------------------------------------------------
+    if (todayHint) {
     // Navigate back to Dashboard / Today
     const homeLabel = isAr ? 'الرئيسية' : 'Dashboard';
     await evaluate(`document.querySelector('button[aria-label="${homeLabel}"]').click()`);
@@ -217,6 +236,7 @@ app.on('browser-window-created', (_, win) => {
     console.log('[live] Hint successfully dismissed.');
 
     await shot('04-today-hint-dismissed-1280');
+    }
 
     // -------------------------------------------------------------------------
     // Phase 4: Mobile View (480px) with 0 Horizontal Overflow
@@ -224,6 +244,7 @@ app.on('browser-window-created', (_, win) => {
     win.setContentSize(480, 800);
     await pause(800);
 
+    if (todayHint) {
     // Clear dismissal directly in settings so we can capture the hint at 480px
     const db2 = new Database(dbPath);
     db2.prepare(`DELETE FROM app_settings WHERE key LIKE 'pathways.prerequisites.dismissed.v1:%'`).run();
@@ -241,15 +262,13 @@ app.on('browser-window-created', (_, win) => {
     assert.ok(scrollWidth <= clientWidth + 2, `No horizontal overflow at 480px (scrollWidth: ${scrollWidth} <= clientWidth: ${clientWidth})`);
 
     await shot('05-today-prereq-hint-480');
+    }
 
     // Pathways view at 480px
     const pathwaysLabel = isAr ? 'المسارات' : 'Pathways';
     await evaluate(`document.querySelector('button[aria-label="${pathwaysLabel}"]').click()`);
     await pause(800);
-    await until('!!document.querySelector("aside ul button")');
-    await evaluate('document.querySelector("aside ul button").click()');
-    await pause(600);
-    await until('!!document.querySelector("[data-pathway-prereq-edit]")');
+    await openCurriculum();
 
     const pwScrollWidth = await evaluate('document.documentElement.scrollWidth');
     const pwClientWidth = await evaluate('document.documentElement.clientWidth');
