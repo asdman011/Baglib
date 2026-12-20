@@ -12,7 +12,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { BookOpenCheck, Layers, Sparkles, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { BOOK_REVISION_EVENT, requestBookRevision, type BookRevisionRequest } from '../../libs/revision-intent';
@@ -116,7 +116,7 @@ export function BookRevisionHost({
   initialRequest?: BookRevisionRequest | null;
   initialFinished?: { workId: string; title: string } | null;
 } = {}) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [finished, setFinished] = useState<{ workId: string; title: string } | null>(initialFinished ?? null);
   const [finishedState, setFinishedState] = useState<{ busy: boolean; message: string | null }>({ busy: false, message: null });
   const [deckDialog, setDeckDialog] = useState<{ workId?: string } | null>(() =>

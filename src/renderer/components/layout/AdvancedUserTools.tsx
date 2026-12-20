@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { PendingLibraryNotice, useBackupError, useByteSize } from '../sync/CloudBackupPanel';
 import { ADVANCED_USER_SETTING, SQL_CONSOLE_LIMITS, type SqlCell, type SqlQueryResult } from '../../../shared/catalog-export';
@@ -8,7 +8,7 @@ import type { DriveBackupError, DriveBackupResult, DriveBackupStatus, KeptDataba
 
 /** The advanced-user option (KEY-64) and what it shows. */
 export function AdvancedUserTools() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [on, setOn] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState<DriveBackupStatus | null>(null);
@@ -36,7 +36,7 @@ export function AdvancedUserTools() {
 }
 
 function SqlConsole() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [sql, setSql] = useState('SELECT name, type FROM sqlite_master ORDER BY name');
   const [result, setResult] = useState<SqlQueryResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +82,7 @@ function usePrepare(onPrepared: () => void) {
 }
 
 function ResetLibrary({ onPrepared }: { onPrepared: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [phrase, setPhrase] = useState('');
   const words = useBackupError();
   const { busy, error, prepare } = usePrepare(onPrepared);
@@ -96,7 +96,7 @@ function ResetLibrary({ onPrepared }: { onPrepared: () => void }) {
 }
 
 function KeptLibraries({ onPrepared }: { onPrepared: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const size = useByteSize();
   const [kept, setKept] = useState<KeptDatabase[] | null>(null);
   const words = useBackupError();

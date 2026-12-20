@@ -25,7 +25,7 @@ import { formatCoverUrl } from '../../utils/file-path-helper';
 import type { TranslationKey } from '../../translations';
 import { BookItem } from '../../types/library';
 import { MetadataProvenance } from '../../../shared/types/work';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 interface GeekMetadataModalProps {
   isOpen: boolean;
@@ -38,7 +38,7 @@ export const GeekMetadataModal: React.FC<GeekMetadataModalProps> = ({
   onClose,
   book,
 }) => {
-  const { lang, dir, t } = useWorkspace();
+  const { lang, dir, t } = useThemeLanguage();
   const [activeTab, setActiveTab] = useState<'attribution' | 'audit' | 'raw'>('attribution');
   const [copiedJson, setCopiedJson] = useState(false);
   const [copiedTrace, setCopiedTrace] = useState(false);

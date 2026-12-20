@@ -31,7 +31,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useTabKeysActive, useWorkspace } from '../context/WorkspaceContext';
+import { useTabKeysActive, useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import {
   BOARD_COLORS,
   freeSpot,
@@ -82,7 +82,7 @@ function BoardItemContext({ item, onEdit, onRemove, ...props }: Omit<React.Compo
   onEdit: () => void;
   onRemove: () => void;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { openLink, linkMenuItems } = useOpenStudyLink();
   const baseItems = contextActions('board', {
     open: item.target ? () => void openLink(item.target!).catch(() => {}) : undefined,
@@ -950,7 +950,7 @@ export function BoardsWorkspace({
   notes: StudyNote[];
   onClose?: () => void;
 }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [boards, setBoards] = useState<BoardSummary[]>([]);

@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoonStar, Settings2, VolumeX, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { PRAYER_LABELS } from '../../../shared/athan-calculator';
 import { NOTIFICATION_PREFERENCES_EVENT } from '../../../shared/notification-preferences';
@@ -15,7 +15,7 @@ const openNotificationSettings = () => window.dispatchEvent(new CustomEvent('bag
  * behind cannot be clicked, focused or driven by shortcuts. "Bypass now" is offered only when the user allows it.
  */
 export function QuietLockGate() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [status, setStatus] = useState<LockStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [noteFor, setNoteFor] = useState<string | null>(null);

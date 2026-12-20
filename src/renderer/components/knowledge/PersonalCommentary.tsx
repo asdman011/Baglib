@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PenLine, Search, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Skeleton } from '../ui/Skeleton';
 import { NoteHistory } from '../notes/NoteHistory';
 import { COMMENTARY_KINDS, type CommentaryEntry, type CommentaryKind } from '../../../shared/personal-commentary';
@@ -21,7 +21,7 @@ const KIND_LABELS = { reflection: 'commentaryReflection', question: 'commentaryQ
 
 /** The user's own words on a source. With no `reference` it only searches all of them. */
 export function PersonalCommentary({ reference }: { reference?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const [entries, setEntries] = useState<CommentaryEntry[]>([]);
   const [query, setQuery] = useState('');

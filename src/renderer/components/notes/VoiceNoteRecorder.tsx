@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, Pause, Play, Settings2, Square } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue } from '../../../shared/subtitles';
@@ -25,7 +25,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   onRecorded,
   compact = false,
 }) => {
-  const { dir, t } = useWorkspace();
+  const { dir, t } = useThemeLanguage();
   const [state, setState] = useState<'idle' | 'recording' | 'paused' | 'finalizing'>('idle');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [level, setLevel] = useState(0);

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { matchesKeyCode } from '../actions/shortcuts';
 import { SlidersHorizontal, Sparkles, Unlock } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import type { CustomStudyAction, DeckOverviewData, DeckTreeNode } from '../../../shared/srs';
@@ -21,7 +21,7 @@ export const DeckOverviewScreen: React.FC<DeckOverviewScreenProps> = ({
   onOpenOptions,
   onOpenDeckOverview,
 }) => {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const [data, setData] = useState<DeckOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);

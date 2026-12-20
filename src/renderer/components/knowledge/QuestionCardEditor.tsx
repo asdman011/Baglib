@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { Sparkles, X, BookOpen, Save } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { QUESTION_KINDS, kindKey, validateQuestion, type QuestionKind } from '../../../shared/practice';
 import type { KnowledgeCard, SaveCardInput } from '../../../shared/types/knowledge-cards';
@@ -16,7 +16,7 @@ export interface QuestionCardEditorProps {
 }
 
 export function QuestionCardEditor({ card, initial, onSaved, onCancel }: QuestionCardEditorProps) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const saving = useRef(false);
   const seed = card ?? initial;
 

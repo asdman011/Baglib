@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, HelpCircle, MoreHorizontal } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -127,7 +127,7 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [presets, setPresets] = useState<SrsPreset[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('');
   const [collectionOpts, setCollectionOpts] = useState<SrsCollectionOptions>({

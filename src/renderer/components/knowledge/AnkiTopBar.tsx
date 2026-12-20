@@ -11,7 +11,7 @@ import {
   UserCheck,
   Wrench,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { AnchoredPopup } from '../ui/Layer';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 
@@ -50,7 +50,7 @@ export const AnkiTopBar: React.FC<AnkiTopBarProps> = ({
   onOpenPreserved,
   preservedCount = 0,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [toolsOpen, setToolsOpen] = useState(false);
   const toolsBtnRef = useRef<HTMLButtonElement>(null);
 

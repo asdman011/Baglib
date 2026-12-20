@@ -5,7 +5,12 @@ import { requestAssistant } from '../components/ai/AssistantContext';
 import { parseBookTarget, validStudyTarget } from '../../shared/study-notes';
 import { seriesOfTarget } from '../../shared/library-series';
 import { linkOpensNewTab } from '../../shared/workspace-tabs';
-import { useTabsOptional, useWorkspace } from '../components/context/WorkspaceContext';
+import {
+  useTabsOptional,
+  useTabView,
+  useThemeLanguage,
+  useWorkspaceLibraryActions,
+} from '../components/context/WorkspaceContext';
 import type { MenuItemProps } from '../components/ui/Menu';
 import { navigateStudyReference, openStudyNote, studyTargetTitle, studyTargetView } from './study-navigation';
 
@@ -32,11 +37,14 @@ export function linkClickModifiers(event?: { ctrlKey?: boolean; metaKey?: boolea
  * and builds the "Open in new tab" / "Open here" right-click menu items.
  */
 export function useOpenStudyLink() {
-  const { books, openBookForReading, t } = useWorkspace();
+  const { t } = useThemeLanguage();
+  const { openBookForReading } = useTabView();
+  const { getBooks } = useWorkspaceLibraryActions();
   const tabs = useTabsOptional();
 
   const openLink = useCallback(async (target: string, options?: LinkOpenOptions): Promise<void> => {
     if (!validStudyTarget(target)) throw new Error('invalid-reference');
+    const books = getBooks();
     const shouldOpenNewTab = !!tabs && (options?.inNewTab ?? linkOpensNewTab(tabs.prefs, {
       ctrl: options?.ctrl,
       meta: options?.meta,
@@ -77,7 +85,7 @@ export function useOpenStudyLink() {
       tabs.close(tabId);
       throw error;
     }
-  }, [tabs, books, openBookForReading]);
+  }, [tabs, getBooks, openBookForReading]);
 
   const linkMenuItems = useCallback((
     target: string,

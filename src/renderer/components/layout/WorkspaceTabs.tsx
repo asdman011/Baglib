@@ -14,7 +14,7 @@ import React from 'react';
 import { AppWindow, FolderPlus, Columns2, Copy, ListPlus, Pin, PanelTopClose, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useTopChromeOptional } from './TopChrome';
 import { requestAssistant } from '../context/AssistantContext';
-import { TabScope, useTabs, useWorkspace } from '../context/WorkspaceContext';
+import { TabScope, useTabs, useTabView, useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { formatTabsLinksWithAnnotations } from '../../utils/share-with-annotations';
 import { editorLeaveGuard } from '../../libs/editor-leave';
 import { activeTab, currentLocation, homeLocation, SINGLE_INSTANCE_VIEWS, TAB_GROUP_COLORS, type TabGroupColor, type TabLocation, type TabsState, type WorkspaceTab, type WorkspaceView } from '../../../shared/workspace-tabs';
@@ -91,8 +91,9 @@ function useGuardedClose() {
   return { closeTab, closeMany, moveOut };
 }
 
-export const WorkspaceTabRow: React.FC = () => {
-  const { dir, lang, t, books } = useWorkspace();
+export const WorkspaceTabRow: React.FC = React.memo(() => {
+  const { dir, lang, t } = useThemeLanguage();
+  const { books } = useWorkspaceLibrary();
   const { enabledMap } = useAddons();
   const topChrome = useTopChromeOptional();
   // KEY-752: reader tabs show the book's current title (details read after opening, renames).
@@ -589,7 +590,8 @@ export const WorkspaceTabRow: React.FC = () => {
       )}
     </div>
   );
-};
+});
+WorkspaceTabRow.displayName = 'WorkspaceTabRow';
 
 /** The tabs whose screen is playing audio or video right now; they never sleep (ADR-018, Tab State spec). */
 export function usePlayingTabs(): ReadonlySet<string> {
@@ -638,14 +640,15 @@ export function useOpenDialogTabs(): ReadonlySet<string> {
   return dialogs;
 }
 
-/** Each tab's screen: the view its own scope is on. */
-const TabScreen: React.FC<{ render: (view: WorkspaceView) => React.ReactNode }> = ({ render }) => {
-  const { viewMode } = useWorkspace();
+/** Each tab's screen: the view its own scope is on. Memoized so background tabs never redraw on sibling/focused updates. */
+const TabScreen: React.FC<{ render: (view: WorkspaceView) => React.ReactNode }> = React.memo(({ render }) => {
+  const { viewMode } = useTabView();
   return <>{render(viewMode)}</>;
-};
+});
+TabScreen.displayName = 'TabScreen';
 
-export const WorkspaceTabPanels: React.FC<{ render: (view: WorkspaceView) => React.ReactNode }> = ({ render }) => {
-  const { dir, t } = useWorkspace();
+export const WorkspaceTabPanels: React.FC<{ render: (view: WorkspaceView) => React.ReactNode }> = React.memo(({ render }) => {
+  const { dir, t } = useThemeLanguage();
   const { state, activate, dispatchTabs, saveTabSnapshot } = useTabs();
   const playing = usePlayingTabs();
   const dialogs = useOpenDialogTabs();
@@ -670,7 +673,8 @@ export const WorkspaceTabPanels: React.FC<{ render: (view: WorkspaceView) => Rea
     onCloseSplit: () => dispatchTabs({ type: 'closeSplit' }),
   }), [dir, t, activate, dispatchTabs]);
   return <TabKeepAlive state={state} awake={awake} renderTab={renderTab} split={split} />;
-};
+});
+WorkspaceTabPanels.displayName = 'WorkspaceTabPanels';
 
 /** Runs one tab command against the tab state. */
 export function tabCommandEffect(state: TabsState, command: TabCommand): { kind: 'new' } | { kind: 'close'; id: string } | { kind: 'reopen' } | { kind: 'activate'; id: string } | null {
@@ -686,7 +690,7 @@ export function tabCommandEffect(state: TabsState, command: TabCommand): { kind:
 }
 
 export function useWorkspaceTabShortcuts(): void {
-  const { dir } = useWorkspace();
+  const { dir } = useThemeLanguage();
   const { state, open, activate, go, reopenClosed } = useTabs();
   const { closeTab } = useGuardedClose();
   const latest = React.useRef({ state, dir, open, activate, go, reopenClosed, closeTab });

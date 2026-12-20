@@ -14,7 +14,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Circle, Group, Hexagon, ImagePlus, MousePointer2, Square, Trash2, Type, Ungroup } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import {
   TEXT_FONT_SIZE,
   imageFieldFor,
@@ -80,7 +80,7 @@ function resizeShape(shape: EditorShape, dw: number, dh: number): EditorShape {
 }
 
 export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({ occlusion, image, onChange }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const parsed = useMemo(() => occlusionFieldToShapes(occlusion), [occlusion]);
   const [shapes, setShapes] = useState<EditorShape[]>(() => parsed.shapes.map(s => ({ ...s, id: newId() })));
   const [occludeInactive, setOccludeInactive] = useState<boolean>(() => (occlusion ? parsed.occludeInactive : true));

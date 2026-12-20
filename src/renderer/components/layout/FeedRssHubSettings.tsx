@@ -1,11 +1,11 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { Rss } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 /** Settings > RSSHub servers: the user's own RSSHub server(s), tried before the public mirrors (KEY-615). */
 export function FeedRssHubSettings() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [state, setState] = useState<{ custom: string[]; all: string[] } | null>(null);
   const [draft, setDraft] = useState('');
   const [saved, setSaved] = useState(false);

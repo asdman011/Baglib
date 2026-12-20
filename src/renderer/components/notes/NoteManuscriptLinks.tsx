@@ -2,13 +2,13 @@
 /** KEY-372 (RE-11): a note's "Used in manuscripts", read from manuscript_link, plus "Embed in manuscript". */
 import React, { useEffect, useState } from 'react';
 import { FileText } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { groupBacklinks, noteTarget, type ManuscriptBacklink } from '../../../shared/manuscript-notes';
 import { createNoteEmbedPayload, requestOpenManuscriptDocument, requestSendToManuscript } from '../../../shared/manuscript-transfer';
 import type { StudyNote } from '../../../shared/study-notes';
 
 export function NoteManuscriptLinks({ note }: { note: StudyNote }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [links, setLinks] = useState<ManuscriptBacklink[]>([]);
   useEffect(() => {
     let live = true;

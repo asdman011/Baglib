@@ -27,7 +27,7 @@ import {
 import { ShamelaBooksPanel } from './ShamelaBooksPanel';
 import { shamelaPage, shamelaTitle, type ShamelaBook, type ShamelaDownloadResult } from '../../../shared/shamela-books';
 import { BookItem } from '../../types/library';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { SourceUrlsPanel } from './SourceUrlsPanel';
 import { Modal } from '../ui/Modal';
 import { pageCountLabel, formatLibraryNumber } from '../../utils/book-count';
@@ -45,7 +45,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
   onClose,
   onImportBook,
 }) => {
-  const { lang, dir, t } = useWorkspace();
+  const { lang, dir, t } = useThemeLanguage();
 
   const [activeSource, setActiveSource] = useState<
     'LibGen' | 'AnnasArchive' | 'Shamela' | 'Noor Library'

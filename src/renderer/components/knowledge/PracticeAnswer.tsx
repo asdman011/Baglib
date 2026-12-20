@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { KnowledgeCard } from '../../../shared/types/knowledge-cards';
 import { checkAnswer, checkMethodKey, MISTAKE_CATEGORIES, mistakeKey, resultKey, type PracticeAttempt, type PracticeResult, type MistakeCategory } from '../../../shared/practice';
 /** One answer, confidence before reveal, then an immutable saved attempt. */
@@ -8,7 +8,7 @@ export function PracticeAnswer({ card, onRecorded }: {
     card: KnowledgeCard;
     onRecorded?: () => void;
 }) {
-    const { t } = useWorkspace();
+    const { t } = useThemeLanguage();
     const [answer, setAnswer] = useState('');
     const [confidence, setConfidence] = useState(0);
     const [revealed, setRevealed] = useState(false);

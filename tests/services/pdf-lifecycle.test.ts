@@ -147,7 +147,7 @@ test('viewer effect cleanup cancels its actual scheduled preview on unmount or s
     require: (name: string) => {
       if (name === 'react') return react;
       if (name === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null };
-      if (name.endsWith('WorkspaceContext')) return { useWorkspace: () => ({ t: (key: string) => key }) };
+      if (name.endsWith('WorkspaceContext')) return { useWorkspace: () => ({ t: (key: string) => key }), useThemeLanguage: () => ({ t: (key: string) => key }) };
       if (name.endsWith('usePdfViewSource')) return { usePdfViewSource: () => ({ url: 'fixture.pdf', savePreview: () => assert.fail('Stale preview saved') }) };
       if (name.endsWith('pdf-preview-work')) return { waitForPdfPreview };
       if (name.endsWith('useAddons')) return { useAddonEnabled: () => true };

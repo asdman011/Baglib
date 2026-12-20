@@ -26,7 +26,7 @@ import {
   ChevronRight,
   ListChecks,
 } from 'lucide-react';
-import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useThemeLanguage, useWorkspaceLibrary, useWorkspaceShellFlags } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { useAssistant } from '../ai/AssistantContext';
@@ -105,7 +105,9 @@ export type NoteFilter = 'all' | 'comments' | 'questions' | 'book';
 
 const NOTES_FOLDER_KEY = 'baglib.notes.folder';
 export const NotesOverviewView: React.FC = () => {
-  const { books, dir, t, lang, researchEditorAvailable } = useWorkspace();
+  const { dir, t, lang } = useThemeLanguage();
+  const { researchEditorAvailable } = useWorkspaceShellFlags();
+  const { books } = useWorkspaceLibrary();
   const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const [lectureSeries, setLectureSeries] = useState<LectureSeries[]>([]);
 

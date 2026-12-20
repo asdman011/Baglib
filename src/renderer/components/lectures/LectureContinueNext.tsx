@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 export function LectureContinueNext({ title, autoplay, onNext }: { title: string; autoplay: boolean; onNext: () => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const nextCallback = useRef(onNext);
   useEffect(() => { nextCallback.current = onNext; }, [onNext]);
   const [remaining, setRemaining] = useState(5);

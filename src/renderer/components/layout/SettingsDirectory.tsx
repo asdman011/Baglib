@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { useTabOptional, useWorkspace } from '../context/WorkspaceContext';
+import { useTabOptional, useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { readSnapshot } from '../../../shared/workspace-tabs';
 import { Button, Modal } from '../ui';
 import { SearchProviderSettings } from './SearchProviderSettings';
@@ -82,7 +82,7 @@ const INLINE_PLANNER_PREF_SETTINGS: Record<string, keyof PlannerPreferences> = {
 };
 
 function QuranOnlineSettings() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   useEffect(() => {
     let alive = true;
@@ -93,7 +93,7 @@ function QuranOnlineSettings() {
 }
 
 function PreferenceToggle({ settingKey, fallback }: { settingKey: string; fallback: boolean }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [value, setValue] = useState(fallback);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -123,7 +123,7 @@ function InlineSettingSwitch({
   fallback: boolean;
   label: string;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [value, setValue] = useState(fallback);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -217,7 +217,7 @@ function InlinePlannerPrefSwitch({
   prefKey: keyof PlannerPreferences;
   label: string;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [value, setValue] = useState(DEFAULT_PLANNER_PREFERENCES[prefKey]);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -306,7 +306,7 @@ function InlinePlannerPrefSwitch({
 }
 
 function SrsRolloverPreference() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [hour, setHour] = useState<0 | 4>(4);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -390,7 +390,7 @@ function SrsRolloverPreference() {
 }
 
 function WorkspaceRestoreSettings() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [prefs, setPrefs] = useState<WorkspacePrefs>(DEFAULT_WORKSPACE_PREFS);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);

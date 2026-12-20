@@ -7,7 +7,7 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { LibraryBookCover } from './LibraryBookCover';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface FeaturedBookCardProps {
   book: BookItem;
@@ -22,7 +22,7 @@ export const FeaturedBookCard: React.FC<FeaturedBookCardProps> = ({
   onOpenDetails,
   className = '',
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const progress = typeof book.readingProgress === 'number' ? book.readingProgress : 0;
   const isInProgress = book.readingStatus === 'reading' && progress > 0;
 

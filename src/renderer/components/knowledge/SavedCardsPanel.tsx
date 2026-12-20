@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
 import { AddonRequiredCard } from '../features/AddonRequiredCard';
 import { Button } from '../ui/Button';
@@ -40,7 +40,7 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
   initialSearch = '',
   onStartReview,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const { isEnabled: isAddonOn } = useAddons();
   const ankiEnabled = isAddonOn('anki');
   const statsEnabled = isAddonOn('statistics');

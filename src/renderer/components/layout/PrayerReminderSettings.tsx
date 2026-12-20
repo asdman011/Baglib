@@ -1,6 +1,6 @@
 'use client';
 import React, { useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { useToast } from '../ui/Toast';
 import { CALCULATION_METHOD_PRESETS, PRAYER_LABELS } from '../../../shared/athan-calculator';
@@ -10,7 +10,7 @@ import type { useAthan } from '../../hooks/useAthan';
 
 const field = 'w-full min-w-0 rounded-lg border border-subtle bg-surface p-2 text-main leading-loose';
 export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof useAthan> }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const { showToast } = useToast();
   const [draft, setDraft] = useState<AthanSettings>(() => structuredClone(athan.snapshot.settings));
   const [busy, setBusy] = useState(false);

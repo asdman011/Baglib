@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Library, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
 import { CourseNotes } from './CourseNotes';
@@ -56,7 +56,7 @@ export function placeholderBounds(element: HTMLElement | null, doc: Document = d
 }
 
 export function CourseraView() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   // The preload object is untyped (`satisfies`), so name its contract here.
   const api: CoursesAPI | undefined = typeof window !== 'undefined' ? window.electronAPI?.courses : undefined;
   const placeholder = useRef<HTMLDivElement | null>(null);

@@ -15,7 +15,14 @@ import { SupportSheet } from './SupportSheet';
 import { HomeDashboardView } from '../dashboard/HomeDashboardView';
 import { QuotaWarningBanner } from './QuotaWarningBanner';
 import { GlobalSearchActionBridge } from '../search/GlobalSearchActionBridge';
-import { useTabs, useWorkspace, type WorkspaceViewMode } from '../context/WorkspaceContext';
+import {
+  useTabs,
+  useTabView,
+  useThemeLanguage,
+  useWorkspaceOverlayActions,
+  useWorkspaceShellFlags,
+  type WorkspaceViewMode,
+} from '../context/WorkspaceContext';
 import { currentLocation, findTab } from '../../../shared/workspace-tabs';
 import { WorkspaceTabPanels, WorkspaceTabRow, useWorkspaceTabShortcuts } from './WorkspaceTabs';
 import { useAthan } from '../../hooks/useAthan';
@@ -94,13 +101,75 @@ const PlannerMiniWidget = React.lazy(() => import('../dashboard/PlannerMiniWidge
 const SearchMiniWidget = React.lazy(() => import('../search/SearchMiniWidget').then(m => ({ default: m.SearchMiniWidget })));
 const serverWindowMode = () => null;
 
+const AthanStateContext = React.createContext<ReturnType<typeof useAthan> | null>(null);
+
+const AthanStateProvider: React.FC<{ enabled: boolean; children: React.ReactNode }> = ({ enabled, children }) => {
+  const athanState = useAthan(enabled);
+  const stopAthan = athanState.stopAudio;
+  React.useEffect(() => {
+    window.addEventListener(ATHAN_STOP_EVENT, stopAthan);
+    return () => window.removeEventListener(ATHAN_STOP_EVENT, stopAthan);
+  }, [stopAthan]);
+  return (
+    <AthanStateContext.Provider value={athanState}>
+      {children}
+    </AthanStateContext.Provider>
+  );
+};
+
+const DashboardWithAthan: React.FC = () => {
+  const athanState = React.useContext(AthanStateContext)!;
+  return <HomeDashboardView athanState={athanState} />;
+};
+
+const StudyPlannerWithAthan: React.FC = () => {
+  const athanState = React.useContext(AthanStateContext)!;
+  return <StudyPlannerView adjustment={athanState.snapshot?.settings.hijriAdjustmentDays || 0} />;
+};
+
+const SettingsDirectoryWithAthan: React.FC = () => {
+  const athanState = React.useContext(AthanStateContext)!;
+  return <SettingsDirectory athan={athanState} standalone />;
+};
+
+const CompanionMiniWidgetWithAthan: React.FC<{ readingStreakDays: number }> = ({ readingStreakDays }) => {
+  const athanState = React.useContext(AthanStateContext)!;
+  return (
+    <CompanionMiniWidget
+      prayerSnapshot={athanState.snapshot}
+      readingStreakDays={readingStreakDays}
+      isFramelessWindow
+      onClose={() => {
+        void athanState.toggleMiniWidget();
+      }}
+    />
+  );
+};
+
+const AthanShellOverlays: React.FC<{ athanEnabled: boolean }> = ({ athanEnabled }) => {
+  const { t } = useThemeLanguage();
+  const athanState = React.useContext(AthanStateContext)!;
+  return (
+    <>
+      {athanEnabled && (athanState.isPlayingAudio || athanState.audioFailed) && (
+        <div role="status" className="absolute bottom-4 end-4 z-[90] rounded-xl border border-subtle bg-surface p-3 text-sm shadow-lg max-w-sm">
+          {athanState.audioFailed && <p>{t('athanPlaybackFailed')}</p>}
+          <button type="button" className="underline p-2" onClick={athanState.stopAudio}>{t('athanStopAudio')}</button>
+          {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
+        </div>
+      )}
+      <StudyRhythmLayer snapshot={athanState.snapshot} />
+    </>
+  );
+};
+
 /** KEY-384: the assistant's state sits above every view, so its conversation survives tab changes. */
 export const AppLayout: React.FC = () => {
   React.useEffect(() => installRendererCrashLog(), []);
   return (
     <AddonsProvider>
       <AssistantProvider>
-        <AppLayoutContent />
+        <AppLayoutAthanHost />
         <DeferredAppLockHost />
         {/* KEY-606: the prayer-time / quiet-time lock, in every BagLib window. */}
         <React.Suspense fallback={null}><QuietLockGate /></React.Suspense>
@@ -109,18 +178,24 @@ export const AppLayout: React.FC = () => {
   );
 };
 
+const AppLayoutAthanHost: React.FC = () => {
+  const { loaded: addonsLoaded, isEnabled: isAddonOn } = useAddons();
+  const isCompanionWindow = React.useSyncExternalStore(subscribeWindowMode, readWindowMode, serverWindowMode);
+  const widgetMode = isCompanionWindow && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('widget') : null;
+  const isSettingsWindow = widgetMode === 'settings';
+  const athanEnabled = (isCompanionWindow === false || isSettingsWindow) && addonsLoaded && isAddonOn('athan');
+  return (
+    <AthanStateProvider enabled={athanEnabled}>
+      <AppLayoutContent />
+    </AthanStateProvider>
+  );
+};
+
 const AppLayoutContent: React.FC = () => {
-  const {
-    dir,
-    researchEditorAvailable,
-    viewMode,
-    setViewMode,
-    setIsSupportSheetOpen,
-    t,
-    theme,
-    lang,
-    localeReady,
-  } = useWorkspace();
+  const { dir, t, theme, lang, localeReady } = useThemeLanguage();
+  const { researchEditorAvailable } = useWorkspaceShellFlags();
+  const { setIsSupportSheetOpen } = useWorkspaceOverlayActions();
+  const { viewMode, setViewMode } = useTabView();
   const { enabledMap, loaded: addonsLoaded, isEnabled: isAddonOn } = useAddons();
   const { state: tabsState, navigate: navigateTab } = useTabs();
   const activeTabId = tabsState.activeId ?? tabsState.tabs[0]?.id ?? 'tab-1';
@@ -172,12 +247,6 @@ const AppLayoutContent: React.FC = () => {
   const isCompanionWindow = React.useSyncExternalStore(subscribeWindowMode, readWindowMode, serverWindowMode);
   const widgetMode = isCompanionWindow && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('widget') : null;
   const isSettingsWindow = widgetMode === 'settings';
-  const athanState = useAthan((isCompanionWindow === false || isSettingsWindow) && addonsLoaded && isAddonOn('athan'));
-  const stopAthan = athanState.stopAudio;
-  React.useEffect(() => {
-    window.addEventListener(ATHAN_STOP_EVENT, stopAthan);
-    return () => window.removeEventListener(ATHAN_STOP_EVENT, stopAthan);
-  }, [stopAthan]);
   React.useEffect(() => {
     if (isCompanionWindow !== false || showSplash) return;
     let cancelled = false;
@@ -202,9 +271,9 @@ const AppLayoutContent: React.FC = () => {
     }
     return (
       <React.Suspense fallback={<div className="flex-1 bg-canvas" />}>
-        {view === 'dashboard' && <HomeDashboardView athanState={athanState} />}
+        {view === 'dashboard' && <DashboardWithAthan />}
         {view === 'statistics' && <StatisticsWorkspace />}
-        {view === 'planner' && <StudyPlannerView adjustment={athanState.snapshot?.settings.hijriAdjustmentDays || 0} />}
+        {view === 'planner' && <StudyPlannerWithAthan />}
         {view === 'pathways' && <PathwaysView />}
         {view === 'lectures' && <LecturesView />}
         {view === 'coursera' && <CourseraView />}
@@ -219,10 +288,10 @@ const AppLayoutContent: React.FC = () => {
         {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}
         {view === 'notes' && <NotesOverviewView />}
         {view === 'cards' && <KnowledgeCardsView />}
-        {view === 'settings' && <HomeDashboardView athanState={athanState} />}
+        {view === 'settings' && <DashboardWithAthan />}
       </React.Suspense>
     );
-  }, [athanState, researchEditorAvailable, enabledMap]);
+  }, [researchEditorAvailable, enabledMap]);
   const [widgetStreak, setWidgetStreak] = React.useState(0);
   React.useEffect(() => {
     if (!isCompanionWindow || !addonsLoaded || !isAddonOn('statistics')) return;
@@ -309,7 +378,7 @@ const AppLayoutContent: React.FC = () => {
     return (
       <div className="h-screen w-screen overflow-hidden bg-canvas text-main flex flex-col font-sans" dir={dir} suppressHydrationWarning>
         <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}>
-          <SettingsDirectory athan={athanState} standalone />
+          <SettingsDirectoryWithAthan />
         </React.Suspense>
       </div>
     );
@@ -324,14 +393,7 @@ const AppLayoutContent: React.FC = () => {
     return (
       <div className="h-screen w-screen overflow-hidden bg-canvas text-main p-2 flex flex-col justify-center select-none font-sans" dir={dir} suppressHydrationWarning>
         <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}>
-          <CompanionMiniWidget
-            prayerSnapshot={athanState.snapshot}
-            readingStreakDays={widgetStreak}
-            isFramelessWindow
-            onClose={() => {
-              void athanState.toggleMiniWidget();
-            }}
-          />
+          <CompanionMiniWidgetWithAthan readingStreakDays={widgetStreak} />
         </React.Suspense>
       </div>
     );
@@ -381,15 +443,10 @@ const AppLayoutContent: React.FC = () => {
       </div>
 
       <ReadinessAlert />
-      {isAddonOn('athan') && (athanState.isPlayingAudio || athanState.audioFailed) && <div role="status" className="absolute bottom-4 end-4 z-[90] rounded-xl border border-subtle bg-surface p-3 text-sm shadow-lg max-w-sm">
-        {athanState.audioFailed && <p>{t('athanPlaybackFailed')}</p>}
-        <button type="button" className="underline p-2" onClick={athanState.stopAudio}>{t('athanStopAudio')}</button>
-        {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
-      </div>}
       {/* KEY-599: notification pop-ups and the center sheet; the bell is in the launcher panel. */}
       <NotificationCenter />
       {researchEditorAvailable && isAddonOn('researchEditor') && <DeferredQuickNoteFrameHost />}
-      <StudyRhythmLayer snapshot={athanState.snapshot} />
+      <AthanShellOverlays athanEnabled={isAddonOn('athan')} />
 
       {/* Global Search Command Palette (Cmd + K) */}
       <DeferredCommandPalette />

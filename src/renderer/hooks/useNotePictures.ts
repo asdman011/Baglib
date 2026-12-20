@@ -1,13 +1,13 @@
 'use client';
 
 import { useCallback } from 'react';
-import { useWorkspace } from '../components/context/WorkspaceContext';
+import { useThemeLanguage } from '../components/context/WorkspaceContext';
 import { useToastOptional } from '../components/ui/Toast';
 import { keepPicture, keptPictures } from '../libs/note-pictures';
 
 /** Picture files for a note being written: what cannot be kept is said at once (KEY-506). */
 export function useNotePictures() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const toast = useToastOptional();
   const sift = useCallback((files: Iterable<File>): File[] => {
     const { pictures, refused } = keptPictures(files);

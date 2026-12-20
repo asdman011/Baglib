@@ -8,7 +8,7 @@ import type {
   FeedRuleAction,
   FeedRuleMatchField,
 } from '../../../shared/feed';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
 interface FeedRulesModalProps {
@@ -28,7 +28,7 @@ export const FeedRulesModal: React.FC<FeedRulesModalProps> = ({
   onSaveRule,
   onDeleteRule,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [name, setName] = useState('');
   const [pattern, setPattern] = useState('');
   const [isRegex, setIsRegex] = useState(false);

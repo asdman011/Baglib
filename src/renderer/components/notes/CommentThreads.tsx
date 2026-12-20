@@ -2,7 +2,7 @@
 import { useUndoFeedback } from '../../hooks/useUndoFeedback';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, CornerDownLeft, MessageSquare, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { filterCommentThreads, type CommentAnchor, type CommentFilter, type CommentThread } from '../../../shared/comment-threads';
 import type { TranslationKey } from '../../translations';
 
@@ -21,7 +21,7 @@ function anchorLabel(anchor: CommentAnchor | null, t: (key: TranslationKey, para
 
 /** Threaded comments on one knowledge item: reply, resolve, reopen, edit, delete, with open/resolved filters (ADR-010). */
 export function CommentThreads({ id, onChanged, actor }: { id: string; onChanged: () => void; actor?: 'reader' }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const removeWithUndo = useUndoFeedback();
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [filter, setFilter] = useState<CommentFilter>('open');

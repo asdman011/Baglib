@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useId, useRef } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface TabItem {
   id: string;
@@ -25,7 +25,7 @@ export const Tabs: React.FC<TabsProps> = ({
   ariaLabel,
   className = '',
 }) => {
-  const { dir } = useWorkspace();
+  const { dir } = useThemeLanguage();
   const baseId = useId();
   const tablistRef = useRef<HTMLDivElement>(null);
 

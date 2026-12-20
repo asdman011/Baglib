@@ -12,7 +12,7 @@ import {
   Sparkles,
   Layers,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import {
   formatHijriCivilDate,
   type CurriculumExamConfig,
@@ -37,7 +37,7 @@ export function CurriculumExamModal({
   onClose: () => void;
   onPlanApplied: () => void;
 }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [examDate, setExamDate] = useState('');
   const [dailyMinutes, setDailyMinutes] = useState<Record<number, number>>({
     0: 60,

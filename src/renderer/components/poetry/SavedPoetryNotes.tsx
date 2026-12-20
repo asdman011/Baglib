@@ -1,12 +1,12 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { studyLinks, type StudyNote } from '../../../shared/study-notes';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { openPoetryReference } from '../../utils/poetry-navigation';
 import type { PoetrySavedItem } from '../../../shared/types/poetry';
 
 export function SavedPoetryNotes() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [failed, setFailed] = useState(false);
   const [items, setItems] = useState<PoetrySavedItem[]>([]);

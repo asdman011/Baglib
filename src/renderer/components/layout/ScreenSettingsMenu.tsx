@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { MoreHorizontal, Settings } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { openSettingsWindow, SCREEN_SETTINGS_SECTION, type SettingsScreenId } from '../../utils/settings-navigation';
 
 export interface ScreenSettingsMenuItem {
@@ -23,7 +23,7 @@ export const ScreenSettingsMenu: React.FC<{
   className?: string;
   items?: ScreenSettingsMenuItem[];
 }> = ({ screen, className = '', items }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const section = SCREEN_SETTINGS_SECTION[screen];
   const [open, setOpen] = React.useState(false);
 

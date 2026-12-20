@@ -12,7 +12,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { BookOpenText, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 
@@ -23,7 +23,7 @@ type Prompt = 'ajuz' | 'verse';
 const MAX_DAILY_VERSES = 50;
 
 export function PoemDeckDialog({ open, source, onClose }: { open: boolean; source: PoemDeckSource | null; onClose: () => void }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [name, setName] = useState('');
   const [layout, setLayout] = useState<Layout>('verses');
   const [prompt, setPrompt] = useState<Prompt>('ajuz');

@@ -2,7 +2,7 @@
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Clock, Link2, NotebookPen, Quote, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { QuickNoteScratchpad } from '../dashboard/QuickNoteScratchpad';
 import { companionContext, insertIntoCompanion, onCompanionContextChange, type CompanionContext } from '../../utils/companion-context';
@@ -182,7 +182,7 @@ export interface CompanionToggleProps {
  * - Memory: remembers its vertical position (`topPercent`) and edge in `baglib.companion.v1`.
  */
 export function CompanionToggle({ open, onToggle, hasStartNavEdge = true }: CompanionToggleProps) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const tooltipId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dragMovedRef = useRef(false);

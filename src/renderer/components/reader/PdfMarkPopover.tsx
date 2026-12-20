@@ -2,7 +2,7 @@
 import { colorKeys } from './ReaderMarkupBar';
 import { ActionMenu } from '../actions/ActionMenu';
 import { measurementLabel } from '../../../shared/pdf-study-tools';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import React, { useEffect, useState } from 'react';
 import { BookmarkPlus, Copy, Layers, MessageSquarePlus, Trash2, X } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
@@ -41,7 +41,7 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
   onImportEmbedded?: (item: KnowledgeItemDTO) => Promise<KnowledgeItemDTO | null>;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
-  const { lang } = useWorkspace();
+  const { lang } = useThemeLanguage();
   const [contextAt, setContextAt] = useState(initialContext ? at : null);
   const contextChosen = React.useRef(false);
   const embedded = isEmbeddedMarkLocation(item.location);

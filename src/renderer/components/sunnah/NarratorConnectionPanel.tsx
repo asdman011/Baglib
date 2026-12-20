@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { formatLocalizedNumber } from '../library/library-filter-model';
 import { selectPluralCategory } from '../../../shared/count-format';
@@ -12,7 +12,7 @@ const DELAY_MS = 350;
 
 /** How this narrator is connected with another (KEY-536). */
 export function NarratorConnectionPanel({ id, onNarrator }: { id: string; onNarrator: (id: string) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ query: string; items: { id: string; name: string; detail?: string }[] } | null>(null);
   const [other, setOther] = useState<string | null>(null);

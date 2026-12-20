@@ -21,7 +21,7 @@ import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/us
 import { PASSAGE_HIGHLIGHT_COLORS } from '../../../shared/passage-highlights';
 import { colorKeys } from '../reader/ReaderMarkupBar';
 import { Copy, GripVertical, Share2, NotebookPen, SquareCheck, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { buildPoetryRows, poetryCopyText, poetryHemistichsFit, poetryRhymeLetter, poetryRowLineClass, type PoetryRowModel } from './poetry-layout';
 import { POETRY_LINE_ACTIONS, runPoetryLineAction, type PoetryLineActionHandlers } from './poetry-line-actions';
 import { EnglishPoetryNarration } from './EnglishPoetryNarration';
@@ -36,7 +36,7 @@ const POEM_TABS: readonly ReaderTab[] = ['commentary', 'recitation', 'notes', 'r
 const POEM_TAB_LABELS = { recitation: 'bayanNarrations' } as const;
 const POETRY_SIZE_KEY = 'baglib.poetry.size', POETRY_SIZE_MIN = 18, POETRY_SIZE_MAX = 40;
 export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: { poem: PoetryDetail; onBack: () => void; onPoet?: (id: number) => void; initialVerse?: number; initialTo?: number }) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const noteCounts = useNoteMarkers();
   const verses = useMemo(() => {
     try {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
 import { peekRevisionIntent, REVISION_INTENT_EVENT, takeRevisionIntent } from '../../libs/revision-intent';
@@ -13,7 +13,7 @@ import { SrsReviewScreen } from './SrsReviewScreen';
  * The decks and the reviewer used to be two tabs of the Notes view.
  */
 export function KnowledgeCardsView() {
-  const { dir } = useWorkspace();
+  const { dir } = useThemeLanguage();
   const [mode, setMode] = useState<'cards' | 'review'>('cards');
   const [reviewDeckId, setReviewDeckId] = useState<string | null>(null);
   const [initialSearch, setInitialSearch] = useState('');

@@ -11,7 +11,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 
 type Pending = Awaited<ReturnType<typeof window.electronAPI.deckSync.pending>>;
@@ -27,7 +27,7 @@ const plain = (html: string | undefined) =>
     .trim();
 
 export function SyncReviewModal({ open, onClose, onChanged }: { open: boolean; onClose: () => void; onChanged: () => void }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
 

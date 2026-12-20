@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Badge } from '../ui/Badge';
 
 export interface MetadataDiffRow {
@@ -17,7 +17,7 @@ export interface MetadataDiffRow {
 
 /** The same selectable, stacked-on-mobile comparison for both enrichment paths. */
 export function MetadataDiffView({ rows, onToggle }: { rows: MetadataDiffRow[]; onToggle: (id: string) => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   return <div data-metadata-diff className="space-y-3">
     {rows.map(row => <section key={row.id} className="min-w-0 rounded-xl border border-subtle p-3 sm:p-4 space-y-3">
       <label className="flex flex-wrap items-center gap-2 text-sm leading-relaxed cursor-pointer">

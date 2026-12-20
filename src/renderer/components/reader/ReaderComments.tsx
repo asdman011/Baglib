@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Maximize2, MessageSquareReply, Minimize2, MoreHorizontal, NotebookPen, Palette, PanelRight, Pencil, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { useUndoFeedback } from '../../hooks/useUndoFeedback';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -54,7 +54,7 @@ interface Props {
 type Open = Record<string, { x: number; y: number; expanded: boolean; reply?: number }>;
 
 export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, onDelete, onThreadsChanged, onOpenPanel, hidden = false }: Props) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [open, setOpen] = useState<Open>({});
   const [menuFor, setMenuFor] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number } } | null>(null);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -206,7 +206,7 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
 }
 
 function HoverNote({ item, x, y }: { item: KnowledgeItemDTO; x: number; y: number }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -235,7 +235,7 @@ function CommentWindow({ item, place, save, onClose, onExpand, onPosted, onThrea
   onDelete: () => void;
   onOpenPanel: () => void;
 }) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const isDraft = item.id === COMMENT_DRAFT;
   const own = commentPlace(item);
   const { notes, loading } = useStudyNotes();

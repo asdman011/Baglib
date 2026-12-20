@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { firstLetter, hiddenWords, memoriseLevels, memoriseWords, type MemoriseLevel, type MemoriseLine } from '../../../shared/memorise';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
 import { MAX_PLANS, MAX_PORTION, learnSteps, newPlan, reviewSteps, weakSteps, type MemoriseSource, type MemoriseStep, type MemoriseTask } from '../../../shared/memorise-plan';
@@ -49,7 +49,7 @@ export async function openAyahMemorise(input: { script: string; surah: number; a
 
 /** KEY-521: say a text from memory while more of its words are covered. The text is not changed. */
 export function MemoriseModal({ text, onClose }: { text: MemoriseText; onClose: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const { showToast } = useToast();
   const session = text.session;
   const [steps, setSteps] = useState<MemoriseStep[]>([]);

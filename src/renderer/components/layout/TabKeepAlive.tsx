@@ -37,6 +37,17 @@ export function splitPanes(state: TabsState): { first: string; second: string } 
   return state.splitSwapped ? { first: state.splitId, second: state.activeId } : { first: state.activeId, second: state.splitId };
 }
 
+const TabPanelContent = React.memo<{
+  tab: WorkspaceTab;
+  visible: boolean;
+  renderTab: (tab: WorkspaceTab, visible: boolean) => React.ReactNode;
+}>(({ tab, visible, renderTab }) => <>{renderTab(tab, visible)}</>, (prev, next) => (
+  prev.tab.id === next.tab.id &&
+  prev.visible === next.visible &&
+  prev.renderTab === next.renderTab
+));
+TabPanelContent.displayName = 'TabPanelContent';
+
 export const TabKeepAlive: React.FC<TabKeepAliveProps> = ({ state, awake, renderTab, split }) => {
   const panes = split ? splitPanes(state) : null;
   const ratio = clampRatio(state.splitRatio ?? DEFAULT_SPLIT_RATIO);
@@ -68,7 +79,7 @@ export const TabKeepAlive: React.FC<TabKeepAliveProps> = ({ state, awake, render
               pane ? `overflow-hidden rounded-lg ring-1 ${tab.id === state.activeId ? 'ring-primary/40' : 'ring-transparent'}` : '',
             ].join(' ')}
           >
-            {renderTab(tab, visible)}
+            <TabPanelContent tab={tab} visible={visible} renderTab={renderTab} />
           </div>
         );
       })}

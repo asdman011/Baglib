@@ -8,7 +8,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link2, RefreshCw, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import type { DeckTreeNode } from '../../../shared/srs';
 import { DeckSourcePicker, type DeckSourceKind, type DeckSourceOptions } from './DeckSourcePicker';
@@ -26,7 +26,7 @@ interface Subscription {
 }
 
 export function DeckSubscriptionsModal({ deck, onClose, onChanged }: { deck: DeckTreeNode | null; onClose: () => void; onChanged: () => void }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [kind, setKind] = useState<Kind>('book_highlights');
   const [sourceRef, setSourceRef] = useState('');

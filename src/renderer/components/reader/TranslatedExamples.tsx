@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, Languages } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ListContextMenu } from '../lists/PersonalListControls';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -20,7 +20,7 @@ const Marked = ({ text, from, to }: { text: string; from: number; to: number }) 
 
 /** How translators rendered a word, read only when it is opened (KEY-533). */
 export function TranslatedExamples({ word, onLeave }: { word: string; onLeave: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const query = renderingQuery(word);
   const [state, setState] = useState<{ word: string; quran: Found<QuranRenderings>; hadith: Found<HadithPairs> } | null>(null);
   if (!query) return null;
@@ -56,7 +56,7 @@ export function TranslatedExamples({ word, onLeave }: { word: string; onLeave: (
 }
 
 function Quran({ result, language, onLeave }: { result: QuranRenderings; language: 'ar' | 'en'; onLeave: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const number = (value: number) => formatLocalizedNumber(value, lang);

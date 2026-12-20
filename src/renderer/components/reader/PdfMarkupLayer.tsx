@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { STAMPS, UNIT_POINTS, calibratedScale, measurementLabel, type MeasureUnit, type MeasureMode } from '../../../shared/pdf-study-tools';
 import { loadedTranslations as translations } from '../../locales/loader';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { MessageSquare } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import type { PdfEmbeddedMark } from '../../../shared/pdf-owned-annotations';
@@ -164,7 +164,7 @@ export function PdfMarkupLayer({ pageNumber, items }: { pageNumber: number; item
   const context = useContext(PdfMarkupContext);
   const surface = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ start: Point; end: Point } | null>(null);
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [stampId, setStampId] = useState<string>(STAMPS[0].id);
   const [stampLanguage, setStampLanguage] = useState<'ar' | 'en' | null>(null);
   const [measureMode, setMeasureMode] = useState<MeasureMode>('distance');

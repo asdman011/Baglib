@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Check, CheckCircle2, Circle, ExternalLink, FileText, Hash, Link2, Pin, PinOff, Plus, ScrollText, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../../context/WorkspaceContext';
+import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button } from '../../ui';
 import type { MenuItemProps } from '../../ui';
@@ -29,13 +29,13 @@ export function Bar({ done, total, label, tone = 'primary', className = '' }: { 
 }
 
 export function KindTag({ kind }: { kind: PathwayKind }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const tone = kind === 'research' ? 'bg-focus/15 text-focus' : 'bg-primary/12 text-primary-text';
   return <span data-pathway-kind={kind} className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ${tone}`}>{t(kind === 'research' ? 'pathwayKindResearch' : 'pathwayKindCurriculum')}</span>;
 }
 
 export function useDates() {
-  const { lang } = useWorkspace();
+  const { lang } = useThemeLanguage();
   const locale = lang === 'ar' ? 'ar' : 'en-GB';
   const short = (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(parseCivilDate(date));
   const long = (date: string) => `${new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(parseCivilDate(date))} · ${formatHijriCivilDate(date, lang)}`;
@@ -51,7 +51,7 @@ export function useDates() {
 
 /** "Exam in 12 days", "Due today" and the like, for a curriculum's exam or a research deadline. */
 export function useDeadlineText() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const dates = useDates();
   // `named: false` where the date's name is already shown beside it (the page badge).
   return (kind: PathwayKind, info: PathwayDeadlineInfo, named = true) => {
@@ -89,7 +89,7 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, sourceLabe
   dateLabel?: string | null;
   sourceLabel?: string | null;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { showToast } = useToast();
   const api = window.electronAPI.pathways;
   const index = peers.indexOf(item);
@@ -118,7 +118,7 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, sourceLabe
 
 /** A pinned source or link, as a chip that opens it; right-click to unpin or remove. */
 export function SourceChip({ item, actions }: { item: PathwayItem; actions: PathwayActions }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const api = window.electronAPI.pathways;
   const act = (work: Promise<unknown>) => { void work.then(actions.refresh).catch(actions.fail); };
   return <ContextMenu as="div" data-pathway-item={item.id} data-pathway-item-kind={item.kind} items={[
@@ -135,7 +135,7 @@ export function SourceChip({ item, actions }: { item: PathwayItem; actions: Path
 
 /** Adds a step to a stage, or to a new stage when one is typed. */
 export function AddStep({ pathwayId, section, sections, actions, label }: { pathwayId: string; section: string; sections?: string[]; actions: PathwayActions; label?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [stage, setStage] = useState(section);
@@ -159,7 +159,7 @@ export function AddStep({ pathwayId, section, sections, actions, label }: { path
 
 /** Adds a book, note, ayah or hadith (through the study-link picker) or a web link. */
 export function AddSource({ pathwayId, section = '', actions, label, startOpen = false, onClose }: { pathwayId: string; section?: string; actions: PathwayActions; label: string; startOpen?: boolean; onClose?: () => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { notes } = useStudyNotes();
   const [open, setOpen] = useState(startOpen);
   const [linkTitle, setLinkTitle] = useState('');

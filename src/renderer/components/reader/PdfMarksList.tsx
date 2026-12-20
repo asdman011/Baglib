@@ -1,7 +1,7 @@
 'use client';
 import { Button, EmptyState, Skeleton } from '../ui';
 import { measurementLabel } from '../../../shared/pdf-study-tools';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Layers } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
@@ -39,7 +39,7 @@ export function PdfMarksList({ items, reviews = [], onJump, onOpenMark, onMakeCa
   isReflowable?: boolean;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
-  const { lang } = useWorkspace();
+  const { lang } = useThemeLanguage();
   const [threads, setThreads] = useState<Record<string, { open: number; total: number }>>({});
   useEffect(() => {
     let alive = true;

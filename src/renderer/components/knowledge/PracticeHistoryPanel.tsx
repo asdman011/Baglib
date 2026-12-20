@@ -4,10 +4,10 @@ import type {ExplainCheck} from '../../../shared/explain-back';
 import { useCallback, useEffect, useState } from 'react';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { checkMethodKey, resultKey, MISTAKE_CATEGORIES, mistakeKey, type PracticeAttempt, type JudgeAttemptInput } from '../../../shared/practice';
 export function PracticeHistoryPanel() {
-    const { t } = useWorkspace();
+    const { t } = useThemeLanguage();
     const { openLink, linkHandlers, linkMenuItems } = useOpenStudyLink();
     const [explain,setExplain]=useState<ExplainCheck|null>(null);
     const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);

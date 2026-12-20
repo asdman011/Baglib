@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Layers } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import type { LibrarySeries } from '../../../shared/library-series';
 import { librarySeries } from '../../libs/library-series';
@@ -15,7 +15,7 @@ export function LectureSeriesPicker({
   onClose: () => void;
   onNewSeries?: () => void;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [series, setSeries] = useState<LibrarySeries[]>([]);
   const [selected, setSelected] = useState('');
   const [failed, setFailed] = useState(false);

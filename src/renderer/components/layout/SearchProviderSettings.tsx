@@ -1,10 +1,10 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { SearchProviderInfo } from '../../../shared/types/search';
 
 export function SearchProviderSettings() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [providers, setProviders] = useState<SearchProviderInfo[]>([]);
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);

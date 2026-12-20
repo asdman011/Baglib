@@ -1,11 +1,11 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import type { PoetryDetail, PoetrySummary } from '../../../shared/types/poetry';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { openPoetryReference } from '../../utils/poetry-navigation';
 
 export function PoetBiography({ poem, onClose, onPoet }: { poem: PoetryDetail; onClose: () => void; onPoet?: (id: number) => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const closeButton = useRef<HTMLButtonElement>(null);
   const [after, setAfter] = useState(0);
   const [previous, setPrevious] = useState<number[]>([]);

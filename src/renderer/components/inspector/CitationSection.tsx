@@ -2,11 +2,11 @@
 
 import React, { useState } from 'react';
 import { BookOpen, Copy, Check } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { SAMPLE_CITATIONS } from '../../data/mockData';
 
 export const CitationSection: React.FC = () => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [copiedFormat, setCopiedFormat] = useState<string | null>(null);
 
   const citationData = SAMPLE_CITATIONS;

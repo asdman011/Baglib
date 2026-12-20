@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bookmark, Camera, Combine, Crop, FileDown, FilePen, Hand, ImagePlus, Info, MessageSquarePlus, MousePointer2, Printer, RotateCw, Search, Trash2, Type, ZoomIn } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
@@ -42,7 +42,7 @@ export interface ReaderPageMenuProps {
 
 /** The menu of a page, as in Acrobat: comment first, then what can be done with the page and the document. */
 export function ReaderPageMenu({ open, onClose, pdf, totalPages, pointer, onPointer, onComment, onBookmark, bookmarked, onAddText, onPrint, onExport, onFind, onTools, onProperties }: ReaderPageMenuProps) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const page = open?.page ?? 1;
   const exports: [PdfFeature, TranslationKey][] = [['export-docx', 'pdfSuiteDocx'], ['export-pptx', 'pdfSuitePptx'], ['export-xlsx', 'pdfSuiteXlsx'], ['export-html', 'pdfSuiteHtml'], ['export-text', 'stirlingExportTxt']];
   const items: MenuItemProps[] = [
@@ -78,7 +78,7 @@ export function ReaderPageMenu({ open, onClose, pdf, totalPages, pointer, onPoin
 
 /** The hand, the magnifier and the snapshot, on the pages of a PDF. Escape gives the arrow back. */
 export function PagePointerTools({ pointer, onPointer, container, document: pdf }: { pointer: PagePointer; onPointer: (pointer: PagePointer) => void; container: () => HTMLElement | null; document: PdfViewDocument | null }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { showToast } = useToast();
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const latest = useRef({ pdf, t, showToast, onPointer });
@@ -159,7 +159,7 @@ export function PagePointerTools({ pointer, onPointer, container, document: pdf 
 
 /** Prints pages of the PDF through the print window of the computer. */
 export function PrintPagesDialog({ document: pdf, page, totalPages, title, onClose }: { document: PdfViewDocument | null; page: number; totalPages: number; title: string; onClose: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [from, setFrom] = useState(String(page));
   const [to, setTo] = useState(String(page));
   const [done, setDone] = useState<number | null>(null);
@@ -216,7 +216,7 @@ export function PrintPagesDialog({ document: pdf, page, totalPages, title, onClo
 }
 
 export function DocumentPropertiesDialog({ rows, onClose }: { rows: [TranslationKey, string | null | undefined][]; onClose: () => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   return <Modal open onClose={onClose} title={t('pageMenuProperties')} size="md">
     <dl data-document-properties className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm leading-relaxed">
       {rows.filter(([, value]) => value).map(([label, value]) => <React.Fragment key={label}><dt className="text-muted">{t(label)}</dt><dd dir="auto" className="min-w-0 select-text break-words">{value}</dd></React.Fragment>)}

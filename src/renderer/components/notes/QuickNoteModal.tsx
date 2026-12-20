@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Plus, Save, Tag } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -259,7 +259,7 @@ const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose }) => {
 };
 
 export const QuickNoteModal: React.FC<{ initialOpen?: boolean }> = ({ initialOpen = false }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [open, setOpen] = useState(initialOpen);
   const [sessionKey, setSessionKey] = useState(initialOpen ? 1 : 0);
   const bodyRef = useRef<HTMLTextAreaElement>(null);

@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useTabView, useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
 const LazyPersonalCommentary = React.lazy(() => import('../knowledge/PersonalCommentary').then(m => ({ default: m.PersonalCommentary })));
@@ -11,7 +11,8 @@ import { openStudyNote } from '../../utils/study-navigation';
 import { studyLinkText } from '../../../shared/study-notes';
 import type { StudyNote } from '../../../shared/study-notes';
 export function ActionOverlays() {
-    const { t, viewMode } = useWorkspace();
+    const { t } = useThemeLanguage();
+    const { viewMode } = useTabView();
     const [comment, setComment] = useState<string | null>(null);
     const [help, setHelp] = useState(false);
     const [status, setStatus] = useState<'studyActionFailed' | 'ctxActionDone' | null>(null);

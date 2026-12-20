@@ -8,7 +8,7 @@ import {
   type FeedItemSubject,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 
 interface FeedSubjectPopoverProps {
@@ -47,7 +47,7 @@ export const FeedSubjectPopover: React.FC<FeedSubjectPopoverProps> = ({
   onSaveSubjects,
   onClose,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {

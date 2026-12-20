@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue, type SubtitleCue } from '../../../shared/subtitles';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
@@ -9,7 +9,7 @@ import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 export function LectureTranscript({ cues, active, onSeek, onNote }: {
   cues: SubtitleCue[]; active: number; onSeek: (time: number) => void; onNote: (time: number) => void;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [query, setQuery] = useState('');
   const list = useRef<HTMLOListElement>(null);
   const filtered = useMemo(() => {

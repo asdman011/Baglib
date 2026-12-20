@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import {
@@ -84,7 +84,7 @@ export interface RevisionBrowserPanelProps {
 }
 
 export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ initialSearch = '' }) => {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const [query, setQuery] = useState<RevisionBrowseQuery>({
     search: initialSearch,
     sourceType: 'all',

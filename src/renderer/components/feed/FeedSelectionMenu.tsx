@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, Check, Copy, MessageSquare, Quote, X } from 'lucide-react';
 import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
 import { colorKeys } from '../reader/ReaderMarkupBar';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 interface FeedSelectionMenuProps {
   anchor: { x: number; y: number };
@@ -27,7 +27,7 @@ export const FeedSelectionMenu: React.FC<FeedSelectionMenuProps> = ({
   onSaveQuote,
   onClose,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [tab, setTab] = useState<'toolbar' | 'comment' | 'quote'>('toolbar');
   const [commentText, setCommentText] = useState('');
   const [quoteContext, setQuoteContext] = useState('');

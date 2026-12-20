@@ -1,6 +1,6 @@
 'use client';
 import { useCallback,useEffect,useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { openStudyNote } from '../../utils/study-navigation';
 import type { CapturedQuestion } from '../../../shared/knowledge-history';
 
@@ -8,7 +8,7 @@ import type { CapturedQuestion } from '../../../shared/knowledge-history';
 const statusKeys = { open: 'questionStatusOpen', investigating: 'questionStatusInvestigating', answered: 'questionStatusAnswered', dismissed: 'questionStatusDismissed' } as const;
 
 export function KnowledgeTools() {
-  const {t}=useWorkspace();
+  const {t} = useThemeLanguage();
   const [questions,setQuestions]=useState<CapturedQuestion[]>([]);
   const [trash,setTrash]=useState<{id:string;title:string;revision:number}[]>([]);
   const [enabled,setEnabled]=useState(false);

@@ -2,14 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import { FolderOpen, Library, Loader2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { ShamelaImportProgress, ShamelaImportResult, ShamelaLibrary } from '../../../shared/types/dictionary';
 
 const AUTHORS = 'authors';
 
 /** KEY-233: biographies and subject dictionaries from the Shamela library on this computer. */
 export function ShamelaDictionaries({ science, onImported }: { science: string; onImported: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [library, setLibrary] = useState<ShamelaLibrary | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [state, setState] = useState<'idle' | 'looking' | 'missing' | 'wrong' | 'importing' | 'failed'>('idle');

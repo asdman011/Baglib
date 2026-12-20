@@ -10,7 +10,7 @@ import type {
   SelectorConfig,
 } from '../../../shared/feed';
 import { errorMessage } from '../../../shared/errors';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
 interface FeedEditSourceModalProps {
@@ -34,7 +34,7 @@ export const FeedEditSourceModal: React.FC<FeedEditSourceModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
   const initialSelector = parseSelector(source.selectorConfigJson);
 

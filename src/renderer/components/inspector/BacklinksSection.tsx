@@ -2,11 +2,11 @@
 
 import React from 'react';
 import { Link, ArrowLeft, ArrowRight } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { SAMPLE_BACKLINKS } from '../../data/mockData';
 
 export const BacklinksSection: React.FC = () => {
-  const { dir } = useWorkspace();
+  const { dir } = useThemeLanguage();
   const isRtl = dir === 'rtl';
 
   const backlinks = SAMPLE_BACKLINKS;

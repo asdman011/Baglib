@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AlertCircle, CheckCircle, Info, X } from 'lucide-react';
 import { formatAddonDisabledToast } from '../../../shared/addons';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export type ToastType = 'default' | 'success' | 'warning' | 'danger';
 
@@ -52,7 +52,7 @@ const SingleToast: React.FC<{
   toast: ToastItem;
   onDismiss: (id: string) => void;
 }> = ({ toast, onDismiss }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { showToast } = useToast();
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -142,7 +142,7 @@ const SingleToast: React.FC<{
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { dir, t } = useWorkspace();
+  const { dir, t } = useThemeLanguage();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const normalizeOptions = useCallback((options: ToastOptions): ToastOptions => {

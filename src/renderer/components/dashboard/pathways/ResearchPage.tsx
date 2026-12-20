@@ -5,7 +5,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ArrowDownUp, CalendarDays, Check, CheckCircle2, ExternalLink, Filter, Pin, PinOff, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button, Menu } from '../../ui';
 import type { MenuItemProps } from '../../ui';
@@ -147,7 +147,7 @@ function SourcesPanel({ pathway, items, actions, isRead, bookOf, onToggleRead, m
   pathway: PathwayDetail; items: PathwayItem[]; actions: PathwayActions; isRead: (item: PathwayItem) => boolean;
   bookOf: (item: PathwayItem) => BookItem | undefined; onToggleRead: (id: string, read: boolean) => void; move: (item: PathwayItem, delta: number) => void;
 }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const dates = useDates();
   const [query, setQuery] = useState<SourceQuery>(DEFAULT_SOURCE_QUERY);
   const counts = sourceCounts(items, isRead);
@@ -193,7 +193,7 @@ function SourceRow({ item, actions, read, book, onToggleRead, move, peers }: {
   item: PathwayItem; actions: PathwayActions; read: boolean; book: BookItem | undefined;
   onToggleRead?: (id: string, read: boolean) => void; move: (item: PathwayItem, delta: number) => void; peers: PathwayItem[];
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const dates = useDates();
   const api = window.electronAPI.pathways;
   const type = sourceType(item);

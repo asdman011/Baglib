@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { BookOpenText, ClipboardCheck, FlaskConical, HelpCircle, Lock, MessageCircle, PlayCircle, Shapes } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import type { TranslationKey } from '../../translations';
 import { COURSE_ITEM_KINDS, type CourseItemKind, type CourseProgress, type CourseSnapshot, type CoursesAPI } from '../../../shared/courses';
@@ -124,7 +124,7 @@ export function CourseLeftList({ course, limit = 5 }: { course: CourseProgress; 
 
 /** Every enrolled course that is not finished, each with what is left in it. */
 export function CoursesLeft({ snapshot, limit = 3 }: { snapshot: CourseSnapshot | null; limit?: number }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const courses = unfinishedCourses(snapshot);
   if (!snapshot || !courses.length) return <p className="text-sm leading-relaxed text-muted" data-courses-left-empty>{t(snapshot?.courses.length ? 'coursesLeftNone' : 'coursesLeftSync')}</p>;
   return <ul className="space-y-4" data-courses-left>

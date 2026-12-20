@@ -1,3 +1,19 @@
+## KEY-765: perf wave 6 — split theme/language, overlays, library, tab reading, and Athan state out of shared WorkspaceContext (2026-12-20). Agent: Antigravity. Status: verified, pushing
+- **Request:** move theme and language out of the shared state that also holds the book list and pop-up switches, so page turns, reading-progress saves, and quick menus no longer redraw unrelated panels or background tabs.
+- **No database change, no new dependency.**
+- **Changed:**
+  - `src/renderer/components/context/WorkspaceContext.tsx`: split monolithic `WorkspaceGlobalContext` and `TabScopeContext` into focused provider components and hooks (`ThemeLanguageProvider`/`useThemeLanguage`, `WorkspaceShellFlagsContext`/`useWorkspaceShellFlags`, `WorkspaceOverlaysProvider`/`useWorkspaceOverlays`/`useWorkspaceOverlayActions` + `GlobalImportWizardHost`, `WorkspaceLibraryProvider`/`useWorkspaceLibrary`/`useWorkspaceLibraryActions` with ref-backed `getBooks()`, `BookNotesProvider`/`useBookNotes`, and split `TabViewContext`/`useTabView` vs `TabReadingContext`/`useTabReading` hosted in separate `FocusedTabViewHost` and `FocusedTabReadingHost` bridges). Kept `useWorkspace()` backward compatible.
+  - Migrated 224 renderer files (282 pure theme/language consumers) to `useThemeLanguage()`.
+  - Migrated app shell, keep-alive tab wrappers, overlays, shared hooks, and main views to focused hooks and memo boundaries: `AppLayout.tsx` (also isolated `useAthan`'s 1-second ticker into `AthanStateProvider` so `AppLayoutContent` and `renderView` stop redrawing every second), `Titlebar.tsx`, `WorkspaceTabs.tsx`, `TabKeepAlive.tsx`, `DeferredOverlays.tsx`, `SupportSheet.tsx`, `NotificationCenter.tsx`, `ActionOverlays.tsx`, `MediaCoverBackfill.tsx`, `LibraryGridView.tsx`, `NotesOverviewView.tsx`, `FullPageBookReader.tsx`, `src/renderer/hooks/useStudyNotes.ts`, and `src/renderer/utils/use-study-link.ts`.
+  - Tests & live harness: `tests/ui/state-split-perf.test.ts`, `tests/services/pdf-lifecycle.test.ts`, `scripts/perf-state-live/{main.cjs,run.mjs}`, report in `docs/agent-ops/reports/PERF-WAVE.md`.
+- **Measurements:**
+  - 10 page turns: `ThemeOnlyPanel` / `ShellBar` / `BgTabView` redraws: 10 / 10 / 0 (10 in AppLayout) → **0 / 0 / 0**.
+  - 5 reading-progress saves: `ThemeOnlyPanel` / `ShellBar` / `BgTabView` / `ActiveReader` redraws: 5 / 5 / 5 / 5 → **0 / 0 / 0 / 0**.
+  - 4 quick-menu / pop-up toggles: `ThemeOnlyPanel` / `ShellBar` / `BgTabView` / `ActiveReader` redraws: 4 / 4 / 4 / 4 → **0 / 0 / 0 / 0**.
+  - Live off-screen Electron (`ar/dark` & `en/light`, real PDFs + hidden background Notes tab): hidden background tab DOM mutations during Command Palette open/close dropped from 18 → **0** (`bgMutations=0`).
+- **Checks:** `tsc --noEmit` 0 errors; `npm run build:main` & `npm run build:renderer` PASS; `tests/ui/state-split-perf.test.ts` + workspace-tabs suites PASS; `node scripts/test-runner.js --test-concurrency=4` 3,735/3,735 PASS (0 fail, 0 skipped); `node scripts/perf-state-live/run.mjs` PASS in `ar/dark` and `en/light` with screenshots visually inspected.
+- **Jira:** KEY-765 (label `performance`, epic KEY-583).
+
 ## KEY-764: perf wave 5 — cached pre-cleaned Arabic search strings and 150 ms debounce in Library & Notes (2026-12-20). Agent: Antigravity. Status: verified, pushing
 - **Request:** in Library and Notes search, keep a pre-cleaned search string per book or note (diacritics stripped, normalized with existing Arabic normalization), recomputing only when that item changes; debounce typing by ~150 ms with exact result parity.
 - **No database change, no new dependency.**

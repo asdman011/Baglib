@@ -3,7 +3,7 @@ import { errorMessage as getErrorMessage } from '../../../shared/errors';
 import { MetadataDiffView } from './MetadataDiffView';
 import { MetadataModalLayout } from './MetadataModalLayout';
 import React, { useState, useEffect } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { BookItem } from '../../../shared/types/work';
 import type { TranslationKey } from '../../translations';
 import {
@@ -35,7 +35,7 @@ export const EditionComparisonModal: React.FC<EditionComparisonModalProps> = ({
   onClose,
   onEnrichmentApplied,
 }) => {
-  const { t, lang: language, dir } = useWorkspace();
+  const { t, lang: language, dir } = useThemeLanguage();
   const isRtl = dir === 'rtl' || language === 'ar';
 
   const [isLoading, setIsLoading] = useState(false);

@@ -15,7 +15,7 @@
 import { AnchoredPopup, Layer } from '../ui/Layer';
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, BookText, Clapperboard, Feather, FileText, ListPlus, ScrollText, Star, StickyNote, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { MenuItemProps } from '../ui/Menu';
 import type { TranslationKey } from '../../translations';
 import { STARRED_LIST_ID, type PersonalList, type PersonalListItem, type PersonalListItemKind } from '../../../shared/personal-lists';
@@ -90,7 +90,7 @@ export function ItemListButtons({ item, className = '' }: { item: ListItemInput;
 }
 
 function AddPlaceDialog({ item, onClose }: { item: ListItemInput; onClose: () => void }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const { lists } = usePersonalLists();
   const [added, setAdded] = useState<string[]>([]);
   const [error, setError] = useState(false);
@@ -155,7 +155,7 @@ export function NewListDialogHost() {
 
 /** The "New list" dialog. Electron has no window.prompt, so this asks for the name. */
 function NewListDialog() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [pending, setPending] = useState<{ item: ListItemInput | null } | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState(false);
@@ -216,7 +216,7 @@ export function listMenuItems(item: ListItemInput, lists: PersonalList[], heldBy
 }
 
 export function ListStarButton({ item, heldBy, className = '' }: { item: ListItemInput; heldBy: readonly string[]; className?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const starred = heldBy.includes(STARRED_LIST_ID);
   return (
     <button
@@ -237,7 +237,7 @@ export function ListStarButton({ item, heldBy, className = '' }: { item: ListIte
 }
 
 export function AddToListButton({ item, heldBy, lists, className = '' }: { item: ListItemInput; heldBy: readonly string[]; lists: PersonalList[]; className?: string }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const custom = lists.filter(l => l.kind === 'custom');
@@ -291,7 +291,7 @@ export function ListItemControls({ item, heldBy, lists, onFilter, className = ''
 }
 
 export function ListChips({ item, heldBy, lists, onFilter }: { item: ListItemInput; heldBy: readonly string[]; lists: PersonalList[]; onFilter?: (listId: string) => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const shown = lists.filter(l => l.kind === 'custom' && heldBy.includes(l.id));
   if (shown.length === 0) return null;
   return (
@@ -317,7 +317,7 @@ type Filter = ReturnType<typeof useListFilter>;
  * when two or more are chosen. With `items`, the matching items are listed and open on click.
  */
 export function ListFilterBar({ kind, lists, filter, onOpen, className = '' }: { kind: PersonalListItemKind; lists: PersonalList[]; filter: Filter; onOpen?: (item: PersonalListItem, options?: LinkOpenOptions) => void; className?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const offered = lists.filter(l => l.counts[kind] > 0 || filter.chosen.includes(l.id));
   const [items, setItems] = useState<PersonalListItem[]>([]);
@@ -386,7 +386,7 @@ export function ListFilterBar({ kind, lists, filter, onOpen, className = '' }: {
 
 /** Wraps a search hit so its right-click menu offers Star and "Add to list" (and optional extra actions). */
 export function ListContextMenu({ item, extraItems, children, className }: { item: ListItemInput; extraItems?: MenuItemProps[]; children: React.ReactNode; className?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { lists } = usePersonalLists();
   const membership = useListMembership(item.kind, [item.itemRef]);
   const items = [...(extraItems ?? []), ...listMenuItems(item, lists, membership[item.itemRef] ?? [], t)];

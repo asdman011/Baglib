@@ -27,7 +27,7 @@ import {
   type DataExportSummary,
 } from '../../../shared/data-export';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 
 function stageLabelKey(stage: DataExportStage): TranslationKey {
@@ -70,7 +70,7 @@ interface ExportErrorState {
 }
 
 export const ExportDataSettings: React.FC = () => {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [parts, setParts] = useState<DataExportParts>({ ...DEFAULT_DATA_EXPORT_PARTS });
   const [manualFormat, setManualFormat] = useState<DataExportOutputFormat | null>(null);
   const [estimate, setEstimate] = useState<DataExportEstimate | null>(null);

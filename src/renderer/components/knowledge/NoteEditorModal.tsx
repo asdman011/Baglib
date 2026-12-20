@@ -3,7 +3,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Lock, RotateCcw, Split, Check, Layers, AlertTriangle } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { SafeCardRenderer } from './SafeCardRenderer';
 import { noteFieldLabel, noteTypeLabel } from './note-type-labels';
 import { ImageOcclusionEditor } from './ImageOcclusionEditor';
@@ -45,7 +45,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;

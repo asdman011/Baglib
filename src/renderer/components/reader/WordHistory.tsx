@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { History } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ListContextMenu } from '../lists/PersonalListControls';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -18,7 +18,7 @@ const SHOWN = 24;
 
 /** An Arabic word's family in the Quran, its poems through the ages, and its rhymes; read only when it is opened (KEY-534). */
 export function WordHistory({ word, onWord, onLeave }: { word: string; onWord: (word: string) => void; onLeave: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const query = renderingQuery(word);
   const [state, setState] = useState<State | null>(null);

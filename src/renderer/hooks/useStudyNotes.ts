@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StudyNote } from '../../shared/study-notes';
 import { studyNoteHeading } from '../../shared/study-notes';
 import type { KnowledgeItemDTO, KnowledgeType } from '../../shared/types/knowledge';
-import { useWorkspace } from '../components/context/WorkspaceContext';
+import { useBookNotes } from '../components/context/WorkspaceContext';
 
 export const STUDY_NOTE_KNOWLEDGE_TYPES: readonly KnowledgeType[] = [
   'note',
@@ -60,7 +60,7 @@ export function syncKnowledgeRowForNote(prev: readonly KnowledgeItemDTO[], note:
 
 /** `enabled: false` waits to read the notes until a caller needs them (KEY-740: Today's notepad reads them when used). */
 export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
-  const { bookNotes } = useWorkspace();
+  const bookNotes = useBookNotes();
   const [saved, setSaved] = useState<StudyNote[]>([]);
   const [knowledge, setKnowledge] = useState<KnowledgeItemDTO[]>([]);
   const [failedSources, setFailedSources] = useState<('notes' | 'knowledge')[]>([]);

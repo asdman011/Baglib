@@ -4,7 +4,7 @@ import { Layer } from '../ui/Layer';
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { X, BookOpen, AlertCircle, CheckCircle2, RotateCw } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import {
   DEFAULT_QURAN_WIRD_CONFIG,
   validateQuranWirdConfig,
@@ -20,7 +20,7 @@ export interface QuranWirdSettingsModalProps {
 }
 
 export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSettingsModalProps) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
 
   const [config, setConfig] = useState<QuranWirdConfig>(DEFAULT_QURAN_WIRD_CONFIG);
   const [layoutAvailable, setLayoutAvailable] = useState<boolean>(true);

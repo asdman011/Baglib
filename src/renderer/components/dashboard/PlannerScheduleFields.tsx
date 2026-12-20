@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, List, Repeat } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { addCivilDays, civilDate, localDateTime, DEFAULT_TASK_LIST, type StudyTaskInput, type TaskList, type TaskRecurrence } from '../../../shared/study-planner';
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
 type SchedulePart = 'list' | 'due' | 'reminder' | 'repeat';
 /** The To Do-style list, due, reminder and repeat menus. The details pane shows only list and repeat (its due date and reminder have their own fields) and opens its menus downwards. */
 export function PlannerScheduleFields({ value, onChange, lists, parts = ['list', 'due', 'reminder', 'repeat'], placement = 'up', showDueTodayInMyDay = true, onPicked }: { value: StudyTaskInput; onChange: (patch: Partial<StudyTaskInput>) => void; lists: TaskList[]; parts?: SchedulePart[]; placement?: 'up' | 'down'; showDueTodayInMyDay?: boolean; onPicked?: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const root = useRef<HTMLDivElement>(null);
   const [pickDue, setPickDue] = useState(false);
   const [pickReminder, setPickReminder] = useState(false);

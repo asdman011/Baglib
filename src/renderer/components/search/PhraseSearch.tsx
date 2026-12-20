@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { ListContextMenu } from '../lists/PersonalListControls';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -75,7 +75,7 @@ function placeName(source: Source, place: string, t: (key: TranslationKey) => st
 }
 
 function Groups({ source, kind, result, question, onLeave }: { source: Source; kind: PersonalListItemKind; result: PhraseResult; question: boolean; onLeave: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const number = (value: number) => formatLocalizedNumber(value, lang);
@@ -101,7 +101,7 @@ function Groups({ source, kind, result, question, onLeave }: { source: Source; k
 }
 
 function Examples({ source, kind, group, onLeave }: { source: Source; kind: PersonalListItemKind; group: PhraseGroup; onLeave: () => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const where = (example: PhraseExample) => source === 'quran' ? `${placeName(source, example.place, t)} ${example.target.split(':').at(-1)}` : source === 'sunnah' ? `${placeName(source, example.place, t)} ${example.note ?? ''}` : example.note ?? '';
   return <ul className="my-1 space-y-1 ps-2">{group.examples.map(example => <li key={example.target + example.from}>

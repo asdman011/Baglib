@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import type { PdfEmbeddedMark } from '../../../shared/pdf-owned-annotations';
 import { commentPlace } from '../../../shared/reader-comments';
@@ -31,7 +31,7 @@ export function PdfCommentIcons({
   onOpen?: (item: KnowledgeItemDTO, event: React.MouseEvent) => void;
   onOpenEmbedded?: (mark: PdfEmbeddedMark, event: React.MouseEvent) => void;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   return <>
     {items.map(item => {
       const place = commentPlace(item);

@@ -3,11 +3,11 @@
 import React from 'react';
 import { FileText } from 'lucide-react';
 import { FeatureNotice } from '../features/FeatureNotice';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ResearchDocumentsReadOnlyList } from './ResearchDocumentsReadOnlyList';
 
 export function ResearchEditorUnavailable() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
 
   return (
     <div

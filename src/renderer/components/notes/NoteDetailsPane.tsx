@@ -8,7 +8,7 @@ import {
   HelpCircle,
   X,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { IconButton } from '../ui/Button';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
@@ -32,7 +32,7 @@ export const NoteDetailsPane: React.FC<NoteDetailsPaneProps> = ({
   onRefresh,
   onClose,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const [activeTab, setActiveTab] = useState<'links' | 'history' | 'questions'>('links');
 

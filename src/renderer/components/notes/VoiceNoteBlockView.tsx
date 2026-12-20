@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Pencil, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue } from '../../../shared/subtitles';
 import type { WhisperAvailability, WhisperLanguage } from '../../../shared/transcription';
@@ -42,7 +42,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
   onDeleted,
   onUpdated,
 }) => {
-  const { dir, t } = useWorkspace();
+  const { dir, t } = useThemeLanguage();
   const [record, setRecord] = useState<VoiceNoteRecord | null>(null);
   const [audioPath, setAudioPath] = useState<string | null>(null);
   const [availability, setAvailability] = useState<WhisperAvailability | null>(null);

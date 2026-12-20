@@ -22,7 +22,7 @@ import { BookOpen, Copy, CopyCheck, GripVertical, Layers, Play, Pause, X, Maximi
 import { createQuranAyahPayload, writeSourceDrag } from '../../../shared/manuscript-transfer';
 import type { QuranAyahTheme, QuranCommentary, QuranMushafPage, QuranPassage, QuranReaderCatalog, QuranStructure, QuranSurahIntro } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
-import { useOptionalTab, useTabKeysActive, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useTabKeysActive, useThemeLanguage } from '../context/WorkspaceContext';
 import { readSnapshot } from '../../../shared/workspace-tabs';
 import { QuranMushafWorkspace } from './QuranMushafWorkspace';
 import { QuranAudioPlayer, type QuranAudioState } from './QuranAudioPlayer';
@@ -183,7 +183,7 @@ function InspectedAyahLists({ reference, profile, label, lists, onFilter }: { re
 export function QuranReaderView({ visible = true, navigation }: { visible?: boolean; navigation?: React.ReactNode }) {
   // KEY-419: a hidden Quran tab (kept alive) must not turn pages on the focused tab's arrow keys.
   const keysActive = useTabKeysActive();
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const { openLink } = useOpenStudyLink();
   const root = useRef<HTMLElement>(null);
   const [catalog, setCatalog] = useState(emptyCatalog);

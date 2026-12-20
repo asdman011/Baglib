@@ -1,7 +1,7 @@
 'use client';
 import { FeatureNotice } from '../features/FeatureNotice';
 import React, { useEffect, useState } from 'react';
-import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import type { PoetrySummary, PoetryDetail, PoetryFacets, PoetryProvisionStatus } from '../../../shared/types/poetry';
 import { togglePoetryPanel, type PoetryPanel } from '../../../shared/poetry';
@@ -17,7 +17,7 @@ import { useOpenStudyLink } from '../../utils/use-study-link';
 import { poemListRef } from '../../../shared/personal-lists';
 
 export function BayanView() {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const { openLink } = useOpenStudyLink();
   const [query, setQuery] = useState(() => consumeSourceSearch('poetry') ?? '');
   useEffect(() => {

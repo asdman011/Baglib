@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { BookmarkPlus, Check, Globe, Layers, Loader2, Repeat2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { cardPosition, cardScience, KNOWLEDGE_CARD_SAVED, type CardRequest } from '../../libs/knowledge-card-context';
 import type { AggregateDictionaryLookupResult, WikipediaSummaryCard } from '../../../shared/types/dictionary';
 import type { QuranRichNode } from '../../../shared/types/quran';
@@ -56,7 +56,7 @@ async function narratorSections({ text, context }: CardRequest, t: (key: Transla
 }
 
 export function KnowledgeCardPopover({ request, onClose, onPointerEnter, onPointerLeave }: { request: CardRequest; onClose: () => void; onPointerEnter: () => void; onPointerLeave: () => void }) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const { text, context, x, y } = request;
   const panel = useRef<HTMLDivElement>(null);
   const [sections, setSections] = useState<CardSection[] | null>(null);

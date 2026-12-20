@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { PANELS, WIDTHS_KEY, clampPanelWidth, isFreeEdge, panelEdgeX, readPanelWidths, type PanelSpec } from './panel-resize-model';
 
 /** How near the pointer must come to an edge: little enough to leave the scrollbars beside it their room. */
@@ -13,7 +13,7 @@ const OUTSIDE = 5, INSIDE = 3;
  * remembered on this computer. Panels are found by the list in `panel-resize-model`, so they keep their own markup.
  */
 export function PanelResizer() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const line = useRef<HTMLDivElement>(null);
   const hint = t('panelResizeHint');
 

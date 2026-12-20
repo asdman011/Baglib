@@ -1,10 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  WorkspaceProvider,
-  useWorkspace,
-} from '../../components/context/WorkspaceContext';
+import { WorkspaceProvider, useThemeLanguage } from '../../components/context/WorkspaceContext';
 import {
   Button,
   IconButton,
@@ -48,7 +45,7 @@ import {
 } from 'lucide-react';
 
 function PlaygroundContent() {
-  const { dir, theme, lang, toggleTheme, toggleLanguage, t } = useWorkspace();
+  const { dir, theme, lang, toggleTheme, toggleLanguage, t } = useThemeLanguage();
   const { showToast } = useToast();
 
   const [activePlaygroundTab, setActivePlaygroundTab] = useState<string>('primitives');

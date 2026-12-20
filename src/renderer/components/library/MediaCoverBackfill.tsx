@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { enqueueMissingCoverBackfill } from '../../libs/library/cover-backfill';
 
 export function MediaCoverBackfill() {
-  const { books, patchBookInPlace } = useWorkspace();
+  const { books, patchBookInPlace } = useWorkspaceLibrary();
   const attempted = useRef(new Set<string>());
   const queue = useRef(Promise.resolve());
   const booksRef = useRef(books);

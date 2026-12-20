@@ -18,7 +18,7 @@ import {
   Plus,
   ScrollText,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { openSunnahReference } from '../../utils/study-navigation';
@@ -99,7 +99,7 @@ function Card({
   children,
   ...rest
 }: { tone: Tone; className?: string; children: React.ReactNode } & React.HTMLAttributes<HTMLElement>) {
-  const { dir } = useWorkspace();
+  const { dir } = useThemeLanguage();
   return (
     <section
       dir={dir}
@@ -339,7 +339,7 @@ export function formatRemaining(seconds: number, lang: string): string {
 }
 
 function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; className: string }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const effectiveLang = lang === 'ar' ? 'ar' : 'en';
   const timeFormat = snapshot.settings.localization.timeFormat ?? '12h';
   const show = (value?: string) => formatPrayerTime(value, timeFormat, effectiveLang);
@@ -395,7 +395,7 @@ function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; c
 // ---------------------------------------------------------------------------
 
 function EmptyLibraryCard({ onAddBooks, className }: { onAddBooks: () => void; className: string }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   return (
     <section
       dir={dir}

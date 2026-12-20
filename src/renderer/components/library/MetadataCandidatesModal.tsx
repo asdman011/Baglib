@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { BibliographicWork } from '../../../shared/types/bibliographic';
 import { CandidateMetadataItem } from '../../hooks/useMetadataLookup';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { TechnicalSearchDiagnostics } from '../../../shared/types/enrichment';
 import { FileQueryDiagnosticsPanel } from './FileQueryDiagnosticsPanel';
 
@@ -65,7 +65,7 @@ export const MetadataCandidatesModal: React.FC<MetadataCandidatesModalProps> = (
   onSearchDeeper,
   isSearchingDeeper = false,
 }) => {
-  const { dir, t } = useWorkspace();
+  const { dir, t } = useThemeLanguage();
   const ArrowIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
   const [activeSelected, setActiveSelected] = useState<BibliographicWork | null>(

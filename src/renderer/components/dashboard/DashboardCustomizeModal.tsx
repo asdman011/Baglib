@@ -8,7 +8,7 @@ import {
   EyeOff,
   RotateCcw,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import type { TranslationKey } from '../../translations';
@@ -47,7 +47,7 @@ export const DashboardCustomizeModal: React.FC<DashboardCustomizeModalProps> = (
   modules,
   onChange,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
 
   const handleMove = (id: DashboardModuleId, direction: 'up' | 'down') => {
     const next = moveDashboardModule(modules, id, direction);

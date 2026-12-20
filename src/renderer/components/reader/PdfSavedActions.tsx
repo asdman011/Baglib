@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ACTION_TOOLS, PDF_ACTIONS_KEY, validatePdfAction, type ActionTool, type PdfAction } from '../../../shared/pdf-actions';
 import type { PdfFeature } from '../../../shared/types/pdf-editor';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 
 const defaults: Record<ActionTool, Record<string, unknown>> = {
@@ -16,7 +16,7 @@ export function PdfSavedActions({ disabled, labels, available, onRun }: {
   available: PdfFeature[];
   onRun: (action: PdfAction) => void;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [actions, setActions] = useState<PdfAction[]>([]);
   const [name, setName] = useState('');
   const [steps, setSteps] = useState<{ tool: ActionTool; options: string }[]>([

@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { Upload, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { STIRLING_TOOL_OPTIONS, applyToolOption, optionVisible, type ToolOption, type ToolOptionValues } from './stirling-tool-options';
 
 interface StirlingToolOptionsFormProps {
@@ -14,7 +14,7 @@ interface StirlingToolOptionsFormProps {
 const fileName = (filePath: string) => filePath.split(/[/\\]/u).pop();
 
 export function StirlingToolOptionsForm({ toolId, values, onChange, isDark }: StirlingToolOptionsFormProps) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const options = (STIRLING_TOOL_OPTIONS[toolId] ?? []).filter(option => optionVisible(option, values));
   if (!options.length) {
     return <p data-stirling-no-options className={`text-[11px] leading-relaxed ${isDark ? 'text-[#8b92a5]' : 'text-[#64748b]'}`}>{t('stirlingOptNoOptions')}</p>;

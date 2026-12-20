@@ -29,7 +29,7 @@ import {
   resolveOrganizerDraftForSession,
 } from '../../../shared/pdf-organizer-draft';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { PdfPageThumbnail } from './PdfPageThumbnail';
 
 export interface PagePlanItem {
@@ -113,7 +113,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
   busy = false,
   theme = 'dark',
 }: PdfPageEditorProps, ref) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const draftSourceId = session.sourceId || session.workId || null;
   const draftKey = organizerDraftKey(draftSourceId);
   const [items, setItems] = useState<PagePlanItem[]>(() =>

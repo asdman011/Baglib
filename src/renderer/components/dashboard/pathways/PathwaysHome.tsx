@@ -7,7 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, ExternalLink, GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { useToast } from '../../ui/Toast';
-import { useWorkspace } from '../../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../../context/WorkspaceContext';
 import { useAddons } from '../../features/useAddons';
 import { normalizeArabicForSearch } from '../../../../shared/poetry';
 import { reviewDays, type PathwayFocus, type PathwayFocusEntry } from '../../../../shared/pathway-focus';
@@ -22,7 +22,7 @@ import { Bar, KindTag, useDates, useDeadlineText, type PathwayActions } from './
 type Show = 'all' | 'curriculum' | 'research';
 
 export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data: PathwaysData; focus: PathwayFocus; actions: PathwayActions; onOpen: (id: string) => void; onCreate: () => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { isEnabled } = useAddons();
   const { showToast } = useToast();
   const [show, setShow] = useState<Show>('all');
@@ -92,7 +92,7 @@ export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data:
 }
 
 function FocusCard({ entry, reason, data, actions, onOpen }: { entry: PathwayFocusEntry; reason: 'final-review' | 'deadline' | 'recent'; data: PathwaysData; actions: PathwayActions; onOpen: (id: string) => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const dates = useDates();
   const deadlineText = useDeadlineText();
   const detail = data.details[entry.id];
@@ -150,7 +150,7 @@ function FocusCard({ entry, reason, data, actions, onOpen }: { entry: PathwayFoc
 }
 
 function UpcomingRow({ entry, onOpen }: { entry: PathwayFocusEntry; onOpen: (id: string) => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const dates = useDates();
   const info = entry.deadline!;
   const research = entry.kind === 'research';
@@ -170,7 +170,7 @@ function UpcomingRow({ entry, onOpen }: { entry: PathwayFocusEntry; onOpen: (id:
 }
 
 function PathwayCard({ entry, data, onOpen }: { entry: PathwayFocusEntry; data: PathwaysData; onOpen: (id: string) => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const dates = useDates();
   const deadlineText = useDeadlineText();
   const detail = data.details[entry.id];

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useReadiness } from '../../hooks/useReadiness';
 
 /**
@@ -10,7 +10,7 @@ import { useReadiness } from '../../hooks/useReadiness';
  * problem now shows here instead: a small note in the corner, only while something is wrong. Nothing shows otherwise.
  */
 export const ReadinessAlert: React.FC = () => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const readiness = useReadiness();
   const issues = [
     readiness.database === false && t('feedbackDatabaseUnavailable'),

@@ -24,7 +24,7 @@ import {
 } from '../../../shared/addons';
 import type { FeatureId, FeatureStatus } from '../../../shared/features';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { SourceFeedStatus } from '../library/SourceFeedStatus';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -99,7 +99,7 @@ interface PendingToggleConfirmation {
 
 /** Unified Add-ons settings page (replaces optional-parts view). */
 export function FeaturesSettings() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const { enabledMap, isEnabled, setEnabled } = useAddons();
   const features = useFeatures();
   const [busyId, setBusyId] = useState<AddonId | null>(null);

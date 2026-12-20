@@ -1,7 +1,7 @@
 'use client';
 /** KEY-370 (RE-9): "Send to manuscript" from the readers, with a manuscript and chapter picker (default: last used). */
 import React, { useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
 import {
@@ -17,7 +17,7 @@ function writeStored(key: string, value: string) {
 }
 
 export function SendToManuscriptDialog({ initialPayload }: { initialPayload?: SendToManuscriptPayload | null } = {}) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [payload, setPayload] = useState<SendToManuscriptPayload | null>(initialPayload ?? null);
   const [manuscripts, setManuscripts] = useState<Manuscript[]>([]);
   const [chapters, setChapters] = useState<ManuscriptDocument[]>([]);

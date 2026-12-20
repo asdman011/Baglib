@@ -15,7 +15,7 @@ import {
   Save,
   Info,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { SourceUrlsPanel } from './SourceUrlsPanel';
 import { formatLibraryNumber } from '../../utils/book-count';
 
@@ -38,7 +38,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const { lang, dir, t } = useWorkspace();
+  const { lang, dir, t } = useThemeLanguage();
   const [configs, setConfigs] = useState<ProviderConfigItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

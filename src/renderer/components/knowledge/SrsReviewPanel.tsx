@@ -6,7 +6,7 @@ import { PracticeAnswer } from './PracticeAnswer';
 import { SafeCardRenderer, isTemplateHtml } from './SafeCardRenderer';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useRegisterRevisionContext } from '../ai/AssistantContext';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { renderTemplate, contextClozeCardFields, DEFAULT_CONTEXT_CLOZE_TEMPLATE } from '../../../shared/revision/template-engine';
@@ -47,7 +47,7 @@ const playCardTts = async (text: string, ttsLang: string) => {
 };
 
 export function SrsReviewPanel({ deckId }: { deckId?: string | null } = {}) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   useRegisterRevisionContext(true);
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const ioStrings = useMemo(() => ({ toggleMasks: t('ioToggleMasks'), noImage: t('ioNoImage') }), [t]);

@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { Power, Puzzle, Settings } from 'lucide-react';
 import { addonSpec, missingRequirements, type AddonId } from '../../../shared/addons';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { FeatureControls } from './FeatureControls';
 import { useAddons } from './useAddons';
 import { useFeatures } from './useFeatures';
@@ -26,7 +26,7 @@ export interface AddonRequiredCardProps {
 }
 
 export const AddonRequiredCard: React.FC<AddonRequiredCardProps> = ({ addonId }) => {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const { enabledMap, setEnabled } = useAddons();
   const features = useFeatures();
   const [busy, setBusy] = useState(false);

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookmarkPlus, LibraryBig, Pencil, RefreshCw, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { ContextMenu } from '../ui/ContextMenu';
 import { LIBRARY_SHELVES_SETTING, MAX_SHELVES, cleanShelfFilters, hasFilters, moveShelf, readShelves, sameFilters, saveShelf, type LibraryShelf, type ShelfFilters } from '../../../shared/library-shelves';
@@ -19,7 +19,7 @@ export function LibraryShelves({ books, filters, sort, onApply, onClear }: {
   onApply: (shelf: LibraryShelf) => void;
   onClear: () => void;
 }) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const { showToast } = useToast();
   const [shelves, setShelves] = useState<LibraryShelf[]>([]);
   const [naming, setNaming] = useState<{ id: string | null; name: string } | null>(null);

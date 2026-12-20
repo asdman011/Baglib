@@ -7,14 +7,14 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { createPortal } from 'react-dom';
 import { DictionaryLookupModal } from './DictionaryLookupModal';
 import { WordLookup } from './WordLookup';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 
 export function DictionaryHost() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [lookup, setLookup] = useState<{ word: string; key: number } | null>(null);
   useEffect(() => {
     const openLookup = (event: Event) => {

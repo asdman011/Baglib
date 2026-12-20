@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, Settings2, X, type LucideIcon } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useTabView, useThemeLanguage, useWorkspaceShellFlags } from '../context/WorkspaceContext';
 import { Button, Sheet } from '../ui';
 import { useAddons } from '../features/useAddons';
 import type { NotificationRecord } from '../../../shared/notifications';
@@ -78,14 +78,15 @@ export function useUnreadNotificationCount(): number {
 }
 
 export function NotificationBadge({ count, className = '' }: { count: number; className?: string }) {
-  const { lang } = useWorkspace();
+  const { lang } = useThemeLanguage();
   if (count <= 0) return null;
   return <span data-notification-badge={count} aria-hidden="true" className={`pointer-events-none grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white tabular-nums shadow-sm ${className}`}>{count > 99 ? (99).toLocaleString(lang) + '+' : count.toLocaleString(lang)}</span>;
 }
 
 /** The bell in the side navigation (the app launcher panel). */
 export function NotificationBell({ onOpen }: { onOpen?: () => void }) {
-  const { t, isZenMode } = useWorkspace();
+  const { t } = useThemeLanguage();
+  const { isZenMode } = useWorkspaceShellFlags();
   const unread = useUnreadNotificationCount();
   const label = unread ? t('notificationBellUnread', { count: unread }) : t('notificationsTitle');
   const Icon = isZenMode ? BellOff : Bell;
@@ -108,7 +109,7 @@ function relativeTime(iso: string, lang: string): string {
 }
 
 function PopupCard({ popup, durationMs, onDismiss, onOpen }: { popup: Popup; durationMs: number; onDismiss: (id: string) => void; onOpen: (popup: Popup) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [hovered, setPaused] = useState(false);
   const [away, setAway] = useState(() => typeof document !== 'undefined' && (document.hidden || !document.hasFocus()));
   const paused = hovered || away;
@@ -160,7 +161,9 @@ function PopupCard({ popup, durationMs, onDismiss, onOpen }: { popup: Popup; dur
 
 /** Mounted once in the app layout: wires the main-process feed, the pop-ups and the center sheet. */
 export function NotificationCenter() {
-  const { t, lang, dir, isZenMode, setViewMode } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
+  const { isZenMode } = useWorkspaceShellFlags();
+  const { setViewMode } = useTabView();
   const { isEnabled, loaded } = useAddons();
   const { records, open, popups, openedSeenAt, prefs } = useNotificationStore();
   const [failed, setFailed] = useState(false);

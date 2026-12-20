@@ -26,7 +26,7 @@ import {
   Sparkles,
   FileAudio,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type {
   AudiobookFile,
   AudiobookChapterMapping,
@@ -58,7 +58,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
   onClose,
   onPairingSaved,
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
 
   // Wizard state
   const [step, setStep] = useState<WizardStep>('summary');

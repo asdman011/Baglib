@@ -9,13 +9,13 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { UserRound, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import type { Category } from '../../../shared/types/category';
 
 export function PersonDeckDialog({ onClose }: { onClose: () => void }) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const [name, setName] = useState(() => t('personDeckOpen'));
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryId, setCategoryId] = useState('');

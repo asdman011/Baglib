@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Check, Download, FileArchive, RotateCw, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import {
   addonSpec,
@@ -28,7 +28,7 @@ const button = 'inline-flex items-center gap-2 rounded-xl border border-subtle p
 
 /** Get, follow, stop or remove one optional part. */
 export function FeatureControls({ feature }: { feature: FeatureStatus }) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const { statuses } = useAddons();
   const [fileError, setFileError] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);

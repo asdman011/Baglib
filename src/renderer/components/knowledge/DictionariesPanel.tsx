@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, BookA, GripVertical, Loader2, Trash2 } from 'lucide-react';
 import { ShamelaDictionaries } from './ShamelaDictionaries';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import {
   BIOGRAPHY_SCIENCE,
   type ArabicLexiconsImportProgress,
@@ -18,7 +18,7 @@ interface Science {
 
 /** Dictionaries the user holds, each tagged with the science it serves. */
 export function DictionariesPanel({ open }: { open?: boolean } = {}) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [dictionaries, setDictionaries] = useState<DictionaryItem[]>([]);
   const [sciences, setSciences] = useState<Science[]>([]);
   const [science, setScience] = useState('');

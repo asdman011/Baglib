@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { FeatureId } from '../../../shared/features';
 import previews from '../../data/feature-previews.json';
 
 const heading = 'text-sm font-bold text-muted';
 
 function QuranPreview() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [open, setOpen] = useState(1);
   const { ayahs, info, kathir, themes, topics, similar } = previews.quran;
   return <div className="space-y-4">
@@ -34,7 +34,7 @@ function QuranPreview() {
 }
 
 function SunnahPreview() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const { chapter, hadiths } = previews.sunnah;
   return <div className="space-y-4">
     <h4 className="font-semibold">{t('featurePreviewBukhari', { chapter: chapter[lang === 'ar' ? 'ar' : 'en'] })}</h4>
@@ -47,7 +47,7 @@ function SunnahPreview() {
 }
 
 function PoetryPreview() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [all, setAll] = useState(false);
   const { title, poet, era, meter, verses } = previews.poetry;
   const lines = Array.from({ length: Math.ceil(verses.length / 2) }, (_, index) => [verses[index * 2], verses[index * 2 + 1] ?? '']);
@@ -61,7 +61,7 @@ function PoetryPreview() {
 
 /** KEY-470: a small real sample of a data part, from the same sources as the full one. */
 export function FeaturePreview({ id }: { id: FeatureId }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   return <div className="space-y-3 border-t border-subtle pt-4" data-feature-preview={id}>
     <h3 className="text-sm font-semibold">{t('featurePreviewTitle')}</h3>
     {id === 'quran' ? <QuranPreview /> : id === 'sunnah' ? <SunnahPreview /> : id === 'poetry' ? <PoetryPreview /> : null}

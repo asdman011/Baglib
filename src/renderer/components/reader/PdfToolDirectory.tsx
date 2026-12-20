@@ -44,7 +44,7 @@ import {
 import type { PdfCapability, PdfFeature } from '../../../shared/types/pdf-editor';
 import type { PdfAction } from '../../../shared/pdf-actions';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { StirlingWorkstationMode } from './PdfWorkstationTools';
 import { PdfSavedActions } from './PdfSavedActions';
 import { Button } from '../ui/Button';
@@ -164,7 +164,7 @@ export function PdfToolDirectory({
   onlySection,
   prefix,
 }: PdfToolDirectoryProps) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [query, setQuery] = useState('');
   const directoryRef = useRef<HTMLElement>(null);
   const [layout, setLayout] = useState<'lines' | 'columns'>('lines');

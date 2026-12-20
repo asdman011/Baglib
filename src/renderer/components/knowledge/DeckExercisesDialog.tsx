@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { formatLocalizedNumber } from '../library/library-filter-model';
 import { EXERCISES, NEEDED, available, exerciseItems, makeMatch, makeRound, type ExerciseItem, type ExerciseKind } from '../../../shared/deck-exercises';
 import type { TranslationKey } from '../../translations';
@@ -17,7 +17,7 @@ const tile = 'w-full rounded-xl border p-3 text-start text-sm leading-relaxed di
 
 /** A deck in other exercises (KEY-535). Practice only: the review schedule is not touched. */
 export function DeckExercisesDialog({ deck, onClose }: { deck: { id: string; name: string }; onClose: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [items, setItems] = useState<ExerciseItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState<{ kind: ExerciseKind; seed: number; items: ExerciseItem[] } | null>(null);
@@ -52,7 +52,7 @@ export function DeckExercisesDialog({ deck, onClose }: { deck: { id: string; nam
 }
 
 function Ending({ right, total, missed, onAgain, onBack }: { right: number; total: number; missed: ExerciseItem[]; onAgain: () => void; onBack: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const number = (value: number) => formatLocalizedNumber(value, lang);
   return <div data-exercise-end className="space-y-3">
     <p role="status" data-exercise-score className="text-lg font-bold">{t('exerciseScore', { right: number(right), total: number(total) })}</p>
@@ -62,7 +62,7 @@ function Ending({ right, total, missed, onAgain, onBack }: { right: number; tota
 }
 
 function Questions({ kind, items, seed, onAgain, onBack }: { kind: Exclude<ExerciseKind, 'match'>; items: ExerciseItem[]; seed: number; onAgain: () => void; onBack: () => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const questions = useMemo(() => makeRound(kind, items, seed), [kind, items, seed]);
   const [at, setAt] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -88,7 +88,7 @@ function Questions({ kind, items, seed, onAgain, onBack }: { kind: Exclude<Exerc
 }
 
 function Match({ items, seed, onAgain, onBack }: { items: ExerciseItem[]; seed: number; onAgain: () => void; onBack: () => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { pairs, backs } = useMemo(() => makeMatch(items, seed), [items, seed]);
   const [front, setFront] = useState<string | null>(null);
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { KnowledgeCardPopover } from './KnowledgeCardPopover';
 import { cardContextFrom, cardHoverEnabled, hoverCardText, KNOWLEDGE_CARD_OPEN, selectionCardText, type CardRequest } from '../../libs/knowledge-card-context';
 
@@ -12,7 +12,7 @@ const HOVER_TARGETS = '[data-surah][data-aya], [data-card-hover]';
 
 /** Opens cards from a text selection, a resting pointer, or the book reader's selection menu. */
 export function KnowledgeCardLayer() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [chip, setChip] = useState<CardRequest | null>(null);
   const [card, setCard] = useState<(CardRequest & { key: number; fromHover: boolean }) | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

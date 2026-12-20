@@ -12,12 +12,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pin, PinOff, Search, X } from 'lucide-react';
 import type { GlobalSearchMainAction } from '../../../shared/global-search';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { matchesShortcut } from '../actions/shortcuts';
 import { GroupedSearchView } from './GroupedSearchView';
 
 export function SearchMiniWidget() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [query, setQuery] = useState('');
   const [alwaysOnTop, setAlwaysOnTop] = useState(true);
   const [hasOpenNote, setHasOpenNote] = useState(false);

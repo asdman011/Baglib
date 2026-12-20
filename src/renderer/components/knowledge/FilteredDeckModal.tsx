@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Filter } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import type { FilteredDeckOrder } from '../../../shared/srs';
@@ -18,7 +18,7 @@ export const FilteredDeckModal: React.FC<FilteredDeckModalProps> = ({
   onClose,
   onCreated,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [name, setName] = useState('');
   const [filterSearch, setFilterSearch] = useState('prop:r<0.85');
   const [filterLimit, setFilterLimit] = useState(100);

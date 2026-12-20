@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { GitBranch } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { LexiconDeckDialog } from '../knowledge/LexiconDeckDialog';
@@ -12,7 +12,7 @@ import type { QuranFrequency, QuranFrequencyFamily, QuranFrequencyPlace } from '
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0';
 
 export function QuranFrequencyPanel() {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const [family, setFamily] = useState<QuranFrequencyFamily>('root');
   const [text, setText] = useState('');

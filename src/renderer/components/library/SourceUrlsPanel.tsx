@@ -3,14 +3,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FileJson, RefreshCw, RotateCcw } from 'lucide-react';
 import { SourceFeedStatus } from './SourceFeedStatus';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { SOURCE_KEYS, type SourceUrlState } from '../../../shared/source-urls';
 
 const button = 'inline-flex items-center gap-1.5 rounded-lg border border-subtle px-3 py-1.5 text-xs font-semibold disabled:opacity-50';
 
 /** KEY-260: book-site addresses come from one file that can be replaced when a mirror is blocked. */
 export function SourceUrlsPanel({ onStatus }: { onStatus?: (status: { dirty: boolean; busy: boolean }) => void } = {}) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const api = window.electronAPI.sources;
   const [state, setState] = useState<SourceUrlState | null>(null);
   const [address, setAddress] = useState('');

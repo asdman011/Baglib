@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, Folder, FolderOpen, FolderPlus, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import { requestAssistant } from '../ai/AssistantContext';
 import type { Lecture } from '../../../shared/lectures';
@@ -88,7 +88,7 @@ function SeriesActionsPopover({
   onToggleAutoplay: (enabled: boolean) => void;
   onDelete: () => void;
 }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -197,7 +197,7 @@ export function LectureSeriesList({
   onRemove: (id: string) => void;
   onChanged: () => Promise<void>;
 }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [folder, setFolder] = useState<LectureFolderSelection>('all');
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);

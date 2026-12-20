@@ -23,7 +23,7 @@ import { waitForReaderIdle } from '../../../shared/reader-idle';
 import { PdfCanvasPool } from '../../../shared/pdf-canvas-pool';
 import { idlePdfTextStream } from '../../../shared/pdf-text-stream';
 import { attachTextLayerSelection, mergeNormalizedRects, selectionBlocks } from '../../libs/reader/pdf-text-selection';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { PdfPictureLayer, type PictureMenu } from './PdfPictureLayer';
 import { PdfModestyLayer } from './PdfModestyLayer';
 import { PdfPageDetail } from './PdfPageDetail';
@@ -273,7 +273,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
   const [embeddedState, setEmbeddedState] = useState<{ doc: PdfViewDocument; page: number; items: PdfEmbeddedMark[] } | null>(null);
   const [editingFreeText, setEditingFreeText] = useState<{ mark: PdfEmbeddedMark; draft: string; saving: boolean } | null>(null);
   const markupContext = usePdfMarkupContext();
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
 
   useEffect(() => {
     let cancelled = false;
@@ -1025,7 +1025,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   onRemoveFromLibrary,
   onBackToLibrary,
 }) => {
-  const { t, dir: workspaceDir } = useWorkspace();
+  const { t, dir: workspaceDir } = useThemeLanguage();
   const pdfToolsEnabled = useAddonEnabled('pdfTools');
   const { url: viewingUrl, preview: instantPreview, rejectCachedSource, savePreview } = usePdfViewSource(fileUrl, extractDiskPathFromUrl(fileUrl), useViewCache && pdfToolsEnabled, currentPage);
   const [pdfDoc, setPdfDoc] = useState<PdfViewDocument | null>(null);

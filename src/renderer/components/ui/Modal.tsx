@@ -4,7 +4,7 @@ import React, { useId, type RefObject } from 'react';
 import { Layer } from './Layer';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface ModalProps {
   /** Keep an existing panel's markup and layout while applying shared dialog behavior. */
@@ -45,7 +45,7 @@ const ModalBody: React.FC<ModalProps> = ({
   closeOnBackdropClick = true,
   className = '',
 }) => {
-  const { dir, t } = useWorkspace();
+  const { dir, t } = useThemeLanguage();
   const titleId = useId();
   const descId = useId();
   const modalRef = useDialogFocus(open, onClose, initialFocus, focusRef, returnFocus);

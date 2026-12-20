@@ -18,7 +18,7 @@ import {
   type FeedSubjectFilter,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import type { TranslationKey } from '../../translations';
 import { checkPicture } from '../../utils/modesty-filter';
@@ -90,7 +90,7 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
       alive = false;
     };
   }, []);
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
 
   // One formatter for the whole list: building one per row on every render made long lists slow to scroll and update.
   const dateFormat = React.useMemo(

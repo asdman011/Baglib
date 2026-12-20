@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Hash } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 interface PaginationBarProps {
   currentPage: number;
@@ -23,7 +23,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   onPageChange,
   onPageSizeChange,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [jumpInput, setJumpInput] = useState('');
 
   const safeTotalPages = Math.max(1, totalPages);

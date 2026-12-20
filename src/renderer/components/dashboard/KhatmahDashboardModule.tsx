@@ -12,7 +12,7 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { useKhatmah } from '../../hooks/useKhatmah';
 import { getQuranReaderCatalog, getQuranReaderCatalogOnIdle } from '../../utils/quran-catalog';
@@ -358,7 +358,7 @@ export const CompanionMiniWidget: React.FC<{
   onPopoutDesktop,
   isFramelessWindow = false,
 }) => {
-  const { lang, dir } = useWorkspace();
+  const { lang, dir } = useThemeLanguage();
   const khatmah = useKhatmah();
 
   const forceAr = prayerSnapshot.settings.localization.forceArabicWidgets;

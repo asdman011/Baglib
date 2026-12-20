@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { useWorkspace } from '../../context/WorkspaceContext';
+import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { Button, Modal } from '../../ui';
 import { useToast } from '../../ui/Toast';
 import { DEADLINE_PRESETS, planFit, presetDate, type DeadlinePresetId } from '../../../../shared/pathway-focus';
@@ -44,7 +44,7 @@ export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
   outline: { section: string }[];
   stageCount: number;
 }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const dates = useDates();
   const today = civilDate(new Date());
   const [picking, setPicking] = useState(false);
@@ -101,7 +101,7 @@ export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
 
 /** KEY-756: earlier exams (a midterm before the final), each with a name, a date and the stage it covers up to. */
 function Milestones({ kind, value, onChange, stages }: { kind: PathwayKind; value: DeadlineValue; onChange: (next: DeadlineValue) => void; stages: string[] }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const dates = useDates();
   const today = civilDate(new Date());
   const set = (id: string, patch: Partial<PathwayMilestone>) => onChange({ ...value, milestones: value.milestones.map(row => row.id === id ? { ...row, ...patch } : row) });
@@ -150,7 +150,7 @@ export function DeadlineDialog({ open, onClose, kind, pathwayId, config, outline
   open: boolean; onClose: () => void; kind: PathwayKind; pathwayId: string; config: CurriculumExamConfig | null;
   outline: { section: string }[]; stageCount: number; onSaved: () => void;
 }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const { showToast } = useToast();
   const [value, setValue] = useState<DeadlineValue>(() => deadlineFromConfig(config));
   useEffect(() => { if (open) setValue(deadlineFromConfig(config)); }, [open, config]);

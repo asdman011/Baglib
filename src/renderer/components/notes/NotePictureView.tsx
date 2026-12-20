@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { hidePicture, showPicture } from '../../libs/note-pictures';
 import type { NotePicture } from '../../../shared/note-pictures';
 
 /** A picture of a note, for reading; a missing one says so instead of leaving an empty place (KEY-506). */
 export function NotePictureView({ picture }: { picture: NotePicture }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;

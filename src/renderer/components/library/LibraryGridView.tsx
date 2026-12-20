@@ -109,7 +109,7 @@ import {
   computeScrollHeaderState,
   type ScrollHeaderState,
 } from './library-scroll-header';
-import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useTabView, useThemeLanguage, useWorkspaceLibrary, useWorkspaceOverlays } from '../context/WorkspaceContext';
 import { renderPdfPage } from '../../utils/pdf-page-renderer';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { LectureSeriesPicker } from '../lectures/LectureSeriesPicker';
@@ -128,6 +128,8 @@ export type SortField = LibrarySortField;
 export type SortDirection = 'asc' | 'desc';
 
 export const LibraryGridView: React.FC = () => {
+  const { t, lang } = useThemeLanguage();
+  const { openBookForReading } = useTabView();
   const {
     books,
     booksLoading,
@@ -137,12 +139,9 @@ export const LibraryGridView: React.FC = () => {
     updateBook,
     deleteBook,
     updateBookReadingStatus,
-    openBookForReading,
-    t,
-    lang,
     activeLibraryCategory,
     setActiveLibraryCategory,
-  } = useWorkspace();
+  } = useWorkspaceLibrary();
   const { series: storedSeries, totals: seriesTotals } = useLibrarySeries(books);
   const [openedSeries, setOpenedSeries] = useState<{ id: string; adding?: boolean } | null>(null);
   const [newSeriesFrom, setNewSeriesFrom] = useState<BookItem[] | null>(null);
@@ -382,7 +381,7 @@ export const LibraryGridView: React.FC = () => {
   const dropImporting = useRef(false);
   const [importMessage, setImportMessage] = useState<string>('');
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
-  const { isImportWizardOpen, setIsImportWizardOpen, setDroppedImportPaths } = useWorkspace();
+  const { isImportWizardOpen, setIsImportWizardOpen, setDroppedImportPaths } = useWorkspaceOverlays();
   const [isCloudSyncModalOpen, setIsCloudSyncModalOpen] = useState(false);
   const [isOpdsHubOpen, setIsOpdsHubOpen] = useState(false);
   const [isWebClipperOpen, setIsWebClipperOpen] = useState(false);

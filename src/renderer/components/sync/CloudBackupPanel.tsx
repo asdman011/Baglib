@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button, Modal } from '../ui';
 import type { TranslationKey } from '../../translations';
 import { ADVANCED_USER_SETTING } from '../../../shared/catalog-export';
@@ -11,7 +11,7 @@ const STAGES: Record<DriveBackupStage, TranslationKey> = { preparing: 'driveBack
 const NAMES: Record<BackupProvider, TranslationKey> = { google: 'pdfCloudGoogle', microsoft: 'pdfCloudMicrosoft', dropbox: 'cloudNameDropbox', nextcloud: 'cloudNameNextcloud' };
 
 export function useByteSize() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   return (bytes: number) => {
     const step = bytes >= 1024 ** 3 ? 3 : bytes >= 1024 ** 2 ? 2 : bytes >= 1024 ? 1 : 0;
     return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US', { style: 'unit', unit: (['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const)[step], maximumFractionDigits: step > 1 ? 1 : 0 }).format(bytes / 1024 ** step) || t('loading');
@@ -19,13 +19,13 @@ export function useByteSize() {
 }
 /** An error in words, naming the provider it came from. */
 export function useBackupError() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   return (error: DriveBackupError, provider: BackupProvider = 'google') => t(`driveBackupError_${error}`).replace('{provider}', t(NAMES[provider]));
 }
 
 /** A library waits for the next start (restore, put back or reset): restart now, or leave everything as it is. */
 export function PendingLibraryNotice({ status, onStatus }: { status: DriveBackupStatus; onStatus: (status: DriveBackupStatus) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const words = useBackupError();
   const [error, setError] = useState<DriveBackupError | null>(null);
   const { pending, lastSwap, provider } = status;
@@ -49,7 +49,7 @@ export function PendingLibraryNotice({ status, onStatus }: { status: DriveBackup
 
 /** Backups in the user's own cloud storage (KEY-64). */
 export function CloudBackupPanel({ onBusy, initialProvider }: { onBusy?: (busy: boolean) => void; initialProvider?: BackupProvider }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [provider, setProvider] = useState<BackupProvider>(initialProvider ?? 'google');
   const [advanced, setAdvanced] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -69,7 +69,7 @@ export function CloudBackupPanel({ onBusy, initialProvider }: { onBusy?: (busy: 
 }
 
 function ProviderPanel({ provider, advanced, onBusy }: { provider: BackupProvider; advanced: boolean; onBusy: (busy: boolean, waiting: boolean) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const size = useByteSize(), words = useBackupError();
   const [status, setStatus] = useState<DriveBackupStatus | null>(null);
   const [list, setList] = useState<DriveBackupList | null>(null);

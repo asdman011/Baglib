@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Plus, RefreshCw, Rss, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { RssFeed, RssItem } from '../../../shared/rss';
 import type { TranslationKey } from '../../translations';
 
@@ -14,7 +14,7 @@ const errorKey = (error: unknown): TranslationKey => ERROR_KEYS.find(([code]) =>
 
 /** KEY-50: register RSS or Atom feeds from libraries and blogs and read their newest items. */
 export function RssFeedsPanel() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [feeds, setFeeds] = useState<RssFeed[]>([]);
   const [items, setItems] = useState<RssItem[]>([]);
   const [failed, setFailed] = useState<string[]>([]);

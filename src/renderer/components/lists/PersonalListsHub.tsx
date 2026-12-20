@@ -12,7 +12,7 @@ import { formatListShareText, getShareSourceOnlyPref } from '../../utils/share-w
 import { ContextMenu } from '../ui/ContextMenu';
 import { ListDeckDialog } from './ListDeckDialog';
 import type { PersonalList } from '../../../shared/personal-lists';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { PERSONAL_LIST_KINDS, STARRED_LIST_ID, matchListName, type PersonalListItem, type PersonalListItemKind } from '../../../shared/personal-lists';
 import { personalLists, usePersonalLists } from '../../libs/personal-lists';
@@ -21,7 +21,7 @@ import { KIND_ICON, KIND_LABEL, createListWith, listName } from './PersonalListC
 const total = (counts: Record<PersonalListItemKind, number>) => PERSONAL_LIST_KINDS.reduce((sum, kind) => sum + counts[kind], 0);
 
 export function PersonalListsHub() {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const { lists } = usePersonalLists();
   const [selected, setSelected] = useState<string>(STARRED_LIST_ID);

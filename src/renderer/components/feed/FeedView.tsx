@@ -36,7 +36,7 @@ import {
 export { FEED_OPEN_SCOPE_EVENT };
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT } from '../search/GlobalSearchActionBridge';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { FeedOnboarding } from './FeedOnboarding';
 import { RaqaiqWirdBanner } from './RaqaiqWirdBanner';
 import { FeedSidebar, type FeedSelectionScope } from './FeedSidebar';
@@ -48,7 +48,7 @@ import { FeedHealthModal } from './FeedHealthModal';
 import { FeedRulesModal } from './FeedRulesModal';
 
 export const FeedView: React.FC = () => {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
 
   const [initialScopePayload] = useState<FeedScopeNavigationPayload | null>(() =>

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Play, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { Button } from '../ui/Button';
 import { openMemorise } from './MemoriseModal';
@@ -15,7 +15,7 @@ const KIND: Record<MemoriseTask['kind'], TranslationKey> = { learn: 'memorisePla
 
 /** What is memorised over days, and what is due today (KEY-532). */
 export function MemorisePlansPanel() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const { showToast } = useToast();
   const plans = useMemorisePlans();
   const [busy, setBusy] = useState(false);

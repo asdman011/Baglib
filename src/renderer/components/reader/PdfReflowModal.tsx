@@ -16,7 +16,7 @@ import {
   AlertCircle,
   BookOpen,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import {
   buildReflowParagraphs,
   selectTtsVoiceForParagraph,
@@ -48,7 +48,7 @@ export function PdfReflowModal({
   defaultDirection = 'ltr',
   hasUnmappedGlyphs = false,
 }: PdfReflowModalProps) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [fontSize, setFontSize] = useState<number>(18);
   const [searchQuery, setSearchQuery] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);

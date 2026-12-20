@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, FileUp, GripVertical, ListOrdered, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { Sheet } from '../ui/Sheet';
 import type { BookItem } from '../../../shared/types/work';
@@ -168,7 +168,7 @@ export function LibrarySeriesSheet({ entry, total, series, books, listControls, 
 }
 
 function Candidate({ book, from, busy, add }: { book: BookItem; from?: string; busy: boolean; add: (ids: string[]) => Promise<boolean> }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   return <li><button type="button" data-series-candidate={book.id} disabled={busy} onClick={() => void add([book.id])} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm leading-relaxed hover:bg-primary/10 disabled:opacity-50">
     <Plus className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
     <span className="min-w-0"><bdi className="block break-words">{book.title}</bdi><span className="block truncate text-xs text-text-muted">{from ? t('seriesMovesFrom', { name: from }) : <bdi>{book.author}</bdi>}</span></span>

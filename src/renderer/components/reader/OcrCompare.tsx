@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { compareTexts, type CompareKind } from '../../../shared/ocr-compare';
 
 const tone: Record<CompareKind, string> = {
@@ -13,7 +13,7 @@ const tone: Record<CompareKind, string> = {
 
 /** KEY-259: OCR text beside a pasted reference such as Shamela's. Neither text is changed. */
 export function OcrCompare({ text, initialReference = '' }: { text: string; initialReference?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [reference, setReference] = useState(initialReference);
   const result = useMemo(() => reference.trim() ? compareTexts(text, reference) : null, [text, reference]);
   return <details className="rounded-xl border border-subtle p-3 space-y-2" data-ocr-compare>

@@ -3,7 +3,7 @@ import { NOTIFICATION_SNOOZE_EVENT } from '../layout/NotificationCenter';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { DEFAULT_STUDY_RHYTHM, RHYTHM_CHANGED_EVENT, RHYTHM_SETTINGS_KEY, STUDY_PAUSE_EVENT, rhythmWindow, validateRhythm, type StudyRhythm } from '../../../shared/study-rhythm';
 import type { PrayerStatusSnapshot } from '../../../shared/types/athan';
 import { loadedTranslations as translations } from '../../locales/loader';
@@ -16,7 +16,7 @@ const getDefaults = (): StudyRhythm => ({
 });
 
 export function StudyRhythmSettings({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<StudyRhythm>(getDefaults);
   const [error, setError] = useState(false);
@@ -54,7 +54,7 @@ export function StudyRhythmSettings({ defaultOpen = false }: { defaultOpen?: boo
 }
 
 export function StudyRhythmLayer({ snapshot }: { snapshot: PrayerStatusSnapshot }) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [settings, setSettings] = useState<StudyRhythm>(getDefaults);
   const [notificationPauseUntil, setNotificationPauseUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());

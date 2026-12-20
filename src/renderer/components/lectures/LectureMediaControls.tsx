@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Captions, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { clockTime, PLAYBACK_RATES, type LectureSection } from '../../../shared/lectures';
 import { matchesKeyCode } from '../actions/shortcuts';
 import { INITIAL_MEDIA_PLAYBACK_STATE, readMediaPlaybackState } from './lecture-media-state';
@@ -17,7 +17,7 @@ export function LectureMediaControls({ audio, study, sections, onSave, subtitleC
   subtitleControls?: { available: boolean; enabled: boolean; toggle: () => void };
   children: ReactNode;
 }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const container = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLVideoElement | null>(null);
   const speedMenu = useRef<HTMLDetailsElement>(null);

@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, BookPlus, Camera, CheckCircle2, ChevronRight, FileSearch, Image as ImageIcon, Loader2, RefreshCw, Smartphone, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { Layer } from '../../ui/Layer';
 import { Modal } from '../../ui/Modal';
-import { useWorkspace } from '../../context/WorkspaceContext';
+import { useThemeLanguage } from '../../context/WorkspaceContext';
 import type { TranslationKey } from '../../../translations';
 import { localAssetUrl } from '../../../utils/file-path-helper';
 import { prepareScanPhoto } from '../../../utils/scan-photo';
@@ -79,7 +79,7 @@ const fromDraft = (draft: Draft, base: ScanFields): ScanFields => {
 };
 
 export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onClose, onLibraryChanged }) => {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const api = window.electronAPI.bookScanner;
   const [sessions, setSessions] = useState<ScanSessionSummary[]>([]);
   const [session, setSession] = useState<ScanSession | null>(null);

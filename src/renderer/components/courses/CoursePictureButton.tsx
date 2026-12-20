@@ -2,14 +2,14 @@
 // KEY-724: an optional picture for a lecture course or an own pathway, shown on Today's courses card.
 import { useEffect, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { COURSE_PICTURES_KEY, coursePictureId, readCoursePictures, withCoursePicture, type CoursePictureKind } from '../../../shared/course-pictures';
 
 const button = 'inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs leading-relaxed hover:bg-canvas disabled:opacity-40';
 
 export function CoursePictureButton({ kind, id, title }: { kind: CoursePictureKind; id: string; title: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const rowId = coursePictureId(kind, id);
   const [picture, setPicture] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

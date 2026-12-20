@@ -25,7 +25,7 @@ import {
 import { BookItem } from '../../types/library';
 import { BibliographicWork } from '../../../shared/types/bibliographic';
 import { isPlaceholderAuthor, isPlaceholderTitle } from '../../../shared/validators/metadata-validator';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface DiffFieldItem {
   id: string;
@@ -58,7 +58,7 @@ export const MetadataDiffModal: React.FC<MetadataDiffModalProps> = ({
   onClose,
   onApply,
 }) => {
-  const { dir, t } = useWorkspace();
+  const { dir, t } = useThemeLanguage();
   const ArrowIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
   // Extract primary edition from incoming work

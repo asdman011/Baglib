@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { taskCountLabel } from '../../utils/task-count';
 import { addCivilDays, calendarParts, civilDate, parseCivilDate, plannerRange, type PlannerCalendar as Calendar, type PlannerPeriod, type StudyTask } from '../../../shared/study-planner';
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0';
 export function PlannerCalendar({ tasks, adjustment, onPickDate, onSelectTask }: { tasks: StudyTask[]; adjustment: number; onPickDate: (date: string) => void; onSelectTask: (task: StudyTask) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [anchor, setAnchor] = useState(() => civilDate(new Date()));
   const [selectedDate, setSelectedDate] = useState(() => civilDate(new Date()));
   const [calendar, setCalendar] = useState<Calendar>('gregorian');

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface TooltipProps {
   content: React.ReactNode;
@@ -16,7 +16,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   side = 'top',
   className = '',
 }) => {
-  const { dir } = useWorkspace();
+  const { dir } = useThemeLanguage();
   const [open, setOpen] = useState(false);
   const [shift, setShift] = useState(0);
   const id = useId();

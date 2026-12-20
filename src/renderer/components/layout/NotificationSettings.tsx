@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { useAddons } from '../features/useAddons';
 import { loadNotificationPreferences, playNotificationSound, SOURCE_ICON, SOURCE_LABEL } from './NotificationCenter';
@@ -20,7 +20,7 @@ const FOCUS_LABEL: Record<FocusBehaviour, TranslationKey> = { off: 'notification
 
 /** KEY-603: Settings > Notifications. Every change is saved at once and applies to the next notification. */
 export function NotificationSettings() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { isEnabled } = useAddons();
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
   const [failed, setFailed] = useState(false);
@@ -90,7 +90,7 @@ export function NotificationSettings() {
  * Everything is off by default; "Bypass now" is allowed by default.
  */
 function QuietTimesSection({ quiet, athanOn, onChange }: { quiet: QuietPreferences; athanOn: boolean; onChange: (next: QuietPreferences) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const changeTime = (id: string, partial: Partial<QuietTime>) => onChange({ ...quiet, times: quiet.times.map(each => each.id === id ? { ...each, ...partial } : each) });
   const changeLock = (partial: Partial<PrayerLock>) => onChange({ ...quiet, prayerLock: { ...quiet.prayerLock, ...partial } });
   const lock = quiet.prayerLock;

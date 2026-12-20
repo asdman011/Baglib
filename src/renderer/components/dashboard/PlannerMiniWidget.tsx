@@ -1,7 +1,7 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Play, Square, Star, Timer, ListTodo, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { civilDate, isInMyDay, sortPlannerTasks, type StudyTask } from '../../../shared/study-planner';
 import { studyTimeLabel } from './PlannerTaskDetails';
 
@@ -18,7 +18,7 @@ const writeRunning = (value: Running | null) => { try { if (value) localStorage.
  * and a switch to a timer tied to a task, which records study time.
  */
 export function PlannerMiniWidget() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [mode, setMode] = useState<'tasks' | 'timer'>(() => (readRunning() ? 'timer' : 'tasks'));
   const [running, setRunning] = useState<Running | null>(() => readRunning());

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { KnowledgeVersion,VersionSnapshot } from '../../../shared/knowledge-history';
 import { CommentThreads } from './CommentThreads';
 function text(snapshot:VersionSnapshot):string {
@@ -8,7 +8,7 @@ function text(snapshot:VersionSnapshot):string {
   return String(details.study_note_detail?.content ?? details.note_detail?.content ?? details.reading_reflection_detail?.review ?? details.question_detail?.question_text ?? details.card_detail?.front ?? snapshot.annotation?.note_content ?? '');
 }
 export function NoteHistory({id,onChanged}:{id:string;onChanged:()=>void}) {
-  const {t,lang}=useWorkspace();
+  const {t,lang} = useThemeLanguage();
   const [versions,setVersions]=useState<KnowledgeVersion[]>([]);
   const [selected,setSelected]=useState<number|null>(null);
   const [comparison,setComparison]=useState<{old:VersionSnapshot;current:VersionSnapshot}|null>(null);

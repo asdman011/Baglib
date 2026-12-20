@@ -24,7 +24,7 @@ import {
   Languages,
 } from 'lucide-react';
 import type { TTSVoice, TTSPlaybackState, AudiobookPairingData } from '../../../shared/types/audio';
-import { useWorkspace } from '../../components/context/WorkspaceContext';
+import { useThemeLanguage } from '../../components/context/WorkspaceContext';
 
 interface TTSMiniPlayerProps {
   aboveWorkstation?: boolean;
@@ -94,7 +94,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
   onToggleLyrics,
   onOpenPairingWizard,
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [isHovered, setIsHovered] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSpeedOpen, setIsSpeedOpen] = useState(false);

@@ -6,7 +6,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react';
 import { BookItem, ReadingStatus } from '../../types/library';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { LibraryBookCover } from './LibraryBookCover';
 import { Badge } from '../ui/Badge';
 import { Chip } from '../ui/Chip';
@@ -48,7 +48,7 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
   cardDensity = 'comfortable',
   listControls,
 }) => {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   // Centralized Card Actions (reusable by KEY-316 context menu)
   const actions = getCardActions(
     book,

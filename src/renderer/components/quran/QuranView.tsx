@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Download, FolderOpen, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { QURAN_CATEGORIES, type QuranCategory, type QuranError, type QuranLibrary, type QuranResource, type QuranJob } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
-import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
 import { QuranReaderView } from './QuranReaderView';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { QuranKhatmah } from './QuranKhatmah';
@@ -108,7 +108,7 @@ export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport,
 }
 
 export function QuranResourceView() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [library, setLibrary] = useState<QuranLibrary>(empty);
   const [tab, setTab] = useState<Tab>('all');
   const [category, setCategory] = useState<QuranCategory | 'all'>('all');
@@ -185,7 +185,7 @@ export function QuranResourceView() {
 }
 
 export function QuranView() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const tab = useOptionalTab();
   const tabRef = useRef(tab);
   useEffect(() => { tabRef.current = tab; }, [tab]);

@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, Check, Languages, LoaderCircle, Search, Upload } from 'lucide-react';
 import type { SunnahAPI, SunnahCatalog, SunnahChapter, SunnahCollectionId } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
-import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
 import { normalizeSunnahSearch } from '../../libs/sunnah/text';
 import { SunnahChapterView } from './SunnahChapterView';
 import { useNoteMarkers } from '../../hooks/useNoteMarkers';
@@ -56,7 +56,7 @@ function restorePosition(): Position {
 }
 
 export function SunnahView() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const { openLink } = useOpenStudyLink();
   // KEY-386: "in list" filter for hadith; the list chips on each hadith set it.
   const { lists } = usePersonalLists();

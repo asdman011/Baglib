@@ -10,7 +10,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { Layers, RefreshCw, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import type { PersonalList } from '../../../shared/personal-lists';
@@ -23,7 +23,7 @@ interface Following {
 }
 
 export function ListDeckDialog({ list, onClose }: { list: PersonalList; onClose: () => void }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [name, setName] = useState(() => listName(list, t));
   const [reversed, setReversed] = useState(false);
   const [policy, setPolicy] = useState<'toast' | 'silent'>('toast');

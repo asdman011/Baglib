@@ -19,7 +19,7 @@ import {
   Wifi,
   Sliders,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { OPDSCatalog, OPDSEntry, OPDSFeed, OPDSServerStatus } from '../../../shared/types/opds';
 import { Modal } from '../ui/Modal';
 
@@ -34,7 +34,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
   onClose,
   onBookImported,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const isRtl = dir === 'rtl';
   const [activeTab, setActiveTab] = useState<'catalogs' | 'server'>('catalogs');
 

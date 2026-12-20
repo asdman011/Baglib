@@ -23,7 +23,7 @@ import {
   Loader2,
   HardDrive,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { CloudBackupPanel, PendingLibraryNotice, useBackupError } from './CloudBackupPanel';
 import type { BackupProvider, DriveBackupError, DriveBackupStatus } from '../../../shared/drive-backup';
 import type {
@@ -43,7 +43,7 @@ interface CloudSyncModalProps {
 const DEFAULT_CLOUD: CloudConfig = { provider: 'webdav', enabled: false, autoBackupOnClose: false, remoteBackupFolder: 'Baglib/Backups', webdav: { url: '', username: '', password: '' }, nextcloud: { url: '', username: '', password: '' }, s3: { endpoint: '', bucket: '', accessKeyId: '', secretAccessKey: '', region: 'us-east-1' }, dropbox: { token: '' }, gdrive: { token: '' }, onedrive: { token: '' } };
 
 export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose, initialTab = 'cloud' }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const backupWords = useBackupError();
   const [pending, setPending] = useState<DriveBackupStatus | null>(null);
   const [activeTab, setActiveTab] = useState<SyncTab>(initialTab);

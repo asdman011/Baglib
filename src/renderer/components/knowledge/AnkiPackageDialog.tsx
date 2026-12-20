@@ -9,7 +9,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import type { TranslationKey } from '../../translations';
@@ -36,7 +36,7 @@ const STAGES: Record<AnkiPackageStage, TranslationKey> = {
 };
 
 export function AnkiPackageDialog({ onClose, deck = null }: AnkiPackageDialogProps) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const language = lang === 'ar' ? 'ar' : 'en';
   const [policy, setPolicy] = useState<Policy>('if-newer');
   const [merge, setMerge] = useState(false);

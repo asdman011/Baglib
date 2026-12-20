@@ -6,7 +6,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { X, Play, Volume2, Sparkles } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { detectDominantLanguage } from '../../../shared/utils/tts-language-segmenter';
 
 interface TTSLyricsViewProps {
@@ -30,7 +30,7 @@ export const TTSLyricsView: React.FC<TTSLyricsViewProps> = ({
   onSelectSentence,
   isPlaying,
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const activeLineRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 

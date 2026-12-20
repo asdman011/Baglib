@@ -61,7 +61,7 @@ import {
   Cloud,
   Puzzle,
 } from 'lucide-react';
-import { useOptionalTab, useTabKeysActive, useWorkspace } from '../context/WorkspaceContext';
+import { useOptionalTab, useTabKeysActive, useTabReading, useTabView, useThemeLanguage, useWorkspaceLibraryActions } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { readSnapshot } from '../../../shared/workspace-tabs';
 import { DocumentLoader, detectFormat } from '../../libs/reader/document-loader';
@@ -215,7 +215,7 @@ const PDF_TEXT_DELAY_MS = 2500;
 const clampFontSize = (size: number): number => Math.min(216, Math.max(6, Math.round(size)));
 
 export const FullPageBookReader: React.FC = () => {
-  const { activeBook } = useWorkspace();
+  const { activeBook } = useTabView();
   return <SourceBookReader key={`${activeBook?.id}:${activeBook?.sourceId ?? ''}:${activeBook?.filePath ?? ''}`} />;
 };
 
@@ -227,22 +227,17 @@ const SourceBookReader: React.FC = () => {
   // KEY-419: a hidden tab (kept alive) ignores keys; its window-level key handlers check this first.
   const keysActive = useTabKeysActive();
   const readerTab = useOptionalTab();
+  const { t, lang: workspaceLang, dir: workspaceDir } = useThemeLanguage();
+  const { activeBook, closeReaderToLibrary } = useTabView();
   const {
-    activeBook,
-    books,
     readingPage,
     setReadingPage,
-    closeReaderToLibrary,
-    deleteBook,
-    relinkBookPath,
     splitOrientation,
     setSplitOrientation,
     bookNotes,
     deletePageNote,
-    t,
-    lang: workspaceLang,
-    dir: workspaceDir,
-  } = useWorkspace();
+  } = useTabReading();
+  const { getBooks, deleteBook, relinkBookPath } = useWorkspaceLibraryActions();
   const pdfToolsEnabled = useAddonEnabled('pdfTools');
 
   const panels = useReaderPanels();
@@ -2369,7 +2364,7 @@ const SourceBookReader: React.FC = () => {
             grouped.set(note.bookId, list);
           }
 
-          const result: BookWithAnnotations[] = (books || []).map((b) => ({
+          const result: BookWithAnnotations[] = (getBooks() || []).map((b) => ({
             book: {
               id: b.id,
               title: b.title,
@@ -2396,7 +2391,7 @@ const SourceBookReader: React.FC = () => {
     if (isAnnotationsDrawerOpen) {
       fetchAllNotes();
     }
-  }, [isAnnotationsDrawerOpen, books, activeBook, activeBookInfo, annotations]);
+  }, [isAnnotationsDrawerOpen, getBooks, activeBook, activeBookInfo, annotations]);
 
   useEffect(() => {
     const container = contentContainerRef.current;
@@ -3877,7 +3872,7 @@ const SourceBookReader: React.FC = () => {
       <React.Suspense fallback={null}>
         <SplitPaneReader
           primaryBook={activeBook}
-          availableBooks={books}
+          availableBooks={getBooks()}
           orientation={parallelOrientation}
           onOrientationChange={setParallelOrientation}
           onClose={() => setIsParallelReading(false)}

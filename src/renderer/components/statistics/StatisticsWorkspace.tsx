@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Brain, ChartNoAxesCombined, Gauge, GraduationCap, Layers, Moon, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useAddonEnabled } from '../features/useAddons';
 import { SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
@@ -109,7 +109,7 @@ function StatisticsSection({ id, title, icon: Icon, children }: {
 }
 
 export function StatisticsWorkspace() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const quranEnabled = useAddonEnabled('quran');
   const { snapshot, streak, error, retry } = useStatisticsSnapshot();
   const [range, setRange] = useState<StatisticsRange>('month');

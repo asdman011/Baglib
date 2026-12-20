@@ -5,7 +5,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, Check, ChevronDown, Edit3, Lock, Network, RefreshCw, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../../context/WorkspaceContext';
+import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button } from '../../ui';
 import { useToast } from '../../ui/Toast';
@@ -24,7 +24,7 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, onBac
   pathway: PathwayDetail; entry: PathwayFocusEntry; config: CurriculumExamConfig | null; prereqs: PrerequisitesMap;
   actions: PathwayActions; onBack: () => void; onRemoved: () => void; onTemplateSaved: (template: PathwayTemplate) => void;
 }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const dates = useDates();
   const deadlineText = useDeadlineText();
   const [deadlineOpen, setDeadlineOpen] = useState(false);
@@ -133,7 +133,7 @@ function StageCard({ stage, current, pathway, sections, prereqs, ordered, nextId
   stage: PathwayStage; current: boolean; pathway: PathwayDetail; sections: string[]; prereqs: PrerequisitesMap;
   ordered: PathwayItem[]; nextId: string | null; actions: PathwayActions & { move: (item: PathwayItem, delta: number) => void };
 }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const dates = useDates();
   const { showToast } = useToast();
   const [open, setOpen] = useState(current);

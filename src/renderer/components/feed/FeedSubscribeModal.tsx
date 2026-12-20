@@ -22,7 +22,7 @@ import type {
   FeedSource,
   SelectorConfig,
 } from '../../../shared/feed';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
 interface FeedSubscribeModalProps {
@@ -40,7 +40,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
   onRefreshBootstrap,
   onSourceAdded,
 }) => {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
 
   const [tab, setTab] = useState<'resolver' | 'directory' | 'selector' | 'transfer'>('resolver');

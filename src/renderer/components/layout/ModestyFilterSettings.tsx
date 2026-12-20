@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { ModestySettings } from '../../../shared/modesty';
 import type { TranslationKey } from '../../translations';
 import { forgetModestyStatus } from '../reader/PdfModestyLayer';
@@ -22,7 +22,7 @@ const levels: { value: number; label: TranslationKey }[] = [
 
 /** Settings > Modesty filter (KEY-624): BagLib's own picture filter, built on HaramBlur 0.6's models. */
 export function ModestyFilterSettings() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [state, setState] = useState<Status | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {

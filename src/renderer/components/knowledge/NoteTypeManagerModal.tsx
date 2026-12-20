@@ -3,7 +3,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { X, Copy, Trash2, Edit2, AlertTriangle, Layers, Check } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { CardNoteType } from '../../../shared/types/card-notes';
 import { noteTypeLabel } from './note-type-labels';
 
@@ -18,7 +18,7 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
   onClose,
   onSelectType,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;

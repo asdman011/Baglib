@@ -3,7 +3,7 @@ import { Layer } from '../ui/Layer';
 import React, { useMemo, useRef, useState } from 'react';
 import { Network, X } from 'lucide-react';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { buildKnowledgeGraph, connectionCount, filterByRelations, graphRelations, localGraph, type GraphNode, type GraphNodeKind, type KnowledgeGraph } from '../../../shared/knowledge-graph';
 import type { StudyNote } from '../../../shared/study-notes';
 import type { TranslationKey } from '../../translations';
@@ -48,7 +48,7 @@ function layout(graph: KnowledgeGraph, center: string | null): { nodes: Placed[]
 }
 
 function GraphDialog({ noteId, graph, onClose }: { noteId: string; graph: KnowledgeGraph; onClose: () => void }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [whole, setWhole] = useState(false);
   const center = `note:${noteId}`;
   const scoped = useMemo(() => (whole ? graph : localGraph(graph, center)), [whole, graph, center]);

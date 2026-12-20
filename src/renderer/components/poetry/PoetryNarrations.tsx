@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { PoetryDetail, PoetryNarration } from '../../../shared/types/poetry';
 import { narrationEmbedUrl, POETRY_NARRATION_MAX_LABEL, POETRY_NARRATION_MAX_RECORDING_SECONDS } from '../../../shared/poetry-narration';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 type NarrationError = 'failed' | 'unsupported' | 'mic' | null;
 type Recorder = { recorder: MediaRecorder; stream: MediaStream; startedAt: number; timer: number };
@@ -26,7 +26,7 @@ function repairDuration(event: React.SyntheticEvent<HTMLAudioElement>) {
 
 /** Human-voice narrations for an Al-Bayan poem. Computer-generated speech is never offered here. */
 export function PoetryNarrations({ poem, hidden }: { poem: PoetryDetail; hidden: boolean }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [items, setItems] = useState<PoetryNarration[]>([]);
   const [error, setError] = useState<NarrationError>(null);
   const [saved, setSaved] = useState(false);

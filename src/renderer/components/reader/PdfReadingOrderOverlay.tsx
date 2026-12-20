@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { PdfAccessibilityReadingOrderItem } from '../../../shared/types/pdf-accessibility';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 interface PdfReadingOrderOverlayProps {
   pageNumber: number;
@@ -19,7 +19,7 @@ export function PdfReadingOrderOverlay({
   pageWidth = 600,
   pageHeight = 800,
 }: PdfReadingOrderOverlayProps) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const pageItems = items.filter(it => it.page === pageNumber);
 
   return (

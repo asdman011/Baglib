@@ -2,11 +2,11 @@
 
 import React from 'react';
 import { picturesAsWords } from '../../../shared/note-pictures';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 /** A place for the one block editor. While the editor is in another place, the note is shown here as text (KEY-505). */
 export function NoteFramePlace({ active, content, onActivate, children, className = '' }: { active: boolean; content: string; onActivate: () => void; children: React.ReactNode; className?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   return (
     <div className={`relative ${className}`}>
       {children}

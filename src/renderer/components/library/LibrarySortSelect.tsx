@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import type { LibrarySortField } from '../../../shared/types/library-views';
 import { GROUPED_SORTS, SORT_FIELDS, defaultDirection } from '../../../shared/library-groups';
@@ -14,7 +14,7 @@ const LABEL: Partial<Record<LibrarySortField, TranslationKey>> = {
 
 /** The one sort of the library: what to sort by, and which way (KEY-530). */
 export function LibrarySortSelect({ sort, onChange, className = '' }: { sort: LibrarySortState; onChange: (sort: LibrarySortState) => void; className?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const way = t(sort.direction === 'asc' ? 'sortDirectionAsc' : 'sortDirectionDesc');
   const option = (field: LibrarySortField) => <option key={field} value={field}>{t(LABEL[field]!)}</option>;
   return <div data-library-sort className={'flex items-center gap-1 rounded-xl border border-border bg-canvas px-2 py-1 text-xs ' + className}>

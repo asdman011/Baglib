@@ -1,11 +1,11 @@
 'use client';
 
-import { useWorkspace } from '../components/context/WorkspaceContext';
+import { useThemeLanguage } from '../components/context/WorkspaceContext';
 import { useToast } from '../components/ui/Toast';
 
 /** Restore the persisted pre-action revision, guarded against intervening writes. */
 export function useUndoFeedback() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const { showToast } = useToast();
   return async (id: string, operation: () => Promise<unknown>, refresh: () => Promise<unknown> | void) => {
     const history = window.electronAPI.knowledgeHistory;

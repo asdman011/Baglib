@@ -13,7 +13,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { BookA, BookOpen, GitBranch, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import type { DictionaryItem } from '../../../shared/types/dictionary';
@@ -38,7 +38,7 @@ export function LexiconDeckDialog({
   initialSurah?: number;
   onClose: () => void;
 }) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const uiLang: 'ar' | 'en' = lang === 'ar' ? 'ar' : 'en';
 
   const [mode, setMode] = useState<LexiconDialogMode>(initialMode);

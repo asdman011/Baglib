@@ -21,7 +21,7 @@ import {
   type BrowserExtensionSystemInfo,
 } from '../../../shared/browser-extensions';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button, Modal } from '../ui';
 
 const ERROR_KEYS: Record<BrowserExtensionErrorCode, TranslationKey> = {
@@ -35,7 +35,7 @@ const ERROR_KEYS: Record<BrowserExtensionErrorCode, TranslationKey> = {
 };
 
 export function BrowserExtensionsSettings() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [items, setItems] = useState<BrowserExtensionStatus[]>([]);
   const [sysInfo, setSysInfo] = useState<BrowserExtensionSystemInfo | null>(null);
   const [loading, setLoading] = useState(true);

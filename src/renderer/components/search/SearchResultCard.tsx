@@ -16,7 +16,7 @@ import {
   Feather, Unlock,
 } from 'lucide-react';
 import { UnifiedSearchResult, SearchProviderId } from '../../../shared/types/search';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 interface SearchResultCardProps {
   result: UnifiedSearchResult;
@@ -71,7 +71,7 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
   onImport,
   onViewLocal,
 }) => {
-  const { lang, t } = useWorkspace();
+  const { lang, t } = useThemeLanguage();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [imported, setImported] = useState(false);

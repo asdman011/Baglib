@@ -2,7 +2,7 @@ import React from 'react';
 import { Undo2, Redo2 } from 'lucide-react';
 import type { AlignMode } from '../../../shared/board-selection';
 import type { EdgeShape } from '../../../shared/board-edge-path';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button, IconButton } from '../ui/Button';
 
 const alignmentKeys = {
@@ -32,7 +32,7 @@ export function BoardTools({
   onAlign: (mode: AlignMode) => void;
   onDuplicate: () => void;
 }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const selectClass = 'min-w-0 rounded border border-subtle bg-canvas p-1 text-xs';
   return (
     <div data-board-tools dir={dir} className="flex h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-subtle bg-surface px-3 py-1.5 [&>*]:shrink-0">

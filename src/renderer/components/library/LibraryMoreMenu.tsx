@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { AnchoredPopup } from '../ui/Layer';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import { useAddons } from '../features/useAddons';
 
@@ -62,7 +62,7 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   trashCount = 0,
   selectedBooksCount = 0,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const { isEnabled: isAddonOn } = useAddons();
   const showWebClipper = isAddonOn('webClipper');
   const showScanner = isAddonOn('bookScanner');

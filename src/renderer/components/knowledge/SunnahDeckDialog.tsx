@@ -11,7 +11,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, Users, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { DeckSourcePicker } from './DeckSourcePicker';
@@ -48,7 +48,7 @@ export function SunnahDeckDialog({
   initialMode?: 'hadith' | 'narrator';
   onClose: () => void;
 }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [mode, setMode] = useState<'hadith' | 'narrator'>(initialMode);
   const [name, setName] = useState('');
   const [cards, setCards] = useState<HadithCard[]>(['full']);

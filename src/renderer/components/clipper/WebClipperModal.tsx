@@ -17,7 +17,7 @@ import {
   X,
   ExternalLink,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { ClipFormat, ClippedArticle, ClipResult } from '../../../shared/types/web-clipper';
 import { Modal } from '../ui/Modal';
 
@@ -32,7 +32,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
   onClose,
   onBookClipped,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const isRtl = dir === 'rtl';
   const [activeTab, setActiveTab] = useState<'single' | 'browser' | 'novel'>('single');
 

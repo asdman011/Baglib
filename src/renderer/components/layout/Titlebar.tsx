@@ -15,7 +15,12 @@ import {
   PanelTopOpen,
 } from 'lucide-react';
 import { useTopChromeOptional } from './TopChrome';
-import { useWorkspace } from '../context/WorkspaceContext';
+import {
+  useTabView,
+  useThemeLanguage,
+  useWorkspaceOverlayActions,
+  useWorkspaceShellFlags,
+} from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
 import { openQuranAyah } from '../../utils/quran-navigation';
 
@@ -25,22 +30,11 @@ import { AppLauncher } from './AppLauncher';
 import { resolveBreadcrumbs } from './nav-model';
 import { GLOBAL_SEARCH_QURAN_EVENT, GLOBAL_SEARCH_SUNNAH_EVENT } from '../search/GlobalSearchActionBridge';
 
-export const Titlebar: React.FC = () => {
-  const {
-    dir,
-    theme,
-    lang,
-    isZenMode,
-    toggleZenMode,
-    toggleLanguage,
-    toggleTheme,
-    setCommandPaletteOpen,
-    viewMode,
-    setViewMode,
-    activeBook,
-    activeLibraryCategory,
-    t,
-  } = useWorkspace();
+export const Titlebar: React.FC = React.memo(() => {
+  const { dir, theme, lang, toggleLanguage, toggleTheme, t } = useThemeLanguage();
+  const { isZenMode, activeLibraryCategory } = useWorkspaceShellFlags();
+  const { toggleZenMode, setCommandPaletteOpen } = useWorkspaceOverlayActions();
+  const { viewMode, setViewMode, activeBook } = useTabView();
   const { isEnabled: isAddonOn } = useAddons();
   const topChrome = useTopChromeOptional();
   const [sunnahSearch, setSunnahSearch] = React.useState(false);
@@ -289,4 +283,5 @@ export const Titlebar: React.FC = () => {
       </div>
     </header>
   );
-};
+});
+Titlebar.displayName = 'Titlebar';

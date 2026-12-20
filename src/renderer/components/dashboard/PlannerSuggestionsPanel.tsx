@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { CalendarDays, Plus, Repeat, Star, StickyNote, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import {
   DEFAULT_TASK_LIST,
   plannerSuggestionSections,
@@ -35,7 +35,7 @@ export function PlannerSuggestionsPanel({
   onSelectTask: (task: StudyTask) => void;
   onClose: () => void;
 }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [expanded, setExpanded] = useState<Record<SectionKey, boolean>>({
     earlier: false,
     later: false,

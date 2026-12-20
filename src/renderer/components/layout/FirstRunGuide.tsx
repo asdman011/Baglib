@@ -1,6 +1,6 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { getQuranReaderCatalog } from '../../utils/quran-catalog';
 import { Button, Modal } from '../ui';
@@ -24,7 +24,7 @@ import {
 export { ONBOARDING_KEY, type OnboardingPreferences };
 
 export function PackStatus() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const quranEnabled = useAddonEnabled('quran');
   const sunnahEnabled = useAddonEnabled('sunnah');
   const poetryEnabled = useAddonEnabled('poetry');

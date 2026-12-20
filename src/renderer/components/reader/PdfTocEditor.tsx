@@ -15,7 +15,7 @@ import {
   CornerDownRight,
   Layers,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
 export interface TocTreeNode {
@@ -94,7 +94,7 @@ export function PdfTocEditor({
   initialOutline?: { level?: number; title: string; page: number }[];
   onApply: (payload: Record<string, unknown>) => void;
 }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [nodes, setNodes] = useState<TocTreeNode[]>(() => {
     if (initialOutline && initialOutline.length > 0) {
       return initialOutline.map((item, idx) => ({

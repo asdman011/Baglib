@@ -26,7 +26,7 @@ import {
 } from '../../../shared/book-text-status';
 import { formatCountText } from '../../../shared/count-format';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export function textStatusLabelKey(status: BookTextStatus): TranslationKey {
   switch (status) {
@@ -67,7 +67,7 @@ export const UnsearchedBooksNotice: React.FC<UnsearchedBooksNoticeProps> = ({
   onOpenBook,
   summaryOverride,
 }) => {
-  const { lang, dir, t } = useWorkspace();
+  const { lang, dir, t } = useThemeLanguage();
   const [summary, setSummary] = useState<BookTextStatusSummary | null>(summaryOverride ?? null);
   const [expanded, setExpanded] = useState(false);
   const [indexingIds, setIndexingIds] = useState<Set<string>>(() => new Set());

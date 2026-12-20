@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   BookOpen,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type {
   PdfAccessibilityReport,
   PdfAccessibilityFixResult,
@@ -46,7 +46,7 @@ export function PdfAccessibilityDrawer({
   onReportLoaded,
   onOpenOcr,
 }: PdfAccessibilityDrawerProps) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<PdfAccessibilityReport | null>(null);
   const [error, setError] = useState<string | null>(null);

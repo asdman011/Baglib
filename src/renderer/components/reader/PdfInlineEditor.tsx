@@ -1,10 +1,10 @@
 'use client';
 import React, { useState } from 'react';
 import type { PdfTextBlock } from '../../../shared/types/pdf-editor';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 export interface PdfInlineStyle { fontSize: number; color: string; direction: string; align: string; fontFamily: string }
 export function PdfInlineEditor({ block, value, setValue, onApply, onCancel, busy }: { block: PdfTextBlock; value: string; setValue: (value: string) => void; onApply: (style: PdfInlineStyle) => void; onCancel: () => void; busy: boolean }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [style, setStyle] = useState<PdfInlineStyle>({ fontSize: Math.max(5, Math.round(block.fontSize || 12)), color: block.color || '#111111', direction: block.direction, align: 'start', fontFamily: /times|serif/iu.test(block.font || '') ? 'serif' : 'sans-serif' });
   const field = 'block w-full rounded border border-subtle bg-canvas p-2';
   return <section data-pdf-inline-editor className="rounded-xl border border-emerald-600 bg-surface p-3 space-y-3">

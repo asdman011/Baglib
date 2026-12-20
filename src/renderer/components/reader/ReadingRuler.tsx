@@ -1,4 +1,4 @@
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { RulerLineBox } from '../../libs/reader/types';
 import {
@@ -23,7 +23,7 @@ export const ReadingRuler: React.FC<ReadingRulerProps> = ({
   direction = 'ltr',
   isVertical = false,
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [lineBoxes, setLineBoxes] = useState<RulerLineBox[]>([]);
   const [rulerHeight, setRulerHeight] = useState(38);
   const [slot, setSlot] = useState<{ start: number; height: number }>({ start: 100, height: 38 });

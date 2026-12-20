@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ResearchExportModal } from './ResearchExportModal';
 
 export interface ResearchDocumentsReadOnlyListProps {
@@ -24,7 +24,7 @@ export function ResearchDocumentsReadOnlyList({
   hideWhenEmpty = true,
   className = '',
 }: ResearchDocumentsReadOnlyListProps) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [manuscripts, setManuscripts] = useState<Manuscript[]>([]);
   const [docsByManuscript, setDocsByManuscript] = useState<Record<string, ManuscriptDocument[]>>({});
   const [selectedManuscript, setSelectedManuscript] = useState<Manuscript | null>(null);

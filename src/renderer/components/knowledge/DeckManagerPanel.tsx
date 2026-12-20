@@ -11,7 +11,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import type { TranslationKey } from '../../translations';
 import { Button } from '../ui/Button';
@@ -84,7 +84,7 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
   onStudyDeck,
   onAddCard,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const ankiEnabled = useAddonEnabled('anki');
   const [tree, setTree] = useState<DeckTreeNode[]>([]);
   const [studied, setStudied] = useState<StudiedTodayStats | null>(null);

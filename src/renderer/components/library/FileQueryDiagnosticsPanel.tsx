@@ -11,7 +11,7 @@ import {
   Layers,
   AlertCircle,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { TechnicalSearchDiagnostics } from '../../../shared/types/enrichment';
 import { discardedArtifactCountLabel } from '../../utils/book-count';
 
@@ -36,7 +36,7 @@ export const FileQueryDiagnosticsPanel: React.FC<FileQueryDiagnosticsPanelProps>
   className = '',
   defaultExpanded = false,
 }) => {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
 
   // Fallbacks if diagnostics object is partially provided

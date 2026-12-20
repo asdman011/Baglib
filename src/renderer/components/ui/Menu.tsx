@@ -2,7 +2,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { menuPosition } from '../actions/context-actions';
 export interface MenuItemProps {
     id?: string;
@@ -40,7 +40,7 @@ export interface MenuProps {
     returnFocus?: HTMLElement | null;
 }
 export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpenMenu, align = 'start', className = '', portal = false, anchor, anchorDirection, onClose, returnFocus, header }) => {
-    const { dir, t } = useWorkspace();
+    const { dir, t } = useThemeLanguage();
     const [openedItems, setOpenedItems] = useState<MenuItemProps[] | null>(null);
     const items = openedItems ?? suppliedItems;
     const [localOpen, setLocalOpen] = useState(false);

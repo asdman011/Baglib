@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Hourglass, AlertCircle, X, ShieldAlert, Sparkles } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { loadedTranslations as translations } from '../../locales/loader';
 
 export interface QuotaWarningPayload {
@@ -14,7 +14,7 @@ export interface QuotaWarningPayload {
 }
 
 export const QuotaWarningBanner: React.FC = () => {
-  const { lang, dir, t } = useWorkspace();
+  const { lang, dir, t } = useThemeLanguage();
   const [warning, setWarning] = useState<QuotaWarningPayload | null>(null);
   const [dismissed, setDismissed] = useState(false);
 

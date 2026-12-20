@@ -4,7 +4,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, FileText, Layers, Sparkles, Trash2, X } from 'lucide-react';
-import { useWorkspace } from '../../context/WorkspaceContext';
+import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { Button, Modal } from '../../ui';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { useRemoteConsent } from '../../ai/useRemoteConsent';
@@ -22,7 +22,7 @@ export function NewPathwayDialog({ open, templates, onClose, onCreated, onTempla
   open: boolean; templates: PathwayTemplate[]; onClose: () => void;
   onCreated: (pathway: Pathway, message: string) => void | Promise<void>; onTemplateRemoved: (id: string) => void;
 }) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const choices: Choice[] = useMemo(() => [
     ...BUILT_IN_TEMPLATES.map(row => ({ id: row.id, name: t(row.name), kind: row.kind, outline: t(row.outline), builtIn: true })),
     ...templates.map(row => ({ id: row.id, name: row.name, kind: row.kind, outline: row.outline, builtIn: false, aiGenerated: row.aiGenerated })),

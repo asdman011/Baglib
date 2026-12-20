@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface ChipProps {
   label: React.ReactNode;
@@ -27,7 +27,7 @@ export const Chip: React.FC<ChipProps> = ({
   disabled = false,
   className = '',
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const effectiveRemoveLabel = removeLabel || t('delete');
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {

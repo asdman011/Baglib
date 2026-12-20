@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, Copy, Crop, FileImage, FlipHorizontal2, FlipVertical2, ImageDown, Link2, MessageSquarePlus, NotebookPen, RotateCcw, RotateCw, ScanText, Square, Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
@@ -53,7 +53,7 @@ export interface PictureActionsProps {
 
 /** KEY-508: what can be done with a picture of a book, as in Acrobat. */
 export function PictureActions({ open, onClose, bookTitle, pageLink, onBookmark, onComment, onRedact, onEdit, onLink, totalPages = 0 }: PictureActionsProps) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const { showToast } = useToast();
   const [linking, setLinking] = useState<SelectedPicture | null>(null);
   const [address, setAddress] = useState('');

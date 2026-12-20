@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, Layers } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { DECK_SOURCES, type CardDeck, type DeckResult, type DeckSource } from '../../../shared/types/knowledge-cards';
 import { HAFS_SURAH_AYAH_COUNTS, SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
@@ -13,7 +13,7 @@ const SOURCE_LABELS = { notes: 'cardDeckNotes', highlights: 'cardDeckHighlights'
 
 /** Builds decks from saved material and sends them to Anki. */
 export function CardDecksPanel() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [decks, setDecks] = useState<CardDeck[]>([]);
   const [name, setName] = useState('');
   const [sources, setSources] = useState<DeckSource[]>(['quran', 'hadith']);

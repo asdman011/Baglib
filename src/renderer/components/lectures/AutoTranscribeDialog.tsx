@@ -13,7 +13,7 @@ import {
   type WhisperLanguage,
 } from '../../../shared/transcription';
 import { decodeAndTranscribeMedia } from '../../utils/audio-transcribe-decoder';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface AutoTranscribeDialogProps {
   lectureId: string;
@@ -32,7 +32,7 @@ export function AutoTranscribeDialog({
   onCompleted,
   onOpenTranscript,
 }: AutoTranscribeDialogProps) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [availability, setAvailability] = useState<WhisperAvailability | null>(null);
   const [language, setLanguage] = useState<WhisperLanguage>('auto');

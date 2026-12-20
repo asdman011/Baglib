@@ -1,12 +1,12 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import type { PoetSummary } from '../../../shared/types/poetry';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import { PoemDeckDialog, type PoemDeckSource } from '../knowledge/PoemDeckDialog';
 
 export function PoetBrowser({ language, era, location, onPoet }: { language: 'ar' | 'en'; era: string; location: string; onPoet: (id: number) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
   const [result, setResult] = useState<{ items: PoetSummary[]; total: number; offset: number }>({ items: [], total: 0, offset: 0 });

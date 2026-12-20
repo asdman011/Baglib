@@ -22,7 +22,7 @@ import {
 import { BookItem } from '../../types/library';
 import { BibliographicWork } from '../../../shared/types/bibliographic';
 import { isPlaceholderAuthor, isPlaceholderTitle } from '../../../shared/validators/metadata-validator';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { renderPdfPage } from '../../utils/pdf-page-renderer';
 import { formatCoverUrl } from '../../utils/file-path-helper';
 import { useMetadataLookup } from '../../hooks/useMetadataLookup';
@@ -98,7 +98,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
   booksToAudit,
   onUpdateBook,
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
 
   // Local state of audited books (allows live update as fixes occur)
   const [auditedBooks, setAuditedBooks] = useState<BookItem[]>(booksToAudit);

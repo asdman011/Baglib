@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import type { PdfCollaborationAPI, PdfReview, PdfAnswer, PdfAnswerOptions } from '../../../shared/types/pdf-collaboration';
 import type { PdfResult, PdfSession, PdfOperation } from '../../../shared/types/pdf-editor';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 import { PdfInkPad } from './PdfInkPad';
 import { AiPrivacyControls } from '../ai/AiPrivacyControls';
@@ -12,7 +12,7 @@ import { useLearningMode } from '../ai/useLearningMode';
 import { useRemoteConsent } from '../ai/useRemoteConsent';
 
 export function PdfReviewPanel({ session, page, rect, ai, onPage, run }: { session: PdfSession; page: number; rect: number[]; ai: boolean; onPage: (page: number) => void; run: (operation: PdfOperation, payload?: Record<string, unknown>) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [items, setItems] = useState<PdfReview[]>([]), [author, setAuthor] = useState(''), [text, setText] = useState(''), [kind, setKind] = useState<PdfReview['kind']>('sticky');
   const [strokes, setStrokes] = useState<number[][][]>([]), [query, setQuery] = useState(''), [status, setStatus] = useState('all');
   const [selected, setSelected] = useState<string | null>(null), [reply, setReply] = useState('');

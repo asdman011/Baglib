@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { FeatureId, FeaturesAPI, FeatureStatus } from '../../../shared/features';
 
 export const featuresApi = (): FeaturesAPI | undefined => typeof window === 'undefined' ? undefined : window.electronAPI?.features as FeaturesAPI | undefined;
 
 /** The optional parts and their state, kept current. Empty until known, and in a plain browser. */
 export function useFeatures(): FeatureStatus[] {
-  const { lang } = useWorkspace();
+  const { lang } = useThemeLanguage();
   const [list, setList] = useState<FeatureStatus[]>([]);
   useEffect(() => {
     const api = featuresApi();

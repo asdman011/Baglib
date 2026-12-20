@@ -7,7 +7,7 @@ import type { KhatmahConfig, KhatmahPlan } from '../../../shared/types/khatmah';
 import type { QuranReaderCatalog, QuranReaderSource } from '../../../shared/types/quran';
 import { addDays, khatmahReadingDwell, khatmahStats, khatmahTargetDate, localDate, pageRanges } from '../../../shared/khatmah';
 import type { TranslationKey } from '../../translations';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { openQuranPage } from '../../utils/quran-navigation';
 import { useKhatmah } from './useKhatmah';
 
@@ -70,7 +70,7 @@ export function KhatmahForm({ initial, sources, t, lang, supported, busy, onSave
 }
 
 export function QuranKhatmah() {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const khatmah = useKhatmah();
   const [catalog, setCatalog] = useState<QuranReaderCatalog>({ sources: [], presets: [] });
   const [editing, setEditing] = useState<KhatmahPlan | 'new' | null>(null);
@@ -96,7 +96,7 @@ export function QuranKhatmah() {
 }
 
 export function QuranKhatmahDock({ script, layout, page, visible, targetPlan }: { script: string; layout: string; page: number; visible: boolean; targetPlan?: string }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const khatmah = useKhatmah();
   const [selected, setSelected] = useState(targetPlan || '');
   const { mutate } = khatmah;

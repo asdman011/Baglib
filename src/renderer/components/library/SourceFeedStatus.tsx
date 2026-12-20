@@ -2,13 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { SourceFeedState } from '../../../shared/source-feed';
 import type { SourceUrlsAPI } from '../../../shared/source-urls';
 
 /** KEY-260: the links file that arrives by itself, without a BagLib update. */
 export function SourceFeedStatus({ onChanged }: { onChanged?: () => void } = {}) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const api = window.electronAPI?.sources as SourceUrlsAPI | undefined;
   const [state, setState] = useState<SourceFeedState | null>(null);
   const [busy, setBusy] = useState(false);

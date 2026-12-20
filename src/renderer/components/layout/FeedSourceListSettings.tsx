@@ -1,12 +1,12 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { ListChecks, RefreshCw } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { FeedRegistryStatus } from '../../../shared/feed';
 
 /** Settings > Feed source list: the suggested-sources list that updates itself online (KEY-616). */
 export function FeedSourceListSettings() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [state, setState] = useState<FeedRegistryStatus | null>(null);
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState<'new' | 'same' | 'failed' | null>(null);

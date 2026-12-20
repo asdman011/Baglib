@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Layers, MoreHorizontal } from 'lucide-react';
 import type { LibrarySeriesEntry } from '../../../shared/library-series';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { formatLocalizedNumber } from './library-filter-model';
@@ -21,7 +21,7 @@ interface LibrarySeriesCardProps {
 }
 
 export function LibrarySeriesCard({ series, onOpen, missing = 0, menu, listControls, row = false }: LibrarySeriesCardProps) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [items, setItems] = useState<MenuItemProps[]>([]);
   const number = (value: number) => formatLocalizedNumber(value, lang);
   return (

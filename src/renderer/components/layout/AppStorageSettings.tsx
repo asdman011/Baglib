@@ -1,7 +1,7 @@
 'use client';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FolderOpen, HardDrive, RefreshCw, Trash2, Truck } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import type { TranslationKey } from '../../translations';
 import { GB, STORAGE_CATEGORIES, formatStorageSize, type AppStorageReport, type MoveCheckResult, type StorageCategory } from '../../../shared/app-storage';
@@ -18,7 +18,7 @@ const REASON_LABEL: Record<Extract<MoveCheckResult, { reason: string }>['reason'
 
 /** Settings > Space and storage (KEY-623). */
 export function AppStorageSettings() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState<null | 'measure' | 'caches' | 'move'>('measure');
   const [notice, setNotice] = useState<string | null>(null);

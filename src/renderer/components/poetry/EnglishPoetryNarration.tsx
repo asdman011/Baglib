@@ -1,10 +1,10 @@
 'use client';
 import React, { useState } from 'react';
 import { useTTSAudio } from '../../hooks/useTTSAudio';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export function EnglishPoetryNarration({ sentences }: { sentences: string[] }) {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [failed, setFailed] = useState(false);
   const narration = useTTSAudio({ language: 'en', onProviderNotice: () => setFailed(true) });
   return <div data-poetry-narration data-playback-state={narration.playbackState} data-sentence-index={narration.currentSentenceIndex} className="flex w-full flex-wrap gap-3">

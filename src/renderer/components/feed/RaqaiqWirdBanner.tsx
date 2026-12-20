@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Heart, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 interface RaqaiqWirdBannerProps {
   onEnable: () => Promise<void>;
@@ -10,7 +10,7 @@ interface RaqaiqWirdBannerProps {
 }
 
 export const RaqaiqWirdBanner: React.FC<RaqaiqWirdBannerProps> = ({ onEnable, onDismiss }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
 
   return (
     <div

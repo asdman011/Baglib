@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { StickyNote, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { studyLinkText, studyNoteExcerpt, studyNoteHeading } from '../../../shared/study-notes';
 import { notesForTarget } from '../../../shared/note-targets';
@@ -32,7 +32,7 @@ export function NoteSidePanel() {
 }
 
 function NotePanelBody({ request, onClose }: { request: NotePanelRequest; onClose: () => void }) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const { notes, loading } = useStudyNotes();
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<'saved' | 'failed' | null>(null);

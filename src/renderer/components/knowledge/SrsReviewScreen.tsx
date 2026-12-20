@@ -14,7 +14,7 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { useTabKeysActive, useWorkspace } from '../context/WorkspaceContext';
+import { useTabKeysActive, useThemeLanguage } from '../context/WorkspaceContext';
 import { useRegisterRevisionContext } from '../ai/AssistantContext';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -136,7 +136,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
   onClose,
   onNavigateSource,
 }) => {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   useRegisterRevisionContext(true);
   const keysActive = useTabKeysActive();
   const ioStrings = useMemo(

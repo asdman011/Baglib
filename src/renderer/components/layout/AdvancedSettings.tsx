@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import { useToast } from '../ui/Toast';
 import { AdvancedUserTools } from './AdvancedUserTools';
 import type { DatabaseHealth, RebuildProgress } from '../../../shared/catalog-export';
 
 export function AdvancedSettings() {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const { showToast } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [health, setHealth] = useState<DatabaseHealth | null>(null);

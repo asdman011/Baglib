@@ -25,7 +25,7 @@ import {
   formatLocalizedNumber,
 } from './library-filter-model';
 import { Chip } from '../ui/Chip';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { LibrarySortSelect } from './LibrarySortSelect';
 import { ColumnSelectorDropdown } from './ColumnSelectorDropdown';
 import type {
@@ -77,7 +77,7 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
   onToggleColumn,
   onResetColumns,
 }) => {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [showAllTopics, setShowAllTopics] = useState(false);
   const [showAllAuthors, setShowAllAuthors] = useState(false);
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = useState(false);

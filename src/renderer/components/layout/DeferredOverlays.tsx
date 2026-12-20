@@ -10,7 +10,7 @@
 import React, { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { EyeOff, Sparkles, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useTabView, useThemeLanguage, useWorkspaceOverlays } from '../context/WorkspaceContext';
 import {
   ASSISTANT_BUTTON_EVENT,
   assistantButtonShown,
@@ -79,7 +79,7 @@ const LazySearchHubModal = React.lazy(() =>
 
 /** Loads `security/AppLockGate` only when the app is actually locked. */
 export function DeferredAppLockHost() {
-  const { lang } = useWorkspace();
+  const { lang } = useThemeLanguage();
   const [everLocked, setEverLocked] = useState(false);
 
   useEffect(() => {
@@ -104,7 +104,7 @@ export function DeferredAppLockHost() {
 
 /** Loads `reader/DictionaryLookupModal` only when requested; Alt + click on a word shows its meaning (KEY-595). */
 export function DeferredDictionaryHost() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [lookup, setLookup] = useState<{ word: string; key: number } | null>(null);
 
   useEffect(() => {
@@ -243,7 +243,7 @@ const HOVER_TARGETS = '[data-surah][data-aya], [data-card-hover]';
 
 /** Listens for text selection / hover card triggers; loads `knowledge/KnowledgeCardPopover` only when opened. */
 export function DeferredKnowledgeCardLayer() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [chip, setChip] = useState<CardRequest | null>(null);
   const [card, setCard] = useState<(CardRequest & { key: number; fromHover: boolean }) | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -353,7 +353,8 @@ const subscribeButton = (notify: () => void) => {
 
 /** Renders the lightweight floating assistant button at launch; loads `ai/GlobalAssistant` on first open. */
 export function DeferredGlobalAssistant() {
-  const { t, viewMode } = useWorkspace();
+  const { t } = useThemeLanguage();
+  const { viewMode } = useTabView();
   const assistant = useAssistant();
   const toast = useToastOptional();
   const buttonShown = useSyncExternalStore(subscribeButton, assistantButtonShown, () => true);
@@ -442,7 +443,7 @@ export function DeferredQuickNoteModal() {
 
 /** Loads `CommandPalette` (and `GroupedSearchView`) only when opened. */
 export function DeferredCommandPalette() {
-  const { isCommandPaletteOpen } = useWorkspace();
+  const { isCommandPaletteOpen } = useWorkspaceOverlays();
   if (!isCommandPaletteOpen) return null;
   return (
     <Suspense fallback={null}>
@@ -453,7 +454,7 @@ export function DeferredCommandPalette() {
 
 /** Loads `search/SearchHubModal` only when opened or triggered via search-hub events. */
 export function DeferredSearchHubModal() {
-  const { isSearchHubOpen, setSearchHubOpen } = useWorkspace();
+  const { isSearchHubOpen, setSearchHubOpen } = useWorkspaceOverlays();
   const [mounted, setMounted] = useState(false);
   const [initialSearch, setInitialSearch] = useState<{ query: string; scope: SearchScope } | null>(null);
 

@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Loader2,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { OcrEngineId, OcrEngineInfo, OcrPageResult } from '../../../shared/types/ocr';
 import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
 
@@ -49,7 +49,7 @@ export const OcrQuickActionPill: React.FC<OcrQuickActionPillProps> = ({
   compact = false,
   className = '',
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [layout, setLayout] = useState<'lines' | 'columns'>('lines');
   useEffect(() => { void window.electronAPI?.ocrGetLayout?.().then(setLayout).catch(() => {}); }, []);

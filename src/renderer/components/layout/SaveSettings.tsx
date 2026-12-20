@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { FolderOpen, Save } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { EMBED_OCR_ON_SAVE_KEY, SAVE_INTERVAL_PRESETS, SAVE_MODES, type SaveMode, type SavePolicy } from '../../../shared/material-save';
 import type { TranslationKey } from '../../translations';
 import { InfoTip } from './InfoTip';
@@ -17,7 +17,7 @@ const intervalKeys: Record<typeof SAVE_INTERVAL_PRESETS[number], TranslationKey>
 
 /** Settings → Saving into files (ADR-012): the save mode, the interval, and the one emergency copy's folder. */
 export function SaveSettings() {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const [undoScope, setUndoScope] = useState<'book' | 'reader'>('book');
   const [scopeSaving, setScopeSaving] = useState(true);
   const [embedOcrOnSave, setEmbedOcrOnSave] = useState(false);

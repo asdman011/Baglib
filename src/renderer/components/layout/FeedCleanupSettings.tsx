@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { FEED_CLEANUP_DAY_CHOICES, type FeedCleanupDays } from '../../../shared/feed';
 import type { TranslationKey } from '../../translations';
 
@@ -15,7 +15,7 @@ const dayLabels: Record<FeedCleanupDays, TranslationKey> = {
 
 /** Settings > Clean up old news: how long unread Feed news stays before it is removed (default 14 days). */
 export function FeedCleanupSettings() {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [days, setDays] = useState<FeedCleanupDays | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);

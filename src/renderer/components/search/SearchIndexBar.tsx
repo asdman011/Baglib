@@ -2,12 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import type { SearchIndexStatus } from '../../../shared/types/full-text-search';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 
 /** How many books a search in the text can reach, and a way to reach them all (KEY-504). */
 export function SearchIndexBar() {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [status, setStatus] = useState<SearchIndexStatus | null>(null);
   useEffect(() => {
     const api = window.electronAPI?.searchIndex;

@@ -6,7 +6,7 @@ import {
   SCHOLARLY_DISCIPLINES,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 
 interface FeedOnboardingProps {
@@ -15,7 +15,7 @@ interface FeedOnboardingProps {
 }
 
 export const FeedOnboarding: React.FC<FeedOnboardingProps> = ({ loading, onComplete }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [selected, setSelected] = useState<ScholarlyInterestTag[]>(['quran', 'cs_ai', 'physics']);
   const [raqaiqEnabled, setRaqaiqEnabled] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState(false);

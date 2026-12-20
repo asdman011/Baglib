@@ -1,12 +1,12 @@
 import React from 'react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { areaCoordinates, bucketSeries, calendarCells, donutSegments, progressRatio, type ChartPoint } from '../../../shared/statistics-workspace';
 import { parseCivilDate } from '../../../shared/study-planner';
 
 export const CHART_COLORS = ['var(--color-primary-text)', 'var(--color-accent)', 'var(--color-focus)', 'var(--color-text-muted)'];
 
 function useChartFormat() {
-  const { lang, dir, t } = useWorkspace();
+  const { lang, dir, t } = useThemeLanguage();
   const locale = lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US';
   const number = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 1 });
   const date = (value: string) => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(parseCivilDate(value));

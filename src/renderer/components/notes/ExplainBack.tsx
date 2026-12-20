@@ -1,7 +1,7 @@
 'use client';
 import { Layer } from '../ui/Layer';
 import React, {useRef, useState} from 'react';
-import {useWorkspace} from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import {VERDICTS, verdictKey, type ExplainCheck, type VerdictStatus} from '../../../shared/explain-back';
 import type {TranslationKey} from '../../translations';
 import { Modal } from '../ui/Modal';
@@ -13,7 +13,7 @@ const errors:Record<string,TranslationKey>={
  'warsh-not-installed':'assistantWarshMissing','attempt-changed':'assistantErrorRequest',
 };
 export function ExplainBack({target,label,initialCheck,onClose,onOpen}:{target:string;label:string;initialCheck?:ExplainCheck;onClose:()=>void;onOpen:(target:string)=>void}){
- const {t,lang,dir}=useWorkspace();
+ const {t,lang,dir} = useThemeLanguage();
  const [summary,setSummary]=useState(initialCheck?.summary??''),[allowRemoteChoice,setAllowRemote]=useState<boolean|null>(null),[busy,setBusy]=useState(false);
  const consent=useRemoteConsent();
  const allowRemote=(allowRemoteChoice??consent.allowed)||consent.local;

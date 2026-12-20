@@ -10,7 +10,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { useRemoteConsent } from '../ai/useRemoteConsent';
 import { useLearningMode } from '../ai/useLearningMode';
@@ -30,7 +30,7 @@ const ERRORS: Record<string, TranslationKey> = {
 };
 
 export function BookQuestionsDialog({ workId, title, onClose }: { workId: string; title: string; onClose: () => void }) {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const consent = useRemoteConsent();
   const { modeFor } = useLearningMode();
   const learningMode = modeFor('reader');

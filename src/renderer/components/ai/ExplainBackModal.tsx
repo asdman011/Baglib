@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, CheckCircle2, HelpCircle, Mic, MicOff, Save, Sparkles } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useRemoteConsent } from './useRemoteConsent';
 import { useLearningMode } from './useLearningMode';
 import { useAssistant } from './AssistantContext';
@@ -75,7 +75,7 @@ export function ExplainBackModal({
   trigger: ExplainBackTrigger;
   onClose: () => void;
 }) {
-  const { t, lang, dir } = useWorkspace();
+  const { t, lang, dir } = useThemeLanguage();
   const consent = useRemoteConsent();
   const { modeFor } = useLearningMode();
   const { inRevisionOrTest } = useAssistant();

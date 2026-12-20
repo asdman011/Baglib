@@ -3,7 +3,7 @@
 import React from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 
 export interface PdfModestyNoticeModalProps {
   open: boolean;
@@ -15,7 +15,7 @@ export interface PdfModestyNoticeModalProps {
  * for a PDF from the reader's ⋯ menu (KEY-685).
  */
 export const PdfModestyNoticeModal: React.FC<PdfModestyNoticeModalProps> = ({ open, onClose }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   return (
     <Modal open={open} onClose={onClose} size="sm" title={t('readerModestyPdfNoticeTitle')}>
       <div dir={dir} data-pdf-modesty-notice className="space-y-3 text-start">

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Layers } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import type { BookItem } from '../../../shared/types/work';
 import type { LibrarySeries } from '../../../shared/library-series';
@@ -12,7 +12,7 @@ import { librarySeries } from '../../libs/library-series';
 
 /** A new series: empty, from one book or a few, or from parts BagLib sees in the library (KEY-529). */
 export function NewSeriesDialog({ from, books, series, onClose, onMade }: { from: BookItem[]; books: BookItem[]; series: LibrarySeries[]; onClose: () => void; onMade: (id: string) => void }) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const ordered = useMemo(() => [...from].sort(byPart), [from]);
   const [name, setName] = useState(ordered.length ? seriesName(ordered[0].title).slice(0, 200) : '');
   const [failed, setFailed] = useState(false);

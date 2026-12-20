@@ -21,7 +21,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { loadedTranslations as translations } from '../../locales/loader';
 import { ATHAN_DOWNLOADABLE, CALCULATION_METHOD_PRESETS, PRAYER_LABELS, formatPrayerTime, visibleSoundPreset } from '../../../shared/athan-calculator';
 import { AthanRecordingsPanel } from './AthanRecordingsPanel';
@@ -71,7 +71,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
   onDismissAlert,
   onOpenSnooze,
 }) => {
-  const { lang, dir } = useWorkspace();
+  const { lang, dir } = useThemeLanguage();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [recordingError, setRecordingError] = useState(false);
 

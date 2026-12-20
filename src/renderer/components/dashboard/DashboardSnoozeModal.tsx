@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Moon, Settings2 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 
@@ -17,7 +17,7 @@ export const DashboardSnoozeModal: React.FC<DashboardSnoozeModalProps> = ({
   onClose,
   onOpenSettings,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
 
   return (
     <Modal

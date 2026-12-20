@@ -41,7 +41,7 @@ import {
   type OcrWordCorrectionEntry,
   type StaleCorrectionInfo,
 } from '../../../shared/ocr-suspects';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { OcrCompare } from './OcrCompare';
 import type { OcrEngineId, OcrPageResult, OcrWord, OcrEngineInfo } from '../../../shared/types/ocr';
 import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
@@ -92,7 +92,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
   canEmbedTextLayer = false,
   onEmbedTextLayer,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [activeTab, setActiveTab] = useState<'markdown' | 'text' | 'tables' | 'bboxes' | 'review'>('markdown');
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(60);
   const [acceptedIndices, setAcceptedIndices] = useState<Set<number>>(new Set());

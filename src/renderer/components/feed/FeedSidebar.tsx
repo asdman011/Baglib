@@ -31,7 +31,7 @@ import type {
   FeedQueryFilter,
   FeedSource,
 } from '../../../shared/feed';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 
 export interface FeedSelectionScope {
@@ -76,7 +76,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
   onEditSource,
   onToggleBypassExtensions,
 }) => {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const [openPillars, setOpenPillars] = useState<Record<FeedDomainPillar, boolean>>({
     akhirah: true,
     dunya: true,

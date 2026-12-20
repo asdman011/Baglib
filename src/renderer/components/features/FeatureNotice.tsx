@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { PackageOpen, PlayCircle } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { FeatureId } from '../../../shared/features';
 import { FeatureControls, FEATURE_HINTS, FEATURE_NAMES } from './FeatureControls';
 import { useFeature } from './useFeatures';
@@ -11,7 +11,7 @@ const FeaturePreview = React.lazy(() => import('./FeaturePreview').then(module =
 
 /** KEY-470: shown on a page whose part was left out: what it is, a sample or a video, and the way to get it. */
 export function FeatureNotice({ id, compact = false }: { id: FeatureId; compact?: boolean }) {
-  const { t, dir } = useWorkspace();
+  const { t, dir } = useThemeLanguage();
   const feature = useFeature(id);
   const [playing, setPlaying] = useState(false);
   if (!feature || (feature.installed && !feature.restart)) return null;

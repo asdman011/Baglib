@@ -11,7 +11,7 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { RSVPController } from '../../libs/reader/rsvp-controller';
 import { RSVPState, RSVPWordToken, ReaderTheme } from '../../libs/reader/types';
 import { Modal } from '../ui/Modal';
@@ -31,7 +31,7 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
   direction = 'ltr',
   theme = 'light',
 }) => {
-  const { t } = useWorkspace();
+  const { t } = useThemeLanguage();
   const [state, setState] = useState<RSVPState>({
     words: [],
     currentIndex: 0,

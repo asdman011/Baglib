@@ -153,6 +153,93 @@ export interface TabScopeContextType extends TabScopeState {
 
 export interface WorkspaceContextType extends WorkspaceGlobalContextType, TabScopeContextType {}
 
+/** Focused slice: theme, language, direction and translation function (rarely changes). */
+export interface ThemeLanguageContextType {
+  dir: LayoutDirection;
+  theme: ThemeMode;
+  lang: LanguageMode;
+  localeReady: boolean;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+  toggleDirection: () => void;
+  toggleTheme: () => void;
+  toggleLanguage: () => void;
+}
+
+/** Stable actions for toggling app-wide overlays/pop-ups and zen mode (never changes). */
+export interface WorkspaceOverlayActionsType {
+  setIsSupportSheetOpen: (open: boolean) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
+  setSearchHubOpen: (open: boolean) => void;
+  setIsImportWizardOpen: (open: boolean) => void;
+  setDroppedImportPaths: (paths: string[]) => void;
+  toggleZenMode: () => void;
+}
+
+/** Focused slice: pop-up / overlay open switches (Command Palette, Search Hub, Support Sheet, Import Wizard). */
+export interface WorkspaceOverlaysContextType extends WorkspaceOverlayActionsType {
+  isCommandPaletteOpen: boolean;
+  isSearchHubOpen: boolean;
+  isImportWizardOpen: boolean;
+  droppedImportPaths: string[];
+  isSupportSheetOpen?: boolean;
+}
+
+/** Focused slice: rarely changing shell flags decoupled from books and pop-up switches. */
+export interface WorkspaceShellFlagsType {
+  isZenMode: boolean;
+  activeLibraryCategory: string;
+  researchEditorAvailable: boolean;
+}
+
+/** Stable library mutation & navigation actions (never changes on book list / progress updates). */
+export interface WorkspaceLibraryActionsType {
+  getBooks: () => BookItem[];
+  setActiveLibraryCategory: (catId: string) => void;
+  refreshBooks: () => Promise<void>;
+  refreshCategoryTree: () => Promise<void>;
+  refreshTags: () => Promise<void>;
+  addBook: (book: BookItem) => void;
+  updateBook: (book: BookItem) => void;
+  patchBookInPlace: (bookId: string, patch: Partial<BookItem>) => void;
+  relinkBookPath: (bookId: string, newFilePath: string) => void;
+  deleteBook: (bookId: string) => Promise<void>;
+  updateBookReadingStatus: (bookId: string, status: import('../../types/library').ReadingStatus, progress?: number) => Promise<void>;
+}
+
+/** Focused slice: books, categories, tags and library actions. */
+export interface WorkspaceLibraryContextType extends WorkspaceLibraryActionsType {
+  researchEditorAvailable: boolean;
+  books: BookItem[];
+  booksLoading: boolean;
+  booksError: boolean;
+  categoryTree: CategoryNode[];
+  allTags: TagWithCount[];
+  activeLibraryCategory: string;
+}
+
+/** Focused tab slice: view mode and active book (unchanged on page turns). */
+export interface TabViewContextType {
+  viewMode: WorkspaceViewMode;
+  activeBook: BookItem | null;
+  setViewMode: (mode: WorkspaceViewMode) => void;
+  openBookForReading: (book: BookItem) => void;
+  closeReaderToLibrary: () => void;
+}
+
+/** Focused tab slice: volatile reading progress, page number, split orientation, notes and highlights. */
+export interface TabReadingContextType {
+  readingPage: number;
+  totalPages: number;
+  splitOrientation: SplitOrientationMode;
+  bookNotes: PageNote[];
+  highlights: { id: string; pageNumber: number; text: string; color: string }[];
+  setReadingPage: (page: number) => void;
+  setSplitOrientation: (mode: SplitOrientationMode) => void;
+  addPageNote: (note: { pageNumber: number; highlightedText?: string; content: string }) => void;
+  deletePageNote: (noteId: string) => void;
+  addHighlight: (pageNumber: number, text: string, color?: string) => void;
+}
+
 export type TabSnapshotSaveReason = 'periodic' | 'sleep';
 
 export interface TabSnapshotHandlers {
@@ -194,21 +281,40 @@ interface BookSyncSubscriber {
   onDelete: (bookId: string) => void;
 }
 
-interface TabsInternalApi {
+interface LibraryInternalApi {
+  getBookById: (id: string) => BookItem | undefined;
+  subscribeBooksLoaded: (listener: () => void) => () => void;
   subscribeBookSync: (subscriber: BookSyncSubscriber) => () => void;
   notifyBookUpdate: (book: BookItem) => void;
   notifyBookDelete: (bookId: string) => void;
-  publishFocusedScope: (tabId: string, scope: TabScopeContextType) => void;
-  unpublishFocusedScope: (tabId: string) => void;
-  registerTabSnapshot: (tabId: string, handlers: TabSnapshotHandlers | null) => void;
+}
+
+interface BookNotesContextValue {
   bookNotes: PageNote[];
   setBookNotes: React.Dispatch<React.SetStateAction<PageNote[]>>;
 }
 
+interface TabsInternalApi {
+  publishFocusedView: (tabId: string, view: TabViewContextType) => void;
+  unpublishFocusedView: (tabId: string) => void;
+  publishFocusedReading: (tabId: string, reading: TabReadingContextType) => void;
+  unpublishFocusedReading: (tabId: string) => void;
+  registerTabSnapshot: (tabId: string, handlers: TabSnapshotHandlers | null) => void;
+}
+
 type WorkspaceContextsStore = {
-  WorkspaceGlobalContext: React.Context<WorkspaceGlobalContextType | undefined>;
-  TabScopeContext: React.Context<TabScopeContextType | undefined>;
-  FocusedTabScopeContext: React.Context<TabScopeContextType | undefined>;
+  ThemeLanguageContext: React.Context<ThemeLanguageContextType | undefined>;
+  WorkspaceOverlayActionsContext: React.Context<WorkspaceOverlayActionsType | undefined>;
+  WorkspaceOverlaysContext: React.Context<WorkspaceOverlaysContextType | undefined>;
+  WorkspaceShellFlagsContext: React.Context<WorkspaceShellFlagsType | undefined>;
+  WorkspaceLibraryActionsContext: React.Context<WorkspaceLibraryActionsType | undefined>;
+  WorkspaceLibraryContext: React.Context<WorkspaceLibraryContextType | undefined>;
+  LibraryInternalContext: React.Context<LibraryInternalApi | undefined>;
+  BookNotesContext: React.Context<BookNotesContextValue | undefined>;
+  TabViewContext: React.Context<TabViewContextType | undefined>;
+  TabReadingContext: React.Context<TabReadingContextType | undefined>;
+  FocusedTabViewContext: React.Context<TabViewContextType | undefined>;
+  FocusedTabReadingContext: React.Context<TabReadingContextType | undefined>;
   TabContext: React.Context<UseTabResult | undefined>;
   TabsContext: React.Context<UseTabsResult | undefined>;
   TabsInternalContext: React.Context<TabsInternalApi | undefined>;
@@ -219,9 +325,18 @@ const workspaceContextsStore: WorkspaceContextsStore = (() => {
   const g = globalThis as unknown as Record<string, WorkspaceContextsStore | undefined>;
   if (!g[WORKSPACE_CONTEXTS_KEY]) {
     g[WORKSPACE_CONTEXTS_KEY] = {
-      WorkspaceGlobalContext: createContext<WorkspaceGlobalContextType | undefined>(undefined),
-      TabScopeContext: createContext<TabScopeContextType | undefined>(undefined),
-      FocusedTabScopeContext: createContext<TabScopeContextType | undefined>(undefined),
+      ThemeLanguageContext: createContext<ThemeLanguageContextType | undefined>(undefined),
+      WorkspaceOverlayActionsContext: createContext<WorkspaceOverlayActionsType | undefined>(undefined),
+      WorkspaceOverlaysContext: createContext<WorkspaceOverlaysContextType | undefined>(undefined),
+      WorkspaceShellFlagsContext: createContext<WorkspaceShellFlagsType | undefined>(undefined),
+      WorkspaceLibraryActionsContext: createContext<WorkspaceLibraryActionsType | undefined>(undefined),
+      WorkspaceLibraryContext: createContext<WorkspaceLibraryContextType | undefined>(undefined),
+      LibraryInternalContext: createContext<LibraryInternalApi | undefined>(undefined),
+      BookNotesContext: createContext<BookNotesContextValue | undefined>(undefined),
+      TabViewContext: createContext<TabViewContextType | undefined>(undefined),
+      TabReadingContext: createContext<TabReadingContextType | undefined>(undefined),
+      FocusedTabViewContext: createContext<TabViewContextType | undefined>(undefined),
+      FocusedTabReadingContext: createContext<TabReadingContextType | undefined>(undefined),
       TabContext: createContext<UseTabResult | undefined>(undefined),
       TabsContext: createContext<UseTabsResult | undefined>(undefined),
       TabsInternalContext: createContext<TabsInternalApi | undefined>(undefined),
@@ -231,9 +346,18 @@ const workspaceContextsStore: WorkspaceContextsStore = (() => {
 })();
 
 const {
-  WorkspaceGlobalContext,
-  TabScopeContext,
-  FocusedTabScopeContext,
+  ThemeLanguageContext,
+  WorkspaceOverlayActionsContext,
+  WorkspaceOverlaysContext,
+  WorkspaceShellFlagsContext,
+  WorkspaceLibraryActionsContext,
+  WorkspaceLibraryContext,
+  LibraryInternalContext,
+  BookNotesContext,
+  TabViewContext,
+  TabReadingContext,
+  FocusedTabViewContext,
+  FocusedTabReadingContext,
   TabContext,
   TabsContext,
   TabsInternalContext,
@@ -258,14 +382,8 @@ function clearReaderSelection() {
   } catch {}
 }
 
-export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTabs?: TabsState }> = ({ children, initialTabs }) => {
+const ThemeLanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Initialize with canonical server defaults to guarantee 100% hydration match with SSR
-  const [researchEditorAvailable, setResearchEditorAvailable] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void window.electronAPI?.researchEditor?.available().then(value => { if (alive) setResearchEditorAvailable(value); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
   const [lang, setLang] = useState<LanguageMode>('ar');
   const [dir, setDir] = useState<LayoutDirection>('rtl');
   const [theme, setTheme] = useState<ThemeMode>('dark');
@@ -350,51 +468,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     };
   }, []);
 
-  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const [isSearchHubOpen, setIsSearchHubOpen] = useState(false);
-  const [isImportWizardOpen, setImportWizardOpen] = useState(false);
-  const [droppedImportPaths, setDroppedImportPathsState] = useState<string[]>([]);
-  const [importStarted, setImportStarted] = useState(false);
-  const [importRequest, setImportRequest] = useState(0);
-  const setIsImportWizardOpen = useCallback((open: boolean) => {
-    if (open) { setImportStarted(true); setImportRequest(value => value + 1); }
-    setImportWizardOpen(open);
-  }, []);
-  const setDroppedImportPaths = useCallback((paths: string[]) => {
-    setImportWizardOpen(open => {
-      if (!open) setDroppedImportPathsState(paths);
-      return open;
-    });
-  }, []);
-
-  const [isZenMode, setIsZenMode] = useState(false);
-  const [isSupportSheetOpen, setIsSupportSheetOpen] = useState(false);
-  const [activeLibraryCategory, setActiveLibraryCategory] = useState<string>('ALL');
-
-  // Pure Real Data (Zero Mock Items)
-  const [books, setBooks] = useState<BookItem[]>([]);
-  const booksRef = useRef<BookItem[]>(books);
-  useEffect(() => { booksRef.current = books; }, [books]);
-  const [booksLoading, setBooksLoading] = useState(true);
-  const [booksError, setBooksError] = useState(false);
-  const [categoryTree, setCategoryTree] = useState<CategoryNode[]>([]);
-  const [allTags, setAllTags] = useState<TagWithCount[]>([]);
-
-  // Book sync subscribers for mounted TabScopes
-  const bookSubscribersRef = useRef<Set<BookSyncSubscriber>>(new Set());
-  const subscribeBookSync = useCallback((subscriber: BookSyncSubscriber) => {
-    bookSubscribersRef.current.add(subscriber);
-    return () => {
-      bookSubscribersRef.current.delete(subscriber);
-    };
-  }, []);
-  const notifyBookUpdate = useCallback((book: BookItem) => {
-    for (const sub of bookSubscribersRef.current) sub.onUpdate(book);
-  }, []);
-  const notifyBookDelete = useCallback((bookId: string) => {
-    for (const sub of bookSubscribersRef.current) sub.onDelete(bookId);
-  }, []);
-
   const toggleLanguage = useCallback(() => {
     setLang((prev) => {
       const nextLang: LanguageMode = prev === 'ar' ? 'en' : 'ar';
@@ -428,7 +501,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
   }, [lang, localeVersion]);
 
   const toggleDirection = useCallback(() => setDir((prev) => (prev === 'rtl' ? 'ltr' : 'rtl')), []);
-  const toggleZenMode = useCallback(() => setIsZenMode((prev) => !prev), []);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -445,6 +517,188 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
       }
       return next;
     });
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dir = dir;
+      document.documentElement.lang = dir === 'rtl' ? 'ar' : 'en';
+    }
+  }, [dir]);
+
+  const value = useMemo<ThemeLanguageContextType>(() => ({
+    dir,
+    theme,
+    lang,
+    localeReady,
+    t,
+    toggleDirection,
+    toggleTheme,
+    toggleLanguage,
+  }), [dir, theme, lang, localeReady, t, toggleDirection, toggleTheme, toggleLanguage]);
+
+  return (
+    <ThemeLanguageContext.Provider value={value}>
+      {children}
+    </ThemeLanguageContext.Provider>
+  );
+};
+
+interface ImportWizardBridgeContextValue {
+  importStarted: boolean;
+  importRequest: number;
+  closeImportWizard: () => void;
+}
+const ImportWizardBridgeContext = createContext<ImportWizardBridgeContextValue | undefined>(undefined);
+
+const GlobalImportWizardHost: React.FC = () => {
+  const overlays = useContext(WorkspaceOverlaysContext);
+  const bridge = useContext(ImportWizardBridgeContext);
+  if (!overlays || !bridge || !bridge.importStarted) return null;
+  return (
+    <React.Suspense fallback={null}>
+      <GlobalImportWizard
+        isOpen={overlays.isImportWizardOpen}
+        initialPaths={overlays.droppedImportPaths}
+        requestId={bridge.importRequest}
+        onClose={bridge.closeImportWizard}
+      />
+    </React.Suspense>
+  );
+};
+
+const WorkspaceOverlaysProvider: React.FC<{
+  children: React.ReactNode;
+  toggleZenMode: () => void;
+}> = ({ children, toggleZenMode }) => {
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isSearchHubOpen, setIsSearchHubOpen] = useState(false);
+  const [isImportWizardOpen, setImportWizardOpen] = useState(false);
+  const [droppedImportPaths, setDroppedImportPathsState] = useState<string[]>([]);
+  const [importStarted, setImportStarted] = useState(false);
+  const [importRequest, setImportRequest] = useState(0);
+  const [isSupportSheetOpen, setIsSupportSheetOpen] = useState(false);
+
+  const setIsImportWizardOpen = useCallback((open: boolean) => {
+    if (open) { setImportStarted(true); setImportRequest(value => value + 1); }
+    setImportWizardOpen(open);
+  }, []);
+  const setDroppedImportPaths = useCallback((paths: string[]) => {
+    setImportWizardOpen(open => {
+      if (!open) setDroppedImportPathsState(paths);
+      return open;
+    });
+  }, []);
+  const closeImportWizard = useCallback(() => {
+    setImportWizardOpen(false);
+    setDroppedImportPathsState([]);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+Shift+N anywhere: a new empty quick note modal, without leaving the current view.
+      if (matchesShortcut(e, 'new-note')) {
+        e.preventDefault();
+        openQuickNoteModal();
+        return;
+      }
+      if (matchesShortcut(e, 'search-window')) {
+        e.preventDefault();
+        void window.electronAPI?.searchWindow?.toggle?.();
+        return;
+      }
+      if (matchesShortcut(e, 'palette')) {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const overlayActions = useMemo<WorkspaceOverlayActionsType>(() => ({
+    setIsSupportSheetOpen,
+    setCommandPaletteOpen: setIsCommandPaletteOpen,
+    setSearchHubOpen: setIsSearchHubOpen,
+    setIsImportWizardOpen,
+    setDroppedImportPaths,
+    toggleZenMode,
+  }), [setIsImportWizardOpen, setDroppedImportPaths, toggleZenMode]);
+
+  const overlaysValue = useMemo<WorkspaceOverlaysContextType>(() => ({
+    ...overlayActions,
+    isCommandPaletteOpen,
+    isSearchHubOpen,
+    isImportWizardOpen,
+    droppedImportPaths,
+    isSupportSheetOpen,
+  }), [
+    overlayActions,
+    isCommandPaletteOpen,
+    isSearchHubOpen,
+    isImportWizardOpen,
+    droppedImportPaths,
+    isSupportSheetOpen,
+  ]);
+
+  const importBridgeValue = useMemo<ImportWizardBridgeContextValue>(() => ({
+    importStarted,
+    importRequest,
+    closeImportWizard,
+  }), [importStarted, importRequest, closeImportWizard]);
+
+  return (
+    <WorkspaceOverlayActionsContext.Provider value={overlayActions}>
+      <WorkspaceOverlaysContext.Provider value={overlaysValue}>
+        <ImportWizardBridgeContext.Provider value={importBridgeValue}>
+          {children}
+        </ImportWizardBridgeContext.Provider>
+      </WorkspaceOverlaysContext.Provider>
+    </WorkspaceOverlayActionsContext.Provider>
+  );
+};
+
+const WorkspaceLibraryProvider: React.FC<{
+  children: React.ReactNode;
+  activeLibraryCategory: string;
+  setActiveLibraryCategory: (catId: string) => void;
+  researchEditorAvailable: boolean;
+}> = ({ children, activeLibraryCategory, setActiveLibraryCategory, researchEditorAvailable }) => {
+  // Pure Real Data (Zero Mock Items)
+  const [books, setBooks] = useState<BookItem[]>([]);
+  const booksRef = useRef<BookItem[]>(books);
+  useEffect(() => { booksRef.current = books; }, [books]);
+  const [booksLoading, setBooksLoading] = useState(true);
+  const [booksError, setBooksError] = useState(false);
+  const [categoryTree, setCategoryTree] = useState<CategoryNode[]>([]);
+  const [allTags, setAllTags] = useState<TagWithCount[]>([]);
+
+  // Book sync subscribers for mounted TabScopes
+  const bookSubscribersRef = useRef<Set<BookSyncSubscriber>>(new Set());
+  const booksLoadedListenersRef = useRef<Set<() => void>>(new Set());
+  const subscribeBookSync = useCallback((subscriber: BookSyncSubscriber) => {
+    bookSubscribersRef.current.add(subscriber);
+    return () => {
+      bookSubscribersRef.current.delete(subscriber);
+    };
+  }, []);
+  const subscribeBooksLoaded = useCallback((listener: () => void) => {
+    booksLoadedListenersRef.current.add(listener);
+    return () => {
+      booksLoadedListenersRef.current.delete(listener);
+    };
+  }, []);
+  const notifyBooksLoaded = useCallback(() => {
+    for (const listener of booksLoadedListenersRef.current) listener();
+  }, []);
+  const getBooks = useCallback(() => booksRef.current, []);
+  const getBookById = useCallback((id: string) => booksRef.current.find((b) => b.id === id), []);
+  const notifyBookUpdate = useCallback((book: BookItem) => {
+    for (const sub of bookSubscribersRef.current) sub.onUpdate(book);
+  }, []);
+  const notifyBookDelete = useCallback((bookId: string) => {
+    for (const sub of bookSubscribersRef.current) sub.onDelete(bookId);
   }, []);
 
   // Refresh books from SQLite database
@@ -465,7 +719,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
             if (book.filePath) seenPaths.add(book.filePath);
             uniqueBooks.push(book);
           }
+          booksRef.current = uniqueBooks;
           setBooks(uniqueBooks);
+          notifyBooksLoaded();
         }
       } catch (err: unknown) {
         setBooksError(true);
@@ -474,7 +730,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
         setBooksLoading(false);
       }
     }
-  }, []);
+  }, [notifyBooksLoaded]);
 
   useEffect(() => {
     const handleRefresh = () => {
@@ -520,18 +776,21 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
       void api.getAllBooks().then((fetchedBooks: BookItem[]) => {
         if (!alive || !Array.isArray(fetchedBooks)) return;
         const seenIds = new Set<string>(), seenPaths = new Set<string>();
-        setBooksError(false);
-        setBooks(fetchedBooks.filter(book => {
+        const unique = fetchedBooks.filter(book => {
           if (!book?.id || seenIds.has(book.id) || book.filePath && seenPaths.has(book.filePath)) return false;
           seenIds.add(book.id); if (book.filePath) seenPaths.add(book.filePath); return true;
-        }));
+        });
+        booksRef.current = unique;
+        setBooksError(false);
+        setBooks(unique);
+        notifyBooksLoaded();
       }).catch(() => { if (alive) setBooksError(true); }).finally(() => { if (alive) setBooksLoading(false); });
     } else { queueMicrotask(() => { if (alive) setBooksLoading(false); }); }
     const categoriesRequest = api?.categories?.getTree?.({ includeCounts: true }) ?? api?.getCategoryTree?.({ includeCounts: true });
     void categoriesRequest?.then(tree => { if (alive) setCategoryTree(tree || []); }).catch(console.warn);
     void api?.tags?.getAll?.().then(tags => { if (alive) setAllTags(tags || []); }).catch(console.warn);
     return () => { alive = false; };
-  }, []);
+  }, [notifyBooksLoaded]);
 
   // Add or Update book in library with SQLite persistence
   const addBook = useCallback(async (newBook: BookItem) => {
@@ -733,64 +992,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     notifyBookDelete(bookId);
   }, [notifyBookDelete]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+Shift+N anywhere: a new empty quick note modal, without leaving the current view.
-      if (matchesShortcut(e, 'new-note')) {
-        e.preventDefault();
-        openQuickNoteModal();
-        return;
-      }
-      if (matchesShortcut(e, 'search-window')) {
-        e.preventDefault();
-        void window.electronAPI?.searchWindow?.toggle?.();
-        return;
-      }
-      if (matchesShortcut(e, 'palette')) {
-        e.preventDefault();
-        setIsCommandPaletteOpen((prev) => !prev);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.dir = dir;
-      document.documentElement.lang = dir === 'rtl' ? 'ar' : 'en';
-    }
-  }, [dir]);
-
-  const globalValue = useMemo<WorkspaceGlobalContextType>(() => ({
-    researchEditorAvailable,
-    dir,
-    theme,
-    lang,
-    localeReady,
-    isCommandPaletteOpen,
-    isSearchHubOpen,
-    isZenMode,
-    isSupportSheetOpen,
-    setIsSupportSheetOpen,
-    books,
-    booksLoading,
-    booksError,
-    categoryTree,
-    allTags,
-    toggleDirection,
-    toggleTheme,
-    toggleLanguage,
-    t,
-    toggleZenMode,
-    setCommandPaletteOpen: setIsCommandPaletteOpen,
-    setSearchHubOpen: setIsSearchHubOpen,
-    isImportWizardOpen,
-    setIsImportWizardOpen,
-    droppedImportPaths,
-    setDroppedImportPaths,
-    activeLibraryCategory,
+  const libraryActions = useMemo<WorkspaceLibraryActionsType>(() => ({
+    getBooks,
     setActiveLibraryCategory,
     refreshBooks,
     refreshCategoryTree,
@@ -802,30 +1005,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     deleteBook,
     updateBookReadingStatus,
   }), [
-    researchEditorAvailable,
-    dir,
-    theme,
-    lang,
-    localeReady,
-    isCommandPaletteOpen,
-    isSearchHubOpen,
-    isZenMode,
-    isSupportSheetOpen,
-    books,
-    booksLoading,
-    booksError,
-    categoryTree,
-    allTags,
-    toggleDirection,
-    toggleTheme,
-    toggleLanguage,
-    t,
-    toggleZenMode,
-    isImportWizardOpen,
-    setIsImportWizardOpen,
-    droppedImportPaths,
-    setDroppedImportPaths,
-    activeLibraryCategory,
+    getBooks,
+    setActiveLibraryCategory,
     refreshBooks,
     refreshCategoryTree,
     refreshTags,
@@ -837,39 +1018,112 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     updateBookReadingStatus,
   ]);
 
+  const libraryValue = useMemo<WorkspaceLibraryContextType>(() => ({
+    ...libraryActions,
+    researchEditorAvailable,
+    books,
+    booksLoading,
+    booksError,
+    categoryTree,
+    allTags,
+    activeLibraryCategory,
+  }), [
+    libraryActions,
+    researchEditorAvailable,
+    books,
+    booksLoading,
+    booksError,
+    categoryTree,
+    allTags,
+    activeLibraryCategory,
+  ]);
+
+  const libraryInternal = useMemo<LibraryInternalApi>(() => ({
+    getBookById,
+    subscribeBooksLoaded,
+    subscribeBookSync,
+    notifyBookUpdate,
+    notifyBookDelete,
+  }), [getBookById, subscribeBooksLoaded, subscribeBookSync, notifyBookUpdate, notifyBookDelete]);
+
   return (
-    <WorkspaceGlobalContext.Provider value={globalValue}>
-      <TabsProvider
-        initialTabs={initialTabs}
-        subscribeBookSync={subscribeBookSync}
-        notifyBookUpdate={notifyBookUpdate}
-        notifyBookDelete={notifyBookDelete}
-      >
-        <ToastProvider>
-          <MediaCoverBackfill />
+    <LibraryInternalContext.Provider value={libraryInternal}>
+      <WorkspaceLibraryActionsContext.Provider value={libraryActions}>
+        <WorkspaceLibraryContext.Provider value={libraryValue}>
           {children}
-          {importStarted && (
-            <React.Suspense fallback={null}>
-              <GlobalImportWizard
-                isOpen={isImportWizardOpen}
-                initialPaths={droppedImportPaths}
-                requestId={importRequest}
-                onClose={() => { setImportWizardOpen(false); setDroppedImportPathsState([]); }}
-              />
-            </React.Suspense>
-          )}
-        </ToastProvider>
-      </TabsProvider>
-    </WorkspaceGlobalContext.Provider>
+        </WorkspaceLibraryContext.Provider>
+      </WorkspaceLibraryActionsContext.Provider>
+    </LibraryInternalContext.Provider>
+  );
+};
+
+const BookNotesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [bookNotes, setBookNotes] = useState<PageNote[]>([]);
+  useEffect(() => {
+    const refresh = () => {
+      const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+      if (api?.getAllNotes) void api.getAllNotes().then(notes => { if (Array.isArray(notes)) setBookNotes(notes); }).catch(() => {});
+    };
+    refresh();
+    if (typeof window === 'undefined') return;
+    window.addEventListener('baglib:notes-changed', refresh);
+    return () => window.removeEventListener('baglib:notes-changed', refresh);
+  }, []);
+
+  const value = useMemo<BookNotesContextValue>(() => ({ bookNotes, setBookNotes }), [bookNotes]);
+  return (
+    <BookNotesContext.Provider value={value}>
+      {children}
+    </BookNotesContext.Provider>
+  );
+};
+
+export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTabs?: TabsState }> = ({ children, initialTabs }) => {
+  const [researchEditorAvailable, setResearchEditorAvailable] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.researchEditor?.available().then(value => { if (alive) setResearchEditorAvailable(value); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+
+  const [isZenMode, setIsZenMode] = useState(false);
+  const [activeLibraryCategory, setActiveLibraryCategory] = useState<string>('ALL');
+  const toggleZenMode = useCallback(() => setIsZenMode((prev) => !prev), []);
+
+  const shellFlags = useMemo<WorkspaceShellFlagsType>(() => ({
+    isZenMode,
+    activeLibraryCategory,
+    researchEditorAvailable,
+  }), [isZenMode, activeLibraryCategory, researchEditorAvailable]);
+
+  return (
+    <ThemeLanguageProvider>
+      <WorkspaceShellFlagsContext.Provider value={shellFlags}>
+        <WorkspaceOverlaysProvider toggleZenMode={toggleZenMode}>
+          <WorkspaceLibraryProvider
+            activeLibraryCategory={activeLibraryCategory}
+            setActiveLibraryCategory={setActiveLibraryCategory}
+            researchEditorAvailable={researchEditorAvailable}
+          >
+            <BookNotesProvider>
+              <TabsProvider initialTabs={initialTabs}>
+                <ToastProvider>
+                  <MediaCoverBackfill />
+                  {children}
+                  <GlobalImportWizardHost />
+                </ToastProvider>
+              </TabsProvider>
+            </BookNotesProvider>
+          </WorkspaceLibraryProvider>
+        </WorkspaceOverlaysProvider>
+      </WorkspaceShellFlagsContext.Provider>
+    </ThemeLanguageProvider>
   );
 };
 
 interface TabsProviderProps {
   children: React.ReactNode;
   initialTabs?: TabsState;
-  subscribeBookSync: (subscriber: BookSyncSubscriber) => () => void;
-  notifyBookUpdate: (book: BookItem) => void;
-  notifyBookDelete: (bookId: string) => void;
 }
 
 type ProviderTabsAction = TabsAction | { type: '__restore'; state: TabsState };
@@ -884,9 +1138,6 @@ const TAB_PERSIST_DEBOUNCE_MS = 500;
 const TabsProvider: React.FC<TabsProviderProps> = ({
   children,
   initialTabs,
-  subscribeBookSync,
-  notifyBookUpdate,
-  notifyBookDelete,
 }) => {
   const [state, dispatch] = useReducer(providerTabsReducer, initialTabs, (init) => init ?? createInitialTabsState());
   const [prefs, setPrefs] = useState<WorkspacePrefs>(DEFAULT_WORKSPACE_PREFS);
@@ -1283,74 +1534,106 @@ const TabsProvider: React.FC<TabsProviderProps> = ({
     saveTabSnapshot,
   }), [state, prefs, open, close, activate, navigate, move, go, duplicate, reopenClosed, closedTabs, saveTabSnapshot]);
 
-  // Focused scope registry so `useWorkspace()` outside any `<TabScope>` reads the focused tab's scope.
-  const [publishedFocus, setPublishedFocus] = useState<{ tabId: string; scope: TabScopeContextType } | null>(null);
-  const publishFocusedScope = useCallback((tabId: string, scope: TabScopeContextType) => {
-    setPublishedFocus(prev => (prev && prev.tabId === tabId && prev.scope === scope ? prev : { tabId, scope }));
-  }, []);
-  const unpublishFocusedScope = useCallback((tabId: string) => {
-    setPublishedFocus(prev => (prev && prev.tabId === tabId ? null : prev));
-  }, []);
+  // Focused view & reading registries live in separate child hosts so page turns
+  // in the focused tab NEVER re-render TabsProvider, AppLayout, Titlebar, or background tabs.
+  const viewSetterRef = useRef<React.Dispatch<React.SetStateAction<{ tabId: string; view: TabViewContextType } | null>> | null>(null);
+  const readingSetterRef = useRef<React.Dispatch<React.SetStateAction<{ tabId: string; reading: TabReadingContextType } | null>> | null>(null);
 
-  const [bookNotes, setBookNotes] = useState<PageNote[]>([]);
-  useEffect(() => {
-    const refresh = () => {
-      const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-      if (api?.getAllNotes) void api.getAllNotes().then(notes => { if (Array.isArray(notes)) setBookNotes(notes); }).catch(() => {});
-    };
-    refresh();
-    if (typeof window === 'undefined') return;
-    window.addEventListener('baglib:notes-changed', refresh);
-    return () => window.removeEventListener('baglib:notes-changed', refresh);
+  const publishFocusedView = useCallback((tabId: string, view: TabViewContextType) => {
+    viewSetterRef.current?.(prev => (prev && prev.tabId === tabId && prev.view === view ? prev : { tabId, view }));
+  }, []);
+  const unpublishFocusedView = useCallback((tabId: string) => {
+    viewSetterRef.current?.(prev => (prev && prev.tabId === tabId ? null : prev));
+  }, []);
+  const publishFocusedReading = useCallback((tabId: string, reading: TabReadingContextType) => {
+    readingSetterRef.current?.(prev => (prev && prev.tabId === tabId && prev.reading === reading ? prev : { tabId, reading }));
+  }, []);
+  const unpublishFocusedReading = useCallback((tabId: string) => {
+    readingSetterRef.current?.(prev => (prev && prev.tabId === tabId ? null : prev));
   }, []);
 
   const internalApi = useMemo<TabsInternalApi>(() => ({
-    subscribeBookSync,
-    notifyBookUpdate,
-    notifyBookDelete,
-    publishFocusedScope,
-    unpublishFocusedScope,
+    publishFocusedView,
+    unpublishFocusedView,
+    publishFocusedReading,
+    unpublishFocusedReading,
     registerTabSnapshot,
-    bookNotes,
-    setBookNotes,
-  }), [subscribeBookSync, notifyBookUpdate, notifyBookDelete, publishFocusedScope, unpublishFocusedScope, registerTabSnapshot, bookNotes]);
+  }), [publishFocusedView, unpublishFocusedView, publishFocusedReading, unpublishFocusedReading, registerTabSnapshot]);
 
   const focusedTabId = state.activeId ?? state.tabs[0]?.id ?? 'tab-1';
 
   return (
     <TabsContext.Provider value={tabsValue}>
       <TabsInternalContext.Provider value={internalApi}>
-        <FallbackTabScopeBridge tabId={focusedTabId} publishedFocus={publishedFocus}>
+        <FallbackTabScopeBridges
+          tabId={focusedTabId}
+          viewSetterRef={viewSetterRef}
+          readingSetterRef={readingSetterRef}
+        >
           {children}
-        </FallbackTabScopeBridge>
+        </FallbackTabScopeBridges>
       </TabsInternalContext.Provider>
     </TabsContext.Provider>
   );
 };
 
 /**
- * Provides a working `TabScope` for `FocusedTabScopeContext` even before a child `<TabScope>` mounts
- * (or in tests that mount `<WorkspaceProvider>` directly without `<AppLayout>`).
- * When a child `<TabScope>` for `tabId` is mounted, its published scope takes precedence.
+ * Splits focused tab view state and focused tab reading state into separate provider hosts
+ * so updating `readingPage` in a focused Reader tab NEVER re-renders `FocusedTabViewContext`
+ * consumers (AppLayout, Titlebar, WorkspaceTabPanels, background tabs).
  */
-const FallbackTabScopeBridge: React.FC<{
+const FocusedTabViewHost: React.FC<{
   tabId: string;
-  publishedFocus: { tabId: string; scope: TabScopeContextType } | null;
+  fallbackView: TabViewContextType;
+  viewSetterRef: React.MutableRefObject<React.Dispatch<React.SetStateAction<{ tabId: string; view: TabViewContextType } | null>> | null>;
   children: React.ReactNode;
-}> = ({ tabId, publishedFocus, children }) => {
-  const scope = useTabScopeState(tabId);
-  const activeScope = publishedFocus && publishedFocus.tabId === tabId ? publishedFocus.scope : scope;
+}> = ({ tabId, fallbackView, viewSetterRef, children }) => {
+  const [published, setPublished] = useState<{ tabId: string; view: TabViewContextType } | null>(null);
+  viewSetterRef.current = setPublished;
+  const activeView = published && published.tabId === tabId ? published.view : fallbackView;
   return (
-    <FocusedTabScopeContext.Provider value={activeScope}>
+    <FocusedTabViewContext.Provider value={activeView}>
       {children}
-    </FocusedTabScopeContext.Provider>
+    </FocusedTabViewContext.Provider>
   );
 };
 
-function useTabScopeState(tabId: string): TabScopeContextType {
-  const global = useContext(WorkspaceGlobalContext);
+const FocusedTabReadingHost: React.FC<{
+  tabId: string;
+  fallbackReading: TabReadingContextType;
+  readingSetterRef: React.MutableRefObject<React.Dispatch<React.SetStateAction<{ tabId: string; reading: TabReadingContextType } | null>> | null>;
+  children: React.ReactNode;
+}> = ({ tabId, fallbackReading, readingSetterRef, children }) => {
+  const [published, setPublished] = useState<{ tabId: string; reading: TabReadingContextType } | null>(null);
+  readingSetterRef.current = setPublished;
+  const activeReading = published && published.tabId === tabId ? published.reading : fallbackReading;
+  return (
+    <FocusedTabReadingContext.Provider value={activeReading}>
+      {children}
+    </FocusedTabReadingContext.Provider>
+  );
+};
+
+const FallbackTabScopeBridges: React.FC<{
+  tabId: string;
+  viewSetterRef: React.MutableRefObject<React.Dispatch<React.SetStateAction<{ tabId: string; view: TabViewContextType } | null>> | null>;
+  readingSetterRef: React.MutableRefObject<React.Dispatch<React.SetStateAction<{ tabId: string; reading: TabReadingContextType } | null>> | null>;
+  children: React.ReactNode;
+}> = ({ tabId, viewSetterRef, readingSetterRef, children }) => {
+  const { view, reading } = useTabScopeSlices(tabId);
+  return (
+    <FocusedTabViewHost tabId={tabId} fallbackView={view} viewSetterRef={viewSetterRef}>
+      <FocusedTabReadingHost tabId={tabId} fallbackReading={reading} readingSetterRef={readingSetterRef}>
+        {children}
+      </FocusedTabReadingHost>
+    </FocusedTabViewHost>
+  );
+};
+
+function useTabScopeSlices(tabId: string): { view: TabViewContextType; reading: TabReadingContextType } {
+  const libraryInternal = useContext(LibraryInternalContext);
+  const bookNotesCtx = useContext(BookNotesContext);
   const tabsCtx = useContext(TabsContext);
-  const internal = useContext(TabsInternalContext);
 
   const tab = tabsCtx ? findTab(tabsCtx.state, tabId) : undefined;
   const location = tab ? currentLocation(tab) : homeLocation();
@@ -1363,21 +1646,41 @@ function useTabScopeState(tabId: string): TabScopeContextType {
   useEffect(() => { activeBookRef.current = activeBook; }, [activeBook]);
 
   // KEY-419: a reader entry names its book (`book:<id>`), so a tab that slept, or back/forward to another book's
-  // entry, opens that book again. The reader restores the book's last page itself. Adjusted while rendering.
+  // entry, opens that book again. Reads from booksRef via LibraryInternalContext so reading-progress saves
+  // on other books never re-render unrelated TabScopes.
   const wantedBookId = location.view === 'reader' && location.target ? parseBookTarget(location.target)?.id : undefined;
   const [restoredBookFor, setRestoredBookFor] = useState<string | undefined>(undefined);
   if (wantedBookId && wantedBookId !== restoredBookFor && activeBook?.id !== wantedBookId) {
-    const book = global?.books.find(item => item.id === wantedBookId);
+    const book = libraryInternal?.getBookById(wantedBookId);
     if (book) {
       setRestoredBookFor(wantedBookId);
       setActiveBook(book);
     }
   }
+  const subscribeBooksLoaded = libraryInternal?.subscribeBooksLoaded;
+  const getBookById = libraryInternal?.getBookById;
+  useEffect(() => {
+    if (!wantedBookId || activeBookRef.current?.id === wantedBookId || !subscribeBooksLoaded || !getBookById) return;
+    const foundNow = getBookById(wantedBookId);
+    if (foundNow) {
+      setRestoredBookFor(wantedBookId);
+      setActiveBook(foundNow);
+      return;
+    }
+    return subscribeBooksLoaded(() => {
+      const book = getBookById(wantedBookId);
+      if (book) {
+        setRestoredBookFor(wantedBookId);
+        setActiveBook(book);
+      }
+    });
+  }, [wantedBookId, subscribeBooksLoaded, getBookById]);
+
   const [readingPage, setReadingPage] = useState<number>(1);
   const [totalPages] = useState<number>(100);
   const [splitOrientation, setSplitOrientation] = useState<SplitOrientationMode>('none');
-  const bookNotes = internal?.bookNotes ?? [];
-  const setBookNotes = internal?.setBookNotes;
+  const bookNotes = bookNotesCtx?.bookNotes ?? [];
+  const setBookNotes = bookNotesCtx?.setBookNotes;
   const [highlights, setHighlights] = useState<{ id: string; pageNumber: number; text: string; color: string }[]>([]);
 
   const navigateTab = tabsCtx?.navigate;
@@ -1405,7 +1708,7 @@ function useTabScopeState(tabId: string): TabScopeContextType {
     }
   }, [tabId, navigateTab]);
 
-  const subscribeBookSync = internal?.subscribeBookSync;
+  const subscribeBookSync = libraryInternal?.subscribeBookSync;
   useEffect(() => {
     if (!subscribeBookSync) return;
     return subscribeBookSync({
@@ -1483,43 +1786,43 @@ function useTabScopeState(tabId: string): TabScopeContextType {
     ]);
   }, []);
 
-  return useMemo<TabScopeContextType>(() => ({
+  const view = useMemo<TabViewContextType>(() => ({
+    viewMode,
     activeBook,
+    setViewMode,
+    openBookForReading,
+    closeReaderToLibrary,
+  }), [viewMode, activeBook, setViewMode, openBookForReading, closeReaderToLibrary]);
+
+  const reading = useMemo<TabReadingContextType>(() => ({
     readingPage,
     totalPages,
     splitOrientation,
     bookNotes,
     highlights,
-    viewMode,
-    setViewMode,
-    openBookForReading,
-    closeReaderToLibrary,
     setReadingPage,
     setSplitOrientation,
     addPageNote,
     deletePageNote,
     addHighlight,
   }), [
-    activeBook,
     readingPage,
     totalPages,
     splitOrientation,
     bookNotes,
     highlights,
-    viewMode,
-    setViewMode,
-    openBookForReading,
-    closeReaderToLibrary,
     addPageNote,
     deletePageNote,
     addHighlight,
   ]);
+
+  return { view, reading };
 }
 
 export const TabScope: React.FC<{ tabId: string; children: React.ReactNode }> = ({ tabId, children }) => {
   const tabsCtx = useContext(TabsContext);
   const internal = useContext(TabsInternalContext);
-  const scopeValue = useTabScopeState(tabId);
+  const { view: viewValue, reading: readingValue } = useTabScopeSlices(tabId);
   const snapshotHandlersRef = useRef<TabSnapshotHandlers | null>(null);
 
   const tab = tabsCtx ? findTab(tabsCtx.state, tabId) : undefined;
@@ -1566,41 +1869,130 @@ export const TabScope: React.FC<{ tabId: string; children: React.ReactNode }> = 
     registerSnapshot,
   }), [tabId, isFocused, locationRef.current, registerSnapshot]);
 
-  const publishFocusedScope = internal?.publishFocusedScope;
-  const unpublishFocusedScope = internal?.unpublishFocusedScope;
+  const publishFocusedView = internal?.publishFocusedView;
+  const unpublishFocusedView = internal?.unpublishFocusedView;
+  const publishFocusedReading = internal?.publishFocusedReading;
+  const unpublishFocusedReading = internal?.unpublishFocusedReading;
 
   useLayoutEffect(() => {
-    if (isFocused && publishFocusedScope) {
-      publishFocusedScope(tabId, scopeValue);
+    if (isFocused && publishFocusedView) {
+      publishFocusedView(tabId, viewValue);
     }
-  }, [isFocused, tabId, scopeValue, publishFocusedScope]);
+  }, [isFocused, tabId, viewValue, publishFocusedView]);
+
+  useLayoutEffect(() => {
+    if (isFocused && publishFocusedReading) {
+      publishFocusedReading(tabId, readingValue);
+    }
+  }, [isFocused, tabId, readingValue, publishFocusedReading]);
 
   useLayoutEffect(() => {
     return () => {
-      unpublishFocusedScope?.(tabId);
+      unpublishFocusedView?.(tabId);
+      unpublishFocusedReading?.(tabId);
     };
-  }, [tabId, unpublishFocusedScope]);
+  }, [tabId, unpublishFocusedView, unpublishFocusedReading]);
 
   return (
     <TabContext.Provider value={tabResult}>
-      <TabScopeContext.Provider value={scopeValue}>
-        {children}
-      </TabScopeContext.Provider>
+      <TabViewContext.Provider value={viewValue}>
+        <TabReadingContext.Provider value={readingValue}>
+          {children}
+        </TabReadingContext.Provider>
+      </TabViewContext.Provider>
     </TabContext.Provider>
   );
 };
 
+export const useThemeLanguage = (): ThemeLanguageContextType => {
+  const ctx = useContext(ThemeLanguageContext);
+  if (!ctx) {
+    throw new Error('useThemeLanguage must be used within a WorkspaceProvider');
+  }
+  return ctx;
+};
+
+export const useWorkspaceOverlayActions = (): WorkspaceOverlayActionsType => {
+  const ctx = useContext(WorkspaceOverlayActionsContext);
+  if (!ctx) {
+    throw new Error('useWorkspaceOverlayActions must be used within a WorkspaceProvider');
+  }
+  return ctx;
+};
+
+export const useWorkspaceOverlays = (): WorkspaceOverlaysContextType => {
+  const ctx = useContext(WorkspaceOverlaysContext);
+  if (!ctx) {
+    throw new Error('useWorkspaceOverlays must be used within a WorkspaceProvider');
+  }
+  return ctx;
+};
+
+export const useWorkspaceShellFlags = (): WorkspaceShellFlagsType => {
+  const ctx = useContext(WorkspaceShellFlagsContext);
+  if (!ctx) {
+    throw new Error('useWorkspaceShellFlags must be used within a WorkspaceProvider');
+  }
+  return ctx;
+};
+
+export const useWorkspaceLibraryActions = (): WorkspaceLibraryActionsType => {
+  const ctx = useContext(WorkspaceLibraryActionsContext);
+  if (!ctx) {
+    throw new Error('useWorkspaceLibraryActions must be used within a WorkspaceProvider');
+  }
+  return ctx;
+};
+
+export const useWorkspaceLibrary = (): WorkspaceLibraryContextType => {
+  const ctx = useContext(WorkspaceLibraryContext);
+  if (!ctx) {
+    throw new Error('useWorkspaceLibrary must be used within a WorkspaceProvider');
+  }
+  return ctx;
+};
+
+export const useBookNotes = (): PageNote[] => {
+  const ctx = useContext(BookNotesContext);
+  if (!ctx) {
+    throw new Error('useBookNotes must be used within a WorkspaceProvider');
+  }
+  return ctx.bookNotes;
+};
+
+export const useTabView = (): TabViewContextType => {
+  const local = useContext(TabViewContext);
+  const view = local ?? React.use(FocusedTabViewContext);
+  if (!view) {
+    throw new Error('useTabView must be used within a WorkspaceProvider');
+  }
+  return view;
+};
+
+export const useTabReading = (): TabReadingContextType => {
+  const local = useContext(TabReadingContext);
+  const reading = local ?? React.use(FocusedTabReadingContext);
+  if (!reading) {
+    throw new Error('useTabReading must be used within a WorkspaceProvider');
+  }
+  return reading;
+};
+
 export const useWorkspace = (): WorkspaceContextType => {
-  const global = useContext(WorkspaceGlobalContext);
-  if (!global) {
-    throw new Error('useWorkspace must be used within a WorkspaceProvider');
-  }
-  const localTab = useContext(TabScopeContext);
-  const tab = localTab ?? React.use(FocusedTabScopeContext);
-  if (!tab) {
-    throw new Error('useWorkspace must be used within a WorkspaceProvider');
-  }
-  return useMemo(() => ({ ...global, ...tab }), [global, tab]);
+  const themeLang = useThemeLanguage();
+  const overlays = useWorkspaceOverlays();
+  const shellFlags = useWorkspaceShellFlags();
+  const library = useWorkspaceLibrary();
+  const tabView = useTabView();
+  const tabReading = useTabReading();
+  return useMemo<WorkspaceContextType>(() => ({
+    ...themeLang,
+    ...overlays,
+    ...shellFlags,
+    ...library,
+    ...tabView,
+    ...tabReading,
+  }), [themeLang, overlays, shellFlags, library, tabView, tabReading]);
 };
 
 export const useTabOptional = (): UseTabResult | null => useContext(TabContext) ?? null;

@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import { AlertTriangle, Pencil, RefreshCw } from 'lucide-react';
 import type { FeedSource } from '../../../shared/feed';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
 interface FeedHealthModalProps {
@@ -17,7 +17,7 @@ interface FeedHealthModalProps {
 
 /** Feed health: the sources that fail to update, why, when they last worked, and a retry or edit for each. */
 export const FeedHealthModal: React.FC<FeedHealthModalProps> = ({ open, sources, syncing, onClose, onRetry, onEdit }) => {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const problems = useMemo(
     () =>
       sources

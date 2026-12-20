@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookA, Layers, Loader2, X } from 'lucide-react';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { AggregateDictionaryLookupResult } from '../../../shared/types/dictionary';
 import { OPEN_DICTIONARY_EVENT, revisionMeaning } from '../../../shared/dictionary-features';
 import { layerLooksVisual, lookupForms, readableWord, wordAround, wordFromPieces, type TextPiece } from '../../../shared/word-at-point';
@@ -83,7 +83,7 @@ function wordAtPoint(doc: Document, x: number, y: number, offsetX: number, offse
 }
 
 export function WordLookup() {
-  const { t, dir, lang } = useWorkspace();
+  const { t, dir, lang } = useThemeLanguage();
   const [card, setCard] = useState<Card | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);

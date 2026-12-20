@@ -4,7 +4,7 @@ import { Button } from '../ui/Button';
 import { Tabs } from '../ui/Tabs';
 import React, { useEffect, useState } from 'react';
 import type { PdfFoundText, PdfAsset, PdfEditorAPI, PdfFeature, PdfInspection, PdfOperation, PdfSession, PdfJob } from '../../../shared/types/pdf-editor';
-import { useWorkspace } from '../context/WorkspaceContext';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { AlertTriangle, Plus, Trash2, Eye, ShieldAlert, Sparkles, Check, Layers, Image as ImageIcon } from 'lucide-react';
 import { PdfInkPad } from './PdfInkPad';
@@ -85,7 +85,7 @@ export function PdfWorkstationTools({
   onAppendPages,
   getOrganizerPages,
 }: PdfToolProps) {
-  const { t, lang } = useWorkspace();
+  const { t, lang } = useThemeLanguage();
   const [asset, setAsset] = useState<PdfAsset | null>(null);
   const [images, setImages] = useState<PdfAsset[]>([]);
   const [certificate, setCertificate] = useState<PdfAsset | null>(null);
