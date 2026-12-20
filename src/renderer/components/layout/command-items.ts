@@ -29,7 +29,8 @@ import { OPEN_APP_LAUNCHER_EVENT } from './AppLauncher';
 import { SHORTCUTS, shortcutHint } from '../actions/shortcuts';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
 import type { WorkspaceViewMode } from '../context/WorkspaceContext';
-import { translations, type TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import { getLoadedLocale, translateLoaded } from '../../locales/loader';
 import { openQuickNoteModal } from '../../utils/study-navigation';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import { scoreMatchExactBeforeFolded } from '../../../shared/global-search';
@@ -193,18 +194,20 @@ export function searchAppCommands(
   }
 
   const matched: MatchedAppCommand[] = [];
+  const primaryDict = getLoadedLocale(lang);
+  const secondaryLang = lang === 'ar' ? 'en' : 'ar';
+  const secondaryDict = getLoadedLocale(secondaryLang);
   for (const def of defs) {
-    const primaryTitle = translations[lang][def.titleKey] ?? '';
-    const secondaryLang = lang === 'ar' ? 'en' : 'ar';
-    const secondaryTitle = translations[secondaryLang][def.titleKey] ?? '';
+    const primaryTitle = primaryDict?.[def.titleKey] ?? translateLoaded(lang, def.titleKey);
+    const secondaryTitle = secondaryDict?.[def.titleKey] ?? '';
     const extraBody = [
-      translations.ar[def.subtitleKey] ?? '',
-      translations.en[def.subtitleKey] ?? '',
-      ...(def.extraKeywordKeys ?? []).flatMap(k => [translations.ar[k] ?? '', translations.en[k] ?? '']),
+      primaryDict?.[def.subtitleKey] ?? '',
+      secondaryDict?.[def.subtitleKey] ?? '',
+      ...(def.extraKeywordKeys ?? []).flatMap(k => [primaryDict?.[k] ?? '', secondaryDict?.[k] ?? '']),
     ].join(' ');
 
     const primaryRes = scoreMatchExactBeforeFolded(trimmed, primaryTitle, extraBody);
-    const secondaryRes = scoreMatchExactBeforeFolded(trimmed, secondaryTitle, extraBody);
+    const secondaryRes = secondaryTitle ? scoreMatchExactBeforeFolded(trimmed, secondaryTitle, extraBody) : { matched: false, score: 0, exactMatch: false, wholeQueryMatch: false };
 
     const best =
       primaryRes.score >= secondaryRes.score

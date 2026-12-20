@@ -1,3 +1,18 @@
+## KEY-763: perf wave 4 — per-language translation bundles and deferred disabled add-ons at launch (2026-12-20). Agent: Antigravity. Status: verified, pushing
+- **Request:** split translations into one file per language so main, Quick Search, and Settings windows load only the active language at launch and load the other language on demand when switching; defer loading disabled add-ons at launch so their code and IPC handlers are not set up while turned off.
+- **No database change, no new dependency.**
+- **Changed:**
+  - `src/renderer/locales/{ar,en,loader}.ts` (new) & `src/renderer/translations.ts`: split AR and EN translation maps into separate async chunks with `loadLocale` / `detectInitialLocale` / `loadedTranslations` proxy; removed static value-imports of `translations.ts` across 35+ renderer files so neither locale chunk is preloaded in `index.html`.
+  - `src/renderer/components/context/WorkspaceContext.tsx` & `src/renderer/components/layout/AppLayout.tsx`: load only `detectInitialLocale()` at boot, expose `localeReady`, dynamically `loadLocale(nextLang)` on language switch and cross-window `storage` sync, and gate `useAthan` on `addonsLoaded && isAddonOn('athan')`.
+  - `src/renderer/components/dashboard/HomeDashboardView.tsx`: lazy-loaded optional add-on dashboard modules (`AthanDashboardModule`, `KhatmahDashboardModule`, `CompanionMiniWidget`, `ReadingAnalyticsModule`, `StudyInsightsModule`).
+  - `src/main/services/addon-host.ts`, `src/main/index.ts`, `src/preload/index.ts`: added `deferWhenDisabled` option for all 17 optional add-ons without `alwaysOn` channels (skipping IPC registration at launch when off, activating immediately on `sync()` when turned on, and mapping unregistered add-on IPC invokes in preload to `addon-disabled`).
+  - Tests & live harness: `tests/ui/startup-perf.test.ts`, `tests/ui/translation-keys.test.ts`, `tests/services/global-search.test.ts`, `scripts/perf-startup-live/{main.cjs,run.mjs}`, report in `docs/agent-ops/reports/PERF-WAVE.md`.
+- **Measurements:**
+  - Translation bundle at launch: 854.1 KB combined (`hasAr=true, hasEn=true`) → **407.5 KB AR only** (`-52.3%`) / **425.3 KB EN only** (`-50.2%`), neither preloaded in `index.html`.
+  - Live `ar/dark` & `en/light`: Main, Quick Search (`?widget=search`), and Settings (`?widget=settings`) each load ONLY the active language at launch; switching language loads the other on demand; disabled add-ons (`athan`, `opds`, `bookScanner`, `poetry`) deferred at launch while still returning `addon-disabled`.
+- **Checks:** `tsc --noEmit` 0 errors; `npm run build:main` & `npm run build:renderer` PASS; `node scripts/perf-startup-live/run.mjs` PASS (`ar/dark` & `en/light`, screenshots inspected); `node scripts/test-runner.js --test-concurrency=4` 3,729/3,730 PASS (1 pre-existing 1/64 RNG flake in `tests/services/phone-link.test.ts:58`, passed 10/10 alone).
+- **Jira:** KEY-763 (label `performance`, epic KEY-583).
+
 ## KEY-762: perf wave 3 — lazy-load heavy Library and Reader dialogs on first open (2026-12-20). Agent: Antigravity. Status: verified, pushing
 - **Request:** load heavy Library and Reader dialogs (PDF workshop tools, book comparison, scanner, cloud sync, online catalogs, audio pairing, etc.) only when opened using `React.lazy`, matching top-level screens.
 - **No database change, no new dependency.**

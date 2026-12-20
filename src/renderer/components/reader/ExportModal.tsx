@@ -34,7 +34,7 @@ import {
   packageMultiBookZip,
 } from '../../libs/export/annotation-exporter';
 import { AnkiConnectClient } from '../../libs/export/pkm-sync';
-import { TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
 import { Modal } from '../ui/Modal';
 
 interface ExportModalProps {

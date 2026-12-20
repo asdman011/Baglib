@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import {
   Link2,
   LayoutGrid,

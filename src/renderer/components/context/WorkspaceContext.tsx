@@ -11,7 +11,14 @@ import { parseBookTarget } from '../../../shared/study-notes';
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { BookItem } from '../../types/library';
-import { translations, TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import {
+  detectInitialLocale,
+  isLocaleLoaded,
+  loadLocale,
+  subscribeLocaleLoaded,
+  translateLoaded,
+} from '../../locales/loader';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import { removeTempSelectionOverlay, clearActiveSelectionHighlight } from '../../libs/reader/highlight-manager';
 import {
@@ -68,6 +75,7 @@ export interface WorkspaceGlobalState {
   dir: LayoutDirection;
   theme: ThemeMode;
   lang: LanguageMode;
+  localeReady: boolean;
   isCommandPaletteOpen: boolean;
   isSearchHubOpen: boolean;
   isZenMode: boolean;
@@ -261,20 +269,36 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
   const [lang, setLang] = useState<LanguageMode>('ar');
   const [dir, setDir] = useState<LayoutDirection>('rtl');
   const [theme, setTheme] = useState<ThemeMode>('dark');
+  const [localeVersion, setLocaleVersion] = useState(0);
+  const [localeReady, setLocaleReady] = useState(() => isLocaleLoaded('ar'));
 
-  // Synchronize client-persisted preferences from localStorage after initial hydration
+  // Synchronize client-persisted preferences from localStorage and load ONLY the active language's dictionary.
   useEffect(() => {
+    let alive = true;
+    const unsubLocale = subscribeLocaleLoaded(() => {
+      if (alive) setLocaleVersion((v) => v + 1);
+    });
+    const initialLang = detectInitialLocale();
+    if (initialLang !== 'ar') {
+      setLang(initialLang);
+      setDir('ltr');
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('lang', initialLang);
+        document.documentElement.setAttribute('dir', 'ltr');
+      }
+    }
+    if (isLocaleLoaded(initialLang)) {
+      setLocaleReady(true);
+    } else {
+      void loadLocale(initialLang).then(() => {
+        if (alive) {
+          setLocaleReady(true);
+          setLocaleVersion((v) => v + 1);
+        }
+      });
+    }
     void Promise.resolve().then(() => {
       try {
-        const savedLang = localStorage.getItem('baglib-lang');
-        if (savedLang === 'en' || savedLang === 'ar') {
-          setLang(savedLang);
-          setDir(savedLang === 'ar' ? 'rtl' : 'ltr');
-          if (typeof document !== 'undefined') {
-            document.documentElement.setAttribute('lang', savedLang);
-            document.documentElement.setAttribute('dir', savedLang === 'ar' ? 'rtl' : 'ltr');
-          }
-        }
         const savedTheme = localStorage.getItem('baglib-theme');
         if (savedTheme === 'light' || savedTheme === 'dark') {
           setTheme(savedTheme);
@@ -290,12 +314,18 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
       if (event.key === 'baglib-lang' && (event.newValue === 'ar' || event.newValue === 'en')) {
         const nextLang = event.newValue;
         const nextDir = nextLang === 'ar' ? 'rtl' : 'ltr';
-        setLang(nextLang);
-        setDir(nextDir);
-        if (typeof document !== 'undefined') {
-          document.documentElement.setAttribute('lang', nextLang);
-          document.documentElement.setAttribute('dir', nextDir);
-        }
+        const applyNext = () => {
+          if (!alive) return;
+          setLang(nextLang);
+          setDir(nextDir);
+          setLocaleReady(true);
+          if (typeof document !== 'undefined') {
+            document.documentElement.setAttribute('lang', nextLang);
+            document.documentElement.setAttribute('dir', nextDir);
+          }
+        };
+        if (isLocaleLoaded(nextLang)) applyNext();
+        else void loadLocale(nextLang).then(applyNext);
       } else if (event.key === 'baglib-theme' && (event.newValue === 'light' || event.newValue === 'dark')) {
         const nextTheme = event.newValue;
         setTheme(nextTheme);
@@ -313,6 +343,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
       }
     });
     return () => {
+      alive = false;
+      unsubLocale();
       window.removeEventListener('storage', onStorage);
       offSettings?.();
     };
@@ -365,29 +397,35 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
 
   const toggleLanguage = useCallback(() => {
     setLang((prev) => {
-      const nextLang = prev === 'ar' ? 'en' : 'ar';
-      const nextDir = nextLang === 'ar' ? 'rtl' : 'ltr';
-      setDir(nextDir);
-      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-        try { localStorage.setItem('baglib-lang', nextLang); } catch {}
+      const nextLang: LanguageMode = prev === 'ar' ? 'en' : 'ar';
+      const nextDir: LayoutDirection = nextLang === 'ar' ? 'rtl' : 'ltr';
+      const applySideEffects = () => {
+        setDir(nextDir);
+        if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+          try { localStorage.setItem('baglib-lang', nextLang); } catch {}
+        }
+        if (typeof document !== 'undefined') {
+          document.documentElement.setAttribute('lang', nextLang);
+          document.documentElement.setAttribute('dir', nextDir);
+        }
+      };
+      if (isLocaleLoaded(nextLang)) {
+        applySideEffects();
+        return nextLang;
       }
-      if (typeof document !== 'undefined') {
-        document.documentElement.setAttribute('lang', nextLang);
-        document.documentElement.setAttribute('dir', nextDir);
-      }
-      return nextLang;
+      void loadLocale(nextLang).then(() => {
+        applySideEffects();
+        setLang(nextLang);
+        setLocaleReady(true);
+      });
+      return prev;
     });
   }, []);
 
   const t = useCallback((key: TranslationKey, params?: Record<string, string | number>): string => {
-    let text = translations[lang][key] || key;
-    if (params) {
-      for (const [k, v] of Object.entries(params)) {
-        text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
-      }
-    }
-    return text;
-  }, [lang]);
+    void localeVersion;
+    return translateLoaded(lang, key, params);
+  }, [lang, localeVersion]);
 
   const toggleDirection = useCallback(() => setDir((prev) => (prev === 'rtl' ? 'ltr' : 'rtl')), []);
   const toggleZenMode = useCallback(() => setIsZenMode((prev) => !prev), []);
@@ -730,6 +768,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     dir,
     theme,
     lang,
+    localeReady,
     isCommandPaletteOpen,
     isSearchHubOpen,
     isZenMode,
@@ -767,6 +806,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     dir,
     theme,
     lang,
+    localeReady,
     isCommandPaletteOpen,
     isSearchHubOpen,
     isZenMode,

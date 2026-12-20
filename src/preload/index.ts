@@ -5,7 +5,29 @@ import type { ManuscriptsAPI } from '../shared/manuscripts';
 import type { AdvancedAPI, RebuildProgress } from '../shared/catalog-export';
 import type { NotificationRecord } from '../shared/notifications';
 import type { NotificationsAPI } from '../shared/notification-sources';
-import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { contextBridge, ipcRenderer as _electronIpcRenderer, webUtils } from 'electron';
+import { ADDON_DISABLED_ERROR, addonIdForIpcChannel } from '../shared/addons';
+
+// KEY-763: when an optional add-on is disabled at launch, its IPC registrar is deferred rather than loaded.
+// Any direct invoke to that add-on's unregistered channel still surfaces the standard `addon-disabled` error.
+// Methods delegate lazily so Node-only tests importing `API` without Electron's runtime ipcRenderer still load.
+const ipcRenderer = {
+  invoke: ((channel: string, ...args: unknown[]) =>
+    _electronIpcRenderer.invoke(channel, ...args).catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      if (/No handler registered/i.test(msg) && addonIdForIpcChannel(channel)) {
+        throw new Error(`Error invoking remote method '${channel}': Error: ${ADDON_DISABLED_ERROR}`);
+      }
+      throw err;
+    })) as typeof _electronIpcRenderer.invoke,
+  on: ((...args: Parameters<typeof _electronIpcRenderer.on>) => _electronIpcRenderer.on(...args)) as typeof _electronIpcRenderer.on,
+  once: ((...args: Parameters<typeof _electronIpcRenderer.once>) => _electronIpcRenderer.once(...args)) as typeof _electronIpcRenderer.once,
+  off: ((...args: Parameters<typeof _electronIpcRenderer.off>) => _electronIpcRenderer.off(...args)) as typeof _electronIpcRenderer.off,
+  send: ((...args: Parameters<typeof _electronIpcRenderer.send>) => _electronIpcRenderer.send(...args)) as typeof _electronIpcRenderer.send,
+  sendSync: ((...args: Parameters<typeof _electronIpcRenderer.sendSync>) => _electronIpcRenderer.sendSync(...args)) as typeof _electronIpcRenderer.sendSync,
+  removeListener: ((...args: Parameters<typeof _electronIpcRenderer.removeListener>) => _electronIpcRenderer.removeListener(...args)) as typeof _electronIpcRenderer.removeListener,
+  removeAllListeners: ((...args: Parameters<typeof _electronIpcRenderer.removeAllListeners>) => _electronIpcRenderer.removeAllListeners(...args)) as typeof _electronIpcRenderer.removeAllListeners,
+};
 import type { SunnahAPI } from '../shared/types/sunnah';
 import type { QuranAPI } from '../shared/types/quran';
 import type { AthanAPI, AthanAlertPayload, PrayerStatusSnapshot } from '../shared/types/athan';

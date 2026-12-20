@@ -20,7 +20,7 @@ import { getSunnahIsnadScope, setSunnahIsnadScope } from '../../utils/corpus-loo
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue } from '../../../shared/subtitles';
 import { DEFAULT_WHISPER_MODEL, type WhisperLanguage } from '../../../shared/transcription';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { decodeAndTranscribeMedia } from '../../utils/audio-transcribe-decoder';
 import { openLecture } from '../../utils/lecture-navigation';
 

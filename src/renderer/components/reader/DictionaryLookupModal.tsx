@@ -23,7 +23,7 @@ import type {
   DictionaryLookupCandidate,
 } from '../../../shared/types/dictionary';
 import type { DeckTreeNode } from '../../../shared/srs';
-import { TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
 import { Modal } from '../ui/Modal';
 import { WordHistory } from './WordHistory';
 import { TranslatedExamples } from './TranslatedExamples';

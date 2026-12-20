@@ -12,7 +12,8 @@ const dynamicPrefixes = ['status', 'stirlingOptSize', 'stirlingOptPerSheet', 'dr
 const sources = (directory: string): string[] => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
   const full = path.join(directory, entry.name);
   if (entry.isDirectory()) return ['.next', 'out', 'node_modules'].includes(entry.name) ? [] : sources(full);
-  return /\.tsx?$/.test(entry.name) && entry.name !== 'translations.ts' ? [full] : [];
+  if (entry.name === 'translations.ts' || /[\\/]locales[\\/](?:ar|en)\.ts$/u.test(full)) return [];
+  return /\.tsx?$/.test(entry.name) ? [full] : [];
 });
 
 test('Arabic and English define the same keys', () => {

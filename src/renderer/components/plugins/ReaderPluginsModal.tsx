@@ -20,7 +20,8 @@ import {
   Sparkles,
   Code2,
 } from 'lucide-react';
-import { translations, type TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import type { BaglibReaderPlugin, ReaderPluginType } from '../../../shared/types/reader-plugin';
 
 /** The built-in plugins' own words, which are English in the plugin manager. */

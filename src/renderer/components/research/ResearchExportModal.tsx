@@ -3,7 +3,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useState } from 'react';
 import { X, Download, FileText, Globe, FileCode, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import type { ManuscriptExportFormat } from '../../../shared/manuscript-export';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
 

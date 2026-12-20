@@ -17,7 +17,8 @@ import {
   ParallelSyncController,
   calculateReadingFraction,
 } from '../../libs/reader/parallel-sync';
-import { translations, TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 
 interface SplitPaneReaderProps {
   primaryBook: BookItem;

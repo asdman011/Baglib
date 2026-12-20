@@ -24,7 +24,7 @@ import {
   BarChart2,
   RefreshCw,
 } from 'lucide-react';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import type {
   ReadingStreakStats,
   DailyReadingHeatmapEntry,

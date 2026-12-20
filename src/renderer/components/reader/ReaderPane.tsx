@@ -32,7 +32,8 @@ import {
   transformClassicalGlosses,
   getViewportCssVariables,
 } from '../../libs/reader/typography';
-import { translations, TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { openUrlInFeedBrowser } from '../../utils/feed-navigation';
 
 interface ReaderPaneProps {

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Download, Loader2, Pause, Play, Trash2, X } from 'lucide-react';
 import type { AthanRecordingInfo, AthanSettings } from '../../../shared/types/athan';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { useAddonEnabled } from '../features/useAddons';
 
 /**

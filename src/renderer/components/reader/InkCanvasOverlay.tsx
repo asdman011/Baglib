@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { InkStroke, InkStrokePoint } from '../../../shared/types/annotation';
 import { renderInkStroke } from '../../libs/reader/ink-bezier';
-import { TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
 
 interface InkCanvasOverlayProps {
   isActive: boolean;

@@ -1,4 +1,5 @@
-import { translations, type TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import { getLoadedLocale } from '../../locales/loader';
 import { normalizeSearchString } from '../../../shared/utils/text-normalizer';
 import { ADVANCED_USER_SETTING } from '../../../shared/catalog-export';
 import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
@@ -199,13 +200,15 @@ export function resolveSettingsTarget(
 
 export function searchSettings(query: string, enabledAddons?: AddonEnabledMap): readonly SettingEntry[] {
   const tokens = normalizeSearchString(query).split(' ').filter(Boolean);
+  const loadedDicts = (['ar', 'en'] as const)
+    .map(language => getLoadedLocale(language))
+    .filter((dict): dict is NonNullable<typeof dict> => Boolean(dict));
   return filterSettingsDirectory(enabledAddons).filter(entry => {
-    const content = normalizeSearchString(['ar', 'en'].map(language => {
-      const text = translations[language as 'ar' | 'en'];
-      const group = SETTINGS_GROUPS.find(g => g.id === entry.group)!;
-      const section = SETTINGS_SECTIONS.find(s => s.id === entry.section)!;
-      return `${text[entry.label]} ${text[entry.description]} ${text[group.label]} ${text[section.label]}`;
-    }).join(' '));
+    const group = SETTINGS_GROUPS.find(g => g.id === entry.group)!;
+    const section = SETTINGS_SECTIONS.find(s => s.id === entry.section)!;
+    const content = normalizeSearchString(loadedDicts.map(text =>
+      `${text[entry.label]} ${text[entry.description]} ${text[group.label]} ${text[section.label]}`
+    ).join(' '));
     return tokens.every(token => content.includes(token));
   });
 }

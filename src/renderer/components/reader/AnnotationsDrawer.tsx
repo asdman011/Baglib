@@ -23,7 +23,7 @@ import {
 import type { AnnotationDTO, AnnotationType } from '../../../shared/types/annotation';
 import type { BookBibliographicInfo, BookWithAnnotations } from '../../../shared/types/export';
 import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
-import { TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
 import { ExportModal } from './ExportModal';
 import { annotationPage } from '../../../shared/annotation-location';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';

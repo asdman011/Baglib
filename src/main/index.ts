@@ -665,70 +665,71 @@ registerAppStorageIpc();
 registerModestyIpc();
 registerModestyPageIpc();
 
-// Switchable Add-on IPC Handlers (each group throws `addon-disabled` when turned off)
+// Switchable Add-on IPC Handlers (disabled add-ons are deferred at launch and load on enable without restart;
+// enabled add-ons remain guarded to throw `addon-disabled` if turned off later)
 addonHost.withAddon('feed', () => {
   registerFeedIpc();
   setupRssIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('athan', () => {
   registerAthanIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('courses', () => {
   registerCourseIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('lectures', () => {
   registerLectureIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('anki', () => {
   registerAnkiConnectIpc();
   registerAnkiPackageIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('cloudSync', () => {
   registerCloudSyncIpc();
   registerDriveBackupIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('ai', () => {
   registerAIIpc();
   registerExplainBackIpc();
   registerAiActionsIpc();
   registerStudyAssistantIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('statistics', () => {
   registerReadingStatisticsIpc();
 }, { alwaysOn: STATISTICS_RECORDING_CHANNELS });
 addonHost.withAddon('browserExtensions', () => {
   registerBrowserExtensionsIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('opds', () => {
   registerOpdsIpcHandlers();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('webClipper', () => {
   registerWebClipperIpcHandlers();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('bookScanner', () => {
   registerBookScannerIpc(() => addonHost.isEnabled('ai'));
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('quran', () => {
   registerQuranIpc();
   registerQuranOnlineIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('sunnah', () => {
   registerSunnahIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('poetry', () => {
   registerPoetryIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('pdfTools', () => {
   registerPdfEditorIpc();
   registerPdfCompareIpc();
   registerPdfExportIpcHandlers();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('ocr', () => {
   registerOcrIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('transcription', () => {
   registerTranscriptionIpc();
-});
+}, { deferWhenDisabled: true });
 addonHost.withAddon('researchEditor', () => {
   registerManuscriptIpc();
   registerResearchEditorIpc(() => addonHost.isEnabled('researchEditor'));

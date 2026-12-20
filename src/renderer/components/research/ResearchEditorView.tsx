@@ -7,7 +7,7 @@ import type { ManuscriptTemplate } from '../../../shared/manuscript-templates';
 import { createResearchSourceSearch } from './source-search';
 import { researchSettings } from '../../../shared/research-editor-apparatus';
 import { useOpenStudyLink } from '../../utils/use-study-link';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { useOptionalTab, useWorkspace, type TabSnapshotSaveReason } from '../context/WorkspaceContext';
 import { readSnapshot } from '../../../shared/workspace-tabs';

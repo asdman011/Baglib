@@ -6,20 +6,24 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { DEFAULT_STUDY_RHYTHM, RHYTHM_CHANGED_EVENT, RHYTHM_SETTINGS_KEY, STUDY_PAUSE_EVENT, rhythmWindow, validateRhythm, type StudyRhythm } from '../../../shared/study-rhythm';
 import type { PrayerStatusSnapshot } from '../../../shared/types/athan';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 
 const field = 'border border-subtle bg-surface text-main rounded-lg p-2 min-w-0';
-const defaults: StudyRhythm = { ...DEFAULT_STUDY_RHYTHM, intentionAr: translations.ar.rhythmApprovedIntention, intentionEn: translations.en.rhythmApprovedIntention };
+const getDefaults = (): StudyRhythm => ({
+  ...DEFAULT_STUDY_RHYTHM,
+  intentionAr: translations.ar.rhythmApprovedIntention,
+  intentionEn: translations.en.rhythmApprovedIntention,
+});
 
 export function StudyRhythmSettings({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   const { t } = useWorkspace();
   const [loading, setLoading] = useState(true);
-  const [settings, setSettings] = useState<StudyRhythm>(defaults);
+  const [settings, setSettings] = useState<StudyRhythm>(getDefaults);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let alive = true;
-    const load = () => window.electronAPI?.settings?.get?.(RHYTHM_SETTINGS_KEY, defaults).then(raw => { if (alive) setSettings(validateRhythm(raw)); }).catch(() => { if (alive) setError(true); }).finally(() => { if (alive) setLoading(false); });
+    const load = () => window.electronAPI?.settings?.get?.(RHYTHM_SETTINGS_KEY, getDefaults()).then(raw => { if (alive) setSettings(validateRhythm(raw)); }).catch(() => { if (alive) setError(true); }).finally(() => { if (alive) setLoading(false); });
     void load();
     window.addEventListener(RHYTHM_CHANGED_EVENT, load);
     return () => { alive = false; window.removeEventListener(RHYTHM_CHANGED_EVENT, load); };
@@ -51,7 +55,7 @@ export function StudyRhythmSettings({ defaultOpen = false }: { defaultOpen?: boo
 
 export function StudyRhythmLayer({ snapshot }: { snapshot: PrayerStatusSnapshot }) {
   const { t, lang, dir } = useWorkspace();
-  const [settings, setSettings] = useState<StudyRhythm>(defaults);
+  const [settings, setSettings] = useState<StudyRhythm>(getDefaults);
   const [notificationPauseUntil, setNotificationPauseUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [skipped, setSkipped] = useState<string | null>(null);
@@ -81,7 +85,7 @@ export function StudyRhythmLayer({ snapshot }: { snapshot: PrayerStatusSnapshot 
   const activeKey = active?.key || null;
   useEffect(() => {
     let alive = true;
-    const load = () => window.electronAPI?.settings?.get?.(RHYTHM_SETTINGS_KEY, defaults).then(raw => {
+    const load = () => window.electronAPI?.settings?.get?.(RHYTHM_SETTINGS_KEY, getDefaults()).then(raw => {
       if (!alive) return;
       const value = validateRhythm(raw);
       setSettings(value); setSaved(true);

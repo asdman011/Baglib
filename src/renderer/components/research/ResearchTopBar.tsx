@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { Manuscript, ManuscriptDocument, ManuscriptMode } from '../../../shared/manuscripts';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import {
   PanelLeftClose,

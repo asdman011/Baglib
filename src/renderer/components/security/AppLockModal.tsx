@@ -26,7 +26,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import type {
   BiometricCapability,
   AppLockConfig,

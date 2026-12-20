@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import type { Manuscript, ManuscriptDocument, ManuscriptKind, ManuscriptsAPI } from '../../../shared/manuscripts';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import {
   Folder,
   ChevronDown,

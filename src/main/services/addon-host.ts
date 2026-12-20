@@ -68,6 +68,13 @@ interface ManagedJobRecord {
   stoppedCount: number;
 }
 
+interface DeferredRegistrarRecord {
+  addonId: AddonId;
+  register: () => void;
+  alwaysOn?: readonly string[];
+  registered: boolean;
+}
+
 export interface AddonHostOptions {
   stateReader: AddonStateReader;
   ipc: IpcMainLike;
@@ -81,6 +88,8 @@ export class AddonHost {
   private readonly ipc: IpcMainLike;
   private readonly log: (message: string) => void;
   private readonly jobs: ManagedJobRecord[] = [];
+  private readonly deferredRegistrars: DeferredRegistrarRecord[] = [];
+  private readonly registeredAddons = new Set<AddonId>();
   private readonly guardedChannels = new Map<string, AddonId>();
   private readonly alwaysOnChannels = new Map<string, AddonId>();
   private readonly mappedAddons = new Set<AddonId>();
@@ -149,6 +158,20 @@ export class AddonHost {
     return [...this.mappedAddons];
   }
 
+  /** Add-ons whose IPC registration has actually been loaded/executed in this session. */
+  getRegisteredAddonIds(): readonly AddonId[] {
+    return [...this.registeredAddons];
+  }
+
+  /** Add-ons that were turned off at launch and remain deferred (never registered yet). */
+  getDeferredAddonIds(): readonly AddonId[] {
+    const out = new Set<AddonId>();
+    for (const entry of this.deferredRegistrars) {
+      if (!entry.registered) out.add(entry.addonId);
+    }
+    return [...out];
+  }
+
   /**
    * Temporarily wraps `ipc.handle` and `ipc.on` while `register()` executes so every handler
    * registered by that call checks `this.isEnabled(addonId)` first and throws `addon-disabled`
@@ -156,15 +179,49 @@ export class AddonHost {
    *
    * Channels named in `options.alwaysOn` are registered without the guard and recorded in
    * `alwaysOnChannels` instead of `guardedChannels`.
+   *
+   * When `options.deferWhenDisabled` is true, registration is deferred until `start()` / `sync()`
+   * confirms the add-on is enabled, so turned-off add-ons never register IPC handlers or
+   * initialize services at launch.
    */
-  withAddon<T>(addonId: AddonId, register: () => T, options?: { alwaysOn?: readonly string[] }): T {
+  withAddon<T>(
+    addonId: AddonId,
+    register: () => T,
+    options?: { alwaysOn?: readonly string[]; deferWhenDisabled?: boolean },
+  ): T | undefined {
     if (!isAddonId(addonId)) {
       throw new Error(`Unknown or core add-on id "${String(addonId)}" cannot be guarded by AddonHost.`);
     }
     this.mappedAddons.add(addonId);
+
+    if (options?.deferWhenDisabled) {
+      const record: DeferredRegistrarRecord = {
+        addonId,
+        register: () => { register(); },
+        alwaysOn: options.alwaysOn,
+        registered: false,
+      };
+      this.deferredRegistrars.push(record);
+      if (this.started && this.isEnabled(addonId)) {
+        this.activateDeferredRegistrar(record);
+      }
+      return undefined;
+    }
+
+    return this.executeWithAddon(addonId, register, options?.alwaysOn);
+  }
+
+  private activateDeferredRegistrar(record: DeferredRegistrarRecord): void {
+    if (record.registered) return;
+    record.registered = true;
+    this.executeWithAddon(record.addonId, record.register, record.alwaysOn);
+  }
+
+  private executeWithAddon<T>(addonId: AddonId, register: () => T, alwaysOnList?: readonly string[]): T {
+    this.registeredAddons.add(addonId);
     this.ensureRemoveListenerUnwrap();
 
-    const alwaysOn = options?.alwaysOn ? new Set(options.alwaysOn) : null;
+    const alwaysOn = alwaysOnList ? new Set(alwaysOnList) : null;
     const prevHandle = this.ipc.handle;
     const prevOn = this.ipc.on;
 
@@ -233,12 +290,20 @@ export class AddonHost {
   }
 
   /**
-   * Reads persisted A1 state after database initialization and starts jobs for enabled add-ons only.
-   * Jobs of turned-off add-ons are never started.
+   * Reads persisted A1 state after database initialization, registers deferred IPC handlers
+   * ONLY for enabled add-ons, and starts jobs for enabled add-ons only.
+   * Disabled add-ons are never registered or started at launch.
    */
   start(): void {
     this.started = true;
     this.refreshCache();
+    for (const entry of this.deferredRegistrars) {
+      if (this.isEnabled(entry.addonId)) {
+        this.activateDeferredRegistrar(entry);
+      } else {
+        this.log(`[baglib:addon-host] deferred addon "${entry.addonId}" (disabled at launch)`);
+      }
+    }
     for (const record of this.jobs) {
       if (this.isEnabled(record.addonId)) {
         if (!record.active) {
@@ -251,13 +316,19 @@ export class AddonHost {
   }
 
   /**
-   * Re-reads A1 state (called on every `addons:changed`) and reconciles every registered job:
+   * Re-reads A1 state (called on every `addons:changed`) and reconciles deferred registrars and jobs:
    * - Turning an add-on off stops its jobs immediately.
-   * - Turning an add-on on starts its jobs immediately without a restart.
+   * - Turning a deferred add-on on registers its IPC handlers and starts its jobs immediately without a restart.
    */
   sync(): void {
     this.refreshCache();
     if (!this.started) return;
+    for (const entry of this.deferredRegistrars) {
+      if (!entry.registered && this.isEnabled(entry.addonId)) {
+        this.log(`[baglib:addon-host] activating deferred addon "${entry.addonId}"`);
+        this.activateDeferredRegistrar(entry);
+      }
+    }
     for (const record of this.jobs) {
       const enabled = this.isEnabled(record.addonId);
       const actuallyRunning = record.job.isRunning ? record.job.isRunning() : record.active;

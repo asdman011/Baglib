@@ -15,6 +15,7 @@ import {
   type GlobalSearchResult,
   type GlobalSearchSourceId,
 } from '../../src/shared/global-search';
+import '../../src/renderer/translations';
 import { searchSettings } from '../../src/renderer/components/layout/settings-directory-model';
 import { searchAppCommands } from '../../src/renderer/components/layout/command-items';
 

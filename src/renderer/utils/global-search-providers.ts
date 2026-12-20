@@ -18,7 +18,8 @@ import { extractPassages } from '../../shared/passage-extract';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../shared/quran-wird';
 import type { KnowledgeItemDTO } from '../../shared/types/knowledge';
 import type { LibraryFtsResult } from '../../shared/types/full-text-search';
-import { translations, type TranslationKey } from '../translations';
+import type { TranslationKey } from '../translations';
+import { getLoadedLocale, translateLoaded } from '../locales/loader';
 import { searchCorpus } from './corpus-lookup';
 import { collectionKeys } from './sunnah-collections';
 import { searchSlashDatasets, slashResultInsert, type SlashBook, type SlashResult } from './slash-search';
@@ -447,21 +448,23 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
       if (offset > 0) return { items: [] };
       const entries = searchSettings(query, enabledAddons);
       const otherLang = lang === 'ar' ? 'en' : 'ar';
+      const primaryDict = getLoadedLocale(lang);
+      const otherDict = getLoadedLocale(otherLang);
       const items: GlobalSearchResult[] = entries.map(entry => {
-        const label = translations[lang][entry.label];
-        const altLabel = translations[otherLang][entry.label];
-        const description = translations[lang][entry.description];
+        const label = primaryDict?.[entry.label] ?? translateLoaded(lang, entry.label);
+        const altLabel = otherDict?.[entry.label] ?? '';
+        const description = primaryDict?.[entry.description] ?? translateLoaded(lang, entry.description);
         const group = SETTINGS_GROUPS.find(g => g.id === entry.group);
-        const groupLabel = group ? translations[lang][group.label] : '';
+        const groupLabel = group ? (primaryDict?.[group.label] ?? translateLoaded(lang, group.label)) : '';
         const extraBody = [
           description,
-          translations[otherLang][entry.description],
+          otherDict?.[entry.description] ?? '',
           groupLabel,
-          group ? translations[otherLang][group.label] : '',
+          group ? (otherDict?.[group.label] ?? '') : '',
         ].join(' ');
 
         const primaryScore = scoreMatchExactBeforeFolded(query, label, extraBody);
-        const altScore = scoreMatchExactBeforeFolded(query, altLabel, extraBody);
+        const altScore = altLabel ? scoreMatchExactBeforeFolded(query, altLabel, extraBody) : { matched: false, score: 0, exactMatch: false, wholeQueryMatch: false };
         const best = primaryScore.score >= altScore.score ? primaryScore : altScore;
 
         return {
@@ -486,8 +489,8 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
       if (offset > 0) return { items: [] };
       const matches = searchAppCommands(query, researchEditorAvailable, lang, enabledAddons);
       const items: GlobalSearchResult[] = matches.map(({ def, score, exactMatch, wholeQueryMatch }) => {
-        const label = translations[lang][def.titleKey];
-        const subtitle = translations[lang][def.subtitleKey];
+        const label = translateLoaded(lang, def.titleKey);
+        const subtitle = translateLoaded(lang, def.subtitleKey);
         return {
           id: `commands:${def.id}`,
           source: 'commands',

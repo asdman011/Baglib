@@ -1,7 +1,7 @@
 'use client';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { STAMPS, UNIT_POINTS, calibratedScale, measurementLabel, type MeasureUnit, type MeasureMode } from '../../../shared/pdf-study-tools';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { MessageSquare } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';

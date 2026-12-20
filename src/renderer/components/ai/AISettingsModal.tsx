@@ -29,7 +29,7 @@ import {
   type AiLearningModule,
 } from '../../../shared/ai-learning-mode';
 import { translationDestination } from '../../../shared/translation-privacy';
-import { TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
 import { CustomProviderFields } from './CustomProviderFields';
 import { ASSISTANT_BUTTON_EVENT, assistantButtonShown, showAssistantButton } from './AssistantContext';
 

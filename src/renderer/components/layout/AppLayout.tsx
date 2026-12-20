@@ -119,6 +119,7 @@ const AppLayoutContent: React.FC = () => {
     t,
     theme,
     lang,
+    localeReady,
   } = useWorkspace();
   const { enabledMap, loaded: addonsLoaded, isEnabled: isAddonOn } = useAddons();
   const { state: tabsState, navigate: navigateTab } = useTabs();
@@ -171,7 +172,7 @@ const AppLayoutContent: React.FC = () => {
   const isCompanionWindow = React.useSyncExternalStore(subscribeWindowMode, readWindowMode, serverWindowMode);
   const widgetMode = isCompanionWindow && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('widget') : null;
   const isSettingsWindow = widgetMode === 'settings';
-  const athanState = useAthan(isCompanionWindow === false || isSettingsWindow);
+  const athanState = useAthan((isCompanionWindow === false || isSettingsWindow) && addonsLoaded && isAddonOn('athan'));
   const stopAthan = athanState.stopAudio;
   React.useEffect(() => {
     window.addEventListener(ATHAN_STOP_EVENT, stopAthan);
@@ -303,7 +304,7 @@ const AppLayoutContent: React.FC = () => {
   // KEY-751: the titlebar and the tabs bar; the tabs bar is hidden until the pointer comes up to it.
   const topChrome = useTopChrome(viewMode);
 
-  if (isCompanionWindow === null) return <div className="h-screen w-screen bg-canvas" suppressHydrationWarning />;
+  if (isCompanionWindow === null || !localeReady) return <div className="h-screen w-screen bg-canvas" suppressHydrationWarning />;
   if (isSettingsWindow) {
     return (
       <div className="h-screen w-screen overflow-hidden bg-canvas text-main flex flex-col font-sans" dir={dir} suppressHydrationWarning>

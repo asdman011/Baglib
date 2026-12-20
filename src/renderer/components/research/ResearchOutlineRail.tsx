@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { DocumentHeading } from '../../../shared/manuscript-headings';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { AlignLeft } from 'lucide-react';
 
 interface Props {

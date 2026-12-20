@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Hourglass, AlertCircle, X, ShieldAlert, Sparkles } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 
 export interface QuotaWarningPayload {
   level: 'warning' | 'depleted';

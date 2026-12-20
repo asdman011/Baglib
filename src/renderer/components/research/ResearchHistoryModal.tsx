@@ -3,7 +3,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useEffect, useState } from 'react';
 import type { ManuscriptDocument, ManuscriptVersion, ManuscriptsAPI } from '../../../shared/manuscripts';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { History, RotateCcw, BookmarkPlus, X, Loader2, CheckCircle2 } from 'lucide-react';
 
 interface Props {

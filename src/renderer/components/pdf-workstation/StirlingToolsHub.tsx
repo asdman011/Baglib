@@ -66,7 +66,8 @@ import { StirlingToolOptionsForm } from './StirlingToolOptionsForm';
 import { ADDITIONAL_FILES, TOOLS_WITHOUT_INPUT_FILE, TOOL_INPUT_TYPES, buildHubPipelineConfig, defaultToolValues, invalidToolOption, missingToolOption, type ToolOptionValues } from './stirling-tool-options';
 import { createPortal } from 'react-dom';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { translations, type TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { STIRLING_INTERACTIVE_ENDPOINTS } from '../../../shared/stirling-contract';
 import type {

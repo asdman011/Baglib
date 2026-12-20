@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { translations, TranslationKey } from '../translations';
+import type { TranslationKey } from '../translations';
+import { loadedTranslations as translations } from '../locales/loader';
 import { readReadiness, type Readiness } from '../hooks/useReadiness';
 
 export interface StartupSplashProps {

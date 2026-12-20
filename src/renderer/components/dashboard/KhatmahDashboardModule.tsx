@@ -18,7 +18,7 @@ import { useKhatmah } from '../../hooks/useKhatmah';
 import { getQuranReaderCatalog, getQuranReaderCatalogOnIdle } from '../../utils/quran-catalog';
 import { addDays, khatmahStats, localDate, pageRanges } from '../../../shared/khatmah';
 import { openQuranPage } from '../../utils/quran-navigation';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
 import type { PrayerStatusSnapshot } from '../../../shared/types/athan';
 import type { QuranReaderSource } from '../../../shared/types/quran';

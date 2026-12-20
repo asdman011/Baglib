@@ -9,7 +9,7 @@ import { clampZoom, zoomNotch } from '../../libs/reader/pdf-zoom';
 import { ctrlWheelStep } from '../../hooks/useCtrlWheelZoom';
 import { useToast } from '../ui/Toast';
 import { STAMPS, measurementLabel } from '../../../shared/pdf-study-tools';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { openUrlInFeedBrowser } from '../../utils/feed-navigation';
 
 import React, { useState, useLayoutEffect, useEffect, useRef, useMemo, useCallback } from 'react';

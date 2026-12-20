@@ -8,7 +8,7 @@ import { MAX_PICTURE_BYTES, PICTURE_TYPES } from '../../../shared/note-pictures'
 import type { ResearchEditorBridge } from '../../../shared/research-editor';
 import { createResearchSourceSearch } from '../research/source-search';
 import { collectionKeys } from '../../utils/sunnah-collections';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { retranscribeVoiceNote } from '../../utils/voice-recorder';
 import { localAssetUrl } from '../../utils/file-path-helper';

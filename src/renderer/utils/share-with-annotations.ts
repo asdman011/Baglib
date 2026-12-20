@@ -3,7 +3,7 @@
  * workspace tab, or personal list item, and formats them using `src/shared/share-annotations.ts`.
  */
 import type { TranslationKey } from '../translations';
-import { translations } from '../translations';
+import { loadedTranslations as translations } from '../locales/loader';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../shared/quran-wird';
 import { collectionKeys } from './sunnah-collections';
 import { colorKeys } from '../components/reader/ReaderMarkupBar';

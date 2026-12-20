@@ -3,7 +3,7 @@
 import { Layer } from '../ui/Layer';
 import React from 'react';
 import { MANUSCRIPT_TEMPLATES, type ManuscriptTemplate } from '../../../shared/manuscript-templates';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { BookOpen, FileText, ScrollText, Library, X } from 'lucide-react';
 
 interface Props {

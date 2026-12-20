@@ -3,7 +3,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, Upload, FileText, FileCode, Search, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import type { QuickNoteItem } from '../../../shared/manuscript-export';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
 

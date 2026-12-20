@@ -4,7 +4,7 @@ import { Layer } from '../ui/Layer';
 import React from 'react';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
 import { calculateDocumentStats } from '../../../shared/manuscript-headings';
-import { translations } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { ManuscriptEmbeddedNotes } from './ManuscriptEmbeddedNotes';
 import { Info, X, Calendar, Layers } from 'lucide-react';
 

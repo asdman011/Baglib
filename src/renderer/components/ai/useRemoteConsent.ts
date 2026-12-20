@@ -9,7 +9,8 @@ import { translationDestination, translationReady, hasTranslationConsent } from 
 import { providerReady } from '../../../shared/research-ai';
 import { customProviderName } from '../../../shared/ai-providers';
 import type { AISettings } from '../../../shared/types/ai';
-import { translations, type TranslationKey } from '../../translations';
+import type { TranslationKey } from '../../translations';
+import { loadedTranslations as translations } from '../../locales/loader';
 import { addonsApi, useAddons } from '../features/useAddons';
 
 const providerKeys: Record<string, TranslationKey> = {

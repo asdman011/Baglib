@@ -5,7 +5,6 @@ import { Button } from '../ui';
 import { useToast } from '../ui/Toast';
 import { CALCULATION_METHOD_PRESETS, PRAYER_LABELS } from '../../../shared/athan-calculator';
 import { DEFAULT_DHIKR_REMINDERS, PRAYERS, validateReminderSettings, type DhikrReminder } from '../../../shared/notifications';
-import { dhikrTitle } from '../../../shared/notification-text';
 import type { AthanSettings, CalculationMethodId, PrayerName } from '../../../shared/types/athan';
 import type { useAthan } from '../../hooks/useAthan';
 
@@ -17,6 +16,13 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const reminders = draft.dhikrReminders ?? DEFAULT_DHIKR_REMINDERS;
+  const dhikrTitle = (reminder: DhikrReminder) =>
+    ({
+      morning: t('notificationMorning'),
+      evening: t('notificationEvening'),
+      afterPrayer: t('notificationAfterPrayer'),
+      custom: reminder.title || t('notificationCustom'),
+    }[reminder.kind]);
   const changeReminder = (id: string, partial: Partial<DhikrReminder>) => setDraft({ ...draft, dhikrReminders: reminders.map(item => item.id === id ? { ...item, ...partial } : item) });
   const soundOptions = <><option value="">{t('notificationInherit')}</option><option value="madinah-recorded">{t('athanSoundMadinah')}</option><option value="adhan-recorded">{t('athanSoundShort')}</option></>;
   return <form data-prayer-reminder-settings className="space-y-5 text-start leading-loose" onSubmit={async event => {
@@ -51,7 +57,7 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
       <p data-prayer-focus-moved className="text-xs text-muted">{t('notificationPrefsMoved')}</p>
       <h3 className="font-semibold">{t('notificationDhikr')}</h3>
       {reminders.map(reminder => <fieldset key={reminder.id} data-dhikr-row={reminder.id} className="min-w-0 space-y-2 rounded-xl border border-subtle p-3">
-        <legend className="px-2">{dhikrTitle(reminder, lang)}{reminder.kind === 'afterPrayer' && reminder.prayer ? ` ? ${PRAYER_LABELS[reminder.prayer][lang]}` : ''}</legend>
+        <legend className="px-2">{dhikrTitle(reminder)}{reminder.kind === 'afterPrayer' && reminder.prayer ? ` ? ${PRAYER_LABELS[reminder.prayer][lang]}` : ''}</legend>
         <label><input type="checkbox" checked={reminder.enabled} onChange={event => changeReminder(reminder.id, { enabled: event.target.checked })} /> {t('settingsEnabled')}</label>
         {reminder.kind === 'custom' && <label className="block">{t('notificationTitle')}<input maxLength={200} dir="auto" className={field} value={reminder.title} onChange={event => changeReminder(reminder.id, { title: event.target.value })} /></label>}
         <label className="block">{t('notificationTime')}<select className={field} value={reminder.prayer ?? ''} onChange={event => changeReminder(reminder.id, { prayer: (event.target.value || null) as PrayerName | null })}><option value="">{t('notificationFixed')}</option>{PRAYERS.filter(prayer => prayer !== 'sunrise').map(prayer => <option key={prayer} value={prayer}>{PRAYER_LABELS[prayer][lang]}</option>)}</select></label>

@@ -21,9 +21,6 @@ import { FEED_OPEN_SCOPE_EVENT, queuePendingFeedScope } from '../../utils/feed-n
 import type { FeedItem } from '../../../shared/feed';
 import { useAthan } from '../../hooks/useAthan';
 import { ActiveReadsModule } from './ActiveReadsModule';
-import { KhatmahDashboardModule, CompanionMiniWidget } from './KhatmahDashboardModule';
-import { ReadingAnalyticsModule } from './ReadingAnalyticsModule';
-import { StudyInsightsModule } from './StudyInsightsModule';
 import { DashboardEssentialStats } from './DashboardEssentialStats';
 
 import { TodayStudyPanel } from './TodayStudyPanel';
@@ -31,7 +28,6 @@ import { TodayFocus } from './TodayFocus';
 import { StudyProgressPanel } from './StudyProgressPanel';
 import { StudyRhythmSettings } from './StudyRhythm';
 import { QuickNoteScratchpad } from './QuickNoteScratchpad';
-import { AthanDashboardModule } from './AthanDashboardModule';
 import { DashboardCalendarModule } from './DashboardCalendarModule';
 import { DashboardCustomizeModal } from './DashboardCustomizeModal';
 import { DashboardSnoozeModal } from './DashboardSnoozeModal';
@@ -56,6 +52,21 @@ const LazyImportWizardModal = React.lazy(() =>
 );
 const LazyDashboardQuranCard = React.lazy(() =>
   import('./DashboardQuranCard').then((m) => ({ default: m.DashboardQuranCard }))
+);
+const LazyAthanDashboardModule = React.lazy(() =>
+  import('./AthanDashboardModule').then((m) => ({ default: m.AthanDashboardModule }))
+);
+const LazyKhatmahDashboardModule = React.lazy(() =>
+  import('./KhatmahDashboardModule').then((m) => ({ default: m.KhatmahDashboardModule }))
+);
+const LazyCompanionMiniWidget = React.lazy(() =>
+  import('./KhatmahDashboardModule').then((m) => ({ default: m.CompanionMiniWidget }))
+);
+const LazyReadingAnalyticsModule = React.lazy(() =>
+  import('./ReadingAnalyticsModule').then((m) => ({ default: m.ReadingAnalyticsModule }))
+);
+const LazyStudyInsightsModule = React.lazy(() =>
+  import('./StudyInsightsModule').then((m) => ({ default: m.StudyInsightsModule }))
 );
 
 const headerGregorianFormatters = new Map<string, Intl.DateTimeFormat | null>();
@@ -257,10 +268,12 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
       case 'readingGoals':
         return (
           <div key="readingGoals" data-dashboard-item="readingGoals" className="@container col-span-full xl:col-span-1">
-            <ReadingAnalyticsModule
-              onStreakLoaded={setCurrentStreak}
-              onOpenFullStatsModal={() => setIsStatsModalOpen(true)}
-            />
+            <React.Suspense fallback={<FeedbackSkeleton />}>
+              <LazyReadingAnalyticsModule
+                onStreakLoaded={setCurrentStreak}
+                onOpenFullStatsModal={() => setIsStatsModalOpen(true)}
+              />
+            </React.Suspense>
           </div>
         );
       case 'activeReads':
@@ -278,7 +291,9 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
       case 'studyInsights':
         return (
           <div key="studyInsights" data-dashboard-item="studyInsights" className="@container col-span-full xl:col-span-1">
-            <StudyInsightsModule />
+            <React.Suspense fallback={<FeedbackSkeleton />}>
+              <LazyStudyInsightsModule />
+            </React.Suspense>
           </div>
         );
       case 'scratchpad':
@@ -290,24 +305,28 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
       case 'athan':
         return (
           <div key="athan" data-dashboard-item="athan" className="@container col-span-full xl:col-span-1">
-            <AthanDashboardModule
-              snapshot={athanState.snapshot}
-              activeAlert={athanState.activeAlert}
-              syncing={athanState.syncing}
-              statusMessage={athanState.statusMessage}
-              onUpdateSettings={athanState.updateSettings}
-              onDetectLocation={athanState.detectLocation}
-              onSyncMawaqit={athanState.syncMawaqit}
-              onTriggerTestAlert={athanState.triggerTestAlert}
-              onDismissAlert={athanState.dismissAlert}
-              onOpenSnooze={() => setIsSnoozeModalOpen(true)}
-            />
+            <React.Suspense fallback={<FeedbackSkeleton />}>
+              <LazyAthanDashboardModule
+                snapshot={athanState.snapshot}
+                activeAlert={athanState.activeAlert}
+                syncing={athanState.syncing}
+                statusMessage={athanState.statusMessage}
+                onUpdateSettings={athanState.updateSettings}
+                onDetectLocation={athanState.detectLocation}
+                onSyncMawaqit={athanState.syncMawaqit}
+                onTriggerTestAlert={athanState.triggerTestAlert}
+                onDismissAlert={athanState.dismissAlert}
+                onOpenSnooze={() => setIsSnoozeModalOpen(true)}
+              />
+            </React.Suspense>
           </div>
         );
       case 'khatmah':
         return (
           <div key="khatmah" data-dashboard-item="khatmah" className="@container col-span-full xl:col-span-1">
-            <KhatmahDashboardModule onOpenQuranKhatmah={() => setViewMode('quran')} />
+            <React.Suspense fallback={<FeedbackSkeleton />}>
+              <LazyKhatmahDashboardModule onOpenQuranKhatmah={() => setViewMode('quran')} />
+            </React.Suspense>
           </div>
         );
       case 'courses':
@@ -467,14 +486,16 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
 
       {/* Optional Companion Summary Tile */}
       {showCompanionTile && (
-        <CompanionMiniWidget
-          prayerSnapshot={athanState.snapshot}
-          readingStreakDays={currentStreak}
-          onClose={() => setShowCompanionTile(false)}
-          onPopoutDesktop={() => {
-            void athanState.toggleMiniWidget();
-          }}
-        />
+        <React.Suspense fallback={null}>
+          <LazyCompanionMiniWidget
+            prayerSnapshot={athanState.snapshot}
+            readingStreakDays={currentStreak}
+            onClose={() => setShowCompanionTile(false)}
+            onPopoutDesktop={() => {
+              void athanState.toggleMiniWidget();
+            }}
+          />
+        </React.Suspense>
       )}
 
       <TodayFocus
