@@ -175,11 +175,29 @@ export class SqliteKnowledgeRepository implements IKnowledgeRepository {
   }
 
   /**
-   * Retrieves all knowledge items across the entire library.
+   * Retrieves knowledge items across the library, optionally filtered to specific knowledge types
+   * (e.g. only note types on the Notes screen so highlights, quotes, bookmarks and questions are not scanned).
    */
-  getAllKnowledge(): KnowledgeItemDTO[] {
-    const query = `
-      SELECT 
+  getAllKnowledge(types?: readonly KnowledgeType[]): KnowledgeItemDTO[] {
+    const allowed: ReadonlySet<KnowledgeType> = new Set([
+      'highlight',
+      'note',
+      'quote',
+      'bookmark',
+      'question',
+      'study_note',
+      'reading_reflection',
+    ]);
+    const validTypes = Array.isArray(types)
+      ? [...new Set(types.filter((t): t is KnowledgeType => typeof t === 'string' && allowed.has(t as KnowledgeType)))]
+      : [];
+    const noteOnly =
+      validTypes.length > 0 &&
+      validTypes.every((t) => t === 'note' || t === 'study_note' || t === 'reading_reflection');
+
+    const baseSelect = noteOnly
+      ? `
+      SELECT
         k.id,
         k.work_id AS workId,
         k.edition_id AS editionId,
@@ -188,27 +206,35 @@ export class SqliteKnowledgeRepository implements IKnowledgeRepository {
         k.location,
         k.created_at AS createdAt,
         k.updated_at AS updatedAt,
-        hd.quoted_text AS highlightText,
-        hd.color AS highlightColor,
+        NULL AS highlightText,
+        NULL AS highlightColor,
         COALESCE(sd.content,rd.review,nd.content) AS noteContent,
         sd.title AS title,
-        qd.quoted_text AS quoteText,
-        qd.context_note AS contextNote,
-        bd.label AS bookmarkLabel,
-        qud.question_text AS questionText
+        NULL AS quoteText,
+        NULL AS contextNote,
+        NULL AS bookmarkLabel,
+        NULL AS questionText
       FROM knowledge k
-      LEFT JOIN highlight_detail hd ON k.id = hd.knowledge_id
-      LEFT JOIN note_detail nd      ON k.id = nd.knowledge_id
-      LEFT JOIN study_note_detail sd ON k.id = sd.knowledge_id
+      LEFT JOIN note_detail nd               ON k.id = nd.knowledge_id
+      LEFT JOIN study_note_detail sd         ON k.id = sd.knowledge_id
       LEFT JOIN reading_reflection_detail rd ON k.id = rd.knowledge_id
-      LEFT JOIN quote_detail qd     ON k.id = qd.knowledge_id
-      LEFT JOIN bookmark_detail bd  ON k.id = bd.knowledge_id
-      LEFT JOIN question_detail qud ON k.id = qud.knowledge_id
-      WHERE k.knowledge_type IS NOT 'card' AND (k.former_work_title IS NULL OR k.knowledge_type IN('study_note','reading_reflection')) AND k.deleted_at IS NULL
+      `
+      : KNOWLEDGE_SELECT;
+
+    const params: unknown[] = [];
+    let typeClause = '';
+    if (validTypes.length > 0) {
+      typeClause = ` AND k.knowledge_type IN (${validTypes.map(() => '?').join(', ')})`;
+      params.push(...validTypes);
+    }
+
+    const query = `
+      ${baseSelect}
+      WHERE k.knowledge_type IS NOT 'card' AND (k.former_work_title IS NULL OR k.knowledge_type IN('study_note','reading_reflection')) AND k.deleted_at IS NULL${typeClause}
       ORDER BY k.created_at ASC
     `;
 
-    const rows = this.db.prepare(query).all() as KnowledgeRow[];
+    const rows = this.db.prepare(query).all(...params) as KnowledgeRow[];
     return this.mapKnowledgeRows(rows);
   }
 

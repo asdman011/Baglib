@@ -7,7 +7,7 @@ import { contextActions } from '../actions/context-actions';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { requestAssistant } from '../ai/AssistantContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileText,
   Download,
@@ -70,6 +70,13 @@ import {
   wordLayout,
   type WordLayout,
 } from '../../../shared/word-export';
+import {
+  computeOffsetForIndex,
+  computeWindowRange,
+  DEFAULT_NOTE_ROW_GAP,
+  DEFAULT_NOTE_ROW_HEIGHT,
+  DEFAULT_NOTES_OVERSCAN,
+} from '../../libs/notes/notes-windowing';
 
 const WORD_LAYOUT_KEY = 'baglib.wordLayout.v1';
 const savedWordLayout = (): WordLayout => {
@@ -90,8 +97,13 @@ export const NotesOverviewView: React.FC = () => {
   const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const [lectureSeries, setLectureSeries] = useState<LectureSeries[]>([]);
 
-  const { notes, refresh, error, failedSources, loading } = useStudyNotes();
+  const { notes, refresh, upsertNote, removeNote, error, failedSources, loading } = useStudyNotes();
   const removeWithUndo = useUndoFeedback();
+  const bookById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books]);
+  const dateFormatter = useMemo(
+    () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }),
+    [lang]
+  );
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(() => {
     try {
@@ -242,7 +254,7 @@ export const NotesOverviewView: React.FC = () => {
       window.removeEventListener('baglib:srs-reviewed', handleSrsReview);
       window.removeEventListener('baglib:knowledge-card-saved', handleSrsReview);
     };
-  }, [notes]);
+  }, []);
 
   const tab = useOptionalTab();
   const tabRef = React.useRef(tab);
@@ -428,6 +440,153 @@ export const NotesOverviewView: React.FC = () => {
     return filteredNotes[0] || null;
   }, [notes, selectedId, creatingNew, filteredNotes]);
 
+  // Windowing state for the notes list pane so large note collections only render visible rows + overscan.
+  const listScrollerRef = useRef<HTMLDivElement>(null);
+  const rowHeightsRef = useRef<Map<string, number>>(new Map());
+  const scrollRafRef = useRef<number>(0);
+  const heightRafRef = useRef<number>(0);
+  const [listScrollTop, setListScrollTop] = useState(0);
+  const [listViewportHeight, setListViewportHeight] = useState(0);
+  const [rowHeightsVersion, setRowHeightsVersion] = useState(0);
+
+  useEffect(() => {
+    if (activeTab !== 'notes' || filterMode === 'questions') return;
+    const node = listScrollerRef.current;
+    if (!node) return;
+    const syncHeight = () => {
+      const h = node.clientHeight;
+      if (h > 0) setListViewportHeight((prev) => (prev === h ? prev : h));
+    };
+    syncHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [activeTab, filterMode]);
+
+  useEffect(() => () => {
+    if (typeof cancelAnimationFrame === 'function') {
+      if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+      if (heightRafRef.current) cancelAnimationFrame(heightRafRef.current);
+    }
+  }, []);
+
+  const handleListScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
+    const nextTop = event.currentTarget.scrollTop;
+    if (typeof requestAnimationFrame === 'function') {
+      if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = 0;
+        setListScrollTop(nextTop);
+      });
+    } else {
+      setListScrollTop(nextTop);
+    }
+  }, []);
+
+  const measureNoteRow = useCallback((noteId: string, node: HTMLElement | null) => {
+    if (!node) return;
+    const measured = node.offsetHeight;
+    if (typeof measured !== 'number' || !Number.isFinite(measured) || measured <= 0) return;
+    const prev = rowHeightsRef.current.get(noteId);
+    if (prev !== undefined && Math.abs(prev - measured) <= 1) return;
+    rowHeightsRef.current.set(noteId, measured);
+    if (typeof requestAnimationFrame === 'function') {
+      if (!heightRafRef.current) {
+        heightRafRef.current = requestAnimationFrame(() => {
+          heightRafRef.current = 0;
+          setRowHeightsVersion((v) => v + 1);
+        });
+      }
+    } else {
+      setRowHeightsVersion((v) => v + 1);
+    }
+  }, []);
+
+  const filteredNoteIds = useMemo(() => filteredNotes.map((n) => n.id), [filteredNotes]);
+  const noteWindow = useMemo(
+    () =>
+      computeWindowRange(
+        filteredNoteIds,
+        rowHeightsRef.current,
+        listScrollTop,
+        listViewportHeight,
+        DEFAULT_NOTES_OVERSCAN,
+        DEFAULT_NOTE_ROW_HEIGHT,
+        DEFAULT_NOTE_ROW_GAP,
+      ),
+    // rowHeightsVersion intentionally triggers recalculation when measured row heights settle
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filteredNoteIds, listScrollTop, listViewportHeight, rowHeightsVersion],
+  );
+  const visibleNotes = useMemo(
+    () => filteredNotes.slice(noteWindow.startIndex, noteWindow.endIndex),
+    [filteredNotes, noteWindow.startIndex, noteWindow.endIndex],
+  );
+
+  const scrollNoteIntoView = useCallback((index: number) => {
+    const scroller = listScrollerRef.current;
+    if (!scroller || index < 0 || index >= filteredNoteIds.length) return;
+    const { top, height } = computeOffsetForIndex(
+      filteredNoteIds,
+      rowHeightsRef.current,
+      index,
+      DEFAULT_NOTE_ROW_HEIGHT,
+      DEFAULT_NOTE_ROW_GAP,
+    );
+    const viewTop = scroller.scrollTop;
+    const viewHeight = scroller.clientHeight || 640;
+    const viewBottom = viewTop + viewHeight;
+    if (top < viewTop) {
+      scroller.scrollTop = top;
+      setListScrollTop(top);
+    } else if (top + height > viewBottom) {
+      const nextTop = Math.max(0, top + height - viewHeight + 8);
+      scroller.scrollTop = nextTop;
+      setListScrollTop(nextTop);
+    }
+  }, [filteredNoteIds]);
+
+  // Keep programmatically selected note scrolled into view across virtualized rows.
+  useEffect(() => {
+    if (!selectedId || creatingNew) return;
+    const idx = filteredNoteIds.indexOf(selectedId);
+    if (idx >= 0) scrollNoteIntoView(idx);
+  }, [selectedId, creatingNew, filteredNoteIds, scrollNoteIntoView]);
+
+  const handleListKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+      return;
+    }
+    if (filteredNotes.length === 0) return;
+    const currentId = (!creatingNew && activeNote?.id) || selectedId;
+    const currentIndex = currentId ? filteredNotes.findIndex((n) => n.id === currentId) : -1;
+    let nextIndex = -1;
+    if (event.key === 'ArrowDown') {
+      nextIndex = currentIndex < 0 ? 0 : Math.min(filteredNotes.length - 1, currentIndex + 1);
+    } else if (event.key === 'ArrowUp') {
+      nextIndex = currentIndex <= 0 ? 0 : currentIndex - 1;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = filteredNotes.length - 1;
+    } else if (event.key === 'Enter' && currentIndex >= 0) {
+      event.preventDefault();
+      handleSelectNote(filteredNotes[currentIndex].id);
+      return;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextNote = filteredNotes[nextIndex];
+    if (!nextNote) return;
+    setSelectedId(nextNote.id);
+    setCreatingNew(false);
+    setEditorDraft(null);
+    scrollNoteIntoView(nextIndex);
+  }, [filteredNotes, creatingNew, activeNote, selectedId, scrollNoteIntoView]);
+
   const folderItems = (noteId: string): MenuItemProps[] => {
     const filed = new Set(noteFoldersState.mine.notes[noteId] ?? []);
     const here = noteFolderOf(folder);
@@ -462,12 +621,12 @@ export const NotesOverviewView: React.FC = () => {
         if (note.workId || note.knowledgeId) await window.electronAPI.knowledge.delete(note.knowledgeId || note.id);
         else await window.electronAPI.studyNotes.remove(note.id);
       }, refresh);
-      window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+      removeNote(note.id);
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'remove', id: note.id } }));
       if (selectedId === note.id) {
         setSelectedId(null);
         setMobileScreen('list');
       }
-      await refresh();
     } catch {
       setActionError(true);
     }
@@ -925,7 +1084,16 @@ export const NotesOverviewView: React.FC = () => {
                 <KnowledgeTools />
               </div>
             ) : (
-              <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
+              <div
+                ref={listScrollerRef}
+                data-notes-list-scroller
+                role="listbox"
+                aria-label={t('notesTabNotes')}
+                tabIndex={0}
+                onScroll={handleListScroll}
+                onKeyDown={handleListKeyDown}
+                className="flex-1 min-h-0 overflow-y-auto p-2 outline-none"
+              >
                 {loading && (
                   <div role="status" aria-label={t('studyLoadingNotes')} className="space-y-3 p-3"><Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-16" /></div>
                 )}
@@ -946,81 +1114,98 @@ export const NotesOverviewView: React.FC = () => {
                   </div>
                 )}
 
-                {filteredNotes.map((note) => {
-                  const isSelected = (!creatingNew && activeNote?.id === note.id) || selectedId === note.id;
-                  const book = books.find((b) => b.id === note.workId);
-                  const commentsCount = openComments[note.id] ?? 0;
+                {visibleNotes.length > 0 && (
+                  <div
+                    className="space-y-1"
+                    style={{
+                      paddingTop: noteWindow.topSpacerPx,
+                      paddingBottom: noteWindow.bottomSpacerPx,
+                    }}
+                  >
+                    {visibleNotes.map((note) => {
+                      const isSelected = (!creatingNew && activeNote?.id === note.id) || selectedId === note.id;
+                      const book = note.workId ? bookById.get(note.workId) : undefined;
+                      const commentsCount = openComments[note.id] ?? 0;
 
-                  return (
-                    <ContextMenu as="article" draggable onDragStart={event => { event.dataTransfer.setData(NOTE_DRAG_TYPE, note.id); event.dataTransfer.effectAllowed = 'copy'; }} items={[...contextActions('note', {
-                        open: () => handleSelectNote(note.id),
-                        copy: () => navigator.clipboard.writeText(note.content),
-                        export: () => exportMarkdown([note.id]),
-                        explainBack: () => openExplainBack({ kind: 'note', target: `note:${note.id}`, label: note.title || t('dashScratchpadGeneralNote'), sourceText: note.content }),
-                        addToAi: () => requestAssistant({ sources: [{ target: `note:${note.id}`, label: note.title || t('dashScratchpadGeneralNote') }] }),
-                        srs: () => handleMemorizeNote(note),
-                        delete: () => { if(window.confirm(t('markDeleteConfirm')))return handleRemoveNote(note); },
-                      },t), ...folderItems(note.id)]}
-                      key={note.id}
-                      data-study-note={note.id}
-                      onClick={() => handleSelectNote(note.id)}
-                      className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
-                        isSelected
-                          // Light theme: the chosen note stays white with a clear border, not a grey-green fill (2026-12-03).
-                          ? 'bg-surface border-primary-text/60 shadow-sm ring-1 ring-primary-text/30'
-                          : 'bg-surface hover:bg-canvas border-subtle/80'
-                      }`}
-                    >
-                      {/* KEY-338: the passage the note is about (e.g. "البقرة ٢٥٥"), as a small badge. */}
-                      {(() => { const passage = studyLinks(note.content).find(link => targetFolder(link.target, lectureSeries)); return passage ? <span data-note-reference className="inline-block max-w-full truncate rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200" dir="auto">{passage.label}</span> : null; })()}
-                      <div className="flex items-start justify-between gap-2">
-                        <h4
-                          dir="auto"
-                          className={`text-xs sm:text-sm font-bold truncate leading-tight ${
-                            isSelected ? 'text-primary-text' : 'text-main'
+                      return (
+                        <ContextMenu
+                          as="article"
+                          ref={(el) => measureNoteRow(note.id, el)}
+                          role="option"
+                          aria-selected={isSelected}
+                          draggable
+                          onDragStart={event => { event.dataTransfer.setData(NOTE_DRAG_TYPE, note.id); event.dataTransfer.effectAllowed = 'copy'; }}
+                          onOpenMenu={() => [...contextActions('note', {
+                            open: () => handleSelectNote(note.id),
+                            copy: () => navigator.clipboard.writeText(note.content),
+                            export: () => exportMarkdown([note.id]),
+                            explainBack: () => openExplainBack({ kind: 'note', target: `note:${note.id}`, label: note.title || t('dashScratchpadGeneralNote'), sourceText: note.content }),
+                            addToAi: () => requestAssistant({ sources: [{ target: `note:${note.id}`, label: note.title || t('dashScratchpadGeneralNote') }] }),
+                            srs: () => handleMemorizeNote(note),
+                            delete: () => { if(window.confirm(t('markDeleteConfirm')))return handleRemoveNote(note); },
+                          }, t), ...folderItems(note.id)]}
+                          key={note.id}
+                          data-study-note={note.id}
+                          onClick={() => handleSelectNote(note.id)}
+                          className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                            isSelected
+                              // Light theme: the chosen note stays white with a clear border, not a grey-green fill (2026-12-03).
+                              ? 'bg-surface border-primary-text/60 shadow-sm ring-1 ring-primary-text/30'
+                              : 'bg-surface hover:bg-canvas border-subtle/80'
                           }`}
                         >
-                          {note.title || t('dashScratchpadGeneralNote')}
-                        </h4>
+                          {/* KEY-338: the passage the note is about (e.g. "البقرة ٢٥٥"), as a small badge. */}
+                          {(() => { const passage = studyLinks(note.content).find(link => targetFolder(link.target, lectureSeries)); return passage ? <span data-note-reference className="inline-block max-w-full truncate rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200" dir="auto">{passage.label}</span> : null; })()}
+                          <div className="flex items-start justify-between gap-2">
+                            <h4
+                              dir="auto"
+                              className={`text-xs sm:text-sm font-bold truncate leading-tight ${
+                                isSelected ? 'text-primary-text' : 'text-main'
+                              }`}
+                            >
+                              {note.title || t('dashScratchpadGeneralNote')}
+                            </h4>
 
-                        {commentsCount > 0 && (
-                          <span
-                            data-note-open-comments
-                            className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[10px] text-amber-700 dark:text-amber-300 shrink-0 font-medium"
+                            {commentsCount > 0 && (
+                              <span
+                                data-note-open-comments
+                                className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[10px] text-amber-700 dark:text-amber-300 shrink-0 font-medium"
+                              >
+                                <MessageSquare className="size-2.5" />
+                                <span>{commentsCount}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <p
+                            dir="auto"
+                            className="text-[13px] text-main/80 line-clamp-2 leading-relaxed"
+                            style={{
+                              fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
+                            }}
                           >
-                            <MessageSquare className="size-2.5" />
-                            <span>{commentsCount}</span>
-                          </span>
-                        )}
-                      </div>
+                            {studyNoteExcerpt(note.content) || '...'}
+                          </p>
 
-                      <p
-                        dir="auto"
-                        className="text-[13px] text-main/80 line-clamp-2 leading-relaxed"
-                        style={{
-                          fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
-                        }}
-                      >
-                        {studyNoteExcerpt(note.content) || '...'}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px] text-muted">
-                        {book && (
-                          <span className="inline-flex items-center gap-1 bg-canvas px-1.5 py-0.5 rounded border border-subtle truncate max-w-[140px]">
-                            <BookOpen className="size-2.5 text-primary-text" />
-                            <span className="truncate">{book.title}</span>
-                          </span>
-                        )}
-                        {note.tags.slice(0, 2).map((tg) => (
-                          <span key={tg} className="bg-canvas px-1 py-0.5 rounded text-muted">
-                            #{tg}
-                          </span>
-                        ))}
-                        <span data-note-edited className="ms-auto">{t('notesEdited', { date: (() => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(new Date(note.updatedAt)); } catch { return ''; } })() })}</span>
-                      </div>
-                    </ContextMenu>
-                  );
-                })}
+                          <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px] text-muted">
+                            {book && (
+                              <span className="inline-flex items-center gap-1 bg-canvas px-1.5 py-0.5 rounded border border-subtle truncate max-w-[140px]">
+                                <BookOpen className="size-2.5 text-primary-text" />
+                                <span className="truncate">{book.title}</span>
+                              </span>
+                            )}
+                            {note.tags.slice(0, 2).map((tg) => (
+                              <span key={tg} className="bg-canvas px-1 py-0.5 rounded text-muted">
+                                #{tg}
+                              </span>
+                            ))}
+                            <span data-note-edited className="ms-auto">{t('notesEdited', { date: (() => { try { return dateFormatter.format(new Date(note.updatedAt)); } catch { return ''; } })() })}</span>
+                          </div>
+                        </ContextMenu>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </aside>
@@ -1056,12 +1241,14 @@ export const NotesOverviewView: React.FC = () => {
                 isPanelOpen={isPanelOpen}
                 onTogglePanel={() => setIsPanelOpen(!isPanelOpen)}
                 onSaved={(saved) => {
-                  if (saved) setSelectedId(saved.id);
+                  if (saved) {
+                    setSelectedId(saved.id);
+                    upsertNote(saved);
+                  }
                   // A note begun in one of the user's folders belongs there.
                   const into = noteFolderOf(folder);
                   if (saved && creatingNew && into) void noteFoldersState.file(saved.id, into, true);
                   setCreatingNew(false);
-                  void refresh();
                 }}
                 onDelete={handleRemoveNote}
                 onMemorize={handleMemorizeNote}

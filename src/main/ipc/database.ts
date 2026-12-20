@@ -436,11 +436,14 @@ export function setupDatabaseIPC() {
     }
   });
 
-  ipcMain.handle('knowledge:get-all', () => {
+  ipcMain.handle('knowledge:get-all', (_, types?: unknown) => {
     try {
       const db = getDatabase();
       const repo = new (ipcModule0.KnowledgeRepository)(db);
-      return repo.getAllKnowledge();
+      const filteredTypes = Array.isArray(types)
+        ? types.filter((item): item is import('../../shared/types/knowledge').KnowledgeType => typeof item === 'string')
+        : undefined;
+      return repo.getAllKnowledge(filteredTypes);
     } catch (err) {
       console.error('[baglib/db-ipc] Failed to get all knowledge:', err);
       return [];

@@ -50,9 +50,12 @@ const workTitles = (notes: { workId?: string }[]) => {
 export function registerStudyNotesIpc(): void {
   const assets = () => researchEditorAssets(getDatabasePath());
   const service = () => new StudyNotesService(settingsRepository,getDatabase());
-  const exportNotes = () => exportableStudyNotes(service().list(), new SqliteKnowledgeRepository(getDatabase()).getAllKnowledge());
-  const changed = () => {
-    for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('study-notes:changed');
+  const exportNotes = () => exportableStudyNotes(
+    service().list(),
+    new SqliteKnowledgeRepository(getDatabase()).getAllKnowledge(['note', 'study_note', 'reading_reflection']),
+  );
+  const changed = (payload?: { action: 'save'; note: StudyNote } | { action: 'remove'; id: string }) => {
+    for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('study-notes:changed', payload);
   };
   ipcMain.handle('study-notes:list', () => service().list());
   ipcMain.handle('study-notes:save', (_, input: StudyNoteInput) => {
@@ -63,7 +66,7 @@ export function registerStudyNotesIpc(): void {
       .attachOwner(voiceIds, ownerRef)
       .then(() => getVoiceNotesService().cleanupRemovedForOwner(ownerRef, voiceIds))
       .catch(() => {});
-    changed();
+    changed({ action: 'save', note });
     return note;
   });
   // KEY-715: a note's canvas, kept beside its Markdown. No 'changed' event: the text did not change.
@@ -107,7 +110,7 @@ export function registerStudyNotesIpc(): void {
   ipcMain.handle('study-notes:remove', (_, id: string) => {
     // Recordings stay: the note can be restored from the trash.
     service().remove(id);
-    changed();
+    changed({ action: 'remove', id });
   });
   // Every export uses a fresh folder, preserving the user's existing files.
   const exportOpenFormat = async (event: IpcMainInvokeEvent, ids: unknown, format: unknown = 'markdown', folders?: unknown, canvas?: unknown) => {

@@ -1738,8 +1738,8 @@ export const API = {
     importPrepare: (kind: 'markdown' | 'folder' | 'docx' | 'csv') => ipcRenderer.invoke('study-notes:import-prepare', kind) as Promise<{ token: string; count: number; titles: string[] } | null>,
     importCommit: (token: string, attach?: { target: string; label: string }) => ipcRenderer.invoke('study-notes:import-commit', token, attach) as Promise<{ count: number }>,
     exportWord: (ids: string[], language: string, layout?: import('../shared/word-export').WordLayout, canvas?: 'ar' | 'en') => ipcRenderer.invoke('study-notes:export-word', ids, language, layout, canvas) as Promise<({ file: string; count: number } & { canvases?: number; canvasesFailed?: number }) | null>,
-    onChanged: (callback: () => void) => {
-      const listener = () => callback();
+    onChanged: (callback: (payload?: { action: 'save'; note: import('../shared/study-notes').StudyNote } | { action: 'remove'; id: string }) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload?: { action: 'save'; note: import('../shared/study-notes').StudyNote } | { action: 'remove'; id: string }) => callback(payload);
       ipcRenderer.on('study-notes:changed', listener);
       return () => { ipcRenderer.removeListener('study-notes:changed', listener); };
     },
@@ -1824,7 +1824,7 @@ export const API = {
   },
   knowledge: {
     getByWork: (workId: string, type?: string) => ipcRenderer.invoke('knowledge:get-by-work', workId, type),
-    getAll: () => ipcRenderer.invoke('knowledge:get-all'),
+    getAll: (types?: readonly import('../shared/types/knowledge').KnowledgeType[]) => ipcRenderer.invoke('knowledge:get-all', types),
     save: (payload: unknown) => ipcRenderer.invoke('knowledge:save', payload),
     delete: (knowledgeId: string, actor?: 'reader') => ipcRenderer.invoke('knowledge:delete', knowledgeId, actor),
   },

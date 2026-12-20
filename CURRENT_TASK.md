@@ -1,3 +1,22 @@
+## KEY-761: perf wave 2 — Notes screen loads only notes, updates saved notes in place, and windows list rows (2026-12-20). Agent: Antigravity. Status: verified, pushing
+- **Request:** load only notes on the Notes screen (not highlights, quotes, bookmarks, and questions), update a saved note in place instead of reloading everything, and draw only visible rows (windowing) keeping the existing look and keyboard behaviour.
+- **No database change, no new dependency.**
+- **Changed:**
+  - `src/shared/types/repository.ts`, `src/main/database/repositories/knowledge.repository.ts`, `src/main/ipc/database.ts`, `src/preload/index.ts`: added optional `types?: readonly KnowledgeType[]` filter to `getAllKnowledge` / `knowledge:get-all`; note-only requests filter in SQL and skip joining highlight/quote/bookmark/question detail tables.
+  - `src/main/ipc/study-notes.ts`: `study-notes:changed` now includes `{ action: 'save', note }` / `{ action: 'remove', id }`; exports also filter to note types.
+  - `src/renderer/hooks/useStudyNotes.ts`: passes `STUDY_NOTE_KNOWLEDGE_TYPES` to `knowledge.getAll`, adds `upsertNote`/`removeNote` helpers (`upsertSavedStudyNote`, `syncKnowledgeRowForNote`), and handles save/remove events in place without full reloads.
+  - `src/renderer/components/notes/NoteEditorPane.tsx`: disables internal `useStudyNotes` fetch when `propNotes` is supplied and emits saved note payload in `baglib:notes-changed` / `onSaved`.
+  - `src/renderer/libs/notes/notes-windowing.ts` (new): variable-height row windowing math (`computeWindowRange`, `computeOffsetForIndex`).
+  - `src/renderer/components/notes/NotesOverviewView.tsx`: virtualized notes list with `ResizeObserver`, measured row height cache, `ArrowDown`/`ArrowUp`/`Home`/`End`/`Enter` keyboard navigation + scroll-into-view, cached `bookById` Map and `Intl.DateTimeFormat`, lazy `ContextMenu` (`onOpenMenu`), in-place `onSaved`/`handleRemoveNote`, and `loadCounts` effect decoupled from `[notes]`.
+  - Tests & live harness: `tests/ui/notes-perf.test.ts`, `scripts/perf-notes-live/{main.cjs,run.mjs}`, report in `docs/agent-ops/reports/PERF-WAVE.md`.
+- **Measurements (200 notes + 600 non-note items):**
+  - `knowledge:get-all` rows: 800 → 200 (notes only).
+  - Rendered DOM rows: 200 → 11 (`ar/dark` & `en/light`).
+  - Full reloads on note save: 7 `getAll` + 7 `list` → 0 + 0.
+  - Render time: 541 ms → 464 ms (`ar/dark`), 617 ms → 461 ms (`en/light`).
+- **Checks:** `tsc --noEmit` 0 errors; `npm run build:main` & `npm run build:renderer` PASS; `node scripts/test-runner.js --test-concurrency=4` 3734/3734 PASS; `node scripts/perf-notes-live/run.mjs` PASS in `ar/dark` and `en/light` with screenshots visually verified.
+- **Jira:** KEY-761 (label `performance`, epic KEY-583).
+
 ## KEY-759: perf wave 1 — update background-generated book covers in place without full library reloads (2026-12-20). Agent: Antigravity. Status: verified, pushing
 - **Request:** when missing first-page covers (and media covers) are generated in the background after import, update only that book in place instead of reloading the whole library after each book. Adding 40 files must not trigger 40 full reloads.
 - **No database change, no new dependency.**

@@ -293,7 +293,7 @@ export interface IKnowledgeRepository {
   /**
    * Retrieves all knowledge items across all works.
    */
-  getAllKnowledge?(): Promise<import('./knowledge').KnowledgeItemDTO[]> | import('./knowledge').KnowledgeItemDTO[];
+  getAllKnowledge?(types?: readonly import('./knowledge').KnowledgeType[]): Promise<import('./knowledge').KnowledgeItemDTO[]> | import('./knowledge').KnowledgeItemDTO[];
 
   /**
    * Creates or updates a polymorphic knowledge record with its type-specific details.

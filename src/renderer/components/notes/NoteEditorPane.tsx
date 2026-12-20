@@ -136,7 +136,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     keepCanvas();
   };
   const slotRef = useRef<HTMLDivElement>(null);
-  const { notes: hookNotes } = useStudyNotes();
+  const { notes: hookNotes } = useStudyNotes({ enabled: !propNotes });
   const notes = propNotes || hookNotes;
 
   const draftKey = ownDraftKey ?? (initialContent !== undefined ? 'study.capture.draft.v1' : DRAFT_KEY);
@@ -231,7 +231,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const keeper = useNoteKeeper(note ?? null, {
     value: currentValue,
     dirty: isDirty,
-    onSaved: () => { refreshTags(); window.dispatchEvent(new CustomEvent('baglib:notes-changed')); },
+    onSaved: (saved) => {
+      refreshTags();
+      const savedNote = saved && typeof (saved as StudyNote).content === 'string' ? (saved as StudyNote) : undefined;
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed', savedNote ? { detail: { action: 'save', note: savedNote } } : undefined));
+      if (savedNote) onSaved?.(savedNote);
+    },
     onClean: () => setIsDirty(false),
     onShow: shown => { setTitle(shown.title); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); showText(shown.content); },
   });
@@ -278,7 +283,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
       await window.electronAPI?.settings?.set(draftKey, null).catch(() => {});
       setIsDirty(false);
       refreshTags();
-      window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'save', note: savedNote } }));
       onSaved?.(savedNote);
       return true;
     } catch (e) {
