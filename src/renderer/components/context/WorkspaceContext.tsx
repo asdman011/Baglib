@@ -122,6 +122,7 @@ export interface WorkspaceGlobalContextType extends WorkspaceGlobalState {
   refreshTags: () => Promise<void>;
   addBook: (book: BookItem) => void;
   updateBook: (book: BookItem) => void;
+  patchBookInPlace: (bookId: string, patch: Partial<BookItem>) => void;
   relinkBookPath: (bookId: string, newFilePath: string) => void;
   deleteBook: (bookId: string) => Promise<void>;
   updateBookReadingStatus: (bookId: string, status: import('../../types/library').ReadingStatus, progress?: number) => Promise<void>;
@@ -636,6 +637,37 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     }
   }, []);
 
+  const patchBookInPlace = useCallback((bookId: string, patch: Partial<BookItem>) => {
+    const existing = booksRef.current.find((b) => b.id === bookId);
+    if (!existing) return;
+    let changed = false;
+    for (const key of Object.keys(patch) as (keyof BookItem)[]) {
+      if (existing[key] !== patch[key]) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return;
+    const merged = { ...existing, ...patch };
+    setBooks((prev) => {
+      const idx = prev.findIndex((b) => b.id === bookId);
+      if (idx < 0) return prev;
+      const current = prev[idx];
+      let stillChanged = false;
+      for (const key of Object.keys(patch) as (keyof BookItem)[]) {
+        if (current[key] !== patch[key]) {
+          stillChanged = true;
+          break;
+        }
+      }
+      if (!stillChanged) return prev;
+      const next = [...prev];
+      next[idx] = { ...current, ...patch };
+      return next;
+    });
+    notifyBookUpdate(merged);
+  }, [notifyBookUpdate]);
+
   const relinkBookPath = useCallback((bookId: string, newFilePath: string) => {
     setBooks((prev) =>
       prev.map((b) => (b.id === bookId ? { ...b, filePath: newFilePath, storageState: 'available' } : b))
@@ -726,6 +758,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     refreshTags,
     addBook,
     updateBook,
+    patchBookInPlace,
     relinkBookPath,
     deleteBook,
     updateBookReadingStatus,
@@ -758,6 +791,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialTab
     refreshTags,
     addBook,
     updateBook,
+    patchBookInPlace,
     relinkBookPath,
     deleteBook,
     updateBookReadingStatus,

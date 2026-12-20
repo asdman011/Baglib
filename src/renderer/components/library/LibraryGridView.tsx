@@ -1000,8 +1000,8 @@ export const LibraryGridView: React.FC = () => {
       const paths: string[] = [];
       for (const file of files) paths.push(await resolveDroppedFilePath(file));
       const outcome = await routeBookDrop(paths, window.electronAPI);
-      await refreshBooks();
       if (outcome.kind === 'media') {
+        await refreshBooks();
         setDropNotice({ text: t('lectureDropAdded', { count: outcome.count }), error: false });
       } else if (outcome.kind === 'batch') {
         setDroppedImportPaths(outcome.paths);
@@ -2208,7 +2208,6 @@ export const LibraryGridView: React.FC = () => {
           booksToAudit={booksToAudit}
           onUpdateBook={async (b) => {
             await updateBook(b);
-            await refreshBooks();
           }}
           allCategories={allCategories}
         />

@@ -1,3 +1,18 @@
+## KEY-759: perf wave 1 — update background-generated book covers in place without full library reloads (2026-12-20). Agent: Antigravity. Status: verified, pushing
+- **Request:** when missing first-page covers (and media covers) are generated in the background after import, update only that book in place instead of reloading the whole library after each book. Adding 40 files must not trigger 40 full reloads.
+- **No database change, no new dependency.**
+- **Changed:**
+  - `src/renderer/components/context/WorkspaceContext.tsx`: added `patchBookInPlace(bookId, patch)` to update a single book entry in state (preserving other book references, notifying book sync subscribers, avoiding `getAllBooks()` and `booksLoading` flips).
+  - `src/renderer/libs/library/cover-backfill.ts` (new): extracted `isPageCoverBackfillCandidate` and `enqueueMissingCoverBackfill`; reads latest book snapshot before persisting to preserve concurrent edits and skip `user_override`/manually covered books, then calls `patchBookInPlace`.
+  - `src/renderer/components/library/MediaCoverBackfill.tsx`: switched to `enqueueMissingCoverBackfill` + `patchBookInPlace` (removed per-book `refreshBooks()`).
+  - `src/renderer/components/library/LibraryGridView.tsx`: removed duplicate `refreshBooks()` on single drop / pre-batch wizard drop and redundant per-book `refreshBooks()` inside `MetadataAuditModal`'s `onUpdateBook`.
+  - Tests & live harness: `tests/ui/cover-backfill.test.ts`, `scripts/perf-covers-live/{main.cjs,run.mjs}`, report in `docs/agent-ops/reports/PERF-WAVE.md`.
+- **Measurements:**
+  - 40-book batch unit test: 40 → 0 full library reloads.
+  - Off-screen live run on 4 real PDFs (`tests/real-files/pdf/`, 2 ar + 2 en): `library:get-all-books` during backfill dropped from 4 → 0 in both `ar/dark` (total 6 → 2, 2540 ms → 2301 ms) and `en/light` (total 6 → 2, 2775 ms → 2676 ms); 4/4 covers rendered and persisted in SQLite; 0 console/page errors; screenshots visually verified.
+- **Checks:** `tsc --noEmit` 0 errors; `npm run build:main` & `npm run build:renderer` PASS; `tests/ui/cover-backfill.test.ts` 2/2 PASS; `node scripts/test-runner.js --test-concurrency=4` 3730/3731 (1 unrelated 1/64 random-token flake in `tests/services/phone-link.test.ts:58`, which passed 10/10 alone).
+- **Jira:** KEY-759 (label `performance`, epic KEY-583).
+
 ## KEY-758: ayahs, hadith and poems in notes as a card or inside the sentence (2026-12-20). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** in the notes log and notes editor, a setting to choose between the highlighted view and the text. Also a small button, with no label, on a highlighted quote that turns it into normal text.
 - **No database change:** setting key `notes.quoteInline.v1` (boolean, default false) in the settings store.
