@@ -50,11 +50,23 @@ import { ReadingLogPanel } from './ReadingLogPanel';
 import {
   studyBacklinks,
   studyLinks,
-  matchesStudyQuery,
+  matchesStudyNoteTokens,
+  tokenizeStudyQuery,
   studyNoteExcerpt,
   type StudyNote,
 } from '../../../shared/study-notes';
+import { SEARCH_DEBOUNCE_MS, useDebouncedSearchQuery } from '../../hooks/useDebouncedValue';
 import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
+
+const noteVoiceIdsCache = new WeakMap<StudyNote, readonly string[]>();
+function getCachedNoteVoiceIds(note: StudyNote): readonly string[] {
+  let ids = noteVoiceIdsCache.get(note);
+  if (!ids) {
+    ids = extractVoiceIdsFromMarkdown(note.content);
+    noteVoiceIdsCache.set(note, ids);
+  }
+  return ids;
+}
 import {
   consumeStudyNote,
   isTabEventTarget,
@@ -122,17 +134,22 @@ export const NotesOverviewView: React.FC = () => {
   // KEY-511: details and links are hidden until they are asked for.
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
-  const [query, setQuery] = useState(() => consumeSourceSearch('notes') ?? '');
+  const {
+    query,
+    debouncedQuery,
+    setQuery,
+    setQueryImmediate,
+  } = useDebouncedSearchQuery(() => consumeSourceSearch('notes') ?? '', SEARCH_DEBOUNCE_MS);
   useEffect(() => {
     const onSourceSearch = (event: Event) => {
       const detail = (event as CustomEvent<{ source?: string; query?: string }>).detail;
       if (detail?.source === 'notes' && typeof detail.query === 'string') {
-        setQuery(detail.query);
+        setQueryImmediate(detail.query);
       }
     };
     window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
     return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
-  }, []);
+  }, [setQueryImmediate]);
   const [sortOrder, setSortOrder] = useState<NoteSortOrder>('recent');
   const [filterMode, setFilterMode] = useState<NoteFilter>('all');
   const [readingWork, setReadingWork] = useState('');
@@ -372,9 +389,10 @@ export const NotesOverviewView: React.FC = () => {
   // Filtered and sorted notes list
   const folderNoteCounts = useMemo(() => folderCounts(notes, lectureSeries, filing), [notes, lectureSeries, filing]);
   const folderNames = useMemo(() => folderLabels(notes, lectureSeries, filing), [notes, lectureSeries, filing]);
-  const noteBooks = (note: { id: string; content: string; workId?: string; sourceRef?: string }) => noteFolders(note, lectureSeries, filing).filter(path => path.startsWith('library/')).map(path => books.find(book => book.id === path.slice(8))).filter((book): book is NonNullable<typeof book> => !!book);
+  const noteBooks = (note: { id: string; content: string; workId?: string; sourceRef?: string }) => noteFolders(note, lectureSeries, filing).filter(path => path.startsWith('library/')).map(path => bookById.get(path.slice(8))).filter((book): book is NonNullable<typeof book> => !!book);
   const filteredNotes = useMemo(() => {
     const scoped = notesInFolder(notes, folder, lectureSeries, filing);
+    const queryTokens = debouncedQuery ? tokenizeStudyQuery(debouncedQuery) : null;
     return scoped
       .filter((note) => {
         if (tagFilter && !note.tags.includes(tagFilter)) return false;
@@ -389,13 +407,16 @@ export const NotesOverviewView: React.FC = () => {
         if (anchor && !studyBacklinks([note], anchor).length) {
           return false;
         }
-        if (query) {
-          const bookTitle = books.find((b) => b.id === note.workId)?.title || '';
-          const voiceText = transcriptionEnabled
-            ? extractVoiceIdsFromMarkdown(note.content).map(id => voiceTranscripts[id] || '').filter(Boolean).join(' ')
-            : '';
-          const haystack = `${note.title} ${note.content} ${voiceText} ${note.aliases.join(' ')} ${note.tags.join(' ')} ${bookTitle}`;
-          return matchesStudyQuery(haystack, query);
+        if (queryTokens && queryTokens.length > 0) {
+          const bookTitle = note.workId ? (bookById.get(note.workId)?.title || '') : '';
+          let voiceText = '';
+          if (transcriptionEnabled) {
+            const voiceIds = getCachedNoteVoiceIds(note);
+            if (voiceIds.length > 0) {
+              voiceText = voiceIds.map(id => voiceTranscripts[id] || '').filter(Boolean).join(' ');
+            }
+          }
+          return matchesStudyNoteTokens(note, queryTokens, { bookTitle, voiceText });
         }
         return true;
       })
@@ -415,7 +436,7 @@ export const NotesOverviewView: React.FC = () => {
         return b.updatedAt.localeCompare(a.updatedAt);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes, folder, tagFilter, subjectFilter, authorFilter, filterMode, readingWork, anchor, query, books, openComments, sortOrder, lang, lectureSeries, filing]);
+  }, [notes, folder, tagFilter, subjectFilter, authorFilter, filterMode, readingWork, anchor, debouncedQuery, bookById, openComments, sortOrder, lang, lectureSeries, filing, transcriptionEnabled, voiceTranscripts]);
   const allTags = useMemo(() => [...new Set(notesInFolder(notes, folder, lectureSeries, filing).flatMap(note => note.tags))].sort(), [notes, folder, lectureSeries, filing]);
   const folderBooks = useMemo(() => [...new Map(notesInFolder(notes, folder, lectureSeries, filing).flatMap(noteBooks).map(book => [book.id, book])).values()],
     // eslint-disable-next-line react-hooks/exhaustive-deps

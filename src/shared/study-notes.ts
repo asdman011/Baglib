@@ -2,10 +2,77 @@ import { SUNNAH_COLLECTION_IDS, SUNNAH_SOURCE_BOOK_IDS } from './types/sunnah';
 import { picturesAsWords, replacePictures } from './note-pictures';
 import { normalizeArabicText } from './utils/text-normalizer';
 
+export function normalizeStudySearchText(value: string): string {
+  return normalizeArabicText(value, { normalizeTaaMarbuta: false }).toLowerCase();
+}
+
+export function tokenizeStudyQuery(query: string): string[] {
+  return normalizeStudySearchText(query).split(/\s+/u).filter(Boolean);
+}
+
 export function matchesStudyQuery(text: string, query: string): boolean {
-  const normalize = (value: string) => normalizeArabicText(value, { normalizeTaaMarbuta: false }).toLowerCase();
-  const haystack = normalize(text);
-  return normalize(query).split(/\s+/u).filter(Boolean).every(term => haystack.includes(term));
+  const tokens = tokenizeStudyQuery(query);
+  if (tokens.length === 0) return true;
+  const haystack = normalizeStudySearchText(text);
+  return tokens.every(term => haystack.includes(term));
+}
+
+interface StudyNoteSearchCacheEntry {
+  base: string;
+  extraKey: string;
+  full: string;
+}
+
+const studyNoteSearchCache = new WeakMap<StudyNote, StudyNoteSearchCacheEntry>();
+
+/**
+ * Returns the pre-cleaned, diacritic-stripped search string for a StudyNote.
+ * Recomputes the note body only when the StudyNote object changes, and refreshes
+ * the optional extra suffix only when the linked book title or voice transcript changes.
+ */
+export function getNormalizedStudyNoteSearchText(
+  note: StudyNote,
+  extra?: { bookTitle?: string; voiceText?: string },
+): string {
+  const voiceText = extra?.voiceText || '';
+  const bookTitle = extra?.bookTitle || '';
+  const extraKey = voiceText || bookTitle ? `${voiceText}\0${bookTitle}` : '';
+
+  let entry = studyNoteSearchCache.get(note);
+  if (!entry) {
+    const base = normalizeStudySearchText(
+      `${note.title} ${note.content} ${note.aliases.join(' ')} ${note.tags.join(' ')}`,
+    );
+    const full = extraKey
+      ? `${base} ${normalizeStudySearchText(`${voiceText} ${bookTitle}`)}`
+      : base;
+    entry = { base, extraKey, full };
+    studyNoteSearchCache.set(note, entry);
+    return full;
+  }
+
+  if (entry.extraKey === extraKey) {
+    return entry.full;
+  }
+
+  entry.extraKey = extraKey;
+  entry.full = extraKey
+    ? `${entry.base} ${normalizeStudySearchText(`${voiceText} ${bookTitle}`)}`
+    : entry.base;
+  return entry.full;
+}
+
+export function matchesStudyNoteTokens(
+  note: StudyNote,
+  tokens: readonly string[],
+  extra?: { bookTitle?: string; voiceText?: string },
+): boolean {
+  if (tokens.length === 0) return true;
+  const haystack = getNormalizedStudyNoteSearchText(note, extra);
+  for (let i = 0; i < tokens.length; i++) {
+    if (!haystack.includes(tokens[i])) return false;
+  }
+  return true;
 }
 
 export interface StudyNote {

@@ -58,19 +58,60 @@ export function normalizeSearchText(text: string): string {
 }
 
 /**
- * Checks if searchable content matches all tokens of a search query.
+ * Tokenizes and normalizes a search query once so filtering does not re-normalize per book.
  */
-export function matchesSearchQuery(content: string, query: string): boolean {
-  if (!query || !query.trim()) return true;
-  const normalizedContent = normalizeSearchText(content);
-  const tokens = query
+export function tokenizeSearchQuery(query: string): string[] {
+  if (!query || !query.trim()) return [];
+  return query
     .trim()
     .split(/\s+/)
     .map(normalizeSearchText)
     .filter(Boolean);
+}
 
+/**
+ * Checks if searchable content matches all tokens of a search query.
+ */
+export function matchesSearchQuery(content: string, query: string): boolean {
+  const tokens = tokenizeSearchQuery(query);
   if (tokens.length === 0) return true;
+  const normalizedContent = normalizeSearchText(content);
   return tokens.every((token) => normalizedContent.includes(token));
+}
+
+const bookSearchCache = new WeakMap<BookItem, string>();
+
+/**
+ * Builds and caches the pre-cleaned, diacritic-stripped search string for a book.
+ * Keyed by BookItem object identity so it recomputes only when that book changes.
+ */
+export function getNormalizedBookSearchText(book: BookItem): string {
+  const cached = bookSearchCache.get(book);
+  if (cached !== undefined) return cached;
+
+  const searchableContent = [
+    book.title,
+    book.author,
+    book.publisher,
+    book.edition,
+    book.publicationYear,
+    book.isbn,
+    book.shelf,
+    book.room,
+    book.digitalFormat,
+    book.bookType,
+    book.readingStatus,
+    ...(Array.isArray(book.categories) ? book.categories : []),
+    book.primaryCategory?.nameAr,
+    book.primaryCategory?.nameEn,
+    ...(Array.isArray(book.tags) ? book.tags : []),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const normalized = normalizeSearchText(searchableContent);
+  bookSearchCache.set(book, normalized);
+  return normalized;
 }
 
 /**
@@ -330,36 +371,22 @@ export function filterAndSortBooks(
 ): BookItem[] {
   const seenIds = new Set<string>();
   const todayStr = new Date().toISOString().split('T')[0];
+  const queryTokens = filters.searchQuery && filters.searchQuery.trim()
+    ? tokenizeSearchQuery(filters.searchQuery)
+    : null;
 
   const filtered = books.filter((b) => {
     if (!b || !b.id) return false;
     if (seenIds.has(b.id)) return false;
     seenIds.add(b.id);
 
-    // 1. Full text search
-    if (filters.searchQuery && filters.searchQuery.trim()) {
-      const searchableContent = [
-        b.title,
-        b.author,
-        b.publisher,
-        b.edition,
-        b.publicationYear,
-        b.isbn,
-        b.shelf,
-        b.room,
-        b.digitalFormat,
-        b.bookType,
-        b.readingStatus,
-        ...(Array.isArray(b.categories) ? b.categories : []),
-        b.primaryCategory?.nameAr,
-        b.primaryCategory?.nameEn,
-        ...(Array.isArray(b.tags) ? b.tags : []),
-      ]
-        .filter(Boolean)
-        .join(' ');
-
-      if (!matchesSearchQuery(searchableContent, filters.searchQuery)) {
-        return false;
+    // 1. Full text search (uses cached pre-cleaned Arabic/Latin search string per book)
+    if (queryTokens && queryTokens.length > 0) {
+      const normalizedContent = getNormalizedBookSearchText(b);
+      for (let i = 0; i < queryTokens.length; i++) {
+        if (!normalizedContent.includes(queryTokens[i])) {
+          return false;
+        }
       }
     }
 

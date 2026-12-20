@@ -14,6 +14,7 @@ import { NO_GROUP, groupBooks, isGrouped, pageGroups } from '../../../shared/lib
 import { LIBRARY_SERIES_OPEN, consumeLibrarySeries, librarySeries, useLibrarySeries } from '../../libs/library-series';
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
+import { SEARCH_DEBOUNCE_MS, useDebouncedSearchQuery } from '../../hooks/useDebouncedValue';
 import { LibrarySortSelect } from './LibrarySortSelect';
 import { wheelDensity, CARD_DENSITIES, ROW_DENSITIES } from '../../../shared/library-density';
 import { LibrarySeriesCard } from './LibrarySeriesCard';
@@ -168,17 +169,22 @@ export const LibraryGridView: React.FC = () => {
   }, [books]);
   // Lists under headings are open until they are closed here.
   const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(new Set());
-  const [searchQuery, setSearchQuery] = useState(() => consumeSourceSearch('library') ?? '');
+  const {
+    query: searchQuery,
+    debouncedQuery: debouncedSearchQuery,
+    setQuery: setSearchQuery,
+    setQueryImmediate: setSearchQueryImmediate,
+  } = useDebouncedSearchQuery(() => consumeSourceSearch('library') ?? '', SEARCH_DEBOUNCE_MS);
   useEffect(() => {
     const onSourceSearch = (event: Event) => {
       const detail = (event as CustomEvent<{ source?: string; query?: string }>).detail;
       if (detail?.source === 'library' && typeof detail.query === 'string') {
-        setSearchQuery(detail.query);
+        setSearchQueryImmediate(detail.query);
       }
     };
     window.addEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
     return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
-  }, []);
+  }, [setSearchQueryImmediate]);
   const [isStirlingHubOpen, setIsStirlingHubOpen] = useState(false);
 
   // View Mode & Densities (Story 9: 9.4, 9.5)
@@ -325,7 +331,7 @@ export const LibraryGridView: React.FC = () => {
   // Reset to first page whenever any filter or search changes
   const [previousResetInputs1, setPreviousResetInputs1] = useState<readonly unknown[] | null>(null);
   const resetInputs1 = [
-    searchQuery,
+    debouncedSearchQuery,
     selectedTopics,
     selectedAuthors,
     selectedBookType,
@@ -472,7 +478,7 @@ export const LibraryGridView: React.FC = () => {
 
   // Scalable Multi-dimensional Filter & Search Engine
   const filterState: LibraryFilterState = useMemo(() => ({
-    searchQuery,
+    searchQuery: debouncedSearchQuery,
     selectedTopics,
     selectedAuthors,
     selectedReadingStatus,
@@ -484,7 +490,7 @@ export const LibraryGridView: React.FC = () => {
     activeLibraryCategory,
     selectedTag,
   }), [
-    searchQuery,
+    debouncedSearchQuery,
     selectedTopics,
     selectedAuthors,
     selectedReadingStatus,
@@ -535,11 +541,11 @@ export const LibraryGridView: React.FC = () => {
     if (selectedTag && selectedTag !== 'ALL') {
       return selectedTag.startsWith('#') ? selectedTag.slice(1) : selectedTag;
     }
-    if (searchQuery && searchQuery.trim()) {
-      return `"${searchQuery.trim()}"`;
+    if (debouncedSearchQuery && debouncedSearchQuery.trim()) {
+      return `"${debouncedSearchQuery.trim()}"`;
     }
     return t('allBooksTitle') || t('libraryTitle');
-  }, [activeLibraryCategory, selectedTopics, selectedTag, searchQuery, allCategories, lang, t]);
+  }, [activeLibraryCategory, selectedTopics, selectedTag, debouncedSearchQuery, allCategories, lang, t]);
 
   const advancedFilterCount = useMemo(() => {
     return countActiveAdvancedFilters(filterState);
@@ -589,7 +595,7 @@ export const LibraryGridView: React.FC = () => {
 
   const unclassifiedBooks = useMemo(() => booksWithoutTopic(books), [books]);
   const resetAllFilters = () => {
-    setSearchQuery('');
+    setSearchQueryImmediate('');
     setSelectedTopics([]);
     setSelectedAuthors([]);
     setSelectedReadingStatus('ALL');
@@ -603,7 +609,7 @@ export const LibraryGridView: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const searching = !!searchQuery.trim();
+  const searching = !!debouncedSearchQuery.trim();
   const narrowed = searching || countActiveAdvancedFilters(filterState) > 0 || bookListFilter.refs !== null;
   const grouped = isGrouped(sortField);
   const libraryEntries = useMemo(() => librarySeriesEntries(filteredAndSortedBooks, storedSeries, books, searching, { empty: !narrowed }), [filteredAndSortedBooks, storedSeries, books, searching, narrowed]);

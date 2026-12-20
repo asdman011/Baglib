@@ -1,3 +1,18 @@
+## KEY-764: perf wave 5 — cached pre-cleaned Arabic search strings and 150 ms debounce in Library & Notes (2026-12-20). Agent: Antigravity. Status: verified, pushing
+- **Request:** in Library and Notes search, keep a pre-cleaned search string per book or note (diacritics stripped, normalized with existing Arabic normalization), recomputing only when that item changes; debounce typing by ~150 ms with exact result parity.
+- **No database change, no new dependency.**
+- **Changed:**
+  - `src/renderer/hooks/useDebouncedValue.ts` (new): `SEARCH_DEBOUNCE_MS = 150`, `useDebouncedValue`, and `useDebouncedSearchQuery` (immediate input, 150 ms debounced filtering, instant clear and immediate programmatic updates).
+  - `src/renderer/components/library/library-filter-model.ts`: added `tokenizeSearchQuery` and `WeakMap`-cached `getNormalizedBookSearchText(book)` using `normalizeSearchText`; updated `filterAndSortBooks` to tokenize once per filter pass and reuse cached strings.
+  - `src/shared/study-notes.ts`: added `normalizeStudySearchText`, `tokenizeStudyQuery`, `WeakMap`-cached `getNormalizedStudyNoteSearchText(note, extra)` (with dynamic refresh when linked book title or voice transcript changes), and `matchesStudyNoteTokens`.
+  - `src/renderer/components/library/LibraryGridView.tsx` & `src/renderer/components/notes/NotesOverviewView.tsx`: wired 150 ms debounced search queries; `NotesOverviewView` also uses O(1) `bookById` lookup and cached `extractVoiceIdsFromMarkdown`.
+  - Tests & live harness: `tests/ui/search-perf.test.ts`, `scripts/perf-search-live/{main.cjs,run.mjs}`, report in `docs/agent-ops/reports/PERF-WAVE.md`.
+- **Measurements (1,000 books + 1,000 notes, 20 Arabic/English queries each):**
+  - Library search: 97.65 ms (4.88 ms/query) → **7.74 ms (0.39 ms/query)** (**12.6× faster**, exact parity `11,579` hits).
+  - Notes search: 290.25 ms (14.51 ms/query) → **10.93 ms (0.55 ms/query)** (**26.6× faster**, exact parity `7,478` hits).
+- **Checks:** `tsc --noEmit` 0 errors; `npm run build:main` & `npm run build:renderer` PASS; `tests/ui/search-perf.test.ts` + Library/Notes search suites 25/25 PASS; `node scripts/test-runner.js --test-concurrency=4` 3,733/3,733 PASS; `node scripts/perf-search-live/run.mjs` PASS in `ar/dark` and `en/light` with screenshots visually inspected.
+- **Jira:** KEY-764 (label `performance`, epic KEY-583).
+
 ## KEY-763: perf wave 4 — per-language translation bundles and deferred disabled add-ons at launch (2026-12-20). Agent: Antigravity. Status: verified, pushing
 - **Request:** split translations into one file per language so main, Quick Search, and Settings windows load only the active language at launch and load the other language on demand when switching; defer loading disabled add-ons at launch so their code and IPC handlers are not set up while turned off.
 - **No database change, no new dependency.**
