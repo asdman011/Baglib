@@ -1,3 +1,17 @@
+## KEY-766: performance wave reviewed and risk-tested (2026-12-20). Agent: Claude Code. Status: verified, pushing
+- **Request (user):** test whether Antigravity's six performance changes (KEY-759, 761–765) are safe, fix any bugs, and keep step 6 (state split) only if it passes.
+- **Checks:**
+  - tsc, build:main and build:renderer pass; test-runner 3735/3735.
+  - Reran voice-note-live, quote-inline-live, key754-live and feedback-ui-live: all pass.
+  - ux-journeys J6/J13/J14 pass. J1 still fails on `[data-library-recent]`, as it did before this wave.
+  - New `scripts/perf-risks-live/` passes in ar and en: plain-alif library search; a renamed book is found; 300 notes draw 12 rows and the oldest can be reached and opened; an edited note is found; language and theme switches leave no raw keys; feed off at launch → `addon-disabled`, then works once switched on.
+- **Code review:**
+  - The book search cache (a WeakMap by object) can't go stale, because WorkspaceContext.updateBook always makes new objects.
+  - 17 dialogs became open-only. They reload on open; half-typed fields reset after closing (accepted).
+  - Lazy dialogs use `fallback={null}` with no error boundary. Chunks are local files, so a load failure is unlikely.
+- **Decision:** KEY-765 is kept. No bugs found, so no fixes were needed.
+- **Jira:** KEY-766.
+
 ## KEY-765: perf wave 6 — split theme/language, overlays, library, tab reading, and Athan state out of shared WorkspaceContext (2026-12-20). Agent: Antigravity. Status: verified, pushing
 - **Request:** move theme and language out of the shared state that also holds the book list and pop-up switches, so page turns, reading-progress saves, and quick menus no longer redraw unrelated panels or background tabs.
 - **No database change, no new dependency.**
