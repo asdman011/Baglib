@@ -832,9 +832,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
             <VoiceNoteRecorder
               compact
               ownerRef={note?.id ? `note:${note.id}` : undefined}
-              onRecorded={(record) => {
+              onRecorded={async (record) => {
                 const token = `![[voice:${record.id}|${t('voiceBlockTitle')}]]`;
-                if (!useBlockSuite && editorRef.current) {
+                // KEY-757: in the block editor the recording is a playable block with its transcript, not bare text.
+                if (useBlockSuite && await quickNoteFrame.insertVoiceNote(slotRef.current, record.id, t('voiceBlockTitle'), record.text)) {
+                  // The editor reports the change; the note keeps the recording as its voice text.
+                } else if (!useBlockSuite && editorRef.current) {
                   editorRef.current.insert(`\n${token}\n`, '', { spaced: true });
                 } else {
                   const next = [contentRef.current, token].filter(Boolean).join('\n\n');
@@ -920,7 +923,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
               onPictures={pictures.asMarkdown}
               onSave={() => void handleSave()}
             />}
-            {extractVoiceIdsFromMarkdown(content).map(voiceId => (
+            {/* KEY-757: the block editor shows each recording in the text itself; the list is for the plain editor. */}
+            {!useBlockSuite && extractVoiceIdsFromMarkdown(content).map(voiceId => (
               <VoiceNoteBlockView
                 key={voiceId}
                 voiceId={voiceId}

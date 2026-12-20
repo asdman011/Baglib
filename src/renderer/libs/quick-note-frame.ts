@@ -359,6 +359,12 @@ class QuickNoteFrameController {
 
   insertPicturesHere(files: File[]): Promise<boolean> { return this.insertPictures(this.activeSlot, files); }
 
+  /** KEY-757: a voice recording as a playable block with its transcript. False when the editor is not here. */
+  async insertVoiceNote(slot: HTMLElement | null, voiceId: string, title: string, transcriptText = ''): Promise<boolean> {
+    if (!this.isReady(slot) || !this.session?.insertVoiceNote) return false;
+    try { await this.session.insertVoiceNote(voiceId, title, transcriptText); return true; } catch { return false; }
+  }
+
   /** KEY-506: picture files, under the caret's line. False when the editor is not here or could not take them. */
   async insertPictures(slot: HTMLElement | null, files: File[]): Promise<boolean> {
     if (!this.isReady(slot)) return false;

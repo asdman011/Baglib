@@ -1,3 +1,20 @@
+## KEY-757: voice recordings in notes play again, with their transcript (2026-12-20). Agent: Claude Code. Status: verified, pushing
+- **Report (user):** a recording in the notes log showed as "![[voice:<id>|…]]" text between brackets and could not be opened. Fix it and show the transcript.
+- **Cause:** the rich notes editor imported the token as text, and its bridge had no `voiceNotes`, so no block could play there.
+- **Changed:**
+  - `research-editor/app/src/note-pictures.ts`: `picturesIn` also swaps `![[voice:id|title]]` for a nonce. A standalone voice paragraph becomes a `baglib:voice-note` block. `picturesOut(root, { voice })` turns the block back into the exact token.
+  - `research-editor/app/src/main.ts`: note mode saves voice blocks as tokens.
+  - `src/renderer/components/notes/QuickNoteFrameHost.tsx`: `voiceNotes` bridge (playback, transcript edits, re-transcribe, cleanup, delete), the same as the research editor's.
+  - `src/renderer/libs/quick-note-frame.ts`: `insertVoiceNote`.
+  - `src/renderer/components/notes/NoteEditorPane.tsx`: a new recording goes in as the block, with its transcript. The duplicate recordings list under the note shows only in the plain editor.
+  - New `scripts/voice-note-live/` (main.cjs, run.mjs).
+- **Checks:**
+  - voice-note-live passes in ar and en: a saved recording shows a player and its transcript, with no bare token; saving keeps the token and the text around it; reopening shows the player; a new recording goes in as a player and is saved. Screenshot reviewed.
+  - build:research-editor, build:main, build:renderer and tsc pass; note-pictures tests pass.
+  - test-runner 3725/3726. The one failure is the unfinished KEY-758 setting key in the working copy, not in this commit.
+- **Note:** the research editor's dist is built locally (gitignored). Packaging rebuilds it.
+- **Jira:** KEY-757 (Bug, label UI, epic KEY-583).
+
 ## KEY-756: several exams or deadlines in one pathway (2026-12-20). Agent: Claude Code. Status: verified, pushing
 - **Request (user):** midterms, then a final, then more midterms: several dates in one pathway.
 - **No database change:** the exam config JSON gains optional `milestones` ({id, label, date, untilStage?}, max 20), validated in `src/shared/curriculum-exam.ts` (`pathwayDates`, `nextPathwayDate`, `validateMilestones`). A save without `milestones` keeps the stored ones.

@@ -718,7 +718,8 @@ async function mount() {
           .filter(child => child.flavour !== 'affine:surface' && !(child.flavour === 'affine:note' && child.props?.displayMode === 'edgeless'))
           .map(child => child.flavour === 'affine:note' && child.props?.displayMode === 'doc' ? { ...child, props: { ...child.props, displayMode: 'both' } } : child);
       }
-      const withPictures = picturesOut(snapshot.blocks);
+      // KEY-757: in a note a voice block goes back to its `![[voice:…]]` text, so the note keeps its recording.
+      const withPictures = picturesOut(snapshot.blocks, { voice: quickNoteMode });
       const result = await new MarkdownAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot });
       return withPictures(result.file || '').replace(/\n+$/u, '');
     },

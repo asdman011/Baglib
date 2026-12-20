@@ -10,6 +10,8 @@ import { createResearchSourceSearch } from '../research/source-search';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { translations } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
+import { retranscribeVoiceNote } from '../../utils/voice-recorder';
+import { localAssetUrl } from '../../utils/file-path-helper';
 import {
   quickNoteFrame,
   type QuickNoteFormatCommand,
@@ -86,6 +88,35 @@ export const QuickNoteFrameHost: React.FC = () => {
         },
         () => current.current.lang,
       ),
+      // KEY-757: a recording in a note plays here and shows its transcript, as in the research editor.
+      voiceNotes: {
+        get: id => window.electronAPI.voiceNotes.get(id),
+        getAudioUrl: async id => {
+          const p = await window.electronAPI.voiceNotes.getAudioPath(id);
+          return p ? localAssetUrl(p) : null;
+        },
+        updateTranscript: (id, cues) => window.electronAPI.voiceNotes.updateTranscript(id, cues),
+        applyCleaned: (id, cleaned) => window.electronAPI.voiceNotes.applyCleaned(id, cleaned),
+        restoreOriginal: id => window.electronAPI.voiceNotes.restoreOriginal(id),
+        getCleanupProviderInfo: () => window.electronAPI.voiceNotes.getCleanupProviderInfo(),
+        runCleanup: request => window.electronAPI.voiceNotes.runCleanup(request),
+        cancelCleanup: jobId => window.electronAPI.voiceNotes.cancelCleanup(jobId),
+        onCleanupProgress: cb => window.electronAPI.voiceNotes.onCleanupProgress(cb),
+        retranscribe: (id, opts) => retranscribeVoiceNote(id, opts.language, opts.model),
+        transcriptionStatus: () => window.electronAPI.transcription.status(),
+        // The note's own record button sits above the editor.
+        requestRecord: () => {},
+        // The block asks first ("Delete this voice recording and its audio file?").
+        remove: id => window.electronAPI.voiceNotes.remove(id),
+        subscribe: listener => {
+          const handler = (event: Event) => {
+            const voiceId = (event as CustomEvent<{ voiceId?: string }>).detail?.voiceId;
+            if (voiceId) listener(voiceId);
+          };
+          window.addEventListener('baglib:voice-transcript-finalized', handler);
+          return () => window.removeEventListener('baglib:voice-transcript-finalized', handler);
+        },
+      },
       quickNote: {
         onMarkdownChange: md => {
           quickNoteFrame.emitMarkdownChange(md);
