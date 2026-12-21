@@ -1,3 +1,18 @@
+## KEY-688: every OCR set-up tested, Arabic and English (2026-12-21). Agent: Claude Code. Status: benchmark done; the user's decision is pending; not integrated
+- **Request (user):** test full Waraqa, the small reader (24 MB v1 and 14 MB int8) alone, with its own line finder, with Tesseract lines and inside OCRmyPDF, and English. Measure time, accuracy, consistency, size and CPU. Leave PaddleOCR-VL out.
+- **Added `scripts/ocr-scenarios/`:**
+  - `build_english.py`: 9 scan-like English pages from the real English PDFs, written to `.baglib-data/ocr-gt-en`;
+  - `waraqa_page.py`: the reader in modes alone, ownlines and tesslines;
+  - `waraqa_ocrmypdf.py`: an OCRmyPDF engine plugin (`generate_ocr`, fpdf2);
+  - `run.py`: per-page process-tree sampling, two rounds, parallel scoring.
+- **Result** (full tables in the feature doc's "KEY-688 every OCR set-up" section):
+  - Arabic: full Waraqa int8 is best at 2.8% CER and 4.2 s/page, against 11.5% for BagLib today. It averages about 5 cores and 1 GB.
+  - Reader + own line finder: 1.6% CER, but 43 s/page on 13 cores.
+  - Reader + Tesseract lines: 17%, and inside OCRmyPDF 20%. Tesseract merges dense vowelled lines.
+  - The reader alone fails.
+  - English: BagLib today is best (97% of words read); full Waraqa reads 85%.
+- **Next:** the user's decision. The recommendation is Arabic = full Waraqa int8, English = current OCR.
+
 ## KEY-688: Waraqa installed and benchmarked on real scans (2026-12-20). Agent: Claude Code. Status: benchmark done; the user's decision is pending; not integrated
 - **Request (user):** download the Arabic OCR recorded for after v1 (iEasyBooks Waraqa) and work on it now. The user approved the download.
 - **Installed:** `waraqa` 0.1.2 into its own venv, `.baglib-data/waraqa/venv` (352 MB of packages). Its models (224 MB) are in the Hugging Face cache. Nothing is committed from these.

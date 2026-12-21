@@ -247,3 +247,75 @@ The "24 MB" headline counts only the line reader. Whole-page OCR needs the line 
 - English pages.
 
 **Decision pending with the user:** make it the Arabic default, add it as an option, or drop it.
+
+## KEY-688 every OCR set-up, Arabic and English, 2026-12-21 (Claude Code)
+
+**Request (user):**
+- Test every scenario: full Waraqa, the small reader with both model sizes (24 MB v1 and 14 MB int8), the reader with Tesseract finding the lines, the reader inside OCRmyPDF instead of Tesseract, and English.
+- Measure time, accuracy, consistency, size and processor use.
+- Leave PaddleOCR-VL out as too slow.
+
+**How it was run:**
+- Scripts in `scripts/ocr-scenarios/`:
+  - `build_english.py` builds the English pages;
+  - `waraqa_page.py` runs the small reader three ways;
+  - `waraqa_ocrmypdf.py` is the OCRmyPDF engine plugin;
+  - `run.py` runs, measures and scores everything.
+- Each page runs as its own process (a cold start). The whole process tree is sampled every 100 ms for CPU time, average and peak cores in use, and peak memory.
+- There are two rounds, for consistency. Round 2 skipped scenarios 2 and 3, already ruled out by round 1.
+- Accuracy uses the same measures as `scripts/ocr-benchmark`.
+- **Test pages:**
+  - Arabic: the 9 hand-checked real scans.
+  - English: 9 pages of the user's two English PDFs (4 magazine pages with columns, 5 book pages), rendered at 300 dpi and degraded the benchmark's scan-like way. The PDF's own text is the truth.
+- The machine has 16 logical cores. Results: `.baglib-data/ocr-scenarios/report.md` (local).
+
+**Arabic (9 real scans):**
+
+| Set-up | Wrong letters | Words read | Wrong w/ marks | Sec/page | Cores avg / peak | Peak memory | Same text both runs |
+|---|---|---|---|---|---|---|---|
+| Full Waraqa v1 | 2.8% | 94.9% | 4.3% | 4.3 | 4.8 / 8.2 | 1.07 GB | 9/9 |
+| Full Waraqa int8 | 2.8% | 94.9% | 4.2% | 4.2 | 4.7 / 8.4 | 1.02 GB | 9/9 |
+| Reader + own 5 MB line finder (v1/int8) | 1.6% | 95.5% | 2.8% | 43 | 13 / 16 | 1.05 GB | one round only |
+| Reader + Tesseract lines (v1/int8) | 17.3% | 73.8% | 29.8% | 4.0 | 3.5 / 8.4 | 0.64 GB | 9/9 |
+| OCRmyPDF + reader (v1/int8), searchable PDF | 20.3% | 71.1% (58.7% from the PDF text) | 34.8% | 7.8 | 1.0 / 3.1 | 0.71 GB | 9/9 |
+| Reader alone (no line finder), 2 pages | fails (reads the page as one line) | 50% | - | 100 | 13 / 16 | 0.6 GB | - |
+| BagLib OCR today | 11.5% | 75.6% | 29.2% | 4.4 | 0.9 / 1.2 | 0.18 GB | 9/9 |
+| OCRmyPDF + Tesseract, searchable PDF | 13.1% | 74.7% (68.0% from the PDF text) | 31.4% | 4.4 | 0.9 / 1.1 | 0.18 GB | 9/9 |
+| Tesseract psm6 alone | 9.2% | 77.0% | 23.6% | 1.2 | 0.9 / 1.1 | 0.09 GB | 9/9 |
+
+**English (9 scan-like pages):**
+
+| Set-up | Wrong letters | Words read | Order error | Sec/page | Cores avg / peak | Peak memory |
+|---|---|---|---|---|---|---|
+| BagLib OCR today | 13.0% | 97.2% | 8.0% | 4.7 | 0.9 / 1.1 | 0.20 GB |
+| OCRmyPDF + Tesseract | 12.9% | 97.2% (96.9% from the PDF text) | 8.0% | 3.2 | 0.8 / 1.0 | 0.14 GB |
+| Tesseract psm3 | 13.0% | 96.0% | 7.9% | 1.5 | 0.9 / 1.1 | 0.07 GB |
+| Reader + Tesseract lines (Arabic reader + 8 MB English reader) | 15.2% | 88.3% | 8.0% | 8.7 | 5.8 / 9.7 | 1.15 GB |
+| OCRmyPDF + reader | 15.2% | 88.9% | 8.1% | 15 | 1.0 / 4.5 | 1.2 GB |
+| Full Waraqa | 31.3% | 84.8% | 15.0% | 9.2 | 5.9 / 9.2 | 1.19 GB |
+| Reader + own line finder | 44.3% (3 of 9 pages over 5 min) | 53.0% | - | 55+ | 13 / 16 | 1.19 GB |
+
+The English letter-error rates of the Tesseract set-ups are mostly magazine column order: their word reads are 96–97%.
+
+**Findings (verified on these runs):**
+- **Arabic:** full Waraqa is the clear winner. It makes about a quarter of the letter errors of BagLib today, with near-perfect diacritics, at the same time per page. Its text was identical in both rounds on every page.
+- **int8 against v1:** the same accuracy within 0.3 points, about 50 MB less memory, no real speed difference, and 10 MB smaller on disk. int8 is the better choice.
+- **The small reader without the big layout model does not pay off:**
+  - On its own it fails.
+  - With its own line finder it is the most accurate on Arabic (1.6%), but 10× slower and it saturates the whole processor. That is because without the layout model it reads every line at full size on all cores.
+  - With Tesseract's lines it is worse than Tesseract alone on dense vowelled pages, because Tesseract merges two lines into one box (checked on muhaddith_p60: 18 lines read against 20 in the truth, with merged lines read as noise).
+  - Inside OCRmyPDF it has the same line problem, plus some words lost when the PDF text is extracted (word boxes are estimated).
+- **English:** Waraqa does not beat Tesseract. Its English reader is meant for English words inside Arabic books. BagLib today stays the best for English.
+- **Processor:** Tesseract set-ups use about 1 core. Full Waraqa averages about 5 cores (peak 8 of 16) and about 1 GB, so its total CPU work per page is about 5× BagLib today's, at the same wall time per page. Its thread count can be capped, which was not measured here.
+- **Searchable PDF size:** the same with either engine (the text layer is tiny next to the page image).
+
+**Disk (verified):**
+- Full Waraqa models: 224 MB (172 MB of it the layout model).
+- BagLib's engine venv already has onnxruntime, numpy, Pillow and pikepdf. A built-in Waraqa would add about 126 MB of OpenCV (headless) plus pyclipper and the models.
+- Tesseract with the ara and eng data is already shipped.
+
+**Recommendation:**
+- Arabic: full Waraqa with the int8 reader.
+- English and mixed fallback: keep BagLib's current OCR.
+- Drop the small-reader combinations.
+- Next, if the user agrees: measure Waraqa with a capped thread count inside BagLib, then integrate.
