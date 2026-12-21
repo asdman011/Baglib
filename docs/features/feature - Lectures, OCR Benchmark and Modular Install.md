@@ -319,3 +319,28 @@ The English letter-error rates of the Tesseract set-ups are mostly magazine colu
 - English and mixed fallback: keep BagLib's current OCR.
 - Drop the small-reader combinations.
 - Next, if the user agrees: measure Waraqa with a capped thread count inside BagLib, then integrate.
+
+## KEY-688 sizes and safe size cuts, 2026-12-21 (Claude Code)
+
+**Waraqa's 14 MB reader (int8), from upstream** (README "Model files" table and the HF model card ieasybooks-org/waraqa, both read 2026-12-21):
+- Both readers score the same: KITAB Printed-5 CER 2.22% and Al-Ghayah-50 1.07%.
+- Speed: v1 1.21 s/page median, int8 1.03 s/page.
+- The HF card puts int8's accuracy loss at "≤0.01% CER delta".
+- int8 is per-tensor QInt8; the card does not say whether static or dynamic.
+- Our 9 real Arabic pages agree: v1 2.8% / int8 2.8% CER.
+- Upstream offers no smaller layout model and no flag to skip layout, tables or couplets.
+
+**Sizes, measured:**
+- **Current OCR pack** (`ocr` feature, declared 240 MB): `tesseract/` 238 MB and `ocr-best/` 27 MB.
+  - Tesseract.exe needs only 27 of the folder's files (PE import walk), 116 MB. The rest is training tools, ICU, Java viewer jars, docs and an unused `tessdata/`.
+  - `libtesseract-5.dll` is 96.8 MB, of which 92.7 MB is DWARF `.debug_*` sections. They are the last sections in the file and are never loaded.
+  - Trimmed to the 27 files with the debug sections removed (section headers dropped, symbol table pointer cleared, SizeOfImage recomputed), the folder is 22 MB. BagLib's OCR worker then gave **byte-identical text on all 18 benchmark pages** (9 ar, 9 en) at the same speed (4.4 s/page). It ran with the original folder hidden from PATH.
+  - **The pack can go from about 265 MB to about 49 MB with no change in output.**
+- **Waraqa built in:**
+  - The shipped PDF Python already has numpy, Pillow, onnxruntime (1.31; Waraqa was tested with 1.32) and fontTools.
+  - It would add: models with the int8 reader 214.6 MB (layout 171.8, reader 14.4, english 7.9, tables 7.8, couplets 7.7, lines 4.8), opencv-python-headless about 126 MB, plus pyclipper and waraqa itself (about 3 MB). **Total about 345 MB.**
+  - Waraqa uses only basic OpenCV calls (resize, threshold, contours, morphology, connected components). A smaller OpenCV is not a safe drop-in, so it is left as is.
+- **Possible further cut, not yet tested:**
+  - The layout model's input and output are float32, and its 172 MB matches about 43 M float32 weights.
+  - Storing the weights as float16 (computed in float32, as Waraqa's own `fp16w` reader mode does) would make it about 86 MB.
+  - This needs the `onnx` package (about 17 MB download) and a rerun of the benchmark to prove the output unchanged.
