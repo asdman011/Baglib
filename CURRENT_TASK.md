@@ -1,3 +1,21 @@
+## KEY-771 + KEY-688: OCR size cuts applied and tested (2026-12-21). Agent: Claude Code. Status: done, pushed
+- **Request (user):** "Yes, do both". That means trim the current OCR, and test a smaller Waraqa layout model (the onnx download was approved).
+- **KEY-771 changes:**
+  - New `scripts/trim-tesseract.py`, called from `scripts/setup-pdf-engine.ps1`.
+  - OCR size label 240 → 55 MB in `assets/installer/installer.nsh` (en/ar) and `src/shared/features.ts`.
+  - The local engine is trimmed; the originals are in `.baglib-data/pdf-engine/tesseract-before-trim` (local).
+  - Shipped Tesseract goes from 160 to 20.7 MB.
+  - Worker text is byte-identical on 18/18 pages; auto language detection works.
+- **KEY-688 changes:**
+  - `scripts/ocr-scenarios/fp16_weights.py`, plus a compact-layout scenario in `run.py`.
+  - The layout model goes from 172 to 86 MB, with Waraqa text byte-identical to the original on 18/18 pages in both rounds.
+  - Built-in Waraqa would add about 260 MB.
+  - Waraqa is still not integrated; that waits on the user.
+- **Checks:**
+  - `build:main`, `tsc --noEmit`, `test-runner` (3735 pass, 0 fail), `build:renderer`: all pass.
+  - The worker's unittest suite (13) is OK.
+- **Not done:** the hosted OCR download pack (feature offer) has not been rebuilt. That happens with the next release packaging, which needs the user's yes.
+
 ## KEY-688: every OCR set-up tested, Arabic and English (2026-12-21). Agent: Claude Code. Status: benchmark done; the user's decision is pending; not integrated
 - **Request (user):** test full Waraqa, the small reader (24 MB v1 and 14 MB int8) alone, with its own line finder, with Tesseract lines and inside OCRmyPDF, and English. Measure time, accuracy, consistency, size and CPU. Leave PaddleOCR-VL out.
 - **Added `scripts/ocr-scenarios/`:**

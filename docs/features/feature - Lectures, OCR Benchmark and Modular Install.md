@@ -344,3 +344,17 @@ The English letter-error rates of the Tesseract set-ups are mostly magazine colu
   - The layout model's input and output are float32, and its 172 MB matches about 43 M float32 weights.
   - Storing the weights as float16 (computed in float32, as Waraqa's own `fp16w` reader mode does) would make it about 86 MB.
   - This needs the `onnx` package (about 17 MB download) and a rerun of the benchmark to prove the output unchanged.
+
+### Applied and tested, 2026-12-21 (Claude Code, the user said "do both")
+
+- **Tesseract trim (KEY-771):**
+  - `scripts/trim-tesseract.py` now runs in `setup-pdf-engine.ps1` and was applied to the local engine. The originals are kept in `.baglib-data/pdf-engine/tesseract-before-trim`.
+  - The shipped Tesseract (exe + DLLs, per `electron-builder.yml`) drops from 160 MB to 20.7 MB. The OCR pack drops from about 193 MB to about 55 MB, with the label changed from 240 to 55 MB.
+  - BagLib's worker on the trimmed engine gives byte-identical text on all 18 pages, and auto language detection works.
+  - **Signatures:** UB Mannheim signs only tesseract.exe and libtesseract-5.dll. Neither signature verifies on this Windows 11 (Get-AuthenticodeSignature: UnknownError), and cutting the debug data drops it. The other 25 needed files were never signed.
+- **Compact Waraqa layout model:**
+  - Installed `onnx` 1.24.0 (+ ml_dtypes) in the Waraqa venv.
+  - `scripts/ocr-scenarios/fp16_weights.py` stores the 222 large float32 weights as float16, each with a Cast back to float32. `layout.onnx` goes from 171.8 MB to 86.3 MB.
+  - Full Waraqa (int8) with `--layout-model` set to the compact file gave **byte-identical text to the original on all 18 pages in both rounds**, with the same scores and memory.
+  - Time was 4.5 s/page against 4.2 s for Arabic: within run-to-run spread, or the cast at model load (each test page loads the models afresh).
+  - Built-in Waraqa would then add about 260 MB instead of about 345 MB.

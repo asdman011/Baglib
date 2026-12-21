@@ -183,5 +183,8 @@ if (-not (Test-Path -LiteralPath $bestArabic) -or (Get-FileHash -LiteralPath $be
 }
 Copy-Item -LiteralPath (Join-Path $tessdataRoot 'eng.traineddata') -Destination $bestRoot -Force
 foreach ($item in 'configs', 'tessconfigs', 'osd.traineddata', 'pdf.ttf') { Copy-Item -LiteralPath (Join-Path $tesseractRoot ('tessdata/' + $item)) -Destination $bestRoot -Recurse -Force }
+# KEY-688: keep only the libraries tesseract.exe loads and drop their debugging data (160 MB -> 21 MB shipped, same text).
+& $enginePython (Join-Path $PSScriptRoot 'trim-tesseract.py') $tesseractRoot
+if ($LASTEXITCODE -ne 0) { throw 'Tesseract trim failed.' }
 Write-Output ('PDF runtime provisioned at: ' + $engineRoot)
 Write-Output 'veraPDF must be provisioned separately for standards validation. No account sign-in was performed.'

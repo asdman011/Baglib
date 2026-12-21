@@ -39,6 +39,7 @@ PYTHON = ENGINE / "venv" / "Scripts" / "python.exe"
 WARAQA_PY = DATA / "waraqa" / "venv" / "Scripts" / "python.exe"
 WARAQA_CLI = DATA / "waraqa" / "venv" / "Scripts" / "waraqa.exe"
 HELPER = Path(__file__).with_name("waraqa_page.py")
+COMPACT_LAYOUT = DATA / "waraqa" / "compact" / "layout-fp16w.onnx"  # made by fp16_weights.py
 PLUGIN = Path(__file__).with_name("waraqa_ocrmypdf.py")
 PDFTOTEXT = next((ENGINE / "poppler").rglob("pdftotext.exe"))
 GHOSTSCRIPT = next((ENGINE / "ghostscript").rglob("gswin64c.exe")).parent
@@ -63,9 +64,11 @@ def env(extra: dict | None = None) -> dict:
 
 def scenarios() -> dict:
     """name -> (builder(image, lang, work) -> (command, env, result-reader), description)."""
-    def full(version):
+    def full(version, layout=None):
         def build(image, lang, work):
             command = [str(WARAQA_CLI), "--page", "--version", version, "--page-separator", "", str(image), "-o", str(work)]
+            if layout:
+                command[1:1] = ["--layout-model", str(layout)]
             return command, env(), lambda _out: {"text": (work / "book.txt").read_text(encoding="utf-8")}
         return build
 
@@ -108,6 +111,7 @@ def scenarios() -> dict:
     table = {
         "1 full Waraqa (v1)": (full("v1"), "the whole Waraqa book pipeline, 24 MB reader"),
         "1 full Waraqa (int8)": (full("v1-int8"), "the whole Waraqa book pipeline, 14 MB reader"),
+        "1 full Waraqa (int8, compact layout)": (full("v1-int8", COMPACT_LAYOUT), "as above, with the layout model's weights stored as float16 (86 MB instead of 172 MB)"),
         "2 reader alone (v1)": (helper("alone", "v1"), "the 24 MB reader with no line finder"),
         "2 reader alone (int8)": (helper("alone", "v1-int8"), "the 14 MB reader with no line finder"),
         "3 reader + own line finder (v1)": (helper("ownlines", "v1"), "24 MB reader + Waraqa's 5 MB line finder"),
