@@ -92,7 +92,7 @@ $bmp.Dispose()
 
       const result = await ocrService.recognizeImage(testImgPath, 1, 'en-US');
       assert.equal(result.engine, 'windows_media_ocr');
-      assert.equal(result.requestedEngine, 'ocrmypdf');
+      assert.equal(result.requestedEngine, 'waraqa');
       assert.equal(result.fallbackReason, 'runtime-missing');
       assert.deepEqual(result.missingPackages, ['python']);
       assert.ok(result.text.includes('Baglib'));
@@ -108,12 +108,12 @@ $bmp.Dispose()
     }
   });
 
-  it('offers OCRmyPDF first and reports each engine separately', async () => {
+  it('offers Waraqa first and reports each engine separately', async () => {
     const previousPython = process.env.BAGLIB_OCR_PYTHON;
     process.env.BAGLIB_OCR_PYTHON = path.join(os.tmpdir(), 'baglib-no-such-python.exe');
     try {
       const engines = await ocrService.getEngines();
-      assert.deepEqual(engines.map(engine => engine.id), ['ocrmypdf', 'paddleocr_vl']);
+      assert.deepEqual(engines.map(engine => engine.id), ['waraqa', 'ocrmypdf', 'paddleocr_vl']);
       assert.ok(engines.every(engine => !engine.runtimeReady));
       assert.ok(engines.every(engine => engine.missingPackages.includes('python')));
     } finally {
@@ -122,14 +122,17 @@ $bmp.Dispose()
     }
   });
 
-  it('defaults to OCRmyPDF and keeps a saved choice', () => {
+  it('defaults to Waraqa and keeps a saved choice', () => {
     const store = new Map<string, unknown>();
     const settings = {
       get: <T,>(key: string) => store.get(key) as T | undefined,
       set: <T,>(key: string, value: T) => { store.set(key, value); },
     };
 
-    assert.equal(DEFAULT_OCR_ENGINE, 'ocrmypdf');
+    assert.equal(DEFAULT_OCR_ENGINE, 'waraqa');
+    assert.equal(readPreferredEngine(settings), 'waraqa');
+
+    savePreferredEngine(settings, 'ocrmypdf');
     assert.equal(readPreferredEngine(settings), 'ocrmypdf');
 
     savePreferredEngine(settings, 'paddleocr_vl');
@@ -139,11 +142,11 @@ $bmp.Dispose()
     assert.equal(readPreferredEngine(settings), 'paddleocr_vl');
 
     store.set('ocr.engine.v1', 'retired-engine');
-    assert.equal(readPreferredEngine(settings), 'ocrmypdf');
+    assert.equal(readPreferredEngine(settings), 'waraqa');
   });
 
   it('falls back to the default when settings cannot be read', () => {
-    assert.equal(readPreferredEngine({ get: () => { throw new Error('no database'); } }), 'ocrmypdf');
+    assert.equal(readPreferredEngine({ get: () => { throw new Error('no database'); } }), 'waraqa');
   });
 
   it('detects OS support correctly', () => {
@@ -194,7 +197,8 @@ Write-Output 'OK'
       const result = await ocrService.recognizeImage(testImgPath, 1, 'en-US');
 
       assert.equal(result.pageNumber, 1);
-      assert.ok(result.engine === 'ocrmypdf' || result.engine === 'windows_media_ocr');
+      // English pages go to Tesseract even when Waraqa is the chosen engine (KEY-688)
+      assert.ok(result.engine === 'ocrmypdf' || result.engine === 'windows_media_ocr', result.engine);
       assert.ok(result.width >= 500);
       assert.ok(result.height >= 150);
       assert.ok(result.text.includes('Baglib'), `Expected 'Baglib' in '${result.text}'`);
@@ -253,7 +257,8 @@ Write-Output 'OK'
       const result = await ocrService.recognizeImage(testImgPath, 1, 'ar-SA');
 
       assert.equal(result.pageNumber, 1);
-      assert.ok(result.engine === 'ocrmypdf' || result.engine === 'windows_media_ocr');
+      // KEY-688: Arabic pages are read by Waraqa when its models are in the engine folder
+      assert.ok(['waraqa', 'ocrmypdf', 'windows_media_ocr'].includes(result.engine), result.engine);
       assert.ok(result.text.includes('مكتبة') || result.text.includes('بغداد'));
       assert.ok(result.words.length >= 1);
     } finally {

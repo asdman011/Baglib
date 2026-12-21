@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { OcrEngineId, OcrEngineInfo, OcrPageResult } from '../../../shared/types/ocr';
-import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
+import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineHint, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
 
 interface OcrQuickActionPillProps {
   pageResult: OcrPageResult | null;
@@ -88,7 +88,7 @@ export const OcrQuickActionPill: React.FC<OcrQuickActionPillProps> = ({
           title={
             engineBlocker
               ? ocrFallbackMessage(t, engineBlocker, blockerPackages, blockedEngine)
-              : t(selectedEngine === 'ocrmypdf' ? 'ocrEngineOcrmypdfHint' : 'ocrEnginePaddleHint')
+              : t(ocrEngineHint(selectedEngine))
           }
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold font-mono border shrink-0 ${
             engineBlocker

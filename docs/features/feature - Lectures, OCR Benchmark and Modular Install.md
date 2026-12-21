@@ -358,3 +358,24 @@ The English letter-error rates of the Tesseract set-ups are mostly magazine colu
   - Full Waraqa (int8) with `--layout-model` set to the compact file gave **byte-identical text to the original on all 18 pages in both rounds**, with the same scores and memory.
   - Time was 4.5 s/page against 4.2 s for Arabic: within run-to-run spread, or the cast at model load (each test page loads the models afresh).
   - Built-in Waraqa would then add about 260 MB instead of about 345 MB.
+
+## KEY-688 Waraqa built into BagLib, 2026-12-21 (Claude Code, the user said "Yes, build it")
+
+Rights: Waraqa 0.1.2 and its models are Apache-2.0; the user chose it (cleared by the user, 2026-12-21). Its LICENSE and NOTICE ship next to the models.
+
+**What changed**
+- Waraqa is the default OCR engine (`DEFAULT_OCR_ENGINE = 'waraqa'`), listed first in the reader's OCR panel, the quick pill and the inspector, with a one-line hint in Arabic and English. A user who had saved OCRmyPDF keeps it; a retired or unreadable saved value now falls back to Waraqa.
+- `assets/ocr/waraqa_worker.py` reads one page image. It uses the 14 MB int8 reader (`v1-int8`) and the fp16-stored layout model (86 MB, made by `scripts/waraqa-fp16-weights.py`; byte-identical text to the 172 MB file on all 18 benchmark pages). With `--language auto` it asks Tesseract's language check first: English pages go to the existing Tesseract worker (`engine: "ocrmypdf"` in the result), everything else to Waraqa. Line boxes come from Waraqa; word boxes are split from each line in proportion to word length (right to left for Arabic) and turned back for 90/270-degree pages. Tables come out as `{headers, rows}`. Threads: `min(4, cores/2)` (4 was fastest on this machine; more threads were slower).
+- If Waraqa's packages or models are missing, `OcrService` runs the page with OCRmyPDF and returns `requestedEngine: 'waraqa'` plus the reason, so the panel shows "Waraqa is missing …; OCRmyPDF reads pages until then."
+- Packaging: `setup-pdf-engine.ps1` installs `requirements-waraqa.txt` (waraqa 0.1.2, opencv-python-headless 5.1.0.95, pyclipper 1.4.0; hashes pinned, `--no-deps`) into the dev venv and the embedded Python, downloads the five models from Hugging Face at pinned commit e4832897 with pinned SHA-256, and builds the compact layout model (onnx + ml_dtypes from `requirements-model-tools.txt`, build venv only) if the pinned compact file is not already there. `electron-builder.yml` ships `pdf-engine/waraqa`; the installer's "skip OCR" option removes it too.
+- Sizes shown to the user: OCR option about 180 MB (was 55 MB); PDF tools about 1.2 GB (was 1.1 GB).
+
+**Verified**
+- Benchmark scenario "W BagLib with Waraqa (auto language)", 18 real pages: Arabic 1.6% wrong letters, 4.4% wrong words, 95.9% of words read, 4.6 s a page, 2.4 cores on average (peak 4.1), about 990 MB memory. BagLib before this change: 11.5% wrong letters. English: identical to before (Tesseract), 5.6 s a page with the language check.
+- Live in the real app (`scripts/waraqa-live`, off-screen, UI in Arabic and in English): the real image-only Arabic scan opened from the Library, the OCR panel showed Waraqa selected with its hint, the run button read page 1, pages 5 and 10 were read by Waraqa in about 5 s each (237 and 167 words, all boxes inside the page); an English magazine page (real New Scientist page rendered to an image-only PDF) was handed to Tesseract, 770 words in about 15 s, with the notice "Read by OCRmyPDF". No console errors. Word boxes drawn over page 10 sit on the words.
+- `npm run build:renderer`, `npm run build:main`, `tsc --noEmit`, `node scripts/test-runner.js` (3735 pass), Python worker tests (22 OK).
+
+**Not done / open**
+- The hosted OCR download pack and the installer are not rebuilt; release packaging waits for the user's yes (KEY-371).
+- Upstream Waraqa needs about 1 GB of memory while it reads; machines with little memory were not tested.
+- Waraqa reads no language other than Arabic; mixed pages that Tesseract's check calls English go to Tesseract.

@@ -16,7 +16,7 @@ const registry = `HKCU\\Software\\${guid}\\Setup`;
 const target = path.join(work, 'installed');
 const reg = (...args) => spawnSync('reg', args, { windowsHide: true, encoding: 'utf8' });
 const run = (file, args) => { const done = spawnSync(file, args, { windowsHide: true, timeout: 180000 }); assert.equal(done.status, 0, `${path.basename(file)} ${args.join(' ')}: ${done.status} ${done.error ?? ''}`); };
-const parts = { SkipQuran: ['quran'], SkipSunnah: ['sunnah'], SkipPoetry: ['poetry-pack'], SkipPdfTools: ['java', 'stirling', 'verapdf', 'poppler', 'ghostscript', 'weasyprint', 'python'].map(item => `pdf-engine/${item}`), SkipOcr: ['tesseract', 'ocr-best', 'tessdata'].map(item => `pdf-engine/${item}`), SkipTranscription: ['whisper'], SkipResearchEditor: ['research-editor'] };
+const parts = { SkipQuran: ['quran'], SkipSunnah: ['sunnah'], SkipPoetry: ['poetry-pack'], SkipPdfTools: ['java', 'stirling', 'verapdf', 'poppler', 'ghostscript', 'weasyprint', 'python'].map(item => `pdf-engine/${item}`), SkipOcr: ['tesseract', 'ocr-best', 'tessdata', 'waraqa'].map(item => `pdf-engine/${item}`), SkipTranscription: ['whisper'], SkipResearchEditor: ['research-editor'] };
 let uninstaller = null;
 try {
   const app = path.join(work, 'app');

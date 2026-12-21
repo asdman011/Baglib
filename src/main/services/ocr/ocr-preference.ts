@@ -7,7 +7,7 @@ const OCR_LAYOUT_SETTING = 'ocr.layout.v1';
 export type OcrPageLayout = 'lines' | 'columns';
 
 export function isOcrEngine(value: unknown): value is OcrEngineId {
-  return value === 'ocrmypdf' || value === 'paddleocr_vl';
+  return value === 'waraqa' || value === 'ocrmypdf' || value === 'paddleocr_vl';
 }
 
 /** The reader's saved engine, or the default when nothing valid is stored. */

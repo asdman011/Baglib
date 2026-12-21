@@ -57,7 +57,7 @@ import {
   type PdfToolSectionId,
 } from './pdf-tool-catalogue';
 import type { OcrEngineId, OcrEngineInfo, OcrPageResult } from '../../../shared/types/ocr';
-import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineInfo, ocrFallbackMessage, ocrEngineName } from './ocr-status';
+import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineHint, ocrEngineInfo, ocrFallbackMessage, ocrEngineName } from './ocr-status';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string; size?: number }>> = {
   PenTool,
@@ -246,6 +246,7 @@ export function PdfToolDirectory({
                       {OCR_ENGINE_ORDER.map(engine => <option key={engine} value={engine}>{ocrEngineName(t, engine)}</option>)}
                     </select>
                   </label>
+                  {!ocrEngineBlocker(ocrEngineInfo(ocrIntegration.engines, ocrIntegration.selectedEngine)) && <p data-ocr-engine-hint className="text-[11px] leading-relaxed text-text-muted">{t(ocrEngineHint(ocrIntegration.selectedEngine))}</p>}
                   {ocrEngineBlocker(ocrEngineInfo(ocrIntegration.engines, ocrIntegration.selectedEngine)) && <p role="status" className="text-xs leading-relaxed text-warning">{ocrFallbackMessage(t, ocrEngineBlocker(ocrEngineInfo(ocrIntegration.engines, ocrIntegration.selectedEngine))!, ocrEngineInfo(ocrIntegration.engines, ocrIntegration.selectedEngine)?.missingPackages, ocrIntegration.selectedEngine)}</p>}
                   {ocrIntegration.selectedEngine === 'ocrmypdf' && <label className="block text-xs leading-relaxed text-text">
                     {t('ocrLayoutLabel')}

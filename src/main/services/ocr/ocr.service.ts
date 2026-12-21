@@ -28,7 +28,7 @@ import { readPageLayout } from './ocr-preference';
 const PADDLE_PAGE_TIMEOUT_MS = 20 * 60 * 1000;
 const OCRMYPDF_PAGE_TIMEOUT_MS = 5 * 60 * 1000;
 // Tesseract reads Arabic far better at 300 DPI; PaddleOCR-VL resizes its input to about 1 MP anyway.
-const OCR_RENDER_DPI: Record<OcrEngineId, number> = { ocrmypdf: 300, paddleocr_vl: 200 };
+const OCR_RENDER_DPI: Record<OcrEngineId, number> = { waraqa: 300, ocrmypdf: 300, paddleocr_vl: 200 };
 
 class OcrEngineUnavailableError extends Error {
   constructor(public readonly reason: OcrFallbackReason, public readonly missingPackages: string[] = []) {
@@ -108,6 +108,16 @@ export class OcrService {
 
   private getOcrmypdfWorkerPath(): string {
     return this.getOcrAssetPath('ocrmypdf_worker.py');
+  }
+
+  /** KEY-688: Waraqa for Arabic pages, Tesseract (through ocrmypdf_worker.py) for English ones. */
+  private getWaraqaWorkerPath(): string {
+    return this.getOcrAssetPath('waraqa_worker.py');
+  }
+
+  private getWorkerPath(engine: OcrEngineId): string {
+    if (engine === 'waraqa') return this.getWaraqaWorkerPath();
+    return engine === 'ocrmypdf' ? this.getOcrmypdfWorkerPath() : this.getPaddleWorkerPath();
   }
 
   private getEngineRoot(): string {
@@ -239,7 +249,7 @@ export class OcrService {
       return Promise.resolve(this.enginesCache.data);
     }
     if (!forceRefresh && this.enginesInFlight) return this.enginesInFlight;
-    const task = Promise.all([this.getOcrmypdfInfo(), this.getEngineInfo()]).then((data) => {
+    const task = Promise.all([this.getWaraqaInfo(), this.getOcrmypdfInfo(), this.getEngineInfo()]).then((data) => {
       this.enginesCache = { at: Date.now(), data };
       return data;
     }).finally(() => {
@@ -247,6 +257,34 @@ export class OcrService {
     });
     this.enginesInFlight = task;
     return task;
+  }
+
+  public async getWaraqaInfo(): Promise<OcrEngineInfo> {
+    const worker = this.getWaraqaWorkerPath();
+    if (this.canStartWorker(worker)) {
+      try {
+        const output = await new Promise<string>((resolve, reject) => {
+          execFile(this.getPythonPath(), [worker, '--info', '--engine-root', this.getEngineRoot()], { windowsHide: true, timeout: 15000 }, (err, stdout) => {
+            if (err) reject(err); else resolve(stdout);
+          });
+        });
+        return JSON.parse(output.trim()) as OcrEngineInfo;
+      } catch (e) {
+        console.warn('[OcrService] Could not query Waraqa worker info:', e);
+      }
+    }
+    return {
+      id: 'waraqa',
+      name: 'Waraqa',
+      version: '',
+      parameters: 'Waraqa v1-int8 + Tesseract 5',
+      device: 'CPU',
+      modelPath: path.join(this.getEngineRoot(), 'waraqa'),
+      isDownloaded: false,
+      runtimeReady: false,
+      missingPackages: ['python'],
+      supportedLanguages: ['ar', 'en', 'ar-SA', 'en-US', 'auto'],
+    };
   }
 
   public async getOcrmypdfInfo(): Promise<OcrEngineInfo> {
@@ -349,9 +387,9 @@ export class OcrService {
     dpi: number
   ): string[] {
     const common = ['--image', imagePath, '--language', language, '--page', String(pageNumber)];
-    return engine === 'ocrmypdf'
-      ? [this.getOcrmypdfWorkerPath(), ...common, '--dpi', String(dpi), '--engine-root', this.getEngineRoot(), '--layout', readPageLayout(settingsRepository)]
-      : [this.getPaddleWorkerPath(), ...common];
+    return engine === 'paddleocr_vl'
+      ? [this.getPaddleWorkerPath(), ...common]
+      : [this.getWorkerPath(engine), ...common, '--dpi', String(dpi), '--engine-root', this.getEngineRoot(), '--layout', readPageLayout(settingsRepository)];
   }
 
   private runWorker(
@@ -367,7 +405,7 @@ export class OcrService {
         this.getWorkerArguments(engine, imagePath, language, pageNumber, dpi),
         {
           windowsHide: true,
-          timeout: engine === 'ocrmypdf' ? OCRMYPDF_PAGE_TIMEOUT_MS : PADDLE_PAGE_TIMEOUT_MS,
+          timeout: engine === 'paddleocr_vl' ? PADDLE_PAGE_TIMEOUT_MS : OCRMYPDF_PAGE_TIMEOUT_MS,
           maxBuffer: 20 * 1024 * 1024,
         },
         (error, stdout, stderr) => {
@@ -397,7 +435,8 @@ export class OcrService {
               words: data.words || [],
               width: data.width || 800,
               height: data.height || 1100,
-              engine,
+              // The Waraqa worker hands English pages to Tesseract and says so.
+              engine: engine === 'waraqa' && data.engine === 'ocrmypdf' ? 'ocrmypdf' : engine,
               durationMs: 0,
               tables: data.tables || [],
             });
@@ -521,10 +560,16 @@ $langs | ForEach-Object { $_.LanguageTag }
       // and the result always says so.
       let fallbackReason: OcrFallbackReason = 'runtime-missing';
       let missingPackages: string[] = ['python'];
-      const workerPath = engine === 'ocrmypdf' ? this.getOcrmypdfWorkerPath() : this.getPaddleWorkerPath();
+      const workerPath = this.getWorkerPath(engine);
       if (this.canStartWorker(workerPath)) {
         try {
-          const result = await this.executeWorker(engine, resolvedPath, language, pageNumber, dpi);
+          const result = await this.executeWorker(engine, resolvedPath, language, pageNumber, dpi).catch(async (error) => {
+            // Without Waraqa's models or packages, BagLib's previous engine reads the page, and the result says so.
+            if (engine !== 'waraqa' || !(error instanceof OcrEngineUnavailableError)) throw error;
+            console.warn('[OcrService] Waraqa unavailable, using OCRmyPDF:', error.reason, error.missingPackages);
+            const standIn = await this.executeWorker('ocrmypdf', resolvedPath, language, pageNumber, dpi);
+            return { ...standIn, requestedEngine: engine, fallbackReason: error.reason, missingPackages: error.missingPackages };
+          });
           if (result.words.length > 0 || result.text.trim().length > 0) {
             result.durationMs = Date.now() - startTime;
             return result;

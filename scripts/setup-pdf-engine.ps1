@@ -186,5 +186,52 @@ foreach ($item in 'configs', 'tessconfigs', 'osd.traineddata', 'pdf.ttf') { Copy
 # KEY-688: keep only the libraries tesseract.exe loads and drop their debugging data (160 MB -> 21 MB shipped, same text).
 & $enginePython (Join-Path $PSScriptRoot 'trim-tesseract.py') $tesseractRoot
 if ($LASTEXITCODE -ne 0) { throw 'Tesseract trim failed.' }
+
+# KEY-688: Waraqa reads Arabic pages. Its packages go into the venv and the embedded Python; its models come from a
+# pinned Hugging Face commit and are checked by SHA-256. The layout model is stored with float16 weights: 86 MB
+# instead of 172 MB, and byte-identical text on all 18 benchmark pages.
+& $enginePython -m pip install --no-deps --require-hashes -r (Join-Path $PSScriptRoot '../assets/pdf-editor/requirements-waraqa.txt')
+if ($LASTEXITCODE -ne 0) { throw 'Waraqa installation failed.' }
+& $enginePython -m pip install --upgrade --no-deps --target $embeddedPackages --require-hashes -r (Join-Path $PSScriptRoot '../assets/pdf-editor/requirements-waraqa.txt')
+if ($LASTEXITCODE -ne 0) { throw 'Embedded Waraqa installation failed.' }
+$waraqaRoot = Join-Path $engineRoot 'waraqa'
+$waraqaSource = 'https://huggingface.co/ieasybooks-org/waraqa/resolve/e4832897906b6de6fdbe4245653031ddc70ede33/'
+function Test-Sha256([string]$Path, [string]$Sha256) {
+  (Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() -eq $Sha256
+}
+function Save-WaraqaFile([string]$Name, [string]$Sha256, [string]$Target) {
+  New-Item -ItemType Directory -Path (Split-Path -Parent $Target) -Force | Out-Null
+  $temporary = $Target + '.download-' + [guid]::NewGuid().ToString('N')
+  try {
+    Save-Url ($waraqaSource + $Name) $temporary
+    if (-not (Test-Sha256 $temporary $Sha256)) { throw ('Waraqa model checksum mismatch: ' + $Name) }
+    Move-Item -LiteralPath $temporary -Destination $Target -Force
+  } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary } }
+}
+$waraqaModels = [ordered]@{
+  'models/v1-int8.onnx' = '37acb6288f5d557b0dbf16cbd864baa7aedd6cd10e630fbf8f4f2b5ce5b9f8a6'
+  'book/lines.onnx' = '6e58ad7b36ebe196f8dfabc26bb5a47e2dde247d8aba0c084149a00ef67af85e'
+  'book/couplets.onnx' = 'dde9a28ca81d40702cce02293f76321425727a976eb74cddb74b15693f649139'
+  'book/english.onnx' = '4fe33db7096d5f684c4432f857f395c82a6cdfae783bee493aff207ee1e888fb'
+  'book/tables.onnx' = 'd57a942af6a2f57d6a4a0372573c696a2379bf5857c45e2ac69993f3b334514b'
+}
+foreach ($model in $waraqaModels.GetEnumerator()) {
+  $target = Join-Path $waraqaRoot $model.Key
+  if (-not (Test-Sha256 $target $model.Value)) { Save-WaraqaFile $model.Key $model.Value $target }
+}
+$compactLayout = Join-Path $waraqaRoot 'book/layout.onnx'
+$compactLayoutSha256 = '9d66a11bbda81117a731f98e145d27cb340e661a795577399f40c423d2afc4e7'
+if (-not (Test-Sha256 $compactLayout $compactLayoutSha256)) {
+  $fullLayout = Join-Path $waraqaRoot 'layout-full.onnx'
+  try {
+    Save-WaraqaFile 'book/layout.onnx' '5ce841cb310364d095f77e3093f5c105f87ee31292b3699cc8827713740b399e' $fullLayout
+    & $enginePython -m pip install --no-deps --require-hashes -r (Join-Path $PSScriptRoot '../assets/pdf-editor/requirements-model-tools.txt')
+    if ($LASTEXITCODE -ne 0) { throw 'Model tools installation failed.' }
+    & $enginePython (Join-Path $PSScriptRoot 'waraqa-fp16-weights.py') $fullLayout $compactLayout
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Sha256 $compactLayout $compactLayoutSha256)) { throw 'Waraqa layout conversion did not give the pinned file.' }
+  } finally { if (Test-Path -LiteralPath $fullLayout) { Remove-Item -LiteralPath $fullLayout } }
+}
+# Apache-2.0 asks for the licence and NOTICE to travel with the models.
+Copy-Item -Path (Join-Path $venvRoot 'Lib/site-packages/waraqa-0.1.2.dist-info/licenses/*') -Destination $waraqaRoot -Force
 Write-Output ('PDF runtime provisioned at: ' + $engineRoot)
 Write-Output 'veraPDF must be provisioned separately for standards validation. No account sign-in was performed.'

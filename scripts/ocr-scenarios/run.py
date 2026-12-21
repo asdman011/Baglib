@@ -39,7 +39,7 @@ PYTHON = ENGINE / "venv" / "Scripts" / "python.exe"
 WARAQA_PY = DATA / "waraqa" / "venv" / "Scripts" / "python.exe"
 WARAQA_CLI = DATA / "waraqa" / "venv" / "Scripts" / "waraqa.exe"
 HELPER = Path(__file__).with_name("waraqa_page.py")
-COMPACT_LAYOUT = DATA / "waraqa" / "compact" / "layout-fp16w.onnx"  # made by fp16_weights.py
+COMPACT_LAYOUT = DATA / "waraqa" / "compact" / "layout-fp16w.onnx"  # made by scripts/waraqa-fp16-weights.py
 PLUGIN = Path(__file__).with_name("waraqa_ocrmypdf.py")
 PDFTOTEXT = next((ENGINE / "poppler").rglob("pdftotext.exe"))
 GHOSTSCRIPT = next((ENGINE / "ghostscript").rglob("gswin64c.exe")).parent
@@ -108,6 +108,11 @@ def scenarios() -> dict:
                    "--dpi", "300", "--engine-root", str(ENGINE), "--layout", "lines"]
         return command, env(), lambda out: {"text": json.loads(out.decode("utf-8"))["text"]}
 
+    def baglib_waraqa(image, lang, work):
+        command = [str(PYTHON), str(ROOT / "assets" / "ocr" / "waraqa_worker.py"), "--image", str(image), "--language", "auto",
+                   "--dpi", "300", "--engine-root", str(ENGINE)]
+        return command, env(), lambda out: {"text": json.loads(out.decode("utf-8"))["text"]}
+
     table = {
         "1 full Waraqa (v1)": (full("v1"), "the whole Waraqa book pipeline, 24 MB reader"),
         "1 full Waraqa (int8)": (full("v1-int8"), "the whole Waraqa book pipeline, 14 MB reader"),
@@ -121,6 +126,7 @@ def scenarios() -> dict:
         "5 OCRmyPDF + reader (v1)": (ocrmypdf_pdf("v1"), "OCRmyPDF with the 24 MB reader instead of Tesseract, searchable PDF"),
         "5 OCRmyPDF + reader (int8)": (ocrmypdf_pdf("v1-int8"), "OCRmyPDF with the 14 MB reader instead of Tesseract, searchable PDF"),
         "B OCRmyPDF + Tesseract": (ocrmypdf_pdf(None), "stock OCRmyPDF with Tesseract, searchable PDF"),
+        "W BagLib with Waraqa (auto language)": (baglib_waraqa, "BagLib's new OCR worker: Waraqa for Arabic, Tesseract for English, language detected"),
         "B BagLib OCR today": (baglib, "BagLib's current OCR worker (OCRmyPDF + Tesseract, cleaned up)"),
         "B Tesseract psm3": (tesseract(3), "Tesseract alone, automatic layout"),
         "B Tesseract psm6": (tesseract(6), "Tesseract alone, one text block"),

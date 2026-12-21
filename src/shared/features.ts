@@ -24,8 +24,8 @@ export const FEATURES: readonly FeatureSpec[] = [
   { id: 'quran', kind: 'data', parts: ['quran'], probe: 'quran/QUL Developer Resources', megabytes: 290, skipKey: 'SkipQuran' },
   { id: 'sunnah', kind: 'data', parts: ['sunnah'], probe: 'sunnah/sunnah_merged_quranlab_v1.sqlite', megabytes: 1560, skipKey: 'SkipSunnah' },
   { id: 'poetry', kind: 'data', parts: ['poetry-pack'], probe: 'poetry-pack/bayan_poetry-v1.pack.json', megabytes: 530, skipKey: 'SkipPoetry' },
-  { id: 'pdfTools', kind: 'tool', parts: ['java', 'stirling', 'verapdf', 'poppler', 'ghostscript', 'weasyprint', 'python'].map(name => `pdf-engine/${name}`), probe: 'pdf-engine/python', megabytes: 1100, skipKey: 'SkipPdfTools' },
-  { id: 'ocr', kind: 'tool', parts: ['tesseract', 'ocr-best', 'tessdata'].map(name => `pdf-engine/${name}`), probe: 'pdf-engine/tesseract', megabytes: 55, skipKey: 'SkipOcr' },
+  { id: 'pdfTools', kind: 'tool', parts: ['java', 'stirling', 'verapdf', 'poppler', 'ghostscript', 'weasyprint', 'python'].map(name => `pdf-engine/${name}`), probe: 'pdf-engine/python', megabytes: 1230, skipKey: 'SkipPdfTools' },
+  { id: 'ocr', kind: 'tool', parts: ['tesseract', 'ocr-best', 'tessdata', 'waraqa'].map(name => `pdf-engine/${name}`), probe: 'pdf-engine/tesseract', megabytes: 180, skipKey: 'SkipOcr' },
   { id: 'transcription', kind: 'tool', parts: ['whisper'], probe: 'whisper', megabytes: 260, skipKey: 'SkipTranscription' },
   { id: 'researchEditor', kind: 'tool', parts: ['research-editor'], probe: 'research-editor/index.html', megabytes: 10, skipKey: 'SkipResearchEditor' },
 ];

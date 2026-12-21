@@ -12,11 +12,25 @@ const FALLBACK_MESSAGES: Record<OcrFallbackReason, TranslationKey> = {
 };
 
 const ENGINE_NAMES: Record<OcrEngineId, string> = {
+  waraqa: 'Waraqa',
   ocrmypdf: 'OCRmyPDF',
   paddleocr_vl: 'PaddleOCR-VL',
 };
 
-export const OCR_ENGINE_ORDER: OcrEngineId[] = ['ocrmypdf', 'paddleocr_vl'];
+export const OCR_ENGINE_ORDER: OcrEngineId[] = ['waraqa', 'ocrmypdf', 'paddleocr_vl'];
+
+const ENGINE_HINTS: Record<OcrEngineId, TranslationKey> = {
+  waraqa: 'ocrEngineWaraqaHint',
+  ocrmypdf: 'ocrEngineOcrmypdfHint',
+  paddleocr_vl: 'ocrEnginePaddleHint',
+};
+
+/** One line on what an engine is good at. */
+export function ocrEngineHint(engine: OcrEngineId): TranslationKey {
+  return ENGINE_HINTS[engine];
+}
+
+const isEngineId = (engine: string): engine is OcrEngineId => engine in ENGINE_NAMES;
 
 /** Why an engine cannot run yet, or null once it can. */
 export function ocrEngineBlocker(info: OcrEngineInfo | null | undefined): OcrFallbackReason | null {
@@ -32,7 +46,7 @@ export function ocrEngineInfo(engines: OcrEngineInfo[], engine: OcrEngineId): Oc
 
 /** The name to show for whichever engine produced a result. */
 export function ocrEngineName(t: Translate, engine: OcrPageResult['engine']): string {
-  if (engine === 'ocrmypdf' || engine === 'paddleocr_vl') return ENGINE_NAMES[engine];
+  if (isEngineId(engine)) return ENGINE_NAMES[engine];
   return engine === 'windows_media_ocr' ? t('ocrEngineWindowsBadge') : t('ocrFailedText');
 }
 
@@ -42,6 +56,9 @@ export function ocrFallbackMessage(
   missingPackages: string[] = [],
   engine: OcrEngineId = DEFAULT_OCR_ENGINE
 ): string {
-  const key = reason === 'model-missing' && engine === 'ocrmypdf' ? 'ocrLanguageDataMissing' : FALLBACK_MESSAGES[reason];
+  // Waraqa without its models or packages hands pages to OCRmyPDF, not to Windows OCR.
+  const key = engine === 'waraqa' && (reason === 'model-missing' || reason === 'runtime-missing')
+    ? 'ocrWaraqaUnavailable'
+    : reason === 'model-missing' && engine === 'ocrmypdf' ? 'ocrLanguageDataMissing' : FALLBACK_MESSAGES[reason];
   return t(key, { engine: ENGINE_NAMES[engine], packages: missingPackages.join(', ') });
 }

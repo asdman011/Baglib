@@ -1,0 +1,6 @@
+# KEY-688: Waraqa, the Arabic book OCR (Apache-2.0, github.com/ieasybooks/waraqa), and what it needs beyond
+# requirements-ocr.txt. Installed with --no-deps: numpy, Pillow, onnxruntime, pikepdf, pypdfium2 and fontTools
+# are already there, and huggingface-hub is only used to download models, which BagLib ships itself.
+waraqa==0.1.2 --hash=sha256:45cb03a2f4e02ad9d47ec803cf990d07f3a26861bd943957993d4c8408bae0f1
+opencv-python-headless==5.1.0.95 --hash=sha256:2fd11ce2e88feb28869ad5762a31546ce0062e7c55c130c425ccd3918a19e4fa
+pyclipper==1.4.0 --hash=sha256:d1e5498d883b706a4ce636247f0d830c6eb34a25b843a1b78e2c969754ca9037

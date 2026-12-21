@@ -33,10 +33,14 @@ export interface OcrLine {
   bbox: OcrBoundingBox;
 }
 
-/** The engines a reader can choose. Windows OCR is only ever a fallback. */
-export type OcrEngineId = 'ocrmypdf' | 'paddleocr_vl';
+/**
+ * The engines a reader can choose. Windows OCR is only ever a fallback.
+ * 'waraqa' (KEY-688) reads Arabic pages with Waraqa and hands English pages to Tesseract; when its models or
+ * packages are missing, OCRmyPDF stands in for it.
+ */
+export type OcrEngineId = 'waraqa' | 'ocrmypdf' | 'paddleocr_vl';
 
-export const DEFAULT_OCR_ENGINE: OcrEngineId = 'ocrmypdf';
+export const DEFAULT_OCR_ENGINE: OcrEngineId = 'waraqa';
 
 export interface OcrPageResult {
   pageNumber: number;

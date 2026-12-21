@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert';
 import { translations, type TranslationKey } from '../../src/renderer/translations';
-import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from '../../src/renderer/components/reader/ocr-status';
+import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineHint, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from '../../src/renderer/components/reader/ocr-status';
 import type { OcrEngineInfo, OcrPageResult } from '../../src/shared/types/ocr';
 
 describe('PaddleOCR-VL-1.6 Visual Layout & Inspector UI Tests', () => {
@@ -99,25 +99,34 @@ describe('PaddleOCR-VL-1.6 Visual Layout & Inspector UI Tests', () => {
       const noLanguage = ocrFallbackMessage(t, 'model-missing', ['ara'], 'ocrmypdf');
       assert.ok(noLanguage.includes('ara'));
       assert.notEqual(noLanguage, ocrFallbackMessage(t, 'model-missing', ['ara'], 'paddleocr_vl'));
+
+      // Without its models, Waraqa hands pages to OCRmyPDF, not to Windows OCR (KEY-688)
+      const noWaraqa = ocrFallbackMessage(t, 'model-missing', ['book/layout.onnx'], 'waraqa');
+      assert.ok(noWaraqa.includes('book/layout.onnx'));
+      assert.ok(noWaraqa.includes('OCRmyPDF'));
+      assert.ok(!noWaraqa.includes(translations[lang].ocrEngineWindowsBadge));
+      assert.equal(ocrFallbackMessage(t, 'runtime-missing', ['cv2'], 'waraqa'), translations[lang].ocrWaraqaUnavailable.replace('{packages}', 'cv2'));
     }
   });
 
   it('shows the engine that actually ran', () => {
     const t = (key: TranslationKey) => translations.en[key];
+    assert.equal(ocrEngineName(t, 'waraqa'), 'Waraqa');
     assert.equal(ocrEngineName(t, 'ocrmypdf'), 'OCRmyPDF');
     assert.equal(ocrEngineName(t, 'paddleocr_vl'), 'PaddleOCR-VL');
     assert.equal(ocrEngineName(t, 'windows_media_ocr'), translations.en.ocrEngineWindowsBadge);
   });
 
-  it('offers OCRmyPDF first and finds each engine by id', () => {
-    assert.deepEqual(OCR_ENGINE_ORDER, ['ocrmypdf', 'paddleocr_vl']);
+  it('offers Waraqa first and finds each engine by id', () => {
+    assert.deepEqual(OCR_ENGINE_ORDER, ['waraqa', 'ocrmypdf', 'paddleocr_vl']);
+    assert.deepEqual(OCR_ENGINE_ORDER.map(ocrEngineHint), ['ocrEngineWaraqaHint', 'ocrEngineOcrmypdfHint', 'ocrEnginePaddleHint']);
     const info = { id: 'ocrmypdf' } as OcrEngineInfo;
     assert.equal(ocrEngineInfo([info], 'ocrmypdf'), info);
     assert.equal(ocrEngineInfo([info], 'paddleocr_vl'), null);
   });
 
   it('localizes the engine choice in both languages', () => {
-    for (const key of ['ocrEngineLabel', 'ocrEngineUnavailableOption', 'ocrRanWithEngine', 'ocrEngineOcrmypdfHint', 'ocrEnginePaddleHint', 'ocrEngineBadgeOcrmypdf', 'ocrEngineOcrmypdfLocal', 'ocrLanguageDataMissing'] as const) {
+    for (const key of ['ocrEngineLabel', 'ocrEngineUnavailableOption', 'ocrRanWithEngine', 'ocrEngineOcrmypdfHint', 'ocrEnginePaddleHint', 'ocrEngineBadgeOcrmypdf', 'ocrEngineOcrmypdfLocal', 'ocrLanguageDataMissing', 'ocrEngineWaraqaHint', 'ocrEngineBadgeWaraqa', 'ocrWaraqaUnavailable'] as const) {
       assert.ok(translations.ar[key].length > 0, `Missing Arabic translation for: ${key}`);
       assert.ok(translations.en[key].length > 0, `Missing English translation for: ${key}`);
       assert.notEqual(translations.ar[key], translations.en[key]);

@@ -3,10 +3,11 @@
 
 Each large float32 weight becomes a float16 weight plus a Cast back to float32 under the original name, so every
 operator sees exactly the inputs it saw before, only with the weights rounded to float16. This is the same idea as
-Waraqa's own "fp16w" reader export. Needs the onnx package (installed in the Waraqa venv, 2026-12-21, with the
-user's approval).
+Waraqa's own "fp16w" reader export. KEY-688: setup-pdf-engine.ps1 runs it on Waraqa's 172 MB layout model; the
+result is 86 MB, always the same bytes (its SHA-256 is pinned there), and gave byte-identical text on all 18
+benchmark pages. Needs onnx (requirements-model-tools.txt, installed in the build venv only, never shipped).
 
-Usage: fp16_weights.py <in.onnx> <out.onnx> [--min-elements 1024]
+Usage: waraqa-fp16-weights.py <in.onnx> <out.onnx> [--min-elements 1024]
 """
 from __future__ import annotations
 

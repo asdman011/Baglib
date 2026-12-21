@@ -86,6 +86,9 @@ extraResources:
     to: pdf-engine/ocr-best
   - from: .baglib-data/pdf-engine/tessdata
     to: pdf-engine/tessdata
+  # KEY-688: Waraqa's models (int8 reader, float16-weight layout model), LICENSE and NOTICE; part of the OCR option.
+  - from: .baglib-data/pdf-engine/waraqa
+    to: pdf-engine/waraqa
   - from: .baglib-data/pdf-engine/weasyprint
     to: pdf-engine/weasyprint
   - from: .baglib-data/pdf-engine/python

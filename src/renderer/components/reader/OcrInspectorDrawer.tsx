@@ -44,7 +44,7 @@ import {
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { OcrCompare } from './OcrCompare';
 import type { OcrEngineId, OcrPageResult, OcrWord, OcrEngineInfo } from '../../../shared/types/ocr';
-import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
+import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineHint, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { Sheet } from '../ui/Sheet';
 
 interface OcrInspectorDrawerProps {
@@ -618,7 +618,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
               <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${engineBlocker ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
             </span>
             <span className={`text-xs font-bold ${engineBlocker ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
-              {engineBlocker ? t('ocrEngineNotReady', { engine: engineName }) : t(isPaddle ? 'ocrEngineBadge' : 'ocrEngineBadgeOcrmypdf')}
+              {engineBlocker ? t('ocrEngineNotReady', { engine: engineName }) : t(isPaddle ? 'ocrEngineBadge' : selectedEngine === 'waraqa' ? 'ocrEngineBadgeWaraqa' : 'ocrEngineBadgeOcrmypdf')}
             </span>
           </div>
 
@@ -631,7 +631,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
         </div>
 
         {/* Engine Choice */}
-        <div role="radiogroup" aria-label={t('ocrEngineLabel')} className="grid grid-cols-2 gap-2">
+        <div role="radiogroup" aria-label={t('ocrEngineLabel')} className="grid grid-cols-1 gap-2">
           {OCR_ENGINE_ORDER.map(engine => {
             const info = ocrEngineInfo(engines, engine);
             const blocked = ocrEngineBlocker(info);
@@ -652,7 +652,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
                 <span className="block mt-0.5 leading-relaxed text-muted">
                   {blocked
                     ? ocrFallbackMessage(t, blocked, info?.missingPackages, engine)
-                    : t(engine === 'ocrmypdf' ? 'ocrEngineOcrmypdfHint' : 'ocrEnginePaddleHint')}
+                    : t(ocrEngineHint(engine))}
                 </span>
               </button>
             );

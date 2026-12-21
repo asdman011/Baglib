@@ -1,0 +1,4 @@
+# KEY-688: converts Waraqa's layout model to float16 weights while the engine is set up (scripts/waraqa-fp16-weights.py).
+# Build venv only, never the shipped Python. Installed with --no-deps: numpy and protobuf are already there.
+onnx==1.24.0 --hash=sha256:98c0b35d11f6d458467e133c577e8787333035b21ca43f3d8d39324e57ea4802
+ml_dtypes==0.7.0 --hash=sha256:0b1d09c91aaa6f38052521d5377cecb1523f50d4aee7783183a955a6544b8ad6

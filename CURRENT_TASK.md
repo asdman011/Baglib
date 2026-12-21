@@ -1,3 +1,31 @@
+## KEY-688: Waraqa built into BagLib as the Arabic OCR engine (2026-12-21). Agent: Claude Code. Status: done, pushed
+- **Request (user):** "Yes, build it". That means Waraqa for Arabic, with the 14 MB int8 reader and the compact (fp16) layout model, and Tesseract kept for English.
+- **Changes:**
+  - New worker `assets/ocr/waraqa_worker.py`, which hands English pages to `ocrmypdf_worker`.
+  - New `assets/pdf-editor/requirements-waraqa.txt` and `requirements-model-tools.txt` (build venv only).
+  - `scripts/ocr-scenarios/fp16_weights.py` moved to `scripts/waraqa-fp16-weights.py`.
+  - The Waraqa block in `scripts/setup-pdf-engine.ps1` uses pinned packages, model SHA-256 values and HF commit e4832897.
+  - `electron-builder.yml` ships `pdf-engine/waraqa`.
+  - The installer's skip-OCR option removes it.
+  - Size labels: OCR 55 → 180 MB, PDF tools 1.1 → 1.2 GB (`installer.nsh`, `features.ts`, `scripts/features-live/installer.mjs`).
+  - `OcrEngineId` gains `waraqa`, and `DEFAULT_OCR_ENGINE` is now `waraqa`. A saved `ocrmypdf` is kept.
+  - `OcrService` runs the new worker. If Waraqa is unavailable, it falls back to OCRmyPDF and returns `requestedEngine` and the reason.
+  - Engine order and hints are in `ocr-status.ts`. The hint shows in the OCR panel (`PdfToolDirectory`), the pill and the inspector.
+  - New ar/en keys: `ocrEngineBadgeWaraqa`, `ocrEngineWaraqaHint`, `ocrWaraqaUnavailable`.
+  - Tests: `tests/test_waraqa_worker.py`, plus updates to `ocr.service.test.ts` and `ocr-inspector.test.ts`.
+  - New live harness: `scripts/waraqa-live`.
+  - Feature doc section added.
+- **Verified:**
+  - **18-page benchmark, new worker:** Arabic has 1.6% wrong letters (11.5% before) at 4.6 s/page. English is identical to before.
+  - **Live app, off-screen, ar and en UI:** the real Arabic scan is read by Waraqa at about 5 s/page with boxes inside the page. An English page is handed to Tesseract (770 words). Waraqa is first and selected, the hint is shown, and there are no console errors.
+  - **Box overlay:** the boxes drawn over page 10 sit on the words.
+  - **Checks:** build:renderer, build:main and tsc are OK. test-runner: 3735/3735 pass. Python worker tests: 22 OK.
+- **Open:**
+  - The hosted OCR download pack and the installer are not rebuilt, because release packaging needs the user's yes (KEY-371).
+  - There is no About/credits page in BagLib yet. The Waraqa LICENSE and NOTICE ship beside the models.
+  - Memory use is about 1 GB while reading; low-memory machines were not tested.
+- Rights: cleared by the user (2026-12-21), Apache-2.0.
+
 ## KEY-771 + KEY-688: OCR size cuts applied and tested (2026-12-21). Agent: Claude Code. Status: done, pushed
 - **Request (user):** "Yes, do both". That means trim the current OCR, and test a smaller Waraqa layout model (the onnx download was approved).
 - **KEY-771 changes:**
