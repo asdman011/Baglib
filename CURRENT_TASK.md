@@ -1,3 +1,33 @@
+## KEY-772: OCR download pack and Windows installer rebuilt with Waraqa (2026-12-22). Agent: Claude Code. Status: done, pushed
+- **Request (user):** "Rebuild the OCR download pack and installer". This gave explicit approval for the packaging work.
+- **OCR pack:**
+  - `node scripts/source-feed/feed.mjs pack ocr` built `release/features/baglib-ocr.zip`: 145,018,482 bytes (175 MB unpacked), sha256 `778c33f639fae07467e7c47e0eb380f1ba8ac8acb637576d8648ef8b603403b5`.
+  - It holds tesseract, ocr-best, tessdata and waraqa (6 onnx models + LICENSE + NOTICE). testzip OK.
+  - It is recorded in `scripts/source-feed/links.json`. The pack command also reformatted the `sources` arrays.
+  - **Not offered to users yet:** `FEED_ADDRESSES` is empty and no signing key exists (`~/.baglib` missing). Still to do: `feed.mjs init <address>`, upload, then `sign`.
+- **Installer:**
+  - `release/0.2.0-waraqa/Baglib Setup 0.2.0.exe`: 2,031,316,554 bytes. 7za lists 8,614 files / 5.12 GB, including the waraqa models and `resources/ocr/waraqa_worker.py`.
+  - The old Dec 3 build in `release/` is untouched.
+  - The installer was built with `electron-builder --win nsis --prepackaged release/0.2.0-waraqa/win-unpacked`. The portable zip was not rebuilt.
+- **NSIS 2 GB limit:**
+  - The first builds failed with makensis "failed creating mmap": the payload 7z was 2.22 GB.
+  - Cause: electron-builder's differential-aware archive (non-solid, 1 MB dictionary).
+  - Fixes:
+    - `nsis.differentialPackage: false` in `electron-builder.yml`. No electron-updater is used in src.
+    - `scripts/setup-pdf-engine.ps1` deletes OpenCV's `opencv_videoio_ffmpeg*.dll` (41 MB, video only). Waraqa text on tafsir p10 is identical without it. It was also deleted from the local `.baglib-data` engine.
+  - `compression: maximum` was tried and removed: it does not change the NSIS 7z, and the zip target ran for 2+ hours at 4 MB/min.
+  - About 116 MB of headroom is left under 2 GiB.
+- **Checks:**
+  - The packed app's own Python ran `resources/ocr/waraqa_worker.py --engine-root resources/pdf-engine` on tafsir p10: engine waraqa, 167 words, the same as the dev run, 12 s.
+  - `tests/services/features.test.ts`: 10/10.
+  - The installer was not run on the user's machine.
+- **Limits:**
+  - Existing installs whose OCR part is already present (probe = tesseract) don't fetch Waraqa automatically. They fall back to OCRmyPDF with the "Waraqa is missing" note until the new installer is run.
+  - Waraqa's Python packages live in the PDF tools part, not the OCR pack.
+  - The review build still ships the 4 sample books.
+- **Files:** `electron-builder.yml`, `scripts/setup-pdf-engine.ps1`, `scripts/source-feed/links.json`, `CURRENT_TASK.md`.
+- **Jira:** KEY-772 created under KEY-583 (label Reader), Done after the push.
+
 ## KEY-688: Waraqa built into BagLib as the Arabic OCR engine (2026-12-21). Agent: Claude Code. Status: done, pushed
 - **Request (user):** "Yes, build it". That means Waraqa for Arabic, with the 14 MB int8 reader and the compact (fp16) layout model, and Tesseract kept for English.
 - **Changes:**

@@ -3,11 +3,30 @@
   "serial": 0,
   "updated": "2026-11-29",
   "sources": {
-    "libgen": ["https://libgen.li", "https://libgen.bz", "https://libgen.is", "https://libgen.rs", "https://libgen.vg", "https://libgen.gs"],
-    "annas": ["https://annas-archive.gl", "https://annas-archive.pk", "https://annas-archive.gd"],
-    "downloads": ["https://booksdl.lc"]
+    "libgen": [
+      "https://libgen.li",
+      "https://libgen.bz",
+      "https://libgen.is",
+      "https://libgen.rs",
+      "https://libgen.vg",
+      "https://libgen.gs"
+    ],
+    "annas": [
+      "https://annas-archive.gl",
+      "https://annas-archive.pk",
+      "https://annas-archive.gd"
+    ],
+    "downloads": [
+      "https://booksdl.lc"
+    ]
   },
   "addresses": [],
-  "features": {},
+  "features": {
+    "ocr": {
+      "urls": [],
+      "bytes": 145018482,
+      "sha256": "778c33f639fae07467e7c47e0eb380f1ba8ac8acb637576d8648ef8b603403b5"
+    }
+  },
   "videos": {}
 }

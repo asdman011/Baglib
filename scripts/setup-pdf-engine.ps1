@@ -194,6 +194,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Tesseract trim failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Waraqa installation failed.' }
 & $enginePython -m pip install --upgrade --no-deps --target $embeddedPackages --require-hashes -r (Join-Path $PSScriptRoot '../assets/pdf-editor/requirements-waraqa.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Embedded Waraqa installation failed.' }
+# OpenCV's video plug-in (41 MB) is loaded only to open video files; Waraqa reads still images, so it is not shipped.
+# It kept the Windows installer over its 2 GB limit (KEY-688, 2026-12-21).
+Get-ChildItem -LiteralPath (Join-Path $embeddedPackages 'cv2') -Filter 'opencv_videoio_ffmpeg*.dll' -ErrorAction SilentlyContinue | Remove-Item -Force
 $waraqaRoot = Join-Path $engineRoot 'waraqa'
 $waraqaSource = 'https://huggingface.co/ieasybooks-org/waraqa/resolve/e4832897906b6de6fdbe4245653031ddc70ede33/'
 function Test-Sha256([string]$Path, [string]$Sha256) {

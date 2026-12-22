@@ -138,6 +138,9 @@ win:
     - nsis
     - zip
 nsis:
+  # The installer packs the whole app into one archive, which NSIS cannot read past 2 GB. Packing it in 1 MB
+  # pieces for partial auto-update downloads kept it over; BagLib has no auto-updater, so pack it whole (KEY-688, 2026-12-21).
+  differentialPackage: false
   oneClick: false
   # Leaving perMachine unset is what shows the "only me or all users" page.
   allowElevation: true
