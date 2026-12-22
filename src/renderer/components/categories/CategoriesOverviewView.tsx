@@ -128,7 +128,9 @@ const CategoryRow: React.FC<{
         </div>
 
         {/* Action Buttons & Reorder Controls */}
-        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          {/* KEY-707: the edit buttons stay quiet until the row is hovered or focused; the open/close arrow stays shown. */}
+          <span data-category-row-actions className="flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity">
           {/* Reorder Buttons */}
           {siblings.length > 1 && (
             <div className="flex items-center gap-0.5 bg-subtle/40 rounded-lg p-0.5 border border-subtle/50">
@@ -197,6 +199,8 @@ const CategoryRow: React.FC<{
            aria-label={t('deleteCategory')}>
             <Trash2 className="w-3.5 h-3.5" />
           </button>
+
+          </span>
 
           {/* Expand / Collapse Chevron */}
           {hasChildren && (

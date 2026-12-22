@@ -843,7 +843,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
             {!isCompletedCollapsed && <div className="space-y-2">{completedTasks.map((task, index) => renderTaskRow(task, index, completedTasks))}</div>}
           </div>}
         </div>
-        <form data-planner-quick-add className={`sticky bottom-0 z-10 rounded-xl border border-subtle ${rowSurface} px-2 py-1 shadow-lg space-y-1`} onSubmit={event => { event.preventDefault(); void saveQuick(); }}>
+        <form data-planner-quick-add className={`sticky bottom-0 z-10 me-16 rounded-xl border border-subtle ${rowSurface} px-2 py-1 shadow-lg space-y-1`} onSubmit={event => { event.preventDefault(); void saveQuick(); }}>
           <fieldset disabled={busy || loading} className="space-y-2 min-w-0">
             <div data-planner-quick-row className="flex min-h-12 gap-1 items-center">
               {draft.title ? <Circle size={18} className="shrink-0" /> : <Plus size={18} className="shrink-0" />}

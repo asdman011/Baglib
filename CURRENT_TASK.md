@@ -1,3 +1,45 @@
+## KEY-707: first version-one screen walk-through, seven fixes (2026-12-23). Agent: Claude Code. Status: fixes pushed; task stays In Progress
+- **Timing:** the plan has the full walk on 27–28 Dec, after the tester fixes. The user asked for it to start now, so this is the first pass; it is repeated after the tester fixes.
+- **How:** `node scripts/key707-screen-walk/run.mjs [exe]` runs the packaged build (`release/key707`, built with `--dir`) with a throwaway profile, off-screen, in AR and EN.
+  - It photographs the first-run guide and 16 navigation screens, the card deck list, and the PDF and EPUB reader.
+  - It seeds a real AR PDF, a real EN EPUB and two cards.
+  - Screenshots are in `docs/agent-ops/reports/KEY-707/` (local). Every screen loaded with 0 page errors in both languages.
+- **Fixed, and checked again in the rebuilt packaged app:**
+  1. Arabic placeholders in empty `dir="auto"` fields started on the left, as in the planner's add-task bar. `globals.css` now makes `:placeholder-shown` fields inherit the page direction.
+  2. The floating AI button covered the end of the planner's add-task bar. Fixed with `me-16` on the bar.
+  3. The default deck showed as "Memorization" in Arabic. The new shared `deckDisplayName` shows "الحفظ والمراجعة" / "Default deck" until the user renames it; used in DeckManagerPanel, DeckOverviewScreen and CardDecksPanel.
+  4. The Today prayer card showed "Makkah, Saudi Arabia" in Arabic. It now uses the existing `placeName`.
+  5. The notes list cut off its sort control ("Recently upd…"). The filter select now shrinks.
+  6. An empty notes list said "No matching results", and the screen showed three New note buttons. It now says "No notes yet / write your first note", and the list adds no third button.
+  7. On a fresh install, Bayan showed an error before the poetry collection was set up. It now shows a "not set up yet, use the button above" status.
+  8. Category rows showed five edit buttons on every row. They now appear on hover or keyboard focus; the open/close arrow stays shown.
+- **Found, not changed (for the user or later):**
+  - The app name is "Baglib" (installer and welcome title) but "BagLib" in most texts.
+  - Arabic screens mix Arabic-Indic and Latin digits (Today vs planner, card table, notes count).
+  - The Quran screen's page is small, with a lot of black space at 1440 px.
+  - Statistics shows ◆ marks where values are empty.
+  - The Settings item didn't open from the launcher in the walk; this needs a check by hand.
+  - Boards is not in the menu (hidden).
+  - The highlight bar selection shot was not taken, because the reader opened at the cover. KEY-651's own live check covers that bar.
+- **Checks:**
+  - tsc, build:renderer and build:main pass.
+  - `test-runner`: 3767/3767.
+  - New `tests/ui/screen-walk-fixes.test.ts`: 3 tests.
+  - `usability-recovery.test.ts` now expects the new empty-notes text.
+- **Files:**
+  - `src/renderer/app/globals.css`
+  - `src/renderer/components/categories/CategoriesOverviewView.tsx`
+  - `src/renderer/components/dashboard/StudyPlannerView.tsx`
+  - `src/renderer/components/dashboard/TodayFocus.tsx`
+  - `src/renderer/components/knowledge/{CardDecksPanel,DeckManagerPanel,DeckOverviewScreen}.tsx`
+  - `src/renderer/components/notes/NotesOverviewView.tsx`
+  - `src/renderer/components/poetry/BayanView.tsx`
+  - `src/renderer/locales/{ar,en}.ts`
+  - `src/shared/deck-display-name.ts`
+  - `tests/ui/{screen-walk-fixes,usability-recovery}.test.ts`
+  - `scripts/key707-screen-walk/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-461: packaged check against the real coursera.org, no sign-in (2026-12-23). Agent: Claude Code. Status: check pushed; task stays In Progress
 - **New check:** `node scripts/key461-real-coursera/run.mjs [exe]`, run on `release/key591` with a throwaway profile and off-screen. It opens the tab through the app launcher → Coursera.
 - **Results:** AR and EN both passed with 0 errors.

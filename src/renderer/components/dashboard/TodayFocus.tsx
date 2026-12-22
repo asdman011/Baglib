@@ -31,6 +31,7 @@ import { civilDate } from '../../../shared/study-planner';
 import { readLastTodayCard, readTodayCard, writeTodayCard } from '../../utils/today-card-cache';
 import { formatCountText } from '../../../shared/count-format';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
+import { placeName } from '../../utils/place-names';
 import {
   TODAY_BOOK_ORDER_KEY,
   TODAY_COURSE_ORDER_KEY,
@@ -349,7 +350,7 @@ function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; c
 
   return (
     <Card tone="indigo" data-today-prayer aria-label={t('todayPrayerTitle')} className={className}>
-      <CardHeader tone="indigo" icon={MoonStar} title={t('todayPrayerTitle')} meta={snapshot.mosqueName || snapshot.locationLabel} />
+      <CardHeader tone="indigo" icon={MoonStar} title={t('todayPrayerTitle')} meta={snapshot.mosqueName || placeName(snapshot.locationLabel, lang)} />
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p data-today-prayer-name className="text-2xl font-bold leading-tight text-text">{nextName}</p>

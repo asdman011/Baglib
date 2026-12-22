@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import type { CustomStudyAction, DeckOverviewData, DeckTreeNode } from '../../../shared/srs';
 
+import { deckDisplayName } from '../../../shared/deck-display-name';
 export interface DeckOverviewScreenProps {
   deckId: string;
   onBackToDecks: () => void;
@@ -229,7 +230,7 @@ export const DeckOverviewScreen: React.FC<DeckOverviewScreenProps> = ({
               isFiltered ? 'text-sky-600 dark:text-sky-400' : 'text-text'
             }`}
           >
-            {deck.name}
+            {deckDisplayName(deck, t('highlightCardDefaultDeck'))}
           </h2>
           {deck.description && deck.description.trim() && (
             <p

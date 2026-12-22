@@ -1051,12 +1051,12 @@ export const NotesOverviewView: React.FC = () => {
               {/* Filters & Sort Controls */}
               <div className="flex items-center justify-between gap-2 text-xs">
                 {/* Filter Selector */}
-                <div className="flex items-center gap-1">
+                <div className="flex min-w-0 flex-1 items-center gap-1">
                   <Filter className="size-3 text-muted shrink-0" />
                   <select
                     value={filterMode}
                     onChange={(e) => setFilterMode(e.target.value as NoteFilter)}
-                    className="bg-transparent text-xs text-muted outline-none cursor-pointer"
+                    className="min-w-0 w-full truncate bg-transparent text-xs text-muted outline-none cursor-pointer"
                   >
                     <option value="all">{t('notesFilterAll')}</option>
                     <option value="comments">{t('commentsOnlyOpen', { count: Object.values(openComments).reduce((sum, count) => sum + count, 0) })}</option>
@@ -1066,7 +1066,7 @@ export const NotesOverviewView: React.FC = () => {
                 </div>
 
                 {/* Sort Selector */}
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   <ArrowUpDown className="size-3 text-muted shrink-0" />
                   <select
                     value={sortOrder}
@@ -1146,9 +1146,9 @@ export const NotesOverviewView: React.FC = () => {
                   <div className="py-6 text-center space-y-3">
                     <EmptyState
                       icon={<FileText className="size-6 text-muted" />}
-                      title={t('studyNoResults')}
-                      description={t('notesEmptyDesc')}
-                      action={
+                      title={t(notes.length === 0 ? 'notesNoneYetTitle' : 'studyNoResults')}
+                      description={t(notes.length === 0 ? 'notesNoneYetDesc' : 'notesEmptyDesc')}
+                      action={notes.length === 0 ? undefined :
                         <Button variant="primary" size="sm" onClick={handleStartNewNote}>
                           {t('studyNewNote')}
                         </Button>

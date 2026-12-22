@@ -816,3 +816,11 @@ html[data-panel-dragging] iframe { pointer-events: none !important; }
 
 /* KEY-695: the step a pathway was opened at (from the Today courses card) glows briefly. */
 [data-pathway-item-focus] { box-shadow: var(--focus-field-shadow); border-color: var(--focus-field-border); transition: box-shadow 0.3s, border-color 0.3s; }
+
+/* KEY-707: an empty field with dir="auto" took the left-to-right direction, so Arabic placeholders sat
+   on the left. Until the user types, the field follows the page direction; typed text still sets its own. */
+input[dir="auto"]:placeholder-shown,
+textarea[dir="auto"]:placeholder-shown {
+  direction: inherit;
+  unicode-bidi: isolate;
+}

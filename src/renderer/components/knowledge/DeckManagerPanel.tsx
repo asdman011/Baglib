@@ -30,6 +30,7 @@ import { LexiconDeckDialog } from './LexiconDeckDialog';
 import { SunnahDeckDialog } from './SunnahDeckDialog';
 import type { DeckTreeNode, StudiedTodayStats } from '../../../shared/srs';
 
+import { deckDisplayName } from '../../../shared/deck-display-name';
 export interface DeckManagerPanelProps {
   onSelectDeck?: (deck: DeckTreeNode) => void;
   onStudyDeck?: (deckId: string) => void;
@@ -355,7 +356,7 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                         isFiltered ? 'text-sky-600 dark:text-sky-400' : 'text-text'
                       }`}
                     >
-                      {node.name}
+                      {deckDisplayName(node, t('highlightCardDefaultDeck'))}
                     </button>
                   </div>
 
@@ -367,7 +368,7 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                     <button
                       type="button"
                       data-deck-gear={node.id}
-                      aria-label={`${t('deckOptionsBtn')} — ${node.name}`}
+                      aria-label={`${t('deckOptionsBtn')} — ${deckDisplayName(node, t('highlightCardDefaultDeck'))}`}
                       onClick={(e) => {
                         gearAnchorRef.current = e.currentTarget;
                         setGearDeck(node);

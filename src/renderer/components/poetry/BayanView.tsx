@@ -157,6 +157,8 @@ export function BayanView() {
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
   }, [query, after, language, era, meter, theme, variant, location, poetId, revision]);
+  // KEY-707: before the collection is set up, say so instead of showing an error.
+  const notSetUp = !!provision && provision.phase !== 'error' && provision.phase !== 'ready';
   if (poem) return <PoetryReader key={`${poem.id}:${initialVerse}:${initialTo}`} initialVerse={initialVerse} initialTo={initialTo} poem={poem} onBack={() => setPoem(null)} onPoet={id => { setPoem(null); setPoetId(id); setQuery(''); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setAfter(0); }} />;
   return <section data-bayan-view dir={dir} className="flex h-full min-h-0 flex-col bg-canvas p-3 sm:p-5">
     <div className="flex items-center justify-between gap-2">
@@ -185,7 +187,7 @@ export function BayanView() {
     {loading && <p role="status" className="pb-2 text-sm text-muted">{t('bayanLoading')}</p>}
     <div ref={resultsElement} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 xl:grid-cols-2">
-      {failed ? <p role="alert">{t('bayanUnavailable')}</p> : !items.length ? !loading && <p role="status">{t('bayanEmpty')}</p> : items.filter(item => !listFilter.refs || listFilter.refs.has(poemListRef(item.id))).map(item => <article key={item.id} dir={item.language === 'ar' ? 'rtl' : 'ltr'} className="rounded-2xl border border-border bg-surface p-4 text-start leading-loose shadow-xs transition-colors hover:bg-surface-raised focus-within:border-primary sm:p-5">
+      {failed ? (notSetUp ? <p role="status" data-bayan-not-set-up>{t('bayanNotSetUp')}</p> : <p role="alert">{t('bayanUnavailable')}</p>) : !items.length ? !loading && <p role="status">{t('bayanEmpty')}</p> : items.filter(item => !listFilter.refs || listFilter.refs.has(poemListRef(item.id))).map(item => <article key={item.id} dir={item.language === 'ar' ? 'rtl' : 'ltr'} className="rounded-2xl border border-border bg-surface p-4 text-start leading-loose shadow-xs transition-colors hover:bg-surface-raised focus-within:border-primary sm:p-5">
         <h2 className="font-semibold text-lg leading-loose"><button type="button" className="w-full text-start rounded focus-visible:outline-2 focus-visible:outline-pale-sky-500" onClick={() => void openPoem(item.id)}>{item.title || item.poetName}</button></h2><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-primary-text">{item.poetName}</p><ListItemControls item={{ kind: 'poem', itemRef: poemListRef(item.id), label: [item.title, item.poetName].filter(Boolean).join(' — ') }} heldBy={poemMembership[poemListRef(item.id)] ?? []} lists={lists} onFilter={listFilter.only} /></div><p className="mt-1 text-xs text-muted leading-loose">{[item.meter, item.theme, t('bayanVerseCountShort', { count: item.verseCount.toLocaleString(lang) })].filter(Boolean).join(' · ')}</p>
         {item.match && <PoetryExcerpt lines={item.match.lines} query={matchedQuery} onOpen={() => void openPoem(item.id, item.match!.from, item.match!.from + item.match!.lines.length - 1)} />}
       </article>)}

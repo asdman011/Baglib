@@ -65,7 +65,8 @@ for (const language of ['ar', 'en'] as const) {
       assert.equal(workspace.viewMode, 'quran');
       empty = true;
       await reload();
-      assert.ok(window.document.body.textContent?.includes(translations[language].studyNoResults));
+      // KEY-707: with no notes at all the list says so, instead of "no results".
+      assert.ok(window.document.body.textContent?.includes(translations[language].notesNoneYetTitle));
     } finally {
       await act(async () => root.unmount());
       if (previousAPI) Object.defineProperty(window, 'electronAPI', previousAPI); else Reflect.deleteProperty(window, 'electronAPI');

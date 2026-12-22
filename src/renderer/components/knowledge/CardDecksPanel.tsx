@@ -10,6 +10,7 @@ import type { SunnahCatalog, SunnahCollectionId } from '../../../shared/types/su
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { featureEnabled } from '../../../shared/feature-flags';
 
+import { deckDisplayName } from '../../../shared/deck-display-name';
 /** KEY-775: Quran cards as a deck source and the ayah-range deck are Quran memorisation, hidden while its flag is off. */
 const quranDecks = () => featureEnabled('quranMemorisation');
 const shownSources = (): DeckSource[] => DECK_SOURCES.filter(source => source !== 'quran' || quranDecks());
@@ -160,7 +161,7 @@ export function CardDecksPanel() {
       {exported && <p role="status" className="text-muted">{t('cardDeckExported')}</p>}
       <ul className="space-y-1">
         {decks.map(deck => <li key={deck.id} data-card-deck={deck.id} className="flex items-center justify-between gap-2 rounded border border-subtle p-2">
-          <span dir="auto" className="min-w-0 break-words">{deck.name} · {deck.cards}</span>
+          <span dir="auto" className="min-w-0 break-words">{deckDisplayName(deck, t('highlightCardDefaultDeck'))} · {deck.cards}</span>
           <button type="button" onClick={() => void exportDeck(deck.id)} className="inline-flex shrink-0 items-center gap-1 rounded p-1 text-xs hover:bg-canvas"><Download className="size-3.5" />{t('cardDeckExport')}</button>
         </li>)}
       </ul>
