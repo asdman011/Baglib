@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { MEMORISE_PLANS_SETTING, afterSession, readPlans, type MemorisePlan, type MemoriseSource, type MemoriseTask } from '../../shared/memorise-plan';
 import type { MemoriseLine } from '../../shared/memorise';
+import { featureEnabled } from '../../shared/feature-flags';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../shared/quran-wird';
 import { poetryDisplayText } from '../../shared/poetry';
 import type { SunnahCollectionId } from '../../shared/types/sunnah';
@@ -34,6 +35,12 @@ export function openMemorise(text: MemoriseText): void {
 /** The memorising plans (KEY-532), in step in every tab. */
 export const MEMORISE_PLANS_CHANGED = 'baglib:memorise-plans-changed';
 
+/**
+ * KEY-775: the plans shown to the user. Quran plans are hidden while Quran memorisation is off; they stay stored, and
+ * `changePlans` still reads and writes every plan.
+ */
+export const shownPlans = (plans: MemorisePlan[]): MemorisePlan[] => featureEnabled('quranMemorisation') ? plans : plans.filter(plan => plan.source.kind !== 'quran');
+
 export const loadPlans = async (): Promise<MemorisePlan[]> => readPlans(await window.electronAPI?.settings?.get(MEMORISE_PLANS_SETTING));
 /** Reads what is kept before it changes it, so two windows do not undo each other. */
 export async function changePlans(change: (plans: MemorisePlan[]) => MemorisePlan[]): Promise<void> {
@@ -47,7 +54,7 @@ export function useMemorisePlans(): MemorisePlan[] {
   const [plans, setPlans] = useState<MemorisePlan[]>([]);
   useEffect(() => {
     let alive = true;
-    const load = () => void loadPlans().then(value => { if (alive) setPlans(value); }, () => {});
+    const load = () => void loadPlans().then(value => { if (alive) setPlans(shownPlans(value)); }, () => {});
     load();
     window.addEventListener(MEMORISE_PLANS_CHANGED, load);
     return () => { alive = false; window.removeEventListener(MEMORISE_PLANS_CHANGED, load); };

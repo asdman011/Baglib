@@ -1,3 +1,4 @@
+import { featureEnabled } from '../../../shared/feature-flags';
 import { createElement } from 'react';
 import { Bookmark, BookOpen, Brain, Copy, Download, EyeOff, FilePenLine, FileText, Highlighter, History, Info, Languages, Layers, Lightbulb, MessageSquare, MessageSquareQuote, Play, Search, Share2, Sparkles, Trash2, Upload } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
@@ -43,7 +44,8 @@ export type ActionHandler = (() => void | Promise<unknown>) | {
     disabledReason?: string;
 };
 export function contextActions(surface: ContextSurface, handlers: Record<string, ActionHandler | undefined>, t: (key: TranslationKey) => string): MenuItemProps[] {
-    return CONTEXT_ACTIONS[surface].map(definition => {
+    // KEY-775: hide-words on an ayah is Quran memorisation, hidden while its flag is off.
+    return CONTEXT_ACTIONS[surface].filter(definition => !(surface === 'quran' && definition.id === 'memorise' && !featureEnabled('quranMemorisation'))).map(definition => {
         const handler = handlers[definition.id];
         const bound = typeof handler === 'function' ? { onClick: handler } : handler;
         return { id: definition.id, icon: createElement(ACTION_ICONS[definition.id as keyof typeof ACTION_ICONS] ?? Info, { size: 14 }), label: t(definition.labelKey), danger: 'danger' in definition && definition.danger,

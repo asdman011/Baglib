@@ -21,6 +21,7 @@ import {
   type TodayWirdSyncResult,
   type QuranWirdMissingLayoutError,
 } from '../../shared/quran-wird';
+import { featureEnabled } from '../../shared/feature-flags';
 
 export interface QuranWirdServiceOptions {
   settingsRepo: ISettingsRepository;
@@ -204,7 +205,8 @@ export class QuranWirdService {
     }
 
     // Calculate revision cycle (muraja'a)
-    const murajaaPortion = calculateMurajaaPortion(config, layoutPages || undefined);
+    // KEY-775: muraja'a is Quran memorisation review, left out while its flag is off; the saved setting is kept.
+    const murajaaPortion = featureEnabled('quranMemorisation') ? calculateMurajaaPortion(config, layoutPages || undefined) : null;
 
     // Calculate single consolidated catch-up if previous days were missed
     const catchUp = calculateCatchUpSuggestion(config, todayStr, layoutPages || undefined);
@@ -282,7 +284,7 @@ export class QuranWirdService {
 
     // Advance Muraja'a if enabled
     let updatedMurajaa = { ...config.murajaa };
-    if (config.murajaa.enabled) {
+    if (config.murajaa.enabled && featureEnabled('quranMemorisation')) {
       const mPortion = calculateMurajaaPortion(config, layoutPages || undefined);
       if (mPortion && mPortion.nextPosition.juz) {
         updatedMurajaa = {

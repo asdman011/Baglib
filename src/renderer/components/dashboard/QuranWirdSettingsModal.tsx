@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { X, BookOpen, AlertCircle, CheckCircle2, RotateCw } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { featureEnabled } from '../../../shared/feature-flags';
 import {
   DEFAULT_QURAN_WIRD_CONFIG,
   validateQuranWirdConfig,
@@ -274,7 +275,8 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
             />
           </div>
 
-          {/* Muraja'a (Revision Cycle) Section */}
+          {/* Muraja'a (Revision Cycle) Section; hidden while Quran memorisation is off (KEY-775), its saved setting kept */}
+          {featureEnabled('quranMemorisation') && (
           <div className="space-y-3 rounded-xl border border-subtle/80 bg-canvas/40 p-3.5">
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 font-semibold cursor-pointer">
@@ -339,6 +341,7 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
               </div>
             )}
           </div>
+          )}
 
           {/* Active Weekdays */}
           <div className="space-y-2">

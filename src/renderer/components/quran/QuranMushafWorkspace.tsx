@@ -28,6 +28,7 @@ import { QuranRichText, quranHtmlText } from './QuranRichText';
 import { QuranTopicDrawer } from './QuranTopicDrawer';
 import { QuranSimilarAyahsDrawer } from './QuranSimilarAyahsDrawer';
 import { QuranAyahDeckDialog } from './QuranAyahDeckDialog';
+import { featureEnabled } from '../../../shared/feature-flags';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -514,8 +515,8 @@ export function QuranMushafWorkspace(props: Props) {
       }} toolsLabel={t('quranReadingOptions')}
       tools={(['morphology','meanings','transliteration','mutashabihat','similar','topics','themes'] as Tool[]).map(tool => ({id:tool,label:t(labels[tool])}))}
       onTool={tool=>open(tool as Tool,menu.reference,'left')}
-      makeDeck={page.profile === 'hafs' ? { label: t('quranMakeDeck'), onClick: () => setDeckFrom(menu.reference) } : undefined} />}
-    {deckFrom && <QuranAyahDeckDialog reference={deckFrom} lang={props.lang} t={t} onClose={() => setDeckFrom(null)} />}
+      makeDeck={page.profile === 'hafs' && featureEnabled('quranMemorisation') ? { label: t('quranMakeDeck'), onClick: () => setDeckFrom(menu.reference) } : undefined} />}
+    {deckFrom && featureEnabled('quranMemorisation') && <QuranAyahDeckDialog reference={deckFrom} lang={props.lang} t={t} onClose={() => setDeckFrom(null)} />}
     {topicDrawer && <QuranTopicDrawer topics={topicDrawer.topics} activeTopic={topicDrawer.active} onSelectTopic={topic => setTopicDrawer(current => ({ topics: current?.topics.some(item => item.topicId === topic.topicId) ? current.topics : [...(current?.topics || []), topic], active: topic }))} onSelectAyah={navigateFromDrawer} onClose={() => setTopicDrawer(null)} t={t} lang={props.lang} dir={props.dir} onSearch={searchTopics} onLoadTopics={loadTopics} />}
     {similarDrawer && <QuranSimilarAyahsDrawer surah={similarDrawer.reference.surah} ayah={similarDrawer.reference.ayah} similarAyahs={similarDrawer.items} surahs={props.surahs} script={selection.script} t={t} lang={props.lang} dir={props.dir} onClose={() => setSimilarDrawer(null)} onNavigateAyah={navigateFromDrawer} onCopy={props.onCopyText} />}
   </div>;

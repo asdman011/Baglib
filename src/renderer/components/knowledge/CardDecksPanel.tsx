@@ -8,6 +8,11 @@ import { DECK_SOURCES, type CardDeck, type DeckResult, type DeckSource } from '.
 import { HAFS_SURAH_AYAH_COUNTS, SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
 import type { SunnahCatalog, SunnahCollectionId } from '../../../shared/types/sunnah';
 import { collectionKeys } from '../../utils/sunnah-collections';
+import { featureEnabled } from '../../../shared/feature-flags';
+
+/** KEY-775: Quran cards as a deck source and the ayah-range deck are Quran memorisation, hidden while its flag is off. */
+const quranDecks = () => featureEnabled('quranMemorisation');
+const shownSources = (): DeckSource[] => DECK_SOURCES.filter(source => source !== 'quran' || quranDecks());
 
 const SOURCE_LABELS = { notes: 'cardDeckNotes', highlights: 'cardDeckHighlights', quran: 'cardDeckQuran', hadith: 'cardDeckHadith', poetry: 'cardDeckPoetry' } as const;
 
@@ -16,7 +21,7 @@ export function CardDecksPanel() {
   const { t, lang } = useThemeLanguage();
   const [decks, setDecks] = useState<CardDeck[]>([]);
   const [name, setName] = useState('');
-  const [sources, setSources] = useState<DeckSource[]>(['quran', 'hadith']);
+  const [sources, setSources] = useState<DeckSource[]>(() => quranDecks() ? ['quran', 'hadith'] : ['hadith']);
   const [memorize, setMemorize] = useState(true);
   const [result, setResult] = useState<DeckResult | null>(null);
   const [exported, setExported] = useState(false);
@@ -69,7 +74,7 @@ export function CardDecksPanel() {
   const generate = async () => {
     setBusy(true); setExported(false);
     try {
-      setResult(await window.electronAPI.knowledgeCards.generateDeck({ name, sources, memorize }));
+      setResult(await window.electronAPI.knowledgeCards.generateDeck({ name, sources: sources.filter(source => shownSources().includes(source)), memorize }));
       setName('');
       await refresh();
       window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
@@ -109,11 +114,11 @@ export function CardDecksPanel() {
       <p className="text-xs leading-loose text-muted">{t('cardDecksHint')}</p>
       <label className="block">{t('cardDeckName')}<input dir="auto" value={name} onChange={event => setName(event.target.value)} className="w-full rounded border border-subtle bg-canvas p-2" /></label>
       <div className="flex flex-wrap gap-3">
-        {DECK_SOURCES.map(source => <label key={source} className="flex items-center gap-2"><input type="checkbox" checked={sources.includes(source)} onChange={event => setSources(event.target.checked ? [...sources, source] : sources.filter(item => item !== source))} />{t(SOURCE_LABELS[source])}</label>)}
+        {shownSources().map(source => <label key={source} className="flex items-center gap-2"><input type="checkbox" checked={sources.includes(source)} onChange={event => setSources(event.target.checked ? [...sources, source] : sources.filter(item => item !== source))} />{t(SOURCE_LABELS[source])}</label>)}
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" checked={memorize} onChange={event => setMemorize(event.target.checked)} />{t('knowledgeCardMemorize')}</label>
       <button type="button" disabled={busy || !name.trim() || !sources.length} onClick={() => void generate()} className="rounded border border-subtle p-2 disabled:opacity-50">{t('cardDeckGenerate')}</button>
-      <fieldset data-ayah-deck className="space-y-2 rounded border border-subtle p-2">
+      {quranDecks() && <fieldset data-ayah-deck className="space-y-2 rounded border border-subtle p-2">
         <legend className="px-1 text-xs font-semibold text-main">{t('cardDeckAyahRange')}</legend>
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-col gap-1">{t('cardDeckSurah')}
@@ -127,7 +132,7 @@ export function CardDecksPanel() {
         <p className="text-xs leading-loose text-muted">{t('cardDeckAyahHint', { count: last })}</p>
         <button type="button" data-ayah-deck-generate disabled={busy || !name.trim() || !rangeValid} onClick={() => void generateFromAyahs()} className="rounded border border-subtle p-2 disabled:opacity-50">{t('cardDeckFromAyahs')}</button>
         {quranMissing && <p role="alert" className="text-red-600 dark:text-red-400">{t('cardDeckQuranMissing')}</p>}
-      </fieldset>
+      </fieldset>}
       <details data-hadith-deck className="space-y-2 rounded border border-subtle p-2" onToggle={event => { if ((event.currentTarget as HTMLDetailsElement).open) void loadCatalog(); }}>
         <summary className="cursor-pointer px-1 text-xs font-semibold text-main">{t('cardDeckHadithRange')}</summary>
         {catalog && catalog.length > 0 && <>

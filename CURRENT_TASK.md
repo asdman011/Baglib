@@ -1,3 +1,40 @@
+## KEY-775: Quran memorisation and review hidden for version one behind a feature flag (2026-12-22). Agent: Claude Code. Status: done, pushed
+- **Request (user):** hide Quran memorisation and Quran review (an experiment, not confirmed for v1) behind one flag that is off by default. Delete nothing. Keep general memorisation, Make a card (KEY-651), SRS, knowledge cards, other decks and scheduling, and existing users' Quran cards untouched.
+- **The flag:** new `src/shared/feature-flags.ts` with `FEATURE_FLAGS.quranMemorisation = false` and `featureEnabled()`. A test-only override exists. Set the flag to `true` to restore everything.
+- **What it hides:**
+  - **Hide-words on an ayah:** the `quran` surface drops the `memorise` action in `context-actions.ts`. `quran-actions.ts` gives no handler, and `openAyahMemorise` returns early. This is also the only way a Quran plan is made. Hadith and poem memorising stay.
+  - **Quran plans:**
+    - `shownPlans()` in `libs/memorise-plans.ts` filters `source.kind === 'quran'` from `useMemorisePlans` and from the Today panel.
+    - Stored plans are untouched, because `changePlans` still reads and writes all of them.
+    - New ar/en key `memorisePlanEmptyNoQuran`: the empty message without "an ayah".
+  - **Ayah-range deck:** the mushaf menu item and dialog in `QuranMushafWorkspace.tsx`, and the fieldset in `CardDecksPanel.tsx`.
+  - **"Quran cards" deck source:** filtered from the checkboxes. The default sources are hadith only, and generate never sends `quran`.
+  - **Muraja'a:** the `QuranWirdSettingsModal` section is hidden. `quran-wird.service.ts` returns no `murajaaPortion` and does not advance it, and the saved `murajaa` setting stays as it was.
+- **Not touched:** migrations, repositories, SRS, knowledge cards, card scheduling, the ayah "Make a card"/SRS action, list decks with ayahs, and the Quran audio repeat options.
+- **Checks:**
+  - `tsc --noEmit`: OK.
+  - `build:main` and `build:renderer`: OK.
+  - `test-runner`: 3734/3735 before the new file. The one failure, the KEY-355 FTS timing flake, passed on rerun (5/5).
+  - New `tests/ui/quran-memorisation-flag.test.ts`: 5/5. It covers off by default, the ayah menu, plans and the on state.
+  - Not checked live in the app UI.
+- **Files:**
+  - `src/shared/feature-flags.ts`
+  - `src/renderer/components/actions/context-actions.ts`
+  - `src/renderer/components/actions/quran-actions.ts`
+  - `src/renderer/components/knowledge/MemoriseModal.tsx`
+  - `src/renderer/components/knowledge/MemorisePlansPanel.tsx`
+  - `src/renderer/components/knowledge/CardDecksPanel.tsx`
+  - `src/renderer/libs/memorise-plans.ts`
+  - `src/renderer/components/dashboard/TodayStudyPanel.tsx`
+  - `src/renderer/components/dashboard/QuranWirdSettingsModal.tsx`
+  - `src/renderer/components/quran/QuranMushafWorkspace.tsx`
+  - `src/main/services/quran-wird.service.ts`
+  - `src/renderer/locales/ar.ts`
+  - `src/renderer/locales/en.ts`
+  - `tests/ui/quran-memorisation-flag.test.ts`
+  - `CURRENT_TASK.md`
+- **Jira:** KEY-775 under KEY-583 (label Reader), Done after the push.
+
 ## KEY-772: OCR download pack and Windows installer rebuilt with Waraqa (2026-12-22). Agent: Claude Code. Status: done, pushed
 - **Request (user):** "Rebuild the OCR download pack and installer". This gave explicit approval for the packaging work.
 - **OCR pack:**

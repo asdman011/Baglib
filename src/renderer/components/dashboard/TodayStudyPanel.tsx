@@ -4,7 +4,7 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { ReviseNextList } from './ReviseNextList';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { MEMORISE_PLANS_CHANGED, loadPlans, openMemorise, taskText } from '../../libs/memorise-plans';
+import { MEMORISE_PLANS_CHANGED, loadPlans, openMemorise, shownPlans, taskText } from '../../libs/memorise-plans';
 import { planTasks, type MemoriseTask } from '../../../shared/memorise-plan';
 import {
   Brain,
@@ -111,7 +111,7 @@ export function TodayStudyPanel() {
 
       // KEY-532: what the memorising plans ask for today.
       try {
-        for (const plan of await loadPlans()) {
+        for (const plan of shownPlans(await loadPlans())) {
           for (const task of planTasks(plan, todayStr)) candidateList.push({
             id: `memorise:${plan.id}:${task.index}`, kind: 'memorise', title: plan.title,
             subtitle: t(task.kind === 'learn' ? 'memorisePlanLearn' : task.kind === 'again' ? 'memorisePlanAgain' : 'memorisePlanReview') + ` ${task.portion.from}–${task.portion.to}`,

@@ -6828,6 +6828,7 @@ export const enTranslations = {
     memorisePlanTitle: "Memorising plans",
     memorisePlanHint: "Each day a new portion is learnt line by line, then in growing groups; it is said whole on the next day and the third, then further apart. What was not firm goes back to the next day.",
     memorisePlanEmpty: "No plans yet. Open \"Memorise by hiding words\" from an ayah, a hadith or a poem, then choose \"Memorising plan\".",
+    memorisePlanEmptyNoQuran: "No plans yet. Open \"Memorise by hiding words\" from a hadith or a poem, then choose \"Memorising plan\".",
     memorisePlanOpen: "Memorising plan",
     memorisePlanSize: "Portion a day",
     memorisePlanMake: "Make the plan",

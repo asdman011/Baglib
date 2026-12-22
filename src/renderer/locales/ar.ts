@@ -6828,6 +6828,7 @@ export const arTranslations = {
     memorisePlanTitle: "خطط الحفظ",
     memorisePlanHint: "كل يوم مقدار جديد يُحفظ سطرًا سطرًا ثم في مجموعات تكبر، ويُعاد كاملًا من الغد وفي اليوم الثالث، ثم على فترات أبعد. ما لم يثبت يعود إلى الغد.",
     memorisePlanEmpty: "لا خطط بعد. افتح «الحفظ بإخفاء الكلمات» من آية أو حديث أو قصيدة ثم اختر «خطة حفظ».",
+    memorisePlanEmptyNoQuran: "لا خطط بعد. افتح «الحفظ بإخفاء الكلمات» من حديث أو قصيدة ثم اختر «خطة حفظ».",
     memorisePlanOpen: "خطة حفظ",
     memorisePlanSize: "المقدار في اليوم",
     memorisePlanMake: "إنشاء الخطة",

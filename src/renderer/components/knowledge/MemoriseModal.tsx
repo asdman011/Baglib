@@ -8,6 +8,7 @@ import { firstLetter, hiddenWords, memoriseLevels, memoriseWords, type MemoriseL
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
 import { MAX_PLANS, MAX_PORTION, learnSteps, newPlan, reviewSteps, weakSteps, type MemoriseSource, type MemoriseStep, type MemoriseTask } from '../../../shared/memorise-plan';
 import { civilDate } from '../../../shared/study-planner';
+import { featureEnabled } from '../../../shared/feature-flags';
 import { changePlans, MEMORISE_EVENT, openMemorise, quranLines, saveSession, type MemoriseText } from '../../libs/memorise-plans';
 import { useToast } from '../ui/Toast';
 import type { TranslationKey } from '../../translations';
@@ -32,6 +33,7 @@ export function MemoriseHost({ initialText }: { initialText?: MemoriseText | nul
 
 /** The ayahs of a surah from the open script, as many as the range asks for. */
 export async function openAyahMemorise(input: { script: string; surah: number; ayah: number; language: string }): Promise<void> {
+  if (!featureEnabled('quranMemorisation')) return; // KEY-775
   const read = async (from: number) => {
     const result = await window.electronAPI.quran.read({ script: input.script, surah: input.surah, from });
     if (!result.ok) throw new Error(result.error);

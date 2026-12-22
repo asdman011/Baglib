@@ -6,6 +6,7 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useToast } from '../ui/Toast';
 import { Button } from '../ui/Button';
 import { openMemorise } from './MemoriseModal';
+import { featureEnabled } from '../../../shared/feature-flags';
 import { changePlans, taskText, useMemorisePlans } from '../../libs/memorise-plans';
 import { nextDue, planLearnt, planTasks, type MemorisePlan, type MemoriseTask } from '../../../shared/memorise-plan';
 import { civilDate, parseCivilDate } from '../../../shared/study-planner';
@@ -33,7 +34,7 @@ export function MemorisePlansPanel() {
     () => showToast({ message: t('feedbackActionFailed'), type: 'danger' }));
   return <div data-memorise-plans className="space-y-3">
     <p className="text-xs leading-relaxed text-text-muted">{t('memorisePlanHint')}</p>
-    {!plans.length && <p data-memorise-plans-empty className="text-sm text-text-muted">{t('memorisePlanEmpty')}</p>}
+    {!plans.length && <p data-memorise-plans-empty className="text-sm text-text-muted">{t(featureEnabled('quranMemorisation') ? 'memorisePlanEmpty' : 'memorisePlanEmptyNoQuran')}</p>}
     <ul className="space-y-2">{plans.map(plan => {
       const tasks = planTasks(plan, today), learnt = planLearnt(plan), next = nextDue(plan);
       const last = plan.portions.flatMap(portion => portion.log).sort((a, b) => b.day.localeCompare(a.day))[0];
