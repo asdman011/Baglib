@@ -1,3 +1,43 @@
+## KEY-591: build-only tools left out of the installed app (2026-12-22). Agent: Claude Code. Status: done, pushed
+- **Request:** the user's overnight queue item 4. Putting it in the queue counts as the yes for this packaging change (KEY-371 rule).
+- **Measured** in `release/0.2.0-waraqa` (app.asar node_modules is 561 MB):
+
+  | Package | Size |
+  |---|---|
+  | `next` | 181 MB |
+  | `@next/swc-win32-x64-msvc` | 105 MB |
+  | `@napi-rs/canvas` | 36 MB |
+  | `@img/sharp` | 19 MB |
+  | `lucide-react` | 19 MB |
+
+  `dist/` (the built main and preload) has 0 requires or imports of next, @next, sharp, lucide-react or react. The screens are the static export in `out/`.
+- **Change:** `electron-builder.yml` `files:` now excludes `node_modules/next`, `@next`, `sharp`, `@img` and `lucide-react`.
+  - `@napi-rs/canvas` stays: pdf.js in the main process may use it, and the user said don't touch PDF/OCR (KEY-230).
+- **Result:** `npx electron-builder --win --dir -c.directories.output=release/key591`.
+  - app.asar: 464 MB → 251 MB.
+  - win-unpacked: 4,899 MB → 4,571 MB, about 328 MB less.
+  - `app.asar.unpacked/node_modules` now holds only `@napi-rs` and `better-sqlite3`.
+  - No installer was built tonight; the NSIS build takes about an hour.
+- **Smoke check:** `node scripts/key591-packaged-smoke/run.mjs [exe]` drives the packaged exe over the DevTools protocol, with a throwaway profile and the window moved off-screen.
+  - AR and EN both passed:
+    - the shell loads, in the right direction;
+    - Today shows;
+    - icons draw;
+    - the real Arabic text-layer PDF opens in the reader at page 12, and its page and text layer are drawn;
+    - 0 page errors.
+  - The book's text layer holds scrambled symbols, not Arabic letters. The previous build (`release/0.2.0-waraqa`) gives identical characters, so this is the file, not the change.
+  - Screenshots are in `docs/agent-ops/reports/KEY-591/` (local).
+  - The first smoke attempt failed to start because the check script passed `ELECTRON_RUN_AS_NODE=''`; the script was fixed.
+  - Copies of an older `release/key740` build have been running since 20 Dec. They were not touched.
+- **Checks:**
+  - `test-runner`: 3760/3760.
+  - New `tests/services/installer-slim.test.ts`: 2 tests. They cover the exclusions, and that src/main and src/preload never import the left-out packages.
+- **Files:**
+  - `electron-builder.yml`
+  - `tests/services/installer-slim.test.ts`
+  - `scripts/key591-packaged-smoke/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-776: notes log has the notes editor's features (2026-12-22). Agent: Claude Code. Status: done, pushed
 - **Request:** the user's overnight queue item 3. List every notes editor feature, test each one in the notes log, and bring over anything missing.
 - **Inventory:** a table in `docs/features/feature - Notes log canvas.md` (KEY-776 section).

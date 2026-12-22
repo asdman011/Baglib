@@ -125,6 +125,14 @@ files:
   - node_modules/bindings/**/*
   - node_modules/file-uri-to-path/**/*
   - node_modules/prebuild-install/**/*
+  # KEY-591: build-only tools stay out of the installed app. The screens are the static export in out/, and nothing in
+  # dist/ loads Next.js, its compiler (@next/swc), its image library (sharp, @img) or the icon library, which the
+  # export already contains. About 340 MB less. @napi-rs/canvas stays: pdf.js in the main process may use it (KEY-230).
+  - "!node_modules/next/**"
+  - "!node_modules/@next/**"
+  - "!node_modules/sharp/**"
+  - "!node_modules/@img/**"
+  - "!node_modules/lucide-react/**"
 asarUnpack:
   - "**/*.node"
 mac:
