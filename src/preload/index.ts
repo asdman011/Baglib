@@ -1659,6 +1659,7 @@ export const API = {
   // KEY-427 (WS-12): move tabs between app windows, persist secondary windows, and receive dragged/closed tabs.
   workspaceWindow: {
     isSecondary: process.argv.includes('--baglib-secondary-window'),
+    holdScreenGuides: process.argv.includes('--baglib-hold-screen-guides'),
     moveTab: (payload: import('../shared/workspace-window-transfer').TabMoveRequest): Promise<import('../shared/workspace-window-transfer').MoveTabResult> =>
       ipcRenderer.invoke('workspace:move-tab-to-new-window', payload),
     // Memoized: main hands the waiting tab over once, and React may run the effect that asks twice in development.

@@ -420,7 +420,11 @@ async function createWindow(options: {
       // send CORS headers, and local services that refuse BagLib's origin (AnkiConnect) go through the main process.
       webSecurity: true,
       plugins: true,
-      additionalArguments: options.secondary ? ['--baglib-secondary-window'] : [],
+      // KEY-670: live harnesses drive screens directly, so the first-use guides wait unless a run asks for them.
+      additionalArguments: [
+        ...(options.secondary ? ['--baglib-secondary-window'] : []),
+        ...(isLiveHarnessRun() && process.env.BAGLIB_LIVE_GUIDES !== '1' ? ['--baglib-hold-screen-guides'] : []),
+      ],
     },
   });
   const webContentsId = win.webContents.id;

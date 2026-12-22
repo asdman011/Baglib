@@ -1,3 +1,55 @@
+## KEY-670: first-use screen guides (2026-12-22). Agent: Claude Code. Status: done, pushed
+- **Request:** the user's overnight queue item 2, built from Jira comment 10980, the newest decision; it replaces the older three-step "settings in place" spec in 10.6. Requirements:
+  - simple, and full screen when needed;
+  - smooth, professional animation, not only text;
+  - one fixed layout for every screen;
+  - the first card greets the user and says what this place is.
+- **Built:** `src/renderer/components/layout/ScreenGuide.tsx`.
+  - `ScreenGuideHost` is mounted in `AppLayout` next to `FirstRunGuide`. It shows a guide once per screen, the first time the screen opens, and only after the app-wide welcome is done.
+  - Guides: library, reader, notes, cards (review) and Sunnah.
+  - The Quran guide waits while Quran memorisation is hidden (KEY-775).
+  - The Today screen is covered by the KEY-669 intro.
+- **Layout:** the same three steps on every screen, each with an animated scene on top, then the text, the step dots and Skip/Back/Next.
+  - Step 1: a time-of-day greeting plus "This is your library" / "هذه مكتبتك" (etc.), with the screen's icon rising and related icons drifting around it.
+  - Step 2: "What you can do here", with three feature tiles sliding in.
+  - Step 3: "You're ready", with one getting-started tip and pulsing rings.
+- **Behaviour:**
+  - Esc skips the guide and counts it as seen.
+  - Arrow keys follow the reading direction.
+  - Focus is trapped, and the dialog is `aria-modal`.
+- **Motion:** CSS in `src/renderer/app/ui-motion.css`, applied only under `prefers-reduced-motion: no-preference`. It is mirrored for RTL with `--guide-dir`.
+- **Storage:** guide flags are kept in the existing `onboarding.v1` preferences as `guides: {id: true}`. They are merged on save, so the other choices are kept. No database change.
+- **Settings:** a new "Show screen guides again" entry resets every guide.
+- **Live runs:** harness windows get `--baglib-hold-screen-guides`, so existing live scripts are not blocked. A run that wants the guides sets `BAGLIB_LIVE_GUIDES=1`.
+- **Not done:** a per-screen "?" replay button, because comment 10980 did not ask for it. Settings replays all guides.
+- **Checks:**
+  - `tsc` OK.
+  - `build:main` and `build:renderer` OK.
+  - `test-runner`: 3754/3754.
+  - New `tests/ui/screen-guides.test.ts`: 6 tests.
+  - The live check `node scripts/key670-screen-guides-live/run.mjs` ran off-screen in AR and EN, on the real text-layer PDFs (read-only). All 10 checks passed in both languages, with 0 console or page errors. It covered:
+    - no guide on Today;
+    - the library, notes, cards and reader guides: title, greeting, direction, modal, focus, width, and 3 features;
+    - the library guide not showing a second time;
+    - Esc on the Sunnah guide;
+    - the saved flags;
+    - showing again after a reset.
+  - Screenshots are in `docs/agent-ops/reports/KEY-670/` (local).
+- **Files:**
+  - `src/shared/onboarding.ts`
+  - `src/main/index.ts`
+  - `src/preload/index.ts`
+  - `src/renderer/components/layout/ScreenGuide.tsx`
+  - `src/renderer/components/layout/AppLayout.tsx`
+  - `src/renderer/components/layout/SettingsDirectory.tsx`
+  - `src/renderer/components/layout/settings-directory-model.ts`
+  - `src/renderer/app/ui-motion.css`
+  - `src/renderer/locales/en.ts`
+  - `src/renderer/locales/ar.ts`
+  - `tests/ui/screen-guides.test.ts`
+  - `scripts/key670-screen-guides-live/`
+  - `CURRENT_TASK.md`
+
 ## KEY-651: highlight small bar, cards without a front, and the reader's Cards list (2026-12-22). Agent: Claude Code. Status: done, pushed
 - **Request (user, overnight queue):** build Jira comments 10976 and 10978.
 - **Toolbar flow:**

@@ -4,6 +4,8 @@ export interface OnboardingPreferences {
   seen: boolean;
   introDone?: boolean;
   libraryFolder?: string;
+  /** KEY-670: first-use screen guides already seen, one flag per guide. */
+  guides?: Partial<Record<ScreenGuideId, true>>;
 }
 
 export type OnboardingMode = 'full' | 'setup' | 'tour';
@@ -61,6 +63,11 @@ export function parseOnboardingPreferences(value: unknown): OnboardingPreference
   if (typeof raw.libraryFolder === 'string' && raw.libraryFolder.trim()) {
     prefs.libraryFolder = raw.libraryFolder;
   }
+  if (raw.guides && typeof raw.guides === 'object') {
+    const guides: Partial<Record<ScreenGuideId, true>> = {};
+    for (const id of SCREEN_GUIDE_IDS) if ((raw.guides as Record<string, unknown>)[id] === true) guides[id] = true;
+    prefs.guides = guides;
+  }
   return prefs;
 }
 
@@ -93,4 +100,36 @@ export function resolveOnboardingArrowDelta(key: string, dir: 'ltr' | 'rtl'): -1
   if (key === 'ArrowRight') return dir === 'rtl' ? -1 : 1;
   if (key === 'ArrowLeft') return dir === 'rtl' ? 1 : -1;
   return 0;
+}
+
+/**
+ * KEY-670: each main screen gets a short first-use guide, shown full screen the first time it opens.
+ * The Quran guide waits while Quran memorisation is hidden for version one (KEY-775).
+ */
+export const SCREEN_GUIDE_IDS = ['library', 'reader', 'notes', 'cards', 'sunnah'] as const;
+export type ScreenGuideId = typeof SCREEN_GUIDE_IDS[number];
+
+const GUIDE_FOR_VIEW: Readonly<Record<string, ScreenGuideId>> = { library: 'library', reader: 'reader', notes: 'notes', cards: 'cards', sunnah: 'sunnah' };
+
+export function screenGuideForView(view: string): ScreenGuideId | null {
+  return GUIDE_FOR_VIEW[view] ?? null;
+}
+
+/** A guide waits until the app-wide welcome is finished, and then shows once. */
+export function screenGuideDue(value: unknown, id: ScreenGuideId): boolean {
+  const prefs = parseOnboardingPreferences(value);
+  if (!prefs.seen && prefs.introDone !== true) return false;
+  return prefs.guides?.[id] !== true;
+}
+
+/** Merges into what is saved now, so the other onboarding choices are kept. */
+export function withScreenGuideSeen(value: unknown, id: ScreenGuideId): OnboardingPreferences {
+  const base = value && typeof value === 'object' ? value as OnboardingPreferences : parseOnboardingPreferences(value);
+  const prefs = parseOnboardingPreferences(base);
+  return { ...base, guides: { ...prefs.guides, [id]: true } };
+}
+
+export function withScreenGuidesReset(value: unknown): OnboardingPreferences {
+  const base = value && typeof value === 'object' ? value as OnboardingPreferences : parseOnboardingPreferences(value);
+  return { ...base, guides: {} };
 }

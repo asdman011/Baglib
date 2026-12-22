@@ -33,6 +33,7 @@ import { LIBRARY_SERIES_OPEN } from '../../libs/library-series';
 import { STUDY_NOTE_OPEN } from '../../utils/study-navigation';
 import { FEED_OPEN_URL_EVENT } from '../../../shared/feed';
 import { FirstRunGuide } from './FirstRunGuide';
+import { ScreenGuideHost } from './ScreenGuide';
 import { useAppCloseBridge } from '../../utils/close-guard';
 import { StudyDeepLinkBridge } from '../notes/StudyDeepLinkBridge';
 import { BoardMigrationBanner } from '../notes/BoardMigrationBanner';
@@ -465,6 +466,7 @@ const AppLayoutContent: React.FC = () => {
       {/* System & Support Sheet */}
       <SupportSheet />
       <FirstRunGuide ready={!showSplash} />
+      <ScreenGuideHost ready={!showSplash} />
     </div>
   );
 };
