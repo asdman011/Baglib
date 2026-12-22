@@ -1,3 +1,16 @@
+## KEY-461: packaged check against the real coursera.org, no sign-in (2026-12-23). Agent: Claude Code. Status: check pushed; task stays In Progress
+- **New check:** `node scripts/key461-real-coursera/run.mjs [exe]`, run on `release/key591` with a throwaway profile and off-screen. It opens the tab through the app launcher → Coursera.
+- **Results:** AR and EN both passed with 0 errors.
+  - The real site loads in its own web view: `https://www.coursera.org/login?redirectTo=%2Fmy-learning`, titled "Coursera Login - Continue Learning".
+  - The page is drawn (52 links).
+  - Nothing from BagLib is exposed to the page: `window.electronAPI` and `require` are both undefined there.
+  - The BagLib toolbar is in the interface language.
+  - The screenshot is in `docs/agent-ops/reports/KEY-461/` (local).
+- **Still open:** the user's own sign-in, video playback and fullscreen.
+- **Files:**
+  - `scripts/key461-real-coursera/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-230: packaged check of the PDF and OCR tools (2026-12-23). Agent: Claude Code. Status: check pushed; task stays In Progress
 - **Request:** on 23 Dec the user said to start on KEY-230.
 - **New check:** `node scripts/key230-packaged-tools/run.mjs [exe]`, run against `release/key591/win-unpacked/Baglib.exe`, the slimmed KEY-591 build. It uses:
