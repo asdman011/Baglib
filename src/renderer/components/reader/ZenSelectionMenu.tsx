@@ -13,8 +13,7 @@ import {
   X,
   Check,
   Underline,
-  Strikethrough,
-} from 'lucide-react';
+  Strikethrough, Layers } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import { colorKeys } from './ReaderMarkupBar';
 import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
@@ -36,6 +35,8 @@ export interface ZenSelectionMenuProps {
   onSaveQuestion: (questionText: string) => void;
   onOpenDictionary: () => void;
   onOpenKnowledgeCard: () => void;
+  /** KEY-651: a review card from the selected words, without highlighting them. */
+  onMakeCard?: () => void;
   onOpenAI: () => void;
   onPlayTTS: () => void;
   onClose: () => void;
@@ -57,6 +58,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
   onSaveQuestion,
   onOpenDictionary,
   onOpenKnowledgeCard,
+  onMakeCard,
   onOpenAI,
   onPlayTTS,
   onClose,
@@ -258,6 +260,24 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                aria-label={t('knowledgeCardOpen')}>
                 <Library className="w-3.5 h-3.5" />
               </button>
+
+              {/* KEY-651: Make a card from the selection */}
+              {onMakeCard && <button
+                type="button"
+                data-selection-make-card
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMakeCard();
+                }}
+                title={t('highlightMakeCard')}
+                className="p-1.5 rounded-xl hover:bg-canvas text-primary-text transition-colors"
+               aria-label={t('highlightMakeCard')}>
+                <Layers className="w-3.5 h-3.5" />
+              </button>}
 
               {/* AI Research Assistant */}
               <button

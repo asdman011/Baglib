@@ -119,7 +119,8 @@ export function HighlightToCardPopover({
 
   const canSave = !saving && (
     mode === 'basic'
-      ? Boolean(front.trim() && back.trim())
+      // KEY-651: the front may be left for later; the card then waits in the Cards list, out of review.
+      ? Boolean(back.trim())
       : clozeRanges.length > 0
   );
 
@@ -202,14 +203,15 @@ export function HighlightToCardPopover({
               workId: target.bookId,
               language,
               noteTypeId: 'stock-basic',
-              deckId: selectedDeckId || undefined,
+              deckId: front.trim() ? selectedDeckId || undefined : undefined,
             },
       );
-      if (api.setMemorizing) {
+      const needsFront = mode === 'basic' && !front.trim();
+      if (api.setMemorizing && !needsFront) {
         await api.setMemorizing(saved.id, true);
       }
       window.dispatchEvent(new CustomEvent('baglib:knowledge-card-saved'));
-      showToast({ message: t('highlightCardCreatedToast') });
+      showToast({ message: t(needsFront ? 'highlightCardSavedNoFrontToast' : 'highlightCardCreatedToast') });
       onSaved?.(saved, target.highlightId);
       onClose();
     } catch {
@@ -261,7 +263,7 @@ export function HighlightToCardPopover({
     () =>
       mode === 'cloze'
         ? buildBidiPreviewSegments(clozeText, 'cloze-front')
-        : buildBidiPreviewSegments(front.trim() || t('highlightCardQuestionPlaceholder'), 'plain'),
+        : buildBidiPreviewSegments(front.trim(), 'plain'),
     [mode, clozeText, front, t],
   );
   const previewBackSegments = useMemo(
@@ -424,9 +426,14 @@ export function HighlightToCardPopover({
                 value={front}
                 onChange={e => setFront(e.target.value)}
                 placeholder={t('highlightCardQuestionPlaceholder')}
-                className="block w-full resize-none rounded-lg border border-subtle bg-canvas px-2.5 py-2 text-sm leading-relaxed text-main outline-none focus:border-primary"
+                className="block w-full resize-none rounded-lg border border-subtle bg-canvas px-2.5 py-2 text-sm leading-relaxed text-main outline-none placeholder:text-muted/70 focus:border-primary"
               />
             </label>
+            {!front.trim() && (
+              <p data-htc-no-front-warning role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                {t('highlightCardNoFrontWarning')}
+              </p>
+            )}
 
             <label className="block space-y-1">
               <span className="block text-[11px] font-medium text-muted">

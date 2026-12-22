@@ -1,3 +1,66 @@
+## KEY-651: highlight small bar, cards without a front, and the reader's Cards list (2026-12-22). Agent: Claude Code. Status: done, pushed
+- **Request (user, overnight queue):** build Jira comments 10976 and 10978.
+- **Toolbar flow:**
+  - Selecting text still opens the full toolbar.
+  - Tapping a highlight, or making a new one from the toolbar (colour, underline, strike), now opens a small bar: colours, Make a card, Comment, and "more".
+  - "More" opens the full popover, so no tool was removed.
+  - The new state is `compact` in `PdfMarkPopover.tsx`. In `FullPageBookReader.tsx`, `highlightSelection()` opens the bar at the selection's anchor.
+- **Cards from selected text:**
+  - A new Make a card button in the full selection toolbar (`ZenSelectionMenu` `onMakeCard`).
+  - `makeCard` added to the selection right-click menu.
+  - Both open the existing Make a card popup with the selection on the back.
+- **Front:**
+  - It starts empty, with "What is this talking about?" / "ما الذي يتحدث عنه هذا؟" as a grey placeholder only.
+  - While it is empty, a warning says the card won't go to review.
+  - A card can be saved without a front: Basic, from a book, with a back.
+- **Rules:**
+  - `validateCardInput` allows an empty front only for `sourceKind: 'book'` non-cloze cards with a back.
+  - `KnowledgeCardRepository.save` puts no front-less card into a deck, and de-duplicates front-less cards by back as well.
+  - `setMemorizing(id, true)` refuses a card without a front, so it never enters review.
+  - Adding a front (`update` + `setMemorizing`) puts the card into review.
+- **Cards list:**
+  - New `ReaderCardsPanel.tsx`, shown as a `cards` tab in the reader side panel (`READER_CHROME_TABS`, `READER_PANELS`; the tab grid is now 5).
+  - It shows every card of the book, with all/need-a-front filters and the "N cards need a front" count (`formatCountText`, six Arabic forms). Each front-less card has an inline front editor.
+  - "Add all highlights as cards" turns each highlight without a card into a front-less card.
+  - New IPC `knowledge-cards:for-work` → `repository.forWork(workId)`. It matches `book:<id>`, `#…` and `@…` refs, escaped. The reader's card marks now load from it instead of a paged title search.
+- **Not built:** the AI fronts button (KEY-774, after v1).
+- **Locales:** 25 new ar/en keys, and the placeholder value was changed.
+- **Checks:**
+  - `tsc` OK.
+  - `build:main` and `build:renderer` OK.
+  - `test-runner`: 3748/3748.
+  - New `tests/services/cards-without-front.test.ts`: 8 tests.
+  - The live check `node scripts/key651-cards-list-live/run.mjs` ran off-screen on the real AR and EN text-layer PDFs (read-only). All 10 checks passed in both languages, with 0 console or page errors. It covered:
+    - the small bar, and "more" opening the full popover;
+    - the empty front with its hint and the warning;
+    - saving without a front, so the card is out of review;
+    - the Cards list count, with Add all making 3 cards;
+    - writing a front putting the card in review;
+    - the review queue holding no front-less cards.
+  - Screenshots are in `docs/agent-ops/reports/KEY-651-cards/` (local).
+  - EPUB was not run live; it shares the same wiring.
+- **Files:**
+  - `src/shared/types/knowledge-cards.ts`
+  - `src/main/database/repositories/knowledge-card.repository.ts`
+  - `src/main/ipc/knowledge-cards.ts`
+  - `src/preload/index.ts`
+  - `src/renderer/components/actions/context-actions.ts`
+  - `src/renderer/components/reader/FullPageBookReader.tsx`
+  - `src/renderer/components/reader/HighlightToCardPopover.tsx`
+  - `src/renderer/components/reader/PdfMarkPopover.tsx`
+  - `src/renderer/components/reader/ReaderCardsPanel.tsx`
+  - `src/renderer/components/reader/ReaderSidePanel.tsx`
+  - `src/renderer/components/reader/ZenSelectionMenu.tsx`
+  - `src/renderer/components/reader/reader-chrome-state.ts`
+  - `src/renderer/components/reader/useReaderPanels.ts`
+  - `src/renderer/locales/ar.ts`
+  - `src/renderer/locales/en.ts`
+  - `tests/ui/reader-chrome.test.ts`
+  - `tests/services/cards-without-front.test.ts`
+  - `scripts/key651-cards-list-live/`
+  - `CURRENT_TASK.md`
+- **Database:** no schema change.
+
 ## KEY-775: Quran memorisation and review hidden for version one behind a feature flag (2026-12-22). Agent: Claude Code. Status: done, pushed
 - **Request (user):** hide Quran memorisation and Quran review (an experiment, not confirmed for v1) behind one flag that is off by default. Delete nothing. Keep general memorisation, Make a card (KEY-651), SRS, knowledge cards, other decks and scheduling, and existing users' Quran cards untouched.
 - **The flag:** new `src/shared/feature-flags.ts` with `FEATURE_FLAGS.quranMemorisation = false` and `featureEnabled()`. A test-only override exists. Set the flag to `true` to restore everything.

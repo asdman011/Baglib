@@ -20,13 +20,13 @@ export function ReaderSidePanel({ open, tab, onTab, onClose, width, onResize, di
     return () => query.removeEventListener('change', update);
   }, []);
   const close = useCallback(() => onClose(), [onClose]);
-  const tabs = <div role="tablist" aria-label={t('readerPanelTitle')} className="grid grid-cols-4 gap-1 border-b border-border p-2 shrink-0">
+  const tabs = <div role="tablist" aria-label={t('readerPanelTitle')} className="grid grid-cols-5 gap-1 border-b border-border p-2 shrink-0">
     {READER_CHROME_TABS.map((entry, index) => <button key={entry.id} type="button" role="tab" id={`${id}-${entry.id}`} aria-controls={`${id}-content`} aria-selected={tab === entry.id} tabIndex={tab === entry.id ? 0 : -1} data-reader-panel-tab={entry.id}
       onClick={() => onTab(entry.id)} onKeyDown={event => {
         const step = event.key === 'ArrowRight' ? (dir === 'rtl' ? -1 : 1) : event.key === 'ArrowLeft' ? (dir === 'rtl' ? 1 : -1) : 0;
         if (!step && event.key !== 'Home' && event.key !== 'End') return;
         event.preventDefault();
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? 3 : (index + step + 4) % 4;
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? READER_CHROME_TABS.length - 1 : (index + step + READER_CHROME_TABS.length) % READER_CHROME_TABS.length;
         onTab(READER_CHROME_TABS[next].id);
         document.getElementById(`${id}-${READER_CHROME_TABS[next].id}`)?.focus();
       }} className={`min-w-0 rounded-lg px-1 py-2 text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-focus ${tab === entry.id ? 'bg-primary/10 text-primary-text font-bold' : 'text-text-muted hover:bg-canvas'}`}>{t(entry.label)}</button>)}

@@ -269,6 +269,7 @@ export function registerKnowledgeCardIpc(): void {
   ipcMain.handle('knowledge-cards:save', (_, input: unknown) => repository().save(validateCardInput(input)));
   ipcMain.handle('knowledge-cards:preserved', () => repository().listPreserved());
   ipcMain.handle('knowledge-cards:remove', (_, id: unknown) => repository().remove(cardId(id)));
+  ipcMain.handle('knowledge-cards:for-work', (_, workId: unknown) => repository().forWork(cardId(workId)));
   ipcMain.handle('knowledge-cards:set-memorizing', (_, id: unknown, memorizing: unknown) => repository().setMemorizing(cardId(id), memorizing === true));
 
   // Card Notes & Note Types (ADR-017 / KEY-390)

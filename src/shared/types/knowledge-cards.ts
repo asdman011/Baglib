@@ -160,6 +160,8 @@ export interface KnowledgeCardsAPI {
   listPreserved(): Promise<PreservedKnowledge[]>;
   remove(id: string): Promise<boolean>;
   setMemorizing(id: string, memorizing: boolean): Promise<boolean>;
+  /** KEY-651: every card made from this book, newest first, with or without a front. */
+  forWork(workId: string): Promise<KnowledgeCard[]>;
 }
 
 const optionalField = (value: unknown): string | undefined => {
@@ -168,12 +170,17 @@ const optionalField = (value: unknown): string | undefined => {
   return value;
 };
 
+/** KEY-651: a card without a front is kept in its book's card list and never goes to review until it gets one. */
+export const cardNeedsFront = (card: Pick<KnowledgeCard, 'front'>): boolean => !card.front.trim();
+
 /** Text is kept exactly as given, because sacred text must stay verbatim. */
 export function validateCardInput(input: unknown): SaveCardInput {
   const value = (input ?? {}) as Record<string, unknown>;
   const { front, back, sourceKind } = value;
-  if (typeof front !== 'string' || !front.trim() || front.length > MAX_CARD_TEXT) throw new Error('invalid-request');
+  if (typeof front !== 'string' || front.length > MAX_CARD_TEXT) throw new Error('invalid-request');
   if (typeof back !== 'string' || back.length > MAX_CARD_TEXT) throw new Error('invalid-request');
+  // KEY-651: a question card from a book may wait for its front (it stays out of review until it has one); every other card needs a front.
+  if (!front.trim() && !(sourceKind === 'book' && back.trim() && value.noteTypeId !== 'stock-cloze')) throw new Error('invalid-request');
   if (!CARD_SOURCE_KINDS.includes(sourceKind as CardSourceKind)) throw new Error('invalid-request');
   if (['quran','hadith','poetry'].includes(sourceKind as string) && (value.questionKind && value.questionKind !== 'recall' || value.payload)) throw new Error('invalid-request');
   const tags = Array.isArray(value.tags)

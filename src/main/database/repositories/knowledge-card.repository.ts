@@ -76,7 +76,7 @@ export class KnowledgeCardRepository {
     input=validateCardInput(input);
     return this.db.transaction(() => {
       const existing = this.db.prepare(`${getCardSelect(this.db)}
-        WHERE k.deleted_at IS NULL AND c.source_kind = ? AND c.source_ref IS ? AND c.front = ? AND c.question_kind=? AND c.payload_json IS ?`).get(input.sourceKind, input.sourceRef ?? null, input.front,input.questionKind??'recall',input.payload?JSON.stringify(input.payload):null) as CardRow | undefined;
+        WHERE k.deleted_at IS NULL AND c.source_kind = ? AND c.source_ref IS ? AND c.front = ? AND c.question_kind=? AND c.payload_json IS ?${input.front.trim() ? '' : ' AND c.back = ?'}`).get(input.sourceKind, input.sourceRef ?? null, input.front,input.questionKind??'recall',input.payload?JSON.stringify(input.payload):null, ...(input.front.trim() ? [] : [input.back])) as CardRow | undefined;
       if (existing) return toCard(existing);
       const id = randomUUID();
       const now = new Date().toISOString();
@@ -109,7 +109,8 @@ export class KnowledgeCardRepository {
           .run(id, input.front, input.back, input.sourceKind, input.sourceRef ?? null, input.sourceLabel ?? null, input.language ?? null, input.questionKind ?? 'recall', input.payload ? JSON.stringify(input.payload) : null);
       }
       });
-      if (input.deckId) {
+      // KEY-651: a card without a front is not put in a deck until it gets one.
+      if (input.deckId && input.front.trim()) {
         const hasDeckTable = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='deck'").get());
         if (hasDeckTable && this.db.prepare('SELECT 1 FROM deck WHERE id = ?').get(input.deckId)) {
           const maxPos = (this.db.prepare(`SELECT COALESCE(MAX(position), 0) AS maxPos FROM deck_card WHERE deck_id = ?`).get(input.deckId) as { maxPos: number }).maxPos;
@@ -168,6 +169,15 @@ export class KnowledgeCardRepository {
   }
   private get(id:string):KnowledgeCard { return toCard(this.db.prepare(`${getCardSelect(this.db)} WHERE k.id=?`).get(id) as CardRow); }
 
+  /** KEY-651: the cards made from one book, newest first (the reader's Cards list). */
+  forWork(workId: string): KnowledgeCard[] {
+    if (!workId) return [];
+    const prefix = 'book:' + workId.replace(/[\\%_]/gu, ch => '\\' + ch);
+    return (this.db.prepare(`${getCardSelect(this.db)}
+      WHERE k.deleted_at IS NULL AND c.source_kind = 'book' AND (k.work_id = ? OR c.source_ref = ? OR c.source_ref LIKE ? ESCAPE '\\' OR c.source_ref LIKE ? ESCAPE '\\')
+      ORDER BY k.created_at DESC LIMIT 2000`).all(workId, 'book:' + workId, prefix + '#%', prefix + '@%') as CardRow[]).map(toCard);
+  }
+
   /** Notes and highlights whose book was deleted. Cards stay in the card list. */
   listPreserved(): PreservedKnowledge[] {
     return this.db.prepare(`
@@ -196,7 +206,10 @@ export class KnowledgeCardRepository {
 
   /** Taking a card out keeps its progress, so adding it back continues from there. */
   setMemorizing(id: string, memorizing: boolean): boolean {
-    if (!this.db.prepare('SELECT 1 FROM card_detail c JOIN knowledge k ON k.id=c.knowledge_id WHERE c.knowledge_id = ? AND k.deleted_at IS NULL').get(id)) return false;
+    const card = this.db.prepare('SELECT c.front FROM card_detail c JOIN knowledge k ON k.id=c.knowledge_id WHERE c.knowledge_id = ? AND k.deleted_at IS NULL').get(id) as { front: string } | undefined;
+    if (!card) return false;
+    // KEY-651: a card without a front never goes to review.
+    if (memorizing && !card.front.trim()) return false;
     const hasDeckTable = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='deck'").get());
     const now = new Date().toISOString();
 

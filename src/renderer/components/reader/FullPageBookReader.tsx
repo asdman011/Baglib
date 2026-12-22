@@ -85,6 +85,7 @@ import {
 import { ReaderHeader } from './ReaderHeader';
 import { ReaderSidePanel } from './ReaderSidePanel';
 import { PdfMarksList } from './PdfMarksList';
+import { ReaderCardsPanel } from './ReaderCardsPanel';
 import { useReaderChrome } from './useReaderChrome';
 import type { PdfReview } from '../../../shared/types/pdf-collaboration';
 import chromeStyles from './reader-chrome.module.css';
@@ -99,7 +100,7 @@ const ReaderReadingPill = React.lazy(() => import('./ReaderReadingPill').then(mo
 import { PdfMarkupProvider } from './PdfMarkupLayer';
 import { PdfMarkPopover } from './PdfMarkPopover';
 import { HighlightToCardPopover, type HighlightToCardTarget } from './HighlightToCardPopover';
-import { deriveCardMarkIds } from '../../../shared/highlight-to-card';
+import { deriveCardMarkIds, detectPassageLocale } from '../../../shared/highlight-to-card';
 import { annotationPage } from '../../../shared/annotation-location';
 import { COMMENT_DRAFT, ReaderComments, commentColor, type ReaderCommentsHandle } from './ReaderComments';
 import { DocumentPropertiesDialog, PagePointerTools, PrintPagesDialog, ReaderPageMenu, type PagePointer } from './ReaderPageMenu';
@@ -2679,6 +2680,30 @@ const SourceBookReader: React.FC = () => {
     return String(safePage);
   };
 
+  /** KEY-651: the mark saved last, so a new highlight can open its small bar. */
+  const lastSavedMarkRef = useRef<KnowledgeItemDTO | null>(null);
+  /** Highlights the selection, then shows the highlight's small bar where the selection was. */
+  const highlightSelection = async (color: string, style?: 'underline' | 'strike') => {
+    const at = releaseAnchor;
+    lastSavedMarkRef.current = null;
+    if (!await handleSaveKnowledge('highlight', color, undefined, undefined, undefined, undefined, style)) return;
+    const item = lastSavedMarkRef.current as KnowledgeItemDTO | null;
+    if (item && at) setOpenMark(previous => ({ item, at, request: (previous?.request ?? 0) + 1 }));
+  };
+  /** KEY-651: a card from selected words that were not highlighted. */
+  const makeCardFromSelection = () => {
+    if (!activeBook || !selectedText.trim()) return;
+    try {
+      const input = selectionCard();
+      setCardPopoverTarget({
+        highlightId: '', text: selectedText.trim(), bookId: activeBook.id, bookTitle: activeBook.title, sourceRef: input.sourceRef!,
+        page: isReflowable ? null : Math.max(1, pendingSelection?.pageNumber ?? pdfSelectionInfo?.pageNumber ?? readingPage), chapter: null, anchor: releaseAnchor,
+      });
+    } catch {
+      setShowToast(t('feedbackActionFailed'));
+    }
+  };
+
   const handleSaveKnowledge = async (
     type: KnowledgeType,
     color?: string,
@@ -2710,6 +2735,7 @@ const SourceBookReader: React.FC = () => {
         color: color || activeHighlightColor,
       });
       setKnowledgeItems(previous => [saved.item, ...previous.filter(item => item.id !== saved.item.id)]);
+      lastSavedMarkRef.current = saved.item;
       const annotation = saved.annotation;
       if (annotation) {
         setAnnotations(previous => [annotation, ...previous.filter(item => item.id !== annotation.id)]);
@@ -2788,12 +2814,13 @@ const SourceBookReader: React.FC = () => {
     const workId = activeBook?.id;
     const title = activeBook?.title;
     const loadCards = () => {
-      if (!workId || !window.electronAPI?.knowledgeCards?.list) {
+      if (!workId || !window.electronAPI?.knowledgeCards?.forWork) {
         if (alive) setBookCards([]);
         return;
       }
+      // KEY-651: every card of this book, not a page of a title search.
       void window.electronAPI.knowledgeCards
-        .list({ search: title || '' })
+        .forWork(workId)
         .then(rows => {
           if (alive) setBookCards(Array.isArray(rows) ? rows : []);
         })
@@ -2852,6 +2879,53 @@ const SourceBookReader: React.FC = () => {
       anchor: anchor ?? null,
     });
   }, [activeBook, readingPage]);
+
+  /** KEY-651: the highlights in this book that have no card yet, with the place each card should point back to. */
+  const highlightsWithoutCard = useMemo(() => {
+    if (!activeBook) return [] as { id: string; text: string; sourceRef: string }[];
+    const list: { id: string; text: string; sourceRef: string }[] = [];
+    const seen = new Set<string>();
+    for (const item of knowledgeItems) {
+      if ((item.knowledgeType ?? item.type) !== 'highlight' || cardMarkIds.has(item.id)) continue;
+      const text = (item.quotedText || '').trim();
+      if (!text) continue;
+      const epubLoc = parseEpubLocation(item.location);
+      const page = epubLoc?.page ?? markPage(item.location) ?? 1;
+      try {
+        list.push({ id: item.id, text, sourceRef: epubLoc?.cfi ? bookCfiTarget(activeBook, epubLoc.cfi) : bookStudyTarget(activeBook, Math.max(1, page)) });
+        seen.add(item.id);
+      } catch { /* a place that cannot be linked is skipped */ }
+    }
+    for (const ann of annotations) {
+      if (ann.type !== 'highlight' || seen.has(ann.id) || cardMarkIds.has(ann.id)) continue;
+      const text = (ann.selectedText || '').trim();
+      if (!text) continue;
+      const isCfi = typeof ann.locationCfiOrPage === 'string' && ann.locationCfiOrPage.startsWith('epubcfi(');
+      try {
+        list.push({ id: ann.id, text, sourceRef: isCfi ? bookCfiTarget(activeBook, ann.locationCfiOrPage) : bookStudyTarget(activeBook, Math.max(1, annotationPage(ann.locationCfiOrPage) ?? 1)) });
+      } catch { /* skipped */ }
+    }
+    return list;
+  }, [activeBook, knowledgeItems, annotations, cardMarkIds]);
+
+  /** Each highlight without a card becomes one: the highlight on the back, the front left for the reader to write. */
+  const addHighlightsAsCards = useCallback(async () => {
+    if (!activeBook) return 0;
+    const api = window.electronAPI.knowledgeCards;
+    const made = new Set<string>();
+    for (const highlight of highlightsWithoutCard) {
+      await api.save({
+        front: '', back: highlight.text, sourceKind: 'book', sourceRef: highlight.sourceRef, sourceLabel: activeBook.title.slice(0, 500),
+        workId: activeBook.id, language: detectPassageLocale(highlight.text, workspaceLang), noteTypeId: 'stock-basic',
+      });
+      made.add(highlight.id);
+    }
+    if (made.size) {
+      setExtraCardMarkIds(previous => new Set([...previous, ...made]));
+      window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
+    }
+    return made.size;
+  }, [activeBook, highlightsWithoutCard, workspaceLang]);
 
   const openAnnotationToCard = useCallback((ann: AnnotationDTO) => {
     if (!activeBook) return;
@@ -3612,6 +3686,7 @@ const SourceBookReader: React.FC = () => {
       openAssistant({ sources: [{ target, label }] });
     } : undefined,
     practice: () => studySelection('practice'), review: () => studySelection('review'),
+    makeCard: activeBook && selectedText ? makeCardFromSelection : undefined,
     note: () => { if (selectionAt) commentSelection(selectionAt); },
     colors: { children: HIGHLIGHT_COLORS.map(color => ({id:color.id,label:t(colorKeys[color.id]),icon:<span className="inline-block size-3 rounded-full" style={{backgroundColor:color.hex}} />,onClick:()=>handleSaveKnowledge('highlight',color.id)})) },
     copy: () => {
@@ -3632,9 +3707,10 @@ const SourceBookReader: React.FC = () => {
         bookTitle={activeBook.title}
         bookAuthor={activeBook.author}
         bookPublisher={activeBook.publisher}
-        onApplyHighlight={(colorId) => handleSaveKnowledge('highlight', colorId)}
-        onApplyUnderline={() => handleSaveKnowledge('highlight', activeHighlightColor, undefined, undefined, undefined, undefined, 'underline')}
-        onApplyStrike={() => handleSaveKnowledge('highlight', activeHighlightColor, undefined, undefined, undefined, undefined, 'strike')}
+        onApplyHighlight={(colorId) => highlightSelection(colorId)}
+        onApplyUnderline={() => highlightSelection(activeHighlightColor, 'underline')}
+        onApplyStrike={() => highlightSelection(activeHighlightColor, 'strike')}
+        onMakeCard={makeCardFromSelection}
         onComment={commentSelection}
         onSaveQuote={(contextNote) =>
           handleSaveKnowledge('quote', undefined, undefined, contextNote)
@@ -4156,6 +4232,11 @@ const SourceBookReader: React.FC = () => {
           onJump={(page, cfi) => {
             if (cfi && isReflowable) { try { (bookDoc?.rendition as { display?: (target: string) => void } | undefined)?.display?.(cfi); } catch {} }
             setPreviousJumpPage(readingPage); setReadingPage(Math.min(maxBookPages, Math.max(1, page)));
+          }} />}
+        {chrome.tab === 'cards' && activeBook && <ReaderCardsPanel workId={activeBook.id} t={t} highlightsWithoutCard={highlightsWithoutCard.length} onAddHighlights={addHighlightsAsCards}
+          onJump={(page, cfi) => {
+            if (cfi && isReflowable) { try { (bookDoc?.rendition as { display?: (target: string) => void } | undefined)?.display?.(cfi); } catch {} return; }
+            if (page) { setPreviousJumpPage(readingPage); setReadingPage(Math.min(maxBookPages, Math.max(1, page))); }
           }} />}
         {chrome.tab === 'annotations' && (<AnnotationsDrawer
           embedded
@@ -5450,13 +5531,14 @@ const SourceBookReader: React.FC = () => {
       )}
       {cardPopoverTarget && (
         <HighlightToCardPopover
-          key={cardPopoverTarget.highlightId}
+          key={cardPopoverTarget.highlightId || cardPopoverTarget.sourceRef + cardPopoverTarget.text.length}
           target={cardPopoverTarget}
           lang={workspaceLang}
           dir={workspaceDir}
           t={t}
           onClose={() => setCardPopoverTarget(null)}
           onSaved={(_card, highlightId) => {
+            if (!highlightId) return;
             setExtraCardMarkIds(prev => {
               const next = new Set(prev);
               next.add(highlightId);

@@ -3,6 +3,8 @@
 export const READER_CHROME_TABS = [
   { id: 'toc', label: 'readerPanelOutline' },
   { id: 'knowledge', label: 'readerPanelMarks' },
+  // KEY-651: the cards made from this book, next to its marks.
+  { id: 'cards', label: 'readerPanelCards' },
   { id: 'annotations', label: 'readerPanelNotes' },
   { id: 'search', label: 'readerPanelSearch' },
 ] as const satisfies readonly { id: string; label: TranslationKey }[];

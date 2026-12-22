@@ -1596,6 +1596,7 @@ export const API = {
     listPreserved: () => ipcRenderer.invoke('knowledge-cards:preserved'),
     remove: id => ipcRenderer.invoke('knowledge-cards:remove', id),
     setMemorizing: (id, memorizing) => ipcRenderer.invoke('knowledge-cards:set-memorizing', id, memorizing),
+    forWork: (workId) => ipcRenderer.invoke('knowledge-cards:for-work', workId),
   } satisfies import('../shared/types/knowledge-cards').KnowledgeCardsAPI,
   cardNotes: {
     listTypes: () => ipcRenderer.invoke('card-notes:list-types'),

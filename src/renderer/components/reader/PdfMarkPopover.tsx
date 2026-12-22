@@ -4,7 +4,7 @@ import { ActionMenu } from '../actions/ActionMenu';
 import { measurementLabel } from '../../../shared/pdf-study-tools';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import React, { useEffect, useState } from 'react';
-import { BookmarkPlus, Copy, Layers, MessageSquarePlus, Trash2, X } from 'lucide-react';
+import { BookmarkPlus, Copy, Layers, MessageSquarePlus, MoreHorizontal, Trash2, X } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { isEmbeddedMarkLocation } from '../../../shared/pdf-owned-annotations';
 import { patchLocation } from '../../../shared/reader-comments';
@@ -56,6 +56,8 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
   const [importing, setImporting] = useState(false);
   const textMark = !embeddedFreeText && (embedded !== null || kind === 'highlight' || kind === 'underline' || kind === 'strike');
   const [tab, setTab] = useState<'content' | 'comments'>(kind === 'pin' ? 'comments' : 'content');
+  // KEY-651: a highlight opens as a small bar (colours, Make a card, Comment, more); "more" opens everything else.
+  const [compact, setCompact] = useState(textMark && !embedded && !initialContext);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
@@ -167,6 +169,26 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
     colors: mark?.shape === 'stamp' ? undefined : {children:HIGHLIGHT_COLORS.map(color=>({id:color.id,label:t(colorKeys[color.id]),icon:<span className="inline-block size-3 rounded-full" style={{backgroundColor:color.hex}} />,onClick:()=>{contextChosen.current=true;return save({color:color.id});}}))},
     delete: () => {contextChosen.current=true;return remove();},
   }} />;
+  if (compact) {
+    const barLeft = Math.max(8, Math.min(at.x - 140, window.innerWidth - 300));
+    const barTop = Math.max(8, Math.min(at.y + 14, window.innerHeight - 60));
+    return <div role="toolbar" aria-label={t('highlightBarLabel')} data-pdf-mark-popover={kind} data-highlight-bar
+      className="fixed z-[95] flex items-center gap-1 rounded-full border border-subtle bg-surface px-2 py-1.5 text-main shadow-xl animate-in fade-in zoom-in-95 duration-150"
+      style={{ left: barLeft, top: barTop }}>
+      {HIGHLIGHT_COLORS.map(swatch => <button key={swatch.id} type="button" data-mark-color={swatch.id} aria-pressed={activeColor === swatch.id} aria-label={t(colorKeys[swatch.id])} title={t(colorKeys[swatch.id])}
+        onClick={() => void save({ color: swatch.id })}
+        className={`size-5 rounded-full border border-black/10 transition-transform hover:scale-110 ${activeColor === swatch.id ? 'ring-2 ring-emerald-500 ring-offset-1 ring-offset-surface' : ''}`} style={{ backgroundColor: swatch.hex }} />)}
+      <span className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
+      {onMakeCard && (item.quotedText || item.noteContent) && <button type="button" data-mark-make-card onClick={() => onMakeCard(item, at)} title={t('highlightMakeCard')}
+        className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary-text hover:bg-primary/10"><Layers size={13} aria-hidden="true" />{t('highlightMakeCard')}</button>}
+      <button type="button" data-mark-comment onClick={() => { if (onComment) onComment(item); else { setTab('comments'); setCompact(false); } }} title={t('commentAdd')}
+        className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs hover:bg-canvas"><MessageSquarePlus size={13} aria-hidden="true" />{t('markKindComments')}</button>
+      <button type="button" data-highlight-bar-more aria-label={t('highlightBarMore')} title={t('highlightBarMore')} onClick={() => setCompact(false)}
+        className="rounded-full p-1.5 text-muted hover:bg-canvas hover:text-main"><MoreHorizontal size={14} aria-hidden="true" /></button>
+      {failed && <span role="alert" className="sr-only">{t('studyActionFailed')}</span>}
+    </div>;
+  }
+
   return (
     <div
       role="dialog"
