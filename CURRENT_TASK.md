@@ -1,3 +1,14 @@
+## KEY-773/774/777/778/779: research and plan only (2026-12-23). Agent: Claude Code. Status: plan pushed; nothing built
+- **Why not built:** the user asked to work tonight's new tickets. All five are labelled later, idea or needs-review, and version one ships on 30 Dec, so they got research and a plan, not code (the "question every request" rule).
+- **Plan:** `docs/features/feature - Marks across books and rereading (KEY-773 774 777 778 779).md`. It has:
+  - what exists in the code: the Marks list jump, `knowledge:get-all`, the KEY-651 Cards list;
+  - research with sources: LiquidText collapse, Readwise themed reviews, the premade vs. self-made cards study;
+  - phases A–F, risks, and four decisions for the user.
+- **Research:** Gemini in the built-in browser was signed out, so Claude used web search instead.
+- **Files:**
+  - the plan doc
+  - `CURRENT_TASK.md`
+
 ## KEY-707: first version-one screen walk-through, seven fixes (2026-12-23). Agent: Claude Code. Status: fixes pushed; task stays In Progress
 - **Timing:** the plan has the full walk on 27–28 Dec, after the tester fixes. The user asked for it to start now, so this is the first pass; it is repeated after the tester fixes.
 - **How:** `node scripts/key707-screen-walk/run.mjs [exe]` runs the packaged build (`release/key707`, built with `--dir`) with a throwaway profile, off-screen, in AR and EN.
