@@ -997,6 +997,15 @@ app.whenReady().then(async () => {
   // Live harnesses start with empty dictionaries unless they ask for this.
   if (!isLiveHarnessRun() || process.env.BAGLIB_LEXICON_AUTO === '1') setTimeout(() => { if (!shutdownStarted) void installSuppliedLexicons(); }, 5000);
 
+  // KEY-634: AI keys saved before they were encrypted are encrypted once the start has settled,
+  // whether or not the AI add-on is on (reading the settings encrypts a plain row).
+  setTimeout(() => {
+    if (shutdownStarted) return;
+    void import('./services/ai/ai-research.service')
+      .then(({ AIResearchService }) => { AIResearchService.getInstance().getSettings(); })
+      .catch(error => console.warn('[baglib:ai] Key protection skipped:', errorMessage(error)));
+  }, 8000).unref?.();
+
   // KEY-622: remove old update backups and failed poetry imports, after the start has settled.
   if (!isLiveHarnessRun()) setTimeout(() => {
     if (shutdownStarted) return;

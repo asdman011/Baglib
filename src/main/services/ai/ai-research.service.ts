@@ -28,6 +28,7 @@ import {
   buildBiographicalTarajimPrompt,
 } from '../../../shared/utils/ai-prompts';
 import { AIProviderService, HealthCheckResult } from './ai-provider.service';
+import { electronCipher, hasPlainSecrets, openSecrets, sealSecrets, type SecretCipher } from './ai-secret-store';
 import { TranslationService } from './translation.service';
 
 export const DEFAULT_AI_SETTINGS: AISettings = {
@@ -54,8 +55,11 @@ export class AIResearchService {
   private aiProvider: AIProviderService;
   private translationService: TranslationService;
 
-  constructor(db?: Database.Database) {
+  private cipher: SecretCipher | null;
+
+  constructor(db?: Database.Database, cipher: SecretCipher | null = electronCipher()) {
     this.db = db ?? getDatabase();
+    this.cipher = cipher;
     this.settingsRepo = new SqliteSettingsRepository(this.db);
     this.aiProvider = AIProviderService.getInstance();
     this.translationService = TranslationService.getInstance();
@@ -73,7 +77,10 @@ export class AIResearchService {
    */
   public getSettings(): AISettings {
     try {
-      const stored = this.settingsRepo.get<Partial<AISettings>>(SETTINGS_KEY);
+      const raw = this.settingsRepo.get<Partial<AISettings>>(SETTINGS_KEY);
+      // KEY-634: a row saved before keys were encrypted is encrypted the first time it is read.
+      if (raw && hasPlainSecrets(raw) && this.cipher?.available()) this.settingsRepo.set(SETTINGS_KEY, sealSecrets(raw, this.cipher));
+      const stored = raw ? openSecrets(raw, this.cipher) : raw;
       return {
         ...DEFAULT_AI_SETTINGS,
         ...(stored || {}),
@@ -99,7 +106,7 @@ export class AIResearchService {
       },
     };
     if (translationDestination(current)?.key !== translationDestination(merged)?.key) merged.translationConsent = undefined;
-    this.settingsRepo.set(SETTINGS_KEY, merged);
+    this.settingsRepo.set(SETTINGS_KEY, sealSecrets(merged, this.cipher));
     return merged;
   }
 

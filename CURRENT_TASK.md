@@ -1,3 +1,33 @@
+## KEY-634: AI service keys stored encrypted with Windows protection (2026-12-23). Agent: Claude Code. Status: done, pushed
+- **Approval:** the Security epic KEY-571 is locked. On 23 Dec the user wrote "start on key 707 and key 634 and … 230 and … 461", which counts as the yes for this task only. The rest of KEY-571 stays locked.
+- **Change:**
+  - New `src/main/services/ai/ai-secret-store.ts`:
+    - it covers `apiKey`, `customApiKey`, `geminiApiKey`, `claudeApiKey` and `translationApiKey`;
+    - each is stored as `enc:v1:<base64>` through Electron safeStorage (DPAPI), using the same "secure" check as courses.ts (no `basic_text`).
+    - If encryption isn't available, keys stay plain and usable, and are sealed on a later start.
+    - A key that can't be decrypted (a database copied from another PC or account) is dropped, so the user is asked again.
+  - `AIResearchService`:
+    - `saveSettings` seals the keys;
+    - `getSettings` opens them, and re-saves a plain row sealed the first time it reads it (the migration);
+    - the cipher can be injected for tests.
+  - `src/main/index.ts`: 8 s after start, reads the AI settings once through a lazy import, so a plain row is migrated even when the AI add-on is off.
+  - Callers and the settings screen are unchanged: they still get plain keys from `getSettings`.
+  - Data export already strips `*ApiKey` fields (`data-export-settings.ts`).
+- **Checks:**
+  - `tests/services/ai-key-protection.test.ts`: 4 tests, pass.
+  - The AI and privacy tests pass.
+  - Live: `node scripts/key634-key-protection-live/run.mjs` runs in Electron with real safeStorage on a throwaway database. Encryption is available, the old plain key is migrated out of the row, the new key is never written in plain, and both read back. All passed.
+  - `tsc` and build:main pass.
+  - `test-runner`: 3763/3764. The one failure was `poetry-pack.test.ts` "an existing partition is kept…", which hit ENOTEMPTY while removing its temp folder; it passed 3/3 when rerun alone. It is a Windows temp-cleanup flake, unrelated.
+- **Not done:** no full-app check through the AI settings screen. Its data path is unchanged: the screen talks to `getSettings`/`saveSettings`.
+- **Files:**
+  - `src/main/services/ai/ai-secret-store.ts`
+  - `src/main/services/ai/ai-research.service.ts`
+  - `src/main/index.ts`
+  - `tests/services/ai-key-protection.test.ts`
+  - `scripts/key634-key-protection-live/{check.ts,run.mjs}`
+  - `CURRENT_TASK.md`
+
 ## KEY-591: build-only tools left out of the installed app (2026-12-22). Agent: Claude Code. Status: done, pushed
 - **Request:** the user's overnight queue item 4. Putting it in the queue counts as the yes for this packaging change (KEY-371 rule).
 - **Measured** in `release/0.2.0-waraqa` (app.asar node_modules is 561 MB):
