@@ -1,3 +1,24 @@
+## KEY-230: packaged check of the PDF and OCR tools (2026-12-23). Agent: Claude Code. Status: check pushed; task stays In Progress
+- **Request:** on 23 Dec the user said to start on KEY-230.
+- **New check:** `node scripts/key230-packaged-tools/run.mjs [exe]`, run against `release/key591/win-unpacked/Baglib.exe`, the slimmed KEY-591 build. It uses:
+  - a throwaway profile per language and the window off-screen;
+  - PATH limited to `C:\Windows\System32;C:\Windows`, so only the shipped tools can be used.
+- **Results:** AR and EN both passed with 0 page errors.
+  - **Hub tool:** Stirling-PDF 3.2.2 is started on demand and `extract-pages` 1,2 ran on real books (السكران AR, "Why lyrics last" EN). Each gave a `%PDF-` output in about 9 s.
+  - **Clip to PDF:** `clipper.clipHtml` (WeasyPrint) turned Arabic RTL and English pages into real PDF files.
+  - **OCR, Arabic:** Waraqa read تهافت الفلاسفة p50 (real scanned file): 304 words of Arabic, about 5–8 s.
+  - **OCR, English:** ocrmypdf/Tesseract read a page drawn in the check (no English scanned real file exists): 19 words, exact text.
+  - **Engine status:** tesseract, ocrmypdf, ghostscript and weasyprint are present; libreoffice and qpdf are not shipped. All Hub capabilities report available.
+- **Already done earlier:** the EPUB novel image collision from KEY-216 was fixed in 2c1621b8, which gives each chapter its own `ch{n}_img` prefix and is covered by the epub-packager tests.
+- **Still open, so KEY-230 stays In Progress:**
+  - `setup-pdf-engine.ps1` from an empty folder, and torch/transformers for PaddleOCR-VL. Both are large downloads, so they need the user's yes; Waraqa is the default engine now.
+  - A clean machine or VM.
+  - Code signing.
+  - Licence sign-off for AGPL/GPL.
+- **Files:**
+  - `scripts/key230-packaged-tools/run.mjs`
+  - `CURRENT_TASK.md`
+
 ## KEY-634: AI service keys stored encrypted with Windows protection (2026-12-23). Agent: Claude Code. Status: done, pushed
 - **Approval:** the Security epic KEY-571 is locked. On 23 Dec the user wrote "start on key 707 and key 634 and … 230 and … 461", which counts as the yes for this task only. The rest of KEY-571 stays locked.
 - **Change:**
