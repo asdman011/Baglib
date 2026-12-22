@@ -18,6 +18,7 @@ import { exportNotesAsCsv, exportNotesAsLatex, importNotesFromMarkdown } from '.
 import { importDocxXml, importNotesCsv, importPlainMarkdown, safeFolderName, type ImportedNote } from '../../shared/note-import';
 import { studyLinkText, validStudyTarget } from '../../shared/study-notes';
 import { readdir } from 'node:fs/promises';
+import { MAX_NOTE_HTML, noteHtmlDocument } from '../../shared/note-export-html';
 import { randomUUID } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { extractVoiceIdsFromMarkdown } from '../../shared/voice-notes';
@@ -290,6 +291,30 @@ export function registerStudyNotesIpc(): void {
     })();
     changed();
     return { count: notes.length };
+  });
+  // KEY-776: one note as a PDF, as the Editor exports a manuscript. The block editor's HTML is printed in a hidden
+  // window that runs no script and has no bridge, at a path the user picks.
+  ipcMain.handle('study-notes:export-pdf', async (event, title: unknown, html: unknown, language: unknown) => {
+    authorize(event);
+    if (typeof title !== 'string' || title.length > 1000 || typeof html !== 'string' || html.length > MAX_NOTE_HTML) throw new Error('invalid-request');
+    const lang = language === 'ar' ? 'ar' : 'en';
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const name = safeFolderName(title.trim() || translations[lang].dashScratchpadGeneralNote);
+    const options = { defaultPath: `${name}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] };
+    const choice = await (owner ? dialog.showSaveDialog(owner, options) : dialog.showSaveDialog(options));
+    if (choice.canceled || !choice.filePath) return null;
+    const win = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    try {
+      win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      win.webContents.on('will-navigate', navigation => navigation.preventDefault());
+      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(noteHtmlDocument(title, html, lang))}`);
+      const pdf = await win.webContents.printToPDF({ printBackground: true, pageSize: 'A4' });
+      const file = choice.filePath.toLowerCase().endsWith('.pdf') ? choice.filePath : `${choice.filePath}.pdf`;
+      await writeFile(file, pdf);
+      return { file };
+    } finally {
+      if (!win.isDestroyed()) win.destroy();
+    }
   });
   // Word export (S8): the chosen notes as one .docx at a path the user picks; headings in the interface language.
   ipcMain.handle('study-notes:export-word', async (event, ids: unknown, language: unknown, layout: unknown, canvas?: unknown) => {

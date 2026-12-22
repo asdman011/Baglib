@@ -391,6 +391,57 @@ class QuickNoteFrameController {
     return this.inTurn(async () => { await this.session?.setMode?.(mode); this.syncGeometry(); });
   }
 
+  /** KEY-776: the Editor's canvas tools, here for the note in this place. False when the editor is not here. */
+  canvasTool(slot: HTMLElement | null, tool: 'fit' | 'zoomIn' | 'zoomOut'): boolean {
+    if (!this.isReady(slot) || this.mode !== 'edgeless' || !this.session) return false;
+    if (tool === 'fit') { if (!this.session.fitToScreen) return false; this.session.fitToScreen(); return true; }
+    const zoom = tool === 'zoomIn' ? this.session.zoomIn : this.session.zoomOut;
+    if (!zoom) return false;
+    zoom.call(this.session);
+    return true;
+  }
+
+  /** KEY-776: lays the note's quoted sources out on the canvas in frames, as the Editor's "Arrange sources" does. */
+  arrangeSources(slot: HTMLElement | null, lang: 'ar' | 'en'): Promise<{ arranged: boolean; counts: Record<string, number> } | null> {
+    return this.inTurn(async () => {
+      if (!this.isReady(slot) || !this.session?.arrangeSources) return null;
+      const result = await this.session.arrangeSources({ lang });
+      return { arranged: result.arranged, counts: result.counts };
+    });
+  }
+
+  undoArrange(slot: HTMLElement | null): Promise<boolean> {
+    return this.inTurn(async () => Boolean(this.isReady(slot) && this.session?.undoArrange && await this.session.undoArrange()));
+  }
+
+  /** KEY-776: a task board (to do, doing, done) on the note's canvas. */
+  insertTaskBoard(slot: HTMLElement | null, title: string, lang: 'ar' | 'en'): Promise<boolean> {
+    return this.inTurn(async () => {
+      if (!this.isReady(slot) || !this.session?.insertKanban) return false;
+      await this.session.insertKanban(title, { lang });
+      return true;
+    });
+  }
+
+  /** KEY-776: the note as HTML (the block editor's own export), for a web page or a PDF. */
+  exportHtml(slot: HTMLElement | null): Promise<string | null> {
+    return this.inTurn(async () => {
+      if (!this.isReady(slot) || !this.session?.exportSources) return null;
+      return (await this.session.exportSources()).html;
+    });
+  }
+
+  /** Which of the Editor's tools this editor offers. */
+  offers(tool: 'arrange' | 'taskBoard' | 'fit' | 'zoom' | 'html'): boolean {
+    const session = this.session;
+    if (!session) return false;
+    if (tool === 'arrange') return Boolean(session.arrangeSources);
+    if (tool === 'taskBoard') return Boolean(session.insertKanban);
+    if (tool === 'fit') return Boolean(session.fitToScreen);
+    if (tool === 'zoom') return Boolean(session.zoomIn && session.zoomOut);
+    return Boolean(session.exportSources);
+  }
+
   /** KEY-715: the note as a snapshot (text and canvas) for keeping beside its Markdown, or null while none is open. */
   noteSnapshot(slot: HTMLElement | null): Promise<{ snapshot: string; mode: StudyNoteCanvasMode; markdownHash: string } | null> {
     return this.inTurn(async () => {

@@ -38,3 +38,33 @@ A, B or C. The database change for A needs no approval, since it only adds field
 - **Changed elsewhere.** If the Markdown's hash differs when the note opens (edited on Today, restored from history, imported), the page text is rebuilt from the Markdown and the drawing is kept.
 - **Not carried over:** the Editor's own top-bar canvas tools (arrange sources, task board, linked boards). Text only on the canvas is not searched or exported.
 - **Verified live (EN light, AR dark):** switch, draw, saved snapshot, clean Markdown, reopen as canvas with the drawing, outside text change with the drawing kept, back to page.
+
+## KEY-776: every Editor feature, checked in the notes log (2026-12-22, Claude Code)
+Each feature of the Editor's top bar, canvas bar and side panels was compared with the notes log. The live check `scripts/key776-notes-log-live` ran off-screen in Arabic and English.
+
+| Editor feature | Notes log before | Now |
+|---|---|---|
+| Title, rename | yes (title field) | same |
+| Page / Canvas switch | yes (KEY-715) | same |
+| Star, personal lists | yes (star/list chips) | same |
+| Details: info, references, backlinks | yes (details window) | same |
+| History, restore | yes (details → history) | same |
+| Delete | yes | same |
+| Import | yes (notes list) | same |
+| Export Markdown, Word | yes | same |
+| Export PDF | no | **added**: the block editor's HTML printed in a hidden, script-free window |
+| Export web page (HTML) | no | **added**: one page in the reading direction, scripts stripped |
+| Duplicate | no | **added**: same text, tags, book and folders; the copy opens |
+| Templates | no | **added**: the Editor's four templates add their headings to the note |
+| Slash menu: sources, Quran, hadith, poetry, dictionary, people, Wikipedia | yes (KEY-715 part 1) | same |
+| Voice recording | yes | same |
+| AI assistant, explain-back, make cards | yes | same |
+| Canvas: fit to screen, zoom | no | **added** (canvas view only) |
+| Canvas: arrange sources, undo | no | **added** |
+| Canvas: task board (kanban) | no | **added** |
+| Canvas: link a board from the Boards screen | no | not brought over: it is tied to a manuscript id; notes would need their own link (later, if wanted) |
+| Outline rail (jump to heading) | no | not brought over: it needs a new block-editor command; notes are short, so it is left for later |
+| Presentation mode | no | not brought over: it is a manuscript slideshow of canvas frames |
+| Chapters, manuscript kinds, default view | n/a | not needed: these belong to manuscripts, not notes |
+
+**Noticed, not changed:** the task board's own column names ("No Status", "Todo", "In Progress", "Kanban View") come from the block editor in English, also in Arabic. This matches the Editor today.

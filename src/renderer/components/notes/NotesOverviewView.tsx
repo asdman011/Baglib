@@ -655,6 +655,27 @@ export const NotesOverviewView: React.FC = () => {
     }
   };
 
+  // KEY-776: Duplicate, as in the Editor: a new note with the same text, tags and book, opened at once.
+  const handleDuplicateNote = async (note: StudyNote) => {
+    try {
+      const copy = await window.electronAPI.studyNotes.save({
+        id: crypto.randomUUID(),
+        title: `${note.title.trim() || t('dashScratchpadGeneralNote')} (${t('noteDuplicateSuffix')})`,
+        content: note.content,
+        aliases: [],
+        tags: note.tags,
+        workId: note.workId || undefined,
+      });
+      upsertNote(copy);
+      // The copy goes into the same folders as the note.
+      for (const folder of noteFoldersState.mine.notes[note.id] ?? []) void noteFoldersState.file(copy.id, folder, true);
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'save', id: copy.id } }));
+      setSelectedId(copy.id);
+    } catch {
+      setActionError(true);
+    }
+  };
+
   const handleMemorizeNote = async (note: StudyNote) => {
     try {
       const card = await window.electronAPI.knowledgeCards.save({
@@ -1277,6 +1298,7 @@ export const NotesOverviewView: React.FC = () => {
                   setCreatingNew(false);
                 }}
                 onDelete={handleRemoveNote}
+                onDuplicate={note => void handleDuplicateNote(note)}
                 onMemorize={handleMemorizeNote}
                 onOpenAssistant={() => openAssistant(activeNote ? { sources: [{ target: `note:${activeNote.id}`, label: activeNote.title || activeNote.content.slice(0, 60) }] } : undefined)}
                 onExportMarkdown={() => void exportMarkdown(activeNote ? [activeNote.id] : [])}

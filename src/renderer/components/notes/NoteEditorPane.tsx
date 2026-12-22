@@ -21,7 +21,20 @@ import {
   MessageSquareQuote,
   FileText,
   Frame,
+  Copy,
+  FileDown,
+  Globe,
+  KanbanSquare,
+  LayoutGrid,
+  LayoutTemplate,
+  Maximize2,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
+import { Modal } from '../ui';
+import { NOTE_TEMPLATES, noteHtmlDocument, noteTemplateMarkdown } from '../../../shared/note-export-html';
+import type { TranslationKey } from '../../translations';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { useTabOptional, useWorkspace, type TabSnapshotSaveReason } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -58,6 +71,8 @@ export interface NoteEditorPaneProps {
   initialContent?: string;
   onSaved?: (note?: StudyNote) => void;
   onDelete?: (note: StudyNote) => void;
+  /** KEY-776: a copy of the note, as the Editor's Duplicate. */
+  onDuplicate?: (note: StudyNote) => void;
   onMemorize?: (note: StudyNote) => void;
   onOpenAssistant?: () => void;
   onExportMarkdown?: () => void;
@@ -81,6 +96,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   initialContent,
   onSaved,
   onDelete,
+  onDuplicate,
   onMemorize,
   onOpenAssistant,
   onExportMarkdown,
@@ -136,6 +152,59 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     keepCanvas();
   };
   const slotRef = useRef<HTMLDivElement>(null);
+  // KEY-776: the Editor's canvas tools, its PDF and web-page export and its templates, for notes in the notes log.
+  const [arranged, setArranged] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const frameLang: 'ar' | 'en' = lang === 'ar' ? 'ar' : 'en';
+  const canvasTool = (tool: 'fit' | 'zoomIn' | 'zoomOut') => { quickNoteFrame.canvasTool(slotRef.current, tool); };
+  const arrangeSources = async () => {
+    const result = await quickNoteFrame.arrangeSources(slotRef.current, frameLang).catch(() => null);
+    if (!result) { showToast({ message: t('studyActionFailed'), type: 'danger' }); return; }
+    if (!result.arranged) { showToast({ message: t('noteArrangeNoSources') }); return; }
+    setArranged(true);
+    keepCanvas();
+    showToast({ message: t('editorArrangeSuccess'), type: 'success' });
+  };
+  const undoArrange = async () => {
+    if (await quickNoteFrame.undoArrange(slotRef.current).catch(() => false)) { setArranged(false); keepCanvas(); }
+  };
+  const insertTaskBoard = async () => {
+    if (await quickNoteFrame.insertTaskBoard(slotRef.current, t('plannerTasks'), frameLang).catch(() => false)) keepCanvas();
+    else showToast({ message: t('studyActionFailed'), type: 'danger' });
+  };
+  const exportHtml = async () => {
+    const html = await quickNoteFrame.exportHtml(slotRef.current).catch(() => null);
+    if (html === null) { showToast({ message: t('noteExportFailed'), type: 'danger' }); return; }
+    const url = URL.createObjectURL(new Blob([noteHtmlDocument(title, html, frameLang)], { type: 'text/html;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(title.trim() || t('dashScratchpadGeneralNote')).replace(/[\\/:*?"<>|]+/gu, ' ').slice(0, 120)}.html`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const exportPdf = async () => {
+    const html = await quickNoteFrame.exportHtml(slotRef.current).catch(() => null);
+    const api = window.electronAPI?.studyNotes?.exportPdf;
+    if (html === null || !api) { showToast({ message: t('noteExportFailed'), type: 'danger' }); return; }
+    try {
+      const done = await api(title, html, frameLang);
+      if (done) showToast({ message: t('noteExportPdfDone'), type: 'success' });
+    } catch { showToast({ message: t('noteExportFailed'), type: 'danger' }); }
+  };
+  const applyTemplate = async (index: number) => {
+    const template = NOTE_TEMPLATES[index];
+    setTemplatesOpen(false);
+    if (!template) return;
+    const outline = noteTemplateMarkdown(template, frameLang);
+    const current = useBlockSuite ? ((await quickNoteFrame.getMarkdown(slotRef.current).catch(() => null)) ?? content) : content;
+    const next = current.trim() ? `${current.trimEnd()}\n\n${outline}` : outline;
+    setContent(next);
+    contentRef.current = next;
+    setIsDirty(true);
+    if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
+    if (!title.trim()) setTitle(template.defaultTitle[frameLang]);
+    showToast({ message: t('noteTemplateApplied'), type: 'success' });
+  };
   const { notes: hookNotes } = useStudyNotes({ enabled: !propNotes });
   const notes = propNotes || hookNotes;
 
@@ -523,6 +592,42 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           },
         ]
       : []),
+    ...(useBlockSuite && !preview
+      ? [
+          {
+            id: 'templates',
+            label: t('researchTemplates'),
+            icon: <LayoutTemplate className="size-4" />,
+            onClick: () => setTemplatesOpen(true),
+          },
+        ]
+      : []),
+    ...(note && onDuplicate
+      ? [
+          {
+            id: 'duplicate',
+            label: t('noteDuplicate'),
+            icon: <Copy className="size-4" />,
+            onClick: () => onDuplicate({ ...note, title, content }),
+          },
+        ]
+      : []),
+    ...(note && useBlockSuite && !preview
+      ? [
+          {
+            id: 'export-pdf',
+            label: t('researchExportPdf'),
+            icon: <FileDown className="size-4" />,
+            onClick: () => void exportPdf(),
+          },
+          {
+            id: 'export-html',
+            label: t('researchExportHtml'),
+            icon: <Globe className="size-4" />,
+            onClick: () => void exportHtml(),
+          },
+        ]
+      : []),
     ...(note && onExportMarkdown
       ? [
           {
@@ -617,6 +722,24 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                   className={`rounded-md p-1.5 transition-colors disabled:opacity-40 ${noteMode === mode ? 'bg-surface text-main shadow-xs' : 'text-muted hover:text-main'}`}
                 >
                   <Icon className="size-3.5" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+          {useBlockSuite && !preview && noteMode === 'edgeless' && (
+            <div role="toolbar" aria-label={t('noteCanvasTools')} data-note-canvas-tools className="inline-flex items-center gap-0.5 rounded-lg border border-subtle bg-canvas p-0.5">
+              {([
+                { id: 'fit', Icon: Maximize2, label: 'editorFitToScreen', run: () => canvasTool('fit') },
+                { id: 'zoom-out', Icon: ZoomOut, label: 'researchZoomOut', run: () => canvasTool('zoomOut') },
+                { id: 'zoom-in', Icon: ZoomIn, label: 'researchZoomIn', run: () => canvasTool('zoomIn') },
+                arranged
+                  ? { id: 'undo-arrange', Icon: Undo2, label: 'editorUndoArrange', run: () => void undoArrange() }
+                  : { id: 'arrange', Icon: LayoutGrid, label: 'editorArrangeSources', run: () => void arrangeSources() },
+                { id: 'task-board', Icon: KanbanSquare, label: 'editorInsertKanban', run: () => void insertTaskBoard() },
+              ] satisfies { id: string; Icon: typeof Maximize2; label: TranslationKey; run: () => void }[]).map(({ id, Icon, label, run }) => (
+                <button key={id} type="button" data-note-canvas-tool={id} title={t(label)} aria-label={t(label)} onClick={run}
+                  className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface hover:text-main focus-visible:outline-2 focus-visible:outline-primary">
+                  <Icon className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -947,6 +1070,22 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           </div>
         )}
       </main>
+      <Modal open={templatesOpen} onClose={() => setTemplatesOpen(false)} title={t('researchTemplates')} size="md">
+        <div data-note-templates className="space-y-3">
+          <p className="text-sm leading-loose text-muted">{t('noteTemplateHint')}</p>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {NOTE_TEMPLATES.map((template, index) => (
+              <li key={template.id}>
+                <button type="button" data-note-template={template.id} onClick={() => void applyTemplate(index)}
+                  className="h-full w-full rounded-xl border border-subtle bg-surface p-3 text-start hover:border-primary/40 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary">
+                  <span className="block text-sm font-semibold text-text">{t(template.titleKey as TranslationKey)}</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-muted">{t(template.descKey as TranslationKey)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Modal>
     </div>
   );
 };

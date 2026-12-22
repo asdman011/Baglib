@@ -1761,6 +1761,7 @@ export const API = {
     exportFolders: (ids: string[], folders: Record<string, string[]>, canvas?: 'ar' | 'en') => ipcRenderer.invoke('study-notes:export-open-format', ids, 'markdown', folders, canvas) as Promise<({ folder: string; count: number } & { canvases?: number; canvasesFailed?: number }) | null>,
     importPrepare: (kind: 'markdown' | 'folder' | 'docx' | 'csv') => ipcRenderer.invoke('study-notes:import-prepare', kind) as Promise<{ token: string; count: number; titles: string[] } | null>,
     importCommit: (token: string, attach?: { target: string; label: string }) => ipcRenderer.invoke('study-notes:import-commit', token, attach) as Promise<{ count: number }>,
+    exportPdf: (title: string, html: string, language: string) => ipcRenderer.invoke('study-notes:export-pdf', title, html, language) as Promise<{ file: string } | null>,
     exportWord: (ids: string[], language: string, layout?: import('../shared/word-export').WordLayout, canvas?: 'ar' | 'en') => ipcRenderer.invoke('study-notes:export-word', ids, language, layout, canvas) as Promise<({ file: string; count: number } & { canvases?: number; canvasesFailed?: number }) | null>,
     onChanged: (callback: (payload?: { action: 'save'; note: import('../shared/study-notes').StudyNote } | { action: 'remove'; id: string }) => void) => {
       const listener = (_event: Electron.IpcRendererEvent, payload?: { action: 'save'; note: import('../shared/study-notes').StudyNote } | { action: 'remove'; id: string }) => callback(payload);

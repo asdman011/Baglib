@@ -1,3 +1,54 @@
+## KEY-776: notes log has the notes editor's features (2026-12-22). Agent: Claude Code. Status: done, pushed
+- **Request:** the user's overnight queue item 3. List every notes editor feature, test each one in the notes log, and bring over anything missing.
+- **Inventory:** a table in `docs/features/feature - Notes log canvas.md` (KEY-776 section).
+  - Already present: title, Page/Canvas switch, star/lists, details, history, delete, import, export to Markdown and Word, slash sources, voice, AI, explain-back, cards.
+- **Added:**
+  - Export as PDF: IPC `study-notes:export-pdf`. The block editor HTML is printed in a hidden `javascript:false` sandboxed window, at a path the user picks.
+  - Export as web page: blob download.
+  - Both exports are built by `src/shared/note-export-html.ts`, which:
+    - wraps the note in its reading direction with its own title;
+    - drops "Untitled", the 70vw width and `padding-left`;
+    - strips script, iframe, event attributes and `javascript:` links.
+  - Duplicate: `NotesOverviewView.handleDuplicateNote` copies text, tags, book and folders, then opens the copy.
+  - Templates: the Editor's `MANUSCRIPT_TEMPLATES` add their headings (`## …`) to the note.
+  - Canvas tools in canvas view only: fit, zoom, arrange sources with undo, and task board. They use the new `quickNoteFrame` methods `canvasTool`, `arrangeSources`, `undoArrange`, `insertTaskBoard`, `exportHtml` and `offers`, which call the existing session functions. No research-editor or vendor change.
+- **Not brought over, with reasons in the doc:**
+  - link a Boards board (tied to a manuscript id);
+  - the outline rail (needs a new block-editor command);
+  - presentation mode (manuscript slideshow);
+  - chapters and default view (manuscript-only).
+- **Noticed:** the task board's column names are English in Arabic, as in the Editor today.
+- **Checks:**
+  - `tsc` OK.
+  - `build:main` and `build:renderer` OK.
+  - `test-runner`: 3758/3758.
+  - New `tests/services/note-export-html.test.ts`: 4 tests.
+  - The live check `node scripts/key776-notes-log-live/run.mjs` ran off-screen in AR and EN. All 12 checks passed in both languages, with 0 console or page errors. It covered:
+    - the existing features present;
+    - the new menu items;
+    - the template's headings saved;
+    - a real PDF file (`%PDF-`, 30 KB) and the web page (direction, title, text, no script);
+    - the duplicate saved and opened;
+    - canvas tools only in canvas view, with zoom and fit run;
+    - the task board saved in the canvas snapshot;
+    - Arrange answering "no quoted sources";
+    - the tools hiding again on the page view.
+  - The exported files are in `docs/agent-ops/reports/KEY-776/` (local).
+- **Files:**
+  - `src/shared/note-export-html.ts`
+  - `src/main/ipc/study-notes.ts`
+  - `src/preload/index.ts`
+  - `src/renderer/libs/quick-note-frame.ts`
+  - `src/renderer/components/notes/NoteEditorPane.tsx`
+  - `src/renderer/components/notes/NotesOverviewView.tsx`
+  - `src/renderer/locales/en.ts`
+  - `src/renderer/locales/ar.ts`
+  - `tests/services/note-export-html.test.ts`
+  - `scripts/key776-notes-log-live/`
+  - `docs/features/feature - Notes log canvas.md`
+  - `CURRENT_TASK.md`
+- **Database:** no change.
+
 ## KEY-670: first-use screen guides (2026-12-22). Agent: Claude Code. Status: done, pushed
 - **Request:** the user's overnight queue item 2, built from Jira comment 10980, the newest decision; it replaces the older three-step "settings in place" spec in 10.6. Requirements:
   - simple, and full screen when needed;
