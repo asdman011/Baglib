@@ -68,7 +68,7 @@ This needs the research question settled first.
 
 ## 5. Decisions for Ammar
 
-1. **Timing:** confirm that all five wait until after the 30 Dec release. Phase A is small and could be the first update after it.
+1. **Timing:** decided by Ammar on 23 Dec 2026: all five wait until after the 30 Dec release. Phase A is the first step after it.
 2. **KEY-778:** should marks show in the notes log automatically, or only the ones you add? Should they be grouped by book, tag or date by default?
 3. **KEY-773:** link marks to a reading by date (no change to marks), or add a reading link to each mark (a database change)? Should bookmarks and drawings hide too? Should "Just looking" exist?
 4. **KEY-774:** go ahead with AI drafts as described, or wait for a direct study?
