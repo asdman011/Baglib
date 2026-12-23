@@ -1,3 +1,13 @@
+## KEY-782: labelled demo video of every screen, and its recorder (2026-12-24). Agent: Claude Code. Status: video made and sent to the user; recorder pushed
+- **Request:** a detailed screen recording of every screen and feature, with a visible cursor and a small label for each screen and option.
+- **Result:** `.baglib-data/demo-video/BagLib demo.mp4`: 39:24, 1920x1080, 29 chapters, no sound. It is local only, never committed: it shows the `tests/real-files` books.
+- **Recorder, `scripts/demo-video/`:** `seed.mjs` fills a throwaway library, `history.mjs` adds made-up reading history (run it once per profile), `tour.mjs [chapter ...]` films chapters, `render.mjs [chapter ...]` encodes and joins them. No new dependency; it uses the installed FFmpeg.
+- **Builds shown:** most chapters show the packaged `release/key707` build. PDF reader, Editor, Coursera, Discovery and Sunnah were filmed on the source build at 68fc35a8, with KEY-783/784 fixed.
+- **Checks:** the last take of each of the 17 re-filmed chapters logged no failed step. Every chapter's frames are 1600x824 before scaling. Contact sheets of the re-filmed chapters except Support, and 20 samples across the finished video, were looked at; it was not watched end to end. Full tests 3771/3771 on the idle machine.
+- **Limits:** Coursera shows its sign-in page only. The Discovery search shows a loading state for several seconds. If the screens change on 27-28 Dec, re-film those chapters; the demo profile and clips are kept, the raw frames are deleted.
+- **Found while filming:** KEY-783 and KEY-784 (fixed), KEY-786 (new bug: saving a highlight moves a zoomed PDF page to its top).
+- **Files:** `scripts/demo-video/{lib,seed,history,tour,render}.mjs`, `CURRENT_TASK.md`
+
 ## KEY-783, KEY-784: hadith commentary tab and unreadable Editor buttons (2026-12-24). Agent: Claude Code. Status: fixed and pushed
 - **Request:** the user asked for both fixes while the demo video (KEY-782) records. Both bugs were found while filming.
 - **KEY-783:** the study panel's Commentary tab read only `hadith.comment`, so it said "Unavailable" for hadiths whose commentary sits in the research data.
