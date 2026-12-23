@@ -1,3 +1,11 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-786: saving a mark no longer moves the page to its top
+
+- **Cause:** about two seconds after a mark is made it is saved into the PDF. The view source then gets a new key and address, and `PdfNativeViewer` showed its loading state, unmounted the pages and rebuilt them at scroll 0. All three view modes were affected; the next text selection was lost too.
+- **Fix:** when only the address of the same file changes, the open page stays until the refreshed document is open. The old drawing stays until the new one is drawn, unchanged words keep their text layer (and the selection), continuous scroll keeps its position, and the old document is closed after the new one takes its place. Another file still shows the loading screen.
+- **Files:** `src/renderer/components/reader/PdfNativeViewer.tsx`, `src/renderer/components/reader/PdfPageDetail.tsx`, `scripts/key786-live/main.cjs`.
+- **Checked:** live check on the real Arabic and English PDFs (one page highlight and underline, two pages, continuous scroll): the old build failed the position, disappearing and selection checks in every view; the new build passes 32/32. tsc, `build:renderer`, `build:main` clean; full tests 3771/3771. ESLint: same 10 findings as before the change.
+- **Limits:** comments were not driven separately (they use the same save path). With the modesty filter on, pictures are still re-checked after each save, as before.
+
 ## KEY-782: labelled demo video of every screen, and its recorder (2026-12-24). Agent: Claude Code. Status: video made and sent to the user; recorder pushed
 - **Request:** a detailed screen recording of every screen and feature, with a visible cursor and a small label for each screen and option.
 - **Result:** `.baglib-data/demo-video/BagLib demo.mp4`: 39:24, 1920x1080, 29 chapters, no sound. It is local only, never committed: it shows the `tests/real-files` books.

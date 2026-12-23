@@ -45,6 +45,6 @@ export function PdfPageDetail({ pdfDoc, pageNumber, scale, width, height, filter
     schedule(60);
     return () => { clearTimeout(timer); work?.abort(); scroller.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
   }, [pdfDoc, pageNumber, scale, width, height]);
-  useEffect(() => { const layer = host.current; return () => layer?.replaceChildren(); }, [pdfDoc, pageNumber]);
+  useEffect(() => { const layer = host.current; return () => layer?.replaceChildren(); }, [pageNumber]);
   return <div ref={host} aria-hidden="true" data-pdf-detail-layer className="absolute inset-0 pointer-events-none overflow-hidden" style={{ filter }} />;
 }

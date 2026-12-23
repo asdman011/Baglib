@@ -44,6 +44,16 @@ function canvasPool(doc: PdfViewDocument): PdfCanvasPool<HTMLCanvasElement> {
   return pool;
 }
 
+/** Closes a document and frees what was drawn from it. Closing it twice is harmless. */
+function closeDocument(doc: PdfViewDocument | null): void {
+  if (!doc) return;
+  pageBitmapCaches.get(doc)?.dispose();
+  pageBitmapCaches.delete(doc);
+  pageCanvasPools.get(doc)?.dispose();
+  pageCanvasPools.delete(doc);
+  void doc.destroy();
+}
+
 function bitmapCache(doc: PdfViewDocument): PdfBitmapCache<ImageBitmap> {
   let cache = pageBitmapCaches.get(doc);
   if (!cache) { cache = new PdfBitmapCache<ImageBitmap>(14, 72 * 1024 * 1024); pageBitmapCaches.set(doc, cache); }
@@ -266,11 +276,12 @@ const PdfPageItem = React.memo(function PdfPageItem({
   const isDarkTheme = ['dark', 'night', 'midnight', 'dusk'].includes(theme);
 
   // KEY-513: what is drawn stays, stretched to the new size, until the page is drawn again: zooming never shows an empty page.
-  const shown = useRef<{ doc: PdfViewDocument; canvas: HTMLCanvasElement } | null>(null);
+  // KEY-786: this also holds when the file itself is refreshed (marks are saved into it) while its page is open.
+  const shown = useRef<{ pool: PdfCanvasPool<HTMLCanvasElement>; canvas: HTMLCanvasElement } | null>(null);
   const [painted, setPainted] = useState<{ doc: PdfViewDocument; page: number } | null>(null);
   const [renderFailed, setRenderFailed] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
-  const [embeddedState, setEmbeddedState] = useState<{ doc: PdfViewDocument; page: number; items: PdfEmbeddedMark[] } | null>(null);
+  const [embeddedState, setEmbeddedState] = useState<{ page: number; items: PdfEmbeddedMark[] } | null>(null);
   const [editingFreeText, setEditingFreeText] = useState<{ mark: PdfEmbeddedMark; draft: string; saving: boolean } | null>(null);
   const markupContext = usePdfMarkupContext();
   const { t } = useThemeLanguage();
@@ -279,18 +290,18 @@ const PdfPageItem = React.memo(function PdfPageItem({
     let cancelled = false;
     const timer = setTimeout(() => {
       void pdfDoc.annotations(pageNumber).then(items => {
-        if (!cancelled) setEmbeddedState({ doc: pdfDoc, page: pageNumber, items });
+        if (!cancelled) setEmbeddedState({ page: pageNumber, items });
       });
     }, 60);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [pdfDoc, pageNumber]);
 
   const visibleEmbeddedMarks = useMemo(() => {
-    const raw = embeddedState && embeddedState.doc === pdfDoc && embeddedState.page === pageNumber ? embeddedState.items : [];
+    const raw = embeddedState && embeddedState.page === pageNumber ? embeddedState.items : [];
     if (!raw.length) return [];
     const importedIds = new Set(pageHighlights.map(h => embeddedIdOfLocation(h.location)).filter((id): id is string => Boolean(id)));
     return importedIds.size ? raw.filter(m => !importedIds.has(m.pdfAnnotationId)) : raw;
-  }, [embeddedState, pdfDoc, pageNumber, pageHighlights]);
+  }, [embeddedState, pageNumber, pageHighlights]);
 
   const hiddenPdfAnnotationIds = useMemo(() => {
     const ids: string[] = [];
@@ -311,8 +322,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
   useLayoutEffect(() => () => {
     const last = shown.current;
     shown.current = null;
-    if (last) { last.canvas.remove(); canvasPool(last.doc).release(last.canvas); }
-  }, [pdfDoc, pageNumber]);
+    if (last) { last.canvas.remove(); last.pool.release(last.canvas); }
+  }, [pageNumber]);
 
   useLayoutEffect(() => {
     let isCancelled = false;
@@ -331,9 +342,9 @@ const PdfPageItem = React.memo(function PdfPageItem({
       clearTimeout(slowTimer);
       if (shown.current?.canvas === canvas) return;
       const last = shown.current;
-      shown.current = { doc: pdfDoc, canvas };
+      shown.current = { pool, canvas };
       if (canvas.parentElement !== canvasHostRef.current) canvasHostRef.current?.appendChild(canvas);
-      if (last) { last.canvas.remove(); canvasPool(last.doc).release(last.canvas); }
+      if (last) { last.canvas.remove(); last.pool.release(last.canvas); }
     };
 
     const renderPage = async () => {
@@ -435,6 +446,9 @@ const PdfPageItem = React.memo(function PdfPageItem({
   // The words are laid once; they follow the scale by `--scale-factor`, so a selection outlives zooming.
   const textScale = useRef(scale);
   useEffect(() => { textScale.current = scale; }, [scale]);
+  // KEY-786: words laid from the same file before it was refreshed stay, and with them what is being selected.
+  const laidWords = useRef<{ words: string; detach: () => void } | null>(null);
+  useEffect(() => () => { laidWords.current?.detach(); laidWords.current = null; }, [pageNumber]);
   const hasPaint = painted?.doc === pdfDoc && painted.page === pageNumber;
   useEffect(() => {
     const textLayerDiv = textLayerRef.current;
@@ -444,7 +458,6 @@ const PdfPageItem = React.memo(function PdfPageItem({
     let textLayer: pdfjsLib.TextLayer | undefined;
     let textGeneration = 0;
     let textReady = false;
-    let detachSelection: (() => void) | undefined;
     const calibrateSpanWidths = (
       divs: readonly HTMLElement[],
       items: readonly { str?: string; width?: number; transform?: readonly number[] }[],
@@ -482,6 +495,10 @@ const PdfPageItem = React.memo(function PdfPageItem({
         const info = await pdfDoc.pageInfo(pageNumber);
         const textContent = await pdfDoc.textContent(pageNumber);
         if (isCancelled || generation !== textGeneration || textReady) return;
+        const words = JSON.stringify(textContent.items.map(item => 'str' in item ? [item.str, item.transform, item.width] : null));
+        if (laidWords.current?.words === words) { textReady = true; return; }
+        laidWords.current?.detach();
+        laidWords.current = null;
         textLayerDiv.replaceChildren();
         const activeScale = textScale.current;
         const viewport = {
@@ -500,8 +517,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
             textContent.items as readonly { str?: string; width?: number; transform?: readonly number[] }[],
             activeScale,
           );
-          detachSelection?.();
-          detachSelection = attachTextLayerSelection(textLayerDiv);
+          laidWords.current = { words, detach: attachTextLayerSelection(textLayerDiv) };
         }
       } catch (error) {
         if (!isCancelled && generation === textGeneration) console.warn('[PdfNativeViewer] Text layer hydration failed:', error);
@@ -524,9 +540,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
       textGeneration++;
       clearTimeout(textTimer);
       textLayer?.cancel();
-      detachSelection?.();
       document.removeEventListener('scroll', handleScroll, true);
-      textLayerDiv.replaceChildren();
+      if (!laidWords.current) textLayerDiv.replaceChildren();
     };
   }, [hasPaint, pdfDoc, pageNumber]);
 
@@ -1138,9 +1153,19 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   const inputsPdfSource = [fileUrl, viewingUrl];
   if (previousPdfSource === null || inputsPdfSource.some((value, index) => !Object.is(value, previousPdfSource[index]))) {
     setPreviousPdfSource(inputsPdfSource);
-    setIsLoadingDoc(true);
+    // KEY-786: marks are saved into the open file a moment after they are made, which gives it a new address. The page
+    // being read then stays, in its place, until the refreshed file is open; only another file shows the loading screen.
+    const refreshed = previousPdfSource?.[0] === fileUrl && Boolean(viewingUrl) && Boolean(pdfDoc) && !isLoadingDoc && !loadError && !isFileMissing;
+    if (!refreshed) setIsLoadingDoc(true);
     setLoadError(null);
   }
+  const openDoc = useRef<PdfViewDocument | null>(null);
+  const pagesHidden = useRef(true);
+  const refreshedInPlace = useRef(false);
+  useEffect(() => { pagesHidden.current = isLoadingDoc; }, [isLoadingDoc]);
+  // Another file, or the viewer closing, closes the document at once; a refreshed one is closed when the new one has taken its place.
+  useEffect(() => () => { closeDocument(openDoc.current); openDoc.current = null; }, [fileUrl]);
+  useEffect(() => () => { if (pdfDoc !== openDoc.current) closeDocument(pdfDoc); }, [pdfDoc]);
   // 1. Open the book's one parser pipeline, and always destroy it when the source changes or the viewer unmounts
   useEffect(() => {
     let isCancelled = false;
@@ -1230,7 +1255,9 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
           backgroundWork.signal.addEventListener('abort', finish, { once: true });
           paintBarrier.current = { document: doc, finish };
         }) : undefined;
-        setPageDimensions(new Map());
+        refreshedInPlace.current = !pagesHidden.current;
+        if (pagesHidden.current) setPageDimensions(new Map());
+        openDoc.current = doc;
         setPdfDoc(doc);
         setIsLoadingDoc(false);
         onTotalPagesLoaded?.(doc.numPages);
@@ -1271,13 +1298,6 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       isCancelled = true;
       backgroundWork.abort();
       if (paintBarrier.current?.document === loadedDoc) paintBarrier.current = null;
-      if (loadedDoc) {
-        pageBitmapCaches.get(loadedDoc)?.dispose();
-        pageBitmapCaches.delete(loadedDoc);
-        pageCanvasPools.get(loadedDoc)?.dispose();
-        pageCanvasPools.delete(loadedDoc);
-        void loadedDoc.destroy();
-      }
     };
   }, [fileUrl, viewingUrl, reloadTick, rejectCachedSource]);
 
@@ -1386,7 +1406,9 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
 
   // When entering scrolled mode, scroll directly to currentPage and preserve position
   useEffect(() => {
-    if (viewMode === 'scrolled' && pdfDoc) {
+    const keepPlace = refreshedInPlace.current;
+    refreshedInPlace.current = false;
+    if (viewMode === 'scrolled' && pdfDoc && !keepPlace) {
       isPositioningScrollRef.current = true;
       const targetPage = currentPage;
       lastReportedPageRef.current = targetPage;
