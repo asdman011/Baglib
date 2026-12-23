@@ -112,6 +112,7 @@ import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
 import { streamAssetResponse } from './services/digital/asset-range';
 import { getOrCreateCoverThumbnail } from './services/cover-thumbnail.service';
 import { createWindowRegistry } from './window-registry';
+import { shouldQuitAfterClose } from './last-window';
 import { createTabTransferBroker } from './workspace-windows';
 import {
   parseClosed, parsePrefs, parseTabs, TAB_LIMITS, WORKSPACE_CLOSED_SETTING, WORKSPACE_PREFS_SETTING,
@@ -433,6 +434,7 @@ async function createWindow(options: {
   }
   if (!options.secondary) mainWindow = win;
   windowRegistry.add(win);
+  hadAppWindow = true;
   win.on('focus', () => windowRegistry.noteFocus(win));
   win.on('closed', () => {
     windowRegistry.remove(win);
@@ -588,6 +590,7 @@ if (!gotTheLock) {
     const hasStudyLink = argv.some(receiveStudyLink);
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
       mainWindow.focus();
       const openArg = !hasStudyLink && argv.find(
         (arg) => !/^baglib:/iu.test(arg) && !arg.startsWith('--') && !arg.endsWith('.exe') && fs.existsSync(arg)
@@ -595,6 +598,9 @@ if (!gotTheLock) {
       if (openArg) {
         mainWindow.webContents.send('reader:open-file', openArg);
       }
+    } else if (hadAppWindow && !shutdownStarted) {
+      // Only a small window (the planner or prayer widget) is still open: starting BagLib again opens the main window.
+      void createWindow();
     }
   });
 }
@@ -1017,6 +1023,15 @@ app.whenReady().then(async () => {
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
+});
+
+// Hidden helper windows must not keep BagLib running after its last visible window closes.
+let hadAppWindow = false;
+app.on('browser-window-created', (_event, win) => {
+  win.once('closed', () => setImmediate(() => {
+    if (shutdownStarted || quitRequested) return;
+    if (shouldQuitAfterClose({ platform: process.platform, hadAppWindow, appWindows: windowRegistry.all().length, windows: BrowserWindow.getAllWindows() })) app.quit();
+  }));
 });
 
 let shutdownComplete = false;

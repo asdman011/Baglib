@@ -1,3 +1,19 @@
+## KEY-781: BagLib stayed running with no window, so later starts quit at once (2026-12-23). Agent: Claude Code. Status: fixed and pushed
+- **Report:** the user said the app doesn't work with `npm run build`. The build passes; the start failed. `electron .` on the real profile exited with code 0 after 1 s.
+- **Cause:** a `release/key740` copy started from Explorer on 20 Dec had closed its main window, but the hidden "BagLib modesty engine" window stayed open. `window-all-closed` never fired, so the process kept the single-instance lock.
+- **Fix:**
+  - New `src/main/last-window.ts` (`shouldQuitAfterClose`). `index.ts` calls it after any window closes, and quits when no app window and no visible or minimised window is left (not on macOS).
+  - `second-instance` now also shows the main window, and opens a new one if only a small widget is open.
+- **Checks:**
+  - `scripts/last-window-live/main.cjs` (off-screen, throwaway profile, built app, a stand-in hidden window): FAIL before the fix (still running after 10 s), PASS after.
+  - tsc and build:main pass. The full `npm run build` passed before the fix; no renderer file changed since.
+  - `test-runner`: 3770/3770, including the new `tests/main/last-window.test.ts` (3 tests).
+- **Limits:**
+  - The second-start path with only a widget open was not run live.
+  - Packaged builds made before this fix still have the bug, including `release/key707`.
+  - The leftover 20 Dec copy (PID 15596) was not stopped; that is the user's call.
+- **Files:** `src/main/index.ts`, `src/main/last-window.ts`, `tests/main/last-window.test.ts`, `scripts/last-window-live/main.cjs`, `CURRENT_TASK.md`
+
 ## KEY-773/774/777/778/779: research and plan only (2026-12-23). Agent: Claude Code. Status: plan pushed; nothing built
 - **Why not built:** the user asked to work tonight's new tickets. All five are labelled later, idea or needs-review, and version one ships on 30 Dec, so they got research and a plan, not code (the "question every request" rule).
 - **Plan:** `docs/features/feature - Marks across books and rereading (KEY-773 774 777 778 779).md`. It has:
