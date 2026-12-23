@@ -1,3 +1,11 @@
+## KEY-785: phone landing page design in Figma, Arabic and English (2026-12-24). Agent: Claude Code. Status: design ready for the user's review; no web page built
+- **Request:** a phone-sized landing page about the Windows app, in Arabic and English (the user's choices).
+- **Design:** https://www.figma.com/design/HJiSnG7w1K9tQWRa7fvZgi. Two 390 px pages (RTL and LTR), brand colour variables, text styles, two buttons and a list row as components.
+- **Checked:** every section by screenshot in at least one language, both full pages at reduced size. No app code changed, so no tests were run.
+- **Incident:** a screenshot script used debugging port 9391 without checking it, and attached to the running demo-video app (`.baglib-data/demo-video/profile`). At about 00:02 it set that app to Arabic, marked onboarding as seen, overrode the window metrics and reloaded it. Chapter 08 and the chapters recorded after it in that run need checking. The recording session was messaged. Pick a free port for live scripts.
+- **Open:** a public address for the main button; sharper hero and hadith screenshots; desktop width; the web page itself.
+- **Files:** `CURRENT_TASK.md`
+
 ## KEY-781: BagLib stayed running with no window, so later starts quit at once (2026-12-23). Agent: Claude Code. Status: fixed and pushed
 - **Report:** the user said the app doesn't work with `npm run build`. The build passes; the start failed. `electron .` on the real profile exited with code 0 after 1 s.
 - **Cause:** a `release/key740` copy started from Explorer on 20 Dec had closed its main window, but the hidden "BagLib modesty engine" window stayed open. `window-all-closed` never fired, so the process kept the single-instance lock.
