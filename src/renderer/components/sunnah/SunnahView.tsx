@@ -5,7 +5,7 @@ import { IslamicReaderHeader, IslamicReaderPanel } from '../islamic/IslamicReade
 import type { ReaderTab } from '../islamic/reader-chrome';
 import { saveContinueReading } from '../islamic/continue-reading';
 import { HadithActions } from './HadithActions';
-import { SunnahResearchPanel } from './SunnahResearchPanel';
+import { SunnahResearchCommentary, SunnahResearchPanel } from './SunnahResearchPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, Check, Languages, LoaderCircle, Search, Upload } from 'lucide-react';
 import type { SunnahAPI, SunnahCatalog, SunnahChapter, SunnahCollectionId } from '../../../shared/types/sunnah';
@@ -282,7 +282,12 @@ export function SunnahView() {
       {hadith && chapter && <>
         {readerTab === 'translation' && <p dir="ltr" lang="en" className="leading-loose whitespace-pre-wrap">{hadith.text.en.full || hadith.text.en.matn || t('sunnahMissingEnglish')}</p>}
         {readerTab === 'notes' && <HadithActions key={hadith.id} chapter={chapter} hadith={hadith} showEnglish={position.english} t={t} />}
-        {readerTab === 'commentary' && <div dir="rtl" lang="ar" className="font-reading text-xl leading-[2.4] whitespace-pre-wrap">{hadith.comment || t('quranWordUnavailable')}</div>}
+        {readerTab === 'commentary' && <>
+          {hadith.comment && <div data-sunnah-own-note dir="rtl" lang="ar" className="mb-4 font-reading text-xl leading-[2.4] whitespace-pre-wrap">{hadith.comment}</div>}
+          {hadith.researchId !== undefined
+            ? <SunnahResearchCommentary key={hadith.researchId} id={hadith.researchId} matn={hadith.text.ar.matn || hadith.text.ar.full} hasNote={Boolean(hadith.comment)} t={t} />
+            : !hadith.comment && <p className="sunnah-research-empty">{t('sunnahNoTafseel')}</p>}
+        </>}
         {readerTab === 'related' && (hadith.researchId !== undefined ? <SunnahResearchPanel key={hadith.researchId} id={hadith.researchId} matn={hadith.text.ar.matn || hadith.text.ar.full} initialOpen showGrading={gradingRequest.id === hadith.researchId ? gradingRequest.count : undefined} sourceBook={Boolean(hadith.sourceBook)} t={t} /> : <p>{t('quranWordUnavailable')}</p>)}
       </>}
     </IslamicReaderPanel>}

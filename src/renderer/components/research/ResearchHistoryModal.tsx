@@ -102,7 +102,7 @@ export function ResearchHistoryModal({ language, isOpen, onClose, document, api,
             type="button"
             disabled={busy}
             onClick={() => void handleCheckpoint()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary text-primary-contrast hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-xs"
           >
             <BookmarkPlus className="w-3.5 h-3.5" />
             <span>{t.researchCreateCheckpoint}</span>

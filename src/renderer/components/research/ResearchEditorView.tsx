@@ -791,14 +791,14 @@ export function ResearchEditorView() {
             <div className="flex gap-2 px-4 pt-3">
               <button
                 type="button"
-                className={`px-2.5 py-1 text-xs rounded ${canvasLinkTab === 'notes' ? 'bg-primary text-primary-foreground' : 'bg-surface-panel text-text-muted'}`}
+                className={`px-2.5 py-1 text-xs rounded ${canvasLinkTab === 'notes' ? 'bg-primary text-primary-contrast' : 'bg-surface-panel text-text-muted'}`}
                 onClick={() => setCanvasLinkTab('notes')}
               >
                 {t('researchCanvasLinkNotes')}
               </button>
               <button
                 type="button"
-                className={`px-2.5 py-1 text-xs rounded ${canvasLinkTab === 'sources' ? 'bg-primary text-primary-foreground' : 'bg-surface-panel text-text-muted'}`}
+                className={`px-2.5 py-1 text-xs rounded ${canvasLinkTab === 'sources' ? 'bg-primary text-primary-contrast' : 'bg-surface-panel text-text-muted'}`}
                 onClick={() => setCanvasLinkTab('sources')}
               >
                 {t('researchCanvasLinkSources')}

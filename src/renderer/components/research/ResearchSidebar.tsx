@@ -262,7 +262,7 @@ export function ResearchSidebar({
                     placeholder={t.manuscriptChapterNew}
                     className="flex-1 text-xs px-2 py-1 bg-transparent text-text-main focus:outline-hidden"
                   />
-                  <button type="submit" disabled={!newChapterTitle.trim()} className="text-[11px] px-2 py-0.5 rounded bg-primary text-primary-foreground">
+                  <button type="submit" disabled={!newChapterTitle.trim()} className="text-[11px] px-2 py-0.5 rounded bg-primary text-primary-contrast">
                     {t.manuscriptChapterCreate}
                   </button>
                   <button type="button" onClick={() => setCreatingChapterUnder(null)} className="p-1 text-text-muted hover:text-text-main" aria-label={t.manuscriptCancel}>
@@ -367,7 +367,7 @@ export function ResearchSidebar({
               <button
                 type="submit"
                 disabled={!newTitle.trim()}
-                className="text-xs px-2.5 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 font-medium"
+                className="text-xs px-2.5 py-1 rounded bg-primary text-primary-contrast hover:bg-primary/90 font-medium"
               >
                 {t.manuscriptCreate}
               </button>
@@ -545,7 +545,7 @@ export function ResearchSidebar({
                           placeholder={t.manuscriptChapterNew}
                           className="flex-1 text-xs px-2 py-1 bg-transparent text-text-main focus:outline-hidden"
                         />
-                        <button type="submit" disabled={!newChapterTitle.trim()} className="text-[11px] px-2 py-0.5 rounded bg-primary text-primary-foreground">
+                        <button type="submit" disabled={!newChapterTitle.trim()} className="text-[11px] px-2 py-0.5 rounded bg-primary text-primary-contrast">
                           {t.manuscriptChapterCreate}
                         </button>
                         <button type="button" onClick={() => setCreatingChapterUnder(null)} className="p-1 text-text-muted hover:text-text-main" aria-label={t.manuscriptCancel}>
@@ -670,7 +670,7 @@ export function ResearchSidebar({
               </button>
               <button
                 type="submit"
-                className="text-xs px-2.5 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 font-medium"
+                className="text-xs px-2.5 py-1 rounded bg-primary text-primary-contrast hover:bg-primary/90 font-medium"
               >
                 {t.manuscriptSaveName}
               </button>

@@ -1,3 +1,17 @@
+## KEY-783, KEY-784: hadith commentary tab and unreadable Editor buttons (2026-12-24). Agent: Claude Code. Status: fixed and pushed
+- **Request:** the user asked for both fixes while the demo video (KEY-782) records. Both bugs were found while filming.
+- **KEY-783:** the study panel's Commentary tab read only `hadith.comment`, so it said "Unavailable" for hadiths whose commentary sits in the research data.
+  - The commentary block of `SunnahResearchPanel` is now `CommentaryText`, shared by the Related tab and the new `SunnahResearchCommentary` in the Commentary tab.
+  - A hadith's own short note is shown first, then the linked commentary. When neither exists, the tab says no commentary is linked. In the merged data, 45,452 hadiths have both and 1,596 have only the commentary (lengths counted untrimmed).
+- **KEY-784:** seven places in the Editor used `text-primary-foreground`, a colour the theme never defines. They now use `text-primary-contrast`. "Create manuscript" went from dark on dark green to a contrast of 11.8 (light) and 7.9 (dark).
+- **Checks:**
+  - `npx electron scripts/key783-784-live/main.cjs` (built app, off-screen, throwaway profile, merged hadith data): 15/15 in English/light and Arabic/dark, including a hadith with only a note (Bukhari 4) and one with both (Bukhari 7). Only the "Create manuscript" button was measured live; the other six share the class.
+  - tsc, `build:main` and `build:renderer` pass.
+  - Full tests: 3770/3771 while the demo video was recording. The one failure is the 15 ms limit in `slash-search-library-measure.test.ts` (17.3 ms under load); that file passes 5/5 on its own.
+  - New `tests/services/primary-button-colour.test.ts` keeps the undefined colour out.
+- **Limits:** builds made before this, including `release/key707` and so the demo video, still show both bugs.
+- **Files:** `src/renderer/components/sunnah/{SunnahResearchPanel,SunnahView}.tsx`, `src/renderer/components/research/{ResearchEditorView,ResearchHistoryModal,ResearchSidebar}.tsx`, `tests/services/primary-button-colour.test.ts`, `scripts/key783-784-live/main.cjs`, `CURRENT_TASK.md`
+
 ## KEY-785: phone landing page design in Figma, Arabic and English (2026-12-24). Agent: Claude Code. Status: design ready for the user's review; no web page built
 - **Request:** a phone-sized landing page about the Windows app, in Arabic and English (the user's choices).
 - **Design:** https://www.figma.com/design/HJiSnG7w1K9tQWRa7fvZgi. Two 390 px pages (RTL and LTR), brand colour variables, text styles, two buttons and a list row as components.

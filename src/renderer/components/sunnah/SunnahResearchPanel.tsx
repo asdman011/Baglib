@@ -21,6 +21,55 @@ function ResultLinks({ hits, t }: { hits: SunnahSearchHit[]; t: SunnahTranslate 
   </button></ContextMenu>; })}</div>;
 }
 
+type CommentaryTextProps = { id: number; data: SunnahResearch; matn?: string; startExpanded?: boolean; quietWhenEmpty?: boolean; onFail: () => void; t: SunnahTranslate };
+
+function CommentaryText({ id, data, matn, startExpanded = false, quietWhenEmpty = false, onFail, t }: CommentaryTextProps) {
+  const [expanded, setExpanded] = useState(startExpanded);
+  const [beside, setBeside] = useState(false);
+  const openSource = async (kind: 'commentary' | 'matn') => {
+    try { const result = await window.electronAPI?.sunnah.openSource?.(id, kind); if (!result?.ok) onFail(); }
+    catch { onFail(); }
+  };
+  return <>
+    {data.commentary ? <>
+      <div className="sunnah-research-citation"><strong dir="auto">{data.title}</strong><span dir="auto">{data.author}</span><span>{t('sunnahSourcePage', { volume: data.volume, page: data.page })}</span><bdi>{data.reference}</bdi></div>
+      <p className="sunnah-research-caption">{t('sunnahTextMatchScore', { score: Math.round(data.score * 100) })}{matchMethodKeys[data.method] && <> · {t(matchMethodKeys[data.method])}</>}</p>
+      {data.sourceUrl && <button type="button" className="sunnah-button" onClick={() => void openSource('commentary')}>{t('sunnahOpenSource')}</button>}{' '}
+      <button type="button" className="sunnah-button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{t(expanded ? 'sunnahCollapseText' : 'sunnahExpandText')}</button>
+      {matn && <>{' '}<button type="button" className="sunnah-button" aria-pressed={beside} onClick={() => setBeside(value => !value)}>{t('sunnahBesideHadith')}</button></>}
+      <div className={beside ? 'sunnah-beside' : undefined}>
+        {beside && <div className="sunnah-research-text is-expanded" tabIndex={0} dir="rtl" lang="ar">{matn}</div>}
+        <div className={`sunnah-research-text ${expanded || beside ? 'is-expanded' : ''}`} tabIndex={0} dir="rtl" lang="ar">{data.commentary}</div>
+      </div>
+    </> : !quietWhenEmpty && <p className="sunnah-research-empty">{t('sunnahNoTafseel')}</p>}
+    {data.matnUrl && <p className="mt-3"><button type="button" className="sunnah-button" onClick={() => void openSource('matn')}>{t('sunnahOpenMatnSource')}</button></p>}
+  </>;
+}
+
+/** KEY-783: the study panel's Commentary tab: the same research commentary as the Related tab. Key it by id.
+ * `hasNote`: the hadith's own short note is already shown above, so a missing commentary needs no message. */
+export function SunnahResearchCommentary({ id, matn, hasNote, t }: { id: number; matn?: string; hasNote: boolean; t: SunnahTranslate }) {
+  const [data, setData] = useState<SunnahResearch | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const result = await window.electronAPI?.sunnah.research?.(id);
+      if (cancelled) return;
+      setFailed(!result?.ok);
+      if (result?.ok) setData(result.data);
+    };
+    void load().catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [id, retry]);
+  return <div data-sunnah-commentary>
+    {failed && <p role="alert">{t('sunnahResearchError')} <button type="button" className="sunnah-button" onClick={() => { setFailed(false); setRetry(n => n + 1); }}>{t('sunnahRetry')}</button></p>}
+    {!data && !failed && <p role="status">{t('sunnahLoading')}</p>}
+    {data && <CommentaryText id={id} data={data} matn={matn} startExpanded quietWhenEmpty={hasNote} onFail={() => setFailed(true)} t={t} />}
+  </div>;
+}
+
 export function SunnahResearchPanel({ id, initialOpen, showGrading, sourceBook, matn, t }: { id: number; initialOpen: boolean; showGrading?: number; sourceBook?: boolean; matn?: string; t: SunnahTranslate }) {
   const { openLink } = useOpenStudyLink();
   const [open, setOpen] = useState(initialOpen);
@@ -28,8 +77,6 @@ export function SunnahResearchPanel({ id, initialOpen, showGrading, sourceBook, 
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [tab, setTab] = useState<'grading' | 'commentary' | 'chain' | 'roots' | 'related' | 'sources'>('commentary');
-  const [expanded, setExpanded] = useState(false);
-  const [beside, setBeside] = useState(false);
   const [related, setRelated] = useState<{ label: string; words?: string[]; hits: SunnahSearchHit[] } | null>(null);
   const [narrator, setNarrator] = useState<string | null>(null);
   const [relatedBusy, setRelatedBusy] = useState(false);
@@ -61,10 +108,6 @@ export function SunnahResearchPanel({ id, initialOpen, showGrading, sourceBook, 
     try { await openLink(`quran:hafs:${ayah}`); }
     catch { setFailed(true); }
   };
-  const openSource = async (kind: 'commentary' | 'matn') => {
-    try { const result = await window.electronAPI?.sunnah.openSource?.(id, kind); if (!result?.ok) setFailed(true); }
-    catch { setFailed(true); }
-  };
   return <details className="sunnah-research" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{t('sunnahResearch')}{!sourceBook && <span>{t('sunnahResearchSource')}</span>}</summary>
     {open && <div className="sunnah-research-body">
@@ -82,18 +125,7 @@ export function SunnahResearchPanel({ id, initialOpen, showGrading, sourceBook, 
         {tab === 'grading' && data.merged && <SunnahGradingList data={data.merged} t={t} />}
         {tab === 'sources' && data.merged && <SunnahSourcesList data={data.merged} t={t} />}
         {tab === 'commentary' && <div>
-          {data.commentary ? <>
-            <div className="sunnah-research-citation"><strong dir="auto">{data.title}</strong><span dir="auto">{data.author}</span><span>{t('sunnahSourcePage', { volume: data.volume, page: data.page })}</span><bdi>{data.reference}</bdi></div>
-            <p className="sunnah-research-caption">{t('sunnahTextMatchScore', { score: Math.round(data.score * 100) })}{matchMethodKeys[data.method] && <> · {t(matchMethodKeys[data.method])}</>}</p>
-            {data.sourceUrl && <button type="button" className="sunnah-button" onClick={() => void openSource('commentary')}>{t('sunnahOpenSource')}</button>}{' '}
-            <button type="button" className="sunnah-button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{t(expanded ? 'sunnahCollapseText' : 'sunnahExpandText')}</button>
-            {matn && <>{' '}<button type="button" className="sunnah-button" aria-pressed={beside} onClick={() => setBeside(value => !value)}>{t('sunnahBesideHadith')}</button></>}
-            <div className={beside ? 'sunnah-beside' : undefined}>
-              {beside && <div className="sunnah-research-text is-expanded" tabIndex={0} dir="rtl" lang="ar">{matn}</div>}
-              <div className={`sunnah-research-text ${expanded || beside ? 'is-expanded' : ''}`} tabIndex={0} dir="rtl" lang="ar">{data.commentary}</div>
-            </div>
-          </> : <p className="sunnah-research-empty">{t('sunnahNoTafseel')}</p>}
-          {data.matnUrl && <p className="mt-3"><button type="button" className="sunnah-button" onClick={() => void openSource('matn')}>{t('sunnahOpenMatnSource')}</button></p>}
+          <CommentaryText id={id} data={data} matn={matn} onFail={() => setFailed(true)} t={t} />
         </div>}
         {tab === 'chain' && <>
           {data.nodes.length > 0 && <p className="sunnah-research-caption">{t('sunnahCalibration', { score: Math.round(data.calibration * 100) })}</p>}
