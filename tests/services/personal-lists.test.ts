@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { migrations } from '../../src/main/database/migrations';
 import { runMigrations } from '../../src/main/database/migrator';
+import { SqliteSettingsRepository } from '../../src/main/database/repositories/settings.repository';
+import { StudyNotesService } from '../../src/main/services/study-notes';
 import { PersonalListsService } from '../../src/main/services/personal-lists';
 import {
   STARRED_LIST_ID,
@@ -137,4 +139,28 @@ test('list search uses Arabic normalisation', () => {
   assert.equal(matchListName({ name: 'أحاديثُ الصَّبر' }, 'احاديث الصبر'), true);
   assert.equal(matchListName({ name: 'Reading order' }, 'reading'), true);
   assert.equal(matchListName({ name: 'Reading order' }, 'khutbah'), false);
+});
+
+test('KEY-817: ayahs saved as notes are put in Starred once, and only a note that is nothing but its ayah counts', () => {
+  const { db, lists } = fixture();
+  const notes = new StudyNotesService(new SqliteSettingsRepository(db), db);
+  const save = (content: string, tags = ['bookmark']) => notes.save({ title: 'الكهف 10', content, aliases: [], tags });
+  const saved = save('[[quran:hafs:18:10|الكهف 10]]');
+  save('[[quran:hafs:2:255|x]]\n\nwords of my own');
+  save('[[quran:hafs:1:1|x]]', ['bookmark', 'mine']);
+  save('[[quran:hafs:1:2|x]]', []);
+  save('[[sunnah:Bukhari:1:1|x]]');
+  assert.equal(lists.adoptSavedAyahs(), 1);
+  assert.deepEqual(lists.items(STARRED_LIST_ID).map(item => [item.itemRef, item.label]), [['quran:hafs:18:10', 'الكهف 10']]);
+  assert.equal(notes.list().length, 5);
+  // In two lists it is still saved; out of the last one, the old note goes to the trash with it and nothing else does.
+  const hifz = lists.create('الحفظ');
+  assert.equal(lists.addMany(hifz.id, [{ itemKind: 'ayah', itemRef: 'quran:hafs:18:10', label: 'a' }, { itemKind: 'ayah', itemRef: 'quran:hafs:18:11', label: 'b' }]), 2);
+  lists.removeItem(STARRED_LIST_ID, 'ayah', 'quran:hafs:18:10');
+  assert.equal(notes.list().length, 5);
+  lists.removeItem(hifz.id, 'ayah', 'quran:hafs:18:10');
+  assert.equal(notes.list(saved.id).length, 0);
+  assert.equal(notes.list().length, 4);
+  assert.throws(() => lists.addMany(hifz.id, [{ itemKind: 'ayah', itemRef: 'quran:hafs:18:12', label: '' }, { itemKind: 'ayah', itemRef: 'nothing', label: '' }]));
+  assert.equal(lists.items(hifz.id).length, 1);
 });

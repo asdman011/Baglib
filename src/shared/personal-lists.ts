@@ -55,6 +55,7 @@ export interface PersonalListsAPI {
   reorder(ids: string[]): Promise<void>;
   items(listId: string, kind?: PersonalListItemKind): Promise<PersonalListItem[]>;
   add(listId: string, item: { itemKind: PersonalListItemKind; itemRef: string; label: string }): Promise<PersonalListItem>;
+  addMany(listId: string, items: { itemKind: PersonalListItemKind; itemRef: string; label: string }[]): Promise<number>;
   removeItem(listId: string, itemKind: PersonalListItemKind, itemRef: string): Promise<void>;
   reorderItems(listId: string, itemIds: string[]): Promise<void>;
   toggleStar(item: { itemKind: PersonalListItemKind; itemRef: string; label: string }): Promise<boolean>;

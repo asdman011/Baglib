@@ -8,8 +8,9 @@ import { copyFile, mkdir, rename, rm, realpath, readFile, writeFile } from 'node
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseHTML } from '../../lazy-libs';
-import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, QuranCommentary, QuranDivision, QuranMushafPage, QuranMushafWord, QuranPack, QuranPassage, QuranReadQuery, QuranReaderCatalog, QuranRichNode, QuranSearchQuery, QuranSearchHit, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic } from '../../../shared/types/quran';
+import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, QuranCommentary, QuranDivision, QuranMushafPage, QuranMushafWord, QuranPack, QuranPassage, QuranReadQuery, QuranReaderCatalog, QuranRichNode, QuranSearchQuery, QuranSearchHit, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic, QuranTopicList, QuranTopicListQuery } from '../../../shared/types/quran';
 import { RENDERING_EXAMPLES, RENDERING_GROUPS, arabicForms, englishForms, renderingLabel, type QuranRenderings, type RenderingQuery } from '../../../shared/renderings';
+import { alignWords } from '../../../shared/quran-word-align';
 import { ayahWords, joinVocative, normalizeQuranSearch, quranSearchForms, quranSearchText } from './qul-catalog';
 import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import type { QuranFrequency, QuranFrequencyFamily, QuranFrequencyPlace, QuranFrequencyQuery, QuranRootWordStat, QuranRootWordsResult } from '../../../shared/types/quran';
@@ -716,6 +717,7 @@ export class QuranReader {
     } | undefined;
     if (!row) throw new Error('invalid-resource');
     const countRow = database.prepare('SELECT COUNT(*) AS total FROM pages').get() as { total: number };
+    const words = await this.placedWords(database, JSON.parse(row.words_json) as QuranMushafWord[], preset.profile, scriptId);
     return {
       pageNumber: row.page_number,
       totalPages: countRow?.total || 604,
@@ -725,8 +727,27 @@ export class QuranReader {
       ayahEnd: row.ayah_end,
       svg: row.svg,
       profile: preset.profile,
-      words: JSON.parse(row.words_json),
+      words,
     };
+  }
+  /** Gives each drawn word its place in the text of its ayah; an ayah that began a page before is counted from its beginning. */
+  private async placedWords(database: Database.Database, words: QuranMushafWord[], profile: string, scriptId?: string): Promise<QuranMushafWord[]> {
+    const script = scriptId ?? this.catalog().sources.find(source => source.kind === 'script' && source.profile === profile)?.id;
+    if (!script) return words;
+    const text = (await this.database(script, 'script')).prepare('SELECT word AS position, text FROM words WHERE surah=? AND ayah=? ORDER BY word');
+    const pages = database.prepare('SELECT words_json FROM pages WHERE page_number IN (SELECT page_number FROM page_ayahs WHERE surah=? AND ayah=?) ORDER BY page_number');
+    const isWord = (word: QuranMushafWord) => word.type !== 'aya-mark';
+    const places = new Map<string, Map<number, number>>();
+    for (const word of words) {
+      const key = `${word.surah}:${word.ayah}`;
+      if (!isWord(word) || places.has(key)) continue;
+      const own = (from: QuranMushafWord[]) => from.filter(item => isWord(item) && item.surah === word.surah && item.ayah === word.ayah);
+      const here = own(words);
+      const spoken = (text.all(word.surah, word.ayah) as { position: number; text: string }[]).filter(item => !marker(item.text));
+      const drawnOn = pages.all(word.surah, word.ayah) as { words_json: string }[], whole = drawnOn.length > 1 ? drawnOn.flatMap(page => own(JSON.parse(page.words_json) as QuranMushafWord[])) : here;
+      places.set(key, alignWords(whole.map(item => ({ index: item.wordIndex, text: item.textHafs || item.canonicalText || item.imlaey || '' })), spoken));
+    }
+    return words.map(word => { const position = isWord(word) ? places.get(`${word.surah}:${word.ayah}`)?.get(word.wordIndex) : undefined; return position ? { ...word, position } : word; });
   }
   async mushafPageForAyah(packId: string, surah: number, ayah: number, scriptId?: string): Promise<{ pageNumber: number }> {
     if (!Number.isInteger(surah) || surah < 1 || surah > 114 || !Number.isInteger(ayah) || ayah < 1 || ayah > 300) throw new Error('invalid-resource');
@@ -1106,6 +1127,35 @@ export class QuranReader {
       ORDER BY t.name ASC
     `).all(surah, ayah) as TopicRow[];
     return rows.map(row => this.topic(row));
+  }
+  /** The subjects of a page, a surah or the whole Quran, most ayahs first, without their ayahs: those are read when one is opened. */
+  async topicList(query: QuranTopicListQuery): Promise<QuranTopicList> {
+    const ranges = query.ranges ?? null, offset = query.offset ?? 0, limit = query.limit ?? 100, text = (query.text ?? '').trim();
+    const whole = (value: number, least: number, most: number) => Number.isInteger(value) && value >= least && value <= most;
+    if (!whole(offset, 0, 1_000_000) || !whole(limit, 1, 200) || text.length > 200) throw new Error('invalid-resource');
+    if (ranges && (!Array.isArray(ranges) || !ranges.length || ranges.length > 60 || ranges.some(range => !whole(range?.surah, 1, 114) || !whole(range.from, 1, 300) || !whole(range.to, range.from, 300)))) throw new Error('invalid-resource');
+    const id = this.resolvePack('ayah-topics', query.pack);
+    if (this.source(id, 'ayah-topics').preset.profile !== 'hafs') throw new Error('invalid-resource');
+    const database = await this.database(id, 'ayah-topics');
+    const where = ranges ? `WHERE ${ranges.map(() => '(a.surah = ? AND a.ayah BETWEEN ? AND ?)').join(' OR ')}` : '';
+    const rows = database.prepare(`
+      SELECT t.topic_id AS topicId, t.name, t.arabic_name AS arabicName, s.count, (SELECT COUNT(*) FROM topic_ayahs x WHERE x.topic_id = t.topic_id) AS total
+      FROM (SELECT a.topic_id, COUNT(*) AS count FROM topic_ayahs a ${where} GROUP BY a.topic_id) s JOIN topics t ON t.topic_id = s.topic_id
+      ORDER BY s.count DESC, t.name, t.topic_id
+    `).all(...(ranges ?? []).flatMap(range => [range.surah, range.from, range.to])) as QuranTopicList['topics'];
+    const wanted = quranSearchText(text).split(/\s+/u).filter(Boolean);
+    const found = wanted.length ? rows.filter(row => { const name = quranSearchText(`${row.name ?? ''} ${row.arabicName ?? ''}`); return wanted.every(word => name.includes(word)); }) : rows;
+    return { total: found.length, topics: found.slice(offset, offset + limit) };
+  }
+  /** The words of ayahs from anywhere in the Quran, for lists of ayahs. */
+  async ayahLines(query: { script: string; references: string[] }): Promise<{ surah: number; ayah: number; text: string }[]> {
+    if (!Array.isArray(query.references) || query.references.length > 200 || query.references.some(reference => typeof reference !== 'string' || !/^\d{1,3}:\d{1,3}$/u.test(reference))) throw new Error('invalid-resource');
+    this.source(query.script, 'script');
+    const statement = (await this.database(query.script, 'script')).prepare('SELECT text FROM words WHERE surah=? AND ayah=? ORDER BY word');
+    return query.references.map(reference => {
+      const [surah, ayah] = reference.split(':').map(Number);
+      return { surah, ayah, text: (statement.all(surah, ayah) as { text: string }[]).filter(word => !marker(word.text)).map(word => word.text).join(' ') };
+    });
   }
   async topics(packId: string | undefined, ids: number[]): Promise<QuranTopic[]> {
     if (!Array.isArray(ids) || ids.length > 100 || ids.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error('invalid-resource');

@@ -147,6 +147,8 @@ const quran: QuranAPI = {
   mutashabihat: query => ipcRenderer.invoke('quran:mutashabihat', query),
   ayahTopics: query => ipcRenderer.invoke('quran:ayah-topics', query),
   searchTopics: query => ipcRenderer.invoke('quran:search-topics', query),
+  topicList: query => ipcRenderer.invoke('quran:topic-list', query),
+  ayahLines: query => ipcRenderer.invoke('quran:ayah-lines', query),
   topics: query => ipcRenderer.invoke('quran:topics', query),
   mushafPagesForAyahs: query => ipcRenderer.invoke('quran:mushaf-pages-for-ayahs', query),
   structure: () => ipcRenderer.invoke('quran:structure'),
@@ -1649,7 +1651,7 @@ export const API = {
   },
   // KEY-386: personal lists (Starred plus named lists of books, ayahs, hadith and poems).
   personalLists: {
-    invoke: <T = unknown>(action: 'all' | 'create' | 'rename' | 'remove' | 'reorder' | 'items' | 'add' | 'remove-item' | 'reorder-items' | 'toggle-star' | 'membership' | 'filter', ...args: unknown[]): Promise<{ ok: true; data: T } | { ok: false; error: string }> =>
+    invoke: <T = unknown>(action: 'all' | 'create' | 'rename' | 'remove' | 'reorder' | 'items' | 'add' | 'add-many' | 'remove-item' | 'reorder-items' | 'toggle-star' | 'membership' | 'filter', ...args: unknown[]): Promise<{ ok: true; data: T } | { ok: false; error: string }> =>
       ipcRenderer.invoke(`personal-lists:${action}`, ...args),
   },
   // KEY-529: series of any material in the library.

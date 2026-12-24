@@ -51,6 +51,10 @@ const run = async (request: QuranReaderRequest) => {
         ? await reader!.searchTopics(request.pack, request.text)
         : request.action === 'topics'
         ? await reader!.topics(request.pack, request.ids)
+        : request.action === 'topic-list'
+        ? await reader!.topicList(request.query)
+        : request.action === 'ayah-lines'
+        ? await reader!.ayahLines(request.query)
         : request.action === 'frequency'
         ? await reader!.frequency(request.query)
         : request.action === 'frequency-places'

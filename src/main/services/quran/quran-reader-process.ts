@@ -1,6 +1,6 @@
 import { utilityProcess } from 'electron';
 import path from 'node:path';
-import type { QuranSearchQuery, QuranFrequencyFamily, QuranFrequencyQuery, QuranPack, QuranReadQuery, QuranResult } from '../../../shared/types/quran';
+import type { QuranSearchQuery, QuranFrequencyFamily, QuranFrequencyQuery, QuranPack, QuranReadQuery, QuranResult, QuranTopicListQuery } from '../../../shared/types/quran';
 
 import type { AssistantQuranQuery } from '../../../shared/study-assistant';
 
@@ -26,6 +26,8 @@ type Action =
   | { action: 'ayah-topics'; pack?: string; surah: number; ayah: number }
   | { action: 'search-topics'; pack?: string; text: string }
   | { action: 'topics'; pack?: string; ids: number[] }
+  | { action: 'topic-list'; query: QuranTopicListQuery }
+  | { action: 'ayah-lines'; query: { script: string; references: string[] } }
   | { action: 'frequency'; query: QuranFrequencyQuery }
   | { action: 'frequency-places'; family: QuranFrequencyFamily; text: string }
   | { action: 'root-words'; text: string; limit?: number }

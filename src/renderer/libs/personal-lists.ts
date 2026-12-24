@@ -40,6 +40,7 @@ export const personalLists: PersonalListsAPI = {
   reorder: ids => mutate('reorder', ids),
   items: (listId, kind) => call('items', listId, kind ?? null),
   add: (listId, item) => mutate('add', listId, item),
+  addMany: (listId, items) => mutate('add-many', listId, items),
   removeItem: (listId, kind, ref) => mutate('remove-item', listId, kind, ref),
   reorderItems: (listId, ids) => mutate('reorder-items', listId, ids),
   toggleStar: item => mutate('toggle-star', item),

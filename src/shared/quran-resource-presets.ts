@@ -13,6 +13,8 @@ export const readerPresets: { id: string; aliases?: string[]; title: string; kin
   { id: 'quran-script/qpc-warsh-script-wbw', title: 'QPC Warsh script', kind: 'script', filename: 'qpc-warsh-script-wbw.db.zip', relative: '1-Quran Script, Font & Mushaf Layouts/Warsh/Script', profile: 'warsh' },
   { id: 'translation/193', title: 'Saheeh International', kind: 'translation', filename: 'en-sahih-international-inline-footnotes.db.zip', relative: '4-Translation & Transliteration/Translation', profile: 'hafs' },
   { id: 'tafsir/22', title: 'تفسير ابن كثير', kind: 'tafsir', filename: 'ar-tafsir-ibn-kathir.db.zip', relative: '2-Tafsir', profile: 'hafs' },
+  // Uncommon words, ayah by ayah (King Fahd Complex); the reader parts it into words (quran-gharib.ts).
+  { id: 'tafsir/519', title: 'الميسر في غريب القرآن الكريم', kind: 'tafsir', filename: 'al-muyassar-fi-al-gharib.db.zip', relative: '2-Tafsir', profile: 'hafs' },
   { id: 'translation/92', title: 'English word translation', kind: 'word-translation', filename: 'english-wbw-translation.db.zip', relative: '4-Translation & Transliteration/Translation', profile: 'hafs' },
   { id: 'transliteration/71', title: 'English word transliteration', kind: 'word-transliteration', filename: 'english-wbw-transliteration.db.zip', relative: '4-Translation & Transliteration/Transliteration', profile: 'hafs' },
   { id: 'quran-metadata/70', title: 'Quran surah metadata', kind: 'surahs', filename: 'quran-metadata-surah-name.sqlite.zip', relative: '5-Quran metadata', profile: 'hafs' },

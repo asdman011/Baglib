@@ -10,7 +10,7 @@ import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import path from 'node:path';
 import { QuranLibraryService, type QuranInstaller } from '../services/quran/quran-library.service';
 import { category, QUL_ORIGIN, validateSourceUrl } from '../services/quran/qul-catalog';
-import type { QuranAPI, QuranAyahAudio, QuranAyahTheme, QuranError, QuranLibrary, QuranPack, QuranResult, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic } from '../../shared/types/quran';
+import type { QuranAPI, QuranAyahAudio, QuranAyahTheme, QuranError, QuranLibrary, QuranPack, QuranResult, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic, QuranTopicList } from '../../shared/types/quran';
 import { QuranReaderProcess } from '../services/quran/quran-reader-process';
 import { canonicalResourceId, presetResource, readerPreset, readerPresets, recitationAudioOrigins } from '../services/quran/reader-resources';
 import { downloadToFile, selectedExport } from '../services/quran/resource-download';
@@ -466,6 +466,14 @@ export function registerQuranIpc(): void {
   ipcMain.handle('quran:search-topics', (event, query) => result(event, async () => {
     if (!query || typeof query.text !== 'string' || query.text.length > 200 || (query.pack !== undefined && typeof query.pack !== 'string')) throw new Error('invalid-resource');
     return readRequest<QuranTopic[]>({ action: 'search-topics', pack: query.pack, text: query.text });
+  }));
+  ipcMain.handle('quran:topic-list', (event, query) => result(event, async () => {
+    if (!query || typeof query !== 'object') throw new Error('invalid-resource');
+    return readRequest<QuranTopicList>({ action: 'topic-list', query });
+  }));
+  ipcMain.handle('quran:ayah-lines', (event, query) => result(event, async () => {
+    if (!query || typeof query.script !== 'string') throw new Error('invalid-resource');
+    return readRequest<{ surah: number; ayah: number; text: string }[]>({ action: 'ayah-lines', query });
   }));
   ipcMain.handle('quran:topics', (event, query) => result(event, async () => {
     if (!query || !Array.isArray(query.ids) || query.ids.length > 100 || query.ids.some((id: unknown) => !Number.isSafeInteger(id) || (id as number) < 1) || (query.pack !== undefined && typeof query.pack !== 'string')) throw new Error('invalid-resource');

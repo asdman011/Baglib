@@ -5,6 +5,8 @@
 
 import type { Database } from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
+import { savedAyahNote } from '../../shared/study-notes';
+import { trashKnowledge } from './knowledge-history';
 import {
   PERSONAL_LIST_KINDS,
   STARRED_LIST_ID,
@@ -131,10 +133,46 @@ export class PersonalListsService {
     return { id, listId: row.id, itemKind: kind, itemRef: ref, label, position: next, addedAt: now };
   }
 
+  /** Adds several items at once, all or none. */
+  addMany(listId: unknown, items: unknown): number {
+    if (!Array.isArray(items) || items.length > 1000) invalid();
+    const all = items as Parameters<PersonalListsService['add']>[1][];
+    this.db.transaction(() => all.forEach(item => this.add(listId, item)))();
+    return all.length;
+  }
+
   removeItem(listId: unknown, itemKind: unknown, itemRef: unknown): void {
     const row = this.list(listId);
     const { kind, ref } = this.item(itemKind, itemRef);
-    this.db.prepare('DELETE FROM personal_list_item WHERE list_id = ? AND item_kind = ? AND item_ref = ?').run(row.id, kind, ref);
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM personal_list_item WHERE list_id = ? AND item_kind = ? AND item_ref = ?').run(row.id, kind, ref);
+      if (kind === 'ayah' && !this.db.prepare('SELECT 1 FROM personal_list_item WHERE item_kind = ? AND item_ref = ?').get(kind, ref)) this.dropSavedNotes(ref);
+    })();
+  }
+
+  /** The notes that once stood for a saved ayah: tagged "bookmark" and nothing else, holding only the link to the ayah. */
+  private savedNotes(): { id: string; title: string; ref: string }[] {
+    const rows = this.db.prepare(`
+      SELECT k.id, s.title, s.content FROM knowledge k JOIN study_note_detail s ON s.knowledge_id = k.id
+      WHERE k.deleted_at IS NULL AND k.id IN (SELECT j.knowledge_id FROM knowledge_tag j JOIN tag t ON t.id = j.tag_id WHERE t.name = 'bookmark')
+        AND (SELECT COUNT(*) FROM knowledge_tag j WHERE j.knowledge_id = k.id) = 1
+    `).all() as { id: string; title: string; content: string }[];
+    return rows.flatMap(row => { const ref = savedAyahNote(row.content); return ref ? [{ id: row.id, title: row.title, ref }] : []; });
+  }
+
+  /** An ayah taken out of its last list is not saved any more, so the old note that only pointed at it goes to the trash. */
+  private dropSavedNotes(ref: string): void {
+    for (const note of this.savedNotes()) if (canonicalItemRef('ayah', note.ref) === ref) trashKnowledge(this.db, note.id);
+  }
+
+  /**
+   * KEY-817: saving an ayah used to write a note with only a link, which the lists never knew of. Those ayahs are put in Starred,
+   * once; the notes stay as they are, and the notes log shows the list instead of them.
+   */
+  adoptSavedAyahs(): number {
+    const saved = this.savedNotes();
+    this.db.transaction(() => { for (const note of [...saved].reverse()) this.add(STARRED_LIST_ID, { itemKind: 'ayah', itemRef: note.ref, label: note.title }); })();
+    return saved.length;
   }
 
   reorderItems(listId: unknown, itemIds: unknown): void {

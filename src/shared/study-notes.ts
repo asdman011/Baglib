@@ -192,13 +192,19 @@ export function parsePersonTarget(target: string): { kind: 'scholar' | 'author' 
   return match ? { kind: match[1] as 'scholar' | 'author' | 'narrator' | 'card', id: match[2] } : null;
 }
 
-/** `quran:hafs:2:255` or a range in one surah, `quran:hafs:2:255-257`. */
-export function parseQuranTarget(target: string): { profile: 'hafs' | 'warsh'; surah: number; from: number; to: number } | null {
-  const match = /^quran:(hafs|warsh):(\d{1,3}):(\d{1,3})(?:-(\d{1,3}))?$/u.exec(target);
+/** `quran:hafs:2:255`, a range in one surah, `quran:hafs:2:255-257`, or one word of an ayah, `quran:hafs:2:255#w3`. */
+export function parseQuranTarget(target: string): { profile: 'hafs' | 'warsh'; surah: number; from: number; to: number; word?: number } | null {
+  const match = /^quran:(hafs|warsh):(\d{1,3}):(\d{1,3})(?:-(\d{1,3})|#w([1-9]\d{0,2}))?$/u.exec(target);
   if (!match) return null;
   const surah = +match[2], from = +match[3], to = match[4] ? +match[4] : from;
   if (surah < 1 || surah > 114 || from < 1 || to < from || to > 300) return null;
-  return { profile: match[1] as 'hafs' | 'warsh', surah, from, to };
+  return { profile: match[1] as 'hafs' | 'warsh', surah, from, to, ...(match[5] ? { word: +match[5] } : {}) };
+}
+
+/** The ayah of a note that holds nothing but a link to it: how saving an ayah was kept before lists (KEY-817). */
+export function savedAyahNote(content: string): string | null {
+  const only = /^!?\[\[(quran:(?:hafs|warsh):\d{1,3}:\d{1,3}(?:-\d{1,3})?)(?:\|[^\[\]]*)?\]\]$/u.exec(content.trim());
+  return only && parseQuranTarget(only[1]) ? only[1] : null;
 }
 
 /** `board:<id>` for links to a study board (or its migrated research-canvas document). */

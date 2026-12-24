@@ -132,6 +132,8 @@ export interface QuranAPI {
   ayahTopics: (query: { surah: number; ayah: number; pack?: string }) => Promise<QuranResult<QuranTopic[]>>;
   searchTopics: (query: { text: string; pack?: string }) => Promise<QuranResult<QuranTopic[]>>;
   topics: (query: { ids: number[]; pack?: string }) => Promise<QuranResult<QuranTopic[]>>;
+  topicList: (query: QuranTopicListQuery) => Promise<QuranResult<QuranTopicList>>;
+  ayahLines: (query: { script: string; references: string[] }) => Promise<QuranResult<{ surah: number; ayah: number; text: string }[]>>;
   mushafPagesForAyahs: (query: { pack: string; references: string[]; script?: string }) => Promise<QuranResult<number[]>>;
   structure: () => Promise<QuranResult<QuranStructure>>;
   similarAyahs: (query: { surah: number; ayah: number; pack?: string }) => Promise<QuranResult<QuranSimilarAyah[]>>;
@@ -169,7 +171,7 @@ export interface QuranFrequencyPlace { surah: number; ayah: number; count: numbe
 export interface QuranRootWordStat { word: string; count: number; meaning?: string }
 export interface QuranRootWordsResult { root: string; total: number; words: QuranRootWordStat[] }
 export interface QuranPhraseMatch { id: number; text: string; source: string; ranges: [number, number][]; references: string[]; total: number; }
-export interface QuranMushafWord { id: string; surah: number; ayah: number; wordIndex: number; type?: 'text' | 'aya-mark'; line?: number; textHafs?: string; canonicalText?: string; imlaey?: string; }
+export interface QuranMushafWord { id: string; surah: number; ayah: number; wordIndex: number; /** The word of the text it belongs to, where the drawing parts the words differently. */ position?: number; type?: 'text' | 'aya-mark'; line?: number; textHafs?: string; canonicalText?: string; imlaey?: string; }
 export interface QuranMushafPage { pageNumber: number; totalPages: number; surahStart: number; ayahStart: number; surahEnd: number; ayahEnd: number; svg: string; profile: 'hafs' | 'warsh'; layoutMode?: 'adapted'; /** The set this page is drawn from, and how its letters are made. */ mushafSet?: string; textFont?: boolean; basmalaWords?: string; words: QuranMushafWord[]; fontUrl?: string; basmala?: string; glyphLines?: { number: number; type: string; centered: boolean; surah: number; words: { surah: number; ayah: number; position: number; glyph: string; text: string; marker?: boolean }[] }[]; }
 export type QuranAudioSegment = [fromWord: number, toWord: number, startMs: number, endMs: number];
 export interface QuranAyahAudio { surah: number; ayah: number; audioUrl: string; duration: number | null; segments: QuranAudioSegment[]; localUrl?: string; cached?: boolean; profile?: 'hafs' | 'warsh'; }
@@ -179,6 +181,10 @@ export interface QuranSajdah { number: number; reference: string; type: string; 
 export interface QuranStructure { juz: QuranDivision[]; hizb: QuranDivision[]; rub: QuranDivision[]; ruku: QuranDivision[]; manzil: QuranDivision[]; sajdah: QuranSajdah[]; }
 export interface QuranAyahTheme { theme: string; surahNumber: number; ayahFrom: number; ayahTo: number; keywords: string[]; totalAyahs: number; }
 export interface QuranTopic { topicId: number; name: string; arabicName: string; parentId: number | null; thematicParentId: number | null; ontologyParentId: number | null; description: string; wikiLink: string; thematic: boolean; ontology: boolean; ayahs: { surah: number; ayah: number }[]; relatedTopics: number[]; }
+/** Subjects in some ayahs (a page, a surah), or in the whole Quran without `ranges`. */
+export interface QuranTopicListQuery { pack?: string; ranges?: { surah: number; from: number; to: number }[]; text?: string; offset?: number; limit?: number }
+/** `count` is the ayahs in what was asked for, `total` those in the whole Quran. */
+export interface QuranTopicList { total: number; topics: { topicId: number; name: string; arabicName: string | null; count: number; total: number }[] }
 export interface QuranSimilarAyah {
   verseKey: string;
   matchedAyahKey: string;

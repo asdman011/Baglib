@@ -4,7 +4,8 @@
  * A poem whose poet is not known yet (the poetry pack is not installed) stays at Poetry › poem.
  * Folder paths are '/'-joined ids, e.g. 'quran/2', 'sunnah/Bukhari/1', 'library/<workId>'.
  */
-import { parseBookTarget, parseQuranTarget, studyLinks } from './study-notes';
+import { parseBookTarget, parseQuranTarget, savedAyahNote, studyLinks } from './study-notes';
+import type { PersonalList, PersonalListItemKind } from './personal-lists';
 import type { LectureSeries } from './lecture-series';
 import { noteTargets } from './note-targets';
 import type { NotesFiling } from './notes-filing';
@@ -13,6 +14,32 @@ export type NotesRoot = 'my' | 'quran' | 'sunnah' | 'library' | 'poetry' | 'lect
 export const NOTES_ROOTS: NotesRoot[] = ['my', 'quran', 'sunnah', 'library', 'poetry', 'lectures', 'courses', 'other'];
 
 export interface TreeNote { id: string; content: string; sourceRef?: string; workId?: string }
+
+/**
+ * KEY-817: every section has the same folder in it, "Lists": the reader's lists, with what they hold of that section. Before,
+ * a saved ayah was a note among the notes, a saved hadith or poem was only in the Lists tab, and a book had neither.
+ */
+const LIST_KINDS: Partial<Record<NotesRoot, readonly PersonalListItemKind[]>> = { quran: ['ayah'], sunnah: ['hadith'], library: ['book', 'page'], poetry: ['poem'], lectures: ['lecture'] };
+const NO_KINDS: readonly PersonalListItemKind[] = [];
+export const sectionListKinds = (root: NotesRoot): readonly PersonalListItemKind[] => LIST_KINDS[root] ?? NO_KINDS;
+/** `quran/lists` or `quran/lists/<id>`. */
+export function sectionListsPath(path: string | null): { root: NotesRoot; list: string | null } | null {
+  const [root, folder, list, more] = path?.split('/') ?? [];
+  return folder === 'lists' && more === undefined && LIST_KINDS[root as NotesRoot] ? { root: root as NotesRoot, list: list ?? null } : null;
+}
+/** Adds the Lists folders to the counts of the folders: how many of the section's items each list holds. */
+export function withSectionLists(counts: ReadonlyMap<string, number>, lists: readonly Pick<PersonalList, 'id' | 'kind' | 'counts'>[]): Map<string, number> {
+  const all = new Map(counts);
+  for (const [root, kinds] of Object.entries(LIST_KINDS)) {
+    const held = lists.map(list => ({ list, count: kinds.reduce((sum, kind) => sum + (list.counts[kind] ?? 0), 0) })).filter(entry => entry.count);
+    if (!held.length) continue;
+    all.set(`${root}/lists`, held.reduce((sum, entry) => sum + entry.count, 0));
+    for (const { list, count } of held) all.set(`${root}/lists/${list.id}`, count);
+  }
+  return all;
+}
+/** A note that only pointed at a saved ayah; the ayah is in the lists now (KEY-817). */
+export const isSavedAyahNote = (note: { content: string; tags: readonly string[] }) => note.tags.length === 1 && note.tags[0] === 'bookmark' && savedAyahNote(note.content) !== null;
 
 /** Where a passage target is filed, or null when it is not a source folder (e.g. a link to another note). */
 export function targetFolder(target: string, series: readonly LectureSeries[] = []): string | null {
@@ -87,13 +114,17 @@ export function childFolders(counts: Map<string, number>, path: string, filing?:
   if (path === 'poetry' && filing?.poets?.size) {
     const names = new Map([...filing.poets.values()].map(poet => [`poetry/poet-${poet.id}`, poet.name]));
     return children.sort((a, b) => {
+      if (a === 'poetry/lists' || b === 'poetry/lists') return a === b ? 0 : a === 'poetry/lists' ? -1 : 1;
       const x = names.get(a), y = names.get(b);
       if (x && y) return x.localeCompare(y, 'ar');
       return x ? -1 : y ? 1 : Number(a.split('/').pop()) - Number(b.split('/').pop());
     });
   }
+  // The order of the lists is the reader's own, and their folder stands before the others.
+  if (path.endsWith('/lists')) return children;
   return children.sort((a, b) => {
     const x = a.split('/').pop()!, y = b.split('/').pop()!;
+    if (x === 'lists' || y === 'lists') return x === y ? 0 : x === 'lists' ? -1 : 1;
     const nx = Number(x), ny = Number(y);
     return Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : x.localeCompare(y);
   });
