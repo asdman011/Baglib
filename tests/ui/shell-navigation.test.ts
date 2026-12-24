@@ -112,7 +112,8 @@ test('Shell UI: Titlebar renders the breadcrumb and the launcher with all of the
   assert.equal(panel.hidden, false);
   // Everything of the navigation model is in it, with Settings and help; the boards only while they are shown.
   const listed = [...panel.querySelectorAll('[data-nav-item]')].map(item => item.getAttribute('data-nav-item'));
-  for (const id of Object.keys(NAV_ITEMS).filter(id => id !== 'reader' && navItemAvailable(id, false))) assert.ok(listed.includes(id), id + ' must be in the launcher');
+  for (const id of Object.keys(NAV_ITEMS).filter(id => id !== 'reader' && id !== 'coursera' && navItemAvailable(id, false))) assert.ok(listed.includes(id), id + ' must be in the launcher');
+  assert.ok(!listed.includes('coursera'), 'Coursera is inside Pathways (KEY-806)');
   assert.ok(listed.includes('dictionary'));
   assert.equal(new Set(listed).size, listed.length);
   assert.equal(panel.querySelectorAll('[data-app-search]').length, 2);

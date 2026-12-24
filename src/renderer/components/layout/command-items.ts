@@ -38,6 +38,7 @@ import type { TranslationKey } from '../../translations';
 import { getLoadedLocale, translateLoaded } from '../../locales/loader';
 import { openQuickNoteModal } from '../../utils/study-navigation';
 import { openSettingsWindow } from '../../utils/settings-navigation';
+import { findBooksOnline } from '../../utils/search-hub';
 import { startTour } from '../tours/tour-store';
 import type { TourId } from '../../../shared/onboarding';
 import { scoreMatchExactBeforeFolded } from '../../../shared/global-search';
@@ -58,7 +59,6 @@ export interface AppCommandDef {
 
 export interface CommandExecutionContext {
   setViewMode: (view: WorkspaceViewMode) => void;
-  setSearchHubOpen: (open: boolean) => void;
   toggleSearchWindow?: () => void;
 }
 
@@ -70,6 +70,8 @@ const WORKSPACE_COMMANDS: readonly {
 }[] = [
   { id: 'dashboard', titleKey: 'navDashboard', groupKey: 'navHomeGroup', icon: LayoutDashboard },
   { id: 'planner', titleKey: 'plannerTitle', groupKey: 'navHomeGroup', icon: CalendarDays },
+  { id: 'pathways', titleKey: 'pathwaysTitle', groupKey: 'navHomeGroup', icon: Route },
+  { id: 'coursera', titleKey: 'courseraTitle', groupKey: 'pathwaysTitle', icon: GraduationCap },
   { id: 'statistics', titleKey: 'statisticsTitle', groupKey: 'navHomeGroup', icon: ChartNoAxesColumn },
   { id: 'library', titleKey: 'navLibrary', groupKey: 'navLibraryGroup', icon: Library },
   { id: 'feed', titleKey: 'navFeed', groupKey: 'navLibraryGroup', icon: Rss },
@@ -77,8 +79,6 @@ const WORKSPACE_COMMANDS: readonly {
   { id: 'lectures', titleKey: 'lecturesTitle', groupKey: 'navLibraryGroup', icon: Clapperboard },
   { id: 'notes', titleKey: 'navNotes', groupKey: 'navNotesGroup', icon: FileText },
   { id: 'cards', titleKey: 'navNotesCards', groupKey: 'navNotesGroup', icon: Sparkles },
-  { id: 'pathways', titleKey: 'pathwaysTitle', groupKey: 'navResearchGroup', icon: Route },
-  { id: 'coursera', titleKey: 'courseraTitle', groupKey: 'navResearchGroup', icon: GraduationCap },
   { id: 'islamic', titleKey: 'islamicHub', groupKey: 'navIslamicGroup', icon: Landmark },
   { id: 'quran', titleKey: 'navQuran', groupKey: 'navIslamicGroup', icon: BookMarked },
   { id: 'sunnah', titleKey: 'navSunnah', groupKey: 'navIslamicGroup', icon: BookOpenText },
@@ -141,6 +141,12 @@ export function buildAppCommands(
     { id: 'tour:library', titleKey: 'commandTourLibrary', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
     { id: 'tour:notes', titleKey: 'commandTourNotes', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
     { id: 'tour:quran', titleKey: 'commandTourQuran', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:sunnah', titleKey: 'commandTourSunnah', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:feed', titleKey: 'commandTourFeed', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:planner', titleKey: 'commandTourPlanner', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:bayan', titleKey: 'commandTourBayan', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:pathways', titleKey: 'commandTourPathways', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:cards', titleKey: 'commandTourCards', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
   );
 
   if (researchEditorAvailable) {
@@ -199,7 +205,7 @@ export function executeAppCommand(commandId: string, ctx: CommandExecutionContex
       window.dispatchEvent(new CustomEvent(OPEN_DICTIONARY_EVENT));
       return true;
     case 'tool:discovery-hub':
-      ctx.setSearchHubOpen(true);
+      findBooksOnline();
       return true;
     default:
       return false;

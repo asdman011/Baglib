@@ -21,8 +21,9 @@ import { queueSourceSearch } from '../../utils/source-search-handoff';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import { queuePendingFeedScope } from '../../utils/feed-navigation';
 import { useToast } from '../ui/Toast';
+import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from '../../utils/search-hub';
 
-export const GLOBAL_SEARCH_HUB_OPEN_EVENT = 'baglib:search-hub-open';
+export { GLOBAL_SEARCH_HUB_OPEN_EVENT };
 export const GLOBAL_SEARCH_QURAN_EVENT = 'baglib:open-quran-search';
 export const GLOBAL_SEARCH_SUNNAH_EVENT = 'baglib:open-sunnah-search';
 export const GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT = 'baglib:feed-open-item';
@@ -30,7 +31,7 @@ export const READER_OPEN_OCR_EVENT = 'baglib:open-reader-ocr';
 export const PENDING_READER_OCR_STORAGE_KEY = 'baglib:pending-reader-ocr';
 
 export function useExecuteGlobalSearchAction() {
-  const { setViewMode, setSearchHubOpen, t } = useWorkspace();
+  const { setViewMode, t } = useWorkspace();
   const { openLink } = useOpenStudyLink();
   const { showToast } = useToast();
 
@@ -76,7 +77,6 @@ export function useExecuteGlobalSearchAction() {
         case 'run-command': {
           executeAppCommand(action.commandId, {
             setViewMode,
-            setSearchHubOpen,
           });
           return;
         }
@@ -112,7 +112,7 @@ export function useExecuteGlobalSearchAction() {
         }
       }
     },
-    [openLink, setSearchHubOpen, setViewMode, showToast, t]
+    [openLink, setViewMode, showToast, t]
   );
 }
 

@@ -25,7 +25,6 @@ export const CommandPalette: React.FC = () => {
     researchEditorAvailable,
     isCommandPaletteOpen,
     setCommandPaletteOpen,
-    setSearchHubOpen,
     setViewMode,
     t,
     dir,
@@ -53,7 +52,7 @@ export const CommandPalette: React.FC = () => {
   const runQuick = (index: number) => {
     const item = quickItems[index];
     if (!item) return;
-    executeAppCommand(item.id, { setViewMode, setSearchHubOpen });
+    executeAppCommand(item.id, { setViewMode });
     close();
   };
 

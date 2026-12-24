@@ -19,7 +19,7 @@ const COLORS: Record<string, string> = {
   library: 'bg-sky-600', categories: 'bg-sky-800', lectures: 'bg-red-600',
   islamic: 'bg-green-800', quran: 'bg-emerald-600', sunnah: 'bg-teal-600', bayan: 'bg-rose-600', dictionary: 'bg-amber-600',
   'notes-editor': 'bg-purple-800', notes: 'bg-violet-600', 'notes-boards': 'bg-pink-700', 'notes-cards': 'bg-fuchsia-600',
-  pathways: 'bg-orange-700', coursera: 'bg-blue-600', search: 'bg-blue-800',
+  pathways: 'bg-orange-700',
   settings: 'bg-zinc-600', support: 'bg-zinc-600',
 };
 /** The groups of the navigation model; the Islamic one also holds its own page and the dictionary. */
@@ -34,7 +34,7 @@ const never = () => () => {};
  * it open until pressed again. The panel stays in the page while closed, so what it lists is always there to be opened.
  */
 export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?: () => void; onSearchSunnah?: () => void }) {
-  const { t, dir, lang, viewMode, setViewMode, researchEditorAvailable, setSearchHubOpen, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
+  const { t, dir, lang, viewMode, setViewMode, researchEditorAvailable, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
   const { enabledMap } = useAddons();
   const { notes } = useStudyNotes();
   const [open, setOpen] = useState(false);
@@ -101,7 +101,6 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
     const item = NAV_ITEMS[id];
     if (!item) return;
     if (id === 'settings') openSettingsWindow();
-    else if (item.actionType === 'searchHub') setSearchHubOpen(true);
     else if (item.actionType === 'support') setIsSupportSheetOpen(true);
     else if (item.viewMode) {
       setViewMode(item.viewMode);

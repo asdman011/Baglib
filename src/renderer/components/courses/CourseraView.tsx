@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, GraduationCap, Library, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Library, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
 import { CourseNotes } from './CourseNotes';
+import { PathwaysTabs } from './PathwaysTabs';
 import { courseSlugOf } from '../../../shared/course-notes';
 import { COURSES_SYNCED, CoursesLeft, refreshCourseraInBackground, unfinishedCourses, useCourseSnapshot } from './CoursesLeft';
 import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, CoursesAPI } from '../../../shared/courses';
@@ -168,7 +169,8 @@ export function CourseraView() {
   return (
     <section className="flex-1 flex flex-col min-h-0 min-w-0 bg-canvas" data-coursera-view aria-label={t('courseraTitle')}>
       <div className="flex items-center gap-1 border-b border-subtle px-2 py-1.5 min-w-0" role="toolbar" aria-label={t('courseraTitle')}>
-        <GraduationCap className="size-4 shrink-0 text-muted mx-1" aria-hidden />
+        <PathwaysTabs compact />
+        <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
         <button type="button" className={tool} disabled={!state.canGoBack} onClick={() => command('back')} aria-label={t('courseraBack')} title={t('courseraBack')} data-coursera-back>
           <ArrowLeft className="size-4 rtl:-scale-x-100" />
         </button>

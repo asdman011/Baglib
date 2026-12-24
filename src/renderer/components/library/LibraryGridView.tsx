@@ -53,7 +53,7 @@ import { lastOpened } from '../../../shared/recent-books';
 import { isTextEntry } from '../actions/context-actions';
 import { shortcutForEvent } from '../actions/shortcuts';
 import { libraryNavigationIndex } from './library-keyboard';
-import { bookCountLabel } from '../../utils/book-count';
+import { MaterialCount } from './MaterialCount';
 import { BookItem } from '../../types/library';
 
 /** One icon per card action, so the right-click and ⋯ menus are scannable (KEY-308, KEY-744). */
@@ -1201,9 +1201,7 @@ export const LibraryGridView: React.FC = () => {
               <h2 className="font-display font-bold text-sm sm:text-base text-text truncate">
                 {collectionTitle}
               </h2>
-              <span className="hidden sm:inline-block text-[11px] px-1.5 py-0.5 rounded-full bg-canvas border border-border text-text-muted font-mono shrink-0">
-                {bookCountLabel(filteredAndSortedBooks.length, lang, t)}
-              </span>
+              <MaterialCount items={filteredAndSortedBooks} className="hidden px-1.5 sm:inline-block" />
             </div>
 
             {/* Compact Actions: Search, Sort, Grid/List, Advanced filters */}
@@ -1301,9 +1299,7 @@ export const LibraryGridView: React.FC = () => {
                 <h2 className="font-display font-bold text-base sm:text-lg text-text truncate">
                   {collectionTitle}
                 </h2>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-canvas border border-border text-text-muted font-mono shrink-0">
-                  {bookCountLabel(filteredAndSortedBooks.length, lang, t)}
-                </span>
+                <MaterialCount items={filteredAndSortedBooks} className="px-2" />
               </div>
 
               {/* Action Controls: Search, Sort, View, Advanced Filters, More Menu */}

@@ -14,6 +14,7 @@ import { reviewDays, type PathwayFocus, type PathwayFocusEntry } from '../../../
 import { civilDate } from '../../../../shared/study-planner';
 import { useCourseSnapshot } from '../../courses/CoursesLeft';
 import { CourseCard, useOpenCourse } from '../../courses/CourseCard';
+import { PathwaysTabs } from '../../courses/PathwaysTabs';
 import { OnlineCoursesPanel } from '../OnlineCoursesPanel';
 import { fromCourseraCourse } from '../../../../shared/today-courses';
 import type { PathwaysData } from '../PathwaysView';
@@ -36,6 +37,7 @@ export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data:
   const visible = focus.all.filter(row => (show === 'all' || row.kind === show) && (!needle || normalizeArabicForSearch(row.name.toLowerCase()).includes(needle)));
 
   return <div className="flex flex-col gap-8" data-pathways-home>
+    <div className="-mb-4 empty:hidden"><PathwaysTabs /></div>
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-1.5">
         <h1 className="font-serif text-4xl font-bold leading-snug">{t('pathwaysTitle')}</h1>

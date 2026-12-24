@@ -28,6 +28,8 @@ import {
   Minimize2,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { findBooksOnline } from '../../utils/search-hub';
+import { AddBooksTabs } from './AddBooksTabs';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { useImportStaging } from '../../hooks/useImportStaging';
 import type { DigitalFileValidationResult } from '../../../shared/types/digital-file';
@@ -481,6 +483,9 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
         </div>
 
         {(isImporting || isScanningDuplicates) && <p role="status" className="px-3 sm:px-6 py-2 text-xs leading-relaxed text-muted border-b border-subtle">{t(isImporting ? cancelling ? 'importCancelPending' : 'importCancelHint' : 'importBackgroundHint')}</p>}
+        {step === 'select' && stagedFiles.length === 0 && !isImporting && !isScanningDuplicates && (
+          <div className="shrink-0 border-b border-subtle px-3 py-3 sm:px-6"><AddBooksTabs here="computer" onOther={() => { handleModalClose(); findBooksOnline(); }} /></div>
+        )}
         {/* Stepper Navigation Indicator */}
         <div className="px-3 sm:px-6 py-3 bg-canvas/50 border-b border-subtle grid grid-cols-3 gap-2 text-xs leading-relaxed font-semibold shrink-0 [&>span]:hidden [&>div]:min-w-0 [&>div]:flex-wrap [&>div>span:first-child]:shrink-0">
           <div className="flex items-center gap-2">

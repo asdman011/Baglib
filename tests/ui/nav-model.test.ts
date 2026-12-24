@@ -10,14 +10,14 @@ import { translations } from '../../src/renderer/translations';
 import { PANELS } from '../../src/renderer/components/layout/panel-resize-model';
 
 test('Nav Model: Groups Structure & Items', () => {
-  // Must have the 5 groups specified by the Figma vision mockup & D4
+  // KEY-806: Pathways is under Home, Coursera is inside Pathways and finding books is inside Add books, so there is no Research group.
   const groupIds = NAV_GROUPS.map((g) => g.id);
-  assert.deepEqual(groupIds, ['home', 'library', 'notes', 'research', 'islamic']);
+  assert.deepEqual(groupIds, ['home', 'library', 'notes', 'islamic']);
 
   // Check each group's constituent items
   const home = NAV_GROUPS.find((g) => g.id === 'home');
   assert.ok(home);
-  assert.deepEqual(home.itemIds, ['dashboard', 'planner', 'statistics']);
+  assert.deepEqual(home.itemIds, ['dashboard', 'planner', 'pathways', 'statistics']);
 
   const library = NAV_GROUPS.find((g) => g.id === 'library');
   assert.ok(library);
@@ -27,9 +27,8 @@ test('Nav Model: Groups Structure & Items', () => {
   assert.ok(notes);
   assert.deepEqual(notes.itemIds, ['notes-editor', 'notes', 'notes-boards', 'notes-cards']);
 
-  const research = NAV_GROUPS.find((g) => g.id === 'research');
-  assert.ok(research);
-  assert.deepEqual(research.itemIds, ['pathways', 'coursera', 'search']);
+  const listed = NAV_GROUPS.flatMap((g) => g.itemIds);
+  assert.ok(!listed.includes('coursera') && !listed.includes('search'));
 
   const islamic = NAV_GROUPS.find((g) => g.id === 'islamic');
   assert.ok(islamic);
@@ -114,8 +113,10 @@ test('Nav Model: Breadcrumb Resolution Across All Workspaces', () => {
 
   // 10. Pathways
   const pathwaysCrumb = resolveBreadcrumbs('pathways');
-  assert.equal(pathwaysCrumb.parent.labelKey, 'navResearchGroup');
+  assert.equal(pathwaysCrumb.parent.labelKey, 'navHomeGroup');
   assert.equal(pathwaysCrumb.current.labelKey, 'pathwaysTitle');
+  const courseraCrumb = resolveBreadcrumbs('coursera');
+  assert.deepEqual(courseraCrumb.parent, { labelKey: 'pathwaysTitle', viewMode: 'pathways' });
 
   // 11. Quran
   const quranCrumb = resolveBreadcrumbs('quran');
@@ -152,7 +153,6 @@ test('Nav Model: Bilingual Translations Parity for All Keys', () => {
     'navHomeGroup',
     'navLibraryGroup',
     'navNotesGroup',
-    'navResearchGroup',
     'navIslamicGroup',
     'navNotesLog',
     'navNotesBoards',

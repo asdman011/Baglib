@@ -6,6 +6,10 @@ const countKeys = {
   zero: 'bookCountZero', one: 'bookCountOne', two: 'bookCountTwo',
   few: 'bookCountFew', many: 'bookCountMany', other: 'bookCountOther',
 } as const;
+const materialKeys = {
+  zero: 'materialCountZero', one: 'materialCountOne', two: 'materialCountTwo',
+  few: 'materialCountFew', many: 'materialCountMany', other: 'materialCountOther',
+} as const;
 const restoredKeys = {
   zero: 'booksRestoredZero', one: 'booksRestoredOne', two: 'booksRestoredTwo',
   few: 'booksRestoredFew', many: 'booksRestoredMany', other: 'booksRestoredOther',
@@ -21,6 +25,11 @@ const pageKeys = {
 
 export function bookCountLabel(count: number, lang: string, t: Translate): string {
   return t(countKeys[new Intl.PluralRules(lang).select(count)], { count: count.toLocaleString(lang) });
+}
+
+/** The library holds more than books (KEY-808). */
+export function materialCountLabel(count: number, lang: string, t: Translate): string {
+  return t(materialKeys[new Intl.PluralRules(lang).select(count)], { count: formatLibraryNumber(count, lang) });
 }
 
 export function restoredBookCountLabel(count: number, lang: string, t: Translate): string {

@@ -82,9 +82,9 @@ for (const lang of ['ar', 'en'] as const) {
       if (lang === 'en') await act(async () => workspace.toggleLanguage());
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 180)); });
       assert.equal(window.document.querySelector(`section[aria-label="${translations[lang].navQuran}"]`)?.getAttribute('dir'), lang === 'ar' ? 'rtl' : 'ltr');
-      assert.equal(window.document.querySelectorAll('#workspace-navigation section').length, 5);
+      assert.equal(window.document.querySelectorAll('#workspace-navigation section').length, 4);
       assert.equal(window.document.querySelectorAll('[data-app-launcher-panel] [aria-current="page"]').length, 1);
-      for (const key of ['navHomeGroup', 'navLibraryGroup', 'navIslamicGroup', 'navNotesGroup', 'navResearchGroup'] as const) {
+      for (const key of ['navHomeGroup', 'navLibraryGroup', 'navIslamicGroup', 'navNotesGroup'] as const) {
         assert.ok(window.document.querySelector(`#workspace-navigation section[aria-label="${translations[lang][key]}"]`));
       }
       assert.equal(window.document.querySelector(`#workspace-navigation button[aria-label="${translations[lang].navSettings}"]`), null);

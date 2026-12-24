@@ -12,7 +12,6 @@ import {
   LayoutGrid,
   Sparkles,
   Route,
-  Globe,
   BookMarked,
   BookOpenText,
   Feather,
@@ -33,7 +32,7 @@ import {
   type AddonEnabledMap,
 } from '../../../shared/addons';
 
-export type NavGroupId = 'home' | 'library' | 'notes' | 'research' | 'islamic';
+export type NavGroupId = 'home' | 'library' | 'notes' | 'islamic';
 
 export interface NavItemConfig {
   id: string;
@@ -41,7 +40,7 @@ export interface NavItemConfig {
   labelKey: TranslationKey;
   tooltipKey?: TranslationKey;
   icon: LucideIcon;
-  actionType: 'view' | 'searchHub' | 'boards' | 'cards' | 'support';
+  actionType: 'view' | 'boards' | 'cards' | 'support';
 }
 
 export interface NavGroupConfig {
@@ -60,7 +59,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   {
     id: 'home',
     labelKey: 'navHomeGroup',
-    itemIds: ['dashboard', 'planner', 'statistics'],
+    itemIds: ['dashboard', 'planner', 'pathways', 'statistics'],
   },
   {
     id: 'library',
@@ -71,11 +70,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     id: 'notes',
     labelKey: 'navNotesGroup',
     itemIds: ['notes-editor', 'notes', 'notes-boards', 'notes-cards'],
-  },
-  {
-    id: 'research',
-    labelKey: 'navResearchGroup',
-    itemIds: ['pathways', 'coursera', 'search'],
   },
   {
     id: 'islamic',
@@ -98,7 +92,7 @@ export const NAV_SECTIONS: {
   },
   {
     ariaLabelKey: 'navKnowledgeGroup',
-    groupIds: ['notes', 'research'],
+    groupIds: ['notes'],
   },
 ];
 
@@ -216,18 +210,13 @@ export const NAV_ITEMS: Record<string, NavItemConfig> = {
     icon: Route,
     actionType: 'view',
   },
+  // KEY-806: Coursera is a part of Pathways. It has no app of its own in the menu; its tab still needs a name and an icon.
   coursera: {
     id: 'coursera',
     viewMode: 'coursera',
     labelKey: 'courseraTitle',
     icon: GraduationCap,
     actionType: 'view',
-  },
-  search: {
-    id: 'search',
-    labelKey: 'navDiscoveryHub',
-    icon: Globe,
-    actionType: 'searchHub',
   },
   islamic: { id:'islamic', viewMode:'islamic', labelKey:'islamicHub', icon:BookOpen, actionType:'view' },
   quran: {
@@ -371,12 +360,12 @@ export function resolveBreadcrumbs(
       };
     case 'pathways':
       return {
-        parent: { labelKey: 'navResearchGroup', viewMode: 'pathways' },
+        parent: { labelKey: 'navHomeGroup', viewMode: 'dashboard' },
         current: { labelKey: 'pathwaysTitle' },
       };
     case 'coursera':
       return {
-        parent: { labelKey: 'navResearchGroup', viewMode: 'pathways' },
+        parent: { labelKey: 'pathwaysTitle', viewMode: 'pathways' },
         current: { labelKey: 'courseraTitle' },
       };
     case 'islamic':
