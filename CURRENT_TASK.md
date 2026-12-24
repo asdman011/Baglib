@@ -1,3 +1,14 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-814: the Quran screen redesigned
+
+- **Request:** redesign the Quran screen (plan shown with a drawing, approved: "start build it all at once"); then the other Quran screens; Zen as "Focus mode" on top of the notifications; prayer and dhikr notices removed after a whole day; the wird's button asks whether today's wird is finished.
+- **Commit:** d3fdfa17. Plan and causes: `docs/features/feature - Quran Screen Redesign.md`.
+- **Files:** new in `src/renderer/components/quran/`: `QuranMushafStrip`, `QuranAyahBar`, `QuranSideList`, `QuranPageBar`, `QuranOptions`, `QuranBookText`, `QuranWird`, `QuranStudyContent`, `QuranPassageView` (moved), `quran-regions`, `quran-books`, `quran-view-prefs`, `useMushafPages`; `src/shared/quran-divisions.ts`. Removed: `CompanionNotePane`, `companion-context`, `QuranAyahInspector`, `QuranBookmarks`, `QuranStructureNav`, live scripts `companion-live` and `scrollbars-sidenote-live`.
+- **Data:** no database change. The wird is a khatmah plan marked `daily` in `quran.khatmah.v1`; new settings `quran.view.v1` and `quran.reading.profile.v1`. Old wird settings (`study.wird.v1`) stay in use until a wird is set on the new button. A draft left in the side note is saved as a note at the next start.
+- **Release:** `electron-builder.yml` leaves the Warsh folder out. No installer was built.
+- **Checked:** both type checks, both builds, lint of the Quran folder. Full suite: 3,796 of 3,797; the one failure is the search speed limit under load (KEY-355), which passes alone, twice. Two small style fixes after it were checked by types, lint, build and a live run. Live with a real mouse, off-screen: Arabic and English, dark, a 960 px window, the Sunnah guide and the first book.
+- **Not checked:** the user's own library and an installed copy; the look of the Windows notification itself; a reminder arriving at a real prayer time (covered by tests); touch.
+- **Old live scripts** written for the removed parts (`quran-views-live`, `quran-reader-live`, `quran-word-live`, `tafsir-compare-live`, and the side-note parts of a few others) no longer match. Use `scripts/first-book-live/main.cjs guides=quran,wird,quranmore`.
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-812, KEY-813: two phase 2 ideas recorded, no code
 
 - **KEY-812** rewritten at the user's request: the Home card to continue with stands out (light sweep, small tilt), one card at a time, the Quran first at the wird time. The old idea ("Home opens on where you stopped") was dropped, since Home already offers it.
