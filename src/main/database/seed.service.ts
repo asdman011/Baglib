@@ -1,10 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import { WorkRepository } from './repositories/work.repository';
 
-import authorsData from './seed/authors.json';
 import categoriesData from './seed/categories.json';
-import publishersData from './seed/publishers.json';
-import booksData from './seed/books.json';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EpubCoverExtractor } from '../services/metadata/epub-cover-extractor.service';
@@ -17,7 +14,8 @@ export class SeedService {
   constructor(private db: Database, private sampleBooks: string | null = null) {}
 
   /**
-   * Run the seed script to populate realistic default data if the DB is empty.
+   * Run the seed script to put the subject tree in place, and a development run's sample books in an empty library.
+   * A new user's library starts empty (KEY-797): the old starter records had no file, so they could not be opened.
    */
   public async seedIfEmpty() {
     try {
@@ -40,35 +38,7 @@ export class SeedService {
         return;
       }
 
-      console.log('[baglib/seed] Database works are empty. Seeding initial data...');
-      
-      // Seed Authors
-      if (authorsData && authorsData.length > 0) {
-        const insertAuthor = this.db.prepare('INSERT INTO author (id, name, bio, birth_year, death_year) VALUES (?, ?, ?, ?, ?)');
-        this.db.transaction(() => {
-          for (const author of authorsData) {
-            insertAuthor.run(crypto.randomUUID(), author.name, author.bio || null, author.birthYear || null, author.deathYear || null);
-          }
-        })();
-        console.log(`[baglib/seed] Seeded ${authorsData.length} authors.`);
-      }
-
-
-      // Seed Publishers (just simple console log for now, as edition handles publisher string)
-      if (publishersData && publishersData.length > 0) {
-        console.log(`[baglib/seed] Found ${publishersData.length} publishers for editions.`);
-      }
-
-      // Seed Books
-      if (booksData && booksData.length > 0) {
-        const repo = new WorkRepository(this.db);
-        for (const book of booksData) {
-          repo.addBook({ ...book, bookType: book.bookType as import('../../shared/types/work').BookItemInput['bookType'] });
-        }
-        console.log(`[baglib/seed] Seeded ${booksData.length} works.`);
-      }
-
-      // A development run from a fresh clone also gets the sample books, with their files (samples/books).
+      // A development run from a fresh clone gets the sample books, with their files (samples/books).
       const manifest = this.sampleBooks ? path.join(this.sampleBooks, 'books.json') : null;
       if (manifest && fs.existsSync(manifest)) {
         const repo = new WorkRepository(this.db);
@@ -84,7 +54,6 @@ export class SeedService {
         console.log(`[baglib/seed] Added ${samples.length} sample books.`);
       }
 
-      console.log('[baglib/seed] Seeding completed successfully.');
     } catch (err) {
       console.error('[baglib/seed] Failed to seed database:', err);
     }

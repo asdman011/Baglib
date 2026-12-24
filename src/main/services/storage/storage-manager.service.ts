@@ -340,7 +340,7 @@ export class StorageManagerService {
     const now = new Date().toISOString();
 
     const tx = this.db.transaction(() => {
-      this.db.prepare(`
+      const changed = this.db.prepare(`
         UPDATE file_source_detail
         SET file_path = ?,
             file_hash = ?,
@@ -354,6 +354,13 @@ export class StorageManagerService {
           WHERE e.work_id = ?
         )
       `).run(resolved, hash, validation.format || 'PDF', stat.size, now, workId);
+      if (changed.changes > 0) return;
+      // KEY-797: a paper book, or one typed in by hand, has no file row yet. It gets one now.
+      const source = this.db.prepare('SELECT s.id, s.source_type AS type FROM source s JOIN edition e ON e.id = s.edition_id WHERE e.work_id = ? ORDER BY s.added_at LIMIT 1').get(workId) as { id: string; type: string } | undefined;
+      if (!source) throw new Error('book-not-found');
+      this.db.prepare("INSERT INTO file_source_detail (source_id, file_path, file_hash, file_format, file_size_bytes, is_managed, storage_state, last_verified_at) VALUES (?, ?, ?, ?, ?, 0, 'available', ?)")
+        .run(source.id, resolved, hash, validation.format || 'PDF', stat.size, now);
+      if (source.type === 'physical') this.db.prepare("UPDATE source SET source_type = 'hybrid' WHERE id = ?").run(source.id);
     });
 
     try {
