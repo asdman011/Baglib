@@ -43,6 +43,9 @@ extraResources:
   # KEY-495: the table of Shamela books (names and where each text lies in the public dataset; no text).
   - from: assets/shamela
     to: shamela
+  # KEY-798: the teaching book in Arabic and English (about 0.7 MB), copied into the library on first use.
+  - from: assets/first-book
+    to: first-book
   - from: assets/poetry
     to: poetry
     filter:

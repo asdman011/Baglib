@@ -456,6 +456,8 @@ export const API = {
     ipcRenderer.on('annas:download-status', sub);
     return () => { ipcRenderer.removeListener('annas:download-status', sub); };
   },
+  /** KEY-798: the teaching book, added to the library if it isn't there. */
+  ensureFirstBook: (lang: 'en' | 'ar'): Promise<import('../shared/types/work').BookItem> => ipcRenderer.invoke('first-book:ensure', lang),
   shamela: {
     catalogue: (): Promise<ShamelaCatalogue | null> => ipcRenderer.invoke('shamela:catalogue'),
     onDisk: (): Promise<ShamelaOnDisk> => ipcRenderer.invoke('shamela:on-disk'),
