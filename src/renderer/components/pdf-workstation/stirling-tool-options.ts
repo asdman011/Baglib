@@ -2,7 +2,7 @@ import type { TranslationKey } from '../../translations';
 
 export type ToolOptionValue = string | number | boolean | string[];
 export type ToolOptionValues = Record<string, ToolOptionValue>;
-export type ToolOptionKind = 'pages' | 'text' | 'textarea' | 'number' | 'select' | 'toggle' | 'color' | 'password' | 'file' | 'files';
+export type ToolOptionKind = 'pages' | 'text' | 'textarea' | 'number' | 'select' | 'toggle' | 'color' | 'password' | 'file' | 'files' | 'share';
 
 export interface ToolOption {
   name: string;
@@ -33,8 +33,15 @@ export const ADDITIONAL_FILES = 'additionalFiles';
 const IMAGE_TYPES = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'tiff'];
 const PDF_TYPES = ['pdf'];
 
+/** What people write for pages, in either language; `pageSpec` turns it into what the engine reads. */
+const PAGES = { pattern: /^(?:(?:all|odd|even|الكل|كل|فردي|زوجي|\d*n(?:[+-]\d+)?|[\d٠-٩]+(?:\s*[-–]\s*[\d٠-٩]*)?)\s*(?:[,،]\s*|$))+$/iu, message: 'stirlingOptPagesInvalid' as TranslationKey };
+export const pageSpec = (value: string) => value.replace(/[٠-٩]/gu, digit => String(digit.charCodeAt(0) - 0x660)).replace(/،/gu, ',').replace(/–/gu, '-').replace(/\s+/gu, '')
+  .replace(/الكل|كل/gu, 'all').replace(/فردي|odd/giu, '2n+1').replace(/زوجي|even/giu, '2n').toLowerCase().replace(/,$/u, '');
+/** Standard rules for passwords: Arabic letters go alone, first and last, without Latin ones, or no program can open the file. */
+const PASSWORD = { pattern: /^(?:[^\p{Script=Arabic}\p{Script=Hebrew}]*|(?=[\p{Script=Arabic}\p{Script=Hebrew}])(?!\p{N})[^A-Za-z]*(?<=[\p{Script=Arabic}\p{Script=Hebrew}])(?<![\p{N}\p{P}]))$/u, message: 'stirlingOptPasswordScript' as TranslationKey };
+
 const pages = (required = false, value: string | undefined = required ? undefined : 'all', label: TranslationKey = 'stirlingOptPages'): ToolOption => ({
-  name: 'pageNumbers', kind: 'pages', label, value, required, hint: 'stirlingOptPagesHint',
+  name: 'pageNumbers', kind: 'pages', label, value, required, hint: 'stirlingOptPagesHint', format: PAGES,
 });
 const number = (name: string, label: TranslationKey, value: number, min?: number, max?: number, step?: number): ToolOption => ({ name, kind: 'number', label, value, min, max, step });
 const toggle = (name: string, label: TranslationKey, value = false, hint?: TranslationKey): ToolOption => ({ name, kind: 'toggle', label, value, hint });
@@ -89,8 +96,8 @@ const OUTPUT_FORMAT = (value: string, choices: ToolOption['choices']) => select(
 const CARD_TEXT_STYLE = (size: number, opacity: number, rotation: number): ToolOption[] => [
   number('fontSize', 'stirlingOptFontSize', size, 4, 400),
   number('rotation', 'stirlingOptRotation', rotation, -360, 360),
-  number('opacity', 'stirlingOptOpacity', opacity, 0, 1, 0.05),
-  { name: 'customColor', kind: 'color', label: 'stirlingOptTextColor', value: '#d3d3d3' },
+  { name: 'opacity', kind: 'share', label: 'stirlingOptOpacity', value: opacity },
+  { name: 'customColor', kind: 'color', label: 'stirlingOptTextColor', value: '#6b7280' },
 ];
 
 /**
@@ -101,7 +108,7 @@ const CARD_TEXT_STYLE = (size: number, opacity: number, rotation: number): ToolO
 export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
   'scale-pages': [
     select('pageSize', 'stirlingOptPageSize', 'KEEP', [{ value: 'KEEP', label: 'stirlingOptKeepSize' }, ...PAGE_SIZES]),
-    select('orientation', 'stirlingOptOrientation', 'PORTRAIT', ORIENTATIONS),
+    withWhen(select('orientation', 'stirlingOptOrientation', 'PORTRAIT', ORIENTATIONS), 'pageSize', ...PAGE_SIZES.map(size => size.value)),
     number('scaleFactor', 'stirlingOptScaleFactor', 1, 0.1, 10, 0.05),
   ],
   crop: [
@@ -159,7 +166,7 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
   ],
   'img-to-pdf': [
     { name: ADDITIONAL_FILES, kind: 'files', label: 'stirlingOptMoreImages', extensions: IMAGE_TYPES },
-    select('fitOption', 'stirlingOptImageFit', 'fillPage', [
+    select('fitOption', 'stirlingOptImageFit', 'maintainAspectRatio', [
       { value: 'fillPage', label: 'stirlingOptFillPage' }, { value: 'fitDocumentToImage', label: 'stirlingOptFitToImage' },
       { value: 'fitDocumentToPage', label: 'stirlingOptFitToPage' }, { value: 'maintainAspectRatio', label: 'stirlingOptKeepAspect' },
     ]),
@@ -180,8 +187,8 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
     toggle('includeAnnotations', 'stirlingOptIncludeAnnotations'),
   ],
   'add-password': [
-    { name: 'password', kind: 'password', label: 'stirlingOptOpenPassword', hint: 'stirlingOptOpenPasswordHint', required: true },
-    { name: 'ownerPassword', kind: 'password', label: 'stirlingOptOwnerPassword', hint: 'stirlingOptOwnerPasswordHint', differsFrom: { name: 'password', message: 'stirlingOptPasswordsMustDiffer' } },
+    { name: 'password', kind: 'password', label: 'stirlingOptOpenPassword', hint: 'stirlingOptOpenPasswordHint', required: true, format: PASSWORD },
+    { name: 'ownerPassword', kind: 'password', label: 'stirlingOptOwnerPassword', format: PASSWORD, hint: 'stirlingOptOwnerPasswordHint', differsFrom: { name: 'password', message: 'stirlingOptPasswordsMustDiffer' } },
     { name: 'sourcePassword', kind: 'password', label: 'stirlingOptSourcePassword', hint: 'stirlingOptSourcePasswordHint' },
     KEY_LENGTH, ...PERMISSIONS,
   ],
@@ -190,7 +197,7 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
     withWhen({ name: 'sourcePassword', kind: 'password', label: 'stirlingOptSourcePermissionsPassword', required: true }, 'preserveExisting', true),
     withWhen({ name: 'password', kind: 'password', label: 'stirlingOptOpenPassword', hint: 'stirlingOptKeepOpenHint' }, 'preserveExisting', true),
     withWhen({ name: 'sourcePassword', kind: 'password', label: 'stirlingOptSourcePassword', hint: 'stirlingOptSourcePasswordHint' }, 'preserveExisting', false),
-    withWhen({ name: 'ownerPassword', kind: 'password', label: 'stirlingOptOwnerPassword', hint: 'stirlingOptOwnerPasswordHint', required: true }, 'preserveExisting', false),
+    withWhen({ name: 'ownerPassword', kind: 'password', label: 'stirlingOptOwnerPassword', format: PASSWORD, hint: 'stirlingOptOwnerPasswordHint', required: true }, 'preserveExisting', false),
     withWhen({ name: 'ownerPassword', kind: 'password', label: 'stirlingOptNewOwnerPassword', hint: 'stirlingOptOwnerPasswordKeepHint' }, 'preserveExisting', true),
     KEY_LENGTH, ...PERMISSIONS,
   ],
@@ -228,7 +235,7 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
     withWhen(toggle('caseSensitive', 'stirlingOptCaseSensitive'), 'redactPattern', 'custom'),
     { name: 'redactColor', kind: 'color', label: 'stirlingOptRedactColor', value: '#000000' },
     number('customPadding', 'stirlingOptPadding', 0.1, 0, 10, 0.1),
-    toggle('convertPDFToImage', 'stirlingOptRasterizeRedaction', true, 'stirlingOptRasterizeAutoHint'),
+    toggle('convertPDFToImage', 'stirlingOptRasterizeRedaction', false, 'stirlingOptRasterizeAutoHint'),
   ],
   'remove-password': [
     { ...select('removeMode', 'stirlingOptRemovePasswordMode', 'all', [
@@ -241,7 +248,7 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
   ],
   'sanitize-pdf': [
     toggle('removeJavaScript', 'stirlingOptRemoveJavaScript', true), toggle('removeEmbeddedFiles', 'stirlingOptRemoveEmbeddedFiles', true),
-    toggle('removeXMPMetadata', 'stirlingOptRemoveXmp'), toggle('removeMetadata', 'stirlingOptRemoveMetadata'),
+    toggle('removeMetadata', 'stirlingOptRemoveMetadata', true), toggle('removeXMPMetadata', 'stirlingOptRemoveXmp', true),
     toggle('removeLinks', 'stirlingOptRemoveLinks'), toggle('removeFonts', 'stirlingOptRemoveFonts', false, 'stirlingOptRemoveFontsHint'),
   ],
   'cert-sign': [
@@ -331,7 +338,7 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
     select('overlayPosition', 'stirlingOptOverlayPosition', 0, [{ value: 0, label: 'stirlingOptOverlayForeground' }, { value: 1, label: 'stirlingOptOverlayBackground' }]),
   ],
   'split-by-chapters': [
-    number('bookmarkLevel', 'stirlingOptBookmarkLevel', 0, 0, 10), toggle('includeMetadata', 'stirlingOptIncludeMetadata', true), toggle('allowDuplicates', 'stirlingOptAllowDuplicates'),
+    select('bookmarkLevel', 'stirlingOptBookmarkLevel', 0, [{ value: 0, label: 'stirlingOptLevelChapters' }, { value: 1, label: 'stirlingOptLevelSections' }, { value: 2, label: 'stirlingOptLevelDeeper' }]), toggle('includeMetadata', 'stirlingOptIncludeMetadata', true), toggle('allowDuplicates', 'stirlingOptAllowDuplicates'),
   ],
   'filter-contains-text': [{ name: 'text', kind: 'text', label: 'stirlingOptTextToFind', required: true }, pages()],
   'filter-contains-image': [pages()],
@@ -340,6 +347,34 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
   'filter-file-size': [select('comparator', 'stirlingOptComparator', 'Greater', COMPARATORS), number('fileSize', 'stirlingOptFileSizeBytes', 1048576, 0)],
   'filter-page-rotation': [select('comparator', 'stirlingOptComparator', 'Equal', COMPARATORS), select('rotation', 'stirlingOptAngle', 0, [{ value: 0, label: 'stirlingOptAngle0' }, { value: 90, label: 'stirlingOptAngle90' }, { value: 180, label: 'stirlingOptAngle180' }, { value: 270, label: 'stirlingOptAngle270' }])],
 };
+
+/** Settings most people never touch; the form keeps them behind "More options". */
+const MORE_OPTIONS: Record<string, string[]> = {
+  crop: ['removeDataOutsideCrop'],
+  merge: ['sortType', 'removeCertSign'],
+  'multi-page-layout': ['mode', 'rows', 'cols', 'arrangement', 'innerMargin', 'topMargin', 'bottomMargin', 'leftMargin', 'rightMargin', 'borderWidth'],
+  'html-to-pdf': ['zoom'],
+  'eml-to-pdf': ['includeAllRecipients', 'maxAttachmentSizeMB'],
+  'img-to-pdf': ['colorType', 'autoRotate'],
+  'pdf-to-img': ['singleOrMultiple', 'colorType', 'includeAnnotations'],
+  'add-password': ['sourcePassword', 'keyLength', ...PERMISSIONS.map(option => option.name)],
+  'change-permissions': ['keyLength', 'preventPrintingFaithful', 'preventExtractForAccessibility', 'preventAssembly'],
+  'add-stamp': ['customPlacement', 'overrideX', 'overrideY', 'customMargin', 'rotation'],
+  watermark: ['rotation', 'widthSpacer', 'heightSpacer', 'convertPDFToImage'],
+  'auto-redact': ['useRegex', 'caseSensitive', 'redactColor', 'customPadding', 'convertPDFToImage'],
+  'sanitize-pdf': ['removeXMPMetadata', 'removeLinks', 'removeFonts'],
+  'cert-sign': ['certType', 'showLogo'],
+  'validate-signature': ['certFile'],
+  'add-image': ['x', 'y'],
+  'add-page-numbers': ['zeroPad', 'customMargin', 'fontType', 'fontColor'],
+  'edit-metadata': ['creator', 'producer', 'creationDate', 'modificationDate', 'trapped'],
+  'ocr-pdf': ['ocrRenderType', 'rotatePages', 'clean', 'cleanFinal', 'sidecar', 'removeImagesAfter'],
+  'remove-blanks': ['threshold', 'whitePercent'],
+  'compress-pdf': ['linearize', 'normalize', 'lineArt', 'lineArtThreshold', 'lineArtEdgeLevel'],
+  'overlay-pdfs': ['overlayMode', 'counts'],
+  'split-by-chapters': ['includeMetadata', 'allowDuplicates'],
+};
+export const isMoreOption = (toolId: string, name: string) => MORE_OPTIONS[toolId]?.includes(name) ?? false;
 
 /** Tools that start from typed input rather than a chosen document. */
 export const TOOLS_WITHOUT_INPUT_FILE = new Set(['url-to-pdf']);
@@ -355,10 +390,16 @@ export const TOOL_INPUT_TYPES: Record<string, string[]> = {
 
 export const optionVisible = (option: ToolOption, values: ToolOptionValues) => !option.when || option.when.is.includes(values[option.when.name] ?? '');
 
-export function defaultToolValues(toolId: string): ToolOptionValues {
+export function defaultToolValues(toolId: string, language: 'ar' | 'en' = 'en'): ToolOptionValues {
   const values: ToolOptionValues = {};
-  // Options sharing a name stand for one field, so a later variant only fills it when nothing has yet.
-  for (const option of STIRLING_TOOL_OPTIONS[toolId] ?? []) if (option.value !== undefined && values[option.name] === undefined) values[option.name] = option.value;
+  const options = STIRLING_TOOL_OPTIONS[toolId] ?? [];
+  for (const option of options) {
+    if (option.value === undefined || values[option.name] !== undefined) continue;
+    // Options sharing a name stand for one field: only the one on screen fills it.
+    if (options.some(other => other !== option && other.name === option.name) && !optionVisible(option, values)) continue;
+    values[option.name] = option.kind === 'pages' && option.value === 'all' && language === 'ar' ? 'الكل' : option.value;
+  }
+  if (toolId === 'multi-page-layout' && language === 'ar') values.readingDirection = 'RTL';
   return values;
 }
 
@@ -393,7 +434,7 @@ export function toolParameters(toolId: string, values: ToolOptionValues): Record
   for (const option of STIRLING_TOOL_OPTIONS[toolId] ?? []) {
     const value = values[option.name];
     if (option.name === ADDITIONAL_FILES || option.local || !optionVisible(option, values) || !hasValue(value)) continue;
-    parameters[option.name] = option.name === 'languages' ? String(value).split(',') : option.name === 'counts' ? String(value).split(/[,\s]+/u).filter(Boolean) : value;
+    parameters[option.name] = option.name === 'languages' ? String(value).split(',') : option.name === 'counts' ? String(value).split(/[,\s]+/u).filter(Boolean) : option.kind === 'pages' ? pageSpec(String(value)) : value;
   }
   // Updating metadata rewrites every field, so an edit must not pass the API's sample values along.
   if (toolId === 'edit-metadata') for (const name of ['title', 'author', 'subject', 'keywords', 'creator', 'producer']) parameters[name] ??= '';

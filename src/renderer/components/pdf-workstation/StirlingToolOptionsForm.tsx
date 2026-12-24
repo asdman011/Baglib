@@ -1,28 +1,29 @@
 'use client';
-import React from 'react';
-import { Upload, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Upload, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { STIRLING_TOOL_OPTIONS, applyToolOption, optionVisible, type ToolOption, type ToolOptionValues } from './stirling-tool-options';
+import { STIRLING_TOOL_OPTIONS, applyToolOption, isMoreOption, optionVisible, type ToolOption, type ToolOptionValues } from './stirling-tool-options';
 
 interface StirlingToolOptionsFormProps {
   toolId: string;
   values: ToolOptionValues;
   onChange: (values: ToolOptionValues) => void;
-  isDark: boolean;
 }
 
 const fileName = (filePath: string) => filePath.split(/[/\\]/u).pop();
+const field = 'w-full p-2 rounded-lg border border-border bg-canvas text-text outline-none focus:border-primary text-xs';
+const muted = 'text-[11px] leading-relaxed block text-text-muted';
+const label = 'text-xs font-semibold block';
+const small = 'rounded p-1 text-text-muted hover:text-text disabled:opacity-30 cursor-pointer disabled:cursor-default';
 
-export function StirlingToolOptionsForm({ toolId, values, onChange, isDark }: StirlingToolOptionsFormProps) {
-  const { t } = useThemeLanguage();
+export function StirlingToolOptionsForm({ toolId, values, onChange }: StirlingToolOptionsFormProps) {
+  const { t, dir } = useThemeLanguage();
+  const [more, setMore] = useState(false);
+  const [shown, setShown] = useState<Record<string, boolean>>({});
   const options = (STIRLING_TOOL_OPTIONS[toolId] ?? []).filter(option => optionVisible(option, values));
-  if (!options.length) {
-    return <p data-stirling-no-options className={`text-[11px] leading-relaxed ${isDark ? 'text-[#8b92a5]' : 'text-[#64748b]'}`}>{t('stirlingOptNoOptions')}</p>;
-  }
+  if (!options.length) return <p data-stirling-no-options className={muted}>{t('stirlingOptNoOptions')}</p>;
+  const main = options.filter(option => !isMoreOption(toolId, option.name)), extra = options.filter(option => isMoreOption(toolId, option.name));
   const set = (name: string, value: ToolOptionValues[string]) => onChange(applyToolOption(toolId, values, name, value));
-  const field = `w-full p-2 rounded-lg border outline-none text-xs ${isDark ? 'bg-[#121418] border-[#282d3b] text-white' : 'bg-white border-[#cbd5e1] text-[#0f172a]'}`;
-  const muted = `text-[10px] leading-relaxed block ${isDark ? 'text-[#8b92a5]' : 'text-[#64748b]'}`;
-  const label = `text-[11px] font-semibold block ${isDark ? 'text-[#c3c8d4]' : 'text-[#334155]'}`;
 
   const chooseFiles = async (option: ToolOption) => {
     const chosen = await window.electronAPI?.pdfEditor?.chooseToolFiles?.(option.extensions ?? ['pdf'], option.kind === 'files');
@@ -46,66 +47,95 @@ export function StirlingToolOptionsForm({ toolId, values, onChange, isDark }: St
       );
     }
     if (option.kind === 'textarea') return <textarea aria-label={t(option.label)} dir="auto" rows={3} value={String(value ?? '')} onChange={event => set(option.name, event.target.value)} className={field} />;
-    if (option.kind === 'color') return <input aria-label={t(option.label)} type="color" value={String(value ?? '#000000')} onChange={event => set(option.name, event.target.value)} className="h-8 w-14 rounded border border-subtle bg-transparent cursor-pointer" />;
+    if (option.kind === 'color') return <input aria-label={t(option.label)} type="color" value={String(value ?? '#000000')} onChange={event => set(option.name, event.target.value)} className="h-8 w-14 rounded border border-border bg-transparent cursor-pointer" />;
+    if (option.kind === 'share') {
+      const share = Math.round(Number(value ?? 0) * 100);
+      return (
+        <div className="flex items-center gap-3">
+          <input aria-label={t(option.label)} type="range" min={5} max={100} step={5} value={share} onChange={event => set(option.name, Number(event.target.value) / 100)} className="flex-1 accent-primary cursor-pointer" />
+          <span dir="ltr" className="w-10 text-xs tabular-nums">{share}%</span>
+        </div>
+      );
+    }
     if (option.kind === 'file' || option.kind === 'files') {
       const files = option.kind === 'file' ? (value ? [String(value)] : []) : (value as string[] | undefined) ?? [];
+      const move = (from: number, to: number) => { const next = [...files]; next.splice(to, 0, ...next.splice(from, 1)); set(option.name, next); };
       return (
         <div className="space-y-1.5">
-          {files.map(file => (
-            <div key={file} className={`flex items-center gap-2 rounded-lg border px-2 py-1 text-[11px] ${isDark ? 'border-[#282d3b] text-white' : 'border-[#cbd5e1] text-[#0f172a]'}`}>
-              <span dir="auto" className="flex-1 min-w-0 truncate" title={file}>{fileName(file)}</span>
-              <button type="button" aria-label={t('stirlingOptRemoveFile')} title={t('stirlingOptRemoveFile')} onClick={() => set(option.name, option.kind === 'file' ? '' : files.filter(item => item !== file))} className="text-red-500 cursor-pointer">
-                <X size={12} />
-              </button>
+          {files.map((file, index) => (
+            <div key={`${file}:${index}`} className="flex items-center gap-1 rounded-lg border border-border bg-canvas ps-2.5 pe-1 py-1 text-xs">
+              <span className="flex-1 min-w-0 truncate" title={file}><bdi>{fileName(file)}</bdi></span>
+              {files.length > 1 && <>
+                <button type="button" disabled={index === 0} aria-label={t('stirlingOptMoveUp')} title={t('stirlingOptMoveUp')} onClick={() => move(index, index - 1)} className={small}><ArrowUp size={13} /></button>
+                <button type="button" disabled={index === files.length - 1} aria-label={t('stirlingOptMoveDown')} title={t('stirlingOptMoveDown')} onClick={() => move(index, index + 1)} className={small}><ArrowDown size={13} /></button>
+              </>}
+              <button type="button" aria-label={t('stirlingOptRemoveFile')} title={t('stirlingOptRemoveFile')} onClick={() => set(option.name, option.kind === 'file' ? '' : files.filter((_, at) => at !== index))} className={`${small} hover:text-danger`}><X size={13} /></button>
             </div>
           ))}
           {(option.kind === 'files' || !files.length) && (
-            <button type="button" onClick={() => void chooseFiles(option)} className={`flex items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer ${isDark ? 'border-[#32384a] text-[#c3c8d4]' : 'border-[#cbd5e1] text-[#334155]'}`}>
-              <Upload size={12} />
+            <button type="button" onClick={() => void chooseFiles(option)} className="flex items-center gap-1.5 rounded-lg border border-dashed border-border hover:border-primary px-3 py-2 text-xs font-semibold cursor-pointer">
+              <Upload size={13} />
               {t(option.kind === 'files' ? 'stirlingOptChooseFiles' : 'stirlingOptChooseFile')}
             </button>
           )}
         </div>
       );
     }
-    const numeric = option.kind === 'number';
-    return (
+    const numeric = option.kind === 'number', secret = option.kind === 'password';
+    const input = (
       <input
         aria-label={t(option.label)}
-        type={option.kind === 'password' ? 'password' : numeric ? 'number' : 'text'}
+        type={secret && !shown[option.name] ? 'password' : numeric ? 'number' : 'text'}
         autoComplete="off"
-        dir={option.kind === 'password' || option.kind === 'pages' || numeric ? 'ltr' : 'auto'}
+        dir={secret || numeric || option.kind === 'pages' && !/[\u0600-\u06ff]/u.test(String(value)) ? 'ltr' : 'auto'}
         min={option.min}
         max={option.max}
         step={option.step}
         value={String(value ?? '')}
         onChange={event => set(option.name, numeric && event.target.value !== '' ? Number(event.target.value) : event.target.value)}
-        className={field}
+        className={`${field} ${numeric ? 'max-w-40' : ''} ${dir === 'rtl' ? 'text-right' : ''}`}
       />
+    );
+    if (!secret) return input;
+    const visible = shown[option.name];
+    return (
+      <div className="flex items-center gap-1">
+        {input}
+        <button type="button" aria-label={t(visible ? 'stirlingOptHidePassword' : 'stirlingOptShowPassword')} title={t(visible ? 'stirlingOptHidePassword' : 'stirlingOptShowPassword')} onClick={() => setShown({ ...shown, [option.name]: !visible })} className={small}>{visible ? <EyeOff size={15} /> : <Eye size={15} />}</button>
+      </div>
     );
   };
 
+  const row = (option: ToolOption) => option.kind === 'toggle' ? (
+    <label key={`${option.name}:${option.label}`} className="flex items-start gap-2 cursor-pointer select-none">
+      <input type="checkbox" checked={values[option.name] === true} onChange={event => set(option.name, event.target.checked)} className="mt-0.5 rounded accent-primary cursor-pointer" />
+      <span className="min-w-0">
+        <span className={label}>{t(option.label)}</span>
+        {option.hint && <span className={muted}>{t(option.hint)}</span>}
+      </span>
+    </label>
+  ) : (
+    <div key={`${option.name}:${option.label}`} className="space-y-1">
+      <span className={label}>
+        {t(option.label)}
+        {option.required && <span aria-hidden="true" className="text-danger ms-0.5">*</span>}
+      </span>
+      {control(option)}
+      {option.hint && <span className={muted}>{t(option.hint)}</span>}
+    </div>
+  );
+
   return (
-    <div data-stirling-tool-options className={`p-4 rounded-xl border space-y-3 ${isDark ? 'bg-[#181a20] border-[#262a34]' : 'bg-[#f8fafc] border-[#e2e8f0]'}`}>
-      <span className={`text-xs font-bold block ${isDark ? 'text-white' : 'text-[#0f172a]'}`}>{t('stirlingOptionsHeading')}</span>
-      {options.map(option => option.kind === 'toggle' ? (
-        <label key={`${option.name}:${option.label}`} className="flex items-start gap-2 cursor-pointer select-none">
-          <input type="checkbox" checked={values[option.name] === true} onChange={event => set(option.name, event.target.checked)} className="mt-0.5 rounded accent-emerald-600 cursor-pointer" />
-          <span className="min-w-0">
-            <span className={label}>{t(option.label)}</span>
-            {option.hint && <span className={muted}>{t(option.hint)}</span>}
-          </span>
-        </label>
-      ) : (
-        <div key={`${option.name}:${option.label}`} className="space-y-1">
-          <span className={label}>
-            {t(option.label)}
-            {option.required && <span aria-hidden="true" className="text-red-500 ms-0.5">*</span>}
-          </span>
-          {control(option)}
-          {option.hint && <span className={muted}>{t(option.hint)}</span>}
+    <div data-stirling-tool-options className="space-y-3.5">
+      {main.map(row)}
+      {extra.length > 0 && (
+        <div className={main.length ? 'border-t border-border pt-3' : ''}>
+          <button type="button" data-tool-more aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1.5 text-xs font-semibold text-primary-text cursor-pointer">
+            <ChevronDown size={14} className={`transition-transform ${more ? 'rotate-180' : ''}`} />{t(more ? 'stirlingOptFewer' : 'stirlingOptMore')}
+          </button>
+          {more && <div className="space-y-3.5 mt-3">{extra.map(row)}</div>}
         </div>
-      ))}
+      )}
     </div>
   );
 }

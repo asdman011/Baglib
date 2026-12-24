@@ -185,6 +185,14 @@ export const LibraryGridView: React.FC = () => {
     return () => window.removeEventListener(SOURCE_SEARCH_EVENT, onSourceSearch);
   }, [setSearchQueryImmediate]);
   const [isStirlingHubOpen, setIsStirlingHubOpen] = useState(false);
+  // A book the tools have just added is opened once the library has it.
+  const bookToOpen = useRef<string | null>(null);
+  useEffect(() => {
+    const found = bookToOpen.current ? books.find(book => book.filePath === bookToOpen.current) : undefined;
+    if (!found) return;
+    bookToOpen.current = null;
+    openBookForReading(found);
+  }, [books, openBookForReading]);
 
   // View Mode & Densities (Story 9: 9.4, 9.5)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -2284,12 +2292,8 @@ export const LibraryGridView: React.FC = () => {
             }}
             onOpenInWorkstation={(filePath) => {
               setIsStirlingHubOpen(false);
-              const matchingBook = books.find(b => b.filePath === filePath);
-              if (matchingBook) {
-                openBookForReading(matchingBook);
-              } else {
-                void refreshBooks();
-              }
+              bookToOpen.current = filePath;
+              void refreshBooks();
             }}
           />
         </React.Suspense>

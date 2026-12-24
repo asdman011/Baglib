@@ -183,6 +183,8 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
         className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary-text hover:bg-primary/10"><Layers size={13} aria-hidden="true" />{t('highlightMakeCard')}</button>}
       <button type="button" data-mark-comment onClick={() => { if (onComment) onComment(item); else { setTab('comments'); setCompact(false); } }} title={t('commentAdd')}
         className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs hover:bg-canvas"><MessageSquarePlus size={13} aria-hidden="true" />{t('markKindComments')}</button>
+      <button type="button" data-mark-delete aria-label={t('delete')} title={t('delete')} onClick={() => void remove()}
+        className="rounded-full p-1.5 text-muted hover:bg-danger/10 hover:text-danger"><Trash2 size={14} aria-hidden="true" /></button>
       <button type="button" data-highlight-bar-more aria-label={t('highlightBarMore')} title={t('highlightBarMore')} onClick={() => setCompact(false)}
         className="rounded-full p-1.5 text-muted hover:bg-canvas hover:text-main"><MoreHorizontal size={14} aria-hidden="true" /></button>
       {failed && <span role="alert" className="sr-only">{t('studyActionFailed')}</span>}

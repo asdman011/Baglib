@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import type { PdfFoundText, PdfAsset, PdfEditorAPI, PdfFeature, PdfInspection, PdfOperation, PdfSession, PdfJob } from '../../../shared/types/pdf-editor';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
-import { AlertTriangle, Plus, Trash2, Eye, ShieldAlert, Sparkles, Check, Layers, Image as ImageIcon } from 'lucide-react';
+import { Plus, Trash2, Eye, ShieldAlert, Sparkles, Check, Layers, Image as ImageIcon } from 'lucide-react';
 import { PdfInkPad } from './PdfInkPad';
 const PdfCloudPanel = React.lazy(() => import('./PdfCloudPanel').then(m => ({ default: m.PdfCloudPanel })));
 import { PdfReviewPanel } from './PdfReviewPanel';
@@ -124,7 +124,7 @@ export function PdfWorkstationTools({
   const [watermarkFontSize, setWatermarkFontSize] = useState(36);
   const [watermarkOpacity, setWatermarkOpacity] = useState(0.25);
   const [watermarkRotation, setWatermarkRotation] = useState(45);
-  const [optimizeLevel, setOptimizeLevel] = useState(2);
+  const [optimizeLevel, setOptimizeLevel] = useState(4);
   const [scaleFactor, setScaleFactor] = useState(1.0);
   const [pagesPerSheet, setPagesPerSheet] = useState(2);
   const [pageNumberStyle, setPageNumberStyle] = useState('PAGE_NUMBER_ONLY');
@@ -441,10 +441,10 @@ export function PdfWorkstationTools({
 
           {/* Advanced Transformations */}
           <details className="border border-border rounded-xl p-3 space-y-3 text-xs">
-            <summary className="font-semibold cursor-pointer">{t('stirlingMultiPageLayout')} & {t('stirlingScalePages')}</summary>
+            <summary className="font-semibold cursor-pointer">{t('pdfMorePageTools')}</summary>
             <div className="space-y-3 pt-2">
               <div className="flex items-center gap-2">
-                <label className="flex-1">{t('stirlingScalePages')}: {scaleFactor}x
+                <label className="flex-1">{t('stirlingScalePages')}: {Math.round(scaleFactor * 100)}%
                   <input type="range" min="0.5" max="2.0" step="0.1" value={scaleFactor} onChange={e => setScaleFactor(Number(e.target.value))} className="w-full" />
                 </label>
                 {button('stirlingScalePages', () => apply('scale-pages', { scaleFactor }))}
@@ -452,14 +452,14 @@ export function PdfWorkstationTools({
               <div className="flex items-center gap-2">
                 <label className="flex-1">{t('stirlingMultiPageLayout')}
                   <select value={pagesPerSheet} onChange={e => setPagesPerSheet(Number(e.target.value))} className={field}>
-                    {[2, 4, 6, 8, 9, 16].map(n => <option key={n} value={n}>{n} {t('page')}</option>)}
+                    {[2, 4, 6, 8, 9, 16].map(n => <option key={n} value={n}>{n}</option>)}
                   </select>
                 </label>
                 {button('stirlingMultiPageLayout', () => apply('multi-page-layout', { pagesPerSheet }))}
               </div>
               {button('stirlingSingleLongPage', () => apply('pdf-to-single-page'))}
               <div className="flex items-center gap-2">
-                <label className="flex-1">{t('stirlingSplitPages')}
+                <label className="flex-1">{t('pdfPagesPerFile')}
                   <input type="number" min={1} max={1000} value={split} onChange={e => setSplit(Number(e.target.value))} className={field} />
                 </label>
                 {button('stirlingSplitPages', () => apply('split', { pages: getOrganizerPages?.() ?? currentPlan, pagesPerFile: split }))}
@@ -483,13 +483,6 @@ export function PdfWorkstationTools({
 
           {activeEditSubtool === 'find-replace' && (
             <fieldset data-pdf-find-replace disabled={busy || external} className="min-w-0 space-y-3 rounded-lg border border-border p-3 text-start disabled:opacity-60">
-              <div className="p-2 rounded-lg border border-warning/30 bg-warning/10 text-warning dark:text-warning text-xs flex items-start gap-2">
-                <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <span className="font-bold block">{t('stirlingTextEditorAlphaTitle')}</span>
-                  <p className="text-[11px] leading-relaxed opacity-90">{t('stirlingTextEditorAlphaWarning')}</p>
-                </div>
-              </div>
               <legend className="px-1 font-semibold leading-relaxed">{t('pdfFindReplace')}</legend>
               <p className="text-xs text-text-muted leading-relaxed">{t('pdfFindReplaceHint')}</p>
               {replacements.map((replacement, index) => (
@@ -540,13 +533,6 @@ export function PdfWorkstationTools({
 
           {activeEditSubtool === 'text' && (
             <div className="space-y-3">
-              <div className="p-2 rounded-lg border border-warning/30 bg-warning/10 text-warning dark:text-warning text-xs flex items-start gap-2">
-                <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <span className="font-bold block">{t('stirlingTextEditorAlphaTitle')}</span>
-                  <p className="text-[11px] leading-relaxed opacity-90">{t('stirlingTextEditorAlphaWarning')}</p>
-                </div>
-              </div>
               <label className="block text-xs font-medium space-y-1">
                 <span>{t('pdfText')}</span>
                 <textarea dir="auto" maxLength={100000} value={text} onChange={event => setText(event.target.value)} className={field + ' min-h-24'} />
@@ -570,7 +556,7 @@ export function PdfWorkstationTools({
 
           {activeEditSubtool === 'ink' && (
             <div className="space-y-3">
-              <p className="text-xs text-text-muted">{t('stirlingFreehandInk')}</p>
+              <p className="text-xs text-text-muted leading-relaxed">{t('pdfInkHint')}</p>
               <PdfColorSwatches value={inkColor} onChange={setInkColor} label={t('pdfTextColor')} />
               <PdfInkPad strokes={strokes} onChange={setStrokes} color={inkColor} />
               {button('pdfApplySignature', () => apply('edit-content', { edits: [{ kind: 'ink-signature', page, rect, strokes: strokes.filter(stroke => stroke.length >= 2), color: inkColor }] }), !strokes.some(stroke => stroke.length >= 2) || strokes.length > 100, true)}
@@ -581,18 +567,23 @@ export function PdfWorkstationTools({
             <div className="space-y-3">
               {button('pdfChooseImage', () => { void choose('image', setAsset); })}
               {asset && <p dir="auto" className="text-xs font-mono">{asset.filename}</p>}
-              {button('stirlingInsertImage', () => apply('add-image', { image: asset?.id, page, x: rect[0], y: rect[1] }), !asset, true)}
+              <p className="text-xs text-text-muted leading-relaxed">{t('pdfImagePlaceHint')}</p>
+              {button('stirlingInsertImage', () => apply('add-image', { image: asset?.id, page, ...(boxDrawn ? { rect } : { x: rect[0], y: rect[1] }) }), !asset, true)}
             </div>
           )}
 
           {activeEditSubtool === 'numbers' && (
             <div className="space-y-3">
-              {select('stirlingPageNumbering', pageNumberStyle, setPageNumberStyle, [
-                ['PAGE_NUMBER_ONLY', 'stirlingPageNumbering'],
-                ['PAGE_NUMBER_WITH_TOTAL', 'pdfSuitePageCount'],
+              {select('pdfNumberStyle', pageNumberStyle, setPageNumberStyle, [
+                ['PAGE_NUMBER_ONLY', 'pdfNumberOnly'],
+                ['PAGE_NUMBER_WITH_TOTAL', 'pdfNumberOfTotal'],
+              ])}
+              {select('stirlingOptPosition', pageNumberPosition, setPageNumberPosition, [
+                ['TOP_LEFT', 'stirlingOptTopLeft'], ['TOP_CENTER', 'stirlingOptTopCenter'], ['TOP_RIGHT', 'stirlingOptTopRight'],
+                ['BOTTOM_LEFT', 'stirlingOptBottomLeft'], ['BOTTOM_CENTER', 'stirlingOptBottomCenter'], ['BOTTOM_RIGHT', 'stirlingOptBottomRight'],
               ])}
               <label className="text-xs">
-                {t('stirlingPageNumbering')} {t('uiStartAt')}
+                {t('pdfNumberFirst')}
                 <input type="number" min={1} value={pageNumberStart} onChange={e => setPageNumberStart(Number(e.target.value))} className={field} />
               </label>
               {button('stirlingPageNumbering', () => apply('page-numbers', { style: pageNumberStyle, position: pageNumberPosition, startNumber: pageNumberStart }), false, true)}
@@ -601,7 +592,7 @@ export function PdfWorkstationTools({
 
           {activeEditSubtool === 'forms' && (
             <div className="space-y-3">
-              <p className="text-xs text-text-muted">{t('stirlingUnlockForms')}</p>
+              <p className="text-xs text-text-muted leading-relaxed">{t('stirlingUnlockFormsHint')}</p>
               {button('stirlingUnlockForms', () => apply('unlock-forms'), false, true)}
             </div>
           )}
@@ -789,7 +780,6 @@ export function PdfWorkstationTools({
                             }`}
                           >
                             <span className="block text-xs font-semibold leading-tight">{t(preset.nameKey)}</span>
-                            <span className="block text-[10px] text-text-muted font-mono truncate">{preset.desc}</span>
                           </Button>
                         );
                       })}
@@ -895,7 +885,7 @@ export function PdfWorkstationTools({
 
           {activeSecuritySubtool === 'sanitize' && (
             <div className="space-y-3">
-              <p className="text-xs text-text-muted">{t('stirlingSanitize')}</p>
+              <p className="text-xs text-text-muted leading-relaxed">{t('stirlingSanitizeHint')}</p>
               {button('stirlingSanitize', () => apply('sanitize'), false, true)}
             </div>
           )}
@@ -906,15 +896,14 @@ export function PdfWorkstationTools({
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="text-[10px] text-text-muted">{t('pdfDynamicVariablesLabel')}</span>
                 {[
-                  { label: '{date}', val: '{date}' },
-                  { label: '{filename}', val: '{filename}' },
-                  { label: '{page}', val: '{page}' },
+                  { label: t('pdfInsertDate'), val: '{date}' },
+                  { label: t('pdfInsertFileName'), val: '{filename}' },
                 ].map(item => (
                   <Button variant="secondary" size="sm"
-                    key={item.label}
+                    key={item.val}
                     type="button"
                     onClick={() => setWatermarkText(prev => `${prev} ${item.val}`.trim())}
-                    className="px-1.5 py-0.5 rounded bg-subtle/30 hover:bg-subtle/60 text-[10px] font-mono transition-colors"
+                    className="px-1.5 py-0.5 rounded bg-subtle/30 hover:bg-subtle/60 text-[11px] transition-colors"
                   >
                     + {item.label}
                   </Button>
@@ -931,14 +920,13 @@ export function PdfWorkstationTools({
                 </label>
               </div>
               <label className="text-xs">
-                {t('pdfToolOpacity')} · {watermarkOpacity}
+                {t('stirlingOptOpacity')} · {Math.round(watermarkOpacity * 100)}%
                 <input type="range" min="0.05" max="1.0" step="0.05" value={watermarkOpacity} onChange={e => setWatermarkOpacity(Number(e.target.value))} className="w-full" />
               </label>
               {button('stirlingWatermark', () => {
                 const resolvedText = watermarkText
                   .replace(/\{date\}/gi, new Date().toISOString().slice(0, 10))
-                  .replace(/\{filename\}/gi, session.filename || 'document.pdf')
-                  .replace(/\{page\}/gi, String(page));
+                  .replace(/\{filename\}/gi, session.filename || 'document.pdf');
                 apply('watermark', { watermarkText: resolvedText, fontSize: watermarkFontSize, rotation: watermarkRotation, opacity: watermarkOpacity });
               }, false, true)}
             </div>
@@ -966,7 +954,8 @@ export function PdfWorkstationTools({
                   {t(({ copy: 'pdfPermissionCopy', print: 'pdfPermissionPrint', modify: 'pdfPermissionModify', annotate: 'pdfPermissionAnnotate', forms: 'pdfPermissionForms' } as const)[key])}
                 </label>
               ))}
-              <div className="flex gap-2">
+              {(user || owner) && (owner.length < 8 || !user || owner === user) && <p role="status" className="text-xs text-text-muted leading-relaxed">{t('pdfPasswordsNeeded')}</p>}
+              <div className="flex flex-wrap gap-2">
                 {button('pdfSuiteEncrypt', () => apply('encrypt', { bits, ownerPassword: owner, userPassword: user, permissions }), owner.length < 8 || !user || owner === user, true)}
                 {button('pdfDecrypt', () => apply('encrypt', { mode: 'decrypt' }))}
               </div>
@@ -1019,24 +1008,16 @@ export function PdfWorkstationTools({
             {button('stirlingExportHtml', () => apply('export-html'), false, tool === 'export-html')}
             {button('stirlingExportMarkdown', () => apply('export-markdown'), false, tool === 'export-markdown')}
             {button('stirlingExportTxt', () => apply('export-text'), false, tool === 'export-text')}
-            {button('stirlingCompress', () => apply('compress', { optimizeLevel }), false, tool === 'compress')}
             {button('stirlingExtractImages', () => apply('extract-images'), false, tool === 'extract-images')}
           </div>
 
           <div className="p-3 rounded-xl border border-border bg-surface space-y-2">
             <span className="text-xs font-semibold block">{t('stirlingCompress')}</span>
-            <div className="flex gap-2">
-              {[1, 2, 3].map(lvl => (
-                <Button variant="secondary" size="sm"
-                  key={lvl}
-                  type="button"
-                  onClick={() => setOptimizeLevel(lvl)}
-                  className={`flex-1 py-1 text-xs rounded border ${optimizeLevel === lvl ? 'border-border bg-primary/10 text-primary-text' : 'border-border'}`}
-                >
-                  {t('pdfToolLevel', { level: lvl })}
-                </Button>
-              ))}
-            </div>
+            <p className="text-[11px] text-text-muted leading-relaxed">{t('stirlingOptCompressionLevelHint')}</p>
+            {select('stirlingOptCompressionLevel', String(optimizeLevel), value => setOptimizeLevel(Number(value)), [
+              ['1', 'stirlingOptCompressLossless'], ['2', 'stirlingOptCompressLight'], ['4', 'stirlingOptCompressBalanced'], ['6', 'stirlingOptCompressStrong'], ['9', 'stirlingOptCompressMaximum'],
+            ])}
+            {button('stirlingCompress', () => apply('compress', { optimizeLevel }), false, true)}
           </div>
 
           <div className="space-y-3 pt-2 border-t border-border">

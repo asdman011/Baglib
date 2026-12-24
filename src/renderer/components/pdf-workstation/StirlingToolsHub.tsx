@@ -1,15 +1,15 @@
 'use client';
+import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 import { Layer } from '../ui/Layer';
 import { FeatureNotice } from '../features/FeatureNotice';
 import { useAddonEnabled } from '../features/useAddons';
 import { Button } from '../ui/Button';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Star,
   SlidersHorizontal,
   LayoutGrid,
-  Columns3,
   Cpu,
   Layers,
   FileText,
@@ -37,11 +37,9 @@ import {
   Palette,
   FileCode,
   Globe,
-  BookOpen,
   FolderInput,
   FolderOutput,
   Eye,
-  Settings,
   Play,
   Plus,
   Trash2,
@@ -49,29 +47,18 @@ import {
   CheckCircle2,
   AlertTriangle,
   X,
-  ExternalLink,
-  ChevronDown,
-  ChevronUp,
-  RefreshCw,
   Download,
-  BookCheck,
-  Sun,
-  Moon,
   FolderPlus,
   Pencil,
   ArrowUp,
   ArrowDown,
 } from 'lucide-react';
-import { StirlingToolOptionsForm } from './StirlingToolOptionsForm';
-import { ADDITIONAL_FILES, TOOLS_WITHOUT_INPUT_FILE, TOOL_INPUT_TYPES, buildHubPipelineConfig, defaultToolValues, invalidToolOption, missingToolOption, type ToolOptionValues } from './stirling-tool-options';
+import { StirlingToolWindow } from './StirlingToolWindow';
 import { createPortal } from 'react-dom';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { loadedTranslations as translations } from '../../locales/loader';
-import { resolveDroppedFilePath } from '../../utils/file-path-helper';
-import { STIRLING_INTERACTIVE_ENDPOINTS } from '../../../shared/stirling-contract';
 import type {
-  StirlingEngineInfo,
   StirlingPipeline,
   StirlingPipelineStep,
   WatchedFolderSource,
@@ -723,6 +710,14 @@ export const STIRLING_TOOLS: StirlingToolDef[] = [
 const toolName = (tool: StirlingToolDef, locale: 'ar' | 'en') => tool.custom?.name ?? translations[locale][tool.nameKey];
 const toolDesc = (tool: StirlingToolDef, locale: 'ar' | 'en') => tool.custom?.desc ?? translations[locale][tool.descKey];
 
+/** Conditions make sense only inside an automation, and one colour tool is enough. */
+const NOT_ALONE = new Set(['filter-contains-text', 'filter-contains-image', 'filter-page-count', 'filter-page-size', 'filter-file-size', 'filter-page-rotation', 'adjust-contrast']);
+
+const CATEGORIES: { id: StirlingCategory; label: TranslationKey }[] = [
+  { id: 'organize', label: 'pdfToolsColOrganize' }, { id: 'view-edit', label: 'pdfToolsColViewEdit' }, { id: 'sign-security', label: 'pdfToolsColSignSecurity' },
+  { id: 'convert-from-pdf', label: 'pdfToolsColConvertFromPdf' }, { id: 'convert-to-pdf', label: 'pdfToolsColConvertToPdf' }, { id: 'advanced-processor', label: 'pdfToolsColAdvancedProcessor' },
+];
+
 const newPipelineId = () => `pipe-${Date.now()}`;
 
 const QUICK_LAUNCH_TOOLS = ['manual-redact', 'multi-tool', 'compress-pdf', 'pipeline-processor', 'validate-signature'];
@@ -759,19 +754,21 @@ export function StirlingToolsHub({
   initialView = 'columns',
   actionsPanel,
   initialToolId,
+  initialBookId,
 }: {
   onClose: () => void;
   onOpenInWorkstation?: (fileUrlOrWorkId: string) => void;
   initialView?: 'columns' | 'pipelines';
   actionsPanel?: React.ReactNode;
   initialToolId?: string;
+  /** The book open in the reader. */
+  initialBookId?: string;
 }) {
-  const { t, lang, dir, books, theme, toggleTheme } = useWorkspace();
+  const { t, lang, dir, theme } = useWorkspace();
   const pdfToolsEnabled = useAddonEnabled('pdfTools');
   const [searchQuery, setSearchQuery] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [sortMode, setSortMode] = useState<'category' | 'alpha'>('category');
-  const [viewMode, setViewMode] = useState<'columns' | 'grid' | 'pipelines'>(initialView);
+  const [viewMode, setViewMode] = useState<'columns' | 'pipelines'>(initialView);
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       const stored = localStorage.getItem('baglib_stirling_favorites');
@@ -781,7 +778,6 @@ export function StirlingToolsHub({
     }
   });
 
-  const [engineStatus, setEngineStatus] = useState<StirlingEngineInfo>({ status: 'ready', version: '3.2.2' });
   const [telemetry, setTelemetry] = useState<StirlingProcessorTelemetry>({
     activePipelines: 3,
     totalPipelines: 3,
@@ -803,19 +799,6 @@ export function StirlingToolsHub({
 
   // Selected tool execution drawer / modal state
   const [selectedTool, setSelectedTool] = useState<StirlingToolDef | null>(() => STIRLING_TOOLS.find(tool => tool.id === initialToolId) ?? null);
-  const [selectedBookId, setSelectedBookId] = useState<string>('');
-  const [localFilePath, setLocalFilePath] = useState<string>('');
-  const [isExecuting, setIsExecuting] = useState(false);
-  const [executionResult, setExecutionResult] = useState<{
-    success: boolean;
-    outputPath?: string;
-    bytes?: number;
-    sha256?: string;
-    error?: string;
-  } | null>(null);
-
-  // Standalone Tool Parameters
-  const [toolValues, setToolValues] = useState<ToolOptionValues>(() => initialToolId ? defaultToolValues(initialToolId) : {});
 
   // Pipeline Builder State
   const [isCreatingPipeline, setIsCreatingPipeline] = useState(false);
@@ -956,18 +939,16 @@ export function StirlingToolsHub({
     try {
       const editor = window.electronAPI?.pdfEditor;
       if (!editor) return;
-      const [tRes, pRes, fRes, polRes, eRes] = await Promise.all([
+      const [tRes, pRes, fRes, polRes] = await Promise.all([
         editor.getProcessorTelemetry?.().catch(() => null),
         editor.listPipelines?.().catch(() => null),
         editor.getWatchedFolders?.().catch(() => null),
         editor.getPolicies?.().catch(() => null),
-        editor.engineStatus?.().catch(() => null),
       ]);
       if (tRes?.ok === true) setTelemetry(tRes.data);
       if (pRes?.ok === true) setPipelines(pRes.data);
       if (fRes?.ok === true) setWatchedFolders(fRes.data);
       if (polRes?.ok === true) setPolicies(polRes.data);
-      if (eRes?.ok === true) setEngineStatus(eRes.data);
     } catch {
       /* ignore */
     }
@@ -992,27 +973,20 @@ export function StirlingToolsHub({
   };
 
   const filteredTools = useMemo(() => {
-    let list = STIRLING_TOOLS;
+    let list = STIRLING_TOOLS.filter(tool => !NOT_ALONE.has(tool.id));
     if (favoritesOnly) {
       list = list.filter(t => favorites.includes(t.id));
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter(
-        t =>
-          (['ar', 'en'] as const).some(locale => toolName(t, locale).toLowerCase().includes(q) || toolDesc(t, locale).toLowerCase().includes(q)) ||
-          t.id.toLowerCase().includes(q)
-      );
-    }
-    if (sortMode === 'alpha') {
-      list = [...list].sort((a, b) => {
-        const nameA = toolName(a, lang);
-        const nameB = toolName(b, lang);
-        return nameA.localeCompare(nameB);
+      const plain = (value: string) => normalizeArabicText(value, { normalizeTaaMarbuta: false }).toLowerCase();
+      const wanted = plain(searchQuery).split(/\s+/u).filter(Boolean);
+      list = list.filter(tool => {
+        const said = plain([tool.id.replaceAll('-', ' '), ...(['ar', 'en'] as const).flatMap(locale => [toolName(tool, locale), toolDesc(tool, locale)])].join(' '));
+        return wanted.every(word => said.includes(word));
       });
     }
     return list;
-  }, [searchQuery, favoritesOnly, sortMode, favorites, lang]);
+  }, [searchQuery, favoritesOnly, favorites]);
 
   const categorized = useMemo(() => {
     const categories: Record<StirlingCategory, StirlingToolDef[]> = {
@@ -1035,61 +1009,6 @@ export function StirlingToolsHub({
       return;
     }
     setSelectedTool(tool);
-    setToolValues(defaultToolValues(tool.id));
-    setExecutionResult(null);
-  };
-
-  const missingOption = selectedTool ? missingToolOption(selectedTool.id, toolValues) : undefined;
-  const invalidOption = selectedTool ? invalidToolOption(selectedTool.id, toolValues) : undefined;
-
-  const handleExecuteTool = async () => {
-    if (!selectedTool) return;
-    setIsExecuting(true);
-    setExecutionResult(null);
-
-    try {
-      if (STIRLING_INTERACTIVE_ENDPOINTS.has(selectedTool.endpoint)) throw new Error(t('pdfInteractiveToolHint'));
-      let targetPath = localFilePath;
-      if (!targetPath && selectedBookId) {
-        const book = books.find(b => b.id === selectedBookId);
-        if (book?.filePath) targetPath = book.filePath;
-      }
-
-      const needsNoFile = TOOLS_WITHOUT_INPUT_FILE.has(selectedTool.id);
-      if (!targetPath && !needsNoFile) {
-        throw new Error(t('pdfSelectFileToProcess'));
-      }
-
-      const editor = window.electronAPI?.pdfEditor;
-      if (!editor?.executePipeline) {
-        throw new Error(t('pdfSuiteOperationFailed'));
-      }
-
-      const res = await editor.executePipeline({
-        filePaths: needsNoFile ? [] : [targetPath, ...((toolValues[ADDITIONAL_FILES] as string[] | undefined) ?? [])],
-        pipelineConfig: buildHubPipelineConfig(selectedTool, toolName(selectedTool, 'en'), toolValues),
-      });
-
-      if (res?.ok === true && res.data.outputPath) {
-        setExecutionResult({
-          success: true,
-          outputPath: res.data.outputPath,
-          bytes: res.data.bytes,
-          sha256: res.data.sha256,
-        });
-        void refreshData();
-      } else {
-        const reason = res?.ok === false ? res.error : undefined;
-        throw new Error(t(reason === 'no-output' ? 'pdfPipelineNoOutput' : reason === 'engine-missing' ? 'pdfEngineComponentMissing' : reason === 'no-tables' ? 'pdfNoTablesFound' : reason === 'no-bookmarks' ? 'pdfNoBookmarksFound' : reason === 'redaction-unverified' ? 'pdfAutoRedactUnverified' : reason === 'certificate-invalid' ? 'pdfPrivateKeyFormat' : reason === 'unsupported' ? 'pdfOneScriptOnly' : reason === 'owner-password-required' ? 'pdfPermissionsPasswordRequired' : reason === 'encrypted' ? 'pdfWrongPassword' : reason === 'invalid-request' ? 'pdfToolNeedsInput' : 'pdfSuiteOperationFailed'));
-      }
-    } catch (err: unknown) {
-      setExecutionResult({
-        success: false,
-        error: err instanceof Error && err.message ? err.message : t('pdfSuiteOperationFailed'),
-      });
-    } finally {
-      setIsExecuting(false);
-    }
   };
 
   const handleConnectFolderSubmit = async (e: React.FormEvent) => {
@@ -1153,68 +1072,6 @@ export function StirlingToolsHub({
               <h1 className={`font-bold text-base tracking-tight ${isDark ? 'text-white' : 'text-text'}`}>
                 {t('pdfToolsHubTitle')}
               </h1>
-              <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-border/30 bg-primary/10 text-primary-text dark:text-primary-text text-[10px] font-bold">
-                <span className="inline-block size-1.5 rounded-full bg-primary animate-pulse" />
-                {t('uiReadyVersion')}
-              </span>
-              {/* External Tool Capability Badges */}
-              <div className="hidden sm:flex items-center gap-1 font-mono text-[9px]">
-                <span
-                  title={engineStatus.externalTools?.libreoffice ? t('stirlingToolAvailable') : t('stirlingToolMissing')}
-                  className={`flex items-center gap-1 px-1.5 py-0.2 rounded-full border ${
-                    engineStatus.externalTools?.libreoffice
-                      ? 'border-border/30 bg-primary/10 text-primary-text font-bold'
-                      : 'border-border/20 bg-surface/10 text-text-muted opacity-60'
-                  }`}
-                >
-                  <span className={`size-1 rounded-full ${engineStatus.externalTools?.libreoffice ? 'bg-primary' : 'bg-surface'}`} />
-                  LibreOffice
-                </span>
-                <span
-                  title={engineStatus.externalTools?.tesseract ? t('stirlingToolAvailable') : t('stirlingToolMissing')}
-                  className={`flex items-center gap-1 px-1.5 py-0.2 rounded-full border ${
-                    engineStatus.externalTools?.tesseract
-                      ? 'border-border/30 bg-primary/10 text-primary-text font-bold'
-                      : 'border-border/20 bg-surface/10 text-text-muted opacity-60'
-                  }`}
-                >
-                  <span className={`size-1 rounded-full ${engineStatus.externalTools?.tesseract ? 'bg-primary' : 'bg-surface'}`} />
-                  Tesseract
-                </span>
-                <span
-                  title={engineStatus.externalTools?.qpdf ? t('stirlingToolAvailable') : t('stirlingToolMissing')}
-                  className={`flex items-center gap-1 px-1.5 py-0.2 rounded-full border ${
-                    engineStatus.externalTools?.qpdf
-                      ? 'border-border/30 bg-primary/10 text-primary-text font-bold'
-                      : 'border-border/20 bg-surface/10 text-text-muted opacity-60'
-                  }`}
-                >
-                  <span className={`size-1 rounded-full ${engineStatus.externalTools?.qpdf ? 'bg-primary' : 'bg-surface'}`} />
-                  QPDF
-                </span>
-                <span
-                  title={engineStatus.externalTools?.ghostscript ? t('stirlingToolAvailable') : t('stirlingToolMissing')}
-                  className={`flex items-center gap-1 px-1.5 py-0.2 rounded-full border ${
-                    engineStatus.externalTools?.ghostscript
-                      ? 'border-border/30 bg-primary/10 text-primary-text font-bold'
-                      : 'border-border/20 bg-surface/10 text-text-muted opacity-60'
-                  }`}
-                >
-                  <span className={`size-1 rounded-full ${engineStatus.externalTools?.ghostscript ? 'bg-primary' : 'bg-surface'}`} />
-                  Ghostscript
-                </span>
-                <span
-                  title={engineStatus.externalTools?.weasyprint ? t('stirlingToolAvailable') : t('stirlingToolMissing')}
-                  className={`flex items-center gap-1 px-1.5 py-0.2 rounded-full border ${
-                    engineStatus.externalTools?.weasyprint
-                      ? 'border-border/30 bg-primary/10 text-primary-text font-bold'
-                      : 'border-border/20 bg-surface/10 text-text-muted opacity-60'
-                  }`}
-                >
-                  <span className={`size-1 rounded-full ${engineStatus.externalTools?.weasyprint ? 'bg-primary' : 'bg-surface'}`} />
-                  WeasyPrint
-                </span>
-              </div>
             </div>
             <p className={`text-[11px] ${isDark ? 'text-text' : 'text-text'}`}>{t('pdfToolsHubSubtitle')}</p>
           </div>
@@ -1225,22 +1082,18 @@ export function StirlingToolsHub({
           isDark ? 'bg-canvas border-border' : 'bg-canvas border-border'
         } p-1 rounded-xl border`}>
           {[
-            { id: 'multi-tool', labelKey: 'hubToolMultiTool' as const },
-            { id: 'pipelines', labelKey: 'hubToolPipelineProcessor' as const },
             { id: 'compress-pdf', labelKey: 'hubToolCompressPdf' as const },
             { id: 'split', labelKey: 'hubToolSplit' as const },
             { id: 'merge', labelKey: 'hubToolMerge' as const },
+            { id: 'ocr-pdf', labelKey: 'hubToolOcrPdf' as const },
           ].map(pill => (
             <Button variant="secondary" size="sm"
               key={pill.id}
               type="button"
               onClick={() => {
-                if (pill.id === 'pipelines') setViewMode('pipelines');
-                else {
-                  setViewMode('columns');
-                  const target = STIRLING_TOOLS.find(t => t.id === pill.id);
-                  if (target) handleToolClick(target);
-                }
+                setViewMode('columns');
+                const target = STIRLING_TOOLS.find(t => t.id === pill.id);
+                if (target) handleToolClick(target);
               }}
               className={`px-3 py-1 rounded-lg text-xs font-semibold ${
                 isDark ? 'text-text hover:text-white hover:bg-canvas' : 'text-text hover:text-text hover:bg-white'
@@ -1285,85 +1138,14 @@ export function StirlingToolsHub({
             <Star size={16} fill={favoritesOnly ? 'currentColor' : 'none'} />
           </Button>
 
-          {/* Sort Selector */}
-          <div className={`flex items-center rounded-xl ${isDark ? 'bg-canvas border-border' : 'bg-canvas border-border'} border p-0.5`}>
-            <Button variant="secondary" size="sm"
-              type="button"
-              onClick={() => setSortMode('category')}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-                sortMode === 'category'
-                  ? isDark ? 'bg-canvas text-white shadow-sm' : 'bg-white text-text shadow-xs'
-                  : isDark ? 'text-text hover:text-white' : 'text-text hover:text-text'
-              }`}
-            >
-              {t('pdfToolsSortCategory')}
-            </Button>
-            <Button variant="secondary" size="sm"
-              type="button"
-              onClick={() => setSortMode('alpha')}
-              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-                sortMode === 'alpha'
-                  ? isDark ? 'bg-canvas text-white shadow-sm' : 'bg-white text-text shadow-xs'
-                  : isDark ? 'text-text hover:text-white' : 'text-text hover:text-text'
-              }`}
-            >
-              {t('pdfToolsSortAlpha')}
-            </Button>
+          {/* Tools or automations */}
+          <div className="flex items-center rounded-xl bg-canvas border border-border p-0.5">
+            {(['columns', 'pipelines'] as const).map(view => (
+              <Button key={view} size="sm" variant={viewMode === view ? 'primary' : 'ghost'} aria-pressed={viewMode === view} data-hub-view={view} onClick={() => setViewMode(view)}>
+                {t(view === 'columns' ? 'pdfToolsViewColumns' : 'hubToolPipelineProcessor')}
+              </Button>
+            ))}
           </div>
-
-          {/* View Mode Switcher */}
-          <div className={`flex items-center rounded-xl ${isDark ? 'bg-canvas border-border' : 'bg-canvas border-border'} border p-0.5`}>
-            <Button variant="secondary" size="sm"
-              type="button"
-              title={t('pdfToolsViewColumns')}
-              onClick={() => setViewMode('columns')}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                viewMode === 'columns'
-                  ? isDark ? 'bg-canvas text-white' : 'bg-white text-text shadow-xs'
-                  : isDark ? 'text-text hover:text-white' : 'text-text hover:text-text'
-              }`}
-             aria-label={t('pdfToolsViewColumns')}>
-              <Columns3 size={15} />
-            </Button>
-            <Button variant="secondary" size="sm"
-              type="button"
-              title={t('pdfToolsViewGrid')}
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                viewMode === 'grid'
-                  ? isDark ? 'bg-canvas text-white' : 'bg-white text-text shadow-xs'
-                  : isDark ? 'text-text hover:text-white' : 'text-text hover:text-text'
-              }`}
-             aria-label={t('pdfToolsViewGrid')}>
-              <LayoutGrid size={15} />
-            </Button>
-            <Button variant="secondary" size="sm"
-              type="button"
-              title={t('pdfToolsViewPipelines')}
-              onClick={() => setViewMode('pipelines')}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                viewMode === 'pipelines'
-                  ? 'bg-primary text-white'
-                  : isDark ? 'text-text hover:text-white' : 'text-text hover:text-text'
-              }`}
-             aria-label={t('pdfToolsViewPipelines')}>
-              <Cpu size={15} />
-            </Button>
-          </div>
-
-          {/* Theme Toggle */}
-          <Button variant="secondary" size="sm"
-            type="button"
-            title={isDark ? t('pdfThemeLight') : t('pdfThemeDark')}
-            onClick={toggleTheme}
-            className={`p-2 rounded-xl border transition-all cursor-pointer ${
-              isDark
-                ? 'bg-canvas border-border text-text hover:text-white'
-                : 'bg-canvas border-border text-text hover:text-text'
-            }`}
-           aria-label={isDark ? t('pdfThemeLight') : t('pdfThemeDark')}>
-            {isDark ? <Sun size={16} /> : <Moon size={16} />}
-          </Button>
 
           {/* Close Hub */}
           <Button variant="secondary" size="sm"
@@ -1938,408 +1720,46 @@ export function StirlingToolsHub({
               </section>
             )}
 
-            {/* View Mode: 6-Column Directory vs Flat Grid */}
-            {viewMode === 'columns' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4 items-start">
-                {/* COLUMN 1: Organize */}
-                <div className={`p-3 rounded-2xl border ${isDark ? 'bg-canvas border-border' : 'bg-canvas/70 border-border'} space-y-3`}>
-                  <div className="flex items-center gap-2 pb-2 border-b-2 border-border/30">
-                    <span className="size-2 rounded-full bg-primary" />
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-primary-text dark:text-primary-text">
-                      {t('pdfToolsColOrganize')} ({categorized['organize'].length})
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    {categorized['organize'].map(tool => (
-                      <ToolCard
-                        key={tool.id}
-                        tool={tool}
-                        isDark={isDark}
-                        isFavorite={favorites.includes(tool.id)}
-                        onFavorite={e => toggleFavorite(tool.id, e)}
-                        onClick={() => handleToolClick(tool)}
-                        lang={lang}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* COLUMN 2: Convert to PDF */}
-                <div className={`p-3 rounded-2xl border ${isDark ? 'bg-canvas border-border' : 'bg-canvas/70 border-border'} space-y-3`}>
-                  <div className="flex items-center gap-2 pb-2 border-b-2 border-border/30">
-                    <span className="size-2 rounded-full bg-primary" />
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-primary-text dark:text-primary-text">
-                      {t('pdfToolsColConvertToPdf')} ({categorized['convert-to-pdf'].length})
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    {categorized['convert-to-pdf'].map(tool => (
-                      <ToolCard
-                        key={tool.id}
-                        tool={tool}
-                        isDark={isDark}
-                        isFavorite={favorites.includes(tool.id)}
-                        onFavorite={e => toggleFavorite(tool.id, e)}
-                        onClick={() => handleToolClick(tool)}
-                        lang={lang}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* COLUMN 3: Convert from PDF */}
-                <div className={`p-3 rounded-2xl border ${isDark ? 'bg-canvas border-border' : 'bg-canvas/70 border-border'} space-y-3`}>
-                  <div className="flex items-center gap-2 pb-2 border-b-2 border-border/30">
-                    <span className="size-2 rounded-full bg-primary" />
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-primary-text dark:text-primary-text">
-                      {t('pdfToolsColConvertFromPdf')} ({categorized['convert-from-pdf'].length})
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    {categorized['convert-from-pdf'].map(tool => (
-                      <ToolCard
-                        key={tool.id}
-                        tool={tool}
-                        isDark={isDark}
-                        isFavorite={favorites.includes(tool.id)}
-                        onFavorite={e => toggleFavorite(tool.id, e)}
-                        onClick={() => handleToolClick(tool)}
-                        lang={lang}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* COLUMN 4: Sign & Security */}
-                <div className={`p-3 rounded-2xl border ${isDark ? 'bg-canvas border-border' : 'bg-canvas/70 border-border'} space-y-3`}>
-                  <div className="flex items-center gap-2 pb-2 border-b-2 border-danger/30">
-                    <span className="size-2 rounded-full bg-danger" />
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-danger dark:text-danger">
-                      {t('pdfToolsColSignSecurity')} ({categorized['sign-security'].length})
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    {categorized['sign-security'].map(tool => (
-                      <ToolCard
-                        key={tool.id}
-                        tool={tool}
-                        isDark={isDark}
-                        isFavorite={favorites.includes(tool.id)}
-                        onFavorite={e => toggleFavorite(tool.id, e)}
-                        onClick={() => handleToolClick(tool)}
-                        lang={lang}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* COLUMN 5: View & Edit */}
-                <div className={`p-3 rounded-2xl border ${isDark ? 'bg-canvas border-border' : 'bg-canvas/70 border-border'} space-y-3`}>
-                  <div className="flex items-center gap-2 pb-2 border-b-2 border-border/30">
-                    <span className="size-2 rounded-full bg-primary" />
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-primary-text dark:text-primary-text">
-                      {t('pdfToolsColViewEdit')} ({categorized['view-edit'].length})
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    {categorized['view-edit'].map(tool => (
-                      <ToolCard
-                        key={tool.id}
-                        tool={tool}
-                        isDark={isDark}
-                        isFavorite={favorites.includes(tool.id)}
-                        onFavorite={e => toggleFavorite(tool.id, e)}
-                        onClick={() => handleToolClick(tool)}
-                        lang={lang}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* COLUMN 6: Advanced & Processor */}
-                <div className={`p-3 rounded-2xl border ${isDark ? 'bg-canvas border-border' : 'bg-canvas/70 border-border'} space-y-3`}>
-                  <div className="flex items-center gap-2 pb-2 border-b-2 border-warning/30">
-                    <span className="size-2 rounded-full bg-warning" />
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-warning dark:text-warning">
-                      {t('pdfToolsColAdvancedProcessor')} ({categorized['advanced-processor'].length})
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    {categorized['advanced-processor'].map(tool => (
-                      <ToolCard
-                        key={tool.id}
-                        tool={tool}
-                        isDark={isDark}
-                        isFavorite={favorites.includes(tool.id)}
-                        onFavorite={e => toggleFavorite(tool.id, e)}
-                        onClick={() => handleToolClick(tool)}
-                        lang={lang}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              /* Flat Grid View */
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
-                {filteredTools.map(tool => {
-                  const Icon = tool.icon;
-                  return (
-                    <div
+            {CATEGORIES.map(({ id, label }) => categorized[id].length > 0 && (
+              <section key={id} aria-labelledby={`pdf-tools-${id}`} data-tool-category={id} className="space-y-2.5">
+                <h2 id={`pdf-tools-${id}`} className="text-sm font-bold">{t(label)}</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                  {categorized[id].map(tool => (
+                    <ToolCard
                       key={tool.id}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleToolClick(tool);
-                        }
-                      }}
+                      tool={tool}
+                      isFavorite={favorites.includes(tool.id)}
+                      onFavorite={e => toggleFavorite(tool.id, e)}
                       onClick={() => handleToolClick(tool)}
-                      className={`group relative p-3.5 rounded-2xl border ${
-                        isDark
-                          ? 'bg-canvas border-border text-white hover:border-border/50 hover:bg-canvas'
-                          : 'bg-white border-border text-text hover:border-border hover:bg-primary/20 shadow-xs'
-                      } text-start transition-all shadow-sm flex flex-col justify-between min-h-[125px] cursor-pointer`}
-                    >
-                      <div className="flex items-start justify-between w-full">
-                        <div
-                          className={`size-9 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 ${
-                            tool.colorScheme === 'rose'
-                              ? 'bg-danger/10 text-danger'
-                              : tool.colorScheme === 'blue'
-                              ? 'bg-primary/10 text-primary-text'
-                              : tool.colorScheme === 'orange'
-                              ? 'bg-warning/10 text-warning'
-                              : tool.colorScheme === 'cyan'
-                              ? 'bg-primary/10 text-primary-text'
-                              : tool.colorScheme === 'lime'
-                              ? 'bg-primary/10 text-primary-text dark:text-primary-text'
-                              : 'bg-primary/10 text-primary-text'
-                          }`}
-                        >
-                          <Icon size={18} />
-                        </div>
-                        <Button variant="secondary" size="sm"
-                          type="button"
-                          onClick={e => toggleFavorite(tool.id, e)}
-                          className={`p-1 text-text hover:text-warning transition-colors ${
-                            favorites.includes(tool.id) ? 'text-warning' : ''
-                          }`}
-                         aria-label={t('toggleFavorite')}>
-                          <Star size={13} fill={favorites.includes(tool.id) ? 'currentColor' : 'none'} />
-                        </Button>
-                      </div>
-                      <div className="mt-2.5">
-                        <h4 className={`font-bold text-xs ${isDark ? 'text-white' : 'text-text'} group-hover:text-primary-text transition-colors line-clamp-1`}>
-                          {toolName(tool, lang)}
-                        </h4>
-                        <p className={`text-[10px] ${isDark ? 'text-text' : 'text-text'} mt-0.5 line-clamp-2`}>
-                          {toolDesc(tool, lang)}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+                      lang={lang}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+            {!filteredTools.length && (
+              <div className="py-12 text-center space-y-3">
+                <p className="text-sm">{t(favoritesOnly && !searchQuery.trim() ? 'pdfToolsNoFavorites' : 'pdfToolsNoMatch')}</p>
+                <Button variant="secondary" size="sm" onClick={() => { setSearchQuery(''); setFavoritesOnly(false); }}>{t('pdfToolsShowAll')}</Button>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* 3. STANDALONE TOOL EXECUTION DRAWER / MODAL */}
+      {/* 3. The window of one tool */}
       {selectedTool && (
-        <Layer><div data-stirling-tool-modal className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <Modal asChild open={true} onClose={() => { if (!isExecuting) setSelectedTool(null); }} label={toolName(selectedTool, lang)}><div
-            dir={dir}
-            className={`w-full max-w-xl max-h-[90vh] rounded-2xl border ${
-              isDark ? 'bg-canvas border-border text-text' : 'bg-white border-border text-text shadow-2xl'
-            } shadow-2xl flex flex-col overflow-hidden`}
-          >
-            {/* Modal Header */}
-            <div className={`p-4 border-b ${isDark ? 'border-border bg-canvas' : 'border-border bg-canvas'} flex items-center justify-between`}>
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`size-8 rounded-lg flex items-center justify-center ${
-                    selectedTool.colorScheme === 'rose'
-                      ? 'bg-danger/10 text-danger'
-                      : selectedTool.colorScheme === 'blue'
-                      ? 'bg-primary/10 text-primary-text'
-                      : selectedTool.colorScheme === 'orange'
-                      ? 'bg-warning/10 text-warning'
-                      : selectedTool.colorScheme === 'cyan'
-                      ? 'bg-primary/10 text-primary-text'
-                      : selectedTool.colorScheme === 'lime'
-                      ? 'bg-primary/10 text-primary-text dark:text-primary-text'
-                      : 'bg-primary/10 text-primary-text'
-                  }`}
-                >
-                  {React.createElement(selectedTool.icon, { size: 16 })}
-                </div>
-                <div>
-                  <h3 className={`font-bold text-sm ${isDark ? 'text-white' : 'text-text'}`}>
-                    {toolName(selectedTool, lang)}
-                  </h3>
-                  <p className={`text-[11px] ${isDark ? 'text-text' : 'text-text'}`}>
-                    {toolDesc(selectedTool, lang)}
-                  </p>
-                </div>
-              </div>
-              <Button variant="secondary" size="sm"
-                type="button"
-                aria-label={t('close')}
-                onClick={() => setSelectedTool(null)}
-                className={`p-1.5 rounded-lg text-text ${isDark ? 'hover:bg-canvas hover:text-white' : 'hover:bg-canvas hover:text-text'} cursor-pointer`}
-              >
-                <X size={16} />
-              </Button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-4 flex-1">
-              {/* File Selection Dropzone */}
-              <div className="space-y-3">
-                <label className={`block text-xs font-bold ${isDark ? 'text-white' : 'text-text'}`}>
-                  {t('hubSelectTarget')}
-                </label>
-
-                {/* Option A: Select from Library */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] text-text block">{t('pdfSelectFromLibrary')}</span>
-                  <select
-                    value={selectedBookId}
-                    onChange={e => {
-                      setSelectedBookId(e.target.value);
-                      setLocalFilePath('');
-                    }}
-                    className={`w-full p-2 rounded-xl border outline-none text-xs ${
-                      isDark ? 'bg-canvas border-border text-white' : 'bg-canvas border-border text-text'
-                    }`}
-                  >
-                    <option value="">{t('hubSelectBook')}</option>
-                    {books.filter(b => b.filePath).map(book => (
-                      <option key={book.id} value={book.id}>
-                        {book.title} ({book.author || '—'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Option B: Local File Dropzone */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] text-text block">{t('hubChooseLocalFile')}</span>
-                  <div
-                    onDragOver={e => e.preventDefault()}
-                    onDrop={async e => {
-                      e.preventDefault();
-                      // The Hub renders inside the library, whose own drop handler would import this file.
-                      e.stopPropagation();
-                      const file = e.dataTransfer.files[0];
-                      if (file) {
-                        setLocalFilePath(await resolveDroppedFilePath(file));
-                        setSelectedBookId('');
-                      }
-                    }}
-                    onClick={async () => {
-                      try {
-                        const chosen = await window.electronAPI?.pdfEditor?.chooseToolFiles?.(TOOL_INPUT_TYPES[selectedTool.id] ?? ['pdf'], false);
-                        if (chosen?.ok === true && chosen.data[0]) {
-                          setLocalFilePath(chosen.data[0]);
-                          setSelectedBookId('');
-                        }
-                      } catch {
-                        /* ignore */
-                      }
-                    }}
-                    className={`border-2 border-dashed ${
-                      isDark ? 'border-border bg-canvas/50 hover:border-border/50' : 'border-border bg-canvas hover:border-border'
-                    } rounded-2xl p-4 text-center cursor-pointer transition-all`}
-                  >
-                    <Upload className="size-6 text-text mx-auto mb-2" />
-                    <p className={`text-xs font-semibold ${isDark ? 'text-white' : 'text-text'}`}>
-                      {localFilePath ? localFilePath.split(/[/\\]/).pop() : t('pdfDropFilesPrompt')}
-                    </p>
-                    {localFilePath && (
-                      <p className="text-[10px] text-primary-text font-mono mt-1 break-all">{localFilePath}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <StirlingToolOptionsForm toolId={selectedTool.id} values={toolValues} onChange={setToolValues} isDark={isDark} />
-
-              {/* Execution Feedback */}
-              {isExecuting && (
-                <div className="p-4 rounded-xl bg-primary/10 border border-border/20 text-center space-y-2" role="status">
-                  <RefreshCw className="size-6 text-primary-text animate-spin mx-auto" />
-                  <p className="text-xs font-bold text-primary-text dark:text-primary-text">{t('pdfExecutingTool')}</p>
-                </div>
-              )}
-
-              {executionResult && (
-                <div
-                  className={`p-4 rounded-xl border text-xs space-y-2.5 ${
-                    executionResult.success
-                      ? 'bg-primary/10 border-border/30 text-primary-text dark:text-primary-text'
-                      : 'bg-danger/10 border-danger/30 text-danger dark:text-danger'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 font-bold">
-                    {executionResult.success ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-                    <span>
-                      {executionResult.success ? t('pdfExecutionSuccess') : executionResult.error}
-                    </span>
-                  </div>
-
-                  {executionResult.success && executionResult.outputPath && (
-                    <div className="space-y-2 pt-2 border-t border-border/20">
-                      <p className={`text-[11px] font-mono break-all ${isDark ? 'text-white/90' : 'text-text'}`}>
-                        {executionResult.outputPath}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {onOpenInWorkstation && (
-                          <Button variant="secondary" size="sm"
-                            type="button"
-                            onClick={() => {
-                              onOpenInWorkstation(executionResult.outputPath!);
-                              setSelectedTool(null);
-                              onClose();
-                            }}
-                            className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary text-white font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-                          >
-                            <ExternalLink size={13} />
-                            <span>{t('pdfOpenInWorkstation')}</span>
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className={`p-4 border-t ${isDark ? 'border-border bg-canvas' : 'border-border bg-canvas'} flex items-center justify-end gap-2`}>
-              {(missingOption || invalidOption) && <span role="status" className="me-auto text-[11px] text-warning dark:text-warning">{missingOption ? t('stirlingOptRequired', { name: t(missingOption.label) }) : t(invalidOption!)}</span>}
-              <Button variant="secondary" size="sm"
-                type="button"
-                onClick={() => setSelectedTool(null)}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold ${isDark ? 'text-text hover:text-white' : 'text-text hover:text-text'} cursor-pointer`}
-              >
-                {t('cancel')}
-              </Button>
-              <Button variant="primary" size="sm"
-                type="button"
-                disabled={isExecuting || Boolean(missingOption) || Boolean(invalidOption) || (!selectedBookId && !localFilePath && !TOOLS_WITHOUT_INPUT_FILE.has(selectedTool.id))}
-                onClick={() => void handleExecuteTool()}
-                className="px-5 py-2 rounded-xl bg-primary hover:bg-primary disabled:opacity-40 text-white text-xs font-bold shadow-lg shadow-primary/20 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <Play size={14} />
-                <span>{t('pdfExecuteTool')}</span>
-              </Button>
-            </div>
-          </div></Modal>
-        </div></Layer>
+        <StirlingToolWindow
+          key={selectedTool.id}
+          tool={selectedTool}
+          name={toolName(selectedTool, lang)}
+          englishName={toolName(selectedTool, 'en')}
+          description={toolDesc(selectedTool, lang)}
+          initialBookId={initialBookId}
+          onClose={() => setSelectedTool(null)}
+          onFinished={() => void refreshData()}
+          onOpenInReader={onOpenInWorkstation && ((filePath: string) => { setSelectedTool(null); onOpenInWorkstation(filePath); })}
+        />
       )}
 
       {/* Pipeline Builder Modal */}
@@ -2623,62 +2043,43 @@ function ToolCard({
   onFavorite,
   onClick,
   lang,
-  isDark,
 }: {
   tool: StirlingToolDef;
   isFavorite: boolean;
   onFavorite: (e: React.MouseEvent) => void;
   onClick: () => void;
   lang: 'ar' | 'en';
-  isDark: boolean;
 }) {
   const Icon = tool.icon;
   return (
     <div
       role="button"
       tabIndex={0}
+      data-tool-card={tool.id}
       onClick={onClick}
       onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onClick(); } }}
-      className={`group relative p-2.5 rounded-xl border ${
-        isDark
-          ? 'bg-canvas hover:bg-canvas border-border text-text'
-          : 'bg-white hover:bg-primary/40 border-border text-text shadow-xs'
-      } cursor-pointer transition-all shadow-sm flex items-start gap-2.5`}
+      className="group p-3 rounded-xl border border-border bg-surface hover:border-primary hover:bg-primary/5 focus-visible:border-primary cursor-pointer transition-colors flex items-start gap-3"
     >
-      <div
-        className={`size-8 rounded-lg shrink-0 flex items-center justify-center transition-transform group-hover:scale-105 ${
-          tool.colorScheme === 'blue'
-            ? 'bg-primary/10 text-primary-text'
-            : tool.colorScheme === 'emerald'
-            ? 'bg-primary/10 text-primary-text'
-            : tool.colorScheme === 'cyan'
-            ? 'bg-primary/10 text-primary-text'
-            : tool.colorScheme === 'rose'
-            ? 'bg-danger/10 text-danger'
-            : tool.colorScheme === 'lime'
-            ? 'bg-primary/10 text-primary-text dark:text-primary-text'
-            : 'bg-warning/10 text-warning'
-        }`}
-      >
-        <Icon size={16} />
+      <div className="size-9 rounded-lg shrink-0 flex items-center justify-center bg-primary/10 text-primary-text">
+        <Icon size={18} />
       </div>
 
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-1">
-          <h4 className={`font-bold text-xs leading-relaxed break-words ${isDark ? 'text-white' : 'text-text'} group-hover:text-primary-text transition-colors`}>
+          <h3 className="font-bold text-[13px] leading-relaxed break-words">
             {toolName(tool, lang)}
-          </h4>
+          </h3>
           <button
             type="button"
             onClick={onFavorite}
             aria-pressed={isFavorite}
             title={translations[lang].toggleFavorite}
             className={`shrink-0 rounded p-1 hover:text-warning transition-colors ${isFavorite ? 'text-warning' : 'text-text-muted'}`}
-           aria-label={translations[lang].toggleFavorite}>
-            <Star size={12} fill={isFavorite ? 'currentColor' : 'none'} />
+            aria-label={translations[lang].toggleFavorite}>
+            <Star size={13} fill={isFavorite ? 'currentColor' : 'none'} />
           </button>
         </div>
-        <p className={`text-[10px] ${isDark ? 'text-text' : 'text-text'} line-clamp-2 leading-relaxed mt-0.5`}>
+        <p className="text-[11px] text-text-muted leading-relaxed mt-0.5">
           {toolDesc(tool, lang)}
         </p>
       </div>

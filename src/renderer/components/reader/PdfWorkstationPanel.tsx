@@ -1,4 +1,5 @@
 'use client';
+import { PDF_REASONS } from '../pdf-workstation/pdf-reasons';
 import { Layer } from '../ui/Layer';
 import type { ReaderHeaderProps } from './ReaderHeader';
 import { clampZoom } from '../../libs/reader/pdf-zoom';
@@ -2336,13 +2337,9 @@ export function PdfWorkstationPanel({
                   ? 'pdfSuiteSourceChanged'
                   : error === 'engine-missing' || job?.error === 'engine-missing'
                   ? 'pdfEngineComponentMissing'
-                  : job?.error === 'no-tables'
-                  ? 'pdfNoTablesFound'
-                  : job?.error === 'no-text'
-                  ? 'pdfNoTextFound'
                   : job?.error === 'redaction-unverified'
                   ? 'pdfRedactionUnverified'
-                  : 'pdfSuiteFailure',
+                  : (job?.error && PDF_REASONS[job.error]) || 'pdfSuiteFailure',
               )}
               {job?.error === 'redaction-unverified' && job.errorPages?.length ? ` ${t('pdfRedactionUnverifiedPages', { pages: job.errorPages.join(lang === 'ar' ? '، ' : ', ') })}` : ''}
             </p>
@@ -2369,6 +2366,10 @@ export function PdfWorkstationPanel({
                 {t('pdfSuiteCancel')}
               </button>
             </div>
+          )}
+
+          {job?.state === 'completed' && job.result?.notice && (
+            <p role="status" data-pdf-notice={job.result.notice} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{t(job.result.notice === 'limits-remain' ? 'pdfNoticeLimits' : 'pdfToolAlreadySmall')}</p>
           )}
 
           {/* Save Output Controls */}
@@ -2454,11 +2455,9 @@ export function PdfWorkstationPanel({
           <StirlingToolsHub
             initialView={hubView}
             initialToolId={hubInitialTool}
+            initialBookId={workId}
             actionsPanel={<PdfSavedActions disabled={!session || starting || job?.state === 'running'} available={capabilities.filter(item => item.available).map(item => item.feature)} labels={featureKeys} onRun={action => { setIsToolsHubOpen(false); void start('saved-action', { action }); }} />}
             onClose={() => { setHubView('columns'); setHubInitialTool(undefined); setIsToolsHubOpen(false); }}
-            onOpenInWorkstation={() => {
-              setIsToolsHubOpen(false);
-            }}
           />
         </React.Suspense>
       )}

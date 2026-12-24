@@ -80,7 +80,7 @@ test('a redaction preset sends its own expression as a regular expression', () =
   assert.equal(parameters.useRegex, true);
   assert.equal(parameters.wholeWordSearch, false);
   assert.match(String(parameters.listOfText), /@/u);
-  assert.equal(parameters.convertPDFToImage, true);
+  assert.equal(parameters.convertPDFToImage, false);
 });
 
 test('each password removal mode sends what the engine needs', () => {

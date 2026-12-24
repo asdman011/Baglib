@@ -29,7 +29,7 @@ test('parameter aliases match the request classes of each endpoint', () => {
 test('fields the controllers dereference are always sent, and Arabic stamps select the Arabic alphabet', () => {
   assert.equal(resolveStirlingOperation('/api/v1/misc/watermark', { watermarkText: 'BAGLIB' }).parameters.alphabet, 'roman');
   assert.equal(resolveStirlingOperation('/api/v1/misc/watermark', { watermarkText: 'سري' }).parameters.alphabet, 'arabic');
-  assert.equal(resolveStirlingOperation('/api/v1/misc/add-stamp', { stampText: 'Baglib' }).parameters.customColor, '#d3d3d3');
+  assert.equal(resolveStirlingOperation('/api/v1/misc/add-stamp', { stampText: 'Baglib' }).parameters.customColor, '#6b7280');
   assert.equal(resolveStirlingOperation('/api/v1/general/split-by-size-or-count', {}).parameters.splitValue, '10MB');
   assert.equal(resolveStirlingOperation('/api/v1/general/crop', {}).parameters.autoCrop, true);
   assert.equal(resolveStirlingOperation('/api/v1/general/crop', { x: 1, y: 1, width: 2, height: 2 }).parameters.autoCrop, undefined);
