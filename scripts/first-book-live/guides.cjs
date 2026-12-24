@@ -51,6 +51,16 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
       win.setContentSize(960, 680); await pause(900); check('the bar fits a narrow window', await js("(() => { const e = document.querySelector('[data-quran-bar]'); return e.scrollWidth <= e.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; })()")); await shot('narrow'); win.setContentSize(1440, 900);
       const said = await js('window.said.join(" | ")'); check('nothing was ever said to be missing', !/install|ثبّت|تثبيت/i.test(said), said);
     },
+    /** KEY-815: the titles of the themes in the margin never cover each other, and stay beside the page. */
+    async themes() {
+      await openQuran(); await click('[data-quran-options]'); await click('[data-quran-option=themes]'); await key('Escape');
+      const goto = async page => { await js(`(() => { const e = document.querySelector('[data-quran-page-input]'); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '${page}'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`); await key('Return'); await settle(page); await until("document.querySelectorAll('[data-quran-mushaf=\"\"] [data-quran-theme-title]').length > 0", `themes of ${page}`); await pause(250); };
+      const look = () => js("(() => { const page = document.querySelector('[data-quran-mushaf=\"\"] .mushaf-svg-surface').getBoundingClientRect(), t = [...document.querySelectorAll('[data-quran-mushaf=\"\"] [data-quran-theme-title]')].map(e => { const r = e.getBoundingClientRect(); return { y: r.top, b: r.bottom, x: r.left, shown: getComputedStyle(e).visibility === 'visible' }; }); return { n: t.length, over: t.some((a, i) => t.some((b, j) => j > i && a.y < b.b - 1 && b.y < a.b - 1)), out: t.some(a => a.y < page.top - 2 || a.b > page.bottom + 48 || a.x < page.right - 2), hidden: t.some(a => !a.shown) }; })()");
+      const wrong = []; let most = 0;
+      for (const page of [56, 57, 2, 50, 106, 187, 221, 262, 305, 322, 446, 502, 531, 553, 582, 591, 599, 601, 604]) { await goto(page); const seen = await look(); most = Math.max(most, seen.n); if (seen.over || seen.out || seen.hidden) wrong.push(`${page}: ${JSON.stringify(seen)}`); if ([57, 582, 604].includes(page)) await shot(`themes-${page}`); }
+      check(`no title covers another (up to ${most} on a page)`, wrong.length === 0, wrong.join(' '));
+      win.setContentSize(1000, 700); await pause(900); await goto(57); const narrow = await look(); await shot('themes-narrow'); check('nor in a narrow window', !narrow.over && !narrow.hidden, JSON.stringify(narrow)); win.setContentSize(1440, 900);
+    },
     /** The other Quran screens, for looking at. */
     async quranmore() {
       await openQuran();

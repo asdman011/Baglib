@@ -72,3 +72,16 @@ export function regionPath(boxes: readonly (Box & { line: number })[], radius = 
     }).join('') + 'Z';
   }).join('');
 }
+
+/**
+ * Where the titles in the margin stand. Each begins beside its ayahs; one whose ayahs begin on the same line as, or just under,
+ * another's moves down until it is clear of it. When they would run past the end of the page they are packed upwards again.
+ */
+export function stackTitles(wanted: readonly { top: number; height: number }[], end: number, gap = 6): number[] {
+  const tops: number[] = [];
+  wanted.forEach((title, index) => { tops.push(index ? Math.max(title.top, tops[index - 1] + wanted[index - 1].height + gap) : title.top); });
+  for (let index = tops.length - 1, limit = end; index >= 0; index--) { tops[index] = Math.max(0, Math.min(tops[index], limit - wanted[index].height)); limit = tops[index] - gap; }
+  // More titles than the page is high: they follow each other from the top rather than cover each other.
+  for (let index = 1; index < tops.length; index++) tops[index] = Math.max(tops[index], tops[index - 1] + wanted[index - 1].height + gap);
+  return tops;
+}

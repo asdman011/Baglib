@@ -3,10 +3,10 @@
 import type { QuranBookmark } from '../../utils/quran-bookmarks';
 import type { PassageHighlight } from '../../hooks/usePassageHighlights';
 import { compareWords, parseQuranHighlight, wordInRange, type WordRef } from '../../../shared/passage-highlights';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { QuranAyahTheme, QuranMushafPage } from '../../../shared/types/quran';
 import { NoteMarker } from '../notes/NoteMarker';
-import { pageLines, regionBoxes, regionPath, type Box, type LineBand, type WordBox } from './quran-regions';
+import { pageLines, regionBoxes, regionPath, stackTitles, type Box, type LineBand, type WordBox } from './quran-regions';
 import type { TranslationKey } from '../../translations';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -53,6 +53,25 @@ export function svgWordLocation(element: Element | null): Location | null {
 const TINT: Record<string, string> = { amber: 'rgb(250 204 21 / .45)', emerald: 'rgb(74 222 128 / .4)', rose: 'rgb(248 113 113 / .38)', sky: 'rgb(96 165 250 / .38)', violet: 'rgb(192 132 252 / .38)' };
 const THEME_TINTS = ['rgb(217 119 6 / .1)', 'rgb(2 132 199 / .1)'];
 const NO_BOOKMARKS: QuranBookmark[] = [];
+
+/** The titles of the ayah themes in the page's margin, one under the other and never on each other. */
+function QuranThemeTitles({ themes, lines }: { themes: readonly QuranAyahTheme[]; lines: readonly LineBand[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [tops, setTops] = useState<number[]>([]);
+  const wanted = useMemo(() => themes.map(theme => (lines.find(line => line.words.some(word => word.surah === Number(theme.surahNumber) && word.ayah >= theme.ayahFrom && word.ayah <= theme.ayahTo))?.top ?? -1) + 4), [themes, lines]);
+  useLayoutEffect(() => {
+    const titles = [...box.current?.children ?? []] as HTMLElement[];
+    const place = () => setTops(stackTitles(titles.map((title, index) => ({ top: wanted[index], height: title.offsetHeight })), Math.max(...lines.map(line => line.bottom)) + 40));
+    place();
+    // The width and the font can settle after the page does.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    for (const title of titles) observer?.observe(title);
+    return () => observer?.disconnect();
+  }, [wanted, lines, themes]);
+  return <div ref={box}>{themes.map((theme, index) => <p key={`${theme.surahNumber}:${theme.ayahFrom}`} data-quran-theme-title={`${theme.surahNumber}:${theme.ayahFrom}-${theme.ayahTo}`} dir="auto" title={theme.theme} data-tint={index % 2}
+    style={{ left: '100%', top: tops[index] ?? wanted[index], visibility: tops.length === themes.length ? undefined : 'hidden' }}
+    className="pointer-events-none absolute ml-3 line-clamp-4 w-32 border-l-2 border-current pl-2 text-start text-xs leading-relaxed text-amber-700 data-[tint='1']:text-sky-700 dark:text-amber-300 dark:data-[tint='1']:text-sky-300">{theme.theme}</p>)}</div>;
+}
 
 /** Fifteen quiet lines in place of a page that is still on its way; no words that come and go. */
 export function QuranPageSkeleton() {
@@ -289,7 +308,7 @@ export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAy
   </svg>;
   // A Mushaf page reads from the right whatever the interface language, so its margins are physical sides.
   const margins = !preview && lines.length > 0 && <>
-    {themes?.map((theme, index) => { const line = lines.find(item => item.words.some(inAyah(theme.surahNumber, theme.ayahFrom, theme.ayahTo))); const next = themes[index + 1] && lines.find(item => item.words.some(inAyah(themes[index + 1].surahNumber, themes[index + 1].ayahFrom, themes[index + 1].ayahTo))); return line && <p key={`${theme.surahNumber}:${theme.ayahFrom}`} data-quran-theme-title={`${theme.surahNumber}:${theme.ayahFrom}-${theme.ayahTo}`} dir="auto" title={theme.theme} style={{ left: '100%', top: line.top + 4, maxHeight: next && next !== line ? next.top - line.top - 4 : undefined }} data-tint={index % 2} className="pointer-events-none absolute ml-3 line-clamp-4 w-32 overflow-hidden text-amber-700 data-[tint='1']:text-sky-700 dark:text-amber-300 dark:data-[tint='1']:text-sky-300 border-l-2 border-current pl-2 text-start text-xs leading-relaxed">{theme.theme}</p>; })}
+    {!!themes?.length && <QuranThemeTitles themes={themes} lines={lines} />}
     {!idle && notes?.map(note => { const line = firstLine(note.surah, note.ayah); return line && <span key={`${note.surah}:${note.ayah}`} data-quran-note-marker data-surah={note.surah} data-ayah={note.ayah} className="absolute mr-1" style={{ right: '100%', top: line.top + 4 }}><NoteMarker count={note.count} t={t} onOpen={() => onOpenNote?.(note)} /></span>; })}
   </>;
   return <div dir={dir} data-quran-mushaf={idle ? 'idle' : ''} data-quran-page={page.pageNumber} data-quran-mushaf-preview={preview ? 'true' : undefined} data-word-actions={!still && onHoverWord ? '' : undefined} data-card-script={cardSource?.script} data-card-tafsir={cardSource?.tafsir} className="flex w-full flex-col">
