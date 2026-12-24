@@ -13,7 +13,7 @@ app.setPath('userData', profile);
 app.setAppPath(root);
 process.env.BAGLIB_RENDERER = 'export';
 process.env.BAGLIB_REGISTER_PROTOCOL = '0';
-setTimeout(() => { console.log('TIMEOUT'); app.exit(2); }, 85_000).unref();
+setTimeout(() => { console.log('TIMEOUT'); app.exit(2); }, 120_000).unref();
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const failures = [];
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${lang}: ${name} ${detail}`); if (!ok) failures.push(name); };
@@ -84,9 +84,10 @@ async function run(win) {
     await js("getSelection().removeAllRanges(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await pause(500);
   };
   const words = lang === 'ar' ? { note: 'تعليق للتجربة', reply: 'رد لم يُرسل بعد' } : { note: 'A test comment', reply: 'a reply not sent yet' };
-  const refreshed = async (name, before, act) => {
+  const refreshed = async (name, before, act, mustRefresh = true) => {
     await watch(); await act();
-    await until('drawing() && drawing() !== old', `${name}: the file was refreshed`, 15_000);
+    if (mustRefresh) await until('drawing() && drawing() !== old', `${name}: the file was refreshed`, 15_000);
+    else { const end = Date.now() + 6000; while (Date.now() < end && !await js('drawing() && drawing() !== old')) await pause(150); console.log(`NOTE ${lang}: ${name}: file refreshed: ${await js('drawing() !== old')}`); }
     await pause(1200);
     const after = await js('watching = false; ({ ...place(), gone, far })');
     check(`${name}: the page stays where it was`, after.far < 2 && Math.abs(after.page - before.page) < 2, JSON.stringify({ before, after }));
@@ -121,6 +122,13 @@ async function run(win) {
     check(`${name}: the comment stays open with the reply being typed`, left.reply === words.reply && left.focused, JSON.stringify(left));
     check(`${name}: the comment is on the page`, await js("document.querySelectorAll('.pdf-page-container [data-mark-id]').length > 0"));
     await shot(name.replaceAll(' ', '-'));
+    await refreshed(`${name}, reply`, await js('place()'), async () => {
+      for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: 'Return' });
+      await until(`[...document.querySelectorAll('[data-comment-window] [data-comment-entry]')].some(e => e.textContent.includes(${JSON.stringify(words.reply)}))`, `${name}: reply posted`, 5000);
+    }, false);
+    const posted = await js("({ entries: document.querySelectorAll('[data-comment-window] [data-comment-entry]').length, reply: document.querySelector('[data-comment-reply-text]')?.value ?? null })");
+    check(`${name}, reply: the comment stays open with the reply in it`, posted.entries === 2 && posted.reply === '', JSON.stringify(posted));
+    await shot(`${name} reply`.replaceAll(' ', '-'));
     await js("document.querySelector('[data-comment-close]')?.click()"); await pause(500);
   };
   const markOrComment = async name => comments ? (await commentAndWait(`${name} comment on words`, true), await commentAndWait(`${name} comment on the page`, false)) : markAndWait(`${name} highlight`, 'highlight');

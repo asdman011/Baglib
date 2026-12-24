@@ -1,3 +1,8 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-786: posting a reply to a comment does not move the page either
+
+- **Checked live:** a reply posted with Enter, on comments on words and on a spot of the page, in one page, two pages and continuous scroll, on the real Arabic and English PDFs. The file was refreshed after every reply; the page never moved or disappeared, and the comment stayed open with the reply in it. 96/96 with the comment checks.
+- **Files:** `scripts/key786-live/main.cjs` only; no app code changed, so the full tests were not run again.
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-788: a new comment box has the cursor at once; KEY-786 checked with comments
 
 - **KEY-786 follow-up:** adding a comment does not move the page. Checked live with comments on words and on a spot of the page, in one page, two pages and continuous scroll, on the real Arabic and English PDFs. The page never moved or disappeared, and a reply being typed while the file was refreshed kept its text and the cursor.
