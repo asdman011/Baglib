@@ -1743,6 +1743,22 @@
 - **Files:**
   - `src/renderer/components/layout/ScreenSettingsMenu.tsx`, `src/renderer/components/courses/CourseraView.tsx`, `src/renderer/components/feed/FeedReaderPane.tsx`, `tests/ui/embedded-view-overlay.test.ts`, `scripts/coursera-embed-live/main.cjs`, `CURRENT_TASK.md`.
 
+## Jira: two OCR tasks recorded (2026-12-16). Agent: Claude Code. Status: planning only, nothing built
+- **Request:** record the use and testing of Waraqa (https://github.com/ieasybooks/waraqa, Apache-2.0; rights cleared by the user 2026-12-16), then a task to make PDF OCR leaner and free as much space as possible without lowering output quality.
+- **Created:**
+  - KEY-688: try and benchmark Waraqa against Tesseract and PaddleOCR-VL on the real scans. Its about 250 MB download needs the user's yes.
+  - KEY-689: measure, then shrink the OCR engines' disk use, the OCR'd PDF size (today `--optimize 0`), temp files and memory, under a quality guard on the real scans.
+  - Both: label `phase-2` + `Reader`, epic KEY-655, To Do, with a Suggested agent line.
+- After 14 Dec new ideas go to phase 2 (version one ships 30 Dec).
+- **Later the same day, the user moved both OCR tasks toward version one:** KEY-688/689 now have parent KEY-190 and label `Reader` (`phase-2` removed). The user also asked to record, all To Do:
+  - KEY-693 (Bug, High, KEY-294, `Library`): the heavy blue outline on text boxes. The user's first priority; version one.
+  - KEY-694 (KEY-294, `Library`): folder import tags every supported item with each folder on its path. Version one.
+  - KEY-695 (KEY-221, `Dashboard`): a Courses card on Today. Version one; reverses the KEY-646 "courses card waits" note.
+  - KEY-696 (KEY-294, `Library`): the Feed hides entertainment and sport by default, in a Hidden folder. Depends on KEY-662/675; version one is being weighed.
+  - KEY-697 (KEY-294, `Library`, `after-v1`): Feed show-only/hide topic rules with related words and conflict-aware matching. After the Feed sorting is organised; research first.
+  - KEY-698 (KEY-223, `Notes-Taking`, `after-v1`): an Obsidian-like live graph of everything. It doesn't start until it is researched (user). It builds on the existing notes `KnowledgeGraph.tsx` (KEY-189, still SVG, d3-force).
+- `docs/plan/baglib-v1-plan.md` was not updated yet.
+
 ## Review of KEY-513, 514, 515, 516, 519, 520, 521, 535 (2026-12-15). Agent: Claude Code. Status: reviewed, one fix, pushed 4d380708; all eight moved to Done in Jira with a review comment each (2026-12-15)
 
 **Checked against each Jira description, on the current head** (these were built on 30 Nov; much of the reader changed since):
