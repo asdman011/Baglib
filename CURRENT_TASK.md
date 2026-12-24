@@ -1,3 +1,13 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-792: plan for product adoption and guided tours (no app change yet)
+
+- **Request:** guided tours with React Joyride in place of the two guides of KEY-669/670, with an exact copy kept; then "before anything construct a plan first", as an extended brief in Confluence.
+- **Done:** [Brief 173](https://baglib.atlassian.net/wiki/spaces/SD/pages/6324287) with the research (Gemini was signed out, so web search), the code analysis, a first-day walk in English and Arabic, seven pictures (layout sketches), the tour plan, phases, risks and decisions. The implementer's version is `docs/features/feature - Product Adoption and Guided Tours.md`.
+- **Main findings on 3ff263d4:** the four starter books have no file, so Read opens an empty reader page; the Library has no add button outside "More"; every place is behind the launcher; one place or action often has several names.
+- **Jira:** epic KEY-792 with KEY-793 to KEY-801; links to KEY-523, KEY-669, KEY-670 and KEY-522; the brief is linked on the epic.
+- **Waiting for the user:** list A in version one, the installer carrying two small books, pinned places, the new names, and BagLib or Baglib.
+- **Left uncommitted on purpose:** `react-joyride` 3.2.0 (dev dependency, approved by the user) in `package.json` and `package-lock.json`; it goes in with KEY-794. Please don't commit or revert those two files.
+- **Checked:** the published page was exported and looked at. No code changed, so no build or tests were run.
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-791: page numbers are upright, in their place and readable on turned, cropped and dark pages
 
 - **Fault:** KEY-789 left black numbers on dark pages stored turned. Looking into it showed more: the engine counts from the sheet as stored, so on a turned page the number lay sideways on a side edge, and on a cropped page it could fall in the hidden margin. The KEY-789 checks had missed both.
