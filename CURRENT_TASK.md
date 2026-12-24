@@ -1,3 +1,9 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-786: deleting a comment or a reply, and undoing it, does not move the page either
+
+- **Checked live:** delete a reply, delete the comment from its menu, then Undo; on comments on words and on a spot of the page, in one page, two pages and continuous scroll, on the real Arabic and English PDFs. The file was refreshed after every step; the page never moved or disappeared, the deleted comment left the page and Undo brought it back. 192/192 with the comment and reply checks repeated.
+- **Files:** `scripts/key786-live/main.cjs` only (new `delete` and `spot` options); no app code changed, so the full tests were not run again.
+- **Limits:** undoing a deleted reply, and deleting a plain highlight or underline, were not driven.
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-786: posting a reply to a comment does not move the page either
 
 - **Checked live:** a reply posted with Enter, on comments on words and on a spot of the page, in one page, two pages and continuous scroll, on the real Arabic and English PDFs. The file was refreshed after every reply; the page never moved or disappeared, and the comment stayed open with the reply in it. 96/96 with the comment checks.

@@ -1,13 +1,15 @@
 // KEY-786 live check: marking a line on a zoomed, scrolled PDF page leaves the page where it was.
 // Runs the built app off-screen on a throwaway profile, with a copy of the real Arabic or English PDF. Exit code 0 = passed.
 // Run: npx electron scripts/key786-live/main.cjs en   (and ar; after npm run build). Add "comments" to check comments instead of marks.
+// Add "delete" to also delete the reply and the comment and undo that: on words, or with "spot" on a spot of the page.
 const { app } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const root = path.resolve(__dirname, '../..');
 const lang = process.argv.includes('ar') ? 'ar' : 'en';
-const comments = process.argv.includes('comments');
-const profile = path.join(root, '.baglib-data', `key786-live-${lang}-${comments ? 'comments-' : ''}${process.pid}`);
+const deleting = process.argv.includes('delete'), spot = process.argv.includes('spot');
+const comments = deleting || process.argv.includes('comments');
+const profile = path.join(root, '.baglib-data', `key786-live-${lang}-${deleting ? 'delete-' : comments ? 'comments-' : ''}${process.pid}`);
 fs.mkdirSync(profile, { recursive: true });
 app.setPath('userData', profile);
 app.setAppPath(root);
@@ -129,9 +131,31 @@ async function run(win) {
     const posted = await js("({ entries: document.querySelectorAll('[data-comment-window] [data-comment-entry]').length, reply: document.querySelector('[data-comment-reply-text]')?.value ?? null })");
     check(`${name}, reply: the comment stays open with the reply in it`, posted.entries === 2 && posted.reply === '', JSON.stringify(posted));
     await shot(`${name} reply`.replaceAll(' ', '-'));
+    if (deleting) await deleteAndUndo(name);
     await js("document.querySelector('[data-comment-close]')?.click()"); await pause(500);
   };
-  const markOrComment = async name => comments ? (await commentAndWait(`${name} comment on words`, true), await commentAndWait(`${name} comment on the page`, false)) : markAndWait(`${name} highlight`, 'highlight');
+  const deleteAndUndo = async name => {
+    const id = await js("document.querySelector('[data-comment-window]').dataset.commentWindow");
+    const marks = `document.querySelectorAll('.pdf-page-container [data-mark-id="${id}"]').length`;
+    await refreshed(`${name}, reply deleted`, await js('place()'), async () => {
+      await js("document.querySelector('[data-comment-reply-delete]').click()");
+      await until("!document.querySelector('[data-comment-reply-delete]')", `${name}: reply deleted`, 5000);
+    }, false);
+    await refreshed(`${name}, comment deleted`, await js('place()'), async () => {
+      await js("document.querySelector('[data-comment-more]').click()");
+      await until("!!document.querySelector('[data-menu-action=comment-window-delete]')", `${name}: comment menu`, 5000);
+      await js("document.querySelector('[data-menu-action=comment-window-delete]').click()");
+      await until(`${marks} === 0 && !document.querySelector('[data-comment-window]')`, `${name}: comment deleted`, 5000);
+    }, false);
+    check(`${name}, comment deleted: it is gone from the page and the words are still there`, await js(`${marks} === 0 && lines().length > 3`));
+    await shot(`${name} deleted`.replaceAll(' ', '-'));
+    await refreshed(`${name}, delete undone`, await js('place()'), async () => {
+      await js("[...document.querySelectorAll('button')].filter(e => /^(Undo|تراجع)$/.test(e.textContent.trim())).at(-1).click()");
+      await until(`${marks} > 0`, `${name}: comment restored`, 5000);
+    }, false);
+    check(`${name}, delete undone: the comment is back on the page`, await js(`${marks} > 0`));
+  };
+  const markOrComment = async name => deleting ? commentAndWait(`${name} comment on ${spot ? 'the page' : 'words'}`, !spot) : comments ? (await commentAndWait(`${name} comment on words`, true), await commentAndWait(`${name} comment on the page`, false)) : markAndWait(`${name} highlight`, 'highlight');
   await scrollBy(260); await markOrComment('one page');
   if (!comments) { await scrollBy(120); await markAndWait('one page underline', 'underline'); }
   for (const mode of ['two-column', 'scrolled']) {
