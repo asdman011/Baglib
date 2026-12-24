@@ -20,6 +20,13 @@ const ALLOWED_LARGE_FILES = new Set([
 
 // Existing tracked data-extension files as of KEY-722 (2026-12-17)
 const ALLOWED_DATA_FILES = new Set([
+  // KEY-798, KEY-803: written for Baglib and built by scripts/first-book; allowed by the user on 2026-12-24.
+  'assets/first-book/ar-fit.epub',
+  'assets/first-book/ar-scan.pdf',
+  'assets/first-book/ar.pdf',
+  'assets/first-book/en-fit.epub',
+  'assets/first-book/en-scan.pdf',
+  'assets/first-book/en.pdf',
   'samples/books/تفسير الموعذتين لابن تيمية.pdf',
   'samples/books/تهافت الفلاسفة.pdf',
   'samples/poetry-pack/bayan_poetry-v1.sqlite.gz',
