@@ -2,13 +2,15 @@
 // Runs the built app off-screen on a throwaway profile, with a copy of the real Arabic or English PDF. Exit code 0 = passed.
 // Run: npx electron scripts/key786-live/main.cjs en   (and ar; after npm run build). Add "comments" to check comments instead of marks.
 // Add "delete" to also delete the reply and the comment and undo that: on words, or with "spot" on a spot of the page.
+// Add "marks delete" to delete a highlight and an underline and undo that.
 const { app } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const root = path.resolve(__dirname, '../..');
 const lang = process.argv.includes('ar') ? 'ar' : 'en';
 const deleting = process.argv.includes('delete'), spot = process.argv.includes('spot');
-const comments = deleting || process.argv.includes('comments');
+const deletingMarks = deleting && process.argv.includes('marks');
+const comments = deleting && !deletingMarks || process.argv.includes('comments');
 const profile = path.join(root, '.baglib-data', `key786-live-${lang}-${deleting ? 'delete-' : comments ? 'comments-' : ''}${process.pid}`);
 fs.mkdirSync(profile, { recursive: true });
 app.setPath('userData', profile);
@@ -155,7 +157,34 @@ async function run(win) {
     }, false);
     check(`${name}, delete undone: the comment is back on the page`, await js(`${marks} > 0`));
   };
-  const markOrComment = async name => deleting ? commentAndWait(`${name} comment on ${spot ? 'the page' : 'words'}`, !spot) : comments ? (await commentAndWait(`${name} comment on words`, true), await commentAndWait(`${name} comment on the page`, false)) : markAndWait(`${name} highlight`, 'highlight');
+  // Opens a saved highlight or underline by a click, deletes it from its box, and takes that back.
+  const markDeleteAndUndo = async (name, kind) => {
+    const known = await js("[...document.querySelectorAll('[data-mark-id]')].map(e => e.dataset.markId)");
+    await select(kind === 'underline' ? 0.6 : 0.35);
+    await js(`document.querySelector('[data-dock-tool=${kind}]').click()`);
+    await until(`[...document.querySelectorAll('[data-mark-id]')].some(e => !${JSON.stringify(known)}.includes(e.dataset.markId))`, `${name}: saved`, 8000);
+    await js("getSelection().removeAllRanges()");
+    await pause(5000);
+    const id = await js(`[...document.querySelectorAll('[data-mark-id]')].map(e => e.dataset.markId).find(id => !${JSON.stringify(known)}.includes(id))`);
+    const marks = `document.querySelectorAll('.pdf-page-container [data-mark-id="${id}"]').length`;
+    const spot = await js(`(() => { const r = document.querySelector('.pdf-page-container [data-mark-id="${id}"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await refreshed(`${name} deleted`, await js('place()'), async () => {
+      for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, x: Math.round(spot.x), y: Math.round(spot.y), button: 'left', clickCount: 1 });
+      await until("!!document.querySelector('[data-mark-delete], [data-pdf-mark-popover]')", `${name}: its box`, 5000);
+      if (await js("!document.querySelector('[data-mark-delete]')")) { await js("document.querySelector('[data-highlight-bar-more]')?.click()"); await pause(300); }
+      if (await js("!document.querySelector('[data-mark-delete]')")) { await shot(`${name} box`.replaceAll(' ', '-')); throw new Error(`${name}: no delete button in ${await js("document.querySelector('[data-pdf-mark-popover]').outerHTML.slice(0, 1500)")}`); }
+      await js("document.querySelector('[data-mark-delete]').click()");
+      await until(`${marks} === 0`, `${name}: deleted`, 5000);
+    });
+    check(`${name} deleted: it is gone from the page and the words are still there`, await js(`${marks} === 0 && lines().length > 3`));
+    await shot(`${name} deleted`.replaceAll(' ', '-'));
+    await refreshed(`${name} delete undone`, await js('place()'), async () => {
+      await js("[...document.querySelectorAll('button')].filter(e => /^(Undo|تراجع)$/.test(e.textContent.trim())).at(-1).click()");
+      await until(`${marks} > 0`, `${name}: restored`, 5000);
+    });
+    check(`${name} delete undone: it is back on the page`, await js(`${marks} > 0`));
+  };
+  const markOrComment = async name => deletingMarks ? (await markDeleteAndUndo(`${name} highlight`, 'highlight'), await markDeleteAndUndo(`${name} underline`, 'underline')) : deleting ? commentAndWait(`${name} comment on ${spot ? 'the page' : 'words'}`, !spot) : comments ? (await commentAndWait(`${name} comment on words`, true), await commentAndWait(`${name} comment on the page`, false)) : markAndWait(`${name} highlight`, 'highlight');
   await scrollBy(260); await markOrComment('one page');
   if (!comments) { await scrollBy(120); await markAndWait('one page underline', 'underline'); }
   for (const mode of ['two-column', 'scrolled']) {
