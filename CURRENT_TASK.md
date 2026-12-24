@@ -1,3 +1,12 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-801, KEY-811: pinned places, and the ten Mu'allaqat
+
+- **Request:** "build them now. remove that directory 'home>home' and put the pinned places there"; and the featured poems set to المعلقات, all ten reachable through the filters.
+- **Commit:** e8021959.
+- **Pinned places (KEY-801):** `PinnedPlaces` in the title bar in place of the path; `resolveBreadcrumbs` and its words are gone. Setting `navigation.pins.v1` (at first Home, Library, Quran, Notes, Review; seven at most). Pin button on each tile of the launcher; right-click on a pin moves or unpins it. Icons only below 1280 px. `useOpenPlace` opens a place for the menu and the pins. "Home opens on where you stopped" is split off as KEY-812.
+- **Mu'allaqat (KEY-811):** `src/shared/muallaqat.ts` names each by poet and source page; `PoetryQuery.collection`. They open Al-Bayan while nothing is searched or filtered, and are the first list of the filters. A pack without them shows no heading. No database or pack change.
+- **Checked:** both type checks, both builds, lint, full suite 3,796 of 3,796. Live in English and Arabic with the full pack of 254,630 poems: ten in order, the filter shows the same ten, a poem opens; pins pinned, moved, kept after a restart, and fitting a window of 1000 px. The poetry guide, the menu check and the first book again.
+- **Not checked:** an installed copy, and seven pins with long names between 1280 and 1440 px.
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-803, 806 to 810: the menu, Add books, All material, and guides that follow real actions
 
 - **Request:** "Yes, add them" (the six book files); the same experience for Sunnah, Feed, Planner, poetry and Pathways; Find books inside Add books; All material with a count of each kind on hover; Pathways beside Home and Planner, with Coursera inside it and without an icon; and a guide for Review with an example deck, "the most used features not all".
