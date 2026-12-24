@@ -80,6 +80,7 @@ async function run(win) {
   check('a new library is empty', (await js('window.electronAPI.getAllBooks()')).length === 0);
   await pause(600); await shot('welcome');
 
+  if (has('demo')) { await require('./demo.cjs')({ js, until, shot, click, box, input, type, win, check, lang, pause, profile }); return; }
   if (has('rest')) { await rest({ js, until, shot, click, step, box, dragLine, win }); return; }
   await click('[data-welcome-start]');
   await step('turn'); await click('[data-reader-next-page]');

@@ -43,7 +43,8 @@ extraResources:
   # KEY-495: the table of Shamela books (names and where each text lies in the public dataset; no text).
   - from: assets/shamela
     to: shamela
-  # KEY-798: the teaching book in Arabic and English (about 0.7 MB), copied into the library on first use.
+  # KEY-798, KEY-803: the teaching book and two demo books, in Arabic and English (about 1.5 MB), copied into the library
+  # when they are asked for. No other book is packed.
   - from: assets/first-book
     to: first-book
   - from: assets/poetry
@@ -104,15 +105,6 @@ extraResources:
       - "bin/**/whisper.dll"
       - "bin/**/ggml*.dll"
       - "models/ggml-small-q8_0.bin"
-  # Review build (2026-12-03): four of the user's real test books, so a reviewer has something to open.
-  # Local files only (tests/real-files is git-ignored); never committed.
-  - from: tests/real-files
-    to: sample-books
-    filter:
-      - "pdf/ar/text-layer/مآلات الخطاب المدني _إبراهيم السكران.pdf"
-      - "pdf/ar/scanned-image-only/تفسير الموعذتين لابن تيمية.pdf"
-      - "pdf/en/text-layer/Why lyrics last_ evolution, cognition, and Shakesp.pdf"
-      - "epub/en/Why Would Feminists Trust the Police -- Leah Cowan -- Verso 2024 -- Anna’s Archive.epub"
   - from: resources/feed-registry
     to: feed-registry
 directories:

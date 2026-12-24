@@ -20,6 +20,21 @@ export function firstBookLang(workId: string | null | undefined): FirstBookLang 
   return null;
 }
 
+/**
+ * KEY-803: two demo books in each language. `fit` is an EPUB about comfortable reading, `scan` a picture of paper about
+ * turning pictures into words. Their words are in scripts/first-book/demo-text.cjs.
+ */
+export const DEMO_BOOKS = ['fit', 'scan'] as const;
+export type DemoBook = typeof DEMO_BOOKS[number];
+export const DEMO_BOOK_IDS: Readonly<Record<FirstBookLang, Readonly<Record<DemoBook, string>>>> = {
+  en: { fit: 'f1c57b00-6b00-4b00-8b00-0000000000e2', scan: 'f1c57b00-6b00-4b00-8b00-0000000000e3' },
+  ar: { fit: 'f1c57b00-6b00-4b00-8b00-0000000000a2', scan: 'f1c57b00-6b00-4b00-8b00-0000000000a3' },
+};
+/** Whether a book came with Baglib, so it doesn't count as one of the user's own. */
+export function isTeachingBook(workId: string | null | undefined): boolean {
+  return firstBookLang(workId) !== null || Object.values(DEMO_BOOK_IDS).some(ids => DEMO_BOOKS.some(book => ids[book] === workId));
+}
+
 /** Where a chapter's framed line sits on its page, as parts of the page's width and height. */
 export interface PagePlace { x: number; y: number; w: number; h: number }
 export function firstBookPlace(lang: FirstBookLang, page: number): PagePlace | null {

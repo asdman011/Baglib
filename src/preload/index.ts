@@ -458,6 +458,8 @@ export const API = {
   },
   /** KEY-798: the teaching book, added to the library if it isn't there. */
   ensureFirstBook: (lang: 'en' | 'ar'): Promise<import('../shared/types/work').BookItem> => ipcRenderer.invoke('first-book:ensure', lang),
+  /** KEY-803: the two demo books in this language, added to the library if they aren't there. */
+  ensureDemoBooks: (lang: 'en' | 'ar'): Promise<import('../shared/types/work').BookItem[]> => ipcRenderer.invoke('first-book:ensure-demo', lang),
   shamela: {
     catalogue: (): Promise<ShamelaCatalogue | null> => ipcRenderer.invoke('shamela:catalogue'),
     onDisk: (): Promise<ShamelaOnDisk> => ipcRenderer.invoke('shamela:on-disk'),

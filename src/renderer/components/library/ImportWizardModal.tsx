@@ -609,6 +609,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
                   </button>
                 </div>
                 <p className="mt-3 text-xs text-muted">{t('bulkImportResourceNote')}</p>
+                {stagedFiles.length === 0 && <p className="mt-4 border-t border-subtle pt-4 text-xs leading-relaxed text-muted">{t('demoBooksAsk')} <button type="button" data-import-demo-books disabled={discovering} onClick={() => window.dispatchEvent(new Event('baglib:add-demo-books'))} className="rounded font-semibold text-primary-text underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{t('demoBooksAdd')}</button></p>}
                 {discovering && <p role="status" className="mt-2 text-sm">{t('discoveringImportFiles')}</p>}
                 {discoveryErrors > 0 && <p role="alert" className="mt-2 text-sm text-red-500">{t('importDiscoveryErrors', { count: discoveryErrors })}</p>}
               </div>

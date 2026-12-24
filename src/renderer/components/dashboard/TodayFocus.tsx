@@ -23,7 +23,7 @@ import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { openSunnahReference } from '../../utils/study-navigation';
 import { requestRevisionIntent } from '../../libs/revision-intent';
-import { firstBookLang } from '../../../shared/first-book';
+import { isTeachingBook } from '../../../shared/first-book';
 import { FirstStepsCard, useFirstSteps } from '../tours/FirstStepsCard';
 import { openNewPathway } from '../../utils/pathway-navigation';
 import { useTodayCourses } from './useTodayCourses';
@@ -871,7 +871,7 @@ export function TodayFocus({
   const firstRow = hasHadith || hasPrayer;
   // KEY-798: a new user's first steps stand in the books' place until there are books, then in one line above.
   const steps = useFirstSteps(books);
-  const ownBooks = books.some(book => book.filePath && !firstBookLang(book.id));
+  const ownBooks = books.some(book => book.filePath && !isTeachingBook(book.id));
 
   const hadithSpan = WIDE_SPAN[hasPrayer ? 2 : 3];
   const prayerSpan = WIDE_SPAN[hasHadith ? 1 : 3];

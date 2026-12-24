@@ -5,7 +5,7 @@ import { ArrowRight, Check, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui';
 import type { BookItem } from '../../types/library';
-import { firstBookLang } from '../../../shared/first-book';
+import { isTeachingBook } from '../../../shared/first-book';
 import { FIRST_BOOK_CHAPTERS, nextChapter } from '../../../shared/onboarding';
 import { CHAPTER_NAMES, firstStepOf } from './tour-model';
 import { saveOnboarding, startTour, useOnboarding } from './tour-store';
@@ -15,7 +15,7 @@ import { FirstBookCover } from './FirstBookCover';
 export function useFirstSteps(books: readonly BookItem[]) {
   const tours = useOnboarding()?.tours;
   if (tours?.firstSteps !== 'shown') return null;
-  const chapters = { ...tours.chapters, ...(books.some(book => book.filePath && !firstBookLang(book.id)) ? { own: true as const } : {}) };
+  const chapters = { ...tours.chapters, ...(books.some(book => book.filePath && !isTeachingBook(book.id)) ? { own: true as const } : {}) };
   const next = nextChapter({ chapters });
   return next ? { chapters, next, done: FIRST_BOOK_CHAPTERS.filter(chapter => chapters[chapter]).length } : null;
 }

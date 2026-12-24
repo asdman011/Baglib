@@ -84,6 +84,27 @@ export function TourHost({ ready }: { ready: boolean }) {
     setPlaying(current => ({ tour, run: (current?.run ?? 0) + 1 }));
   }, [openFirstBook, setCommandPaletteOpen, setIsSupportSheetOpen, setViewMode, viewMode]);
 
+  /** KEY-803: the demo books, for someone who wants to try the readers before adding books of their own. */
+  const addDemoBooks = useCallback(async () => {
+    setCommandPaletteOpen(false);
+    setIsImportWizardOpen(false);
+    try {
+      const [fit, scan] = await window.electronAPI.ensureDemoBooks(lang);
+      await refreshBooks();
+      setViewMode('library');
+      showToast({ message: t('demoBooksAdded', { first: fit.title, second: scan.title }) });
+    } catch (error) {
+      console.error('[tours] the demo books could not be added:', error);
+      showToast({ message: t('studyActionFailed'), type: 'danger' });
+    }
+  }, [lang, refreshBooks, setCommandPaletteOpen, setIsImportWizardOpen, setViewMode, showToast, t]);
+  useEffect(() => {
+    if (second) return;
+    const add = () => { void addDemoBooks(); };
+    window.addEventListener('baglib:add-demo-books', add);
+    return () => window.removeEventListener('baglib:add-demo-books', add);
+  }, [second, addDemoBooks]);
+
   const latest = useRef(start);
   useEffect(() => { latest.current = start; });
   useEffect(() => {

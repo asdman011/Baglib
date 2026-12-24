@@ -54,6 +54,17 @@ Six pages, in Arabic and in English, under 1 MB together. The words are ours: `s
 
 Everything made on the way is real: the mark is in the file, the card is in the Default deck, the comment is in Notes. The book can be deleted like any other, and comes back when it is asked for.
 
+### The demo books (KEY-803)
+
+The user, 2026-12-24: the books that come with the installer "should be demo books made specially for the demo, so its text are going to be of context". Before, a review build packed four of the user's own test books in a folder nothing opens. Now there are two short books in each language, and each one is about what the reader is trying at that moment. "Your first book" already covers a normal PDF.
+
+| Book | Kind | What the person really does |
+|---|---|---|
+| A page that fits you / صفحة على راحتك | EPUB | makes the letters larger, opens Aa, tries the reading themes, looks up a word, opens a footnote |
+| From paper to words / من الورق إلى الكلمات | a scan without a single letter | tries to mark a line and can't, gives the pages words, finds the lantern, marks the line |
+
+One press in Add books, or "Add the demo books" in the command search, puts both in the library. They don't count as the user's own books. The words are in `scripts/first-book/demo-text.cjs`; `demo.cjs` builds the files, and `photograph.py` makes the printed pages look photographed. Every printed instruction was followed in the real app, which found the reader faults of KEY-804.
+
 ### Three short steps on other screens (KEY-794)
 
 | Screen | Steps |
@@ -94,6 +105,8 @@ Quran memorisation is not mentioned (KEY-775). Sunnah, Feed, Planner and the res
 |---|---|---|
 | A. Before 30 December | the old guides out, with a restorable copy | KEY-793 |
 | A | your first book, and first steps on Home (moved forward by the user, 2026-12-24) | KEY-798 |
+| A | two demo books in each language, in place of the four test books in the installer | KEY-803 |
+| A | what the demo books showed: EPUB pages without any style, footnotes that did nothing, a drag that selected nothing | KEY-804 |
 | A | the guided tours | KEY-794 |
 | A | first-day fixes | KEY-797 |
 | B. After the release | empty screens that teach | KEY-799 |
@@ -121,7 +134,7 @@ The user ran the research question in Gemini and pasted the answer. It ends with
 | Six tours before release are too many, and none may open alone | Mostly | One guided book and three small offers. Only the one-screen welcome opens alone |
 | Joyride: right-to-left step text, the focus trap, ARIA names, steps that appear late | Yes, as warnings | Each is handled: own card, no focus trap, own labels, a step is drawn only when its target is there. The issue numbers it named were not checked |
 | Ready-made sample review cards | No | The person makes a real one, which teaches more |
-| A scanned Arabic starter book for OCR | No | OCR needs a pack that a new user may not have; the first book must not fail |
+| A scanned Arabic starter book for OCR | Yes, as a demo book | Not as the first book, which must not fail when the OCR pack is missing |
 | Pinned places before release | Waits for the user | The user removed the sidebar earlier (KEY-522) |
 | A margin where a mark leads to its note and card | Later | Good idea; it belongs with KEY-800 |
 

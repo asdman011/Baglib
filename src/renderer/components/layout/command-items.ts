@@ -137,6 +137,7 @@ export function buildAppCommands(
     { id: 'tool:support', titleKey: 'navSupport', subtitleKey: 'breadcrumbSystem', icon: LifeBuoy, kind: 'tool' },
     // KEY-794: every guide can be played again from here.
     { id: 'tour:firstBook', titleKey: 'firstBookTitle', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tool:demo-books', titleKey: 'demoBooksAdd', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
     { id: 'tour:library', titleKey: 'commandTourLibrary', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
     { id: 'tour:notes', titleKey: 'commandTourNotes', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
     { id: 'tour:quran', titleKey: 'commandTourQuran', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
@@ -174,6 +175,9 @@ export function executeAppCommand(commandId: string, ctx: CommandExecutionContex
     case 'tool:boards':
       ctx.setViewMode('notes');
       window.dispatchEvent(new CustomEvent('baglib:open-boards'));
+      return true;
+    case 'tool:demo-books':
+      window.dispatchEvent(new Event('baglib:add-demo-books'));
       return true;
     case 'tool:support':
       window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_EVENT));
