@@ -4,10 +4,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Compass, X } from 'lucide-react';
 import { useTabReading, useTabView, useThemeLanguage, useWorkspaceLibraryActions, useWorkspaceOverlayActions } from '../context/WorkspaceContext';
 import { Button, useToast } from '../ui';
-import { requestRevisionIntent } from '../../libs/revision-intent';
+import { queueAnkiView, requestRevisionIntent } from '../../libs/revision-intent';
 import { firstBookLang } from '../../../shared/first-book';
 import { TOUR_IDS, welcomeDue, type TourId } from '../../../shared/onboarding';
-import { CHAPTER_DONE_BY, pageOfStep, resumeStep, TOURS, TOUR_FOR_VIEW, TOUR_NAMES, type TourMove, type TourStep } from './tour-model';
+import { ensureExampleDeck, removeExampleDeck } from './example-deck';
+import { CHAPTER_DONE_BY, pageOfStep, resumeStep, TOURS, TOUR_FOR_VIEW, TOUR_NAMES, viewOfTour, type TourMove, type TourStep } from './tour-model';
 import { findMark, readerPage } from './tour-dom';
 import { loadOnboarding, saveOnboarding, START_TOUR_EVENT, useOnboarding } from './tour-store';
 
@@ -79,10 +80,22 @@ export function TourHost({ ready }: { ready: boolean }) {
       setPlaying(current => ({ tour, step: first, run: (current?.run ?? 0) + 1 }));
       return;
     }
-    const view = Object.entries(TOUR_FOR_VIEW).find(([, id]) => id === tour)?.[0] as keyof typeof TOUR_FOR_VIEW | undefined;
+    const view = viewOfTour(tour);
     if (view && view !== viewMode) setViewMode(view);
+    if (tour === 'cards') {
+      try {
+        await ensureExampleDeck(t);
+        // From a review, or from the card list, back to the decks.
+        window.dispatchEvent(new Event('baglib:open-cards'));
+        queueAnkiView({ view: 'decks' });
+      } catch (error) {
+        console.error('[tours] the example deck could not be made:', error);
+        showToast({ message: t('studyActionFailed'), type: 'danger' });
+        return;
+      }
+    }
     setPlaying(current => ({ tour, run: (current?.run ?? 0) + 1 }));
-  }, [openFirstBook, setCommandPaletteOpen, setIsSupportSheetOpen, setViewMode, viewMode]);
+  }, [openFirstBook, setCommandPaletteOpen, setIsSupportSheetOpen, setViewMode, showToast, t, viewMode]);
 
   /** KEY-803: the demo books, for someone who wants to try the readers before adding books of their own. */
   const addDemoBooks = useCallback(async () => {
@@ -129,8 +142,9 @@ export function TourHost({ ready }: { ready: boolean }) {
     if (!ready || held || welcome || playing || offered || !due) return;
     let timer = 0;
     const look = () => {
-      // Not over a dialog, and not before everything it points at is on the screen.
-      const there = TOURS[due].every(step => step.target.marks?.some(mark => findMark(mark)));
+      // Not over a dialog, and not before what it begins with is on the screen. The example deck is made when the guide begins.
+      const known = (step: TourStep) => step.unless && 'mark' in step.unless && findMark(step.unless.mark);
+      const there = Boolean(TOURS[due].find(step => !known(step))?.target.marks?.some(mark => findMark(mark))) || Boolean(due === 'cards' && findMark('[data-deck-manager]'));
       if (!there || dialogOpen()) { timer = window.setTimeout(look, 1500); return; }
       setOffer(due);
       void saveOnboarding({ tours: { offered: { [due]: true } } });
@@ -175,6 +189,11 @@ export function TourHost({ ready }: { ready: boolean }) {
     </aside>}
     {playing && <React.Suspense fallback={null}><TourPlayer key={playing.run} tour={playing.tour} startAt={playing.step}
       onStep={onStep} onDone={onDone} onMove={onMove} onAddBooks={addBooks}
+      onTidy={() => {
+        void saveOnboarding({ tours: { done: { cards: true }, at: undefined } });
+        setPlaying(null);
+        void removeExampleDeck().then(() => showToast({ message: t('exampleDeckGone') }), () => showToast({ message: t('studyActionFailed'), type: 'danger' }));
+      }}
       onLeave={() => { setPlaying(null); if (playing.tour === 'firstBook') showToast({ message: t('tourLeftToast') }); }}
       onEnd={() => { void saveOnboarding({ tours: { done: { [playing.tour]: true }, at: undefined } }); setPlaying(null); }} /></React.Suspense>}
   </>;

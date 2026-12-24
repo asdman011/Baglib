@@ -304,10 +304,10 @@ export function SunnahView() {
           <button type="button" className="sunnah-icon-button" disabled={nextDisabled} onClick={() => move(1)} aria-label={t(position.mode === 'single' ? 'sunnahNextHadith' : 'sunnahNextChapter')}><ArrowRight className="rtl:rotate-180" size={18} /></button>
         </div>
         <div className="flex flex-wrap gap-2 min-w-0">
-          <label className="text-sm"><span className="sr-only">{t('sunnahScope')}</span><select className="sunnah-button max-w-full" value={scope} onChange={event => setScope(event.target.value as SunnahSearchScope)}>
+          <label className="text-sm"><span className="sr-only">{t('sunnahScope')}</span><select data-sunnah-scope className="sunnah-button max-w-full" value={scope} onChange={event => setScope(event.target.value as SunnahSearchScope)}>
             <option value="all">{t('sunnahScopeAll')}</option><option value="collection">{t('sunnahScopeCollection')}</option><option value="chapter">{t('sunnahScopeChapter')}</option>
           </select></label>
-          <label className="sunnah-search"><Search size={16} /><input type="search" maxLength={500} value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(24); }} placeholder={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} aria-label={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} disabled={loading || importing} /></label>
+          <label className="sunnah-search"><Search size={16} /><input data-sunnah-search type="search" maxLength={500} value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(24); }} placeholder={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} aria-label={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} disabled={loading || importing} /></label>
         </div>
       </div>}
       {catalog && <ListFilterBar kind="hadith" lists={lists} filter={listFilter} className="px-5 pb-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => undefined); }} />}

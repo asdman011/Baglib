@@ -162,6 +162,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
           <button
             type="button"
             onClick={onOpenSubscribe}
+            data-feed-add-source
             title={t('feedAddSource')}
             className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-bold text-white hover:opacity-95 cursor-pointer"
           >

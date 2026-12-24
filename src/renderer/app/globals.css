@@ -52,6 +52,7 @@
   --color-primary-text: var(--color-primary-text-val);
   --color-primary-contrast: var(--color-primary-contrast-val);
   --color-accent: var(--color-accent-val);
+  --color-accent-contrast: var(--color-accent-contrast-val);
   --color-success: var(--color-success-val);
   --color-warning: var(--color-warning-val);
   --color-danger: var(--color-danger-val);
@@ -148,6 +149,7 @@
     --color-primary-text-val: #1e3e2b;     /* Primary Text Safe (matches primary in light mode) */
     --color-primary-contrast-val: #ffffff; /* Primary Text Contrast */
     --color-accent-val: #b45309;           /* Baghdad Amber Accent */
+    --color-accent-contrast-val: #ffffff;  /* Text on the accent */
     --color-success-val: #166534;          /* Evergreen / Success */
     --color-warning-val: #92400e;          /* Warning Amber */
     --color-danger-val: #991b1b;           /* Danger Red */
@@ -203,6 +205,7 @@
     --color-primary-text-val: #8fd0a8;     /* Light Evergreen Primary Text (high contrast on dark surfaces) */
     --color-primary-contrast-val: #ffffff; /* Primary Text Contrast */
     --color-accent-val: #fbbf24;           /* Baghdad Amber Accent */
+    --color-accent-contrast-val: #2c221a;  /* Text on the accent */
     --color-success-val: #4ade80;          /* Success Green */
     --color-warning-val: #fbbf24;          /* Warning Amber */
     --color-danger-val: #f87171;           /* Danger Red */

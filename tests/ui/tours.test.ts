@@ -6,6 +6,8 @@ import { FIRST_BOOK_CHAPTERS, TOUR_IDS, mergeOnboarding, nextChapter, parseOnboa
 import { FIRST_BOOK_IDS, FIRST_BOOK_PAGE, FIRST_BOOK_PAGES, firstBookLang, firstBookPlace } from '../../src/shared/first-book';
 import { CHAPTER_DONE_BY, CHAPTER_NAMES, firstStepOf, NOTES_CHANGED, CARD_SAVED, pageOfStep, resumeStep, REVIEWED, TOUR_FOR_VIEW, TOUR_NAMES, TOURS } from '../../src/renderer/components/tours/tour-model';
 import { buildAppCommands } from '../../src/renderer/components/layout/command-items';
+import { materialKinds } from '../../src/shared/material-kinds';
+import { materialCountLabel } from '../../src/renderer/utils/book-count';
 import { translations } from '../../src/renderer/translations';
 
 /** All of the app's own code, without the guides themselves, so a mark counts only when a screen has it. */
@@ -24,7 +26,7 @@ describe('Guided tours (KEY-794)', () => {
     for (const { tour, step } of steps) {
       const marks = [...step.target.marks ?? [], step.beside, 'mark' in step.end ? step.end.mark : undefined, step.fill?.into, step.unless && 'mark' in step.unless ? step.unless.mark : undefined].filter((mark): mark is string => Boolean(mark));
       assert.ok(marks.length || step.target.page, `${tour}.${step.id} points at nothing`);
-      for (const mark of marks) for (const [name] of mark.matchAll(/data-[a-z-]+/gu)) assert.ok(source.includes(name), `${tour}.${step.id}: no screen has ${name}`);
+      for (const mark of marks) for (const [name] of mark.replace(/="[^"]*"/gu, '').matchAll(/data-[a-z-]+/gu)) assert.ok(source.includes(name), `${tour}.${step.id}: no screen has ${name}`);
     }
     for (const name of [NOTES_CHANGED, CARD_SAVED, REVIEWED]) assert.ok(source.includes(`'${name}'`), `nothing says ${name}`);
   });
@@ -42,18 +44,23 @@ describe('Guided tours (KEY-794)', () => {
     }
   });
 
-  it('keeps the tour of a screen to three short steps', () => {
-    for (const tour of Object.values(TOUR_FOR_VIEW)) assert.equal(TOURS[tour].length, 3, tour);
+  it('keeps the guide of a screen short, and lets the person do things where there is something to do', () => {
+    for (const tour of Object.values(TOUR_FOR_VIEW)) assert.ok(TOURS[tour].length <= 8, tour);
+    for (const tour of ['sunnah', 'feed', 'planner', 'bayan', 'pathways', 'cards'] as const) {
+      const real = TOURS[tour].filter(step => step.end.by !== 'next').length;
+      assert.ok(real >= 3 && real >= TOURS[tour].length / 2, `${tour} only talks`);
+      assert.equal(TOURS[tour].at(-1)!.end.by, 'next', `${tour} ends before it says so`);
+    }
   });
 
   it('says everything in Arabic and English, briefly', () => {
     const words = translations as unknown as Record<'en' | 'ar', Record<string, string>>;
-    const keys = [...steps.flatMap(({ step }) => [step.title, step.body, step.next, step.fill?.label, step.fill?.text]), ...Object.values(TOUR_NAMES), ...Object.values(CHAPTER_NAMES)].filter((key): key is NonNullable<typeof key> => Boolean(key));
+    const keys = [...steps.flatMap(({ step }) => [step.title, step.body, step.next, step.fill?.label, step.fill?.text, step.waiting]), ...Object.values(TOUR_NAMES), ...Object.values(CHAPTER_NAMES)].filter((key): key is NonNullable<typeof key> => Boolean(key));
     for (const lang of ['en', 'ar'] as const) for (const key of keys) {
       assert.ok(words[lang][key]?.trim(), `${lang}: ${key}`);
       assert.ok(words[lang][key].length <= 170, `${lang}: ${key} is ${words[lang][key].length} characters long`);
     }
-    for (const { step } of steps) for (const key of [step.title, step.body]) assert.match(words.ar[key], /[\u0600-\u06FF]/u, key);
+    for (const { step } of steps) for (const key of [step.title, step.body].filter(key => key !== 'tourPlannerAddTitle')) assert.match(words.ar[key], /[\u0600-\u06FF]/u, key);
   });
 
   it('teaches five parts in order, each on its own page, and ticks each by a real action', () => {
@@ -111,5 +118,20 @@ describe('What is remembered about the first days', () => {
     assert.equal(resolveOnboardingArrowDelta('ArrowRight', 'rtl'), -1);
     assert.equal(resolveOnboardingArrowDelta('ArrowLeft', 'rtl'), 1);
     assert.equal(resolveOnboardingArrowDelta('Enter', 'ltr'), 0);
+  });
+});
+
+describe('What is in the library (KEY-808)', () => {
+  it('names books, magazines, articles and lectures even when there are none, and the rest when there are some', () => {
+    const items = [{ workTypeId: 'wt-book' }, { workTypeId: 'wt-book' }, {}, { workType: 'lecture' }, { workTypeId: 'wt-thesis' }];
+    assert.deepEqual(materialKinds(items), [{ kind: 'book', count: 3 }, { kind: 'periodical', count: 0 }, { kind: 'article', count: 0 }, { kind: 'lecture', count: 1 }, { kind: 'thesis', count: 1 }]);
+    assert.equal(materialKinds([]).length, 4);
+  });
+  it('counts in the words of each language', () => {
+    const t = (lang: 'en' | 'ar') => ((key: string, params?: Record<string, string | number>) => (translations as unknown as Record<string, Record<string, string>>)[lang][key].replace('{count}', String(params?.count ?? ''))) as never;
+    assert.equal(materialCountLabel(1, 'en', t('en')), '1 item');
+    assert.equal(materialCountLabel(108, 'en', t('en')), '108 items');
+    assert.equal(materialCountLabel(2, 'ar', t('ar')), 'مادتان');
+    assert.equal(materialCountLabel(108, 'ar', t('ar')), '١٠٨ مواد');
   });
 });

@@ -2,6 +2,7 @@ import { FIRST_BOOK_CHAPTERS, type FirstBookChapter, type TourId } from '../../.
 import { FIRST_BOOK_IDS, FIRST_BOOK_PAGE } from '../../../shared/first-book';
 import type { WorkspaceViewMode } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
+import { EXAMPLE_DECK_ID } from './example-deck';
 
 /**
  * The guided tours (KEY-794). A tour follows what the person really does: most steps end when the line is marked, the
@@ -22,6 +23,12 @@ export type TourEnd =
   | { by: 'page'; page: number }
   | { by: 'shown'; mark: string }
   | { by: 'gone'; mark: string }
+  /** This was pressed, or the thing the step points at. */
+  | { by: 'pressed'; mark?: string }
+  /** Something else was chosen in this list. */
+  | { by: 'changed'; mark: string }
+  /** There is one more of these than when the step began. */
+  | { by: 'more'; mark: string }
   /** Something is written here, and the person has stopped typing. */
   | { by: 'written'; mark: string }
   /** The app says that it happened. */
@@ -49,10 +56,14 @@ export interface TourStep {
   unless?: { mark: string } | { view: WorkspaceViewMode };
   next?: TranslationKey;
   move?: TourMove;
+  /** What comes next can take a while (articles from the internet, a pack that is unpacked). The card waits and says so. */
+  waiting?: TranslationKey;
   /** A button that writes an example for the person. */
   fill?: { label: TranslationKey; text: TranslationKey; into: string };
   /** The last step offers to add the person's own books. */
   addBooks?: true;
+  /** The last step offers to delete the example deck. */
+  tidy?: true;
 }
 
 const MENU = '[data-selection-menu-anchored]', CARD = '[data-highlight-to-card-popover]', COMMENT = '[data-comment-window]', PALETTE = '[data-global-search-modal]';
@@ -107,11 +118,69 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
     { id: 'modes', title: 'tourQuranModesTitle', body: 'tourQuranModesBody', target: { marks: ['[data-quran-reading-modes]'] }, end: { by: 'next' }, at: 'below', focus: true },
     { id: 'verse', title: 'tourQuranVerseTitle', body: 'tourQuranVerseBody', target: { marks: ['[data-quran-reader] [data-surah][data-aya]', '[data-quran-reader] [data-verse]'] }, end: { by: 'next' }, at: 'side', next: 'tourDone' },
   ],
+
+  // KEY-809: like the first book, these follow what the person really does, and keep to what is used most.
+  sunnah: [
+    { id: 'where', title: 'tourSunnahWhereTitle', body: 'tourSunnahWhereBody', target: { marks: ['.sunnah-workspace [data-reader-picker]'] }, end: { by: 'next' }, at: 'below', focus: true, waiting: 'tourSunnahWaiting' },
+    { id: 'scope', title: 'tourSunnahScopeTitle', body: 'tourSunnahScopeBody', target: { marks: ['[data-sunnah-scope]'] }, end: { by: 'changed', mark: '[data-sunnah-scope]' }, at: 'below', focus: true },
+    { id: 'word', title: 'tourSunnahWordTitle', body: 'tourSunnahWordBody', target: { marks: ['[data-sunnah-search]'] }, end: { by: 'shown', mark: '[data-sunnah-hit]' }, at: 'below', fill: { label: 'tourTypeForMe', text: 'tourSunnahWordExample', into: '[data-sunnah-search]' } },
+    { id: 'open', title: 'tourSunnahOpenTitle', body: 'tourSunnahOpenBody', target: { marks: ['[data-sunnah-hit]'] }, end: { by: 'gone', mark: '[data-sunnah-hit]' }, at: 'below', retry: 'word' },
+    { id: 'study', title: 'tourSunnahStudyTitle', body: 'tourSunnahStudyBody', target: { marks: ['.sunnah-workspace [data-reader-panel-toggle]'] }, end: { by: 'pressed' }, at: 'below', focus: true },
+    { id: 'keep', title: 'tourSunnahKeepTitle', body: 'tourSunnahKeepBody', target: { marks: ['[data-hadith-id] [data-list-star]'] }, end: { by: 'pressed' }, at: 'below' },
+    { id: 'more', title: 'tourSunnahMoreTitle', body: 'tourSunnahMoreBody', target: { marks: ['[data-hadith-id] article', '[data-hadith-id]'] }, end: { by: 'next' }, at: 'above', next: 'tourDone' },
+  ],
+  feed: [
+    { id: 'start', title: 'tourFeedStartTitle', body: 'tourFeedStartBody', target: { marks: ['[data-feed-onboarding-start]'] }, end: { by: 'gone', mark: '[data-feed-onboarding-start]' }, at: 'above', unless: { mark: '[data-feed-stream-pane]' } },
+    { id: 'article', title: 'tourFeedArticleTitle', body: 'tourFeedArticleBody', target: { marks: ['[data-feed-row]'] }, end: { by: 'pressed' }, at: 'side', waiting: 'tourFeedWaiting' },
+    { id: 'read', title: 'tourFeedReadTitle', body: 'tourFeedReadBody', target: { marks: ['[data-feed-reader-pane]'] }, end: { by: 'next' }, at: 'below' },
+    { id: 'later', title: 'tourFeedLaterTitle', body: 'tourFeedLaterBody', target: { marks: ['[data-feed-save-later]'] }, end: { by: 'pressed' }, at: 'side' },
+    { id: 'source', title: 'tourFeedSourceTitle', body: 'tourFeedSourceBody', target: { marks: ['[data-feed-add-source]'] }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourDone' },
+  ],
+  planner: [
+    { id: 'write', title: 'tourPlannerWriteTitle', body: 'tourPlannerWriteBody', target: { marks: ['[data-planner-quick-title]'] }, end: { by: 'written', mark: '[data-planner-quick-title]' }, at: 'above', fill: { label: 'tourWriteForMe', text: 'tourPlannerWriteExample', into: '[data-planner-quick-title]' } },
+    { id: 'add', title: 'tourPlannerAddTitle', body: 'tourPlannerAddBody', target: { marks: ['[data-planner-quick-title]'] }, end: { by: 'more', mark: '[data-planner-task]' }, at: 'above' },
+    { id: 'open', title: 'tourPlannerOpenTitle', body: 'tourPlannerOpenBody', target: { marks: ['[data-planner-task] [data-planner-edit]'] }, end: { by: 'shown', mark: '[data-planner-details-pane]' }, at: 'below' },
+    { id: 'day', title: 'tourPlannerDayTitle', body: 'tourPlannerDayBody', target: { marks: ['[data-planner-detail-my-day]'] }, end: { by: 'pressed' }, at: 'side', beside: '[data-planner-details-pane]', retry: 'open' },
+    { id: 'done', title: 'tourPlannerDoneTitle', body: 'tourPlannerDoneBody', target: { marks: ['[data-planner-task] input[type="checkbox"]'] }, end: { by: 'pressed' }, at: 'below' },
+    { id: 'calendar', title: 'tourPlannerCalendarTitle', body: 'tourPlannerCalendarBody', target: { marks: ['[data-planner-calendar-open]'] }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourDone' },
+  ],
+  bayan: [
+    { id: 'setup', title: 'tourBayanSetupTitle', body: 'tourBayanSetupBody', target: { marks: ['[data-bayan-import-bundled]', '[data-bayan-installing]'] }, end: { by: 'shown', mark: '[data-bayan-poem]' }, at: 'below', unless: { mark: '[data-bayan-poem]' }, waiting: 'tourBayanWaiting' },
+    { id: 'word', title: 'tourBayanWordTitle', body: 'tourBayanWordBody', target: { marks: ['[data-bayan-search]'] }, end: { by: 'written', mark: '[data-bayan-search]' }, at: 'below', fill: { label: 'tourTypeForMe', text: 'tourBayanWordExample', into: '[data-bayan-search]' } },
+    { id: 'poem', title: 'tourBayanPoemTitle', body: 'tourBayanPoemBody', target: { marks: ['[data-bayan-poem]'] }, end: { by: 'shown', mark: '[data-poetry-poem]' }, at: 'below', waiting: 'tourSearching' },
+    { id: 'verse', title: 'tourBayanVerseTitle', body: 'tourBayanVerseBody', target: { marks: ['[data-poetry-row]'] }, end: { by: 'event', name: NOTES_CHANGED }, at: 'below' },
+    { id: 'panel', title: 'tourBayanPanelTitle', body: 'tourBayanPanelBody', target: { marks: ['[data-reader-panel-toggle]'] }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourDone' },
+  ],
+  pathways: [
+    { id: 'new', title: 'tourPathNewTitle', body: 'tourPathNewBody', target: { marks: ['[data-pathway-new]'] }, end: { by: 'shown', mark: '[data-pathway-name]' }, at: 'below', focus: true },
+    { id: 'name', title: 'tourPathNameTitle', body: 'tourPathNameBody', target: { marks: ['[data-pathway-name]'] }, end: { by: 'written', mark: '[data-pathway-name]' }, at: 'side', beside: '[data-pathway-create] form', retry: 'new', fill: { label: 'tourWriteForMe', text: 'tourPathNameExample', into: '[data-pathway-name]' } },
+    { id: 'create', title: 'tourPathCreateTitle', body: 'tourPathCreateBody', target: { marks: ['[data-pathway-create-submit]'] }, end: { by: 'shown', mark: '[data-pathway-page]' }, at: 'side', beside: '[data-pathway-create] form', retry: 'new' },
+    { id: 'step', title: 'tourPathStepTitle', body: 'tourPathStepBody', target: { marks: ['[data-pathway-next-done]'] }, end: { by: 'pressed' }, at: 'below' },
+    { id: 'back', title: 'tourPathBackTitle', body: 'tourPathBackBody', target: { marks: ['[data-pathway-back]'] }, end: { by: 'shown', mark: '[data-pathways-home]' }, at: 'below' },
+    { id: 'courses', title: 'tourPathCoursesTitle', body: 'tourPathCoursesBody', target: { marks: ['[data-pathways-tab="coursera"]', '[data-pathway-list]'] }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourDone' },
+  ],
+  // KEY-810: with an example deck, which example-deck.ts makes when the guide begins.
+  cards: [
+    { id: 'deck', title: 'tourCardsDeckTitle', body: 'tourCardsDeckBody', target: { marks: [`[data-deck-open="${EXAMPLE_DECK_ID}"]`] }, end: { by: 'shown', mark: '[data-deck-study-now]' }, at: 'below' },
+    { id: 'study', title: 'tourCardsStudyTitle', body: 'tourCardsStudyBody', target: { marks: ['[data-deck-study-now]'] }, end: { by: 'shown', mark: '[data-srs-reveal]' }, at: 'below', retry: 'deck' },
+    { id: 'recall', title: 'tourRecallTitle', body: 'tourRecallBody', target: { marks: ['[data-srs-reveal]'] }, end: { by: 'shown', mark: '[data-srs-rating]' }, at: 'above' },
+    { id: 'rate', title: 'tourRateTitle', body: 'tourRateBody', target: { marks: ['[data-srs-rating]'], all: true }, end: { by: 'event', name: REVIEWED }, at: 'above' },
+    { id: 'add', title: 'tourCardsAddTitle', body: 'tourCardsAddBody', target: { marks: ['[data-anki-nav="add"]'] }, end: { by: 'shown', mark: '[data-save-note-btn]' }, at: 'below', focus: true },
+    { id: 'write', title: 'tourCardsWriteTitle', body: 'tourCardsWriteBody', target: { marks: ['[data-field-name="Front"]', '[data-field-name]'] }, end: { by: 'gone', mark: '[data-save-note-btn]' }, at: 'side' },
+    { id: 'browse', title: 'tourCardsBrowseTitle', body: 'tourCardsBrowseBody', target: { marks: ['[data-anki-nav="browse"]'] }, end: { by: 'shown', mark: '[data-revision-browser]' }, at: 'below', focus: true },
+    { id: 'end', title: 'tourCardsEndTitle', body: 'tourCardsEndBody', target: { marks: ['[data-anki-nav="decks"]'] }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourKeepDeck', tidy: true },
+  ],
 };
 
 /** The screen a tour belongs to, for the offer the first time the screen opens. */
-export const TOUR_FOR_VIEW: Partial<Record<WorkspaceViewMode, Exclude<TourId, 'firstBook'>>> = { library: 'library', notes: 'notes', quran: 'quran' };
-export const TOUR_NAMES: Readonly<Record<TourId, TranslationKey>> = { firstBook: 'tourNameFirstBook', library: 'navLibrary', notes: 'navNotes', quran: 'navQuran' };
+export const TOUR_FOR_VIEW: Partial<Record<WorkspaceViewMode, Exclude<TourId, 'firstBook'>>> = {
+  library: 'library', notes: 'notes', quran: 'quran', sunnah: 'sunnah', feed: 'feed', planner: 'planner', bayan: 'bayan', pathways: 'pathways', cards: 'cards',
+};
+export const viewOfTour = (tour: TourId) => Object.entries(TOUR_FOR_VIEW).find(([, id]) => id === tour)?.[0] as WorkspaceViewMode | undefined;
+export const TOUR_NAMES: Readonly<Record<TourId, TranslationKey>> = {
+  firstBook: 'tourNameFirstBook', library: 'navLibrary', notes: 'navNotes', quran: 'navQuran', sunnah: 'navSunnah', feed: 'navFeed', planner: 'plannerTitle',
+  bayan: 'navBayan', pathways: 'pathwaysTitle', cards: 'navNotesCards',
+};
 export const CHAPTER_NAMES: Readonly<Record<FirstBookChapter, TranslationKey>> = {
   mark: 'firstStepMark', remember: 'firstStepRemember', write: 'firstStepWrite', find: 'firstStepFind', own: 'firstStepOwn',
 };

@@ -140,6 +140,7 @@ export const FeedOnboarding: React.FC<FeedOnboardingProps> = ({ loading, onCompl
           <button
             type="button"
             disabled={busy}
+            data-feed-onboarding-start
             onClick={() => void handleSubmit(selected, raqaiqEnabled)}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs hover:opacity-95 disabled:opacity-50 transition-opacity cursor-pointer"
           >

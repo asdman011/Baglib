@@ -906,6 +906,7 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
 
   return (
     <main
+      data-feed-reader-pane
       className={
         immersive
           ? 'fixed inset-0 z-[70] flex flex-col min-w-0 min-h-0 bg-canvas'

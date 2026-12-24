@@ -4,7 +4,7 @@ export const ONBOARDING_KEY = 'onboarding.v1';
 /** The chapters of "Your first book". They are also the first steps shown on Home. */
 export const FIRST_BOOK_CHAPTERS = ['mark', 'remember', 'write', 'find', 'own'] as const;
 export type FirstBookChapter = typeof FIRST_BOOK_CHAPTERS[number];
-export const TOUR_IDS = ['firstBook', 'library', 'notes', 'quran'] as const;
+export const TOUR_IDS = ['firstBook', 'library', 'notes', 'quran', 'sunnah', 'feed', 'planner', 'bayan', 'pathways', 'cards'] as const;
 export type TourId = typeof TOUR_IDS[number];
 
 export interface TourProgress {

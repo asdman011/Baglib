@@ -266,6 +266,8 @@ export const FeedView: React.FC = () => {
       lang,
     });
     setBootstrap(next);
+    // KEY-809: the first articles come at once. The person has just asked for them, and an empty list says nothing.
+    void handleRefreshScope('all');
   };
 
   const handleEnableRaqaiq = async () => {

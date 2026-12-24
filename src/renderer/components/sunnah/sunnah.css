@@ -168,3 +168,8 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
 .sunnah-narrator-choices, .sunnah-narrator-hits { display: grid; gap: .4rem; }
 .sunnah-narrator-hits li { font-size: .85rem; line-height: 1.9; }
 .sunnah-narrator-hits bdi { font-family: var(--font-amiri), serif; }
+
+/* KEY-809: in a wide window the hadith stands beside the study panel and not under it. */
+@media (min-width: 1100px) {
+  .sunnah-workspace:has([data-islamic-reader-panel]) .sunnah-scroll { padding-inline-end: 26.75rem; }
+}

@@ -213,6 +213,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
       <div
         role="dialog"
         aria-modal="true"
+        data-note-editor
         dir={dir}
         data-io={isImageOcclusion ? '1' : undefined}
         className={`flex flex-col w-full ${isImageOcclusion ? 'max-w-6xl' : 'max-w-4xl'} max-h-[90vh] bg-surface rounded-2xl border border-subtle shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200`}

@@ -302,7 +302,7 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
       </div>
       <div className="mt-5 flex justify-between gap-3"><button type="button" disabled={!offset} onClick={() => setOffset(value => Math.max(0, value - 100))}>{t('bayanPrevious')}</button><button type="button" disabled={offset + 100 >= rows.length} onClick={() => setOffset(value => value + 100)}>{t('bayanNext')}</button></div>
       {copied && !selection && <p role="status">{t('bayanCopied')}</p>}{failed && <p role="alert">{t('bayanUnavailable')}</p>}
-      {saved && !selection && <p role="status">{t('bayanSaved')}</p>}
+      {saved && !selection && <p role="status" data-poetry-saved>{t('bayanSaved')}</p>}
     </div>
     {poemDeck && <PoemDeckDialog open source={poemDeck} onClose={() => setPoemDeck(null)} />}
   </section>;

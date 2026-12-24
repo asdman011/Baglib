@@ -17,7 +17,7 @@ process.env.BAGLIB_RENDERER = 'export';
 process.env.BAGLIB_REGISTER_PROTOCOL = '0';
 process.env.BAGLIB_LIVE_GUIDES = '1';
 process.env.BAGLIB_LIVE_DIR = profile;
-setTimeout(() => { console.log('TIMEOUT'); app.exit(2); }, 150_000).unref();
+setTimeout(() => { console.log('TIMEOUT'); app.exit(2); }, process.argv.some(word => word.startsWith('guides=')) ? 290_000 : 150_000).unref();
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const failures = [];
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${lang}: ${name} ${ok ? '' : detail}`); if (!ok) failures.push(name); };
@@ -81,6 +81,7 @@ async function run(win) {
   await pause(600); await shot('welcome');
 
   if (has('demo')) { await require('./demo.cjs')({ js, until, shot, click, box, input, type, win, check, lang, pause, profile }); return; }
+  if (process.argv.some(word => word.startsWith('guides='))) { await require('./guides.cjs')({ js, until, shot, click, box, input, type, step, win, check, lang, pause }); return; }
   if (has('rest')) { await rest({ js, until, shot, click, step, box, dragLine, win }); return; }
   await click('[data-welcome-start]');
   await step('turn'); await click('[data-reader-next-page]');

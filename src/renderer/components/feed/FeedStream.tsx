@@ -278,6 +278,7 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
             return (
               <div
                 key={item.id}
+                data-feed-row={item.id}
                 onClick={() => onSelectItem(item)}
                 // Rows outside the visible part of the list are not laid out or painted until scrolled to.
                 style={popoverOpen ? undefined : { contentVisibility: 'auto', containIntrinsicSize: 'auto 124px' }}
@@ -400,6 +401,7 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                   >
                     <button
                       type="button"
+                      data-feed-save-later
                       onClick={() => onToggleSavedLater(item)}
                       title={t('feedSaveLater')}
                       aria-label={t('feedSaveLater')}

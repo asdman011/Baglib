@@ -58,7 +58,7 @@ export function SunnahSearch({ query, scope, collection, chapter, t, onOpen }: {
   if (state.failed) return <p role="alert" className="p-4">{t('sunnahReadError')}</p>;
   return <div className="p-4 space-y-3">
     <p role="status">{state.limited ? t('sunnahSearchLimit') : t('sunnahSearchCount', { count: state.hits.length })}</p>
-    {state.hits.map(hit => <button key={hit.hadith.id} className="block w-full text-start p-4 rounded-xl border border-subtle bg-surface" onClick={() => onOpen({ collection: hit.chapter.collection, chapter: hit.chapter.number, hadith: hit.hadith.id })}>
+    {state.hits.map(hit => <button key={hit.hadith.id} data-sunnah-hit className="block w-full text-start p-4 rounded-xl border border-subtle bg-surface" onClick={() => onOpen({ collection: hit.chapter.collection, chapter: hit.chapter.number, hadith: hit.hadith.id })}>
       <span className="block text-xs text-muted mb-2">{t(collectionKeys[hit.chapter.collection])} · {hit.chapter.number} · {hit.chapter.title.ar} · {t('sunnahHadithNumber', { number: hit.hadith.number })}</span>
       <span className="block font-reading text-xl leading-loose" dir="rtl" lang="ar">{(hit.hadith.text.ar.matn || hit.hadith.text.ar.full).slice(0, 260)}</span>
       <span className="block text-sm leading-relaxed" dir="ltr" lang="en">{(hit.hadith.text.en.matn || hit.hadith.text.en.full).slice(0, 200)}</span>

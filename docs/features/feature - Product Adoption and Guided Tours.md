@@ -73,7 +73,30 @@ One press in Add books, or "Add the demo books" in the command search, puts both
 | Notes | write a note; find it again; your marks are here too |
 | Quran | go to any surah; choose how to read; press a verse |
 
-Quran memorisation is not mentioned (KEY-775). Sunnah, Feed, Planner and the rest wait for KEY-795.
+Quran memorisation is not mentioned (KEY-775).
+
+### Guides that follow real actions (KEY-809, KEY-810)
+
+The user, 2026-12-24: "the same experience for Sunnah, feed, planner, poetry and pathways", and for Review "a tour guide with an example deck and cards", with "the most used features not all". Each is offered once, and opens again from the search.
+
+| Screen | What the person really does |
+|---|---|
+| Sunnah | chooses all the books, looks for a word, opens a hadith, opens its commentary, stars it |
+| Feed | chooses subjects, opens an article, keeps one for later; then marking a sentence and following a site are shown |
+| Planner | writes a task the way they say it, adds it, opens it, puts it in My Day, ticks it; then the calendar |
+| Al-Bayan | sets up the poems, looks for a poet, opens a poem, keeps a verse; then the poem's panel |
+| Pathways | starts one, names it, creates it, finishes a step, goes back; then Coursera beside it |
+| Review | opens the example deck, starts, recalls, shows the answer, rates it, opens a new card, opens the list of cards; then keeps or deletes the deck |
+
+- **The example deck** (`example-deck.ts`) is made when someone starts the guide: four cards in the language of the app. It is an ordinary deck, and the review system is unchanged. "Delete it" removes only the example cards; a deck that also holds a card of the person's own is kept.
+- **New kinds of steps:** something is pressed, chosen in a list, or one more of it appears. A step with `waiting` says so while articles arrive or poems are unpacked.
+- **Fixed on the way:** the Feed stayed empty after its first question until Refresh was found; the study panel of the Sunnah covered the hadith; the button that sets up the poems could not be read.
+
+### The menu, Add books and the library (KEY-806 to KEY-808)
+
+- Home, Planner, Pathways, Statistics stand together. Coursera is inside Pathways, with the same two buttons at the top of both.
+- Finding books online is the second half of Add books.
+- The library is "All material". Resting on the number shows how many books, magazines, articles and lectures there are.
 
 ### First-day fixes (KEY-797)
 
@@ -108,6 +131,8 @@ Quran memorisation is not mentioned (KEY-775). Sunnah, Feed, Planner and the res
 | A | two demo books in each language, in place of the four test books in the installer | KEY-803 |
 | A | what the demo books showed: EPUB pages without any style, footnotes that did nothing, a drag that selected nothing | KEY-804 |
 | A | the guided tours | KEY-794 |
+| A | the menu, Add books and the library | KEY-806, KEY-807, KEY-808 |
+| A | guides that follow real actions for Sunnah, Feed, Planner, Al-Bayan, Pathways and Review | KEY-809, KEY-810 |
 | A | first-day fixes | KEY-797 |
 | B. After the release | empty screens that teach | KEY-799 |
 | C. Then | the same first row on every screen, "?" in one corner, "Show me" in search | KEY-800 |
