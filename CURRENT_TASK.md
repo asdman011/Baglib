@@ -1,3 +1,15 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-803, 804: demo books made for Baglib, and the reader faults they showed
+
+- **Request:** about the four test books in the installer: "they should be demo books made specially for the demo, so its text are going to be of context".
+- **Commits:** 4e69cdcb (KEY-804, the reader), 6ecaa9d3 (KEY-803, the demo books).
+- **Demo books:** two in each language, each about what the reader is trying. "A page that fits you" (EPUB): letters, light, a hard word, a footnote. "From paper to words" (a scan without a letter): can't mark, give it words, find the lantern, mark it. Words in `scripts/first-book/demo-text.cjs`; `demo.cjs` builds, `photograph.py` makes the scan. One press in Add books or "Add the demo books" in Ctrl K adds both (`baglib:add-demo-books`, `first-book:ensure-demo`). They don't count as the user's own books.
+- **Installer:** `tests/real-files` is no longer in `electron-builder.yml`. No installer was built.
+- **Reader (KEY-804), for every book:** EPUB headings, lists, quotes, tables and paragraphs have a look again (`.prose-slate` in `globals.css`; the Tailwind typography plugin was never installed); EPUB 3 footnotes (`<aside>`) open; paragraph spacing and line spacing hold everywhere; the letters button is "Aa" and closes on a second press; in PDFs and recognised scans, a drag from beside a line to its other side selects the words (`caretBeside`).
+- **OPEN, needs the user:** six built books are **not in Git**, because the guard of KEY-722 blocks PDF and EPUB files it does not name: `assets/first-book/{en,ar}.pdf`, `{en,ar}-fit.epub`, `{en,ar}-scan.pdf` (about 1.4 MB together). They are untracked in this folder; **please do not delete them**. The app and an installer built here have them.
+- **Found, not changed:** "Recognize Entire Document" stops at page 20 (KEY-805).
+- **Checked:** both type checks, `build:main`, `build:renderer`, lint of the changed files (no new errors). Full suite 3,789 of 3,790; the one failure was the 15 ms search limit under load, and it passes alone. Afterwards one line-spacing class came out of the paginator and its tests, the build and the Arabic EPUB run passed again. Live, off-screen, on throwaway profiles: every printed instruction of both demo books in Arabic and English, including real text recognition (about 10 seconds a page); the whole first book again in both languages; five pages of a real English EPUB from `tests/real-files`.
+- **Not checked:** a real Arabic EPUB (there is none in `tests/real-files`), an installed copy, and the scan with Windows OCR only (no PDF pack).
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-793, 794, 797, 798: Your first book, guided tours, first-day fixes
 
 - **Request:** "build list A, and the idea of a [book] inside Baglib that teaches by being used"; the user also pasted Gemini's answer. Weighed in section 8 of `docs/features/feature - Product Adoption and Guided Tours.md`.
