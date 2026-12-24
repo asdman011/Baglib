@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { dateDay, khatmahStats, localDate, validateKhatmah } from '../../../shared/khatmah';
-import type { KhatmahBinding, KhatmahConfig, KhatmahMutation, KhatmahPlan } from '../../../shared/types/khatmah';
+import { WIRD_PRAYERS, addDays, dateDay, khatmahStats, localDate, validateKhatmah, wirdConfig } from '../../../shared/khatmah';
+import type { KhatmahBinding, KhatmahConfig, KhatmahMutation, KhatmahPlan, WirdPrayer, WirdSettings } from '../../../shared/types/khatmah';
 import type { ISettingsRepository } from '../../database/repositories/settings.repository';
 
 const key = 'quran.khatmah.v1';
@@ -41,14 +41,36 @@ export class KhatmahService {
     return this.save([...plans, { ...valid, id: randomUUID(), binding, paused: false, reads: [] }]);
   }
 
-  mutate(query: Exclude<KhatmahMutation, { action: 'create' }>): KhatmahPlan[] {
+  /** The plan that is the daily wird, if there is one. */
+  daily(): KhatmahPlan | undefined { return this.list().find(plan => plan.daily); }
+
+  /** Sets the daily wird: a new plan the first time, and afterwards the same plan, which keeps what was read unless it starts at another page. */
+  setDaily(settings: WirdSettings, base: { script: string; layout: string; title: string }, binding?: KhatmahBinding): KhatmahPlan[] {
+    if (!settings || !Number.isInteger(settings.goal) || settings.goal < 1 || settings.goal > 3660 || typeof settings.prayers !== 'boolean') throw new Error('invalid-resource');
+    const today = localDate(this.now());
+    const plans = this.list();
+    const plan = plans.find(candidate => candidate.daily);
+    if (!plan) {
+      if (!binding) throw new Error('invalid-resource');
+      if (plans.length >= 20) throw new Error('busy');
+      return this.save([...plans, { ...validateKhatmah(wirdConfig(settings, base, today), binding), id: randomUUID(), binding, paused: false, reads: [] }]);
+    }
+    const fresh = settings.startPage !== null;
+    const elapsed = fresh ? 0 : Math.max(0, dateDay(today) - dateDay(plan.startDate));
+    const config = wirdConfig(settings, { script: plan.script, layout: plan.layout, title: plan.title }, today);
+    Object.assign(plan, validateKhatmah({ ...config, startDate: fresh ? today : plan.startDate, durationDays: settings.goal + elapsed, targetDate: addDays(today, settings.goal - 1), startPage: settings.startPage ?? plan.startPage }, plan.binding), { paused: false, remindedOn: undefined, remindedSlot: undefined });
+    if (fresh) plan.reads = [];
+    return this.save(plans);
+  }
+
+  mutate(query: Exclude<KhatmahMutation, { action: 'create' } | { action: 'daily' }>): KhatmahPlan[] {
     if (!query || typeof query.id !== 'string') throw new Error('invalid-resource');
     const plans = this.list();
     const plan = plans.find(candidate => candidate.id === query.id);
     if (!plan) throw new Error('invalid-resource');
     if (query.action === 'delete') return this.save(plans.filter(candidate => candidate.id !== query.id));
     if (query.action === 'edit') {
-      const valid = validateKhatmah(query.config, plan.binding);
+      const valid = validateKhatmah(plan.daily ? { ...query.config, daily: true, goal: plan.goal, startPage: plan.startPage, prayers: plan.prayers } : query.config, plan.binding);
       if (plan.reads.some(read => read.date < valid.startDate)) throw new Error('invalid-resource');
       Object.assign(plan, valid);
     } else if (query.action === 'pause') {
@@ -65,14 +87,30 @@ export class KhatmahService {
     return this.save(plans);
   }
 
-  remind(show: (plan: KhatmahPlan) => boolean): void {
+  /** `prayerTimes` are today's, on the same clock as `clock`; without them a reminder tied to a prayer waits. */
+  remind(show: (plan: KhatmahPlan, slot?: WirdPrayer) => boolean, prayer?: { clock: string; times: Record<WirdPrayer, string> } | null): void {
     const now = this.now();
     const today = localDate(now);
-    const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const own = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    // Ten minutes after the call, so the reminder does not meet the prayer itself.
+    const minutes = (time: string) => { const [hour, minute] = time.split(':').map(Number); return hour * 60 + minute; };
+    const passed = (name: WirdPrayer) => !!prayer && minutes(prayer.clock) >= minutes(prayer.times[name]) + 10;
     const plans = this.list();
     let changed = false;
     for (const plan of plans) {
-      if (!plan.reminder.enabled || plan.paused || plan.startDate > today || plan.remindedOn === today || clock < plan.reminder.time || !khatmahStats(plan, today).todayPages.length) continue;
+      if (!plan.reminder.enabled || plan.paused || plan.startDate > today) continue;
+      const stats = khatmahStats(plan, today);
+      if (!stats.todayPages.length) continue;
+      if (plan.reminder.each) {
+        const slot = [...WIRD_PRAYERS].reverse().find(passed);
+        const key = `${today}:${slot}`;
+        if (!slot || plan.remindedSlot === key) continue;
+        const due = Math.ceil(stats.todayShare.length * (WIRD_PRAYERS.indexOf(slot) + 1) / 5);
+        if (stats.todayShare.length - stats.todayPages.length >= due) continue;
+        if (show(plan, slot)) { plan.remindedSlot = key; changed = true; }
+        continue;
+      }
+      if (plan.remindedOn === today || (plan.reminder.prayer ? !passed(plan.reminder.prayer) : own < plan.reminder.time)) continue;
       if (show(plan)) { plan.remindedOn = today; changed = true; }
     }
     if (changed) this.save(plans);

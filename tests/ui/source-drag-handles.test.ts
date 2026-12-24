@@ -4,8 +4,7 @@ import React, { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { SunnahChapterView } from '../../src/renderer/components/sunnah/SunnahChapterView';
-import { QuranPassageView } from '../../src/renderer/components/quran/QuranReaderView';
-import { QuranAyahInspector } from '../../src/renderer/components/quran/QuranAyahInspector';
+import { QuranPassageView } from '../../src/renderer/components/quran/QuranPassageView';
 import { readSourceDrag } from '../../src/shared/manuscript-transfer';
 
 function setupDom() {
@@ -108,7 +107,7 @@ describe('KEY-381: reader source drag handles', () => {
     }
   });
 
-  it('renders a draggable ayah handle in QuranPassageView and QuranAyahInspector', async () => {
+  it('renders a draggable ayah handle in QuranPassageView', async () => {
     const { window, root, restore } = setupDom();
     try {
       await act(async () => root.render(createElement(QuranPassageView, {
@@ -139,24 +138,6 @@ describe('KEY-381: reader source drag handles', () => {
       assert.equal(payload?.kind, 'ayah');
       assert.equal(payload?.props.url, 'quran:hafs:1:1');
 
-      await act(async () => root.render(createElement(QuranAyahInspector, {
-        details: { surah: 1, ayah: 2, profile: 'hafs', canonical: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ', imlaey: null },
-        reference: { surah: 1, ayah: 2 },
-        surahName: 'الفاتحة',
-        error: false,
-        t: t as never,
-        dir: 'rtl',
-        onClose: () => {},
-        onCopy: () => {},
-        onStudy: () => {},
-      })));
-      const inspectorHandle = window.document.querySelector('[data-source-drag-handle="ayah"]')!;
-      assert.ok(inspectorHandle);
-      const inspectorTransfer = fakeDataTransfer();
-      fireReactHandler(inspectorHandle, 'onDragStart', { dataTransfer: inspectorTransfer.dataTransfer });
-      const inspectorPayload = readSourceDrag(inspectorTransfer.dataTransfer);
-      assert.equal(inspectorPayload?.kind, 'ayah');
-      assert.equal(inspectorPayload?.props.url, 'quran:hafs:1:2');
     } finally {
       restore();
     }

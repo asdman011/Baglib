@@ -11,8 +11,7 @@
  */
 import { Layer } from '../ui/Layer';
 import React from 'react';
-import { AppWindow, FolderPlus, Columns2, Copy, ListPlus, Pin, PanelTopClose, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
-import { useTopChromeOptional } from './TopChrome';
+import { AppWindow, FolderPlus, Columns2, Copy, ListPlus, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { requestAssistant } from '../context/AssistantContext';
 import { TabScope, useTabs, useTabView, useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { formatTabsLinksWithAnnotations } from '../../utils/share-with-annotations';
@@ -95,7 +94,6 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
   const { dir, lang, t } = useThemeLanguage();
   const { books } = useWorkspaceLibrary();
   const { enabledMap } = useAddons();
-  const topChrome = useTopChromeOptional();
   // KEY-752: reader tabs show the book's current title (details read after opening, renames).
   const bookTitle = React.useMemo(() => { const titles = new Map(books.map(book => [book.id, book.title])); return (id: string) => titles.get(id); }, [books]);
   const { state, open, activate, move, duplicate, reopenClosed, closedTabs, dispatchTabs, prefs, go } = useTabs();
@@ -528,12 +526,6 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
           <QuickOpenPanel destinations={quick.destinations.filter(view => isViewEnabledByAddons(view, enabledMap))} recent={quick.recent} t={t} onOpen={openQuick} onClose={close} autoFocus={autoFocus} />
         )}
       />
-      {/* KEY-751: at the end of the tabs bar, hide it (it slides up under the titlebar) or keep it shown. */}
-      {topChrome && <button type="button" data-tabs-bar-toggle onClick={topChrome.toggleTabsPinned} aria-pressed={topChrome.tabsPinned}
-        title={t(topChrome.tabsPinned ? 'tabsBarHide' : 'tabsBarKeep')} aria-label={t(topChrome.tabsPinned ? 'tabsBarHide' : 'tabsBarKeep')}
-        className="ms-auto shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-canvas hover:text-main">
-        {topChrome.tabsPinned ? <PanelTopClose className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
-      </button>}
       {groupDialog && (
         <Layer><div role="dialog" aria-modal="true" aria-label={t(groupDialog.mode === 'create' ? 'workspaceGroupCreate' : 'workspaceGroupRename')} data-group-dialog className="fixed inset-0 z-[210] flex items-center justify-center bg-black/50 p-4" onClick={() => setGroupDialog(null)}>
           <form onSubmit={submitGroupDialog} onClick={event => event.stopPropagation()} className="w-full max-w-sm rounded-xl border border-border bg-surface p-4 shadow-2xl">

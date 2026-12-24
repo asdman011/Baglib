@@ -1,4 +1,3 @@
-import { QuranAyahInspector } from '../../src/renderer/components/quran/QuranAyahInspector';
 import { QuranSimilarAyahsDrawer } from '../../src/renderer/components/quran/QuranSimilarAyahsDrawer';
 import ts from 'typescript';
 import { readdirSync } from 'node:fs';
@@ -168,39 +167,19 @@ test('KEY-298 asynchronous result dialogs return to an explicit opener after a b
 });
 
 
-test('KEY-298 Quran modal modes share containment and restore focus in ar and en', async () => {
+test('KEY-298 the Quran drawer keeps containment and restore focus in ar and en', async () => {
   for (const lang of ['ar', 'en'] as const) {
-    const dom = setup();
     const t = (key: keyof typeof translations.ar) => translations[lang][key];
     let closed = 0;
-    await dom.render(h(QuranAyahInspector, { details: null, reference: { surah: 1, ayah: 1 }, surahName: 'KEY298', error: false, t, dir: lang === 'ar' ? 'rtl' : 'ltr', onClose: () => closed++, onCopy: () => {}, onStudy: () => {} }));
-    const panel = dom.container.querySelector('[data-ui-dialog]')!;
-    assert.ok(panel.contains(document.activeElement));
-    await act(async () => dom.opener.focus());
-    assert.ok(panel.contains(document.activeElement));
-    await dom.key('Escape');
-    assert.equal(closed, 1);
-    await dom.unmount();
-    assert.equal(document.activeElement, dom.opener);
     const similar = setup();
     await similar.render(h(QuranSimilarAyahsDrawer, { surah: 1, ayah: 1, similarAyahs: [], t, lang, dir: lang === 'ar' ? 'rtl' : 'ltr', onClose: () => closed++, onNavigateAyah: () => {} }));
     await act(async () => similar.opener.focus());
     assert.ok(similar.container.querySelector('[data-ui-dialog]')?.contains(document.activeElement));
     await similar.key('Escape');
-    assert.equal(closed, 2);
+    assert.equal(closed, 1);
     await similar.unmount();
     assert.equal(document.activeElement, similar.opener);
   }
-});
-
-test('KEY-298 floating Quran inspector allows focus to leave its nonmodal panel', async () => {
-  const dom = setup();
-  await dom.render(h(QuranAyahInspector, { floating: true, details: null, reference: { surah: 1, ayah: 1 }, surahName: 'KEY298', error: false, t: key => translations.en[key], dir: 'ltr', onClose: () => {}, onCopy: () => {}, onStudy: () => {} }));
-  assert.equal(dom.container.querySelector('[aria-modal=true]'), null);
-  assert.equal(dom.container.querySelector('[data-ui-dialog]'), null);
-  await act(async () => dom.opener.focus());
-  assert.equal(document.activeElement, dom.opener);
-  await dom.unmount();
 });
 
 function rendersOnlyIcons(node: ts.Node): boolean {

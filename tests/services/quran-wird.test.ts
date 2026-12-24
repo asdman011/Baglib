@@ -88,7 +88,7 @@ describe('KEY-286: Quran Wird and Muraja\'a Cycle', () => {
       assert.equal(cfg.profile, 'hafs');
       assert.equal(cfg.unit, 'pages');
       assert.equal(cfg.dailyAmount, 2);
-      assert.deepEqual(cfg.activeWeekdays, [0, 1, 2, 3, 4, 6]);
+      assert.deepEqual(cfg.activeWeekdays, [0, 1, 2, 3, 4, 5, 6]);
       assert.equal(cfg.murajaa.enabled, false);
       assert.equal(cfg.catchUpAccumulated, 0);
     });
@@ -109,7 +109,7 @@ describe('KEY-286: Quran Wird and Muraja\'a Cycle', () => {
       assert.equal(cfg.startPosition.ayah, 1);
       assert.equal(cfg.murajaa.amount, 1);
       assert.equal(cfg.murajaa.currentJuz, 1);
-      assert.deepEqual(cfg.activeWeekdays, [0, 2]);
+      assert.deepEqual(cfg.activeWeekdays, [0, 1, 2, 3, 4, 5, 6]);
     });
   });
 

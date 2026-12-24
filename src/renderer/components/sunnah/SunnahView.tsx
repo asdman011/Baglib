@@ -21,7 +21,6 @@ import { SunnahInsightsPanel } from './SunnahInsightsPanel';
 import { consumeSunnahReference, isTabEventTarget } from '../../utils/study-navigation';
 
 import { collectionKeys } from '../../utils/sunnah-collections';
-import { useCompanionContext } from '../../utils/companion-context';
 import { validStudyTarget } from '../../../shared/study-notes';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { usePersonalLists, useListFilter } from '../../libs/personal-lists';
@@ -173,12 +172,6 @@ export function SunnahView() {
     if (!hadith || loading) return;
     void saveContinueReading('sunnah', { target: 'sunnah:' + position.collection + ':' + position.chapter + ':' + hadith.id, label: t(collectionKeys[position.collection]) + ' · ' + hadith.number }).catch(() => setError('sunnahSaveFailed'));
   }, [hadith, loading, position.collection, position.chapter, t]);
-  // The companion note pane links to the hadith on screen.
-  useCompanionContext('sunnah', () => {
-    if (!hadith) return null;
-    const target = `sunnah:${position.collection}:${position.chapter}:${hadith.id}`;
-    return validStudyTarget(target) ? { kind: 'hadith', target, label: `${t(collectionKeys[position.collection])} ${hadith.number}` } : null;
-  }, [hadith?.id, position.collection, position.chapter, t]);
   const results = useMemo(() => {
     if (!chapter) return [];
     const terms = normalizeSunnahSearch(query).split(' ').filter(Boolean);

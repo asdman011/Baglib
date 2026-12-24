@@ -30,6 +30,8 @@ extraResources:
     filter:
       - "**/*"
       - "!3-Recitations and segments data/audio/**"
+      # The release ships one recitation, Hafs (set by the user, 2026-12-24).
+      - "!1-Quran Script, Font & Mushaf Layouts/Warsh/**"
   # The Mukhtasar tafsir preset sits outside the QUL folder in development; installed builds read it from quran/extra.
   - from: .baglib-data/qul-phase1/arabic-mukhtasar-tafsir-sqlite.zip
     to: quran/extra/arabic-mukhtasar-tafsir-sqlite.zip

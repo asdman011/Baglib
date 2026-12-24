@@ -10,7 +10,6 @@ import {
   DEFAULT_QURAN_WIRD_CONFIG,
   validateQuranWirdConfig,
   type QuranWirdConfig,
-  type QuranWirdProfile,
   type QuranWirdUnit,
 } from '../../../shared/quran-wird';
 
@@ -61,20 +60,6 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
 
   if (!isOpen) return null;
 
-  const handleProfileChange = async (profile: QuranWirdProfile) => {
-    setConfig(prev => ({ ...prev, profile }));
-    setHasLayoutWarning(false);
-    try {
-      const ok = await window.electronAPI?.studyWird?.hasLayout?.(profile);
-      setLayoutAvailable(Boolean(ok));
-      if (config.unit === 'pages' && !ok) {
-        setHasLayoutWarning(true);
-      }
-    } catch {
-      setLayoutAvailable(false);
-    }
-  };
-
   const handleUnitChange = (unit: QuranWirdUnit) => {
     setConfig(prev => ({ ...prev, unit }));
     if (unit === 'pages' && !layoutAvailable) {
@@ -82,21 +67,6 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
     } else {
       setHasLayoutWarning(false);
     }
-  };
-
-  const handleWeekdayToggle = (day: number) => {
-    setConfig(prev => {
-      const exists = prev.activeWeekdays.includes(day);
-      let updated: number[];
-      if (exists) {
-        // Must have at least 1 active day
-        if (prev.activeWeekdays.length <= 1) return prev;
-        updated = prev.activeWeekdays.filter(d => d !== day);
-      } else {
-        updated = [...prev.activeWeekdays, day].sort((a, b) => a - b);
-      }
-      return { ...prev, activeWeekdays: updated };
-    });
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -126,16 +96,6 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
       setIsSaving(false);
     }
   };
-
-  const weekdays = [
-    { day: 6, label: t('todayDaySat') },
-    { day: 0, label: t('todayDaySun') },
-    { day: 1, label: t('todayDayMon') },
-    { day: 2, label: t('todayDayTue') },
-    { day: 3, label: t('todayDayWed') },
-    { day: 4, label: t('todayDayThu') },
-    { day: 5, label: t('todayDayFri') },
-  ];
 
   return (
     <Layer><Modal open={isOpen} onClose={() => { if (!isSaving) onClose(); }} asChild focusRef={dialogRef} label={t('quranWirdSettingsTitle')}><div
@@ -181,39 +141,6 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
               </div>
             </div>
           )}
-
-          {/* Profile: Hafs or Warsh */}
-          <div className="space-y-1.5">
-            <label className="block font-semibold text-muted">
-              {t('quranWirdProfileLabel')}
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                data-wird-profile-hafs
-                onClick={() => void handleProfileChange('hafs')}
-                className={`flex items-center justify-center rounded-xl border p-2.5 font-medium transition-all cursor-pointer ${
-                  config.profile === 'hafs'
-                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold'
-                    : 'border-subtle bg-canvas text-muted hover:text-main'
-                }`}
-              >
-                {t('quranWirdProfileHafs')}
-              </button>
-              <button
-                type="button"
-                data-wird-profile-warsh
-                onClick={() => void handleProfileChange('warsh')}
-                className={`flex items-center justify-center rounded-xl border p-2.5 font-medium transition-all cursor-pointer ${
-                  config.profile === 'warsh'
-                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold'
-                    : 'border-subtle bg-canvas text-muted hover:text-main'
-                }`}
-              >
-                {t('quranWirdProfileWarsh')}
-              </button>
-            </div>
-          </div>
 
           {/* Unit: Pages, Ayahs, Juz */}
           <div className="space-y-1.5">
@@ -342,32 +269,6 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
             )}
           </div>
           )}
-
-          {/* Active Weekdays */}
-          <div className="space-y-2">
-            <label className="block font-semibold text-muted">
-              {t('quranWirdActiveWeekdays')}
-            </label>
-            <div className="grid grid-cols-7 gap-1.5">
-              {weekdays.map(({ day, label }) => {
-                const active = config.activeWeekdays.includes(day);
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => handleWeekdayToggle(day)}
-                    className={`flex flex-col items-center justify-center rounded-xl border p-2 text-xs font-semibold transition-all cursor-pointer ${
-                      active
-                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        : 'border-subtle/50 bg-canvas text-muted/60 hover:text-muted'
-                    }`}
-                  >
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-subtle/50">

@@ -6,7 +6,7 @@ import {
   Moon,
   Sun,
   Globe,
-  Eye,
+  BellOff,
   Maximize2,
   Minimize2,
   PanelTopClose,
@@ -26,12 +26,13 @@ const LazySunnahSearch = React.lazy(() => import('../sunnah/SunnahSearch').then(
 const LazyQuranSearchDialog = React.lazy(() => import('../quran/QuranSearchDialog').then(m => ({ default: m.QuranSearchDialog })));
 import { AppLauncher } from './AppLauncher';
 import { PinnedPlaces } from './PinnedPlaces';
+import { openNotificationCenter } from './NotificationCenter';
 import { GLOBAL_SEARCH_QURAN_EVENT, GLOBAL_SEARCH_SUNNAH_EVENT } from '../search/GlobalSearchActionBridge';
 
 export const Titlebar: React.FC = React.memo(() => {
   const { dir, theme, lang, toggleLanguage, toggleTheme, t } = useThemeLanguage();
   const { isZenMode } = useWorkspaceShellFlags();
-  const { toggleZenMode, setCommandPaletteOpen } = useWorkspaceOverlayActions();
+  const { setCommandPaletteOpen } = useWorkspaceOverlayActions();
   const { setViewMode } = useTabView();
   const { isEnabled: isAddonOn } = useAddons();
   const topChrome = useTopChromeOptional();
@@ -191,20 +192,9 @@ export const Titlebar: React.FC = React.memo(() => {
 
       {/* Far Side (End Group): Action Controls & Theme */}
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-        {/* Zen Mode Button */}
-        <button
-          type="button"
-          onClick={toggleZenMode}
-          title={t('toggleZenMode')}
-          aria-label={t('toggleZenMode')}
-          className={`p-1.5 rounded-lg transition-all ${
-            isZenMode
-              ? 'bg-primary text-primary-contrast shadow-md shadow-primary/20'
-              : 'text-muted hover:text-main hover:bg-canvas'
-          }`}
-        >
-          <Eye className="w-4 h-4" />
-        </button>
+        {/* Focus mode is turned on in the notifications; while it is on, this says so and leads there. */}
+        {isZenMode && <button type="button" data-focus-mode-on onClick={openNotificationCenter} title={t('notificationFocusOn')} aria-label={t('focusMode')}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary/15 px-2 py-1.5 text-xs font-semibold text-primary-text"><BellOff className="w-4 h-4" aria-hidden="true" /><span className="hidden lg:inline">{t('focusMode')}</span></button>}
 
         {/* KEY-751: full screen for the whole app, in a fixed place beside language and theme. */}
         {topChrome && <button

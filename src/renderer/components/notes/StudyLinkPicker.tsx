@@ -3,6 +3,7 @@ import { quranResourceName } from '../../../shared/quran-resource-names';
 import { parseQuranReference } from '../../../shared/quran-reference';
 import { quranReferenceLabel } from '../../utils/quran-reference-label';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useQuranProfiles } from '../../hooks/useQuranProfiles';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { getQuranReaderCatalog } from '../../utils/quran-catalog';
@@ -13,6 +14,7 @@ import { SUNNAH_COLLECTION_IDS } from '../../../shared/types/sunnah';
 import { collectionKeys } from '../../utils/sunnah-collections';
 
 export function StudyLinkPicker({ notes, onInsert }: { notes: StudyNote[]; onInsert: (text: string) => void }) {
+  const { several } = useQuranProfiles();
   const { books, t, lang } = useWorkspace();
   const quranEnabled = useAddonEnabled('quran');
   const sunnahEnabled = useAddonEnabled('sunnah');
@@ -83,7 +85,7 @@ export function StudyLinkPicker({ notes, onInsert }: { notes: StudyNote[]; onIns
     <label className="block text-xs space-y-1"><span>{t('studyLinkSearch')}</span><input maxLength={200} value={query} onChange={event => setQuery(event.target.value)} placeholder={t('studyLinkSearchPlaceholder')} className="w-full rounded-lg border border-subtle bg-surface px-3 py-2 text-sm" /></label>
     <div className="flex flex-wrap gap-2 text-xs">
       {(['notes', 'books', 'quran', 'sunnah'] as const).map(value => <button type="button" key={value} onClick={() => setQuery(`/${value} `)} className="rounded border border-subtle px-2 py-1" dir="ltr">/{value}</button>)}
-      {kind === 'quran' && <select aria-label={t('quranReadingProfile')} value={profile} onChange={event => setProfile(event.target.value as typeof profile)}><option value="hafs">{t('quranProfileHafs')}</option><option value="warsh">{t('quranProfileWarsh')}</option></select>}
+      {kind === 'quran' && several && <select aria-label={t('quranReadingProfile')} value={profile} onChange={event => setProfile(event.target.value as typeof profile)}><option value="hafs">{t('quranProfileHafs')}</option><option value="warsh">{t('quranProfileWarsh')}</option></select>}
       {kind === 'sunnah' && <select aria-label={t('sunnahCollection')} value={collection} onChange={event => setCollection(event.target.value as typeof collection)}>{SUNNAH_COLLECTION_IDS.map(value => <option key={value} value={value}>{t(collectionKeys[value])}</option>)}</select>}
       <label className="flex items-center gap-1"><input type="checkbox" checked={embed} onChange={event => setEmbed(event.target.checked)} disabled={kind !== 'notes'} />{t('studyEmbedNote')}</label>
     </div>

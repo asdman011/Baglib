@@ -2,13 +2,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, Settings2, X, type LucideIcon } from 'lucide-react';
-import { useTabView, useThemeLanguage, useWorkspaceShellFlags } from '../context/WorkspaceContext';
+import { useTabView, useThemeLanguage, useWorkspaceOverlayActions, useWorkspaceShellFlags } from '../context/WorkspaceContext';
+import { khatmahStats } from '../../../shared/khatmah';
+import { openQuranPage } from '../../utils/quran-navigation';
 import { Button, Sheet } from '../ui';
 import { useAddons } from '../features/useAddons';
 import type { NotificationRecord } from '../../../shared/notifications';
-import { groupNotifications, isUnread, notificationSource, notificationSourceEnabled, type NotificationSource, type NotificationsAPI } from '../../../shared/notification-sources';
+import { groupNotifications, isUnread, notificationPast, notificationSource, notificationSourceEnabled, type NotificationSource, type NotificationsAPI } from '../../../shared/notification-sources';
 import type { TranslationKey } from '../../translations';
 import { NOTIFICATION_PREFERENCES_EVENT, NOTIFICATION_PREFERENCES_SETTING, defaultNotificationPreferences, normalizeNotificationPreferences, playsSound, showsPopup, type NotificationPreferences } from '../../../shared/notification-preferences';
+
+/** The first page still to read of the plan a notice is about. */
+async function openWirdPage(id: string): Promise<void> {
+  const result = await window.electronAPI.quran.khatmahList();
+  const plan = result.ok ? result.data.plans.find(item => item.id === id) : undefined;
+  const page = plan && khatmahStats(plan).todayPages[0];
+  if (page) openQuranPage({ script: plan.script, layout: plan.layout, page, khatmah: plan.id });
+}
 
 export const NOTIFICATION_SNOOZE_EVENT = 'baglib:notification-snooze';
 /** KEY-599: a new notification's pop-up hides itself after this long by default (KEY-603: 5, 8 or 12 s in Settings). */
@@ -74,7 +84,7 @@ function useNotificationStore(): StoreState { return useSyncExternalStore(subscr
 export function useUnreadNotificationCount(): number {
   const { records, seenAt } = useNotificationStore();
   const { isEnabled } = useAddons();
-  return useMemo(() => records.filter(record => isUnread(record, seenAt) && notificationSourceEnabled(record, isEnabled)).length, [records, seenAt, isEnabled]);
+  return useMemo(() => records.filter(record => isUnread(record, seenAt) && !notificationPast(record) && notificationSourceEnabled(record, isEnabled)).length, [records, seenAt, isEnabled]);
 }
 
 export function NotificationBadge({ count, className = '' }: { count: number; className?: string }) {
@@ -163,6 +173,7 @@ function PopupCard({ popup, durationMs, onDismiss, onOpen }: { popup: Popup; dur
 export function NotificationCenter() {
   const { t, lang, dir } = useThemeLanguage();
   const { isZenMode } = useWorkspaceShellFlags();
+  const { toggleZenMode } = useWorkspaceOverlayActions();
   const { setViewMode } = useTabView();
   const { isEnabled, loaded } = useAddons();
   const { records, open, popups, openedSeenAt, prefs } = useNotificationStore();
@@ -175,7 +186,7 @@ export function NotificationCenter() {
   const focusStartedAt = useRef<string | null>(null);
   useEffect(() => { zen.current = isZenMode; }, [isZenMode]);
 
-  const visible = useMemo(() => records.filter(record => notificationSourceEnabled(record, isEnabled)), [records, isEnabled]);
+  const visible = useMemo(() => records.filter(record => notificationSourceEnabled(record, isEnabled) && !notificationPast(record)), [records, isEnabled, open]);
   const reload = useCallback(() => {
     const bridge = api();
     if (!bridge) return;
@@ -212,6 +223,7 @@ export function NotificationCenter() {
       if (record.target === 'extensions') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'browserExtensions' }));
       else if (record.target === 'storage') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'appStorage' }));
       else setViewMode(record.target);
+      if (record.kind === 'khatmah') void openWirdPage(record.key.split(':')[2]).catch(() => {});
     });
     const loadPrefs = () => { void loadNotificationPreferences().then(next => setState({ prefs: next })).catch(() => {}); };
     loadPrefs();
@@ -287,11 +299,16 @@ export function NotificationCenter() {
       </section>, document.body)}
     {open && typeof document !== 'undefined' && createPortal(<Sheet open={open} side="start" onClose={closeCenter} title={t('notificationsTitle')}>
       <div dir={dir} className="space-y-4 text-start leading-loose" data-notification-history data-notification-focus={isZenMode || undefined}>
+        <button type="button" role="switch" aria-checked={isZenMode} data-focus-mode onClick={toggleZenMode}
+          className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-start focus-visible:outline-2 focus-visible:outline-focus ${isZenMode ? 'border-primary-text/40 bg-primary/10' : 'border-subtle hover:bg-canvas'}`}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary-text"><BellOff className="size-4.5" aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1 leading-relaxed"><span className="block text-sm font-bold">{t('focusMode')}</span><span className="block text-xs text-muted">{t(isZenMode ? 'notificationFocusOn' : 'focusModeAbout')}</span></span>
+          <span aria-hidden="true" className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${isZenMode ? 'bg-primary' : 'bg-border'}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-[inset-inline-start] ${isZenMode ? 'start-[1.125rem]' : 'start-0.5'}`} /></span>
+        </button>
         <button type="button" data-notification-settings onClick={() => { closeCenter(); window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'notifications' })); }}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus">
           <Settings2 className="size-3.5" aria-hidden="true" />{t('notificationPrefsOpen')}
         </button>
-        {isZenMode && <p data-notification-focus-note className="flex items-start gap-2 rounded-xl border border-subtle bg-canvas p-3 text-xs leading-relaxed text-muted"><BellOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('notificationFocusOn')}</p>}
         {failed && <p role="alert">{t('studyActionFailed')}</p>}
         {!visible.length && <p className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted"><Bell className="size-8 opacity-40" aria-hidden="true" />{t('notificationEmpty')}</p>}
         {visible.length > 0 && <div className="flex items-start gap-2">

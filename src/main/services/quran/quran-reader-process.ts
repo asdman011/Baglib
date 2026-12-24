@@ -18,6 +18,7 @@ type Action =
   | { action: 'commentary'; query: { script: string; pack: string; surah: number; ayah: number } }
   | { action: 'mushaf-page'; pack: string; page: number; script?: string }
   | { action: 'mushaf-page-for-ayah'; pack: string; surah: number; ayah: number; script?: string }
+  | { action: 'mushaf-pages-for-ayahs'; pack: string; references: string[]; script?: string }
   | { action: 'recitation-audio'; pack: string; surah: number; ayah: number }
   | { action: 'recitation-surah'; pack: string; surah: number }
   | { action: 'surah-intro'; pack?: string; surah: number }

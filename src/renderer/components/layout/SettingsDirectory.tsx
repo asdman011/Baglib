@@ -56,7 +56,7 @@ const Storage = React.lazy(() => import('../library/StorageManagerModal').then(m
 const AI = React.lazy(() => import('../ai/AISettingsModal').then(module => ({ default: module.AISettingsModal })));
 const Lock = React.lazy(() => import('../security/AppLockModal').then(module => ({ default: module.AppLockModal })));
 const Plugins = React.lazy(() => import('../plugins/ReaderPluginsModal').then(module => ({ default: module.ReaderPluginsModal })));
-const Wird = React.lazy(() => import('../dashboard/QuranWirdSettingsModal').then(module => ({ default: module.QuranWirdSettingsModal })));
+const Wird = React.lazy(() => import('../quran/QuranWird').then(module => ({ default: module.WirdSettingsModal })));
 // KEY-597: the Dictionaries panel lost its place in the 2026-12-03 cards redesign; it lives here now.
 const Dictionaries = React.lazy(() => import('../knowledge/DictionariesPanel').then(module => ({ default: module.DictionariesPanel })));
 const NotificationPrefs = React.lazy(() => import('./NotificationSettings').then(module => ({ default: module.NotificationSettings })));

@@ -24,7 +24,6 @@ export const PANELS: PanelSpec[] = [
   { id: 'notes-tree', selector: '[data-notes-tree-pane]', edge: 'end', min: 160, max: 560 },
   { id: 'notes-list', selector: '[data-notes-list-pane]', edge: 'end', min: 200, max: 720 },
   { id: 'note-details', selector: '[data-note-details-pane]', edge: 'start', min: 220, max: 720, wrapped: true },
-  { id: 'companion', selector: '[data-companion-pane]', edge: 'start', min: 260, max: 1000, shared: '--companion-width', own: 'min(380px, 45vw)' },
   { id: 'note-side', selector: '[data-note-side-panel]', edge: 'start', min: 260, max: 900, floats: true },
   { id: 'assistant', selector: '[data-assistant-panel="compact"]', edge: 'start', min: 300, max: 900, floats: true },
   { id: 'assistant-wide', selector: '[data-assistant-panel="expanded"]', edge: 'start', min: 360, max: 1100, floats: true },

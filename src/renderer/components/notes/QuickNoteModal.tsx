@@ -19,14 +19,15 @@ function splitCommaList(value: string): string[] {
 interface QuickNoteFormProps {
   bodyRef: React.RefObject<HTMLTextAreaElement | null>;
   onClose: () => void;
+  text: string;
 }
 
-const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose }) => {
+const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose, text }) => {
   const { books, dir, t, refreshTags } = useWorkspace();
   const toast = useToastOptional();
 
   const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState(text);
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState('');
   const [aliasesInput, setAliasesInput] = useState('');
@@ -258,14 +259,16 @@ const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose }) => {
   );
 };
 
-export const QuickNoteModal: React.FC<{ initialOpen?: boolean }> = ({ initialOpen = false }) => {
+export const QuickNoteModal: React.FC<{ initialOpen?: boolean; initialText?: string }> = ({ initialOpen = false, initialText = '' }) => {
   const { t } = useThemeLanguage();
   const [open, setOpen] = useState(initialOpen);
+  const [text, setText] = useState(initialText);
   const [sessionKey, setSessionKey] = useState(initialOpen ? 1 : 0);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    const handleOpen = () => {
+    const handleOpen = (event: Event) => {
+      setText((event as CustomEvent<string | undefined>).detail || '');
       setSessionKey((k) => k + 1);
       setOpen(true);
     };
@@ -285,7 +288,7 @@ export const QuickNoteModal: React.FC<{ initialOpen?: boolean }> = ({ initialOpe
       size="xl"
       initialFocus={bodyRef}
     >
-      <QuickNoteForm key={sessionKey} bodyRef={bodyRef} onClose={handleClose} />
+      <QuickNoteForm key={sessionKey} text={text} bodyRef={bodyRef} onClose={handleClose} />
     </Modal>
   );
 };

@@ -194,7 +194,6 @@ import { BookFileMissingScreen, BookLoadErrorScreen } from './BookFileMissingScr
 import { useReadingSessions } from '../../hooks/useReadingSessions';
 import { segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
-import { useCompanionContext } from '../../utils/companion-context';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { useMaterialSave } from '../../hooks/useMaterialSave';
 import { EMBED_OCR_ON_SAVE_KEY } from '../../../shared/material-save';
@@ -1694,9 +1693,6 @@ const SourceBookReader: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPdfLikeReader, isReflowable, isDocx, markupTool, toggleMarkupLock, stopMarkup, chooseMarkupTool, keysActive]);
-
-  // The companion note pane links to the page being read.
-  useCompanionContext('reader', () => activeBook ? { kind: 'book', target: bookStudyTarget(activeBook, Math.max(1, readingPage)), label: `${activeBook.title} (${Math.max(1, readingPage)})` } : null, [activeBook?.id, activeBook?.sourceId, activeBook?.title, readingPage]);
 
   // Global Ctrl+F / Cmd+F shortcut to open in-book search drawer
   useEffect(() => {
@@ -4158,8 +4154,7 @@ const SourceBookReader: React.FC = () => {
         brightness,
         contrast,
         fontFamily: getFontFamilyStyle(),
-      // The companion note pane, when open, takes the end edge; the reader ends where it starts.
-      }) as React.CSSProperties), ...({ '--reader-panel-width': `${chrome.width}px` } as React.CSSProperties), insetInlineEnd: focusMode ? 0 : 'var(--companion-width, 0px)', ...(focusMode ? { top: 0 } : {}) }}
+      }) as React.CSSProperties), ...({ '--reader-panel-width': `${chrome.width}px` } as React.CSSProperties), insetInlineEnd: 0, ...(focusMode ? { top: 0 } : {}) }}
     >
       {/* Dynamic Screen-Reader Live Region for Page Transitions (KEY-149) */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">

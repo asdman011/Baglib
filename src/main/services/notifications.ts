@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ISettingsRepository } from '../database/repositories/settings.repository';
 import { NOTIFICATION_HISTORY_KEY, type NotificationRecord } from '../../shared/notifications';
-import { notificationSource, type NotificationSource } from '../../shared/notification-sources';
+import { notificationPast, notificationSource, type NotificationSource } from '../../shared/notification-sources';
 
 /** KEY-599: when the notification center was last opened; records after it count as unread. */
 export const NOTIFICATION_SEEN_KEY = 'notifications.seen-at.v1';
@@ -35,7 +35,7 @@ export class NotificationService {
     this.save(kept);
     return kept;
   }
-  history(): NotificationRecord[] { return this.repo.get<NotificationRecord[]>(NOTIFICATION_HISTORY_KEY, []) ?? []; }
+  history(): NotificationRecord[] { const now = this.now().getTime(); return (this.repo.get<NotificationRecord[]>(NOTIFICATION_HISTORY_KEY, []) ?? []).filter(record => !notificationPast(record, now)); }
   isSuppressed(): boolean { return this.focused || this.suppressed(); }
   publish(input: PublishInput): NotificationRecord | null {
     if (!this.sourceAllowed(input)) return null;

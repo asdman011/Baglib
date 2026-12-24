@@ -391,7 +391,7 @@ export function DeferredGlobalAssistant() {
           aria-expanded={false}
           aria-label={t('researchAiButton')}
           title={t('researchAiButton')}
-          style={{ insetInlineEnd: 'calc(1.25rem + var(--companion-width, 0px))' }}
+          style={{ insetInlineEnd: '1.25rem' }}
           className="fixed bottom-12 z-[58] flex size-12 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-blue-500 to-violet-500 text-white shadow-lg shadow-blue-500/30 transition-transform hover:scale-105 active:scale-95"
         >
           {assistant.open ? <X className="size-5" /> : <Sparkles className="size-5" />}
@@ -425,10 +425,11 @@ export function DeferredQuickNoteFrameHost() {
 /** Loads `notes/QuickNoteModal` only once opened via `QUICK_NOTE_OPEN`. */
 export function DeferredQuickNoteModal() {
   const [mounted, setMounted] = useState(false);
+  const [first, setFirst] = useState('');
 
   useEffect(() => {
     if (mounted) return;
-    const onOpen = () => setMounted(true);
+    const onOpen = (event: Event) => { setFirst((event as CustomEvent<string | undefined>).detail || ''); setMounted(true); };
     window.addEventListener(QUICK_NOTE_OPEN, onOpen);
     return () => window.removeEventListener(QUICK_NOTE_OPEN, onOpen);
   }, [mounted]);
@@ -436,7 +437,7 @@ export function DeferredQuickNoteModal() {
   if (!mounted) return null;
   return (
     <Suspense fallback={null}>
-      <LazyQuickNoteModal initialOpen />
+      <LazyQuickNoteModal initialOpen initialText={first} />
     </Suspense>
   );
 }

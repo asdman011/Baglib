@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseHTML } from 'linkedom';
-import { QuranPassageView } from '../../src/renderer/components/quran/QuranReaderView';
-import { QuranAyahInspector } from '../../src/renderer/components/quran/QuranAyahInspector';
+import { QuranPassageView } from '../../src/renderer/components/quran/QuranPassageView';
+import { QuranOptions } from '../../src/renderer/components/quran/QuranOptions';
+import { QuranSideList } from '../../src/renderer/components/quran/QuranSideList';
+import { quranBooks, chosenBook } from '../../src/renderer/components/quran/quran-books';
+import { parseQuranView } from '../../src/renderer/components/quran/quran-view-prefs';
 import { QuranMushafView } from '../../src/renderer/components/quran/QuranMushafView';
-import { QuranMushafWorkspace } from '../../src/renderer/components/quran/QuranMushafWorkspace';
+import { QuranMushafStrip } from '../../src/renderer/components/quran/QuranMushafStrip';
 import { QuranSurahIntroCard } from '../../src/renderer/components/quran/QuranSurahIntroCard';
 import { QuranTopicDrawer } from '../../src/renderer/components/quran/QuranTopicDrawer';
 import { QuranSimilarAyahsDrawer } from '../../src/renderer/components/quran/QuranSimilarAyahsDrawer';
@@ -15,29 +18,20 @@ import type { QuranAyahTheme, QuranMushafPage, QuranPassage, QuranSimilarAyah, Q
 
 const passage: QuranPassage = { profile: 'hafs', surah: 1, surahs: [{ number: 1, count: 7 }], next: null, ayahs: [{ number: 1, words: [{ position: 1, text: 'بِسۡمِ', marker: false, meaning: 'In the name' }, { position: 2, text: '١', marker: true }], translation: { text: 'Meaning <script>not executed</script>', notes: ['A source note'] } }] };
 for (const lang of ['ar', 'en'] as const) {
-  test(`unified Mushaf exposes localized page tools and a compact play dock in ${lang}`, () => {
-    const html = renderToStaticMarkup(createElement(QuranMushafWorkspace, { page: { pageNumber: 1, totalPages: 604, surahStart: 1, ayahStart: 1, surahEnd: 1, ayahEnd: 7, profile: 'hafs', svg: '<svg/>', words: [] }, selection: { script: '', translation: '', tafsir: '', meanings: '', transliteration: '', ayahTransliteration: '' }, metadata: { derived: false }, surahs: [], t: key => translations[lang][key], lang, dir: lang === 'ar' ? 'rtl' : 'ltr', canPlay: true, onStartAudio() {}, selectedAyah: null, onSelectAyah() {}, onNavigatePage() {}, onCopyText() {} }));
-    const { document } = parseHTML(html);
-    assert.ok(document.querySelector('[data-quran-workspace]'));
-    assert.equal(document.querySelectorAll('[data-quran-mode]').length, 0);
-    for (const key of ['quranCatTafsir', 'quranCatTranslation', 'quranCatTopics', 'quranCatTheme', 'quranAudioPlay'] as const) assert.ok(document.querySelector(`button[aria-label="${translations[lang][key]}"]`));
-  });
-  test(`shared Ayah Inspector exposes both canonical forms and a start-side drawer in ${lang}`, () => {
+  test(`KEY-814: the pages stand on one strip, and only the one being read can be used, in ${lang}`, () => {
     const translate = (key: TranslationKey) => translations[lang][key];
-    const html = renderToStaticMarkup(createElement(QuranAyahInspector, { reference: { surah: 1, ayah: 1 }, details: { surah: 1, ayah: 1, profile: 'hafs', canonical: 'بِسۡمِ ٱللَّهِ', imlaey: 'بسم الله' }, surahName: 'الفاتحة', error: false, t: translate, dir: lang === 'ar' ? 'rtl' : 'ltr', onClose() {}, onCopy() {}, onStudy() {}, onSimilar() {} }));
+    const html = renderToStaticMarkup(createElement(QuranMushafStrip, { page: 21, total: 604, zoom: 100, margin: 36, t: translate, onPage() {}, onZoom() {}, renderPage: (number: number, _width: number, idle: boolean) => createElement('p', null, `${number} ${idle}`) }));
     const { document } = parseHTML(html);
-    assert.ok(document.querySelector('[role=dialog]')?.classList.contains('start-0'));
-    assert.ok(document.querySelector('[role=dialog]')?.textContent.includes('بسم الله'));
-    assert.ok(document.querySelector('[role=dialog]')?.textContent.includes('بِسۡمِ ٱللَّهِ'));
-    for (const key of ['quranCopyCanonical', 'quranCopyImlaey', 'quranOpenInStudyReader', 'quranSimilarAyahs'] as const) assert.ok(html.includes(translations[lang][key]));
-    assert.equal(document.querySelector('[role=dialog]')?.getAttribute('aria-modal'), 'true');
+    assert.equal(document.querySelector('[data-quran-strip]')?.getAttribute('dir'), 'rtl');
+    assert.deepEqual([...document.querySelectorAll('p')].map(item => item.textContent), ['21 false']);
   });
-  test(`floating Ayah Inspector is resizable and does not block other study windows in ${lang}`, () => {
-    const html = renderToStaticMarkup(createElement(QuranAyahInspector, { floating: true, reference: { surah: 1, ayah: 1 }, details: null, surahName: 'الفاتحة', error: false, t: key => translations[lang][key], dir: lang === 'ar' ? 'rtl' : 'ltr', onClose() {}, onCopy() {}, onStudy() {} }));
-    const { document } = parseHTML(html);
-    assert.ok(document.querySelector('[data-quran-inspector-layer]')?.classList.contains('resize'));
-    assert.equal(document.querySelector('[role=dialog]')?.hasAttribute('aria-modal'), false);
-    assert.equal(document.querySelectorAll('button[tabindex="-1"]').length, 0);
+  test(`KEY-814: one menu holds the screen's options, and the side list its surahs, in ${lang}`, () => {
+    const translate = (key: TranslationKey) => translations[lang][key];
+    const options = parseHTML(renderToStaticMarkup(createElement(QuranOptions, { themes: false, onThemes() {}, fullscreen: false, onFullscreen() {}, onIntro() {}, onPlace() {}, onSettings() {}, choices: [], t: translate }))).document;
+    assert.equal(options.querySelectorAll('button').length, 1);
+    const side = parseHTML(renderToStaticMarkup(createElement(QuranSideList, { side: 'surahs', onSide() {}, onClose() {}, surahs: [{ number: 1, count: 7, arabic: 'الفاتحة', name: 'Al-Fatihah' }, { number: 2, count: 286, arabic: 'البقرة', name: 'Al-Baqarah' }], surahPages: [1, 2], juzPages: [1], now: 2, page: 21, bookmarks: [], failed: false, onGo() {}, lang, t: translate }))).document;
+    assert.equal(side.querySelector('[aria-current=true]')?.getAttribute('data-quran-surah'), '2');
+    assert.ok(side.querySelector('[data-quran-surah="1"]')?.textContent.includes(lang === 'ar' ? 'الفاتحة' : 'Al-Fatihah'));
   });
   test(`Quran passage preserves Arabic and renders safe English/tafsir content in ${lang}`, () => {
     const translate = (key: TranslationKey, params?: Record<string, string | number>) => Object.entries(params || {}).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), translations[lang][key]);
@@ -70,7 +64,7 @@ const mockMushafPage: QuranMushafPage = {
 };
 
 for (const lang of ['ar', 'en'] as const) {
-  test(`QuranMushafView renders vector Mushaf page and selected ayah inspector in ${lang}`, () => {
+  test(`QuranMushafView renders the vector Mushaf page in ${lang}`, () => {
     const dir = lang === 'ar' ? 'rtl' : 'ltr';
     const translate = (key: TranslationKey, params?: Record<string, string | number>) => Object.entries(params || {}).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), translations[lang][key]);
     const html = renderToStaticMarkup(createElement(QuranMushafView, {
@@ -81,17 +75,12 @@ for (const lang of ['ar', 'en'] as const) {
       dir,
       selectedAyah: { surah: 1, ayah: 1 },
       onSelectAyah() {},
-      onNavigatePage() {},
-      onOpenInStudyReader() {},
-      onCopyText() {},
     }));
     const { document } = parseHTML(html);
     assert.equal(document.querySelector(`[dir=${dir}]`) !== null, true);
     assert.ok(html.includes('mushaf-svg-surface'));
     assert.ok(html.includes('بِسۡمِ'));
-    assert.ok(html.includes('604'));
-    assert.equal(document.querySelector('aside'), null);
-    assert.ok(html.includes(translations[lang].quranCopyPage));
+    assert.equal(document.querySelector('aside,[role=dialog]'), null);
   });
 }
 
@@ -128,10 +117,6 @@ for (const lang of ['ar', 'en'] as const) {
       selectedAyah: { surah: 1, ayah: 1 },
       activeAudio: { surah: 1, ayah: 1, isPlaying: true, activeWordIndex: 1 },
       onSelectAyah() {},
-      onNavigatePage() {},
-      onOpenInStudyReader() {},
-      onCopyText() {},
-      onPlayAyah() {},
     }));
     assert.ok(html.includes('data-baglib-audio-word'));
     assert.ok(html.includes('#059669'));
@@ -302,3 +287,16 @@ for (const lang of ['ar', 'en'] as const) {
 }
 
 
+
+test('KEY-814: any installed translation, tafsir or word meanings can stand under the ayahs', () => {
+  const source = (id: string, kind: 'tafsir' | 'translation' | 'word-translation' | 'script', profile: 'hafs' | 'warsh' = 'hafs') => ({ id, title: id, kind, profile });
+  const books = quranBooks([source('s', 'script'), source('sahih', 'translation'), source('kathir', 'tafsir'), source('gharib', 'tafsir'), source('w', 'word-translation'), source('x', 'tafsir', 'warsh')], 'hafs');
+  assert.deepEqual(books.map(book => book.key), ['tafsir:kathir', 'tafsir:gharib', 'translation:sahih', 'meanings:w']);
+  assert.equal(chosenBook(books, 'tafsir:gharib', 'en')?.source.id, 'gharib');
+  assert.deepEqual([chosenBook(books, '', 'ar')?.source.id, chosenBook(books, 'tafsir:gone', 'en')?.source.id, chosenBook([], '', 'en')], ['kathir', 'sahih', undefined]);
+});
+
+test('KEY-814: how the screen was left is read back, and nonsense is not', () => {
+  assert.deepEqual(parseQuranView({ side: 'juz', themes: true, zoom: 500, book: 'tafsir:1' }), { side: 'juz', themes: true, zoom: 180, book: 'tafsir:1' });
+  assert.deepEqual(parseQuranView({ side: 'x', zoom: 'big', book: 7 }), { side: null, themes: false, zoom: 100, book: '' });
+});

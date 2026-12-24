@@ -165,7 +165,7 @@ export const DEFAULT_QURAN_WIRD_CONFIG: QuranWirdConfig = Object.freeze({
     startJuz: 1,
     endJuz: 30,
   },
-  activeWeekdays: [0, 1, 2, 3, 4, 6], // Sunday through Thursday + Saturday (Friday rest)
+  activeWeekdays: [0, 1, 2, 3, 4, 5, 6], // the Quran is read every day (set by the user, 2026-12-24)
   lastCompletedDate: null,
   catchUpAccumulated: 0,
 });
@@ -311,14 +311,8 @@ export function validateQuranWirdConfig(raw: unknown): QuranWirdConfig {
     endJuz,
   };
 
-  // Weekdays
-  let activeWeekdays = [0, 1, 2, 3, 4, 6];
-  if (Array.isArray(input.activeWeekdays) && input.activeWeekdays.length > 0) {
-    const valid = input.activeWeekdays
-      .filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6);
-    const unique = Array.from(new Set(valid)).sort((a, b) => a - b);
-    if (unique.length > 0) activeWeekdays = unique;
-  }
+  // Every day; earlier settings could leave days out.
+  const activeWeekdays = [0, 1, 2, 3, 4, 5, 6];
 
   const lastCompletedDate =
     typeof input.lastCompletedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(input.lastCompletedDate)

@@ -21,7 +21,7 @@ import { localResourceCandidates } from '../services/quran/local-resources';
 import { qulPresetFile, qulResourceRoot, suppliedRecitationFile } from '../services/quran/qul-paths';
 import { isMushafSetPart } from '../../shared/quran-mushaf-sets';
 import { khatmahService } from '../services/quran/khatmah-reminders';
-import { KHATMAH_JUZ_ENDS, KHATMAH_JUZ_STARTS } from '../../shared/khatmah';
+import { JUZ_STARTS, MANZIL_STARTS, RUB_STARTS, partEnds } from '../../shared/quran-divisions';
 import type { KhatmahMutation } from '../../shared/types/khatmah';
 import type { QuranMushafPage, QuranReaderCatalog, QuranFrequency, QuranFrequencyQuery, QuranRootWordsResult } from '../../shared/types/quran';
 
@@ -230,22 +230,19 @@ export function registerQuranIpc(): void {
   ipcMain.handle('quran:khatmah-list', event => result(event, async () => khatmahState()));
   ipcMain.handle('quran:khatmah-mutate', (event, query: KhatmahMutation) => result(event, async () => {
     if (!query || typeof query !== 'object') throw new Error('invalid-resource');
-    if (query.action === 'create') {
-      const config = query.config;
+    if (query.action === 'daily' && khatmahService.daily()) khatmahService.setDaily(query.settings, query);
+    else if (query.action === 'create' || query.action === 'daily') {
+      const config = query.action === 'create' ? query.config : query;
       if (!config || typeof config.script !== 'string' || typeof config.layout !== 'string') throw new Error('invalid-resource');
       const catalog = await readRequest<QuranReaderCatalog>({ action: 'catalog' });
       const script = catalog.sources.find(source => source.id === config.script && source.kind === 'script');
       const layout = catalog.sources.find(source => source.id === config.layout && (source.kind === 'mushaf-layout' || source.kind === 'glyph-layout'));
       if (!script || !layout || (layout.kind === 'glyph-layout' && (script.profile !== 'hafs' || layout.profile !== script.profile))) throw new Error('invalid-resource');
       const page = await readRequest<QuranMushafPage>({ action: 'mushaf-page', pack: layout.id, page: 1, script: script.id });
-      const juzPages: number[] = [];
-      const juzEndPages: number[] = [];
-      if (page.profile === 'hafs' && !page.layoutMode) for (const [index, reference] of [...KHATMAH_JUZ_STARTS, ...KHATMAH_JUZ_ENDS].entries()) {
-        const [surah, ayah] = reference.split(':').map(Number);
-        const result = await readRequest<{ pageNumber: number }>({ action: 'mushaf-page-for-ayah', pack: layout.id, script: script.id, surah, ayah });
-        (index < 30 ? juzPages : juzEndPages).push(result.pageNumber);
-      }
-      khatmahService.create(config, { script: script.id, layout: layout.id, profile: page.profile, adapted: page.layoutMode === 'adapted', totalPages: page.totalPages, juzPages, juzEndPages });
+      const pagesOf = (references: readonly string[]) => page.profile === 'hafs' && !page.layoutMode ? readRequest<number[]>({ action: 'mushaf-pages-for-ayahs', pack: layout.id, script: script.id, references: [...references] }) : Promise.resolve<number[]>([]);
+      const [juzPages, juzEndPages, rubEndPages, manzilEndPages] = [await pagesOf(JUZ_STARTS), await pagesOf(partEnds(JUZ_STARTS)), await pagesOf(partEnds(RUB_STARTS)), await pagesOf(partEnds(MANZIL_STARTS))];
+      const binding = { script: script.id, layout: layout.id, profile: page.profile, adapted: page.layoutMode === 'adapted', totalPages: page.totalPages, juzPages, juzEndPages, rubEndPages, manzilEndPages };
+      if (query.action === 'create') khatmahService.create(query.config, binding); else khatmahService.setDaily(query.settings, query, binding);
     } else khatmahService.mutate(query);
     changed();
     return khatmahState();
@@ -473,6 +470,10 @@ export function registerQuranIpc(): void {
   ipcMain.handle('quran:topics', (event, query) => result(event, async () => {
     if (!query || !Array.isArray(query.ids) || query.ids.length > 100 || query.ids.some((id: unknown) => !Number.isSafeInteger(id) || (id as number) < 1) || (query.pack !== undefined && typeof query.pack !== 'string')) throw new Error('invalid-resource');
     return readRequest<QuranTopic[]>({ action: 'topics', pack: query.pack, ids: query.ids });
+  }));
+  ipcMain.handle('quran:mushaf-pages-for-ayahs', (event, query) => result(event, async () => {
+    if (!query || typeof query.pack !== 'string' || (query.script !== undefined && typeof query.script !== 'string') || !Array.isArray(query.references) || query.references.length > 300 || query.references.some((item: unknown) => typeof item !== 'string' || !/^\d{1,3}:\d{1,3}$/u.test(item))) throw new Error('invalid-resource');
+    return readRequest<number[]>({ action: 'mushaf-pages-for-ayahs', pack: query.pack, script: query.script, references: query.references });
   }));
   ipcMain.handle('quran:structure', event => result(event, () => readRequest<QuranStructure>({ action: 'structure' })));
   ipcMain.handle('quran:similar-ayahs', (event, query) => result(event, async () => {

@@ -22,11 +22,15 @@ import {
   type QuranWirdMissingLayoutError,
 } from '../../shared/quran-wird';
 import { featureEnabled } from '../../shared/feature-flags';
+import { khatmahStats } from '../../shared/khatmah';
+import type { KhatmahService } from './quran/khatmah';
 
 export interface QuranWirdServiceOptions {
   settingsRepo: ISettingsRepository;
   plannerRepo: StudyPlannerRepository;
   quranDirectory?: string;
+  /** Where the daily wird is kept since KEY-814; the settings of this service remain for those who have not set it there yet. */
+  khatmah?: Pick<KhatmahService, 'daily' | 'mutate'>;
   layoutProvider?: (profile: QuranWirdProfile) => Promise<MushafPageSummary[] | null> | MushafPageSummary[] | null;
 }
 
@@ -34,6 +38,7 @@ export class QuranWirdService {
   private readonly settingsRepo: ISettingsRepository;
   private readonly plannerRepo: StudyPlannerRepository;
   private readonly quranDirectory?: string;
+  private readonly khatmah?: QuranWirdServiceOptions['khatmah'];
   private readonly customLayoutProvider?: (profile: QuranWirdProfile) => Promise<MushafPageSummary[] | null> | MushafPageSummary[] | null;
   private cachedLayouts = new Map<QuranWirdProfile, MushafPageSummary[]>();
 
@@ -42,6 +47,7 @@ export class QuranWirdService {
     this.plannerRepo = options.plannerRepo;
     this.quranDirectory = options.quranDirectory;
     this.customLayoutProvider = options.layoutProvider;
+    this.khatmah = options.khatmah;
   }
 
   /**
@@ -50,6 +56,17 @@ export class QuranWirdService {
   async getConfig(): Promise<QuranWirdConfig> {
     const raw = this.settingsRepo.get(QURAN_WIRD_SETTINGS_KEY, DEFAULT_QURAN_WIRD_CONFIG);
     return validateQuranWirdConfig(raw);
+  }
+
+  /** The settings with where the daily wird stands today, for the screens that only show it. */
+  async currentConfig(today: string): Promise<QuranWirdConfig> {
+    const config = await this.getConfig();
+    const plan = this.khatmah?.daily();
+    if (!plan) return config;
+    const stats = khatmahStats(plan, today);
+    const page = stats.todayPages[0] ?? Math.min(604, (stats.todayShare.at(-1) ?? 0) + 1);
+    const summary = (await this.getLayoutPages(plan.binding.profile))?.find(item => item.pageNumber === page);
+    return { ...config, profile: plan.binding.profile, unit: 'pages', dailyAmount: Math.max(1, stats.todayShare.length), currentPosition: { surah: summary?.surahStart ?? 1, ayah: summary?.ayahStart ?? 1, page }, lastCompletedDate: stats.todayPages.length ? null : today };
   }
 
   /**
@@ -183,11 +200,16 @@ export class QuranWirdService {
    * If today is an active weekday, links or creates a study_task (ADR-007)
    * with references_json holding the quran: range.
    */
-  async syncTodayWird(todayStr: string): Promise<TodayWirdSyncResult> {
-    const config = await this.getConfig();
+  async syncTodayWird(todayStr: string): Promise<TodayWirdSyncResult | null> {
+    const plan = this.khatmah?.daily();
+    // No wird was ever set: there is nothing to ask for today.
+    if (this.khatmah && !plan && this.settingsRepo.get(QURAN_WIRD_SETTINGS_KEY, null) == null) return null;
+    const stats = plan && khatmahStats(plan, todayStr);
+    const left = stats?.todayPages ?? [];
+    const config: QuranWirdConfig = plan ? { ...await this.getConfig(), profile: plan.binding.profile, unit: 'pages', dailyAmount: Math.max(1, left.length), currentPosition: { surah: 1, ayah: 1, page: left[0] ?? stats!.todayShare.at(-1) ?? 1 } } : await this.getConfig();
     const todayDate = new Date(todayStr + 'T12:00:00Z');
-    const isActiveToday = isWirdActiveDay(config, todayDate);
-    const isCompletedToday = config.lastCompletedDate === todayStr;
+    const isActiveToday = plan ? !plan.paused && !stats!.future : isWirdActiveDay(config, todayDate);
+    const isCompletedToday = plan ? !left.length : config.lastCompletedDate === todayStr;
 
     let layoutPages: MushafPageSummary[] | null = null;
     if (config.unit === 'pages' || (config.murajaa.enabled && config.murajaa.unit === 'pages')) {
@@ -209,7 +231,8 @@ export class QuranWirdService {
     const murajaaPortion = featureEnabled('quranMemorisation') ? calculateMurajaaPortion(config, layoutPages || undefined) : null;
 
     // Calculate single consolidated catch-up if previous days were missed
-    const catchUp = calculateCatchUpSuggestion(config, todayStr, layoutPages || undefined);
+    // A plan spreads a missed day over the days left, so it needs no portion for it.
+    const catchUp = calculateCatchUpSuggestion(plan ? { ...config, lastCompletedDate: null } : config, todayStr, layoutPages || undefined);
 
     // Manage study_task in SQLite
     let existingTask: StudyTask | undefined;
@@ -223,6 +246,8 @@ export class QuranWirdService {
     } catch {}
 
     let taskId = existingTask?.id;
+    // Finished in the Quran screen: its planner task is finished too.
+    if (plan && isCompletedToday && existingTask?.status === 'open') this.completeTask(taskId);
 
     if (!existingTask && isActiveToday && !isCompletedToday) {
       // Create new study_task for today's wird
@@ -264,7 +289,14 @@ export class QuranWirdService {
    * Completes a wird portion (from Planner, Today panel or Quran view),
    * advances the position, updates lastCompletedDate, and resets catch-up.
    */
-  async completeWird(todayStr: string, taskId?: string): Promise<TodayWirdSyncResult> {
+  async completeWird(todayStr: string, taskId?: string): Promise<TodayWirdSyncResult | null> {
+    const plan = this.khatmah?.daily();
+    if (plan) {
+      const pages = khatmahStats(plan, todayStr).todayPages;
+      if (pages.length) this.khatmah!.mutate({ action: 'mark', id: plan.id, script: plan.script, layout: plan.layout, pages, read: true });
+      this.completeTask(taskId);
+      return this.syncTodayWird(todayStr);
+    }
     const config = await this.getConfig();
 
     let layoutPages: MushafPageSummary[] | null = null;
@@ -306,7 +338,13 @@ export class QuranWirdService {
 
     await this.saveConfig(updatedConfig);
 
-    // Complete study_task if taskId provided or found
+    this.completeTask(taskId);
+
+    return this.syncTodayWird(todayStr);
+  }
+
+  /** Completes the planner task of the wird, if it has one. */
+  private completeTask(taskId?: string): void {
     if (taskId) {
       try {
         const allTasks = this.plannerRepo.list();
@@ -327,8 +365,6 @@ export class QuranWirdService {
         }
       } catch {}
     }
-
-    return this.syncTodayWird(todayStr);
   }
 
   private resolveDefaultQuranDirectory(): string | null {

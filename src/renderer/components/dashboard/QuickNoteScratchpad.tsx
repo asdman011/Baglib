@@ -19,7 +19,6 @@ import { searchCorpus } from '../../utils/corpus-lookup';
 import { cardsFromLine } from '../../../shared/note-cards';
 import { anchorParagraph } from '../../../shared/note-paragraphs';
 import { HONORIFICS_SETTING } from '../../../shared/honorifics';
-import { COMPANION_INSERT } from '../../utils/companion-context';
 import { registerActiveNoteInserter } from '../../utils/active-note-insert';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import type { StudyNote } from '../../../shared/study-notes';
@@ -108,19 +107,15 @@ export function detectTextDirection(text: string, fallback: 'rtl' | 'ltr' = 'rtl
 
 export const QuickNoteScratchpad: React.FC<{
   initialNote?: StudyNote; initialContent?: string; onSaved?: (note?: StudyNote) => void; autoFocus?: boolean;
-  /** A draft of its own, so the companion pane does not share the dashboard's draft. */
+  /** A draft of its own, apart from the dashboard's draft. */
   draftKey?: string;
-  /** In the companion pane: accept text sent from the open reader (selection, link to the current place). */
-  companion?: boolean;
-  /** Text to start each new line with, e.g. the lecture time while a lecture plays. */
-  lineStamp?: () => string | null;
   /** KEY-720: beside the courses card on Today: a fixed height, small margins, and most of it for writing. */
   fill?: boolean;
-}> = ({ initialNote, initialContent, onSaved, autoFocus, draftKey: ownDraftKey, companion, lineStamp, fill }) => {
+}> = ({ initialNote, initialContent, onSaved, autoFocus, draftKey: ownDraftKey, fill }) => {
   const { books, dir, t, lang, refreshTags, allTags, researchEditorAvailable, theme } = useWorkspace();
   const [asMarkdown, setAsMarkdown] = useState(false);
   const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
-  const [engaged, setEngaged] = useState(() => Boolean(autoFocus || companion || initialNote));
+  const [engaged, setEngaged] = useState(() => Boolean(autoFocus || initialNote));
   const [frameReady, setFrameReady] = useState(false);
   // The tools under the note can be folded away for more room to write (2026-12-17); remembered on this computer.
   const [toolsHidden, setToolsHidden] = useState(() => { try { return window.localStorage.getItem('baglib.scratchpad.toolsHidden') === '1'; } catch { return false; } });
@@ -219,41 +214,10 @@ export const QuickNoteScratchpad: React.FC<{
   }, [ready, initialNote, title, content, tagsInput, aliasesInput, workId, draftKey, saving]);
 
   useEffect(() => {
-    if (!companion) return;
-    let alive = true;
-    // A clip can arrive while the editor is still loading; it waits instead of being lost. A quote (more than one line)
-    // goes in as Markdown at the end, so it becomes a real quote and link.
-    const deliver = async (text: string) => {
-      for (let tries = 0; alive && tries < 100; tries++) {
-        if (quickNoteFrame.isReady(slotRef.current)) {
-          if (!text.trim().includes('\n')) { if (quickNoteFrame.insertText(slotRef.current, text)) return; }
-          else if (slotRef.current) {
-            const current = (await quickNoteFrame.getMarkdown(slotRef.current) ?? contentRef.current).trimEnd();
-            const next = `${current}${current ? '\n\n' : ''}${text.trim()}\n`;
-            changeContent(next);
-            await quickNoteFrame.loadMarkdown(slotRef.current, next);
-            return;
-          }
-        }
-        await new Promise(resolve => setTimeout(resolve, 150));
-      }
-      if (alive) changeContent(`${contentRef.current}${contentRef.current ? '\n\n' : ''}${text}`);
-    };
-    const receive = (event: Event) => {
-      const text = (event as CustomEvent<string>).detail;
-      if (typeof text !== 'string' || !text) return;
-      if (useBlockSuite) void deliver(text);
-      else if (editor.current) editor.current.insert(text, '', { spaced: true });
-      else changeContent(`${contentRef.current}${contentRef.current && !contentRef.current.endsWith('\n') ? '\n' : ''}${text}`);
-    };
-    window.addEventListener(COMPANION_INSERT, receive);
-    return () => { alive = false; window.removeEventListener(COMPANION_INSERT, receive); };
-  }, [companion]);
-  useEffect(() => {
-    if (!companion && !initialNote) return;
+    if (!initialNote) return;
     return registerActiveNoteInserter({
-      id: `quick-note:${companion ? 'companion' : initialNote?.id || draftKey}`,
-      title: initialNote?.title || title || undefined,
+      id: `quick-note:${initialNote.id}`,
+      title: initialNote.title || title || undefined,
       insert: async (text: string) => {
         if (!text) return;
         if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
@@ -271,7 +235,7 @@ export const QuickNoteScratchpad: React.FC<{
         changeContent(`${contentRef.current}${contentRef.current && !contentRef.current.endsWith('\n') ? '\n' : ''}${text}`);
       },
     });
-  }, [companion, initialNote, draftKey, title, useBlockSuite]);
+  }, [initialNote, title, useBlockSuite]);
   const runFormat = React.useCallback((command: QuickNoteFormatCommand) => {
     if (!engaged) { setFocusOnEngage(true); setEngaged(true); return; }
     if (quickNoteFrame.execFormat(slotRef.current, command)) quickNoteFrame.focus();
@@ -517,7 +481,7 @@ export const QuickNoteScratchpad: React.FC<{
         </NoteFramePlace>
       ) : (
         <React.Suspense fallback={<div className={`${editorHeight} w-full rounded-t-lg bg-canvas p-3 text-start text-sm leading-relaxed text-main whitespace-pre-wrap`} dir={effectiveDir}>{picturesAsWords(content)}</div>}>
-  <LazyStudyNoteEditor ref={editor} notesMode bare tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder="" value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={Boolean(autoFocus || focusOnEngage)} onMakeCards={makeCards} expandHonorifics={honorificsOn} newLinePrefix={lineStamp} slashSearchLabels={{
+  <LazyStudyNoteEditor ref={editor} notesMode bare tagSuggestions={tagSuggestions} formatLabels={{ bold: t('studyBold'), italic: t('studyItalic'), underline: t('noteUnderline'), strike: t('noteStrike'), link: t('noteWebLink') }} disabled={!ready || saving} ariaLabel={t('dashScratchpadTitle')} placeholder="" value={content} onChange={changeContent} dir={effectiveDir} notes={notes} books={books} kindLabels={{ note: t('studyLinkKindNote'), book: t('studyLinkKindBook'), quran: t('studyLinkKindAyah'), hadith: t('studyLinkKindHadith'), poem: t('studyLinkKindPoem'), paragraph: t('studyLinkKindParagraph') }} relationLabels={relationLabels(t)} currentNoteId={initialNote?.id} onAnchorParagraph={anchorParagraphIn} searchCorpus={(kinds, query, options) => searchCorpus(kinds, query, id => t(collectionKeys[id]), options?.limit, 'hafs', { ...options, unsplitNotice: t('sunnahUnsplitNotice') })} autoFocus={Boolean(autoFocus || focusOnEngage)} onMakeCards={makeCards} expandHonorifics={honorificsOn} slashSearchLabels={{
         scopes: { quran: t('navQuran'), sunnah: t('navSunnah'), albayan: t('navBayan'), notes: t('notesTabNotes'), books: t('pdfTypeBook'), lectures: t('notesFolderLectures'), dictionary: t('slashScopeDictionary'), people: t('slashScopePeople'), wikipedia: t('slashScopeWikipedia') },
         loading: t('quranLoading'),
         empty: t('studyNoResults'),

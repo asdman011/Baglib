@@ -1,9 +1,10 @@
 'use client';
 /**
- * KEY-337: write a note beside the text. Opening a note from an ayah, a hadith, a verse or a lecture moment shows this
- * panel on the inline-end side instead of switching to the Notes tab, so the reading position is never lost.
+ * KEY-337: write a note beside the text. Opening a note from an ayah, a hadith, a verse or a lecture moment shows this small
+ * window by the place pressed, as the PDF reader's comments do, so the reading position is never lost.
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { StickyNote, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -13,12 +14,18 @@ import { openStudyNote } from '../../utils/study-navigation';
 import { NOTE_PANEL_EVENT, type NotePanelRequest } from '../actions/passage-actions';
 
 export function NoteSidePanel() {
-  const [request, setRequest] = useState<NotePanelRequest | null>(null);
+  const [request, setRequest] = useState<(NotePanelRequest & { near: { x: number; y: number } | null }) | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const press = (event: PointerEvent) => { pressed.current = { x: event.clientX, y: event.clientY }; };
+    window.addEventListener('pointerdown', press, true);
+    return () => window.removeEventListener('pointerdown', press, true);
+  }, []);
   useEffect(() => {
     const open = (event: Event) => {
       opener.current = document.activeElement as HTMLElement | null;
-      setRequest({ ...(event as CustomEvent<NotePanelRequest>).detail });
+      setRequest({ ...(event as CustomEvent<NotePanelRequest>).detail, near: pressed.current });
     };
     window.addEventListener(NOTE_PANEL_EVENT, open);
     return () => window.removeEventListener(NOTE_PANEL_EVENT, open);
@@ -28,19 +35,36 @@ export function NoteSidePanel() {
     setRequest(null);
     if (opener.current?.isConnected) opener.current.focus();
   };
-  return <NotePanelBody key={`${request.target}|${request.text ?? ''}`} request={request} onClose={close} />;
+  return <NotePanelBody key={`${request.target}|${request.text ?? ''}`} request={request} near={request.near} onClose={close} />;
 }
 
-function NotePanelBody({ request, onClose }: { request: NotePanelRequest; onClose: () => void }) {
+function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; near: { x: number; y: number } | null; onClose: () => void }) {
   const { t, dir, lang } = useThemeLanguage();
-  const { notes, loading } = useStudyNotes();
+  const { notes } = useStudyNotes();
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<'saved' | 'failed' | null>(null);
   const [busy, setBusy] = useState(false);
   const titleId = useId();
+  const box = useRef<HTMLElement>(null);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const inside = (x: number, y: number) => { const size = box.current?.getBoundingClientRect(); return { x: Math.max(8, Math.min(x, window.innerWidth - (size?.width ?? 352) - 8)), y: Math.max(8, Math.min(y, window.innerHeight - (size?.height ?? 320) - 8)) }; };
+  const count = notes.length;
+  // By the place pressed, or in the middle; it stays inside the window as its notes arrive.
+  useEffect(() => { const frame = requestAnimationFrame(() => setAt(before => before ? inside(before.x, before.y) : inside(near ? near.x + 14 : (window.innerWidth - 352) / 2, near ? near.y + 14 : window.innerHeight / 4))); return () => cancelAnimationFrame(frame); }, [near, count]);
+  const placed = at !== null;
+  const drag = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || (event.target as Element).closest('button') || !at) return;
+    event.preventDefault();
+    const header = event.currentTarget, from = { x: event.clientX - at.x, y: event.clientY - at.y };
+    header.setPointerCapture(event.pointerId);
+    const move = (next: PointerEvent) => setAt(inside(next.clientX - from.x, next.clientY - from.y));
+    const up = () => { header.removeEventListener('pointermove', move); header.removeEventListener('pointerup', up); header.removeEventListener('pointercancel', up); };
+    header.addEventListener('pointermove', move); header.addEventListener('pointerup', up); header.addEventListener('pointercancel', up);
+  };
   const editor = useRef<HTMLTextAreaElement>(null);
   const existing = notesForTarget(notes.filter(note => !note.tags.includes('bookmark')), request.target);
-  useEffect(() => { editor.current?.focus(); }, []);
+  // Nothing hidden can be given the cursor, so it waits for the window's place.
+  useEffect(() => { if (placed) editor.current?.focus({ preventScroll: true }); }, [placed]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose(); } };
     window.addEventListener('keydown', key);
@@ -64,9 +88,11 @@ function NotePanelBody({ request, onClose }: { request: NotePanelRequest; onClos
     }
   };
   const date = (value: string) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(new Date(value)); } catch { return ''; } };
-  return <aside role="dialog" aria-modal="false" aria-labelledby={titleId} dir={dir} data-note-side-panel data-note-target={request.target}
-    className="fixed top-0 bottom-0 end-0 z-[150] flex w-[min(26rem,100vw)] flex-col border-s border-border bg-surface text-text shadow-2xl">
-    <header className="flex items-start gap-2 border-b border-border/70 p-4">
+  const host = document.fullscreenElement ?? document.body;
+  return createPortal(<aside ref={box} role="dialog" aria-modal="false" aria-labelledby={titleId} dir={dir} data-note-side-panel data-note-target={request.target}
+    style={{ left: at?.x ?? 0, top: at?.y ?? 0, visibility: at ? undefined : 'hidden' }}
+    className="fixed z-[150] flex max-h-[min(34rem,calc(100dvh-1rem))] w-[min(22rem,calc(100vw-1rem))] flex-col rounded-2xl border border-t-4 border-border border-t-amber-500 bg-surface text-text shadow-2xl">
+    <header onPointerDown={drag} className="flex cursor-move touch-none items-start gap-2 px-4 pt-3">
       <StickyNote className="mt-1 size-4 shrink-0 text-amber-600" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <h2 id={titleId} className="text-sm font-bold leading-relaxed">{t('notePanelTitle')}</h2>
@@ -74,9 +100,9 @@ function NotePanelBody({ request, onClose }: { request: NotePanelRequest; onClos
       </div>
       <button type="button" onClick={onClose} aria-label={t('close')} title={t('close')} className="rounded-lg p-1.5 text-text-muted hover:bg-canvas hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
     </header>
-    <div className="space-y-2 p-4">
+    <div className="space-y-2 p-4 pt-2">
       {request.text?.trim() && <blockquote dir="auto" data-note-panel-quote className="max-h-28 overflow-y-auto border-s-2 border-amber-500 ps-3 font-reading text-base leading-loose text-text-muted">{request.text.trim()}</blockquote>}
-      <textarea ref={editor} data-note-panel-editor value={draft} dir="auto" rows={6} maxLength={20000} placeholder={t('notePanelPlaceholder')} aria-label={t('notePanelTitle')}
+      <textarea ref={editor} data-note-panel-editor value={draft} dir="auto" rows={4} maxLength={20000} placeholder={t('notePanelPlaceholder')} aria-label={t('notePanelTitle')}
         onChange={event => { setDraft(event.target.value); setStatus(null); }}
         onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void save(); } }}
         className="w-full resize-y rounded-xl border border-border bg-canvas p-3 text-sm leading-loose" />
@@ -86,9 +112,8 @@ function NotePanelBody({ request, onClose }: { request: NotePanelRequest; onClos
         {status && <p role={status === 'failed' ? 'alert' : 'status'} className={`text-xs ${status === 'failed' ? 'text-danger' : 'text-text-muted'}`}>{t(status === 'failed' ? 'studyActionFailed' : 'notePanelSaved')}</p>}
       </div>
     </div>
-    <section aria-label={t('notePanelExisting')} className="min-h-0 flex-1 overflow-y-auto border-t border-border/70 p-4">
+    {existing.length > 0 && <section aria-label={t('notePanelExisting')} className="min-h-0 flex-1 overflow-y-auto border-t border-border/70 p-4">
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">{t('notePanelExisting')}</h3>
-      {!loading && !existing.length && <p className="text-sm leading-relaxed text-text-muted">{t('notePanelEmpty')}</p>}
       <ul className="space-y-2" data-note-panel-list>
         {existing.map(note => <li key={note.id} className="rounded-xl border border-border/70 bg-canvas p-3">
           <p dir="auto" className="text-sm leading-relaxed">{studyNoteExcerpt(note.content, 220) || note.title}</p>
@@ -98,6 +123,6 @@ function NotePanelBody({ request, onClose }: { request: NotePanelRequest; onClos
           </div>
         </li>)}
       </ul>
-    </section>
-  </aside>;
+    </section>}
+  </aside>, host);
 }

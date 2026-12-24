@@ -64,7 +64,9 @@ export function TopChrome({ state, titlebar, tabs }: { state: TopChromeState; ti
         onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) hideSoon(); }}>
         {/* The holder lets the pointer through; only the bars themselves catch it, so a hidden tabs bar never blocks the page under it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col transition-transform duration-200 ease-out" style={{ transform: titlebarHidden ? 'translateY(-100%)' : undefined }}>
-          <div className="pointer-events-auto relative z-[2] flex flex-col" onMouseEnter={showSoon}>{titlebar}</div>
+          <div className="pointer-events-auto relative z-[2] flex flex-col" onMouseEnter={showSoon}
+            // A press here is for what was pressed, such as a pinned place, and not for the tabs: they stay away, or go, so the bar of the screen just opened is free.
+            onPointerDownCapture={() => { window.clearTimeout(dwellTimer.current); if (layout.titlebar !== 'hover') setRevealed(false); }}>{titlebar}</div>
           <div data-tabs-slot className={`relative z-[1] transition-[transform,opacity] duration-200 ease-out ${layout.tabs === 'hover' ? 'bg-surface shadow-md' : ''}`} onMouseEnter={show}
             style={tabsHidden ? { transform: 'translateY(-100%)', opacity: 0, pointerEvents: 'none' } : { pointerEvents: 'auto' }}>
             {tabs}

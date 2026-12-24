@@ -28,6 +28,8 @@ export interface VerseActionHandlers {
   play?: (reference: WordReference) => void;
   repeat?: (reference: WordReference) => void;
   bookmark: (reference: WordReference) => unknown;
+  /** Takes back what `bookmark` saved. */
+  unsave?: (reference: WordReference) => unknown;
   note: (reference: WordReference) => unknown;
   more: (reference: WordReference) => void;
   isBookmarked: (reference: WordReference) => boolean;

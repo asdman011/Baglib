@@ -53,6 +53,11 @@ export function visibleNotifications<T extends SourceInput>(records: readonly T[
   return records.filter(record => notificationSourceEnabled(record, id => enabled?.[id] !== false));
 }
 
+/** A prayer time or a dhikr means nothing the day after: such a notice leaves the list after a whole day. */
+export function notificationPast(record: Pick<NotificationRecord, 'kind' | 'createdAt'>, now = Date.now()): boolean {
+  return (record.kind === 'prayer' || record.kind === 'dhikr') && now - Date.parse(record.createdAt) >= 86_400_000;
+}
+
 /** Unread = created after the center was last opened, and still waiting (new or suppressed while focusing). */
 export function isUnread(record: Pick<NotificationRecord, 'createdAt' | 'status'>, seenAt: string | null): boolean {
   if (record.status !== 'new' && record.status !== 'suppressed') return false;

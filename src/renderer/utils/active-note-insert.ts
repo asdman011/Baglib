@@ -1,7 +1,7 @@
 /**
  * BagLib — Open-note insertion registry (KEY-581)
  *
- * Tracks active note editors (Notes tab NoteEditorPane, CompanionNotePane,
+ * Tracks active note editors (Notes tab NoteEditorPane,
  * QuickNoteScratchpad) so global search results can offer "Insert into open note"
  * from both the in-app modal and the standalone search window.
  */

@@ -25,6 +25,6 @@ for (const lang of ['ar', 'en'] as const) {
     assert.equal(document.querySelectorAll('input[type=checkbox][checked]').length, 0);
     assert.equal(document.querySelectorAll('input[type=date]').length, 1);
     assert.ok(html.includes(t('khatmahReminderNotice')));
-    assert.equal(document.querySelectorAll('select[disabled]').length, 2);
+    assert.equal(document.querySelectorAll('select[disabled]').length, 0, 'one script and one layout leave nothing to choose');
   });
 }

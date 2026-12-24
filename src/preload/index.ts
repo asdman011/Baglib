@@ -148,6 +148,7 @@ const quran: QuranAPI = {
   ayahTopics: query => ipcRenderer.invoke('quran:ayah-topics', query),
   searchTopics: query => ipcRenderer.invoke('quran:search-topics', query),
   topics: query => ipcRenderer.invoke('quran:topics', query),
+  mushafPagesForAyahs: query => ipcRenderer.invoke('quran:mushaf-pages-for-ayahs', query),
   structure: () => ipcRenderer.invoke('quran:structure'),
   similarAyahs: query => ipcRenderer.invoke('quran:similar-ayahs', query),
   setup: ids => ipcRenderer.invoke('quran:setup', ids),

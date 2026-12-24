@@ -750,6 +750,12 @@ export class QuranReader {
     if (!row) throw new Error('invalid-resource');
     return { pageNumber: row.page_number };
   }
+  /** The page of each reference ("2:142"), in one request: the starts of the surahs, or the ends of the juz. */
+  async mushafPagesForAyahs(packId: string, references: string[], scriptId?: string): Promise<number[]> {
+    const pages: number[] = [];
+    for (const reference of references) { const [surah, ayah] = reference.split(':').map(Number); pages.push((await this.mushafPageForAyah(packId, surah, ayah, scriptId)).pageNumber); }
+    return pages;
+  }
   async recitationAudio(packId: string, surah: number, ayah: number): Promise<QuranAyahAudio> {
     if (!Number.isInteger(surah) || surah < 1 || surah > 114 || !Number.isInteger(ayah) || ayah < 1 || ayah > 300) throw new Error('invalid-resource');
     const row = (await this.recitationSurah(packId, surah)).find(value => value.ayah === ayah);

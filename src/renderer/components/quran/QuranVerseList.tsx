@@ -1,14 +1,15 @@
 'use client';
 
-import { quranResourceName } from '../../../shared/quran-resource-names';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, BookmarkCheck, BookOpen, Copy, Info, Layers, Link2, MoreHorizontal, NotebookPen, Play, ScrollText, Shapes, Type } from 'lucide-react';
-import type { QuranPassage, QuranReaderSource } from '../../../shared/types/quran';
+import type { QuranPassage } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import { quranCopyText } from '../../utils/quran-reference-label';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { Menu } from '../ui/Menu';
 import { QuranTranslationText } from './QuranTranslationText';
+import { QuranBookPicker, QuranBookText } from './QuranBookText';
+import type { QuranBook } from './quran-books';
 import { QuranWordActions, useHoveredWord, verseQuickItems, type VerseActionHandlers } from './QuranWordActions';
 import type { VerseReference, VerseTab, WordReference } from './quran-reading-mode';
 
@@ -19,8 +20,11 @@ type Props = {
   /** Where to scroll; a new object scrolls again. */
   at: VerseReference;
   selection: { script: string; translation: string; meanings: string; transliteration: string };
-  translations: QuranReaderSource[];
-  onTranslation: (id: string) => void;
+  /** The books that can stand under the ayahs, and the one that does. */
+  books: readonly QuranBook[];
+  book?: QuranBook;
+  onBook: (key: string) => void;
+  onMoreBooks: () => void;
   showWords: boolean;
   onShowWords: (show: boolean) => void;
   surahs: QuranPassage['surahs'];
@@ -42,8 +46,11 @@ const icon = 'inline-flex items-center justify-center rounded-lg p-2 text-muted 
 const pill = 'inline-flex items-center gap-1.5 rounded-full border border-subtle px-3 py-1.5 hover:bg-canvas disabled:opacity-50';
 
 /** KEY-487: a surah verse by verse, or as a running translation, arranged as on quran.com. */
-export function QuranVerseList({ mode, at, selection, translations, onTranslation, showWords, onShowWords, surahs, t, lang, audio, actions, onOpen, onVisible, onSurah, onIntro, onCopy }: Props) {
+export function QuranVerseList({ mode, at, selection: chosen, books, book, onBook, onMoreBooks, showWords, onShowWords, surahs, t, lang, audio, actions, onOpen, onVisible, onSurah, onIntro, onCopy }: Props) {
   const { surah } = at;
+  const translation = book?.kind === 'translation' ? book.source.id : '';
+  const wordPack = book?.kind === 'meanings' ? book.source.id : chosen.meanings;
+  const selection = useMemo(() => ({ ...chosen, translation, meanings: wordPack }), [chosen, translation, wordPack]);
   const [data, setData] = useState<{ key: string; ayahs: Ayah[]; next: number | null; basmala?: string; profile: 'hafs' | 'warsh' } | null>(null);
   const [failed, setFailed] = useState('');
   const busy = useRef(false);
@@ -118,7 +125,7 @@ export function QuranVerseList({ mode, at, selection, translations, onTranslatio
   };
   const entry = surahs.find(item => item.number === surah);
   const name = (lang === 'ar' ? entry?.arabic : entry?.name) || t('quranSurahNumber', { number: surah });
-  const translationLang = translations.find(source => source.id === selection.translation)?.language;
+  const translationLang = book?.source.language;
   const translationDir = translationLang === 'ar' ? 'rtl' : translationLang === 'en' ? 'ltr' : 'auto';
   const profile = ready?.profile ?? 'hafs';
   const copy = (ayah: Ayah) => {
@@ -155,7 +162,7 @@ export function QuranVerseList({ mode, at, selection, translations, onTranslatio
           {showWords && item.transliteration && <span dir="ltr" className="font-sans text-xs leading-relaxed text-muted">{item.transliteration}</span>}
         </span>{' '}</React.Fragment>)}
       </div>
-      {ayah.translation && <div lang={translationLang} dir={translationDir} className="mt-3 text-start text-base leading-loose"><QuranTranslationText translation={ayah.translation} t={t} /></div>}
+      {book && !(showWords && book.kind === 'meanings') && <QuranBookText book={book} script={selection.script} surah={surah} ayah={ayah} t={t} />}
       <div className="mt-3 flex flex-wrap gap-1">
         {tabs.map(([tab, label, Icon]) => <button key={tab} type="button" data-verse-tab={tab} onClick={() => onOpen(reference, tab)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs leading-relaxed text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-primary"><Icon className="size-4 shrink-0" aria-hidden="true" />{t(label)}</button>)}
       </div>
@@ -169,14 +176,18 @@ export function QuranVerseList({ mode, at, selection, translations, onTranslatio
           <button type="button" disabled={!actions.play} title={actions.play ? undefined : t('quranAudioRecitationRequired')} onClick={() => actions.play?.({ surah, ayah: 1, word: 1 })} className={pill}><Play className="size-4" />{t('quranListen')}</button>
           <button type="button" onClick={onIntro} className={pill}><Info className="size-4" />{t('quranSurahIntro')}</button>
           {mode === 'verse' && selection.meanings && <button type="button" data-verse-words aria-pressed={showWords} onClick={() => onShowWords(!showWords)} className={`${pill} aria-pressed:border-primary aria-pressed:text-primary-text`}><Type className="size-4" />{t('quranWordByWord')}</button>}
-          {translations.length > 0 && <select data-verse-translation aria-label={t('quranTranslationChoice')} value={selection.translation} onChange={event => onTranslation(event.target.value)} className="min-w-0 max-w-48 rounded-full border border-subtle bg-canvas px-3 py-1.5">{(mode === 'verse' || !selection.translation) && <option value="">{t('quranOff')}</option>}{translations.map(source => <option key={source.id} value={source.id}>{quranResourceName(source, lang)}</option>)}</select>}
+          <QuranBookPicker books={books} value={book?.key ?? 'none'} none={mode === 'verse'} onChange={onBook} onMore={onMoreBooks} lang={lang} t={t} />
         </div>
       </header>
       {failed === key && <p role="alert" className="p-4 text-sm">{t('quranReaderError')}</p>}
       {!ready && failed !== key && <p role="status" className="p-8 text-center text-sm text-muted">{t('quranLoading')}</p>}
       {ready && (ready.ayahs[0]?.number ?? 1) > 1 && <button type="button" data-verses-previous onClick={() => void extend('previous')} className="mb-3 w-full rounded-xl border border-subtle p-2 text-sm hover:bg-canvas">{t('quranVersesPrevious')}</button>}
       {ready?.basmala && <p dir="rtl" lang="ar" className="py-3 text-center font-reading text-2xl leading-[2.5]">{ready.basmala}</p>}
-      {mode === 'translation' && ready && !selection.translation && <p className="p-8 text-center text-sm leading-loose text-muted">{t(profile === 'warsh' && !translations.length ? 'quranCompatibleStudyUnavailable' : 'quranTranslationNeeded')}</p>}
+      {mode === 'translation' && ready && !book && <p className="p-8 text-center text-sm leading-loose text-muted">{t(profile === 'warsh' ? 'quranCompatibleStudyUnavailable' : 'quranBookNeeded')}</p>}
+      {mode === 'translation' && book && book.kind !== 'translation' && ready?.ayahs.map(ayah => <article key={ayah.number} data-verse={ayah.number} aria-label={`${name} ${surah}:${ayah.number}`} className="border-b border-subtle px-1 py-5 sm:px-3">
+        <button type="button" onClick={() => onOpen({ surah, ayah: ayah.number, word: 1 })} dir="rtl" lang="ar" className="block w-full cursor-pointer rounded-lg text-start font-reading text-xl leading-[2.3] text-muted hover:text-main focus-visible:outline-2 focus-visible:outline-focus">{ayah.words.map(item => item.text).join(' ')}</button>
+        <QuranBookText book={book} script={selection.script} surah={surah} ayah={ayah} whole t={t} />
+      </article>)}
       {mode === 'translation' && ready && selection.translation && <div lang={translationLang} dir={translationDir} className="space-y-3 text-start text-lg leading-[2.1]">
         {ready.ayahs.map(ayah => <section key={ayah.number} data-verse={ayah.number} className={`rounded-xl px-2 py-1 ${playing === ayah.number ? 'bg-emerald-500/10' : 'hover:bg-surface'}`}>
           <button type="button" data-verse-open={ayah.number} onClick={() => onOpen({ surah, ayah: ayah.number, word: 1 })} title={t('quranVerseMore')} aria-label={`${t('quranVerseMore')} ${surah}:${ayah.number}`} className="me-2 inline-flex rounded-full border border-subtle px-2 text-xs leading-relaxed text-muted hover:text-main"><bdi>{number(ayah.number)}</bdi></button>

@@ -380,8 +380,6 @@ export const DashboardQuranCard: React.FC = () => {
             dir={dir}
             selectedAyah={null}
             onSelectAyah={NOOP}
-            onNavigatePage={NOOP}
-            onCopyText={NOOP}
           />
           <div
             aria-hidden="true"

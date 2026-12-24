@@ -59,6 +59,8 @@ const run = async (request: QuranReaderRequest) => {
         ? await reader!.rootWords(request.text, request.limit)
         : request.action === 'word-family'
         ? await reader!.wordFamily(request.word)
+        : request.action === 'mushaf-pages-for-ayahs'
+        ? await reader!.mushafPagesForAyahs(request.pack, request.references, request.script)
         : request.action === 'structure'
         ? await reader!.structure()
         : await reader!.similarAyahs(request.pack, request.surah, request.ayah);

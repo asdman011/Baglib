@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import { BookOpen, Languages, Rows3 } from 'lucide-react';
+import { BookOpen, Library, Rows3 } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import type { QuranReadingMode } from './quran-reading-mode';
 
-const options = [['verse', 'quranModeVerse', Rows3], ['arabic', 'quranModeArabic', BookOpen], ['translation', 'quranModeTranslation', Languages]] as const;
+const options = [['arabic', 'quranModeArabic', BookOpen], ['verse', 'quranModeVerse', Rows3], ['translation', 'quranModeTranslation', Library]] as const;
 
 /** KEY-487: quran.com's "Verse by verse | Reading (Arabic / Translation)" switch. */
 export function QuranReadingModes({ mode, onChange, t }: { mode: QuranReadingMode; onChange: (mode: QuranReadingMode) => void; t: (key: TranslationKey) => string }) {

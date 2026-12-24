@@ -26,11 +26,12 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { KHATMAH_CHANGED_EVENT } from '../../hooks/useKhatmah';
 import { requestRevisionIntent } from '../../libs/revision-intent';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { civilDate, addCivilDays } from '../../../shared/study-planner';
 import { navigateStudyReference } from '../../utils/study-navigation';
-import { QuranWirdSettingsModal } from './QuranWirdSettingsModal';
+import { WirdSettingsModal } from '../quran/QuranWird';
 import type { PrerequisiteHint } from '../../../shared/study-prerequisites';
 import {
   WEEKLY_RHYTHM_SETTINGS_KEY,
@@ -58,6 +59,7 @@ export function TodayStudyPanel() {
   const [swappedIds, setSwappedIds] = useState<string[]>([]);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isWirdSettingsOpen, setIsWirdSettingsOpen] = useState(false);
+  const [wirdVersion, setWirdVersion] = useState(0);
   const [prereqHints, setPrereqHints] = useState<PrerequisiteHint[]>([]);
   const [settingsDraft, setSettingsDraft] = useState<WeeklyRhythmConfig>(DEFAULT_WEEKLY_RHYTHM);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -251,7 +253,7 @@ export function TodayStudyPanel() {
       alive = false;
       window.removeEventListener(MEMORISE_PLANS_CHANGED, again);
     };
-  }, [t, todayStr]);
+  }, [t, todayStr, wirdVersion]);
 
   // Evaluate weekly rhythm for the current 7-day week (Saturday through Friday)
   const rhythmEvaluation = useMemo(() => {
@@ -345,6 +347,7 @@ export function TodayStudyPanel() {
     try {
       const taskId = (step.payload as { taskId?: string })?.taskId;
       await window.electronAPI?.studyWird?.complete?.(todayStr, taskId);
+      window.dispatchEvent(new Event(KHATMAH_CHANGED_EVENT));
       setCandidates(prev => prev.filter(c => c.id !== step.id));
     } catch {}
   };
@@ -931,13 +934,9 @@ export function TodayStudyPanel() {
       )}
 
       {/* Quran Wird Settings Modal */}
-      <QuranWirdSettingsModal
+      <WirdSettingsModal
         isOpen={isWirdSettingsOpen}
-        onClose={() => setIsWirdSettingsOpen(false)}
-        onSaved={() => {
-          // Trigger reload of settings and candidate steps
-          window.dispatchEvent(new CustomEvent(WEEKLY_RHYTHM_CHANGED_EVENT));
-        }}
+        onClose={() => { setIsWirdSettingsOpen(false); window.dispatchEvent(new CustomEvent(WEEKLY_RHYTHM_CHANGED_EVENT)); setWirdVersion(value => value + 1); }}
       />
     </section>
   );

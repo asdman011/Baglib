@@ -1,0 +1,33 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { QuranMushafPage } from '../../../shared/types/quran';
+
+const KEPT = 14;
+/**
+ * The pages around the one being read, fetched before they are needed and kept for a while, so turning a page never waits
+ * and never shows a message in place of the page.
+ */
+export function useMushafPages(layout: string | undefined, script: string, page: number, onError: (cause: unknown) => void) {
+  const key = JSON.stringify([layout, script]);
+  const [held, setHeld] = useState<{ key: string; pages: Map<number, QuranMushafPage> }>({ key, pages: new Map() });
+  const asked = useRef(new Set<string>());
+  const failed = useRef(onError);
+  useEffect(() => { failed.current = onError; });
+  const pages = held.key === key ? held.pages : null;
+  const total = pages?.values().next().value?.totalPages ?? 604;
+  const want = useCallback((number: number, loud: boolean) => {
+    const id = `${key}:${number}`;
+    if (!layout || !script || number < 1 || asked.current.has(id)) return;
+    asked.current.add(id);
+    void window.electronAPI?.quran?.mushafPage({ pack: layout, page: number, script }).then(result => {
+      if (!result.ok) throw new Error(result.error);
+      setHeld(before => {
+        const next = new Map(before.key === key ? before.pages : []);
+        next.set(number, result.data);
+        for (const old of [...next.keys()].sort((a, b) => Math.abs(b - number) - Math.abs(a - number))) { if (next.size <= KEPT) break; next.delete(old); asked.current.delete(`${key}:${old}`); }
+        return { key, pages: next };
+      });
+    }).catch(cause => { asked.current.delete(id); if (loud) failed.current(cause); });
+  }, [key, layout, script]);
+  useEffect(() => { want(page, true); for (const step of [1, -1, 2, -2, 3]) if (page + step <= total) want(page + step, false); }, [want, page, total]);
+  return { pages: pages ?? new Map<number, QuranMushafPage>(), total };
+}

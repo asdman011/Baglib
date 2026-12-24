@@ -9,7 +9,73 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
   const ended = async tour => { await until("!document.querySelector('[data-tour-card]')", `${tour} guide ends`, 6000); check(`the ${tour} guide reaches its end`, await js(`window.electronAPI.settings.get('onboarding.v1').then(v => v.tours?.done?.${tour} === true)`)); };
   const fill = () => click('[data-tour-fill]');
   await click('[data-welcome-leave]'); await until("!!document.querySelector('[data-first-steps]') && !document.querySelector('[data-welcome]')", 'Home');
+  const words = () => js("[...document.querySelectorAll('[data-quran-mushaf=\"\"] .mushaf-svg-surface [data-surah][data-aya]')].map(e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, s: +e.dataset.surah, a: +e.dataset.aya }; })");
+  const openQuran = async () => {
+    await until("window.electronAPI.quran.readerCatalog().then(r => r.ok && r.data.sources.some(s => s.kind === 'mushaf-layout') && r.data.sources.some(s => s.kind === 'tafsir') && r.data.sources.some(s => s.kind === 'translation') && r.data.sources.some(s => s.kind === 'ayah-theme'))", 'the Quran is unpacked', 120_000);
+    await click('[data-pinned-place=quran]'); await until("document.querySelectorAll('[data-quran-mushaf=\"\"] .mushaf-svg-surface [data-aya]').length > 5", 'the page', 40_000); await pause(900);
+    await js("document.querySelector('[data-tour-offer-no]')?.click()");
+  };
+  const press = async at => { input('mouseMove', at.x, at.y); await pause(60); input('mouseDown', at.x, at.y); input('mouseUp', at.x, at.y); };
+  const pageNow = () => js("Number(document.querySelector('[data-quran-page-input]').value)");
+  const settle = async page => { await until(`Number(document.querySelector('[data-quran-page-input]').value) === ${page} && !!document.querySelector('[data-quran-slot="${page}"] [data-quran-mushaf=""] [data-aya]')`, `page ${page}`); await pause(450); };
   const guides = {
+    /** KEY-814: the Mushaf: pages on a strip, one joined selection, the ayah bar, the side list, themes and options. */
+    async quran() {
+      await openQuran(); await shot('mushaf');
+      await js("window.said = []; new MutationObserver(() => { for (const e of document.querySelectorAll('[data-quran-reader] [role=status]:not(.sr-only)')) { const s = e.innerText.trim(); if (s && !window.said.includes(s)) window.said.push(s); } }).observe(document.body, { subtree: true, childList: true, characterData: true })");
+      const strip = await box('[data-quran-strip]');
+      for (const page of [2, 3, 4]) { await key('Left'); await settle(page); }
+      win.webContents.sendInputEvent({ type: 'mouseWheel', x: strip.x + strip.w / 2, y: strip.y + 200, deltaX: 0, deltaY: -120 }); await settle(5); check('the wheel turns one page', await pageNow() === 5);
+      for (let i = 0; i < 4; i++) { await key('Left'); await pause(70); } await settle(9);
+      check('pages turned with no message in between', (await js('window.said.join(" | ")')) === '', await js('window.said.join(" | ")'));
+      const middle = await js("(() => { const r = document.querySelector('[data-quran-mushaf=\"\"] .mushaf-svg-surface').getBoundingClientRect(), b = document.querySelector('[data-quran-strip]').getBoundingClientRect(); return Math.abs(r.x + r.width / 2 - b.x - b.width / 2); })()");
+      check('the page stands in the middle', middle < 3, String(middle)); await shot('turned');
+      await click('[data-quran-turn="10"]'); await settle(10);
+      // The person's drag over several lines.
+      const w = await words(), rows = [...new Set(w.map(word => Math.round(word.y / 25)))].sort((a, b) => a - b), near = (row, side) => w.filter(word => Math.abs(word.y / 25 - row) < .9).sort((a, b) => side * (a.x - b.x));
+      const from = near(rows[3], -1)[3], to = near(rows[Math.min(rows.length - 2, 9)], 1)[3];
+      input('mouseMove', from.x, from.y); input('mouseDown', from.x, from.y); for (let i = 1; i <= 12; i++) { input('mouseMove', from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12, { modifiers: ['leftButtonDown'] }); await pause(25); } input('mouseUp', to.x, to.y); await pause(300);
+      const range = await js("document.querySelector('[data-quran-region=range]')?.getAttribute('d') ?? ''");
+      check('the selection is one block', (range.match(/M/g) || []).length === 1, range.slice(0, 80)); await until("!!document.querySelector('[data-quran-ayah-bar]')", 'the bar'); await shot('selection');
+      await click('[data-ayah-tool=highlight]'); await pause(200); await shot('colours'); await click('[data-ayah-color=emerald]'); await until("!!document.querySelector('[data-quran-region=mark]')", 'the highlight'); check('the choice is let go', await js("!document.querySelector('[data-quran-region=range]') && !document.querySelector('[data-quran-ayah-bar]')"));
+      const one = (await words())[4]; await press(one); await until("!!document.querySelector('[data-quran-ayah-bar]')", 'the bar on an ayah'); check('the whole ayah is marked, and no card opens', await js("!!document.querySelector('[data-quran-region=selected]') && !document.querySelector('[data-quran-reader] [role=dialog]')")); await shot('ayah');
+      await click('[data-ayah-tool=save]'); await click('[data-quran-saved]'); await until("document.querySelectorAll('[data-quran-bookmark]').length === 1", 'the saved ayah'); await shot('saved');
+      await press((await words())[4]); await until("!!document.querySelector('[data-quran-ayah-bar]')", 'the bar'); await click('[data-ayah-tool=save]'); await until("document.querySelectorAll('[data-quran-bookmark]').length === 0", 'the ayah let go again');
+      await click('[data-quran-side-tab=surahs]'); await pause(300); await shot('surahs'); await click('[data-quran-surah-search]'); await type(ar ? 'الكهف' : 'kahf'); await key('Return'); await settle(293); check('a surah is found and opened', true);
+      await press((await words())[3]); await until("!!document.querySelector('[data-quran-ayah-bar]')", 'the bar'); await click('[data-ayah-tool=note]'); await until("!!document.querySelector('[data-note-side-panel]') && getComputedStyle(document.querySelector('[data-note-side-panel]')).visibility === 'visible'", 'the note'); await type('note'); await shot('note'); await click('[data-note-panel-save]'); await until("!!document.querySelector('[data-note-panel-list]')", 'the note is kept'); await key('Escape');
+      await until("!!document.querySelector('[data-quran-note-marker]')", 'the mark in the margin');
+      await click('[data-quran-side-close]'); await pause(300);
+      await press((await words())[3]); await until("!!document.querySelector('[data-quran-ayah-bar]')", 'the bar'); await click('[data-ayah-tool=tafsir]'); await until("!!document.querySelector('[data-quran-verse-window] [data-verse-tafsir]')", 'the tafsir'); await pause(700); await shot('tafsir'); check('the page stays in use beside the tafsir', await js("document.querySelectorAll('[data-quran-mushaf=\"\"] [data-aya]').length > 5")); await click('[data-verse-window-close]');
+      await click('[data-quran-options]'); await until("!!document.querySelector('[data-quran-options-panel]')", 'the options'); await pause(200); await shot('options'); await js("document.querySelector('[data-quran-sources] summary').click()"); await pause(250); await shot('options-sources');
+      if (await js("!!document.querySelector('[data-quran-option=themes]')")) { await click('[data-quran-option=themes]'); await key('Escape'); await until("document.querySelectorAll('[data-quran-theme-title]').length > 0", 'the themes'); await pause(500); await shot('themes'); } else console.log('PASS no theme data here'), await key('Escape');
+      win.setContentSize(960, 680); await pause(900); check('the bar fits a narrow window', await js("(() => { const e = document.querySelector('[data-quran-bar]'); return e.scrollWidth <= e.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; })()")); await shot('narrow'); win.setContentSize(1440, 900);
+      const said = await js('window.said.join(" | ")'); check('nothing was ever said to be missing', !/install|ثبّت|تثبيت/i.test(said), said);
+    },
+    /** The other Quran screens, for looking at. */
+    async quranmore() {
+      await openQuran();
+      for (const view of ['khatmah', 'frequency', 'resources']) { await click('[data-quran-options]'); await click(`[data-quran-option=${view}]`); await until(`!!document.querySelector('[data-quran-view-title=${view}]')`, view); await pause(1500); await shot(view); if (view === 'khatmah') { await click('[data-wird-offer-set]'); await until("!!document.querySelector('[data-wird-setup]')", 'the wird from here'); await click('[data-wird-save]'); await until("!!document.querySelector('[data-khatmah-card]')", 'the wird card'); await pause(400); await shot('khatmah-card'); await js("[...document.querySelectorAll('section[aria-label] header button')].at(-1).click()"); await pause(500); await shot('khatmah-new'); } await click('[data-quran-view=reader]'); await pause(300); }
+      await click('[data-quran-options]'); await click('[data-quran-option=intro]'); await pause(1200); await shot('intro');
+    },
+    /** KEY-814: the books under the ayahs, and the daily wird from setting it to finishing it. */
+    async wird() {
+      await openQuran();
+      await click('[data-quran-mode=verse]'); await until("document.querySelectorAll('[data-verse]').length > 3", 'the verses'); await pause(1200); await shot('verse');
+      const books = await js("[...document.querySelectorAll('[data-quran-book-picker] option')].map(o => o.value)"); check('there are books to choose from', books.some(b => b.startsWith('tafsir:')) && books.some(b => b.startsWith('translation:')) && books.includes('none'), books.join());
+      const choose = value => js(`(() => { const e = document.querySelector('[data-quran-book-picker]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await choose(books.find(b => b.startsWith(ar ? 'translation:' : 'tafsir:'))); await pause(1500); await shot('verse-other-book'); check('the other book stands under the ayahs', await js(ar ? "!!document.querySelector('[data-verse] [lang=en], [data-verse] [dir=ltr].mt-3, [data-verse] [dir=auto].mt-3')" : "document.querySelector('[data-quran-book=tafsir]').innerText.length > 40"));
+      await choose(books.find(b => b.startsWith('tafsir:'))); await click('[data-quran-mode=translation]'); await pause(1500); await shot('books'); check('a tafsir can be read by itself', await js("document.querySelectorAll('[data-verse] [data-quran-book=tafsir]').length > 2"));
+      await click('[data-quran-mode=arabic]'); await until("!!document.querySelector('[data-quran-strip]')", 'the Mushaf'); await pause(700);
+      check('no wird is set yet', await js("document.querySelector('[data-quran-wird]').dataset.quranWird === 'none'"));
+      await click('[data-quran-wird]'); await until("!!document.querySelector('[data-wird-setup]')", 'the setup'); await click('[data-wird-prayers]'); await pause(250); await shot('wird-setup'); await click('[data-wird-save]');
+      await until("document.querySelector('[data-quran-wird]').dataset.quranWird === 'open'", 'the wird', 30_000); await pause(300); const first = await js("document.querySelector('[data-quran-wird]').title"); check('the first day is the first juz: 21 pages', /21|٢١/.test(first), first);
+      await click('[data-quran-wird]'); await pause(250); await shot('wird-question'); await click('[data-wird-yes]'); await until("document.querySelector('[data-quran-wird]').dataset.quranWird === 'done'", 'finished'); await pause(300); await shot('wird-finished');
+      await click('[data-quran-wird]'); await pause(200); await shot('wird-after'); await click('[data-wird-undo]'); await until("document.querySelector('[data-quran-wird]').dataset.quranWird === 'open'", 'taken back');
+      await key('Escape'); await pause(200); if (!await js("!!document.querySelector('[data-quran-wird-panel]')")) await click('[data-quran-wird]'); await click('[data-wird-keep]'); await pause(500); check('reading goes on at the first page left', await pageNow() === 1);
+      await js("document.hasFocus = () => true; window.dispatchEvent(new Event('focus'))"); // the test window is off-screen and never has the focus
+      await pause(21_500); check('a page read for twenty seconds counts by itself', /\b1 |١ /.test(await js("document.querySelector('[data-quran-wird]').title").then(s => s.split('·')[1])), await js("document.querySelector('[data-quran-wird]').title"));
+      await click('[data-app-launcher]'); await pause(400); await click('[data-notification-bell]'); await until("!!document.querySelector('[data-focus-mode]')", 'the notifications'); await pause(400); await click('[data-focus-mode]'); await pause(300); await shot('focus-mode'); check('focus mode is on', await js("document.querySelector('[data-focus-mode]').ariaChecked === 'true' && !!document.querySelector('[data-focus-mode-on]')"));
+    },
     /** KEY-801: the pinned places. KEY-811: the ten Mu'allaqat. */
     async pins() {
       const pins = () => js("[...document.querySelectorAll('[data-pinned-place]')].map(e => e.dataset.pinnedPlace).join()");

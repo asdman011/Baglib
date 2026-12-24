@@ -15,6 +15,8 @@ import { notificationService, notificationLanguage } from './notifications';
 import { translations } from '../../renderer/translations';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import { QuranWirdService } from '../services/quran-wird.service';
+import { khatmahService } from '../services/quran/khatmah-reminders';
+import { localDate } from '../../shared/khatmah';
 
 function repository(event: IpcMainInvokeEvent): StudyPlannerRepository {
   const frame = event.senderFrame;
@@ -118,9 +120,10 @@ export function registerStudyPlannerIpc(): void {
       settingsRepo: new SqliteSettingsRepository(db),
       plannerRepo: new StudyPlannerRepository(db),
       quranDirectory: quranDir,
+      khatmah: khatmahService,
     });
   };
-  ipcMain.handle('study-planner:wird-get-config', event => wirdService(event).getConfig());
+  ipcMain.handle('study-planner:wird-get-config', event => wirdService(event).currentConfig(localDate()));
   ipcMain.handle('study-planner:wird-save-config', (event, input: unknown) => wirdService(event).saveConfig(input));
   ipcMain.handle('study-planner:wird-sync-today', (event, todayStr: unknown) => {
     if (typeof todayStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(todayStr)) throw new Error('invalid-request');

@@ -94,7 +94,7 @@ for (const lang of ['ar', 'en'] as const) {
       assert.equal(window.document.querySelectorAll('select option').length, 15);
       assert.equal(refreshes, 0);
       await click('quranRefresh');
-      assert.equal(refreshes, 14);
+      assert.equal(refreshes, 1); // the screen opens on the tafsirs (KEY-814)
       await click('quranDownload');
       assert.equal(downloads, 1);
       await click('quranAllResources');

@@ -7,7 +7,7 @@ import { useToast } from '../ui/Toast';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
 import { PICTURE_TYPES } from '../../../shared/note-pictures';
-import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
+import { openQuickNoteModal } from '../../utils/study-navigation';
 import type { PictureEdit, SelectedPicture } from '../../../shared/reader-picture';
 
 const ico = 'size-4';
@@ -145,7 +145,7 @@ export function PictureActions({ open, onClose, bookTitle, pageLink, onBookmark,
           : <textarea dir="auto" lang={lang} rows={10} data-picture-ocr-text value={text.value} placeholder={t('readerPictureOcrEmpty')} onChange={event => setText({ ...text, value: event.target.value })} className={`${field} leading-loose`} />}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={action} disabled={text.busy || !text.value} onClick={() => void attempt(async () => { await navigator.clipboard.writeText(text.value); done(t('readerPictureTextCopied')); })}><Copy className={ico} />{t('readerPictureTextCopy')}</button>
-          <button type="button" className={action} disabled={text.busy || !text.value} onClick={() => { const { value, selected: from } = text; setText(null); openCompanion(); setTimeout(() => insertIntoCompanion(`\n> ${value.split('\n').join('\n> ')}\n\n${pageLink(from.page)}\n`), 350); }}><NotebookPen className={ico} />{t('readerPictureNote')}</button>
+          <button type="button" className={action} disabled={text.busy || !text.value} onClick={() => { const { value, selected: from } = text; setText(null); openQuickNoteModal(`\n> ${value.split('\n').join('\n> ')}\n\n${pageLink(from.page)}\n`); }}><NotebookPen className={ico} />{t('readerPictureNote')}</button>
         </div>
       </div>
     </Modal>}

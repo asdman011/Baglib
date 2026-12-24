@@ -28,7 +28,6 @@ import { EnglishPoetryNarration } from './EnglishPoetryNarration';
 import { PoetryNarrations } from './PoetryNarrations';
 import { SavedPoetryNotes } from './SavedPoetryNotes';
 import { PoetBiography } from './PoetBiography';
-import { useCompanionContext } from '../../utils/companion-context';
 import { openMemorise } from '../knowledge/MemoriseModal';
 import { PoemDeckDialog, type PoemDeckSource } from '../knowledge/PoemDeckDialog';
 
@@ -67,12 +66,6 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const poemRef = poemListRef(poem.id);
   const poemListItem = { kind: 'poem' as const, itemRef: poemRef, label: [poem.title, poem.poet_name].filter(Boolean).join(' — ') };
   const poemMembership = useListMembership('poem', [poemRef]);
-  // The companion note pane links to the open poem, at the verses it was opened on.
-  useCompanionContext('bayan', () => {
-    const from = Math.max(0, Math.min(Number.isSafeInteger(initialVerse) ? initialVerse! : 0, Math.max(verses.length - 1, 0)));
-    const to = Math.max(from, Math.min(Number.isSafeInteger(initialTo) ? initialTo! : from + (paired ? 1 : 0), Math.max(verses.length - 1, 0)));
-    return { kind: 'poem', target: `poetry:ashaar:${poem.id}:${from}:${to}`, label: [poem.poet_name, poem.title].filter(Boolean).join(' — ') };
-  }, [poem.id, initialVerse, initialTo, verses.length, paired]);
   const [justify, setJustify] = useState(false);
   const [offset, setOffset] = useState(() => Math.floor(targetRow / 100) * 100);
   const [copied, setCopied] = useState(false);

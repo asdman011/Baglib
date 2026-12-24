@@ -21,7 +21,6 @@ import { readSnapshot } from '../../../shared/workspace-tabs';
 import { splitLectureDrop } from '../../utils/book-drop';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { localAssetUrl } from '../../utils/file-path-helper';
-import { useCompanionContext } from '../../utils/companion-context';
 
 import { activeCueIndex, isRtlCue, type SubtitleCue } from '../../../shared/subtitles';
 import { LectureSeriesList } from './LectureSeriesList';
@@ -221,11 +220,6 @@ function Player({ lecture, seek, onChanged, next, onNext, onProgress, autoplay, 
     };
   }, [lecture.id]);
 
-  // The companion note pane reads the playback time when it needs it, so links and line stamps are exact.
-  useCompanionContext('lectures', () => {
-    const at = media.current?.currentTime ?? 0;
-    return { kind: 'lecture', target: lectureTarget(lecture.id, at), label: label(at) };
-  }, [lecture.id, lecture.title]);
   const note = () => { const at = media.current?.currentTime ?? 0; passageNote(lectureTarget(lecture.id, at), label(at)); };
   const saveNote = async () => {
     if (!draft.trim() || noteStatus === 'saving') return;

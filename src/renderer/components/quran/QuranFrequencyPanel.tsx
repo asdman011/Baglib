@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
 import { GitBranch } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
@@ -72,7 +73,6 @@ export function QuranFrequencyPanel() {
     <div className="mx-auto max-w-3xl space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="font-display text-lg font-bold">{t('quranFrequencyTitle')}</h2>
           <p className="text-xs text-muted leading-relaxed">{t('quranFrequencySource')}</p>
         </div>
         {family === 'root' && (
@@ -88,16 +88,16 @@ export function QuranFrequencyPanel() {
         )}
       </header>
       <div className="flex flex-wrap gap-2">
-        <div role="group" aria-label={t('quranFrequencyTitle')} className="flex gap-1">{(['root', 'lemma'] as const).map(value => <button key={value} type="button" aria-pressed={family === value} onClick={() => { setFamily(value); setOpen(null); }} className={`rounded-lg px-3 py-2 text-sm ${family === value ? 'bg-pale-sky-600 text-white' : 'border border-subtle'}`}>{t(value === 'root' ? 'quranMorphologyRoot' : 'quranMorphologyLemma')}</button>)}</div>
+        <div role="group" aria-label={t('quranFrequencyTitle')} className="flex rounded-xl bg-surface p-0.5 border border-subtle">{(['root', 'lemma'] as const).map(value => <button key={value} type="button" aria-pressed={family === value} onClick={() => { setFamily(value); setOpen(null); }} className="cursor-pointer rounded-lg px-3 py-1.5 text-sm text-muted focus-visible:outline-2 focus-visible:outline-focus aria-pressed:bg-primary/12 aria-pressed:font-semibold aria-pressed:text-primary-text">{t(value === 'root' ? 'quranMorphologyRoot' : 'quranMorphologyLemma')}</button>)}</div>
         <input value={text} onChange={event => setText(event.target.value)} maxLength={100} dir="rtl" lang="ar" placeholder={t('quranFrequencySearch')} aria-label={t('quranFrequencySearch')} className={`${control} flex-1`} />
-        <label className="flex items-center gap-2 text-sm"><span>{t('quranFrequencySurah')}</span><input type="number" min={0} max={114} value={surah || ''} placeholder={t('quranFrequencyAll')} onChange={event => setSurah(Math.min(114, Math.max(0, Number(event.target.value) || 0)))} className={`${control} w-24`} /></label>
+        <label className="flex items-center gap-2 text-sm"><span>{t('quranFrequencySurah')}</span><select data-frequency-surah value={surah} onChange={event => setSurah(Number(event.target.value))} className={control}><option value={0}>{t('quranFrequencyAll')}</option>{(lang === 'ar' ? SURAH_NAMES_AR : SURAH_NAMES_EN).map((name, index) => <option key={index} value={index + 1}>{number.format(index + 1)} · {name}</option>)}</select></label>
       </div>
       {missing && <p role="alert" className="text-sm leading-relaxed">{t('quranFrequencyMissing')}</p>}
       {data && <p className="text-xs text-muted">{t('quranFrequencyTotal', { total: number.format(data.total), distinct: number.format(data.distinct) })}</p>}
       {data && data.rows.length === 0 && <p className="text-sm text-muted">{t('noSearchResults')}</p>}
       <ol className="space-y-1">{data?.rows.map(row => {
         const st = cardState[row.text];
-        return <li key={row.text} className="rounded-lg border border-subtle px-3 py-2 space-y-1">
+        return <li key={row.text} className="group rounded-xl bg-surface px-4 py-2 space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button type="button" aria-expanded={open?.text === row.text} onClick={() => open?.text === row.text ? setOpen(null) : void showPlaces(row.text)} className="flex flex-1 items-center justify-between gap-3 text-start">
               <span dir="rtl" lang="ar" className="font-reading text-xl leading-loose">{row.text}</span>
@@ -109,7 +109,7 @@ export function QuranFrequencyPanel() {
                 data-frequency-make-root-card={row.text}
                 disabled={st?.busy}
                 onClick={() => void makeRootCard(row.text)}
-                className="rounded-lg border border-subtle bg-surface px-2.5 py-1 text-xs font-semibold hover:bg-canvas disabled:opacity-50"
+                className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-primary-text opacity-0 hover:bg-canvas focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-50"
               >
                 {t('quranMakeRootCard')}
               </button>

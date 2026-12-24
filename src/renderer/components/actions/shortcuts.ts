@@ -18,7 +18,6 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
     { id: 'new-note', key: 'n', code: 'KeyN', mod: true, shift: true, scopes: ['global'], labelKey: 'studyNewNote' },
     { id: 'navigation', key: 'b', code: 'KeyB', aliases: ['لا'], mod: true, scopes: ['global'], labelKey: 'appLauncher' },
     { id: 'help', key: '?', aliases: ['؟'], scopes: ['global'], labelKey: 'shortcutSheet' },
-    { id: 'companion', key: 'm', code: 'KeyM', aliases: ['ة', '’'], mod: true, shift: true, scopes: ['reader', 'quran', 'sunnah', 'bayan'], labelKey: 'companionOpen' },
     { id: 'context-menu', key: 'F10', shift: true, scopes: ['global'], labelKey: 'ctxActions' },
     { id: 'context-menu-key', key: 'ContextMenu', scopes: ['global'], labelKey: 'ctxActions' },
     { id: 'reader-toolbar', key: 'm', code: 'KeyM', alt: true, scopes: ['reader'], labelKey: 'readerToolbarShow' },

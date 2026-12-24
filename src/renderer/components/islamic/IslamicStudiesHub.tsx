@@ -9,7 +9,7 @@ import { useKhatmah } from '../quran/useKhatmah';
 import { khatmahStats, localDate, pageRanges } from '../../../shared/khatmah';
 import { openQuranPage } from '../../utils/quran-navigation';
 import type { QuranWirdConfig } from '../../../shared/quran-wird';
-import { QuranWirdSettingsModal } from '../dashboard/QuranWirdSettingsModal';
+import { WirdSettingsModal } from '../quran/QuranWird';
 
 const entries = [
   { kind:'quran', view:'quran', label:'navQuran', Icon:BookMarked },
@@ -36,7 +36,7 @@ export function IslamicStudiesHub() {
     void load();
     window.addEventListener('baglib:continue-reading',load);
     return () => { alive = false; window.removeEventListener('baglib:continue-reading',load); };
-  }, []);
+  }, [wirdSettings]);
   const open = (target: string) => { void navigateStudyReference(target, books, openBookForReading, () => {}).catch(() => setFailed(true)); };
   const today = localDate();
   return <section data-islamic-hub dir={dir} className="min-h-0 flex-1 overflow-auto bg-canvas p-4 text-main sm:p-8">
@@ -52,13 +52,13 @@ export function IslamicStudiesHub() {
         </article>)}
       </div></section>
       <section className="rounded-2xl border border-subtle bg-surface p-5"><h2 className="font-semibold leading-loose">{t('statisticsWird')}</h2>
-        {wird && <><p className="my-2 text-sm leading-loose">{t(wird.profile === 'warsh' ? 'quranProfileWarsh' : 'quranProfileHafs')} · {t('statisticsQuranPosition', {surah:wird.currentPosition.surah.toLocaleString(lang), ayah:wird.currentPosition.ayah.toLocaleString(lang)})}</p><p className="text-xs text-muted">{t(wird.lastCompletedDate === today ? 'khatmahTodayDone' : 'todayWirdStepSubtitle')}</p><button type="button" className="mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => open('quran:' + wird.profile + ':' + wird.currentPosition.surah + ':' + wird.currentPosition.ayah)}>{t('khatmahReadToday')}</button></>}
+        {wird && <><p className="my-2 text-sm leading-loose">{t('statisticsQuranPosition', {surah:wird.currentPosition.surah.toLocaleString(lang), ayah:wird.currentPosition.ayah.toLocaleString(lang)})}</p><p className="text-xs text-muted">{t(wird.lastCompletedDate === today ? 'khatmahTodayDone' : 'todayWirdStepSubtitle')}</p><button type="button" className="mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => open('quran:' + wird.profile + ':' + wird.currentPosition.surah + ':' + wird.currentPosition.ayah)}>{t('khatmahReadToday')}</button></>}
         <button type="button" className="ms-2 mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => setWirdSettings(true)}>{t('quranWirdSettingsButton')}</button>
       </section>
       <section><h2 className="mb-3 font-semibold">{t('khatmahProgress')}</h2>{!khatmah.loading && !khatmah.plans.length && <p className="rounded-2xl border border-dashed border-subtle p-5 text-sm leading-loose text-muted">{t('khatmahEmpty')}</p>}
         <div className="grid gap-4 sm:grid-cols-2">{khatmah.plans.map(plan => { const stats=khatmahStats(plan,today); return <article key={plan.id} className="rounded-2xl border border-subtle bg-surface p-5 space-y-3"><h3 dir="auto" className="font-semibold">{plan.title}</h3><p className="text-xs text-muted">{t(plan.binding.profile === 'warsh' ? 'quranProfileWarsh' : 'quranProfileHafs')}</p><progress aria-label={t('khatmahProgress')} max={604} value={stats.completed} className="w-full accent-primary" /><p className="text-sm">{t('khatmahProgressValue',{pages:stats.completed.toLocaleString(lang),percent:stats.percent.toLocaleString(lang,{maximumFractionDigits:1})})}</p><p className="text-sm leading-loose">{stats.todayPages.length ? t('khatmahPages',{pages:pageRanges(stats.todayPages)}) : t(plan.paused ? 'khatmahPaused' : 'khatmahTodayDone')}</p><button type="button" disabled={!stats.todayPages.length} className="rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-40" onClick={() => openQuranPage({script:plan.script,layout:plan.layout,page:stats.todayPages[0],khatmah:plan.id})}>{t('khatmahReadToday')}</button></article>; })}</div>
       </section>
     </div>
-    <QuranWirdSettingsModal isOpen={wirdSettings} onClose={() => setWirdSettings(false)} onSaved={setWird} />
+    <WirdSettingsModal isOpen={wirdSettings} onClose={() => setWirdSettings(false)} />
   </section>;
 }

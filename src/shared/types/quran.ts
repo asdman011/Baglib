@@ -132,6 +132,7 @@ export interface QuranAPI {
   ayahTopics: (query: { surah: number; ayah: number; pack?: string }) => Promise<QuranResult<QuranTopic[]>>;
   searchTopics: (query: { text: string; pack?: string }) => Promise<QuranResult<QuranTopic[]>>;
   topics: (query: { ids: number[]; pack?: string }) => Promise<QuranResult<QuranTopic[]>>;
+  mushafPagesForAyahs: (query: { pack: string; references: string[]; script?: string }) => Promise<QuranResult<number[]>>;
   structure: () => Promise<QuranResult<QuranStructure>>;
   similarAyahs: (query: { surah: number; ayah: number; pack?: string }) => Promise<QuranResult<QuranSimilarAyah[]>>;
   frequency: (query: QuranFrequencyQuery) => Promise<QuranResult<QuranFrequency>>;

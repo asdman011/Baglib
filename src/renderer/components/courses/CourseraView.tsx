@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, Library, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
-import { insertIntoCompanion, openCompanion } from '../../utils/companion-context';
+import { openQuickNoteModal } from '../../utils/study-navigation';
 import { CourseNotes } from './CourseNotes';
 import { PathwaysTabs } from './PathwaysTabs';
 import { courseSlugOf } from '../../../shared/course-notes';
@@ -14,7 +14,7 @@ import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, Course
 /**
  * KEY-461: Coursera inside BagLib. The page itself is a live browser view owned by the main process, placed over the
  * placeholder below. BagLib's tools sit around it: navigation, clip-to-note, page link, progress sync and the
- * companion note pane (which opens beside this view like it does beside the reader).
+ * quick note.
  */
 
 // Anything that floats over the workspace. While one is open the live page steps aside and a still image stays.
@@ -125,12 +125,6 @@ export function CourseraView() {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const toCompanion = (text: string) => {
-    openCompanion();
-    // The pane mounts its editor on the next frames when it was closed.
-    setTimeout(() => insertIntoCompanion(text), 350);
-  };
-
   const pageLink = (title: string, url: string) => `[${(title || url).replace(/[[\]]/gu, '')}](${url})`;
 
   const clip = async () => {
@@ -138,14 +132,12 @@ export function CourseraView() {
     const picked = await api.viewSelection();
     if (!picked.text.trim()) { setMessage(t('courseraClipEmpty')); return; }
     const quote = picked.text.trim().split(/\r?\n/u).map(line => `> ${line}`).join('\n');
-    toCompanion(`${quote}\n— ${pageLink(picked.title, picked.url)}\n`);
-    setMessage(t('courseraClipped'));
+    openQuickNoteModal(`${quote}\n— ${pageLink(picked.title, picked.url)}\n`);
   };
 
   const linkPage = () => {
     if (!state.url) return;
-    toCompanion(`${pageLink(state.title, state.url)} `);
-    setMessage(t('courseraLinked'));
+    openQuickNoteModal(`${pageLink(state.title, state.url)} `);
   };
 
   const syncProgress = async () => {
@@ -194,7 +186,7 @@ export function CourseraView() {
         <button type="button" className={tool} disabled={!state.url} onClick={linkPage} title={t('courseraLinkHint')} data-coursera-link>
           <Link2 className="size-4" /><span className="hidden lg:inline">{t('courseraLink')}</span>
         </button>
-        <button type="button" className={tool} onClick={() => openCompanion()} title={t('courseraNotes')} aria-label={t('courseraNotes')} data-coursera-notes>
+        <button type="button" className={tool} onClick={() => openQuickNoteModal()} title={t('courseraNotes')} aria-label={t('courseraNotes')} data-coursera-notes>
           <NotebookPen className="size-4" />
         </button>
         <button type="button" className={tool} onClick={() => { const slug = courseSlugOf(state.url); void api.notes().then(saved => setNotesOf(Object.entries(saved.courses).find(([, course]) => course.slug === slug)?.[0] ?? ''), () => setNotesOf('')); }} title={t('courseNotesTitle')} aria-label={t('courseNotesTitle')} data-coursera-course-notes>

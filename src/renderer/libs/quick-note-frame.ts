@@ -495,7 +495,6 @@ class QuickNoteFrameController {
       iframe.style.zIndex = '-1';
       return;
     }
-    const inCompanion = !!slot.closest('[data-companion-pane]');
     // The editor floats over the page, so a scrolling panel does not hide it. Trim it to what its place
     // shows inside every scrolling parent, or it covers the cards around it (2026-12-17).
     let visTop = rect.top, visBottom = rect.bottom, visLeft = rect.left, visRight = rect.right;
@@ -515,7 +514,7 @@ class QuickNoteFrameController {
     iframe.style.clipPath = visTop > rect.top || visBottom < rect.bottom || visLeft > rect.left || visRight < rect.right
       ? `inset(${Math.round(visTop - rect.top)}px ${Math.round(rect.right - visRight)}px ${Math.round(rect.bottom - visBottom)}px ${Math.round(visLeft - rect.left)}px)`
       : '';
-    iframe.style.zIndex = slot.closest('[data-floating-note]') ? '71' : inCompanion ? '61' : '20';
+    iframe.style.zIndex = slot.closest('[data-floating-note]') ? '71' : '20';
     iframe.style.left = `${Math.round(rect.left)}px`;
     iframe.style.top = `${Math.round(rect.top)}px`;
     iframe.style.width = `${Math.round(rect.width)}px`;

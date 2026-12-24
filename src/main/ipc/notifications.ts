@@ -29,7 +29,8 @@ export const notificationService = new NotificationService(settingsRepository, {
     broadcast('notifications:received', record);
     if (record.status !== 'new') return;
     // While a BagLib window has focus the in-app pop-up is enough; the OS banner is for when BagLib is in the background.
-    if (BrowserWindow.getFocusedWindow()) return;
+    // The wird asks for both: the desktop and the app (set by the user, 2026-12-24).
+    if (BrowserWindow.getFocusedWindow() && record.kind !== 'khatmah' && record.kind !== 'wird') return;
     if (!Notification.isSupported()) return;
     const preferences = notificationPreferences();
     const source = notificationSource(record);
@@ -63,6 +64,18 @@ export const notificationService = new NotificationService(settingsRepository, {
 /** KEY-606: today's prayer times, given by the Athan IPC once it is registered. */
 let prayerTimes: () => DailyPrayerTimes | null = () => null;
 export function setPrayerTimesProvider(provider: () => DailyPrayerTimes | null): void { prayerTimes = provider; }
+/** Today's prayer times with the time now on their clock, or null when prayer times are off. */
+export function prayerClockNow(now = new Date()): { clock: string; times: DailyPrayerTimes } | null {
+  if (!addonEnabled('athan')) return null;
+  try {
+    const times = prayerTimes();
+    const athan = settingsRepository.get<AthanSettings>('athan.settings.v1');
+    if (!times) return null;
+    const zone = athan ? ((athan.locationMode === 'auto' ? athan.autoLocationCache?.timezone : undefined) ?? athan.manualLocation.timezone) : Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const clock = prayerClock(now, zone);
+    return { clock: `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`, times };
+  } catch { return null; }
+}
 /** Quiet times and locks run on the prayer-times clock (the user's prayer location), like the Athan. */
 export function currentQuiet(now = new Date()): QuietState {
   const athan = settingsRepository.get<AthanSettings>('athan.settings.v1');

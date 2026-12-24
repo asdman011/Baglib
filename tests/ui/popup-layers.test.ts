@@ -6,7 +6,7 @@ import path from 'node:path';
 // A popup with a dark backdrop is written inside <Layer>, <Modal> or <Sheet>: those put it over the app's bars (KEY-509).
 test('KEY-509: every file with a full-page popup layer uses a shared layer', () => {
   const root = path.resolve('src/renderer/components');
-  const own = /ui[\/]|QuranVerseWindow|QuranAyahInspector|PdfWorkstationPanel|AppLayout/u;
+  const own = /ui[\/]|PdfWorkstationPanel|AppLayout/u;
   const missing: string[] = [];
   const walk = (folder: string) => {
     for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {

@@ -7,6 +7,8 @@ import type { TranslationKey } from '../translations';
 import { quranErrorKeys } from '../utils/quran-errors';
 import { useAddonEnabled } from '../components/features/useAddons';
 
+/** Sent when something outside this hook changed a plan, such as finishing the wird on Home. */
+export const KHATMAH_CHANGED_EVENT = 'baglib:khatmah-changed';
 const EMPTY_KHATMAH_STATE: KhatmahState = { plans: [], notificationsSupported: false };
 
 export function useKhatmah() {
@@ -30,8 +32,10 @@ export function useKhatmah() {
     };
     void load();
     const unsubscribe = window.electronAPI?.quran?.onChanged(() => { void load(); });
+    const changed = () => { void load(); };
+    window.addEventListener(KHATMAH_CHANGED_EVENT, changed);
     const timer = setInterval(() => setToday(localDate()), 30_000);
-    return () => { alive = false; clearInterval(timer); unsubscribe?.(); };
+    return () => { alive = false; window.removeEventListener(KHATMAH_CHANGED_EVENT, changed); clearInterval(timer); unsubscribe?.(); };
   }, [quranEnabled]);
   const mutate = useCallback(async (query: KhatmahMutation) => {
     setBusy(true); setError(null);

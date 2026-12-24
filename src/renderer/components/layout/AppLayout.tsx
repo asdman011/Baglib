@@ -1,8 +1,7 @@
 'use client';
 
 import { PanelResizer } from './PanelResizer';
-import { CompanionNotePane, CompanionToggle, isCompanionShortcut, useCompanionPane } from '../notes/CompanionNotePane';
-import { COMPANION_OPEN } from '../../utils/companion-context';
+import { keepSideNoteDraft } from '../../utils/side-note-draft';
 import React from 'react';
 import { Titlebar } from './Titlebar';
 import { TopChrome, useTopChrome } from './TopChrome';
@@ -224,24 +223,7 @@ const AppLayoutContent: React.FC = () => {
   useAppCloseBridge();
   // KEY-419/420: browser tab shortcuts and back/forward for the focused tab.
   useWorkspaceTabShortcuts();
-  // The companion note pane (decision S10) sits beside these views and keeps its note while you move between them.
-  const companion = useCompanionPane();
-  const companionViews: string[] = ['reader', 'quran', 'sunnah', 'bayan', 'lectures', 'coursera'];
-  // A view can ask for the companion note pane, e.g. Coursera's "clip to note" (KEY-461).
-  const openCompanion = companion.open ? null : companion.toggle;
-  React.useEffect(() => {
-    if (!openCompanion) return;
-    window.addEventListener(COMPANION_OPEN, openCompanion);
-    return () => window.removeEventListener(COMPANION_OPEN, openCompanion);
-  }, [openCompanion]);
-  React.useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (isCompanionShortcut(event) && companionViews.includes(viewMode)) { event.preventDefault(); companion.toggle(); }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  });
+  React.useEffect(() => { void keepSideNoteDraft(); }, []);
   const [showSplash, setShowSplash] = React.useState<boolean>(true);
   const handleSplashComplete = React.useCallback(() => setShowSplash(false), []);
   const isCompanionWindow = React.useSyncExternalStore(subscribeWindowMode, readWindowMode, serverWindowMode);
@@ -440,9 +422,7 @@ const AppLayoutContent: React.FC = () => {
           <QuotaWarningBanner />
 
           <WorkspaceTabPanels render={renderView} />
-          {companionViews.includes(viewMode) && <CompanionToggle open={companion.open} onToggle={companion.toggle} />}
         </main>
-        {companionViews.includes(viewMode) && companion.open && <CompanionNotePane onClose={companion.close} overlay={viewMode === 'reader'} />}
       </div>
 
       <ReadinessAlert />

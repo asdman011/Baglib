@@ -2,12 +2,11 @@
 
 import { quranResourceName, quranTagName } from '../../../shared/quran-resource-names';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Download, FolderOpen, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, Download, FolderOpen, RefreshCw, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { QURAN_CATEGORIES, type QuranCategory, type QuranError, type QuranLibrary, type QuranResource, type QuranJob } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
 import { QuranReaderView } from './QuranReaderView';
-import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { QuranKhatmah } from './QuranKhatmah';
 import { QuranFrequencyPanel } from './QuranFrequencyPanel';
 import { QURAN_OPEN_EVENT } from '../../utils/quran-navigation';
@@ -84,11 +83,12 @@ export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport,
       const pack = tab === 'installed' ? library.installed[position] : library.installed.find(item => item.resource.id === resource.id);
       const guidance = quranResourceGuidance(resource);
       const local = Boolean(pack || library.localResources?.includes(resource.id));
-      return <article key={pack?.id || resource.id} className="min-w-0 rounded-2xl border border-subtle bg-surface p-5 flex flex-col gap-4 shadow-xs">
+      return <article key={pack?.id || resource.id} className="min-w-0 rounded-2xl border border-subtle bg-surface p-4 flex flex-col gap-3">
         {tab === 'all' && onSelect && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedIds.includes(resource.id)} disabled={guidance.importOnly} onChange={event => onSelect(resource.id, event.target.checked)} />{t('quranSelectResource')}</label>}
-        <div className="flex items-start gap-3"><BookOpen className="size-5 text-pale-sky-500 shrink-0 mt-1" /><div className="min-w-0"><p className="text-xs text-muted mb-1">{t(quranCategoryKeys[resource.category])}</p><h3 dir="auto" className="font-semibold text-main text-base leading-relaxed break-words">{quranResourceName(resource, lang)}</h3></div></div>
+        <div className="flex items-start gap-3"><BookOpen className="size-5 text-primary-text shrink-0 mt-1" /><div className="min-w-0"><p className="text-xs text-muted mb-1">{t(quranCategoryKeys[resource.category])}</p><h3 dir="auto" className="font-semibold text-main text-base leading-relaxed break-words">{quranResourceName(resource, lang)}</h3></div></div>
+        <p className="text-xs leading-relaxed text-muted">{t(local ? 'quranLocalNoAccount' : resource.downloadAccess === 'sign-in-required' ? 'quranSourceSignIn' : 'quranAccessCheck')}</p>
+        <details className="text-xs"><summary className="w-fit cursor-pointer rounded-lg py-0.5 text-muted hover:text-main">{t('quranResourceDetails')}</summary><div className="mt-2 space-y-2">
         <p data-quran-rights={qulRights(resource.id, resource.restricted)} className="text-xs text-muted leading-relaxed">{t(resource.restricted ? 'quranRightsCopyrighted' : qulLicence(resource.id) ? 'quranRightsStated' : qulRights(resource.id, false) === 'unstated' ? 'quranRightsUnstated' : 'quranRightsNotice')}{qulLicence(resource.id) && <> <bdi dir="auto" lang="en">{qulLicence(resource.id)}</bdi></>}</p>
-        <p className="text-xs font-semibold leading-relaxed">{t(local ? 'quranLocalNoAccount' : resource.downloadAccess === 'sign-in-required' ? 'quranSourceSignIn' : 'quranAccessCheck')}</p>
         <p className="text-xs text-muted leading-relaxed">{t(guidance.supported || (pack && readableIds.includes(pack.id)) ? (pack && readableIds.includes(pack.id) ? 'quranReaderReady' : 'quranReaderSupported') : !pack && guidance.standardKind ? 'quranReaderWhenStandard' : 'quranStorageOnly')}</p>
         {guidance.unmatched && <p data-quran-unmatched={guidance.unmatched} className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">{t(guidance.unmatched === 'incomplete' ? 'quranLayoutIncomplete' : 'quranLayoutUnstated')}</p>}
         <p className="text-xs text-muted leading-relaxed">{t(guidance.profile === 'hafs' ? 'quranProfileHafs' : guidance.profile === 'warsh' ? 'quranProfileWarsh' : guidance.profile === 'shared-layout' ? 'quranProfileSharedLayout' : 'quranProfileUnverified')}</p>
@@ -97,9 +97,10 @@ export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport,
         {guidance.requirements.length > 0 && <p className="text-xs text-muted leading-relaxed">{t('quranRequiredResources', { resources: guidance.requirements.map(id => quranResourceName({ resourceId: id, title: readerPresets.find(preset => preset.id === id)?.title || library.resources.find(item => item.id === id)?.title || library.installed.find(item => item.resource.id === id)?.resource.title }, lang) || id).join(' · ') })}</p>}
         {guidance.features.length > 0 && <ul className="flex flex-wrap gap-2">{guidance.features.map(feature => <li key={feature} className="text-xs rounded-lg bg-emerald-500/10 px-2 py-1">{t(featureLabels[feature])}</li>)}</ul>}
         {guidance.audioMetadataOnly && <p className="text-xs text-muted leading-relaxed">{t('quranAudioDatasetOnly')}</p>}
-        {pack && <div className="rounded-xl bg-pale-sky-500/10 p-3 text-sm leading-relaxed"><p className="font-semibold text-pale-sky-600 dark:text-pale-sky-300">{t('quranStored')} · {size(pack.bytes)}</p><p className="text-muted mt-1">{t('quranStoredHint')}</p></div>}
+        </div></details>
+        {pack && <div className="rounded-xl bg-canvas p-3 text-sm leading-relaxed"><p className="font-semibold">{t('quranStored')} · {size(pack.bytes)}</p><p className="text-muted mt-1">{t('quranStoredHint')}</p></div>}
         <div className="mt-auto flex flex-wrap gap-2">
-          {tab === 'all' && <>{!guidance.importOnly && <button type="button" disabled={busy} onClick={() => onDownload(resource)} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-pale-sky-600 text-white text-sm disabled:opacity-50"><Download className="size-4" />{t('quranDownload')}</button>}<button type="button" disabled={busy} onClick={() => onImport(resource)} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-subtle text-sm disabled:opacity-50"><Upload className="size-4" />{t('quranImport')}</button></>}
+          {tab === 'all' && <>{!guidance.importOnly && <button type="button" disabled={busy} onClick={() => onDownload(resource)} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-primary text-primary-contrast text-sm disabled:opacity-50"><Download className="size-4" />{t('quranDownload')}</button>}<button type="button" disabled={busy} onClick={() => onImport(resource)} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-subtle text-sm disabled:opacity-50"><Upload className="size-4" />{t('quranImport')}</button></>}
           {tab === 'installed' && pack && <button type="button" disabled={busy} onClick={() => onRemove(pack.id)} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-subtle text-sm disabled:opacity-50"><Trash2 className="size-4" />{t('quranRemove')}</button>}
         </div>
       </article>;
@@ -111,7 +112,7 @@ export function QuranResourceView() {
   const { t, lang, dir } = useThemeLanguage();
   const [library, setLibrary] = useState<QuranLibrary>(empty);
   const [tab, setTab] = useState<Tab>('all');
-  const [category, setCategory] = useState<QuranCategory | 'all'>('all');
+  const [category, setCategory] = useState<QuranCategory | 'all'>('tafsir'); // most come here for a book to read
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [readableIds, setReadableIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -158,29 +159,30 @@ export function QuranResourceView() {
   };
   const api = () => window.electronAPI.quran;
   return <section dir={dir} className="flex-1 min-w-0 min-h-0 flex flex-col text-main" aria-label={t('navQuran')}>
-    <header className="p-4 sm:p-6 border-b border-subtle bg-surface flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0"><h1 className="font-display text-2xl leading-relaxed font-bold">{t('navQuran')}</h1><p className="text-sm text-muted leading-relaxed mt-1">{t('quranSubtitle')}</p></div>
-      <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => void perform(() => api().chooseDirectory())} className="inline-flex gap-2 items-center border border-subtle rounded-xl px-3 py-2 text-sm disabled:opacity-50"><FolderOpen className="size-4" />{t('quranDirectory')}</button><button type="button" disabled={busy} onClick={() => void perform(() => (async () => { for (const kind of category === 'all' ? QURAN_CATEGORIES : [category]) { const result = await api().refresh(kind); if (!result.ok) return result; } return { ok: true }; })())} className="inline-flex gap-2 items-center bg-pale-sky-600 text-white rounded-xl px-3 py-2 text-sm disabled:opacity-50"><RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />{t('quranRefresh')}</button></div>
-    </header>
-    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
-      <div className="rounded-2xl bg-pale-sky-500/10 border border-pale-sky-500/20 p-4 flex gap-3"><ShieldCheck className="size-5 text-pale-sky-500 shrink-0 mt-1" /><div className="text-sm leading-relaxed min-w-0"><p>{t('quranCatalogAccessNotice')}</p><p className="text-muted mt-1">{t('quranQiraatHint')}</p></div></div>
-      {tab === 'all' && <QuranResourceRecommendations t={t} busy={busy} onInstall={ids => { setTab('downloads'); void perform(() => api().downloadBatch(ids)); }} />}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('quranResources')}>
-        {(['all', 'installed', 'downloads'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={value === tab} onClick={() => { setTab(value); setOffset(0); }} className={`px-4 py-2 rounded-xl text-sm ${value === tab ? 'bg-pale-sky-600 text-white' : 'bg-surface border border-subtle'}`}>{t(value === 'all' ? 'quranAllResources' : value === 'installed' ? 'quranInstalled' : 'quranDownloads')}</button>)}
+    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6"><div className="mx-auto max-w-5xl space-y-5">
+      <div className="flex w-fit rounded-xl bg-canvas p-0.5" role="tablist" aria-label={t('quranResources')}>
+        {(['all', 'installed', 'downloads'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={value === tab} onClick={() => { setTab(value); setOffset(0); }} className="cursor-pointer rounded-lg px-3 py-1.5 text-sm font-semibold leading-relaxed text-muted focus-visible:outline-2 focus-visible:outline-focus aria-selected:bg-surface aria-selected:text-main aria-selected:shadow-sm">{t(value === 'all' ? 'quranAllResources' : value === 'installed' ? 'quranInstalled' : 'quranDownloads')}</button>)}
       </div>
       {tab === 'all' && <><div className="flex flex-wrap gap-3"><label className="text-sm flex flex-col gap-1 min-w-0 flex-1">{t('quranCategory')}<select value={category} onChange={event => { setCategory(event.target.value as QuranCategory | 'all'); setOffset(0); }} className="w-full rounded-xl border border-subtle bg-surface px-3 py-2 min-w-0"><option value="all">{t('quranAllKinds')}</option>{QURAN_CATEGORIES.map(value => <option key={value} value={value}>{t(quranCategoryKeys[value])}</option>)}</select></label><label className="text-sm flex flex-col gap-1 min-w-0 flex-1">{t('quranSearch')}<span className="flex items-center gap-2 rounded-xl border border-subtle bg-surface px-3 py-2"><Search className="size-4 shrink-0" /><input value={search} maxLength={200} onChange={event => { setSearch(event.target.value); setOffset(0); }} className="bg-transparent w-full min-w-0 outline-none" placeholder={t('quranSearchPlaceholder')} /></span></label></div><p className="text-xs text-muted leading-relaxed">{t('quranCatalogNotice')}</p></>}
-      {tab === 'all' && <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-subtle bg-surface p-4">
+      {tab === 'all' && selectedIds.length > 0 && <div data-quran-selection className="flex flex-wrap items-center gap-2 rounded-2xl border border-subtle bg-surface p-4">
         <button type="button" disabled={busy} onClick={() => setSelectedIds(previous => [...new Set([...previous, ...library.resources.map(resource => resource.id)])])} className="rounded-xl border border-subtle px-3 py-2 text-sm">{t('quranSelectResults')}</button>
         <button type="button" onClick={() => setSelectedIds([])} className="rounded-xl border border-subtle px-3 py-2 text-sm">{t('quranClearSelection')}</button>
         <button type="button" disabled={busy || !selectedIds.length} onClick={() => { setTab('downloads'); void perform(() => api().downloadBatch(selectedIds)); }} className="rounded-xl bg-emerald-700 text-white px-4 py-2 text-sm disabled:opacity-40">{t('quranDownloadSelected', { count: selectedIds.length })}</button>
-        <QulSignIn t={t} onSignIn={() => void perform(() => api().signIn())} />
-        <p className="w-full text-xs text-muted leading-relaxed">{t('quranBatchHint')}</p>
       </div>}
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 leading-relaxed">{t(error)}</p>}
       {loading ? <p role="status" className="text-muted">{t('quranLoading')}</p> : <QuranLibraryPanel library={library} t={t} lang={lang} tab={tab} busy={busy} selectedIds={selectedIds} readableIds={readableIds} onSelect={(id, checked) => setSelectedIds(previous => checked ? [...new Set([...previous, id])] : previous.filter(value => value !== id))} onDownload={resource => { setTab('downloads'); void perform(() => api().downloadBatch([resource.id])); }} onImport={resource => { setTab('downloads'); void perform(() => api().importFile(resource.id)); }} onRemove={id => { if (window.confirm(t('quranRemoveConfirm'))) void perform(() => api().remove(id)); }} onCancel={id => { void perform(() => api().cancel(id)); }} onRetry={(id, job) => { void perform(() => job?.recitation ? api().downloadRecitation(job.recitation) : api().downloadBatch([id])); }} />}
       {tab !== 'downloads' && <div className="flex flex-wrap gap-3"><button type="button" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 60))} className="border border-subtle rounded-xl px-3 py-2 text-sm disabled:opacity-40">{t('quranPrevious')}</button><button type="button" disabled={!library.hasMore} onClick={() => setOffset(value => value + 60)} className="border border-subtle rounded-xl px-3 py-2 text-sm disabled:opacity-40">{t('quranNext')}</button></div>}
+      <details data-quran-library-more className="rounded-2xl border border-subtle bg-surface p-4"><summary className="cursor-pointer text-sm font-semibold leading-relaxed">{t('quranLibraryMore')}</summary><div className="mt-4 space-y-5">
+        <div className="flex flex-wrap items-center gap-2">
+        <QulSignIn t={t} onSignIn={() => void perform(() => api().signIn())} />
+          <button type="button" disabled={busy} onClick={() => void perform(() => api().chooseDirectory())} className="inline-flex gap-2 items-center border border-subtle rounded-xl px-3 py-2 text-sm disabled:opacity-50"><FolderOpen className="size-4" />{t('quranDirectory')}</button><button type="button" disabled={busy} onClick={() => void perform(() => (async () => { for (const kind of category === 'all' ? QURAN_CATEGORIES : [category]) { const result = await api().refresh(kind); if (!result.ok) return result; } return { ok: true }; })())} className="inline-flex gap-2 items-center border border-subtle rounded-xl px-3 py-2 text-sm disabled:opacity-50"><RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />{t('quranRefresh')}</button>
+        </div>
+      <div className="flex gap-3"><ShieldCheck className="size-5 text-muted shrink-0 mt-1" /><div className="text-sm leading-relaxed min-w-0"><p>{t('quranCatalogAccessNotice')}</p><p className="text-muted mt-1">{t('quranQiraatHint')}</p></div></div>
+      <QuranResourceRecommendations t={t} busy={busy} onInstall={ids => { setTab('downloads'); void perform(() => api().downloadBatch(ids)); }} />
+        <p className="text-xs leading-relaxed text-muted">{t('quranBatchHint')}</p>
       <p className="text-xs text-muted break-all leading-relaxed">{t('quranLocationHint')} <bdi>{library.directory}</bdi></p>
-    </div>
+      </div></details>
+    </div></div>
   </section>;
 }
 
@@ -198,13 +200,13 @@ export function QuranView() {
     window.addEventListener(QURAN_OPEN_EVENT, open);
     return () => window.removeEventListener(QURAN_OPEN_EVENT, open);
   }, []);
-  const navigation = <nav className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-subtle bg-surface" aria-label={t('navQuran')}>
-      {(['reader', 'resources', 'khatmah', 'frequency'] as const).map(value => <button key={value} type="button" data-quran-view={value} aria-pressed={view === value} onClick={() => setView(value)} className={`rounded-xl px-4 py-2 text-sm ${view === value ? 'bg-pale-sky-600 text-white' : 'border border-subtle'}`}>{t(value === 'reader' ? 'quranRead' : value === 'resources' ? 'quranResources' : value === 'khatmah' ? 'khatmahTitle' : 'quranFrequencyTitle')}</button>)}
-      {view !== 'reader' && <ScreenSettingsMenu screen="quran" className="ms-auto" />}
-    </nav>;
+  const title = { reader: 'quranRead', resources: 'quranResources', khatmah: 'khatmahTitle', frequency: 'quranFrequencyTitle' } as const;
   return <div dir={dir} className="flex-1 min-h-0 min-w-0 flex flex-col">
-    {view !== 'reader' && navigation}
-    <div className={`${view === 'reader' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranReaderView visible={view === 'reader'} navigation={navigation} /></div>
+    {view !== 'reader' && <nav aria-label={t('navQuran')} className="flex shrink-0 items-center gap-3 border-b border-subtle bg-surface px-3 py-2">
+      <button type="button" data-quran-view="reader" onClick={() => setView('reader')} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-subtle px-3 py-1.5 text-sm leading-relaxed hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus"><ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />{t('navQuran')}</button>
+      <h1 data-quran-view-title={view} className="text-sm font-bold leading-relaxed">{t(title[view])}</h1>
+    </nav>}
+    <div className={`${view === 'reader' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranReaderView visible={view === 'reader'} onPlace={setView} /></div>
     <div data-quran-resources className={`${view === 'resources' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranResourceView /></div>
     {view === 'khatmah' && <QuranKhatmah />}
     {view === 'frequency' && <QuranFrequencyPanel />}

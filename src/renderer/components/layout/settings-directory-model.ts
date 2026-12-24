@@ -3,6 +3,7 @@ import { getLoadedLocale } from '../../locales/loader';
 import { normalizeSearchString } from '../../../shared/utils/text-normalizer';
 import { ADVANCED_USER_SETTING } from '../../../shared/catalog-export';
 import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
+import { QURAN_PROFILE_SETTING } from '../quran/quran-view-prefs';
 import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 import { BROWSER_EXTENSIONS_SETTING } from '../../../shared/browser-extensions';
 import { NOTIFICATION_PREFERENCES_SETTING } from '../../../shared/notification-preferences';
@@ -128,9 +129,9 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'quoteInline', group: 'notes', section: 'notes', label: 'settingQuoteInline', description: 'settingQuoteInlineDescription', action: 'quoteInline', keys: ['notes.quoteInline.v1'] },
   { id: 'honorifics', group: 'notes', section: 'notes', label: 'settingHonorifics', description: 'settingHonorificsDescription', action: 'honorifics', keys: ['notes.honorifics.autoExpand.v1'] },
   { id: 'questions', group: 'notes', section: 'notes', label: 'settingQuestions', description: 'settingQuestionsDescription', action: 'questions', keys: ['knowledge.questions.enabled'] },
-  { id: 'quran', group: 'islamic', section: 'quran', label: 'settingProfile', description: 'settingProfileDescription', action: 'quran', keys: [] },
+  { id: 'quran', group: 'islamic', section: 'quran', label: 'settingProfile', description: 'settingProfileDescription', action: 'quran', keys: [QURAN_PROFILE_SETTING] },
   { id: 'quranOnline', group: 'islamic', section: 'quran', label: 'settingQuranOnline', description: 'settingQuranOnlineDescription', action: 'quranOnline', keys: [QURAN_ONLINE_SETTING] },
-  { id: 'wird', group: 'islamic', section: 'quran', label: 'settingWird', description: 'settingWirdDescription', action: 'wird', keys: ['study.wird.v1'] },
+  { id: 'wird', group: 'islamic', section: 'quran', label: 'settingWird', description: 'settingWirdDescription', action: 'wird', keys: ['study.wird.v1', 'quran.khatmah.v1'] },
   { id: 'prayer', group: 'islamic', section: 'prayer', label: 'settingPrayer', description: 'settingPrayerDescription', action: 'prayer', keys: ['athan.settings.v1'] },
   { id: 'rhythm', group: 'islamic', section: 'today', label: 'settingRhythm', description: 'settingRhythmDescription', action: 'rhythm', keys: ['dashboard.study.rhythm.v1'] },
   { id: 'weekly', group: 'islamic', section: 'today', label: 'settingWeekly', description: 'settingWeeklyDescription', action: 'dashboard', keys: ['study.rhythm.v1'] },
@@ -145,7 +146,6 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'lock', group: 'privacy', section: 'privacy', label: 'settingLock', description: 'settingLockDescription', action: 'lock', keys: ['app_lock:config', 'app_lock:failures'] },
   { id: 'ocr', group: 'advanced', section: 'advanced', label: 'settingOcr', description: 'settingOcrDescription', action: 'ocr', keys: ['ocr.engine.v1', 'ocr.layout.v1'] },
   { id: 'dictionary', group: 'reader', section: 'reader', label: 'settingDictionary', description: 'settingDictionaryDescription', action: 'dictionaries', keys: ['dictionary.sciences.v1', 'dictionary.order.v1', 'dictionary.lexiconPack.v1'] },
-  { id: 'companion', group: 'reader', section: 'reader', label: 'settingCompanion', description: 'settingCompanionDescription', action: 'reader', keys: ['baglib.companion.v1'] },
   { id: 'actions', group: 'advanced', section: 'advanced', label: 'settingActions', description: 'settingActionsDescription', action: 'ocr', keys: ['pdf.actions.v1', 'baglib_stirling_favorites'] },
   { id: 'courses', group: 'advanced', section: 'courses', label: 'settingCourses', description: 'settingCoursesDescription', action: 'pathways', keys: ['courses.coursera.account.v1'] },
   { id: 'browserExtensions', group: 'advanced', section: 'advanced', label: 'settingBrowserExtensions', description: 'settingBrowserExtensionsDescription', action: 'browserExtensions', keys: [BROWSER_EXTENSIONS_SETTING] },
