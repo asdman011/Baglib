@@ -97,9 +97,10 @@ export async function runEngineStep(context: PageToolContext, step: EngineStep, 
   if (operation === '/api/v1/general/scale-pages' && (parameters.pageSize ?? 'KEEP') === 'KEEP') return helped('scale', parameters);
   if (FIRST_AS_SEEN.has(operation)) return engine(step, [{ ...file, data: (await helped('prepare')).data }]);
   if (operation === '/api/v1/misc/add-page-numbers') {
-    const numbered = await engine(step, files);
+    const { data } = await engine(step, files);
     // A black number cannot be read on a dark page; a colour the person chose is left alone.
-    return /^(#000000)?$/u.test(String(parameters.fontColor ?? '')) ? helped('legible', {}, numbered.data) : numbered;
+    const black = /^(#000000)?$/u.test(String(parameters.fontColor ?? ''));
+    return helped('number', { position: parameters.position, customMargin: parameters.customMargin, black }, data);
   }
   if (operation === '/api/v1/general/crop') {
     if (!isTrue(parameters.removeDataOutsideCrop)) return helped('crop', parameters);

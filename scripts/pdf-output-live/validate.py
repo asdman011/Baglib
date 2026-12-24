@@ -412,7 +412,15 @@ def judge(job):
             if s.get('style') == 'PAGE_NUMBER_WITH_TOTAL': want = f'{start + i}'; new = collections.Counter(re.findall(r'\d+', ' '.join(new.elements())));  new[str(n)] or bad.append(f'page {i + 1} shows no total: {dict(new)}')
             if want and not new[want] or not want and new: bad.append(f'page {i + 1}: expected {want}, new words {dict(new)}')
         c.add('each page carries its own number', not bad, '; '.join(bad[:3])); d = changed(path, source, dpi=110, thr=30); c.add('only the chosen pages changed', sorted(d) == some, sorted(d))
-        if d: y = [v[1] for v in d.values()]; at = int(s.get('position', 8)) if str(s.get('position', 8)).isdigit() else 8; c.add('sits at the top' if at < 4 else 'sits at the bottom', all(v < .15 for v in y) if at < 4 else all(v > .8 for v in y), [round(v, 2) for v in y[:4]])
+        def lies(i):  # where the number stands on the page as shown, or None when it is not upright or not on the page
+            page = mu(path)[i]; want = s.get('customText', '{n}').replace('{n}', str(start + some.index(i + 1))).replace('{total}', str(n)) if s.get('style') != 'PAGE_NUMBER_WITH_TOTAL' else f'{start + i} / {n}'
+            line = [l for b in page.get_text('dict', clip=pymupdf.INFINITE_RECT())['blocks'] for l in b.get('lines', []) if ''.join(x['text'] for x in l['spans']).strip() == want]
+            if not line: return None
+            m = page.rotation_matrix; (dx, dy), box = line[-1]['dir'], pymupdf.Rect(line[-1]['bbox']) * m
+            return ((box.x0 + box.x1) / 2 / page.rect.width, (box.y0 + box.y1) / 2 / page.rect.height) if dx * m.a + dy * m.c > .99 and page.rect.contains(box) else None
+        spot = int(s.get('position', 8)) - 1 if str(s.get('position', 8)).isdigit() else 7; off = [i + 1 for i in range(n) if i + 1 in some and not ((v := lies(i)) and abs(v[0] - (.05, .5, .95)[spot % 3]) < .09 and abs(v[1] - (.05, .5, .95)[spot // 3]) < .05)]
+        c.add('every number is upright and in its place, as the page is seen', not off, off)
+        if d: y = [v[1] for v in d.values()]; at = int(s.get('position', 8)) if str(s.get('position', 8)).isdigit() else 8; c.add('sits at the top' if at < 4 else 'sits in the middle' if at < 7 else 'sits at the bottom', all(v < .15 for v in y) if at < 4 else all(.4 < v < .6 for v in y) if at < 7 else all(v > .8 for v in y), [round(v, 2) for v in y[:4]])
         same_words(c, path, source)
     elif tool in ('adjust-colors', 'adjust-contrast'):
         c.add('keeps the page count', count(path) == n); a, b = picture(path, 1, 50).astype(int), picture(source, 1, 50).astype(int); mode = s.get('replaceAndInvertOption', 'HIGH_CONTRAST_COLOR'); corner = np.median(a.reshape(-1, 3), 0).tolist()

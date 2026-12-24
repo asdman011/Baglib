@@ -621,12 +621,18 @@ def erase(document, number, places):
     return eraser.found
 
 
-PAGE_NUMBER = re.compile(rb"\s*Q\s+BT\s+/\S+ ([\d.]+) Tf\s+/DeviceRGB cs\s+0 0 0 sc\s+(-?[\d.]+) (-?[\d.]+) Td\s+(.+?) Tj\s+ET\s*", re.S)
+PAGE_NUMBER = re.compile(rb"\s*Q\s+(BT\s+/\S+ ([\d.]+) Tf\s+/DeviceRGB cs\s+)([\d. ]+?)( sc\s+)(-?[\d.]+) (-?[\d.]+)( Td\s+(.+?) Tj\s+ET)\s*", re.S)
+MARGIN_SHARES = {"small": 0.02, "medium": 0.035, "large": 0.05, "x-large": 0.075}
 
 
-def legible(source, output, options):
-    """Page numbers written in black become white where the page behind them is dark."""
+def number(source, output, options):
+    """Puts the engine's page numbers where a reader sees that place. The engine counts from the whole sheet as it is
+    stored, so on a turned page its number lies on a side edge, and on a cropped one it can fall in the hidden margin.
+    A black number becomes white where the page behind it is dark."""
     import pypdfium2
+    share = MARGIN_SHARES.get(str(options.get("customMargin", "medium")), MARGIN_SHARES["medium"])
+    place = min(9, max(1, int(options.get("position", 8)))) - 1
+    starts = lambda wide, high: ((share * wide, wide / 2, wide - share * wide)[place % 3], (high - share * high, high / 2, share * high)[place // 3])
     rendered = pypdfium2.PdfDocument(source, password=os.environ.get("BAGLIB_PDF_PASSWORD") or None)
     with open_pdf(source, True) as document:
         for index, page in enumerate(document.pages):
@@ -635,17 +641,18 @@ def legible(source, output, options):
             found = PAGE_NUMBER.fullmatch(last.read_bytes()) if isinstance(last, pikepdf.Stream) else None
             if not found:
                 continue
-            size, x, y = (float(found[part]) for part in (1, 2, 3))
-            drawn = rendered[index]
-            left, bottom, right, top = drawn.get_cropbox()
-            around = (x - left, y - size * 0.25 - bottom, right - x - size * 0.6 * max(1, len(found[4]) - 2), top - y - size)
-            if drawn.get_rotation() or min(around) < 0:
-                continue
-            shades = drawn.render(scale=1, crop=around).to_pil().convert("L")
-            dark = sum(shades.histogram()[:100])
-            # The number's own black is well under half of the place it stands in.
-            if dark > shades.width * shades.height * 0.6:
-                last.write(last.read_bytes().replace(b"0 0 0 sc", b"1 1 1 sc", 1))
+            opening, size, color, painted, x, y, shown, label = found.groups()
+            left, bottom, right, top = (float(value) for value in page.mediabox)
+            seen = Seen(page)
+            stored, wanted = starts(right - left, top - bottom), starts(seen.width, seen.height)
+            x, y, size = float(x) - left - stored[0] + wanted[0], float(y) - bottom - stored[1] + wanted[1], float(size)
+            if options.get("black") and color.split() == [b"0", b"0", b"0"]:
+                around = [max(0, edge) for edge in (x, y - size * 0.25, seen.width - x - size * 0.6 * max(1, len(label) - 2), seen.height - y - size)]
+                shades = rendered[index].render(scale=1, crop=around).to_pil().convert("L")
+                # A number already standing there is well under half of the place.
+                if sum(shades.histogram()[:100]) > shades.width * shades.height * 0.6:
+                    color = b"1 1 1"
+            last.write(b"Q\nq " + numbers(seen.matrix).encode() + b" cm\n" + opening + color + painted + numbers((x, y)).encode() + shown + b"\nQ\n")
         save(document, output)
 
 
@@ -1184,7 +1191,7 @@ def main(arguments):
     command, source, output, *rest = arguments
     if command in ("prepare", "web", "facts", "scripts"):
         return globals()[command](source, output)
-    if command in ("crop", "text", "image", "colors", "size", "details", "clean", "notes", "merge", "front", "overlay", "words", "cover", "scale", "upright", "legible"):
+    if command in ("crop", "text", "image", "colors", "size", "details", "clean", "notes", "merge", "front", "overlay", "words", "cover", "scale", "upright", "number"):
         return globals()[command](source, output, json.loads(Path(rest[0]).read_text(encoding="utf-8")))
     raise ToolError("invalid-request")
 

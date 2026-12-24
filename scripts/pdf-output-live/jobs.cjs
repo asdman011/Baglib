@@ -114,6 +114,8 @@ each(FULL, b => {
   add('edit', `properties-${b}`, 'doc-properties', `${b}.pdf`);
   add('edit', `nopictures-${b}`, 'remove-images', slice(b));
 });
+each([1, 6, 8], position => add('edit', `numbers-cut-${position}-newsci`, 'add-page-numbers', 'newsci-cut.pdf', { startingNumber: 1, position }));
+add('edit', 'numbers-turned-newsci', 'add-page-numbers', 'newsci-turned.pdf', { startingNumber: 1 });
 each(TEXT, b => {
   add('edit', `picture-all-${b}`, 'add-image', slice(b), { imageFile: 'red.png', x: 40, y: 60, everyPage: true });
   add('edit', `numbers-some-${b}`, 'add-page-numbers', slice(b), { pagesToNumber: '3-5', startingNumber: 21, fontColor: '#ff0000' });

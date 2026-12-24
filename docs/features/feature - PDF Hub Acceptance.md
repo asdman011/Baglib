@@ -10,7 +10,7 @@ A merge is compared page by page with both books; a lock is tried without a pass
 - "Remove words" turned pages into pictures or refused whole books. It now covers the words, takes them out of the file, and the rest of the page stays text. The result is searched again before it is given.
 - Page numbers, stamps, watermarks, cropping, page size and pictures landed wrong on turned or shifted pages, and Arabic words in stamps and watermarks were unreadable.
 - The reader's own word removal still used the engine's redactor, which left words split over two lines on the page; both places now use the same remover.
-- A black page number could not be seen on a dark page; it is white there now.
+- A black page number could not be seen on a dark page; it is white there now. This first covered upright pages only. On turned pages the number also lay sideways on a side edge, and on cropped pages it could fall in the hidden margin; the first check missed both. Numbers are now placed on the page as it is seen, and the checker tests that each one is upright and in its place (`numbers-turned`, `numbers-cut`).
 - Splitting by size made parts over the limit or failed on scans; merging lost the contents lists.
 - Compressing could give back a larger file. It now gives the original back and says it is already as small as it gets.
 - Arabic books saved as Markdown had words torn apart at their vowel marks (77% whole); the whole text is used instead.

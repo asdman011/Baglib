@@ -33,6 +33,18 @@ def qr(text):
     image = cv2.resize(cv2.copyMakeBorder(image, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=255), None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)
     return cv2.imencode('.png', image)[1].tobytes()
 
+# The magazine stored sideways and upside down, for numbers on its dark pages
+with pikepdf.open(at('newsci-s.pdf')) as pdf:
+    for index, page in enumerate(pdf.pages): page.rotate((90, 180, 270)[index % 3], relative=True)
+    pdf.save(at('newsci-turned.pdf'))
+# Cropped pages and sheets whose corner is not at zero, some of them sideways
+with pikepdf.open(at('newsci-s.pdf')) as pdf:
+    for index, page in enumerate(pdf.pages):
+        if index < 5: page.obj.CropBox = Array([40, 100, 500, 700])
+        else: page.obj.MediaBox = page.obj.CropBox = Array([-50, -30, 575.3, 756.7])
+        page.rotate(90 * (index % 4), relative=True)
+    pdf.save(at('newsci-cut.pdf'))
+
 for key in ('lyrics', 'azzam'):
     src = at(f'{key}-s.pdf')
     # Form fields
