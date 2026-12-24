@@ -1,10 +1,10 @@
+import { movePin, parsePins, togglePin } from '../../src/shared/nav-pins';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NAV_GROUPS,
   NAV_ITEMS,
   NEW_OBJECT_ACTIONS,
-  resolveBreadcrumbs,
 } from '../../src/renderer/components/layout/nav-model';
 import { translations } from '../../src/renderer/translations';
 import { PANELS } from '../../src/renderer/components/layout/panel-resize-model';
@@ -62,83 +62,6 @@ test('Nav Model: New Object Menu Actions (D3)', () => {
   }
 });
 
-test('Nav Model: Breadcrumb Resolution Across All Workspaces', () => {
-  // 1. Dashboard
-  const dashCrumb = resolveBreadcrumbs('dashboard');
-  assert.equal(dashCrumb.parent.labelKey, 'navHomeGroup');
-  assert.equal(dashCrumb.parent.viewMode, 'dashboard');
-  assert.equal(dashCrumb.current.labelKey, 'navDashboard');
-
-  // 2. Planner
-  const plannerCrumb = resolveBreadcrumbs('planner');
-  assert.equal(plannerCrumb.parent.labelKey, 'navHomeGroup');
-  assert.equal(plannerCrumb.current.labelKey, 'plannerTitle');
-
-  // 3. Library (default)
-  const libCrumb = resolveBreadcrumbs('library');
-  assert.equal(libCrumb.parent.labelKey, 'navLibraryGroup');
-  assert.equal(libCrumb.parent.viewMode, 'library');
-  assert.equal(libCrumb.current.labelKey, 'breadcrumbAllBooks');
-
-  // 4. Library (filtered by category)
-  const catLibCrumb = resolveBreadcrumbs('library', { activeCategoryName: 'الفقه المالكي' });
-  assert.equal(catLibCrumb.parent.labelKey, 'navLibraryGroup');
-  assert.equal(catLibCrumb.current.rawText, 'الفقه المالكي');
-
-  // 5. Reader (with book title)
-  const readerCrumb = resolveBreadcrumbs('reader', { activeBookTitle: 'تفسير ابن تيمية' });
-  assert.equal(readerCrumb.parent.labelKey, 'navLibraryGroup');
-  assert.equal(readerCrumb.parent.viewMode, 'library');
-  assert.equal(readerCrumb.current.rawText, 'تفسير ابن تيمية');
-
-  // 6. Reader (fallback without title)
-  const readerFallbackCrumb = resolveBreadcrumbs('reader');
-  assert.equal(readerFallbackCrumb.parent.labelKey, 'navLibraryGroup');
-  assert.equal(readerFallbackCrumb.current.labelKey, 'navReader');
-
-  // 7. Categories
-  const catCrumb = resolveBreadcrumbs('categories');
-  assert.equal(catCrumb.parent.labelKey, 'navLibraryGroup');
-  assert.equal(catCrumb.current.labelKey, 'navCategories');
-
-  // 8. Lectures
-  const lectCrumb = resolveBreadcrumbs('lectures');
-  assert.equal(lectCrumb.parent.labelKey, 'navLibraryGroup');
-  assert.equal(lectCrumb.current.labelKey, 'lecturesTitle');
-
-  // 9. Notes
-  const notesCrumb = resolveBreadcrumbs('notes');
-  assert.equal(notesCrumb.parent.labelKey, 'navNotesGroup');
-  assert.equal(notesCrumb.current.labelKey, 'navNotesLog');
-
-  // 10. Pathways
-  const pathwaysCrumb = resolveBreadcrumbs('pathways');
-  assert.equal(pathwaysCrumb.parent.labelKey, 'navHomeGroup');
-  assert.equal(pathwaysCrumb.current.labelKey, 'pathwaysTitle');
-  const courseraCrumb = resolveBreadcrumbs('coursera');
-  assert.deepEqual(courseraCrumb.parent, { labelKey: 'pathwaysTitle', viewMode: 'pathways' });
-
-  // 11. Quran
-  const quranCrumb = resolveBreadcrumbs('quran');
-  assert.equal(quranCrumb.parent.labelKey, 'navIslamicGroup');
-  assert.equal(quranCrumb.current.labelKey, 'navQuran');
-
-  // 12. Sunnah
-  const sunnahCrumb = resolveBreadcrumbs('sunnah');
-  assert.equal(sunnahCrumb.parent.labelKey, 'navIslamicGroup');
-  assert.equal(sunnahCrumb.current.labelKey, 'navSunnah');
-
-  // 13. Bayan
-  const bayanCrumb = resolveBreadcrumbs('bayan');
-  assert.equal(bayanCrumb.parent.labelKey, 'navIslamicGroup');
-  assert.equal(bayanCrumb.current.labelKey, 'navBayan');
-
-  // 14. Settings
-  const settingsCrumb = resolveBreadcrumbs('settings');
-  assert.equal(settingsCrumb.parent.labelKey, 'breadcrumbSystem');
-  assert.equal(settingsCrumb.current.labelKey, 'navSettings');
-});
-
 test('Nav Model: Bilingual Translations Parity for All Keys', () => {
   const allNavKeys = [
     'brandSubtitle',
@@ -165,8 +88,6 @@ test('Nav Model: Bilingual Translations Parity for All Keys', () => {
     'supportDataLocation',
     'supportEnvironment',
     'supportLocalFirstPromise',
-    'breadcrumbAllBooks',
-    'breadcrumbHome',
     'breadcrumbSystem',
     'mobileNavClose',
   ] as const;
@@ -188,4 +109,16 @@ test('PanelResizer: Feed sidebar and stream panes are registered with valid cons
   assert.ok(feedStream);
   assert.equal(feedStream.selector, '[data-feed-stream-pane]');
   assert.equal(feedStream.edge, 'end');
+});
+
+test('Pinned places (KEY-801): the usual five, nothing twice or unknown, seven at most, and an empty list stays empty', () => {
+  const known = (id: string) => id in NAV_ITEMS;
+  assert.deepEqual(parsePins(undefined, known), ['dashboard', 'library', 'quran', 'notes', 'notes-cards']);
+  assert.deepEqual(parsePins([], known), []);
+  assert.deepEqual(parsePins(['feed', 'feed', 'gone', 7, 'planner'], known), ['feed', 'planner']);
+  const seven = Object.keys(NAV_ITEMS).slice(0, 7);
+  assert.deepEqual(togglePin(seven, 'sunnah-extra'), seven);
+  assert.deepEqual(togglePin(['feed', 'planner'], 'feed'), ['planner']);
+  assert.deepEqual(movePin(['a', 'b', 'c'], 'c', -1), ['a', 'c', 'b']);
+  assert.deepEqual(movePin(['a', 'b'], 'a', -1), ['a', 'b']);
 });

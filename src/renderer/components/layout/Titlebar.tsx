@@ -7,7 +7,6 @@ import {
   Sun,
   Globe,
   Eye,
-  ChevronRight,
   Maximize2,
   Minimize2,
   PanelTopClose,
@@ -26,14 +25,14 @@ import { openQuranAyah } from '../../utils/quran-navigation';
 const LazySunnahSearch = React.lazy(() => import('../sunnah/SunnahSearch').then(m => ({ default: m.SunnahSearch })));
 const LazyQuranSearchDialog = React.lazy(() => import('../quran/QuranSearchDialog').then(m => ({ default: m.QuranSearchDialog })));
 import { AppLauncher } from './AppLauncher';
-import { resolveBreadcrumbs } from './nav-model';
+import { PinnedPlaces } from './PinnedPlaces';
 import { GLOBAL_SEARCH_QURAN_EVENT, GLOBAL_SEARCH_SUNNAH_EVENT } from '../search/GlobalSearchActionBridge';
 
 export const Titlebar: React.FC = React.memo(() => {
   const { dir, theme, lang, toggleLanguage, toggleTheme, t } = useThemeLanguage();
-  const { isZenMode, activeLibraryCategory } = useWorkspaceShellFlags();
+  const { isZenMode } = useWorkspaceShellFlags();
   const { toggleZenMode, setCommandPaletteOpen } = useWorkspaceOverlayActions();
-  const { viewMode, setViewMode, activeBook } = useTabView();
+  const { setViewMode } = useTabView();
   const { isEnabled: isAddonOn } = useAddons();
   const topChrome = useTopChromeOptional();
   const [sunnahSearch, setSunnahSearch] = React.useState(false);
@@ -73,52 +72,15 @@ export const Titlebar: React.FC = React.memo(() => {
     };
   }, [isAddonOn, setViewMode]);
 
-  const breadcrumbs = resolveBreadcrumbs(viewMode, {
-    activeBookTitle: activeBook?.title,
-    activeCategoryName: activeLibraryCategory !== 'ALL' ? activeLibraryCategory : undefined,
-  });
-
-  const parentText = breadcrumbs.parent.labelKey ? t(breadcrumbs.parent.labelKey) : '';
-  const currentText = breadcrumbs.current.labelKey
-    ? t(breadcrumbs.current.labelKey)
-    : breadcrumbs.current.rawText || '';
-
   return (
     <header
       className="h-12 shrink-0 bg-surface/90 backdrop-blur-md border-b border-subtle flex items-center justify-between gap-1 sm:gap-2 px-2 sm:px-3 select-none z-30 transition-colors"
       dir={dir}
     >
-      {/* Start Group: App Launcher & Workspace Breadcrumb */}
-      <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0 max-w-[45%] sm:max-w-xs md:max-w-sm">
+      {/* Start Group: App Launcher & Pinned Places */}
+      <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
         <AppLauncher onSearchQuran={() => { setQuranQuery(''); setSunnahSearch(false); setQuranSearch(true); }} onSearchSunnah={() => { setSunnahQuery(''); setSunnahSearch(true); }} />
-        {/* Breadcrumb Navigation */}
-        <nav aria-label={t('titlebarBreadcrumbs')} className="flex items-center gap-1 text-xs min-w-0">
-          {breadcrumbs.parent.viewMode ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (breadcrumbs.parent.viewMode) setViewMode(breadcrumbs.parent.viewMode);
-              }}
-              className="font-medium text-muted hover:text-primary-text transition-colors truncate max-w-[80px] sm:max-w-[120px] focus-visible:outline-2 focus-visible:outline-focus rounded px-0.5"
-            >
-              {parentText}
-            </button>
-          ) : (
-            <span className="font-medium text-muted truncate max-w-[80px] sm:max-w-[120px]">
-              {parentText}
-            </span>
-          )}
-
-          <ChevronRight className="w-3 h-3 text-muted/60 shrink-0 rtl:rotate-180" aria-hidden="true" />
-
-          <span
-            dir="auto"
-            className="font-bold text-main truncate max-w-[90px] sm:max-w-[150px] md:max-w-[180px]"
-            title={currentText}
-          >
-            {currentText}
-          </span>
-        </nav>
+        <PinnedPlaces />
       </div>
 
       {/* Center Group: Global Search & Command Center (Cmd + K) */}

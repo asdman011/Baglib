@@ -87,7 +87,7 @@ test('Shell UI: NewObjectMenu Renders & Triggers 6 Creation Flows (D3)', async (
   root.unmount();
 });
 
-test('Shell UI: Titlebar renders the breadcrumb and the launcher with all of the navigation', async () => {
+test('Shell UI: Titlebar renders the pinned places and the launcher with all of the navigation', async () => {
   const { document } = setupDOM();
   const rootEl = document.getElementById('root')!;
   const root = createRoot(rootEl as unknown as HTMLElement);
@@ -98,9 +98,9 @@ test('Shell UI: Titlebar renders the breadcrumb and the launcher with all of the
     );
   });
 
-  // Breadcrumb navigation element must exist
-  const breadcrumbNav = document.querySelector('nav[aria-label="مسار التنقل"], nav[aria-label="Breadcrumbs"]');
-  assert.ok(breadcrumbNav, 'Breadcrumb navigation container must exist');
+  // KEY-801: pinned places stand where the path was, and the open one is marked.
+  assert.deepEqual([...document.querySelectorAll('[data-pinned-place]')].map(pin => pin.getAttribute('data-pinned-place')), ['dashboard', 'library', 'quran', 'notes', 'notes-cards']);
+  assert.equal(document.querySelectorAll('[data-pinned-place][aria-current=page]').length, 1);
 
   // KEY-522: the launcher is the navigation. A press opens it and a second press closes it.
   const launcher = document.querySelector('[data-app-launcher]') as unknown as HTMLButtonElement;

@@ -1,6 +1,8 @@
 export interface PoetryQuery {
   language?: 'ar' | 'en'; query?: string; poetId?: number;
   meter?: string; theme?: string; era?: string; variant?: string; location?: string; after?: number; limit?: number; requestId?: string; offset?: number;
+  /** KEY-811: only the ten Mu'allaqat, in their usual order. */
+  collection?: 'muallaqat';
 }
 export interface PoetrySummary {
   id: number; title: string; language: 'ar' | 'en'; layoutType: 'bayt' | 'free_verse' | 'stanza';

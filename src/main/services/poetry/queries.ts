@@ -5,6 +5,7 @@ import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, validPhraseQue
 import { matchesStudyQuery } from '../../../shared/study-notes';
 import { normalizeArabicForSearch, poetrySearchExcerpt, classifyPoetryLayout } from '../../../shared/poetry';
 import type { PoetryQuery, PoetQuery, PoetrySummary, PoetryDetail } from '../../../shared/types/poetry';
+import { MUALLAQAT } from '../../../shared/muallaqat';
 export type { PoetryQuery } from '../../../shared/types/poetry';
 
 
@@ -21,6 +22,13 @@ export function searchPoetry(database: Database.Database, input: PoetryQuery) {
     if (typeof value === 'number' && (!Number.isSafeInteger(value) || value < 1)) throw new Error('invalid-poetry-query');
     conditions.push(`${column} = ?`); values.push(value);
   }
+  if (input.collection !== undefined) {
+    if (input.collection !== 'muallaqat') throw new Error('invalid-poetry-query');
+    // The poet first: that has an index, the page of the poem has none.
+    const list = MUALLAQAT.map(() => '?').join(',');
+    conditions.push(`p.poet_id IN (SELECT id FROM poets WHERE slug IN (${list}))`, `p.source_url IN (${list})`);
+    values.push(...MUALLAQAT.map(entry => entry.poet), ...MUALLAQAT.map(entry => entry.poem));
+  }
   const query = input.query ?? '';
   if (typeof query !== 'string' || query.length > 500) throw new Error('invalid-poetry-query');
   const tokens = normalizeArabicForSearch(query).split(/\s+/u).filter(Boolean);
@@ -31,10 +39,12 @@ export function searchPoetry(database: Database.Database, input: PoetryQuery) {
     values.push(tokens.map(token => `"${token.replace(/"/gu, '""')}"`).join(' AND '));
   }
   const statement = database.prepare(`SELECT p.id, p.title, p.language, p.layout_type AS layoutType, p.meter, p.theme,
-    p.verse_count AS verseCount, a.id AS poetId, a.name AS poetName${tokens.length ? ', p.verses_json AS versesJson' : ''}
+    p.verse_count AS verseCount, a.id AS poetId, a.name AS poetName${input.collection ? ', p.source_url AS sourceUrl' : ''}${tokens.length ? ', p.verses_json AS versesJson' : ''}
     FROM poems p JOIN poets a ON a.id=p.poet_id ${ranked ? 'JOIN poems_fts ON poems_fts.rowid=p.id' : ''} WHERE ${conditions.join(' AND ')} ORDER BY ${ranked ? 'bm25(poems_fts,10,3,1),p.id' : 'p.id'} LIMIT ? OFFSET ?`);
-  type Row = PoetrySummary & { versesJson?: string };
+  type Row = PoetrySummary & { versesJson?: string; sourceUrl?: string };
+  const place = (row: Row) => MUALLAQAT.findIndex(entry => entry.poem === row.sourceUrl);
   let rows = statement.all(...values, limit + 1, ranked ? offset : 0) as Row[];
+  if (input.collection && !ranked) rows.sort((a, b) => place(a) - place(b));
   let next = rows.length > limit ? rows[limit - 1].id : null;
   if (ranked) {
     // Verify only bounded ranked batches. The immutable index folds taa marbuta/haa.

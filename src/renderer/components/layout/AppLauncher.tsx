@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { BookA, BookOpen, Search } from 'lucide-react';
+import { BookA, BookOpen, Pin, Search } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { NAV_GROUPS, NAV_ITEMS, NAV_SECTIONS, navItemAvailable } from './nav-model';
@@ -10,8 +10,9 @@ import { NewObjectMenu } from './NewObjectMenu';
 import { NotificationBadge, NotificationBell, useUnreadNotificationCount } from './NotificationCenter';
 import { useAddons } from '../features/useAddons';
 import { matchesShortcut, shortcutHint } from '../actions/shortcuts';
-import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
-import { openSettingsWindow } from '../../utils/settings-navigation';
+import { MOST_PINS, togglePin } from '../../../shared/nav-pins';
+import { canPin, useNavPins } from './nav-pins-store';
+import { useOpenPlace } from './use-open-place';
 
 /** Each app has its own colour, the same in both themes. */
 const COLORS: Record<string, string> = {
@@ -34,7 +35,7 @@ const never = () => () => {};
  * it open until pressed again. The panel stays in the page while closed, so what it lists is always there to be opened.
  */
 export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?: () => void; onSearchSunnah?: () => void }) {
-  const { t, dir, lang, viewMode, setViewMode, researchEditorAvailable, setIsSupportSheetOpen, activeBook, books } = useWorkspace();
+  const { t, dir, lang, viewMode, setViewMode, researchEditorAvailable, activeBook, books } = useWorkspace();
   const { enabledMap } = useAddons();
   const { notes } = useStudyNotes();
   const [open, setOpen] = useState(false);
@@ -96,18 +97,9 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
   }, [open]);
 
   const go = (run: () => void) => { close(); run(); };
-  const openItem = (id: string) => go(() => {
-    if (id === 'dictionary') { window.dispatchEvent(new CustomEvent(OPEN_DICTIONARY_EVENT)); return; }
-    const item = NAV_ITEMS[id];
-    if (!item) return;
-    if (id === 'settings') openSettingsWindow();
-    else if (item.actionType === 'support') setIsSupportSheetOpen(true);
-    else if (item.viewMode) {
-      setViewMode(item.viewMode);
-      if (item.actionType === 'boards') window.dispatchEvent(new CustomEvent('baglib:open-boards'));
-      if (item.actionType === 'cards') window.dispatchEvent(new CustomEvent('baglib:open-cards'));
-    }
-  });
+  const openPlace = useOpenPlace();
+  const [pins, setPins] = useNavPins();
+  const openItem = (id: string) => go(() => openPlace(id));
   const count = (id: string) => id === 'library' ? books.length : id === 'categories' ? new Set(books.flatMap(book => book.categories)).size : id === 'notes' ? notes.length : 0;
 
   /** The arrows go to the nearest app in their direction, whatever the number of columns. */
@@ -150,6 +142,13 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
           <button type="button" data-app-search={id} onClick={() => go(search)} aria-label={searchLabel} title={searchLabel}
             className="me-1 shrink-0 cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><Search className="size-3.5" aria-hidden="true" /></button>
         )}
+        {/* KEY-801: keeps this place at the top of the window. */}
+        {canPin(id) && (() => {
+          const pinned = pins.includes(id), full = !pinned && pins.length >= MOST_PINS;
+          const action = full ? t('pinsFull') : `${t(pinned ? 'pinRemove' : 'pinAdd')}: ${label}`;
+          return <button type="button" data-app-pin={id} aria-pressed={pinned} aria-disabled={full || undefined} aria-label={action} title={action} onClick={() => { if (!full) setPins(togglePin(pins, id)); }}
+            className={`me-1 shrink-0 cursor-pointer rounded-lg p-1 hover:bg-surface hover:text-main focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus ${pinned ? 'text-primary-text' : 'text-muted opacity-0 group-hover:opacity-100'}`}><Pin className={`size-3.5 ${pinned ? 'fill-current' : ''}`} aria-hidden="true" /></button>;
+        })()}
       </li>
     );
   };

@@ -96,6 +96,8 @@ The user, 2026-12-24: "the same experience for Sunnah, feed, planner, poetry and
 
 - Home, Planner, Pathways, Statistics stand together. Coursera is inside Pathways, with the same two buttons at the top of both.
 - Finding books online is the second half of Add books.
+- Pinned places (KEY-801, the user's yes on 2026-12-24) stand at the top, where the path "Home › Home" was. Five to begin with, seven at most; pinned from the menu, moved or let go with a right-click. The open one is marked. In narrower windows only the icons stay.
+- Al-Bayan opens with the ten Mu'allaqat, and the filters have them as a collection (KEY-811). `src/shared/muallaqat.ts` names each by its poet and source page.
 - The library is "All material". Resting on the number shows how many books, magazines, articles and lectures there are.
 
 ### First-day fixes (KEY-797)
@@ -136,10 +138,10 @@ The user, 2026-12-24: "the same experience for Sunnah, feed, planner, poetry and
 | A | first-day fixes | KEY-797 |
 | B. After the release | empty screens that teach | KEY-799 |
 | C. Then | the same first row on every screen, "?" in one corner, "Show me" in search | KEY-800 |
-| C | pinned places in the tabs row; Home opens on where you stopped | KEY-801 |
+| A | pinned places in the top bar | KEY-801 |
+| A | the ten Mu'allaqat in Al-Bayan | KEY-811 |
+| C | Home opens on where you stopped | KEY-812 |
 | D. Later | guides for the remaining screens; "What's new"; three starting desks | KEY-795, KEY-796, KEY-706 |
-
-Still the user's decision: pinned places, since the sidebar was removed at the user's request (KEY-522).
 
 [unverified idea] A local, private count of which guides are finished, shown only to the user.
 
@@ -160,7 +162,7 @@ The user ran the research question in Gemini and pasted the answer. It ends with
 | Joyride: right-to-left step text, the focus trap, ARIA names, steps that appear late | Yes, as warnings | Each is handled: own card, no focus trap, own labels, a step is drawn only when its target is there. The issue numbers it named were not checked |
 | Ready-made sample review cards | No | The person makes a real one, which teaches more |
 | A scanned Arabic starter book for OCR | Yes, as a demo book | Not as the first book, which must not fail when the OCR pack is missing |
-| Pinned places before release | Waits for the user | The user removed the sidebar earlier (KEY-522) |
+| Pinned places before release | Yes | The user chose it on 2026-12-24 |
 | A margin where a mark leads to its note and card | Later | Good idea; it belongs with KEY-800 |
 
 Of its four unsourced items, two are gaps: nobody has published how often Arabic tours are finished, and Joyride 3 does not promise right-to-left. Two are ideas, kept as **[unverified idea]**: a button that copies a short, anonymous summary of the first days, for a tester who wants to send it; and "the living margin", where a line in a book leads to its note, its card and the Quran or Hadith it touches.

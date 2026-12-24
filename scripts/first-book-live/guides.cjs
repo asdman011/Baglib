@@ -10,6 +10,29 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
   const fill = () => click('[data-tour-fill]');
   await click('[data-welcome-leave]'); await until("!!document.querySelector('[data-first-steps]') && !document.querySelector('[data-welcome]')", 'Home');
   const guides = {
+    /** KEY-801: the pinned places. KEY-811: the ten Mu'allaqat. */
+    async pins() {
+      const pins = () => js("[...document.querySelectorAll('[data-pinned-place]')].map(e => e.dataset.pinnedPlace).join()");
+      check('five places are pinned', (await pins()) === 'dashboard,library,quran,notes,notes-cards', await pins()); await shot('pins');
+      await click('[data-pinned-place="library"]'); await until("document.querySelector('[data-pinned-place=library]').ariaCurrent === 'page'", 'the library is marked');
+      await click('[data-app-launcher]'); await until("!!document.querySelector('[data-app-launcher-panel=open]')", 'places'); await pause(300);
+      const tile = await box('[data-nav-item="planner"]'); input('mouseMove', tile.x + 20, tile.y + 10); await pause(400); await shot('pin-in-menu'); await click('[data-app-pin="planner"]'); await key('Escape'); await rest();
+      check('a place is pinned from the menu', (await pins()).endsWith(',planner'), await pins());
+      const pin = await box('[data-pinned-place="planner"]'); for (const kind of ['mouseDown', 'mouseUp']) input(kind, pin.x + 9, pin.y + 9, { button: 'right' }); await pause(500); await shot('pin-menu');
+      await js(`[...document.querySelectorAll('[role=menuitem]')].find(e => e.innerText.trim() === '${ar ? 'قدّمه' : 'Move earlier'}').click()`); await pause(300);
+      check('a pin can be moved', (await pins()).endsWith('planner,notes-cards'), await pins());
+      await js("location.reload()"); await pause(2500); await until("!!document.querySelector('[data-pinned-place=planner]') && !document.querySelector('[data-splash-brand]')", 'the pins after a restart', 30_000); check('the pins are kept', (await pins()).endsWith('planner,notes-cards'));
+      win.setContentSize(1000, 700); await pause(700); await shot('pins-narrow'); check('the bar fits a narrow window', await js("document.querySelector('header').scrollWidth <= document.querySelector('header').clientWidth + 1")); win.setContentSize(1440, 900); await pause(500);
+    },
+    async muallaqat() {
+      await place('bayan'); await until("!!document.querySelector('[data-bayan-import-bundled]')", 'the pack', 20_000); await click('[data-bayan-import-bundled]'); await until("!!document.querySelector('[data-bayan-featured]')", 'the featured poems', 150_000); await pause(600); await js("document.querySelector('[data-tour-offer-no]')?.click()"); await shot('featured');
+      const poets = root => js(`[...document.querySelectorAll('${root} article [data-bayan-poem] ')].map(e => e.innerText.trim()).join(' | ')`);
+      const featured = await poets('[data-bayan-featured]'); check('ten featured poems, in order', featured.split(' | ').length === 10 && featured.startsWith('قفا نبك') && featured.includes('ملحوب'), featured);
+      await js(`[...document.querySelectorAll('[data-bayan-view] button')].find(e => e.innerText.trim() === '${ar ? 'المرشحات' : 'Filters'}' || e.getAttribute('aria-expanded') === 'false').click()`); await until("!!document.querySelector('[data-bayan-collection]')", 'the collection list');
+      await js("(() => { const e = document.querySelector('[data-bayan-collection]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, 'muallaqat'); e.dispatchEvent(new Event('change', { bubbles: true })); })()");
+      await until("!document.querySelector('[data-bayan-featured]') && document.querySelectorAll('[data-bayan-view] article').length === 10", 'only the ten', 15_000); await pause(400); await shot('filtered'); check('the filter shows the same ten', (await poets('[data-bayan-view]')) === featured);
+      await click('[data-bayan-poem]'); await until("!!document.querySelector('[data-poetry-poem]')", 'the poem'); await pause(500); await shot('muallaqa');
+    },
     /** KEY-806, 807, 808: the menu, the two halves of Add books, and what is in the library. */
     async places() {
       await click('[data-app-launcher]'); await until("!!document.querySelector('[data-app-launcher-panel=\"open\"]')", 'places'); await pause(400); await shot('menu');
@@ -19,7 +42,7 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
       await click('[data-app-launcher-panel="open"] [data-nav-item="pathways"]'); await rest(); await until("!!document.querySelector('[data-pathways-tab=coursera]')", 'the Pathways buttons'); await pause(300); await click('[data-pathways-tab="coursera"]');
       await until("!!document.querySelector('[data-coursera-view]')", 'Coursera'); await pause(900); await shot('coursera');
       await click('[data-coursera-view] [data-pathways-tab="pathways"]'); await until("!!document.querySelector('[data-pathways-home]')", 'Pathways again');
-      await place('library'); await click('[data-library-empty] button'); await until("!!document.querySelector('[data-add-books-tab=\"online\"]')", 'Add books'); await pause(400); await click('[data-add-books-tab="online"]');
+      await place('library'); await until("!!document.querySelector('[data-library-empty] button')", 'the empty library'); await pause(400); await click('[data-library-empty] button'); await until("!!document.querySelector('[data-add-books-tab=\"online\"]')", 'Add books'); await pause(400); await click('[data-add-books-tab="online"]');
       await until("!!document.querySelector('[data-search-hub] [data-add-books-tabs]')", 'finding books online'); await pause(500); await shot('add-online');
       await click('[data-search-hub] [data-add-books-tab="computer"]'); await until("!!document.querySelector('[data-import-demo-books]')", 'back to files'); await click('[data-import-demo-books]');
       await until("document.querySelectorAll('[data-library-book-card]').length === 2", 'two demo books'); await pause(400);

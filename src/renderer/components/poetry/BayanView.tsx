@@ -36,10 +36,12 @@ export function BayanView() {
   const [history, setHistory] = useState<{ key: string; cursors: number[] }>({ key: '', cursors: [] });
   const resultsElement = React.useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<PoetrySummary[]>([]);
+  // KEY-811: the ten Mu'allaqat open the screen, before anything is looked for.
+  const [featured, setFeatured] = useState<PoetrySummary[]>([]);
   // KEY-386: star, add-to-list and chips on each poem, and the "in list" filter.
   const { lists } = usePersonalLists();
   const listFilter = useListFilter('poem');
-  const poemMembership = useListMembership('poem', items.map(item => poemListRef(item.id)));
+  const poemMembership = useListMembership('poem', [...items, ...featured].map(item => poemListRef(item.id)));
   const [next, setNext] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [provision, setProvision] = useState<PoetryProvisionStatus | null>(null);
@@ -101,6 +103,12 @@ export function BayanView() {
   const [language, setLanguage] = useState<'ar' | 'en'>('ar');
   const [facets, setFacets] = useState<PoetryFacets | null>(null);
   const [era, setEra] = useState(''), [meter, setMeter] = useState(''), [theme, setTheme] = useState(''), [variant, setVariant] = useState(''), [location, setLocation] = useState('');
+  const [collection, setCollection] = useState<'' | 'muallaqat'>('');
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.poetry?.search({ collection: 'muallaqat', limit: 40 }).then(result => { if (alive && result.ok) setFeatured(result.data.items); }).catch(() => {});
+    return () => { alive = false; };
+  }, [revision]);
   const [panel, setPanel] = useState<PoetryPanel>(null);
   const [variants, setVariants] = useState<string[] | null>(null);
   useEffect(() => {
@@ -110,7 +118,7 @@ export function BayanView() {
     return () => { alive = false; };
   }, [panel, variants, revision]);
   const [poetId, setPoetId] = useState<number | undefined>();
-  const cursorKey = JSON.stringify([query, language, era, meter, theme, variant, location, poetId]);
+  const cursorKey = JSON.stringify([query, language, era, meter, theme, variant, location, poetId, collection]);
   useEffect(() => {
     let alive = true;
     void window.electronAPI?.poetry?.facets(language).then(result => { if (alive && result.ok) setFacets(result.data); }).catch(() => {});
@@ -145,7 +153,7 @@ export function BayanView() {
       setLoading(true);
       const api = window.electronAPI?.poetry;
       if (!api) { setFailed(true); setLoading(false); return; }
-      void api.search({ query, after, limit: 40, language, poetId, era: era || undefined, meter: meter || undefined, theme: theme || undefined, variant: variant || undefined, location: location || undefined }).then(result => {
+      void api.search({ query, after, limit: 40, language, poetId, era: era || undefined, meter: meter || undefined, theme: theme || undefined, variant: variant || undefined, location: location || undefined, collection: collection || undefined }).then(result => {
         if (!alive) return;
         setLoading(false);
         if (!result.ok) { setFailed(true); return; }
@@ -156,9 +164,14 @@ export function BayanView() {
       }).catch(() => { if (alive) { setFailed(true); setLoading(false); } });
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
-  }, [query, after, language, era, meter, theme, variant, location, poetId, revision]);
+  }, [query, after, language, era, meter, theme, variant, location, poetId, collection, revision]);
   // KEY-707: before the collection is set up, say so instead of showing an error.
   const notSetUp = !!provision && provision.phase !== 'error' && provision.phase !== 'ready';
+  const card = (item: PoetrySummary) => <article key={item.id} dir={item.language === 'ar' ? 'rtl' : 'ltr'} className="rounded-2xl border border-border bg-surface p-4 text-start leading-loose shadow-xs transition-colors hover:bg-surface-raised focus-within:border-primary sm:p-5">
+        <h2 className="font-semibold text-lg leading-loose"><button type="button" data-bayan-poem className="w-full text-start rounded focus-visible:outline-2 focus-visible:outline-pale-sky-500" onClick={() => void openPoem(item.id)}>{item.title || item.poetName}</button></h2><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-primary-text">{item.poetName}</p><ListItemControls item={{ kind: 'poem', itemRef: poemListRef(item.id), label: [item.title, item.poetName].filter(Boolean).join(' — ') }} heldBy={poemMembership[poemListRef(item.id)] ?? []} lists={lists} onFilter={listFilter.only} /></div><p className="mt-1 text-xs text-muted leading-loose">{[item.meter, item.theme, t('bayanVerseCountShort', { count: item.verseCount.toLocaleString(lang) })].filter(Boolean).join(' · ')}</p>
+        {item.match && <PoetryExcerpt lines={item.match.lines} query={matchedQuery} onOpen={() => void openPoem(item.id, item.match!.from, item.match!.from + item.match!.lines.length - 1)} />}
+      </article>;
+  const untouched = language === 'ar' && !query.trim() && !collection && !after && poetId === undefined && !era && !meter && !theme && !variant && !location && !listFilter.refs;
   if (poem) return <PoetryReader key={`${poem.id}:${initialVerse}:${initialTo}`} initialVerse={initialVerse} initialTo={initialTo} poem={poem} onBack={() => setPoem(null)} onPoet={id => { setPoem(null); setPoetId(id); setQuery(''); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setAfter(0); }} />;
   return <section data-bayan-view dir={dir} className="flex h-full min-h-0 flex-col bg-canvas p-3 sm:p-5">
     <div className="flex items-center justify-between gap-2">
@@ -174,11 +187,12 @@ export function BayanView() {
     <nav className="border-b border-subtle py-3" aria-label={t('navBayan')}><span aria-current="page">{t('bayanPoetry')}</span></nav>
     <div className="flex shrink-0 flex-wrap items-center gap-2 py-3 [&>button]:rounded-xl [&>button]:border [&>button]:border-subtle [&>button]:px-3 [&>button]:py-2 [&>button]:text-sm [&>button]:leading-relaxed [&>button:hover]:bg-surface [&>button:focus-visible]:outline-2 [&>button:focus-visible]:outline-pale-sky-500 [&>button[aria-pressed=true]]:bg-pale-sky-500/15 [&>button[aria-pressed=true]]:text-pale-sky-700 dark:[&>button[aria-pressed=true]]:text-pale-sky-300 [&>button[aria-expanded=true]]:bg-pale-sky-500/15">
       {poetId !== undefined && <button type="button" onClick={() => { setPoetId(undefined); setAfter(0); }}>{t('bayanAll')}</button>}
-      {(['ar', 'en'] as const).map(value => { const count = facets?.languages.find(item => item.language === value)?.count ?? 0; return <button type="button" key={value} aria-pressed={language === value} onClick={() => { setLanguage(value); setPoetId(undefined); setAfter(0); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); }} className="rounded-lg border border-subtle px-3 py-2">{t(value === 'ar' ? 'bayanArabic' : 'bayanEnglish')} · {count || t('bayanComingSoon')}</button>; })}
+      {(['ar', 'en'] as const).map(value => { const count = facets?.languages.find(item => item.language === value)?.count ?? 0; return <button type="button" key={value} aria-pressed={language === value} onClick={() => { setLanguage(value); setPoetId(undefined); setAfter(0); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setCollection(''); }} className="rounded-lg border border-subtle px-3 py-2">{t(value === 'ar' ? 'bayanArabic' : 'bayanEnglish')} · {count || t('bayanComingSoon')}</button>; })}
       <button type="button" aria-expanded={panel === 'filters'} onClick={() => setPanel(current => togglePoetryPanel(current, 'filters'))}>{t('bayanFilters')}</button>
       <button type="button" aria-expanded={panel === 'poet'} onClick={() => setPanel(current => togglePoetryPanel(current, 'poet'))}>{t('bayanPoets')}</button>
     </div>
-    {panel === 'filters' && <aside aria-label={t('bayanFilters')} className="grid gap-3 rounded-xl border border-subtle bg-surface p-3 sm:grid-cols-3 lg:grid-cols-5">
+    {panel === 'filters' && <aside aria-label={t('bayanFilters')} className="grid gap-3 rounded-xl border border-subtle bg-surface p-3 sm:grid-cols-3 lg:grid-cols-6">
+      {language === 'ar' && featured.length > 0 && <label>{t('bayanCollection')}<select data-bayan-collection value={collection} onChange={event => { setCollection(event.target.value as '' | 'muallaqat'); setAfter(0); }} className="block w-full rounded border border-subtle bg-canvas p-2"><option value="">{t('bayanAll')}</option><option value="muallaqat">{t('bayanMuallaqat')}</option></select></label>}
       {([{ key: 'bayanEra', value: era, update: setEra, options: facets?.eras }, { key: 'bayanMeter', value: meter, update: setMeter, options: facets?.meters }, { key: 'bayanTheme', value: theme, update: setTheme, options: facets?.themes }, { key: 'bayanLanguageType', value: variant, update: setVariant, options: variants ?? undefined }, { key: 'bayanLocation', value: location, update: setLocation, options: facets?.locations }] as const).map(filter => <label key={filter.key}>{t(filter.key)}<select value={filter.value} onChange={event => { filter.update(event.target.value); setAfter(0); }} className="block w-full rounded border border-subtle bg-canvas p-2"><option value="">{t('bayanAll')}</option>{filter.options?.map(option => <option key={option} value={option}>{option}</option>)}</select></label>)}
     </aside>}
     {panel === 'poet' && <PoetBrowser key={`${language}:${era}:${location}`} language={language} era={era} location={location} onPoet={id => { setPoetId(id); setAfter(0); setPanel(null); }} />}
@@ -186,11 +200,14 @@ export function BayanView() {
     <ListFilterBar kind="poem" lists={lists} filter={listFilter} className="pb-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => {}); }} />
     {loading && <p role="status" className="pb-2 text-sm text-muted">{t('bayanLoading')}</p>}
     <div ref={resultsElement} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+      {!failed && untouched && featured.length > 0 && <section data-bayan-featured aria-labelledby="bayan-featured" className="mx-auto mb-8 max-w-5xl">
+        <h2 id="bayan-featured" className="font-display text-xl font-bold leading-loose">{t('bayanMuallaqat')}</h2>
+        <p className="mb-3 text-sm leading-relaxed text-muted">{t('bayanMuallaqatAbout')}</p>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">{featured.map(card)}</div>
+        <h2 className="mt-8 font-display text-xl font-bold leading-loose">{t('bayanAllPoems')}</h2>
+      </section>}
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 xl:grid-cols-2">
-      {failed ? (notSetUp ? <p role="status" data-bayan-not-set-up>{t('bayanNotSetUp')}</p> : <p role="alert">{t('bayanUnavailable')}</p>) : !items.length ? !loading && <p role="status">{t('bayanEmpty')}</p> : items.filter(item => !listFilter.refs || listFilter.refs.has(poemListRef(item.id))).map(item => <article key={item.id} dir={item.language === 'ar' ? 'rtl' : 'ltr'} className="rounded-2xl border border-border bg-surface p-4 text-start leading-loose shadow-xs transition-colors hover:bg-surface-raised focus-within:border-primary sm:p-5">
-        <h2 className="font-semibold text-lg leading-loose"><button type="button" data-bayan-poem className="w-full text-start rounded focus-visible:outline-2 focus-visible:outline-pale-sky-500" onClick={() => void openPoem(item.id)}>{item.title || item.poetName}</button></h2><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-primary-text">{item.poetName}</p><ListItemControls item={{ kind: 'poem', itemRef: poemListRef(item.id), label: [item.title, item.poetName].filter(Boolean).join(' — ') }} heldBy={poemMembership[poemListRef(item.id)] ?? []} lists={lists} onFilter={listFilter.only} /></div><p className="mt-1 text-xs text-muted leading-loose">{[item.meter, item.theme, t('bayanVerseCountShort', { count: item.verseCount.toLocaleString(lang) })].filter(Boolean).join(' · ')}</p>
-        {item.match && <PoetryExcerpt lines={item.match.lines} query={matchedQuery} onOpen={() => void openPoem(item.id, item.match!.from, item.match!.from + item.match!.lines.length - 1)} />}
-      </article>)}
+      {failed ? (notSetUp ? <p role="status" data-bayan-not-set-up>{t('bayanNotSetUp')}</p> : <p role="alert">{t('bayanUnavailable')}</p>) : !items.length ? !loading && <p role="status">{t('bayanEmpty')}</p> : items.filter(item => !listFilter.refs || listFilter.refs.has(poemListRef(item.id))).map(card)}
       </div>
       {!failed && <div className="flex justify-between gap-3"><button type="button" disabled={loading || !after || history.key !== cursorKey || !history.cursors.length} onClick={() => { setLoading(true); setAfter(history.cursors.at(-1)!); setHistory(value => ({ ...value, cursors: value.cursors.slice(0, -1) })); }}>{t('bayanPrevious')}</button><button type="button" disabled={loading || next === null} onClick={() => { if (next === null) return; setLoading(true); setHistory(value => ({ key: cursorKey, cursors: [...(value.key === cursorKey ? value.cursors : []), after] })); setAfter(next); }}>{t('bayanNext')}</button></div>}
     </div>
