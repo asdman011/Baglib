@@ -64,7 +64,7 @@ function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; 
   const editor = useRef<HTMLTextAreaElement>(null);
   const existing = notesForTarget(notes.filter(note => !note.tags.includes('bookmark')), request.target);
   // Nothing hidden can be given the cursor, so it waits for the window's place.
-  useEffect(() => { if (placed) editor.current?.focus({ preventScroll: true }); }, [placed]);
+  useEffect(() => { if (placed) (request.reading ? box.current : editor.current)?.focus({ preventScroll: true }); }, [placed, request.reading]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose(); } };
     window.addEventListener('keydown', key);
@@ -89,7 +89,7 @@ function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; 
   };
   const date = (value: string) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(new Date(value)); } catch { return ''; } };
   const host = document.fullscreenElement ?? document.body;
-  return createPortal(<aside ref={box} role="dialog" aria-modal="false" aria-labelledby={titleId} dir={dir} data-note-side-panel data-note-target={request.target}
+  return createPortal(<aside ref={box} role="dialog" aria-modal="false" aria-labelledby={titleId} dir={dir} data-note-side-panel data-note-target={request.target} tabIndex={-1}
     style={{ left: at?.x ?? 0, top: at?.y ?? 0, visibility: at ? undefined : 'hidden' }}
     className="fixed z-[150] flex max-h-[min(34rem,calc(100dvh-1rem))] w-[min(22rem,calc(100vw-1rem))] flex-col rounded-2xl border border-t-4 border-border border-t-amber-500 bg-surface text-text shadow-2xl">
     <header onPointerDown={drag} className="flex cursor-move touch-none items-start gap-2 px-4 pt-3">
@@ -100,7 +100,7 @@ function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; 
       </div>
       <button type="button" onClick={onClose} aria-label={t('close')} title={t('close')} className="rounded-lg p-1.5 text-text-muted hover:bg-canvas hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
     </header>
-    <div className="space-y-2 p-4 pt-2">
+    <div className={`space-y-2 p-4 pt-2 ${request.reading ? 'order-2 border-t border-border/70 pt-3' : ''}`}>
       {request.text?.trim() && <blockquote dir="auto" data-note-panel-quote className="max-h-28 overflow-y-auto border-s-2 border-amber-500 ps-3 font-reading text-base leading-loose text-text-muted">{request.text.trim()}</blockquote>}
       <textarea ref={editor} data-note-panel-editor value={draft} dir="auto" rows={4} maxLength={20000} placeholder={t('notePanelPlaceholder')} aria-label={t('notePanelTitle')}
         onChange={event => { setDraft(event.target.value); setStatus(null); }}
@@ -112,11 +112,11 @@ function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; 
         {status && <p role={status === 'failed' ? 'alert' : 'status'} className={`text-xs ${status === 'failed' ? 'text-danger' : 'text-text-muted'}`}>{t(status === 'failed' ? 'studyActionFailed' : 'notePanelSaved')}</p>}
       </div>
     </div>
-    {existing.length > 0 && <section aria-label={t('notePanelExisting')} className="min-h-0 flex-1 overflow-y-auto border-t border-border/70 p-4">
+    {existing.length > 0 && <section aria-label={t('notePanelExisting')} className={`min-h-0 flex-1 overflow-y-auto p-4 ${request.reading ? 'order-1 pt-2' : 'border-t border-border/70'}`}>
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">{t('notePanelExisting')}</h3>
       <ul className="space-y-2" data-note-panel-list>
         {existing.map(note => <li key={note.id} className="rounded-xl border border-border/70 bg-canvas p-3">
-          <p dir="auto" className="text-sm leading-relaxed">{studyNoteExcerpt(note.content, 220) || note.title}</p>
+          <p dir="auto" className="text-sm leading-relaxed">{studyNoteExcerpt(note.content.replace(/^(?:\s*!?\[\[[^\]]*\]\])+/u, ''), request.reading ? 1200 : 220) || note.title}</p>
           <div className="mt-1 flex items-center justify-between gap-2 text-xs text-text-muted">
             <span>{date(note.updatedAt)}</span>
             <button type="button" onClick={() => { openStudyNote({ id: note.id }); onClose(); }} className="rounded-md px-2 py-0.5 hover:bg-surface hover:text-text">{t('notePanelOpenNote')}</button>

@@ -1,7 +1,8 @@
-export type QuranReadingMode = 'verse' | 'arabic' | 'translation';
+export type QuranReadingMode = 'verse' | 'arabic';
 export const QURAN_READING_MODE_SETTING = 'quran.readingMode.v1';
 export function parseQuranReadingMode(value: unknown): QuranReadingMode {
-  return value === 'verse' || value === 'translation' ? value : 'arabic';
+  // "Books" was a view of its own until KEY-817; its book now stands under the ayahs of Verse by verse.
+  return value === 'verse' || value === 'translation' ? 'verse' : 'arabic';
 }
 
 export type VerseReference = { surah: number; ayah: number };

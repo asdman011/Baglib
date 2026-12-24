@@ -119,3 +119,6 @@
   .tour-card, .tour-ring::after { animation: none; }
   .tour-ring { transition: none; }
 }
+
+/* KEY-817: the recitation player comes up from under the page. */
+@keyframes quran-player-rise { from { opacity: 0; transform: translateY(24px); } }

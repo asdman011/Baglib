@@ -114,7 +114,7 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
     { id: 'marks', title: 'tourNotesMarksTitle', body: 'tourNotesMarksBody', target: { marks: ['[data-notes-list-pane]'] }, end: { by: 'next' }, at: 'side', focus: true, next: 'tourDone' },
   ],
   quran: [
-    { id: 'where', title: 'tourQuranWhereTitle', body: 'tourQuranWhereBody', target: { marks: ['[data-quran-reader] [data-reader-picker] select'] }, end: { by: 'next' }, at: 'below', focus: true },
+    { id: 'where', title: 'tourQuranWhereTitle', body: 'tourQuranWhereBody', target: { marks: ['[data-quran-contents]'] }, end: { by: 'next' }, at: 'below', focus: true },
     { id: 'modes', title: 'tourQuranModesTitle', body: 'tourQuranModesBody', target: { marks: ['[data-quran-reading-modes]'] }, end: { by: 'next' }, at: 'below', focus: true },
     { id: 'verse', title: 'tourQuranVerseTitle', body: 'tourQuranVerseBody', target: { marks: ['[data-quran-reader] [data-surah][data-aya]', '[data-quran-reader] [data-verse]'] }, end: { by: 'next' }, at: 'side', next: 'tourDone' },
   ],

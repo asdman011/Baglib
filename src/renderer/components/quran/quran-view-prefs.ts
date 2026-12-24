@@ -1,19 +1,44 @@
 import { useCallback, useEffect, useState } from 'react';
 
-/** How the Quran screen was left: the side list, the size of the page, the ayah themes and the book under the ayahs. */
-export interface QuranViewPrefs { side: QuranSide | null; themes: boolean; zoom: number; book: string }
-export type QuranSide = 'surahs' | 'juz' | 'saved';
+/** How the Quran screen was left: the side list, the size of the page, what is shown on it, and the book under the ayahs. */
+export interface QuranViewPrefs {
+  side: QuranSide | null; themes: boolean; zoom: number; book: string;
+  /** The pages before and after stand beside the page, greyed. */
+  floating: boolean;
+  /** What a word means, beside its button. */
+  meaning: 'off' | 'en' | 'ar';
+  /** The book under the ayahs is shown whole. */
+  expand: boolean;
+  /** How fast Verse by verse scrolls by itself, in pixels a second. */
+  scroll: number;
+  /** Where the bar of marks stands: a side of the window (null while it was never moved) and how far down, from 0 to 1. */
+  barSide: 'left' | 'right' | null; barAt: number;
+  scope: QuranScope;
+}
+export type QuranSide = 'surahs' | 'juz';
+/** What the lists show: the page being read, its surah, or all of the Quran. */
+export type QuranScope = 'page' | 'surah' | 'quran';
 export const QURAN_VIEW_SETTING = 'quran.view.v1';
 export const QURAN_ZOOM = { least: 60, most: 180, step: 10 };
-const DEFAULTS: QuranViewPrefs = { side: null, themes: false, zoom: 100, book: '' };
+export const QURAN_SCROLL = { least: 10, most: 150, step: 10 };
+const DEFAULTS: QuranViewPrefs = { side: null, themes: false, zoom: 100, book: '', floating: true, meaning: 'off', expand: false, scroll: 40, barSide: null, barAt: .12, scope: 'page' };
 
 export function parseQuranView(value: unknown): QuranViewPrefs {
   const saved = value && typeof value === 'object' ? value as Partial<QuranViewPrefs> : {};
+  const one = <Value>(all: readonly Value[], chosen: unknown, other: Value) => all.includes(chosen as Value) ? chosen as Value : other;
+  const within = (number: unknown, least: number, most: number, other: number) => typeof number === 'number' && Number.isFinite(number) ? Math.max(least, Math.min(most, number)) : other;
   return {
-    side: saved.side === 'surahs' || saved.side === 'juz' || saved.side === 'saved' ? saved.side : null,
+    side: one(['surahs', 'juz', null] as const, saved.side, null),
     themes: saved.themes === true,
-    zoom: typeof saved.zoom === 'number' && Number.isFinite(saved.zoom) ? Math.max(QURAN_ZOOM.least, Math.min(QURAN_ZOOM.most, Math.round(saved.zoom))) : 100,
+    zoom: Math.round(within(saved.zoom, QURAN_ZOOM.least, QURAN_ZOOM.most, 100)),
     book: typeof saved.book === 'string' ? saved.book : '',
+    floating: saved.floating !== false,
+    meaning: one(['off', 'en', 'ar'] as const, saved.meaning, 'off'),
+    expand: saved.expand === true,
+    scroll: Math.round(within(saved.scroll, QURAN_SCROLL.least, QURAN_SCROLL.most, DEFAULTS.scroll)),
+    barSide: one(['left', 'right', null] as const, saved.barSide, null),
+    barAt: within(saved.barAt, 0, 1, DEFAULTS.barAt),
+    scope: one(['page', 'surah', 'quran'] as const, saved.scope, 'page'),
   };
 }
 

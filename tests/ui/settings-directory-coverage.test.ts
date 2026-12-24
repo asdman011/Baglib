@@ -22,6 +22,8 @@ const sources = (directory: string): string[] => fs.readdirSync(directory, { wit
   return /\.tsx?$/.test(entry.name) && entry.name !== 'translations.ts' ? [full] : [];
 });
 const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1', 
+  'quran.bookmarks.v1', // The reader's bookmarks in the Mushaf and the khatmahs' colours, made and changed on the Quran screen (KEY-817).
+  'quran.recite.v1', // How recitation was repeated and its speed, chosen in the player (KEY-817).
   'quran.view.v1', // How the Quran screen was left: its side list, page size, themes and book, all chosen on the screen (KEY-814).
   'navigation.pins.v1', // The pinned places, chosen in the menu and moved in the top bar (KEY-801).
   'planner.groups.v1', // User-authored group names and display ordering, managed in Tasks (KEY-341).

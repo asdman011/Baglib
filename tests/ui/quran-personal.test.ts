@@ -4,25 +4,36 @@ import React, { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { quranCopyText, quranReferenceLabel } from '../../src/renderer/utils/quran-reference-label';
-import { quranBookmarks } from '../../src/renderer/utils/quran-bookmarks';
 import { quranActions } from '../../src/renderer/components/actions/quran-actions';
 import { QuranPassageView } from '../../src/renderer/components/quran/QuranPassageView';
-import { QuranMushafView } from '../../src/renderer/components/quran/QuranMushafView';
 import { QuranSimilarAyahsDrawer } from '../../src/renderer/components/quran/QuranSimilarAyahsDrawer';
-import { QuranSideList } from '../../src/renderer/components/quran/QuranSideList';
-import { useQuranBookmarks } from '../../src/renderer/hooks/useQuranBookmarks';
+import { placesOnPage } from '../../src/renderer/components/quran/useQuranPlaces';
+import { quranNoteMarks } from '../../src/renderer/components/quran/useQuranNotes';
+import { drawnText } from '../../src/renderer/utils/quran-reference-label';
 import { translations, type TranslationKey } from '../../src/renderer/translations';
 import { studyLinkText } from '../../src/shared/study-notes';
-import type { QuranMushafPage, QuranPassage } from '../../src/shared/types/quran';
+import type { QuranPassage } from '../../src/shared/types/quran';
 
 const canonical = 'بِسْمِ ٱللَّهِ';
 const reference = { surah: 2, ayah: 255 };
 const note = (id: string, target: string, tags = ['bookmark']) => ({ id, content: studyLinkText(target, canonical), tags });
 const notes = [note('h', 'quran:hafs:2:255'), note('w', 'quran:warsh:2:255'), note('d', 'quran:hafs:2:255'), note('r', 'quran:hafs:1:2-3'), note('ordinary', 'quran:hafs:2:10', []), note('other', 'sunnah:Bukhari:1:row-1')];
 
-test('bookmark projection filters profiles, expands ranges, sorts and deduplicates without changing note markers', () => {
-  assert.deepEqual(quranBookmarks(notes, 'hafs').map(b => b.target), ['quran:hafs:1:2', 'quran:hafs:1:3', 'quran:hafs:2:255']);
-  assert.deepEqual(quranBookmarks(notes, 'warsh').map(b => b.target), ['quran:warsh:2:255']);
+test('KEY-817: notes and comments stand on their ayahs, and an old saved ayah is not taken for a note', () => {
+  const marks = quranNoteMarks([...notes, { ...note('mine', 'quran:hafs:2:255'), content: '[[quran:hafs:2:255|x]]\n\nmy words' }, { ...note('word', 'quran:hafs:3:52#w4', []), content: '[[quran:hafs:3:52#w4|x]]\n\nhelpers' }, { id: 'c', content: 'a comment', tags: [], sourceRef: 'commentary:quran:2:10:reflection' }].map(item => ({ title: '', updatedAt: '2026-12-24', ...item })));
+  assert.deepEqual(marks.map(item => [item.kind, item.surah, item.from, item.word, item.start]), [['note', 2, 10, undefined, marks[0].start], ['comment', 2, 10, undefined, 'a comment'], ['note', 2, 255, undefined, 'my words'], ['note', 3, 52, 4, 'helpers']]);
+});
+
+test('KEY-817: a bookmark hangs on the page where its ayah begins, and a khatmah on its own page', () => {
+  const page = { pageNumber: 4, words: [{ surah: 2, ayah: 16, wordIndex: 9 }, { surah: 2, ayah: 17, wordIndex: 1 }, { surah: 2, ayah: 17, wordIndex: 2 }] };
+  const place = (id: string, more: object) => ({ id, kind: 'own' as const, name: id, color: 'red' as const, surah: 2, ayah: 17, ...more });
+  assert.deepEqual(placesOnPage([place('here', {}), place('before', { ayah: 16 }), place('khatmah', { layout: 'a', page: 4, ayah: 99 }), place('other page', { layout: 'a', page: 5 }), place('other layout', { layout: 'b', page: 9 })], page, 'a').map(item => item.id), ['here', 'khatmah', 'other layout']);
+});
+
+test('KEY-817: words the drawing parts are written together again when an ayah is copied', () => {
+  const words = [['وَ', 1], ['يُكَلِّمُ', 1], ['ٱلنَّاسَ', 2], ['ۖ', 2], ['وَ', 3], ['مِنَ', 3]].map(([text, position], index) => ({ id: String(index), surah: 3, ayah: 46, wordIndex: index + 1, position: Number(position), textHafs: String(text) }));
+  assert.equal(drawnText([...words, { id: 'm', surah: 3, ayah: 46, wordIndex: 0, type: 'aya-mark' as const }]), 'وَيُكَلِّمُ ٱلنَّاسَۖ وَمِنَ');
+  assert.equal(drawnText(words.map(({ position: _, ...word }) => word)), 'وَ يُكَلِّمُ ٱلنَّاسَ ۖ وَ مِنَ');
 });
 
 for (const lang of ['ar', 'en'] as const) {
@@ -40,7 +51,7 @@ for (const lang of ['ar', 'en'] as const) {
     assert.ok(!/[⁦-⁩?]/u.test(cross.split('\n').pop()!));
   });
 
-  test('all Quran copy/share paths and profile bookmark UI execute localized handlers / ' + lang, async () => {
+  test('all Quran copy/share paths execute localized handlers / ' + lang, async () => {
     const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
     let copied = '', shared = '';
     const globals = { window, document: window.document, navigator: { clipboard: { writeText: async (text: string) => { copied = text; } } }, React, IS_REACT_ACT_ENVIRONMENT: true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, ResizeObserver: class { observe() {} disconnect() {} } };
@@ -48,7 +59,6 @@ for (const lang of ['ar', 'en'] as const) {
     for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     Object.defineProperty(window, 'electronAPI', { configurable: true, value: { studyNotes: { list: async () => notes }, sunnah: { share: async (text: string) => { shared = text; return { ok: true }; } } } });
     const root = createRoot(window.document.getElementById('root')!);
-    const $ = (selector: string) => window.document.querySelector<HTMLElement>(selector)!;
     const clickLabel = async (label: string) => { const button = [...window.document.querySelectorAll<HTMLElement>('button')].find(b => b.getAttribute('aria-label') === label || b.textContent === label); assert.ok(button, label); await act(async () => button.click()); };
     const onCopy = (text: string) => { copied = text; };
     try {
@@ -62,27 +72,8 @@ for (const lang of ['ar', 'en'] as const) {
       await act(async () => root.render(createElement(QuranPassageView, { passage, t, lang, onCopy, commentary: null, selected: null, showWords: false })));
       await clickLabel(t('quranCopyAyah'));
       assert.equal(copied, quranCopyText(canonical, reference, lang));
-      const page: QuranMushafPage = { pageNumber: 1, totalPages: 604, profile: 'hafs', surahStart: 2, ayahStart: 255, surahEnd: 3, ayahEnd: 2, svg: '<svg><g data-surah="2" data-aya="255"><path/></g></svg>', words: [{ id: 'a', surah: 2, ayah: 255, wordIndex: 1, canonicalText: canonical }] };
-      const renderPage = (profile: 'hafs' | 'warsh') => root.render(createElement(QuranMushafView, { page: { ...page, profile }, bookmarks: quranBookmarks(notes, profile), surahs: [], t, lang, dir: lang === 'ar' ? 'rtl' : 'ltr', selectedAyah: null, onSelectAyah() {} }));
-      await act(async () => renderPage('hafs'));
-      assert.ok($('[data-baglib-bookmark]'));
-      // Only a Hafs bookmark is passed on a Warsh page: no indicator can leak.
-      await act(async () => root.render(createElement(QuranMushafView, { page: { ...page, profile: 'warsh' }, bookmarks: quranBookmarks(notes, 'hafs'), surahs: [], t, lang, dir: 'rtl', selectedAyah: null, onSelectAyah() {} })));
-      assert.equal($('[data-baglib-bookmark]'), null);
       await act(async () => root.render(createElement(QuranSimilarAyahsDrawer, { surah: 1, ayah: 1, similarAyahs: [{ verseKey: '1:1', matchedAyahKey: '2:255', surah: 2, ayah: 255, matchedWordsCount: 1, coverage: 1, score: 1, matchWordsRange: [] }], t, lang, dir: lang === 'ar' ? 'rtl' : 'ltr', onClose() {}, onNavigateAyah() {}, onCopy, fetchAyahText: async () => canonical })));
       await clickLabel(t('quranCopyAyah')); assert.equal(copied, quranCopyText(canonical, reference, lang));
-      let jumped: unknown;
-      function List({ profile }: { profile: 'hafs' | 'warsh' }) {
-        const { bookmarks, failed } = useQuranBookmarks(profile);
-        return createElement(QuranSideList, { side: 'saved', onSide() {}, onClose() {}, surahs: [], surahPages: [], juzPages: [], now: 1, page: 1, bookmarks, failed, lang, t, onGo: r => { jumped = r; } });
-      }
-      await act(async () => root.render(createElement(List, { profile: 'hafs' })));
-      assert.equal(window.document.querySelectorAll('[data-quran-bookmark]').length, 3);
-      await act(async () => $('[data-quran-bookmark="quran:hafs:2:255"]').click());
-      assert.deepEqual(jumped, { target: 'quran:hafs:2:255', ...reference });
-      await act(async () => root.render(createElement(List, { profile: 'warsh' })));
-      assert.equal(window.document.querySelectorAll('[data-quran-bookmark]').length, 1);
-      assert.ok($('[data-quran-bookmark="quran:warsh:2:255"]'));
     } finally { await act(async () => root.unmount()); for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } }
   });
 }

@@ -5,14 +5,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { adjacentVerse, floatingPosition, parseQuranReadingMode } from '../../src/renderer/components/quran/quran-reading-mode';
 import { QuranReadingModes } from '../../src/renderer/components/quran/QuranReadingModes';
-import { verseQuickItems } from '../../src/renderer/components/quran/QuranWordActions';
+import { quranAyahMenu, type AyahActions, type AyahPick } from '../../src/renderer/components/quran/quran-ayah-menu';
 import { translations, type TranslationKey } from '../../src/renderer/translations';
 
 const surahs = [{ number: 1, count: 7 }, { number: 2, count: 286 }];
 
-test('an unknown saved reading view falls back to the Arabic page', () => {
+test('a saved reading view is read back; "Books" is now Verse by verse, and an unknown one is the Mushaf', () => {
   assert.equal(parseQuranReadingMode('verse'), 'verse');
-  assert.equal(parseQuranReadingMode('translation'), 'translation');
+  assert.equal(parseQuranReadingMode('translation'), 'verse');
   for (const value of ['arabic', 'x', null, undefined, {}]) assert.equal(parseQuranReadingMode(value), 'arabic');
 });
 
@@ -41,19 +41,24 @@ for (const lang of ['ar', 'en'] as const) {
   const t = (key: TranslationKey) => translations[lang][key];
   test(`the view switch and quick actions are complete in ${lang}`, () => {
     const html = renderToStaticMarkup(createElement(QuranReadingModes, { mode: 'verse', onChange() {}, t }));
-    for (const key of ['quranModeVerse', 'quranModeArabic', 'quranModeTranslation'] as const) assert.ok(html.includes(t(key)));
+    for (const key of ['quranModeVerse', 'quranModeArabic'] as const) assert.ok(html.includes(t(key)));
+    assert.equal(html.match(/role="radio"/g)?.length, 2);
     assert.equal(html.match(/aria-checked="true"/g)?.length, 1);
     const calls: string[] = [];
-    const reference = { surah: 1, ayah: 2, word: 3 };
-    const actions = { bookmark: () => calls.push('save'), note: () => calls.push('note'), more: () => calls.push('more'), play: () => calls.push('play'), repeat: () => calls.push('repeat'), isBookmarked: () => false };
-    const items = verseQuickItems(reference, actions, t);
-    assert.deepEqual(items.map(item => item.id), ['verse-more', 'verse-play', 'verse-save', 'verse-note', 'verse-repeat']);
+    const say = (name: string) => (pick: AyahPick, ...more: unknown[]) => { calls.push([name, `${pick.surah}:${pick.ayah}`, ...more.filter(item => typeof item === 'string' || typeof item === 'boolean')].join(' ')); };
+    const actions: AyahActions = { recite: say('recite'), more: say('more'), lists: say('lists'), place: say('place'), highlight: say('highlight'), note: say('note'), comment: say('comment'), copy: say('copy'), extra: say('extra'), extras: ['word', 'plain', 'share'], isSaved: () => false, marked: () => false };
+    const pick = { surah: 1, ayah: 2, word: 3, wordText: 'رَبِّ' };
+    const items = quranAyahMenu(pick, actions, t);
+    // The order is the same wherever the menu is opened; only a word adds its own note.
+    assert.deepEqual(items.map(item => item.id), ['recite', 'verse-more', 'lists', 'place', 'highlight', 'note', 'note-word', 'comment', 'copy', 'more-actions']);
+    assert.deepEqual(quranAyahMenu({ surah: 1, ayah: 2 }, actions, t).map(item => item.id), ['recite', 'verse-more', 'lists', 'place', 'highlight', 'note', 'comment', 'copy', 'more-actions']);
+    assert.ok(items.length <= 10 && items.every(item => typeof item.label === 'string' && item.label));
     for (const item of items) item.onClick?.();
-    assert.deepEqual(calls, ['more', 'play', 'save', 'note', 'repeat']);
-    assert.equal(items[1].label, t('quranPlayFromWord'));
-    const silent = verseQuickItems({ ...reference, word: 1 }, { ...actions, play: undefined, repeat: undefined, isBookmarked: () => true }, t);
-    assert.equal(silent[1].label, t('quranPlayVerse'));
-    assert.deepEqual(silent.filter(item => item.disabled).map(item => item.id), ['verse-play', 'verse-save', 'verse-repeat']);
-    assert.equal(silent[1].disabledReason, t('quranAudioRecitationRequired'));
+    for (const item of [...items[0].children!, ...items[4].children!.slice(0, 1), ...items.at(-1)!.children!]) item.onClick?.();
+    assert.deepEqual(calls, ['more 1:2', 'lists 1:2', 'place 1:2', 'note 1:2', 'note 1:2 true', 'comment 1:2', 'copy 1:2', 'recite 1:2 ayah false', 'recite 1:2 ayah true', 'recite 1:2 surah false', 'recite 1:2 juz false', 'recite 1:2 range false', 'highlight 1:2 amber', 'extra 1:2 word', 'extra 1:2 plain', 'extra 1:2 share']);
+    const silent = quranAyahMenu(pick, { ...actions, recite: undefined, isSaved: () => true, marked: () => true }, t);
+    assert.deepEqual([silent[0].disabled, silent[0].disabledReason, silent[0].children], [true, t('quranAudioRecitationRequired'), undefined]);
+    assert.equal(silent[2].label, t('quranMenuSaved'));
+    assert.equal(silent[4].children!.at(-1)!.id, 'highlight-remove');
   });
 }

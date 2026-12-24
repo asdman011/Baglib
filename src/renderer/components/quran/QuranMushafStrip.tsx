@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import { useCtrlWheelZoom } from '../../hooks/useCtrlWheelZoom';
 
@@ -8,9 +9,12 @@ import { useCtrlWheelZoom } from '../../hooks/useCtrlWheelZoom';
 const RATIO = 1.47;
 const calm = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** The pages side by side on one long strip, from right to left as in the Mushaf: turning a page is moving along it. */
-export function QuranMushafStrip({ page, total, zoom, margin, renderPage, onPage, onZoom, t }: {
-  page: number; total: number; zoom: number;
+/**
+ * The pages side by side on one long strip, from right to left as in the Mushaf: turning a page is moving along it. Without
+ * `floating` there is only the page being read, still and flat; the wheel, the keys and the buttons beside it turn it.
+ */
+export function QuranMushafStrip({ page, total, zoom, margin, floating, renderPage, onPage, onZoom, t }: {
+  page: number; total: number; zoom: number; floating: boolean;
   /** Room to keep free at each side of the page. */
   margin: number;
   renderPage: (number: number, width: number, idle: boolean) => React.ReactNode;
@@ -34,6 +38,8 @@ export function QuranMushafStrip({ page, total, zoom, margin, renderPage, onPage
   const width = Math.max(180, Math.floor(Math.min((size.height - 32) / RATIO * zoom / 100, size.width - margin * 2)));
   const step = width + margin * 2;
   const pad = Math.max(0, (size.width - step) / 2);
+  // Where a page stands on the strip; a page alone is always in the middle.
+  const leftOf = useCallback((number: number) => floating ? -(number - 1) * step : 0, [floating, step]);
 
   // The keys turn pages at once after coming here from a button; a field being written in is left alone.
   const laid = size.width > 0;
@@ -50,33 +56,38 @@ export function QuranMushafStrip({ page, total, zoom, margin, renderPage, onPage
     const element = box.current;
     if (!element || !size.width) return;
     goal.current = number;
-    element.scrollTo?.({ left: -(number - 1) * step, behavior: smooth && !calm() ? 'smooth' : 'instant' });
-  }, [size.width, step]);
+    element.scrollTo?.({ left: leftOf(number), behavior: smooth && !calm() ? 'smooth' : 'instant' });
+  }, [size.width, leftOf]);
   // A new size keeps the page; a new page is moved to, and jumped to when it is far.
-  const last = useRef({ step: 0, page: 0 });
+  const last = useRef({ step: 0, page: 0, floating });
   useLayoutEffect(() => {
     if (!size.width) return;
     const before = last.current;
-    last.current = { step, page };
-    if (before.step !== step) { at.current = page; setCentre(page); go(page, false); }
+    last.current = { step, page, floating };
+    if (before.step !== step || before.floating !== floating) { at.current = page; setCentre(page); go(page, false); }
     else if (at.current !== page) {
       const near = Math.abs(at.current - page) <= 2;
       at.current = page; if (!near) setCentre(page);
       go(page, near);
     }
-  }, [page, step, size.width, go]);
+  }, [page, step, size.width, go, floating]);
+  // A jump lands only once the page jumped to is on the strip: until then the browser snaps to the nearest page that is there.
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (element && size.width && centre === at.current && goal.current === centre && Math.abs(element.scrollLeft - leftOf(centre)) > step * 1.5) element.scrollTo?.({ left: leftOf(centre), behavior: 'instant' });
+  }, [centre, size.width, step, leftOf]);
   const report = useRef(onPage);
   useEffect(() => { report.current = onPage; });
   const onScroll = () => {
     const element = box.current;
-    if (!element) return;
+    if (!element || !floating) return;
     const now = Math.max(1, Math.min(total, Math.round(-element.scrollLeft / step) + 1));
     setCentre(now);
     if (settling.current) clearTimeout(settling.current);
     settling.current = setTimeout(() => {
       const wanted = goal.current;
       goal.current = null;
-      if (wanted !== null && wanted !== now) { element.scrollTo?.({ left: -(wanted - 1) * step, behavior: 'instant' }); return; }
+      if (wanted !== null && wanted !== now) { setCentre(wanted); element.scrollTo?.({ left: leftOf(wanted), behavior: 'instant' }); return; }
       if (now !== at.current) { at.current = now; report.current(now); }
     }, 120);
   };
@@ -105,17 +116,25 @@ export function QuranMushafStrip({ page, total, zoom, margin, renderPage, onPage
     return () => element.removeEventListener('wheel', wheel);
   }, []);
 
-  const around = size.width ? [centre - 2, centre - 1, centre, centre + 1, centre + 2].filter(number => number >= 1 && number <= total) : [page];
-  return <div ref={box} dir="rtl" tabIndex={0} role="group" aria-label={t('quranModeArabic')} data-quran-strip data-quran-centre={centre} onScroll={onScroll} onPointerDown={() => { goal.current = null; }}
-    className="h-full outline-none snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-contain bg-white [scrollbar-width:none] dark:bg-zinc-950 [&::-webkit-scrollbar]:hidden">
-    <div className="relative h-full" style={{ width: size.width ? step * total + pad * 2 : '100%' }}>
+  const around = !floating ? [page] : size.width ? [centre - 2, centre - 1, centre, centre + 1, centre + 2].filter(number => number >= 1 && number <= total) : [page];
+  // After a press of the mouse the arrow keys turn pages; a button used by keyboard keeps the focus.
+  const turned = (event: React.MouseEvent, number: number) => { onPage(number); if (event.detail) box.current?.focus({ preventScroll: true }); };
+  const turnButton = 'absolute top-1/2 z-10 -translate-y-1/2 cursor-pointer rounded-full border border-subtle bg-surface p-2 text-muted opacity-60 shadow-sm hover:text-main hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-20';
+  const strip = <div ref={box} dir="rtl" tabIndex={0} role="group" aria-label={t('quranModeArabic')} data-quran-strip={floating ? 'floating' : 'flat'} data-quran-centre={centre} onScroll={onScroll} onPointerDown={() => { goal.current = null; }}
+    className={`h-full outline-none ${floating ? 'snap-x snap-mandatory overflow-x-auto' : 'overflow-x-hidden'} overflow-y-hidden overscroll-contain bg-white [scrollbar-width:none] dark:bg-zinc-950 [&::-webkit-scrollbar]:hidden`}>
+    <div className="relative h-full" style={{ width: !floating ? '100%' : size.width ? step * total + pad * 2 : '100%' }}>
       {around.map(number => {
         const idle = number !== page;
-        return <div key={number} data-quran-slot={number} className="absolute inset-y-0 snap-center overflow-y-auto overflow-x-clip [overflow-clip-margin:10rem] [scrollbar-width:thin]" style={size.width ? { right: pad + (number - 1) * step, width: step, paddingInline: margin } : { inset: 0 }}>
-          <div inert={idle} className={`flex min-h-full flex-col justify-center transition-opacity duration-200 ${number === centre ? '' : 'opacity-35'}`}>{renderPage(number, width, idle)}</div>
+        return <div key={number} data-quran-slot={number} className="absolute inset-y-0 snap-center overflow-y-auto overflow-x-clip [overflow-clip-margin:10rem] [scrollbar-width:thin]" style={size.width ? { right: floating ? pad + (number - 1) * step : pad, width: step, paddingInline: margin } : { inset: 0 }}>
+          <div inert={idle} className={`flex min-h-full flex-col justify-center ${floating ? 'transition-opacity duration-200' : ''} ${number === centre || !floating ? '' : 'opacity-35'}`}>{renderPage(number, width, idle)}</div>
           {idle && number !== centre && <button type="button" tabIndex={-1} data-quran-turn={number} title={t('quranGoToPage', { page: number })} aria-label={t('quranGoToPage', { page: number })} onClick={() => onPage(number)} className="absolute inset-0 cursor-pointer" />}
         </div>;
       })}
     </div>
   </div>;
+  return <div className="relative h-full">{strip}{!floating && <>
+    {/* A Mushaf's next page is on its left, in both languages. */}
+    <button type="button" data-quran-turn-to="next" disabled={page >= total} title={t('quranNextPage')} aria-label={t('quranNextPage')} onClick={event => turned(event, page + 1)} className={`${turnButton} left-2`}><ChevronLeft className="size-5" /></button>
+    <button type="button" data-quran-turn-to="previous" disabled={page <= 1} title={t('quranPreviousPage')} aria-label={t('quranPreviousPage')} onClick={event => turned(event, page - 1)} className={`${turnButton} right-2`}><ChevronRight className="size-5" /></button>
+  </>}</div>;
 }

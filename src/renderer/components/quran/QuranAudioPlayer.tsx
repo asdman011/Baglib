@@ -1,829 +1,160 @@
 'use client';
 
-import { quranResourceName } from '../../../shared/quran-resource-names';
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import {
-  Play,
-  Pause,
-  SkipBack,
-  SkipForward,
-  Repeat,
-  Repeat1,
-  Clock,
-  Volume2,
-  VolumeX,
-  Download,
-  CheckCircle2,
-  X,
-  Gauge,
-  HardDrive,
-  Wifi,
-} from 'lucide-react';
-import type { QuranAyahAudio, QuranReaderSource } from '../../../shared/types/quran';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, ChevronDown, Download, Pause, Play, Repeat, SkipBack, SkipForward, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
+import type { QuranReaderSource } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
+import { RECITE_GAPS, RECITE_SPEEDS, RECITE_TIMES, type ReciteAyah, type ReciteKind } from '../../../shared/quran-recite';
+import { quranResourceName } from '../../../shared/quran-resource-names';
+import { useRecitation, type QuranAudioState, type ReciteRequest } from './useRecitation';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
+type Surah = { number: number; count: number; arabic?: string; name?: string };
+const KINDS: readonly [ReciteKind, TranslationKey][] = [['ayah', 'quranReciteAyah'], ['surah', 'quranReciteSurah'], ['juz', 'quranReciteJuz'], ['range', 'quranReciteRange']];
+const TIMES: Record<number, TranslationKey> = { 1: 'quranRepeatOnce', 2: 'quranRepeatTwice', 3: 'quranRepeatThrice', 0: 'quranRepeatForever' };
 
-export interface QuranAudioState {
-  surah: number;
-  ayah: number;
-  isPlaying: boolean;
-  activeWordIndex: number | null;
-  reciterId: string;
+/** A panel that opens upward from a button of the player. */
+function Panel({ open, onClose, label, children, wide = false, name }: { open: boolean; onClose: () => void; label: string; children: React.ReactNode; wide?: boolean; name: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLElement>('[aria-checked=true],button,select,input')?.focus({ preventScroll: true });
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); close.current(); if (before?.isConnected) before.focus({ preventScroll: true }); } };
+    const away = (event: PointerEvent) => { const target = event.target as Element; if (!box.current?.contains(target) && !target.closest(`[data-player-opens="${name}"]`)) close.current(); };
+    document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', away, true);
+    return () => { document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); };
+  }, [open, name]);
+  if (!open) return null;
+  return <div ref={box} role="dialog" aria-label={label} data-player-panel={name} className={`absolute bottom-full end-20 z-50 mb-2 max-h-[min(26rem,60dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-subtle bg-surface p-3 text-sm text-main shadow-2xl motion-safe:animate-[quran-player-rise_180ms_ease-out] ${wide ? 'w-96' : 'w-72'} max-w-[calc(100%-6rem)]`}>{children}</div>;
+}
+/** One of a few, moved through with the arrow keys. */
+function Choice<Value extends string | number>({ label, value, options, onChange, name }: { label: string; value: Value; options: readonly { value: Value; label: string }[]; onChange: (value: Value) => void; name: string }) {
+  return <div className="space-y-1.5"><h3 className="text-xs font-semibold text-muted">{label}</h3>
+    <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-canvas p-0.5">{options.map((option, index) => <button key={option.value} type="button" role="radio" aria-checked={option.value === value} tabIndex={option.value === value ? 0 : -1} data-player-choice={`${name}:${option.value}`} onClick={() => onChange(option.value)}
+      onKeyDown={event => { if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return; event.preventDefault(); event.stopPropagation(); const rtl = event.currentTarget.closest('[dir]')?.getAttribute('dir') === 'rtl', next = (index + ((event.key === 'ArrowRight') === rtl ? -1 : 1) + options.length) % options.length; onChange(options[next].value); (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus(); }}
+      className="min-w-0 flex-1 cursor-pointer rounded-lg px-1.5 py-1.5 text-xs leading-relaxed text-muted focus-visible:outline-2 focus-visible:outline-focus aria-checked:bg-surface aria-checked:font-semibold aria-checked:text-main aria-checked:shadow-sm">{option.label}</button>)}</div></div>;
 }
 
 export interface QuranAudioPlayerProps {
-  surah: number;
-  ayah: number;
-  surahCount: number;
-  reciters: QuranReaderSource[];
-  activeReciterId: string;
-  onSelectReciter: (id: string) => void;
-  t: Translate;
-  lang: 'ar' | 'en';
-  dir: 'rtl' | 'ltr';
-  onAyahChange: (surah: number, ayah: number) => void;
-  onAudioStateChange: (state: QuranAudioState | null) => void;
-  onClose: () => void;
-  /** KEY-487: start at a word, or repeat the verse; a new key applies it again to the same verse. */
-  request?: { key: number; word?: number; repeat?: boolean };
+  request: ReciteRequest; surahs: readonly Surah[]; reciters: QuranReaderSource[]; activeReciterId: string; onSelectReciter: (id: string) => void;
+  t: Translate; lang: 'ar' | 'en'; dir: 'rtl' | 'ltr';
+  onAyahChange: (surah: number, ayah: number) => void; onAudioStateChange: (state: QuranAudioState | null) => void; onClose: () => void;
 }
 
-type RepeatMode = 'none' | 'ayah' | 'surah';
+/** KEY-817: the player. One row under the page, never over it: what is recited, how it is repeated, and the rest behind a button. */
+export function QuranAudioPlayer({ request, surahs, reciters, activeReciterId, onSelectReciter, t, lang, dir, onAyahChange, onAudioStateChange, onClose }: QuranAudioPlayerProps) {
+  const recitation = useRecitation({ request, reciter: activeReciterId, counts: surahs, onAyah: onAyahChange, onState: onAudioStateChange });
+  const { plan, at, habits } = recitation;
+  const [panel, setPanel] = useState<'what' | 'repeat' | 'more' | null>(request.choose ? 'what' : null);
+  const [asked, setAsked] = useState(request.key);
+  if (asked !== request.key) { setAsked(request.key); if (request.choose) setPanel('what'); }
+  const digits = new Intl.NumberFormat(lang, { useGrouping: false }), number = (value: number) => digits.format(value);
+  const nameOf = (surah: number) => { const entry = surahs.find(item => item.number === surah); return (lang === 'ar' ? entry?.arabic : entry?.name) || t('quranSurahNumber', { number: surah }); };
+  const place = (one: ReciteAyah) => `${nameOf(one.surah)} ${number(one.ayah)}`;
+  // What is recited, in the reader's words.
+  const what = plan.kind === 'ayah' ? t('quranReciteAyah') : plan.kind === 'surah' ? `${t('quranSurah')}: ${nameOf(plan.from.surah)}` : `${place(plan.from)} – ${place(plan.to)}`;
+  const rounds = plan.times === 1 ? '' : plan.times === 0 ? t('quranRepeatRoundForever', { round: number(at.round) }) : t('quranRepeatRound', { round: number(at.round), times: number(plan.times) });
+  const repeating = plan.times === 1 ? t('quranRepeatOff') : `${t(plan.each === 'ayah' ? 'quranRepeatEachAyah' : 'quranRepeatWholeRange')} · ${rounds}`;
 
-export function QuranAudioPlayer({
-  surah,
-  ayah,
-  surahCount,
-  reciters,
-  activeReciterId,
-  onSelectReciter,
-  t,
-  lang,
-  dir,
-  onAyahChange,
-  onAudioStateChange,
-  onClose,
-  request,
-}: QuranAudioPlayerProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
-  const [repeatMode, setRepeatMode] = useState<RepeatMode>('none');
-  const [repeatCountRemaining, setRepeatCountRemaining] = useState<number>(0);
-  const [repeatCountSetting, setRepeatCountSetting] = useState<number>(1);
-  const [gapDuration, setGapDuration] = useState<number>(0);
-  const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number | null>(null);
-  const [sleepTimerExpiresAt, setSleepTimerExpiresAt] = useState<number | null>(null);
-  const [clockTime, setClockTime] = useState(Date.now);
-  useEffect(() => { const timer = setInterval(() => setClockTime(Date.now()), 1000); return () => clearInterval(timer); }, []);
-  const [volume, setVolume] = useState(1);
-  const [isMuted, setIsMuted] = useState(false);
-  const [currentAudio, setCurrentAudio] = useState<QuranAyahAudio | null>(null);
-  const [isOfflineReady, setIsOfflineReady] = useState(false);
-  const [isDownloadingSurah, setIsDownloadingSurah] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState<{ current: number; total: number } | null>(null);
-  const [downloadScope, setDownloadScope] = useState<'surah' | 'quran'>('surah');
-  const [downloadJob, setDownloadJob] = useState('');
-  const [downloadError, setDownloadError] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const clock = (seconds: number) => { if (!Number.isFinite(seconds) || seconds < 0) seconds = 0; const rest = Math.floor(seconds % 60); return `${number(Math.floor(seconds / 60))}:${rest < 10 ? number(0) : ''}${number(rest)}`; };
+  const button = 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full p-2 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-30';
+  const chip = 'inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-subtle px-3 py-1.5 text-xs leading-relaxed hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-canvas';
+  const opens = (id: 'what' | 'repeat' | 'more') => ({ 'data-player-opens': id, 'aria-haspopup': 'dialog' as const, 'aria-expanded': panel === id, onClick: () => setPanel(before => before === id ? null : id) });
+  return <div dir={dir} role="region" aria-label={t('quranPlayer')} data-quran-player data-player-kind={plan.kind} data-player-each={plan.each} data-player-round={at.round} data-player-at={`${at.surah}:${at.ayah}`} data-player-ended={recitation.ended || undefined} className="relative border-t border-subtle bg-surface text-main shadow-[0_-8px_24px_-18px_rgb(0_0_0/.45)]">
+    <input type="range" dir="ltr" min={0} max={recitation.duration || 1} step={.1} value={Math.min(recitation.time, recitation.duration || 1)} onChange={event => recitation.seek(Number(event.target.value))} aria-label={t('quranPlayerSeek')} aria-valuetext={`${clock(recitation.time)} / ${clock(recitation.duration)}`} data-player-seek
+      className="absolute inset-x-0 -top-[5px] h-[10px] w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-[3px] [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--color-primary)_var(--played),var(--color-border)_var(--played))] [&::-webkit-slider-thumb]:-mt-[4px] [&::-webkit-slider-thumb]:size-[11px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:opacity-0 hover:[&::-webkit-slider-thumb]:opacity-100 focus-visible:[&::-webkit-slider-thumb]:opacity-100" style={{ '--played': `${recitation.duration ? recitation.time / recitation.duration * 100 : 0}%` } as React.CSSProperties} />
+    <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-2 max-xl:pe-20">
+      <button type="button" data-player-play onClick={recitation.toggle} title={t(recitation.isPlaying ? 'quranAudioPause' : 'quranPlayerPlay')} aria-label={t(recitation.isPlaying ? 'quranAudioPause' : 'quranPlayerPlay')} className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-contrast shadow-sm transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">{recitation.isPlaying ? <Pause className="size-5" fill="currentColor" /> : <Play className="size-5 translate-x-px" fill="currentColor" />}</button>
+      <button type="button" data-player-previous disabled={!recitation.canMove(-1)} onClick={() => recitation.move(-1)} title={t('quranAudioPrev')} aria-label={t('quranAudioPrev')} className={button}><SkipBack className="size-4.5 rtl:rotate-180" /></button>
+      <button type="button" data-player-next disabled={!recitation.canMove(1)} onClick={() => recitation.move(1)} title={t('quranAudioNext')} aria-label={t('quranAudioNext')} className={button}><SkipForward className="size-4.5 rtl:rotate-180" /></button>
+      <div className="min-w-0 flex-1 px-1" aria-live="polite">
+        <p data-player-now className="truncate text-sm font-semibold leading-relaxed"><bdi>{place(at)}</bdi></p>
+        <p data-player-status className="truncate text-xs leading-relaxed text-muted">{recitation.failed ? <span role="alert" className="text-danger">{t('quranPlayerFailed')}</span> : recitation.ended ? t('quranPlayerDone') : recitation.waiting ? t('quranPlayerWaiting') : <>{quranResourceName(reciters.find(item => item.id === activeReciterId) ?? { title: '' } as QuranReaderSource, lang)}</>}</p>
+      </div>
+      <button type="button" data-player-what {...opens('what')} title={t('quranReciteWhat')} className={`${chip} max-w-64 max-sm:hidden`}><span className="truncate">{what}</span><ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /></button>
+      <button type="button" data-player-repeat {...opens('repeat')} title={t('quranRepeatTitle')} className={`${chip} ${plan.times === 1 ? '' : 'border-primary text-primary-text'}`}><Repeat className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate max-md:hidden" data-player-repeat-status>{repeating}</span></button>
+      <button type="button" {...opens('more')} title={t('quranPlayerMore')} aria-label={t('quranPlayerMore')} className={button}><SlidersHorizontal className="size-4.5" /></button>
+      <button type="button" data-player-close onClick={onClose} title={t('quranPlayerClose')} aria-label={t('quranPlayerClose')} className={button}><X className="size-4.5" /></button>
+    </div>
+    <Panel name="what" open={panel === 'what'} onClose={() => setPanel(null)} label={t('quranReciteWhat')} wide>
+      <WhatToRecite key={`${request.key}:${plan.kind}`} plan={plan} at={at} surahs={surahs} nameOf={nameOf} number={number} place={place} t={t} onKind={recitation.choose} onRange={(from, to) => { recitation.range(from, to); setPanel(null); }} startRange={Boolean(request.choose) || plan.kind === 'range'} />
+    </Panel>
+    <Panel name="repeat" open={panel === 'repeat'} onClose={() => setPanel(null)} label={t('quranRepeatTitle')}><div className="space-y-3">
+      <Choice name="times" label={t('quranRepeatTimes')} value={plan.times} options={RECITE_TIMES.map(value => ({ value, label: t(TIMES[value]) }))} onChange={times => recitation.repeat({ times })} />
+      <Choice name="each" label={t('quranRepeatWhat')} value={plan.each} options={[{ value: 'ayah', label: t('quranRepeatEachAyah') }, { value: 'range', label: t('quranRepeatWholeRange') }]} onChange={each => recitation.repeat({ each })} />
+      <Choice name="gap" label={t('quranAudioGapDuration')} value={habits.gap} options={RECITE_GAPS.map(value => ({ value, label: value ? t('quranAudioGapSeconds', { seconds: number(value) }) : t('quranAudioGapNone') }))} onChange={recitation.setGap} />
+    </div></Panel>
+    <Panel name="more" open={panel === 'more'} onClose={() => setPanel(null)} label={t('quranPlayerMore')}><div className="space-y-3">
+      <label className="block space-y-1.5"><span className="text-xs font-semibold text-muted">{t('quranAudioReciter')}</span><select data-player-reciter value={activeReciterId} onChange={event => onSelectReciter(event.target.value)} className="w-full rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm">{reciters.map(item => <option key={item.id} value={item.id}>{quranResourceName(item, lang)}</option>)}</select></label>
+      <Choice name="speed" label={t('quranAudioSpeed')} value={habits.speed} options={RECITE_SPEEDS.map(value => ({ value, label: `${new Intl.NumberFormat(lang).format(value)}×` }))} onChange={recitation.setSpeed} />
+      <SleepTimer onEnd={() => void recitation.pause()} number={number} t={t} />
+      <div className="flex items-center gap-2"><button type="button" onClick={() => recitation.setVolume(recitation.volume ? 0 : 1)} title={t('islamicMute')} aria-label={t('islamicMute')} aria-pressed={!recitation.volume} className={button}>{recitation.volume ? <Volume2 className="size-4.5" /> : <VolumeX className="size-4.5" />}</button><input type="range" min={0} max={1} step={.05} value={recitation.volume} onChange={event => recitation.setVolume(Number(event.target.value))} aria-label={t('islamicVolume')} className="min-w-0 flex-1 cursor-pointer accent-primary" /></div>
+      <OfflineCopy reciter={activeReciterId} surah={at.surah} count={surahs.find(item => item.number === at.surah)?.count ?? 0} number={number} t={t} />
+    </div></Panel>
+  </div>;
+}
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const playPromiseRef = useRef<Promise<void> | null>(null);
-  const loadSequence = useRef(0);
-  const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const startWordRef = useRef<number | null>(null);
-  const repeatRequested = useRef(false);
-  const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const currentSegmentsRef = useRef<QuranAyahAudio['segments']>([]);
+/** This ayah, its surah, its juz, or from any ayah to any other. */
+function WhatToRecite({ plan, at, surahs, nameOf, number, place, t, onKind, onRange, startRange }: { plan: { kind: ReciteKind; from: ReciteAyah; to: ReciteAyah }; at: ReciteAyah; surahs: readonly Surah[]; nameOf: (surah: number) => string; number: (value: number) => string; place: (at: ReciteAyah) => string; t: Translate; onKind: (kind: Exclude<ReciteKind, 'range'>) => void; onRange: (from: ReciteAyah, to: ReciteAyah) => void; startRange: boolean }) {
+  const [ranging, setRanging] = useState(startRange);
+  const [from, setFrom] = useState(plan.kind === 'range' ? plan.from : at);
+  const [to, setTo] = useState(plan.kind === 'range' && plan.to.surah >= plan.from.surah && (plan.to.surah !== plan.from.surah || plan.to.ayah !== plan.from.ayah) ? plan.to : { surah: at.surah, ayah: surahs.find(item => item.number === at.surah)?.count ?? at.ayah });
+  const end = (label: TranslationKey, id: string, value: ReciteAyah, change: (value: ReciteAyah) => void) => <div className="flex items-center gap-2"><span className="w-10 shrink-0 text-xs text-muted">{t(label)}</span>
+    <select data-recite-surah={id} aria-label={`${t(label)}: ${t('quranSurah')}`} value={value.surah} onChange={event => change({ surah: Number(event.target.value), ayah: 1 })} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm">{surahs.map(item => <option key={item.number} value={item.number}>{number(item.number)} · {nameOf(item.number)}</option>)}</select>
+    <select data-recite-ayah={id} aria-label={`${t(label)}: ${t('quranVerse')}`} value={value.ayah} onChange={event => change({ ...value, ayah: Number(event.target.value) })} className="w-20 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm">{Array.from({ length: surahs.find(item => item.number === value.surah)?.count ?? value.ayah }, (_, index) => <option key={index + 1} value={index + 1}>{number(index + 1)}</option>)}</select></div>;
+  return <div className="space-y-3">
+    <Choice name="kind" label={t('quranReciteWhat')} value={ranging ? 'range' : plan.kind} options={KINDS.map(([value, label]) => ({ value, label: t(label) }))} onChange={kind => { if (kind === 'range') setRanging(true); else { setRanging(false); onKind(kind); } }} />
+    {ranging ? <div className="space-y-2" data-recite-range>{end('quranReciteFrom', 'from', from, setFrom)}{end('quranReciteTo', 'to', to, setTo)}
+      <button type="button" data-recite-start onClick={() => onRange(from, to)} className="w-full cursor-pointer rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-primary-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{t('quranReciteStart')}</button></div>
+      : <p data-recite-extent className="text-xs leading-relaxed text-muted"><bdi>{place(plan.from)}</bdi>{plan.kind !== 'ayah' && <> – <bdi>{place(plan.to)}</bdi></>}</p>}
+  </div>;
+}
 
-  const playbackSpeedRef = useRef(playbackSpeed);
-  const volumeRef = useRef(volume);
-  const isMutedRef = useRef(isMuted);
+function SleepTimer({ onEnd, number, t }: { onEnd: () => void; number: (value: number) => string; t: Translate }) {
+  const [until, setUntil] = useState<{ minutes: number; at: number } | null>(null);
+  const end = useRef(onEnd);
+  useEffect(() => { end.current = onEnd; });
+  useEffect(() => { if (!until) return; const timer = setTimeout(() => { end.current(); setUntil(null); }, until.at - Date.now()); return () => clearTimeout(timer); }, [until]);
+  return <Choice name="sleep" label={t('quranAudioSleepTimer')} value={until?.minutes ?? 0} options={[0, 15, 30, 60].map(value => ({ value, label: value ? t('quranAudioSleepMinutes', { minutes: number(value) }) : t('quranOff') }))} onChange={minutes => setUntil(minutes ? { minutes, at: Date.now() + minutes * 60_000 } : null)} />;
+}
 
-  const surahRef = useRef(surah);
-  const ayahRef = useRef(ayah);
-  const surahCountRef = useRef(surahCount);
-  const repeatModeRef = useRef(repeatMode);
-  const repeatCountSettingRef = useRef(repeatCountSetting);
-  const repeatCountRemainingRef = useRef(repeatCountRemaining);
-  const gapDurationRef = useRef(gapDuration);
-  const activeReciterIdRef = useRef(activeReciterId);
-  const onAyahChangeRef = useRef(onAyahChange);
-  const onAudioStateChangeRef = useRef(onAudioStateChange);
-
+/** Keeps a surah, or the whole recitation, on this computer. */
+function OfflineCopy({ reciter, surah, count, number, t }: { reciter: string; surah: number; count: number; number: (value: number) => string; t: Translate }) {
+  const [scope, setScope] = useState<'surah' | 'quran'>('surah');
+  const [job, setJob] = useState('');
+  const [progress, setProgress] = useState<{ done: number; all: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [complete, setComplete] = useState('');
+  const key = `${reciter}:${surah}`;
+  const check = useCallback(async () => { if (!reciter) return; const result = await window.electronAPI.quran.surahAudioStatus?.({ pack: reciter, surah }).catch(() => null); if (result?.ok) setComplete(result.data.isComplete ? `${reciter}:${surah}` : ''); }, [reciter, surah]);
+  useEffect(() => { const timer = setTimeout(() => void check(), 0); return () => clearTimeout(timer); }, [check]);
   useEffect(() => {
-    playbackSpeedRef.current = playbackSpeed;
-    volumeRef.current = volume;
-    isMutedRef.current = isMuted;
-    surahRef.current = surah;
-    ayahRef.current = ayah;
-    surahCountRef.current = surahCount;
-    repeatModeRef.current = repeatMode;
-    repeatCountSettingRef.current = repeatCountSetting;
-    repeatCountRemainingRef.current = repeatCountRemaining;
-    gapDurationRef.current = gapDuration;
-    activeReciterIdRef.current = activeReciterId;
-    onAyahChangeRef.current = onAyahChange;
-    onAudioStateChangeRef.current = onAudioStateChange;
-  }, [playbackSpeed, volume, isMuted, surah, ayah, surahCount, repeatMode, repeatCountSetting, repeatCountRemaining, gapDuration, activeReciterId, onAyahChange, onAudioStateChange]);
-
-  const api = () => window.electronAPI?.quran;
-  useEffect(() => {
-    const pause = () => {
-      if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
-      audioRef.current?.pause();
-    };
-    window.addEventListener('baglib:study-pause', pause);
-    return () => window.removeEventListener('baglib:study-pause', pause);
-  }, []);
-
-  const safePlay = useCallback(async () => {
-    if (document.documentElement.dataset.studyPaused === 'true') return;
-    const audio = audioRef.current;
-    if (!audio) return;
-    try {
-      const promise = audio.play();
-      playPromiseRef.current = promise;
-      await promise;
-    } catch (err: unknown) {
-      if ((err as Error)?.name !== 'AbortError') {
-        console.warn('Recitation playback error:', err);
-      }
-    } finally {
-      playPromiseRef.current = null;
-    }
-  }, []);
-
-  const safePause = useCallback(async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playPromiseRef.current) {
-      try {
-        await playPromiseRef.current;
-      } catch {}
-    }
-    try {
-      audio.pause();
-    } catch {}
-  }, []);
-
-  // Check offline status for current surah
-  const checkSurahOfflineStatus = useCallback(async (packId: string, surahNum: number) => {
-    if (!api()?.surahAudioStatus || !packId) return;
-    try {
-      const res = await api().surahAudioStatus({ pack: packId, surah: surahNum });
-      if (res.ok) {
-        setIsOfflineReady(res.data.isComplete);
-      }
-    } catch {}
-  }, []);
-
-  const handleDownloadSurah = async () => {
-    if (!activeReciterId || isDownloadingSurah) return;
-    setIsDownloadingSurah(true);
-    setDownloadError(false);
-    setDownloadProgress({ current: 0, total: downloadScope === 'surah' ? surahCount : 6236 });
-    try {
-      const res = await api().downloadRecitation({ pack: activeReciterId, surah: downloadScope === 'surah' ? surah : undefined });
-      if (!res.ok) throw new Error();
-      setDownloadJob(res.data);
-    } catch {
-      setIsDownloadingSurah(false);
-      setDownloadError(true);
-    }
-  };
-  useEffect(() => {
-    if (!downloadJob) return;
+    if (!job) return;
     let alive = true;
     const load = async () => {
       const result = await window.electronAPI.quran.library({ view: 'downloads' });
-      if (!alive || !result.ok) return;
-      const job = result.data.jobs.find(value => value.id === downloadJob);
-      if (!job) return;
-      if (job.progressUnit === 'files') setDownloadProgress({ current: job.received, total: job.total });
-      if (['complete', 'failed', 'cancelled'].includes(job.state)) {
-        setIsDownloadingSurah(false);
-        setDownloadError(job.state === 'failed');
-        if (job.state === 'complete') void checkSurahOfflineStatus(activeReciterId, surah);
-      }
+      const found = result.ok ? result.data.jobs.find(value => value.id === job) : undefined;
+      if (!alive || !found) return;
+      if (found.progressUnit === 'files') setProgress({ done: found.received, all: found.total });
+      if (['complete', 'failed', 'cancelled'].includes(found.state)) { setJob(''); setProgress(null); setFailed(found.state === 'failed'); if (found.state === 'complete') void check(); }
     };
     void load().catch(() => {});
     const unsubscribe = window.electronAPI.quran.onChanged(() => { void load().catch(() => {}); });
     return () => { alive = false; unsubscribe(); };
-  }, [downloadJob, activeReciterId, surah, checkSurahOfflineStatus]);
-
-  // Load and play ayah audio
-  const loadAyahAudio = useCallback(async (packId: string, s: number, a: number, autoPlay: boolean = true, signal?: AbortSignal) => {
-    if (!packId || !api()?.recitationAudio) return;
-    const sequence = ++loadSequence.current;
-    try {
-      // Prevent overlap with book TTS
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
-        window.speechSynthesis.cancel();
-      }
-
-      if (gapTimerRef.current) {
-        clearTimeout(gapTimerRef.current);
-        gapTimerRef.current = null;
-      }
-
-      const res = await api().recitationAudio({ pack: packId, surah: s, ayah: a });
-      if (sequence !== loadSequence.current || signal?.aborted) return;
-      if (!res.ok) throw new Error(res.error);
-
-      const audioData = res.data;
-      setCurrentAudio(audioData);
-      currentSegmentsRef.current = audioData.segments || [];
-
-      // Automatically cache for offline if online
-      if (!audioData.cached && api()?.cacheAudio) {
-        void api().cacheAudio({ pack: packId, surah: s, ayah: a, audioUrl: audioData.audioUrl });
-      }
-
-      const audio = audioRef.current;
-      if (!audio) return;
-
-      await safePause();
-      if (sequence !== loadSequence.current || signal?.aborted || audio !== audioRef.current) return;
-
-      const sourceUrl = audioData.localUrl || audioData.audioUrl;
-      if (audio.src !== sourceUrl) {
-        audio.src = sourceUrl;
-      }
-      audio.playbackRate = playbackSpeedRef.current;
-      audio.volume = isMutedRef.current ? 0 : volumeRef.current;
-      if (startWordRef.current !== null) {
-        // Segments carry [fromWord, toWord, startMs, endMs]; without them the verse starts from its beginning.
-        const word = startWordRef.current;
-        startWordRef.current = null;
-        const segment = word > 1 ? currentSegmentsRef.current?.find(item => item[1] >= word) : undefined;
-        audio.currentTime = segment ? segment[2] / 1000 : 0;
-      }
-
-      if (autoPlay) {
-        await safePlay();
-      }
-    } catch {
-      if (sequence === loadSequence.current) setIsPlaying(false);
-    }
-  }, [safePause, safePlay]);
-
-  useEffect(() => {
-    if (!request) return;
-    startWordRef.current = request.word ?? 1;
-    // Repeating ends with the next plain play, but a repeat mode chosen in the player stays.
-    const repeat = Boolean(request.repeat);
-    const timer = setTimeout(() => {
-      if (repeat) { repeatRequested.current = true; setRepeatMode('ayah'); setRepeatCountSetting(1); }
-      else if (repeatRequested.current) { repeatRequested.current = false; setRepeatMode('none'); }
-    }, 0);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [request?.key]);
-
-  // Handle active reciter or ayah change
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      if (activeReciterId && surah && ayah) {
-        void loadAyahAudio(activeReciterId, surah, ayah, true, controller.signal);
-        void checkSurahOfflineStatus(activeReciterId, surah);
-      }
-    }, 0);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [activeReciterId, surah, ayah, request?.key, checkSurahOfflineStatus, loadAyahAudio]);
-
-  // Audio lifecycle & listeners (attached ONCE on mount)
-  useEffect(() => {
-    const audio = new Audio();
-    audioRef.current = audio;
-
-    const onTimeUpdate = () => {
-      const time = audio.currentTime;
-      setCurrentTime(time);
-      const ms = time * 1000;
-
-      // Evidence-based segment synchronization:
-      // Find matching segment: [fromWord, toWord, startMs, endMs]
-      const segments = currentSegmentsRef.current;
-      let matchedWord: number | null = null;
-      if (segments && segments.length > 0) {
-        const seg = segments.find(s => ms >= s[2] && ms < s[3]);
-        if (seg) {
-          matchedWord = Number.isInteger(seg[1]) && seg[1] > 0 ? seg[1] : null;
-        }
-      }
-
-      onAudioStateChangeRef.current({
-        surah: surahRef.current,
-        ayah: ayahRef.current,
-        isPlaying: !audio.paused,
-        activeWordIndex: matchedWord,
-        reciterId: activeReciterIdRef.current,
-      });
-    };
-
-    const onLoadedMetadata = () => {
-      setDuration(audio.duration || 0);
-    };
-
-    const onPlay = () => {
-      setIsPlaying(true);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
-        window.speechSynthesis.cancel();
-      }
-    };
-
-    const onPause = () => {
-      setIsPlaying(false);
-      onAudioStateChangeRef.current({
-        surah: surahRef.current,
-        ayah: ayahRef.current,
-        isPlaying: false,
-        activeWordIndex: null,
-        reciterId: activeReciterIdRef.current,
-      });
-    };
-
-    const onEnded = () => {
-      setIsPlaying(false);
-      onAudioStateChangeRef.current({
-        surah: surahRef.current,
-        ayah: ayahRef.current,
-        isPlaying: false,
-        activeWordIndex: null,
-        reciterId: activeReciterIdRef.current,
-      });
-
-      // Handle Repeat Mode & Next Ayah
-      const executeNext = () => {
-        const mode = repeatModeRef.current;
-        const currentAyah = ayahRef.current;
-        const currentSurah = surahRef.current;
-        const totalCount = surahCountRef.current;
-
-        if (mode === 'ayah') {
-          const setting = repeatCountSettingRef.current;
-          if (setting > 1) {
-            if (repeatCountRemainingRef.current > 1) {
-              setRepeatCountRemaining(prev => prev - 1);
-              audio.currentTime = 0;
-              void safePlay();
-              return;
-            } else {
-              setRepeatCountRemaining(setting);
-            }
-          } else {
-            // Infinite ayah repeat
-            audio.currentTime = 0;
-            void safePlay();
-            return;
-          }
-        }
-
-        // Proceed to next ayah
-        if (currentAyah < totalCount) {
-          onAyahChangeRef.current(currentSurah, currentAyah + 1);
-        } else if (mode === 'surah') {
-          // Loop back to ayah 1
-          onAyahChangeRef.current(currentSurah, 1);
-        } else {
-          onAyahChangeRef.current(currentSurah === 114 ? 1 : currentSurah + 1, 1);
-        }
-      };
-
-      const gap = gapDurationRef.current;
-      if (gap > 0) {
-        gapTimerRef.current = setTimeout(executeNext, gap * 1000);
-      } else {
-        executeNext();
-      }
-    };
-
-    audio.addEventListener('timeupdate', onTimeUpdate);
-    audio.addEventListener('loadedmetadata', onLoadedMetadata);
-    audio.addEventListener('play', onPlay);
-    audio.addEventListener('pause', onPause);
-    audio.addEventListener('ended', onEnded);
-
-    return () => {
-      audio.removeEventListener('timeupdate', onTimeUpdate);
-      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
-      audio.removeEventListener('play', onPlay);
-      audio.removeEventListener('pause', onPause);
-      audio.removeEventListener('ended', onEnded);
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-      audioRef.current = null;
-      if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
-      if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
-      onAudioStateChangeRef.current(null);
-    };
-  }, [safePlay]);
-
-  // Sleep Timer handling
-  useEffect(() => {
-    if (sleepTimerRef.current) {
-      clearTimeout(sleepTimerRef.current);
-      sleepTimerRef.current = null;
-    }
-    if (sleepTimerMinutes && sleepTimerMinutes > 0) {
-      sleepTimerRef.current = setTimeout(() => {
-        void safePause();
-        setIsPlaying(false);
-        setSleepTimerMinutes(null);
-        setSleepTimerExpiresAt(null);
-      }, sleepTimerMinutes * 60 * 1000);
-    }
-  }, [sleepTimerMinutes, safePause]);
-
-  const togglePlayPause = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) {
-      void safePlay();
-    } else {
-      void safePause();
-    }
+  }, [job, check]);
+  const start = async () => {
+    setFailed(false); setProgress({ done: 0, all: scope === 'surah' ? count : 6236 });
+    try { const result = await window.electronAPI.quran.downloadRecitation({ pack: reciter, surah: scope === 'surah' ? surah : undefined }); if (!result.ok) throw new Error(result.error); setJob(result.data); } catch { setProgress(null); setFailed(true); }
   };
-
-  const handlePrevAyah = () => {
-    if (ayah > 1) {
-      onAyahChange(surah, ayah - 1);
-    }
-  };
-
-  const handleNextAyah = () => {
-    if (ayah < surahCount) {
-      onAyahChange(surah, ayah + 1);
-    }
-  };
-
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const nextTime = parseFloat(e.target.value);
-    setCurrentTime(nextTime);
-    if (audioRef.current) {
-      audioRef.current.currentTime = nextTime;
-    }
-  };
-
-  const handleSpeedChange = (speed: number) => {
-    setPlaybackSpeed(speed);
-    if (audioRef.current) {
-      audioRef.current.playbackRate = speed;
-    }
-  };
-
-  const toggleMute = () => {
-    setIsMuted(prev => {
-      const next = !prev;
-      if (audioRef.current) {
-        audioRef.current.volume = next ? 0 : volume;
-      }
-      return next;
-    });
-  };
-
-  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = parseFloat(e.target.value);
-    setVolume(v);
-    setIsMuted(v === 0);
-    if (audioRef.current) {
-      audioRef.current.volume = v;
-    }
-  };
-
-  const formatTime = (seconds: number) => {
-    if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  return (
-    <div
-      dir={dir}
-      className="fixed bottom-4 inset-x-4 max-w-4xl mx-auto z-40 rounded-2xl border border-subtle bg-surface/95 backdrop-blur-md shadow-lg p-2 transition-all"
-      role="region"
-      aria-label={t('quranAudioPlay')}
-    >
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {/* Top Info Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-main">
-              {t('quranAudioPlayingAyah', { ayah: new Intl.NumberFormat(lang).format(ayah) })}
-            </span>
-            <span className="text-muted">•</span>
-            {/* Reciter selection dropdown */}
-            {reciters.length > 0 ? (
-              <select
-                value={activeReciterId}
-                onChange={e => onSelectReciter(e.target.value)}
-                className="rounded-lg border border-subtle bg-surface px-2 py-1 text-xs text-main outline-none"
-                aria-label={t('quranAudioReciter')}
-              >
-                {reciters.map(rec => (
-                  <option key={rec.id} value={rec.id}>
-                    {quranResourceName(rec, lang)}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="text-amber-500 font-medium">
-                {t('quranAudioRecitationRequired')}
-              </span>
-            )}
-            {/* Offline vs Streaming Badge */}
-            {currentAudio?.cached || isOfflineReady ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 rounded-md px-2 py-0.5" title={t('quranAudioOfflineReady')}>
-                <HardDrive className="size-3" />
-                {t('quranAudioOfflineReady')}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted bg-surface rounded-md px-2 py-0.5" title={t('quranAudioOnlineStream')}>
-                <Wifi className="size-3" />
-                {t('quranAudioOnlineStream')}
-              </span>
-            )}
-          </div>
-
-          {/* Quick Actions & Close */}
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs flex flex-col gap-1"><span>{t('quranAudioDownloadScope')}</span><select aria-label={t('quranAudioDownloadScope')} value={downloadScope} disabled={isDownloadingSurah} onChange={event => setDownloadScope(event.target.value as 'surah' | 'quran')} className="bg-surface border border-subtle rounded-lg p-1 min-w-0"><option value="surah">{t('quranAudioThisSurah')}</option><option value="quran">{t('quranAudioWholeQuran')}</option></select></label>
-            {isDownloadingSurah && <button type="button" aria-label={t('quranCancel')} onClick={() => { void api().cancel(downloadJob); }} className="p-2 border border-subtle rounded-lg"><X className="size-4" /></button>}
-            {downloadError && <p role="alert" className="text-xs text-red-600">{t('quranAudioDownloadFailed')}</p>}
-            <button
-              type="button"
-              disabled={isDownloadingSurah || (downloadScope === 'surah' && isOfflineReady)}
-              onClick={handleDownloadSurah}
-              title={t('quranDownload')}
-              aria-label={t('quranDownload')}
-              className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 hover:bg-pale-sky-500/10 disabled:opacity-50 transition-colors"
-            >
-              {isOfflineReady && downloadScope === 'surah' ? (
-                <>
-                  <CheckCircle2 className="size-3.5 text-emerald-500" />
-                  <span className="text-[11px] text-muted">{t('quranAudioOfflineReady')}</span>
-                </>
-              ) : (
-                <>
-                  <Download className={`size-3.5 ${isDownloadingSurah ? 'animate-bounce text-pale-sky-600' : ''}`} />
-                  <span className="text-[11px]">
-                    {downloadProgress
-                      ? `${downloadProgress.current}/${downloadProgress.total}`
-                      : t(downloadScope === 'surah' ? 'quranAudioDownloadSurah' : 'quranAudioWholeQuran')}
-                  </span>
-                </>
-              )}
-            </button>
-
-            {/* Toggle memorization & playback options */}
-            <button
-              type="button"
-              onClick={() => setShowSettings(prev => !prev)}
-              aria-expanded={showSettings}
-              className={`rounded-lg border border-subtle p-1 hover:bg-pale-sky-500/10 transition-colors ${
-                showSettings ? 'bg-pale-sky-500/20 text-pale-sky-600' : 'text-muted'
-              }`}
-              title={t('quranReadingOptions')}
-              aria-label={t('quranReadingOptions')}
-            >
-              <Gauge className="size-4" />
-            </button>
-
-            {/* Close Audio Player */}
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-subtle p-1 text-muted hover:text-main hover:bg-pale-sky-500/10 transition-colors"
-              title={t('quranClosePanel')}
-              aria-label={t('quranClosePanel')}
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Scrubber Progress Bar */}
-        <div className="flex items-center gap-2 text-xs text-muted sm:col-span-2 sm:row-start-2">
-          <span className="w-10 text-end font-mono">{formatTime(currentTime)}</span>
-          <input
-            type="range"
-            min={0}
-            max={duration || 100}
-            step={0.1}
-            value={currentTime}
-            onChange={handleSeek}
-            className="flex-1 accent-pale-sky-600 h-1.5 bg-subtle rounded-lg cursor-pointer"
-            aria-label={t('quranAudioPlay')}
-          />
-          <span className="w-10 text-start font-mono">{formatTime(duration)}</span>
-        </div>
-
-        {/* Main Transport Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Play, Prev, Next */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={ayah <= 1}
-              onClick={handlePrevAyah}
-              title={t('quranAudioPrev')}
-              aria-label={t('quranAudioPrev')}
-              className="rounded-xl border border-subtle p-2 text-main hover:bg-pale-sky-500/10 disabled:opacity-30 disabled:pointer-events-none transition-colors"
-            >
-              <SkipBack className="size-4 rtl:rotate-180" />
-            </button>
-
-            <button
-              type="button"
-              onClick={togglePlayPause}
-              title={isPlaying ? t('quranAudioPause') : t('quranAudioPlay')}
-              aria-label={isPlaying ? t('quranAudioPause') : t('quranAudioPlay')}
-              className="rounded-xl bg-pale-sky-600 text-white p-3 hover:bg-pale-sky-700 shadow-md transition-colors"
-            >
-              {isPlaying ? <Pause className="size-5" /> : <Play className="size-5 ms-0.5" />}
-            </button>
-
-            <button
-              type="button"
-              disabled={ayah >= surahCount}
-              onClick={handleNextAyah}
-              title={t('quranAudioNext')}
-              aria-label={t('quranAudioNext')}
-              className="rounded-xl border border-subtle p-2 text-main hover:bg-pale-sky-500/10 disabled:opacity-30 disabled:pointer-events-none transition-colors"
-            >
-              <SkipForward className="size-4 rtl:rotate-180" />
-            </button>
-          </div>
-
-          {/* Repeat Controls */}
-          <div hidden={!showSettings} className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (repeatMode === 'none') setRepeatMode('ayah');
-                else if (repeatMode === 'ayah') setRepeatMode('surah');
-                else setRepeatMode('none');
-              }}
-              title={
-                repeatMode === 'ayah'
-                  ? t('quranAudioRepeatAyah')
-                  : repeatMode === 'surah'
-                  ? t('quranAudioRepeatSurah')
-                  : t('quranAudioRepeatNone')
-              }
-              aria-label={t('quranAudioRepeatMode')}
-              className={`inline-flex items-center gap-1.5 rounded-xl border border-subtle px-3 py-1.5 text-xs font-medium transition-colors ${
-                repeatMode !== 'none'
-                  ? 'bg-pale-sky-500/20 text-pale-sky-600 dark:text-pale-sky-400 border-pale-sky-500/40'
-                  : 'text-muted hover:text-main'
-              }`}
-            >
-              {repeatMode === 'ayah' ? (
-                <>
-                  <Repeat1 className="size-4" />
-                  <span>{t('quranAudioRepeatAyah')}</span>
-                </>
-              ) : repeatMode === 'surah' ? (
-                <>
-                  <Repeat className="size-4" />
-                  <span>{t('quranAudioRepeatSurah')}</span>
-                </>
-              ) : (
-                <>
-                  <Repeat className="size-4 opacity-50" />
-                  <span>{t('quranAudioRepeatNone')}</span>
-                </>
-              )}
-            </button>
-
-            {/* Speed Pills */}
-            <div className="hidden sm:flex items-center rounded-xl border border-subtle bg-surface p-0.5 text-xs">
-              {[0.75, 1.0, 1.25, 1.5].map(s => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => handleSpeedChange(s)}
-                  className={`px-2 py-1 rounded-lg transition-colors ${
-                    playbackSpeed === s
-                      ? 'bg-pale-sky-600 text-white font-semibold'
-                      : 'text-muted hover:text-main'
-                  }`}
-                 aria-label={t('playbackRateLabel', { rate: s })}>
-                  {s}x
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Volume Control */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleMute}
-              className="text-muted hover:text-main"
-              aria-label={t('islamicMute')}
-            >
-              {isMuted || volume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={isMuted ? 0 : volume}
-              onChange={handleVolumeChange}
-              className="w-16 sm:w-20 accent-pale-sky-600 h-1 bg-subtle rounded-lg cursor-pointer"
-              aria-label={t('islamicVolume')}
-            />
-          </div>
-        </div>
-
-        {/* Expandable Memorization & Timing Options Drawer */}
-        {showSettings && (
-          <div className="mt-2 pt-3 border-t border-subtle grid grid-cols-1 sm:col-span-2 sm:grid-cols-3 gap-3 text-xs text-main">
-            {/* Repeat count selection for memorization */}
-            <div className="flex flex-col gap-1">
-              <span className="text-muted font-medium">{t('quranAudioRepeatCount')}</span>
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 5, 10].map(cnt => (
-                  <button
-                    key={cnt}
-                    type="button"
-                    onClick={() => {
-                      setRepeatCountSetting(cnt);
-                      setRepeatCountRemaining(cnt);
-                      if (repeatMode === 'none') setRepeatMode('ayah');
-                    }}
-                    className={`px-2.5 py-1 rounded-lg border border-subtle transition-colors ${
-                      repeatCountSetting === cnt
-                        ? 'bg-pale-sky-600 text-white font-bold'
-                        : 'hover:bg-pale-sky-500/10 text-muted'
-                    }`}
-                  >
-                    {cnt === 1 ? t('quranAudioRepeatInfinite') : `${cnt}x`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Gap between ayahs (allows listener to recite) */}
-            <div className="flex flex-col gap-1">
-              <span className="text-muted font-medium">{t('quranAudioGapDuration')}</span>
-              <div className="flex items-center gap-1">
-                {[0, 1, 2, 3, 5].map(g => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setGapDuration(g)}
-                    className={`px-2 py-1 rounded-lg border border-subtle transition-colors ${
-                      gapDuration === g
-                        ? 'bg-pale-sky-600 text-white font-bold'
-                        : 'hover:bg-pale-sky-500/10 text-muted'
-                    }`}
-                  >
-                    {g === 0 ? t('quranAudioGapNone') : `${g}s`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Sleep Timer */}
-            <div className="flex flex-col gap-1">
-              <span className="inline-flex items-center gap-1 text-muted font-medium">
-                <Clock className="size-3" />
-                {t('quranAudioSleepTimer')}
-                {sleepTimerExpiresAt && (
-                  <span className="text-pale-sky-600 font-bold">
-                    ({Math.max(0, Math.ceil((sleepTimerExpiresAt - clockTime) / 60000))}m)
-                  </span>
-                )}
-              </span>
-              <div className="flex items-center gap-1">
-                {[null, 15, 30, 60].map(mins => (
-                  <button
-                    key={mins === null ? 'off' : mins}
-                    type="button"
-                    onClick={() => { setSleepTimerMinutes(mins); const now = Date.now(); setClockTime(now); setSleepTimerExpiresAt(mins ? now + mins * 60000 : null); }}
-                    className={`px-2 py-1 rounded-lg border border-subtle transition-colors ${
-                      sleepTimerMinutes === mins
-                        ? 'bg-pale-sky-600 text-white font-bold'
-                        : 'hover:bg-pale-sky-500/10 text-muted'
-                    }`}
-                  >
-                    {mins === null ? t('quranAudioSleepTimerOff') : `${mins}m`}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  const have = scope === 'surah' && complete === key;
+  return <div className="space-y-1.5 border-t border-subtle pt-3"><h3 className="text-xs font-semibold text-muted">{t('quranPlayerOffline')}</h3>
+    <div className="flex items-center gap-2"><select aria-label={t('quranAudioDownloadScope')} value={scope} disabled={progress !== null} onChange={event => setScope(event.target.value as 'surah' | 'quran')} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs"><option value="surah">{t('quranAudioThisSurah')}</option><option value="quran">{t('quranAudioWholeQuran')}</option></select>
+      {progress ? <button type="button" onClick={() => { if (job) void window.electronAPI.quran.cancel(job); }} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle px-2.5 py-1.5 text-xs hover:bg-canvas"><X className="size-3.5" aria-hidden="true" />{t('quranCancel')} <span className="tabular-nums text-muted">{number(progress.done)}/{number(progress.all)}</span></button>
+        : have ? <span className="inline-flex items-center gap-1.5 text-xs text-muted"><CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />{t('quranAudioOfflineReady')}</span>
+          : <button type="button" data-player-download disabled={!reciter} onClick={() => void start()} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle px-2.5 py-1.5 text-xs hover:bg-canvas"><Download className="size-3.5" aria-hidden="true" />{t('quranDownload')}</button>}</div>
+    {failed && <p role="alert" className="text-xs leading-relaxed text-danger">{t('quranAudioDownloadFailed')}</p>}</div>;
 }
+export type { QuranAudioState } from './useRecitation';

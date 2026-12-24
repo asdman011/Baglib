@@ -1,4 +1,5 @@
-import type { QuranCommentary, QuranReaderSource } from '../../../shared/types/quran';
+import type { QuranCommentary, QuranReaderSource, QuranRichNode } from '../../../shared/types/quran';
+import { isGharibBook } from '../../../shared/quran-gharib';
 
 /** What can stand under an ayah, or be read by itself: a translation, a tafsir (books of gharib are among them), or the word meanings. */
 export type QuranBookKind = 'translation' | 'tafsir' | 'meanings';
@@ -10,8 +11,11 @@ export function quranBooks(sources: readonly QuranReaderSource[], profile: strin
 }
 /** The book chosen before, or a tafsir for an Arabic reader and a translation for the others. */
 export function chosenBook(books: readonly QuranBook[], saved: string, lang: 'ar' | 'en'): QuranBook | undefined {
-  return books.find(book => book.key === saved) ?? books.find(book => book.kind === (lang === 'ar' ? 'tafsir' : 'translation')) ?? books[0];
+  // A book of gharib explains only some words, so it is never what a new reader is given for a tafsir.
+  return books.find(book => book.key === saved) ?? books.find(book => book.kind === (lang === 'ar' ? 'tafsir' : 'translation') && !isGharibBook(book.source.resourceId)) ?? books[0];
 }
+/** The words of a book, a line for each of its paragraphs. */
+export const nodesText = (nodes: readonly QuranRichNode[]): string => nodes.map(node => node.tag === 'text' ? node.text ?? '' : node.tag === 'br' ? '\n' : (inner => ['p', 'div', 'h2', 'h3'].includes(node.tag) ? `\n${inner}\n` : inner)(nodesText(node.children ?? []))).join('');
 
 const kept = new Map<string, Promise<QuranCommentary | null>>();
 const waiting: (() => void)[] = [];

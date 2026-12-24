@@ -1,16 +1,17 @@
 'use client';
 
-import type { QuranBookmark } from '../../utils/quran-bookmarks';
 import type { PassageHighlight } from '../../hooks/usePassageHighlights';
 import { compareWords, parseQuranHighlight, wordInRange, type WordRef } from '../../../shared/passage-highlights';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { QuranAyahTheme, QuranMushafPage } from '../../../shared/types/quran';
-import { NoteMarker } from '../notes/NoteMarker';
-import { pageLines, regionBoxes, regionPath, stackTitles, type Box, type LineBand, type WordBox } from './quran-regions';
+import { QuranNoteMarks, QuranRibbons, QuranThemeTitles } from './QuranPageMarks';
+import { pageLines, regionBoxes, regionPath, type Box, type LineBand, type PageFrame, type WordBox } from './quran-regions';
+import type { QuranNoteMark } from './useQuranNotes';
+import type { QuranPlaceMark } from './useQuranPlaces';
 import type { TranslationKey } from '../../translations';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
-type Location = { surah: number; ayah: number; wordText?: string; range?: { start: WordRef; end: WordRef } };
+type Location = { surah: number; ayah: number; word?: number; wordText?: string; range?: { start: WordRef; end: WordRef } };
 interface QuranMushafViewProps {
   page: QuranMushafPage;
   surahs: { number: number; count: number; arabic?: string; name?: string }[];
@@ -26,14 +27,18 @@ interface QuranMushafViewProps {
   onExploreAyah?: (reference: Location) => void;
   /** KEY-340: colour highlights to draw (whole ayahs or word ranges). */
   highlights?: PassageHighlight[];
-  bookmarks?: QuranBookmark[];
+  /** The bookmarks that stand on this page: ribbons from its top. */
+  places?: readonly QuranPlaceMark[];
+  onOpenPlaces?: (places: readonly QuranPlaceMark[], at: { x: number; y: number }) => void;
+  /** An ayah to show for a moment after coming to it from a list. */
+  glow?: { surah: number; ayah: number; key: number } | null;
   /** KEY-487: the word under the pointer, or null when it leaves the text. */
   onHoverWord?: (word: { surah: number; ayah: number; word: number; text: string; element: Element } | null) => void;
   /** The ayah themes to tint, each with its title in the margin. */
   themes?: readonly QuranAyahTheme[];
-  /** Ayahs that have notes: a small mark in the margin. */
-  notes?: readonly { surah: number; ayah: number; count: number }[];
-  onOpenNote?: (reference: { surah: number; ayah: number }) => void;
+  /** Notes and comments on this page: a quiet mark outside it, and a line under a word that has one. */
+  notes?: readonly QuranNoteMark[];
+  onOpenNotes?: (notes: QuranNoteMark[], at: { x: number; y: number }) => void;
   /** The width of the page in pixels; without it the page fills what holds it. */
   width?: number;
   /** A neighbour of the page being read: shown, not used. */
@@ -50,35 +55,20 @@ export function svgWordLocation(element: Element | null): Location | null {
   return Number.isInteger(surah) && surah >= 1 && surah <= 114 && Number.isInteger(ayah) && ayah >= 1 && ayah <= 300 ? { surah, ayah } : null;
 }
 
-const TINT: Record<string, string> = { amber: 'rgb(250 204 21 / .45)', emerald: 'rgb(74 222 128 / .4)', rose: 'rgb(248 113 113 / .38)', sky: 'rgb(96 165 250 / .38)', violet: 'rgb(192 132 252 / .38)' };
-const THEME_TINTS = ['rgb(217 119 6 / .1)', 'rgb(2 132 199 / .1)'];
-const NO_BOOKMARKS: QuranBookmark[] = [];
+/** A menu opened by touch or by the keyboard knows its word too. */
+const withWord = (element: Element | null, reference: Location): Location => { const word = element?.closest('[data-surah][data-aya]'); return { ...reference, word: Number(word?.getAttribute('data-word-index-in-ayah')) || undefined, wordText: word?.getAttribute('data-canonical') || word?.getAttribute('data-hafs') || undefined }; };
 
-/** The titles of the ayah themes in the page's margin, one under the other and never on each other. */
-function QuranThemeTitles({ themes, lines }: { themes: readonly QuranAyahTheme[]; lines: readonly LineBand[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [tops, setTops] = useState<number[]>([]);
-  const wanted = useMemo(() => themes.map(theme => (lines.find(line => line.words.some(word => word.surah === Number(theme.surahNumber) && word.ayah >= theme.ayahFrom && word.ayah <= theme.ayahTo))?.top ?? -1) + 4), [themes, lines]);
-  useLayoutEffect(() => {
-    const titles = [...box.current?.children ?? []] as HTMLElement[];
-    const place = () => setTops(stackTitles(titles.map((title, index) => ({ top: wanted[index], height: title.offsetHeight })), Math.max(...lines.map(line => line.bottom)) + 40));
-    place();
-    // The width and the font can settle after the page does.
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    for (const title of titles) observer?.observe(title);
-    return () => observer?.disconnect();
-  }, [wanted, lines, themes]);
-  return <div ref={box}>{themes.map((theme, index) => <p key={`${theme.surahNumber}:${theme.ayahFrom}`} data-quran-theme-title={`${theme.surahNumber}:${theme.ayahFrom}-${theme.ayahTo}`} dir="auto" title={theme.theme} data-tint={index % 2}
-    style={{ left: '100%', top: tops[index] ?? wanted[index], visibility: tops.length === themes.length ? undefined : 'hidden' }}
-    className="pointer-events-none absolute ml-3 line-clamp-4 w-32 border-l-2 border-current pl-2 text-start text-xs leading-relaxed text-amber-700 data-[tint='1']:text-sky-700 dark:text-amber-300 dark:data-[tint='1']:text-sky-300">{theme.theme}</p>)}</div>;
-}
+/** Solid, and made light together, so two highlights that touch show no darker line between them. */
+const TINT: Record<string, string> = { amber: 'rgb(250 204 21)', emerald: 'rgb(74 222 128)', rose: 'rgb(248 113 113)', sky: 'rgb(96 165 250)', violet: 'rgb(192 132 252)' };
+const THEME_TINTS = ['rgb(217 119 6 / .1)', 'rgb(2 132 199 / .1)'];
+const NO_PLACES: QuranPlaceMark[] = [];
 
 /** Fifteen quiet lines in place of a page that is still on its way; no words that come and go. */
 export function QuranPageSkeleton() {
   return <div aria-hidden="true" data-quran-page-skeleton className="flex flex-col justify-between py-[8%]" style={{ aspectRatio: '382.68 / 547.09' }}>{Array.from({ length: 15 }, (_, index) => <span key={index} className="block h-[1.6%] rounded-full bg-current opacity-[.07]" />)}</div>;
 }
 
-export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAyah, cardSource, activeAudio, onContextAyah, onExploreAyah, highlights, bookmarks = NO_BOOKMARKS, themes, notes, onOpenNote, onHoverWord, width, idle = false, preview = false }: QuranMushafViewProps) {
+export function QuranMushafView({ surahs, page, t, lang, dir, selectedAyah, onSelectAyah, cardSource, activeAudio, onContextAyah, onExploreAyah, highlights, places = NO_PLACES, onOpenPlaces, glow, themes, notes, onOpenNotes, onHoverWord, width, idle = false, preview = false }: QuranMushafViewProps) {
   const still = preview || idle;
   // A Mushaf names its surahs in Arabic, whatever the interface language.
   const surahHeading = (number: number) => { const name = surahs.find(surah => surah.number === number)?.arabic; return name ? t('quranMushafSurahHeading', { name }) : t('quranSurahNumber', { number }); };
@@ -163,6 +153,8 @@ export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAy
     return () => { if (clickTimer.current) clearTimeout(clickTimer.current); };
   }, [markup, still]);
 
+  /** Which word of the text each drawn word belongs to. */
+  const spoken = useMemo(() => new Map(page.words.filter(word => word.position).map(word => [`${word.surah}:${word.ayah}:${word.wordIndex}`, word.position!])), [page.words]);
   useEffect(() => {
     if (preview) return;
     for (const group of surface.current?.querySelectorAll<SVGGElement>('[data-surah][data-aya]') || []) {
@@ -171,18 +163,19 @@ export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAy
       group.setAttribute('tabindex', '0');
       group.setAttribute('role', 'button');
       group.setAttribute('aria-label', `${group.getAttribute('data-canonical') || group.getAttribute('data-hafs') || group.getAttribute('data-imlaey') || ''} — ${t('quranAyahInspector')} ${location.surah}:${location.ayah}`);
-      group.toggleAttribute('data-baglib-bookmark', bookmarks.some(bookmark => bookmark.target === 'quran:' + page.profile + ':' + location.surah + ':' + location.ayah));
       group.toggleAttribute('data-baglib-selected', selectedAyah?.surah === location.surah && selectedAyah.ayah === location.ayah);
       const playing = Boolean(activeAudio?.isPlaying && activeAudio.surah === location.surah && activeAudio.ayah === location.ayah);
       group.toggleAttribute('data-baglib-playing', playing);
-      group.toggleAttribute('data-baglib-audio-word', playing && Number(group.getAttribute('data-word-index-in-ayah')) === activeAudio?.activeWordIndex);
+      const word = Number(group.getAttribute('data-word-index-in-ayah'));
+      group.toggleAttribute('data-baglib-audio-word', playing && word > 0 && (spoken.get(`${location.surah}:${location.ayah}:${word}`) ?? word) === activeAudio?.activeWordIndex);
     }
-  }, [markup, bookmarks, page.profile, selectedAyah, activeAudio, t, fontLoaded, preview]);
+  }, [markup, selectedAyah, activeAudio, t, fontLoaded, preview, spoken]);
 
   // KEY-814: what is marked is drawn under the words as one shape over its lines, never word by word: the words' own boxes
   // overlap, and each overlap showed as a darker patch.
   const lineOf = useMemo(() => { const known = new Map(page.words.filter(word => word.line !== undefined && word.type !== 'aya-mark').map(word => [`${word.surah}:${word.ayah}:${word.wordIndex}`, word.line!])); for (const line of page.glyphLines ?? []) for (const word of line.words) known.set(`${word.surah}:${word.ayah}:${word.position}`, line.number); return known; }, [page]);
   const [lines, setLines] = useState<LineBand[]>([]);
+  const [frame, setFrame] = useState<PageFrame | null>(null);
   const ready = !page.glyphLines || fontLoaded === page.fontUrl;
   useEffect(() => {
     const root = surface.current;
@@ -195,15 +188,23 @@ export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAy
         const location = svgWordLocation(group);
         if (!location) continue;
         const word = Number(group.getAttribute('data-word-index-in-ayah') ?? 0), box = group.getBoundingClientRect();
-        words.push({ surah: location.surah, ayah: location.ayah, word: word || 999, line: page.glyphLines ? lineOf.get(`${location.surah}:${location.ayah}:${word}`) : undefined, left: box.left - origin.left, right: box.right - origin.left, top: box.top - origin.top, bottom: box.bottom - origin.top });
+        // The box that takes the pointer is wider and higher than the letters; what is marked follows the letters.
+        const hit = group.querySelector('[data-baglib-hitbox]')?.getBoundingClientRect(), padX = hit ? 3 * origin.width / 382.68 : 0, padY = hit ? 5 * origin.width / 382.68 : 0;
+        // The drawing says which line a word is on. Its height does not: a pause sign over a word can stand as high as the line above.
+        const drawn = /^md-line-(\d+)$/u.exec(group.closest('[id^="md-line-"]')?.id ?? '')?.[1];
+        words.push({ surah: location.surah, ayah: location.ayah, word: word || 999, position: spoken.get(`${location.surah}:${location.ayah}:${word}`), line: page.glyphLines ? lineOf.get(`${location.surah}:${location.ayah}:${word}`) : drawn ? Number(drawn) : undefined, left: box.left - origin.left + padX, right: box.right - origin.left - padX, top: box.top - origin.top + padY, bottom: box.bottom - origin.top - padY });
       }
-      setLines(pageLines(words));
+      const bands = pageLines(words);
+      setLines(bands);
+      const box = (selector: string) => root.querySelector(selector)?.getBoundingClientRect(), name = box('[id^="md-non-quranic-header-juz"]'), first = box('[id^="md-line-"]') ?? box('[data-mushaf-line-type],[data-quran-unicode-line]');
+      const slot = root.closest('[data-quran-slot]'), over = slot ? origin.top - slot.getBoundingClientRect().top + slot.scrollTop : 0;
+      setFrame({ width: origin.width, head: over > 0 && over < 56 ? over : undefined, nameRight: name?.width ? name.right - origin.left : null, nameTop: name?.width ? name.top - origin.top : null, firstTop: Math.min(first?.height ? first.top - origin.top : Infinity, bands[0]?.top ?? Infinity) });
     };
     const frame = requestAnimationFrame(measure), late = setTimeout(measure, 350);
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => { cancelAnimationFrame(frame); clearTimeout(late); observer.disconnect(); };
-  }, [markup, ready, preview, lineOf, page.glyphLines]);
+  }, [markup, ready, preview, lineOf, spoken, page.glyphLines]);
 
   const placeOf = (chosen: (word: WordBox) => boolean): Box | null => {
     const boxes = regionBoxes(lines, chosen), origin = surface.current?.getBoundingClientRect();
@@ -289,27 +290,30 @@ export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAy
   const inRange = (span: { start: WordRef; end: WordRef }) => (word: WordBox) => wordInRange(word, span);
   const shown = useMemo(() => {
     if (preview || !lines.length) return [];
-    const list: { key: string; kind: string; fill: string; stroke?: string; chosen: (word: WordBox) => boolean }[] = [];
+    const list: { key: string; kind: 'theme' | 'mark'; fill: string; chosen: (word: WordBox) => boolean }[] = [];
     themes?.forEach((theme, index) => list.push({ key: `theme-${theme.surahNumber}-${theme.ayahFrom}`, kind: 'theme', fill: THEME_TINTS[index % 2], chosen: inAyah(theme.surahNumber, theme.ayahFrom, theme.ayahTo) }));
-    for (const item of bookmarks) if (item.target.startsWith(`quran:${page.profile}:`)) list.push({ key: item.target, kind: 'bookmark', fill: 'rgb(245 158 11 / .12)', stroke: 'rgb(180 83 9 / .55)', chosen: inAyah(item.surah, item.ayah) });
     for (const item of highlights ?? []) { const span = parseQuranHighlight(item.location); if (span && span.profile === page.profile) list.push({ key: item.id, kind: 'mark', fill: TINT[item.color] ?? TINT.amber, chosen: inRange(span) }); }
-    return list.map(({ chosen, ...region }) => ({ ...region, boxes: regionBoxes(lines, chosen) })).filter(region => region.boxes.length).map(region => ({ ...region, path: regionPath(region.boxes) }));
-  }, [lines, themes, bookmarks, highlights, page.profile, preview]);
+    return list.map(({ chosen, ...region }) => ({ ...region, boxes: regionBoxes(lines, chosen, region.kind !== 'theme') })).filter(region => region.boxes.length).map(region => ({ ...region, path: regionPath(region.boxes) }));
+  }, [lines, themes, highlights, page.profile, preview]);
+  // A word with a note has a light dotted line under it, unlike any highlight.
+  const underlined = useMemo(() => preview ? [] : lines.flatMap(line => line.words.filter(word => notes?.some(note => note.word === (word.position ?? word.word) && note.surah === word.surah && note.from === word.ayah)).map(word => ({ key: `${word.surah}:${word.ayah}:${word.word}`, left: word.left + 2, right: word.right - 2, y: line.bottom - 3 }))), [lines, notes, preview]);
   const live = [
     hovered && !range && { key: 'hover', fill: 'rgb(16 185 129 / .09)', chosen: inAyah(Number(hovered.split(':')[0]), Number(hovered.split(':')[1])) },
     activeAudio?.isPlaying && { key: 'playing', fill: 'rgb(16 185 129 / .16)', chosen: inAyah(activeAudio.surah, activeAudio.ayah) },
     selectedAyah && !range && { key: 'selected', fill: 'rgb(59 130 246 / .2)', chosen: inAyah(selectedAyah.surah, selectedAyah.ayah) },
     ordered && { key: 'range', fill: 'rgb(59 130 246 / .26)', chosen: inRange(ordered) },
   ].filter(item => !!item);
-  const firstLine = (surah: number, ayah: number) => lines.find(line => line.words.some(word => word.surah === surah && word.ayah === ayah));
   const under = !preview && lines.length > 0 && <svg aria-hidden="true" data-quran-regions className="pointer-events-none absolute inset-0 -z-10 h-full w-full overflow-visible">
-    {shown.map(region => <path key={region.key} data-quran-region={region.kind} d={region.path} style={{ fill: region.fill, stroke: region.stroke }} />)}
+    {(['theme', 'mark'] as const).map(kind => <g key={kind} opacity={kind === 'mark' ? .42 : undefined}>{shown.filter(region => region.kind === kind).map(region => <path key={region.key} data-quran-region={kind} d={region.path} style={{ fill: region.fill }} />)}</g>)}
     {live.map(region => <path key={region.key} data-quran-region={region.key} d={regionPath(regionBoxes(lines, region.chosen))} style={{ fill: region.fill }} />)}
+    {glow && !idle && <path key={`glow-${glow.key}`} data-quran-region="glow" d={regionPath(regionBoxes(lines, inAyah(glow.surah, glow.ayah)))} className="animate-[quran-glow_1.9s_ease-out_forwards]" style={{ fill: 'rgb(245 158 11 / .5)' }} />}
+    {underlined.map(word => <line key={word.key} data-quran-word-note={word.key} x1={word.left} x2={word.right} y1={word.y} y2={word.y} stroke="#b45309" strokeWidth={1.6} strokeDasharray="1.5 3" strokeLinecap="round" />)}
   </svg>;
   // A Mushaf page reads from the right whatever the interface language, so its margins are physical sides.
   const margins = !preview && lines.length > 0 && <>
     {!!themes?.length && <QuranThemeTitles themes={themes} lines={lines} />}
-    {!idle && notes?.map(note => { const line = firstLine(note.surah, note.ayah); return line && <span key={`${note.surah}:${note.ayah}`} data-quran-note-marker data-surah={note.surah} data-ayah={note.ayah} className="absolute mr-1" style={{ right: '100%', top: line.top + 4 }}><NoteMarker count={note.count} t={t} onOpen={() => onOpenNote?.(note)} /></span>; })}
+    {!!notes?.length && <QuranNoteMarks notes={notes} lines={lines} onOpen={(items, at) => onOpenNotes?.(items, at)} lang={lang} t={t} />}
+    {places.length > 0 && frame && Number.isFinite(frame.firstTop) && <QuranRibbons key={idle ? 'idle' : 'open'} places={places} frame={frame} still={idle} onOpen={(items, at) => onOpenPlaces?.(items, at)} lang={lang} t={t} />}
   </>;
   return <div dir={dir} data-quran-mushaf={idle ? 'idle' : ''} data-quran-page={page.pageNumber} data-quran-mushaf-preview={preview ? 'true' : undefined} data-word-actions={!still && onHoverWord ? '' : undefined} data-card-script={cardSource?.script} data-card-tafsir={cardSource?.tafsir} className="flex w-full flex-col">
     <style>{`
@@ -322,9 +326,12 @@ export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAy
       .mushaf-svg-surface [data-baglib-audio-word] path { fill:#d97706; }
       .mushaf-svg-surface [data-baglib-hover-word] path,.mushaf-svg-surface [data-surah][data-aya]:focus-visible path { fill:#059669 !important; }
       .dark .mushaf-svg-surface [data-baglib-hover-word] path { fill:#34d399 !important; }
+      @keyframes quran-ribbon { from { transform: scaleY(.12); opacity: .4; } }
+      @keyframes quran-glow { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
       ${darkPalette}
     `}</style>
-    <div className={preview ? 'bg-white px-3 py-3 dark:bg-zinc-950' : 'py-4'}>
+    <div className={preview ? 'bg-white px-3 py-3 dark:bg-zinc-950' : 'relative mx-auto py-4'} style={preview ? undefined : { width: width ? `${width}px` : '100%', maxWidth: '100%' }}>
+      {margins && <div data-quran-page-marks className="pointer-events-none absolute inset-x-0 inset-y-4 z-10 [&_button]:pointer-events-auto">{margins}</div>}
       <div ref={surface} className={`mushaf-svg-surface relative isolate mx-auto text-zinc-900 dark:text-zinc-100 ${still ? 'pointer-events-none select-none' : ''}`} style={{ width: preview ? '360px' : width ? `${width}px` : '100%', maxWidth: '100%', containerType: 'inline-size' }} onClick={still ? undefined : event => {
         const target = targetAt(event);
         if (suppressClick.current) { suppressClick.current = false; return; }
@@ -352,18 +359,18 @@ export function QuranMushafView({ surahs, page, t, dir, selectedAyah, onSelectAy
         const reference = svgWordLocation(target);
         const word = wordRef(target);
         const inRange = ordered && word && wordInRange(word, ordered) ? ordered : undefined;
-        if (reference && onContextAyah) { event.preventDefault(); onContextAyah({ ...reference, wordText: target?.getAttribute('data-canonical') || target?.getAttribute('data-hafs') || undefined, range: inRange }, { x: event.clientX, y: event.clientY }); }
+        if (reference && onContextAyah) { event.preventDefault(); onContextAyah({ ...reference, word: Number(target?.getAttribute('data-word-index-in-ayah')) || undefined, wordText: target?.getAttribute('data-canonical') || target?.getAttribute('data-hafs') || undefined, range: inRange }, { x: event.clientX, y: event.clientY }); }
       }} onPointerMove={still ? undefined : event => highlight(targetAt(event), event.pointerType !== 'touch' && !event.buttons)} onPointerOver={still ? undefined : event => highlight(targetAt(event), event.pointerType !== 'touch' && !event.buttons)} onPointerLeave={still ? undefined : () => highlight(null)} onPointerDownCapture={still ? undefined : startDrag} onFocus={still ? undefined : event => highlight(event.target as Element)} onBlur={still ? undefined : () => highlight(null)} onPointerDown={still ? undefined : event => {
         if(event.pointerType !== 'touch')return;
         const target = targetAt(event); const reference = svgWordLocation(target); if(!reference)return;
         const x=event.clientX,y=event.clientY;
         touchOpened.current=false;
-        const timer=setTimeout(()=>{touchOpened.current=true;if(clickTimer.current)clearTimeout(clickTimer.current);onContextAyah?.(reference,{x,y});},550);
+        const timer=setTimeout(()=>{touchOpened.current=true;if(clickTimer.current)clearTimeout(clickTimer.current);onContextAyah?.(withWord(target,reference),{x,y});},550);
         const cancel=()=>{clearTimeout(timer); document.removeEventListener('pointerup',cancel);document.removeEventListener('pointercancel',cancel);document.removeEventListener('pointermove',move);};
         const move=(next:PointerEvent)=>{if(next.pointerType==='touch'&&Math.hypot(next.clientX-x,next.clientY-y)>10)cancel();};
         document.addEventListener('pointerup',cancel,{once:true});document.addEventListener('pointercancel',cancel,{once:true});document.addEventListener('pointermove',move);
-      }} onKeyDown={still ? undefined : event => { if (event.key === 'Escape' && (range || selectedAyah)) { event.stopPropagation(); setRange(null); onSelectAyah(null); return; } if(event.key==='ContextMenu' || event.shiftKey && event.key==='F10'){const target=targetAt(event as unknown as React.MouseEvent);const reference=svgWordLocation(target);if(reference){event.preventDefault();event.stopPropagation();const r=(event.target as Element).getBoundingClientRect();onContextAyah?.(reference,{x:r.x+r.width/2,y:r.bottom});}return;} if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(event.target as Element); } }}>
-        {under}{margins}
+      }} onKeyDown={still ? undefined : event => { if (event.key === 'Escape' && (range || selectedAyah)) { event.stopPropagation(); setRange(null); onSelectAyah(null); return; } if(event.key==='ContextMenu' || event.shiftKey && event.key==='F10'){const target=targetAt(event as unknown as React.MouseEvent);const reference=svgWordLocation(target);if(reference){event.preventDefault();event.stopPropagation();const r=(event.target as Element).getBoundingClientRect();onContextAyah?.(withWord(target,reference),{x:r.x+r.width/2,y:r.bottom});}return;} if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(event.target as Element); } }}>
+        {under}
         {page.glyphLines ? fontLoaded !== page.fontUrl ? fontError === page.fontUrl ? <p role="alert">{t('quranReaderError')}</p> : <QuranPageSkeleton /> : page.textFont ? <div dir="rtl" lang="ar" data-mushaf-text-page={page.mushafSet} style={{ lineHeight: 2.1 }}>
           {page.glyphLines.map(line => <div key={line.number} data-mushaf-line={line.type === 'ayah' ? line.number : undefined} data-mushaf-line-type={line.type} className={`flex min-h-[2.1em] items-center gap-[.16em] ${line.centered || line.type !== 'ayah' ? 'justify-center' : 'justify-between'}`}>
             {line.type === 'ayah' ? line.words.map(word => <span key={`${word.surah}:${word.ayah}:${word.position}`} tabIndex={still ? undefined : 0} role={still ? undefined : 'button'} aria-label={still ? undefined : t('quranAyahInspector')+' '+word.surah+':'+word.ayah} data-surah={word.surah} data-aya={word.ayah} data-word-index-in-ayah={word.position} data-canonical={word.text} style={{ fontFamily: fontName, whiteSpace: 'nowrap' }}>{word.glyph}</span>) : line.type === 'surah_name' ? <span className="font-reading text-[.7em]">{surahHeading(line.surah)}</span> : <span style={{ fontFamily: fontName }}>{page.basmalaWords}</span>}

@@ -17,9 +17,9 @@ export async function addPassageToSrs(input: {
 }
 /** KEY-337: a note on a passage opens beside the text (NoteSidePanel), never by switching to the Notes tab. */
 export const NOTE_PANEL_EVENT = 'baglib:note-panel';
-export interface NotePanelRequest { target: string; label: string; text?: string; embed?: boolean }
-export function passageNote(target: string, label: string, text = '', embed = false) {
-    window.dispatchEvent(new CustomEvent<NotePanelRequest>(NOTE_PANEL_EVENT, { detail: { target, label, text, embed } }));
+export interface NotePanelRequest { target: string; label: string; text?: string; embed?: boolean; /** Opened to read what is there: the notes stand first. */ reading?: boolean }
+export function passageNote(target: string, label: string, text = '', embed = false, reading = false) {
+    window.dispatchEvent(new CustomEvent<NotePanelRequest>(NOTE_PANEL_EVENT, { detail: { target, label, text, embed, ...(reading ? { reading } : {}) } }));
 }
 export async function linkPassageToNote(target: string, label: string) {
     window.dispatchEvent(new CustomEvent('baglib:link-passage', { detail: { target, label } }));

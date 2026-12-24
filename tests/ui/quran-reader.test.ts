@@ -20,16 +20,20 @@ const passage: QuranPassage = { profile: 'hafs', surah: 1, surahs: [{ number: 1,
 for (const lang of ['ar', 'en'] as const) {
   test(`KEY-814: the pages stand on one strip, and only the one being read can be used, in ${lang}`, () => {
     const translate = (key: TranslationKey) => translations[lang][key];
-    const html = renderToStaticMarkup(createElement(QuranMushafStrip, { page: 21, total: 604, zoom: 100, margin: 36, t: translate, onPage() {}, onZoom() {}, renderPage: (number: number, _width: number, idle: boolean) => createElement('p', null, `${number} ${idle}`) }));
+    const html = renderToStaticMarkup(createElement(QuranMushafStrip, { page: 21, total: 604, zoom: 100, floating: true, margin: 36, t: translate, onPage() {}, onZoom() {}, renderPage: (number: number, _width: number, idle: boolean) => createElement('p', null, `${number} ${idle}`) }));
     const { document } = parseHTML(html);
     assert.equal(document.querySelector('[data-quran-strip]')?.getAttribute('dir'), 'rtl');
     assert.deepEqual([...document.querySelectorAll('p')].map(item => item.textContent), ['21 false']);
+    // Without the floating pages there is one page, and buttons that turn it.
+    const flat = parseHTML(renderToStaticMarkup(createElement(QuranMushafStrip, { page: 604, total: 604, zoom: 100, floating: false, margin: 36, t: translate, onPage() {}, onZoom() {}, renderPage: (number: number) => createElement('p', null, String(number)) }))).document;
+    assert.deepEqual([...flat.querySelectorAll('p')].map(item => item.textContent), ['604']);
+    assert.deepEqual([...flat.querySelectorAll('[data-quran-turn-to]')].map(item => [item.getAttribute('data-quran-turn-to'), item.hasAttribute('disabled')]), [['next', true], ['previous', false]]);
   });
   test(`KEY-814: one menu holds the screen's options, and the side list its surahs, in ${lang}`, () => {
     const translate = (key: TranslationKey) => translations[lang][key];
-    const options = parseHTML(renderToStaticMarkup(createElement(QuranOptions, { themes: false, onThemes() {}, fullscreen: false, onFullscreen() {}, onIntro() {}, onPlace() {}, onSettings() {}, choices: [], t: translate }))).document;
+    const options = parseHTML(renderToStaticMarkup(createElement(QuranOptions, { themes: false, onThemes() {}, floating: true, onFloating() {}, onLists() {}, meaning: 'off', onMeaning() {}, gharib: null, fullscreen: false, onFullscreen() {}, onIntro() {}, onPlace() {}, onSettings() {}, choices: [], t: translate }))).document;
     assert.equal(options.querySelectorAll('button').length, 1);
-    const side = parseHTML(renderToStaticMarkup(createElement(QuranSideList, { side: 'surahs', onSide() {}, onClose() {}, surahs: [{ number: 1, count: 7, arabic: 'الفاتحة', name: 'Al-Fatihah' }, { number: 2, count: 286, arabic: 'البقرة', name: 'Al-Baqarah' }], surahPages: [1, 2], juzPages: [1], now: 2, page: 21, bookmarks: [], failed: false, onGo() {}, lang, t: translate }))).document;
+    const side = parseHTML(renderToStaticMarkup(createElement(QuranSideList, { side: 'surahs', onSide() {}, onClose() {}, surahs: [{ number: 1, count: 7, arabic: 'الفاتحة', name: 'Al-Fatihah' }, { number: 2, count: 286, arabic: 'البقرة', name: 'Al-Baqarah' }], surahPages: [1, 2], juzPages: [1], now: 2, page: 21, onGo() {}, lang, t: translate }))).document;
     assert.equal(side.querySelector('[aria-current=true]')?.getAttribute('data-quran-surah'), '2');
     assert.ok(side.querySelector('[data-quran-surah="1"]')?.textContent.includes(lang === 'ar' ? 'الفاتحة' : 'Al-Fatihah'));
   });
@@ -297,6 +301,10 @@ test('KEY-814: any installed translation, tafsir or word meanings can stand unde
 });
 
 test('KEY-814: how the screen was left is read back, and nonsense is not', () => {
-  assert.deepEqual(parseQuranView({ side: 'juz', themes: true, zoom: 500, book: 'tafsir:1' }), { side: 'juz', themes: true, zoom: 180, book: 'tafsir:1' });
-  assert.deepEqual(parseQuranView({ side: 'x', zoom: 'big', book: 7 }), { side: null, themes: false, zoom: 100, book: '' });
+  const usual = { side: null, themes: false, zoom: 100, book: '', floating: true, meaning: 'off', expand: false, scroll: 40, barSide: null, barAt: .12, scope: 'page' };
+  assert.deepEqual(parseQuranView({ side: 'juz', themes: true, zoom: 500, book: 'tafsir:1' }), { ...usual, side: 'juz', themes: true, zoom: 180, book: 'tafsir:1' });
+  // What was saved before the lists had their own place, and nonsense.
+  assert.deepEqual(parseQuranView({ side: 'saved', zoom: 'big', book: 7, barAt: 'low', scope: 'page 5' }), usual);
+  const chosen = { ...usual, floating: false, meaning: 'ar', expand: true, scroll: 90, barSide: 'right', barAt: .5, scope: 'quran' };
+  assert.deepEqual(parseQuranView(chosen), chosen);
 });

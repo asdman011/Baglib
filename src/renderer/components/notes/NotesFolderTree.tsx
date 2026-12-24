@@ -4,11 +4,11 @@
  * Library › book, Poetry › poem, Lectures › lecture, Other. Folders without notes are hidden unless "Show empty folders".
  */
 import React, { useState } from 'react';
-import { BookOpen, ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, GraduationCap } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, GraduationCap, ListTree } from 'lucide-react';
 import { ContextMenu } from '../ui/ContextMenu';
 import { noteFolderOf, type NotesFiling } from '../../../shared/notes-filing';
 import type { TranslationKey } from '../../translations';
-import { NOTES_ROOTS, childFolders, type NotesRoot } from '../../../shared/notes-tree';
+import { NOTES_ROOTS, childFolders, sectionListsPath, type NotesRoot } from '../../../shared/notes-tree';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
 import { SUNNAH_COLLECTION_IDS, type SunnahCollectionId } from '../../../shared/types/sunnah';
 import { collectionKeys } from '../../utils/sunnah-collections';
@@ -21,6 +21,7 @@ export function folderName(path: string, t: Translate, lang: string, labels: Map
   const parts = path.split('/');
   const root = parts[0] as NotesRoot;
   if (parts.length === 1) return t(ROOT_LABELS[root] ?? 'notesFolderOther');
+  if (parts[1] === 'lists') return parts.length === 2 ? t('notesTabLists') : labels.get(path) || t('notesTabLists');
   if (root === 'quran') {
     const surah = Number(parts[1]);
     const ar = SURAH_NAMES_AR[surah - 1] ?? '', en = SURAH_NAMES_EN[surah - 1] ?? '';
@@ -72,8 +73,9 @@ export function NotesFolderTree({ counts, labels, books, folder, onSelect, showE
       : path === 'sunnah' ? SUNNAH_COLLECTION_IDS.map(id => `sunnah/${id}`)
         : path === 'library' ? books.map(book => `library/${book.id}`)
           : path === 'lectures' || path.startsWith('lectures/') ? [...labels.keys()].filter(key => key.startsWith(path + '/') && key.split('/').length === path.split('/').length + 1) : [];
-    if (/^(?:my|courses)(?:\/|$)/u.test(path)) return found;
+    if (/^(?:my|courses)(?:\/|$)/u.test(path) || path.endsWith('/lists')) return found;
     return [...new Set([...known, ...found])].sort((a, b) => {
+      if (a.endsWith('/lists') || b.endsWith('/lists')) return a.endsWith('/lists') ? -1 : 1;
       const x = Number(a.split('/').pop()), y = Number(b.split('/').pop());
       return Number.isFinite(x) && Number.isFinite(y) ? x - y : 0;
     });
@@ -82,13 +84,13 @@ export function NotesFolderTree({ counts, labels, books, folder, onSelect, showE
   const row = (path: string, depth: number): React.ReactNode => {
     const count = counts.get(path) ?? 0;
     const mine = noteFolderOf(path);
-    if (!count && !showEmpty && !mine && !(path === 'my' && filing?.known.length)) return null;
+    if (!count && !showEmpty && !mine && !counts.has(`${path}/lists`) && !(path === 'my' && filing?.known.length)) return null;
     const kids = depth < (/^(?:my|courses)(?:\/|$)/u.test(path) ? 9 : 3) && path !== 'other' ? children(path) : [];
     const expandable = kids.length > 0 || (showEmpty && ['quran', 'sunnah', 'library'].includes(path));
     const naming = !!editing && 'parent' in editing && mine !== null && editing.parent === mine;
     const expanded = open.has(path) || naming || (path === 'my' && !!editing && 'parent' in editing);
     const selected = folder === path;
-    const Icon = path.startsWith('library/') ? BookOpen : path.startsWith('courses/certificate-') && depth === 2 ? GraduationCap : expanded ? FolderOpen : Folder;
+    const Icon = sectionListsPath(path) ? ListTree : path.startsWith('library/') ? BookOpen : path.startsWith('courses/certificate-') && depth === 2 ? GraduationCap : expanded ? FolderOpen : Folder;
     const line = <div className={`group flex items-center gap-1 rounded-lg pe-2 text-sm transition-colors ${dropping === path ? 'ring-2 ring-primary' : ''} ${selected ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'hover:bg-canvas'}`}
         onDragOver={mine && onFile ? event => { if (!event.dataTransfer.types.includes(NOTE_DRAG_TYPE)) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; setDropping(path); } : undefined}
         onDragLeave={mine ? () => setDropping(null) : undefined}

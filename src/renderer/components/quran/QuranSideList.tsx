@@ -1,22 +1,20 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
-import type { QuranBookmark } from '../../utils/quran-bookmarks';
 import type { QuranSide } from './quran-view-prefs';
 import { HIZB_STARTS, JUZ_STARTS } from '../../../shared/quran-divisions';
-import { quranReferenceLabel } from '../../utils/quran-reference-label';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 
 type Surah = { number: number; count: number; arabic?: string; name?: string };
 type Reference = { surah: number; ayah: number };
 
-/** The surahs, the juz and what was saved, at the side of the page. */
-export function QuranSideList({ side, onSide, onClose, surahs, surahPages, juzPages, now, page, bookmarks, failed, lists, onGo, lang, t }: {
+/** The surahs and the juz, at the side of the page. */
+export function QuranSideList({ side, onSide, onClose, surahs, surahPages, juzPages, now, page, onGo, lang, t }: {
   side: QuranSide; onSide: (side: QuranSide) => void; onClose: () => void;
   surahs: Surah[]; surahPages: number[]; juzPages: number[]; now: number; page: number;
-  bookmarks: QuranBookmark[]; failed: boolean; lists?: React.ReactNode; onGo: (reference: Reference) => void;
+  onGo: (reference: Reference) => void;
   lang: 'ar' | 'en'; t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
   const [query, setQuery] = useState('');
@@ -31,7 +29,7 @@ export function QuranSideList({ side, onSide, onClose, surahs, surahPages, juzPa
   return <aside data-quran-side={side} aria-label={t('quranContents')} className="flex w-64 shrink-0 flex-col border-e border-subtle bg-surface max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-30 max-md:shadow-xl">
     <div className="flex items-center gap-1 p-2">
       <div role="tablist" aria-label={t('quranContents')} className="flex flex-1 rounded-xl bg-canvas p-0.5">
-        {([['surahs', 'quranSurahs'], ['juz', 'quranJuz'], ['saved', 'quranSaved']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={side === id} data-quran-side-tab={id} onClick={() => onSide(id)} className="flex-1 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold text-muted focus-visible:outline-2 focus-visible:outline-focus aria-selected:bg-surface aria-selected:text-main aria-selected:shadow-sm">{t(label)}</button>)}
+        {([['surahs', 'quranSurahs'], ['juz', 'quranJuz']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={side === id} data-quran-side-tab={id} onClick={() => onSide(id)} className="flex-1 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold text-muted focus-visible:outline-2 focus-visible:outline-focus aria-selected:bg-surface aria-selected:text-main aria-selected:shadow-sm">{t(label)}</button>)}
       </div>
       <button type="button" data-quran-side-close onClick={onClose} title={t('close')} aria-label={t('close')} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main"><X className="size-4" /></button>
     </div>
@@ -47,11 +45,6 @@ export function QuranSideList({ side, onSide, onClose, surahs, surahPages, juzPa
         <span className="min-w-0 flex-1 truncate">{(lang === 'ar' ? entry?.arabic : entry?.name) || t('quranSurahNumber', { number: surah })} <bdi className="text-xs font-normal text-muted">{number.format(ayah)}</bdi></span>
         {juzPages[index] && <span className="text-xs font-normal tabular-nums text-muted">{number.format(juzPages[index])}</span>}
       </button><span className="flex gap-1 ps-11">{[index * 2, index * 2 + 1].map(hizb => <button key={hizb} type="button" data-quran-hizb={hizb + 1} onClick={() => { const [at, verse] = HIZB_STARTS[hizb].split(':').map(Number); onGo({ surah: at, ayah: verse }); }} className="cursor-pointer rounded-md px-1.5 py-0.5 text-xs text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus">{t('quranHizb')} {number.format(hizb + 1)}</button>)}</span></div>; })}
-      {side === 'saved' && <>
-        {failed ? <p role="alert" className="p-3 leading-loose">{t('quranStorageError')}</p> : bookmarks.length ? bookmarks.map(bookmark => <button key={bookmark.target} type="button" data-quran-bookmark={bookmark.target} onClick={() => onGo(bookmark)} className={row(false)}><Bookmark className="size-4 shrink-0 text-amber-600" aria-hidden="true" /><bdi className="min-w-0 flex-1 truncate">{quranReferenceLabel({ surah: bookmark.surah, from: bookmark.ayah, to: bookmark.ayah }, lang)}</bdi></button>)
-          : <p className="p-3 leading-loose text-muted">{t('quranSavedEmpty')}</p>}
-        {lists}
-      </>}
     </div>
   </aside>;
 }

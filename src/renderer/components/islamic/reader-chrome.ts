@@ -1,4 +1,5 @@
 import type { QuranReaderSource } from '../../../shared/types/quran';
+import { isGharibBook } from '../../../shared/quran-gharib';
 
 export type ReaderTab = 'commentary' | 'translation' | 'notes' | 'related' | 'recitation';
 export interface ReaderChromeState { settings: boolean; panel: boolean; tab: ReaderTab }
@@ -15,6 +16,6 @@ export function readerChromeState(state: ReaderChromeState, action: ReaderChrome
 /** Every companion is selected within the script profile. Numbered targets reset on a profile change. */
 export function readerProfileSelection(sources: QuranReaderSource[], script: string) {
   const profile = sources.find(source => source.kind === 'script' && source.id === script)?.profile;
-  const find = (kind: QuranReaderSource['kind']) => sources.find(source => source.kind === kind && source.profile === profile)?.id || '';
+  const find = (kind: QuranReaderSource['kind']) => sources.find(source => source.kind === kind && source.profile === profile && !isGharibBook(source.resourceId))?.id || '';
   return { script, translation: find('translation'), tafsir: find('tafsir'), meanings: find('word-translation'), transliteration: find('word-transliteration'), ayahTransliteration: find('ayah-transliteration') };
 }

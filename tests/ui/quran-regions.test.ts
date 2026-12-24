@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageLines, regionBoxes, regionPath, stackTitles, type WordBox } from '../../src/renderer/components/quran/quran-regions';
+import { lineNotes, pageLines, regionBoxes, regionPath, ribbonRow, stackTitles, type WordBox } from '../../src/renderer/components/quran/quran-regions';
 
 // Four lines of five words, right to left, with words of uneven height as in the Mushaf.
 const words: WordBox[] = Array.from({ length: 20 }, (_, index) => {
@@ -39,4 +39,42 @@ test('KEY-815: titles of themes that begin on the same line, or close together, 
   assert.ok(apart(tops, late.map(item => item.height)) && tops.at(-1)! + 60 <= 600, tops.join());
   const many = Array.from({ length: 20 }, () => ({ top: 300, height: 60 }));
   assert.ok(apart(stackTitles(many, 600), many.map(item => item.height)));
+});
+
+test('KEY-817: a pause sign high over a word stays on its own line, so a saved or marked ayah does not begin in the line above', () => {
+  // Page 56: the end of 3:46 on the first line, 3:47 on the second, and the small sign over its tenth word.
+  const line = (ayah: number, from: number, top: number, count: number): WordBox[] => Array.from({ length: count }, (_, index) => ({ surah: 3, ayah, word: from + index, right: 440 - index * 50, left: 392 - index * 50, top, bottom: top + 34 }));
+  const page = [...line(46, 1, 94, 6), ...line(47, 5, 128, 6), { surah: 3, ayah: 47, word: 11, right: 201, left: 185, top: 121, bottom: 141 }, ...line(47, 12, 160, 6)];
+  for (const known of [false, true]) {
+    const lines = pageLines(known ? page.map(word => ({ ...word, line: word.ayah === 46 ? 1 : word.word < 12 ? 2 : 3 })) : page);
+    assert.deepEqual(lines.map(item => item.words.length), [6, 7, 6]);
+    assert.deepEqual(regionBoxes(lines, word => word.ayah === 47).map(box => box.line), [1, 2]);
+  }
+});
+
+test('KEY-817: what is marked takes in the whole of its letters, and tints that meet keep to their lines', () => {
+  const lines = pageLines(words), ink = (from: number, to: number) => words.slice(from - 1, to);
+  for (const [from, to] of [[1, 5], [6, 8], [7, 14]]) {
+    const boxes = regionBoxes(lines, word => word.word >= from && word.word <= to), hit = ink(from, to);
+    const first = hit.filter(word => Math.floor((word.word - 1) / 5) === boxes[0].line), last = hit.filter(word => Math.floor((word.word - 1) / 5) === boxes.at(-1)!.line);
+    assert.ok(boxes[0].top <= Math.min(...first.map(word => word.top)) && boxes.at(-1)!.bottom >= Math.max(...last.map(word => word.bottom)), `${from}-${to}`);
+  }
+  const quiet = regionBoxes(lines, word => word.word <= 5, false);
+  assert.deepEqual([quiet[0].top, quiet[0].bottom], [lines[0].top, lines[0].bottom]);
+});
+
+test('KEY-817: notes that begin on one line share a mark, and ribbons keep clear of the name and the text', () => {
+  const lines = pageLines(words.map((word, index) => ({ ...word, ayah: index < 7 ? 1 : 2, word: index < 7 ? index + 1 : index - 6 })));
+  const rows = lineNotes(lines, [{ surah: 1, from: 1 }, { surah: 1, from: 1, word: 3 }, { surah: 1, from: 2 }, { surah: 1, from: 9 }, { surah: 2, from: 1 }]);
+  assert.deepEqual(rows.map(row => [row.line, row.notes.length]), [[0, 2], [1, 1]]);
+  const frame = { width: 493, nameRight: 459, nameTop: 18, firstTop: 90 };
+  for (const count of [1, 2, 5]) {
+    const row = ribbonRow(count, frame)!, left = frame.width - row.right - row.shown * row.width - (row.shown - 1) * row.gap;
+    assert.ok(left >= frame.nameRight && row.top + row.length < frame.firstTop, JSON.stringify(row));
+    assert.equal(row.gathered, count > row.shown);
+  }
+  const narrow = ribbonRow(3, { width: 180, nameRight: 170, nameTop: 7, firstTop: 33 })!;
+  assert.deepEqual([narrow.shown, narrow.gathered], [1, true]);
+  assert.ok(narrow.top + narrow.length <= 7);
+  assert.equal(ribbonRow(0, frame), null);
 });

@@ -2,15 +2,13 @@
 
 import { quranResourceName } from '../../../shared/quran-resource-names';
 import React, { useEffect, useRef, useState } from 'react';
-import { Bookmark, BookmarkCheck, BookOpen, ChevronLeft, ChevronRight, Columns2, Copy, GripVertical, NotebookPen, Play, Repeat, X } from 'lucide-react';
+import { Bookmark, BookOpen, ChevronLeft, ChevronRight, Columns2, Copy, GripVertical, ListChecks, ListPlus, NotebookPen, Play, X } from 'lucide-react';
 import type { QuranAyah, QuranCommentary, QuranPassage, QuranReaderSource, QuranTopic } from '../../../shared/types/quran';
 import type { SunnahSearchHit } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { createQuranAyahPayload, writeSourceDrag } from '../../../shared/manuscript-transfer';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
-import { quranCopyText } from '../../utils/quran-reference-label';
-import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { PersonalCommentary } from '../knowledge/PersonalCommentary';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { QuranOnlineTab } from './QuranOnline';
@@ -19,7 +17,7 @@ import { QuranTranslationText } from './QuranTranslationText';
 import { StudyContent } from './QuranStudyContent';
 import { QuranTafsirCompare } from './QuranTafsirCompare';
 import { QuranTopicDrawer } from './QuranTopicDrawer';
-import type { VerseActionHandlers } from './QuranWordActions';
+import type { AyahActions, AyahPick } from './quran-ayah-menu';
 import { adjacentVerse, type VerseReference, type VerseTab, type WordReference } from './quran-reading-mode';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -108,12 +106,12 @@ function HadithTab({ script, layout, reference, t }: { script: string; layout?: 
 }
 
 /** KEY-487: everything about one verse in one window, arranged as quran.com's verse window. */
-export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, selection, metadata, sources, profile, surahs, actions, onGoTo, onCopy, t, lang, dir }: {
+export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, selection, metadata, sources, profile, surahs, actions, onGoTo, t, lang, dir }: {
   reference: WordReference; tab: VerseTab; onTab: (tab: VerseTab) => void; onReference: (reference: WordReference) => void; onClose: () => void;
   selection: { script: string; translation: string; tafsir: string; transliteration: string; meanings: string; ayahTransliteration: string };
   metadata: { topics?: string; themes?: string; derived: boolean };
   sources: QuranReaderSource[]; profile: 'hafs' | 'warsh'; surahs: QuranPassage['surahs'];
-  actions: VerseActionHandlers; onGoTo: (reference: VerseReference) => void; onCopy: (text: string) => void;
+  actions: AyahActions; onGoTo: (reference: VerseReference) => void;
   t: Translate; lang: 'ar' | 'en'; dir: 'rtl' | 'ltr';
 }) {
   const [comparing, setComparing] = useState(false);
@@ -151,11 +149,9 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
   const next = adjacentVerse(reference, 1, surahs);
   const tafsirs = sources.filter(source => source.kind === 'tafsir' && source.profile === profile);
   const translations = sources.filter(source => source.kind === 'translation' && source.profile === profile);
-  const saved = actions.isBookmarked(reference);
-  const copy = () => {
-    const plain = quranCopyText(text + (ayah?.translation ? `\n\n${ayah.translation.text}` : ''), reference, lang);
-    void formatPassageWithAnnotations(plain, { target: `quran:${profile}:${reference.surah}:${reference.ayah}` }, lang, t).then(onCopy);
-  };
+  const here: AyahPick = { surah: reference.surah, ayah: reference.ayah, text: text || undefined };
+  const saved = actions.isSaved(here);
+  const under = (event: React.MouseEvent<HTMLElement>) => { const box = event.currentTarget.getBoundingClientRect(); return { x: dir === 'rtl' ? box.right : box.left, y: box.bottom + 4 }; };
   const page = React.useMemo(() => ({ profile, pageNumber: 0, words: [] }), [profile]);
   const verse = React.useMemo(() => ({ surah: reference.surah, ayah: reference.ayah }), [reference.surah, reference.ayah]);
   const study = (tool: StudyTool, label: TranslationKey) => <section key={tool} className="mb-4"><h3 className="text-sm font-semibold">{t(label)}</h3><StudyContent tool={tool} reference={verse} page={page} selection={selection} metadata={metadata} t={t} lang={lang} onNavigateAyah={go} /></section>;
@@ -176,13 +172,13 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
           <div className="flex items-center gap-1">
             {ayah && <button type="button" draggable data-source-drag-handle="ayah" title={t('dragToManuscript')} aria-label={t('dragToManuscript')} onDragStart={event => writeSourceDrag(event.dataTransfer, createQuranAyahPayload({ profile, surah: reference.surah, ayah: reference.ayah, surahName: entry ? surahName(entry) : undefined, text }))} className={`${button} cursor-grab active:cursor-grabbing`}><GripVertical className="size-4" /></button>}
             <span className="px-1 text-sm text-muted"><bdi dir="ltr">{number(reference.surah)}:{number(reference.ayah)}</bdi></span>
-            <button type="button" disabled={!actions.play} title={t(actions.play ? 'quranPlayVerse' : 'quranAudioRecitationRequired')} aria-label={t('quranPlayVerse')} onClick={() => actions.play?.(reference)} className={button}><Play className="size-4" /></button>
-            <button type="button" disabled={!actions.repeat} title={t('quranRepeatVerse')} aria-label={t('quranRepeatVerse')} onClick={() => actions.repeat?.(reference)} className={button}><Repeat className="size-4" /></button>
-            <button type="button" disabled={saved} title={t(saved ? 'quranVerseSaved' : 'quranSaveVerse')} aria-label={t(saved ? 'quranVerseSaved' : 'quranSaveVerse')} onClick={() => actions.bookmark(reference)} className={button}>{saved ? <BookmarkCheck className="size-4 text-amber-600" /> : <Bookmark className="size-4" />}</button>
+            <button type="button" disabled={!actions.recite} title={t(actions.recite ? 'quranPlayVerse' : 'quranAudioRecitationRequired')} aria-label={t('quranPlayVerse')} onClick={() => actions.recite?.(here)} className={button}><Play className="size-4" /></button>
+            <button type="button" aria-pressed={saved} title={t(saved ? 'quranMenuSaved' : 'quranMenuSave')} aria-label={t(saved ? 'quranMenuSaved' : 'quranMenuSave')} onClick={event => actions.lists(here, under(event))} className={`${button} aria-pressed:text-primary-text`}>{saved ? <ListChecks className="size-4" /> : <ListPlus className="size-4" />}</button>
+            <button type="button" title={t('quranMenuBookmark')} aria-label={t('quranMenuBookmark')} onClick={event => actions.place(here, under(event))} className={button}><Bookmark className="size-4" /></button>
+            <button type="button" onClick={() => actions.note(here)} title={t('quranTakeNote')} aria-label={t('quranTakeNote')} className={button}><NotebookPen className="size-4" /></button>
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" disabled={!ayah} onClick={copy} title={t('quranCopyAyah')} aria-label={t('quranCopyAyah')} className={button}><Copy className="size-4" /></button>
-            <button type="button" onClick={() => actions.note(reference)} title={t('quranTakeNote')} aria-label={t('quranTakeNote')} className={button}><NotebookPen className="size-4" /></button>
+            <button type="button" disabled={!ayah} onClick={() => void actions.copy(here)} title={t('quranCopyAyah')} aria-label={t('quranCopyAyah')} className={button}><Copy className="size-4" /></button>
           </div>
         </div>
         {ayah === undefined ? <p role="status" className="p-6 text-center text-sm">{t('quranLoading')}</p> : ayah === null ? <p role="alert" className="p-6 text-center text-sm">{t('quranReaderError')}</p> : <>

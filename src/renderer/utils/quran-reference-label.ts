@@ -1,3 +1,16 @@
+import type { QuranMushafWord } from '../../shared/types/quran';
+
+/** The text of drawn words. The drawing parts "wa" and the pause signs from their words; they are written together again. */
+export function drawnText(words: readonly QuranMushafWord[]): string {
+  let text = '', last = '';
+  for (const word of words) {
+    if (word.type === 'aya-mark') continue;
+    const key = word.position ? `${word.surah}:${word.ayah}:${word.position}` : '';
+    text += (text && !(key && key === last) ? ' ' : '') + (word.canonicalText || word.textHafs || '');
+    last = key;
+  }
+  return text.trim();
+}
 import type { QuranReference } from '../../shared/quran-reference';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../shared/quran-wird';
 export function quranReferenceLabel(reference: QuranReference, lang: string): string {

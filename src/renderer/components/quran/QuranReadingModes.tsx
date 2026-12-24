@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import { BookOpen, Library, Rows3 } from 'lucide-react';
+import { BookOpen, Rows3 } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import type { QuranReadingMode } from './quran-reading-mode';
 
-const options = [['arabic', 'quranModeArabic', BookOpen], ['verse', 'quranModeVerse', Rows3], ['translation', 'quranModeTranslation', Library]] as const;
+const options = [['arabic', 'quranModeArabic', BookOpen], ['verse', 'quranModeVerse', Rows3]] as const;
 
-/** KEY-487: quran.com's "Verse by verse | Reading (Arabic / Translation)" switch. */
+/** The two ways to read: the pages of the Mushaf, or the ayahs one by one with a book under them. */
 export function QuranReadingModes({ mode, onChange, t }: { mode: QuranReadingMode; onChange: (mode: QuranReadingMode) => void; t: (key: TranslationKey) => string }) {
   return <div role="radiogroup" aria-label={t('quranReadingMode')} data-quran-reading-modes className="inline-flex shrink-0 rounded-full border border-subtle bg-canvas p-0.5">
     {options.map(([value, label, Icon], index) => <button key={value} type="button" role="radio" aria-checked={mode === value} data-quran-mode={value} tabIndex={mode === value ? 0 : -1} title={t(label)} aria-label={t(label)}
