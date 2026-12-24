@@ -1,3 +1,16 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-803, 806 to 810: the menu, Add books, All material, and guides that follow real actions
+
+- **Request:** "Yes, add them" (the six book files); the same experience for Sunnah, Feed, Planner, poetry and Pathways; Find books inside Add books; All material with a count of each kind on hover; Pathways beside Home and Planner, with Coursera inside it and without an icon; and a guide for Review with an example deck, "the most used features not all".
+- **Commits:** f1a31d00 (the six books, named one by one in the KEY-722 guard with the user's yes), then ed114044 (KEY-806, 807, 808) and ce58f6b4 (KEY-809, 810).
+- **Menu (KEY-806):** Home, Planner, Pathways, Statistics. The Research group is gone. `PathwaysTabs` is at the top of Pathways and Coursera; the path reads Pathways › Coursera. The `coursera` view, its add-on and its command stay.
+- **Add books (KEY-807):** `AddBooksTabs` in the import window and in the search window when it is opened to find books online (`findBooksOnline()` in `utils/search-hub.ts`). The other scopes of that window work as before.
+- **Library (KEY-808):** `MaterialCount` and `shared/material-kinds.ts`, from the work type each item has. No database change.
+- **Guides (KEY-809):** steps in `tour-model.ts`; new ends `pressed`, `changed`, `more`, and `waiting` for what takes time. A guide ends when its screen is left; a lost step goes back.
+- **Review (KEY-810):** `example-deck.ts` makes one ordinary deck (fixed id, four cards tagged `baglib-example`) when the guide starts. "Delete it" removes only those cards; the deck stays if it holds another card. The review system is unchanged (KEY-775).
+- **Fixed on the way:** the Feed fetches once after its first question (it stayed empty until Refresh); the hadith stands beside the study panel in windows from 1100 px; `text-accent-contrast` was used in three places and never defined, so the poetry set-up button could not be read; the library count no longer pulls Arabic letters apart.
+- **Checked:** both type checks, both builds, lint (no new errors). Full suite: 3,795 of 3,795. Live with `scripts/first-book-live` (`guides=...`), off-screen, throwaway profiles: all six guides in English and Arabic with real hadiths, articles from the internet and the real poetry pack; Review also in a small dark window; the menu, Add books, Coursera and the count in both languages; the first book, the demo EPUB and the older short guides again.
+- **Not checked:** the user's own library of 108 items, an installed copy, a screen reader, and the Feed guide without internet (the card says it is waiting, and can be skipped).
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-803, 804: demo books made for Baglib, and the reader faults they showed
 
 - **Request:** about the four test books in the installer: "they should be demo books made specially for the demo, so its text are going to be of context".
