@@ -14,8 +14,8 @@ import { FeedRssHubSettings } from './FeedRssHubSettings';
 import { FeedSourceListSettings } from './FeedSourceListSettings';
 import { ModestyFilterSettings } from './ModestyFilterSettings';
 import { AppStorageSettings } from './AppStorageSettings';
-import { PackStatus, ONBOARDING_KEY, type OnboardingPreferences } from './FirstRunGuide';
-import { withScreenGuidesReset } from '../../../shared/onboarding';
+import { PackStatus } from './PackStatus';
+import { ONBOARDING_KEY, type OnboardingPreferences } from '../../../shared/onboarding';
 import { useToastOptional } from '../ui/Toast';
 import {
   SETTINGS_DIRECTORY,
@@ -754,13 +754,6 @@ export function SettingsDirectory({
       case 'tour':
         dispatchMain({ type: 'replay-tour' }, () => window.dispatchEvent(new Event('baglib:replay-tour')));
         return;
-      case 'screenGuides': {
-        // KEY-670: forget which guides were seen, so each screen greets the user again next time it opens.
-        const saved = await window.electronAPI?.settings.get(ONBOARDING_KEY);
-        if (await window.electronAPI?.settings.set(ONBOARDING_KEY, withScreenGuidesReset(saved)) !== true) { setFailed(true); return; }
-        toast?.showToast({ message: t('settingScreenGuidesDone'), type: 'success' });
-        return;
-      }
       case 'guide':
         dispatchMain({ type: 'first-run' }, () => window.dispatchEvent(new Event('baglib:first-run')));
         return;

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* KEY-793: code kept for later adds no styles to the app. */
+@source not "../../../docs/features/archive";
 @import "./ui-motion.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -281,7 +283,9 @@
   font-family: var(--font-reem-kufi), serif;
 }
 
-/* KEY-308: Reem Kufi's word space is very narrow, so Arabic headings such as «لا ملاحظات ولا روابط» read as one word. */
+/* KEY-308: Reem Kufi's word space is very narrow, so Arabic headings such as «لا ملاحظات ولا روابط» read as one word.
+   Its Latin letters have the same trouble, a little less. */
+html[lang='en'] .font-display { word-spacing: 0.14em; }
 :root[dir="rtl"] .font-display,
 .font-display:lang(ar),
 .font-display bdi:dir(rtl) {

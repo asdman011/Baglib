@@ -124,7 +124,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
         {activeTab === 'toolbar' && (
           <div className="flex flex-wrap items-center gap-1.5">
             {/* 5 Semantic Highlight Colors */}
-            <div className="flex items-center gap-1 pe-2 border-e border-subtle/50">
+            <div data-selection-colours className="flex items-center gap-1 pe-2 border-e border-subtle/50">
               {HIGHLIGHT_COLORS.map((c) => (
                 <button
                   key={c.id}

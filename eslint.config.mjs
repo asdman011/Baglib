@@ -23,7 +23,7 @@ const eslintConfig = defineConfig([
       'src/renderer/components/layout/Titlebar.tsx',
       'src/renderer/components/layout/WorkspaceTabs.tsx',
       'src/renderer/components/layout/StatusBar.tsx',
-      'src/renderer/components/layout/FirstRunGuide.tsx',
+      'src/renderer/components/tours/TourHost.tsx',
       'src/renderer/components/layout/SupportSheet.tsx',
       'src/renderer/components/layout/MainCanvas.tsx',
       'src/renderer/components/dashboard/HomeDashboardView.tsx',
@@ -92,6 +92,8 @@ const eslintConfig = defineConfig([
     "public/vendor/**",
     "libgen-calibre-store-plugin-main/**",
     "research-editor/**",
+    // KEY-793: the old guides, kept as they were.
+    "docs/features/archive/**",
   ]),
 ]);
 

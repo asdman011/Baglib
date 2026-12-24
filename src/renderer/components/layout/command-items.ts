@@ -23,6 +23,11 @@ import {
   Settings,
   Sparkles,
   Globe,
+  ChartNoAxesColumn,
+  Compass,
+  Landmark,
+  LayoutGrid,
+  LifeBuoy,
   type LucideIcon,
 } from 'lucide-react';
 import { OPEN_APP_LAUNCHER_EVENT } from './AppLauncher';
@@ -33,8 +38,12 @@ import type { TranslationKey } from '../../translations';
 import { getLoadedLocale, translateLoaded } from '../../locales/loader';
 import { openQuickNoteModal } from '../../utils/study-navigation';
 import { openSettingsWindow } from '../../utils/settings-navigation';
+import { startTour } from '../tours/tour-store';
+import type { TourId } from '../../../shared/onboarding';
 import { scoreMatchExactBeforeFolded } from '../../../shared/global-search';
 import { isCommandEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
+
+export const OPEN_SUPPORT_EVENT = 'baglib:open-support';
 
 export interface AppCommandDef {
   id: string;
@@ -61,6 +70,7 @@ const WORKSPACE_COMMANDS: readonly {
 }[] = [
   { id: 'dashboard', titleKey: 'navDashboard', groupKey: 'navHomeGroup', icon: LayoutDashboard },
   { id: 'planner', titleKey: 'plannerTitle', groupKey: 'navHomeGroup', icon: CalendarDays },
+  { id: 'statistics', titleKey: 'statisticsTitle', groupKey: 'navHomeGroup', icon: ChartNoAxesColumn },
   { id: 'library', titleKey: 'navLibrary', groupKey: 'navLibraryGroup', icon: Library },
   { id: 'feed', titleKey: 'navFeed', groupKey: 'navLibraryGroup', icon: Rss },
   { id: 'categories', titleKey: 'navCategories', groupKey: 'navLibraryGroup', icon: Layers },
@@ -69,6 +79,7 @@ const WORKSPACE_COMMANDS: readonly {
   { id: 'cards', titleKey: 'navNotesCards', groupKey: 'navNotesGroup', icon: Sparkles },
   { id: 'pathways', titleKey: 'pathwaysTitle', groupKey: 'navResearchGroup', icon: Route },
   { id: 'coursera', titleKey: 'courseraTitle', groupKey: 'navResearchGroup', icon: GraduationCap },
+  { id: 'islamic', titleKey: 'islamicHub', groupKey: 'navIslamicGroup', icon: Landmark },
   { id: 'quran', titleKey: 'navQuran', groupKey: 'navIslamicGroup', icon: BookMarked },
   { id: 'sunnah', titleKey: 'navSunnah', groupKey: 'navIslamicGroup', icon: BookOpenText },
   { id: 'bayan', titleKey: 'navBayan', groupKey: 'navIslamicGroup', icon: Feather },
@@ -103,7 +114,7 @@ export function buildAppCommands(
     {
       id: 'tool:discovery-hub',
       titleKey: 'searchHubTitle',
-      subtitleKey: 'navDiscoveryHub',
+      subtitleKey: 'navLibraryGroup',
       extraKeywordKeys: ['searchHubSubtitle'],
       icon: Globe,
       kind: 'search-hub',
@@ -120,6 +131,16 @@ export function buildAppCommands(
       viewMode: ws.id,
     });
   }
+
+  items.push(
+    { id: 'tool:boards', titleKey: 'navNotesBoards', subtitleKey: 'navNotesGroup', icon: LayoutGrid, kind: 'tool' },
+    { id: 'tool:support', titleKey: 'navSupport', subtitleKey: 'breadcrumbSystem', icon: LifeBuoy, kind: 'tool' },
+    // KEY-794: every guide can be played again from here.
+    { id: 'tour:firstBook', titleKey: 'firstBookTitle', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:library', titleKey: 'commandTourLibrary', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:notes', titleKey: 'commandTourNotes', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+    { id: 'tour:quran', titleKey: 'commandTourQuran', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
+  );
 
   if (researchEditorAvailable) {
     items.push({
@@ -145,7 +166,18 @@ export function executeAppCommand(commandId: string, ctx: CommandExecutionContex
     ctx.setViewMode(view);
     return true;
   }
+  if (commandId.startsWith('tour:')) {
+    startTour(commandId.slice(5) as TourId);
+    return true;
+  }
   switch (commandId) {
+    case 'tool:boards':
+      ctx.setViewMode('notes');
+      window.dispatchEvent(new CustomEvent('baglib:open-boards'));
+      return true;
+    case 'tool:support':
+      window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_EVENT));
+      return true;
     case 'shortcut:help':
       window.dispatchEvent(new CustomEvent('baglib:shortcut-help'));
       return true;

@@ -1,58 +1,43 @@
+/** What Baglib remembers about a person's first days: the welcome, the first book's chapters and the guided tours (KEY-794). */
 export const ONBOARDING_KEY = 'onboarding.v1';
 
+/** The chapters of "Your first book". They are also the first steps shown on Home. */
+export const FIRST_BOOK_CHAPTERS = ['mark', 'remember', 'write', 'find', 'own'] as const;
+export type FirstBookChapter = typeof FIRST_BOOK_CHAPTERS[number];
+export const TOUR_IDS = ['firstBook', 'library', 'notes', 'quran'] as const;
+export type TourId = typeof TOUR_IDS[number];
+
+export interface TourProgress {
+  chapters?: Partial<Record<FirstBookChapter, true>>;
+  /** The step where the first-book tour was left. */
+  at?: string;
+  done?: Partial<Record<TourId, true>>;
+  /** Tours that were offered. An offer is made once. */
+  offered?: Partial<Record<TourId, true>>;
+  /** Whether Home shows the first steps. Only people who met the welcome have it. */
+  firstSteps?: 'shown' | 'hidden';
+}
 export interface OnboardingPreferences {
+  /** The welcome has been answered and doesn't open by itself again. */
   seen: boolean;
   introDone?: boolean;
   libraryFolder?: string;
-  /** KEY-670: first-use screen guides already seen, one flag per guide. */
-  guides?: Partial<Record<ScreenGuideId, true>>;
+  tours?: TourProgress;
 }
 
-export type OnboardingMode = 'full' | 'setup' | 'tour';
+const flags = <T extends string>(ids: readonly T[], value: unknown): Partial<Record<T, true>> => {
+  const raw = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  return Object.fromEntries(ids.filter(id => raw[id] === true).map(id => [id, true])) as Partial<Record<T, true>>;
+};
 
-export type OnboardingStepId =
-  | 'welcome'
-  | 'language'
-  | 'folder'
-  | 'packs'
-  | 'import'
-  | 'intro-day'
-  | 'intro-read'
-  | 'intro-remember';
-
-export const FULL_ONBOARDING_STEPS: readonly OnboardingStepId[] = [
-  'welcome',
-  'language',
-  'folder',
-  'packs',
-  'import',
-  'intro-day',
-  'intro-read',
-  'intro-remember',
-];
-
-export const SETUP_ONBOARDING_STEPS: readonly OnboardingStepId[] = [
-  'language',
-  'folder',
-  'packs',
-  'import',
-];
-
-export const TOUR_ONBOARDING_STEPS: readonly OnboardingStepId[] = [
-  'intro-day',
-  'intro-read',
-  'intro-remember',
-];
-
-export function getOnboardingSteps(mode: OnboardingMode): readonly OnboardingStepId[] {
-  switch (mode) {
-    case 'tour':
-      return TOUR_ONBOARDING_STEPS;
-    case 'setup':
-      return SETUP_ONBOARDING_STEPS;
-    default:
-      return FULL_ONBOARDING_STEPS;
-  }
+export function parseTourProgress(value: unknown): TourProgress {
+  if (!value || typeof value !== 'object') return {};
+  const raw = value as Record<string, unknown>;
+  return {
+    chapters: flags(FIRST_BOOK_CHAPTERS, raw.chapters), done: flags(TOUR_IDS, raw.done), offered: flags(TOUR_IDS, raw.offered),
+    ...(typeof raw.at === 'string' && raw.at ? { at: raw.at.slice(0, 64) } : {}),
+    ...(raw.firstSteps === 'shown' || raw.firstSteps === 'hidden' ? { firstSteps: raw.firstSteps } : {}),
+  };
 }
 
 export function parseOnboardingPreferences(value: unknown): OnboardingPreferences {
@@ -60,76 +45,37 @@ export function parseOnboardingPreferences(value: unknown): OnboardingPreference
   const raw = value as Record<string, unknown>;
   const prefs: OnboardingPreferences = { seen: raw.seen === true };
   if (typeof raw.introDone === 'boolean') prefs.introDone = raw.introDone;
-  if (typeof raw.libraryFolder === 'string' && raw.libraryFolder.trim()) {
-    prefs.libraryFolder = raw.libraryFolder;
-  }
-  if (raw.guides && typeof raw.guides === 'object') {
-    const guides: Partial<Record<ScreenGuideId, true>> = {};
-    for (const id of SCREEN_GUIDE_IDS) if ((raw.guides as Record<string, unknown>)[id] === true) guides[id] = true;
-    prefs.guides = guides;
-  }
+  if (typeof raw.libraryFolder === 'string' && raw.libraryFolder.trim()) prefs.libraryFolder = raw.libraryFolder;
+  if (raw.tours && typeof raw.tours === 'object') prefs.tours = parseTourProgress(raw.tours);
   return prefs;
 }
 
-/**
- * Decide whether onboarding should open automatically on startup.
- * - Brand-new user (seen is false and introDone is not true) -> 'full' (welcome + setup + intro).
- * - Existing user who already finished setup (seen === true, even if introDone is absent) -> null.
- * - User who finished or skipped the flow -> null.
- */
-export function shouldShowOnboardingOnStartup(value: unknown): OnboardingMode | null {
+/** The welcome opens by itself only for someone who has never answered it. */
+export function welcomeDue(value: unknown): boolean {
   const prefs = parseOnboardingPreferences(value);
-  if (prefs.seen || prefs.introDone === true) return null;
-  return 'full';
+  return !prefs.seen && prefs.introDone !== true;
 }
 
-export function nextOnboardingPreferences(
-  current: OnboardingPreferences,
-  mode: OnboardingMode,
-): OnboardingPreferences {
-  if (mode === 'tour') {
-    return { ...current, introDone: true };
-  }
-  if (mode === 'setup') {
-    return { ...current, seen: true };
-  }
-  return { ...current, seen: true, introDone: true };
+/** Merges a change into what is saved now. Everything else that is saved, known here or not, stays as it is. */
+export function mergeOnboarding(value: unknown, patch: Omit<Partial<OnboardingPreferences>, 'tours'> & { tours?: TourProgress }): OnboardingPreferences {
+  const base = (value && typeof value === 'object' ? value : {}) as OnboardingPreferences;
+  const tours = parseTourProgress(base.tours), next = patch.tours;
+  return {
+    ...base, ...patch, seen: patch.seen ?? base.seen === true,
+    ...(next || base.tours ? {
+      tours: { ...tours, ...next, chapters: { ...tours.chapters, ...next?.chapters }, done: { ...tours.done, ...next?.done }, offered: { ...tours.offered, ...next?.offered } },
+    } : {}),
+  };
 }
 
+/** The first chapter that isn't done yet, or null when all are. */
+export function nextChapter(progress: TourProgress | undefined): FirstBookChapter | null {
+  return FIRST_BOOK_CHAPTERS.find(chapter => progress?.chapters?.[chapter] !== true) ?? null;
+}
+
+/** Forward or back for an arrow key, in the direction the language is read. */
 export function resolveOnboardingArrowDelta(key: string, dir: 'ltr' | 'rtl'): -1 | 0 | 1 {
   if (key === 'ArrowRight') return dir === 'rtl' ? -1 : 1;
   if (key === 'ArrowLeft') return dir === 'rtl' ? 1 : -1;
   return 0;
-}
-
-/**
- * KEY-670: each main screen gets a short first-use guide, shown full screen the first time it opens.
- * The Quran guide waits while Quran memorisation is hidden for version one (KEY-775).
- */
-export const SCREEN_GUIDE_IDS = ['library', 'reader', 'notes', 'cards', 'sunnah'] as const;
-export type ScreenGuideId = typeof SCREEN_GUIDE_IDS[number];
-
-const GUIDE_FOR_VIEW: Readonly<Record<string, ScreenGuideId>> = { library: 'library', reader: 'reader', notes: 'notes', cards: 'cards', sunnah: 'sunnah' };
-
-export function screenGuideForView(view: string): ScreenGuideId | null {
-  return GUIDE_FOR_VIEW[view] ?? null;
-}
-
-/** A guide waits until the app-wide welcome is finished, and then shows once. */
-export function screenGuideDue(value: unknown, id: ScreenGuideId): boolean {
-  const prefs = parseOnboardingPreferences(value);
-  if (!prefs.seen && prefs.introDone !== true) return false;
-  return prefs.guides?.[id] !== true;
-}
-
-/** Merges into what is saved now, so the other onboarding choices are kept. */
-export function withScreenGuideSeen(value: unknown, id: ScreenGuideId): OnboardingPreferences {
-  const base = value && typeof value === 'object' ? value as OnboardingPreferences : parseOnboardingPreferences(value);
-  const prefs = parseOnboardingPreferences(base);
-  return { ...base, guides: { ...prefs.guides, [id]: true } };
-}
-
-export function withScreenGuidesReset(value: unknown): OnboardingPreferences {
-  const base = value && typeof value === 'object' ? value as OnboardingPreferences : parseOnboardingPreferences(value);
-  return { ...base, guides: {} };
 }

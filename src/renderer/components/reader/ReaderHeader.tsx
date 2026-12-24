@@ -251,6 +251,7 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
                 <IconButton
                   size="sm"
                   label={t('pdfNavNext')}
+                  data-reader-next-page
                   disabled={total !== undefined && (page ?? 1) >= total}
                   onClick={() => onPage(Math.min(total ?? 1, (page ?? 1) + 1))}
                   className="hidden @min-[640px]:inline-flex size-7 p-1"

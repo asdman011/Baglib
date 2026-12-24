@@ -6,7 +6,6 @@ import {
   Moon,
   Sun,
   Globe,
-  Command,
   Eye,
   ChevronRight,
   Maximize2,
@@ -129,6 +128,7 @@ export const Titlebar: React.FC = React.memo(() => {
             type="button"
             aria-label={t('studyCommandSearch')}
             onClick={() => setCommandPaletteOpen(true)}
+            data-titlebar-search
             className="flex flex-1 items-center gap-2 text-start min-w-0"
           >
             <Search className="w-3.5 h-3.5 text-muted group-hover:text-focus transition-colors shrink-0" />
@@ -146,8 +146,7 @@ export const Titlebar: React.FC = React.memo(() => {
             aria-label={t('studyCommandSearch')}
             className="hidden sm:flex shrink-0 items-center gap-1 text-[10px] font-mono bg-surface hover:bg-canvas border border-subtle px-1.5 py-0.5 rounded text-muted hover:text-main transition-colors"
           >
-            <Command className="w-3 h-3" />
-            <span>K</span>
+            <span dir="ltr">Ctrl K</span>
           </button>
         </div>
         {/* KEY-751: keeps the tabs bar shown, or lets it hide under this bar again. */}

@@ -32,8 +32,7 @@ import { PATHWAY_OPEN_EVENT } from '../../utils/pathway-navigation';
 import { LIBRARY_SERIES_OPEN } from '../../libs/library-series';
 import { STUDY_NOTE_OPEN } from '../../utils/study-navigation';
 import { FEED_OPEN_URL_EVENT } from '../../../shared/feed';
-import { FirstRunGuide } from './FirstRunGuide';
-import { ScreenGuideHost } from './ScreenGuide';
+import { TourHost } from '../tours/TourHost';
 import { useAppCloseBridge } from '../../utils/close-guard';
 import { StudyDeepLinkBridge } from '../notes/StudyDeepLinkBridge';
 import { BoardMigrationBanner } from '../notes/BoardMigrationBanner';
@@ -345,6 +344,8 @@ const AppLayoutContent: React.FC = () => {
       openSettingsWindow(typeof panel === 'string' && panel ? { panel } : undefined);
     };
     window.addEventListener('baglib:open-settings-panel', handleOpenSettingsPanel);
+    const handleOpenSupport = () => setIsSupportSheetOpen(true);
+    window.addEventListener('baglib:open-support', handleOpenSupport);
     window.addEventListener('baglib:poetry-open', handlePoetryOpen);
     const offSettingsAction = isCompanionWindow === false
       ? window.electronAPI?.settingsWindow?.onAction?.(action => {
@@ -366,6 +367,7 @@ const AppLayoutContent: React.FC = () => {
       window.removeEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
       window.removeEventListener(FEED_OPEN_URL_EVENT, handleFeedUrlOpen);
       window.removeEventListener('baglib:open-settings-panel', handleOpenSettingsPanel);
+      window.removeEventListener('baglib:open-support', handleOpenSupport);
       window.removeEventListener('baglib:poetry-open', handlePoetryOpen);
       offSettingsAction?.();
     };
@@ -465,8 +467,7 @@ const AppLayoutContent: React.FC = () => {
 
       {/* System & Support Sheet */}
       <SupportSheet />
-      <FirstRunGuide ready={!showSplash} />
-      <ScreenGuideHost ready={!showSplash} />
+      <TourHost ready={!showSplash} />
     </div>
   );
 };

@@ -1307,7 +1307,7 @@ export const LibraryGridView: React.FC = () => {
               </div>
 
               {/* Action Controls: Search, Sort, View, Advanced Filters, More Menu */}
-              <div className="flex items-center gap-2 shrink-0 flex-1 justify-end max-w-2xl flex-wrap sm:flex-nowrap">
+              <div className="flex items-center gap-2 shrink-0 flex-1 justify-end max-w-4xl flex-wrap sm:flex-nowrap [&_button]:whitespace-nowrap">
                 {/* One Search Field at the Top of the Library (KEY-310) */}
                 <div className="relative flex-1 min-w-[140px] max-w-xs">
                   <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" aria-hidden="true" />
@@ -1390,6 +1390,8 @@ export const LibraryGridView: React.FC = () => {
                     </span>
                   )}
                 </Button>
+
+                <Button size="sm" data-library-add-books onClick={() => setIsImportWizardOpen(true)} icon={<Plus className="size-3.5" />}>{t('addBooks')}</Button>
 
                 {/* ⋯ More Actions Menu */}
                 <LibraryMoreMenu
@@ -1572,8 +1574,11 @@ export const LibraryGridView: React.FC = () => {
           ) : booksError ? (
             <EmptyState title={t('feedbackDatabaseUnavailable')} action={<Button onClick={() => void refreshBooks()}>{t('lookupRetry')}</Button>} />
           ) : books.length === 0 && !storedSeries.length ? (
-            <EmptyState title={t('emptyLibraryDesc')} icon={<FolderOpen className="size-6" />}
-              action={<Button onClick={() => setIsImportWizardOpen(true)}>{t('importWizardTitle')}</Button>} />
+            <div data-library-empty className="mx-auto w-fit"><EmptyState title={t('emptyLibraryDesc')} icon={<FolderOpen className="size-6" />}
+              action={<div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => setIsImportWizardOpen(true)}>{t('addBooks')}</Button>
+                <Button variant="secondary" data-library-first-book onClick={() => window.dispatchEvent(new Event('baglib:replay-tour'))}>{t('welcomeStart')}</Button>
+              </div>} /></div>
           ) : filteredAndSortedBooks.length > 0 || libraryEntries.length > 0 ? (
             viewMode === 'grid' ? (
             /* STATE B1: Books matching filter — CALM CARDS (KEY-310) */

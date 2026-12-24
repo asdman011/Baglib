@@ -4180,7 +4180,7 @@ const SourceBookReader: React.FC = () => {
         </React.Suspense>
       )}
       {!isPdfLikeReader && renderChrome()}
-      {!focusMode && !readingMode && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
+      {!focusMode && !readingMode && activeBook?.filePath && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
         color={activeHighlightColor} onColor={setActiveHighlightColor} locked={markupLocked} onToggleLock={toggleMarkupLock}
         allowedTools={isReflowable || isDocx ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
         onShowShortcuts={() => setShowReaderShortcuts(true)} dir={workspaceDir} t={t} />}
@@ -4718,11 +4718,12 @@ const SourceBookReader: React.FC = () => {
           />
 
           {/* Render Book Content by Format */}
-          {fileMissing ? (
+          {fileMissing || (activeBook && !activeBook.filePath) ? (
             <BookFileMissingScreen
+              neverHadFile={!activeBook?.filePath}
               bookTitle={activeBook?.title}
               workId={activeBook?.id}
-              formatHint={detectedFormat || activeBook?.digitalFormat || undefined}
+              formatHint={activeBook?.filePath ? detectedFormat || activeBook.digitalFormat || undefined : undefined}
               t={t}
               dir={workspaceDir}
               onRelinked={handleRelinkedBook}
@@ -5538,6 +5539,8 @@ const SourceBookReader: React.FC = () => {
           t={t}
           onClose={() => setCardPopoverTarget(null)}
           onSaved={(_card, highlightId) => {
+            // The card is made, so the menu it came from has nothing left to do.
+            clearSelection();
             if (!highlightId) return;
             setExtraCardMarkIds(prev => {
               const next = new Set(prev);

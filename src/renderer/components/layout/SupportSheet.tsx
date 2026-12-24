@@ -27,7 +27,7 @@ export function SupportSheet() {
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" data-support-logs onClick={() => { void window.electronAPI.openLogsFolder().then(error => setFailed(!!error), () => setFailed(true)); }}>{t('supportLogs')}</Button>
         <Button variant="secondary" data-support-shortcuts onClick={() => { setIsSupportSheetOpen(false); window.dispatchEvent(new Event('baglib:shortcut-help')); }}>{t('shortcutSheet')} <kbd dir="ltr">{shortcutHint('help')}</kbd></Button>
-        <Button variant="secondary" data-support-guide onClick={() => window.dispatchEvent(new Event('baglib:first-run'))}>{t('settingGuide')}</Button>
+        <Button variant="secondary" data-support-guide onClick={() => window.dispatchEvent(new Event('baglib:replay-tour'))}>{t('firstBookTitle')}</Button>
       </div>
       <section className="space-y-3"><h3 className="font-semibold">{t('supportReport')}</h3><p className="text-muted">{t('supportReportHint')}</p><Button variant="secondary" data-support-report onClick={() => { void window.electronAPI.openExternal('https://github.com/asdman011/Baglib/issues/new').then(opened => setFailed(!opened), () => setFailed(true)); }}>{t('supportReport')}</Button></section>
       {failed && <p role="alert">{t('studyActionFailed')}</p>}

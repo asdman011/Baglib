@@ -23,6 +23,8 @@ import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { openSunnahReference } from '../../utils/study-navigation';
 import { requestRevisionIntent } from '../../libs/revision-intent';
+import { firstBookLang } from '../../../shared/first-book';
+import { FirstStepsCard, useFirstSteps } from '../tours/FirstStepsCard';
 import { openNewPathway } from '../../utils/pathway-navigation';
 import { useTodayCourses } from './useTodayCourses';
 import { CourseCard, useOpenCourse } from '../courses/CourseCard';
@@ -525,7 +527,7 @@ function BooksCard({ className }: { className: string }) {
               </span>
             </div>
             <button type="button" data-today-book-open={book.id} className={BOOK_CONTINUE_FIRST} onClick={() => open(book)}>
-              {t('todayBookResume')}
+              {t(percent > 0 ? 'todayBookResume' : 'todayBookStart')}
             </button>
           </div>
         </div>
@@ -624,7 +626,7 @@ function BooksCard({ className }: { className: string }) {
                     </button>
                   </div>
                   <button type="button" data-today-book-open={id} className={QUIET_BUTTON} onClick={() => open(book)}>
-                    {t('todayBookResume')}
+                    {t(progressOf(book).percent > 0 ? 'todayBookResume' : 'todayBookStart')}
                   </button>
                 </div>
               </li>
@@ -867,6 +869,9 @@ export function TodayFocus({
   // A fresh install holds a few sample paper books with no file; only books that can be opened count here.
   const hasLibrary = books.some(book => Boolean(book.filePath));
   const firstRow = hasHadith || hasPrayer;
+  // KEY-798: a new user's first steps stand in the books' place until there are books, then in one line above.
+  const steps = useFirstSteps(books);
+  const ownBooks = books.some(book => book.filePath && !firstBookLang(book.id));
 
   const hadithSpan = WIDE_SPAN[hasPrayer ? 2 : 3];
   const prayerSpan = WIDE_SPAN[hasHadith ? 1 : 3];
@@ -874,6 +879,7 @@ export function TodayFocus({
 
   return (
     <div data-today-focus className="@container">
+      {steps && ownBooks && <FirstStepsCard steps={steps} slim className="mb-4" />}
       {/* The grid always runs right to left, so the Quran sits on the right in Arabic and in English
           (Ammar, 14 Dec 2026). Each card sets the interface direction back for its own content. */}
       <div
@@ -888,7 +894,9 @@ export function TodayFocus({
         )}
         {hasHadith && hadith && <HadithCard data={hadith} className={hadithSpan} />}
         {hasPrayer && prayer && <PrayerCard snapshot={prayer} className={prayerSpan} />}
-        {hasLibrary ? (
+        {steps && !ownBooks ? (
+          <FirstStepsCard steps={steps} className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
+        ) : hasLibrary ? (
           <BooksCard className={`@min-[38rem]:col-span-2 ${booksSpan} ${TODAY_FIXED_HEIGHT}`} />
         ) : (
           <EmptyLibraryCard onAddBooks={onAddBooks} className={`@min-[38rem]:col-span-2 ${booksSpan}`} />

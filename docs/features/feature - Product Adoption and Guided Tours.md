@@ -3,9 +3,9 @@
 Epic KEY-792. Written 2026-12-24 by Claude Code. The user asked for guided tours with step-by-step tooltips, built with React Joyride, in place of the two guides of KEY-669 and KEY-670.
 
 - **Tool:** React Joyride 3.2.0, MIT. Dependency approved by the user (2026-12-24). Rights: cleared by the user (2026-12-24).
-- **Research:** Gemini was signed out in the browser pane, so this used web search and Joyride's own documentation.
+- **Research:** web search and Joyride's own documentation; then an answer from Gemini that the user pasted, weighed in section 8.
 - **Full research, code analysis, layout ideas and phases:** [Brief 173 in Confluence](https://baglib.atlassian.net/wiki/spaces/SD/pages/6324287) (2026-12-24). This file keeps what an implementer needs.
-- **Status:** plan written. The build of list A waits for the user's answer; the user asked for the plan "before anything".
+- **Status:** list A and the first book are built and tested in Arabic and English (2026-12-24). Phases B to D are open.
 - Labels: **[docs]** the tool's own documentation; **[vendor]** a company that sells tours, measured on its own customers; **[study]** a usability study; **[unverified idea]** no source.
 
 ## 1. What was found
@@ -21,7 +21,7 @@ Epic KEY-792. Written 2026-12-24 by Claude Code. The user asked for guided tours
 
 The percentages are vendors' own numbers. They are used for direction, not as targets. Earlier research on RevisionDojo, Duolingo and Coursera is in `feature - Onboarding and Motivation.md`.
 
-### What a new user meets today (measured on commit 3ff263d4, clean profile, English and Arabic)
+### What a new user met before this work (measured on commit 3ff263d4, clean profile, English and Arabic)
 
 - Eight setup screens come before anything can be read.
 - Home shows "Start your library" while the Library shows four starter books. They are records without a file or cover (`src/main/database/seed/books.json`); Read opens an empty reader page with "Checking text layer…". The two real PDFs in `samples/books` are seeded in development runs only (`src/main/database/index.ts:58`), so developers never see this.
@@ -31,61 +31,100 @@ The percentages are vendors' own numbers. They are used for direction, not as ta
 
 ## 2. What this means for BagLib
 
-- **Offer, don't force.** The first time a screen opens, a small card offers its tour. It does not cover the screen, dim it or take the focus. Only a brand-new user gets something that opens alone: the welcome tour, whose first card can be dismissed with one click.
-- **3 to 5 steps**, each about one real button and why it helps.
-- **Once.** An offer is saved as shown when it appears. Leaving the screen or saying no is an answer; it is not asked again.
-- **Always there.** Settings, the command search and Support can play any tour again.
-- **The welcome tour ends in an action:** adding the first books.
-- **Setup is not lost.** The old guide also chose the language, theme and folder, and started the import. The welcome tour points at the language and theme buttons and opens the import. The folder and the pack status are in Settings, as before.
+- **Teach by doing.** The first experience is a real book, "Your first book", that the person reads, marks and searches. Each step ends when the person has really done the thing, not when they press Next.
+- **Offer, don't force.** Other screens show one small card, once, that offers three short steps. It does not cover the screen, dim it or take the focus. Leaving the screen or saying no is an answer.
+- **Only the welcome opens by itself**, for a brand-new user, and it is one screen: language, light or dark, and "Read the first book" or "Skip it".
+- **Always there.** Settings, the command search and Support open the book and every guide again. Home shows the first steps until they are done or closed.
+- **Setup is not lost.** Folder and pack status are in Settings, as before.
 
-## 3. The tours
+## 3. What was built
 
-| Tour | Steps (settled while building, against the real screens) | Starts | Ends with |
-|---|---|---|---|
-| Welcome (Home) | 4: launcher; search; the Quran card; add books | by itself, once, brand-new user only | adding the first books |
-| Reader | 4: turn a page; mark a line; make a card; side panel | offer | a line really marked |
-| Library | 4: add; search and filter; a book's menu; lists | offer | a book added or opened |
-| Notes | 3: new note; folders; find it again | offer | a first note |
-| Review cards | 3: add a card; turn it over; rate it | offer | one card reviewed |
-| Quran | 4: choose a sura; reading view; the panel; your place is kept | offer | the page to come back to |
-| Sunnah, Feed, Planner | 3 each | offer | one real action |
+### Your first book (KEY-798)
 
-The first six come first; the last three only if time allows before 30 December. Quran memorisation is not mentioned (KEY-775).
+Six pages, in Arabic and in English, under 1 MB together. The words are ours: `scripts/first-book/text.cjs`. `scripts/first-book/build.cjs` writes the PDFs and the place of every framed line, so a word that is changed there is right everywhere after one run.
+
+| Page | What the person really does | Ticked when |
+|---|---|---|
+| 1 Cover | turns the page | |
+| 2 Mark what matters | drags over a line, chooses a colour | the line has a colour |
+| 3 Keep it in your memory | drags over a line, makes a card, saves it, opens Review from the nine dots, answers it | the card has been rated |
+| 4 Write beside the text | presses the comment button, writes, posts | the comment is posted |
+| 5 Find it again | opens search, types a word, opens the result | a result is opened |
+| 6 Your own books | is sent to the Library to add their own | the first own book is added |
+
+Everything made on the way is real: the mark is in the file, the card is in the Default deck, the comment is in Notes. The book can be deleted like any other, and comes back when it is asked for.
+
+### Three short steps on other screens (KEY-794)
+
+| Screen | Steps |
+|---|---|
+| Library | add your books; find a book; your books are here |
+| Notes | write a note; find it again; your marks are here too |
+| Quran | go to any surah; choose how to read; press a verse |
+
+Quran memorisation is not mentioned (KEY-775). Sunnah, Feed, Planner and the rest wait for KEY-795.
+
+### First-day fixes (KEY-797)
+
+- A new library starts empty and says so, with one button. The four records without a file are gone.
+- A paper book without a file asks for the file, instead of opening an empty reader. Adding it keeps the shelf.
+- "Add books" is visible in the Library.
+- One name per place: Home, Notes, Review, Find books. The product is "Baglib" and "بغلب" in every sentence of the screens; the vowelled "بَغْلِب" stays as the logo on the start screen.
+- The command search opens every place, and the guides.
 
 ## 4. How it is built
 
-- `src/shared/tours.ts`: which tours exist, their steps, when a tour is due, what is saved. No React; tested alone.
-- `src/renderer/components/tours/TourHost.tsx`: the offer card, and starting a tour. Small; in the app frame.
-- `src/renderer/components/tours/TourPlayer.tsx`: React Joyride and BagLib's own tooltip. Loaded only when a tour starts.
-- Steps point at existing `data-*` marks, and at `data-tour` marks where a button had none.
-- Hidden tabs stay mounted, so the same button can exist twice. The tour picks the one that can be seen.
-- A step whose button is not on the screen (add-on off, EPUB instead of PDF, empty library) is left out before the tour starts, so "2 of 4" is always true.
-- The saved state stays in the existing setting `onboarding.v1` (new field `tours`). No database change. `seen` still means "do not open the welcome by itself", so existing profiles and the live checks behave as before.
+- `src/renderer/components/tours/tour-model.ts`: every guide and step: what it points at, and how it ends (`next`, `page`, `shown`, `gone`, `written`, `event`, `view`).
+- `TourPlayer.tsx`: chooses the step from what happens in the app. React Joyride draws one step at a time; the card and the ring are BagLib's own, because Joyride's do not cover right-to-left. Loaded only when a guide starts.
+- `TourHost.tsx`: the welcome, the offers, opening the book at the right page.
+- `src/shared/onboarding.ts`: what is remembered, in the existing setting `onboarding.v1` (field `tours`). No database change.
+- Steps point at `data-*` marks. Hidden tabs stay mounted, so the same button can exist twice; the guide picks the one that can be seen.
 - `react-joyride` is a development dependency: the built screens already contain it, so the installer does not carry a second copy.
+- When a thing cannot be found, the card says so and offers to go back a step or skip. It never leaves a dark screen without a way out.
 
 ## 5. Risks
 
-- **Tours age.** They point at real buttons. A test checks that every mark a tour uses still exists in the source, so a removed button fails the tests.
-- **A tour during a dialog.** The offer waits while a dialog is open.
-- **Clicks on the highlighted button** could open something under the tour. They are blocked while a tour runs.
+- **Guides age.** `tests/ui/tours.test.ts` checks that every mark a guide uses still exists in the source.
+- **The book's words are Baglib's voice.** They need the user's own reading, above all the verse on page 2: it is widely attributed to Imam al-Shafi'i, and the book says "attributed".
+- **A small window** has no room beside the search window, so there the card stands under what it points at.
 
 ## 6. Phases
 
 | Phase | What | Jira |
 |---|---|---|
-| A. Before 30 December | take the old guides out, with a restorable copy | KEY-793 |
-| A | the tours above | KEY-794 |
-| A (waits for the user's yes) | first-day fixes: books without a file, visible Add books, plain names, search finds every screen | KEY-797 |
-| B. First after the release | your first book, and first steps on Home | KEY-798 |
-| B | empty screens that teach | KEY-799 |
+| A. Before 30 December | the old guides out, with a restorable copy | KEY-793 |
+| A | your first book, and first steps on Home (moved forward by the user, 2026-12-24) | KEY-798 |
+| A | the guided tours | KEY-794 |
+| A | first-day fixes | KEY-797 |
+| B. After the release | empty screens that teach | KEY-799 |
 | C. Then | the same first row on every screen, "?" in one corner, "Show me" in search | KEY-800 |
 | C | pinned places in the tabs row; Home opens on where you stopped | KEY-801 |
-| D. Later | tours for the remaining screens; "What's new"; three starting desks | KEY-795, KEY-796, KEY-706 |
+| D. Later | guides for the remaining screens; "What's new"; three starting desks | KEY-795, KEY-796, KEY-706 |
 
-Decisions the user still has to make: list A in version one; the installer carrying two small books (under 1 MB); pinned places, since the sidebar was removed (KEY-522); the new names, above all "Review" for the cards; BagLib or Baglib.
+Still the user's decision: pinned places, since the sidebar was removed at the user's request (KEY-522).
 
-[unverified idea] A local, private count of which tours are finished, shown only to the user.
+[unverified idea] A local, private count of which guides are finished, shown only to the user.
 
 ## 7. The old guides
 
-Not taken out yet. When KEY-793 is done, the exact copy and the restore steps will be in `archive/onboarding-guides-2026-12/`.
+An exact copy of the code of KEY-669 and KEY-670, and how to bring it back: [archive/onboarding-guides-2026-12](archive/onboarding-guides-2026-12/README.md). It is not built, tested or shipped.
+
+## 8. Gemini's answer, weighed (2026-12-24)
+
+The user ran the research question in Gemini and pasted the answer. It ends with "Unsourced items: 4". Its links were not opened one by one, so its facts are **unverified** here; its ideas were judged on their merits.
+
+| Gemini said | Taken? | Why |
+|---|---|---|
+| Finishing a tour is not learning; a book that teaches by being used beats tooltips | Yes, it is the centre | It matches the study in section 1, and the user asked for it |
+| Eight setup screens are too many | Yes | One screen now |
+| Records without a file break trust on the first click | Yes | The new library is empty and honest, or holds one real book |
+| Six tours before release are too many, and none may open alone | Mostly | One guided book and three small offers. Only the one-screen welcome opens alone |
+| Joyride: right-to-left step text, the focus trap, ARIA names, steps that appear late | Yes, as warnings | Each is handled: own card, no focus trap, own labels, a step is drawn only when its target is there. The issue numbers it named were not checked |
+| Ready-made sample review cards | No | The person makes a real one, which teaches more |
+| A scanned Arabic starter book for OCR | No | OCR needs a pack that a new user may not have; the first book must not fail |
+| Pinned places before release | Waits for the user | The user removed the sidebar earlier (KEY-522) |
+| A margin where a mark leads to its note and card | Later | Good idea; it belongs with KEY-800 |
+
+Of its four unsourced items, two are gaps: nobody has published how often Arabic tours are finished, and Joyride 3 does not promise right-to-left. Two are ideas, kept as **[unverified idea]**: a button that copies a short, anonymous summary of the first days, for a tester who wants to send it; and "the living margin", where a line in a book leads to its note, its card and the Quran or Hadith it touches.
+
+It also advises watching three to five people install the app from nothing before the release. That is worth doing, and no code replaces it.

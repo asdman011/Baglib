@@ -1035,6 +1035,7 @@ export const NotesOverviewView: React.FC = () => {
                 <Search className="size-3.5 text-muted shrink-0" />
                 <input
                   type="search"
+                  data-notes-search
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={folder ? t('notesFolderSearch', { folder: folderTitle }) : t('studySearchNotes')}

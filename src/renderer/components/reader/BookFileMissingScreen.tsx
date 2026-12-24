@@ -29,6 +29,8 @@ export interface BookFileMissingScreenProps {
   bookTitle?: string;
   workId?: string;
   formatHint?: string;
+  /** The book never had a file (KEY-797), so nothing was lost: it only needs one. */
+  neverHadFile?: boolean;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
   dir?: 'rtl' | 'ltr';
   onRelinked?: (newFilePath: string) => void | Promise<void>;
@@ -40,6 +42,7 @@ export const BookFileMissingScreen: React.FC<BookFileMissingScreenProps> = ({
   bookTitle,
   workId,
   formatHint,
+  neverHadFile = false,
   t,
   dir,
   onRelinked,
@@ -112,7 +115,7 @@ export const BookFileMissingScreen: React.FC<BookFileMissingScreenProps> = ({
             data-missing-file-message
             className="text-sm text-muted leading-relaxed"
           >
-            {t('readerMissingFileMessage')}
+            {t(neverHadFile ? 'bookNoFileMessage' : 'readerMissingFileMessage')}
           </p>
         </div>
 
@@ -177,7 +180,7 @@ export const BookFileMissingScreen: React.FC<BookFileMissingScreenProps> = ({
                 ) : (
                   <FolderOpen className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>{locating ? t('readerMissingFileLocating') : t('readerMissingFileLocate')}</span>
+                <span>{locating ? t('readerMissingFileLocating') : t(neverHadFile ? 'bookNoFileAdd' : 'readerMissingFileLocate')}</span>
               </button>
             )}
 

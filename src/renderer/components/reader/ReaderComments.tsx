@@ -115,7 +115,7 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
     };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof Element && target.closest('[data-comment-window], [data-comment-icon], [data-pdf-mark="pin"], [data-mark-id], [role="menu"], [data-pdf-mark-popover]')) return;
+      if (target instanceof Element && target.closest('[data-comment-window], [data-comment-icon], [data-pdf-mark="pin"], [data-mark-id], [role="menu"], [data-pdf-mark-popover], [data-tour-card]')) return;
       setHover(null);
       setMenuFor(null);
       setOpen(current => {
