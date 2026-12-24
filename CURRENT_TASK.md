@@ -1,3 +1,9 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-812, KEY-813: two phase 2 ideas recorded, no code
+
+- **KEY-812** rewritten at the user's request: the Home card to continue with stands out (light sweep, small tilt), one card at a time, the Quran first at the wird time. The old idea ("Home opens on where you stopped") was dropped, since Home already offers it.
+- **KEY-813** created: a colour of its own for each kind of study. Research first, then a plan, then the user decides. A first look at the evidence, from search summaries, is in the task; the lamp study of the lecture was not found.
+- Both: label phase-2, epic KEY-655, for after version one. Nothing built or tested.
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-801, KEY-811: pinned places, and the ten Mu'allaqat
 
 - **Request:** "build them now. remove that directory 'home>home' and put the pinned places there"; and the featured poems set to المعلقات, all ten reachable through the filters.
