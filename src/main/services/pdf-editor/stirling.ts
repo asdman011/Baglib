@@ -2,6 +2,7 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { readFile, writeFile, stat, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { setPriority, constants as osConstants } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
@@ -647,12 +648,13 @@ export const defaultStirlingSidecar = new StirlingSidecarService();
  * Extracts entries from a standard ZIP archive buffer using the Central Directory
  * so streaming `java.util.zip.ZipOutputStream` archives (with bit 3 Data Descriptors) work reliably.
  */
-import { STIRLING_DISABLED_ENDPOINT, isEmptyZipBytes, isPdfBytes, isZipBytes } from '../../../shared/stirling-contract';
+import { STIRLING_DISABLED_ENDPOINT, isEmptyZipBytes, isPdfBytes, isZipBytes, resolveStirlingOperation } from '../../../shared/stirling-contract';
 import { pdfEngineRoot } from './engine-root';
 import { markdownHasText, textToHtml, textToMarkdown } from './text-export';
 import type { PdfFoundText } from '../../../shared/types/pdf-editor';
 import { engineRedactionBoxes, planRedaction, redactedPhrases, type RedactionPageGeometry, type RedactionRegion } from '../../../shared/redaction-plan';
 import { runPdfHelper } from './view-cache-runtime';
+import { pageTool, pageToolsAvailable, runEngineStep, tablesToWorkbook, unzipped, type EngineCall, type EngineFile, type EngineResponse, type EngineStep, type PageToolContext } from './page-tools';
 export function extractZipEntries(zipBuffer: Buffer): { name: string; data: Buffer }[] {
   let eocdOffset = -1;
   const minOffset = Math.max(0, zipBuffer.length - 65557);
@@ -850,6 +852,39 @@ export async function probeStirlingReadiness(baseUrl: string, signal: AbortSigna
   }
 }
 
+/** The address of an engine that answers: one that has just stopped is started again. */
+export async function liveEngine(tools: PdfEngineTools, signal: AbortSignal): Promise<string> {
+  const origin = validateStirlingLoopbackUrl(await resolveStirlingEndpoint(tools));
+  // An engine somewhere else is not ours to start; its own answer says whether it is there.
+  if (tools.stirlingUrl) return origin;
+  for (let tries = 0; ; tries++) {
+    try {
+      const current = validateStirlingLoopbackUrl(await resolveStirlingEndpoint(tools));
+      // A JVM that has only just started answers its first requests slowly, without being unhealthy.
+      await probeStirlingReadiness(current, signal, 20_000);
+      return current;
+    } catch (error) {
+      if (signal.aborted || tries >= 20) throw error;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
+}
+
+/** What an engine's refusal means to the person, when its words tell. */
+export function refusalCode(detail: string): string | undefined {
+  if (STIRLING_DISABLED_ENDPOINT.test(detail)) return 'engine-missing';
+  if (/No PDF bookmarks/iu.test(detail)) return 'no-bookmarks';
+  if (/requires the permissions password|separate permissions password|permissions password is incorrect/iu.test(detail)) return 'owner-password-required';
+  if (/keystore password was incorrect|Cannot recover key|PKCS12 key store mac invalid/iu.test(detail)) return 'certificate-password';
+  if (/password was not provided or was incorrect|with its opening password/iu.test(detail)) return 'encrypted';
+  if (/Redaction could not be verified/iu.test(detail)) return 'redaction-unverified';
+  if (/PEMKeyPair/u.test(detail)) return 'certificate-invalid';
+  // Standard rules for passwords: one that begins with an Arabic letter must also end with one.
+  if (/RandALCat|Prohibited character/iu.test(detail)) return 'password-characters';
+  if (/No glyph for/u.test(detail)) return 'unsupported';
+  return undefined;
+}
+
 class StirlingEndpointUnavailable extends Error {}
 
 type JsonTextRun = Record<string, unknown> & { text: string; width: number; fontId?: string; fontSize?: number; x?: number; y?: number; textMatrix?: number[] };
@@ -941,18 +976,18 @@ async function postStirlingMultipart(
     body: new Uint8Array(body),
     signal,
     redirect: 'error',
-  });
+  }).catch((error: Error) => { throw signal.aborted ? error : new Error('engine-stopped'); });
   if (!response.ok) {
     const detail = (await response.text().catch(() => '')).slice(0, 4000);
     console.warn('[pdf-editor] Engine refused:', endpointPath, response.status, detail);
-    if (STIRLING_DISABLED_ENDPOINT.test(detail)) throw new Error('engine-missing');
-    if (/Redaction could not be verified/iu.test(detail)) throw Object.assign(new Error('redaction-unverified'), { pages: unverifiedPages(detail) });
+    const code = refusalCode(detail);
+    if (code) throw Object.assign(new Error(code), code === 'redaction-unverified' ? { pages: unverifiedPages(detail) } : {});
     if (response.status === 401 || response.status === 403) throw new Error('permission-denied');
     if (response.status === 400 || response.status === 422) throw new Error('invalid-request');
     if (response.status === 404 || response.status === 405 || response.status === 501) throw new StirlingEndpointUnavailable('engine-missing');
     throw new Error('engine-failed');
   }
-  if (response.status === 204 && endpointPath === '/api/v1/convert/pdf/xlsx') throw new Error('no-tables');
+  if (response.status === 204 && /\/convert\/pdf\/(?:csv|xlsx)$/u.test(endpointPath)) throw new Error('no-tables');
   const arrayBuffer = await response.arrayBuffer();
   if (arrayBuffer.byteLength > 512 * 1024 * 1024) {
     throw new Error('document-too-large');
@@ -988,7 +1023,7 @@ async function stageSingleOutput(
  * Redacts only the pages holding boxes: they go through the engine alone, upright, and come back into their
  * original places. The helper verifies the result, and any doubt fails the job rather than weakening it.
  */
-async function redactPagesInPlace(tools: PdfEngineTools, source: string, password: string | undefined, baseUrl: string, outputDir: string, regions: RedactionRegion[], rasterize: boolean, signal: AbortSignal): Promise<{ data: Buffer; phrases: string[] }> {
+export async function redactPagesInPlace(tools: PdfEngineTools, source: string, password: string | undefined, baseUrl: string, outputDir: string, regions: (RedactionRegion & { color?: string })[], rasterize: boolean, signal: AbortSignal): Promise<{ data: Buffer; phrases: string[] }> {
   if (!tools.python || !fs.existsSync(tools.python)) throw new Error('engine-missing');
   const plan = planRedaction(regions);
   const work = await mkdtemp(path.join(outputDir, 'redact-'));
@@ -997,7 +1032,7 @@ async function redactPagesInPlace(tools: PdfEngineTools, source: string, passwor
     const temporary = path.join(work, 'pages.pdf'), geometryFile = path.join(work, 'geometry.json'), boxesFile = path.join(work, 'boxes.json'), redacted = path.join(work, 'redacted.pdf'), output = path.join(work, 'output.pdf'), report = path.join(work, 'report.json');
     await runPdfHelper(tools, 'redact_pages.py', ['prepare', source, JSON.stringify(plan.pages), temporary, geometryFile], signal, env);
     const geometry = JSON.parse(await readFile(geometryFile, 'utf8')) as { pages: RedactionPageGeometry[] };
-    const boxes = engineRedactionBoxes(plan, geometry.pages);
+    const boxes = engineRedactionBoxes(plan, geometry.pages).map((box, index) => ({ ...box, color: regions[index].color ?? box.color }));
     const phrases: string[] = [];
     for (let index = 0; index < plan.pages.length; index += 200) {
       const numbers = Array.from({ length: Math.min(200, plan.pages.length - index) }, (_, offset) => index + offset + 1);
@@ -1033,7 +1068,7 @@ function redactionExpression(pattern: string, payload: Record<string, unknown>) 
 }
 
 /** Finds the words to redact by their place in the file, so a person can look at every box first (KEY-501). */
-async function findRedactionText(tools: PdfEngineTools, source: string, password: string | undefined, outputDir: string, payload: Record<string, unknown>, signal: AbortSignal): Promise<PdfFoundText> {
+export async function findRedactionText(tools: PdfEngineTools, source: string, password: string | undefined, outputDir: string, payload: Record<string, unknown>, signal: AbortSignal): Promise<PdfFoundText> {
   if (!tools.python || !fs.existsSync(tools.python)) throw new Error('engine-missing');
   const pattern = typeof payload.pattern === 'string' ? payload.pattern.trim() : '';
   const words = Array.isArray(payload.words) ? payload.words.filter((word): word is string => typeof word === 'string').map(word => word.trim()).filter(Boolean) : [];
@@ -1048,6 +1083,57 @@ async function findRedactionText(tools: PdfEngineTools, source: string, password
     await writeFile(termsFile, JSON.stringify(terms), 'utf8');
     await runPdfHelper(tools, 'find_text.py', [source, termsFile, report], signal, password ? { BAGLIB_PDF_PASSWORD: password } : undefined);
     return JSON.parse(await readFile(report, 'utf8')) as PdfFoundText;
+  } finally { await rm(work, { recursive: true, force: true }); }
+}
+
+/**
+ * Finds the words by their place in the file, takes them out of the page and lays a box over each, so the rest of the
+ * page stays text. A page where the word is part of a picture is made into a picture itself. The result is searched
+ * again before it is given back, and only then made into pictures if that was asked for. The engine's own redactor
+ * misses words split over two lines and joined letters, so it is only the second way.
+ */
+export async function autoRedact(context: PageToolContext, step: EngineStep, file: EngineFile, { alone, pictures }: { alone: boolean; pictures: 'none' | 'pages' | 'file' }, engine: EngineCall): Promise<EngineResponse> {
+  if (!pageToolsAvailable(context.tools)) return engine(step, [file]);
+  const { parameters } = step, isOn = (name: string) => String(parameters[name]) === 'true';
+  const words = String(parameters.listOfText ?? '').split(/[\r\n]+/u).map(line => line.trim()).filter(Boolean);
+  const terms = { words, useRegex: isOn('useRegex'), wholeWordSearch: isOn('wholeWordSearch') };
+  const work = await mkdtemp(path.join(os.tmpdir(), 'baglib-redact-'));
+  try {
+    const source = path.join(work, 'source.pdf');
+    const find = async (data: Buffer, customPadding: number) => {
+      await writeFile(source, data);
+      const found = await findRedactionText(context.tools, source, context.password, work, { ...terms, customPadding }, context.signal);
+      // Past this many places nobody could be told which were left, so nothing is given back.
+      if (found.limited) throw new Error('document-too-large');
+      return isOn('caseSensitive') && !terms.useRegex ? found.marks.filter(mark => words.some(word => mark.text.includes(word))) : found.marks;
+    };
+    const places = async () => {
+      const marks = await find(file.data, Number(parameters.customPadding) || 0);
+      // Inside a sequence, a file without such words simply goes on to the next step.
+      if (!marks.length) { if (alone) throw new Error('words-not-found'); return file.data; }
+      const color = /^#[0-9a-f]{6}$/iu.test(String(parameters.redactColor)) ? String(parameters.redactColor) : '#000000';
+      const items = marks.map(mark => ({ place: [mark.page, ...mark.rect] }));
+      const pictured = new Set(pictures === 'pages' ? marks.map(mark => mark.page) : JSON.parse((await pageTool(context, 'cover', file.data, { items, find: true }))!.toString('utf8')) as number[]);
+      let data = file.data;
+      if (pictured.size) {
+        const redact = async () => redactPagesInPlace(context.tools, source, context.password, await liveEngine(context.tools, context.signal), work, marks.filter(mark => pictured.has(mark.page)).map(mark => ({ ...mark, color })), true, context.signal);
+        data = (await redact().catch((error: Error) => { if (error.message !== 'engine-stopped') throw error; return redact(); })).data;
+      }
+      const written = items.filter(item => !pictured.has(item.place[0]));
+      if (written.length) data = (await pageTool(context, 'cover', data, { items: written, color }))!;
+      if ((await find(data, 0)).length) throw new Error('redaction-unverified');
+      return data;
+    };
+    let data: Buffer;
+    try { data = await places(); } catch (error) {
+      if (context.signal.aborted || !['redaction-unverified', 'engine-stopped', 'engine-failed', 'unsupported'].includes((error as Error).message)) throw error;
+      const second = await engine(step, [file]);
+      // What it left behind is looked for as well: a word still there must never pass as removed.
+      if (isPdfBytes(second.data) && (await find(second.data, 0)).length) throw error;
+      return second;
+    }
+    if (pictures === 'file') return await engine({ operation: '/api/v1/misc/flatten', parameters: { flattenOnlyForms: false, renderDpi: 200 } }, [{ ...file, data }]);
+    return { data, contentType: 'application/pdf', disposition: null };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
@@ -1066,6 +1152,39 @@ export async function scrubHiddenText(tools: PdfEngineTools, data: Buffer, terms
     const removed = Object.values(JSON.parse(await readFile(report, 'utf8')) as Record<string, number>).reduce((sum, value) => sum + value, 0);
     return { data: await readFile(output), removed };
   } finally { await rm(work, { recursive: true, force: true }); }
+}
+
+/** Writes new words in place of old ones and leaves the rest of the page as it is. */
+async function replaceWords(tools: PdfEngineTools, source: string, password: string | undefined, outputDir: string, edits: { find: string; replace: string }[], wholeWord: boolean, signal: AbortSignal): Promise<Buffer> {
+  const context: PageToolContext = { tools, signal, password };
+  const items: { place: number[]; text: string; free?: boolean }[] = [];
+  const plain = (value: string) => value.normalize('NFKC').split(/\s+/u).join(' ').trim();
+  for (const edit of edits) {
+    const found = await findRedactionText(tools, source, password, outputDir, { words: [edit.find], wholeWordSearch: wholeWord }, signal);
+    if (found.limited) throw new Error('document-too-large');
+    const arabic = /[\u0620-\u06ff]/u.test(edit.find);
+    // As word processors do: "pattern" also finds "Pattern", which stays capitalized.
+    const exact = arabic || /\p{Lu}/u.test(edit.find);
+    const capital = (text: string, by: string) => !exact && /^\P{L}*\p{Lu}/u.test(by) ? text.replace(/\p{L}/u, letter => letter.toUpperCase()) : text;
+    const written = new Set<string>();
+    for (const mark of found.marks) {
+      if (!arabic && !(exact ? mark.text : mark.text.toLowerCase()).includes(plain(edit.find))) continue;
+      const key = `${mark.page}:${mark.match}`;
+      const [left, top, right, bottom] = mark.rect;
+      // The found box is a little wider than the letters; the neighbours must stay out of it.
+      const inset = Math.min(0.9, (right - left) / 8);
+      // A word split over two lines goes back whole at the end of the first one, in the place of its hyphen too.
+      const split = !arabic && !written.has(key) && found.marks.some(other => other.page === mark.page && other.match === mark.match && other.rect[1] >= bottom - 2);
+      const place = [mark.page, left + inset, top, split ? right + (bottom - top) * 0.45 : right - inset, bottom];
+      if (items.some(item => item.place[0] === place[0] && Math.min(item.place[3], place[3]) - Math.max(item.place[1], place[1]) > 1 && Math.min(item.place[4], place[4]) - Math.max(item.place[2], place[2]) > 1)) continue;
+      items.push({ place, text: written.has(key) ? '' : capital(edit.replace.normalize('NFC').replace(/\s+/gu, ' ').trim(), mark.text), ...(split ? { free: true } : {}) });
+      written.add(key);
+    }
+  }
+  if (!items.length) throw new Error('words-not-found');
+  const written = await pageTool(context, 'words', await readFile(source), { items });
+  if (!written) throw new Error('invalid-output');
+  return written;
 }
 
 async function editPicture(tools: PdfEngineTools, input: PythonPdfInput, outputDir: string, signal: AbortSignal): Promise<Buffer> {
@@ -1371,9 +1490,8 @@ export async function runStirlingPdf(
       return { outputs: [out] };
     }
 
-    const baseUrl = await resolveStirlingEndpoint(tools);
-    // A JVM that has only just started answers its first requests slowly, without being unhealthy.
-    await probeStirlingReadiness(baseUrl, signal, 20_000);
+    const baseUrl = await liveEngine(tools, signal);
+    if (tools.stirlingUrl) await probeStirlingReadiness(baseUrl, signal, 20_000);
 
     if (!input.filename || !fs.existsSync(input.filename)) {
       throw new Error('invalid-source');
@@ -1392,6 +1510,25 @@ export async function runStirlingPdf(
     };
 
   progress(0, 1);
+
+  const toEngine = async (step: EngineStep, files: EngineFile[]): Promise<EngineResponse> => {
+    const fields: MultipartField[] = files.map(file => ({ name: 'fileInput', filename: file.name, contentType: 'application/pdf', data: file.data }));
+    for (const [name, value] of Object.entries(step.parameters)) {
+      if (value === undefined || value === null) continue;
+      if (name === 'imageFile') fields.push({ name, filename: path.basename(String(value)), contentType: 'application/octet-stream', data: await readFile(String(value)) });
+      else for (const item of Array.isArray(value) ? value : [value]) fields.push({ name, value: String(item) });
+    }
+    const response = await postStirlingMultipart(baseUrl, step.operation, fields, signal);
+    return { data: response.buffer, contentType: response.contentType, disposition: null };
+  };
+  /** The same step as in the tool window, with the same settings filled in and the same corrections. */
+  const runStep = async (endpoint: string, parameters: Record<string, unknown>): Promise<Buffer> =>
+    (await runEngineStep({ tools, signal, password: input.password, language: input.language }, resolveStirlingOperation(endpoint, parameters), [{ name: fileField.filename!, data: sourceBytes }], toEngine)).data;
+  const onePdf = async (endpoint: string, parameters: Record<string, unknown> = {}) => {
+    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', await runStep(endpoint, parameters));
+    progress(1, 1);
+    return { outputs: [out] };
+  };
 
   const plainText = async (): Promise<string> => {
     const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/convert/pdf/text', [fileField, { name: 'outputFormat', value: 'txt' }], signal);
@@ -1574,12 +1711,13 @@ export async function runStirlingPdf(
         for (let number = 1; number <= document.numPages; number++) {
           if (signal.aborted) throw new Error('cancelled');
           const page = await document.getPage(number);
-          if (page.rotate || page.view[0] !== 0 || page.view[1] !== 0) throw new Error('unsupported');
+          if ((page.rotate || page.view[0] !== 0 || page.view[1] !== 0) && !pageToolsAvailable(tools)) throw new Error('unsupported');
           const viewport = page.getViewport({ scale: 1 });
           pages.push({ width: viewport.width, height: viewport.height });
         }
         const overlay = buildInkOverlay(pages, payload.edits as InkOverlayEdit[]);
-        const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/general/overlay-pdfs', [fileField, { name: 'overlayFiles', filename: 'ink.pdf', contentType: 'application/pdf', data: overlay }, { name: 'overlayMode', value: 'SequentialOverlay' }, { name: 'overlayPosition', value: '0' }], signal);
+        const drawn = pageToolsAvailable(tools) ? await pageTool({ tools, signal, password: input.password }, 'overlay', sourceBytes, {}, { overlay }) : null;
+        const { buffer } = drawn ? { buffer: drawn } : await postStirlingMultipart(baseUrl, '/api/v1/general/overlay-pdfs', [fileField, { name: 'overlayFiles', filename: 'ink.pdf', contentType: 'application/pdf', data: overlay }, { name: 'overlayMode', value: 'SequentialOverlay' }, { name: 'overlayPosition', value: '0' }], signal);
         const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
         progress(1, 1);
         return { outputs: [out] };
@@ -1588,7 +1726,12 @@ export async function runStirlingPdf(
     const replacements = Array.isArray(payload.textReplacements) ? payload.textReplacements as Record<string, unknown>[] : [];
     if (!replacements.length || replacements.length > 100 || replacements.some(item => !item || typeof item.find !== 'string' || !item.find || typeof item.replace !== 'string' || item.find.length > 10000 || item.replace.length > 10000)) throw new Error('invalid-request');
     const edits = replacements.map(item => ({ find: item.find as string, replace: item.replace as string }));
-    await stirlingPageCount(sourceBytes);
+    await stirlingPageCount(sourceBytes, input.password);
+    if (pageToolsAvailable(tools)) {
+      const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', await replaceWords(tools, input.filename, input.password, outputDir, edits, payload.wholeWordSearch === true, signal));
+      progress(1, 1);
+      return { outputs: [out], visualSignatureOnly: false };
+    }
     if (payload.rtlAwareJsonRoundTrip !== false && edits.some(item => /[\u0600-\u06ff]/u.test(item.find + item.replace))) {
       try {
         const exported = await postStirlingMultipart(baseUrl, '/api/v1/convert/pdf/text-editor', [fileField, { name: 'lightweight', value: 'true' }], signal);
@@ -1652,12 +1795,7 @@ export async function runStirlingPdf(
     }
     const splitType = String(payload.splitType ?? payload.splitBy ?? payload.method ?? '');
     if (splitType === 'chapters') {
-      const fields: MultipartField[] = [
-        fileField,
-        { name: 'bookmarkLevel', value: String(payload.bookmarkLevel ?? payload.level ?? 0) },
-        { name: 'includeMetadata', value: String(Boolean(payload.includeMetadata ?? true)) },
-      ];
-      const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/general/split-pdf-by-chapters', fields, signal);
+      const buffer = await runStep('/api/v1/general/split-pdf-by-chapters', { bookmarkLevel: payload.bookmarkLevel ?? payload.level ?? 0, includeMetadata: payload.includeMetadata ?? true });
       const outputs: PdfOutput[] = [];
       if (buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
         outputs.push(await stageSingleOutput(outputDir, 'chapter-0001.pdf', 'pdf', buffer));
@@ -1676,12 +1814,7 @@ export async function runStirlingPdf(
     if (splitType === 'size' || splitType === 'count' || splitType === 'size-or-count' || payload.splitBySizeOrCount) {
       const typeCode = splitType === 'count' || payload.splitCount ? '1' : splitType === 'doc-count' ? '2' : '0';
       const splitValue = String(payload.splitValue ?? (typeCode === '1' ? (payload.pagesPerDocument ?? '5') : '10MB'));
-      const fields: MultipartField[] = [
-        fileField,
-        { name: 'splitType', value: typeCode },
-        { name: 'splitValue', value: splitValue },
-      ];
-      const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/general/split-by-size-or-count', fields, signal);
+      const buffer = await runStep('/api/v1/general/split-by-size-or-count', { splitType: typeCode, splitValue });
       const outputs: PdfOutput[] = [];
       if (buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
         outputs.push(await stageSingleOutput(outputDir, 'part-0001.pdf', 'pdf', buffer));
@@ -1739,21 +1872,14 @@ export async function runStirlingPdf(
       (wordsAreRegex ? terms.patterns : terms.literals).push(...words);
       const color = /^#[0-9a-f]{6}$/iu.test(String(payload.boxColor)) ? String(payload.boxColor) : '#000000';
       const padding = Math.min(30, Math.max(0, Number(payload.customPadding) || 0));
-      const response = await postStirlingMultipart(
-        baseUrl,
-        '/api/v1/security/auto-redact',
-        [
-          { name: 'fileInput', filename: 'document.pdf', contentType: 'application/pdf', data: currentBuffer },
-          { name: 'listOfText', value: lines.join('\n') },
-          { name: 'useRegex', value: String(Boolean(regex)) },
-          { name: 'wholeWordSearch', value: String(payload.wholeWordSearch === true) },
-          { name: 'redactColor', value: color },
-          { name: 'customPadding', value: String(padding) },
-          { name: 'convertPDFToImage', value: String(payload.convertPdfToImage !== false) },
-        ],
-        signal,
+      const found = await autoRedact(
+        { tools, signal, password: input.password, language: input.language },
+        { operation: '/api/v1/security/auto-redact', parameters: { listOfText: lines.join('\n'), useRegex: Boolean(regex), wholeWordSearch: payload.wholeWordSearch === true, redactColor: color, customPadding: padding, convertPDFToImage: payload.convertPdfToImage !== false } },
+        { name: 'document.pdf', data: currentBuffer },
+        { alone: !regions.length, pictures: payload.convertPdfToImage !== false ? 'pages' : 'none' },
+        toEngine,
       );
-      currentBuffer = response.buffer;
+      currentBuffer = found.data;
       totalCount += 1;
     }
 
@@ -1766,15 +1892,18 @@ export async function runStirlingPdf(
   if (input.operation === 'encrypt') {
     const mode = payload.mode === 'decrypt' ? 'decrypt' : 'encrypt';
     if (mode === 'decrypt') {
-      const { buffer } = await postStirlingMultipart(
-        baseUrl,
-        '/api/v1/security/remove-password',
-        [fileField, { name: 'password', value: String(input.password ?? '') }],
-        signal,
-      );
+      const password = { name: 'password', value: String(input.password ?? '') };
+      const unlock = (...more: MultipartField[]) => postStirlingMultipart(baseUrl, '/api/v1/security/remove-password', [fileField, password, ...more], signal);
+      // With the owner's password every lock goes; the opening password alone can only take away itself.
+      let limited = false;
+      const { buffer } = await unlock({ name: 'removeAll', value: 'true' }).catch(error => {
+        if ((error as Error).message !== 'owner-password-required') throw error;
+        limited = true;
+        return unlock();
+      });
       const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
       progress(1, 1);
-      return { outputs: [out] };
+      return { outputs: [out], ...(limited ? { notice: 'limits-remain' as const } : {}) };
     }
     const ownerPassword = String(payload.ownerPassword ?? '');
     const userPassword = String(payload.userPassword ?? '');
@@ -1796,14 +1925,14 @@ export async function runStirlingPdf(
         { name: 'password', value: userPassword },
         { name: 'ownerPassword', value: ownerPassword },
         { name: 'keyLength', value: String(bits) },
-        { name: 'canPrint', value: String(allowPrint) },
-        { name: 'canPrintFaithful', value: String(allowPrint) },
-        { name: 'canExtractContent', value: String(allowCopy) },
-        { name: 'canExtractForAccessibility', value: String(allowCopy) },
-        { name: 'canModify', value: String(allowModify) },
-        { name: 'canAssembleDocument', value: String(allowModify) },
-        { name: 'canModifyAnnotations', value: String(allowAnnotate) },
-        { name: 'canFillInForm', value: String(allowForms) },
+        { name: 'preventPrinting', value: String(!allowPrint) },
+        { name: 'preventPrintingFaithful', value: String(!allowPrint) },
+        { name: 'preventExtractContent', value: String(!allowCopy) },
+        { name: 'preventExtractForAccessibility', value: 'false' },
+        { name: 'preventModify', value: String(!allowModify) },
+        { name: 'preventAssembly', value: String(!allowModify) },
+        { name: 'preventModifyAnnotations', value: String(!allowAnnotate) },
+        { name: 'preventFillInForm', value: String(!allowForms) },
       ],
       signal,
     );
@@ -1852,8 +1981,12 @@ export async function runStirlingPdf(
     } else if (format !== 'html') {
       fields.push({ name: 'outputFormat', value: format });
     }
-    const converted = postStirlingMultipart(baseUrl, endpoint, fields, signal).then(response => response.buffer);
-    const buffer = await (format === 'html' ? converted.catch(reflowFallback(text => textToHtml(text, input.language))) : converted);
+    const converted = format === 'html' ? runStep(endpoint, {}) : postStirlingMultipart(baseUrl, endpoint, fields, signal).then(response => response.buffer);
+    const buffer = await (format === 'html' ? converted.catch(reflowFallback(text => textToHtml(text, input.language))) : converted.catch(async (error: Error) => {
+      if (format !== 'xlsx' || error.message !== 'engine-failed') throw error;
+      const tables = await runStep('/api/v1/convert/pdf/csv', { pageNumbers: typeof payload.pageNumbers === 'string' ? payload.pageNumbers : 'all' });
+      return tablesToWorkbook(isZipBytes(tables) ? unzipped(tables) : [{ name: 'table.csv', data: tables }]);
+    }));
     const out = await stageSingleOutput(outputDir, `document.${format}`, format, buffer);
     progress(1, 1);
     return {
@@ -1902,81 +2035,30 @@ export async function runStirlingPdf(
     };
   }
 
-  if (input.operation === 'sanitize') {
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/security/sanitize-pdf', [fileField], signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
-  }
+  if (input.operation === 'sanitize') return onePdf('/api/v1/security/sanitize-pdf');
 
-  if (input.operation === 'watermark') {
-    const watermarkText = String(payload.watermarkText ?? payload.text ?? 'CONFIDENTIAL');
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'watermarkType', value: String(payload.watermarkType ?? 'TEXT') },
-      { name: 'watermarkText', value: watermarkText },
-      { name: 'fontSize', value: String(payload.fontSize ?? 30) },
-      { name: 'rotation', value: String(payload.rotation ?? 45) },
-      { name: 'opacity', value: String(payload.opacity ?? 0.3) },
-      { name: 'widthSpacer', value: String(payload.widthSpacer ?? 50) },
-      { name: 'heightSpacer', value: String(payload.heightSpacer ?? 50) },
-    ];
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/security/add-watermark', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
-  }
+  if (input.operation === 'watermark') return onePdf('/api/v1/security/add-watermark', { watermarkType: 'text', watermarkText: String(payload.watermarkText ?? payload.text ?? 'CONFIDENTIAL'), fontSize: payload.fontSize ?? 30, rotation: payload.rotation ?? 45, opacity: payload.opacity ?? 0.3, ...(payload.customColor ? { customColor: payload.customColor } : {}) });
 
   if (input.operation === 'compress') {
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'optimizeLevel', value: String(payload.optimizeLevel ?? 2) },
-    ];
-    if (payload.expectedOutputSize) {
-      fields.push({ name: 'expectedOutputSize', value: String(payload.expectedOutputSize) });
-    }
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/misc/compress-pdf', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
+    const result = await onePdf('/api/v1/misc/compress-pdf', payload.expectedOutputSize ? { expectedOutputSize: payload.expectedOutputSize } : { optimizeLevel: payload.optimizeLevel ?? 4 });
+    return result.outputs[0].bytes >= fs.statSync(input.filename).size ? { ...result, notice: 'already-small' as const } : result;
   }
 
   if (input.operation === 'page-numbers') {
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'pageNumberStyle', value: String(payload.pageNumberStyle ?? payload.style ?? 'PAGE_NUMBER_ONLY') },
-      { name: 'position', value: String(payload.position ?? 'BOTTOM_CENTER') },
-      { name: 'startingNumber', value: String(payload.startingNumber ?? payload.startNumber ?? 1) },
-      { name: 'pagesToNumber', value: String(payload.pagesToNumber ?? payload.pages ?? 'all') },
-      { name: 'customMargin', value: String(payload.customMargin ?? payload.margin ?? 'medium') },
-    ];
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/misc/add-page-numbers', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
+    // Named places are counted across the page, as the engine counts them: 1 is the top left, 9 the bottom right.
+    const named = /^(TOP|MIDDLE|BOTTOM)_(LEFT|CENTER|RIGHT)$/u.exec(String(payload.position ?? 'BOTTOM_CENTER'));
+    const position = named ? ['TOP', 'MIDDLE', 'BOTTOM'].indexOf(named[1]) * 3 + ['LEFT', 'CENTER', 'RIGHT'].indexOf(named[2]) + 1 : Number(payload.position);
+    if (!Number.isInteger(position) || position < 1 || position > 9) throw new Error('invalid-request');
+    return onePdf('/api/v1/misc/add-page-numbers', {
+      position, startingNumber: payload.startingNumber ?? payload.startNumber ?? 1, pagesToNumber: String(payload.pagesToNumber ?? payload.pages ?? 'all'),
+      customText: (payload.pageNumberStyle ?? payload.style) === 'PAGE_NUMBER_WITH_TOTAL' ? '{n} / {total}' : '{n}', customMargin: String(payload.customMargin ?? 'medium'),
+    });
   }
 
   if (input.operation === 'add-image') {
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'x', value: String(payload.x ?? 0) },
-      { name: 'y', value: String(payload.y ?? 0) },
-      { name: 'pageNumber', value: String(payload.page ?? 1) },
-    ];
-    const imageAssetKey = typeof payload.image === 'string' ? payload.image : undefined;
-    const imagePath = imageAssetKey && input.assets ? input.assets[imageAssetKey] : undefined;
-    if (imagePath && fs.existsSync(imagePath)) {
-      fields.push({
-        name: 'imageFile',
-        filename: path.basename(imagePath),
-        contentType: 'image/png',
-        data: await readFile(imagePath),
-      });
-    }
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/misc/add-image', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
+    const image = typeof payload.image === 'string' ? input.assets?.[payload.image] : undefined;
+    if (!image || !fs.existsSync(image)) throw new Error('invalid-request');
+    return onePdf('/api/v1/misc/add-image', { imageFile: image, page: Number(payload.page ?? 1), x: Number(payload.x ?? 0), y: Number(payload.y ?? 0), ...(Array.isArray(payload.rect) && payload.rect.length === 4 && payload.rect.every(Number.isFinite) ? { rect: payload.rect } : {}) });
   }
 
   if (input.operation === 'unlock-forms') {
@@ -1987,19 +2069,15 @@ export async function runStirlingPdf(
   }
 
   if (input.operation === 'extract-images') {
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'pageNumbers', value: String(payload.pages ?? 'all') },
-    ];
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/misc/extract-images', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'extracted-images.zip', 'zip', buffer);
+    const data = await runStep('/api/v1/misc/extract-images', { format: 'png' });
+    if (!data.length || isEmptyZipBytes(data)) throw new Error('no-pictures');
+    const out = await stageSingleOutput(outputDir, 'extracted-images.zip', 'zip', data);
     progress(1, 1);
     return { outputs: [out] };
   }
 
   if (input.operation === 'export-markdown') {
-    const buffer = await postStirlingMultipart(baseUrl, '/api/v1/convert/pdf/markdown', [fileField], signal)
-      .then(response => response.buffer, reflowFallback(textToMarkdown));
+    const buffer = await runStep('/api/v1/convert/pdf/markdown', {}).catch(reflowFallback(textToMarkdown));
     if (!markdownHasText(buffer.toString('utf8'))) throw new Error('no-text');
     const out = await stageSingleOutput(outputDir, 'document.md', 'md', buffer);
     progress(1, 1);
@@ -2013,42 +2091,18 @@ export async function runStirlingPdf(
   }
 
   if (input.operation === 'export-csv') {
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/convert/pdf/csv', [fileField, { name: 'pageNumbers', value: 'all' }], signal);
+    const buffer = await runStep('/api/v1/convert/pdf/csv', { pageNumbers: 'all' });
     if (isEmptyZipBytes(buffer)) throw new Error('no-tables');
     const out = await stageSingleOutput(outputDir, 'document.csv', 'csv', buffer);
     progress(1, 1);
     return { outputs: [out], fidelity: 'tabular' };
   }
 
-  if (input.operation === 'scale-pages') {
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'scaleFactor', value: String(payload.scaleFactor ?? 1.0) },
-      { name: 'pageNumbers', value: String(payload.pages ?? 'all') },
-    ];
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/general/scale-pages', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
-  }
+  if (input.operation === 'scale-pages') return onePdf('/api/v1/general/scale-pages', { scaleFactor: payload.scaleFactor ?? 1 });
 
-  if (input.operation === 'multi-page-layout') {
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'pagesPerSheet', value: String(payload.pagesPerSheet ?? 2) },
-    ];
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/general/multi-page-layout', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
-  }
+  if (input.operation === 'multi-page-layout') return onePdf('/api/v1/general/multi-page-layout', { pagesPerSheet: payload.pagesPerSheet ?? 2, ...(input.language === 'ar' ? { readingDirection: 'RTL' } : {}) });
 
-  if (input.operation === 'pdf-to-single-page') {
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/general/pdf-to-single-page', [fileField], signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
-  }
+  if (input.operation === 'pdf-to-single-page') return onePdf('/api/v1/general/pdf-to-single-page');
 
   if (input.operation === 'edit-toc') {
     const tocData = typeof payload.toc === 'string' ? payload.toc : JSON.stringify(payload.toc ?? []);
@@ -2070,25 +2124,10 @@ export async function runStirlingPdf(
     return { outputs: [out] };
   }
 
-  if (input.operation === 'crop') {
-    const cropBox = (payload.crop && typeof payload.crop === 'object' ? payload.crop : payload) as Record<string, unknown>;
-    const fields: MultipartField[] = [
-      fileField,
-      { name: 'x', value: String(cropBox.x ?? 0) },
-      { name: 'y', value: String(cropBox.y ?? 0) },
-      { name: 'width', value: String(cropBox.width ?? 100) },
-      { name: 'height', value: String(cropBox.height ?? 100) },
-      { name: 'pageNumbers', value: String(cropBox.pageNumbers ?? payload.pages ?? 'all') },
-      { name: 'autoCrop', value: String(Boolean(cropBox.autoCrop)) },
-    ];
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/general/crop', fields, signal);
-    const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', buffer);
-    progress(1, 1);
-    return { outputs: [out] };
-  }
+  if (input.operation === 'crop') return onePdf('/api/v1/general/crop', { pageNumbers: payload.pages ?? 'all', ...(payload.crop && typeof payload.crop === 'object' ? payload.crop : payload) as Record<string, unknown> });
 
   if (input.operation === 'document-properties') {
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/analysis/document-properties', [fileField], signal);
+    const buffer = await runStep('/api/v1/analysis/document-properties', {});
     let properties: Record<string, unknown> = {};
     try { properties = JSON.parse(buffer.toString('utf8')); } catch { throw new Error('invalid-output'); }
     progress(1, 1);
@@ -2096,7 +2135,7 @@ export async function runStirlingPdf(
   }
 
   if (input.operation === 'basic-info') {
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/analysis/basic-info', [fileField], signal);
+    const buffer = await runStep('/api/v1/analysis/basic-info', {});
     let info: Record<string, unknown> = {};
     try { info = JSON.parse(buffer.toString('utf8')); } catch { throw new Error('invalid-output'); }
     progress(1, 1);

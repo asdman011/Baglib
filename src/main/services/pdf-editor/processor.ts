@@ -1,10 +1,12 @@
+import type { PdfToolResult } from '../../../shared/types/pdf-editor';
 import { app } from 'electron';
 import fs from 'node:fs';
 import { mkdir, readFile, rm, writeFile, unlink, readdir, stat, copyFile, rename, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import type { PdfEngineTools } from './python';
-import { extractZipEntries, resolveStirlingEndpoint, scrubHiddenText, validateStirlingLoopbackUrl } from './stirling';
+import { autoRedact, extractZipEntries, liveEngine, refusalCode, scrubHiddenText } from './stirling';
+import { readable, PAGE_TOOL_STEPS, bookTitle, resultFilename, runEngineStep, type EngineFile, type EngineResponse, type PageToolContext } from './page-tools';
 import { fileSha256 } from './source';
 import { runPdfHelper } from './view-cache-runtime';
 import { renderUrlToPdf } from './weasyprint';
@@ -172,7 +174,8 @@ export const DEFAULT_PIPELINES: StirlingPipeline[] = [
           wholeWordSearch: true,
         },
       },
-      { id: 's2', operation: '/api/v1/security/add-watermark', name: 'Add Watermark', parameters: { watermarkText: 'CONFIDENTIAL', fontSize: 36, opacity: 0.25, rotation: 45 } },
+      { id: 's2', operation: '/api/v1/security/sanitize-pdf', name: 'Sanitize PDF', parameters: { removeMetadata: true, removeXMPMetadata: true } },
+      { id: 's3', operation: '/api/v1/security/add-watermark', name: 'Add Watermark', parameters: { watermarkText: 'CONFIDENTIAL', fontSize: 36, opacity: 0.25, rotation: 45 } },
     ],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -198,9 +201,9 @@ export const DEFAULT_PIPELINES: StirlingPipeline[] = [
     trigger: 'manual',
     active: true,
     steps: [
-      { id: 's1', operation: '/api/v1/security/sanitize-pdf', name: 'Sanitize PDF', parameters: {} },
+      { id: 's1', operation: '/api/v1/security/sanitize-pdf', name: 'Sanitize PDF', parameters: { removeMetadata: true, removeXMPMetadata: true } },
       { id: 's2', operation: '/api/v1/misc/remove-annotations', name: 'Remove Annotations', parameters: {} },
-      { id: 's3', operation: '/api/v1/misc/flatten', name: 'Flatten Forms', parameters: {} },
+      { id: 's3', operation: '/api/v1/misc/flatten', name: 'Flatten Forms', parameters: { flattenOnlyForms: true } },
     ],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -227,7 +230,7 @@ export const DEFAULT_PIPELINES: StirlingPipeline[] = [
           wholeWordSearch: true,
         },
       },
-      { id: 's2', operation: '/api/v1/security/sanitize-pdf', name: 'Sanitize PDF', parameters: {} },
+      { id: 's2', operation: '/api/v1/security/sanitize-pdf', name: 'Sanitize PDF', parameters: { removeMetadata: true, removeXMPMetadata: true } },
       { id: 's3', operation: '/api/v1/security/add-watermark', name: 'Add Watermark', parameters: { watermarkText: 'CONFIDENTIAL', fontSize: 36, opacity: 0.25, rotation: 45 } },
     ],
     createdAt: new Date().toISOString(),
@@ -268,9 +271,12 @@ export function sanitizePipelineSteps(steps: StirlingPipelineStep[]): { operatio
   return result;
 }
 
+/** Where finished files wait until the person saves them or adds them to the library. */
+export const stagedResults = () => app?.isPackaged ? path.join(app.getPath('userData'), 'pdf-editor', 'staged') : path.resolve('.baglib-data', 'pdf-engine', 'staged');
+
 type PipelineStep = { operation: string; parameters: Record<string, unknown> };
-interface PipelineFile { name: string; data: Buffer }
-interface PipelineResponse { data: Buffer; contentType: string | null; disposition: string | null }
+type PipelineFile = EngineFile;
+type PipelineResponse = EngineResponse;
 
 const INPUT_MIME_TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.html': 'text/html', '.htm': 'text/html', '.md': 'text/markdown', '.txt': 'text/plain',
@@ -278,7 +284,7 @@ const INPUT_MIME_TYPES: Record<string, string> = {
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
-const stepRunsAlone = (step: PipelineStep) => STIRLING_LOCAL_ENDPOINTS.has(step.operation) || Object.keys(step.parameters).some(name => STIRLING_FILE_PARAMETERS.has(name));
+const stepRunsAlone = (step: PipelineStep) => STIRLING_LOCAL_ENDPOINTS.has(step.operation) || PAGE_TOOL_STEPS.has(step.operation) || Object.keys(step.parameters).some(name => STIRLING_FILE_PARAMETERS.has(name));
 
 /** Groups neighbouring JSON-only steps for handleData; steps needing extra files or local tools run on their own. */
 export function pipelineSegments(steps: PipelineStep[], singleTool: boolean): { steps: PipelineStep[]; direct: boolean }[] {
@@ -310,21 +316,13 @@ export async function postToEngine(url: string, form: FormData, signal: AbortSig
 
 async function readPipelineResponse(url: string, form: FormData, signal: AbortSignal): Promise<PipelineResponse> {
   const res = await postToEngine(url, form, signal).catch((error: Error) => {
-    // The native redactor takes the whole engine down on some font types; no file comes back either way.
-    if (!signal.aborted && url.endsWith('/security/auto-redact')) throw new Error('redaction-unverified');
-    throw error;
+    if (signal.aborted) throw error;
+    throw new Error('engine-stopped');
   });
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 400);
     console.warn('[pdf-processor] Step rejected:', new URL(url).pathname, res.status, detail);
-    if (STIRLING_DISABLED_ENDPOINT.test(detail)) throw new Error('engine-missing');
-    if (/No PDF bookmarks/iu.test(detail)) throw new Error('no-bookmarks');
-    if (/requires the permissions password|separate permissions password|permissions password is incorrect/iu.test(detail)) throw new Error('owner-password-required');
-    if (/password was not provided or was incorrect|with its opening password/iu.test(detail)) throw new Error('encrypted');
-    if (/Redaction could not be verified/iu.test(detail)) throw new Error('redaction-unverified');
-    if (/PEMKeyPair/u.test(detail)) throw new Error('certificate-invalid');
-    if (/No glyph for/u.test(detail)) throw new Error('unsupported');
-    throw new Error(res.status === 400 ? 'invalid-request' : 'engine-failed');
+    throw new Error(refusalCode(detail) ?? (res.status === 400 ? 'invalid-request' : 'engine-failed'));
   }
   return { data: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get('content-type'), disposition: res.headers.get('content-disposition') };
 }
@@ -638,16 +636,19 @@ export class StirlingProcessorService {
   public async executePipeline(
     tools: PdfEngineTools,
     filePaths: string[],
-    pipelineConfig: { name: string; pipeline: { operation: string; parameters: Record<string, unknown> }[]; singleTool?: boolean },
+    pipelineConfig: { name: string; label?: string; language?: 'ar' | 'en'; book?: string; pipeline: { operation: string; parameters: Record<string, unknown> }[]; singleTool?: boolean },
     signal: AbortSignal,
     onProgress?: (progress: number) => void
-  ): Promise<{ outputPath: string; format: string; bytes: number; sha256: string }> {
+  ): Promise<PdfToolResult> {
     if (signal.aborted) throw new Error('cancelled');
+    const book = pipelineConfig.book ? `${pipelineConfig.book.replace(/[\\/]/gu, " ")}.x` : filePaths[0];
+    const label = pipelineConfig.label ?? pipelineConfig.name.replace(/^Standalone: /u, '');
     const [urlStep] = pipelineConfig.pipeline;
     if (pipelineConfig.singleTool && pipelineConfig.pipeline.length === 1 && urlStep.operation === URL_TO_PDF_ENDPOINT) {
       onProgress?.(30);
       const rendered = await renderUrlToPdf(String(urlStep.parameters?.urlInput ?? ''), { signal });
-      return this.stagePipelineOutput(rendered, 'pdf', 1, onProgress);
+      const site = String(urlStep.parameters?.urlInput ?? '').replace(/^https?:\/\/(?:www\.)?/iu, '').replace(/[/?#]+/gu, ' ').trim();
+      return this.stagePipelineOutput(rendered, 'pdf', 1, resultFilename(undefined, site || label, 'pdf', null), onProgress);
     }
     if (!filePaths.length) throw new Error('invalid-request');
     const ocrLayout = urlStep.parameters?.layout;
@@ -662,7 +663,7 @@ export class StirlingProcessorService {
         deskew: urlStep.parameters?.deskew !== false,
         signal,
       });
-      return this.stagePipelineOutput(read, 'pdf', 1, onProgress);
+      return this.stagePipelineOutput(read, 'pdf', 1, resultFilename(book, label, 'pdf', null), onProgress);
     }
     for (const step of pipelineConfig.pipeline) {
       if (step.operation === OCR_PDF_ENDPOINT && step.parameters) {
@@ -675,8 +676,7 @@ export class StirlingProcessorService {
     );
     if (!sanitizedSteps.length) throw new Error('invalid-request');
     if (pipelineConfig.singleTool && sanitizedSteps.length !== 1) throw new Error('invalid-request');
-    const baseUrl = await resolveStirlingEndpoint(tools);
-    const origin = validateStirlingLoopbackUrl(baseUrl);
+    let origin = await liveEngine(tools, signal);
 
     let files: PipelineFile[] = [];
     for (const filePath of filePaths) {
@@ -685,6 +685,16 @@ export class StirlingProcessorService {
       files.push({ name: path.basename(filePath), data: await readFile(filePath, { signal }) });
     }
     onProgress?.(30);
+    const sourceBytes = files.length === 1 && filePaths[0].toLowerCase().endsWith('.pdf') ? files[0].data.length : undefined;
+    const context: PageToolContext = { tools, signal, language: pipelineConfig.language };
+    /** A book can stop the engine; it is started again, and the step gets one more try. */
+    const attempt = async (run: () => Promise<PipelineResponse>) => {
+      try { return await run(); } catch (error) {
+        if (signal.aborted || (error as Error).message !== 'engine-stopped') throw error;
+        origin = await liveEngine(tools, signal);
+        return run().catch((again: Error) => { throw again.message === 'engine-stopped' ? new Error('engine-failed') : again; });
+      }
+    };
 
     const hasFilter = sanitizedSteps.some(step => step.operation.startsWith('/api/v1/filter/'));
     let response: PipelineResponse | undefined;
@@ -692,13 +702,20 @@ export class StirlingProcessorService {
       if (signal.aborted) throw new Error('cancelled');
       const [first] = segment.steps;
       if (STIRLING_LOCAL_ENDPOINTS.has(first.operation)) response = await removeAnnotationsLocally(tools, first, files, signal);
-      else if (segment.direct) response = await postDirectStep(origin, first, files, signal);
-      else response = await postHandleData(origin, pipelineConfig.name, segment.steps, files, signal);
+      else if (segment.direct) {
+        const step = (step: PipelineStep, input: PipelineFile[]) => postDirectStep(origin, step, input, signal);
+        // The redactor would only stop the engine a second time.
+        response = first.operation === '/api/v1/security/auto-redact'
+          ? await runEngineStep(context, first, files, (item, input) => autoRedact(context, item, input[0], { alone: sanitizedSteps.length === 1, pictures: String(item.parameters.convertPDFToImage) === 'true' ? 'file' : 'none' }, step))
+          : await attempt(() => runEngineStep(context, first, files, step));
+      } else response = await attempt(() => postHandleData(origin, pipelineConfig.name, segment.steps, files, signal));
       if (segment.direct && first.operation === '/api/v1/security/auto-redact' && response.data.length) response = await scrubAutoRedaction(tools, first, response, signal);
       if (!response.data.length || isEmptyZipBytes(response.data)) {
         // handleData hides a failed step behind an empty body, so name the unavailable step instead of blaming the output.
         if (!segment.direct && !hasFilter) await assertStepsAvailable(origin, segment.steps, files, signal);
         if (segment.direct && /\/convert\/pdf\/(?:csv|xlsx)$/u.test(first.operation)) throw new Error('no-tables');
+        if (segment.direct && first.operation === '/api/v1/misc/extract-images') throw new Error('no-pictures');
+        if (segment.direct && first.operation === '/api/v1/convert/pdf/text') throw new Error('no-text');
         throw new Error(hasFilter || segment.direct ? 'no-output' : 'invalid-output');
       }
       files = classifyStirlingOutput(response.data, response.contentType, response.disposition) === 'zip'
@@ -709,23 +726,30 @@ export class StirlingProcessorService {
 
     const responseBytes = response!.data;
     const ext = classifyStirlingOutput(responseBytes, response!.contentType, response!.disposition);
-    return this.stagePipelineOutput(responseBytes, ext, filePaths.length, onProgress);
+    const renamed = sanitizedSteps.at(-1)!.operation === '/api/v1/misc/auto-rename' ? { title: await bookTitle(context, responseBytes, String(sanitizedSteps.at(-1)!.parameters.useFirstTextAsFallback) === 'true') } : undefined;
+    // A copy under the same old name would look as if nothing had happened.
+    const guessed = readable(path.parse(stirlingFilename(response!.disposition)).name);
+    if (sanitizedSteps.length === 1 && renamed && !renamed.title && (!guessed || guessed === readable(path.parse(files[0].name).name))) throw new Error('no-title');
+    const name = resultFilename(book, label, ext, response!.disposition, renamed);
+    const kept = ext === 'pdf' && sourceBytes !== undefined ? { sourceBytes, unchanged: files.length === 1 && responseBytes.length === sourceBytes && responseBytes.equals(await readFile(filePaths[0])) } : {};
+    return { ...await this.stagePipelineOutput(responseBytes, ext, filePaths.length, name, onProgress), ...kept };
   }
 
   private async stagePipelineOutput(
     responseBytes: Uint8Array,
     ext: string,
     fileCount: number,
+    name: string,
     onProgress?: (progress: number) => void
-  ): Promise<{ outputPath: string; format: string; bytes: number; sha256: string }> {
+  ): Promise<PdfToolResult> {
     const format = ext;
 
-    const outDir = app?.isPackaged
-      ? path.join(app.getPath('userData'), 'pdf-editor', 'staged')
-      : path.resolve('.baglib-data', 'pdf-engine', 'staged');
-    await mkdir(outDir, { recursive: true });
+    const outDir = stagedResults();
+    // Each result has its own folder, so the file can carry the name a person will look for.
+    const ownDir = path.join(outDir, randomUUID().slice(0, 8));
+    await mkdir(ownDir, { recursive: true });
 
-    const outputPath = path.join(outDir, `pipeline-${Date.now()}-${randomUUID()}.${ext}`);
+    const outputPath = path.join(ownDir, name);
     await writeFile(outputPath, responseBytes);
 
     const sha256 = await fileSha256(outputPath);
@@ -735,6 +759,7 @@ export class StirlingProcessorService {
 
     return {
       outputPath,
+      name,
       format,
       bytes: responseBytes.length,
       sha256,
@@ -823,9 +848,15 @@ export class StirlingProcessorService {
               throw new Error(signal.aborted ? 'cancelled' : 'source-changed');
             }
             await mkdir(folder.outputPath, { recursive: true });
-            const destPath = path.join(folder.outputPath, path.basename(res.outputPath));
-            await copyFile(res.outputPath, destPath);
-            await unlink(res.outputPath).catch(() => {});
+            // Results carry readable names, so one that is already in the folder must never be written over.
+            const { name: base, ext } = path.parse(res.outputPath);
+            let destPath = path.join(folder.outputPath, `${base}${ext}`);
+            for (let copy = 2; ; copy++) {
+              try { await copyFile(res.outputPath, destPath, fs.constants.COPYFILE_EXCL); break; }
+              catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; destPath = path.join(folder.outputPath, `${base} (${copy})${ext}`); }
+            }
+            // Only ever a folder of BagLib's own, made for this one result.
+            if (path.dirname(path.dirname(path.resolve(res.outputPath))) === path.resolve(stagedResults())) await rm(path.dirname(res.outputPath), { recursive: true, force: true }).catch(() => {});
 
             if (pipeline.afterProcessing === 'archive') {
               const archiveDir = path.join(folder.inputPath, '_archive');

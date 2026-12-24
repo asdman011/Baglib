@@ -58,7 +58,9 @@ def characters(page):
     loose = pdfium.FS_RECTF()
     for index in range(pdfium.FPDFText_CountChars(raw)):
         code = pdfium.FPDFText_GetUnicode(raw, index)
-        char = chr(code) if 0 < code < 0xD800 or 0xDFFF < code < 0xFFFE else " "
+        # pdfium's own sign for a hyphen that only splits a word at the end of a line.
+        split = code == 0xFFFE
+        char = "" if split else chr(code) if 0 < code < 0xD800 or 0xDFFF < code < 0xFFFE else " "
         box = None
         if pdfium.FPDFText_IsGenerated(raw, index) != 1:
             if pdfium.FPDFText_GetLooseCharBox(raw, index, ctypes.byref(loose)):
@@ -70,7 +72,11 @@ def characters(page):
                 tight = [left.value, bottom.value, right.value, top.value]
                 box = tight if box is None else [min(box[0], tight[0]), min(box[1], tight[1]), max(box[2], tight[2]), max(box[3], tight[3])]
         origin = (round(x.value, 2), round(y.value, 2)) if pdfium.FPDFText_GetCharOrigin(raw, index, x, y) else None
-        found.append({"char": char, "box": box, "origin": origin})
+        # Some files draw a joined letter, such as "Th", over a space of their own: that space parts nothing.
+        last = found[-1]["box"] if found else None
+        if char == " " and box is not None and last is not None and abs(box[1] + box[3] - last[1] - last[3]) < last[3] - last[1] and last[0] < box[0] and box[2] <= last[2] and found[-1]["char"].isalpha():
+            char = ""
+        found.append({"char": char, "box": box, "origin": origin, "split": split})
     textpage.close()
     return found
 
@@ -111,6 +117,9 @@ def words_of(signs, line):
 def readings(signs):
     """The page as text in each order a word or a phrase can stand in."""
     yield [(sign["char"], index) for index, sign in enumerate(signs)]
+    # A hyphen at the end of a line can also belong to the word, as in "well-known".
+    if any(sign["split"] for sign in signs):
+        yield [("-" if sign["split"] else sign["char"], index) for index, sign in enumerate(signs)]
     # Arabic lines drawn in pieces from the left: the words again from the right.
     text = []
     for line in lines_of(signs):
@@ -166,7 +175,7 @@ def matches(signs, literals, patterns, whole):
 
 
 def is_mark(char):
-    return unicodedata.category(char) == "Mn" or "\ufe70" <= char <= "\ufe7f" or "\ufc5e" <= char <= "\ufc63"
+    return char != "" and (unicodedata.category(char) == "Mn" or "\ufe70" <= char <= "\ufe7f" or "\ufc5e" <= char <= "\ufc63")
 
 
 def with_marks(signs, chosen):
@@ -238,7 +247,7 @@ def find(source, terms_file, report):
             if not any(sign["box"] is not None and not sign["char"].isspace() for sign in signs):
                 no_text.append(number)
                 continue
-            for chosen in matches(signs, literals, patterns, bool(terms.get("wholeWord"))):
+            for match, chosen in enumerate(matches(signs, literals, patterns, bool(terms.get("wholeWord")))):
                 order = sorted(chosen)
                 # With its spaces when it stands together in the file.
                 if order[-1] - order[0] < len(order) * 2 + 4:
@@ -247,7 +256,7 @@ def find(source, terms_file, report):
                 for box in rectangles(signs, with_marks(signs, chosen), padding):
                     rect = shown(box, visible, rotation, unit)
                     if rect is not None:
-                        marks.append({"page": number, "rect": rect, "text": text})
+                        marks.append({"page": number, "rect": rect, "text": text, "match": match})
             if len(marks) > MAX_MARKS:
                 marks, limited = marks[:MAX_MARKS], True
                 break

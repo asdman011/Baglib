@@ -35,9 +35,11 @@ export const STIRLING_FILE_PARAMETERS = new Set(['overlayFiles', 'imageFile', 'a
 
 /** Values the OpenAPI document marks optional, yet the Java controllers dereference without a null check. */
 const RUNTIME_DEFAULTS: Record<string, Record<string, unknown>> = {
-  '/api/v1/security/add-watermark': { alphabet: 'roman', fontSize: 30, rotation: 0, opacity: 0.5, widthSpacer: 50, heightSpacer: 50, customColor: '#d3d3d3' },
-  '/api/v1/misc/add-stamp': { alphabet: 'roman', customColor: '#d3d3d3' },
+  '/api/v1/security/add-watermark': { alphabet: 'roman', fontSize: 30, rotation: 0, opacity: 0.5, widthSpacer: 50, heightSpacer: 50, customColor: '#6b7280' },
+  '/api/v1/misc/add-stamp': { alphabet: 'roman', customColor: '#6b7280' },
   '/api/v1/general/split-by-size-or-count': { splitType: 0, splitValue: '10MB' },
+  // Flattening everything turns the pages into pictures, which nobody asks for by leaving the choice out.
+  '/api/v1/misc/flatten': { flattenOnlyForms: true },
 };
 
 const PDFA_FORMATS = new Set(['pdfa', 'pdfa-1', 'pdfa-2', 'pdfa-2b', 'pdfa-3', 'pdfa-3b', 'pdfa-1a', 'pdfa-2a', 'pdfa-3a', 'pdfx']);

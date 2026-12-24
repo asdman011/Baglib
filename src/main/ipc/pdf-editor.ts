@@ -1,9 +1,9 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, safeStorage, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, safeStorage, shell, type IpcMainInvokeEvent } from 'electron';
 import { PICTURE_TYPES } from '../../shared/note-pictures';
 import { isSignedPdf } from '../services/pdf-editor/signed';
 import fs from 'node:fs';
-import { mkdir, writeFile, unlink, stat, utimes } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { copyFile, mkdir, readFile, writeFile, unlink, stat, utimes } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { readerAssetUrl } from '../../shared/utils/reader-asset-url';
 import { getDatabase } from '../database/connection';
@@ -34,6 +34,7 @@ import {
   exportPipelineAutomateJson,
   exportPipelineFolderScanJson,
   importPipelineJson,
+  stagedResults,
 } from '../services/pdf-editor/processor';
 
 function isStirlingConfigured(tools: PdfEngineTools): boolean {
@@ -103,7 +104,7 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
     try { const id = owner(event); return { ok: true, data: await runMaterialSaveTask(() => run(id)) }; }
     catch (error) {
       const code = (error as Error).message;
-      return { ok: false, error: (['invalid-request', 'invalid-source', 'source-required', 'source-changed', 'encrypted', 'permission-denied', 'unsupported', 'busy', 'cancelled', 'engine-missing', 'signed-document-locked', 'owner-password-required', 'invalid-output', 'no-output', 'no-tables', 'no-text', 'no-bookmarks', 'redaction-unverified', 'certificate-invalid', 'no-redactions'].includes(code) ? code : 'storage') as PdfError };
+      return { ok: false, error: (['invalid-request', 'invalid-source', 'source-required', 'source-changed', 'encrypted', 'permission-denied', 'unsupported', 'busy', 'cancelled', 'engine-missing', 'signed-document-locked', 'owner-password-required', 'invalid-output', 'no-output', 'no-tables', 'no-text', 'no-bookmarks', 'redaction-unverified', 'certificate-invalid', 'no-redactions', 'no-pictures', 'words-not-found', 'no-title', 'certificate-password', 'password-characters', 'document-too-large'].includes(code) ? code : 'storage') as PdfError };
     }
   };
   ipcMain.handle('pdf-editor:engine-status', event => result(event, () => ({ ...defaultStirlingSidecar.getStatus(), configured: isStirlingConfigured(pdfEngineTools()) })));
@@ -183,6 +184,21 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
     try { await writeFile(temporary, image.toPNG(), { flag: 'wx', mode: 0o600 }); return { asset: await controller().asset(owner, temporary, 'image') }; }
     finally { await unlink(temporary).catch(() => {}); }
   }));
+  /** Keeps a finished PDF in BagLib's own folder, as a new book or as another edition of one. */
+  const addManagedPdf = async (staged: string, sha256: string, title: string, editionOf?: string) => {
+    const directory = path.join(app.getPath('userData'), 'pdf-editor', 'documents'); await mkdir(directory, { recursive: true });
+    const filename = path.join(directory, `${randomUUID()}.pdf`), workId = editionOf ?? randomUUID();
+    await publishPdfOutput({ staged, target: filename, stagedSha256: sha256 });
+    try {
+      const db = getDatabase(), repository = new SqliteWorkRepository(db);
+      db.transaction(() => {
+        if (editionOf) { if (!repository.addEditionToWork(workId, { edition: title, filePath: filename, fileHash: sha256, digitalFormat: 'PDF' })) throw new Error('invalid-source'); }
+        else repository.addBook({ id: workId, title, author: '', workType: 'book', bookType: 'digital', filePath: filename, digitalFormat: 'PDF' });
+        db.prepare('UPDATE file_source_detail SET file_hash=?,file_size_bytes=?,is_managed=1 WHERE file_path=?').run(sha256, fs.statSync(filename).size, filename);
+      })();
+    } catch (error) { await unlink(filename).catch(() => {}); throw error; }
+    return { workId, filename };
+  };
   const save = async (event: IpcMainInvokeEvent, owner: number, input: PdfSaveRequest) => {
     if (!input || !['copy', 'overwrite', 'edition', 'new-work'].includes(input.mode)) throw new Error('invalid-request');
     const output = await controller().output(owner, input.jobId, input.outputIndex);
@@ -211,23 +227,15 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
     }
     if (input.mode === 'edition' || input.mode === 'new-work') {
       if (output.format !== 'pdf' || input.mode === 'edition' && !source.workId || typeof input.title !== 'string' || !input.title.trim() || input.title.length > 1000) throw new Error('invalid-request');
-      const directory = path.join(app.getPath('userData'), 'pdf-editor', 'documents'); await mkdir(directory, { recursive: true });
-      const filename = path.join(directory, `${randomUUID()}.pdf`), workId = input.mode === 'edition' ? source.workId! : randomUUID();
-      await publishPdfOutput({ staged: output.filename, target: filename, stagedSha256: output.sha256 });
-      try {
-        const db = getDatabase(), repository = new SqliteWorkRepository(db);
-        db.transaction(() => {
-          if (input.mode === 'edition') { if (!repository.addEditionToWork(workId, { edition: input.title, filePath: filename, fileHash: output.sha256, digitalFormat: 'PDF' })) throw new Error('invalid-source'); }
-          else repository.addBook({ id: workId, title: input.title!, author: '', workType: 'book', bookType: 'digital', filePath: filename, digitalFormat: 'PDF' });
-          db.prepare('UPDATE file_source_detail SET file_hash=?,file_size_bytes=?,is_managed=1 WHERE file_path=?').run(output.sha256, fs.statSync(filename).size, filename);
-        })();
-      } catch (error) { await unlink(filename).catch(() => {}); throw error; }
+      const { workId, filename } = await addManagedPdf(output.filename, output.sha256, input.title, input.mode === 'edition' ? source.workId! : undefined);
       const sourceRow = getDatabase().prepare('SELECT source_id id FROM file_source_detail WHERE file_path=?').get(filename) as { id: string };
       const session = await controller().open(owner, workId, sourceRow.id);
       return { saved: true, session };
     }
     const window = BrowserWindow.fromWebContents(event.sender);
-    const options = { defaultPath: path.basename(output.filename), filters: [{ name: output.format.toUpperCase(), extensions: [output.format] }] };
+    // The working copy has a plain name; the person looks for the book's.
+    const book = source.path ? path.parse(source.path).name : '';
+    const options = { defaultPath: book ? `${book} (2).${output.format}` : path.basename(output.filename), filters: [{ name: output.format.toUpperCase(), extensions: [output.format] }] };
     const selection = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
     if (selection.canceled || !selection.filePath) return { saved: false };
     if (path.extname(selection.filePath).toLowerCase() !== `.${output.format}`) throw new Error('invalid-request');
@@ -257,6 +265,27 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
   ipcMain.handle('pdf-editor:pipelines:execute', (event, input) => result(event, async () => {
     const tools = pdfEngineTools();
     return stirlingProcessor.executePipeline(tools, input.filePaths, input.pipelineConfig, new AbortController().signal);
+  }));
+  ipcMain.handle('pdf-editor:tool-result', (event, input: { path: string; action: string; title?: string }) => result(event, async () => {
+    // Only files the tools made: this must not become a way to open or copy anything else.
+    const staged = path.resolve(stagedResults()), file = path.resolve(String(input?.path ?? ''));
+    if (!file.startsWith(staged + path.sep) || !fs.existsSync(file)) throw new Error('invalid-source');
+    if (input.action === 'read') return { text: await readFile(file, 'utf8') };
+    if (input.action === 'open') { if (await shell.openPath(file)) throw new Error('unsupported'); return {}; }
+    if (input.action === 'reveal') { shell.showItemInFolder(file); return {}; }
+    if (input.action === 'add') {
+      const title = String(input.title ?? '').trim().slice(0, 1000) || path.parse(file).name;
+      if (path.extname(file).toLowerCase() !== '.pdf') throw new Error('unsupported');
+      return { path: (await addManagedPdf(file, createHash('sha256').update(await readFile(file)).digest('hex'), title)).filename };
+    }
+    if (input.action !== 'save') throw new Error('invalid-request');
+    const extension = path.extname(file).slice(1), window = BrowserWindow.fromWebContents(event.sender);
+    const options = { defaultPath: path.join(app.getPath('downloads'), path.basename(file)), filters: [{ name: extension.toUpperCase(), extensions: [extension] }] };
+    const selection = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
+    if (selection.canceled || !selection.filePath) return { saved: false };
+    const target = path.extname(selection.filePath).toLowerCase() === `.${extension}` ? selection.filePath : `${selection.filePath}.${extension}`;
+    await copyFile(file, target);
+    return { saved: true, path: target };
   }));
   ipcMain.handle('pdf-editor:pipelines:export-automate', (event, pipeline) => result(event, () => exportPipelineAutomateJson(pipeline as StirlingPipeline)));
   ipcMain.handle('pdf-editor:pipelines:export-folder-scan', (event, folder, pipeline) => result(event, () => exportPipelineFolderScanJson(folder as WatchedFolderSource, pipeline as StirlingPipeline)));

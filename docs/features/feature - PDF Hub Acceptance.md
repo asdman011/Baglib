@@ -1,3 +1,38 @@
+# PDF tools: every output proven — 2026-12-24 (Claude Code)
+
+The user asked for every PDF tool to be run on copies of all the real PDFs and for each output to be proven. `scripts/pdf-output-live`:
+`prepare.py` makes the copies and the slices (never committed), `main.cjs` runs the jobs through the app's own two routes (the tools page and the reader),
+and `validate.py` judges each result with software that had no part in making it: pdfium, MuPDF, qpdf, Poppler, pyHanko, OpenCV, python-docx/pptx, openpyxl.
+A merge is compared page by page with both books; a lock is tried without a password, with a wrong one, with each right one, and its limits are read in four programs.
+
+## Faults found and fixed
+- Words split at a line end ("pat-tern"), and words with a joined "Th", were not found, so "remove words" and "replace words" missed them.
+- "Remove words" turned pages into pictures or refused whole books. It now covers the words, takes them out of the file, and the rest of the page stays text. The result is searched again before it is given.
+- Page numbers, stamps, watermarks, cropping, page size and pictures landed wrong on turned or shifted pages, and Arabic words in stamps and watermarks were unreadable.
+- The reader's own word removal still used the engine's redactor, which left words split over two lines on the page; both places now use the same remover.
+- A black page number could not be seen on a dark page; it is white there now.
+- Splitting by size made parts over the limit or failed on scans; merging lost the contents lists.
+- Compressing could give back a larger file. It now gives the original back and says it is already as small as it gets.
+- Arabic books saved as Markdown had words torn apart at their vowel marks (77% whole); the whole text is used instead.
+- Tables with no words in them were given as tables; the Excel export stopped on one Arabic book. Both now say "no tables", or make the workbook from the tables found.
+- Naming a file by its title returned the old name when there was no title; it now says so, or uses the first words when asked.
+- A book of 595 x 841 points was not taken for A4.
+- Photos were stretched to the page by default when made into a PDF; they keep their shape now.
+- Passwords that no program can open a PDF with (an Arabic letter first and a digit last, for example) are refused before the file is made.
+- A watched folder's result can no longer write over a file already there.
+
+## Limits that remain
+- The text layer of "Sakran" is not Arabic text, so its words cannot be found, removed or exported until it is recognized again.
+- Spreadsheet cells cut off on screen are cut off in the PDF too, as when printing.
+- A book whose text has no title in large type cannot be named by its title.
+- PDF to Word or PowerPoint is a reconstruction: words are kept (85% or more in Arabic, 93% in English), the layout is not exact.
+
+## The screens
+`scripts/pdf-tools-ui-live` uses the tools page as a person would, in Arabic and English, and photographs every tool's window (`windows`) and the reader's panels (`reader`).
+One window for every tool: pick a book from the library or drop a file, set only what matters, "More options" for the rest, one button that says what is missing, then Save as, Open, Add to library, Read it or Show in folder.
+
+---
+
 # PDF Hub acceptance — KEY-204, 2026-11-29
 
 Agents: Antigravity wrote the harness and the first fixes; Claude Code finished it after the quota ended.

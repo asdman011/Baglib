@@ -1018,6 +1018,7 @@ export const API = {
     savePipeline: (pipeline: unknown) => ipcRenderer.invoke('pdf-editor:pipelines:save', pipeline),
     deletePipeline: (id: string) => ipcRenderer.invoke('pdf-editor:pipelines:delete', id),
     executePipeline: (input: unknown) => ipcRenderer.invoke('pdf-editor:pipelines:execute', input),
+    toolResult: (input: unknown) => ipcRenderer.invoke('pdf-editor:tool-result', input),
     getProcessorTelemetry: () => ipcRenderer.invoke('pdf-editor:processor:telemetry'),
     getPolicies: () => ipcRenderer.invoke('pdf-editor:processor:policies'),
     savePolicies: (policies: unknown) => ipcRenderer.invoke('pdf-editor:processor:save-policies', policies),
