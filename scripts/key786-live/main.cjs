@@ -1,12 +1,13 @@
 // KEY-786 live check: marking a line on a zoomed, scrolled PDF page leaves the page where it was.
 // Runs the built app off-screen on a throwaway profile, with a copy of the real Arabic or English PDF. Exit code 0 = passed.
-// Run: npx electron scripts/key786-live/main.cjs en   (and ar; after npm run build).
+// Run: npx electron scripts/key786-live/main.cjs en   (and ar; after npm run build). Add "comments" to check comments instead of marks.
 const { app } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const root = path.resolve(__dirname, '../..');
 const lang = process.argv.includes('ar') ? 'ar' : 'en';
-const profile = path.join(root, '.baglib-data', `key786-live-${lang}-${process.pid}`);
+const comments = process.argv.includes('comments');
+const profile = path.join(root, '.baglib-data', `key786-live-${lang}-${comments ? 'comments-' : ''}${process.pid}`);
 fs.mkdirSync(profile, { recursive: true });
 app.setPath('userData', profile);
 app.setAppPath(root);
@@ -62,11 +63,12 @@ async function run(win) {
     await until("!!document.querySelector('[data-selection-comment]') && getSelection().toString().trim().length > 3", 'selection bar');
   };
   const scrollBy = async distance => { await js(`box().scrollTop += ${distance}`); await pause(1200); await until('lines().length > 3', 'words in view'); };
+  const watch = () => js(`window.old = drawing(); window.gone = 0; window.far = 0; window.watching = true; (() => { const start = place(); const step = () => { if (!watching) return; if (!drawing()) gone++; else far = Math.max(far, Math.abs(place().page - start.page), Math.abs(place().left - start.left)); requestAnimationFrame(step); }; step(); })()`);
   // Marks a line, selects the next one before the mark is saved into the file, and waits for the refreshed file to be drawn.
   const markAndWait = async (name, kind) => {
     await select(0.35); await pause(300);
     const before = await js('place()'), marks = await js("document.querySelectorAll('[data-mark-id]').length");
-    await js(`window.old = drawing(); window.gone = 0; window.far = 0; window.watching = true; (() => { const start = place(); const step = () => { if (!watching) return; if (!drawing()) gone++; else far = Math.max(far, Math.abs(place().page - start.page), Math.abs(place().left - start.left)); requestAnimationFrame(step); }; step(); })()`);
+    await watch();
     await js(`document.querySelector('[data-dock-tool=${kind}]').click()`);
     await until(`document.querySelectorAll('[data-mark-id]').length > ${marks}`, `${name} saved`, 8000);
     await select(0.7);
@@ -81,13 +83,54 @@ async function run(win) {
     await shot(name.replaceAll(' ', '-'));
     await js("getSelection().removeAllRanges(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await pause(500);
   };
-  await scrollBy(260); await markAndWait('one page highlight', 'highlight');
-  await scrollBy(120); await markAndWait('one page underline', 'underline');
+  const words = lang === 'ar' ? { note: 'تعليق للتجربة', reply: 'رد لم يُرسل بعد' } : { note: 'A test comment', reply: 'a reply not sent yet' };
+  const refreshed = async (name, before, act) => {
+    await watch(); await act();
+    await until('drawing() && drawing() !== old', `${name}: the file was refreshed`, 15_000);
+    await pause(1200);
+    const after = await js('watching = false; ({ ...place(), gone, far })');
+    check(`${name}: the page stays where it was`, after.far < 2 && Math.abs(after.page - before.page) < 2, JSON.stringify({ before, after }));
+    check(`${name}: the page never disappears`, after.gone === 0, `${after.gone} frames`);
+  };
+  // Posts a comment on words or on a spot of the page, and starts typing a reply before it is saved into the file.
+  const commentAndWait = async (name, onWords) => {
+    const before = await js('place()');
+    if (onWords) { await select(0.35); await js("document.querySelector('[data-selection-comment]').click()"); }
+    else {
+      const spot = await js('(() => { const r = lines()[2]; return { x: r.x + 20, y: r.bottom + 2 }; })()');
+      for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, x: Math.round(spot.x), y: Math.round(spot.y), button: 'right', clickCount: 1 });
+      await until("!!document.querySelector('[role=menu]')", `${name}: page menu`, 5000);
+      await js("[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(e => /comment|تعليق/i.test(e.textContent)).click()");
+    }
+    await until("!!document.querySelector('[data-comment-text]')", `${name}: comment window`, 5000);
+    await pause(400);
+    const typing = await js("document.activeElement?.matches('[data-comment-text]') || (document.activeElement?.outerHTML ?? 'nothing').slice(0, 120)");
+    check(`${name}: the comment is ready to type in`, typing === true, String(typing));
+    await win.webContents.insertText(words.note);
+    await until("!document.querySelector('[data-comment-post]').disabled", `${name}: post button`, 5000);
+    await refreshed(name, before, async () => {
+      await js("window.known = [...document.querySelectorAll('[data-mark-id]')].map(e => e.dataset.markId); document.querySelector('[data-comment-post]').click()");
+      const sign = "[...document.querySelectorAll('[data-comment-icon], [data-pdf-mark=pin], .pdf-page-container [data-mark-id]')].find(e => !known.includes(e.dataset.markId) && e.dataset.markId !== 'comment-draft')";
+      await until(`!!${sign}`, `${name}: posted`, 5000);
+      await js(`${sign}.click()`);
+      await until("(e => !!e && getComputedStyle(e).visibility === 'visible')(document.querySelector('[data-comment-reply-text]'))", `${name}: opened again`, 5000);
+      await js("document.querySelector('[data-comment-reply-text]').focus()");
+      await win.webContents.insertText(words.reply);
+    });
+    const left = await js("({ reply: document.querySelector('[data-comment-reply-text]')?.value ?? null, focused: document.activeElement?.matches('[data-comment-reply-text]') ?? false, windows: document.querySelectorAll('[data-comment-window]').length })");
+    check(`${name}: the comment stays open with the reply being typed`, left.reply === words.reply && left.focused, JSON.stringify(left));
+    check(`${name}: the comment is on the page`, await js("document.querySelectorAll('.pdf-page-container [data-mark-id]').length > 0"));
+    await shot(name.replaceAll(' ', '-'));
+    await js("document.querySelector('[data-comment-close]')?.click()"); await pause(500);
+  };
+  const markOrComment = async name => comments ? (await commentAndWait(`${name} comment on words`, true), await commentAndWait(`${name} comment on the page`, false)) : markAndWait(`${name} highlight`, 'highlight');
+  await scrollBy(260); await markOrComment('one page');
+  if (!comments) { await scrollBy(120); await markAndWait('one page underline', 'underline'); }
   for (const mode of ['two-column', 'scrolled']) {
     await js(`(() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === '${mode}')); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${mode}'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await pause(2500);
     if (await js('!box()')) await js("document.querySelector('[data-reader-zoom-in]').click()");
-    await pause(800); await scrollBy(200); await markAndWait(`${mode} highlight`, 'highlight');
+    await pause(800); await scrollBy(200); await markOrComment(mode);
   }
   console.log('pictures in', profile);
 }

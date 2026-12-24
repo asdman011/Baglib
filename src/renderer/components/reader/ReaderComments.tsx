@@ -267,7 +267,11 @@ function CommentWindow({ item, place, save, onClose, onExpand, onPosted, onThrea
     return () => observer.disconnect();
   }, [keepInside]);
   useLayoutEffect(() => { if (expanded) quickNoteFrame.syncGeometry(); }, [at, expanded]);
-  useEffect(() => { if (place.reply) replyBox.current?.focus(); }, [place.reply]);
+  // The window is hidden until it has its place, and nothing hidden can be given the cursor.
+  useEffect(() => {
+    if (place.reply) replyBox.current?.focus({ preventScroll: true });
+    else if (placed) panel.current?.querySelector<HTMLElement>('[data-comment-text]')?.focus({ preventScroll: true });
+  }, [place.reply, placed]);
 
   const load = useCallback(async () => {
     if (isDraft) return;

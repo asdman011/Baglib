@@ -1,3 +1,11 @@
+### 2026-12-24 — Claude Code (Opus 5.6) — KEY-788: a new comment box has the cursor at once; KEY-786 checked with comments
+
+- **KEY-786 follow-up:** adding a comment does not move the page. Checked live with comments on words and on a spot of the page, in one page, two pages and continuous scroll, on the real Arabic and English PDFs. The page never moved or disappeared, and a reply being typed while the file was refreshed kept its text and the cursor.
+- **KEY-788, found by that check:** the comment window is hidden until it has its place, and a hidden field cannot take focus, so `autoFocus` did nothing and typing went nowhere until the box was clicked. The box now gets the cursor once the window is shown.
+- **Files:** `src/renderer/components/reader/ReaderComments.tsx`, `scripts/key786-live/main.cjs` (new `comments` option).
+- **Checked:** comments 60/60 (before the fix the "ready to type in" check failed in all 12 cases); marks 32/32; tsc, `build:renderer`, `build:main` and ESLint on the changed component clean; full tests 3771/3771.
+- **Limits:** posting a reply was not driven; only typing one was.
+
 ### 2026-12-24 — Claude Code (Opus 5.6) — KEY-786: saving a mark no longer moves the page to its top
 
 - **Cause:** about two seconds after a mark is made it is saved into the PDF. The view source then gets a new key and address, and `PdfNativeViewer` showed its loading state, unmounted the pages and rebuilt them at scroll 0. All three view modes were affected; the next text selection was lost too.
