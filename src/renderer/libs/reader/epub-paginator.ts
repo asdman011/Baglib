@@ -41,7 +41,7 @@ function splitLongParagraph(pHtml: string, pText: string, maxChars = 1500): Arra
   for (const sentence of sentences) {
     if (curText.length + sentence.length > maxChars && curText.length > 0) {
       chunks.push({
-        html: `<p class="indent-4 leading-relaxed">${curText.trim()}</p>`,
+        html: `<p class="indent-4">${curText.trim()}</p>`,
         text: curText.trim(),
       });
       curText = '';
@@ -51,7 +51,7 @@ function splitLongParagraph(pHtml: string, pText: string, maxChars = 1500): Arra
 
   if (curText.trim().length > 0) {
     chunks.push({
-      html: `<p class="indent-4 leading-relaxed">${curText.trim()}</p>`,
+      html: `<p class="indent-4">${curText.trim()}</p>`,
       text: curText.trim(),
     });
   }
@@ -80,7 +80,7 @@ export function extractContentBlocks(htmlOrText: string): Array<{ tag: string; h
       } else {
         blocks.push({
           tag: 'p',
-          html: `<p class="indent-4 leading-relaxed">${trimmed}</p>`,
+          html: `<p class="indent-4">${trimmed}</p>`,
           text: trimmed,
         });
       }
@@ -88,8 +88,8 @@ export function extractContentBlocks(htmlOrText: string): Array<{ tag: string; h
     return blocks;
   }
 
-  // HTML content: extract major block-level elements
-  const blockRegex = /<(h[1-6]|p|blockquote|figure|table|ul|ol|pre|div|section)(?:\s+[^>]*)?>([\s\S]*?)<\/\1>|<(img|hr)(?:\s+[^>]*)?\/?>/gi;
+  // HTML content: extract major block-level elements. EPUB 3 writes a footnote as an <aside> with an id, which its number needs.
+  const blockRegex = /<(h[1-6]|p|blockquote|figure|table|ul|ol|dl|pre|aside|div|section)(?:\s+[^>]*)?>([\s\S]*?)<\/\1>|<(img|hr)(?:\s+[^>]*)?\/?>/gi;
   const blocks: Array<{ tag: string; html: string; text: string }> = [];
   let match: RegExpExecArray | null;
 
@@ -119,7 +119,7 @@ export function extractContentBlocks(htmlOrText: string): Array<{ tag: string; h
     const cleanText = htmlOrText.replace(/<[^>]+>/g, '').trim();
     blocks.push({
       tag: 'div',
-      html: `<div class="leading-relaxed">${htmlOrText}</div>`,
+      html: `<div>${htmlOrText}</div>`,
       text: cleanText,
     });
   }

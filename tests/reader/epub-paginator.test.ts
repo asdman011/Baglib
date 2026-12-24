@@ -20,6 +20,13 @@ describe('EPUB Paginator & Multi-Format Screen Chunking Engine Tests', () => {
       assert.equal(blocks[2].text, 'Paragraph 3 text.');
     });
 
+    it('keeps an EPUB 3 footnote whole, with the address its number points at (KEY-804)', () => {
+      const blocks = extractContentBlocks('<p>Text<a href="#n1">1</a></p><aside epub:type="footnote" id="n1"><p>The note.</p></aside><dl><dt>Term</dt><dd>Meaning</dd></dl>');
+      assert.deepEqual(blocks.map(block => block.tag), ['p', 'aside', 'dl']);
+      assert.match(blocks[1].html, /id="n1"/);
+      assert.equal(blocks[1].text, 'The note.');
+    });
+
     it('extracts structured HTML headings and paragraphs into discrete blocks', () => {
       const html = `
         <h1>باب في أصول العلم</h1>

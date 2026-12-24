@@ -95,12 +95,61 @@ function reset(end: HTMLElement, layer: HTMLElement) {
   layer.classList.remove('selecting');
 }
 
+/**
+ * KEY-804: where in the text a point beside a line belongs: the nearest letter edge of the nearest run on that line.
+ * The side on which a run begins is measured, so it holds for Arabic, for English, and for files that keep Arabic reversed.
+ */
+export function caretBeside(layer: HTMLElement, x: number, y: number): { node: Text; offset: number } | null {
+  let best: { node: Text; box: DOMRect } | null = null, least = Infinity;
+  for (const span of layer.querySelectorAll<HTMLElement>('span')) {
+    const node = span.firstChild;
+    // A word of a scan keeps the space after it in a text of its own.
+    if (span.childElementCount || node?.nodeType !== 3 || !node.textContent?.trim()) continue;
+    const box = span.getBoundingClientRect();
+    const down = Math.max(box.top - y, y - box.bottom, 0);
+    if (!box.width || down > box.height * 0.6) continue;
+    const distance = Math.max(box.left - x, x - box.right, 0) + down * 4;
+    if (distance < least) { least = distance; best = { node: node as Text, box }; }
+  }
+  if (!best) return null;
+  const { node } = best, range = node.ownerDocument.createRange(), text = node.data;
+  const letter = (index: number) => { range.setStart(node, index); range.setEnd(node, index + 1); return range.getBoundingClientRect(); };
+  const last = text.trimEnd().length;
+  const startsLeft = letter(0).left <= letter(last - 1).left;
+  let offset = 0;
+  least = Infinity;
+  for (let index = 0; index < last; index++) {
+    const box = letter(index);
+    if (!box.width) continue;
+    for (const [edge, at] of [[startsLeft ? box.left : box.right, index], [startsLeft ? box.right : box.left, index + 1]]) {
+      if (Math.abs(edge - x) < least) { least = Math.abs(edge - x); offset = at; }
+    }
+  }
+  return { node, offset };
+}
+
+/** Where a drag began, when it began beside the words and not on them. */
+let beside: { layer: HTMLElement; x: number; y: number } | null = null;
+
+/** A drag that began and ended beside the words selects nothing by itself: the browser puts both ends in one place. */
+function selectFromBeside(event: PointerEvent) {
+  const from = beside, selection = document.getSelection();
+  beside = null;
+  if (!from || !selection || !selection.isCollapsed || Math.abs(event.clientX - from.x) < 8) return;
+  const start = caretBeside(from.layer, from.x, from.y), end = caretBeside(from.layer, event.clientX, event.clientY);
+  if (start && end) selection.setBaseAndExtent(start.node, start.offset, end.node, end.offset);
+}
+
 function listen() {
   if (listening || typeof document === 'undefined') return;
   listening = true;
-  document.addEventListener('pointerdown', () => { pointerDown = true; });
-  document.addEventListener('pointerup', () => { pointerDown = false; layers.forEach(reset); });
-  window.addEventListener('blur', () => { pointerDown = false; layers.forEach(reset); });
+  document.addEventListener('pointerdown', event => {
+    pointerDown = true;
+    const layer = event.button === 0 ? [...layers].find(([element, end]) => event.target === element || event.target === end)?.[0] : undefined;
+    beside = layer ? { layer, x: event.clientX, y: event.clientY } : null;
+  });
+  document.addEventListener('pointerup', event => { pointerDown = false; layers.forEach(reset); selectFromBeside(event); });
+  window.addEventListener('blur', () => { pointerDown = false; beside = null; layers.forEach(reset); });
   document.addEventListener('keyup', () => { if (!pointerDown) layers.forEach(reset); });
   document.addEventListener('selectionchange', () => {
     const selection = document.getSelection();

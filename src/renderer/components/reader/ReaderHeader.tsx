@@ -1,7 +1,7 @@
 'use client';
 import { matchesShortcut } from '../actions/shortcuts';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, Menu as MenuIcon, BookOpenText, MoreHorizontal, Save, Settings, Wrench, ZoomIn, ZoomOut, Check, FileType2, PencilRuler } from 'lucide-react';
+import { ALargeSmall, ArrowLeft, ChevronLeft, ChevronRight, Eye, Search, PanelRight, Maximize2, Menu as MenuIcon, BookOpenText, MoreHorizontal, Save, Settings, Wrench, ZoomIn, ZoomOut, Check, FileType2, PencilRuler } from 'lucide-react';
 import { openSettingsWindow } from '../../utils/settings-navigation';
 import { Button, IconButton } from '../ui/Button';
 import { Menu, type MenuItemProps } from '../ui/Menu';
@@ -288,7 +288,7 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
         <MarkupBarCompact.Provider value={true}>{markupBar}</MarkupBarCompact.Provider>
         <IconButton size="sm" label={t('readerPanelTitle')} data-reader-panel-toggle data-toggle-knowledge aria-pressed={panelOpen} onClick={onPanel} className="shrink-0"><PanelRight className="size-4 rtl:-scale-x-100" /></IconButton>
         <IconButton size="sm" label={t('searchInBook')} data-reader-search onClick={onSearch} className="shrink-0"><Search className="size-4" /></IconButton>
-        {onTools && <IconButton size="sm" label={t(format === 'PDF' ? 'pdfCompactToolsBtn' : 'typographySettings')} data-reader-tools onClick={onTools} className="shrink-0"><Wrench className="size-4" /></IconButton>}
+        {onTools && <IconButton size="sm" label={t(format === 'PDF' ? 'pdfCompactToolsBtn' : 'typographySettings')} data-reader-tools onClick={onTools} className="shrink-0">{format === 'PDF' ? <Wrench className="size-4" /> : <ALargeSmall className="size-4" />}</IconButton>}
         <span data-reader-ocr-status-slot className="inline-flex shrink-0 empty:hidden">{ocrChip}</span>
         <span data-pdf-save-state={saveState} role="status" title={saveLabel ?? t('readerMarksRecorded')} className={saveState === 'saving' || saveState === 'staged' || saveState === 'incident' ? 'inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning' : 'sr-only'}><Check className="size-3" />{saveLabel ?? t('readerMarksRecorded')}</span>
         {onSave && <IconButton size="sm" label={t('pdfSaveDocument')} data-reader-save disabled={saveDisabled} onClick={onSave} className="shrink-0"><Save className="size-4" /></IconButton>}

@@ -4070,7 +4070,7 @@ const SourceBookReader: React.FC = () => {
         onReflow={pdf?.onReflow ?? (effectiveFormat === 'PDF' ? () => setIsReflowModalOpen(true) : undefined)}
         onClose={handleCloseReader} onPanel={() => { pdf?.closeTools(); chrome.open ? panels.close() : chrome.select(chrome.tab); }} panelOpen={chrome.open}
         onSearch={() => { pdf?.closeTools(); chrome.select('search'); }}
-        onTools={isDocx ? undefined : () => { panels.close(); if (pdf?.onTools) pdf.onTools(); else if (!pdf) handleToggleSettings(); }}
+        onTools={isDocx ? undefined : () => { panels.close(); if (pdf?.onTools) pdf.onTools(); else if (!pdf) setIsSettingsOpen(!isSettingsOpen); }}
         onOpenTools={pdf?.onOpenTools && !isDocx ? section => { panels.close(); pdf.onOpenTools?.(section); } : undefined} toolsSection={pdf?.toolsSection}
         onConvertToPdf={(isDocx && activeBook.filePath) || (!pdf && paginatedPages.length) ? () => { void handleSaveBookAsPdf(true); } : undefined} converting={isSavingPdf}
         dockShown={!dockPrefs.hidden} onToggleDock={() => setDockPrefs({ ...dockPrefs, hidden: !dockPrefs.hidden })}
@@ -4855,7 +4855,8 @@ const SourceBookReader: React.FC = () => {
                   fontSize: `${readerFontSize}px`,
                   fontFamily: getFontFamilyStyle(),
                   lineHeight: lineSpacing,
-                }}
+                  '--reader-p-spacing': `${paragraphSpacing}em`,
+                } as React.CSSProperties}
               >
                 {isLoadingFile || isPaginating ? (
                   <div className="h-64 flex flex-col items-center justify-center text-muted gap-3" role="status">

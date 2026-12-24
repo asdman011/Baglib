@@ -438,6 +438,29 @@ html[lang='en'] .font-display { word-spacing: 0.14em; }
   width: 100% !important;
 }
 
+/* The page of an EPUB and of every other file whose text flows (KEY-804). Tailwind takes the browser's own styles away, so
+   without these a heading, a list and a paragraph all look the same. Sizes follow the letter size the reader chose. */
+@layer components {
+  .prose-slate :where(p, ul, ol, dl, blockquote, pre, table, figure, hr, aside) { margin-block: var(--reader-p-spacing, 0.8em); }
+  .prose-slate :where(h1, h2, h3, h4, h5, h6) { margin-block: 1.3em 0.5em; font-weight: 700; line-height: 1.5; text-wrap: balance; }
+  .prose-slate :where(h1) { font-size: 1.6em; }
+  .prose-slate :where(h2) { font-size: 1.35em; }
+  .prose-slate :where(h3) { font-size: 1.15em; }
+  .prose-slate > :where(:first-child) { margin-block-start: 0; }
+  .prose-slate :where(ul, ol) { padding-inline-start: 1.6em; }
+  .prose-slate :where(ul) { list-style: disc; }
+  .prose-slate :where(ol) { list-style: decimal; }
+  .prose-slate :where(ol:dir(rtl)) { list-style: arabic-indic; }
+  .prose-slate :where(li) { margin-block: 0.25em; }
+  .prose-slate :where(blockquote) { padding-inline-start: 1em; border-inline-start: 3px solid color-mix(in srgb, currentColor 30%, transparent); }
+  .prose-slate :where(pre) { overflow-x: auto; }
+  .prose-slate :where(th, td) { padding: 0.35em 0.6em; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+  .prose-slate :where(aside, figcaption) { font-size: 0.9em; }
+  .prose-slate :where(figcaption) { text-align: center; }
+  .prose-slate :where(img, svg) { margin-inline: auto; }
+  .prose-slate :where(a[href]) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 0.2em; }
+}
+
 /* Persistent EPUB & Reflowable Highlight Marks */
 mark.baglib-highlight {
   color: inherit !important;

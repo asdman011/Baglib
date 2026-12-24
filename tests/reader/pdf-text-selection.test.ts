@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeNormalizedRects, selectionBlocks } from '../../src/renderer/libs/reader/pdf-text-selection';
+import { caretBeside, mergeNormalizedRects, selectionBlocks } from '../../src/renderer/libs/reader/pdf-text-selection';
 
 // KEY-335: a multi-line PDF selection reads as one connected shape, one block per line.
 test('word boxes on one line become one block, even with small gaps between spans', () => {
@@ -60,4 +60,38 @@ test('client rects become page percentages and boundary leaks are dropped', () =
   assert.equal(blocks.length, 1);
   assert.equal(blocks[0].x, 10);
   assert.equal(blocks[0].y, 20);
+});
+
+// KEY-804: a drag that begins beside a line must know which letter it meant.
+/** A page of runs whose letters are 10 wide; `rtl` runs begin at their right edge. */
+function pageOf(runs: { text: string; left: number; top: number; rtl?: boolean }[]) {
+  const spans = runs.map(({ text, left, top, rtl }) => {
+    const width = text.trimEnd().length * 10, rect = (x: number, w: number) => ({ left: x, right: x + w, top, bottom: top + 20, width: w, height: 20 });
+    const node = { nodeType: 3, data: text, textContent: text, ownerDocument: { createRange: () => {
+      let at = 0;
+      return { setStart: (_: unknown, index: number) => { at = index; }, setEnd: () => {}, getBoundingClientRect: () => rect(rtl ? left + width - (at + 1) * 10 : left + at * 10, 10) };
+    } } };
+    return { firstChild: node, childElementCount: 0, getBoundingClientRect: () => rect(left, width) };
+  });
+  return { querySelectorAll: () => spans } as unknown as HTMLElement;
+}
+const at = (layer: HTMLElement, x: number, y: number) => { const found = caretBeside(layer, x, y); return found && [found.node.data, found.offset]; };
+
+test('a point beside an English line is its first or last letter', () => {
+  const layer = pageOf([{ text: 'Try ', left: 100, top: 50 }, { text: 'this', left: 140, top: 50 }, { text: 'below', left: 100, top: 90 }]);
+  assert.deepEqual(at(layer, 20, 60), ['Try ', 0]);
+  assert.deepEqual(at(layer, 400, 60), ['this', 4]);
+  assert.deepEqual(at(layer, 121, 60), ['Try ', 2]);
+  assert.deepEqual(at(layer, 20, 98), ['below', 0]);
+});
+
+test('a point beside an Arabic line is the letter on that side', () => {
+  const layer = pageOf([{ text: 'العلم', left: 200, top: 50, rtl: true }, { text: 'صيد', left: 160, top: 50, rtl: true }]);
+  assert.deepEqual(at(layer, 400, 60), ['العلم', 0]);
+  assert.deepEqual(at(layer, 20, 60), ['صيد', 3]);
+});
+
+test('a point far from every line belongs to none', () => {
+  assert.equal(at(pageOf([{ text: 'Try', left: 100, top: 50 }]), 100, 300), null);
+  assert.equal(at(pageOf([]), 100, 60), null);
 });
