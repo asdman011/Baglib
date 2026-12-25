@@ -61,6 +61,50 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
       check(`no title covers another (up to ${most} on a page)`, wrong.length === 0, wrong.join(' '));
       win.setContentSize(1000, 700); await pause(900); await goto(57); const narrow = await look(); await shot('themes-narrow'); check('nor in a narrow window', !narrow.over && !narrow.hidden, JSON.stringify(narrow)); win.setContentSize(1440, 900);
     },
+    /** KEY-819: words chosen in a book have the app's one menu. */
+    async bookmenu() {
+      await js("document.querySelector('[data-first-step=read], [data-first-step]').click()"); await until("document.querySelectorAll('.pdf-page-container .textLayer span').length > 3", 'the book', 40_000); await pause(1200);
+      const at = await js("(() => { const s = [...document.querySelectorAll('.pdf-page-container .textLayer span')].find(e => e.textContent.trim().length > 6 && e.checkVisibility()), r = s.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+      for (const n of [1, 2]) for (const kind of ['mouseDown', 'mouseUp']) input(kind, at.x, at.y, { clickCount: n }); await pause(700); for (const kind of ['mouseDown', 'mouseUp']) input(kind, at.x, at.y, { button: 'right' });
+      await until("!!document.querySelector('[role=menu]')", 'the menu'); const ids = await js("[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(e => e.dataset.menuAction).join()"); check('the menu of words in a book', ids === 'lookup,explain,highlight,note,makeCard,copy,more-actions', ids); await shot('book-menu');
+      await js("document.querySelector('[data-menu-swatch=emerald]').click()"); await until("document.querySelectorAll('.pdf-page-container [data-mark-id]').length > 0", 'the highlight'); check('a colour beside the item marks the words', true);
+    },
+    /** KEY-819: the notes screen: citations, a list with the passages, folders that move, a note without a Save button, and the one menu in a book. */
+    async notes() {
+      const shown = "(s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 1))", frame = "document.querySelector('[data-quicknote-frame]').contentDocument";
+      const save = note => js(`window.electronAPI.studyNotes.save(${JSON.stringify({ aliases: [], tags: [], ...note })}).then(n => n.id)`), kept = id => js(`window.electronAPI.studyNotes.list().then(l => l.find(n => n.id === '${id}')?.content ?? null)`);
+      await until("window.electronAPI.quran.readerCatalog().then(r => r.ok && r.data.sources.some(s => s.kind === 'script'))", 'the text of the Quran', 180_000);
+      const words = '[[quran:hafs:1:4|1:4]]\n\nCompare this with [[quran:hafs:14:20|14:20]] today.\n\nFSRS تؤخر البطاقة التي أحفظها جيدًا.\n\nتجويد lessons are on Sunday.';
+      const id = await save({ title: 'One word', tags: ['tajweed'], content: words }); await save({ title: 'Plain', content: 'Just words.' });
+      await click('[data-pinned-place=notes]'); await until(`!!document.querySelector('[data-study-note="${id}"]')`, 'the list', 40_000); await js("document.querySelector('[data-tour-offer-no]')?.click()"); await click(`[data-study-note="${id}"]`);
+      const from = ar ? 'الفاتحة: ٤' : 'Al-Fatihah 1:4';
+      await until(`${shown}('[data-note-passage]')[0]?.innerText.includes('${from}')`, 'the passage over the note'); await until(`${frame}.querySelectorAll('affine-link a').length === 1`, 'the note is open', 40_000); await pause(500); await shot('notes-page');
+      check('the ayah stands over the note, with a dash and its surah', await js(`(t => t.includes('— ${from}') && /[\\u0600-\\u06ff]{3}/.test(t))(${shown}('[data-note-passage]')[0].innerText)`));
+      check('the list has the ayah and its surah', await js(`(e => !!e.querySelector('[data-note-passage-line]') && e.innerText.includes('${from}'))(document.querySelector('[data-study-note="${id}"]'))`));
+      check('no bracketed link is in sight', await js(`!(document.body.innerText + ${frame}.querySelector('affine-note').innerText).includes('[[')`));
+      const sides = await js(`[...${frame}.querySelectorAll('.affine-paragraph-block-container')].map(e => e.getAttribute('dir')).join()`); check('a line stands on the side of its language', sides === 'ltr,rtl,ltr', sides);
+      check('one bar over the note', await js(`(() => { const p = ${shown}('[data-note-editor-pane]')[0].getBoundingClientRect(), t = ${shown}('[data-note-editor-title]')[0].getBoundingClientRect(); return t.top - p.top < 90; })()`));
+      const text = await box('[data-quicknote-frame]'), line = await js(`(r => ({ x: r.right, y: r.top + r.height / 2 }))(${frame}.querySelector('.affine-paragraph-block-container .inline-editor').getBoundingClientRect())`);
+      for (const kind of ['mouseDown', 'mouseUp']) input(kind, text.x + line.x - 4, text.y + line.y); await pause(300); await key('End'); await type(' More.'); await until(`window.electronAPI.studyNotes.list().then(l => l.find(n => n.id === '${id}').content.includes('today. More.'))`, 'saved without a button', 15_000);
+      check('the note keeps its links as they were written', await kept(id) === words.replace('today.', 'today. More.'), await kept(id));
+      // Folders
+      const order = () => js("[...document.querySelectorAll('[data-notes-folder]')].map(e => e.dataset.notesFolder).filter(Boolean).join()"), before = await order();
+      check('there are folders to move', before === 'quran,sunnah,other' || before === 'quran,other', before);
+      const a = await box('[data-notes-folder=other]'), b = await box('[data-notes-folder=quran]');
+      input('mouseMove', a.x + 40, a.y + 10); input('mouseDown', a.x + 40, a.y + 10); for (let i = 1; i <= 8; i++) { input('mouseMove', a.x + 40, a.y + 10 + (b.y + 4 - a.y - 10) * i / 8, { modifiers: ['leftButtonDown'] }); await pause(60); } await shot('notes-folder-drag'); input('mouseUp', b.x + 40, b.y + 4); await pause(600);
+      if (!(await order()).startsWith('other')) { await js("document.querySelector('[data-notes-folder=other]').focus()"); for (let i = 0; i < 3 && !(await order()).startsWith('other'); i++) { win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Up', modifiers: ['alt'] }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Up', modifiers: ['alt'] }); await pause(500); } check('moved by the keyboard (the drag of this test window does not start a real one)', true); }
+      check('a folder has another place', (await order()).startsWith('other,quran'), await order());
+      // A new note
+      await click('[data-new-note-button]'); await until(`${shown}('[data-note-editor-title]')[0]?.value === '' && ${frame}.querySelector('affine-note') && !${frame}.querySelector('affine-link')`, 'an empty note'); await pause(900); await click('[data-note-editor-title]'); await type('Begun now'); await key('Return'); await pause(400); await type('Its first words'); await until("window.electronAPI.studyNotes.list().then(l => l.some(n => n.title === 'Begun now' && n.content === 'Its first words'))", 'the new note is kept', 12_000); await type(' and more'); await until("window.electronAPI.studyNotes.list().then(l => l.some(n => n.content === 'Its first words and more'))", 'and goes on', 15_000);
+      check('it is one note', await js("window.electronAPI.studyNotes.list().then(l => l.filter(n => n.content.startsWith('Its first')).length)") === 1); await shot('notes-new');
+      const right = async selector => { const at = await box(selector); for (const kind of ['mouseDown', 'mouseUp']) input(kind, at.x + Math.min(at.w / 2, 120), at.y + 20, { button: 'right' }); await until("!!document.querySelector('[role=menu]')", 'the menu'); };
+      const menu = () => js("[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(e => e.dataset.menuAction).join()");
+      await right(`[data-study-note="${id}"]`); check('the menu: open, keep, take, the rest', await menu() === 'source,lists,add-to-folder,srs,copy,export,more-actions,delete', await menu()); await shot('notes-menu'); await key('Escape');
+      // Its source opens the Quran.
+      await click(`[data-study-note="${id}"]`); await until(`${frame}.querySelectorAll('affine-link a').length === 1`, 'the note again'); await pause(600);
+      const link = await js(`(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))(${frame}.querySelector('affine-link a').getBoundingClientRect())`), at = await box('[data-quicknote-frame]'); for (const kind of ['mouseDown', 'mouseUp']) input(kind, at.x + link.x, at.y + link.y);
+      await until("!!document.querySelector('[data-quran-reader]') || !!document.querySelector('[data-quran-strip]')", 'the citation opens the Quran', 40_000); check('a citation in the text opens its source', true);
+    },
     /** KEY-817: one menu, reciting a range, auto-scroll, ribbons, note marks, the bar and the subjects. */
     async marks() {
       await openQuran();

@@ -6,22 +6,14 @@ import {
   ArrowRight,
   BookOpen,
   FileEdit,
-  FolderMinus,
-  MoreVertical,
+  Ellipsis,
+  ImagePlus,
+  Mic,
   PanelRightClose,
   PanelRightOpen,
-  Plus,
-  Save,
-  Sparkles,
-  Tag,
-  Trash2,
   X,
   Download,
   FileType,
-  MessageSquareQuote,
-  FileText,
-  Frame,
-  Copy,
   FileDown,
   Globe,
   KanbanSquare,
@@ -33,29 +25,28 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { Modal } from '../ui';
-import { NOTE_TEMPLATES, noteHtmlDocument, noteTemplateMarkdown } from '../../../shared/note-export-html';
+import { NOTE_TEMPLATES, noteHtmlDocument, noteTemplateMarkdown, withPassageHtml } from '../../../shared/note-export-html';
 import type { TranslationKey } from '../../translations';
-import { openExplainBack } from '../ai/ExplainBackModal';
 import { useTabOptional, useWorkspace, type TabSnapshotSaveReason } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
-import { Button, IconButton } from '../ui/Button';
-import { Chip } from '../ui/Chip';
-import { Menu } from '../ui/Menu';
+import { Button } from '../ui/Button';
+import { Menu, type MenuItemProps } from '../ui/Menu';
 import { StudyNoteEditor, type StudyNoteEditorHandle } from './StudyNoteEditor';
 import { quickNoteFrame } from './QuickNoteFrameHost';
 import { NoteFramePlace } from './NoteFramePlace';
 import { useNoteKeeper } from '../../hooks/useNoteKeeper';
-import { MAX_NOTE_LENGTH } from '../../libs/note-keeper';
 import { StudyNoteContent } from './StudyNoteContent';
-import { NotePictureButton } from './NotePictureButton';
+import { PICTURE_TYPES } from '../../../shared/note-pictures';
 import { useNotePictures } from '../../hooks/useNotePictures';
 import { VoiceNoteRecorder } from './VoiceNoteRecorder';
 import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
 import type { LinkOpenOptions } from '../../utils/use-study-link';
-import { ItemListButtons } from '../lists/PersonalListControls';
-import { noteListRef } from '../../../shared/personal-lists';
-import { detectTextDirection } from '../dashboard/QuickNoteScratchpad';
+import { lineSide } from '../../../shared/line-side';
+import { withSource } from '../../../shared/note-source';
+import { cite, sourceOf, readyFacts, useNoteSource } from '../../libs/source-facts';
+import { NotePassage } from './NotePassage';
+import { oneMenu } from '../actions/one-menu';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { relationLabels } from '../../utils/relation-labels';
 import { searchCorpus } from '../../utils/corpus-lookup';
@@ -65,16 +56,14 @@ import { cardsFromLine } from '../../../shared/note-cards';
 import { useToast } from '../ui/Toast';
 import { registerActiveNoteInserter } from '../../utils/active-note-insert';
 
+/** What only the open note can do: its document formats, and what goes into its text. */
+export interface NoteOwnActions { exports: MenuItemProps[]; more: MenuItemProps[] }
+
 export interface NoteEditorPaneProps {
   note?: StudyNote | null;
   notes?: StudyNote[];
   initialContent?: string;
   onSaved?: (note?: StudyNote) => void;
-  onDelete?: (note: StudyNote) => void;
-  /** KEY-776: a copy of the note, as the Editor's Duplicate. */
-  onDuplicate?: (note: StudyNote) => void;
-  onMemorize?: (note: StudyNote) => void;
-  onOpenAssistant?: () => void;
   onExportMarkdown?: () => void;
   onExportWord?: () => void;
   onBack?: () => void;
@@ -86,6 +75,10 @@ export interface NoteEditorPaneProps {
   onOpenTarget?: (target: string, options?: LinkOpenOptions) => void;
   /** KEY-320: a paragraph to show; switches to preview so the parent can highlight it. */
   focusAnchor?: { anchor: string; at: number } | null;
+  /** KEY-819: where the note is filed, as the folders are named. */
+  place?: string;
+  /** The note's menu, the same as in the list; the pane adds what only an open note has. */
+  menu?: (own: NoteOwnActions) => MenuItemProps[];
 }
 
 const DRAFT_KEY = 'dashboard.scratchpad.draft.v1';
@@ -95,10 +88,6 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   notes: propNotes,
   initialContent,
   onSaved,
-  onDelete,
-  onDuplicate,
-  onMemorize,
-  onOpenAssistant,
   onExportMarkdown,
   onExportWord,
   onBack,
@@ -108,6 +97,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   draftKey: ownDraftKey,
   onOpenTarget,
   focusAnchor,
+  place,
+  menu,
 }) => {
   const { books, dir, t, lang, openBookForReading, refreshTags, researchEditorAvailable, theme } = useWorkspace();
   // KEY-484: notes open in BagLib's AFFINE block editor (the shared quick-note frame) whenever it is available; the
@@ -115,6 +106,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const [asMarkdown, setAsMarkdown] = useState(false);
   const useBlockSuite = !!researchEditorAvailable && !asMarkdown;
   const pictures = useNotePictures();
+  // KEY-819: the source a note stands under is shown over its text; the editor has the reader's own words.
+  const leadRef = useRef<{ lead: string } | null>(null);
+  const bodyOf = (text: string) => { const source = sourceOf(text); leadRef.current = source; return source ? source.body : text; };
+  const wholeOf = (body: string) => withSource(leadRef.current, body);
+  const loadFrame = async (text: string, autoFocus?: boolean) => { await readyFacts(text); if (slotRef.current) await quickNoteFrame.loadMarkdown(slotRef.current, bodyOf(text), autoFocus); };
+  const frameText = async () => { const body = await quickNoteFrame.getMarkdown(slotRef.current).catch(() => null); return body === null ? null : wholeOf(body); };
   const addPictures = async (files: File[]) => {
     if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
       const kept = pictures.sift(files);
@@ -128,9 +125,14 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     contentRef.current = next;
     setContent(next);
     setIsDirty(true);
-    if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
+    if (slotRef.current) void loadFrame(next);
   };
   const [frameHere, setFrameHere] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const headRef = useRef<HTMLElement>(null);
+  // A new note has its id from the start, and is saved at the first pause (KEY-819).
+  const [freshId] = useState(() => note ? undefined : crypto.randomUUID());
   // KEY-715: the note shows its page or its canvas; the canvas is kept beside the note once it has been used.
   const [noteMode, setNoteMode] = useState<'page' | 'edgeless'>('page');
   const hasCanvasRef = useRef(false);
@@ -155,6 +157,9 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   // KEY-776: the Editor's canvas tools, its PDF and web-page export and its templates, for notes in the notes log.
   const [arranged, setArranged] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const pictureInput = useRef<HTMLInputElement>(null);
   const frameLang: 'ar' | 'en' = lang === 'ar' ? 'ar' : 'en';
   const canvasTool = (tool: 'fit' | 'zoomIn' | 'zoomOut') => { quickNoteFrame.canvasTool(slotRef.current, tool); };
   const arrangeSources = async () => {
@@ -172,8 +177,9 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     if (await quickNoteFrame.insertTaskBoard(slotRef.current, t('plannerTasks'), frameLang).catch(() => false)) keepCanvas();
     else showToast({ message: t('studyActionFailed'), type: 'danger' });
   };
+  const exportedHtml = async () => { const html = await quickNoteFrame.exportHtml(slotRef.current).catch(() => null); return html !== null && source ? withPassageHtml(html, passage, cite(source.target, source.label, { lang: frameLang, t, books })) : html; };
   const exportHtml = async () => {
-    const html = await quickNoteFrame.exportHtml(slotRef.current).catch(() => null);
+    const html = await exportedHtml();
     if (html === null) { showToast({ message: t('noteExportFailed'), type: 'danger' }); return; }
     const url = URL.createObjectURL(new Blob([noteHtmlDocument(title, html, frameLang)], { type: 'text/html;charset=utf-8' }));
     const link = document.createElement('a');
@@ -183,7 +189,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const exportPdf = async () => {
-    const html = await quickNoteFrame.exportHtml(slotRef.current).catch(() => null);
+    const html = await exportedHtml();
     const api = window.electronAPI?.studyNotes?.exportPdf;
     if (html === null || !api) { showToast({ message: t('noteExportFailed'), type: 'danger' }); return; }
     try {
@@ -196,12 +202,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     setTemplatesOpen(false);
     if (!template) return;
     const outline = noteTemplateMarkdown(template, frameLang);
-    const current = useBlockSuite ? ((await quickNoteFrame.getMarkdown(slotRef.current).catch(() => null)) ?? content) : content;
+    const current = useBlockSuite ? ((await frameText()) ?? content) : content;
     const next = current.trim() ? `${current.trimEnd()}\n\n${outline}` : outline;
     setContent(next);
     contentRef.current = next;
     setIsDirty(true);
-    if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
+    if (useBlockSuite && slotRef.current) void loadFrame(next);
     if (!title.trim()) setTitle(template.defaultTitle[frameLang]);
     showToast({ message: t('noteTemplateApplied'), type: 'success' });
   };
@@ -212,6 +218,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
 
   const [title, setTitle] = useState(note?.title || '');
   const [content, setContent] = useState(note?.content || initialContent || '');
+  const { source, passage } = useNoteSource(content);
   const [tagsInput, setTagsInput] = useState(note?.tags.join(', ') || '');
   const [aliasesInput, setAliasesInput] = useState(note?.aliases.join(', ') || '');
   const [workId, setWorkId] = useState(note?.workId || '');
@@ -222,7 +229,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     setShownAnchor(focusAnchor);
     if (focusAnchor) setPreview(true);
   }
-  const [saving, setSaving] = useState(false);
+  const saving = false;
   const [isDirty, setIsDirty] = useState(false);
   const [addingTag, setAddingTag] = useState(false);
   const [newTagVal, setNewTagVal] = useState('');
@@ -273,7 +280,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           : draft.content || initialContent || '';
         contentRef.current = draftContent;
         setContent(draftContent);
-        if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, draftContent, true);
+        if (slotRef.current) void loadFrame(draftContent, true);
         setTagsInput(draft.tagsInput || '');
         setAliasesInput(draft.aliasesInput || '');
         setWorkId(draft.workId || '');
@@ -285,6 +292,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   }, [note, initialContent, draftKey]);
 
   const split = (value: string) => [...new Set(value.split(',').map(part => part.trim()).filter(Boolean))];
+  const savedNewRef = useRef(false);
   const fieldsRef = useRef({ title, tagsInput, aliasesInput, workId });
   useEffect(() => { fieldsRef.current = { title, tagsInput, aliasesInput, workId }; });
   const currentValue = () => {
@@ -294,7 +302,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const showText = (text: string) => {
     contentRef.current = text;
     setContent(text);
-    if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, text);
+    if (slotRef.current) void loadFrame(text);
   };
   // KEY-505: an existing note is kept while it is written: a draft at once, the note itself at a pause or on leaving.
   const keeper = useNoteKeeper(note ?? null, {
@@ -302,17 +310,22 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     dirty: isDirty,
     onSaved: (saved) => {
       refreshTags();
+      if (freshId && !savedNewRef.current) { savedNewRef.current = true; void window.electronAPI?.settings?.set(draftKey, null).catch(() => {}); }
       const savedNote = saved && typeof (saved as StudyNote).content === 'string' ? (saved as StudyNote) : undefined;
       window.dispatchEvent(new CustomEvent('baglib:notes-changed', savedNote ? { detail: { action: 'save', note: savedNote } } : undefined));
       if (savedNote) onSaved?.(savedNote);
     },
     onClean: () => setIsDirty(false),
     onShow: shown => { setTitle(shown.title); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); showText(shown.content); },
-  });
+  }, freshId);
   const keeperRef = useRef(keeper);
   useEffect(() => { keeperRef.current = keeper; });
+  // An empty new note is not a note yet.
+  const keepNow = () => { const value = currentValue(); if (note || savedNewRef.current || value.title || value.content.trim()) keeperRef.current.change(value); };
+  const keepNowRef = useRef(keepNow);
+  useEffect(() => { keepNowRef.current = keepNow; });
   const inputsChange = [title, content, tagsInput, aliasesInput, workId].join('\u0000');
-  useEffect(() => { if (note && isDirty) keeperRef.current.change(currentValue()); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [inputsChange, isDirty]);
+  useEffect(() => { if (isDirty) keepNow(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [inputsChange, isDirty]);
 
   // A new note is a draft until it is saved: kept at once, so that closing BagLib loses nothing.
   useEffect(() => {
@@ -322,7 +335,6 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     const timer = setTimeout(keep, 400);
     return () => { clearTimeout(timer); };
   }, [note, isDirty, title, content, tagsInput, aliasesInput, workId, draftKey]);
-  const savedNewRef = useRef(false);
   const newDraftRef = useRef<{ note: boolean; dirty: boolean }>({ note: Boolean(note), dirty: false });
   useEffect(() => { newDraftRef.current = { note: Boolean(note), dirty: isDirty }; });
   useEffect(() => () => {
@@ -335,33 +347,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     if (useBlockSuite) await quickNoteFrame.getMarkdown(slotRef.current);
     const value = currentValue();
     if (!value.title && !value.content.trim()) return true;
-    if (note) {
-      keeper.change(value);
-      const ok = await keeper.flush();
-      if (ok) { setIsDirty(false); onSaved?.(); }
-      else if (keeper.state() === 'failed') showToast({ message: t('studySaveFailed'), type: 'danger' });
-      return ok;
-    }
-    if (value.content.length > MAX_NOTE_LENGTH) { showToast({ message: t('noteTooLong'), type: 'danger' }); return false; }
-    setSaving(true);
-    try {
-      // KEY-324: studyNotes.save already stores book-attached notes (workId) and keeps a reader note's
-      // location. A separate knowledge.save here wrote a malformed payload and reset that location.
-      const savedNote = await window.electronAPI.studyNotes.save({ ...value, id: crypto.randomUUID(), content: value.content.trim() ? value.content : value.title, workId: value.workId || undefined });
-      savedNewRef.current = true;
-      await window.electronAPI?.settings?.set(draftKey, null).catch(() => {});
-      setIsDirty(false);
-      refreshTags();
-      window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'save', note: savedNote } }));
-      onSaved?.(savedNote);
-      return true;
-    } catch (e) {
-      console.error('Failed to save study note:', e);
-      showToast({ message: t('studySaveFailed'), type: 'danger' });
-      return false;
-    } finally {
-      setSaving(false);
-    }
+    keeper.change(value);
+    const ok = await keeper.flush();
+    if (ok) { setIsDirty(false); if (note) onSaved?.(); }
+    else if (keeper.state() === 'failed') showToast({ message: t('studySaveFailed'), type: 'danger' });
+    else if (keeper.state() === 'too-long') showToast({ message: t('noteTooLong'), type: 'danger' });
+    return ok;
   };
 
   // KEY-424 (WS-8): save dirty note before sleeping; a failed save keeps the tab awake.
@@ -396,16 +387,14 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           return `${trimmedBase}${trimmedBase ? '\n\n' : ''}${text.trim()}\n`;
         };
         if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
-          const current = (await quickNoteFrame.getMarkdown(slotRef.current)) ?? contentRef.current;
+          const current = (await frameText()) ?? contentRef.current;
           const next = appendNext(current);
           contentRef.current = next;
           setContent(next);
           setIsDirty(true);
-          if (note) {
-            keeperRef.current.change(currentValue());
-            void keeperRef.current.flush();
-          }
-          if (slotRef.current) await quickNoteFrame.loadMarkdown(slotRef.current, next);
+          keepNowRef.current();
+          void keeperRef.current.flush();
+          if (slotRef.current) await loadFrame(next);
           return;
         }
         if (!useBlockSuite && editorRef.current) {
@@ -417,11 +406,9 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         contentRef.current = next;
         setContent(next);
         setIsDirty(true);
-        if (note) {
-          keeperRef.current.change(currentValue());
-          void keeperRef.current.flush();
-        }
-        if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
+        keepNowRef.current();
+        void keeperRef.current.flush();
+        if (useBlockSuite && slotRef.current) void loadFrame(next);
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -430,25 +417,28 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   keepCanvasRef.current = keepCanvas;
   const noteIdRef = useRef(note?.id);
   noteIdRef.current = note?.id;
-  const effectiveFrameDir = detectTextDirection(content, dir);
+  const side = lineSide(content);
+  const effectiveFrameDir = side === 'auto' ? dir : side;
   useEffect(() => {
-    if (!useBlockSuite || preview || !slotRef.current) return;
+    if (!useBlockSuite || preview || !ready || !slotRef.current) return;
     const slot = slotRef.current;
-    quickNoteFrame.setAppearance({ theme, lang, dir: effectiveFrameDir, fontScale: 1 });
+    quickNoteFrame.setAppearance({ theme, lang, dir: effectiveFrameDir, fontScale: 1.125, wide: true });
     quickNoteFrame.acquire(slot, {
-      initialMarkdown: contentRef.current,
+      initialMarkdown: bodyOf(contentRef.current),
       autoFocus: !note,
-      onChange: markdown => {
+      onChange: body => {
+        const markdown = wholeOf(body);
         if (markdown === contentRef.current) return;
         contentRef.current = markdown;
         setContent(markdown);
         setIsDirty(true);
         // Told here too: the last words come when the pane is already gone.
-        if (note) keeperRef.current.change(currentValue());
+        keepNowRef.current();
       },
       onHashQuery: () => {},
       onSaveShortcut: () => void saveRef.current(),
-      content: () => contentRef.current,
+      content: () => bodyOf(contentRef.current),
+      onScroll: (top, room) => setScrolled(now => now ? top > 0 : top > 48 && room > (headRef.current?.offsetHeight ?? 0) + 160),
       onActive: setFrameHere,
       onUnsafe: () => setAsMarkdown(true),
       onReleased: () => keeperRef.current.released(),
@@ -472,8 +462,14 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     };
     // The pane is remounted per note, so the note's markdown is loaded once per mount (and again after preview).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [useBlockSuite, preview]);
-  useEffect(() => { if (useBlockSuite && !preview) quickNoteFrame.setAppearance({ theme, lang, dir: effectiveFrameDir, fontScale: 1 }); }, [useBlockSuite, preview, theme, lang, effectiveFrameDir]);
+  }, [useBlockSuite, preview, ready]);
+  useEffect(() => { let alive = true; void readyFacts(contentRef.current).then(() => { if (alive) setReady(true); }); return () => { alive = false; }; }, []);
+  useEffect(() => {
+    const record = () => { if (quickNoteFrame.isReady(slotRef.current)) setRecording(true); };
+    window.addEventListener('baglib:note-record', record);
+    return () => window.removeEventListener('baglib:note-record', record);
+  }, []);
+  useEffect(() => { if (useBlockSuite && !preview) quickNoteFrame.setAppearance({ theme, lang, dir: effectiveFrameDir, fontScale: 1.125, wide: true }); }, [useBlockSuite, preview, theme, lang, effectiveFrameDir]);
 
   // A notice above the note moves it; the editor frame is laid over it and follows.
   useLayoutEffect(() => { quickNoteFrame.syncGeometry(); });
@@ -513,7 +509,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     .map((t) => t.trim())
     .filter(Boolean);
 
-  const effectiveDir = detectTextDirection(content, dir);
+  const effectiveDir = effectiveFrameDir;
   const isRtl = dir === 'rtl';
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const PanelToggleIcon = isPanelOpen ? PanelRightClose : PanelRightOpen;
@@ -549,185 +545,54 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     paragraph: t('studyLinkKindParagraph'),
   };
 
-  const menuItems = [
-    // Details and references open as a small window from this menu, not as a side panel (2026-12-03).
-    ...(note && onTogglePanel
-      ? [
-          {
-            label: t('notesPanelDetails'),
-            icon: <PanelToggleIcon className="size-4" />,
-            onClick: onTogglePanel,
-          },
-        ]
-      : []),
-    ...(onOpenAssistant
-      ? [
-          {
-            label: t('assistantOpen'),
-            icon: <Sparkles className="size-4 text-amber-500" />,
-            onClick: onOpenAssistant,
-          },
-        ]
-      : []),
-    ...(note && onMemorize
-      ? [
-          {
-            label: t('srsFromNote'),
-            icon: <BookOpen className="size-4 text-emerald-600" />,
-            onClick: () => onMemorize(note),
-          },
-        ]
-      : []),
-    ...(content.trim()
-      ? [
-          {
-            label: t('explainBackAction'),
-            icon: <MessageSquareQuote className="size-4 text-primary-text" />,
-            onClick: () => openExplainBack({
-              kind: 'note',
-              target: note?.id ? `note:${note.id}` : 'note:draft',
-              label: title.trim() || t('dashScratchpadGeneralNote'),
-              sourceText: content,
-            }),
-          },
-        ]
-      : []),
-    ...(useBlockSuite && !preview
-      ? [
-          {
-            id: 'templates',
-            label: t('researchTemplates'),
-            icon: <LayoutTemplate className="size-4" />,
-            onClick: () => setTemplatesOpen(true),
-          },
-        ]
-      : []),
-    ...(note && onDuplicate
-      ? [
-          {
-            id: 'duplicate',
-            label: t('noteDuplicate'),
-            icon: <Copy className="size-4" />,
-            onClick: () => onDuplicate({ ...note, title, content }),
-          },
-        ]
-      : []),
-    ...(note && useBlockSuite && !preview
-      ? [
-          {
-            id: 'export-pdf',
-            label: t('researchExportPdf'),
-            icon: <FileDown className="size-4" />,
-            onClick: () => void exportPdf(),
-          },
-          {
-            id: 'export-html',
-            label: t('researchExportHtml'),
-            icon: <Globe className="size-4" />,
-            onClick: () => void exportHtml(),
-          },
-        ]
-      : []),
-    ...(note && onExportMarkdown
-      ? [
-          {
-            label: t('noteExportMarkdown'),
-            icon: <Download className="size-4" />,
-            onClick: onExportMarkdown,
-          },
-        ]
-      : []),
-    ...(note && onExportWord
-      ? [
-          {
-            label: t('noteExportWord'),
-            icon: <FileType className="size-4" />,
-            onClick: onExportWord,
-          },
-        ]
-      : []),
-    ...(note && onDelete
-      ? [
-          {
-            label: t('deleteNote'),
-            icon: <Trash2 className="size-4 text-danger" />,
-            onClick: () => {
-              if (window.confirm(t('notesDeleteConfirm'))) {
-                onDelete(note);
-              }
-            },
-            danger: true,
-          },
-        ]
-      : []),
-  ];
+  const detachSource = () => { const kept = sourceOf(contentRef.current); if (!kept) return; const next = kept.body; contentRef.current = next; setContent(next); setIsDirty(true); leadRef.current = null; keepNowRef.current(); };
+  const openTarget = (target: string, options?: LinkOpenOptions) => {
+    if (onOpenTarget) { onOpenTarget(target, options); return; }
+    const book = target.startsWith('book:') ? books.find(item => item.id === target.split(/[:@#]/u)[1]) : undefined;
+    if (book) openBookForReading(book);
+  };
+
+  // What only an open note can do; the rest of the menu is the note's own, as in the list (KEY-819).
+  const own: NoteOwnActions = {
+    exports: note ? [
+      ...(useBlockSuite && !preview ? [
+        { id: 'export-pdf', label: t('researchExportPdf'), icon: <FileDown size={15} />, onClick: () => void exportPdf() },
+        { id: 'export-html', label: t('researchExportHtml'), icon: <Globe size={15} />, onClick: () => void exportHtml() },
+      ] : []),
+      ...(onExportWord ? [{ id: 'export-word', label: t('noteExportWord'), icon: <FileType size={15} />, onClick: onExportWord }] : []),
+      ...(onExportMarkdown ? [{ id: 'export-markdown', label: t('noteExportMarkdown'), icon: <Download size={15} />, onClick: onExportMarkdown }] : []),
+    ] : [],
+    more: [
+      { id: 'picture', label: t('noteAddPicture'), icon: <ImagePlus size={15} />, onClick: () => pictureInput.current?.click() },
+      { id: 'record', label: t('voiceRecordStart'), icon: <Mic size={15} />, onClick: () => setRecording(true) },
+      ...(useBlockSuite && !preview ? [{ id: 'templates', label: t('researchTemplates'), icon: <LayoutTemplate size={15} />, onClick: () => setTemplatesOpen(true) }] : []),
+      ...(!workId ? [{ id: 'book', label: t('noteLinkBook'), icon: <BookOpen size={15} />, onClick: () => setAttaching(true) }] : []),
+      ...(note && onTogglePanel ? [{ id: 'details', label: t('notesPanelDetails'), icon: <PanelToggleIcon size={15} />, onClick: onTogglePanel }] : []),
+    ],
+  };
+  const menuItems = menu ? menu(own) : oneMenu({ take: own.exports, more: own.more }, t);
+  const status = saving || keeper.state() === 'saving' ? t('notesSaving') : keeper.state() === 'failed' ? t('noteSaveFailedKept') : keeper.state() === 'too-long' ? t('noteTooLong')
+    : keeper.state() === 'conflict' ? t('noteConflictShort') : isDirty ? t('notesSaving') : note ? t('notesSaved') : '';
+  const small = noteMode === 'edgeless' || scrolled;
+  const quiet = 'rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus';
 
   return (
     <div
       data-note-editor-pane
-      className="flex-1 min-w-0 min-h-0 flex flex-col bg-surface border-subtle select-text overflow-hidden"
+      className="flex-1 min-w-0 min-h-0 flex flex-col bg-surface-raised border-subtle select-text overflow-hidden"
       dir={dir}
     >
-      {/* Editor Header Bar */}
-      <header className="shrink-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 border-b border-subtle bg-surface" data-note-editor-header>
-        {/* Phones: the title takes its own full-width row; the actions wrap to the row below. */}
-        <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
-          {showBack && onBack && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={onBack}
-              icon={<BackIcon className="size-4" />}
-              data-notes-back-button
-              className="shrink-0 md:hidden"
-             aria-label={t('notesBackToList')}>
-              <span className="hidden sm:inline">{t('notesBackToList')}</span>
-            </Button>
-          )}
-
-          <input
-            type="text"
-            value={title}
-            dir="auto"
-            placeholder={t('dashScratchpadGeneralNote')}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              setIsDirty(true);
-            }}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-                e.preventDefault();
-                void handleSave();
-              }
-            }}
-            data-note-editor-title
-            className="flex-1 min-w-0 font-display font-bold text-base sm:text-lg text-main bg-transparent outline-none truncate placeholder:text-muted"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 ms-auto" data-note-editor-actions>
-          {/* KEY-715: the same note as a page or as a canvas, as in the Editor. */}
-          {useBlockSuite && !preview && (
-            <div role="group" aria-label={t('researchPageMode')} data-note-mode-switch={noteMode} className="inline-flex items-center rounded-lg border border-subtle bg-canvas p-0.5">
-              {([['page', FileText, 'researchPageMode'], ['edgeless', Frame, 'researchEdgelessMode']] as const).map(([mode, Icon, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  data-note-mode={mode}
-                  aria-pressed={noteMode === mode}
-                  disabled={!note}
-                  title={note ? t(label) : t('noteCanvasSaveFirst')}
-                  aria-label={t(label)}
-                  onClick={() => void switchNoteMode(mode)}
-                  className={`rounded-md p-1.5 transition-colors disabled:opacity-40 ${noteMode === mode ? 'bg-surface text-main shadow-xs' : 'text-muted hover:text-main'}`}
-                >
-                  <Icon className="size-3.5" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-          )}
+      {/* The one bar: where the note is, whether it is saved, its page or its canvas, and its menu. */}
+      <header className="shrink-0 flex h-14 items-center gap-1.5 ps-3 pe-3 sm:ps-5" data-note-editor-header>
+        {showBack && onBack && (
+          <button type="button" onClick={onBack} data-notes-back-button aria-label={t('notesBackToList')} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-text/6 md:hidden">
+            <BackIcon className="size-4" aria-hidden="true" /><span>{t('notesTabNotes')}</span>
+          </button>
+        )}
+        <span dir="auto" data-note-place className="min-w-0 flex-1 truncate text-start text-[13.5px] text-muted">{place}</span>
+        <div className="flex shrink-0 items-center gap-1" data-note-editor-actions>
           {useBlockSuite && !preview && noteMode === 'edgeless' && (
-            <div role="toolbar" aria-label={t('noteCanvasTools')} data-note-canvas-tools className="inline-flex items-center gap-0.5 rounded-lg border border-subtle bg-canvas p-0.5">
+            <div role="toolbar" aria-label={t('noteCanvasTools')} data-note-canvas-tools className="inline-flex items-center gap-0.5">
               {([
                 { id: 'fit', Icon: Maximize2, label: 'editorFitToScreen', run: () => canvasTool('fit') },
                 { id: 'zoom-out', Icon: ZoomOut, label: 'researchZoomOut', run: () => canvasTool('zoomOut') },
@@ -737,183 +602,31 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                   : { id: 'arrange', Icon: LayoutGrid, label: 'editorArrangeSources', run: () => void arrangeSources() },
                 { id: 'task-board', Icon: KanbanSquare, label: 'editorInsertKanban', run: () => void insertTaskBoard() },
               ] satisfies { id: string; Icon: typeof Maximize2; label: TranslationKey; run: () => void }[]).map(({ id, Icon, label, run }) => (
-                <button key={id} type="button" data-note-canvas-tool={id} title={t(label)} aria-label={t(label)} onClick={run}
-                  className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface hover:text-main focus-visible:outline-2 focus-visible:outline-primary">
-                  <Icon className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
+                <button key={id} type="button" data-note-canvas-tool={id} title={t(label)} aria-label={t(label)} onClick={run} className="rounded-lg p-2 text-muted transition-colors hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus">
+                  <Icon className="size-4 rtl:-scale-x-100" aria-hidden="true" />
                 </button>
               ))}
             </div>
           )}
-          {/* Save Status pill */}
-          <span className="text-[11px] font-sans px-2 py-0.5 rounded-full bg-canvas border border-subtle text-muted tabular-nums">
-            <span data-note-save-state={keeper.state()}>{saving || keeper.state() === 'saving' ? t('notesSaving') : keeper.state() === 'failed' ? t('noteSaveFailedKept') : keeper.state() === 'too-long' ? t('noteTooLong') : keeper.state() === 'conflict' ? t('noteConflictShort') : isDirty ? t('notesUnsaved') : t('notesSaved')}</span>
-          </span>
-
-          {/* Quick Save Button */}
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={saving || (!title.trim() && !content.trim())}
-            loading={saving}
-            onClick={() => void handleSave()}
-            icon={<Save className="size-3.5" />}
-          >
-            {t('save')}
-          </Button>
-
-          {/* The map of links and the Markdown preview were taken out (2026-12-03): notes are written in the block
-              editor. A link to one paragraph still shows the note read-only, and this goes back to editing. */}
-          {preview && (
-            <IconButton
-              size="sm"
-              label={t('dashScratchpadEdit')}
-              data-note-preview-toggle="preview"
-              onClick={() => setPreview(false)}
-            >
-              <FileEdit className="size-3.5" />
-            </IconButton>
+          <span role="status" data-note-save-state={keeper.state()} className="px-2 text-[12.5px] text-muted">{status}</span>
+          {useBlockSuite && !preview && (
+            <div role="group" aria-label={t('researchPageMode')} data-note-mode-switch={noteMode} className="inline-flex items-center gap-0.5">
+              {([['page', 'noteViewPage'], ['edgeless', 'noteViewCanvas']] as const).map(([mode, label]) => (
+                <button key={mode} type="button" data-note-mode={mode} aria-pressed={noteMode === mode} disabled={!note} title={note ? undefined : t('noteCanvasSaveFirst')} onClick={() => void switchNoteMode(mode)}
+                  className={`h-[34px] disabled:opacity-40 ${quiet} ${noteMode === mode ? 'bg-text/6 font-bold' : 'hover:bg-text/6'}`}>{t(label)}</button>
+              ))}
+            </div>
           )}
-
-          {/* Editor Header Action Menu */}
+          {/* A link to one paragraph shows the note read-only; this goes back to writing. */}
+          {preview && <button type="button" data-note-preview-toggle="preview" onClick={() => setPreview(false)} className={`inline-flex h-[34px] items-center gap-1.5 hover:bg-text/6 ${quiet}`}><FileEdit className="size-4" aria-hidden="true" />{t('dashScratchpadEdit')}</button>}
           {menuItems.length > 0 && (
-            <Menu portal
-              align="end"
-              trigger={({ onClick, ref, ...props }) => (
-                <IconButton
-                  ref={ref}
-                  size="sm"
-                  label={t('noteExportMenu')}
-                  data-note-menu
-                  onClick={onClick}
-                  {...props}
-                >
-                  <MoreVertical className="size-4" />
-                </IconButton>
-              )}
-              items={menuItems}
-            />
+            <Menu portal align="end" items={menuItems} trigger={({ onClick, ref, ...props }) => (
+              <button type="button" ref={ref} onClick={onClick} {...props} data-note-menu aria-label={t('quranMenuOthers')} title={t('quranMenuOthers')} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><Ellipsis className="size-[18px]" aria-hidden="true" /></button>
+            )} />
           )}
         </div>
       </header>
-
-      {/* Metadata Chips Bar */}
-      <div className="shrink-0 flex flex-wrap items-center gap-2 px-4 py-2 border-b border-subtle/80 bg-canvas/50 text-xs">
-        {/* KEY-415: star the note or add it to a personal list. */}
-        {note && <ItemListButtons item={{ kind: 'note', itemRef: noteListRef(note.id), label: title.trim() || note.title || t('dashScratchpadGeneralNote') }} className="-my-1" />}
-        {/* Work / Source Attachment Chip */}
-        {currentBook ? (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-subtle text-primary-text shadow-xs">
-            <BookOpen className="size-3.5 text-primary-text shrink-0" />
-            <button
-              type="button"
-              onClick={() => openBookForReading(currentBook)}
-              dir="auto"
-              className="font-medium truncate max-w-[200px] hover:underline cursor-pointer"
-            >
-              {currentBook.title}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setWorkId('');
-                setIsDirty(true);
-              }}
-              title={t('notesDetachSource')}
-              aria-label={t('notesDetachSource')}
-              className="p-0.5 text-muted hover:text-danger rounded hover:bg-canvas transition-colors"
-            >
-              <FolderMinus className="size-3" />
-            </button>
-          </div>
-        ) : (
-          <label className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-dashed border-subtle text-muted hover:border-border text-xs cursor-pointer">
-            <BookOpen className="size-3 text-muted" />
-            <select
-              aria-label={t('notesSourceAttached')}
-              value={workId}
-              onChange={(e) => {
-                setWorkId(e.target.value);
-                setIsDirty(true);
-              }}
-              className="bg-transparent text-xs text-muted outline-none cursor-pointer max-w-[140px] truncate"
-            >
-              <option value="">{t('dashScratchpadAttachBook')}</option>
-              {books.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        {/* Tags Chips */}
-        {tagsList.map((tag) => (
-          <Chip
-            key={tag}
-            label={`#${tag}`}
-            removable
-            onRemove={() => handleRemoveTag(tag)}
-            icon={<Tag className="size-3" />}
-          />
-        ))}
-
-        {/* Add Tag inline form */}
-        {addingTag ? (
-          <span className="inline-flex items-center gap-1 bg-surface border border-subtle rounded-lg px-2 py-0.5">
-            <input
-              type="text"
-              autoFocus
-              value={newTagVal}
-              onChange={(e) => setNewTagVal(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddTag();
-                } else if (e.key === 'Escape') {
-                  setAddingTag(false);
-                  setNewTagVal('');
-                }
-              }}
-              placeholder={t('addTagPlaceholder')}
-              className="w-16 bg-transparent text-xs text-main outline-none"
-            />
-            <button
-              type="button"
-              onClick={handleAddTag}
-              className="text-xs text-primary-text font-bold"
-             aria-label={t('bulkAddTagsBtn')}>
-              ✓
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAddingTag(false);
-                setNewTagVal('');
-              }}
-              className="text-muted"
-             aria-label={t('cancel')}>
-              <X className="size-3" />
-            </button>
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAddingTag(true)}
-            className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-main px-2 py-1 rounded-lg hover:bg-surface border border-transparent hover:border-subtle transition-colors"
-          >
-            <Plus className="size-3" />
-            <span>{t('tagsTab')}</span>
-          </button>
-        )}
-
-        {/* Aliases if any */}
-        {note?.aliases && note.aliases.length > 0 && (
-          <span className="text-[11px] text-muted ms-auto truncate max-w-[180px]" dir="auto">
-            {note.aliases.join(' · ')}
-          </span>
-        )}
-      </div>
+      <input ref={pictureInput} type="file" multiple hidden data-note-picture-input accept={Object.keys(PICTURE_TYPES).join(',')} onChange={event => { const files = [...event.target.files ?? []]; event.target.value = ''; if (files.length) void addPictures(files); }} />
 
       {keeper.state() === 'conflict' && (
         <div role="alert" data-note-conflict className="shrink-0 flex flex-wrap items-center gap-2 border-b border-subtle bg-canvas px-4 py-2 text-xs leading-relaxed">
@@ -930,57 +643,68 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         </div>
       )}
 
-      {/* Editor Body */}
-      <main className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-surface">
-        {preview ? (
-          <div className="max-w-3xl mx-auto py-2" data-note-preview={note?.id ?? ''}>
-            <StudyNoteContent
-              content={content}
-              notes={notes}
-              onOpen={(target, options) => {
-                if (onOpenTarget) { onOpenTarget(target, options); return; }
-                const parts = target.split(':');
-                if (parts[0] === 'book') {
-                  const b = books.find((book) => book.id === parts[1]);
-                  if (b) openBookForReading(b);
-                }
+      <main className={`flex-1 min-h-0 bg-surface-raised ${useBlockSuite && !preview ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
+        {/* What the note is called and what it is about. It is one line over the canvas, and while the text is scrolled. */}
+        <section ref={headRef} data-note-head={small ? 'small' : 'full'} className={`mx-auto w-full shrink-0 px-5 sm:px-7 ${noteMode === 'edgeless' ? 'pb-2' : small ? 'max-w-[44rem] pb-2' : 'max-w-[44rem] pb-1 pt-4'}`}>
+          <div className={small ? 'flex min-w-0 items-baseline gap-5' : ''}>
+            <input
+              type="text"
+              value={title}
+              dir={lineSide(title) === 'auto' ? dir : lineSide(title)}
+              placeholder={t('noteTitle')}
+              aria-label={t('noteTitle')}
+              onChange={(e) => { setTitle(e.target.value); setIsDirty(true); }}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void handleSave(); }
+                else if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (useBlockSuite) quickNoteFrame.focusSlot(slotRef.current); }
               }}
-              t={t}
+              data-note-editor-title
+              className={`min-w-0 bg-transparent font-display font-semibold text-main outline-none text-ellipsis placeholder:text-muted/70 ${small ? source ? 'w-2/5 shrink-0 text-lg' : 'w-full text-lg' : 'w-full text-[1.9rem] leading-[1.45]'}`}
             />
+            {small && source && <NotePassage small source={source} passage={passage} onOpen={() => openTarget(source.target)} />}
+          </div>
+          {!small && <div data-note-tags className="mt-1 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            {tagsList.map(tag => <span key={tag} className="group inline-flex items-center gap-0.5"><bdi>#{tag}</bdi><button type="button" onClick={() => handleRemoveTag(tag)} aria-label={t('noteTagRemove', { tag })} title={t('noteTagRemove', { tag })} className="rounded p-0.5 opacity-0 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3" aria-hidden="true" /></button></span>)}
+            {addingTag ? <input type="text" autoFocus dir="auto" value={newTagVal} onChange={e => setNewTagVal(e.target.value)} onBlur={handleAddTag} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddTag(); } else if (e.key === 'Escape') { setNewTagVal(''); setAddingTag(false); } }}
+              placeholder={t('notesFilterTag')} aria-label={t('tagsTab')} className="h-7 w-32 rounded-md bg-text/6 px-2 text-sm text-main outline-none" />
+              : <button type="button" data-note-tag-add onClick={() => setAddingTag(true)} className={`h-7 rounded-md px-1.5 hover:bg-text/6 hover:text-main ${tagsList.length ? '' : '-ms-1.5'}`}>+ {t('notesFilterTag')}</button>}
+            {currentBook && !source?.target.startsWith(`book:${currentBook.id}`) && <span className="group inline-flex min-w-0 items-center gap-1"><BookOpen className="size-3.5 shrink-0" aria-hidden="true" /><button type="button" dir="auto" onClick={() => openBookForReading(currentBook)} className="max-w-60 truncate hover:text-main hover:underline">{currentBook.title}</button>
+              <button type="button" onClick={() => { setWorkId(''); setIsDirty(true); }} title={t('notesDetachSource')} aria-label={t('notesDetachSource')} className="rounded p-0.5 opacity-0 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3" aria-hidden="true" /></button></span>}
+            {attaching && !workId && <select autoFocus aria-label={t('notesSourceAttached')} value="" onBlur={() => setAttaching(false)} onChange={e => { setWorkId(e.target.value); setIsDirty(true); setAttaching(false); }} className="h-7 max-w-60 rounded-md bg-text/6 px-1.5 text-sm text-main outline-none">
+              <option value="">{t('noteLinkBook')}</option>
+              {books.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
+            </select>}
+          </div>}
+          {!small && source && !preview && <NotePassage source={source} passage={passage} onOpen={() => openTarget(source.target)} onDetach={useBlockSuite ? detachSource : undefined} />}
+          {recording && <div data-note-insert-row className="mt-4 flex items-start gap-2 rounded-xl border border-subtle p-3">
+            <div className="min-w-0 flex-1"><VoiceNoteRecorder ownerRef={note?.id ? `note:${note.id}` : undefined} onRecorded={async record => {
+              const token = `![[voice:${record.id}|${t('voiceBlockTitle')}]]`;
+              // KEY-757: in the block editor the recording is a playable block with its transcript, not bare text.
+              if (useBlockSuite && await quickNoteFrame.insertVoiceNote(slotRef.current, record.id, t('voiceBlockTitle'), record.text)) {
+                // The editor reports the change; the note keeps the recording as its voice text.
+              } else if (!useBlockSuite && editorRef.current) {
+                editorRef.current.insert(`\n${token}\n`, '', { spaced: true });
+              } else {
+                const next = [contentRef.current, token].filter(Boolean).join('\n\n');
+                contentRef.current = next;
+                setContent(next);
+                if (useBlockSuite && slotRef.current) void loadFrame(next);
+              }
+              setIsDirty(true);
+              setRecording(false);
+              showToast({ message: t('voiceSavedNotice') });
+              window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
+            }} /></div>
+            <button type="button" onClick={() => setRecording(false)} aria-label={t('close')} title={t('close')} className="rounded p-1 text-muted hover:text-main"><X className="size-4" aria-hidden="true" /></button>
+          </div>}
+        </section>
+        {preview ? (
+          <div className="mx-auto max-w-[44rem] px-5 py-4 sm:px-7" data-note-preview={note?.id ?? ''}>
+            <StudyNoteContent content={content} notes={notes} onOpen={openTarget} t={t} />
           </div>
         ) : (
-          <div
-            className="max-w-3xl mx-auto min-h-full space-y-3"
-            style={{
-              fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
-            }}
-          >
-            {/* Voice and picture sit on one quiet row above the text (2026-12-03). */}
-            <div className="flex flex-wrap items-start gap-2" data-note-insert-row>
-            <VoiceNoteRecorder
-              compact
-              ownerRef={note?.id ? `note:${note.id}` : undefined}
-              onRecorded={async (record) => {
-                const token = `![[voice:${record.id}|${t('voiceBlockTitle')}]]`;
-                // KEY-757: in the block editor the recording is a playable block with its transcript, not bare text.
-                if (useBlockSuite && await quickNoteFrame.insertVoiceNote(slotRef.current, record.id, t('voiceBlockTitle'), record.text)) {
-                  // The editor reports the change; the note keeps the recording as its voice text.
-                } else if (!useBlockSuite && editorRef.current) {
-                  editorRef.current.insert(`\n${token}\n`, '', { spaced: true });
-                } else {
-                  const next = [contentRef.current, token].filter(Boolean).join('\n\n');
-                  contentRef.current = next;
-                  setContent(next);
-                  if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, next);
-                }
-                setIsDirty(true);
-                showToast({ message: t('voiceSavedNotice') });
-                window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
-              }}
-            />
-            <NotePictureButton labelled onFiles={files => void addPictures(files)} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted hover:text-main hover:bg-canvas" />
-            </div>
-            {useBlockSuite ? <NoteFramePlace active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className={`w-full ${noteMode === 'edgeless' ? 'h-[calc(100vh-22rem)] min-h-[20rem]' : 'h-[60vh] min-h-[16rem]'} rounded-lg`} /></NoteFramePlace> : <StudyNoteEditor
+          <div className={useBlockSuite ? `flex min-h-0 w-full flex-1 flex-col ${noteMode === 'edgeless' ? '' : 'pt-1'}` : 'mx-auto max-w-[44rem] space-y-3 px-5 py-4 font-reading sm:px-7'}>
+            {useBlockSuite ? <NoteFramePlace className="min-h-0 flex-1" active={frameHere} content={content} onActivate={() => slotRef.current && quickNoteFrame.activate(slotRef.current)}><div ref={slotRef} data-quicknote-editor-slot data-note-editor-kind="affine" aria-label={title || t('dashScratchpadGeneralNote')} dir={effectiveDir} className="absolute inset-0" /></NoteFramePlace> : <StudyNoteEditor
               ref={editorRef}
               value={content}
               onChange={(newVal) => {
@@ -1063,7 +787,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                   contentRef.current = stripped;
                   setContent(stripped);
                   setIsDirty(true);
-                  if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, stripped);
+                  if (useBlockSuite && slotRef.current) void loadFrame(stripped);
                 }}
               />
             ))}

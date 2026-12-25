@@ -40,6 +40,7 @@ for (const language of ['ar', 'en'] as const) {
       if (language === 'en') await act(async () => workspace.toggleLanguage());
       // The Markdown preview button was taken out (2026-12-03).
       assert.equal([...window.document.querySelectorAll<HTMLButtonElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-label') === translations[language].dashScratchpadPreview), undefined);
+      await click('[data-notes-filter-open]');
       const filter = window.document.querySelector('[data-notes-list-pane] select')!;
       await act(async () => props(filter).onChange({ target: { value: 'comments' } }));
       assert.ok(window.document.querySelector('[data-study-note="open"]'));
@@ -48,6 +49,7 @@ for (const language of ['ar', 'en'] as const) {
       // One Export and one Import in the header (2026-12-03); a note's own Markdown export is in its ⋯ menu.
       await click('[data-study-note="open"]');
       await click('[data-note-editor-pane] button[aria-haspopup="menu"]');
+      await click('[data-menu-action="export"]');
       await act(async () => [...window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === translations[language].noteExportMarkdown)!.click());
       assert.equal(window.document.querySelector('[data-notes-format-loss]')?.textContent, translations[language].notesMarkdownLoss);
       await click('[data-notes-format-go]');
@@ -57,7 +59,8 @@ for (const language of ['ar', 'en'] as const) {
       await click('[data-notes-format-go]');
       assert.deepEqual(markdown, [['open'], ['open']]);
       assert.ok(window.document.querySelector('[data-notes-exported]'));
-      await click('[data-notes-export]');
+      await click('[data-screen-more-menu="notes"]');
+      await click('[data-menu-action="export"]');
       await act(async () => props(window.document.querySelector('[data-notes-export-layout="file"]')!).onChange({ target: { checked: true } }));
       await click('[data-notes-export-go]');
       await act(async () => props(window.document.querySelector('[data-word-options]')!).onSubmit({ preventDefault() {} }));
@@ -68,12 +71,14 @@ for (const language of ['ar', 'en'] as const) {
       await act(async () => props(filter).onChange({ target: { value: 'all' } }));
       await click('[data-study-note="closed"]');
       await click('[data-note-editor-pane] button[aria-haspopup="menu"]');
+      await click('[data-menu-action="export"]');
       const item = [...window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === translations[language].noteExportMarkdown)!;
       assert.ok(item);
       await act(async () => item.click());
       await click('[data-notes-format-go]');
       assert.deepEqual(markdown.at(-1), ['closed']);
-      await click('[data-notes-import]');
+      await click('[data-screen-more-menu="notes"]');
+      await click('[data-menu-action="import"]');
       await click('[data-notes-import-markdown]');
       assert.equal(window.document.querySelector('[data-notes-imported]')?.textContent, translations[language].notesImportDone.replace('{count}', '2'));
       assert.equal(window.document.documentElement.getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');

@@ -14,8 +14,11 @@ interface Options {
   onShow: (value: NoteKeeperInput) => void;
 }
 
-/** Keeps the note that is open (KEY-505); does nothing for a new note. The component is mounted once per note. */
-export function useNoteKeeper(note: StudyNote | null, options: Options) {
+/**
+ * Keeps the note that is open (KEY-505). A new note gets the id it will have (`freshId`, KEY-819), so that it is kept like any
+ * other from its first pause on. The component is mounted once per note.
+ */
+export function useNoteKeeper(note: StudyNote | null, options: Options, freshId?: string) {
   const optionsRef = useRef(options);
   useEffect(() => { optionsRef.current = options; });
   const noteRef = useRef(note);
@@ -23,23 +26,25 @@ export function useNoteKeeper(note: StudyNote | null, options: Options) {
   const stateRef = useRef<NoteKeeperState>('saved');
   const [draft, setDraft] = useState<NoteDraft | null>(null);
   const id = note?.id;
-  const [keeper] = useState(() => id ? new NoteKeeper(id, note?.revision, {
+  const own = id ?? freshId;
+  const [keeper] = useState(() => own ? new NoteKeeper(own, note?.revision, {
     save: input => window.electronAPI.studyNotes.save({ ...input, workId: input.workId || undefined }),
     writeDraft: (key, value) => Promise.resolve(value ? window.electronAPI?.settings?.set(key, value) : window.electronAPI?.settings?.delete?.(key)),
     onState: next => { stateRef.current = next; setState(next); if (next === 'saved') optionsRef.current.onClean(); },
     onSaved: saved => optionsRef.current.onSaved(saved),
-  }) : null);
+  }, id ? 8_000 : 1_200) : null);
 
   // What a crash or a refused save left behind.
+  const [opened] = useState(id);
   useEffect(() => {
-    if (!id) return;
+    if (!id || !opened) return;
     let alive = true;
     void window.electronAPI?.settings?.get(NOTE_DRAFT_PREFIX + id).then(value => {
       const current = noteRef.current;
       if (alive && current) setDraft(usefulDraft(value, current));
     }, () => undefined);
     return () => { alive = false; };
-  }, [id]);
+  }, [id, opened]);
 
   // Another window saved this note: an untouched editor shows the new text; a touched one finds out when it saves.
   const revision = note?.revision;

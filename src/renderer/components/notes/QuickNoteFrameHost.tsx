@@ -13,6 +13,8 @@ import { useOpenStudyLink } from '../../utils/use-study-link';
 import { retranscribeVoiceNote } from '../../utils/voice-recorder';
 import { localAssetUrl } from '../../utils/file-path-helper';
 import { quoteInline } from '../../libs/quote-insert-preference';
+import { cite, readyFacts } from '../../libs/source-facts';
+import { lendFonts } from '../../libs/frame-fonts';
 import {
   quickNoteFrame,
   type QuickNoteFormatCommand,
@@ -38,8 +40,8 @@ export const QuickNoteFrameHost: React.FC = () => {
   const { theme, lang, dir, t, books } = useWorkspace();
   // KEY-715: the notes log's "/" menu lists resources (Quran, hadith, poetry, books…) as the Editor's does.
   const { openLink } = useOpenStudyLink();
-  const current = useRef({ books, lang, openLink });
-  useLayoutEffect(() => { current.current = { books, lang, openLink }; }, [books, lang, openLink]);
+  const current = useRef({ books, lang, openLink, t });
+  useLayoutEffect(() => { current.current = { books, lang, openLink, t }; }, [books, lang, openLink, t]);
   const toast = useToastOptional();
   const needed = useSyncExternalStore(subscribeDemand, getDemand, getServerDemand);
   const warn = useRef((_why: 'kind' | 'size') => {});
@@ -92,6 +94,8 @@ export const QuickNoteFrameHost: React.FC = () => {
       ),
       // KEY-758: the user's choice of card or sentence for an ayah, hadith or poem; present, so cards offer the move.
       quoteInline: () => quoteInline(),
+      // KEY-819: a link to a source reads as its citation.
+      citation: (target, label) => cite(target, label, current.current),
       // KEY-757: a recording in a note plays here and shows its transcript, as in the research editor.
       voiceNotes: {
         get: id => window.electronAPI.voiceNotes.get(id),
@@ -108,8 +112,8 @@ export const QuickNoteFrameHost: React.FC = () => {
         onCleanupProgress: cb => window.electronAPI.voiceNotes.onCleanupProgress(cb),
         retranscribe: (id, opts) => retranscribeVoiceNote(id, opts.language, opts.model),
         transcriptionStatus: () => window.electronAPI.transcription.status(),
-        // The note's own record button sits above the editor.
-        requestRecord: () => {},
+        // "Voice" in the "/" menu: the note that has the editor opens its recorder.
+        requestRecord: () => { window.dispatchEvent(new CustomEvent('baglib:note-record')); },
         // The block asks first ("Delete this voice recording and its audio file?").
         remove: id => window.electronAPI.voiceNotes.remove(id),
         subscribe: listener => {
@@ -135,6 +139,7 @@ export const QuickNoteFrameHost: React.FC = () => {
         onDocChange: () => quickNoteFrame.emitDocChange(),
       },
     };
+    quickNoteFrame.prepare = readyFacts;
     quickNoteFrame.attachIframe(iframeRef.current);
     const sync = () => quickNoteFrame.syncGeometry();
     window.addEventListener('resize', sync);
@@ -159,6 +164,8 @@ export const QuickNoteFrameHost: React.FC = () => {
       onLoad={event => {
         const frame = event.currentTarget.contentWindow;
         if (!frame) return;
+        lendFonts(frame as Window & typeof globalThis);
+        frame.document.addEventListener('scroll', event => { const box = event.target as HTMLElement; if (box.matches?.('.affine-page-viewport')) quickNoteFrame.emitScroll(box.scrollTop, box.scrollHeight - box.clientHeight); }, { capture: true, passive: true });
         // Files are put in here, so that a picture copied from a page is the picture itself and not its web address,
         // and a file a note cannot keep is refused before it is shown.
         const take = (action: Event, data: DataTransfer | null, dropped = false) => {

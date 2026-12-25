@@ -18,9 +18,8 @@ import { useNoteMarkers } from '../../hooks/useNoteMarkers';
 import { useCtrlWheelZoom } from '../../hooks/useCtrlWheelZoom';
 import { poetryRange, poetryRowCount } from '../../../shared/note-targets';
 import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/usePassageHighlights';
-import { PASSAGE_HIGHLIGHT_COLORS } from '../../../shared/passage-highlights';
-import { colorKeys } from '../reader/ReaderMarkupBar';
-import { Copy, GripVertical, Share2, NotebookPen, SquareCheck, X } from 'lucide-react';
+import { Copy, GripVertical, Share2, NotebookPen, SquareCheck, X, EyeOff, FileText, Layers, Sparkles } from 'lucide-react';
+import { highlightItem, listsItem, oneMenu } from '../actions/one-menu';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { buildPoetryRows, poetryCopyText, poetryHemistichsFit, poetryRhymeLetter, poetryRowLineClass, type PoetryRowModel } from './poetry-layout';
 import { POETRY_LINE_ACTIONS, runPoetryLineAction, type PoetryLineActionHandlers } from './poetry-line-actions';
@@ -117,10 +116,7 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
     const chosen = selection && row.index >= selection[0] && row.index <= selection[1] ? selectedRows : [row];
     const from = chosen[0].sourceFrom, to = chosen[chosen.length - 1].sourceTo;
     const overlapping = highlights.filter(item => { const range = poetryRange(item.location); return range && range.from <= to && from <= range.to; });
-    return { id: 'highlight', label: t('passageHighlight'), children: [
-      ...PASSAGE_HIGHLIGHT_COLORS.map(color => ({ id: 'highlight-' + color, label: t(colorKeys[color]), onClick: async () => { if (overlapping.length) await highlightActions.remove(overlapping.map(item => item.id)); await highlightActions.save('poetry:ashaar:' + poem.id + ':' + from + ':' + to, color, poetryCopyText(chosen, poem)); } })),
-      ...(overlapping.length ? [{ id: 'highlight-remove', label: t('passageHighlightRemove'), onClick: () => highlightActions.remove(overlapping.map(item => item.id)) }] : []),
-    ] };
+    return highlightItem(t, async color => { if (overlapping.length) await highlightActions.remove(overlapping.map(item => item.id)); await highlightActions.save('poetry:ashaar:' + poem.id + ':' + from + ':' + to, color, poetryCopyText(chosen, poem)); }, overlapping.length ? () => highlightActions.remove(overlapping.map(item => item.id)) : null);
   };
   const saveSelection = async (type: 'note' | 'quote' | 'bookmark') => {
     if (!selection || !selectedRows.length) return;
@@ -247,15 +243,26 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
             const bayts = picked.filter(item => item.sadr.trim() || item.ajuz?.trim());
             return createPoetryVersePayload({ poemId: poem.id, from: bayts[0]?.sourceFrom ?? row.sourceFrom, to: bayts[bayts.length - 1]?.sourceTo ?? row.sourceTo, poetName: poem.poet_name || '', poemTitle: poem.title || '', verses: bayts.map(item => ({ sadr: item.sadr, ajuz: item.ajuz || '' })) });
           };
-          return <ContextMenu items={[
-            ...POETRY_LINE_ACTIONS.map(action => ({ id: action.id, label: t(action.labelKey), icon: React.createElement(lineIcons[action.icon], { size: 14 }), shortcut: shortcutHint('poetry-' + action.id), onClick: () => runPoetryLineAction(action.id, row, lineHandlers) })),
-            { id: 'copy-line', label: t('ctxCopyText'), onClick: () => copyRow({ sadr: row.sadr, ajuz: null }) },
-            highlightItems(row),
-            { id: 'srs', label: t('ctxAddSrs'), onClick: () => addPassageToSrs({ text: poetryCopyText([row], poem), sourceKind: 'poetry', sourceRef: 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, sourceLabel: [poem.poet_name, poem.title].filter(Boolean).join(' — '), language: poem.language }) },
-            memoriseItem(row.index),
-            { id: 'add-to-ai', label: t('ctxAddToAiConversation'), onClick: () => requestAssistant({ sources: [{ target: 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, label: [poem.poet_name, poem.title].filter(Boolean).join(' — ') }] }) },
-            { id: 'manuscript', label: t('ctxSendToManuscript'), onClick: () => requestSendToManuscript(versePayload()) },
-          ]} key={row.index} data-poetry-row data-poetry-row-index={row.index} data-poetry-kind={row.kind} data-actions-open={actionsRow === row.index} data-card-kind="poetry" data-card-ref={`poetry:${poem.id}:${row.index}`} data-card-label={[poem.poet_name, poem.title].filter(Boolean).join(' · ')} data-poetry-source-index={row.sourceFrom} data-poetry-mark={rowMark(row)} aria-selected={selected}
+          const lineTarget = 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, lineLabel = [poem.poet_name, poem.title].filter(Boolean).join(' — ');
+          // KEY-819: the app's one menu; the keys of a line are beside what they do.
+          return <ContextMenu items={oneMenu({
+            open: [{ id: 'select', label: t('bayanSelectVerse'), icon: <SquareCheck size={15} />, shortcut: shortcutHint('poetry-select'), onClick: () => lineHandlers.select(row) }],
+            keep: [
+              listsItem(poemListItem, lists, poemMembership[poemRef] ?? [], t),
+              highlightItems(row),
+              { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(lineTarget, poem.poet_name || poem.title || lineLabel) },
+            ],
+            take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, shortcut: shortcutHint('poetry-copy'), onClick: () => lineHandlers.copy(row) }],
+            more: [
+              { id: 'copy-line', label: t('poetryCopyHalf'), icon: <Copy size={15} />, onClick: () => copyRow({ sadr: row.sadr, ajuz: null }) },
+              { id: 'share', label: t('sunnahShare'), icon: <Share2 size={15} />, shortcut: shortcutHint('poetry-share'), onClick: () => lineHandlers.share(row) },
+              { id: 'saveNote', label: t('bayanSaveNote'), icon: <NotebookPen size={15} />, shortcut: shortcutHint('poetry-saveNote'), onClick: () => lineHandlers.saveNote(row) },
+              { id: 'srs', label: t('ctxAddSrs'), icon: <Layers size={15} />, onClick: () => addPassageToSrs({ text: poetryCopyText([row], poem), sourceKind: 'poetry', sourceRef: lineTarget, sourceLabel: lineLabel, language: poem.language }) },
+              { ...memoriseItem(row.index), icon: <EyeOff size={15} /> },
+              { id: 'addToAi', label: t('ctxAddToAiConversation'), icon: <Sparkles size={15} />, onClick: () => requestAssistant({ sources: [{ target: lineTarget, label: lineLabel }] }) },
+              { id: 'manuscript', label: t('ctxSendToManuscript'), icon: <FileText size={15} />, onClick: () => requestSendToManuscript(versePayload()) },
+            ],
+          }, t)} key={row.index} data-poetry-row data-poetry-row-index={row.index} data-poetry-kind={row.kind} data-actions-open={actionsRow === row.index} data-card-kind="poetry" data-card-ref={`poetry:${poem.id}:${row.index}`} data-card-label={[poem.poet_name, poem.title].filter(Boolean).join(' · ')} data-poetry-source-index={row.sourceFrom} data-poetry-mark={rowMark(row)} aria-selected={selected}
             onPointerDown={event => {
               if (event.pointerType === 'touch' || event.pointerType === 'pen' || event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
               const from = row.index;

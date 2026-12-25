@@ -5,12 +5,14 @@
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { StickyNote, X } from 'lucide-react';
-import { useThemeLanguage } from '../context/WorkspaceContext';
+import { X } from 'lucide-react';
+import { useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
+import { cite, useSourceFacts } from '../../libs/source-facts';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { studyLinkText, studyNoteExcerpt, studyNoteHeading } from '../../../shared/study-notes';
 import { notesForTarget } from '../../../shared/note-targets';
 import { openStudyNote } from '../../utils/study-navigation';
+import { lineSide } from '../../../shared/line-side';
 import { NOTE_PANEL_EVENT, type NotePanelRequest } from '../actions/passage-actions';
 
 export function NoteSidePanel() {
@@ -40,6 +42,9 @@ export function NoteSidePanel() {
 
 function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; near: { x: number; y: number } | null; onClose: () => void }) {
   const { t, dir, lang } = useThemeLanguage();
+  const { books } = useWorkspaceLibrary();
+  useSourceFacts([request.target]);
+  const from = cite(request.target, request.label, { lang, t, books });
   const { notes } = useStudyNotes();
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<'saved' | 'failed' | null>(null);
@@ -76,7 +81,7 @@ function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; 
     setBusy(true);
     try {
       const text = content();
-      await window.electronAPI.studyNotes.save({ title: studyNoteHeading(draft) || request.label, content: text, aliases: [], tags: [] });
+      await window.electronAPI.studyNotes.save({ title: studyNoteHeading(draft) || from, content: text, aliases: [], tags: [] });
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
       setDraft('');
       setStatus('saved');
@@ -91,21 +96,17 @@ function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; 
   const host = document.fullscreenElement ?? document.body;
   return createPortal(<aside ref={box} role="dialog" aria-modal="false" aria-labelledby={titleId} dir={dir} data-note-side-panel data-note-target={request.target} tabIndex={-1}
     style={{ left: at?.x ?? 0, top: at?.y ?? 0, visibility: at ? undefined : 'hidden' }}
-    className="fixed z-[150] flex max-h-[min(34rem,calc(100dvh-1rem))] w-[min(22rem,calc(100vw-1rem))] flex-col rounded-2xl border border-t-4 border-border border-t-amber-500 bg-surface text-text shadow-2xl">
+    className="fixed z-[150] flex max-h-[min(34rem,calc(100dvh-1rem))] w-[min(22rem,calc(100vw-1rem))] flex-col rounded-2xl border border-border bg-surface-raised text-text shadow-2xl">
     <header onPointerDown={drag} className="flex cursor-move touch-none items-start gap-2 px-4 pt-3">
-      <StickyNote className="mt-1 size-4 shrink-0 text-amber-600" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <h2 id={titleId} className="text-sm font-bold leading-relaxed">{t('notePanelTitle')}</h2>
-        <p className="truncate text-xs leading-relaxed text-text-muted"><bdi>{request.label}</bdi></p>
-      </div>
+      <h2 id={titleId} className="min-w-0 flex-1 truncate py-0.5 text-[15px] leading-relaxed text-citation"><span className="sr-only">{t('notePanelTitle')} </span><bdi>— {from}</bdi></h2>
       <button type="button" onClick={onClose} aria-label={t('close')} title={t('close')} className="rounded-lg p-1.5 text-text-muted hover:bg-canvas hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
     </header>
     <div className={`space-y-2 p-4 pt-2 ${request.reading ? 'order-2 border-t border-border/70 pt-3' : ''}`}>
-      {request.text?.trim() && <blockquote dir="auto" data-note-panel-quote className="max-h-28 overflow-y-auto border-s-2 border-amber-500 ps-3 font-reading text-base leading-loose text-text-muted">{request.text.trim()}</blockquote>}
-      <textarea ref={editor} data-note-panel-editor value={draft} dir="auto" rows={4} maxLength={20000} placeholder={t('notePanelPlaceholder')} aria-label={t('notePanelTitle')}
+      {request.text?.trim() && <blockquote dir="auto" data-note-panel-quote className="max-h-28 overflow-y-auto font-reading text-lg leading-loose">{request.text.trim()}</blockquote>}
+      <textarea ref={editor} data-note-panel-editor value={draft} dir={lineSide(draft) === 'auto' ? dir : lineSide(draft)} rows={5} maxLength={20000} placeholder={t('notePanelPlaceholder')} aria-label={t('notePanelTitle')}
         onChange={event => { setDraft(event.target.value); setStatus(null); }}
         onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void save(); } }}
-        className="w-full resize-y rounded-xl border border-border bg-canvas p-3 text-sm leading-loose" />
+        className="w-full resize-y rounded-lg bg-transparent py-1 text-base leading-relaxed outline-none placeholder:text-text-muted" />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" data-note-panel-save disabled={!draft.trim() || busy} onClick={() => void save()} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-contrast disabled:opacity-50">{t('notePanelSave')}</button>
         <button type="button" data-note-panel-open-notes onClick={() => { openStudyNote({ content: content() + (draft.trim() ? '' : '\n\n') }); onClose(); }} className="rounded-lg px-3 py-1.5 text-sm text-text-muted hover:bg-canvas hover:text-text">{t('notePanelOpenInNotes')}</button>

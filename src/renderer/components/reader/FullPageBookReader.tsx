@@ -60,7 +60,13 @@ import {
   Headphones,
   Cloud,
   Puzzle,
+  Brain,
+  Lightbulb,
+  MessageSquareQuote,
 } from 'lucide-react';
+import { highlightItem, oneMenu } from '../actions/one-menu';
+import { Menu } from '../ui/Menu';
+import type { TranslationKey } from '../../translations';
 import { useOptionalTab, useTabKeysActive, useTabReading, useTabView, useThemeLanguage, useWorkspaceLibraryActions } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { readSnapshot } from '../../../shared/workspace-tabs';
@@ -139,7 +145,6 @@ import { consumePendingPage, consumePendingCfi, STUDY_BOOK_LOCATION } from '../.
 import { markHistoryShortcut, readerShortcut } from '../../libs/reader/reader-shortcuts';
 import { colorKeys } from './ReaderMarkupBar';
 import { matchesShortcut } from '../actions/shortcuts';
-import { ActionMenu } from '../actions/ActionMenu';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { isTextEntry } from '../actions/context-actions';
 import { ZenSelectionMenu } from './ZenSelectionMenu';
@@ -3681,10 +3686,9 @@ const SourceBookReader: React.FC = () => {
       const label = epub ? `${activeBook.title} — ${epub.chapter}` : t('readerStudyPage', { title: activeBook.title, page });
       openAssistant({ sources: [{ target, label }] });
     } : undefined,
-    practice: () => studySelection('practice'), review: () => studySelection('review'),
+    practice: () => studySelection('practice'),
     makeCard: activeBook && selectedText ? makeCardFromSelection : undefined,
     note: () => { if (selectionAt) commentSelection(selectionAt); },
-    colors: { children: HIGHLIGHT_COLORS.map(color => ({id:color.id,label:t(colorKeys[color.id]),icon:<span className="inline-block size-3 rounded-full" style={{backgroundColor:color.hex}} />,onClick:()=>handleSaveKnowledge('highlight',color.id)})) },
     copy: () => {
       const plain = selectedText + '\n[' + (activeBook?.title || '') + ' · ' + t('page') + ' ' + readingPage + ']';
       const target = activeBook ? `book:${activeBook.id}#p=${readingPage}` : '';
@@ -3694,10 +3698,20 @@ const SourceBookReader: React.FC = () => {
     dictionary: () => { closeAllPanelsExcept();setDictionaryLookupWord(selectedText);setIsDictionaryModalOpen(true); },
     manuscript: activeBook ? () => { const page = pendingSelection?.pageNumber ?? pdfSelectionInfo?.pageNumber ?? readingPage; const epub = isReflowable && activeRange ? selectionStudyLocation(paginatedPages, activeRange, readingPage) : null; requestSendToManuscript(createBookQuotePayload({ book: { id: activeBook.id, title: activeBook.title }, text: selectedText, page: epub ? undefined : Number(page) || undefined, cfi: epub?.cfi, chapter: epub?.chapter })); } : undefined,
   };
+  /** KEY-819: words in a book have the app's one menu. */
+  const selectionItems = () => {
+    const h = selectionHandlers, of = (id: string, label: TranslationKey, Icon: typeof Copy, onClick: (() => unknown) | undefined) => onClick && { id, label: t(label), icon: <Icon size={15} />, onClick };
+    return oneMenu({
+      open: [{ id: 'lookup', label: t('menuLookUp'), icon: <BookA size={15} />, children: [{ id: 'dictionary', label: t('ctxDictionary'), onClick: h.dictionary }, { id: 'search', label: t('ctxSearchLibrary'), onClick: h.search }] }, of('explain', 'readerStudyExplain', Lightbulb, h.explain)],
+      keep: [highlightItem(t, color => handleSaveKnowledge('highlight', color)), of('note', 'quranMenuComment', MessageSquare, h.note), of('makeCard', 'ctxAddSrs', Layers, h.makeCard)],
+      take: [of('copy', 'sunnahCopy', Copy, h.copy)],
+      more: [of('practice', 'readerStudyPractice', Brain, h.practice), of('explainBack', 'explainBackAction', MessageSquareQuote, h.explainBack), of('addToAi', 'ctxAddToAiConversation', Sparkles, h.addToAi), of('manuscript', 'ctxSendToManuscript', FileText, h.manuscript)],
+    }, t);
+  };
   const renderSelectionPopover = () => {
     if (!activeBook || !selectedText || isInstantHighlightMode) return null;
     return (
-      <><ActionMenu portal surface="selection" handlers={selectionHandlers} t={t} anchor={selectionAt} onClose={()=>setSelectionAt(null)} />{/* KEY-308: one selection surface at a time; the floating toolbar steps aside while the right-click menu is open. */}{!selectionAt && <ZenSelectionMenu anchor={releaseAnchor}
+      <><Menu portal items={selectionItems()} anchor={selectionAt} onClose={() => setSelectionAt(null)} />{/* KEY-308: one selection surface at a time; the floating toolbar steps aside while the right-click menu is open. */}{!selectionAt && <ZenSelectionMenu anchor={releaseAnchor}
         selectedText={selectedText}
         readingPage={readingPage}
         bookTitle={activeBook.title}

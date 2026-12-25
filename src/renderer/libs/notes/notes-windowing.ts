@@ -1,5 +1,5 @@
 export const DEFAULT_NOTE_ROW_HEIGHT = 112;
-export const DEFAULT_NOTE_ROW_GAP = 4;
+export const DEFAULT_NOTE_ROW_GAP = 0;
 export const DEFAULT_NOTES_VIEWPORT_HEIGHT = 640;
 export const DEFAULT_NOTES_OVERSCAN = 5;
 

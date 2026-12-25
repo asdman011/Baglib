@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NOTE_FOLDERS_SETTING, NO_NOTE_FOLDERS, addNoteFolder, fileNote, notesFiling, readNoteFolders, removeNoteFolder, renameNoteFolder, type NoteFoldersState } from '../../shared/notes-filing';
+import { NOTE_FOLDERS_SETTING, NO_NOTE_FOLDERS, addNoteFolder, fileNote, notesFiling, placeFolder, readNoteFolders, removeNoteFolder, renameNoteFolder, type NoteFoldersState } from '../../shared/notes-filing';
 import type { CourseNotesState } from '../../shared/course-notes';
 import type { CoursesAPI } from '../../shared/courses';
 
@@ -51,6 +51,8 @@ export function useNoteFolders(notes: { id: string; content: string }[]) {
     create: (name: string, parent: string | null) => { const id = crypto.randomUUID(); void change(state => addNoteFolder(state, id, name, parent)); return id; },
     rename: (id: string, name: string) => change(state => renameNoteFolder(state, id, name)),
     remove: (id: string) => change(state => removeNoteFolder(state, id)),
+    /** KEY-819: a folder gets another place among those beside it. */
+    place: (parent: string, shown: readonly string[], path: string, next: string | null) => change(state => placeFolder(state, parent, shown, path, next)),
     file: (note: string, folder: string, filed: boolean) => change(state => fileNote(state, note, folder, filed)),
   };
 }

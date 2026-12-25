@@ -1,7 +1,9 @@
 'use client';
 
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { Focus, GripVertical } from 'lucide-react';
+import { Focus, GripVertical, BookOpen, Copy, EyeOff, FileText, Layers, Link2, MessageSquare, MessageSquareQuote, NotebookPen, Share2, Sparkles } from 'lucide-react';
+import { highlightItem, listsItem, oneMenu } from '../actions/one-menu';
+import { citation } from '../../../shared/note-source';
 import type { SunnahChapter, SunnahHadith, SunnahLanguage, SunnahPassage, SunnahText } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
 import { hadithLines } from '../../libs/memorise-plans';
@@ -130,49 +132,50 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
       const hasSection = section.number || section.title.ar || section.title.en;
       const target = 'sunnah:' + chapter.collection + ':' + chapter.number + ':' + hadith.id;
       const label = chapter.title.ar + ' · ' + hadith.number;
+      const cited = citation(target, label, showEnglish ? 'en' : 'ar', { collection: collectionName, number: String(hadith.number ?? '') });
       const reference = formatHadith(chapter, hadith, showEnglish, false, true);
       const hadithPayload = () => createHadithPayload({ collection: chapter.collection, collectionLabel: collectionKeys[chapter.collection] ? t(collectionKeys[chapter.collection]) : chapter.collection, chapterNumber: chapter.number, hadithId: hadith.id, hadithNumber: hadith.number || '', text: formatHadith(chapter, hadith, false, getSunnahIsnadScope() !== 'matn_only', false) });
       const hadithCtx = { target, hadithId: hadith.id, hadithResearchId: hadith.researchId };
       const hadithLang = showEnglish ? 'en' : 'ar';
-      const items = contextActions('hadith', {
-        copy: () => void formatPassageWithAnnotations(reference, hadithCtx, hadithLang, t).then(out => navigator.clipboard.writeText(out)),
-        copyFull: () => void formatPassageWithAnnotations(formatHadith(chapter, hadith, showEnglish, true, true), hadithCtx, hadithLang, t).then(out => navigator.clipboard.writeText(out)),
-        share: () => void formatPassageWithAnnotations(reference, hadithCtx, hadithLang, t).then(out => sharePassage(out)),
-        comment: () => hadith.researchId ? openPassageComment('hadith:'+hadith.researchId) : passageNote(target,label,reference),
-        srs: () => addPassageToSrs({ text: reference, sourceKind: 'hadith', sourceRef: target, sourceLabel: label, language: showEnglish ? 'en' : 'ar' }),
-        memorise: () => {
-          const language = hadith.text.ar.full || hadith.text.ar.matn ? 'ar' : 'en';
-          const passage = hadith.text[language];
-          const lines = hadithLines(passage);
-          openMemorise({ source: { kind: 'hadith', target }, title: label, dir: language === 'ar' ? 'rtl' : 'ltr', lang: language, total: 1, from: 1, to: 1, load: () => lines });
-        },
-        commentary: hadith.comment || hadith.researchId ? () => {
-          if (calm) { onFocus(hadith.id); onStudy?.('commentary'); return; }
-          const root = [...document.querySelectorAll<HTMLElement>('[data-hadith-id]')].find(element => element.dataset.hadithId === hadith.id);
-          const details = root?.querySelector<HTMLDetailsElement>('details'); if(details){ details.open=true; details.scrollIntoView({block:'nearest'}); }
-        } : undefined,
-        link: () => linkPassageToNote(target,label),
-        explainBack: () => openExplainBack({ kind: 'hadith', target, label, sourceText: hadith.text.ar.full || hadith.text.ar.matn }),
-        addToAi: () => requestAssistant({ sources: [{ target, label }] }),
-        manuscript: () => requestSendToManuscript(hadithPayload()),
-      },t);
       const listItem = { kind: 'hadith' as const, itemRef: target, label: `${collectionName} ${hadith.number || ''} — ${(hadith.text.ar.matn || hadith.text.ar.full || hadith.text.en.matn || '').slice(0, 160)}` };
-      items.push(...listMenuItems(listItem, lists, membership[target] ?? [], t));
       const mine = highlights.filter(item => item.location === target);
+      const words = () => selectionIn(hadith.id) || hadith.text.ar.matn || hadith.text.ar.full;
+      const written = (text: string) => formatPassageWithAnnotations(text, hadithCtx, hadithLang, t);
       const babSource: SunnahDeckSource | null = section.number
         ? { kind: 'sunnah_bab', ref: `${chapter.collection}:${chapter.number}:${section.number}`, label: `${bookSource().label} — ${section.title.ar || section.title.en || section.number}` }
         : null;
-      items.push(
-        { id: 'deck-bab', label: t('sunnahAddBabDeck'), disabled: !babSource, onClick: () => babSource && openDeck(babSource) },
-        ...deckItems(),
-      );
-      items.unshift(
-        { id: 'copy-selection', label: t('passageCopySelection'), onClick: () => navigator.clipboard.writeText(selectionIn(hadith.id) || hadith.text.ar.matn || hadith.text.ar.full) },
-        { id: 'highlight', label: t('passageHighlight'), children: [
-          ...PASSAGE_HIGHLIGHT_COLORS.map(color => ({ id: 'highlight-' + color, label: t(colorKeys[color]), onClick: () => highlightActions.save(target, color, selectionIn(hadith.id) || hadith.text.ar.matn || hadith.text.ar.full) })),
-          ...(mine.length ? [{ id: 'highlight-remove', label: t('passageHighlightRemove'), onClick: () => highlightActions.remove(mine.map(item => item.id)) }] : []),
-        ] },
-      );
+      const memorise = () => {
+        const language = hadith.text.ar.full || hadith.text.ar.matn ? 'ar' : 'en';
+        const lines = hadithLines(hadith.text[language]);
+        openMemorise({ source: { kind: 'hadith', target }, title: label, dir: language === 'ar' ? 'rtl' : 'ltr', lang: language, total: 1, from: 1, to: 1, load: () => lines });
+      };
+      const openCommentary = () => {
+        if (calm) { onFocus(hadith.id); onStudy?.('commentary'); return; }
+        const root = [...document.querySelectorAll<HTMLElement>('[data-hadith-id]')].find(element => element.dataset.hadithId === hadith.id);
+        const details = root?.querySelector<HTMLDetailsElement>('details'); if (details) { details.open = true; details.scrollIntoView({ block: 'nearest' }); }
+      };
+      // KEY-819: the app's one menu.
+      const items = oneMenu({
+        open: [!!(hadith.comment || hadith.researchId) && { id: 'commentary', label: t('ctxSharh'), icon: <BookOpen size={15} />, onClick: openCommentary }],
+        keep: [
+          listsItem(listItem, lists, membership[target] ?? [], t),
+          highlightItem(t, color => highlightActions.save(target, color, words()), mine.length ? () => highlightActions.remove(mine.map(item => item.id)) : null),
+          { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(target, cited) },
+          !!hadith.researchId && { id: 'comment', label: t('quranMenuComment'), icon: <MessageSquare size={15} />, onClick: () => openPassageComment('hadith:' + hadith.researchId) },
+        ],
+        take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, onClick: () => { const chosen = selectionIn(hadith.id); return chosen ? navigator.clipboard.writeText(`${chosen}\n— ${cited}`) : written(reference).then(out => navigator.clipboard.writeText(out)); } }],
+        more: [
+          { id: 'copyFull', label: t('ctxCopyIsnad'), icon: <Copy size={15} />, onClick: () => written(formatHadith(chapter, hadith, showEnglish, true, true)).then(out => navigator.clipboard.writeText(out)) },
+          { id: 'share', label: t('sunnahShare'), icon: <Share2 size={15} />, onClick: () => written(reference).then(out => sharePassage(out)) },
+          { id: 'link', label: t('ctxLinkExisting'), icon: <Link2 size={15} />, onClick: () => linkPassageToNote(target, cited) },
+          { id: 'srs', label: t('ctxAddSrs'), icon: <Layers size={15} />, onClick: () => addPassageToSrs({ text: reference, sourceKind: 'hadith', sourceRef: target, sourceLabel: label, language: showEnglish ? 'en' : 'ar' }) },
+          { id: 'memorise', label: t('memoriseAction'), icon: <EyeOff size={15} />, onClick: memorise },
+          { id: 'explainBack', label: t('explainBackAction'), icon: <MessageSquareQuote size={15} />, onClick: () => openExplainBack({ kind: 'hadith', target, label, sourceText: hadith.text.ar.full || hadith.text.ar.matn }) },
+          { id: 'addToAi', label: t('ctxAddToAiConversation'), icon: <Sparkles size={15} />, onClick: () => requestAssistant({ sources: [{ target, label }] }) },
+          { id: 'manuscript', label: t('ctxSendToManuscript'), icon: <FileText size={15} />, onClick: () => requestSendToManuscript(hadithPayload()) },
+          !!babSource && { id: 'deck-bab', label: t('sunnahAddBabDeck'), icon: <Layers size={15} />, separator: true, onClick: () => openDeck(babSource) },
+        ],
+      }, t);
       return <ContextMenu items={items} key={hadith.id} className="sunnah-entry" data-hadith-id={hadith.id} data-card-kind="hadith" data-card-ref={`hadith:${chapter.collection}:${hadith.id}`} data-card-label={`${collectionKeys[chapter.collection] ? t(collectionKeys[chapter.collection]) : chapter.collection} ${hadith.number}`} data-card-research={hadith.researchId}>
         {showSection && hasSection && <ParallelRow showEnglish={showEnglish} className="sunnah-section-heading"
           arabic={<h3><NumberedTitle number={section.number} title={section.title} language="ar" fallback="" /></h3>}
@@ -180,7 +183,7 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
         <article className="sunnah-hadith group relative" aria-label={t('sunnahHadithNumber', { number: hadith.number || '—' })}>
           <div className="flex items-center justify-between gap-3 mb-4 text-xs font-sans text-muted">
             <span className="inline-flex items-center gap-2"><span role="button" tabIndex={0} draggable data-source-drag-handle="hadith" onDragStart={event => writeSourceDrag(event.dataTransfer, hadithPayload())} title={t('dragToManuscript')} aria-label={t('dragToManuscript')} className="inline-flex items-center justify-center rounded p-1 text-muted hover:text-main hover:bg-canvas cursor-grab active:cursor-grabbing"><GripVertical size={15} aria-hidden="true" /></span><span className="font-bold">{t('sunnahHadithNumber', { number: hadith.number || '—' })}</span>
-              {!!noteCounts?.get(target) && <NoteMarker count={noteCounts.get(target)!} t={t} onOpen={() => passageNote(target, label)} />}
+              {!!noteCounts?.get(target) && <NoteMarker count={noteCounts.get(target)!} t={t} onOpen={() => passageNote(target, cited, '', false, true)} />}
               {onListFilter && <ListItemControls item={listItem} heldBy={membership[target] ?? []} lists={lists} onFilter={onListFilter} />}</span>
             {!calm && hadith.researchId !== undefined && <button type="button" className="sunnah-button" onClick={event => {
               const panel = event.currentTarget.closest('article')?.querySelector<HTMLDetailsElement>('.sunnah-research');

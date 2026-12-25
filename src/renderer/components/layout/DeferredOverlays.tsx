@@ -392,7 +392,7 @@ export function DeferredGlobalAssistant() {
           aria-label={t('researchAiButton')}
           title={t('researchAiButton')}
           style={{ insetInlineEnd: '1.25rem' }}
-          className="fixed bottom-12 z-[58] flex size-12 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-blue-500 to-violet-500 text-white shadow-lg shadow-blue-500/30 transition-transform hover:scale-105 active:scale-95"
+          className="fixed bottom-12 z-[58] flex size-12 items-center justify-center rounded-full border border-primary-contrast/20 bg-primary text-primary-contrast shadow-lg transition-transform hover:scale-105 active:scale-95"
         >
           {assistant.open ? <X className="size-5" /> : <Sparkles className="size-5" />}
         </button>

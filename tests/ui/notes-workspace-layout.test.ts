@@ -93,11 +93,13 @@ test('Notes workspace renders top tabs (Notes, Knowledge Cards, Boards)', async 
     );
   });
 
-  const notesTab = rootElement.querySelector('[data-notes-tab="notes"]');
+  const notesTab = rootElement.querySelector('[data-notes-folder=""]');
+  assert.ok(rootElement.querySelector('[data-notes-tab="lists"]'), 'KEY-819: Lists stands under the folders');
+  assert.equal(rootElement.querySelector('[data-note-editor-pane] [data-save], [data-notes-assistant]'), null, 'no Save button and no second assistant button');
   const cardsTab = rootElement.querySelector('[data-notes-tab="cards"]');
   const boardsTab = rootElement.querySelector('[data-notes-tab="boards"]');
 
-  assert.ok(notesTab, 'Notes tab must exist');
+  assert.ok(notesTab, 'All notes must exist');
   assert.equal(cardsTab, null, 'Knowledge cards open from the app launcher, not from the notes page (2026-12-03)');
   assert.equal(rootElement.querySelector('[data-notes-export-word], [data-notes-export-markdown], [data-notes-import-markdown]'), null, 'one Export and one Import');
   assert.ok(boardsTab, 'Boards tab must exist');
@@ -111,6 +113,7 @@ test('Notes workspace renders top tabs (Notes, Knowledge Cards, Boards)', async 
   const menuButton = [...rootElement.querySelectorAll<HTMLElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-haspopup') === 'menu' || button.getAttribute('aria-expanded') !== null);
   assert.ok(menuButton, 'the ⋯ menu');
   await act(async () => { menuButton!.click(); });
+  await act(async () => { win.document.querySelector<HTMLElement>('[data-menu-action="more-actions"]')!.click(); });
   const detailsItem = [...win.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.includes(translations.ar.notesPanelDetails));
   assert.ok(detailsItem, 'Details and references are in the menu');
   await act(async () => { detailsItem!.click(); });
@@ -293,7 +296,8 @@ test('Notes workspace renders open-questions entry, and no knowledge graph butto
     );
   });
 
-  // 1. Verify Note List filter has 'questions' option
+  // 1. The filters are behind one button (KEY-819); one of them is 'questions'
+  await act(async () => { (rootElement.querySelector('[data-notes-filter-open]') as HTMLElement).click(); });
   const filterSelect = rootElement.querySelector('[data-notes-list-pane] select') as HTMLSelectElement;
   assert.ok(filterSelect, 'Filter select must exist');
   const questionsOption = Array.from(filterSelect.options).find((o) => o.value === 'questions');
@@ -337,6 +341,7 @@ test('Notes workspace renders open-questions entry, and no knowledge graph butto
   // 3. Verify NoteDetailsPane has the Questions tab (opened from the ⋯ menu)
   const menuButton = [...rootElement.querySelectorAll<HTMLElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-haspopup') === 'menu' || button.getAttribute('aria-expanded') !== null);
   await act(async () => { menuButton!.click(); });
+  await act(async () => { win.document.querySelector<HTMLElement>('[data-menu-action="more-actions"]')!.click(); });
   await act(async () => { [...win.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.includes(translations.ar.notesPanelDetails))!.click(); });
   const questionsTab = rootElement.querySelector('[data-note-details-pane] [data-tab-questions]') as HTMLElement;
   assert.ok(questionsTab, 'Questions tab button must exist in NoteDetailsPane');

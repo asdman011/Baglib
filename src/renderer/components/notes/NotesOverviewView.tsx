@@ -1,31 +1,19 @@
 'use client';
 import { useUndoFeedback } from '../../hooks/useUndoFeedback';
 
-import { ContextMenu } from '../ui/ContextMenu';
-import type { MenuItemProps } from '../ui/Menu';
-import { contextActions } from '../actions/context-actions';
+import { Menu, type MenuItemProps } from '../ui/Menu';
+import { listsItem, oneMenu } from '../actions/one-menu';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { requestAssistant } from '../ai/AssistantContext';
-import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
+import { openSettingsWindow, SCREEN_SETTINGS_SECTION } from '../../utils/settings-navigation';
+import { NoteRow, noteWhen } from './NoteRow';
+import { FilterWord, NotesFilterMenu, type NotesFilterChoice } from './NotesFilterMenu';
+import { cite, passageOf, sourceOf } from '../../libs/source-facts';
+import { readableNote } from '../../../shared/note-source';
+import { noteListRef } from '../../../shared/personal-lists';
+import type { TranslationKey } from '../../translations';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FileText,
-  Download,
-  Upload,
-  Filter,
-  FolderPlus,
-  LayoutGrid,
-  Plus,
-  Search,
-  Sparkles,
-  X,
-  BookOpen,
-  ArrowUpDown,
-  MessageSquare,
-  ArrowLeft,
-  ChevronRight,
-  ListChecks,
-} from 'lucide-react';
+import { ArrowUpRight, Copy, CopyPlus, Download, Ellipsis, FileText, FileType, FolderPlus, Layers, LayoutGrid, ListTree, MessageSquareQuote, PanelLeft, Plus, Search, Settings, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { useOptionalTab, useThemeLanguage, useWorkspaceLibrary, useWorkspaceShellFlags } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -35,14 +23,14 @@ import { areStudyBoardsVisible } from '../../../shared/boards';
 import { PersonalListsHub } from '../lists/PersonalListsHub';
 import { SectionLists } from '../lists/SectionLists';
 import { listName } from '../lists/PersonalListControls';
-import { usePersonalLists } from '../../libs/personal-lists';
-import { NoteEditorPane } from './NoteEditorPane';
+import { useListMembership, usePersonalLists } from '../../libs/personal-lists';
+import { NoteEditorPane, type NoteOwnActions } from './NoteEditorPane';
 import type { LectureSeries } from '../../../shared/lecture-series';
-import { NOTE_DRAG_TYPE, NameForm, NotesFolderTree, folderName } from './NotesFolderTree';
+import { NotesFolderTree, folderName } from './NotesFolderTree';
 import { useNoteFolders } from '../../hooks/useNoteFolders';
 import { noteFolderOf, noteFolderPath } from '../../../shared/notes-filing';
 import { CanvasExportOption, CanvasPagesNote, NotesExportDialog, NotesImportDialog, savedCanvasChoice, useCanvasNotes, type CanvasPages } from './NotesTransferDialog';
-import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, childFolders, targetFolder, resolveLectureFolder, NOTES_ROOTS, isSavedAyahNote, sectionListsPath, withSectionLists } from '../../../shared/notes-tree';
+import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, resolveLectureFolder, isSavedAyahNote, sectionListsPath, withSectionLists } from '../../../shared/notes-tree';
 import { NoteDetailsPane, NoteDetailsPopover } from './NoteDetailsPane';
 import { KnowledgeTools } from './KnowledgeTools';
 import { Button } from '../ui/Button';
@@ -55,7 +43,6 @@ import {
   studyLinks,
   matchesStudyNoteTokens,
   tokenizeStudyQuery,
-  studyNoteExcerpt,
   type StudyNote,
 } from '../../../shared/study-notes';
 import { SEARCH_DEBOUNCE_MS, useDebouncedSearchQuery } from '../../hooks/useDebouncedValue';
@@ -120,10 +107,6 @@ export const NotesOverviewView: React.FC = () => {
   const { lists } = usePersonalLists();
   const removeWithUndo = useUndoFeedback();
   const bookById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books]);
-  const dateFormatter = useMemo(
-    () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }),
-    [lang]
-  );
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(() => {
     try {
@@ -138,6 +121,10 @@ export const NotesOverviewView: React.FC = () => {
     }
     return undefined;
   }, [boardsVisible, activeTab]);
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  /** Notes that were new in the pane they are open in: the pane stays when they are saved. */
+  const [born, setBorn] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const paneRef = useRef('');
   const [mobileScreen, setMobileScreen] = useState<'list' | 'editor'>('list');
   // KEY-511: details and links are hidden until they are asked for.
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -554,6 +541,8 @@ export const NotesOverviewView: React.FC = () => {
     [filteredNotes, noteWindow.startIndex, noteWindow.endIndex],
   );
 
+  const membership = useListMembership('note', useMemo(() => [...new Set([...visibleNotes.map(note => note.id), ...(activeNote ? [activeNote.id] : [])])].map(noteListRef), [visibleNotes, activeNote]));
+
   const scrollNoteIntoView = useCallback((index: number) => {
     const scroller = listScrollerRef.current;
     if (!scroller || index < 0 || index >= filteredNoteIds.length) return;
@@ -617,18 +606,15 @@ export const NotesOverviewView: React.FC = () => {
     scrollNoteIntoView(nextIndex);
   }, [filteredNotes, creatingNew, activeNote, selectedId, scrollNoteIntoView]);
 
-  const folderItems = (noteId: string): MenuItemProps[] => {
+  const folderItem = (noteId: string): MenuItemProps => {
     const filed = new Set(noteFoldersState.mine.notes[noteId] ?? []);
-    const here = noteFolderOf(folder);
     const all = noteFoldersState.mine.folders.map(item => ({ item, path: noteFolderPath(noteFoldersState.mine, item.id) })).filter((entry): entry is { item: typeof entry.item; path: string } => !!entry.path)
-      .map(entry => ({ ...entry, label: entry.path.split('/').slice(1).map((_, index, parts) => filing.labels.get(`my/${parts.slice(0, index + 1).join('/')}`) ?? '').join(' › ') })).sort((a, b) => a.label.localeCompare(b.label, lang));
-    return [
-      { id: 'add-to-folder', label: t('notesFolderAddTo'), icon: <FolderPlus className="size-3.5" />, children: [
-        ...all.map(({ item, label }) => ({ id: `folder-${item.id}`, label: <bdi>{filed.has(item.id) ? `✓ ${label}` : label}</bdi>, onClick: () => noteFoldersState.file(noteId, item.id, !filed.has(item.id)) })),
-        { id: 'folder-new', label: t('notesFolderNew'), onClick: () => { setNaming({ parent: null }); } },
-      ] },
-      ...(here && filed.has(here) ? [{ id: 'take-out', label: t('notesFolderTakeOut'), onClick: () => noteFoldersState.file(noteId, here, false) }] : []),
-    ];
+      .map(entry => ({ ...entry, label: entry.path.split('/').slice(1).map((_, index, parts) => filing.labels.get(`my/${parts.slice(0, index + 1).join('/')}`) ?? '').join(' › ') })).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    // A note may be in several folders: a ticked one has it, and pressing it takes the note out.
+    return { id: 'add-to-folder', label: t('notesFolderAddTo'), icon: <FolderPlus size={15} />, children: [
+      ...all.map(({ item, label }) => ({ id: `folder-${item.id}`, label: <bdi>{filed.has(item.id) ? `✓ ${label}` : label}</bdi>, onClick: () => noteFoldersState.file(noteId, item.id, !filed.has(item.id)) })),
+      { id: 'folder-new', label: t('notesFolderNew'), separator: all.length > 0, onClick: () => { setNaming({ parent: null }); if (window.innerWidth < 1024) setFoldersOpen(true); } },
+    ] };
   };
 
   const handleSelectNote = (noteId: string) => {
@@ -745,6 +731,59 @@ export const NotesOverviewView: React.FC = () => {
     }
   };
 
+  /** The menu of a note, in the list and over the open note (KEY-819). */
+  const noteMenu = (note: StudyNote, own?: NoteOwnActions): MenuItemProps[] => {
+    const title = note.title || t('dashScratchpadGeneralNote'), target = `note:${note.id}`, source = sourceOf(note.content), ref = noteListRef(note.id);
+    const by = { lang: lang === 'ar' ? 'ar' as const : 'en' as const, t, books };
+    const words = () => { const passage = source && !source.passage ? passageOf(source.target) : ''; return [passage, readableNote(note.content, (to, label) => cite(to, label, by))].filter(Boolean).join('\n'); };
+    return oneMenu({
+      open: [source && { id: 'source', label: t('noteGoToSource'), icon: <ArrowUpRight size={15} />, onClick: () => openTarget(source.target) }],
+      keep: [
+        listsItem({ kind: 'note', itemRef: ref, label: title }, lists, membership[ref] ?? [], t),
+        folderItem(note.id),
+        { id: 'srs', label: t('ctxAddSrs'), icon: <Layers size={15} />, onClick: () => handleMemorizeNote(note) },
+      ],
+      take: [
+        { id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, onClick: () => navigator.clipboard.writeText(words()) },
+        { id: 'export', label: t('ctxExport'), icon: <Download size={15} />, children: own?.exports ?? [
+          { id: 'export-word', label: t('noteExportWord'), icon: <FileType size={15} />, onClick: () => exportNoteWord(note.id) },
+          { id: 'export-markdown', label: t('noteExportMarkdown'), icon: <FileText size={15} />, onClick: () => exportMarkdown([note.id]) },
+        ] },
+      ],
+      more: [
+        ...(own?.more ?? []),
+        { id: 'explainBack', label: t('explainBackAction'), icon: <MessageSquareQuote size={15} />, onClick: () => openExplainBack({ kind: 'note', target, label: title, sourceText: note.content }) },
+        { id: 'addToAi', label: t('ctxAddToAiConversation'), icon: <Sparkles size={15} />, onClick: () => own ? openAssistant({ sources: [{ target, label: title }] }) : requestAssistant({ sources: [{ target, label: title }] }) },
+        { id: 'duplicate', label: t('noteDuplicate'), icon: <CopyPlus size={15} />, onClick: () => handleDuplicateNote(note) },
+      ],
+      remove: [{ id: 'delete', label: t('delete'), icon: <Trash2 size={15} />, danger: true, onClick: () => { if (window.confirm(t('notesDeleteConfirm'))) return handleRemoveNote(note); } }],
+    }, t);
+  };
+  const exportNoteWord = (id: string) => { setWordCanvas(savedCanvasChoice()); setWordNoteId(id); setWordOptions(savedWordLayout()); };
+  const notePlace = (note: StudyNote) => {
+    const paths = noteFolders(note, lectureSeries, filing), path = paths.find(item => folder && (item === folder || item.startsWith(folder + '/'))) ?? paths[0];
+    const parts = path.split('/');
+    return parts.map((_, index) => folderName(parts.slice(0, index + 1).join('/'), t, lang, folderNames, books)).join(' › ');
+  };
+  const paneKey = activeNote ? born.get(activeNote.id) ?? activeNote.id : `new-${editorDraft?.key ?? 0}`;
+  useEffect(() => { paneRef.current = paneKey; }, [paneKey]);
+  const clearFilters = () => { setFilterMode('all'); setReadingWork(''); setTagFilter(''); setSubjectFilter(''); setAuthorFilter(''); };
+  const named = (id: string, label: TranslationKey, value: string, values: string[], onChange: (value: string) => void): NotesFilterChoice[] => values.length ? [{ id, label: t(label), value, none: '', onChange, options: [{ value: '', label: t('notesFolderAll') }, ...values.map(item => ({ value: item, label: item }))] }] : [];
+  const filterChoices: NotesFilterChoice[] = [
+    { id: 'show', label: t('notesShowAs'), value: filterMode, none: 'all', onChange: value => { setFilterMode(value as NoteFilter); if (value !== 'book') setReadingWork(''); }, options: [
+      { value: 'all', label: t('notesFilterAll') }, { value: 'comments', label: t('commentsOnlyOpen', { count: Object.values(openComments).reduce((sum, count) => sum + count, 0) }) },
+      { value: 'questions', label: t('waveQuestions') }, { value: 'book', label: t('notesFilterBook') }] },
+    { id: 'sort', label: t('notesSortBy'), value: sortOrder, onChange: value => setSortOrder(value as NoteSortOrder), options: [{ value: 'recent', label: t('notesSortRecent') }, { value: 'title', label: t('notesSortTitle') }, { value: 'oldest', label: t('notesSortOldest') }] },
+    ...named('tag', 'notesFilterTag', tagFilter, allTags, setTagFilter), ...named('subject', 'notesFilterSubject', subjectFilter, allSubjects, setSubjectFilter), ...named('author', 'notesFilterAuthor', authorFilter, allAuthors, setAuthorFilter),
+  ];
+  // The whole log: what goes in and out of it, and its settings.
+  const screenItems: MenuItemProps[] = [
+    { id: 'export', label: t('notesExport'), icon: <Download size={15} />, disabled: !filteredNotes.length, onClick: () => setTransfer('export') },
+    { id: 'import', label: t('notesImport'), icon: <Upload size={15} />, onClick: () => setTransfer('import') },
+    { id: 'settings', label: t('settingsForThisScreen'), icon: <Settings size={15} />, separator: true, onClick: () => openSettingsWindow({ section: SCREEN_SETTINGS_SECTION.notes }) },
+  ];
+  const foldersButton = <button type="button" data-notes-folders-open aria-expanded={foldersOpen} onClick={() => setFoldersOpen(true)} aria-label={t('notesFoldersShow')} title={t('notesFoldersShow')} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><PanelLeft className="size-[18px] rtl:-scale-x-100" aria-hidden="true" /></button>;
+
   return (
     <section
       data-notes-overview
@@ -752,118 +791,7 @@ export const NotesOverviewView: React.FC = () => {
       className="flex-1 min-h-0 flex flex-col bg-canvas select-none overflow-hidden"
       dir={dir}
     >
-      {/* Workspace Header Tabs Bar (hidden in focused Review mode) */}
-      {(
-        <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b border-subtle bg-surface">
-          <div className="flex items-center gap-1 sm:gap-2">
-            <h1 className="sr-only" title={t('notesWorkspaceTitle')}>
-              {t('myNotesTitle')} — {t('myNotesDesc')}
-            </h1>
-            {/* Notes Tab */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('notes')}
-              data-notes-tab="notes"
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                activeTab === 'notes'
-                  ? 'bg-primary text-primary-contrast shadow-xs'
-                  : 'text-muted hover:text-main hover:bg-canvas'
-              }`}
-            >
-              <FileText className="size-4" />
-              <span>{t('notesTabNotes')}</span>
-              <span
-                className={`text-[11px] px-1.5 py-0.2 rounded-full tabular-nums ${
-                  activeTab === 'notes'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-canvas border border-subtle text-muted'
-                }`}
-              >
-                {notes.length}
-              </span>
-            </button>
-
-            {/* Boards Tab (visible only when boards are not retired or Research Editor is unavailable) */}
-            {boardsVisible && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('boards')}
-                data-notes-tab="boards"
-                data-notes-boards
-                aria-label={t('boardsOpen')}
-                title={t('boardsOpen')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  activeTab === 'boards'
-                    ? 'bg-primary text-primary-contrast shadow-xs'
-                    : 'text-muted hover:text-main hover:bg-canvas'
-                }`}
-              >
-                <LayoutGrid className="size-4" />
-                <span>{t('notesTabBoards')}</span>
-                {boardsCount > 0 && (
-                  <span
-                    className={`text-[11px] px-1.5 py-0.2 rounded-full tabular-nums ${
-                      activeTab === 'boards'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-canvas border border-subtle text-muted'
-                    }`}
-                  >
-                    {boardsCount}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {/* Personal lists hub (KEY-386) */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('lists')}
-              data-notes-tab="lists"
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                activeTab === 'lists'
-                  ? 'bg-primary text-primary-contrast shadow-xs'
-                  : 'text-muted hover:text-main hover:bg-canvas'
-              }`}
-            >
-              <ListChecks className="size-4" />
-              <span>{t('notesTabLists')}</span>
-            </button>
-          </div>
-
-          {/* Quick Actions in Workspace Header */}
-          <div className="flex flex-wrap items-center gap-2">
-            {activeTab === 'notes' && (
-              <>
-                {/* One Export and one Import (KEY-345); Word, Markdown and BagLib Markdown are inside them (2026-12-03). */}
-                <Button variant="secondary" size="sm" data-notes-export disabled={!filteredNotes.length} onClick={() => setTransfer('export')} icon={<Download className="size-3.5" />}>{t('notesExport')}</Button>
-                <Button variant="secondary" size="sm" data-notes-import onClick={() => setTransfer('import')} icon={<Upload className="size-3.5" />}>{t('notesImport')}</Button>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-notes-assistant
-                  onClick={() => openAssistant({ sources: (filteredNotes.length <= 10 && filteredNotes.length < notes.length ? filteredNotes : []).map(note => ({ target: `note:${note.id}`, label: note.title || note.content.slice(0, 60) })) })}
-                  icon={<Sparkles className="size-3.5 text-amber-500" />}
-                 aria-label={t('assistantOpen')}>
-                  <span className="hidden sm:inline">{t('assistantOpen')}</span>
-                </Button>
-
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={handleStartNewNote}
-                  icon={<Plus className="size-3.5" />}
-                  data-new-note-button
-                >
-                  {t('studyNewNote')}
-                </Button>
-              </>
-            )}
-            <ScreenSettingsMenu screen="notes" />
-          </div>
-        </header>
-      )}
-
+      <h1 className="sr-only">{t('myNotesTitle')}</h1>
       {/* Global Modals / Panels */}
 
       {/* Word Layout Options form */}
@@ -1005,118 +933,77 @@ export const NotesOverviewView: React.FC = () => {
         </p>
       )}
 
-      {/* TAB 1: 3-PART NOTES WORKSPACE */}
-      {activeTab === 'notes' && (
-        <div className="flex-1 min-h-0 flex overflow-hidden">
-          {/* KEY-338: folder tree (desktop); on narrow screens the breadcrumb and sub-folder chips drill down instead. */}
-          <aside data-notes-tree-pane className="hidden lg:flex w-64 shrink-0 flex-col border-e border-subtle bg-surface min-h-0 select-none">
-            <div className="flex items-center justify-between gap-2 border-b border-subtle px-3 py-2.5">
-              <h3 className="text-sm font-bold">{t('notesFoldersLabel')}</h3>
-              <button type="button" data-notes-folder-new onClick={() => setNaming({ parent: noteFolderOf(folder) })} aria-label={t('notesFolderNew')} title={t('notesFolderNew')} className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main"><FolderPlus className="size-4" /></button>
+      {/* KEY-819: folders, list and note stand side by side under one bar. */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {foldersOpen && <button type="button" aria-label={t('close')} onClick={() => setFoldersOpen(false)} className="absolute inset-0 z-30 bg-black/30 lg:hidden" />}
+        {/* KEY-338: the folder tree. In a narrow window it opens over the list. */}
+        <aside data-notes-tree-pane className={`w-[232px] shrink-0 flex-col border-e border-subtle bg-surface min-h-0 select-none lg:static lg:flex lg:shadow-none ${foldersOpen ? 'absolute inset-y-0 start-0 z-40 flex shadow-2xl' : 'hidden'}`}>
+          <div className="flex h-14 shrink-0 items-center gap-0.5 pe-2.5 ps-5">
+            <h2 className="min-w-0 flex-1 truncate font-display text-xl font-semibold">{t('notesTabNotes')}</h2>
+            <button type="button" data-notes-folder-new onClick={() => setNaming({ parent: noteFolderOf(folder) })} aria-label={t('notesFolderNew')} title={t('notesFolderNew')} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><FolderPlus className="size-[18px]" aria-hidden="true" /></button>
+            <Menu portal align="end" items={screenItems} trigger={({ onClick, ref, ...props }) => (
+              <button type="button" ref={ref} onClick={onClick} {...props} data-screen-more-menu="notes" aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><Ellipsis className="size-[18px]" aria-hidden="true" /></button>
+            )} />
+          </div>
+          <NotesFolderTree counts={folderNoteCounts} total={notes.length} labels={folderNames} books={books} folder={folder} elsewhere={activeTab !== 'notes'} onSelect={next => { setActiveTab('notes'); setFoldersOpen(false); setMobileScreen('list'); setFolder(next); setTagFilter(''); setSubjectFilter(''); setAuthorFilter(''); }} showEmpty={showEmpty} t={t} lang={lang}
+            filing={filing} editing={naming} onEditing={setNaming} onCreate={(name, parent) => { noteFoldersState.create(name, parent); }} onRename={(id, name) => void noteFoldersState.rename(id, name)}
+            onPlace={(parent, shown, path, next) => void noteFoldersState.place(parent, shown, path, next)}
+            onRemove={(id, name) => { if (window.confirm(t('notesFolderDeleteConfirm', { name }))) void noteFoldersState.remove(id); }} onFile={(note, id) => void noteFoldersState.file(note, id, true)}>
+            <div className="mt-3 space-y-0.5">
+              {([['lists', 'notesTabLists', ListTree, lists.length], ...(boardsVisible ? [['boards', 'notesTabBoards', LayoutGrid, boardsCount] as const] : [])] as const).map(([id, label, Icon, count]) => (
+                <button key={id} type="button" data-notes-tab={id} {...(id === 'boards' ? { 'data-notes-boards': true } : {})} aria-pressed={activeTab === id} onClick={() => { setActiveTab(id); setFoldersOpen(false); }}
+                  className={`flex h-9 w-full items-center gap-2 rounded-lg pe-2.5 ps-[22px] text-sm focus-visible:outline-2 focus-visible:outline-focus ${activeTab === id ? 'bg-text/6 font-bold' : 'hover:bg-text/6'}`}>
+                  <Icon className="size-4 shrink-0 text-muted" aria-hidden="true" /><span className="flex-1 text-start">{t(label)}</span>{count > 0 && <span className="text-xs font-normal tabular-nums text-muted">{count.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>}
+                </button>
+              ))}
             </div>
-            <NotesFolderTree counts={folderNoteCounts} labels={folderNames} books={books} folder={folder} onSelect={next => { setFolder(next); setTagFilter(''); setSubjectFilter(''); setAuthorFilter(''); }} showEmpty={showEmpty} t={t} lang={lang}
-              filing={filing} editing={naming} onEditing={setNaming} onCreate={(name, parent) => { noteFoldersState.create(name, parent); }} onRename={(id, name) => void noteFoldersState.rename(id, name)}
-              onRemove={(id, name) => { if (window.confirm(t('notesFolderDeleteConfirm', { name }))) void noteFoldersState.remove(id); }} onFile={(note, id) => void noteFoldersState.file(note, id, true)} />
-            {noteFoldersState.failed && <p role="alert" className="px-3 pb-2 text-xs text-danger">{t('notesFolderSaveFailed')}</p>}
-          </aside>
-          {listsFolder && <SectionLists key={folder} root={listsFolder.root} list={listsFolder.list} lists={lists} title={crumbs.map(path => folderName(path, t, lang, folderNames, books)).join(' › ')} onBack={() => setFolder(crumbs.length > 1 ? crumbs[crumbs.length - 2] : null)} />}
-          {/* PANE 1: NOTES LIST (Visible if desktop or mobileScreen === 'list') */}
-          {!listsFolder && <><aside
+          </NotesFolderTree>
+          {noteFoldersState.failed && <p role="alert" className="px-3 pb-2 text-xs text-danger">{t('notesFolderSaveFailed')}</p>}
+        </aside>
+
+        {activeTab !== 'notes' && <div className="flex min-w-0 min-h-0 flex-1 flex-col">
+          <div className="flex h-12 shrink-0 items-center px-3 lg:hidden">{foldersButton}</div>
+          {activeTab === 'lists' ? <PersonalListsHub /> : boardsVisible && <BoardsWorkspace notes={notes} onClose={() => setActiveTab('notes')} />}
+        </div>}
+        {activeTab === 'notes' && listsFolder && <SectionLists key={folder} root={listsFolder.root} list={listsFolder.list} lists={lists} title={crumbs.map(path => folderName(path, t, lang, folderNames, books)).join(' › ')} onBack={() => setFolder(crumbs.length > 1 ? crumbs[crumbs.length - 2] : null)} />}
+        {activeTab === 'notes' && !listsFolder && <>
+          <aside
             data-notes-list-pane
-            className={`w-full md:w-72 lg:w-80 shrink-0 border-e border-subtle bg-surface flex flex-col min-h-0 select-none ${
+            className={`w-full md:w-[300px] lg:w-[344px] shrink-0 border-e border-subtle bg-surface flex flex-col min-h-0 select-none ${
               mobileScreen === 'editor' ? 'hidden md:flex' : 'flex'
             }`}
           >
-            {/* Search and Filters Header */}
-            <div className="p-3 border-b border-subtle space-y-2.5 bg-canvas/40">
-              {/* KEY-338: breadcrumb (Notes › Quran › 2. Al-Baqarah) with a back arrow, as in the mock-up. */}
-              <nav data-notes-breadcrumb aria-label={t('notesFoldersLabel')} className="flex min-w-0 items-center gap-1 text-xs">
-                {folder && <button type="button" data-notes-folder-up onClick={() => setFolder(crumbs.length > 1 ? crumbs[crumbs.length - 2] : null)} aria-label={t('bayanBack')} title={t('bayanBack')} className="shrink-0 rounded p-1 text-amber-700 hover:bg-surface dark:text-amber-300"><ArrowLeft className="size-3.5 rtl:rotate-180" /></button>}
-                <button type="button" onClick={() => setFolder(null)} className={`shrink-0 ${folder ? 'text-amber-700 hover:underline dark:text-amber-300' : 'font-bold text-main'}`}>{t('notesFolderAll')}</button>
-                {crumbs.map((path, index) => <React.Fragment key={path}><ChevronRight className="size-3 shrink-0 text-muted rtl:rotate-180" aria-hidden="true" />
-                  <button type="button" onClick={() => setFolder(path)} dir="auto" className={`min-w-0 truncate ${index === crumbs.length - 1 ? 'font-bold text-main' : 'text-amber-700 hover:underline dark:text-amber-300'}`}>{folderName(path, t, lang, folderNames, books)}</button></React.Fragment>)}
-              </nav>
-              {/* Narrow screens: the sub-folders of the current folder, so the tree can be walked without the side pane. */}
-              {(() => { const kids = folder ? (folder === 'other' ? [] : childFolders(folderNoteCounts, folder, filing)) : NOTES_ROOTS.filter(root => folderNoteCounts.get(root) || folderNoteCounts.has(`${root}/lists`) || (root === 'my' && filing.known.length)); return kids.length ? <div data-notes-subfolders className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">{kids.map(path => <button key={path} type="button" data-notes-folder={path} onClick={() => setFolder(path)} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-subtle bg-surface px-2.5 py-1 text-xs"><span dir="auto" className="max-w-40 truncate">{folderName(path, t, lang, folderNames, books)}</span><span className="text-muted tabular-nums">{(folderNoteCounts.get(path) ?? 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span></button>)}</div> : null; })()}
-              {naming && 'parent' in naming && <div className="lg:hidden"><NameForm depth={1} initial="" action={t('notesFolderCreate')} t={t} onDone={name => { if (name) noteFoldersState.create(name, naming.parent); setNaming(null); }} /></div>}
-              <label className="flex items-center gap-2 rounded-xl border border-subtle bg-surface px-3 py-1.5 text-xs">
-                <Search className="size-3.5 text-muted shrink-0" />
+            <div className="flex h-14 shrink-0 items-center gap-0.5 pe-2.5 ps-2.5">
+              <span className="lg:hidden">{foldersButton}</span>
+              <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-muted hover:bg-text/5 focus-within:bg-text/5">
+                <Search className="size-4 shrink-0" aria-hidden="true" />
                 <input
                   type="search"
                   data-notes-search
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={folder ? t('notesFolderSearch', { folder: folderTitle }) : t('studySearchNotes')}
+                  placeholder={t('notesFolderSearch', { folder: folderTitle })}
                   aria-label={t('studySearchNotes')}
-                  className="w-full min-w-0 bg-transparent outline-none text-main placeholder:text-muted"
+                  className="w-full min-w-0 bg-transparent text-sm text-main outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
                 />
-                {query && (
-                  <button type="button" onClick={() => setQuery('')} className="text-muted" aria-label={t('searchClearQuery')}>
-                    <X className="size-3" />
-                  </button>
-                )}
+                {query && <button type="button" onClick={() => setQuery('')} aria-label={t('searchClearQuery')} className="shrink-0 rounded p-0.5 hover:text-main"><X className="size-3.5" aria-hidden="true" /></button>}
               </label>
-
-              {/* Filters & Sort Controls */}
-              <div className="flex items-center justify-between gap-2 text-xs">
-                {/* Filter Selector */}
-                <div className="flex min-w-0 flex-1 items-center gap-1">
-                  <Filter className="size-3 text-muted shrink-0" />
-                  <select
-                    value={filterMode}
-                    onChange={(e) => setFilterMode(e.target.value as NoteFilter)}
-                    className="min-w-0 w-full truncate bg-transparent text-xs text-muted outline-none cursor-pointer"
-                  >
-                    <option value="all">{t('notesFilterAll')}</option>
-                    <option value="comments">{t('commentsOnlyOpen', { count: Object.values(openComments).reduce((sum, count) => sum + count, 0) })}</option>
-                    <option value="questions">{t('waveQuestions')}</option>
-                    <option value="book">{t('notesFilterBook')}</option>
-                  </select>
-                </div>
-
-                {/* Sort Selector */}
-                <div className="flex shrink-0 items-center gap-1">
-                  <ArrowUpDown className="size-3 text-muted shrink-0" />
-                  <select
-                    value={sortOrder}
-                    onChange={(e) => setSortOrder(e.target.value as NoteSortOrder)}
-                    className="bg-transparent text-xs text-muted outline-none cursor-pointer"
-                  >
-                    <option value="recent">{t('notesSortRecent')}</option>
-                    <option value="title">{t('notesSortTitle')}</option>
-                    <option value="oldest">{t('notesSortOldest')}</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* KEY-338: filter chips (Tag, Subject, Author) for the current folder, and "Show empty folders". */}
-              <div data-notes-filter-chips className="flex flex-wrap items-center gap-1.5 text-xs">
-                {([['tag', tagFilter, setTagFilter, allTags, 'notesFilterTag'], ['subject', subjectFilter, setSubjectFilter, allSubjects, 'notesFilterSubject'], ['author', authorFilter, setAuthorFilter, allAuthors, 'notesFilterAuthor']] as const).map(([id, value, set, options, label]) => (options.length > 0 || value) && (
-                  value ? <span key={id} data-notes-chip={id} className="inline-flex items-center gap-1 rounded-full bg-emerald-600/15 px-2.5 py-1 font-medium text-emerald-800 dark:text-emerald-200"><bdi>{t(label)}: {value}</bdi><button type="button" onClick={() => set('')} aria-label={t('notesFilterClear')} title={t('notesFilterClear')}><X className="size-3" /></button></span>
-                    : <label key={id} data-notes-chip={id} className="inline-flex items-center rounded-full border border-subtle bg-surface px-2.5 py-1 text-muted"><span className="sr-only">{t(label)}</span><select value="" onChange={event => set(event.target.value)} aria-label={t(label)} className="max-w-32 bg-transparent outline-none"><option value="">{t(label)}</option>{options.map(option => <option key={option} value={option}>{option}</option>)}</select></label>
-                ))}
-                <button type="button" onClick={() => setNaming({ parent: noteFolderOf(folder) })} className="inline-flex items-center gap-1 rounded-full border border-subtle bg-surface px-2.5 py-1 lg:hidden"><FolderPlus className="size-3" />{t('notesFolderNew')}</button>
-                <label className="ms-auto inline-flex cursor-pointer items-center gap-1.5 text-muted"><input type="checkbox" data-notes-show-empty checked={showEmpty} onChange={event => setShowEmpty(event.target.checked)} className="accent-amber-600" />{t('notesShowEmpty')}</label>
-              </div>
-
-              {/* Work Selector if Filter is 'book' */}
-              {filterMode === 'book' && (
-                <select
-                  data-reading-log-book
-                  aria-label={t('waveReadingLog')}
-                  value={readingWork}
-                  onChange={(e) => setReadingWork(e.target.value)}
-                  className="w-full bg-surface border border-subtle rounded-lg px-2 py-1 text-xs outline-none"
-                >
-                  <option value="">{t('dashScratchpadAttachBook')}</option>
-                  {books.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.title}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <NotesFilterMenu choices={filterChoices} showEmpty={showEmpty} onShowEmpty={setShowEmpty} onClear={clearFilters} />
+              <button type="button" data-new-note-button onClick={handleStartNewNote} aria-label={t('studyNewNote')} title={t('studyNewNote')} className="ms-1 grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><Plus className="size-[18px]" aria-hidden="true" /></button>
             </div>
+            {(folder || filterMode !== 'all' || tagFilter || subjectFilter || authorFilter) && <div data-notes-filter-chips className="flex shrink-0 flex-wrap items-center gap-1.5 px-3 pb-2">
+              {folder && <span className="contents lg:hidden"><FilterWord id="folder" onRemove={() => setFolder(null)}>{folderTitle}</FilterWord></span>}
+              {filterMode !== 'all' && <FilterWord id="show" onRemove={() => { setFilterMode('all'); setReadingWork(''); }}>{filterChoices[0].options.find(option => option.value === filterMode)?.label}</FilterWord>}
+              {tagFilter && <FilterWord id="tag" onRemove={() => setTagFilter('')}>#{tagFilter}</FilterWord>}
+              {subjectFilter && <FilterWord id="subject" onRemove={() => setSubjectFilter('')}>{subjectFilter}</FilterWord>}
+              {authorFilter && <FilterWord id="author" onRemove={() => setAuthorFilter('')}>{authorFilter}</FilterWord>}
+            </div>}
+            {filterMode === 'book' && <div className="shrink-0 px-3 pb-2">
+              <select data-reading-log-book aria-label={t('waveReadingLog')} value={readingWork} onChange={(e) => setReadingWork(e.target.value)} className="h-9 w-full rounded-lg border border-subtle bg-surface-raised px-2 text-sm outline-none">
+                <option value="">{t('noteLinkBook')}</option>
+                {books.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+              </select>
+            </div>}
 
             {/* KEY-324: a capture with a link narrows the list to notes linking the same target; show it and let it be cleared. */}
             {anchor && (
@@ -1145,7 +1032,7 @@ export const NotesOverviewView: React.FC = () => {
                 tabIndex={0}
                 onScroll={handleListScroll}
                 onKeyDown={handleListKeyDown}
-                className="flex-1 min-h-0 overflow-y-auto p-2 outline-none"
+                className="flex-1 min-h-0 overflow-y-auto px-2 pb-20 outline-none"
               >
                 {loading && (
                   <div role="status" aria-label={t('studyLoadingNotes')} className="space-y-3 p-3"><Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-16" /></div>
@@ -1169,97 +1056,24 @@ export const NotesOverviewView: React.FC = () => {
 
                 {visibleNotes.length > 0 && (
                   <div
-                    className="space-y-1"
                     style={{
                       paddingTop: noteWindow.topSpacerPx,
                       paddingBottom: noteWindow.bottomSpacerPx,
                     }}
                   >
-                    {visibleNotes.map((note, drawnIndex) => {
-                      const isSelected = (!creatingNew && activeNote?.id === note.id) || selectedId === note.id;
-                      const book = note.workId ? bookById.get(note.workId) : undefined;
-                      const commentsCount = openComments[note.id] ?? 0;
-
-                      return (
-                        <ContextMenu
-                          as="article"
-                          ref={(el) => measureNoteRow(note.id, el)}
-                          role="option"
-                          aria-selected={isSelected}
-                          // Only some rows are drawn; screen readers still hear "note 40 of 300".
-                          aria-setsize={filteredNoteIds.length}
-                          aria-posinset={noteWindow.startIndex + drawnIndex + 1}
-                          draggable
-                          onDragStart={event => { event.dataTransfer.setData(NOTE_DRAG_TYPE, note.id); event.dataTransfer.effectAllowed = 'copy'; }}
-                          onOpenMenu={() => [...contextActions('note', {
-                            open: () => handleSelectNote(note.id),
-                            copy: () => navigator.clipboard.writeText(note.content),
-                            export: () => exportMarkdown([note.id]),
-                            explainBack: () => openExplainBack({ kind: 'note', target: `note:${note.id}`, label: note.title || t('dashScratchpadGeneralNote'), sourceText: note.content }),
-                            addToAi: () => requestAssistant({ sources: [{ target: `note:${note.id}`, label: note.title || t('dashScratchpadGeneralNote') }] }),
-                            srs: () => handleMemorizeNote(note),
-                            delete: () => { if(window.confirm(t('markDeleteConfirm')))return handleRemoveNote(note); },
-                          }, t), ...folderItems(note.id)]}
-                          key={note.id}
-                          data-study-note={note.id}
-                          onClick={() => handleSelectNote(note.id)}
-                          className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
-                            isSelected
-                              // Light theme: the chosen note stays white with a clear border, not a grey-green fill (2026-12-03).
-                              ? 'bg-surface border-primary-text/60 shadow-sm ring-1 ring-primary-text/30'
-                              : 'bg-surface hover:bg-canvas border-subtle/80'
-                          }`}
-                        >
-                          {/* KEY-338: the passage the note is about (e.g. "البقرة ٢٥٥"), as a small badge. */}
-                          {(() => { const passage = studyLinks(note.content).find(link => targetFolder(link.target, lectureSeries)); return passage ? <span data-note-reference className="inline-block max-w-full truncate rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200" dir="auto">{passage.label}</span> : null; })()}
-                          <div className="flex items-start justify-between gap-2">
-                            <h4
-                              dir="auto"
-                              className={`text-xs sm:text-sm font-bold truncate leading-tight ${
-                                isSelected ? 'text-primary-text' : 'text-main'
-                              }`}
-                            >
-                              {note.title || t('dashScratchpadGeneralNote')}
-                            </h4>
-
-                            {commentsCount > 0 && (
-                              <span
-                                data-note-open-comments
-                                className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[10px] text-amber-700 dark:text-amber-300 shrink-0 font-medium"
-                              >
-                                <MessageSquare className="size-2.5" />
-                                <span>{commentsCount}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          <p
-                            dir="auto"
-                            className="text-[13px] text-main/80 line-clamp-2 leading-relaxed"
-                            style={{
-                              fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
-                            }}
-                          >
-                            {studyNoteExcerpt(note.content) || '...'}
-                          </p>
-
-                          <div className="flex flex-wrap items-center gap-1 pt-1 text-[10px] text-muted">
-                            {book && (
-                              <span className="inline-flex items-center gap-1 bg-canvas px-1.5 py-0.5 rounded border border-subtle truncate max-w-[140px]">
-                                <BookOpen className="size-2.5 text-primary-text" />
-                                <span className="truncate">{book.title}</span>
-                              </span>
-                            )}
-                            {note.tags.slice(0, 2).map((tg) => (
-                              <span key={tg} className="bg-canvas px-1 py-0.5 rounded text-muted">
-                                #{tg}
-                              </span>
-                            ))}
-                            <span data-note-edited className="ms-auto">{t('notesEdited', { date: (() => { try { return dateFormatter.format(new Date(note.updatedAt)); } catch { return ''; } })() })}</span>
-                          </div>
-                        </ContextMenu>
-                      );
-                    })}
+                    {visibleNotes.map((note, drawnIndex) => <NoteRow
+                      key={note.id}
+                      note={note}
+                      selected={(!creatingNew && activeNote?.id === note.id) || selectedId === note.id}
+                      comments={openComments[note.id] ?? 0}
+                      when={noteWhen(note.updatedAt, lang === 'ar' ? 'ar' : 'en')}
+                      book={note.workId ? bookById.get(note.workId)?.title : undefined}
+                      position={noteWindow.startIndex + drawnIndex + 1}
+                      total={filteredNoteIds.length}
+                      menu={() => noteMenu(note)}
+                      onSelect={() => handleSelectNote(note.id)}
+                      measure={measureNoteRow}
+                    />)}
                   </div>
                 )}
               </div>
@@ -1268,7 +1082,7 @@ export const NotesOverviewView: React.FC = () => {
 
           {/* PANE 2: NOTE EDITOR (Visible if desktop or mobileScreen === 'editor') */}
           <main
-            className={`relative flex-1 min-w-0 min-h-0 flex flex-col bg-surface ${
+            className={`relative flex-1 min-w-0 min-h-0 flex flex-col bg-surface-raised ${
               mobileScreen === 'list' ? 'hidden md:flex' : 'flex'
             }`}
           >
@@ -1286,8 +1100,10 @@ export const NotesOverviewView: React.FC = () => {
             )}
             {activeNote || creatingNew ? (
               <NoteEditorPane
-                key={activeNote ? activeNote.id : `new-${editorDraft?.key ?? 0}`}
+                key={paneKey}
                 note={activeNote}
+                place={activeNote ? notePlace(activeNote) : undefined}
+                menu={activeNote ? own => noteMenu(activeNote, own) : undefined}
                 notes={notes}
                 onOpenTarget={(target, options) => void openTarget(target, options)}
                 focusAnchor={activeNote && focusParagraph?.id === activeNote.id ? focusParagraph : null}
@@ -1297,19 +1113,17 @@ export const NotesOverviewView: React.FC = () => {
                 isPanelOpen={isPanelOpen}
                 onTogglePanel={() => setIsPanelOpen(!isPanelOpen)}
                 onSaved={(saved) => {
-                  if (saved) {
+                  if (saved) upsertNote(saved);
+                  // A new note is in the list from its first pause on; it stays open as it is (KEY-819).
+                  if (saved && creatingNew && paneRef.current === paneKey) {
+                    setBorn(before => new Map(before).set(saved.id, paneKey));
                     setSelectedId(saved.id);
-                    upsertNote(saved);
+                    // A note begun in one of the user's folders belongs there.
+                    const into = noteFolderOf(folder);
+                    if (into) void noteFoldersState.file(saved.id, into, true);
+                    setCreatingNew(false);
                   }
-                  // A note begun in one of the user's folders belongs there.
-                  const into = noteFolderOf(folder);
-                  if (saved && creatingNew && into) void noteFoldersState.file(saved.id, into, true);
-                  setCreatingNew(false);
                 }}
-                onDelete={handleRemoveNote}
-                onDuplicate={note => void handleDuplicateNote(note)}
-                onMemorize={handleMemorizeNote}
-                onOpenAssistant={() => openAssistant(activeNote ? { sources: [{ target: `note:${activeNote.id}`, label: activeNote.title || activeNote.content.slice(0, 60) }] } : undefined)}
                 onExportMarkdown={() => void exportMarkdown(activeNote ? [activeNote.id] : [])}
                 onExportWord={() => {
                   setWordCanvas(savedCanvasChoice());
@@ -1330,21 +1144,9 @@ export const NotesOverviewView: React.FC = () => {
                 />
               </div>
             )}
-          </main></>}
-
-        </div>
-      )}
-
-      {/* TAB 4: BOARDS WORKSPACE (First-class view) */}
-      {boardsVisible && activeTab === 'boards' && (
-        <BoardsWorkspace
-          notes={notes}
-          onClose={() => setActiveTab('notes')}
-        />
-      )}
-
-      {/* TAB 5: PERSONAL LISTS HUB (KEY-386) */}
-      {activeTab === 'lists' && <PersonalListsHub />}
+          </main>
+        </>}
+      </div>
     </section>
   );
 };

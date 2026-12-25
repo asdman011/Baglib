@@ -414,7 +414,7 @@ export function GlobalAssistant() {
   return <>
     {buttonShown && <button type="button" onClick={() => setOpen(!open)} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setButtonMenu({ x: event.clientX, y: event.clientY }); }} data-assistant-fab data-in-reader={viewMode === 'reader' || undefined} data-research-ai-fab aria-expanded={open} aria-label={t('researchAiButton')} title={t('researchAiButton')}
       style={{ insetInlineEnd: '1.25rem' }}
-      className="fixed bottom-12 z-[58] flex size-12 items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-blue-500 to-violet-500 text-white shadow-lg shadow-blue-500/30 transition-transform hover:scale-105 active:scale-95">
+      className="fixed bottom-12 z-[58] flex size-12 items-center justify-center rounded-full border border-primary-contrast/20 bg-primary text-primary-contrast shadow-lg transition-transform hover:scale-105 active:scale-95">
       {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
     </button>}
     <Menu portal anchor={buttonMenu} onClose={() => setButtonMenu(null)} items={[{ id: 'assistant-hide-button', label: t('assistantHideButton'), icon: <EyeOff className="size-4" />, onClick: hideButton }]} />
@@ -424,7 +424,7 @@ export function GlobalAssistant() {
       style={{ insetInlineEnd: expanded ? 0 : '1.25rem' }}
       className={`fixed z-[70] flex flex-col overflow-hidden border border-subtle bg-surface text-main shadow-2xl ${expanded ? 'bottom-0 top-[var(--workspace-reader-top,3rem)] w-[min(34rem,100vw)] border-y-0 border-e-0' : `${buttonShown ? 'bottom-28' : 'bottom-12'} h-[min(74vh,660px)] w-[min(27rem,calc(100vw-2rem))] rounded-2xl`}`}>
       <header className="flex items-center gap-2.5 border-b border-subtle px-4 py-3">
-        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-white"><Sparkles className="size-4" /></span>
+        <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-contrast"><Sparkles className="size-4" /></span>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <h3 className="text-sm font-semibold leading-tight">{t('researchAiTitle')}</h3>

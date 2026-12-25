@@ -134,6 +134,8 @@
   --font-sans: var(--font-tajawal), sans-serif;
   --font-serif: var(--font-amiri), serif;
   --font-reading: var(--font-amiri), serif;
+  /* KEY-819: says where a text is from, and nothing else. */
+  --color-citation: var(--color-citation-val);
 }
 
 @layer base {
@@ -150,6 +152,7 @@
     --color-primary-contrast-val: #ffffff; /* Primary Text Contrast */
     --color-accent-val: #b45309;           /* Baghdad Amber Accent */
     --color-accent-contrast-val: #ffffff;  /* Text on the accent */
+    --color-citation-val: #9a4508;         /* Where a text is from */
     --color-success-val: #166534;          /* Evergreen / Success */
     --color-warning-val: #92400e;          /* Warning Amber */
     --color-danger-val: #991b1b;           /* Danger Red */
@@ -206,6 +209,7 @@
     --color-primary-contrast-val: #ffffff; /* Primary Text Contrast */
     --color-accent-val: #fbbf24;           /* Baghdad Amber Accent */
     --color-accent-contrast-val: #2c221a;  /* Text on the accent */
+    --color-citation-val: #e6ac63;         /* Where a text is from */
     --color-success-val: #4ade80;          /* Success Green */
     --color-warning-val: #fbbf24;          /* Warning Amber */
     --color-danger-val: #f87171;           /* Danger Red */

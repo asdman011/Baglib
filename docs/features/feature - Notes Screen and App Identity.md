@@ -1,6 +1,6 @@
 # Notes screen and app identity
 
-Status: **drawn, waiting for the user's word** (2026-12-25). Nothing below is built except the canvas fix (KEY-715 follow-up).
+Status: **built** (KEY-819, 2026-12-25), approved by the user the same day ("Build the notes screen as drawn"), with one addition of his: folders can be moved. The bars of the other screens wait until after version one.
 Drawing: https://claude.ai/artifact/Mqf21pDyzP6BLvoG2Hnbuc
 
 ## What the user asked for
@@ -52,3 +52,21 @@ One identity for the whole app, in the simplicity of the notes; one tidy menu wh
 - The block editor is a vendored build: showing a link as a citation needs a numbered patch or an inline node like the one voice notes use, never an edit under `vendor/`.
 - Links must stay readable to export, backlinks, folders and search, which all read `[[…]]`.
 - No database change and no new dependency are expected.
+
+## As built
+
+- **Sources:** `src/shared/note-source.ts` has the rules (what a source is called, what a note stands under, how a link is shown and written back). `source-facts.ts` reads the passage, the poet and the hadith's number, once each. A link in a note's first line and the source's words after it are shown over the text; the editor holds the rest. Notes are kept exactly as before: opening one changes nothing.
+- **In the block editor** a link is its citation. It carries the link as written and the words shown, so it goes back unchanged unless the reader edits it, also from a canvas saved in the other language.
+- **Found on the way:** the editor dropped every address that was not http or mail, so a citation inside a note (KEY-758) could not be opened. Patch 0012 lets BagLib's own addresses through.
+- **A line's side:** `src/shared/line-side.ts` and patch 0011. As many words of each language: the first letter decides. Ctrl+Shift still sets a side by hand. It holds in the research editor too.
+- **Folders:** dragged among those beside them, or "Move up / Move down" in the menu, or Alt with the arrows. Kept in `notes.folders.v1` as `order`. A folder that was never placed stays after the one it naturally follows. A folder is not moved into another one.
+- **Saving:** a new note is saved at its first pause (1.2 seconds) and stays open as it is; an existing one 8 seconds after the last word, and on leaving. A draft is kept at once, as before.
+- **The menu:** `one-menu.tsx`. An ayah, a hadith, a line of poetry, words in a book and a note use it. "Make a card" and "Ask the assistant" are the only names for those two actions. The bar that appears over chosen words in a book is unchanged.
+- **Small differences from the drawing:** a ⋯ beside the new-folder button holds import, export and settings; five highlight colours, as BagLib has; over the canvas the passage is one line, not a card on it; a long note shrinks its title and passage to one line while it is scrolled.
+- **Exports:** Word names an ayah by its surah; PDF and web page begin with the passage and its source; copying a note gives its sources in words. Markdown keeps its links, so that it can come back in.
+
+## Limits
+
+- Dragging was tested with the drag events a mouse makes, in a window out of sight, not by hand.
+- The cards of the review keep the first-letter rule for a line's side.
+- Live check: `npx electron scripts/first-book-live/main.cjs en guides=notes,bookmenu` (and `ar dark`).
