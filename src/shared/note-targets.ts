@@ -2,7 +2,7 @@
  * KEY-337: which notes belong to a passage (an ayah, a hadith, a verse range, a lecture moment), so a note can be
  * written beside the text and the text can show that it already has notes.
  */
-import { parseQuranTarget, studyLinks, validStudyTarget } from './study-notes';
+import { parsePoetryTarget, parseQuranTarget, studyLinks, validStudyTarget } from './study-notes';
 
 interface NoteLike { id: string; content: string; sourceRef?: string; workId?: string }
 
@@ -57,9 +57,8 @@ export function markerCounts(notes: NoteLike[]): Map<string, number> {
   return counts;
 }
 
-export function poetryRange(target: string): { poem: number; from: number; to: number } | null {
-  const match = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(target);
-  return match ? { poem: +match[1], from: +match[2], to: +match[3] } : null;
+export function poetryRange(target: string): { poem: number; from: number; to: number; word?: number } | null {
+  return parsePoetryTarget(target);
 }
 
 /** How many notes touch a verse row of a poem (rows can span several source lines). */

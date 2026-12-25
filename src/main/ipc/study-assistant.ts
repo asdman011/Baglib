@@ -205,7 +205,7 @@ export function registerStudyAssistantIpc(): void {
           const sunnah = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(target);
           const hadith = sunnah ? await readHadithText(sunnah[1], +sunnah[2], sunnah[3]).catch(() => null) : null;
           if (hadith?.text) return [{ label, text: hadith.text }];
-          const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(target);
+          const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w\d+)?$/u.exec(target);
           if (poetry) {
             const poem = await readPoemForSync(+poetry[1]).catch(() => null);
             if (!poem) return [];

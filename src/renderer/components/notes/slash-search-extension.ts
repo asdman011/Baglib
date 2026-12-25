@@ -25,7 +25,9 @@ import { decodeAndTranscribeMedia } from '../../utils/audio-transcribe-decoder';
 import { openLecture } from '../../utils/lecture-navigation';
 
 export const slashInsertion = Annotation.define<boolean>();
-type MenuItem = { scope: SlashScope; result?: SlashResult; action?: 'more' | 'link' | 'inside' | 'ocr' | 'ocr-cancel' | 'transcribe'; offset?: number; after?: number };
+/** The first things offered after a bare `/` in the note box (KEY-821): a search of one source, a sign, or something done to the note. */
+export interface SlashQuick { id: string; label: string; example?: string; scope?: SlashScope; insert?: string; run?: () => void }
+type MenuItem = { scope: SlashScope; quick?: SlashQuick; result?: SlashResult; action?: 'more' | 'link' | 'inside' | 'ocr' | 'ocr-cancel' | 'transcribe'; offset?: number; after?: number };
 interface Menu { from: number; to: number; items: MenuItem[]; selected: number; busy: boolean; material?: SlashResult; noText?: boolean; noDictionaries?: boolean; offline?: boolean }
 export interface SlashSearchLabels {
   scopes: Record<SlashScope, string>;
@@ -59,7 +61,7 @@ export interface SlashSearchLabels {
   wikiOffline?: string;
   noDictionaries?: string;
 }
-interface Config extends Omit<SlashSearchInput, 'scope' | 'query' | 'stale'> { labels: SlashSearchLabels; dir: 'rtl' | 'ltr' }
+interface Config extends Omit<SlashSearchInput, 'scope' | 'query' | 'stale'> { labels: SlashSearchLabels; dir: 'rtl' | 'ltr'; quick?: SlashQuick[] }
 
 function showAutoTranscribeDialog(
   labels: SlashSearchLabels,
@@ -440,7 +442,7 @@ export function slashSearchExtension(config: () => Config): Extension {
         const title = document.createElement('bdi'); title.className = 'cm-slash-heading'; title.textContent = current.material.label; dom.append(title);
       }
       const activeScope = view.plugin(plugin)?.scope;
-      const hasSunnah = activeScope === 'sunnah' || current.items.some(item => item.scope === 'sunnah');
+      const hasSunnah = activeScope === 'sunnah' || current.items.some(item => item.scope === 'sunnah' && !item.quick);
       if (hasSunnah) {
         const toggleBar = document.createElement('div');
         toggleBar.className = 'cm-slash-sunnah-scope-bar';
@@ -532,8 +534,9 @@ export function slashSearchExtension(config: () => Config): Extension {
         option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(index === current.selected));
         option.dataset.slashScope = item.scope; if (item.action) option.dataset.slashAction = item.action;
         option.className = 'cm-slash-option';
+        if (item.quick) option.dataset.slashQuick = item.quick.id;
         const label = document.createElement('bdi');
-        label.textContent = item.action === 'more' ? labels.more || ''
+        label.textContent = item.quick ? item.quick.label : item.action === 'more' ? labels.more || ''
           : item.action === 'link' ? labels.insertLink || ''
           : item.action === 'inside' ? labels.searchInside || ''
           : item.action === 'ocr' ? labels.runOcr || 'Run OCR'
@@ -541,6 +544,7 @@ export function slashSearchExtension(config: () => Config): Extension {
           : item.action === 'transcribe' ? labels.autoTranscribe || 'Auto-transcribe'
           : item.result?.label || labels.scopes[item.scope];
         option.append(label);
+        if (item.quick?.example) { const example = document.createElement('bdi'); example.className = 'cm-slash-example'; example.textContent = item.quick.example; option.append(example); }
         if (item.result?.role && !item.action) {
           const badge = document.createElement('span');
           badge.className = 'cm-slash-role-badge';
@@ -565,6 +569,11 @@ export function slashSearchExtension(config: () => Config): Extension {
   const choose = (view: EditorView, index: number) => {
     const current = view.state.field(menu), item = current?.items[index]; if (!current || !item || current.busy) return false;
     const active = view.plugin(plugin)!;
+    if (item.quick && !item.quick.scope) {
+      const { insert = '', run } = item.quick;
+      view.dispatch({ changes: { from: current.from, to: current.to, insert }, selection: { anchor: current.from + insert.length }, userEvent: 'input.complete' });
+      view.focus(); run?.(); return true;
+    }
     if (item.action === 'more') { void active.more(current, item); return true; }
     if (item.action === 'inside' && item.result) {
       active.material = { result: item.result, ready: prepareSlashMaterial(item.result).catch(() => ({ result: item.result!, indexed: false, pages: [], cues: [], available: false })) };
@@ -681,7 +690,8 @@ export function slashSearchExtension(config: () => Config): Extension {
       if (!open || legacy || open.query.length > 200) { this.material = undefined; this.scope = null; this.wikiLangOverride = undefined; view.dispatch({ effects: change.of(null) }); return; }
       if (open.scope !== 'wikipedia') this.wikiLangOverride = undefined;
       closeCompletion(view); this.query = open.query; this.scope = open.scope;
-      const scopeItems: MenuItem[] = !this.material && !open.scope ? suggestScopes(open.partialScope || (open.query ? '\0' : '')).map(scope => ({ scope })) : [];
+      const quick = !this.material && !open.scope && !open.query ? config().quick : undefined;
+      const scopeItems: MenuItem[] = quick ? quick.map(item => ({ scope: item.scope ?? 'notes', quick: item })) : !this.material && !open.scope ? suggestScopes(open.partialScope || (open.query ? '\0' : '')).map(scope => ({ scope })) : [];
       const initial: Menu = { from: line.from + open.start, to: selection.head, items: scopeItems, selected: 0, busy: !!open.query || !!open.scope || !!this.material, material: this.material?.result };
       view.dispatch({ effects: change.of(initial) }); if (!initial.busy) return;
       await new Promise<void>(resolve => { setTimeout(resolve, 280); });
@@ -737,6 +747,14 @@ export function slashSearchExtension(config: () => Config): Extension {
     '.cm-slash-scope-btn.active': { background: 'var(--color-primary, #059669)', color: '#ffffff', borderColor: 'var(--color-primary, #059669)', fontWeight: '600' },
     '.cm-slash-option': { padding: '.3rem .6rem', borderRadius: '.35rem', cursor: 'pointer', overflowWrap: 'anywhere' },
     '.cm-slash-option[aria-selected="true"]': { background: 'rgb(16 185 129 / .18)' },
+    '.cm-slash-option[data-slash-quick]': { display: 'flex', alignItems: 'baseline', gap: '.6rem' },
+    '.cm-slash-option[data-slash-quick] > :first-child': { flex: '1' },
+    // The short menu is as wide as the note box, and every name begins on the side of the interface.
+    '.cm-tooltip.cm-slash-search:has([data-slash-quick])': { width: 'min(20rem, calc(100vw - 1rem))' },
+    '.cm-tooltip.cm-slash-search[dir="ltr"] [data-slash-quick] > :first-child': { textAlign: 'left' },
+    '.cm-tooltip.cm-slash-search[dir="rtl"] [data-slash-quick] > :first-child': { textAlign: 'right' },
+    '.cm-slash-option[data-slash-quick="salla"] > :first-child': { fontFamily: 'var(--font-reading)', fontSize: '1.5em', lineHeight: '1.2' },
+    '.cm-slash-example': { fontSize: '.85rem', opacity: '.75' },
     '.cm-slash-heading': { display: 'block', fontSize: '.75rem', opacity: '.75', padding: '.3rem .6rem', fontWeight: '600' },
     '.cm-slash-subheading': { display: 'block', fontSize: '.7rem', opacity: '.85', padding: '.2rem .6rem', fontWeight: '600', color: 'var(--color-primary, #059669)' },
     '.cm-slash-role-badge': { marginInlineStart: '.45rem', fontSize: '.7rem', padding: '.05rem .35rem', borderRadius: '.25rem', border: '1px solid rgb(128 128 128 / .35)', opacity: '.85' },

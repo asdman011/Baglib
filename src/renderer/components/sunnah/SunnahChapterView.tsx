@@ -161,7 +161,7 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
           listsItem(listItem, lists, membership[target] ?? [], t),
           highlightItem(t, color => highlightActions.save(target, color, words()), mine.length ? () => highlightActions.remove(mine.map(item => item.id)) : null),
           { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(target, cited) },
-          !!hadith.researchId && { id: 'comment', label: t('quranMenuComment'), icon: <MessageSquare size={15} />, onClick: () => openPassageComment('hadith:' + hadith.researchId) },
+          !!hadith.researchId && { id: 'comment', label: t('quranMenuComment'), icon: <MessageSquare size={15} />, onClick: () => openPassageComment('hadith:' + hadith.researchId, target, cited) },
         ],
         take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, onClick: () => { const chosen = selectionIn(hadith.id); return chosen ? navigator.clipboard.writeText(`${chosen}\n— ${cited}`) : written(reference).then(out => navigator.clipboard.writeText(out)); } }],
         more: [

@@ -2,26 +2,29 @@
 
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Maximize2, MessageSquareReply, Minimize2, MoreHorizontal, NotebookPen, Palette, PanelRight, Pencil, Trash2, X } from 'lucide-react';
-import { useThemeLanguage } from '../context/WorkspaceContext';
+import { Check, Maximize2, MessageSquareReply, Minimize2, Palette, PanelRight, Trash2 } from 'lucide-react';
+import { useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { useUndoFeedback } from '../../hooks/useUndoFeedback';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
-import { quickNoteFrame } from '../notes/QuickNoteFrameHost';
+import { NOTE_BOX_PARTS, NoteBox, NoteWords, toneFill } from '../notes/NoteBox';
+import { StudyNoteContent } from '../notes/StudyNoteContent';
+import { openStudyNote } from '../../utils/study-navigation';
+import { useOpenStudyLink } from '../../utils/use-study-link';
+import { cite } from '../../libs/source-facts';
+import { around, type Area } from '../../../shared/beside';
+import { markPage } from '../../../shared/pdf-markup';
 import { colorKeys } from './ReaderMarkupBar';
-import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
 import { COMMENT_COLORS, COMMENT_STATUSES, DEFAULT_COMMENT_COLOR, commentPlace, noteAsComment, patchLocation, type CommentStatus } from '../../../shared/reader-comments';
 import type { CommentThread } from '../../../shared/comment-threads';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
+import { studyLinkText } from '../../../shared/study-notes';
 import type { TranslationKey } from '../../translations';
 
-const QuickNoteScratchpad = React.lazy(() => import('../dashboard/QuickNoteScratchpad').then(module => ({ default: module.QuickNoteScratchpad })));
-
-/** The comment that is being written and not posted yet; it is shown on the page like the others. */
+/** The comment that is being written and has no words yet; it is shown on the page like the others. */
 export const COMMENT_DRAFT = 'comment-draft';
 const COLOR_KEY = 'baglib.comment-color.v1';
 const STATUS_KEYS: Record<CommentStatus, TranslationKey> = { none: 'commentStatusNone', accepted: 'commentStatusAccepted', cancelled: 'commentStatusCancelled', completed: 'commentStatusCompleted', rejected: 'commentStatusRejected' };
-const hex = (color: string) => HIGHLIGHT_COLORS.find(entry => entry.id === color)?.hex ?? '#8b5cf6';
 
 /** The colour new comments begin with: purple, or the one the user made the default. */
 export function commentColor(): string {
@@ -51,7 +54,10 @@ interface Props {
   hidden?: boolean;
 }
 
-type Open = Record<string, { x: number; y: number; expanded: boolean; reply?: number }>;
+/** `key` is the box a new comment was begun in: it goes on being that box once the comment is kept. */
+type Open = Record<string, { x: number; y: number; pinned: boolean; reply?: number; key?: string }>;
+const PAGE = '.pdf-page-container, [data-reader-text]';
+const draftKey = (draft: KnowledgeItemDTO) => `${COMMENT_DRAFT}:${draft.createdAt}`;
 
 export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, onDelete, onThreadsChanged, onOpenPanel, hidden = false }: Props) {
   const { t } = useThemeLanguage();
@@ -60,12 +66,15 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const latest = useRef({ items, open, draft, onDraft });
   useEffect(() => { latest.current = { items, open, draft, onDraft }; });
+  /** Comments written in since they were opened: they are not closed by a page that moves. */
+  const [written] = useState(() => new Set<string>());
+  const draftPinned = useRef(false);
 
   const show = useCallback((item: KnowledgeItemDTO, at: { x: number; y: number }, reply?: number) => {
     setHover(null);
-    setOpen(current => ({ ...current, [item.id]: { x: current[item.id]?.x ?? at.x + 14, y: current[item.id]?.y ?? at.y + 10, expanded: current[item.id]?.expanded ?? false, reply } }));
+    setOpen(current => ({ ...current, [item.id]: { ...(current[item.id] ?? { x: at.x, y: at.y, pinned: false }), reply } }));
   }, []);
-  const close = useCallback((id: string) => setOpen(current => { const next = { ...current }; delete next[id]; return next; }), []);
+  const close = useCallback((id: string) => { written.delete(id); setOpen(current => { const next = { ...current }; delete next[id]; return next; }); }, [written]);
   const closeAll = useCallback(() => setOpen({}), []);
   const openAll = useCallback(() => {
     const next: Open = {};
@@ -73,7 +82,7 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
       if (!commentPlace(item)) continue;
       const mark = [...document.querySelectorAll<HTMLElement>(`[data-mark-id="${CSS.escape(item.id)}"]`)].find(element => { const box = element.getBoundingClientRect(); return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight; });
       const box = mark?.getBoundingClientRect();
-      if (box) next[item.id] = { x: box.right + 10, y: box.top, expanded: false };
+      if (box) next[item.id] = { x: box.right, y: box.top, pinned: false };
     }
     setOpen(next);
   }, [items]);
@@ -102,32 +111,31 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
     const move = (event: MouseEvent) => { last = event; if (!frame) frame = requestAnimationFrame(look); };
     const onScroll = (event: Event) => {
       const target = event.target;
-      if (target instanceof Element && target.closest('[data-comment-window], [data-pdf-mark-popover], [role="menu"]')) return;
+      if (target instanceof Element && target.closest(`${NOTE_BOX_PARTS}, [data-pdf-mark-popover]`)) return;
       setHover(null);
       setMenuFor(null);
       setOpen(current => {
         const remaining: Open = {};
         for (const [id, entry] of Object.entries(current)) {
-          if (entry.expanded) remaining[id] = entry;
+          if (entry.pinned || written.has(id)) remaining[id] = entry;
         }
         return Object.keys(remaining).length === Object.keys(current).length ? current : remaining;
       });
     };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof Element && target.closest('[data-comment-window], [data-comment-icon], [data-pdf-mark="pin"], [data-mark-id], [role="menu"], [data-pdf-mark-popover], [data-tour-card]')) return;
+      if (target instanceof Element && target.closest(`${NOTE_BOX_PARTS}, [data-comment-icon], [data-pdf-mark="pin"], [data-mark-id], [data-pdf-mark-popover]`)) return;
       setHover(null);
       setMenuFor(null);
       setOpen(current => {
         const remaining: Open = {};
         for (const [id, entry] of Object.entries(current)) {
-          if (entry.expanded) remaining[id] = entry;
+          if (entry.pinned) remaining[id] = entry;
         }
         return Object.keys(remaining).length === Object.keys(current).length ? current : remaining;
       });
-      if (latest.current.draft && !(latest.current.draft.noteContent || '').trim()) {
-        latest.current.onDraft(null);
-      }
+      // Its words, if it has any, are kept as it closes.
+      if (latest.current.draft && !draftPinned.current) latest.current.onDraft(null);
     };
     document.addEventListener('mousemove', move, { passive: true });
     document.addEventListener('scroll', onScroll, true);
@@ -138,7 +146,7 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
       document.removeEventListener('scroll', onScroll, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
     };
-  }, []);
+  }, [written]);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -170,7 +178,7 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
     onClick: () => save(item, { place: { status: status === 'none' ? undefined : status } }),
   }));
   const colorItems = (item: KnowledgeItemDTO): MenuItemProps[] => COMMENT_COLORS.map(color => ({
-    id: `comment-color-${color}`, label: t(colorKeys[color]), icon: <span className="inline-block size-3.5 rounded-full" style={{ backgroundColor: hex(color) }} />,
+    id: `comment-color-${color}`, label: t(colorKeys[color]), icon: <span className="inline-block size-3.5 rounded-full" style={{ backgroundColor: toneFill(color) }} />,
     onClick: () => item.id === COMMENT_DRAFT ? onDraft({ ...item, location: patchLocation(item.location, { color }) }) : save(item, { place: { color } }),
   }));
   const makeDefault = (item: KnowledgeItemDTO) => { const color = commentPlace(item)?.color; try { if (color) localStorage.setItem(COLOR_KEY, color); } catch { /* this session only */ } };
@@ -195,13 +203,21 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
       ]} />;
     })()}
     {hovered && hover && <HoverNote item={hovered} x={hover.x} y={hover.y} />}
-    {windows.map(item => <CommentWindow key={item.id} item={item} place={open[item.id]} save={save} onClose={() => close(item.id)} onExpand={expanded => setOpen(current => current[item.id] ? { ...current, [item.id]: { ...current[item.id], expanded } } : current)}
-      onThreadsChanged={onThreadsChanged} colorItems={colorItems} statusItems={statusItems} onDefault={() => makeDefault(item)} onDelete={() => void remove(item)} onOpenPanel={onOpenPanel} />)}
-    {draft && draftAt && <CommentWindow key={COMMENT_DRAFT} item={draft} place={{ x: draftAt.x + 14, y: draftAt.y + 10, expanded: false }} colorItems={colorItems} statusItems={statusItems} onDefault={() => makeDefault(draft)} onDelete={() => onDraft(null)} onOpenPanel={onOpenPanel} onThreadsChanged={onThreadsChanged}
-      save={async (item, patch) => { const saved = await save(item, patch); onDraft(null); return saved; }}
-      onClose={() => onDraft(null)}
-      onExpand={() => undefined}
-      onPosted={(saved, at, expanded) => setOpen(current => ({ ...current, ...(expanded ? { [saved.id]: { ...at, expanded: true } } : {}) }))} />}
+    {/* One list, so that a new comment stays in its box, with the cursor where it is, once it is kept. */}
+    {[
+      ...windows.map(item => <CommentWindow key={open[item.id].key ?? item.id} item={item} place={open[item.id]} save={save} onClose={() => close(item.id)} onPinned={pinned => setOpen(current => current[item.id] ? { ...current, [item.id]: { ...current[item.id], pinned } } : current)}
+        onWritten={() => written.add(item.id)} onThreadsChanged={onThreadsChanged} statusItems={statusItems} onDefault={() => makeDefault(item)} onDelete={() => void remove(item)} onOpenPanel={onOpenPanel} />),
+      ...(draft && draftAt ? [<CommentWindow key={draftKey(draft)} item={draft} place={{ ...draftAt, pinned: false }} statusItems={statusItems} onDefault={() => makeDefault(draft)} onDelete={() => onDraft(null)} onOpenPanel={onOpenPanel} onThreadsChanged={onThreadsChanged} onWritten={() => undefined}
+        save={save} onTone={color => onDraft({ ...draft, location: patchLocation(draft.location, { color }), color })}
+        onClose={() => onDraft(null)}
+        onPinned={pinned => { draftPinned.current = pinned; }}
+        onKept={saved => {
+          written.add(saved.id);
+          setOpen(current => ({ ...current, [saved.id]: { ...draftAt, pinned: draftPinned.current, key: draftKey(draft) } }));
+          draftPinned.current = false;
+          onDraft(null);
+        }} />] : []),
+    ]}
   </>;
 }
 
@@ -214,111 +230,79 @@ function HoverNote({ item, x, y }: { item: KnowledgeItemDTO; x: number; y: numbe
     if (size) setPlace({ left: Math.max(8, Math.min(x, window.innerWidth - size.width - 8)), top: y + size.height > window.innerHeight - 8 ? Math.max(8, y - size.height - 34) : y });
   }, [x, y, item.noteContent]);
   const color = commentPlace(item)?.color ?? DEFAULT_COMMENT_COLOR;
-  return createPortal(<div ref={box} role="tooltip" data-comment-hover={item.id} dir={dir} style={{ left: place?.left ?? x, top: place?.top ?? y, visibility: place ? 'visible' : 'hidden', borderColor: hex(color) }}
+  return createPortal(<div ref={box} role="tooltip" data-comment-hover={item.id} dir={dir} style={{ left: place?.left ?? x, top: place?.top ?? y, visibility: place ? 'visible' : 'hidden', borderColor: toneFill(color) }}
     className="pointer-events-none fixed z-[1001] max-w-[16rem] rounded border bg-surface-raised px-3 py-2 text-xs leading-relaxed text-main shadow-lg">
     <b className="block">{t('commentYou')}</b>
     <p dir="auto" className="line-clamp-6 whitespace-pre-wrap break-words">{item.noteContent || t('commentEmpty')}</p>
   </div>, document.body);
 }
 
-function CommentWindow({ item, place, save, onClose, onExpand, onPosted, onThreadsChanged, colorItems, statusItems, onDefault, onDelete, onOpenPanel }: {
+function CommentWindow({ item, place, save, onClose, onPinned, onWritten, onKept, onTone, onThreadsChanged, statusItems, onDefault, onDelete, onOpenPanel }: {
   item: KnowledgeItemDTO;
-  place: { x: number; y: number; expanded: boolean; reply?: number };
+  place: { x: number; y: number; pinned: boolean; reply?: number };
   save: (item: KnowledgeItemDTO, patch: { text?: string; place?: Record<string, unknown> }) => Promise<KnowledgeItemDTO>;
   onClose: () => void;
-  onExpand: (expanded: boolean) => void;
-  onPosted?: (item: KnowledgeItemDTO, at: { x: number; y: number }, expanded: boolean) => void;
+  onPinned: (pinned: boolean) => void;
+  onWritten: () => void;
+  /** A new comment has its first words, and is one of the book's comments from now on. */
+  onKept?: (item: KnowledgeItemDTO) => void;
+  /** The colour of a comment that is not kept yet. */
+  onTone?: (color: string) => void;
   onThreadsChanged: () => void;
-  colorItems: (item: KnowledgeItemDTO) => MenuItemProps[];
   statusItems: (item: KnowledgeItemDTO) => MenuItemProps[];
   onDefault: () => void;
   onDelete: () => void;
   onOpenPanel: () => void;
 }) {
-  const { t, lang, dir } = useThemeLanguage();
-  const isDraft = item.id === COMMENT_DRAFT;
+  const { t, lang } = useThemeLanguage();
+  const { books } = useWorkspaceLibrary();
+  const { openLink } = useOpenStudyLink();
   const own = commentPlace(item);
-  const { notes, loading } = useStudyNotes();
+  // An older comment may have a note of its own beside it (the expanded view until KEY-821); its words are kept in both.
+  const { notes, loading } = useStudyNotes({ enabled: Boolean(own?.noteId) });
   const note = own?.noteId ? notes.find(entry => entry.id === own.noteId) : undefined;
-  const expanded = place.expanded && !isDraft;
-  const panel = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState({ x: place.x, y: place.y });
-  const [placed, setPlaced] = useState(false);
-  const [text, setText] = useState(isDraft ? '' : item.noteContent ?? '');
-  const [editing, setEditing] = useState(isDraft || !item.noteContent);
-  const [reply, setReply] = useState('');
   const [threads, setThreads] = useState<CommentThread[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [replying, setReplying] = useState(Boolean(place.reply));
+  const [asked, setAsked] = useState(place.reply);
+  if (place.reply !== asked) { setAsked(place.reply); if (place.reply) setReplying(true); }
+  const [reply, setReply] = useState('');
   const [failed, setFailed] = useState(false);
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const removeWithUndo = useUndoFeedback();
-  const replyBox = useRef<HTMLTextAreaElement>(null);
 
-  const keepInside = useCallback((x: number, y: number) => {
-    const box = panel.current;
-    const width = box?.offsetWidth ?? 264, height = box?.offsetHeight ?? 150;
-    return { x: Math.max(8, Math.min(x, window.innerWidth - width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - height - 8)) };
-  }, []);
-  // Its size changes with what is in it; it stays inside the window.
-  useEffect(() => {
-    if (!panel.current || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => { setAt(current => { const next = keepInside(current.x, current.y); return next.x === current.x && next.y === current.y ? current : next; }); setPlaced(true); });
-    observer.observe(panel.current);
-    return () => observer.disconnect();
-  }, [keepInside]);
-  useLayoutEffect(() => { if (expanded) quickNoteFrame.syncGeometry(); }, [at, expanded]);
-  // The window is hidden until it has its place, and nothing hidden can be given the cursor.
-  useEffect(() => {
-    if (place.reply) replyBox.current?.focus({ preventScroll: true });
-    else if (placed) panel.current?.querySelector<HTMLElement>('[data-comment-text]')?.focus({ preventScroll: true });
-  }, [place.reply, placed]);
+  // The comment as it is now: saving a new one gives it its name before the page has drawn it again.
+  const current = useRef(item);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { if (item.id !== COMMENT_DRAFT || current.current.id === COMMENT_DRAFT) current.current = item; }, [item]);
+  const noteRef = useRef(note);
+  useEffect(() => { noteRef.current = note; }, [note]);
+  const keep = async (words: string) => {
+    onWritten();
+    const before = current.current, kept = noteRef.current;
+    if (kept) {
+      const saved = await window.electronAPI.studyNotes.save({ id: kept.id, title: kept.title, content: words, aliases: kept.aliases, tags: kept.tags, workId: kept.workId, expectedRevision: kept.revision });
+      noteRef.current = saved;
+      window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'save', note: saved } }));
+    }
+    const saved = await save(before, { text: kept ? noteAsComment(words) : words.trim() });
+    current.current = saved;
+    if (before.id === COMMENT_DRAFT && mounted.current) onKept?.(saved);
+  };
 
   const load = useCallback(async () => {
-    if (isDraft) return;
+    if (item.id === COMMENT_DRAFT) return;
     try { setThreads(await window.electronAPI.knowledgeHistory.comments(item.id)); } catch { setFailed(true); }
-  }, [isDraft, item.id]);
+  }, [item.id]);
   useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
-
-  const run = async (work: () => Promise<unknown>) => {
-    if (busy) return;
-    setBusy(true); setFailed(false);
-    try { await work(); } catch { setFailed(true); } finally { setBusy(false); }
-  };
-  const post = () => run(async () => { if (!text.trim()) return; const saved = await save(item, { text: text.trim() }); setEditing(false); onPosted?.(saved, at, false); });
-  const sendReply = () => run(async () => {
-    if (!reply.trim()) return;
-    await window.electronAPI.knowledgeHistory.addComment(item.id, reply.trim(), { actor: 'reader' });
-    setReply(''); await load(); onThreadsChanged();
-  });
-  /** The comment as a note of the notes log, with everything the scratchpad can do. */
-  const expand = () => run(async () => {
-    const value = (editing ? text : item.noteContent ?? '').trim();
-    let current = item;
-    if (isDraft || value !== (item.noteContent ?? '')) current = await save(item, { text: value });
-    if (!commentPlace(current)?.noteId || (!loading && !note)) {
-      const id = crypto.randomUUID();
-      const saved = await window.electronAPI.studyNotes.save({ id, title: value.split('\n')[0].slice(0, 80) || t('commentOne'), content: value || t('commentOne'), aliases: [], tags: [], workId: item.workId ?? undefined, expectedRevision: 0 });
-      current = await save(current, { place: { noteId: saved.id } });
-    }
-    setEditing(false);
-    if (isDraft) onPosted?.(current, at, true); else onExpand(true);
-  });
-  // What is written in the expanded view is the comment.
-  const synced = useRef<string | null>(null);
-  const noteText = note ? noteAsComment(note.content) : null;
-  useEffect(() => {
-    if (noteText === null || synced.current === noteText) return;
-    synced.current = noteText;
-    if (noteText !== (item.noteContent ?? '').trim()) void save(item, { text: noteText }).catch(() => setFailed(true));
-    // The note's text is what is followed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [noteText]);
-
-  const beginEdit = () => { if (note) void expand(); else { setText(item.noteContent ?? ''); setEditing(true); } };
-  const leave = () => {
-    if (isDraft && text.trim()) { void post(); return; }
-    if (!isDraft && editing && text.trim() && text.trim() !== (item.noteContent ?? '')) void run(() => save(item, { text: text.trim() }));
-    onClose();
+  const sending = useRef(false);
+  const sendReply = async () => {
+    const words = reply.trim();
+    if (!words || sending.current) return;
+    sending.current = true; setFailed(false);
+    try {
+      await window.electronAPI.knowledgeHistory.addComment(item.id, words, { actor: 'reader' });
+      setReply(''); await load(); onThreadsChanged();
+    } catch { setFailed(true); } finally { sending.current = false; }
   };
   const when = (iso: string) => {
     const date = new Date(iso);
@@ -326,62 +310,44 @@ function CommentWindow({ item, place, save, onClose, onExpand, onPosted, onThrea
     const today = date.toDateString() === new Date().toDateString();
     return date.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { ...(today ? {} : { dateStyle: 'medium' }), timeStyle: 'short' });
   };
-  const drag = (event: React.PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target as Element).closest('button')) return;
-    event.preventDefault();
-    const header = event.currentTarget, from = { x: event.clientX - at.x, y: event.clientY - at.y };
-    header.setPointerCapture(event.pointerId);
-    const move = (next: PointerEvent) => setAt(keepInside(next.clientX - from.x, next.clientY - from.y));
-    const up = () => { header.removeEventListener('pointermove', move); header.removeEventListener('pointerup', up); header.removeEventListener('pointercancel', up); };
-    header.addEventListener('pointermove', move); header.addEventListener('pointerup', up); header.addEventListener('pointercancel', up);
+  const entries = threads.flatMap(thread => [thread, ...thread.replies]);
+  const find = (): { words: Area; page: Area | null } => {
+    const marks = [...document.querySelectorAll<HTMLElement>(`[data-mark-id="${CSS.escape(item.id)}"]`)].map(element => ({ element, area: element.getBoundingClientRect() })).filter(({ area }) => area.width > 0 && area.bottom > 0 && area.top < window.innerHeight);
+    // Of a mark on two pages, the page that was pressed.
+    const near = marks.filter(({ element }) => element.closest(PAGE) === (marks.find(({ area }) => place.x >= area.left - 40 && place.x <= area.right + 40 && place.y >= area.top - 40 && place.y <= area.bottom + 40) ?? marks[0])?.element.closest(PAGE));
+    const page = near[0]?.element.closest(PAGE) ?? document.elementsFromPoint(place.x, place.y).map(element => element.closest(PAGE)).find(Boolean);
+    return { words: around(near.map(({ area }) => area)) ?? { left: place.x, right: place.x, top: place.y - 20, bottom: place.y }, page: page?.getBoundingClientRect() ?? null };
   };
-  const entries = threads.flatMap(thread => [{ id: thread.id, content: thread.content, createdAt: thread.createdAt }, ...thread.replies.map(entry => ({ id: entry.id, content: entry.content, createdAt: entry.createdAt }))]);
-  const writer = (id: string, at_: string, body: string, actions?: React.ReactNode) => <div key={id} data-comment-entry={id} className="group">
-    <p className="flex items-center gap-2"><b>{t('commentYou')}</b><span className="text-[11px] text-muted">{when(at_)}</span><span className="ms-auto opacity-0 focus-within:opacity-100 group-hover:opacity-100">{actions}</span></p>
-    <p dir="auto" className="whitespace-pre-wrap break-words leading-relaxed">{body}</p>
-  </div>;
-  const icon = 'rounded p-1 text-muted hover:bg-canvas hover:text-main';
+  const page = markPage(item.location);
+  const target = `book:${item.workId}${page ? `#p=${page}` : ''}`;
+  const passage = own?.text || item.quotedText || '';
+  if (own?.noteId && loading && !note) return null;
 
-  return createPortal(<div ref={panel} role="dialog" aria-modal="false" aria-label={t('commentOne')} data-comment-window={item.id} data-floating-note={expanded || undefined} dir={dir}
-    style={{ left: at.x, top: at.y, width: expanded ? 'min(460px, calc(100vw - 16px))' : 264, visibility: placed ? 'visible' : 'hidden', borderTopColor: hex(own?.color ?? DEFAULT_COMMENT_COLOR) }}
-    onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') leave(); }} onMouseUp={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
-    className={`fixed z-[1000] flex flex-col rounded-lg border border-t-4 border-subtle bg-surface text-xs text-main shadow-2xl ${expanded ? 'max-h-[min(560px,calc(100dvh-16px))]' : 'max-h-[min(420px,calc(100dvh-16px))]'}`}>
-    <header onPointerDown={drag} data-comment-drag className="flex shrink-0 cursor-move touch-none items-center gap-2 px-3 pt-2">
-      <b>{t('commentYou')}</b><span className="truncate text-[11px] text-muted">{when(isDraft ? new Date().toISOString() : item.createdAt)}</span>
-      {own && own.status !== 'none' && <span data-comment-status={own.status} className="truncate rounded-full bg-primary/10 px-1.5 text-[10px] text-primary-text">{t(STATUS_KEYS[own.status])}</span>}
-      <span className="ms-auto flex shrink-0">
-        <button type="button" data-comment-expand aria-pressed={expanded} disabled={busy} aria-label={t(expanded ? 'commentCollapse' : 'commentExpand')} title={t(expanded ? 'commentCollapse' : 'commentExpand')} onClick={() => expanded ? onExpand(false) : void expand()} className={icon}>{expanded ? <Minimize2 className="size-3.5" /> : <NotebookPen className="size-3.5" />}</button>
-        <button type="button" data-comment-more aria-label={t('commentMore')} title={t('commentMore')} onClick={event => { const box = event.currentTarget.getBoundingClientRect(); setMenuAt({ x: dir === 'rtl' ? box.right : box.left, y: box.bottom + 2 }); }} className={icon}><MoreHorizontal className="size-3.5" /></button>
-        <button type="button" data-comment-close aria-label={t('close')} title={t('close')} onClick={leave} className={icon}><X className="size-3.5" /></button>
-      </span>
-    </header>
-    <div className="min-h-0 space-y-2 overflow-y-auto px-3 pb-3 pt-1">
-      {expanded ? (note ? <React.Suspense fallback={null}><QuickNoteScratchpad key={note.id} initialNote={note} /></React.Suspense> : <p role="status" className="text-muted">{t('studyLoadingNotes')}</p>)
-        : editing ? <form data-comment-form onSubmit={event => { event.preventDefault(); void post(); }} className="rounded-md border border-subtle p-1.5">
-          <textarea autoFocus dir="auto" rows={3} maxLength={4000} data-comment-text aria-label={t('commentOne')} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); void post(); } }} className="block w-full resize-y bg-transparent text-sm leading-relaxed outline-none" />
-          <p className="flex justify-end gap-1">
-            <button type="button" data-comment-cancel onClick={() => { if (isDraft || !item.noteContent) onClose(); else { setText(item.noteContent); setEditing(false); } }} className="rounded px-2 py-1 font-semibold text-muted hover:bg-canvas">{t('cancel')}</button>
-            <button type="submit" data-comment-post disabled={busy || !text.trim()} className="rounded px-2 py-1 font-semibold text-primary-text hover:bg-primary/10 disabled:text-muted disabled:opacity-60">{t('commentPost')}</button>
-          </p>
-        </form> : <>
-          <p data-comment-entry={item.id} dir="auto" onDoubleClick={beginEdit} className="whitespace-pre-wrap break-words text-sm leading-relaxed">{item.noteContent || t('commentEmpty')}</p>
-          {entries.map(entry => writer(entry.id, entry.createdAt, entry.content, <button type="button" data-comment-reply-delete aria-label={t('commentsDelete')} title={t('commentsDelete')} onClick={() => void run(() => removeWithUndo(item.id, () => window.electronAPI.knowledgeHistory.removeComment(entry.id, 'reader'), async () => { await load(); onThreadsChanged(); }))} className={icon}><Trash2 className="size-3" /></button>))}
-          <form data-comment-reply-form onSubmit={event => { event.preventDefault(); void sendReply(); }} className="rounded-md border border-subtle p-1.5">
-            <textarea ref={replyBox} dir="auto" rows={1} maxLength={4000} data-comment-reply-text placeholder={t('commentAddReply')} aria-label={t('commentAddReply')} value={reply} onChange={event => setReply(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} className="block w-full resize-none bg-transparent leading-relaxed outline-none" />
-            {reply.trim() && <p className="flex justify-end gap-1"><button type="button" onClick={() => setReply('')} className="rounded px-2 py-1 font-semibold text-muted hover:bg-canvas">{t('cancel')}</button><button type="submit" data-comment-reply-post disabled={busy} className="rounded px-2 py-1 font-semibold text-primary-text hover:bg-primary/10">{t('commentPost')}</button></p>}
-          </form>
-        </>}
-      {failed && <p role="alert" className="text-danger">{t('studyActionFailed')}</p>}
-    </div>
-    <Menu portal anchor={menuAt} onClose={() => setMenuAt(null)} items={[
-      { id: 'comment-window-color', label: t('markColor'), icon: <Palette className="size-4" />, children: colorItems(item) },
-      ...(isDraft ? [] : [
+  return <NoteBox label={t('commentOne')} cite={cite(target, t('commentOne'), { lang, t, books })} place={find}
+    marks={{ 'data-comment-window': item.id }}
+    words={note?.content ?? item.noteContent ?? ''} save={keep} onEmptied={onDelete} onClose={onClose} onPinned={onPinned}
+    onOpenNotes={words => openStudyNote(current.current.id === COMMENT_DRAFT ? { content: [studyLinkText(target, passage.slice(0, 80) || t('commentOne')), words].filter(Boolean).join('\n\n') } : { id: noteRef.current?.id ?? current.current.id })}
+    tone={own?.color ?? DEFAULT_COMMENT_COLOR} onTone={color => { if (item.id === COMMENT_DRAFT) onTone?.(color); else void save(current.current, { place: { color } }).then(saved => { current.current = saved; }, () => setFailed(true)); }}
+    badge={own && own.status !== 'none' && <span data-comment-status={own.status} className="truncate rounded-full bg-text/7 px-2 text-[13px] text-text-muted">{t(STATUS_KEYS[own.status])}</span>}
+    card={{ kind: 'book', ref: target, label: cite(target, '', { lang, t, books }), workId: item.workId ?? undefined }} passage={passage} voiceOwner={item.id === COMMENT_DRAFT ? undefined : `note:${item.id}`}
+    autoFocus={!place.reply}
+    more={[
+      ...(item.id === COMMENT_DRAFT ? [] : [
+        { id: 'comment-window-reply', label: t('commentsReply'), icon: <MessageSquareReply className="size-4" />, onClick: () => setReplying(true) },
         { id: 'comment-window-status', label: t('commentSetStatus'), icon: <Check className="size-4" />, children: statusItems(item) },
-        ...(note || expanded ? [] : [{ id: 'comment-window-edit', label: t('commentsEdit'), icon: <Pencil className="size-4" />, onClick: beginEdit }]),
         { id: 'comment-window-panel', label: t('commentOpenPanel'), icon: <PanelRight className="size-4" />, onClick: onOpenPanel },
-      ] as MenuItemProps[]),
-      { id: 'comment-window-default', label: t('commentMakeDefault'), icon: <span className="inline-block size-4" />, onClick: onDefault },
+      ]),
+      { id: 'comment-window-default', label: t('commentMakeDefault'), icon: <Palette className="size-4" />, onClick: onDefault },
       { id: 'comment-window-delete', label: t('delete'), icon: <Trash2 className="size-4" />, danger: true, onClick: onDelete },
-    ]} />
-  </div>, document.body);
+    ]}>
+    {(entries.length > 0 || replying) && <div className="border-t border-border/70 px-3.5 pb-2 pt-2">
+      {entries.map(entry => <div key={entry.id} data-comment-entry={entry.id} className="group pb-1.5">
+        <p className="flex items-center gap-2 text-[13px] text-text-muted"><span>{t('commentYou')}</span><span>{when(entry.createdAt)}</span>
+          <button type="button" data-comment-reply-delete aria-label={t('commentsDelete')} title={t('commentsDelete')} onClick={() => void removeWithUndo(item.id, () => window.electronAPI.knowledgeHistory.removeComment(entry.id, 'reader'), async () => { await load(); onThreadsChanged(); }).catch(() => setFailed(true))} className="ms-auto rounded-md p-1 opacity-0 hover:bg-text/7 hover:text-text focus-visible:opacity-100 group-hover:opacity-100"><Trash2 className="size-3.5" aria-hidden="true" /></button></p>
+        <div dir="auto" className="break-words"><StudyNoteContent short content={entry.content} notes={notes} t={t} onOpen={(target, options) => void openLink(target, options).catch(() => setFailed(true))} /></div>
+      </div>)}
+      <div data-note-reply data-comment-reply-form className="rounded-lg bg-text/5"><NoteWords value={reply} onChange={setReply} label={t('commentAddReply')} placeholder={t('commentAddReply')} autoFocus={replying && Boolean(place.reply || !entries.length)} onEnter={() => void sendReply()} min={36} max={140} card={{ kind: 'book', ref: target, workId: item.workId ?? undefined }} quick={false} /></div>
+    </div>}
+    {failed && <p role="alert" className="px-3.5 pb-2 text-sm text-danger">{t('studyActionFailed')}</p>}
+  </NoteBox>;
 }

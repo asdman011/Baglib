@@ -14,7 +14,7 @@ import { matchSlashCommands, openSlashCommand, type SlashCommandId } from '../..
 import { cardsFromLine } from '../../../shared/note-cards';
 import { honorificExpansion } from '../../../shared/honorifics';
 import { PARAGRAPH_ANCHOR, newParagraphAnchor, paragraphLink, paragraphOptions } from '../../../shared/note-paragraphs';
-import { slashSearchExtension, type SlashSearchLabels } from './slash-search-extension';
+import { slashSearchExtension, type SlashQuick, type SlashSearchLabels } from './slash-search-extension';
 import type { SlashBook } from '../../utils/slash-search';
 import { parseSlashCommand, suggestScopes } from '../../../shared/slash-command';
 import type { CorpusKind, CorpusOption } from '../../utils/corpus-lookup';
@@ -31,6 +31,7 @@ import {
   tablePreviewField,
   tableTabKeymap,
 } from './study-note-live-preview';
+import { noteMediaPreview } from './note-media-preview';
 
 // After /quran, /hadith or /poem the next `[[` search is limited to that source and inserts its text.
 const quoteMode = new WeakMap<EditorView, CorpusKind>();
@@ -479,6 +480,16 @@ const honorificInput = EditorView.inputHandler.of((view, from, to, text) => {
   return true;
 });
 
+/** In the note box (KEY-821). Its menus stand over the box, which stands over everything else. */
+const compactTheme = EditorView.theme({
+  '&': { fontSize: '1.0625rem' },
+  '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.6', minHeight: 'var(--note-min, 84px)', maxHeight: 'var(--note-max, 320px)' },
+  '.cm-content': { fontFamily: 'inherit', padding: '6px 14px 4px' },
+  '.cm-line': { padding: '0', lineHeight: '1.6' },
+  '.cm-placeholder': { opacity: '1', color: 'var(--color-text-muted)' },
+  '.cm-tooltip, &.cm-tooltip': { zIndex: '1100' },
+});
+
 /**
  * Markdown note editor (CodeMirror 6). Each line takes its own direction, so Arabic and English
  * paragraphs sit side by side; typing `[[` suggests notes, books and ayahs (`2:255`).
@@ -526,7 +537,15 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
   formatLabels?: { bold: string; italic: string; underline: string; strike: string; link: string };
   /** KEY-472: no border or focus ring; the parent draws the box (quick notes put their toolbar inside it). */
   bare?: boolean;
-}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, onPictures, calloutLabels, onSave, notesMode = false, tagSuggestions, formatLabels, bare = false }, ref) {
+  /** KEY-821: the note box and other small places: the interface's letters, and a height that grows with the words. */
+  compact?: boolean;
+  /** Said in the place of a picture that is no longer there. */
+  missingPicture?: string;
+  /** What a bare `/` offers first; without it, every source by its name. */
+  slashQuick?: SlashQuick[];
+  /** Enter does this instead of a new line (Shift+Enter still gives one), unless a suggestion is being picked. */
+  onEnter?: () => void;
+}>(function StudyNoteEditor({ value, onChange, dir, disabled, ariaLabel, placeholder, notes, books, kindLabels, relationLabels, currentNoteId, onAnchorParagraph, searchCorpus, slashLabels, slashSearchLabels, dateText, onMakeCards, autoFocus, expandHonorifics = true, newLinePrefix, onPictures, calloutLabels, onSave, notesMode = false, tagSuggestions, formatLabels, bare = false, compact = false, missingPicture = '', slashQuick, onEnter }, ref) {
   // CodeMirror needs a real DOM (MutationObserver, ranges). Simplified DOMs used by unit tests get a plain textarea.
   const supported = typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && typeof document.createRange === 'function';
   const fallback = useRef<HTMLTextAreaElement>(null);
@@ -559,8 +578,8 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
       window.removeEventListener('baglib:notes-changed', loadVoice);
     };
   }, [transcriptionEnabled]);
-  const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels });
-  latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels };
+  const latest = useRef({ onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels, slashQuick, onEnter });
+  latest.current = { onChange, onSave, notes, books, kindLabels, relationLabels, slashLabels, dateText, searchCorpus, onMakeCards, currentNoteId, onAnchorParagraph, newLinePrefix, onPictures, slashSearchLabels, dir, tagSuggestions, formatLabels, slashQuick, onEnter };
   const emitted = useRef<string[]>([]);
   const editable = useRef(new Compartment());
   const honorifics = useRef(new Compartment());
@@ -732,8 +751,10 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
       parent: host.current!,
       state: EditorState.create({
         doc: value,
+        // Writing goes on where it stopped.
+        ...(compact ? { selection: { anchor: value.replace(/\r\n?/gu, '\n').length } } : {}),
         extensions: [
-          slashSearchExtension(() => ({ notes: latest.current.notes, books: latest.current.books, searchCorpus: latest.current.searchCorpus, voiceTranscripts: voiceTranscriptsRef.current, labels: latest.current.slashSearchLabels ?? { scopes: { quran: latest.current.kindLabels.quran, sunnah: latest.current.kindLabels.hadith, albayan: latest.current.kindLabels.poem, notes: latest.current.kindLabels.note, books: latest.current.kindLabels.book, lectures: latest.current.kindLabels.book, dictionary: 'Dictionary', people: 'People', wikipedia: 'Wikipedia' }, loading: '', empty: '', label: '' }, dir: latest.current.dir })),
+          slashSearchExtension(() => ({ notes: latest.current.notes, books: latest.current.books, searchCorpus: latest.current.searchCorpus, voiceTranscripts: voiceTranscriptsRef.current, labels: latest.current.slashSearchLabels ?? { scopes: { quran: latest.current.kindLabels.quran, sunnah: latest.current.kindLabels.hadith, albayan: latest.current.kindLabels.poem, notes: latest.current.kindLabels.note, books: latest.current.kindLabels.book, lectures: latest.current.kindLabels.book, dictionary: 'Dictionary', people: 'People', wikipedia: 'Wikipedia' }, loading: '', empty: '', label: '' }, dir: latest.current.dir, quick: latest.current.slashQuick })),
           history(),
           markdown(),
           syntaxHighlighting(highlight),
@@ -751,13 +772,14 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
           relationPickerField,
           relationContextMenu,
           theme,
+          ...(compact ? [Prec.high(compactTheme), Prec.high(noteMediaPreview(missingPicture))] : []),
           // interactionDelay 0: CodeMirror otherwise ignores Enter for 75 ms after the list changes, so a press that
           // coincided with late Quran/Sunnah/poetry results fell through and inserted a new line instead of the link.
           // Local matches appear at once and stay on top, so Enter always takes the highlighted item.
           autocompletion({ override: [complete, completeCorpus, slash, hashtag], icons: false, interactionDelay: 0 }),
           // Menus and tooltips draw above every card on the page, not inside the editor's own box (KEY-467: the
           // "/" menu was hidden behind the next dashboard card).
-          tooltips({ parent: document.body, position: 'fixed' }),
+          tooltips({ parent: document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : document.body, position: 'fixed', tooltipSpace: () => ({ top: 8, left: 8, bottom: window.innerHeight - 8, right: window.innerWidth - 8 }) }),
           inlineExtrasPlugin,
           // KEY-506: a pasted or dropped picture is kept, and the text names it.
           EditorView.domEventHandlers({
@@ -768,6 +790,7 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
           // Lecture timestamps: Enter opens the new line with the current time, unless a suggestion is being picked.
           Prec.highest(keymap.of([{ key: 'Enter', run: editor => {
             if (completionStatus(editor.state) === 'active') return false;
+            if (latest.current.onEnter) { latest.current.onEnter(); return true; }
             const prefix = latest.current.newLinePrefix?.();
             if (!prefix) return false;
             editor.dispatch(editor.state.replaceSelection(`\n${prefix}`), { scrollIntoView: true, userEvent: 'input' });

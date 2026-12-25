@@ -26,7 +26,7 @@ export interface CommentaryInput {
 export interface CommentaryAPI {
   list(reference: string): Promise<CommentaryEntry[]>;
   search(query: string): Promise<CommentaryEntry[]>;
-  save(input: CommentaryInput): Promise<void>;
+  save(input: CommentaryInput): Promise<CommentaryEntry>;
   remove(id: string): Promise<boolean>;
 }
 

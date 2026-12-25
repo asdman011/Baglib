@@ -99,7 +99,7 @@ async function run(win) {
   };
   // Posts a comment on words or on a spot of the page, and starts typing a reply before it is saved into the file.
   const commentAndWait = async (name, onWords) => {
-    const before = await js('place()');
+    const before = await js("window.known = [...document.querySelectorAll('[data-mark-id]')].map(e => e.dataset.markId); place()");
     if (onWords) { await select(0.35); await js("document.querySelector('[data-selection-comment]').click()"); }
     else {
       const spot = await js('(() => { const r = lines()[2]; return { x: r.x + 20, y: r.bottom + 2 }; })()');
@@ -107,22 +107,26 @@ async function run(win) {
       await until("!!document.querySelector('[role=menu]')", `${name}: page menu`, 5000);
       await js("[...document.querySelectorAll('[role=menu] [role=menuitem]')].find(e => /comment|تعليق/i.test(e.textContent)).click()");
     }
-    await until("!!document.querySelector('[data-comment-text]')", `${name}: comment window`, 5000);
+    await until("!!document.querySelector('[data-comment-window] .cm-content')", `${name}: comment window`, 5000);
     await pause(400);
-    const typing = await js("document.activeElement?.matches('[data-comment-text]') || (document.activeElement?.outerHTML ?? 'nothing').slice(0, 120)");
+    const typing = await js("document.activeElement?.matches('[data-comment-window] .cm-content') || (document.activeElement?.outerHTML ?? 'nothing').slice(0, 120)");
     check(`${name}: the comment is ready to type in`, typing === true, String(typing));
-    await win.webContents.insertText(words.note);
-    await until("!document.querySelector('[data-comment-post]').disabled", `${name}: post button`, 5000);
+    await js('window.heldFrom = drawing(); 0'); await win.webContents.insertText(words.note);
+    await until("document.querySelector('[data-note-state]')?.dataset.noteState === 'saved'", `${name}: words kept`, 5000);
+    await pause(2500);
+    check(`${name}: the file is not written while the comment is being written`, await js('heldFrom === drawing()'));
     await refreshed(name, before, async () => {
-      await js("window.known = [...document.querySelectorAll('[data-mark-id]')].map(e => e.dataset.markId); document.querySelector('[data-comment-post]').click()");
+      await js("document.querySelector('[data-note-close]').click()");
       const sign = "[...document.querySelectorAll('[data-comment-icon], [data-pdf-mark=pin], .pdf-page-container [data-mark-id]')].find(e => !known.includes(e.dataset.markId) && e.dataset.markId !== 'comment-draft')";
       await until(`!!${sign}`, `${name}: posted`, 5000);
       await js(`${sign}.click()`);
-      await until("(e => !!e && getComputedStyle(e).visibility === 'visible')(document.querySelector('[data-comment-reply-text]'))", `${name}: opened again`, 5000);
-      await js("document.querySelector('[data-comment-reply-text]').focus()");
-      await win.webContents.insertText(words.reply);
+      await until("(e => !!e && getComputedStyle(e).visibility === 'visible')(document.querySelector('[data-comment-window]'))", `${name}: opened again`, 5000);
+      await js('document.activeElement?.blur()');
     });
-    const left = await js("({ reply: document.querySelector('[data-comment-reply-text]')?.value ?? null, focused: document.activeElement?.matches('[data-comment-reply-text]') ?? false, windows: document.querySelectorAll('[data-comment-window]').length })");
+    await js("document.querySelector('[data-note-more]').click()"); await until("!!document.querySelector('[data-menu-action=comment-window-reply]')", `${name}: menu`, 5000);
+    await js("document.querySelector('[data-menu-action=comment-window-reply]').click()"); await until("!!document.querySelector('[data-note-reply] .cm-content')", `${name}: reply`, 5000); await pause(300);
+    await js("document.querySelector('[data-note-reply] .cm-content').focus()"); await win.webContents.insertText(words.reply); await pause(200);
+    const left = await js("({ reply: document.querySelector('[data-note-reply] .cm-content')?.innerText.trim() ?? null, focused: document.activeElement?.matches('[data-note-reply] .cm-content') ?? false, windows: document.querySelectorAll('[data-comment-window]').length })");
     check(`${name}: the comment stays open with the reply being typed`, left.reply === words.reply && left.focused, JSON.stringify(left));
     check(`${name}: the comment is on the page`, await js("document.querySelectorAll('.pdf-page-container [data-mark-id]').length > 0"));
     await shot(name.replaceAll(' ', '-'));
@@ -130,11 +134,11 @@ async function run(win) {
       for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: 'Return' });
       await until(`[...document.querySelectorAll('[data-comment-window] [data-comment-entry]')].some(e => e.textContent.includes(${JSON.stringify(words.reply)}))`, `${name}: reply posted`, 5000);
     }, false);
-    const posted = await js("({ entries: document.querySelectorAll('[data-comment-window] [data-comment-entry]').length, reply: document.querySelector('[data-comment-reply-text]')?.value ?? null })");
-    check(`${name}, reply: the comment stays open with the reply in it`, posted.entries === 2 && posted.reply === '', JSON.stringify(posted));
+    const posted = await js("({ entries: document.querySelectorAll('[data-comment-window] [data-comment-entry]').length, reply: document.querySelector('[data-note-reply] .cm-content .cm-placeholder') ? '' : document.querySelector('[data-note-reply] .cm-content')?.innerText ?? null })");
+    check(`${name}, reply: the comment stays open with the reply in it`, posted.entries === 1 && posted.reply === '', JSON.stringify(posted));
     await shot(`${name} reply`.replaceAll(' ', '-'));
     if (deleting) await deleteAndUndo(name);
-    await js("document.querySelector('[data-comment-close]')?.click()"); await pause(500);
+    await js("document.querySelector('[data-note-close]')?.click()"); await pause(500);
   };
   const deleteAndUndo = async name => {
     const id = await js("document.querySelector('[data-comment-window]').dataset.commentWindow");
@@ -144,7 +148,7 @@ async function run(win) {
       await until("!document.querySelector('[data-comment-reply-delete]')", `${name}: reply deleted`, 5000);
     }, false);
     await refreshed(`${name}, comment deleted`, await js('place()'), async () => {
-      await js("document.querySelector('[data-comment-more]').click()");
+      await js("document.querySelector('[data-note-more]').click()");
       await until("!!document.querySelector('[data-menu-action=comment-window-delete]')", `${name}: comment menu`, 5000);
       await js("document.querySelector('[data-menu-action=comment-window-delete]').click()");
       await until(`${marks} === 0 && !document.querySelector('[data-comment-window]')`, `${name}: comment deleted`, 5000);

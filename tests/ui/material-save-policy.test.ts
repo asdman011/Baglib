@@ -52,6 +52,16 @@ test('automatic PDF writes wait for policy and respect mode/book changes', async
     await act(async () => current.changed());
     await settle();
     assert.deepEqual(writes, ['second']);
+    // KEY-821: a comment saves itself at every pause; the file waits until its box is left.
+    let writing = true;
+    Object.defineProperty(window.document, 'activeElement', { configurable: true, get: () => ({ closest: (selector: string) => writing && selector === '[data-note-window]' ? {} : null }) });
+    await act(async () => current.changed());
+    await settle();
+    assert.deepEqual(writes, ['second'], 'the file is not written while a comment is being written');
+    writing = false;
+    await settle();
+    assert.deepEqual(writes, ['second', 'second'], 'it is written once the box is left');
+    writes.pop();
     await mode('manual');
     await act(async () => current.saveNow());
     assert.deepEqual(writes, ['second', 'second']);

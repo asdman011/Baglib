@@ -202,7 +202,7 @@ app.on('browser-window-created', (_event, win) => {
     const commentVisible = await evaluate("(() => { const w = document.querySelector('[data-comment-window]'); if (!w) return false; const x = w.getBoundingClientRect(); const hit = document.elementFromPoint(x.left + x.width / 2, x.top + 20); return !!hit && w.contains(hit); })()");
     check('commentWindowInFullView', !!span && commentVisible, { span: !!span });
     screenshots.push(await shot('full-view-comment'));
-    await evaluate("document.querySelector('[data-comment-window] textarea, [data-comment-window] [contenteditable]')?.blur()");
+    await evaluate("document.querySelector('[data-comment-window] .cm-content')?.blur()");
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
     await pause(300);
     if (await evaluate('!!document.fullscreenElement')) { await evaluate('document.exitFullscreen()'); }

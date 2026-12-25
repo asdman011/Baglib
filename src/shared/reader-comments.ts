@@ -37,7 +37,8 @@ export interface CommentPlace { kind: 'text' | 'pin'; color: string; status: Com
 
 /** What makes an item a comment on the page, or null for any other item. */
 export function commentPlace(item: { knowledgeType?: string; type?: string; location: string }): CommentPlace | null {
-  if ((item.knowledgeType ?? item.type) !== 'note') return null;
+  // A comment that was edited in the Notes screen is kept as a study note; it is still the comment on these words.
+  if (!['note', 'study_note'].includes(item.knowledgeType ?? item.type ?? '')) return null;
   const value = read(item.location);
   if (!value || value.embedded === true) return null;
   const shape = parseShapeMark(item.location);

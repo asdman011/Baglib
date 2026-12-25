@@ -50,7 +50,7 @@ app.on('browser-window-created', (_, win) => {
     }),
     type: (label, selector, value) => step(label, async () => {
       await until('!!document.querySelector(' + JSON.stringify(selector) + ')');
-      await evaluate('(()=>{const e=document.querySelector(' + JSON.stringify(selector) + ');e.focus();const proto=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,"value").set.call(e,' + JSON.stringify(value) + ');e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));})()');
+      await evaluate('(()=>{const e=document.querySelector(' + JSON.stringify(selector) + ');e.focus();if(e.isContentEditable){document.execCommand("insertText",false,' + JSON.stringify(value) + ');return}const proto=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,"value").set.call(e,' + JSON.stringify(value) + ');e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));})()');
       await pause(250);
     }),
     nav: (id, root) => step('open ' + id, async () => {
@@ -213,9 +213,9 @@ app.on('browser-window-created', (_, win) => {
         const before = (await evaluate('window.electronAPI.knowledge.getByWork(' + JSON.stringify(enBook.id) + ')')).length;
         await ui.select('select a passage');
         await ui.click('choose "comment"', '[data-selection-comment]');
-        await ui.type('write the note', '[data-comment-text]', config.lang === 'ar' ? 'فكرة مهمة — key idea' : 'Key idea — فكرة');
+        await ui.type('write the note', '[data-comment-window] .cm-content', config.lang === 'ar' ? 'فكرة مهمة — key idea' : 'Key idea — فكرة');
         await shot('J3-note');
-        await ui.click('post the comment', '[data-comment-post]');
+        await ui.click('close the comment', '[data-comment-window] [data-note-close]');
         await until('window.electronAPI.knowledge.getByWork(' + JSON.stringify(enBook.id) + ').then(r=>r.some(x=>x.knowledgeType==="note")&&r.length>' + before + ')');
         await ui.select('select the passage again');
         const cards = (await evaluate('window.electronAPI.knowledgeCards.list()')).length;
@@ -280,8 +280,7 @@ app.on('browser-window-created', (_, win) => {
         await ui.click('choose "New note"', '[data-menu-action="note"]');
         // KEY-337: the note opens beside the mushaf; the Quran stays on screen.
         await until('!!document.querySelector("[data-note-side-panel]") && !!document.querySelector("[data-quran-workspace]")', 200);
-        await ui.type('write the note (its first line is the title)', '[data-note-panel-editor]', config.lang === 'ar' ? 'آية وحديث — study' : 'Ayah and hadith — دراسة');
-        await ui.click('save the note', '[data-note-panel-save]');
+        await ui.type('write the note (its first line is the title)', '[data-note-side-panel] .cm-content', config.lang === 'ar' ? 'آية وحديث — study' : 'Ayah and hadith — دراسة');
         await until('window.electronAPI.studyNotes.list().then(n=>n.length>' + notesBefore + '&&n.some(x=>x.content.includes("quran:")))');
         const ayahNote = (await evaluate('window.electronAPI.studyNotes.list()')).filter(note => note.content.includes('quran:')).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
         journey.notes.push('Ayah note saved with title: ' + ayahNote.title);
@@ -691,14 +690,12 @@ app.on('browser-window-created', (_, win) => {
         if (!await has('[data-quran-workspace]')) throw new Error('the Quran left the screen');
         const target = await evaluate('document.querySelector("[data-note-side-panel]").dataset.noteTarget');
         if (!/^quran:(hafs|warsh):\d+:\d+$/.test(target)) throw new Error('panel target ' + target);
-        if (!await has('[data-note-panel-quote]')) throw new Error('the ayah text is not quoted in the panel');
-        await ui.type('write the note', '[data-note-panel-editor]', words[config.lang]);
-        await step('save with Ctrl+Enter', async () => {
-          await evaluate('document.querySelector("[data-note-panel-editor]").focus()');
-          press('Enter', ['control']);
+        if (!await has('[data-note-side-panel] h2')) throw new Error('the box does not say where the words are from');
+        await ui.type('write the note', '[data-note-side-panel] .cm-content', words[config.lang]);
+        await step('kept by itself', async () => {
           await until('window.electronAPI.studyNotes.list().then(n=>n.some(x=>x.content.includes(' + JSON.stringify(words[config.lang]) + ')))');
         });
-        await until('document.querySelector("[data-note-panel-list]")?.children.length>0', 80);
+        await until('document.querySelector("[data-note-state]")?.dataset.noteState==="saved"', 80);
         await shot('J21-quran-panel');
         press('Escape');
         await until('!document.querySelector("[data-note-side-panel]")');
@@ -708,7 +705,7 @@ app.on('browser-window-created', (_, win) => {
         const pageAfter = await evaluate('document.querySelector("[data-reader-go-to]")?.value || document.querySelector("[data-quran-workspace] [data-surah][data-aya]").getAttribute("data-surah")');
         if (pageAfter !== page) throw new Error('the page changed ' + page + ' -> ' + pageAfter);
         await ui.click('reopen the note from its marker', '[data-quran-note-marker] [data-note-marker]');
-        await until('document.querySelector("[data-note-side-panel]")?.dataset.noteTarget===' + JSON.stringify(target) + '&&document.querySelector("[data-note-panel-list]")?.textContent.includes(' + JSON.stringify(words[config.lang]) + ')', 80);
+        await until('document.querySelector("[data-note-side-panel]")?.dataset.noteTarget===' + JSON.stringify(target) + '&&document.querySelector("[data-note-side-panel] .cm-content")?.textContent.includes(' + JSON.stringify(words[config.lang]) + ')', 80);
         await shot('J21-quran-marker');
         press('Escape');
         // Sunnah: the reflection button opens the study panel's notes tab; "capture the reference" now writes beside the text.
@@ -719,8 +716,7 @@ app.on('browser-window-created', (_, win) => {
         await ui.clickText('capture the reference', '[data-islamic-reader-panel] button', tr('studyCaptureReference'));
         await until('document.querySelector("[data-note-side-panel]")?.dataset.noteTarget?.startsWith("sunnah:")', 80);
         const hadithTarget = await evaluate('document.querySelector("[data-note-side-panel]").dataset.noteTarget');
-        await ui.type('write the hadith note', '[data-note-panel-editor]', words[config.lang] + ' — hadith');
-        await ui.click('save it', '[data-note-panel-save]');
+        await ui.type('write the hadith note', '[data-note-side-panel] .cm-content', words[config.lang] + ' — hadith');
         await until('window.electronAPI.studyNotes.list().then(n=>n.some(x=>x.content.includes(' + JSON.stringify(hadithTarget) + ')))');
         press('Escape');
         if (!await has('.sunnah-workspace')) throw new Error('Sunnah left the screen');

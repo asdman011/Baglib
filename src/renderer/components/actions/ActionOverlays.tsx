@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import { useTabView, useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
-const LazyPersonalCommentary = React.lazy(() => import('../knowledge/PersonalCommentary').then(m => ({ default: m.PersonalCommentary })));
 import { matchesShortcut } from './shortcuts';
 import { ShortcutList } from './ShortcutList';
 import { NoteSidePanel } from '../notes/NoteSidePanel';
@@ -13,7 +12,6 @@ import type { StudyNote } from '../../../shared/study-notes';
 export function ActionOverlays() {
     const { t } = useThemeLanguage();
     const { viewMode } = useTabView();
-    const [comment, setComment] = useState<string | null>(null);
     const [help, setHelp] = useState(false);
     const [status, setStatus] = useState<'studyActionFailed' | 'ctxActionDone' | null>(null);
     const [link, setLink] = useState<{
@@ -27,20 +25,18 @@ export function ActionOverlays() {
             setHelp(true);
         } };
         const show = () => setHelp(true);
-        const showComment = (event: Event) => setComment((event as CustomEvent<string>).detail);
         const failed = () => setStatus('studyActionFailed');
         const done = () => setStatus('ctxActionDone');
         const choose = (event: Event) => {
             setLink((event as CustomEvent).detail);
             void window.electronAPI.studyNotes.list().then(setNotes).catch(failed);
         };
-        window.addEventListener('baglib:personal-commentary', showComment);
         window.addEventListener('keydown', key);
         window.addEventListener('baglib:shortcut-help', show);
         window.addEventListener('baglib:action-failed', failed);
         window.addEventListener('baglib:context-action-done', done);
         window.addEventListener('baglib:link-passage', choose);
-        return () => { window.removeEventListener('baglib:personal-commentary', showComment); window.removeEventListener('keydown', key); window.removeEventListener('baglib:shortcut-help', show); window.removeEventListener('baglib:action-failed', failed); window.removeEventListener('baglib:context-action-done', done); window.removeEventListener('baglib:link-passage', choose); };
+        return () => { window.removeEventListener('keydown', key); window.removeEventListener('baglib:shortcut-help', show); window.removeEventListener('baglib:action-failed', failed); window.removeEventListener('baglib:context-action-done', done); window.removeEventListener('baglib:link-passage', choose); };
     }, [viewMode]);
     useEffect(() => { if (!status)
         return; const timer = setTimeout(() => setStatus(null), 4000); return () => clearTimeout(timer); }, [status]);
@@ -58,10 +54,6 @@ export function ActionOverlays() {
         }
     };
     return <>
-    <Modal open={!!comment} onClose={() => setComment(null)} title={t('commentaryTitle')}>
-      {comment && <div ref={node => { const details = node?.querySelector('details'); if (details)
-        details.open = true; }}><React.Suspense fallback={null}><LazyPersonalCommentary key={comment} reference={comment}/></React.Suspense></div>}
-    </Modal>
     <NoteSidePanel />
     <Modal open={help} onClose={() => setHelp(false)} title={t('keyboardShortcutsTitle')}>
       <p className="mb-3 text-sm leading-relaxed">{t('ctxShortcutTip')}</p>

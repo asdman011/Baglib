@@ -143,11 +143,10 @@ app.on('browser-window-created',(_,owner)=>{
       const panelNote=async(prefix,text)=>{
         await until(`!!document.querySelector('[data-note-side-panel]')?.dataset.noteTarget?.startsWith(${JSON.stringify(prefix)})`);
         assert.ok(await evaluate("!!document.querySelector('[data-lecture-player]')"),'the player stays on screen');
-        await evaluate(`(()=>{const e=document.querySelector('[data-note-panel-editor]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,${JSON.stringify(text)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-        await evaluate("document.querySelector('[data-note-panel-save]').click()");
+        await evaluate(`(()=>{document.querySelector('[data-note-side-panel] .cm-content').focus();document.execCommand('insertText',false,${JSON.stringify(text)});})()`);
         await until(`window.electronAPI.studyNotes.list().then(n=>n.some(x=>x.content.includes(${JSON.stringify(prefix)})&&x.content.includes(${JSON.stringify(text)})))`);
         const saved=(await evaluate('window.electronAPI.studyNotes.list()')).find(x=>x.content.includes(prefix)&&x.content.includes(text));
-        await evaluate("document.querySelector('[data-note-side-panel] button[aria-label]').click()");
+        await evaluate("document.querySelector('[data-note-side-panel] [data-note-close]').click()");
         return saved;
       };
       await press(L.noteHere);

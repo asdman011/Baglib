@@ -1,5 +1,5 @@
 // KEY-512..516 live run: marks, comments, menus, zooming and the assistant in the reader. Off-screen, throwaway profile,
-// copies of real files. Needs the dev server on port 3000.
+// copies of real files. Needs the dev server on port 3000, or BAGLIB_RENDERER=export for the built page.
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';

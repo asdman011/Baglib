@@ -1,33 +1,58 @@
 'use client';
 /**
- * KEY-337: write a note beside the text. Opening a note from an ayah, a hadith, a verse or a lecture moment shows this small
- * window by the place pressed, as the PDF reader's comments do, so the reading position is never lost.
+ * KEY-337, KEY-821: a note or a comment on an ayah, a word, a hadith, a line of poetry or a lecture moment is written beside the
+ * text in the note box, as the reader's comments are, so the reading position is never lost. The notes that are already on
+ * the passage stand under it; pressing one goes on writing in it.
  */
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, PenLine, Trash2 } from 'lucide-react';
 import { useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
-import { cite, useSourceFacts } from '../../libs/source-facts';
+import type { MenuItemProps } from '../ui/Menu';
+import { cite, passageOf, useSourceFacts } from '../../libs/source-facts';
+import { noteHelp, type NoteHelp } from '../../libs/note-help';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
-import { studyLinkText, studyNoteExcerpt, studyNoteHeading } from '../../../shared/study-notes';
+import { useUndoFeedback } from '../../hooks/useUndoFeedback';
+import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/usePassageHighlights';
+import { noteHashtags, parsePoetryTarget, parseQuranTarget, studyLinkText, studyNoteExcerpt, studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
+import { quranRangeLocation, type PassageHighlightColor } from '../../../shared/passage-highlights';
+import { COMMENTARY_KINDS, type CommentaryKind } from '../../../shared/personal-commentary';
+import { noteSource, withSource } from '../../../shared/note-source';
 import { notesForTarget } from '../../../shared/note-targets';
+import type { CardSourceKind } from '../../../shared/types/knowledge-cards';
+import type { Area } from '../../../shared/beside';
+import type { TranslationKey } from '../../translations';
 import { openStudyNote } from '../../utils/study-navigation';
-import { lineSide } from '../../../shared/line-side';
 import { NOTE_PANEL_EVENT, type NotePanelRequest } from '../actions/passage-actions';
+import { NOTE_BOX_PARTS, NoteBox } from './NoteBox';
+
+const KINDS: Record<CommentaryKind, TranslationKey> = { reflection: 'commentaryReflection', question: 'commentaryQuestion', research: 'commentaryResearch', 'cross-reference': 'commentaryCrossReference', insight: 'commentaryInsight', academic: 'commentaryAcademic' };
+/** What was pressed for the note: the word, the ayah, the line, the hadith; and the page it is on. */
+const WORDS = '[data-aya], [data-verse], [data-poetry-row], [data-hadith-id], [data-cue]';
+const PAGE = '[data-quran-slot], [data-poetry-poem], [data-hadith-id], [data-lecture-transcript]';
+interface Pressed { x: number; y: number; word: Element | null; /** The column of a hadith that was pressed: its words are beside a translation, which the box may lie on. */ column?: Element | null }
 
 export function NoteSidePanel() {
-  const [request, setRequest] = useState<(NotePanelRequest & { near: { x: number; y: number } | null }) | null>(null);
+  const [request, setRequest] = useState<(NotePanelRequest & { near: Pressed | null; session: number }) | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const pressed = useRef<{ x: number; y: number } | null>(null);
+  const pressed = useRef<Pressed | null>(null);
+  const pinned = useRef(false);
   useEffect(() => {
-    const press = (event: PointerEvent) => { pressed.current = { x: event.clientX, y: event.clientY }; };
+    const press = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      // The menu the note was chosen from is not the passage.
+      if (!target || target.closest(NOTE_BOX_PARTS)) return;
+      pressed.current = { x: event.clientX, y: event.clientY, word: target.closest(WORDS), column: target.closest('.sunnah-hadith .sunnah-parallel > *') };
+      if (!pinned.current) setRequest(null);
+    };
     window.addEventListener('pointerdown', press, true);
     return () => window.removeEventListener('pointerdown', press, true);
   }, []);
   useEffect(() => {
     const open = (event: Event) => {
       opener.current = document.activeElement as HTMLElement | null;
-      setRequest({ ...(event as CustomEvent<NotePanelRequest>).detail, near: pressed.current });
+      pinned.current = false;
+      const detail = (event as CustomEvent<NotePanelRequest>).detail;
+      setRequest(before => ({ ...detail, near: pressed.current, session: (before?.session ?? 0) + 1 }));
     };
     window.addEventListener(NOTE_PANEL_EVENT, open);
     return () => window.removeEventListener(NOTE_PANEL_EVENT, open);
@@ -35,95 +60,130 @@ export function NoteSidePanel() {
   if (!request) return null;
   const close = () => {
     setRequest(null);
-    if (opener.current?.isConnected) opener.current.focus();
+    if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
   };
-  return <NotePanelBody key={`${request.target}|${request.text ?? ''}`} request={request} near={request.near} onClose={close} />;
+  return <PassageNote key={request.session} request={request} near={request.near} onClose={close} onPinned={value => { pinned.current = value; }} />;
 }
 
-function NotePanelBody({ request, near, onClose }: { request: NotePanelRequest; near: { x: number; y: number } | null; onClose: () => void }) {
-  const { t, dir, lang } = useThemeLanguage();
+/** What is highlighted when a colour is chosen: the ayah or its word, the line or its word, the hadith. */
+function markLocation(target: string): string | null {
+  const quran = parseQuranTarget(target);
+  if (quran) return quran.word ? quranRangeLocation(quran.profile, { surah: quran.surah, ayah: quran.from, word: quran.word }, { surah: quran.surah, ayah: quran.from, word: quran.word }) : target;
+  return parsePoetryTarget(target) || target.startsWith('sunnah:') ? target : null;
+}
+const cardKind = (target: string): CardSourceKind => target.startsWith('quran:') ? 'quran' : target.startsWith('sunnah:') ? 'hadith' : target.startsWith('poetry:') ? 'poetry' : 'note';
+/** The kind of a personal comment, or null for a note. */
+const kindOf = (note: StudyNote): CommentaryKind | null => note.sourceRef?.startsWith('commentary:') ? COMMENTARY_KINDS.find(kind => note.sourceRef!.endsWith(`:${kind}`)) ?? null : null;
+
+function PassageNote({ request, near, onClose, onPinned }: { request: NotePanelRequest; near: Pressed | null; onClose: () => void; onPinned: (pinned: boolean) => void }) {
+  const { notes, loading } = useStudyNotes();
+  // Opened to read: the note that is there is the one in the box. The list is read first, so that no empty box flashes by.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const existing = notesForTarget(notes.filter(note => !note.tags.includes('bookmark')), request.target);
+  const [fresh] = useState(() => crypto.randomUUID());
+  if (request.reading && loading && !notes.length) return null;
+  const id = chosen ?? (request.reading ? existing.find(note => Boolean(kindOf(note)) === Boolean(request.comment))?.id ?? existing[0]?.id : undefined) ?? fresh;
+  return <PassageBox key={id} id={id} note={existing.find(note => note.id === id)} others={existing.filter(note => note.id !== id)} request={request} near={near} onChoose={setChosen} onClose={onClose} onPinned={onPinned} />;
+}
+
+function PassageBox({ id, note: found, others, request, near, onChoose, onClose, onPinned }: {
+  id: string; note?: StudyNote; others: StudyNote[]; request: NotePanelRequest; near: Pressed | null; onChoose: (id: string) => void; onClose: () => void; onPinned: (pinned: boolean) => void;
+}) {
+  const { t, lang } = useThemeLanguage();
   const { books } = useWorkspaceLibrary();
   useSourceFacts([request.target]);
+  const [opened] = useState(found);
+  const [source] = useState(() => opened ? noteSource(opened.content, passageOf(request.target)) : null);
+  const commentKind = opened ? kindOf(opened) : request.comment ? 'reflection' : null;
+  const [kind, setKind] = useState<CommentaryKind | null>(commentKind);
+  const kindRef = useRef(kind);
   const from = cite(request.target, request.label, { lang, t, books });
-  const { notes } = useStudyNotes();
-  const [draft, setDraft] = useState('');
-  const [status, setStatus] = useState<'saved' | 'failed' | null>(null);
-  const [busy, setBusy] = useState(false);
-  const titleId = useId();
-  const box = useRef<HTMLElement>(null);
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  const inside = (x: number, y: number) => { const size = box.current?.getBoundingClientRect(); return { x: Math.max(8, Math.min(x, window.innerWidth - (size?.width ?? 352) - 8)), y: Math.max(8, Math.min(y, window.innerHeight - (size?.height ?? 320) - 8)) }; };
-  const count = notes.length;
-  // By the place pressed, or in the middle; it stays inside the window as its notes arrive.
-  useEffect(() => { const frame = requestAnimationFrame(() => setAt(before => before ? inside(before.x, before.y) : inside(near ? near.x + 14 : (window.innerWidth - 352) / 2, near ? near.y + 14 : window.innerHeight / 4))); return () => cancelAnimationFrame(frame); }, [near, count]);
-  const placed = at !== null;
-  const drag = (event: React.PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target as Element).closest('button') || !at) return;
-    event.preventDefault();
-    const header = event.currentTarget, from = { x: event.clientX - at.x, y: event.clientY - at.y };
-    header.setPointerCapture(event.pointerId);
-    const move = (next: PointerEvent) => setAt(inside(next.clientX - from.x, next.clientY - from.y));
-    const up = () => { header.removeEventListener('pointermove', move); header.removeEventListener('pointerup', up); header.removeEventListener('pointercancel', up); };
-    header.addEventListener('pointermove', move); header.addEventListener('pointerup', up); header.addEventListener('pointercancel', up);
-  };
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const existing = notesForTarget(notes.filter(note => !note.tags.includes('bookmark')), request.target);
-  // Nothing hidden can be given the cursor, so it waits for the window's place.
-  useEffect(() => { if (placed) (request.reading ? box.current : editor.current)?.focus({ preventScroll: true }); }, [placed, request.reading]);
+  const word = parseQuranTarget(request.target)?.word || parsePoetryTarget(request.target)?.word ? request.text?.trim() || request.label.split(' · ').at(-1)!.trim() : '';
+  const [help, setHelp] = useState<NoteHelp | null>(null);
   useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose(); } };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
-  const content = () => [studyLinkText(request.target, request.label, request.embed), request.text?.trim(), draft.trim()].filter(Boolean).join('\n\n');
-  const save = async () => {
-    if (!draft.trim() || busy) return;
-    setBusy(true);
-    try {
-      const text = content();
-      await window.electronAPI.studyNotes.save({ title: studyNoteHeading(draft) || from, content: text, aliases: [], tags: [] });
+    let alive = true;
+    void noteHelp(request.target, word, lang, t).then(value => { if (alive) setHelp(value); }, () => {});
+    return () => { alive = false; };
+  }, [request.target, word, lang, t]);
+
+  const location = markLocation(request.target);
+  const highlights = usePassageHighlights(location ?? 'none:');
+  const mark = highlights.find(item => item.location === location);
+  const highlightActions = usePassageHighlightActions();
+  const paint = async (tone: string) => {
+    if (!location) return;
+    if (mark) await highlightActions.remove([mark.id]);
+    // The colour it has already is taken off again.
+    if (mark?.color !== tone) await highlightActions.save(location, tone as PassageHighlightColor, word || request.text?.trim() || passageOf(request.target));
+  };
+
+  const revision = useRef<number | undefined>(opened?.revision ?? (opened ? undefined : 0));
+  const lead = source?.lead ?? (opened ? '' : [studyLinkText(request.target, request.label, request.embed), request.text?.trim()].filter(Boolean).join('\n\n'));
+  const whole = (words: string) => lead ? withSource({ lead }, words) : words;
+  const save = async (words: string) => {
+    if (kindRef.current) {
+      const reference = opened?.sourceRef?.slice('commentary:'.length).replace(/:[^:]+$/u, '') ?? request.comment!;
+      const saved = await window.electronAPI.commentary.save({ ...(revision.current ? { id: commentId.current ?? id } : {}), reference, kind: kindRef.current, text: words, expectedRevision: revision.current || undefined });
+      commentId.current = saved.id; setOwn(saved.id); revision.current = saved.revision;
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
-      setDraft('');
-      setStatus('saved');
-      editor.current?.focus();
-    } catch {
-      setStatus('failed');
-    } finally {
-      setBusy(false);
+      return;
     }
+    const content = whole(words);
+    // A title the user gave stays; one that was the note's first words goes on being that.
+    const own = opened?.title && opened.title !== studyNoteHeading(opened.content) && opened.title !== from ? opened.title : '';
+    const tags = [...new Set([...(opened?.tags ?? []), ...noteHashtags(words)])];
+    const saved = await window.electronAPI.studyNotes.save({ id, title: own || studyNoteHeading(words) || from, content, aliases: opened?.aliases ?? [], tags, workId: opened?.workId, expectedRevision: revision.current });
+    revision.current = saved.revision;
+    window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'save', note: saved } }));
+  };
+  // Changed in the Notes screen meanwhile: what is written here next follows that.
+  useEffect(() => { if (found?.revision !== undefined && found.revision > (revision.current ?? -1)) revision.current = found.revision; }, [found]);
+  const commentId = useRef<string | null>(opened?.id ?? null);
+  // A comment gets its id when it is first kept; it is not one of the earlier ones.
+  const [own, setOwn] = useState<string | null>(null);
+  const earlier = others.filter(note => note.id !== own);
+  const removeWithUndo = useUndoFeedback();
+  const kept = () => commentId.current ?? (revision.current ? id : null);
+  const remove = async () => {
+    const known = kept();
+    if (known) await removeWithUndo(known, () => kindRef.current ? window.electronAPI.commentary.remove(known) : window.electronAPI.studyNotes.remove(known), () => { window.dispatchEvent(new CustomEvent('baglib:notes-changed')); });
+    onClose();
+  };
+  const live = found ?? opened;
+  const words = live ? noteSource(live.content, passageOf(request.target))?.body ?? live.content : '';
+  const current = useRef(words);
+  const changeKind = async (next: CommentaryKind) => { kindRef.current = next; setKind(next); if (current.current.trim()) await save(current.current); };
+  const menu: MenuItemProps[] = [
+    ...(kind ? [{ id: 'note-kind', label: t('commentaryKind'), icon: <PenLine className="size-4" />, children: COMMENTARY_KINDS.map(item => ({ id: `note-kind-${item}`, label: t(KINDS[item]), icon: item === kind ? <Check className="size-4" /> : <span className="inline-block size-4" />, onClick: () => changeKind(item) })) }] : []),
+    { id: 'note-delete', label: t('delete'), icon: <Trash2 className="size-4" />, danger: true, onClick: remove },
+  ];
+  const place = (): { words: Area; page: Area | null } => {
+    const element = near?.word?.isConnected ? near.word : null, area = element?.getBoundingClientRect();
+    const page = element?.closest(PAGE)?.getBoundingClientRect() ?? null;
+    if (!near) return { words: { left: window.innerWidth / 2 - 160, right: window.innerWidth / 2 + 160, top: window.innerHeight / 4, bottom: window.innerHeight / 4 }, page: null };
+    const column = near.column?.isConnected ? near.column.getBoundingClientRect() : null;
+    if (column && column.width < window.innerWidth * 0.6) return { words: { left: column.left, right: column.right, top: Math.max(column.top, 0), bottom: Math.min(column.bottom, window.innerHeight) }, page };
+    // A long passage is not the words that were pressed: the box opens by the line that was.
+    return { words: area && area.height > 0 && area.height < 160 ? area : { left: near.x - 60, right: near.x + 60, top: near.y - 22, bottom: near.y + 22 }, page };
   };
   const date = (value: string) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(new Date(value)); } catch { return ''; } };
-  const host = document.fullscreenElement ?? document.body;
-  return createPortal(<aside ref={box} role="dialog" aria-modal="false" aria-labelledby={titleId} dir={dir} data-note-side-panel data-note-target={request.target} tabIndex={-1}
-    style={{ left: at?.x ?? 0, top: at?.y ?? 0, visibility: at ? undefined : 'hidden' }}
-    className="fixed z-[150] flex max-h-[min(34rem,calc(100dvh-1rem))] w-[min(22rem,calc(100vw-1rem))] flex-col rounded-2xl border border-border bg-surface-raised text-text shadow-2xl">
-    <header onPointerDown={drag} className="flex cursor-move touch-none items-start gap-2 px-4 pt-3">
-      <h2 id={titleId} className="min-w-0 flex-1 truncate py-0.5 text-[15px] leading-relaxed text-citation"><span className="sr-only">{t('notePanelTitle')} </span><bdi>— {from}</bdi></h2>
-      <button type="button" onClick={onClose} aria-label={t('close')} title={t('close')} className="rounded-lg p-1.5 text-text-muted hover:bg-canvas hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
-    </header>
-    <div className={`space-y-2 p-4 pt-2 ${request.reading ? 'order-2 border-t border-border/70 pt-3' : ''}`}>
-      {request.text?.trim() && <blockquote dir="auto" data-note-panel-quote className="max-h-28 overflow-y-auto font-reading text-lg leading-loose">{request.text.trim()}</blockquote>}
-      <textarea ref={editor} data-note-panel-editor value={draft} dir={lineSide(draft) === 'auto' ? dir : lineSide(draft)} rows={5} maxLength={20000} placeholder={t('notePanelPlaceholder')} aria-label={t('notePanelTitle')}
-        onChange={event => { setDraft(event.target.value); setStatus(null); }}
-        onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void save(); } }}
-        className="w-full resize-y rounded-lg bg-transparent py-1 text-base leading-relaxed outline-none placeholder:text-text-muted" />
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" data-note-panel-save disabled={!draft.trim() || busy} onClick={() => void save()} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-contrast disabled:opacity-50">{t('notePanelSave')}</button>
-        <button type="button" data-note-panel-open-notes onClick={() => { openStudyNote({ content: content() + (draft.trim() ? '' : '\n\n') }); onClose(); }} className="rounded-lg px-3 py-1.5 text-sm text-text-muted hover:bg-canvas hover:text-text">{t('notePanelOpenInNotes')}</button>
-        {status && <p role={status === 'failed' ? 'alert' : 'status'} className={`text-xs ${status === 'failed' ? 'text-danger' : 'text-text-muted'}`}>{t(status === 'failed' ? 'studyActionFailed' : 'notePanelSaved')}</p>}
-      </div>
-    </div>
-    {existing.length > 0 && <section aria-label={t('notePanelExisting')} className={`min-h-0 flex-1 overflow-y-auto p-4 ${request.reading ? 'order-1 pt-2' : 'border-t border-border/70'}`}>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">{t('notePanelExisting')}</h3>
-      <ul className="space-y-2" data-note-panel-list>
-        {existing.map(note => <li key={note.id} className="rounded-xl border border-border/70 bg-canvas p-3">
-          <p dir="auto" className="text-sm leading-relaxed">{studyNoteExcerpt(note.content.replace(/^(?:\s*!?\[\[[^\]]*\]\])+/u, ''), request.reading ? 1200 : 220) || note.title}</p>
-          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-text-muted">
-            <span>{date(note.updatedAt)}</span>
-            <button type="button" onClick={() => { openStudyNote({ id: note.id }); onClose(); }} className="rounded-md px-2 py-0.5 hover:bg-surface hover:text-text">{t('notePanelOpenNote')}</button>
-          </div>
-        </li>)}
+
+  return <NoteBox label={t(kind ? 'commentOne' : 'notePanelTitle')} cite={from} help={help} place={place} words={words} level={150} host={document.fullscreenElement}
+    marks={{ 'data-note-side-panel': true, 'data-note-target': request.target, 'data-note-id': opened?.id }}
+    save={async value => { current.current = value; await save(value); }} onEmptied={() => void remove()} onClose={onClose} onPinned={onPinned}
+    onOpenNotes={value => openStudyNote(kept() ? { id: kept()! } : { content: `${whole(value)}\n\n` })}
+    tone={mark?.color ?? null} onTone={location ? tone => void paint(tone) : undefined}
+    badge={kind && kind !== 'reflection' ? <span className="truncate rounded-full bg-text/7 px-2 text-[13px] text-text-muted">{t(KINDS[kind])}</span> : undefined}
+    card={{ kind: cardKind(request.target), ref: request.target, label: from }} passage={word || request.text?.trim() || passageOf(request.target)} voiceOwner={`note:${id}`} more={menu}>
+    {earlier.length > 0 && <section aria-label={t('notePanelExisting')} className="border-t border-border/70 px-1.5 pb-1.5 pt-1.5">
+      <h3 className="px-2 font-sans text-[13px] font-normal text-text-muted">{t('notePanelExisting')}</h3>
+      <ul data-note-panel-list>
+        {earlier.map(note => <li key={note.id}><button type="button" data-note-panel-note={note.id} onClick={() => onChoose(note.id)} className="block w-full rounded-lg px-2 py-1 text-start hover:bg-text/7 focus-visible:outline-2 focus-visible:outline-focus">
+          <span dir="auto" className="line-clamp-2 leading-relaxed">{studyNoteExcerpt(noteSource(note.content, passageOf(request.target))?.body ?? note.content.replace(/^(?:\s*!?\[\[[^\]]*\]\])+/u, ''), 220) || note.title}</span>
+          <span className="block text-[13px] text-text-muted">{date(note.updatedAt)}</span>
+        </button></li>)}
       </ul>
     </section>}
-  </aside>, host);
+  </NoteBox>;
 }
+

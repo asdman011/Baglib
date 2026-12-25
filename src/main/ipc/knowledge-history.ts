@@ -63,7 +63,7 @@ export function registerKnowledgeHistoryIpc():void {
       }
       case 'commentary-list': if(!validCommentaryReference(input.reference)) throw new Error('invalid-request');return new PersonalCommentaryService(db).list(input.reference);
       case 'commentary-search': if(typeof input.query!=='string'||input.query.length>200) throw new Error('invalid-request');return new PersonalCommentaryService(db).search(input.query);
-      case 'commentary-save': new PersonalCommentaryService(db).save(validateCommentary(raw));changed();return;
+      case 'commentary-save': {const saved=new PersonalCommentaryService(db).save(validateCommentary(raw));changed();return saved;}
       case 'commentary-remove': {const removed=new PersonalCommentaryService(db).remove(id());changed();return removed;}
       case 'reading': return new ReadingLogService(db).read(identifier(input.workId));
       case 'reflection-save': new ReadingLogService(db).save(raw as ReflectionInput);changed();return;

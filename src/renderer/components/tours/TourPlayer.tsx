@@ -74,9 +74,13 @@ function takeWholeLine(workId: string | undefined, page: number): void {
   selection.removeAllRanges();
   selection.addRange(range);
 }
-const written = (mark: string) => (findMark(mark)?.element as HTMLTextAreaElement | undefined)?.value?.trim() ?? '';
+/** The note box writes in an editor rather than in a field. */
+const editorOf = (mark: string) => findMark(mark)?.element.querySelector<HTMLElement>('.cm-content') ?? null;
+const written = (mark: string) => { const editor = editorOf(mark); return (editor ? editor.querySelector('.cm-placeholder') ? '' : editor.textContent : (findMark(mark)?.element as HTMLTextAreaElement | undefined)?.value)?.trim() ?? ''; };
 /** Writes into a field the way typing does, so the app takes it as the person's own words. */
 function writeInto(mark: string, text: string): void {
+  const editor = editorOf(mark);
+  if (editor) { editor.focus({ preventScroll: true }); document.execCommand('insertText', false, text); return; }
   const field = findMark(mark)?.element as HTMLTextAreaElement | HTMLInputElement | undefined;
   if (!field) return;
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set?.call(field, text);

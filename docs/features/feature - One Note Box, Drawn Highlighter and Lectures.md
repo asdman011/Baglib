@@ -1,7 +1,7 @@
 # One note box, the drawn highlighter, the lectures and the Arabic ayah themes
 
-Status: **approved by the user on 2026-12-25 ("I want to build it")**. Nothing of it is built yet; the build continues from another Claude account, see `docs/agents/Handover - Note Box, Highlighter and Lectures.md`.
-Drawing: sources in `docs/features/designs/note-box-highlighter-lectures/`; the artifact is private to the first account: https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg (the note box, the highlighter and the lecture can be tried there).
+Status: **approved by the user on 2026-12-25 ("I want to build it")**. The note box is built (KEY-821, see "As built"); the rest follows in the order below.
+Drawing: sources in `docs/features/designs/note-box-highlighter-lectures/`; the artifact is at https://claude.ai/artifact/UPQZtyJXqBmXhvuLZYAJY7 (the first one, https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg, is private to the first account) (the note box, the highlighter and the lecture can be tried there).
 
 ## What the user asked for
 
@@ -88,3 +88,16 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - Risk: the reader's comments are used by many live checks (`reader-comments-live`, `guides=marks`); they are updated with the box.
 - Risk: fitting to the print on dark or complicated scans. It falls back to a plain straight line.
 - Rights to the ayah themes: cleared by the user earlier (QUL data).
+
+## As built
+
+### The note box (KEY-821, 2026-12-25)
+- One component, `notes/NoteBox.tsx`, for comments in books (`ReaderComments`) and for notes and personal comments on the Quran, hadith, poetry and lectures (`NoteSidePanel`). The personal comment's modal is gone.
+- Words are kept 700 ms after the last key, and when the box, the window or BagLib is closed (`words-keeper.ts`). Blank words are never kept. An automatic write into the PDF waits until the box is left (`useMaterialSave`).
+- Place: `shared/beside.ts`: the free margin beside the page, else under the words, else over them. On a hadith the pressed column counts as the words. The box re-chooses its place as it grows, until it is written in, moved or kept at the side.
+- One helping line: root (Quran word), narrator (hadith), meaning from an installed dictionary (poem word); nothing when there is none (`note-help.ts`).
+- A note on one word of a poem: target `poetry:…#w<number>`, its own colour and count. No database change.
+- "/" with nothing after it offers six things; with a word it searches as before. It works in replies too.
+- A picture and a recording are seen in the box (`note-media-preview.ts`). One press on the microphone records; closing the box ends the recording and keeps it.
+- A comment changed in the Notes screen changes in an open book, and in an open box that is not being written in.
+- Live checks: `scripts/note-box-live` (new; en/ar, dark, narrow), `reader-comments-live`, `key786-live`, `first-book-live`.

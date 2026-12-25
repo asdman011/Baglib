@@ -17,7 +17,7 @@ export async function addPassageToSrs(input: {
 }
 /** KEY-337: a note on a passage opens beside the text (NoteSidePanel), never by switching to the Notes tab. */
 export const NOTE_PANEL_EVENT = 'baglib:note-panel';
-export interface NotePanelRequest { target: string; label: string; text?: string; embed?: boolean; /** Opened to read what is there: the notes stand first. */ reading?: boolean }
+export interface NotePanelRequest { target: string; label: string; text?: string; embed?: boolean; /** Opened to read what is there: the notes stand first. */ reading?: boolean; /** A personal comment on this reference (`quran:2:255`, `hadith:12`) instead of a note. */ comment?: string }
 export function passageNote(target: string, label: string, text = '', embed = false, reading = false) {
     window.dispatchEvent(new CustomEvent<NotePanelRequest>(NOTE_PANEL_EVENT, { detail: { target, label, text, embed, ...(reading ? { reading } : {}) } }));
 }
@@ -29,6 +29,7 @@ export async function sharePassage(text: string) {
     if (!result.ok)
         throw new Error(result.error);
 }
-export function openPassageComment(reference: string) {
-    window.dispatchEvent(new CustomEvent('baglib:personal-commentary', { detail: reference }));
+/** The user's own comment on an ayah or a hadith, in the note box; `target` and `label` name the passage as its notes do. */
+export function openPassageComment(reference: string, target: string, label: string, reading = false) {
+    window.dispatchEvent(new CustomEvent<NotePanelRequest>(NOTE_PANEL_EVENT, { detail: { target, label, comment: reference, ...(reading ? { reading } : {}) } }));
 }

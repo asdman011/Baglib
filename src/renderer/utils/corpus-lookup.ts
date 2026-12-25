@@ -178,7 +178,7 @@ export async function previewStudyTarget(target: string, notes: StudyNote[], boo
     const hadith = chapter?.ok ? chapter.data.hadiths.find(item => item.id === sunnah[3]) : undefined;
     return hadith ? { title: `${collectionLabel(sunnah[1] as SunnahCollectionId)} ${hadith.number}`, body: (hadith.text.ar.matn || hadith.text.ar.full).slice(0, 800), meta: hadith.grade?.ar || undefined } : null;
   }
-  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(target);
+  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w\d+)?$/u.exec(target);
   if (poetry) {
     const detail = await window.electronAPI?.poetry?.detail(+poetry[1]);
     if (!detail?.ok || !detail.data) return null;
@@ -202,7 +202,7 @@ export async function corpusFacts(target: string): Promise<(SourceFacts & { coll
     const hadith = chapter?.ok ? chapter.data.hadiths.find(item => item.id === sunnah[3]) : undefined;
     return hadith ? { passage: (hadith.text.ar.matn || hadith.text.ar.full || hadith.text.en.matn || hadith.text.en.full || '').trim(), collectionId: sunnah[1] as SunnahCollectionId, number: String(hadith.number ?? '') } : null;
   }
-  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(target);
+  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w\d+)?$/u.exec(target);
   if (poetry) {
     const detail = await window.electronAPI?.poetry?.detail(+poetry[1]);
     if (!detail?.ok || !detail.data) return null;

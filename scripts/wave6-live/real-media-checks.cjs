@@ -85,8 +85,7 @@ async function runCaptions(context) {
       assert.equal((await context.evaluate(`window.electronAPI.lectures.subtitles('${lecture.id}')`)).path, chosen);
       await context.evaluate("document.querySelector('[data-transcript-note]').click()");
       await context.until(`document.querySelector('[data-note-side-panel]')?.dataset.noteTarget==='media:${lecture.id}:0'`);
-      await context.evaluate("(()=>{const field=document.querySelector('[data-note-panel-editor]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,'Real transcript note');field.dispatchEvent(new Event('input',{bubbles:true}));})()");
-      await context.evaluate("document.querySelector('[data-note-panel-save]').click()");
+      await context.evaluate("(()=>{document.querySelector('[data-note-side-panel] .cm-content').focus();document.execCommand('insertText',false,'Real transcript note');})()");
       await context.until(`window.electronAPI.studyNotes.list().then(rows=>rows.some(note=>note.content.includes('media:${lecture.id}:0')&&note.content.includes('Real transcript note')))`);
     }
   }

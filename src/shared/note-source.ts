@@ -4,7 +4,7 @@
  * folders, links between notes, search and exports go on reading it, and notes written before change by themselves.
  */
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from './quran-wird';
-import { parseBookTarget, parseQuranTarget, splitRelation, studyLinks, validStudyTarget } from './study-notes';
+import { parseBookTarget, parsePoetryTarget, parseQuranTarget, splitRelation, studyLinks, validStudyTarget } from './study-notes';
 import { normalizeArabicText } from './utils/text-normalizer';
 
 export type CitationLang = 'ar' | 'en';
@@ -28,6 +28,10 @@ export function shortTitle(title: string): string {
   return cut.length >= 4 ? cut : whole;
 }
 
+/** The one word a target is about: as its label says it, or as it stands in the passage. */
+const wordOf = (word: number | undefined, label: string, passage = '') => word ? / · ([^·]+)$/u.exec(label)?.[1].trim() || passage.split(/\s+/u).filter(Boolean)[word - 1] || '' : '';
+const withWord = (where: string, word: string) => word ? `${where} · ${word}` : where;
+
 /** Where a passage is from, without the dash. `label` is what the link was given when it was written. */
 export function citation(target: string, label: string, lang: CitationLang, facts: SourceFacts = {}): string {
   const said = label && label !== target ? label.trim() : '';
@@ -35,10 +39,10 @@ export function citation(target: string, label: string, lang: CitationLang, fact
   if (quran) {
     const name = (lang === 'ar' ? SURAH_NAMES_AR : SURAH_NAMES_EN)[quran.surah - 1] ?? String(quran.surah);
     const range = quran.to > quran.from ? `${digits(quran.from, lang)}–${digits(quran.to, lang)}` : digits(quran.from, lang);
-    return lang === 'ar' ? `${name}: ${range}` : `${name} ${quran.surah}:${range}`;
+    return withWord(lang === 'ar' ? `${name}: ${range}` : `${name} ${quran.surah}:${range}`, wordOf(quran.word, said, facts.passage));
   }
   if (target.startsWith('sunnah:') && facts.collection && facts.number) return lang === 'ar' ? `${facts.collection}: ${digits(facts.number, lang)}` : `${facts.collection} ${facts.number}`;
-  if (target.startsWith('poetry:') && facts.author) return facts.author.trim();
+  if (target.startsWith('poetry:') && facts.author) return withWord(facts.author.trim(), wordOf(parsePoetryTarget(target)?.word, said));
   const book = parseBookTarget(target);
   if (book && (facts.title || facts.author)) {
     const page = book.page ? lang === 'ar' ? `ص ${digits(book.page, lang)}` : `p. ${book.page}` : '';

@@ -79,7 +79,7 @@ export function useAyahActions({ profile, script, tafsir, surahs, visible, highl
       if (color) await highlightActions.save(pick.range ? quranRangeLocation(profile, pick.range.start, pick.range.end) : target(pick), color, await textOf(pick));
     })()),
     note: (pick, onWord = false) => onWord && pick.word ? passageNote(`${target(pick)}#w${pick.word}`, `${label(pick)} · ${pick.wordText ?? ''}`, pick.wordText ?? '') : passageNote(wide(pick), label(pick), pick.range ? pick.text ?? '' : ''),
-    comment: pick => openPassageComment(`quran:${pick.surah}:${pick.ayah}`),
+    comment: pick => openPassageComment(`quran:${pick.surah}:${pick.ayah}`, target(pick), label(pick)),
     copy: pick => guard(formatted(pick).then(onCopied)),
     extras: [...EXTRA_ORDER, ...(featureEnabled('quranMemorisation') ? ['memorise', ...(profile === 'hafs' ? ['deck'] : [])] as AyahExtra[] : [])],
     extra: (pick, id, at) => {
@@ -102,7 +102,7 @@ export function useAyahActions({ profile, script, tafsir, surahs, visible, highl
   };
   const noteTarget = (note: QuranNoteMark) => `quran:${profile}:${note.surah}:${note.from}${note.word ? `#w${note.word}` : note.to > note.from ? `-${note.to}` : ''}`;
   const noteLabel = (note: QuranNoteMark) => `${nameOf(note.surah)} ${digits.format(note.surah)}:${digits.format(note.from)}${note.to > note.from ? `–${digits.format(note.to)}` : ''}`;
-  const openNote = (note: QuranNoteMark) => { if (note.kind === 'comment') openPassageComment(`quran:${note.surah}:${note.from}`); else passageNote(noteTarget(note), noteLabel(note), '', false, true); };
+  const openNote = (note: QuranNoteMark) => { if (note.kind === 'comment') openPassageComment(`quran:${note.surah}:${note.from}`, noteTarget(note), noteLabel(note), true); else passageNote(noteTarget(note), noteLabel(note), '', false, true); };
   /** One ayah's notes open at once; a mark shared by several ayahs asks which. */
   const openNotes = (notes: QuranNoteMark[], at: Point) => { if (notes.every(note => note.surah === notes[0].surah && note.from === notes[0].from && note.kind === notes[0].kind)) openNote(notes[0]); else setReading({ notes, at }); };
   const windows = <>

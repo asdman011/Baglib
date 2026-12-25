@@ -18,12 +18,15 @@ export interface VoiceNoteRecorderProps {
   ownerRef?: string;
   onRecorded: (record: VoiceNoteRecord) => void;
   compact?: boolean;
+  /** KEY-821: records at once, and a recording that is left (its box is closed) ends there and is handed over. */
+  direct?: boolean;
 }
 
 export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   ownerRef,
   onRecorded,
   compact = false,
+  direct = false,
 }) => {
   const { dir, t } = useThemeLanguage();
   const [state, setState] = useState<'idle' | 'recording' | 'paused' | 'finalizing'>('idle');
@@ -38,6 +41,8 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
 
   const [showOptions, setShowOptions] = useState(false);
   const sessionRef = useRef<VoiceRecorderSession | null>(null);
+  const running = useRef(false);
+  const left = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -78,6 +83,8 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
           onTranscriptionUnavailable: () => setTranscribeUnavailable(true),
         },
       });
+      if (direct && left.current) { sessionRef.current = null; void session.stop().catch(() => {}); return; }
+      running.current = true;
       // Refresh device labels after permission has been granted on first Record.
       void listAudioInputDevices().then(list => {
         setDevices(list);
@@ -104,6 +111,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   const handleStop = async () => {
     const session = sessionRef.current;
     if (!session || state === 'idle' || state === 'finalizing') return;
+    running.current = false;
     setState('finalizing');
     try {
       const record = await session.stop();
@@ -120,9 +128,23 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
     }
   };
 
+  const begin = useRef(handleStart);
+  const handOver = useRef(onRecorded);
+  useEffect(() => { begin.current = handleStart; handOver.current = onRecorded; });
+  useEffect(() => {
+    if (!direct) return;
+    left.current = false;
+    const timer = setTimeout(() => void begin.current(), 0);
+    return () => {
+      clearTimeout(timer);
+      left.current = true;
+      if (running.current && sessionRef.current) { running.current = false; void sessionRef.current.stop().then(record => handOver.current(record)).catch(() => {}); }
+    };
+  }, [direct]);
+
   // In the notes editor (compact), an idle recorder is one small button; the rest shows while recording or on request (2026-12-03).
   const quiet = compact && state === 'idle';
-  const options = !quiet || showOptions;
+  const options = direct ? showOptions : !quiet || showOptions;
   return (
     <div
       data-voice-recorder
@@ -170,7 +192,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
           </>
         )}
 
-        {quiet && (
+        {(quiet || direct) && (
           <button type="button" data-voice-options aria-expanded={showOptions} aria-label={t('voiceRecordMicLabel')} title={t('voiceRecordMicLabel')} onClick={() => setShowOptions(v => !v)}
             className="rounded-lg p-1 text-muted hover:bg-canvas hover:text-main"><Settings2 className="size-3.5" aria-hidden="true" /></button>
         )}

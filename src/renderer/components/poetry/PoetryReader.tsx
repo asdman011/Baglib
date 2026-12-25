@@ -4,7 +4,8 @@ import type { ReaderTab } from '../islamic/reader-chrome';
 import { saveContinueReading } from '../islamic/continue-reading';
 import React, { useMemo, useState } from 'react';
 import type { PoetryDetail } from '../../../shared/types/poetry';
-import { poetryDisplayText, poetryDescriptionText } from '../../../shared/poetry';
+import { poetryDisplayText, poetryDescriptionText, poetryWords } from '../../../shared/poetry';
+import { pressedWord } from '../../utils/poetry-word';
 import { ContextMenu } from '../ui/ContextMenu';
 import { usePersonalLists, useListMembership } from '../../libs/personal-lists';
 import { ListItemControls, listMenuItems } from '../lists/PersonalListControls';
@@ -119,12 +120,21 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const highlights = usePassageHighlights('poetry:ashaar:' + poem.id + ':');
   const highlightActions = usePassageHighlightActions();
   const dragFrom = React.useRef<number | null>(null);
+  const pressedAt = React.useRef({ x: -1, y: -1 });
   React.useEffect(() => { const end = () => { dragFrom.current = null; }; document.addEventListener('pointerup', end); return () => document.removeEventListener('pointerup', end); }, []);
-  const rowMark = (row: PoetryRowModel) => highlights.find(item => { const range = poetryRange(item.location); return range && range.from <= row.sourceTo && row.sourceFrom <= range.to; })?.color;
+  const rowMark = (row: PoetryRowModel) => highlights.find(item => { const range = poetryRange(item.location); return range && !range.word && range.from <= row.sourceTo && row.sourceFrom <= range.to; })?.color;
+  /** A half of a line, with the words that are marked by themselves in their colour (KEY-821). `before` words come before it. */
+  const halfWords = (row: PoetryRowModel, half: string, before: number): React.ReactNode => {
+    const marks = new Map(highlights.flatMap(item => { const range = poetryRange(item.location); return range?.word && range.from === row.sourceFrom && range.to === row.sourceTo ? [[range.word, item.color] as const] : []; }));
+    const text = poetryDisplayText(half, diacritics);
+    if (!marks.size) return text;
+    let word = before;
+    return text.split(/(\s+)/u).map((part, index) => { const color = part.trim() ? marks.get(++word) : undefined; return color ? <span key={index} data-poetry-mark={color} className="rounded-sm">{part}</span> : part; });
+  };
   const highlightItems = (row: PoetryRowModel) => {
     const chosen = selection && row.index >= selection[0] && row.index <= selection[1] ? selectedRows : [row];
     const from = chosen[0].sourceFrom, to = chosen[chosen.length - 1].sourceTo;
-    const overlapping = highlights.filter(item => { const range = poetryRange(item.location); return range && range.from <= to && from <= range.to; });
+    const overlapping = highlights.filter(item => { const range = poetryRange(item.location); return range && !range.word && range.from <= to && from <= range.to; });
     return highlightItem(t, async color => { if (overlapping.length) await highlightActions.remove(overlapping.map(item => item.id)); await highlightActions.save('poetry:ashaar:' + poem.id + ':' + from + ':' + to, color, poetryCopyText(chosen, poem)); }, overlapping.length ? () => highlightActions.remove(overlapping.map(item => item.id)) : null);
   };
   const saveSelection = async (type: 'note' | 'quote' | 'bookmark') => {
@@ -255,12 +265,13 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
           };
           const lineTarget = 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, lineLabel = [poem.poet_name, poem.title].filter(Boolean).join(' — ');
           // KEY-819: the app's one menu; the keys of a line are beside what they do.
-          return <ContextMenu items={oneMenu({
+          return <ContextMenu onOpenMenu={() => { const word = pressedWord(pressedAt.current); return oneMenu({
             open: [{ id: 'select', label: t('bayanSelectVerse'), icon: <SquareCheck size={15} />, shortcut: shortcutHint('poetry-select'), onClick: () => lineHandlers.select(row) }],
             keep: [
               listsItem(poemListItem, lists, poemMembership[poemRef] ?? [], t),
               highlightItems(row),
               { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(lineTarget, poem.poet_name || poem.title || lineLabel) },
+              ...(word ? [{ id: 'note-word', label: t('noteOnWord'), icon: <NotebookPen size={15} />, onClick: () => passageNote(`${lineTarget}#w${word.index}`, `${poem.poet_name || poem.title || lineLabel} · ${word.text}`) }] : []),
             ],
             take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, shortcut: shortcutHint('poetry-copy'), onClick: () => lineHandlers.copy(row) }],
             more: [
@@ -272,8 +283,9 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
               { id: 'addToAi', label: t('ctxAddToAiConversation'), icon: <Sparkles size={15} />, onClick: () => requestAssistant({ sources: [{ target: lineTarget, label: lineLabel }] }) },
               { id: 'manuscript', label: t('ctxSendToManuscript'), icon: <FileText size={15} />, onClick: () => requestSendToManuscript(versePayload()) },
             ],
-          }, t)} key={row.index} data-poetry-row data-poetry-row-index={row.index} data-poetry-kind={row.kind} data-actions-open={actionsRow === row.index} data-card-kind="poetry" data-card-ref={`poetry:${poem.id}:${row.index}`} data-card-label={[poem.poet_name, poem.title].filter(Boolean).join(' · ')} data-poetry-source-index={row.sourceFrom} data-poetry-mark={rowMark(row)} aria-selected={selected}
+          }, t); }} onContextMenu={event => { pressedAt.current = { x: event.clientX, y: event.clientY }; }} key={row.index} data-poetry-row data-poetry-row-index={row.index} data-poetry-kind={row.kind} data-actions-open={actionsRow === row.index} data-card-kind="poetry" data-card-ref={`poetry:${poem.id}:${row.index}`} data-card-label={[poem.poet_name, poem.title].filter(Boolean).join(' · ')} data-poetry-source-index={row.sourceFrom} data-poetry-mark={rowMark(row)} aria-selected={selected}
             onPointerDown={event => {
+              pressedAt.current = { x: event.clientX, y: event.clientY };
               if (event.pointerType === 'touch' || event.pointerType === 'pen' || event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
               const from = row.index;
               dragFrom.current = from;
@@ -300,8 +312,8 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
             {number && <span aria-hidden="true" data-poetry-line-number className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-xs leading-none text-muted/70 tabular-nums">{number}</span>}
             {poetryRowCount(noteCounts, poem.id, row.sourceFrom, row.sourceTo) > 0 && <NoteMarker className="absolute start-1 top-0 z-10" count={poetryRowCount(noteCounts, poem.id, row.sourceFrom, row.sourceTo)} t={t} onOpen={() => passageNote('poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, [poem.poet_name, poem.title].filter(Boolean).join(' — ') + (number ? ' · ' + number : ''), poetryCopyText([row], poem))} />}
             <div data-poetry-line data-poetry-stacked={row.kind === 'hemistichs' && stacked ? '' : undefined} className={poetryRowLineClass(row.kind, centred, stacked)}>
-              <span data-poetry-hemistich="sadr" aria-label={row.kind === 'hemistichs' ? t('bayanSadr') : undefined} className="block min-w-0 whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{poetryDisplayText(row.sadr, diacritics)}</span>
-              {row.ajuz !== null && <span data-poetry-hemistich="ajuz" aria-label={t('bayanAjuz')} className="block min-w-0 whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{poetryDisplayText(row.ajuz, diacritics)}</span>}
+              <span data-poetry-hemistich="sadr" aria-label={row.kind === 'hemistichs' ? t('bayanSadr') : undefined} className="block min-w-0 whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{halfWords(row, row.sadr, 0)}</span>
+              {row.ajuz !== null && <span data-poetry-hemistich="ajuz" aria-label={t('bayanAjuz')} className="block min-w-0 whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{halfWords(row, row.ajuz, poetryWords(row.sadr).length)}</span>}
             </div>
             <div role="group" aria-label={t('bayanLineActions')} data-poetry-line-actions data-open={actionsRow === row.index} className="pointer-events-none absolute end-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-lg border border-subtle bg-surface-raised p-0.5 text-base leading-none opacity-0 shadow-md transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 data-[open=true]:pointer-events-auto data-[open=true]:opacity-100 max-sm:flex-col">
               <button type="button" draggable tabIndex={row.index === activeRow ? 0 : -1} data-source-drag-handle="verse" onDragStart={event => writeSourceDrag(event.dataTransfer, versePayload())} title={t('dragToManuscript')} aria-label={t('dragToManuscript')} className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-canvas hover:text-primary-text focus-visible:outline-2 focus-visible:outline-pale-sky-500 cursor-grab active:cursor-grabbing"><GripVertical size={16} aria-hidden="true" /></button>

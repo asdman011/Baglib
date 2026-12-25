@@ -2560,6 +2560,24 @@ const SourceBookReader: React.FC = () => {
     if (notes) setAnnotations(notes);
     refreshMarkCounts();
   }, [markWorkId, refreshMarkCounts]);
+  // KEY-821: a comment is a note. One that is changed in the Notes screen is changed on the page too; a list that is the same is
+  // left as it is, because a new one means that the file has to be written.
+  useEffect(() => {
+    if (!markWorkId) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = async () => {
+      const items = await window.electronAPI?.knowledge?.getByWork?.(markWorkId).catch(() => null) as KnowledgeItemDTO[] | null | undefined;
+      if (!items || markWorkRef.current !== markWorkId) return;
+      const plain = (item: KnowledgeItemDTO) => JSON.stringify([item.location, item.noteContent, item.quotedText, item.color]);
+      setKnowledgeItems(previous => {
+        const known = new Map(previous.map(item => [item.id, plain(item)]));
+        return items.length === previous.length && items.every(item => known.get(item.id) === plain(item)) ? previous : items;
+      });
+    };
+    const changed = () => { clearTimeout(timer); timer = setTimeout(() => void look(), 250); };
+    window.addEventListener('baglib:notes-changed', changed);
+    return () => { clearTimeout(timer); window.removeEventListener('baglib:notes-changed', changed); };
+  }, [markWorkId]);
   // Ctrl+Z / Ctrl+Shift+Z undo and redo marks and notes, also after a restart. Typing fields keep their own undo.
   const historyRequestPending = useRef(false);
   const runMarkHistory = useCallback(async (direction: 'undo' | 'redo', options?: { silentEmpty?: boolean }): Promise<boolean> => {

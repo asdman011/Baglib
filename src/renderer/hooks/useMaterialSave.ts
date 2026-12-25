@@ -89,7 +89,9 @@ export function useMaterialSave(workId: string | null, enabled: boolean) {
     refreshTimer.current = setTimeout(() => { refreshTimer.current = null; void refresh(); }, 0);
     if (!enabled || !workId || !api || activePolicy.current?.mode !== 'after-change') return;
     if (quiet.current) clearTimeout(quiet.current);
-    quiet.current = setTimeout(() => { quiet.current = null; if (activePolicy.current?.mode === 'after-change') void saveNow(); }, AFTER_CHANGE_QUIET_MS);
+    // KEY-821: a comment is kept in BagLib while it is written; the file is written once, when the writer has left its box.
+    const due = () => { if (document.activeElement?.closest?.('[data-note-window]')) { quiet.current = setTimeout(due, AFTER_CHANGE_QUIET_MS); return; } quiet.current = null; if (activePolicy.current?.mode === 'after-change') void saveNow(); };
+    quiet.current = setTimeout(due, AFTER_CHANGE_QUIET_MS);
   }, [api, enabled, workId, refresh, saveNow]);
 
   useEffect(() => {

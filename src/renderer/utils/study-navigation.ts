@@ -180,7 +180,7 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
     return;
   }
   if (target.startsWith('poetry:')) {
-    const [, , poem, from, to] = target.split(':');
+    const [, , poem, from, to] = target.replace(/#w\d+$/u, '').split(':');
     openPoetryReference({ poemId: +poem, from: +from, to: +to, ...(tabId ? { tabId } : {}) });
     return;
   }

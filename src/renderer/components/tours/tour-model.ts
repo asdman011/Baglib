@@ -92,8 +92,8 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
 
     { id: 'write', chapter: 'write', title: 'tourWriteTitle', body: 'tourWriteBody', target: { page: page.write }, end: { by: 'shown', mark: MENU }, at: 'side' },
     { id: 'comment', chapter: 'write', title: 'tourCommentTitle', body: 'tourCommentBody', target: { marks: ['[data-selection-comment]'] }, end: { by: 'shown', mark: COMMENT }, at: 'below', retry: 'write' },
-    { id: 'answer', chapter: 'write', title: 'tourAnswerTitle', body: 'tourAnswerBody', target: { marks: ['[data-comment-window] [data-comment-text]'] }, end: { by: 'written', mark: '[data-comment-window] [data-comment-text]' }, at: 'below', beside: COMMENT, retry: 'write', fill: { label: 'tourWriteForMe', text: 'tourAnswerExample', into: '[data-comment-window] [data-comment-text]' } },
-    { id: 'post', chapter: 'write', title: 'tourPostTitle', body: 'tourPostBody', target: { marks: ['[data-comment-post]'] }, end: { by: 'gone', mark: '[data-comment-post]' }, at: 'below', beside: COMMENT },
+    { id: 'answer', chapter: 'write', title: 'tourAnswerTitle', body: 'tourAnswerBody', target: { marks: ['[data-comment-window] [data-note-words]'] }, end: { by: 'written', mark: '[data-comment-window] [data-note-words]' }, at: 'below', beside: COMMENT, retry: 'write', fill: { label: 'tourWriteForMe', text: 'tourAnswerExample', into: '[data-comment-window] [data-note-words]' } },
+    { id: 'post', chapter: 'write', title: 'tourPostTitle', body: 'tourPostBody', target: { marks: ['[data-comment-window] [data-note-close]'] }, end: { by: 'gone', mark: COMMENT }, at: 'below', beside: COMMENT },
     { id: 'tools', chapter: 'write', title: 'tourToolsTitle', body: 'tourToolsBody', target: { marks: ['[data-reader-panel-toggle]', '[data-reader-search]', '[data-reader-tools]'], all: true }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourNextPage', move: { open: 'book', page: page.find } },
 
     { id: 'find', chapter: 'find', title: 'tourFindTitle', body: 'tourFindBody', target: { marks: ['[data-titlebar-search]'] }, end: { by: 'shown', mark: PALETTE }, at: 'side', focus: true },

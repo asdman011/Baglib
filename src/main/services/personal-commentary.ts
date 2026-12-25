@@ -8,8 +8,9 @@ import type { CommentaryEntry, CommentaryInput, CommentaryKind } from '../../sha
 
 const PREFIX = 'commentary:';
 const SEARCH_LIMIT = 200;
-const SELECT = `SELECT k.id, k.location, k.created_at AS createdAt, k.updated_at AS updatedAt, n.content AS text
-  FROM knowledge k JOIN note_detail n ON n.knowledge_id = k.id WHERE k.deleted_at IS NULL AND k.location LIKE ?`;
+const SELECT = `SELECT k.id, k.location, k.created_at AS createdAt, k.updated_at AS updatedAt, COALESCE(s.content, n.content) AS text
+  FROM knowledge k LEFT JOIN study_note_detail s ON s.knowledge_id = k.id LEFT JOIN note_detail n ON n.knowledge_id = k.id
+  WHERE COALESCE(s.content, n.content) IS NOT NULL AND k.deleted_at IS NULL AND k.location LIKE ?`;
 
 interface Row { id: string; location: string; createdAt: string; updatedAt: string; text: string }
 const searchForm = (text: string) => normalizeArabicLetters(stripArabicDiacritics(text.toLowerCase()));
@@ -44,15 +45,17 @@ export class PersonalCommentaryService {
     return row && this.entry(row);
   }
 
-  save(input: CommentaryInput): void {
+  save(input: CommentaryInput): CommentaryEntry {
     if (input.id) {
       const previous = this.owned(input.id);
       if (!previous || commentaryReferenceKey(previous.reference) !== commentaryReferenceKey(input.reference)) throw new Error('invalid-request');
     }
+    const id = input.id || randomUUID();
     new SqliteKnowledgeRepository(this.db).saveKnowledge({
-      id: input.id || randomUUID(), workId: null, knowledgeType: 'note', location: `${PREFIX}${input.reference}:${input.kind}`,
+      id, workId: null, knowledgeType: 'note', location: `${PREFIX}${input.reference}:${input.kind}`,
       noteContent: input.text, expectedRevision: input.expectedRevision,
     });
+    return this.owned(id)!;
   }
 
   remove(id: string): boolean {

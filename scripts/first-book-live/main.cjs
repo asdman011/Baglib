@@ -108,9 +108,9 @@ async function run(win) {
   await step('write'); await dragLine();
   await step('comment', ['[data-selection-menu-anchored]']); await click('[data-selection-comment]');
   await step('answer', ['[data-comment-window]']); await click('[data-tour-fill]');
-  await step('post', ['[data-comment-text]']);
-  check('the example answer is written', (await js("document.querySelector('[data-comment-text]')?.value ?? ''")).length > 3);
-  await click('[data-comment-post]');
+  await step('post', ['[data-comment-window] [data-note-words]']);
+  check('the example answer is written', (await js("document.querySelector('[data-comment-window] .cm-content')?.innerText ?? ''")).length > 3);
+  await click('[data-comment-window] [data-note-close]');
   await step('tools'); await click('[data-tour-next]');
 
   await step('find');

@@ -40,7 +40,7 @@ export function quranActions(input: {
         share: async () => sharePassage(await formatPassageWithAnnotations(quranCopyText(await text(), reference, input.language), { target }, input.language, t)),
         tafsir: input.tafsir, translation: input.translation,
         note: async () => passageNote(target, label, await text()),
-        comment: () => openPassageComment('quran:' + reference.surah + ':' + reference.ayah),
+        comment: () => openPassageComment('quran:' + reference.surah + ':' + reference.ayah, target, label),
         srs: async () => addPassageToSrs({ text: await text(), sourceKind: 'quran', sourceRef: target, sourceLabel: label, language: input.language }),
         memorise: !featureEnabled('quranMemorisation') ? undefined : () => openAyahMemorise({ script: input.script, surah: reference.surah, ayah: reference.ayah, language: input.language }),
         bookmark: async () => {

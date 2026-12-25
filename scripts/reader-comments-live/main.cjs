@@ -31,11 +31,11 @@ app.on('browser-window-created', (_, win) => {
   const box = selector => evaluate(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; })()`);
   const press = async selector => { const at = await box(selector); if (!at) throw Error('absent: ' + selector); await click(at.cx, at.cy); };
   const type = async (selector, text) => { await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`); await win.webContents.insertText(text); await pause(200); };
-  const rows = work => evaluate(`window.electronAPI.knowledge.getByWork(${JSON.stringify(work)}).then(rows => rows.filter(r => (r.knowledgeType || r.type) !== 'study_note').map(r => ({ id: r.id, type: r.knowledgeType || r.type, location: r.location, note: r.noteContent, color: r.color })))`);
+  const rows = work => evaluate(`window.electronAPI.knowledge.getByWork(${JSON.stringify(work)}).then(rows => rows.map(r => ({ id: r.id, type: r.knowledgeType || r.type, location: r.location, note: r.noteContent, color: r.color })))`);
   const escape = async () => { win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await pause(300); };
   const view = async name => { await evaluate(`document.querySelector('[data-nav-item="${name}"]').click()`); await pause(1500); };
   const openBook = async id => {
-    await win.loadURL('http://localhost:3000');
+    await win.loadURL(process.env.BAGLIB_RENDERER === 'export' ? 'app://-/' : 'http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-nav-item=library]')`); await pause(1200);
     await view('library');
     const read = lang === 'ar' ? 'قراءة' : 'Read';
@@ -102,13 +102,15 @@ app.on('browser-window-created', (_, win) => {
       await until("!!document.querySelector('[data-comment-window=comment-draft]')", 'comment window');
       check('comment: words are purple with a sign at once', await evaluate("!!document.querySelector('.pdf-highlight-rect[data-mark-id=comment-draft]') && !!document.querySelector('[data-comment-icon][data-mark-id=comment-draft]')"));
       check('comment: nothing is saved yet', (await rows('book-pdf')).length === 0);
-      await type('[data-comment-text]', lang === 'ar' ? 'تعليق أول' : 'First comment');
+      await type('[data-comment-window] .cm-content', lang === 'ar' ? 'تعليق أول' : 'First comment');
       await shot('comment-draft');
-      await press('[data-comment-post]'); await pause(800);
+      await until("document.querySelector('[data-note-state]')?.dataset.noteState === 'saved'", 'the words are kept');
+      check('comment: it is kept while the box stays, with the cursor in it', await evaluate("document.activeElement.matches('[data-comment-window] .cm-content') && !document.querySelector('[data-comment-window=comment-draft]')"));
+      await escape(); await pause(400);
       const comment = (await rows('book-pdf'))[0];
       const place = JSON.parse(comment.location);
       check('comment: saved on its words', comment.type === 'note' && place.rects.length > 0 && place.color === 'violet' && place.comment === true && /تعليق أول|First comment/.test(comment.note), place.color);
-      check('comment: the window closes after posting', await evaluate("!document.querySelector('[data-comment-window]')"));
+      check('comment: Esc closes the box', await evaluate("!document.querySelector('[data-comment-window]')"));
       mark = await box(`.pdf-highlight-rect[data-mark-id="${comment.id}"]`);
       await send('mouseMove', mark.cx, mark.cy + 1, { button: undefined }); await send('mouseMove', mark.cx + 2, mark.cy, { button: undefined }); await pause(500);
       check('comment: seen on hover only', await evaluate("!!document.querySelector('[data-comment-hover]')"));
@@ -118,32 +120,33 @@ app.on('browser-window-created', (_, win) => {
       const sign = await box('[data-comment-icon]');
       await click(sign.cx, sign.cy);
       await until(`!!document.querySelector('[data-comment-window="${comment.id}"]')`, 'opened comment');
-      await type('[data-comment-reply-text]', lang === 'ar' ? 'رد' : 'A reply'); await press('[data-comment-reply-post]'); await pause(700);
-      check('comment: a reply', await evaluate("document.querySelectorAll('[data-comment-entry]').length === 2"));
+      await press('[data-note-more]'); await press('[data-menu-action="comment-window-reply"]'); await until("!!document.querySelector('[data-note-reply] .cm-content')");
+      await type('[data-note-reply] .cm-content', lang === 'ar' ? 'رد' : 'A reply'); for (const kind of ['keyDown', 'char', 'keyUp']) win.webContents.sendInputEvent({ type: kind, keyCode: 'Return' }); await pause(700);
+      check('comment: a reply', await evaluate("document.querySelectorAll('[data-comment-entry]').length === 1"));
       await shot('comment-thread');
-      const before = await box('[data-comment-window]'), bar = await box('[data-comment-drag]');
+      const before = await box('[data-comment-window]'), bar = await box('[data-comment-window] [data-note-drag]');
       await dragTo({ x: bar.cx, y: bar.y + 10 }, { x: bar.cx + 100, y: bar.y + 70 });
       const after = await box('[data-comment-window]');
       check('comment: the window moves', Math.abs(after.x - before.x - 100) < 6 && Math.abs(after.y - before.y - 60) < 6, [before.x, before.y, after.x, after.y]);
-      await press('[data-comment-more]'); await press('[data-menu-action="comment-window-color"]'); await press('[data-menu-action="comment-color-sky"]'); await pause(700);
-      check('comment: its colour is changed in its options', JSON.parse((await rows('book-pdf'))[0].location).color === 'sky');
-      await press('[data-comment-more]'); await press('[data-menu-action="comment-window-status"]'); await press('[data-menu-action="comment-status-completed"]'); await pause(700);
+      await press('[data-comment-window] [data-note-tone=sky]'); await pause(700);
+      check('comment: its colour is changed in the box', JSON.parse((await rows('book-pdf'))[0].location).color === 'sky');
+      await press('[data-note-more]'); await press('[data-menu-action="comment-window-status"]'); await press('[data-menu-action="comment-status-completed"]'); await pause(700);
       check('comment: status', await evaluate("!!document.querySelector('[data-comment-status=completed]')"));
-      await press('[data-comment-expand]');
-      await until("!!document.querySelector('[data-comment-window][data-floating-note] [data-dashboard-module=quick-note-scratchpad]')", 'scratchpad', 140); await pause(2500);
-      const wide = await box('[data-comment-window]');
-      check('comment: the scratchpad is a window, not a side', wide.width > 300 && wide.width < 480 && wide.height < 600, [wide.width, wide.height]);
-      const linked = JSON.parse((await rows('book-pdf')).find(row => row.id === comment.id).location);
-      check('comment: it is a note too', typeof linked.noteId === 'string' && linked.color === 'sky' && linked.status === 'completed', linked.noteId);
-      await shot('comment-expanded');
-      const pad = await evaluate("(() => { const f = [...document.querySelectorAll('iframe')].find(f => f.style.visibility === 'visible' && f.getBoundingClientRect().width > 100); if (!f) return null; const r = f.getBoundingClientRect(), p = document.querySelector('[data-comment-window]').getBoundingClientRect(); return { inside: r.left >= p.left - 2 && r.right <= p.right + 2 && r.top >= p.top, z: f.style.zIndex, x: r.left + 40, y: r.top + 20 }; })()");
-      check('comment: the editor is over its window', !pad || (pad.inside && pad.z === '71'), pad);
-      await evaluate(`window.electronAPI.studyNotes.list().then(list => { const n = list.find(n => n.id === ${JSON.stringify(linked.noteId)}); return window.electronAPI.studyNotes.save({ ...n, content: n.content.replace(/^[^\\n]*/, '**${lang === 'ar' ? 'تعليق معدّل' : 'Edited comment'}**'), expectedRevision: n.revision }); })`);
-      await evaluate("window.dispatchEvent(new Event('baglib:notes-changed'))"); await pause(2500);
-      check('comment: what is written there is the comment', /^(تعليق معدّل|Edited comment)/.test((await rows('book-pdf')).find(row => row.id === comment.id).note), (await rows('book-pdf')).find(row => row.id === comment.id).note);
-      await press('[data-comment-expand]'); await pause(500);
-      check('comment: back to the small window', (await box('[data-comment-window]')).width < 300);
-      await press('[data-comment-close]');
+      await press('[data-note-side]'); const sideBox = await box('[data-comment-window]');
+      check('comment: it is kept at the side', lang === 'ar' ? sideBox.x < 20 : sideBox.x + sideBox.width > 1480, [sideBox.x, sideBox.width]);
+      await click(700, 900); check('comment: at the side it stays open', await evaluate("!!document.querySelector('[data-comment-window]')"));
+      await shot('comment-side');
+      check('comment: no heavy editor is loaded for it', await evaluate("!document.querySelector('iframe')"));
+      // The words are the same in the Notes screen, whichever of the two they are written in.
+      await evaluate(`window.electronAPI.knowledge.getByWork('book-pdf').then(all => { const n = all.find(n => n.id === ${JSON.stringify(comment.id)}); return window.electronAPI.studyNotes.save({ id: n.id, title: 'Edited', content: '${lang === 'ar' ? 'تعليق معدّل' : 'Edited comment'}', aliases: [], tags: [], workId: 'book-pdf' }); })`);
+      await evaluate("window.dispatchEvent(new Event('baglib:notes-changed'))"); await pause(1500);
+      check('comment: the open box takes the words over', /تعليق معدّل|Edited comment/.test(await evaluate("document.querySelector('[data-comment-window] .cm-content').innerText")));
+      await press('[data-note-close]'); await pause(400);
+      check('comment: edited in Notes, it is still on the page', await evaluate(`!!document.querySelector('.pdf-highlight-rect[data-mark-id="${comment.id}"]')`));
+      { const back = await box('[data-comment-icon]'); await click(back.cx, back.cy); }
+      await until("!!document.querySelector('[data-comment-window] .cm-content')");
+      check('comment: with the words written there', /تعليق معدّل|Edited comment/.test(await evaluate("document.querySelector('[data-comment-window] .cm-content').innerText")));
+      await press('[data-note-close]');
 
       // 4. Right button on the page: the page's menu, comment first.
       const free = await evaluate("(() => { const p = [...document.querySelectorAll('.pdf-page-container')].find(p => p.getClientRects().length).getBoundingClientRect(); const v = document.querySelector('.pdf-native-viewer-container').getBoundingClientRect(); return { x: p.left + 25, y: Math.max(p.top, v.top) + 260 }; })()");
@@ -154,10 +157,10 @@ app.on('browser-window-created', (_, win) => {
       await shot('page-menu');
       await press('[data-menu-action="page-comment"]');
       await until("!!document.querySelector('[data-comment-window=comment-draft]') && !!document.querySelector('[data-pdf-mark=pin][data-mark-id=comment-draft]')", 'pin draft');
-      await press('[data-comment-cancel]'); await pause(400);
-      check('pin: cancel leaves nothing', (await rows('book-pdf')).length === 1 && await evaluate("!document.querySelector('[data-pdf-mark=pin]')"));
-      await click(free.x, free.y, 'right'); await press('[data-menu-action="page-comment"]'); await until("!!document.querySelector('[data-comment-text]')");
-      await type('[data-comment-text]', 'pin'); await press('[data-comment-post]'); await pause(700);
+      await press('[data-note-close]'); await pause(400);
+      check('pin: closed without words it leaves nothing', (await rows('book-pdf')).length === 1 && await evaluate("!document.querySelector('[data-pdf-mark=pin]')"));
+      await click(free.x, free.y, 'right'); await press('[data-menu-action="page-comment"]'); await until("!!document.querySelector('[data-comment-window] .cm-content')");
+      await type('[data-comment-window] .cm-content', 'pin'); await press('[data-note-close]'); await pause(900);
       const pin = await box('[data-pdf-mark=pin]');
       check('pin: saved', !!pin && (await rows('book-pdf')).length === 2);
       await click(pin.cx, pin.cy, 'right');
@@ -278,7 +281,7 @@ app.on('browser-window-created', (_, win) => {
       await until("!!document.querySelector('[data-selection-comment]')");
       await press('[data-selection-comment]');
       await until("!!document.querySelector('[data-comment-window=comment-draft]') && !!document.querySelector('mark.baglib-comment')", 'epub draft');
-      await type('[data-comment-text]', 'epub comment'); await press('[data-comment-post]'); await pause(900);
+      await until("!!document.querySelector('[data-comment-window] .cm-content')"); await type('[data-comment-window] .cm-content', 'epub comment'); await press('[data-note-close]'); await pause(900);
       check('epub: a comment on words', (await rows('book-epub')).some(row => row.type === 'note' && JSON.parse(row.location).comment === true) && await evaluate("document.querySelectorAll('mark.baglib-comment').length === 1"));
       const note = await box('mark.baglib-comment');
       await send('mouseMove', note.cx, note.cy, { button: undefined }); await send('mouseMove', note.cx + 1, note.cy, { button: undefined }); await pause(500);
@@ -291,7 +294,7 @@ app.on('browser-window-created', (_, win) => {
       await shot('epub-menu');
       await press('[data-menu-action="page-comment"]');
       check('epub: a comment on the word under the pointer', await until("!!document.querySelector('[data-comment-window=comment-draft]')", 'word comment', 20).catch(() => false));
-      await press('[data-comment-cancel]');
+      await press('[data-note-close]');
       await click(note.cx, note.cy, 'right'); await press('[data-menu-action="comment-delete"]'); await pause(800);
       check('epub: the comment is deleted', (await rows('book-epub')).length === 0 && await evaluate("!document.querySelector('mark.baglib-highlight')"));
     }

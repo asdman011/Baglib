@@ -147,7 +147,7 @@ function renderSegment(content: string, notes: StudyNote[], onOpen: (target: str
   return pieces;
 }
 
-export function StudyNoteContent({ content, notes, onOpen, t }: { content: string; notes: StudyNote[]; onOpen: (target: string, options?: LinkOpenOptions) => void; t: (key: TranslationKey) => string }) {
+export function StudyNoteContent({ content, notes, onOpen, t, short = false }: { content: string; /** A few words of the reader's own, in the letters they were written in. */ short?: boolean; notes: StudyNote[]; onOpen: (target: string, options?: LinkOpenOptions) => void; t: (key: TranslationKey) => string }) {
   // Each anchored paragraph is wrapped so a paragraph link can scroll to it and highlight it.
   const pieces: React.ReactNode[] = [];
   let end = 0;
@@ -158,5 +158,5 @@ export function StudyNoteContent({ content, notes, onOpen, t }: { content: strin
     end = paragraph.end;
   }
   pieces.push(...renderSegment(content.slice(end), notes, onOpen, t, `rest-${end}`));
-  return <div dir="auto" className="whitespace-pre-wrap break-words text-base leading-[2.2] select-text" style={{ fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)" }}>{pieces}</div>;
+  return <div dir="auto" className={`whitespace-pre-wrap break-words text-base select-text ${short ? 'leading-[1.6]' : 'leading-[2.2]'}`} style={short ? undefined : { fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)" }}>{pieces}</div>;
 }

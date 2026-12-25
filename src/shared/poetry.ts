@@ -10,6 +10,9 @@ export function poetryDisplayText(value: string, showDiacritics: boolean): strin
   return showDiacritics ? value : value.replace(/[\u064B-\u065F\u0670]/gu, '');
 }
 
+/** The words of a line or a half of one, as they are counted for a note on one word (KEY-821). */
+export const poetryWords = (text: string): string[] => text.split(/\s+/u).filter(Boolean);
+
 export function poetryHighlightedParts(text: string, query: string): { text: string; matched: boolean }[] {
   const tokens = new Set(normalizeArabicForSearch(query).match(/[\p{L}\p{N}_]+/gu) ?? []);
   return text.split(/([\p{L}\p{N}\p{M}_]+)/gu).filter(Boolean).map(part => ({ text: part, matched: tokens.has(normalizeArabicForSearch(part)) }));

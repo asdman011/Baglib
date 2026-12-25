@@ -1,3 +1,15 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — KEY-821: one note box, built
+
+- **Request:** build the approved handover (note box, highlighter, lectures, courses, Arabic ayah themes), with before and after pictures. The themes were moved from Neon to a Claude agent by the user (KEY-825, written, not installed yet).
+- **What it is:** `docs/features/feature - One Note Box, Drawn Highlighter and Lectures.md`, "As built".
+- **Files:** new `notes/NoteBox.tsx`, `notes/note-media-preview.ts`, `hooks/useNoteWriting.ts`, `libs/words-keeper.ts`, `libs/note-help.ts`, `utils/poetry-word.ts`, `shared/beside.ts`, `scripts/note-box-live`, `tests/ui/note-box.test.ts`; changed `NoteSidePanel`, `ReaderComments`, `StudyNoteEditor`, `slash-search-extension`, `VoiceNoteRecorder`, `PoetryReader`, `FullPageBookReader`, `useMaterialSave`, `SunnahChapterView`, the tours, the comment services, both locales, and the live checks that used the old windows.
+- **Data:** no database change and no new dependency.
+- **Checks:** full suite, both type checks, both builds. Live, off-screen: `note-box-live` in English light and Arabic dark (32 points each), an earlier build also in narrow English; `reader-comments-live` in both languages on PDF and EPUB (112 points); `key786-live` with delete and undo in both; the first-book tour, `guides=marks` (ar), `guides=notes` (en).
+- **Not checked:** touch; a real microphone (a test sound was used); a full-size dictionary (one with a single word was made for the check); `ux-journeys-live`, `wave6-live` and `key751-live` were changed to the new box but not run; the note on a lecture (it is rebuilt with KEY-823); the installed copy.
+- **Seen, not from this work:** the surah's name in the Arabic header of the Quran looks doubled in pictures, in the older build too.
+- **Left over:** `.baglib-data/before-note-box` (older build for the pictures), `.baglib-data/note-box-*`.
+- **Next:** KEY-825 (install the themes), then KEY-822, KEY-823, KEY-824.
+
 ### 2026-12-25 — Claude Code (Opus 5.6) — Handover of the note box, highlighter, lectures and ayah themes to the user's second Claude account
 
 - **Request:** "I want to build it, but with another account." This is the user's approval of the drawing and the plan.

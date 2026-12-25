@@ -172,8 +172,7 @@ export function withLinkRelation(raw: string, relation?: string): string | null 
 }
 
 export function validStudyTarget(target: string): boolean {
-  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(target);
-  if (poetry) return Number.isSafeInteger(+poetry[1]) && +poetry[1] > 0 && +poetry[2] >= 0 && +poetry[3] >= +poetry[2] && +poetry[3] <= 100000;
+  if (target.startsWith('poetry:')) return !!parsePoetryTarget(target);
   if (/^note:[^\s\[\]|:#]{1,180}$/u.test(target)) return true;
   if (parseBoardTarget(target)) return true;
   if (target.startsWith('book:')) return !!parseBookTarget(target);
@@ -190,6 +189,14 @@ export function validStudyTarget(target: string): boolean {
 export function parsePersonTarget(target: string): { kind: 'scholar' | 'author' | 'narrator' | 'card'; id: string } | null {
   const match = /^person:(scholar|author|narrator|card):([^\s\[\]|:#]{1,180})$/u.exec(target);
   return match ? { kind: match[1] as 'scholar' | 'author' | 'narrator' | 'card', id: match[2] } : null;
+}
+
+/** `poetry:ashaar:<poem>:<from>:<to>`, some lines of a poem, or one word of them, `poetry:ashaar:<poem>:<from>:<to>#w3` (KEY-821). */
+export function parsePoetryTarget(target: string): { poem: number; from: number; to: number; word?: number } | null {
+  const match = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w([1-9]\d{0,2}))?$/u.exec(target);
+  if (!match) return null;
+  const [poem, from, to] = [+match[1], +match[2], +match[3]];
+  return Number.isSafeInteger(poem) && poem > 0 && to >= from && to <= 100000 ? { poem, from, to, ...(match[4] ? { word: +match[4] } : {}) } : null;
 }
 
 /** `quran:hafs:2:255`, a range in one surah, `quran:hafs:2:255-257`, or one word of an ayah, `quran:hafs:2:255#w3`. */
