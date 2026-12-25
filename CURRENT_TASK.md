@@ -1,3 +1,10 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — KEY-818 (fixed), KEY-819 (drawn, waiting for the user)
+
+- **Request:** design the notes screen and one identity for the whole app as an artifact; sources as a normal citation after a dash; a better list of notes; one tidy menu everywhere; one small tweak from the briefs. Also a canvas error, "invalid-note".
+- **KEY-818:** the notes log shows `note`, `study_note` and `reading_reflection`, but `saveCanvas` and `canvasIds` took only `study_note`. All three are taken now. Files: `src/main/services/study-notes.ts`, `tests/services/study-notes.test.ts`. No database change.
+- **KEY-819:** drawing https://claude.ai/artifact/Mqf21pDyzP6BLvoG2Hnbuc (private to the user), plan `docs/features/feature - Notes Screen and App Identity.md`. **Do not build it before the user's yes.** The tweak chosen: a line takes its side from most of its words (Brief 179); the editor now uses the first letter.
+- **Checks:** 3,814 of 3,814 tests. Type check and main build. Live, off-screen: a reader's note switched to the canvas, and the canvas was kept. The drawing was looked at in English light, Arabic dark, 900 and 400 pixels wide.
+- **Not checked:** the user's own library, the installed copy.
 ### 2026-12-25 — Claude Code (Opus 5.6) — KEY-817: the Quran screen, second round
 
 - **Request:** the user's 25 points about the Quran screen, in one job, replacing earlier requests; then, while it was built: use al-Muyassar fi al-Gharib for Arabic word meanings, parted into words (download approved, rights cleared by the user 2026-12-24); highlights must cover the whole word; and the odd outline from the middle of a line (explained to the user first: the pause sign over 3:47 was counted with the line above).
