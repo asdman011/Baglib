@@ -5,9 +5,8 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import { PoemDeckDialog, type PoemDeckSource } from '../knowledge/PoemDeckDialog';
 
-export function PoetBrowser({ language, era, location, onPoet }: { language: 'ar' | 'en'; era: string; location: string; onPoet: (id: number) => void }) {
+export function PoetBrowser({ language, era, location, query, onPoet }: { language: 'ar' | 'en'; era: string; location: string; /** What the screen's own search holds (KEY-820). */ query: string; onPoet: (id: number, name: string) => void }) {
   const { t, lang } = useThemeLanguage();
-  const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
   const [result, setResult] = useState<{ items: PoetSummary[]; total: number; offset: number }>({ items: [], total: 0, offset: 0 });
   const [failed, setFailed] = useState(false);
@@ -22,16 +21,15 @@ export function PoetBrowser({ language, era, location, onPoet }: { language: 'ar
     }, 100);
     return () => { alive = false; clearTimeout(timer); };
   }, [language, era, location, query, offset]);
-  return <aside aria-label={t('bayanPoets')} className="rounded-2xl border border-border bg-surface p-3 shadow-xs">
-    <input type="search" dir="auto" aria-label={t('bayanPoetSearch')} placeholder={t('bayanPoetSearch')} value={query} onChange={event => { setQuery(event.target.value); setOffset(0); }} className="mb-3 w-full rounded border border-subtle bg-canvas p-2" />
+  return <section aria-label={t('bayanPoets')} data-bayan-poets className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col py-3">
     {failed && <p role="alert">{t('bayanUnavailable')}</p>}
-    <div key={query} className="h-64 overflow-y-auto" onScroll={event => setOffset(Math.max(0, Math.floor(event.currentTarget.scrollTop / 64) - 3))}>
+    <div key={query} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" onScroll={event => setOffset(Math.max(0, Math.floor(event.currentTarget.scrollTop / 64) - 3))}>
       <div className="relative" style={{ height: result.total * 64 }}>
-        {result.items.map((poet, index) => <ContextMenu key={poet.id} items={[{ id: 'deck-poet', label: t('poetAddDeck'), onClick: () => setPoemDeck({ kind: 'poet', ref: String(poet.id), label: poet.name }) }]} data-poet-row={poet.id} className="absolute w-full" style={{ top: (result.offset + index) * 64, height: 64, insetInlineStart: 0 }}><button type="button" onClick={() => onPoet(poet.id)} className="h-full w-full overflow-hidden border-b border-subtle px-3 text-start transition-colors hover:bg-surface-raised">
+        {result.items.map((poet, index) => <ContextMenu key={poet.id} items={[{ id: 'deck-poet', label: t('poetAddDeck'), onClick: () => setPoemDeck({ kind: 'poet', ref: String(poet.id), label: poet.name }) }]} data-poet-row={poet.id} className="absolute w-full" style={{ top: (result.offset + index) * 64, height: 64, insetInlineStart: 0 }}><button type="button" onClick={() => onPoet(poet.id, poet.name)} className="h-full w-full overflow-hidden border-b border-subtle px-3 text-start transition-colors hover:bg-surface-raised">
           <span dir="auto" className="block truncate leading-relaxed">{poet.name}</span><span dir="auto" className="block truncate text-xs text-muted">{[poet.era, poet.location, poet.poemCount.toLocaleString(lang)].filter(Boolean).join(' · ')}</span>
         </button></ContextMenu>)}
       </div>
     </div>
     {poemDeck && <PoemDeckDialog open source={poemDeck} onClose={() => setPoemDeck(null)} />}
-  </aside>;
+  </section>;
 }

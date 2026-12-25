@@ -7,7 +7,7 @@ import { openExplainBack } from '../ai/ExplainBackModal';
 import { requestAssistant } from '../ai/AssistantContext';
 import { openSettingsWindow, SCREEN_SETTINGS_SECTION } from '../../utils/settings-navigation';
 import { NoteRow, noteWhen } from './NoteRow';
-import { FilterWord, NotesFilterMenu, type NotesFilterChoice } from './NotesFilterMenu';
+import { FilterMenu, FilterWord, type FilterChoice } from '../ui/FilterMenu';
 import { cite, passageOf, sourceOf } from '../../libs/source-facts';
 import { readableNote } from '../../../shared/note-source';
 import { noteListRef } from '../../../shared/personal-lists';
@@ -768,8 +768,8 @@ export const NotesOverviewView: React.FC = () => {
   const paneKey = activeNote ? born.get(activeNote.id) ?? activeNote.id : `new-${editorDraft?.key ?? 0}`;
   useEffect(() => { paneRef.current = paneKey; }, [paneKey]);
   const clearFilters = () => { setFilterMode('all'); setReadingWork(''); setTagFilter(''); setSubjectFilter(''); setAuthorFilter(''); };
-  const named = (id: string, label: TranslationKey, value: string, values: string[], onChange: (value: string) => void): NotesFilterChoice[] => values.length ? [{ id, label: t(label), value, none: '', onChange, options: [{ value: '', label: t('notesFolderAll') }, ...values.map(item => ({ value: item, label: item }))] }] : [];
-  const filterChoices: NotesFilterChoice[] = [
+  const named = (id: string, label: TranslationKey, value: string, values: string[], onChange: (value: string) => void): FilterChoice[] => values.length ? [{ id, label: t(label), value, none: '', onChange, options: [{ value: '', label: t('notesFolderAll') }, ...values.map(item => ({ value: item, label: item }))] }] : [];
+  const filterChoices: FilterChoice[] = [
     { id: 'show', label: t('notesShowAs'), value: filterMode, none: 'all', onChange: value => { setFilterMode(value as NoteFilter); if (value !== 'book') setReadingWork(''); }, options: [
       { value: 'all', label: t('notesFilterAll') }, { value: 'comments', label: t('commentsOnlyOpen', { count: Object.values(openComments).reduce((sum, count) => sum + count, 0) }) },
       { value: 'questions', label: t('waveQuestions') }, { value: 'book', label: t('notesFilterBook') }] },
@@ -988,7 +988,7 @@ export const NotesOverviewView: React.FC = () => {
                 />
                 {query && <button type="button" onClick={() => setQuery('')} aria-label={t('searchClearQuery')} className="shrink-0 rounded p-0.5 hover:text-main"><X className="size-3.5" aria-hidden="true" /></button>}
               </label>
-              <NotesFilterMenu choices={filterChoices} showEmpty={showEmpty} onShowEmpty={setShowEmpty} onClear={clearFilters} />
+              <FilterMenu mark="notes" choices={filterChoices} toggle={{ label: t('notesShowEmpty'), checked: showEmpty, onChange: setShowEmpty }} onClear={clearFilters} />
               <button type="button" data-new-note-button onClick={handleStartNewNote} aria-label={t('studyNewNote')} title={t('studyNewNote')} className="ms-1 grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><Plus className="size-[18px]" aria-hidden="true" /></button>
             </div>
             {(folder || filterMode !== 'all' || tagFilter || subjectFilter || authorFilter) && <div data-notes-filter-chips className="flex shrink-0 flex-wrap items-center gap-1.5 px-3 pb-2">

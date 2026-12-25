@@ -23,13 +23,13 @@ export function IslamicReaderHeader({ title, picker, profile, settings, panelOpe
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
   }, [state.settings]);
-  return <header ref={root} data-islamic-reader-header className="relative z-30 shrink-0 border-b border-subtle bg-surface px-3 py-2">
-    <div className="flex min-w-0 items-center gap-2">
+  return <header ref={root} data-islamic-reader-header className="relative z-30 shrink-0 border-b border-subtle bg-surface px-3 sm:px-4">
+    <div className="flex min-h-14 min-w-0 items-center gap-1.5">
       <span className="sr-only">{title}</span>
       <div data-reader-picker className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_select]:min-w-0 [&_select]:max-w-full [&_select]:rounded-lg [&_select]:border [&_select]:border-subtle [&_select]:bg-canvas [&_select]:px-2 [&_select]:py-2 [&_select]:text-sm [&_select]:leading-relaxed">{picker}</div>
       {profile && <div className="shrink-0 [&_select]:max-w-28 [&_select]:rounded-lg [&_select]:border [&_select]:border-subtle [&_select]:bg-canvas [&_select]:p-2 [&_select]:text-sm">{profile}</div>}
-      <button ref={trigger} type="button" data-reader-settings aria-label={t('quranReadingOptions')} title={t('quranReadingOptions')} aria-expanded={state.settings} aria-controls={id} onClick={() => { if (panelOpen) onPanelToggle(); dispatch({ type:'settings' }); }} className="shrink-0 rounded-lg p-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary"><Settings2 size={18} /></button>
-      <button type="button" data-reader-panel-toggle aria-label={t('islamicStudyPanel')} title={t('islamicStudyPanel')} aria-expanded={panelOpen} onClick={() => { dispatch({ type:'close' }); onPanelToggle(); }} className="shrink-0 rounded-lg p-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary"><PanelRight size={18} className="rtl:rotate-180" /></button>
+      <button ref={trigger} type="button" data-reader-settings aria-label={t('quranReadingOptions')} title={t('quranReadingOptions')} aria-expanded={state.settings} aria-controls={id} onClick={() => { if (panelOpen) onPanelToggle(); dispatch({ type:'settings' }); }} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><Settings2 size={18} /></button>
+      <button type="button" data-reader-panel-toggle aria-label={t('islamicStudyPanel')} title={t('islamicStudyPanel')} aria-expanded={panelOpen} onClick={() => { dispatch({ type:'close' }); onPanelToggle(); }} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><PanelRight size={18} className="rtl:rotate-180" /></button>
       {settingsScreen && <ScreenSettingsMenu screen={settingsScreen} />}
     </div>
     <div id={id} hidden={!state.settings} data-reader-settings-popover onClick={event => { if ((event.target as HTMLElement).closest('[data-closes-settings]')) dispatch({ type: 'close' }); }} className="absolute end-3 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[65dvh] overflow-auto overscroll-contain rounded-2xl border border-subtle bg-surface p-4 text-sm leading-loose shadow-xl [&_button]:rounded-lg [&_button]:border [&_button]:border-subtle [&_button]:px-3 [&_button]:py-2 [&_label]:leading-loose">{settings}</div>

@@ -2,9 +2,13 @@
 import { FeatureNotice } from '../features/FeatureNotice';
 import React, { useEffect, useState } from 'react';
 import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
-import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
+import { BookOpen, Ellipsis, Feather, Settings, UsersRound } from 'lucide-react';
+import { BAR_ICON, BarAction, BarName, BarSearch, BarViews, ScreenBar } from '../ui/ScreenBar';
+import { FilterMenu, FilterWord, type FilterChoice } from '../ui/FilterMenu';
+import { Menu } from '../ui/Menu';
+import { openSettingsWindow, SCREEN_SETTINGS_SECTION } from '../../utils/settings-navigation';
+import { CONTINUE_KEY, continueReading } from '../islamic/continue-reading';
 import type { PoetrySummary, PoetryDetail, PoetryFacets, PoetryProvisionStatus } from '../../../shared/types/poetry';
-import { togglePoetryPanel, type PoetryPanel } from '../../../shared/poetry';
 import { PoetryReader } from './PoetryReader';
 import { PoetBrowser } from './PoetBrowser';
 import { PoetryExcerpt } from './PoetryExcerpt';
@@ -12,13 +16,11 @@ import { consumePoetryReference, POETRY_OPEN_EVENT } from '../../utils/poetry-na
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
-import { ListFilterBar, ListItemControls } from '../lists/PersonalListControls';
-import { useOpenStudyLink } from '../../utils/use-study-link';
+import { ListItemControls, listName } from '../lists/PersonalListControls';
 import { poemListRef } from '../../../shared/personal-lists';
 
 export function BayanView() {
   const { t, dir, lang } = useThemeLanguage();
-  const { openLink } = useOpenStudyLink();
   const [query, setQuery] = useState(() => consumeSourceSearch('poetry') ?? '');
   useEffect(() => {
     const onSourceSearch = (event: Event) => {
@@ -109,14 +111,27 @@ export function BayanView() {
     void window.electronAPI?.poetry?.search({ collection: 'muallaqat', limit: 40 }).then(result => { if (alive && result.ok) setFeatured(result.data.items); }).catch(() => {});
     return () => { alive = false; };
   }, [revision]);
-  const [panel, setPanel] = useState<PoetryPanel>(null);
+  const [view, setView] = useState<'poems' | 'poets'>('poems');
+  const [poetName, setPoetName] = useState('');
+  // The poem that was open last, for the bar's own button.
+  const [last, setLast] = useState<{ id: number; from: number; to: number; label: string } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const read = () => void window.electronAPI?.settings?.get(`${CONTINUE_KEY}.poetry`).then((value: unknown) => {
+      const entry = continueReading(value, 'poetry'), at = entry && /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(entry.target);
+      if (alive) setLast(at ? { id: +at[1], from: +at[2], to: +at[3], label: entry.label } : null);
+    }).catch(() => {});
+    read();
+    window.addEventListener('baglib:continue-reading', read);
+    return () => { alive = false; window.removeEventListener('baglib:continue-reading', read); };
+  }, []);
   const [variants, setVariants] = useState<string[] | null>(null);
   useEffect(() => {
-    if (panel !== 'filters' || variants) return;
+    if (variants) return;
     let alive = true;
     void window.electronAPI?.poetry?.variants().then(result => { if (alive && result.ok) setVariants(result.data); }).catch(() => {});
     return () => { alive = false; };
-  }, [panel, variants, revision]);
+  }, [variants, revision]);
   const [poetId, setPoetId] = useState<number | undefined>();
   const cursorKey = JSON.stringify([query, language, era, meter, theme, variant, location, poetId, collection]);
   useEffect(() => {
@@ -172,32 +187,41 @@ export function BayanView() {
         {item.match && <PoetryExcerpt lines={item.match.lines} query={matchedQuery} onOpen={() => void openPoem(item.id, item.match!.from, item.match!.from + item.match!.lines.length - 1)} />}
       </article>;
   const untouched = language === 'ar' && !query.trim() && !collection && !after && poetId === undefined && !era && !meter && !theme && !variant && !location && !listFilter.refs;
-  if (poem) return <PoetryReader key={`${poem.id}:${initialVerse}:${initialTo}`} initialVerse={initialVerse} initialTo={initialTo} poem={poem} onBack={() => setPoem(null)} onPoet={id => { setPoem(null); setPoetId(id); setQuery(''); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setAfter(0); }} />;
-  return <section data-bayan-view dir={dir} className="flex h-full min-h-0 flex-col bg-canvas p-3 sm:p-5">
-    <div className="flex items-center justify-between gap-2">
-      <h1 className="text-xl font-semibold leading-loose">{t('navBayan')}</h1>
-      <ScreenSettingsMenu screen="bayan" />
-    </div>
+  if (poem) return <PoetryReader key={`${poem.id}:${initialVerse}:${initialTo}`} initialVerse={initialVerse} initialTo={initialTo} poem={poem} onBack={() => setPoem(null)} onPoet={id => { setPoetName(poem.poet_name ?? ''); setView('poems'); setPoem(null); setPoetId(id); setQuery(''); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setAfter(0); }} />;
+  const anew = (change: () => void) => { change(); setAfter(0); };
+  const clear = () => anew(() => { setPoetId(undefined); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setCollection(''); listFilter.clear(); });
+  const facet = (id: string, key: 'bayanEra' | 'bayanMeter' | 'bayanTheme' | 'bayanLanguageType' | 'bayanLocation', value: string, update: (value: string) => void, options?: readonly string[] | null): FilterChoice[] => options?.length ? [{ id, label: t(key), value, none: '', onChange: next => anew(() => update(next)), options: [{ value: '', label: t('bayanAll') }, ...options.map(option => ({ value: option, label: option }))] }] : [];
+  const held = lists.filter(list => list.counts.poem > 0);
+  const choices: FilterChoice[] = [
+    { id: 'language', label: t('bayanLanguage'), value: language, onChange: value => { clear(); setLanguage(value as 'ar' | 'en'); }, options: (['ar', 'en'] as const).map(value => { const count = facets?.languages.find(item => item.language === value)?.count ?? 0; return { value, label: `${t(value === 'ar' ? 'bayanArabic' : 'bayanEnglish')} · ${count ? count.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : t('bayanComingSoon')}` }; }) },
+    ...(view === 'poems' && language === 'ar' && featured.length > 0 ? [{ id: 'collection', label: t('bayanCollection'), value: collection, none: '', onChange: (value: string) => anew(() => setCollection(value as '' | 'muallaqat')), options: [{ value: '', label: t('bayanAll') }, { value: 'muallaqat', label: t('bayanMuallaqat') }] }] : []),
+    ...facet('era', 'bayanEra', era, setEra, facets?.eras),
+    ...facet('location', 'bayanLocation', location, setLocation, facets?.locations),
+    ...(view === 'poems' ? [...facet('meter', 'bayanMeter', meter, setMeter, facets?.meters), ...facet('theme', 'bayanTheme', theme, setTheme, facets?.themes), ...facet('variant', 'bayanLanguageType', variant, setVariant, variants)] : []),
+    ...(view === 'poems' && held.length ? [{ id: 'list', label: t('bayanInList'), value: listFilter.chosen[0] ?? '', none: '', onChange: (value: string) => { if (value) listFilter.only(value); else listFilter.clear(); }, options: [{ value: '', label: t('bayanAll') }, ...held.map(list => ({ value: list.id, label: `${listName(list, t)} · ${list.counts.poem.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}` }))] }] : []),
+  ];
+  const narrowed = choices.filter(choice => choice.none !== undefined && choice.value !== choice.none);
+  const openOne = () => { if (last) { void openPoem(last.id, last.from, last.to); return; } const from = featured.length ? featured : items; if (from.length) void openPoem(from[Math.floor(Math.random() * from.length)].id); };
+  return <section data-bayan-view dir={dir} className="flex h-full min-h-0 flex-col bg-canvas">
+    <ScreenBar name={<BarName>{t('bayanPoetry')}</BarName>}
+      end={<><BarViews value={view} onChange={value => setView(value)} label={t('bayanPoetry')} attribute="data-bayan-show" options={[{ value: 'poems' as const, label: t('bayanPoems'), icon: <Feather className="size-4" /> }, { value: 'poets' as const, label: t('bayanPoets'), icon: <UsersRound className="size-4" /> }]} />
+        <FilterMenu mark="bayan" choices={choices} count={poetId === undefined ? 0 : 1} onClear={clear} /></>}
+      action={<BarAction data-bayan-open-one disabled={failed || !last && !featured.length && !items.length} title={last?.label} icon={<BookOpen className="size-4" aria-hidden="true" />} onClick={openOne}>{t(last ? 'bayanContinue' : 'bayanOpenPoem')}</BarAction>}
+      menu={<Menu portal align="end" items={[{ id: 'settings', label: t('settingsForThisScreen'), icon: <Settings size={15} />, marks: { 'data-screen-settings-entry': 'bayan' }, onClick: () => openSettingsWindow({ section: SCREEN_SETTINGS_SECTION.bayan }) }]} trigger={({ onClick, ref, ...props }) => <button type="button" ref={ref} onClick={onClick} {...props} data-screen-more-menu="bayan" aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className={BAR_ICON}><Ellipsis className="size-[18px]" aria-hidden="true" /></button>} />}>
+      <BarSearch value={query} onChange={value => anew(() => setQuery(value))} placeholder={t(view === 'poets' ? 'bayanPoetSearch' : 'bayanBarSearch')} label={t(view === 'poets' ? 'bayanPoetSearch' : 'bayanSearch')} inputProps={{ 'data-bayan-search': true }} />
+    </ScreenBar>
+    {(narrowed.length > 0 || poetId !== undefined) && <div data-bayan-narrowed className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border bg-surface px-3 pb-2 sm:px-5">
+      {poetId !== undefined && <FilterWord mark="bayan" id="poet" onRemove={() => anew(() => setPoetId(undefined))}>{poetName || items[0]?.poetName || t('bayanPoets')}</FilterWord>}
+      {narrowed.map(choice => <FilterWord key={choice.id} mark="bayan" id={choice.id} onRemove={() => choice.onChange('')}>{choice.options.find(option => option.value === choice.value)?.label}</FilterWord>)}
+    </div>}
+    <div className="flex min-h-0 flex-1 flex-col p-3 sm:px-5">
     {failed && provision?.bundled && provision.phase !== 'ready' && <div className="flex flex-col items-start gap-2"><p className="leading-loose">{t('bayanBundledHint')}</p><button type="button" data-bayan-import-bundled disabled={installing} onClick={() => void importBundled()} className="rounded bg-accent p-3 text-accent-contrast">{t('bayanImportBundled')}</button></div>}
     {failed && <div className="flex flex-wrap gap-2">{!provision?.bundled && <button type="button" disabled={installing} onClick={() => void install()} className="rounded border border-subtle p-3">{t('bayanInstall')}</button>}<button type="button" data-bayan-import-pack disabled={installing} onClick={() => void importPack()} className="rounded border border-subtle p-3">{t('bayanImportPack')}</button></div>}
     {provision?.phase === 'error' && <p role="alert" data-bayan-provision-error={provision.error}>{t(provision.error === 'python' ? 'bayanPythonRequired' : provision.error === 'integrity' ? 'bayanIntegrityError' : provision.error === 'space' ? 'bayanPackNoSpace' : provision.error === 'pack' ? 'bayanPackInvalid' : 'bayanUnavailable')}</p>}
     {provision?.phase === 'idle' && provision.error === 'cancelled' && <p role="status" data-bayan-import-cancelled>{t('bayanImportCancelled')}</p>}
     {installing && <div data-bayan-installing role="status" className="rounded border border-subtle p-3"><p>{t(provision.phase === 'importing' ? 'bayanImporting' : provision.phase === 'unpacking' ? 'bayanUnpacking' : 'bayanDownloading')}</p><output>{provision.phase === 'importing' ? provision.imported.toLocaleString(lang) : t('bayanDownloadProgress', { downloaded: (provision.downloaded / 1048576).toLocaleString(lang, { maximumFractionDigits: 1 }), total: provision.total === null ? '—' : (provision.total / 1048576).toLocaleString(lang, { maximumFractionDigits: 1 }), percent: provision.total ? Math.min(100, provision.downloaded / provision.total * 100).toLocaleString(lang, { maximumFractionDigits: 0 }) : '—' })}</output>{provision.total !== null && (provision.phase === 'downloading' || provision.phase === 'unpacking') && <progress aria-label={t(provision.phase === 'unpacking' ? 'bayanUnpacking' : 'bayanDownloading')} value={provision.downloaded} max={provision.total} className="block w-full" />}{provision.phase === 'unpacking' && <button type="button" data-bayan-import-cancel onClick={() => void cancelImport()} className="mt-2 rounded border border-subtle px-3 py-1">{t('bayanImportCancel')}</button>}</div>}
     {failed && <div className="max-h-[60%] shrink-0 overflow-y-auto py-2"><FeatureNotice id="poetry" /></div>}
-    <nav className="border-b border-subtle py-3" aria-label={t('navBayan')}><span aria-current="page">{t('bayanPoetry')}</span></nav>
-    <div className="flex shrink-0 flex-wrap items-center gap-2 py-3 [&>button]:rounded-xl [&>button]:border [&>button]:border-subtle [&>button]:px-3 [&>button]:py-2 [&>button]:text-sm [&>button]:leading-relaxed [&>button:hover]:bg-surface [&>button:focus-visible]:outline-2 [&>button:focus-visible]:outline-pale-sky-500 [&>button[aria-pressed=true]]:bg-pale-sky-500/15 [&>button[aria-pressed=true]]:text-pale-sky-700 dark:[&>button[aria-pressed=true]]:text-pale-sky-300 [&>button[aria-expanded=true]]:bg-pale-sky-500/15">
-      {poetId !== undefined && <button type="button" onClick={() => { setPoetId(undefined); setAfter(0); }}>{t('bayanAll')}</button>}
-      {(['ar', 'en'] as const).map(value => { const count = facets?.languages.find(item => item.language === value)?.count ?? 0; return <button type="button" key={value} aria-pressed={language === value} onClick={() => { setLanguage(value); setPoetId(undefined); setAfter(0); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setCollection(''); }} className="rounded-lg border border-subtle px-3 py-2">{t(value === 'ar' ? 'bayanArabic' : 'bayanEnglish')} · {count || t('bayanComingSoon')}</button>; })}
-      <button type="button" aria-expanded={panel === 'filters'} onClick={() => setPanel(current => togglePoetryPanel(current, 'filters'))}>{t('bayanFilters')}</button>
-      <button type="button" aria-expanded={panel === 'poet'} onClick={() => setPanel(current => togglePoetryPanel(current, 'poet'))}>{t('bayanPoets')}</button>
-    </div>
-    {panel === 'filters' && <aside aria-label={t('bayanFilters')} className="grid gap-3 rounded-xl border border-subtle bg-surface p-3 sm:grid-cols-3 lg:grid-cols-6">
-      {language === 'ar' && featured.length > 0 && <label>{t('bayanCollection')}<select data-bayan-collection value={collection} onChange={event => { setCollection(event.target.value as '' | 'muallaqat'); setAfter(0); }} className="block w-full rounded border border-subtle bg-canvas p-2"><option value="">{t('bayanAll')}</option><option value="muallaqat">{t('bayanMuallaqat')}</option></select></label>}
-      {([{ key: 'bayanEra', value: era, update: setEra, options: facets?.eras }, { key: 'bayanMeter', value: meter, update: setMeter, options: facets?.meters }, { key: 'bayanTheme', value: theme, update: setTheme, options: facets?.themes }, { key: 'bayanLanguageType', value: variant, update: setVariant, options: variants ?? undefined }, { key: 'bayanLocation', value: location, update: setLocation, options: facets?.locations }] as const).map(filter => <label key={filter.key}>{t(filter.key)}<select value={filter.value} onChange={event => { filter.update(event.target.value); setAfter(0); }} className="block w-full rounded border border-subtle bg-canvas p-2"><option value="">{t('bayanAll')}</option>{filter.options?.map(option => <option key={option} value={option}>{option}</option>)}</select></label>)}
-    </aside>}
-    {panel === 'poet' && <PoetBrowser key={`${language}:${era}:${location}`} language={language} era={era} location={location} onPoet={id => { setPoetId(id); setAfter(0); setPanel(null); }} />}
-    <input data-bayan-search type="search" dir="auto" aria-label={t('bayanSearch')} placeholder={t('bayanSearch')} value={query} onChange={event => { setQuery(event.target.value); setAfter(0); }} className="my-4 rounded-lg border border-subtle bg-surface p-3 text-start" />
-    <ListFilterBar kind="poem" lists={lists} filter={listFilter} className="pb-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => {}); }} />
+    {view === 'poets' && !failed ? <PoetBrowser key={`${language}:${era}:${location}:${query}`} query={query} language={language} era={era} location={location} onPoet={(id, name) => { setPoetName(name); setQuery(''); setPoetId(id); setAfter(0); setView('poems'); }} /> : <>
     {loading && <p role="status" className="pb-2 text-sm text-muted">{t('bayanLoading')}</p>}
     <div ref={resultsElement} aria-busy={loading} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
       {!failed && untouched && featured.length > 0 && <section data-bayan-featured aria-labelledby="bayan-featured" className="mx-auto mb-8 max-w-5xl">
@@ -210,6 +234,8 @@ export function BayanView() {
       {failed ? (notSetUp ? <p role="status" data-bayan-not-set-up>{t('bayanNotSetUp')}</p> : <p role="alert">{t('bayanUnavailable')}</p>) : !items.length ? !loading && <p role="status">{t('bayanEmpty')}</p> : items.filter(item => !listFilter.refs || listFilter.refs.has(poemListRef(item.id))).map(card)}
       </div>
       {!failed && <div className="flex justify-between gap-3"><button type="button" disabled={loading || !after || history.key !== cursorKey || !history.cursors.length} onClick={() => { setLoading(true); setAfter(history.cursors.at(-1)!); setHistory(value => ({ ...value, cursors: value.cursors.slice(0, -1) })); }}>{t('bayanPrevious')}</button><button type="button" disabled={loading || next === null} onClick={() => { if (next === null) return; setLoading(true); setHistory(value => ({ key: cursorKey, cursors: [...(value.key === cursorKey ? value.cursors : []), after] })); setAfter(next); }}>{t('bayanNext')}</button></div>}
+    </div>
+    </>}
     </div>
   </section>;
 }

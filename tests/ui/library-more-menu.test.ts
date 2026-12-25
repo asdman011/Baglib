@@ -67,6 +67,8 @@ for (const language of ['ar', 'en'] as const) {
         window.document.querySelector<HTMLButtonElement>('[data-library-dialog="more-menu"]')!.click();
       });
 
+      // The other ways to add are in a submenu (KEY-820).
+      await act(async () => { window.document.querySelector<HTMLButtonElement>('[data-menu-action="add"]')!.click(); });
       const menuLabels = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(el => el.textContent?.trim() ?? '');
       // Kept Add items
       assert.ok(menuLabels.includes(translations[language].addBook), 'Add material must be present');

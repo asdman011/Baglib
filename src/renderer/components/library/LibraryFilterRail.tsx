@@ -19,14 +19,13 @@ import {
 import type { BookItem } from '../../../shared/types/work';
 import {
   type LibraryFilterState,
-  type LibrarySortState,
+  
   getAvailableTopicsWithCounts,
   getTopAuthorsWithCounts,
   formatLocalizedNumber,
 } from './library-filter-model';
 import { Chip } from '../ui/Chip';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { LibrarySortSelect } from './LibrarySortSelect';
 import { ColumnSelectorDropdown } from './ColumnSelectorDropdown';
 import type {
   CardDensity,
@@ -41,8 +40,6 @@ export interface LibraryFilterRailProps {
   allCategories: { id: string; nameAr: string; nameEn: string }[];
   books: BookItem[];
   availableLocations: string[];
-  sortState: LibrarySortState;
-  onSortChange: (sort: LibrarySortState) => void;
   className?: string;
   isSheet?: boolean;
   onCloseSheet?: () => void;
@@ -63,8 +60,6 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
   allCategories,
   books,
   availableLocations,
-  sortState,
-  onSortChange,
   className = '',
   isSheet = false,
   onCloseSheet,
@@ -461,11 +456,6 @@ export const LibraryFilterRail: React.FC<LibraryFilterRailProps> = ({
               </select>
             </div>
 
-            {/* Sort Selector & Direction */}
-            <div className="space-y-1">
-              <span className="text-[11px] font-medium text-text-muted">{t('sortLabel')}</span>
-              <LibrarySortSelect sort={sortState} onChange={onSortChange} />
-            </div>
           </div>
         )}
       </div>

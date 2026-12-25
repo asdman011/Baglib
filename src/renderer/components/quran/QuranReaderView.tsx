@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { List, X } from 'lucide-react';
+import { List, X, Play, Square } from 'lucide-react';
 import type { QuranPassage, QuranReaderCatalog, QuranSurahIntro } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import { JUZ_STARTS } from '../../../shared/quran-divisions';
@@ -27,6 +27,8 @@ import { QuranMushafWorkspace } from './QuranMushafWorkspace';
 import { QuranOptions, type QuranChoice, type QuranPlace } from './QuranOptions';
 import { QuranPageBar } from './QuranPageBar';
 import { QuranReadingModes } from './QuranReadingModes';
+import { QuranBarSearch } from './QuranBarSearch';
+import { BarAction, ScreenBar } from '../ui/ScreenBar';
 import { QuranSideList } from './QuranSideList';
 import { QuranSurahIntroCard } from './QuranSurahIntroCard';
 import { QuranVerseList } from './QuranVerseList';
@@ -465,16 +467,18 @@ export function QuranReaderView({ visible = true, onPlace }: { visible?: boolean
   } : undefined;
   const empty = looked && catalog.sources.length === 0;
   return <section ref={root} dir={dir} data-quran-reader data-quran-profile={profile} data-immersive={immersive || undefined} className={immersive ? 'fixed inset-0 z-[100] flex flex-col bg-canvas text-main overflow-hidden' : 'relative flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden text-main'} aria-label={t('quranRead')}>
-    <header data-quran-bar className="relative z-40 flex shrink-0 items-center gap-2 border-b border-subtle bg-surface px-3 py-2">
-      <button type="button" data-quran-contents aria-expanded={view.side !== null} title={t('quranContents')} onClick={() => openSide(view.side === 'juz' ? 'juz' : 'surahs')} className="inline-flex min-w-0 max-w-52 cursor-pointer items-center gap-2 rounded-xl border border-subtle px-3 py-1.5 text-sm font-semibold leading-relaxed hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-canvas"><List className="size-4 shrink-0" aria-hidden="true" /><span className="truncate">{verseName(surahNow)}</span></button>
-      <QuranReadingModes mode={mode} onChange={changeMode} t={t} />
-      <span className="flex-1" />
+    <ScreenBar data-quran-bar className="z-40"
+      name={<button type="button" data-quran-contents aria-expanded={view.side !== null} title={t('quranContents')} onClick={() => openSide(view.side === 'juz' ? 'juz' : 'surahs')} className="-ms-2 inline-flex min-w-0 max-w-52 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 font-display text-xl font-semibold leading-relaxed hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-text/6 @max-2xl:max-w-32"><List className="size-4 shrink-0 text-muted" aria-hidden="true" /><span className="truncate">{verseName(surahNow)}</span></button>}
+      end={<><QuranReadingModes mode={mode} onChange={changeMode} t={t} />
       <QuranWirdButton khatmah={khatmah} source={source} page={pageNumber} onOpenPage={(plan, number) => { if (mode !== 'arabic') changeMode('arabic'); navigationVersion.current++; if (plan.script !== selection.script) setSelection(readerProfileSelection(catalog.sources, plan.script)); setLayoutId(plan.layout); setInspected(null); setPageNumber(number); }} />
-      <QuranOptions t={t} themes={mode === 'arabic' && profile === 'hafs' && themeSource ? view.themes : undefined} onThemes={themes => setView({ themes })} floating={mode === 'arabic' ? view.floating : undefined} onFloating={floating => setView({ floating })} onLists={() => setMarksTab('lists')} meaning={view.meaning} onMeaning={choice => setView({ meaning: choice })} gharib={gharib ? quranResourceName(gharib, lang) : null} fullscreen={immersive} choices={choices}
+      </>}
+      action={<BarAction data-quran-bar-recite aria-pressed={!!recite} disabled={!reciters.length} title={reciters.length ? undefined : t('quranAudioRecitationRequired')} icon={recite ? <Square className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />} onClick={() => { if (recite) { setRecite(null); setAudioState(null); return; } const from = inspected ?? (mode === 'arabic' && page ? { surah: page.surahStart, ayah: page.ayahStart } : (mode !== 'arabic' ? visibleVerse : null) ?? { surah: surahNow, ayah: 1 }); startReciting({ surah: from.surah, ayah: from.ayah }, 'surah'); }}>{t(recite ? 'quranBarStop' : 'quranMenuRecite')}</BarAction>}
+      menu={<QuranOptions t={t} themes={mode === 'arabic' && profile === 'hafs' && themeSource ? view.themes : undefined} onThemes={themes => setView({ themes })} floating={mode === 'arabic' ? view.floating : undefined} onFloating={floating => setView({ floating })} onLists={() => setMarksTab('lists')} meaning={view.meaning} onMeaning={choice => setView({ meaning: choice })} gharib={gharib ? quranResourceName(gharib, lang) : null} fullscreen={immersive} choices={choices}
         onFullscreen={() => { if (immersive) leaveFullscreen(); else { setImmersive(true); void root.current?.requestFullscreen?.().catch(() => {}); } }}
         onCopyPage={mode === 'arabic' ? copyPage : undefined} onIntro={() => setShowIntro(value => !value)} onPlace={onPlace} onSettings={() => openSettingsWindow({ section: SCREEN_SETTINGS_SECTION.quran })}
-        note={page?.layoutMode === 'adapted' ? <p className="px-2.5 py-1 text-xs leading-relaxed text-muted">{t('quranAdaptedWarshLayout')}</p> : layout?.mushaf?.previewDiffers ? <p data-mushaf-note className="px-2.5 py-1 text-xs leading-relaxed text-muted">{t('quranSetPreviewDiffers')}</p> : undefined} />
-    </header>
+        note={page?.layoutMode === 'adapted' ? <p className="px-2.5 py-1 text-xs leading-relaxed text-muted">{t('quranAdaptedWarshLayout')}</p> : layout?.mushaf?.previewDiffers ? <p data-mushaf-note className="px-2.5 py-1 text-xs leading-relaxed text-muted">{t('quranSetPreviewDiffers')}</p> : undefined} />}>
+      {selection.script && profile ? <QuranBarSearch script={selection.script} profile={profile} translation={selection.translation} surahs={surahs} pages={layout ? total : 0} onGo={reference => { setInspected(null); jumpReference(reference); }} onPage={number => { if (mode !== 'arabic') changeMode('arabic'); navigatePage(number); }} lang={lang} t={t} /> : undefined}
+    </ScreenBar>
     {error && <p role="alert" className="absolute top-16 inset-x-3 mx-auto z-50 flex w-fit max-w-[90%] items-center gap-2 rounded-xl bg-surface border border-red-500 p-3 text-sm">{t(error)}<button type="button" aria-label={t('close')} onClick={() => setError(null)}><X className="size-4" /></button></p>}
     {notice && <p role="status" className="sr-only">{t(notice)}</p>}
     <div ref={body} className={`relative flex min-h-0 flex-1 overflow-hidden ${mode === 'arabic' && !empty ? 'bg-white dark:bg-zinc-950' : ''}`}>

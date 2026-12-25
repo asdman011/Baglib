@@ -16,6 +16,10 @@ export interface MenuItemProps {
     danger?: boolean;
     /** A line over this item. */
     separator?: boolean;
+    /** Names of the item in the page, for the guides and the checks. */
+    marks?: Record<`data-${string}`, string | boolean>;
+    /** A count or a word at the end of the item. */
+    note?: React.ReactNode;
     /** Colours beside the item, each with its own effect; the item itself opens them by name (KEY-819). */
     swatches?: { id: string; label: string; color: string; onPick: () => unknown }[];
 }
@@ -160,9 +164,10 @@ export const Menu: React.FC<MenuProps> = ({ trigger, items: suppliedItems, onOpe
     {header && <div onClick={() => close(false)}>{header}</div>}
     {items.map((item, index) => <React.Fragment key={item.id ?? index}>
       {item.separator && index > 0 && <div role="separator" className="mx-3 my-1.5 border-t border-subtle" />}
-      <button type="button" role="menuitem" data-menu-action={item.id} data-menu-item-index={index} aria-disabled={item.disabled || undefined} aria-haspopup={item.children?.length ? 'menu' : undefined} aria-expanded={item.children?.length ? submenu?.parent?.dataset.menuItemIndex === String(index) : undefined} title={item.disabledReason} tabIndex={index === active ? 0 : -1} disabled={item.disabled && !item.disabledReason} onMouseEnter={() => { if (submenu && submenu.parent.dataset.menuItemIndex !== String(index)) setSubmenu(null); setActive(index); }} onClick={event => run(item, event.currentTarget)} className={`flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-start outline-none ${item.disabled ? 'opacity-50 cursor-not-allowed' : item.danger ? 'text-danger hover:bg-danger/10 focus:bg-danger/10' : 'hover:bg-primary/10 focus:bg-primary/15 focus:text-primary-text'}`}>
+      <button type="button" role="menuitem" {...item.marks} data-menu-action={item.id} data-menu-item-index={index} aria-disabled={item.disabled || undefined} aria-haspopup={item.children?.length ? 'menu' : undefined} aria-expanded={item.children?.length ? submenu?.parent?.dataset.menuItemIndex === String(index) : undefined} title={item.disabledReason} tabIndex={index === active ? 0 : -1} disabled={item.disabled && !item.disabledReason} onMouseEnter={() => { if (submenu && submenu.parent.dataset.menuItemIndex !== String(index)) setSubmenu(null); setActive(index); }} onClick={event => run(item, event.currentTarget)} className={`flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-start outline-none ${item.disabled ? 'opacity-50 cursor-not-allowed' : item.danger ? 'text-danger hover:bg-danger/10 focus:bg-danger/10' : 'hover:bg-primary/10 focus:bg-primary/15 focus:text-primary-text'}`}>
         {item.icon && <span aria-hidden="true" className="shrink-0">{item.icon}</span>}
         <span className="min-w-0 flex-1 whitespace-normal break-words">{item.label}{item.disabledReason && <small className="block mt-0.5 leading-relaxed text-text-muted">{item.disabledReason}</small>}</span>
+        {item.note !== undefined && <span className="shrink-0 text-xs tabular-nums text-text-muted">{item.note}</span>}
         {item.swatches && <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5">{item.swatches.map(swatch => <span key={swatch.id} data-menu-swatch={swatch.id} title={swatch.label} onClick={event => { event.stopPropagation(); run({ label: swatch.label, onClick: swatch.onPick }, event.currentTarget); }} className="size-4 rounded-full border border-black/25 transition-transform hover:scale-110 dark:border-white/30" style={{ background: swatch.color }} />)}</span>}
         {item.shortcut && <kbd dir="ltr" className="shrink-0 text-[10px] text-text-muted">{item.shortcut}</kbd>}
         {!!item.children?.length && !item.swatches && <ChevronRight size={13} aria-hidden="true" className="shrink-0 rtl:rotate-180"/>}

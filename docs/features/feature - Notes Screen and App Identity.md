@@ -1,6 +1,6 @@
 # Notes screen and app identity
 
-Status: **built** (KEY-819, 2026-12-25), approved by the user the same day ("Build the notes screen as drawn"), with one addition of his: folders can be moved. The bars of the other screens wait until after version one.
+Status: **built** (KEY-819, 2026-12-25), approved by the user the same day ("Build the notes screen as drawn"), with one addition of his: folders can be moved. The bars of the Library, the Quran and Poetry followed the same day (KEY-820). An earlier version of this page said they would wait until after version one; the user never asked for that.
 Drawing: https://claude.ai/artifact/Mqf21pDyzP6BLvoG2Hnbuc
 
 ## What the user asked for
@@ -45,7 +45,7 @@ One identity for the whole app, in the simplicity of the notes; one tidy menu wh
 2. The list and the bars.
 3. The line's side.
 4. The one menu for hadith, poetry, books and notes.
-5. The other screens' bars: after version one.
+5. The bars of the Library, the Quran and Poetry (KEY-820).
 
 ## Risks
 
@@ -70,3 +70,12 @@ One identity for the whole app, in the simplicity of the notes; one tidy menu wh
 - Dragging was tested with the drag events a mouse makes, in a window out of sight, not by hand.
 - The cards of the review keep the first-letter rule for a line's side.
 - Live check: `npx electron scripts/first-book-live/main.cjs en guides=notes,bookmenu` (and `ar dark`).
+
+## The other bars (KEY-820)
+
+Every screen has the same bar: its name, one search, sorting and filters behind one button, one main action, and ⋯. `src/renderer/components/ui/ScreenBar.tsx` and `FilterMenu.tsx` hold the parts; use them for any new screen. A narrow bar drops words before it drops buttons, by its own width and not the window's.
+
+- **Library.** Main action: Add books. Covers or a list, the order and "More filters" (the side panel) are behind the filter button. A second row stands only while a filter or a shelf is in use, and says it in words that a press removes. ⋯ has the other ways to add, the care of the library, sync, PDF tools, statistics, the trash and settings, in short submenus.
+- **Quran.** Main action: Recite, which turns into Stop. The surah's name opens the contents. The search goes to "2:255", "kahf 10", "page 300", a bare number or a surah's name, and finds words of the ayahs and of the translation; a surah's name finds both. There is no sort or filter, because there is nothing to sort. The page bar at the bottom stays, as approved in KEY-814 and KEY-817.
+- **Poetry.** Main action: Continue reading, or Open a poem before anything was read. Poems and Poets are two views of one screen with one search. Inside a poem the bar has the way back; the poem's title and its poet come into the bar once the page's own title is scrolled away.
+- **Not changed:** the bars inside a book, Sunnah's row of choices (only its height), and the other screens.

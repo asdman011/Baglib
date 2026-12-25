@@ -18,9 +18,10 @@ import { useNoteMarkers } from '../../hooks/useNoteMarkers';
 import { useCtrlWheelZoom } from '../../hooks/useCtrlWheelZoom';
 import { poetryRange, poetryRowCount } from '../../../shared/note-targets';
 import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/usePassageHighlights';
-import { Copy, GripVertical, Share2, NotebookPen, SquareCheck, X, EyeOff, FileText, Layers, Sparkles } from 'lucide-react';
+import { ArrowLeft, Copy, GripVertical, Share2, NotebookPen, SquareCheck, X, EyeOff, FileText, Layers, Sparkles } from 'lucide-react';
 import { highlightItem, listsItem, oneMenu } from '../actions/one-menu';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { BAR_ICON } from '../ui/ScreenBar';
 import { buildPoetryRows, poetryCopyText, poetryHemistichsFit, poetryRhymeLetter, poetryRowLineClass, type PoetryRowModel } from './poetry-layout';
 import { POETRY_LINE_ACTIONS, runPoetryLineAction, type PoetryLineActionHandlers } from './poetry-line-actions';
 import { EnglishPoetryNarration } from './EnglishPoetryNarration';
@@ -89,6 +90,14 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const [size, setSize] = useState(() => { try { const saved = Number(localStorage.getItem(POETRY_SIZE_KEY)); return saved >= POETRY_SIZE_MIN && saved <= POETRY_SIZE_MAX ? saved : 24; } catch { return 24; } });
   const changeSize = (next: number) => { const value = Math.max(POETRY_SIZE_MIN, Math.min(POETRY_SIZE_MAX, next)); setSize(value); try { localStorage.setItem(POETRY_SIZE_KEY, String(value)); } catch { /* the size still applies for this session */ } };
   const poemScroller = React.useRef<HTMLDivElement>(null);
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const [titleGone, setTitleGone] = useState(false);
+  React.useEffect(() => {
+    if (!titleRef.current || typeof IntersectionObserver !== 'function') return;
+    const watch = new IntersectionObserver(([entry]) => setTitleGone(!entry.isIntersecting), { root: poemScroller.current });
+    watch.observe(titleRef.current);
+    return () => watch.disconnect();
+  }, []);
   useCtrlWheelZoom(poemScroller, step => changeSize(size + step * 2));
   const fonts = poem.language === 'ar' ? ([['Amiri', 'bayanFontAmiri'], ['Scheherazade New', 'bayanFontScheherazade'], ['Noto Naskh Arabic', 'bayanFontNaskh']] as const) : ([['EB Garamond', 'bayanFontGaramond'], ['Lora', 'bayanFontLora']] as const);
   const description = useMemo(() => {
@@ -199,8 +208,9 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
     return () => observer?.disconnect();
   }, [rows, size, font, diacritics, paired]);
   const chips = [{ key: 'bayanEra', value: poem.poet_era }, { key: 'bayanMeter', value: poem.meter }, { key: 'bayanRhyme', value: rhyme }, { key: 'bayanTheme', value: poem.theme }, { key: 'bayanLanguageType', value: poem.language_variant === '-' ? null : poem.language_variant }, { key: 'bayanLocation', value: poem.poet_location }, { key: 'bayanVerseCount', value: String(poem.verse_count ?? verses.length) }] as const;
-  return <section data-poetry-id={poem.id} data-poetry-reference={initialVerse === undefined ? '' : `${initialVerse}:${initialTo ?? initialVerse}`} dir={dir} className="relative flex h-full min-h-0 flex-col bg-canvas p-4">
-    <IslamicReaderHeader title={poem.title || poem.poet_name} t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)} picker={<><button type="button" onClick={onBack} className="rounded-lg p-2 text-sm">{t('bayanBack')}</button><select aria-label={t('navBayan')} value={poem.id} onChange={onBack} className="flex-1"><option value={poem.id}>{poem.poet_name} · {poem.title}</option></select></>} settings={<div className="flex flex-col gap-3"><label>{t('bayanFont')}<select value={font} onChange={event => setFont(event.target.value)} className="mx-3 rounded border border-subtle bg-canvas p-2">{fonts.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}</select></label><label className="flex items-center gap-3">{t('bayanFontSize')}<input type="range" data-poetry-size-range min={POETRY_SIZE_MIN} max={POETRY_SIZE_MAX} step={2} value={size} onChange={event => changeSize(Number(event.target.value))} /></label>      <button type="button" onClick={() => void shareRows(selectedRows.length ? selectedRows : rows)}>{t('bayanShare')}</button>
+  return <section data-poetry-id={poem.id} data-poetry-reference={initialVerse === undefined ? '' : `${initialVerse}:${initialTo ?? initialVerse}`} dir={dir} className="relative flex h-full min-h-0 flex-col bg-canvas">
+    <IslamicReaderHeader title={poem.title || poem.poet_name} t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)} picker={<><button type="button" data-poetry-back onClick={onBack} aria-label={t('bayanBack')} title={t('bayanBack')} className={BAR_ICON}><ArrowLeft className="size-[18px] rtl:-scale-x-100" aria-hidden="true" /></button>{/* The page has the title; the bar takes it over once it is scrolled away. */}
+      <span data-poetry-bar-title={titleGone || undefined} className="min-w-0 truncate font-display text-xl font-semibold leading-relaxed"><bdi>{titleGone ? poem.title || poem.poet_name : t('bayanPoetry')}</bdi></span>{titleGone && poem.title && poem.poet_name && <button type="button" data-poetry-poet disabled={!poem.poet_id} onClick={() => { if (poem.poet_id) onPoet?.(poem.poet_id); }} className="min-w-0 truncate rounded-lg px-1 text-sm text-citation enabled:cursor-pointer enabled:hover:underline focus-visible:outline-2 focus-visible:outline-focus"><bdi>— {poem.poet_name}</bdi></button>}</>} settings={<div className="flex flex-col gap-3"><label>{t('bayanFont')}<select value={font} onChange={event => setFont(event.target.value)} className="mx-3 rounded border border-subtle bg-canvas p-2">{fonts.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}</select></label><label className="flex items-center gap-3">{t('bayanFontSize')}<input type="range" data-poetry-size-range min={POETRY_SIZE_MIN} max={POETRY_SIZE_MAX} step={2} value={size} onChange={event => changeSize(Number(event.target.value))} /></label>      <button type="button" onClick={() => void shareRows(selectedRows.length ? selectedRows : rows)}>{t('bayanShare')}</button>
       <button type="button" onClick={() => void copyPoem()}>{t('bayanCopyPoem')}</button>
       <button type="button" disabled={!selectedRows.length} onClick={() => void copySelection()}>{t('bayanCopySelection')}</button>
       <label><input type="checkbox" checked={diacritics} onChange={event => setDiacritics(event.target.checked)} /> {t('bayanDiacritics')}</label>
@@ -222,9 +232,9 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
       <PoetryNarrations key={poem.id} poem={poem} hidden={readerTab !== 'recitation'} />
       {readerTab === 'related' && <PoetBiography poem={poem} onPoet={onPoet} onClose={() => setPanelOpen(false)} />}
     </IslamicReaderPanel>}
-    <div ref={poemScroller} className="min-h-0 flex-1 overflow-y-auto py-5">
+    <div ref={poemScroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
       <div data-poetry-header className="mx-auto mb-6 max-w-3xl text-center">
-        <ContextMenu items={titleMenu} data-poem-heading><h1 dir="auto" className="mb-1 text-3xl font-semibold leading-[1.8]">{poem.title || poem.poet_name}</h1></ContextMenu>
+        <ContextMenu items={titleMenu} data-poem-heading><h1 ref={titleRef} dir="auto" className="mb-1 text-3xl font-semibold leading-[1.8]">{poem.title || poem.poet_name}</h1></ContextMenu>
         <ListItemControls className="mb-2" item={poemListItem} heldBy={poemMembership[poemRef] ?? []} lists={lists} />
         <ContextMenu items={deckMenu} data-poem-poet dir="auto" className="mb-3 text-lg text-muted"><button type="button" className="rounded px-1 text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-pale-sky-500" onClick={() => { setPanelOpen(true); setReaderTab('related'); }}>{poem.poet_name}</button>{poem.poet_era && <> · {poem.poet_era}</>}</ContextMenu>
         <dl className="flex flex-wrap justify-center gap-2 text-sm">

@@ -15,7 +15,9 @@ import { LIBRARY_SERIES_OPEN, consumeLibrarySeries, librarySeries, useLibrarySer
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { SEARCH_DEBOUNCE_MS, useDebouncedSearchQuery } from '../../hooks/useDebouncedValue';
-import { LibrarySortSelect } from './LibrarySortSelect';
+import { librarySortChoice } from './library-sort-choice';
+import { BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
+import { FilterMenu, FilterWord } from '../ui/FilterMenu';
 import { wheelDensity, CARD_DENSITIES, ROW_DENSITIES } from '../../../shared/library-density';
 import { LibrarySeriesCard } from './LibrarySeriesCard';
 import { LibraryBookCard } from './LibraryBookCard';
@@ -25,13 +27,10 @@ import {
   MapPin,
   Info,
   FolderOpen,
-  X,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
   RotateCcw,
-  LayoutGrid,
-  List,
   Trash2,
   FileText,
   RefreshCw,
@@ -91,7 +90,6 @@ import { Skeleton } from '../ui/Skeleton';
 import { EmptyState } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
-import { Chip } from '../ui/Chip';
 import { Sheet } from '../ui/Sheet';
 import {
   getBookSourceBadgeType,
@@ -1175,281 +1173,63 @@ export const LibraryGridView: React.FC = () => {
         className="hidden"
       />
 
-      {/* Top Header & Actions: Auto-hiding Decluttered Library Header (KEY-310) */}
+      {/* KEY-820: the one bar. What is narrowed, and the saved shelves, stand under it, and step aside while the books are scrolled (KEY-310). */}
       <div
         data-library-controls
+        data-library-collapsed={isHeaderCollapsed || undefined}
         onFocus={event => {
           if (isHeaderCollapsed) {
             headerFocusRef.current = event.target as HTMLElement;
             expandScrollHeader();
           }
         }}
-        className="sticky top-0 z-20 border-b border-border/70 bg-surface/95 backdrop-blur-md shrink-0 transition-all duration-300 ease-in-out motion-reduce:transition-none"
+        className="sticky top-0 z-30 shrink-0 border-b border-border bg-surface"
       >
-        {isHeaderCollapsed ? (
-          /* SLIM STICKY BAR: Visible when scrolled down (Collection title + search field + essential tools) */
-          <div
-            data-library-sticky-header
-            className="px-3 sm:px-6 py-2 flex items-center justify-between gap-3 min-w-0"
-          >
-            {/* Title & Volume Count */}
-            <div
-              className="flex items-center gap-2 min-w-0 shrink max-w-[35%] sm:max-w-xs cursor-pointer select-none"
-              onClick={expandScrollHeader}
-              title={collectionTitle}
-            >
-              <h2 className="font-display font-bold text-sm sm:text-base text-text truncate">
-                {collectionTitle}
-              </h2>
-              <MaterialCount items={filteredAndSortedBooks} className="hidden px-1.5 sm:inline-block" />
-            </div>
-
-            {/* Compact Actions: Search, Sort, Grid/List, Advanced filters */}
-            <div className="flex items-center gap-2 shrink-0 flex-1 justify-end max-w-xl">
-              {/* Compact Search Field */}
-              <div className="relative flex-1 min-w-[140px] max-w-xs">
-                <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => handleFilterChange({ searchQuery: e.target.value })}
-                  placeholder={t('simpleSearchPlaceholder')}
-                  aria-label={t('simpleSearchPlaceholder')}
-                  data-simple-search-input
-                  className="w-full bg-canvas border border-border rounded-lg ps-8 pe-7 py-1 text-xs text-text placeholder:text-text-muted outline-none transition-colors"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => handleFilterChange({ searchQuery: '' })}
-                    aria-label={t('searchClearQuery')}
-                    className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-text-muted hover:text-text cursor-pointer"
-                  >
-                    <X className="size-3" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              <LibrarySortSelect sort={sortState} onChange={handleSortChange} className="max-w-[11rem]" />
-
-              {/* Grid / List View Toggle */}
-              <div className="flex items-center bg-canvas border border-border rounded-lg p-0.5" data-view-mode-toggle>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('grid');
-                    persistPreferences({ viewMode: 'grid' });
-                  }}
-                  title={t('viewGrid') || 'عرض الشبكة'}
-                  className={`p-1 rounded transition-all cursor-pointer ${
-                    viewMode === 'grid'
-                      ? 'bg-primary text-primary-contrast shadow-xs'
-                      : 'text-text-muted hover:text-text'
-                  }`}
-                 aria-label={t('viewGrid')}>
-                  <LayoutGrid className="size-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('list');
-                    persistPreferences({ viewMode: 'list' });
-                  }}
-                  title={t('viewList') || 'عرض القائمة'}
-                  className={`p-1 rounded transition-all cursor-pointer ${
-                    viewMode === 'list'
-                      ? 'bg-primary text-primary-contrast shadow-xs'
-                      : 'text-text-muted hover:text-text'
-                  }`}
-                 aria-label={t('viewList')}>
-                  <List className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
-
-              {/* Advanced Filters Button */}
-              <Button
-                variant={isAdvancedFiltersOpen ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => {
-                  if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                    setIsFilterSheetOpen(true);
-                  } else {
-                    setIsAdvancedFiltersOpen((prev) => !prev);
-                  }
-                }}
-                icon={<SlidersHorizontal className="size-3 text-primary-text" />}
-                data-advanced-filter-button
-                title={t('advancedFiltersToggle')}
-               aria-label={t('advancedFiltersToggle')}>
-                <span className="hidden sm:inline">{t('advancedFiltersToggle')}</span>
-                {advancedFilterCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold font-mono bg-accent text-accent-contrast">
-                    {advancedFilterCount}
-                  </span>
-                )}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          /* FULL HEADER: One calm row per KEY-310 (Title + Count + Search + Sort + Grid/List + Advanced + ⋯ More) */
-          <div className="px-3 sm:px-6 py-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-3 min-w-0 flex-wrap sm:flex-nowrap">
-              {/* Title + Count (Reem Kufi font-display at moderate size) */}
-              <div className="flex items-center gap-2 min-w-0 shrink max-w-[40%] sm:max-w-xs select-none" data-collection-header>
-                <h2 className="font-display font-bold text-base sm:text-lg text-text truncate">
-                  {collectionTitle}
-                </h2>
-                <MaterialCount items={filteredAndSortedBooks} className="px-2" />
-              </div>
-
-              {/* Action Controls: Search, Sort, View, Advanced Filters, More Menu */}
-              <div className="flex items-center gap-2 shrink-0 flex-1 justify-end max-w-4xl flex-wrap sm:flex-nowrap [&_button]:whitespace-nowrap">
-                {/* One Search Field at the Top of the Library (KEY-310) */}
-                <div className="relative flex-1 min-w-[140px] max-w-xs">
-                  <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" aria-hidden="true" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => handleFilterChange({ searchQuery: e.target.value })}
-                    placeholder={t('simpleSearchPlaceholder')}
-                    aria-label={t('simpleSearchPlaceholder')}
-                    data-simple-search-input
-                    className="w-full bg-canvas border border-border rounded-xl ps-8 pe-7 py-1.5 text-xs text-text placeholder:text-text-muted outline-none transition-all shadow-xs"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => handleFilterChange({ searchQuery: '' })}
-                      aria-label={t('searchClearQuery')}
-                      className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-text-muted hover:text-text cursor-pointer"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-
-                <LibrarySortSelect sort={sortState} onChange={handleSortChange} />
-
-                {/* Grid / List View Toggle */}
-                <div className="flex items-center bg-canvas border border-border rounded-xl p-0.5 shadow-xs" data-view-mode-toggle>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('grid');
-                      persistPreferences({ viewMode: 'grid' });
-                    }}
-                    title={t('viewGrid') || 'عرض الشبكة'}
-                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                      viewMode === 'grid'
-                        ? 'bg-primary text-primary-contrast shadow-xs'
-                        : 'text-text-muted hover:text-text'
-                    }`}
-                   aria-label={t('viewGrid')}>
-                    <LayoutGrid className="size-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('list');
-                      persistPreferences({ viewMode: 'list' });
-                    }}
-                    title={t('viewList') || 'عرض القائمة'}
-                    className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                      viewMode === 'list'
-                        ? 'bg-primary text-primary-contrast shadow-xs'
-                        : 'text-text-muted hover:text-text'
-                    }`}
-                   aria-label={t('viewList')}>
-                    <List className="size-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-
-                {/* Advanced Filters Button */}
-                <Button
-                  variant={isAdvancedFiltersOpen ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={() => {
-                    if (typeof window !== 'undefined' && window.innerWidth < 768) {
-                      setIsFilterSheetOpen(true);
-                    } else {
-                      setIsAdvancedFiltersOpen((prev) => !prev);
-                    }
-                  }}
-                  icon={<SlidersHorizontal className="size-3.5 text-primary-text" />}
-                  data-advanced-filter-button
-                  title={t('advancedFiltersToggle')}
-                 aria-label={t('advancedFiltersToggle')}>
-                  <span className="hidden sm:inline">{t('advancedFiltersToggle')}</span>
-                  {advancedFilterCount > 0 && (
-                    <span className="ms-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold font-mono bg-accent text-accent-contrast">
-                      {advancedFilterCount}
-                    </span>
-                  )}
-                </Button>
-
-                <Button size="sm" data-library-add-books onClick={() => setIsImportWizardOpen(true)} icon={<Plus className="size-3.5" />}>{t('addBooks')}</Button>
-
-                {/* ⋯ More Actions Menu */}
-                <LibraryMoreMenu
-                  onAddNewBook={handleAddNewBook}
-                  onNewSeries={() => setNewSeriesFrom([])}
-                  onImportFolder={async () => {
-                    try {
-                      const folder = await window.electronAPI?.openDirectoryDialog?.();
-                      if (folder) {
-                        setDroppedImportPaths([folder]);
-                        setIsImportWizardOpen(true);
-                      }
-                    } catch (err) {
-                      console.error('Failed to open directory dialog:', err);
-                    }
-                  }}
-                  onOpenScanner={() => setIsScannerOpen(true)}
-                  onOpenWebClipper={() => setIsWebClipperOpen(true)}
-                  onOpenPdfTools={() => setIsStirlingHubOpen(true)}
-                  onOpenStorageManager={() => setIsStorageModalOpen(true)}
-                  onOpenAudit={() => setIsAuditModalOpen(true)}
-                  onOpenTrash={() => setIsTrashModalOpen(true)}
-                  onOpenStats={() => setIsStatsModalOpen(true)}
-                  onOpenSecurity={() => setIsSecurityModalOpen(true)}
-                  onOpenCloudSync={() => setIsCloudSyncModalOpen(true)}
-                  onOpenOpds={() => setIsOpdsHubOpen(true)}
-                  storageIssueCount={storageIssueCount}
-                  trashCount={trashCount}
-                  selectedBooksCount={selectedBookIds.size}
-                />
-              </div>
-            </div>
-
-            {/* Active Filter Chips Row (KEY-310: Chips under search with Clear all) */}
-            {activeChips.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5" data-active-filter-chips>
-                {activeChips.map((chip) => (
-                  <Chip
-                    key={chip.id}
-                    label={chip.label}
-                    selected
-                    removable
-                    onRemove={() => handleFilterChange(chip.onClear)}
-                  />
-                ))}
-                <button
-                  type="button"
-                  onClick={resetAllFilters}
-                  className="text-[11px] font-medium text-accent hover:underline cursor-pointer ms-1.5"
-                  title={t('clearAllFilters')}
-                 aria-label={t('clearAllFilters')}>
-                  {t('clearAllFilters')}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="px-3 sm:px-6 [&:not(:empty)]:border-b border-border [&:not(:empty)]:py-2" data-library-shelf-row>
-        <LibraryShelves books={books} filters={filterState} sort={sortState} onClear={resetAllFilters}
-          onApply={shelf => { handleFilterChange(shelfState(shelf.filters)); if (shelf.sort) handleSortChange(shelf.sort); }} />
+        <ScreenBar className="!border-b-0" name={<div className="flex min-w-0 items-baseline gap-2" data-collection-header><BarName title={collectionTitle}><bdi>{collectionTitle}</bdi></BarName><MaterialCount items={filteredAndSortedBooks} className="!border-0 !bg-transparent text-[13px] @max-3xl:hidden" /></div>}
+          end={<FilterMenu mark="library" count={advancedFilterCount} onClear={resetAllFilters} choices={[
+            { id: 'view', label: t('notesShowAs'), value: viewMode, onChange: value => { setViewMode(value as typeof viewMode); persistPreferences({ viewMode: value as typeof viewMode }); }, options: [{ value: 'grid', label: t('viewGrid') }, { value: 'list', label: t('viewList') }] },
+            librarySortChoice(sortState, handleSortChange, t),
+          ]}>{close => <button type="button" data-advanced-filter-button aria-pressed={isAdvancedFiltersOpen} onClick={() => { close(); if (window.innerWidth < 768) setIsFilterSheetOpen(true); else setIsAdvancedFiltersOpen(prev => !prev); }}
+            className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-t border-border pt-2.5 text-start hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"><SlidersHorizontal className="size-4 text-text-muted" aria-hidden="true" /><span className="flex-1">{t(isAdvancedFiltersOpen ? 'libraryFiltersHide' : 'libraryFiltersAll')}</span>{advancedFilterCount > 0 && <span className="text-xs tabular-nums text-text-muted">{formatLocalizedNumber(advancedFilterCount, lang)}</span>}</button>}</FilterMenu>}
+          action={<BarAction data-library-add-books onClick={() => setIsImportWizardOpen(true)} icon={<Plus className="size-4" aria-hidden="true" />}>{t('addBooks')}</BarAction>}
+          menu={<LibraryMoreMenu
+            onAddNewBook={handleAddNewBook}
+            onNewSeries={() => setNewSeriesFrom([])}
+            onImportFolder={async () => {
+              try {
+                const folder = await window.electronAPI?.openDirectoryDialog?.();
+                if (folder) {
+                  setDroppedImportPaths([folder]);
+                  setIsImportWizardOpen(true);
+                }
+              } catch (err) {
+                console.error('Failed to open directory dialog:', err);
+              }
+            }}
+            onOpenScanner={() => setIsScannerOpen(true)}
+            onOpenWebClipper={() => setIsWebClipperOpen(true)}
+            onOpenPdfTools={() => setIsStirlingHubOpen(true)}
+            onOpenStorageManager={() => setIsStorageModalOpen(true)}
+            onOpenAudit={() => setIsAuditModalOpen(true)}
+            onOpenTrash={() => setIsTrashModalOpen(true)}
+            onOpenStats={() => setIsStatsModalOpen(true)}
+            onOpenSecurity={() => setIsSecurityModalOpen(true)}
+            onOpenCloudSync={() => setIsCloudSyncModalOpen(true)}
+            onOpenOpds={() => setIsOpdsHubOpen(true)}
+            storageIssueCount={storageIssueCount}
+            trashCount={trashCount}
+            selectedBooksCount={selectedBookIds.size}
+          />}>
+          <BarSearch value={searchQuery} onChange={value => handleFilterChange({ searchQuery: value })} placeholder={t('librarySearchHere')} label={t('simpleSearchPlaceholder')} inputProps={{ 'data-simple-search-input': true }} />
+        </ScreenBar>
+        <div hidden={isHeaderCollapsed} data-library-shelf-row className="flex flex-wrap items-center gap-1.5 px-3 sm:px-5 [&:has(>*:not(:empty))]:pb-2">
+          {activeChips.length > 0 && <div className="contents" data-active-filter-chips>
+            {activeChips.map(chip => <FilterWord key={chip.id} mark="library" id={chip.id} onRemove={() => handleFilterChange(chip.onClear)}>{chip.label}</FilterWord>)}
+            <button type="button" onClick={resetAllFilters} className="rounded-md px-2 py-1 text-[13px] text-text-muted hover:bg-text/6 hover:text-text">{t('clearAllFilters')}</button>
+          </div>}
+          <LibraryShelves books={books} filters={filterState} sort={sortState} onClear={resetAllFilters}
+            onApply={shelf => { handleFilterChange(shelfState(shelf.filters)); if (shelf.sort) handleSortChange(shelf.sort); }} />
+        </div>
       </div>
 
       {/* Main Workspace Layout: Filter Rail + Main Content Area */}
@@ -1464,8 +1244,6 @@ export const LibraryGridView: React.FC = () => {
               allCategories={allCategories}
               books={books}
               availableLocations={availableLocations}
-              sortState={sortState}
-              onSortChange={handleSortChange}
               cardDensity={cardDensity}
               onCardDensityChange={(d) => {
                 setCardDensity(d);
@@ -1508,8 +1286,6 @@ export const LibraryGridView: React.FC = () => {
             allCategories={allCategories}
             books={books}
             availableLocations={availableLocations}
-            sortState={sortState}
-            onSortChange={handleSortChange}
             isSheet
             onCloseSheet={() => setIsFilterSheetOpen(false)}
             cardDensity={cardDensity}
