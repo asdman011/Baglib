@@ -1,3 +1,9 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — Plan: one note box, a drawn highlighter, the lectures, the Arabic ayah themes (waiting for approval)
+
+- **Request:** the same comment box on every screen, also on one word of a poem; redesign it first; a straight drawn highlighter for PDF pages without text; simpler lectures; Arabic ayah themes by Neon. "Designs first and plan before doing anything … then I approve."
+- **Done:** the plan `docs/features/feature - One Note Box, Drawn Highlighter and Lectures.md` and a drawing that can be tried (link in the plan). **No app code was changed.**
+- **Found, not repaired yet:** the big scratchpad opens empty, because its editor (level 71) is behind the comment window (level 1000).
+- **Next:** wait for the user's yes, then create the Jira tasks and build in the plan's order.
 ### 2026-12-25 — Claude Code (Opus 5.6) — KEY-820: one bar on the Library, the Quran and Poetry, built
 
 - **Request:** "Start in key 820" (the user had never asked to postpone it), and later "Give a picture from before and after for everything" (14 pairs sent to the user, not in the repo).
