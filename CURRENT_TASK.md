@@ -1,3 +1,12 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — KEY-820: one bar on the Library, the Quran and Poetry, built
+
+- **Request:** "Start in key 820" (the user had never asked to postpone it), and later "Give a picture from before and after for everything" (14 pairs sent to the user, not in the repo).
+- **Commit:** 136b1a56. What each bar holds: `docs/features/feature - Notes Screen and App Identity.md`, "The other bars (KEY-820)". New screens use `ui/ScreenBar.tsx` and `ui/FilterMenu.tsx`.
+- **Files:** `library/LibraryGridView.tsx`, `LibraryMoreMenu.tsx`, `LibraryFilterRail.tsx`, `library-sort-choice.tsx` (replaces LibrarySortSelect), `quran/QuranBarSearch.tsx` (new), `QuranReaderView.tsx`, `QuranReadingModes.tsx`, `poetry/BayanView.tsx`, `PoetBrowser.tsx`, `PoetryReader.tsx`, `islamic/IslamicReaderChrome.tsx` (height only; Sunnah uses it too), `notes/NotesOverviewView.tsx` (uses the shared filter menu), `ui/Menu.tsx`, locales, `scripts/first-book-live/guides.cjs`, `tests/ui/library-more-menu.test.ts`.
+- **Data:** no database change and no new dependency.
+- **Checks:** 3,821 of 3,821 tests; both type checks; renderer and main builds. Live, off-screen: `guides=bars` (new) in English light and Arabic dark at 1440, 820 and 520 pixels; `muallaqat`, `quran`, `notes` and the short tours in English; `marks` in Arabic: all passed. eslint: two old errors in NotesOverviewView, none new.
+- **Not checked:** touch, the user's own large library, the installed copy (it needs a new installer).
+- **Left over:** `.baglib-data/before` (an older build, made for the "before" pictures) and throwaway `.baglib-data/first-book-live-*` profiles.
 ### 2026-12-25 — Claude Code (Opus 5.6) — KEY-819: the notes screen, built
 
 - **Request:** "Build the notes screen as drawn", and folders that can be moved to another place in the list.
