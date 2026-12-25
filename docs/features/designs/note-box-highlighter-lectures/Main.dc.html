@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One note box</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Amiri+Quran&family=Reem+Kufi:wght@500;600&family=Tajawal:wght@400;500;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1440px; min-height: 1500px; box-sizing: border-box; padding: 72px 80px; background: #f8f6f0; color: #2c221a; font: 400 17px/1.65 Tajawal, 'Segoe UI', sans-serif">
+<h1 style="margin: 0; font-family: 'Reem Kufi', Tajawal, sans-serif; font-weight: 600; word-spacing: .14em; font-size: 46px; line-height: 1.2">One note box that grows as you write</h1>
+<p style="margin: 14px 0 48px; max-width: 760px; font-size: 19px; color: #6e5e4f">It replaces the small comment and the big scratchpad. Try it: write, type a slash, press a colour.</p>
+<div style="display: grid; grid-template-columns: 820px minmax(0, 1fr); gap: 64px; align-items: start">
+  <div style="position: relative; background: #e9e5da; border-radius: 16px; height: 560px; overflow: hidden">
+    <div style="position: absolute; left: 48px; top: 40px; width: 420px; height: 560px; box-sizing: border-box; padding: 56px 48px; background: #fff; box-shadow: 0 2px 14px rgba(44,34,26,.12); font: 400 18px/1.75 Amiri, Georgia, serif">
+      <p style="margin: 0 0 18px; text-align: center; font-size: 26px">The second reading</p>
+      <p style="margin: 0">A book is read twice: once to know it, and once to use it. The first reading is quick and the second is slow. <span style="background: {{mark}}">What we underline waits for us to come back.</span> We return to it, and we write one line beside it. That line is worth more than the page it came from.</p>
+    </div>
+    <div style="position: absolute; left: 456px; top: 178px"><dc-import name="NoteBox" cite="Your first book, page 14" text="" tone="violet" on-tone="{{tone}}" hint-size="320px,160px"></dc-import></div>
+  </div>
+  <div>
+    <h2 style="margin: 0 0 14px; font-family: 'Reem Kufi', Tajawal, sans-serif; font-weight: 600; word-spacing: .14em; font-size: 24px">What is different</h2>
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <p style="margin: 0"><b>The source is the title.</b> “You” and the hour are gone from the top.</p>
+      <p style="margin: 0"><b>No Post, no Cancel, no Save.</b> It is kept while you write. Esc closes it.</p>
+      <p style="margin: 0"><b>No frame inside a frame.</b> The whole box is for writing.</p>
+      <p style="margin: 0"><b>It opens beside the words,</b> so you can still read what you marked.</p>
+      <p style="margin: 0"><b>It opens at once.</b> The heavy editor starts only when you press “Open in Notes”.</p>
+    </div>
+    <h2 style="margin: 34px 0 10px; font-family: 'Reem Kufi', Tajawal, sans-serif; font-weight: 600; word-spacing: .14em; font-size: 24px">Keys</h2>
+    <div style="display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 6px 16px">
+      <b style="font-weight: 500">/</b><span>Ayah, hadith, poetry, page, card, ﷺ</span>
+      <b style="font-weight: 500">Alt+1 to 5</b><span>Colour</span>
+      <b style="font-weight: 500">Ctrl+Enter</b><span>Open in Notes</span>
+      <b style="font-weight: 500">Esc</b><span>Close, already saved</span>
+    </div>
+  </div>
+</div>
+<h2 style="margin: 64px 0 20px; font-family: 'Reem Kufi', Tajawal, sans-serif; font-weight: 600; word-spacing: .14em; font-size: 24px">Room for your words, drawn to scale</h2>
+<div style="display: flex; gap: 64px; align-items: flex-start">
+  <div><div style="position: relative; width: 264px; height: 157px; box-sizing: border-box; border: 1px solid #bfb39c; border-radius: 8px; background: #efece4"><div style="position: absolute; left: 19px; top: 40px; width: 224px; height: 68px; background: #c9dccb"></div></div><p style="margin: 10px 0 0">Today, small: 37% for writing</p></div>
+  <div><div style="position: relative; width: 460px; height: 419px; box-sizing: border-box; border: 1px solid #bfb39c; border-radius: 8px; background: #efece4"><div style="position: absolute; left: 31px; top: 92px; width: 398px; height: 168px; background: #c9dccb"></div></div><p style="margin: 10px 0 0">Today, big: 35%, and it opens empty</p></div>
+  <div><div style="position: relative; width: 320px; height: 156px; box-sizing: border-box; border: 1px solid #bfb39c; border-radius: 12px; background: #efece4"><div style="position: absolute; left: 0; top: 36px; width: 318px; height: 84px; background: #c9dccb"></div></div><p style="margin: 10px 0 0">New: 54%, and more as it grows</p></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tone: 'violet' }; }
+  renderVals() { return { mark: { amber: '#fbe6a2', emerald: '#c5ead6', rose: '#fbd3dc', sky: '#cbe5f8', violet: '#e2d4fa' }[this.state.tone], tone: (id) => this.setState({ tone: id }) }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The drawn highlighter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Amiri+Quran&family=Reem+Kufi:wght@500;600&family=Tajawal:wght@400;500;700&display=swap">
+<style>body{margin:0}.hl button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}.hl :focus-visible{outline:2px solid #2a576f;outline-offset:2px}.hl input[type=range]{accent-color:#1e3e2b}</style>
+</helmet>
+<div class="hl" style="width: 1440px; min-height: 900px; box-sizing: border-box; padding: 72px 80px; background: #f8f6f0; color: #2c221a; font: 400 17px/1.65 Tajawal, 'Segoe UI', sans-serif; display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 72px">
+<div>
+  <h1 style="margin: 0; font-family: 'Reem Kufi', Tajawal, sans-serif; font-weight: 600; word-spacing: .14em; font-size: 46px; line-height: 1.2">A highlighter for pages without text</h1>
+  <p style="margin: 14px 0 32px; font-size: 19px; color: #6e5e4f">Pick the highlighter and drag over the scanned page. The line is always straight. Try it here.</p>
+  <div style="display: flex; flex-direction: column; gap: 14px">
+    <p style="margin: 0"><b>Straight by itself.</b> It follows the line of print, also when the scan is a little tilted. Hold Shift to draw at any angle.</p>
+    <p style="margin: 0"><b>It fits the print.</b> The thickness takes the height of the line you touch. Switch that off to choose your own.</p>
+    <p style="margin: 0"><b>Colour and thickness together.</b> They are in one small drawer beside the highlighter. While you draw, the mouse wheel changes the thickness.</p>
+    <p style="margin: 0"><b>The same button as before.</b> On a page with text it marks the words. On a page without text it draws.</p>
+    <p style="margin: 0"><b>A line is a mark like any other.</b> Press it to write a note, change its colour or remove it, and find it in your marks list. The PDF file is not changed.</p>
+  </div>
+  <div style="display: flex; gap: 20px; margin-top: 30px"><button type="button" onClick="{{undo}}" style="height: 40px; padding-inline: 18px; border-radius: 10px; background: #1e3e2b; color: #fff">Undo the last line</button><button type="button" onClick="{{clear}}" style="height: 40px; padding-inline: 8px">Start again</button></div>
+</div>
+<div style="position: relative; background: #e9e5da; border-radius: 16px; height: 756px; overflow: hidden">
+  <div style="position: absolute; left: 28px; top: 120px; width: 52px; box-sizing: border-box; padding: 8px 6px; background: #f8f6f0; border-radius: 26px; box-shadow: 0 4px 18px rgba(44,34,26,.16); display: flex; flex-direction: column; align-items: center; gap: 6px; color: #2c221a">
+    <span style="width: 40px; height: 40px; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l6 15 2.4-6.2L20 10z"/></svg></span>
+    <span style="width: 40px; height: 40px; display: grid; place-items: center; background: rgba(44,34,26,.1); border-radius: 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Highlighter, chosen"><path d="M9 14l-4 4v2h4l2-2M8.5 13.5l3 3L21 7l-3-3z"/></svg></span>
+    <span style="width: 40px; height: 40px; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-4 4v-4H4z"/></svg></span>
+  </div>
+  <div style="position: absolute; left: 92px; top: 150px; z-index: 2; width: 208px; box-sizing: border-box; padding: 12px 14px 10px; background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #dcd4c3, 0 14px 34px rgba(44,34,26,.18); font-size: 15px">
+    <div style="display: flex; justify-content: space-between"><sc-for list="{{dots}}" as="d" hint-placeholder-count="5"><button type="button" aria-label="{{d.name}}" aria-pressed="{{d.on}}" onClick="{{d.pick}}" style="width: 32px; height: 32px; display: grid; place-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{d.fill}}; box-shadow: {{d.ring}}"></span></button></sc-for></div>
+    <div style="height: 48px; display: grid; place-items: center"><span style="width: 150px; height: {{sizePx}}; background: {{ink}}; border-radius: 3px"></span></div>
+    <label style="display: block; color: #6e5e4f">Thickness<input type="range" min="6" max="44" value="{{size}}" onChange="{{setSize}}" style="display: block; width: 100%; margin: 4px 0 6px"></label>
+    <label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" checked="{{fit}}" onChange="{{setFit}}" style="width: 16px; height: 16px; accent-color: #1e3e2b">Fit the print</label>
+  </div>
+  <div style="position: absolute; left: 312px; top: 34px; width: 460px; height: 690px; background: #f1e8d2; box-shadow: 0 3px 18px rgba(44,34,26,.2); transform: rotate(-.7deg)">
+    <div dir="rtl" lang="ar" style="position: absolute; inset: 64px 44px auto; font: 400 21px/38px Amiri, serif; color: #40352a; filter: blur(.35px)">
+      <sc-for list="{{lines}}" as="line" hint-placeholder-count="15"><div style="height: 38px; white-space: nowrap; text-align: {{line.side}}">{{line.text}}</div></sc-for>
+    </div>
+    <sc-for list="{{strokes}}" as="s" hint-placeholder-count="2"><div style="position: absolute; pointer-events: none; left: {{s.x}}; top: {{s.y}}; width: {{s.w}}; height: {{s.h}}; background: {{s.ink}}; transform-origin: 0 50%; transform: {{s.turn}}; border-radius: 3px; mix-blend-mode: multiply"></div></sc-for>
+    <div onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onWheel="{{wheel}}" style="position: absolute; inset: 0; cursor: crosshair; touch-action: none"></div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tone: 0, size: 26, fit: true, live: null, done: [{ x: 116, y: 181, w: 300, h: 28, a: 0, tone: 0 }, { x: 202, y: 409, w: 214, h: 28, a: 0, tone: 2 }] }; }
+  row(y) { const i = Math.max(0, Math.min(15, Math.floor((y - 64) / 38))); return 64 + i * 38 + 19; }
+  make(l) { const s = this.state; const dx = l.x2 - l.x1, dy = l.free ? l.y2 - l.y1 : 0; const fit = s.fit && !l.free; const h = fit ? 28 : s.size, y = fit ? this.row(l.y1) - 2 : l.y1; const w = l.free ? Math.hypot(dx, dy) : Math.abs(dx); return { x: l.free ? l.x1 : Math.min(l.x1, l.x2), y: y - h / 2, w, h, a: l.free ? Math.atan2(dy, dx) * 180 / Math.PI : 0, tone: s.tone }; }
+  renderVals() {
+    const s = this.state, base = ['#f7d55a', '#7fd3a9', '#f3a3b5', '#8cc8f0', '#bfa2f2'], names = ['Yellow', 'Green', 'Rose', 'Blue', 'Violet'];
+    const all = s.live ? [...s.done, this.make(s.live)] : s.done;
+    const text = ['القراءة الثانية', 'يُقرأ الكتاب مرتين: مرة ليُعرف، ومرة ليُنتفع به.', 'والقراءة الأولى سريعة، والثانية بطيئة متأنية.', 'فما وضعنا تحته خطًا ينتظر أن نعود إليه.', 'فنعود، ونكتب بجانبه سطرًا واحدًا لا غير.', 'وذلك السطر أنفع من الصفحة التي خرج منها.', '', 'في الهامش', 'كان الأولون يكتبون في الهامش، لا في كتاب آخر.', 'والهامش موضع الفكر من الكتاب، يلتقي فيه', 'كلام الكاتب وكلام القارئ في صفحة واحدة.', 'فاجعل كلامك قصيرًا، واجعله قريبًا من موضعه.', '', 'ثم اسأل نفسك بعد أيام: ماذا بقي في الذاكرة؟', 'فإن بقي السطر فقد بقيت الصفحة.'];
+    return { lines: text.map((t, i) => ({ text: t, side: i === 0 || i === 7 ? 'center' : 'right' })), size: s.size, sizePx: (s.fit ? 28 : s.size) + 'px', fit: s.fit, ink: base[s.tone],
+      strokes: all.map((k) => ({ x: k.x + 'px', y: k.y + 'px', w: k.w + 'px', h: k.h + 'px', ink: base[k.tone], turn: 'rotate(' + k.a + 'deg)' })),
+      dots: base.map((fill, i) => ({ name: names[i], fill, on: i === s.tone, ring: i === s.tone ? '0 0 0 2px #fff, 0 0 0 3.5px #2c221a' : 'none', pick: () => this.setState({ tone: i }) })),
+      setSize: (e) => this.setState({ size: Number(e.target.value), fit: false }), setFit: (e) => this.setState({ fit: e.target.checked }),
+      undo: () => this.setState({ done: s.done.slice(0, -1) }), clear: () => this.setState({ done: [] }),
+      down: (e) => { const n = e.nativeEvent; e.currentTarget.setPointerCapture(e.pointerId); this.setState({ live: { x1: n.offsetX, y1: n.offsetY, x2: n.offsetX, y2: n.offsetY, free: e.shiftKey } }); },
+      move: (e) => { if (!this.state.live) return; const n = e.nativeEvent; this.setState({ live: { ...this.state.live, x2: n.offsetX, y2: n.offsetY, free: e.shiftKey } }); },
+      up: () => { const l = this.state.live; if (!l) return; const k = this.make(l); this.setState({ live: null, done: k.w > 6 ? [...this.state.done, k] : this.state.done }); },
+      wheel: (e) => { if (this.state.live) this.setState({ fit: false, size: Math.max(6, Math.min(44, this.state.size + (e.deltaY < 0 ? 2 : -2))) }); } };
+  }
+}
+</script>
+</body>
+</html>

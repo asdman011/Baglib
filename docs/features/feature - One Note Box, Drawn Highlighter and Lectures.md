@@ -1,7 +1,7 @@
 # One note box, the drawn highlighter, the lectures and the Arabic ayah themes
 
-Status: **plan and drawing, waiting for the user's approval** (2026-12-25). Nothing of it is built.
-Drawing: https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg (the note box, the highlighter and the lecture can be tried there).
+Status: **approved by the user on 2026-12-25 ("I want to build it")**. Nothing of it is built yet; the build continues from another Claude account, see `docs/agents/Handover - Note Box, Highlighter and Lectures.md`.
+Drawing: sources in `docs/features/designs/note-box-highlighter-lectures/`; the artifact is private to the first account: https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg (the note box, the highlighter and the lecture can be tried there).
 
 ## What the user asked for
 

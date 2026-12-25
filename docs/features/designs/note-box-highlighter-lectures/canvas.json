@@ -1,0 +1,92 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T21:30:00Z"
+ },
+ "title": "One note box, the drawn highlighter and the lectures",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1500,
+   "title": "1. One note box",
+   "is_interactive": true
+  },
+  "NoteBox.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 320,
+   "h": 160,
+   "title": "The note box",
+   "is_interactive": true
+  },
+  "Everywhere.dc.html": {
+   "x": 0,
+   "y": 1620,
+   "w": 1440,
+   "h": 1040,
+   "title": "2. The same box on every screen",
+   "is_interactive": true
+  },
+  "Highlighter.dc.html": {
+   "x": 1520,
+   "y": 1620,
+   "w": 1440,
+   "h": 900,
+   "title": "3. The drawn highlighter",
+   "is_interactive": true
+  },
+  "Lecture.dc.html": {
+   "x": 0,
+   "y": 2770,
+   "w": 1440,
+   "h": 900,
+   "title": "4. A lecture",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Lecture-ar.dc.html": {
+   "x": 1520,
+   "y": 2770,
+   "w": 1440,
+   "h": 900,
+   "title": "The lecture in Arabic, dark",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "Lecture-narrow.dc.html": {
+   "x": 3040,
+   "y": 2770,
+   "w": 420,
+   "h": 820,
+   "title": "The lecture in a narrow window",
+   "is_interactive": true
+  },
+  "Lectures.dc.html": {
+   "x": 0,
+   "y": 3790,
+   "w": 1440,
+   "h": 900,
+   "title": "5. All lectures",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "NoteBox.dc.html",
+  "Everywhere.dc.html",
+  "Highlighter.dc.html",
+  "Lecture.dc.html",
+  "Lecture-ar.dc.html",
+  "Lecture-narrow.dc.html",
+  "Lectures.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

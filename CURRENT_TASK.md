@@ -1,3 +1,8 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — Handover of the note box, highlighter, lectures and ayah themes to the user's second Claude account
+
+- **Request:** "I want to build it, but with another account." This is the user's approval of the drawing and the plan.
+- **Done:** `docs/agents/Handover - Note Box, Highlighter and Lectures.md`, the sources of the drawing in `docs/features/designs/note-box-highlighter-lectures/`, the plan marked approved. Helpers and pictures are local, in `docs/agent-ops/handover/2026-12-25-note-box/`. **No app code was changed.**
+- **Next:** the session on the second account creates the Jira tasks and builds in the plan's order.
 ### 2026-12-25 — Claude Code (Opus 5.6) — Plan: one note box, a drawn highlighter, the lectures, the Arabic ayah themes (waiting for approval)
 
 - **Request:** the same comment box on every screen, also on one word of a poem; redesign it first; a straight drawn highlighter for PDF pages without text; simpler lectures; Arabic ayah themes by Neon. "Designs first and plan before doing anything … then I approve."

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A lecture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Amiri+Quran&family=Reem+Kufi:wght@500;600&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+.lc{--paper:#f8f6f0;--desk:#efece4;--card:#fff;--line:#dcd4c3;--ink:#2c221a;--soft:#6e5e4f;--act:#1e3e2b;--on:#fff;--src:#9a4508;--hov:rgba(44,34,26,.06);--now:#e4ecdf;font-family:Tajawal,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
+.lc[data-theme=dark]{--paper:#141f26;--desk:#0e161b;--card:#1c2a33;--line:#2a3e4b;--ink:#efece4;--soft:#a9bac5;--act:#8fd0a8;--on:#0e161b;--src:#e6ac63;--hov:rgba(239,236,228,.07);--now:#22383a}
+.lc button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}
+.lc :focus-visible{outline:2px solid var(--act);outline-offset:-2px;border-radius:8px}
+.lc .h:hover{background:var(--hov)}
+.lc .film button,.lc .film{color:#fff}
+.lc textarea::placeholder,.lc input::placeholder{color:var(--soft)}
+@media (max-width:820px){.lc .two{flex-direction:column!important}.lc .side{width:100%!important;border-inline-start:0!important;flex:1!important;min-height:0}.lc .left{flex:none!important;padding:0!important}.lc .film{border-radius:0!important}.lc .wide{display:none!important}.lc .strip{margin:0!important;border-radius:0!important}}
+</style>
+</helmet>
+<div class="lc" data-theme="{{theme}}" dir="{{dir}}" lang="{{lang}}" style="height: 100vh; min-height: 640px; display: flex; flex-direction: column; overflow: hidden; font-size: 16px; line-height: 1.6">
+  <header style="height: 56px; flex: none; display: flex; align-items: center; gap: 12px; padding-inline: 12px; border-bottom: 1px solid var(--line)">
+    <button class="h" type="button" aria-label="{{l.back}}" title="{{l.back}}" style="width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: {{flip}}"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+    <h1 style="margin: 0; font-family: 'Reem Kufi', Tajawal, sans-serif; font-weight: 600; word-spacing: .14em; font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.title}}</h1>
+    <label class="wide" style="flex: 1; display: flex; align-items: center; gap: 8px; color: var(--soft)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5"/></svg><input aria-label="{{l.find}}" placeholder="{{l.find}}" onInput="{{search}}" style="flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: none; font: inherit; color: var(--ink)"></label>
+    <span style="flex: 1 0 0"></span>
+    <button type="button" onClick="{{write}}" style="height: 36px; padding-inline: 16px; border-radius: 10px; background: var(--act); color: var(--on); font-weight: 500; white-space: nowrap">{{l.note}}</button>
+    <button class="h" type="button" aria-label="{{l.more}}" title="{{l.more}}" style="width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.500a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19 10.500a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg></button>
+  </header>
+  <div class="two" style="flex: 1; min-height: 0; display: flex">
+    <div class="left" style="flex: 1; min-width: 0; padding: 16px 20px; display: flex; flex-direction: column; background: var(--desk)">
+      <div class="film" dir="ltr" style="position: relative; width: 100%; aspect-ratio: 16 / 9; background: #18262c; border-radius: 14px; overflow: hidden">
+        <svg viewBox="0 0 960 540" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><path fill="#22363e" d="M0 0h960v540H0z"/><path fill="#2b444d" d="M80 70h420v250H80z"/><path stroke="#6f8d97" stroke-width="5" stroke-linecap="round" d="M120 130h250M120 170h320M120 210h200M120 250h270"/><path fill="#15222a" d="M610 540c0-120 50-172 130-172s130 52 130 172z"/><path fill="#c79a78" d="M740 236c36 0 58 26 58 62s-22 72-58 72-58-36-58-72 22-62 58-62z"/><path fill="#15222a" d="M680 292c-6-50 22-80 60-80s66 30 60 80c-14-26-34-36-60-36s-46 10-60 36z"/><path fill="#8a5a34" d="M560 430h190v110H580z"/></svg>
+        <button type="button" onClick="{{toggle}}" aria-label="{{playName}}" style="position: absolute; inset: 0 0 64px; width: 100%; display: grid; place-items: center"><sc-if value="{{paused}}" hint-placeholder-val="{{ true }}"><span style="width: 72px; height: 72px; border-radius: 50%; background: rgba(12,20,24,.72); display: grid; place-items: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span></sc-if></button>
+        <div style="position: absolute; inset: auto 0 0; padding: 26px 18px 10px; background: linear-gradient(transparent, rgba(8,14,17,.85))">
+          <div style="position: relative; height: 12px"><span style="position: absolute; inset: 4px 0 auto; display: flex; gap: 3px"><sc-for list="{{parts}}" as="p" hint-placeholder-count="3"><button type="button" title="{{p.name}}" aria-label="{{p.name}}" onClick="{{p.go}}" style="height: 5px; border-radius: 3px; flex: {{p.len}} 1 0; background: linear-gradient(90deg, #8fd0a8 {{p.done}}, rgba(255,255,255,.34) {{p.done}})"></button></sc-for></span>
+          <sc-for list="{{pins}}" as="n" hint-placeholder-count="2"><button type="button" title="{{n.text}}" aria-label="{{n.text}}" onClick="{{n.go}}" style="position: absolute; top: 0; left: {{n.at}}; width: 13px; height: 13px; margin-left: -6px; border-radius: 50%; background: {{n.fill}}; box-shadow: 0 0 0 2px #0f181c"></button></sc-for></div>
+          <div style="display: flex; align-items: center; gap: 16px; height: 34px; font-size: 14.5px"><button type="button" onClick="{{toggle}}" aria-label="{{playName}}" style="width: 28px; height: 28px; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{playIcon}}"/></svg></button><span>{{clock}} / 1:12</span><span style="flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis"><bdi>{{partNow}}</bdi></span><button type="button">1×</button><button type="button" aria-pressed="{{cc}}" onClick="{{caption}}" style="opacity: {{ccShade}}">CC</button><button type="button" aria-label="{{l.full}}" style="width: 28px; height: 28px; display: grid; place-items: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+        </div>
+        <sc-if value="{{cc}}" hint-placeholder-val="{{ false }}"><p dir="auto" style="position: absolute; inset: auto 8% 74px; margin: 0; text-align: center; font-size: 21px; pointer-events: none; text-shadow: 0 1px 4px #000">{{said}}</p></sc-if>
+      </div>
+      <div class="wide" style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden"><p dir="auto" style="margin: 0; padding: 8px 24px; text-align: center; text-wrap: balance; font-size: 26px; line-height: 1.5">{{said}}</p></div>
+      <div class="strip" style="flex: none; margin-top: 10px; background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); padding: 8px 10px 8px 16px; display: flex; align-items: flex-start; gap: 12px">
+        <span style="padding-top: 6px; color: var(--src); white-space: nowrap">{{stamp}}</span>
+        <textarea ref="{{pad}}" rows="1" aria-label="{{l.note}}" placeholder="{{l.hint}}" onInput="{{typing}}" onKeyDown="{{enter}}" style="flex: 1; min-width: 0; resize: none; height: 38px; box-sizing: border-box; padding: 6px 0; border: 0; outline: none; background: none; font: 400 17px/1.55 Tajawal, sans-serif; color: var(--ink)"></textarea>
+        <button class="h" type="button" aria-label="{{l.shot}}" title="{{l.shot}}" style="width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--soft)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l1.5-2.500h5L16 8h4v11H4zM12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
+      </div>
+    </div>
+    <aside class="side" style="width: 420px; flex: none; display: flex; flex-direction: column; border-inline-start: 1px solid var(--line); background: var(--paper)">
+      <div role="tablist" style="flex: none; display: flex; gap: 4px; padding: 10px 12px 8px"><sc-for list="{{tabs}}" as="b" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{b.on}}" onClick="{{b.pick}}" style="height: 34px; padding-inline: 12px; border-radius: 8px; background: {{b.bg}}; font-weight: {{b.w}}">{{b.name}}</button></sc-for></div>
+      <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 24px">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+          <sc-if value="{{r.part}}" hint-placeholder-val="{{ false }}"><button class="h" type="button" onClick="{{r.go}}" style="display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 14px 10px 6px; border-radius: 8px"><span style="flex: 1; font-family: 'Reem Kufi', Tajawal, sans-serif; font-weight: 600; word-spacing: .14em; font-size: 18px">{{r.text}}</span><span style="font-size: 13.5px; color: var(--soft)">{{r.time}}</span></button></sc-if>
+          <sc-if value="{{r.line}}" hint-placeholder-val="{{ true }}"><button class="h" type="button" aria-current="{{r.now}}" onClick="{{r.go}}" style="display: block; width: 100%; padding: 5px 10px; border-radius: 8px; font-size: 17px; line-height: 1.65; background: {{r.bg}}">{{r.text}}</button></sc-if>
+          <sc-if value="{{r.note}}" hint-placeholder-val="{{ false }}"><div style="margin: 6px 0 8px; padding: 8px 12px 10px; background: var(--card); border-radius: 10px; box-shadow: 0 0 0 1px var(--line)"><button type="button" onClick="{{r.go}}" style="color: var(--src); font-size: 14.5px">— {{r.time}}</button><p dir="auto" style="margin: 0; font-size: 17px; white-space: pre-wrap">{{r.text}}</p></div></sc-if>
+        </sc-for>
+        <sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><p style="margin: 16px 10px; color: var(--soft)">{{l.none}}</p></sc-if>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"lang":{"editor":"enum","options":["en","ar"],"default":"en"},"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); const ar = p.lang === 'ar'; this.state = { now: 25, play: false, tab: 'said', cc: false, q: '', at: null, notes: [{ at: 25, text: ar ? 'سطر واحد بجانب الموضع، لا في دفتر آخر.' : 'One line beside the place, not in another notebook.' }, { at: 47, text: ar ? 'أجرّب هذا في كتابي القادم.' : 'Try this with my next book.' }] }; this.pad = (e) => { this.box = e; }; }
+  componentWillUnmount() { clearInterval(this.timer); }
+  run(on) { clearInterval(this.timer); if (on) this.timer = setInterval(() => this.setState((s) => s.now >= 71 ? { play: false } : { now: s.now + 1 }), 1000); this.setState({ play: on }); }
+  renderVals() {
+    const s = this.state, lang = this.props.lang || 'en', ar = lang === 'ar', theme = this.props.theme || 'light';
+    const l = ar ? { back: 'كل المحاضرات', title: 'القراءة الثانية', find: 'ابحث فيما قيل', note: 'ملاحظة', more: 'المزيد', full: 'ملء الشاشة', hint: 'اكتب ما سمعت، أو /', shot: 'خذ صورة لهذه اللحظة', none: 'لا نتائج.', said: 'ما قيل', mine: 'ملاحظاتي' } : { back: 'All lectures', title: 'The second reading', find: 'Search what is said', note: 'Note', more: 'More', full: 'Full screen', hint: 'Write what you heard, or /', shot: 'Take a picture of this moment', none: 'Nothing found.', said: 'What is said', mine: 'My notes' };
+    const parts = ar ? [[0, 'مقدمة'], [20, 'القراءة الثانية'], [45, 'الهامش']] : [[0, 'Introduction'], [20, 'The second reading'], [45, 'The margin']];
+    const said = ar ? ['أهلًا بكم. حديثنا اليوم عن القراءة.', 'يُقرأ الكتاب مرتين: مرة ليُعرف، ومرة ليُنتفع به.', 'القراءة الأولى سريعة، والثانية بطيئة.', 'فماذا نصنع بما وضعنا تحته خطًا؟', 'نعود إليه.', 'ونكتب بجانبه سطرًا واحدًا.', 'وذلك السطر أنفع من الصفحة التي خرج منها.', 'فاجعل كلامك قصيرًا، واجعله قريبًا.', 'ولننظر الآن إلى مثال.', 'كان الأولون يكتبون في الهامش، لا في كتاب آخر.', 'والهامش موضع الفكر.', 'ثم اسأل نفسك بعد أيام: ماذا بقي؟', 'فإن بقي السطر فقد بقيت الصفحة.', 'والسلام عليكم.'] : ['Welcome. Today we talk about reading.', 'A book is read twice: once to know it, and once to use it.', 'The first reading is quick, and the second is slow.', 'So what do we do with what we underlined?', 'We come back to it.', 'And we write one line beside it.', 'That line is worth more than the page it came from.', 'So keep your words short, and keep them close.', 'Now let us look at an example.', 'The old scholars wrote in the margin, not in another book.', 'The margin is where the thinking is.', 'Then ask yourself days later: what stayed?', 'If the line stayed, the page stayed.', 'Thank you.'];
+    const num = (n) => new Intl.NumberFormat(ar ? 'ar-EG' : 'en', { minimumIntegerDigits: 1 }).format(n), clock = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+    const lines = said.map((text, i) => ({ at: i * 5, text })), active = Math.min(lines.length - 1, Math.floor(s.now / 5)), go = (at) => () => this.setState({ now: at });
+    const q = s.q.trim().toLowerCase(), fit = (t) => !q || t.toLowerCase().includes(q);
+    const all = [...parts.map(([at, text]) => ({ k: 0, at, text })), ...lines.map((x, i) => ({ k: 1, i, ...x })), ...s.notes.map((n) => ({ k: 2, ...n }))].sort((a, b) => (a.k === 2 ? Math.floor(a.at / 5) * 5 + 4 : a.at) - (b.k === 2 ? Math.floor(b.at / 5) * 5 + 4 : b.at) || a.k - b.k);
+    const rows = all.filter((x) => (s.tab === 'said' ? x.k !== 0 || !q : x.k === 2) && fit(x.text)).map((x) => ({ part: x.k === 0, line: x.k === 1, note: x.k === 2, text: x.text, time: clock(x.at), now: x.k === 1 && x.i === active, bg: x.k === 1 && x.i === active ? 'var(--now)' : 'transparent', go: go(x.at) }));
+    const cur = [...parts].reverse().find((p) => p[0] <= s.now);
+    const icons = { play: 'M8 5l12 7-12 7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z' };
+    return { l, lang, theme, dir: ar ? 'rtl' : 'ltr', flip: ar ? 'scaleX(-1)' : 'none', pad: this.pad, rows, none: rows.length === 0, said: lines[active].text, cc: s.cc, ccShade: s.cc ? 1 : .7, caption: () => this.setState({ cc: !s.cc }), clock: clock(s.now), stamp: clock(s.at === null ? s.now : s.at), partNow: cur[1], paused: !s.play, playIcon: s.play ? icons.pause : icons.play, playName: s.play ? (ar ? 'أوقف' : 'Pause') : (ar ? 'شغّل' : 'Play'), toggle: () => this.run(!s.play),
+      parts: parts.map(([at, name], i) => { const end = i < parts.length - 1 ? parts[i + 1][0] : 72, d = Math.max(0, Math.min(1, (s.now - at) / (end - at))); return { name, len: end - at, done: Math.round(d * 100) + '%', go: go(at) }; }),
+      pins: s.notes.map((n) => ({ text: n.text, at: (n.at / 72 * 100) + '%', fill: '#f0c33c', go: go(n.at) })),
+      tabs: [['said', l.said], ['mine', l.mine + ' · ' + num(s.notes.length)]].map(([id, name]) => ({ name, on: s.tab === id, bg: s.tab === id ? 'var(--hov)' : 'transparent', w: s.tab === id ? 700 : 400, pick: () => this.setState({ tab: id }) })),
+      search: (e) => this.setState({ q: e.target.value }), write: () => this.box && this.box.focus(),
+      typing: (e) => { const v = e.target.value; if (v.trim() && s.at === null) this.setState({ at: s.now }); if (!v.trim()) this.setState({ at: null }); e.target.style.height = '38px'; e.target.style.height = Math.min(150, e.target.scrollHeight) + 'px'; },
+      enter: (e) => { if (e.key !== 'Enter' || e.shiftKey || !e.target.value.trim()) return; e.preventDefault(); const text = e.target.value.trim(), at = s.at === null ? s.now : s.at; e.target.value = ''; e.target.style.height = '38px'; this.setState({ notes: [...s.notes, { at, text }], at: null }); } };
+  }
+}
+</script>
+</body>
+</html>
