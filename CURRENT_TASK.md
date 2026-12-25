@@ -1,3 +1,13 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — KEY-819: the notes screen, built
+
+- **Request:** "Build the notes screen as drawn", and folders that can be moved to another place in the list.
+- **Commits:** 4a59efa1, c2151b34, 89dcf337. What was built, how, and where it differs from the drawing: `docs/features/feature - Notes Screen and App Identity.md`, "As built".
+- **Data:** no database change and no new dependency. Notes are stored as before. `notes.folders.v1` has a new optional `order`.
+- **Vendor:** patches 0011 (a line's side) and 0012 (BagLib's own link addresses); `npm run check:vendor` is OK. **Run `npm run build:research-editor` as well as the renderer build**, or notes show links the old way.
+- **Checks:** 3,820 of 3,821 tests in the full run; the one failure was a phone link token that happened to end in "A" (1 in 16), and that test is corrected and passes. Both type checks, all builds. Live, off-screen: `guides=notes` in English light and Arabic dark, `bookmenu` in English, `marks` in Arabic, the short tours; by eye at 1440, 820 and 480 pixels wide.
+- **Not checked:** dragging a folder by hand (tested with drag events, the menu and the keyboard), touch, the user's own library, the installed copy.
+- **Left over:** throwaway profiles `.baglib-data/first-book-live-*` from these runs; the removal was blocked by a safety check.
+- **Next:** the bars of Library, Quran and Poetry wait until after version one.
 ### 2026-12-25 — Claude Code (Opus 5.6) — KEY-818 (fixed), KEY-819 (drawn, waiting for the user)
 
 - **Request:** design the notes screen and one identity for the whole app as an artifact; sources as a normal citation after a dash; a better list of notes; one tidy menu everywhere; one small tweak from the briefs. Also a canvas error, "invalid-note".
