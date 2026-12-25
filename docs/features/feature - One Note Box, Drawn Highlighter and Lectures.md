@@ -1,0 +1,90 @@
+# One note box, the drawn highlighter, the lectures and the Arabic ayah themes
+
+Status: **plan and drawing, waiting for the user's approval** (2026-12-25). Nothing of it is built.
+Drawing: https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg (the note box, the highlighter and the lecture can be tried there).
+
+## What the user asked for
+
+1. One pop-up for a comment or a note, with the same look on every screen: books, Quran (ayah, word, highlight), poetry (line, word), hadith, courses. Personalised for each screen.
+2. Comment on a single word, in poetry as in the Quran.
+3. Redesign that pop-up first: fewer empty margins, shortcuts, and "/" working everywhere. Think again about having two views. The big one (scratchpad) does not work and AFFiNE may be too heavy for it.
+4. On PDF pages without text: a highlighter that draws a straight line, with colour and thickness chosen together. Tested in pictures.
+5. Lectures: a similar way to write notes, without a pop-up, and a simpler screen. Too much is under the video now.
+6. Arabic ayah themes, translated by Neon through Antigravity.
+7. Designs and a plan first; build only after a yes.
+
+## What was found
+
+### The pop-up today (tried on a real PDF)
+- **The scratchpad opens empty and takes no typing.** The editor is a frame placed at level 71 (`quick-note-frame.ts`, `syncGeometry`), and the comment window is at level 1000 (`ReaderComments.tsx`), so the editor is behind its own window. Verified live. A regression, not a data loss: the words are kept.
+- **It is heavy for a comment.** Pressing "expand" loads the whole AFFiNE editor (a 6.4 MB script). Measured on this computer: 0.66 s until it shows, about 42 MB more memory, one 161 ms stall, and it stays loaded. The freeze the user feels was not reproduced; this cost is its likely cause (hypothesis).
+- **Little room to write.** Small view 264 × 157, about 37% for writing. Big view 460 × 419, about 35%.
+- Four different boxes do this one job: the reader's comment, `NoteSidePanel` (Quran, poetry, hadith), the personal commentary, and the lecture's own field. All but the scratchpad are plain fields without "/".
+- **A light editor exists already:** `StudyNoteEditor` (CodeMirror) has "/", `[[ ]]` links, live preview and Arabic lines, and writes the same Markdown that the notes log keeps and AFFiNE opens. No new dependency.
+- The Quran has "Note on this word" (`quran:hafs:1:4#w1`) in the other box. Poetry has notes on a line only.
+
+### Pages without text
+- Text highlights need a text layer. "Mark an area" draws a rectangle. The old ink layer has a free highlighter, but it is not straight and not in the marks list.
+- **Tested in pictures** on two of the user's scanned books (تهافت الفلاسفة, page 41; شرح لغة المحدث, page 31): a shaky line is turned into a straight one, the right row of print is found, a tilt of about half a degree is followed, and the height is taken from the print. Six lines of six. This was a separate script, not BagLib. Weak spots to handle: drawings, tables, and very dark scans, where it falls back to a plain straight line of the chosen thickness.
+
+### Lectures today
+- With the lecture list open, the page is 1,697 pixels long in a window of 852, so the transcript, the sections and the notes are out of sight while the video plays.
+- Under the video: six buttons, the linked book, a notes field, sections, an add-section field, and the transcript in a small box of its own.
+
+### Ayah themes
+- **An Arabic set exists and is complete:** `ayah-themes-ar.db`, 2,098 of 2,098 themes, no English left in it. It is installed in the user's own copy since 2026-11-01. BagLib uses it when the interface is Arabic, and the English one when the interface is English.
+- What is weak is the wording: it follows the English word by word («رفض بني إسرائيل الطعام السماوي» where one would say المنّ والسلوى), and many titles are too long for the margin.
+
+### Research
+Gemini was not signed in in the browser pane, so this was done with direct web searches.
+- Pop-ups that open over the text make it hard to read beside the note, and their boxes are too small: https://tomcritchlow.com/2019/02/12/annotations/
+- In Acrobat, highlighting a scan draws like a free pen, and people ask how to keep it straight; Ctrl or Shift is the usual answer, and OCR the usual advice: https://community.adobe.com/t5/acrobat-reader-discussions/how-to-highlight-in-straight-lines/m-p/10752550 . Firefox has the same request open: https://connect.mozilla.org/t5/ideas/drawing-on-pdfs-snap-to-straight-lines/idi-p/27131
+- Coursera's "Save Note" keeps a picture and the words said: https://blog.coursera.org/ready-for-retention-presenting-a-unified-note-taking-experience/ . A redesign study says people hardly used the button and took screenshots: https://ldeleon.webflow.io/notes-redesign (one student project; weak evidence)
+- A transcript one can search and press, with the video, helps moving in lectures; it was liked, but no gain in task results was measured: https://www.eecs.harvard.edu/~kgajos/papers/2014/kim-uist14-lecturescape.pdf
+- Unverified ideas, used as ideas only: hold to straighten (Apple Notes), notes as dots on the timeline.
+
+## The design
+
+### 1. One note box
+- **One view, not two.** It starts small and grows with the words. "Open in Notes" opens the full editor for pictures, tables and the canvas. The heavy editor loads only then.
+- The source is the title ("— Al-Fatihah 1:4 · مَـٰلِكِ"). One helping line by screen: the root of a Quran word, the meaning of a poem's word, the narrator of a hadith. Nothing is shown when there is nothing to show.
+- No Post, Cancel or Save. It is kept while it is written; Esc closes. Removing one can be undone.
+- Colour, review card, voice, picture and "Open in Notes" stand in one row. Keys: `/`, Alt+1 to 5, Ctrl+Enter, Esc.
+- It opens beside the words, not on them, and can be kept at the side.
+- "/" works in every field where a note is written, also in replies and in lectures.
+- Replies, status and "make this colour the usual one" stay, in ⋯.
+- **Every comment is a note** in the Notes screen, in its folder. The words are the same in both places.
+
+### 2. The highlighter
+- One button. On a page with text it marks words; on a page without text it draws.
+- Straight and fitted to the print. Shift draws at any angle. A small drawer has colour and thickness together; the wheel changes the thickness while drawing.
+- A drawn line is a mark: it is in the marks list, takes a note, changes colour and can be removed. The PDF is not changed.
+
+### 3. The lecture
+- The video, the sentence being said in large letters, and one line to write in. Nothing else under the video.
+- Beside it, one column: what is said, with the sections as its headings and your notes at their moments. A second tab has only your notes. Pressing a sentence goes to it.
+- Sections and notes are on the timeline. The time of a note is taken when you begin to write.
+- In ⋯: load or make the transcript again, the linked book, add the moment to a list, play the next one by itself, sections.
+- In a narrow window the video stays at the top and the column scrolls under it.
+- The first screen: go on where you stopped, then your series.
+
+### 4. Arabic ayah themes
+- Neon rewrites the 2,098 titles in the words of the Quran and of tafsir, and adds a short title for the margin where one is long. It sees the ayahs beside each title.
+- A second database is not needed. The existing Arabic file is replaced after a check: same ayahs, same count, no English, no ayah text changed, and Claude reads a sample of every surah. The old file is kept.
+- A choice in the Quran's options: themes in Arabic, in English, or as the interface.
+
+## Order of work
+
+1. The note box, with the repair of the scratchpad; first in the reader, then Quran, poetry (with one word), hadith, comments and replies.
+2. The drawn highlighter.
+3. The lectures, with the note line.
+4. Courses: the box beside a course page. The page is a separate view that covers BagLib's own windows, so this needs a trial first.
+- Alongside: the themes, by Neon.
+
+## Data, dependencies, risks
+
+- No new dependency and no download. A drawn line and a word in a poem fit in what is stored now (`location`, `[[poem:…#…]]`); no change to the database is expected.
+- Comments written before stay as they are and open in the new box.
+- Risk: the reader's comments are used by many live checks (`reader-comments-live`, `guides=marks`); they are updated with the box.
+- Risk: fitting to the print on dark or complicated scans. It falls back to a plain straight line.
+- Rights to the ayah themes: cleared by the user earlier (QUL data).
