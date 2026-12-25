@@ -179,7 +179,7 @@ export interface QuranSurahIntro { surahNumber: number; surahName: string; text:
 export interface QuranDivision { number: number; first: string; last: string; surahRuku?: number; }
 export interface QuranSajdah { number: number; reference: string; type: string; }
 export interface QuranStructure { juz: QuranDivision[]; hizb: QuranDivision[]; rub: QuranDivision[]; ruku: QuranDivision[]; manzil: QuranDivision[]; sajdah: QuranSajdah[]; }
-export interface QuranAyahTheme { theme: string; surahNumber: number; ayahFrom: number; ayahTo: number; keywords: string[]; totalAyahs: number; }
+export interface QuranAyahTheme { theme: string; /** A shorter title for the margin of the page, where the source has one. */ short?: string; surahNumber: number; ayahFrom: number; ayahTo: number; keywords: string[]; totalAyahs: number; }
 export interface QuranTopic { topicId: number; name: string; arabicName: string; parentId: number | null; thematicParentId: number | null; ontologyParentId: number | null; description: string; wikiLink: string; thematic: boolean; ontology: boolean; ayahs: { surah: number; ayah: number }[]; relatedTopics: number[]; }
 /** Subjects in some ayahs (a page, a surah), or in the whole Quran without `ranges`. */
 export interface QuranTopicListQuery { pack?: string; ranges?: { surah: number; from: number; to: number }[]; text?: string; offset?: number; limit?: number }

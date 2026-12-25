@@ -301,10 +301,10 @@ test('KEY-814: any installed translation, tafsir or word meanings can stand unde
 });
 
 test('KEY-814: how the screen was left is read back, and nonsense is not', () => {
-  const usual = { side: null, themes: false, zoom: 100, book: '', floating: true, meaning: 'off', expand: false, scroll: 40, barSide: null, barAt: .12, scope: 'page' };
+  const usual = { side: null, themes: false, themesIn: 'ui', zoom: 100, book: '', floating: true, meaning: 'off', expand: false, scroll: 40, barSide: null, barAt: .12, scope: 'page' };
   assert.deepEqual(parseQuranView({ side: 'juz', themes: true, zoom: 500, book: 'tafsir:1' }), { ...usual, side: 'juz', themes: true, zoom: 180, book: 'tafsir:1' });
   // What was saved before the lists had their own place, and nonsense.
-  assert.deepEqual(parseQuranView({ side: 'saved', zoom: 'big', book: 7, barAt: 'low', scope: 'page 5' }), usual);
-  const chosen = { ...usual, floating: false, meaning: 'ar', expand: true, scroll: 90, barSide: 'right', barAt: .5, scope: 'quran' };
+  assert.deepEqual(parseQuranView({ side: 'saved', zoom: 'big', book: 7, barAt: 'low', scope: 'page 5', themesIn: 'fr' }), usual);
+  const chosen = { ...usual, themesIn: 'en', floating: false, meaning: 'ar', expand: true, scroll: 90, barSide: 'right', barAt: .5, scope: 'quran' };
   assert.deepEqual(parseQuranView(chosen), chosen);
 });

@@ -1073,10 +1073,12 @@ export class QuranReader {
     const { preset } = this.source(id, 'ayah-theme');
     if (preset.profile !== 'hafs') throw new Error('invalid-resource');
     const database = await this.database(id, 'ayah-theme');
+    const short = (database.pragma('table_info(themes)') as { name: string }[]).some(column => column.name === 'short_theme') ? 'short_theme' : 'NULL';
     const rows = (ayah !== undefined
-      ? database.prepare('SELECT theme, surah_number, ayah_from, ayah_to, keywords, total_ayahs FROM themes WHERE surah_number = ? AND ayah_from <= ? AND ayah_to >= ? ORDER BY ayah_from, ayah_to').all(surah, ayah, ayah)
-      : database.prepare('SELECT theme, surah_number, ayah_from, ayah_to, keywords, total_ayahs FROM themes WHERE surah_number = ? ORDER BY ayah_from, ayah_to').all(surah)) as {
+      ? database.prepare(`SELECT theme, ${short} AS short, surah_number, ayah_from, ayah_to, keywords, total_ayahs FROM themes WHERE surah_number = ? AND ayah_from <= ? AND ayah_to >= ? ORDER BY ayah_from, ayah_to`).all(surah, ayah, ayah)
+      : database.prepare(`SELECT theme, ${short} AS short, surah_number, ayah_from, ayah_to, keywords, total_ayahs FROM themes WHERE surah_number = ? ORDER BY ayah_from, ayah_to`).all(surah)) as {
         theme: string;
+        short: string | null;
         surah_number: number;
         ayah_from: number;
         ayah_to: number;
@@ -1085,6 +1087,7 @@ export class QuranReader {
       }[];
     return rows.map(r => ({
       theme: r.theme,
+      ...(r.short?.trim() ? { short: r.short.trim() } : {}),
       surahNumber: r.surah_number,
       ayahFrom: r.ayah_from,
       ayahTo: r.ayah_to,

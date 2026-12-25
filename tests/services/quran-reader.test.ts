@@ -509,7 +509,13 @@ test('reader enforces strict Qira\'at reading profile isolation and Madani-first
     const hafsThemes = await add('ayah-theme/62', `CREATE TABLE themes(theme TEXT, surah_number INTEGER, ayah_from INTEGER, ayah_to INTEGER, keywords TEXT, total_ayahs INTEGER); INSERT INTO themes VALUES('Opening', 1, 1, 7, 'Praise', 7);`);
     const hafsSimilar = await add('similar-ayah/74', `CREATE TABLE similar_ayahs(verse_key TEXT, matched_ayah_key TEXT, matched_words_count INTEGER, coverage REAL, score REAL, match_words_range TEXT); INSERT INTO similar_ayahs VALUES('1:1', '27:30', 4, 1.0, 100.0, '[[1,4]]');`);
 
+    const arabicThemes = await add('ayah-theme/ar-baglib', `CREATE TABLE themes(theme TEXT, surah_number INTEGER, ayah_from INTEGER, ayah_to INTEGER, keywords TEXT, total_ayahs INTEGER, short_theme TEXT); INSERT INTO themes VALUES('حمد الله وسؤاله الهداية', 1, 1, 7, 'الحمد', 7, 'سؤال الهداية');`);
+
     reader = new QuranReader(root, packs);
+
+    // KEY-825: a short title is given where the file has one, and nothing where it has none.
+    assert.equal((await reader.ayahThemes(arabicThemes.id, 1))[0].short, 'سؤال الهداية');
+    assert.equal((await reader.ayahThemes(hafsThemes.id, 1, 2))[0].short, undefined);
 
     // 4. Test Warsh reading returns correct profile and verse 1 text
     const warshPassage = await reader.read({ script: warshScript.id, surah: 1, from: 1 });

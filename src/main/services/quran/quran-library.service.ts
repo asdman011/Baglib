@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, rm, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { QuranCategory, QuranJob, QuranError, QuranPack, QuranResource } from '../../../shared/types/quran';
@@ -14,6 +14,7 @@ export class QuranLibraryService {
   private transfers = Promise.resolve();
   private controllers = new Map<string, AbortController>();
   private disposed = false;
+  private readonly renewed = new Set<string>();
   constructor(readonly root: string, private readonly fetchHtml: (path: string) => Promise<string>, private readonly install: QuranInstaller, private readonly changed: () => void = () => {}) {
     this.store = new QuranStore(root);
   }
@@ -58,6 +59,22 @@ export class QuranLibraryService {
     this.controllers.set(job.id, new AbortController());
     this.update(job);
     return job;
+  }
+  /**
+   * KEY-825: files BagLib makes itself change with a new version. An installed copy that differs from the supplied one is
+   * replaced; the old one goes only after the new one is in place.
+   */
+  async renew(files: ReadonlyMap<string, string>): Promise<string[]> {
+    const old: string[] = [];
+    for (const [id, filename] of files) {
+      const packs = this.store.packs().filter(pack => canonicalResourceId(pack.resource.id) === id);
+      if (!packs.length) continue;
+      const digest = createHash('sha256').update(await readFile(filename)).digest('hex');
+      if (!packs.some(pack => pack.digest === digest)) old.push(id);
+    }
+    if (this.disposed || !old.length) return [];
+    for (const id of old) this.renewed.add(id);
+    return this.enqueue(old, async job => files.get(job.resourceId) ?? null, false);
   }
   enqueue(ids: string[], transfer: (job: QuranJob, signal: AbortSignal) => Promise<string | null>, keepInstalled = true): string[] {
     if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string' || !this.store.resource(id))) throw new Error('invalid-resource');
@@ -108,6 +125,9 @@ export class QuranLibraryService {
         const pack = await this.install({ root: this.root, id: job.id, archive: filename, resource }, controller.signal);
         if (controller.signal.aborted || this.disposed) return;
         this.store.savePack(pack);
+        if (this.renewed.delete(resource.id)) for (const old of this.store.packs()) {
+          if (old.id !== pack.id && canonicalResourceId(old.resource.id) === resource.id) await this.remove(old.id).catch(() => this.store.removePack(old.id));
+        }
         this.update({ ...job, state: 'complete' });
       } catch (cause) {
         if (this.disposed) return;

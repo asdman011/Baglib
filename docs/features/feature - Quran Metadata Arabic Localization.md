@@ -35,3 +35,6 @@ Published release ZIP package:
 `repos/Quran/QUL Developer Resources/Arabic metadata - Baglib/baglib-quran-arabic-metadata.zip` with complete `manifest.json` and Arabic `README.md`.
 Pipeline verification: All 6 automated pipeline tests pass (`validate.test.mjs`, `build.test.mjs`). See [QUL](QUL.md) and [Quran Resource Contracts](Quran%20Resource%20Contracts.md).
 
+## 2026-12-25 — KEY-825
+
+`ayah-themes-ar.db` was replaced: new titles and a `short_theme` column; `manifest.json` has its new hash. The hash above and the release ZIP hold the first translation. See "One Note Box, Drawn Highlighter and Lectures", "As built".

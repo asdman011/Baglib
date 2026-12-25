@@ -3368,6 +3368,8 @@ export const enTranslations = {
     quranSurahIntroReadMore: "Read more",
     quranSurahIntroReadLess: "Show less",
     quranThemes: "Ayah themes",
+    quranThemesIn: "Themes in",
+    quranThemesInUi: "App language",
     quranTheme: "Theme",
     quranThemeAyahs: "Theme (Ayahs {from}–{to})",
     quranTopics: "Quranic Concepts",

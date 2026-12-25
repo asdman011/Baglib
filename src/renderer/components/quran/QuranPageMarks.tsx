@@ -42,7 +42,7 @@ export function QuranThemeTitles({ themes, lines }: { themes: readonly QuranAyah
   }, [wanted, lines, themes]);
   return <div ref={box}>{themes.map((theme, index) => <p key={`${theme.surahNumber}:${theme.ayahFrom}`} data-quran-theme-title={`${theme.surahNumber}:${theme.ayahFrom}-${theme.ayahTo}`} dir="auto" title={theme.theme} data-tint={index % 2}
     style={{ left: `calc(100% + ${NOTE_ROOM}px)`, top: tops[index] ?? wanted[index], visibility: tops.length === themes.length ? undefined : 'hidden' }}
-    className="pointer-events-none absolute line-clamp-4 w-32 border-l-2 border-current pl-2 text-start text-xs leading-relaxed text-amber-700 data-[tint='1']:text-sky-700 dark:text-amber-300 dark:data-[tint='1']:text-sky-300">{theme.theme}</p>)}</div>;
+    className="pointer-events-none absolute line-clamp-4 w-32 border-l-2 border-current pl-2 text-start text-xs leading-relaxed text-amber-700 data-[tint='1']:text-sky-700 dark:text-amber-300 dark:data-[tint='1']:text-sky-300">{theme.short ?? theme.theme}</p>)}</div>;
 }
 
 /** A quiet mark outside the page, to its right, level with the line where the ayah begins; notes on one line share it. */

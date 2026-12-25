@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 /** How the Quran screen was left: the side list, the size of the page, what is shown on it, and the book under the ayahs. */
 export interface QuranViewPrefs {
-  side: QuranSide | null; themes: boolean; zoom: number; book: string;
+  side: QuranSide | null; themes: boolean; /** The language of the ayah themes; `ui` follows the interface. */ themesIn: 'ui' | 'ar' | 'en'; zoom: number; book: string;
   /** The pages before and after stand beside the page, greyed. */
   floating: boolean;
   /** What a word means, beside its button. */
@@ -21,7 +21,7 @@ export type QuranScope = 'page' | 'surah' | 'quran';
 export const QURAN_VIEW_SETTING = 'quran.view.v1';
 export const QURAN_ZOOM = { least: 60, most: 180, step: 10 };
 export const QURAN_SCROLL = { least: 10, most: 150, step: 10 };
-const DEFAULTS: QuranViewPrefs = { side: null, themes: false, zoom: 100, book: '', floating: true, meaning: 'off', expand: false, scroll: 40, barSide: null, barAt: .12, scope: 'page' };
+const DEFAULTS: QuranViewPrefs = { side: null, themes: false, themesIn: 'ui', zoom: 100, book: '', floating: true, meaning: 'off', expand: false, scroll: 40, barSide: null, barAt: .12, scope: 'page' };
 
 export function parseQuranView(value: unknown): QuranViewPrefs {
   const saved = value && typeof value === 'object' ? value as Partial<QuranViewPrefs> : {};
@@ -30,6 +30,7 @@ export function parseQuranView(value: unknown): QuranViewPrefs {
   return {
     side: one(['surahs', 'juz', null] as const, saved.side, null),
     themes: saved.themes === true,
+    themesIn: one(['ui', 'ar', 'en'] as const, saved.themesIn, 'ui'),
     zoom: Math.round(within(saved.zoom, QURAN_ZOOM.least, QURAN_ZOOM.most, 100)),
     book: typeof saved.book === 'string' ? saved.book : '',
     floating: saved.floating !== false,

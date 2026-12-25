@@ -1,3 +1,14 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — KEY-825: Arabic ayah themes rewritten, with a language choice
+
+- **Request:** part of the approved handover; the user moved the writing from Neon to a Claude agent.
+- **What it is:** `docs/features/feature - One Note Box, Drawn Highlighter and Lectures.md`, "As built", Arabic ayah themes.
+- **Files:** `quran-library.service.ts` (renew), `ipc/quran.ts`, `quran-reader.ts`, `types/quran.ts`, `QuranOptions`, `QuranPageMarks`, `QuranReaderView`, `quran-view-prefs.ts`, both locales, `scripts/ayah-themes-live`, three test files.
+- **Local data, not committed:** `repos/Quran/QUL Developer Resources/Arabic metadata - Baglib/ayah-themes-ar.db` and its `manifest.json` were replaced. The old file is `.baglib-data/ayah-themes/ayah-themes-ar.before.db`; `install.py` beside it writes the new one again.
+- **Data:** no change to BagLib's own database, no new dependency.
+- **Checks:** full suite, both type checks, both builds; `ayah-themes-live` in Arabic light and English dark (8 points each), which also saw an older installed copy being replaced.
+- **Not checked:** the installed copy; a narrow window. The titles were read by sample, not one by one, and not by a scholar.
+- **Disk:** drive D: was full during this work; only throwaway profiles made in this session were deleted.
+- **Next:** KEY-822, KEY-823, KEY-824.
 ### 2026-12-25 — Claude Code (Opus 5.6) — KEY-821: one note box, built
 
 - **Request:** build the approved handover (note box, highlighter, lectures, courses, Arabic ayah themes), with before and after pictures. The themes were moved from Neon to a Claude agent by the user (KEY-825, written, not installed yet).

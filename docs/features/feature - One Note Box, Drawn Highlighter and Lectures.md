@@ -1,6 +1,6 @@
 # One note box, the drawn highlighter, the lectures and the Arabic ayah themes
 
-Status: **approved by the user on 2026-12-25 ("I want to build it")**. The note box is built (KEY-821, see "As built"); the rest follows in the order below.
+Status: **approved by the user on 2026-12-25 ("I want to build it")**. The note box (KEY-821) and the Arabic ayah themes (KEY-825) are built, see "As built"; the rest follows in the order below.
 Drawing: sources in `docs/features/designs/note-box-highlighter-lectures/`; the artifact is at https://claude.ai/artifact/UPQZtyJXqBmXhvuLZYAJY7 (the first one, https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg, is private to the first account) (the note box, the highlighter and the lecture can be tried there).
 
 ## What the user asked for
@@ -69,7 +69,7 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - The first screen: go on where you stopped, then your series.
 
 ### 4. Arabic ayah themes
-- Neon rewrites the 2,098 titles in the words of the Quran and of tafsir, and adds a short title for the margin where one is long. It sees the ayahs beside each title.
+- (Done by a Claude agent instead, on the user's word, 2026-12-25.) Neon rewrites the 2,098 titles in the words of the Quran and of tafsir, and adds a short title for the margin where one is long. It sees the ayahs beside each title.
 - A second database is not needed. The existing Arabic file is replaced after a check: same ayahs, same count, no English, no ayah text changed, and Claude reads a sample of every surah. The old file is kept.
 - A choice in the Quran's options: themes in Arabic, in English, or as the interface.
 
@@ -101,3 +101,12 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - A picture and a recording are seen in the box (`note-media-preview.ts`). One press on the microphone records; closing the box ends the recording and keeps it.
 - A comment changed in the Notes screen changes in an open book, and in an open box that is not being written in.
 - Live checks: `scripts/note-box-live` (new; en/ar, dark, narrow), `reader-comments-live`, `key786-live`, `first-book-live`.
+
+### Arabic ayah themes (KEY-825, 2026-12-25)
+- All 1,049 places (2,098 rows, each stored twice) have a new title and a short one, written by a Sonnet agent with the ayahs beside it. Claude read every fourth title of each surah and the 19 the agent was unsure of; a script checked places, count and letters. No scholar has reviewed them.
+- The file is `ayah-themes-ar.db` in the local Quran resources (git-ignored, shipped by the installer), with one new column, `short_theme`. The reader uses the column only where it exists. Ayahs, keywords and counts are as before.
+- The margin of the Mushaf shows the short title; the study panel and the tooltip show the full one.
+- An installed copy that differs from the one BagLib supplies is replaced at start (`QuranLibraryService.renew`), for the files BagLib makes itself (`…/ar-baglib`); the old copy goes only after the new one is in place.
+- Quran options, under the themes switch: "Themes in": app language, English or Arabic. Kept with the other view settings (`themesIn`). Shown only when themes are installed in both languages.
+- The English titles are the source's own and stay long; the margin cuts them after four lines, as before.
+- Live check: `scripts/ayah-themes-live`.

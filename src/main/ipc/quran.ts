@@ -196,6 +196,7 @@ export function registerQuranIpc(): void {
         if ((await stat(filename).catch(() => null))?.isFile()) files.set(preset.id, filename);
       }
       service.enqueue([...files.keys()], async job => files.get(job.resourceId) || null);
+      await service.renew(new Map([...files].filter(([id]) => id.endsWith('/ar-baglib')))).catch(error => console.warn('[baglib/quran] The Arabic files were not renewed:', error));
     }
     return service;
   })().catch(error => { initializing = undefined; throw error; });

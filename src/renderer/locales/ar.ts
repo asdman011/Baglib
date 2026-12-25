@@ -3368,6 +3368,8 @@ export const arTranslations = {
     quranSurahIntroReadMore: "قراءة المزيد",
     quranSurahIntroReadLess: "طي",
     quranThemes: "محاور الآيات",
+    quranThemesIn: "لغة المحاور",
+    quranThemesInUi: "لغة التطبيق",
     quranTheme: "الموضوع",
     quranThemeAyahs: "الموضوع (الآيات {from}–{to})",
     quranTopics: "المفاهيم القرآنية",

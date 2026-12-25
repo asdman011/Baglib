@@ -145,3 +145,27 @@ test('downloaded executable SQLite schema and unsupported active formats are rej
   await writeFile(zip, zipSync({ 'worker.js': strToU8('unsafe()') }));
   await assert.rejects(installPackage(root, randomUUID(), zip, resource), /unsupported-format/);
 }));
+
+test('a file BagLib supplies that has changed replaces the installed copy, once (KEY-825)', async () => fixture(async root => {
+  const make = async (name: string, theme: string) => {
+    const database = new Database(path.join(root, name));
+    database.exec('CREATE TABLE themes(theme TEXT)'); database.prepare('INSERT INTO themes VALUES (?)').run(theme); database.close();
+    return path.join(root, name);
+  };
+  const service = new QuranLibraryService(root, async () => listing, async request => installPackage(request.root, request.id, request.archive, request.resource));
+  await service.initialize();
+  const settled = async (count: number) => { for (let i = 0; i < 100 && (service.busy || service.store.jobs().filter(job => job.state === 'complete').length < count); i++) await new Promise(resolve => setTimeout(resolve, 20)); };
+  try {
+    await service.refresh('quran-script');
+    const old = await make('old.db', 'old'), fresh = await make('new.db', 'new');
+    assert.deepEqual(await service.renew(new Map([[resource.id, fresh]])), [], 'nothing is installed by a renewal');
+    service.enqueue([resource.id], async () => old); await settled(1);
+    const first = service.store.packs()[0];
+    assert.deepEqual(await service.renew(new Map([[resource.id, old]])), [], 'the same file is left alone');
+    assert.equal((await service.renew(new Map([[resource.id, fresh]]))).length, 1); await settled(2);
+    const packs = service.store.packs();
+    assert.equal(packs.length, 1); assert.notEqual(packs[0].id, first.id); assert.notEqual(packs[0].digest, first.digest);
+    assert.deepEqual(await readdir(path.join(root, 'packs')), [packs[0].id], 'the old copy is gone');
+    assert.deepEqual(await service.renew(new Map([[resource.id, fresh]])), []);
+  } finally { await service.dispose(); }
+}));
