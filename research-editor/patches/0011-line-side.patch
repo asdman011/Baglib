@@ -1,0 +1,38 @@
+diff --git a/blocksuite/affine/blocks/list/src/list-block.ts b/blocksuite/affine/blocks/list/src/list-block.ts
+index 37fd910..f3cd9f5 100644
+--- a/blocksuite/affine/blocks/list/src/list-block.ts
++++ b/blocksuite/affine/blocks/list/src/list-block.ts
+@@ -169,7 +169,13 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel>
+         class=${'affine-list-block-container'}
+         dir=${this.model.props.textDirection$?.value && this.model.props.textDirection$.value !== 'auto'
+           ? this.model.props.textDirection$.value
+-          : 'auto'}
++          : ((
++              globalThis as { baglibLineSide?: (text: string) => string }
++            ).baglibLineSide?.(
++              this.model.props.text.deltas$.value
++                .map(op => (typeof op.insert === 'string' ? op.insert : ''))
++                .join('')
++            ) ?? 'auto')}
+         style="${textAlignStyle}"
+       >
+         <div
+diff --git a/blocksuite/affine/blocks/paragraph/src/paragraph-block.ts b/blocksuite/affine/blocks/paragraph/src/paragraph-block.ts
+index 87ffd26..ad63f26 100644
+--- a/blocksuite/affine/blocks/paragraph/src/paragraph-block.ts
++++ b/blocksuite/affine/blocks/paragraph/src/paragraph-block.ts
+@@ -304,7 +304,13 @@ export class ParagraphBlockComponent extends CaptionedBlockComponent<ParagraphBl
+         })}
+         dir=${this.model.props.textDirection$?.value && this.model.props.textDirection$.value !== 'auto'
+           ? this.model.props.textDirection$.value
+-          : 'auto'}
++          : ((
++              globalThis as { baglibLineSide?: (text: string) => string }
++            ).baglibLineSide?.(
++              this.model.props.text.deltas$.value
++                .map(op => (typeof op.insert === 'string' ? op.insert : ''))
++                .join('')
++            ) ?? 'auto')}
+         style="${textAlignStyle}"
+         data-has-collapsed-siblings="${collapsedSiblings.length > 0}"
+       >

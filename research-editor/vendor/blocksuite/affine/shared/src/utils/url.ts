@@ -6,6 +6,15 @@ const ALLOWED_SCHEMES = new Set([
   'sftp',
   'mailto',
   'tel',
+  // BagLib's own places: the host opens them, never the browser.
+  'baglib-link',
+  'quran',
+  'sunnah',
+  'poetry',
+  'book',
+  'note',
+  'media',
+  'person',
 ]);
 
 // https://publicsuffix.org/

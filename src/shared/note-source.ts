@@ -1,0 +1,186 @@
+/**
+ * KEY-819: a source in a note reads as a citation: the passage, then a dash and where it is from ("— Al-Fatihah 1:4",
+ * "— المتنبي", "— al-Faruqi, Al Tawhid, p. 31"). The note itself is kept as before, with its `[[target|label]]` link, so
+ * folders, links between notes, search and exports go on reading it, and notes written before change by themselves.
+ */
+import { SURAH_NAMES_AR, SURAH_NAMES_EN } from './quran-wird';
+import { parseBookTarget, parseQuranTarget, splitRelation, studyLinks, validStudyTarget } from './study-notes';
+import { normalizeArabicText } from './utils/text-normalizer';
+
+export type CitationLang = 'ar' | 'en';
+/** What is known of a source beyond its link: the poet, the hadith's number, the book's author. */
+export interface SourceFacts {
+  /** The words of the source itself. */
+  passage?: string;
+  author?: string;
+  title?: string;
+  /** The hadith's collection and number. */
+  collection?: string;
+  number?: string;
+}
+
+const digits = (value: string | number, lang: CitationLang) => lang === 'ar' ? String(value).replace(/\d/gu, digit => '٠١٢٣٤٥٦٧٨٩'[+digit]) : String(value);
+
+/** "Al Tawhid: Its Implications for Thought and Life (Issues in …)" is cited as "Al Tawhid"; the whole title is in the hint. */
+export function shortTitle(title: string): string {
+  const whole = title.replace(/\s+/gu, ' ').trim();
+  const cut = whole.split(/\s*[:：(（[؛]|\s+[-–—]\s+/u)[0].trim();
+  return cut.length >= 4 ? cut : whole;
+}
+
+/** Where a passage is from, without the dash. `label` is what the link was given when it was written. */
+export function citation(target: string, label: string, lang: CitationLang, facts: SourceFacts = {}): string {
+  const said = label && label !== target ? label.trim() : '';
+  const quran = parseQuranTarget(target);
+  if (quran) {
+    const name = (lang === 'ar' ? SURAH_NAMES_AR : SURAH_NAMES_EN)[quran.surah - 1] ?? String(quran.surah);
+    const range = quran.to > quran.from ? `${digits(quran.from, lang)}–${digits(quran.to, lang)}` : digits(quran.from, lang);
+    return lang === 'ar' ? `${name}: ${range}` : `${name} ${quran.surah}:${range}`;
+  }
+  if (target.startsWith('sunnah:') && facts.collection && facts.number) return lang === 'ar' ? `${facts.collection}: ${digits(facts.number, lang)}` : `${facts.collection} ${facts.number}`;
+  if (target.startsWith('poetry:') && facts.author) return facts.author.trim();
+  const book = parseBookTarget(target);
+  if (book && (facts.title || facts.author)) {
+    const page = book.page ? lang === 'ar' ? `ص ${digits(book.page, lang)}` : `p. ${book.page}` : '';
+    return [facts.author?.trim(), facts.title && shortTitle(facts.title), page].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
+  }
+  return said || target;
+}
+
+const CITED = /^(?:quran|sunnah|poetry|book|media):/u;
+/** A passage or a page, and not another note, a recording or a person. */
+export const isSourceTarget = (target: string) => CITED.test(target) && validStudyTarget(target);
+
+export interface NoteSource {
+  target: string;
+  label: string;
+  /** The source's words as they stand in the note, when the note has them. */
+  passage: string;
+  /** What the note begins with: the link and those words. The rest is the reader's own. */
+  lead: string;
+  body: string;
+}
+
+const plain = (text: string) => normalizeArabicText(text.replace(/[*_>«»“”"﴿﴾]/gu, ' ').replace(/\p{M}|ـ/gu, ''), { normalizeTaaMarbuta: false }).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+
+/**
+ * The source a note stands under: a link alone on its first line. The paragraph after it belongs to it as well when it
+ * holds the source's words (`passage`, as BagLib has them), or a part of them: that is how a note begun from a selection
+ * was written. Anything else is the reader's.
+ */
+export function noteSource(content: string, passage = ''): NoteSource | null {
+  const first = /^\s*(\[\[[^\]\n]+\]\])[ \t]*(?:\n|$)/u.exec(content);
+  if (!first) return null;
+  const link = studyLinks(first[1])[0];
+  if (!link || link.embed || link.relation || !isSourceTarget(link.target)) return null;
+  let at = first[0].length, said = '';
+  const next = /^(?:[ \t]*\n)*([^\n]+(?:\n(?![ \t]*\n)[^\n]+)*)/u.exec(content.slice(at));
+  if (next && passage) {
+    const words = plain(next[1]), whole = plain(passage);
+    if (words && whole && (whole === words || ` ${whole} `.includes(` ${words} `))) { said = next[1].replace(/^>\s?/gmu, '').trim(); at += next[0].length; }
+  }
+  const gap = /^(?:[ \t]*\n)*/u.exec(content.slice(at))![0].length;
+  return { target: link.target, label: link.label, passage: said, lead: content.slice(0, at).trimEnd(), body: content.slice(at + gap) };
+}
+/** The note again, with other words of the reader's own. */
+export const withSource = (source: Pick<NoteSource, 'lead'> | null, body: string): string => source ? body.trim() ? `${source.lead}\n\n${body.replace(/^\n+/u, '')}` : source.lead : body;
+
+/** A note's text for reading elsewhere (a message, a document): each link is its citation, alone on a line after a dash. */
+export function readableNote(content: string, cite: (target: string, label: string) => string): string {
+  return content.split('\n').map(line => {
+    const links = studyLinks(line);
+    if (!links.length) return line;
+    const alone = links.length === 1 && !line.replace(line.slice(links[0].start, links[0].end), '').trim();
+    let text = line;
+    for (const link of links.reverse()) text = text.slice(0, link.start) + (alone && isSourceTarget(link.target) ? '— ' : '') + cite(link.target, link.label) + text.slice(link.end);
+    return text;
+  }).join('\n');
+}
+
+/**
+ * In the block editor a link is its citation, and carries this address: the link as it is written in the note, and the words
+ * shown for it. When those words are still there on saving, the link goes back exactly as it was; when the reader changed
+ * them, they are its new label. The address travels with a canvas, so this holds after BagLib is closed.
+ */
+const LINK_SCHEME = 'baglib-link:';
+export interface EditorDelta { insert?: unknown; attributes?: Record<string, unknown> }
+type Cite = (target: string, label: string) => string;
+
+/** The target a citation in the editor opens, or null for another address. */
+export function editorLinkTarget(href: string): string | null {
+  return readAddress(href)?.target ?? null;
+}
+function readAddress(href: unknown): { inner: string; shown: string; target: string; label: string } | null {
+  if (typeof href !== 'string' || !href.startsWith(LINK_SCHEME)) return null;
+  try {
+    const [inner, shown] = JSON.parse(decodeURIComponent(href.slice(LINK_SCHEME.length))) as [string, string];
+    const parts = linkParts(inner);
+    return parts && typeof shown === 'string' ? { inner, shown, target: parts.target, label: parts.label } : null;
+  } catch { return null; }
+}
+/** The parts of a `[[…]]` the editor can show as a citation; null for what it keeps as written, such as a recording. */
+function linkParts(inner: string): { head: string; target: string; label: string } | null {
+  const [head, ...rest] = inner.split('|');
+  const { target } = splitRelation(head);
+  if (!validStudyTarget(target) || target.startsWith('voice:')) return null;
+  return { head, target, label: rest.join('|') || target };
+}
+function cited(inner: string, alone: boolean, cite: Cite, attributes: Record<string, unknown> = {}): EditorDelta | null {
+  const parts = linkParts(inner);
+  if (!parts) return null;
+  const shown = (alone && isSourceTarget(parts.target) ? '— ' : '') + cite(parts.target, parts.label);
+  return { insert: shown, attributes: { ...attributes, link: LINK_SCHEME + encodeURIComponent(JSON.stringify([inner, shown])) } };
+}
+const LINK = /(?<!!)\[\[([^\]\n]+)\]\]/gu;
+
+/** The links of one line as citations. A line shown before (kept with a canvas) is told again, in the language of now. */
+export function showLinks(delta: EditorDelta[], cite: Cite): EditorDelta[] {
+  const line = delta.map(part => typeof part.insert === 'string' ? part.insert : '\uFFFC').join('');
+  const only = /^\s*\[\[[^\]\n]+\]\]\s*$/u.test(line);
+  return delta.flatMap((part): EditorDelta[] => {
+    if (typeof part.insert !== 'string' || part.attributes?.code) return [part];
+    const known = readAddress(part.attributes?.link);
+    if (known) return part.insert === known.shown ? [cited(known.inner, known.shown.startsWith('— '), cite, part.attributes) ?? part] : [part];
+    if (part.attributes?.link || !part.insert.includes('[[')) return [part];
+    const out: EditorDelta[] = [];
+    let at = 0;
+    for (const found of part.insert.matchAll(LINK)) {
+      const shown = cited(found[1], only, cite, part.attributes);
+      if (!shown) continue;
+      if (found.index > at) out.push({ ...part, insert: part.insert.slice(at, found.index) });
+      out.push(shown);
+      at = found.index + found[0].length;
+    }
+    if (!at) return [part];
+    if (at < part.insert.length) out.push({ ...part, insert: part.insert.slice(at) });
+    return out;
+  });
+}
+/** The citations of one line as links again. A link the reader formatted in part is one link still. */
+export function writeLinks(delta: EditorDelta[]): EditorDelta[] {
+  const out: EditorDelta[] = [];
+  for (let at = 0; at < delta.length; at++) {
+    const link = delta[at].attributes?.link, known = readAddress(link);
+    if (!known) { out.push(delta[at]); continue; }
+    let text = String(delta[at].insert ?? '');
+    while (at + 1 < delta.length && delta[at + 1].attributes?.link === link) text += String(delta[++at].insert ?? '');
+    const label = text.replace(/^\s*—\s*/u, '').replace(/[[\]|\r\n]/gu, ' ').trim();
+    if (label) out.push({ insert: text === known.shown ? `[[${known.inner}]]` : `[[${known.inner.split('|')[0]}|${label}]]` });
+  }
+  return out;
+}
+/** The citations of one line as plain words, for a page or a document outside BagLib. */
+export const plainLinks = (delta: EditorDelta[]): EditorDelta[] => delta.map(part => {
+  if (!readAddress(part.attributes?.link)) return part;
+  const { link: _link, ...attributes } = part.attributes!;
+  return { ...part, attributes };
+});
+/** Every line of a document as the block editor keeps it: paragraphs, lists, and the cells of tables. */
+export function eachLine(value: unknown, change: (delta: EditorDelta[]) => EditorDelta[], skip: (value: Record<string, unknown>) => boolean = () => false): void {
+  if (Array.isArray(value)) { for (const item of value) eachLine(item, change, skip); return; }
+  if (!value || typeof value !== 'object') return;
+  const record = value as Record<string, unknown>;
+  if (skip(record)) return;
+  if (Array.isArray(record.delta)) { record.delta = change(record.delta as EditorDelta[]); return; }
+  for (const item of Object.values(record)) eachLine(item, change, skip);
+}

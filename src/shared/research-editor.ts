@@ -7,6 +7,8 @@ export interface ResearchEditorAppearance {
   lang: 'ar' | 'en';
   dir: 'rtl' | 'ltr';
   fontScale: number;
+  /** KEY-819: the note has the whole width of its screen, with its lines in a column in the middle. */
+  wide?: boolean;
 }
 export interface ResearchEditorBlob { bytes: Uint8Array; type: string }
 export interface ResearchEditorAssets {
@@ -113,6 +115,8 @@ export interface ResearchEditorBridge {
    * card of its own (false). Present means the cards also offer to move themselves into the text.
    */
   quoteInline?(): boolean;
+  /** KEY-819: notes only. How a link to a source reads in the text: "Al-Fatihah 1:4", without the dash. */
+  citation?(target: string, label: string): string;
   quickNote?: {
     onMarkdownChange?(markdown: string): void;
     onHashQuery?(query: string | null): void;
@@ -145,6 +149,7 @@ export function applyResearchEditorAppearance(root: HTMLElement, value: Research
   root.setAttribute('data-theme', value.theme);
   root.classList.toggle('dark', value.theme === 'dark');
   root.style.colorScheme = value.theme;
+  root.dataset.wideNote = String(!!value.wide);
   root.style.setProperty('--baglib-font-scale', String(value.fontScale));
   root.style.setProperty('--affine-font-base', `${16 * value.fontScale}px`);
   root.style.fontSize = `${16 * value.fontScale}px`;

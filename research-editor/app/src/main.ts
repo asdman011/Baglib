@@ -20,6 +20,8 @@ import { apparatusSchemas, apparatusStoreExtensions, apparatusViewExtensions, lo
 import { bridge } from './bridge';
 import { BaglibBlobSource } from './blob-source';
 import { picturesIn, picturesOut } from './note-pictures';
+import { eachLine, editorLinkTarget, plainLinks, showLinks, writeLinks } from '../../../src/shared/note-source';
+import { lineSide } from '../../../src/shared/line-side';
 import './style.css';
 import './host-style.css';
 import type { ManuscriptDocument } from '../../../src/shared/manuscripts';
@@ -58,6 +60,12 @@ import { Signal, effect } from '@preact/signals-core';
 import { Subject } from 'rxjs';
 
 import { BaglibCanvasTextFonts } from './fonts';
+
+// KEY-819: most of a line's words decide its side (patch 0011 asks here).
+(globalThis as { baglibLineSide?: typeof lineSide }).baglibLineSide = lineSide;
+/** KEY-819: `[[quran:hafs:1:4|…]]` reads as its citation in a note. */
+const codeBlock = (value: Record<string, unknown>) => value.flavour === 'affine:code';
+const citeLinks = (blocks: unknown) => { const cite = bridge?.citation; if (cite) eachLine(blocks, delta => showLinks(delta, (target, label) => cite.call(bridge, target, label)), codeBlock); };
 
 editorEffects();
 
@@ -567,6 +575,7 @@ async function mount() {
       const original = job.docToSnapshot(editor.doc);
       const snapshot = original && prepareApparatusExport(original);
       if (!snapshot) throw new Error('snapshot-export-failed');
+      if (quickNoteMode) eachLine(snapshot.blocks, plainLinks);
       return {
         markdown: (await new MarkdownAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot })).file,
         html: (await new HtmlAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot })).file,
@@ -607,6 +616,7 @@ async function mount() {
           const pictures = picturesIn(markdown);
           const snapshot = await adapter.toDocSnapshot({ file: pictures.markdown, assets: job.assetsManager });
           pictures.place(snapshot.blocks);
+          if (quickNoteMode) citeLinks(snapshot.blocks);
           const doc = await job.snapshotToDoc(snapshot);
           if (!doc) throw new Error('markdown-import-failed');
           loaded = doc;
@@ -676,6 +686,7 @@ async function mount() {
             snapshot.blocks.children.splice(at >= 0 ? at : snapshot.blocks.children.length, 0, note);
           }
         }
+        if (quickNoteMode) citeLinks(snapshot.blocks);
         next.meta.setDocMeta(snapshot.meta.id, snapshot.meta as never);
         const loaded = await job.snapshotToDoc(snapshot as never);
         if (!loaded) throw new Error('snapshot-import-failed');
@@ -720,6 +731,7 @@ async function mount() {
       }
       // KEY-757: in a note a voice block goes back to its `![[voice:…]]` text, so the note keeps its recording.
       const withPictures = picturesOut(snapshot.blocks, { voice: quickNoteMode });
+      if (quickNoteMode) eachLine(snapshot.blocks, writeLinks);
       const result = await new MarkdownAdapter(job, editor.doc.provider).fromDocSnapshot({ snapshot });
       return withPictures(result.file || '').replace(/\n+$/u, '');
     },
@@ -944,14 +956,18 @@ async function mount() {
       else if (target.url) void bridge.sources?.open(target.url).catch(bridge.error);
     });
     const isBaglibTargetUrl = (url: string) => /^(note|quran|sunnah|book|poetry|media|person|baglib|https?):/i.test(url.trim());
+    // KEY-819: a citation opens its source; the link's own bar would show its address.
+    for (const type of ['mouseover', 'mouseenter', 'pointerenter', 'pointerover']) document.addEventListener(type, event => {
+      if (event.composedPath().some(node => node instanceof HTMLAnchorElement && editorLinkTarget(node.getAttribute('href') || ''))) event.stopPropagation();
+    }, true);
     let downPos = { x: 0, y: 0 };
     document.addEventListener('pointerdown', event => { downPos = { x: event.clientX, y: event.clientY }; }, true);
     document.addEventListener('click', event => {
-      if (editor.mode === 'edgeless') return;
+      if (editor.mode === 'edgeless' && !event.composedPath().some(node => node instanceof HTMLAnchorElement && editorLinkTarget(node.getAttribute('href') || ''))) return;
       if (Math.hypot(event.clientX - downPos.x, event.clientY - downPos.y) >= 5) return;
       for (const node of event.composedPath()) {
         if (node instanceof HTMLAnchorElement) {
-          const href = node.getAttribute('href') || '';
+          const href = editorLinkTarget(node.getAttribute('href') || '') ?? (node.getAttribute('href') || '');
           if (isBaglibTargetUrl(href)) {
             event.preventDefault();
             event.stopPropagation();

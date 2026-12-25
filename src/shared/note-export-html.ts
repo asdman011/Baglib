@@ -2,6 +2,7 @@
  * KEY-776: a note as a web page or a PDF, as the Editor exports a manuscript. The block editor gives the note's HTML;
  * this wraps it as one page in the reading direction, with readable Arabic and Latin type.
  */
+import { lineSide } from './line-side';
 import { MANUSCRIPT_TEMPLATES, type ManuscriptTemplate } from './manuscript-templates';
 
 export const MAX_NOTE_HTML = 20 * 1024 * 1024;
@@ -44,6 +45,7 @@ export function noteHtmlDocument(title: string, html: string, lang: 'ar' | 'en')
   table { border-collapse: collapse; width: 100%; }
   td, th { border: 1px solid #cbd2d9; padding: 0.35em 0.6em; text-align: start; }
   pre, code { font-family: "IBM Plex Mono", Consolas, monospace; direction: ltr; unicode-bidi: isolate; }
+  .note-source { margin: 1.5em 0; text-align: center; } .note-passage { font-family: "Amiri", "Noto Naskh Arabic", serif; font-size: 1.5em; line-height: 2; margin: 0; text-align: center; } .note-from { margin: 0; color: #9a4508; text-align: center; }
   @page { margin: 18mm; }
 </style>
 </head>
@@ -53,6 +55,12 @@ ${inertNoteHtml(bodyOf(html))}
 </body>
 </html>
 `;
+}
+
+/** KEY-819: puts what a note is about over its text: the passage, then a dash and where it is from. */
+export function withPassageHtml(html: string, passage: string, from: string): string {
+  const side = lineSide(passage), over = `<section class="note-source">${passage ? `<p class="note-passage" dir="${side}">${escapeHtml(passage).replace(/\n/gu, '<br>')}</p>` : ''}<p class="note-from">— ${escapeHtml(from)}</p></section>`;
+  return /<body[^>]*>/iu.test(html) ? html.replace(/<body[^>]*>/iu, body => body + over) : over + html;
 }
 
 /** The Editor's templates, as headings to start a note with. */

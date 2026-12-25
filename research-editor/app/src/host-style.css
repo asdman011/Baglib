@@ -41,3 +41,16 @@ html[data-canvas-print='true'] edgeless-dragging-area-rect,
 html[data-canvas-print='true'] affine-drag-handle-widget,
 html[data-canvas-print='true'] affine-viewport-overlay-widget { display: none !important; }
 html[data-canvas-print='true'] .edgeless-background { background-image: none !important; background-color: #fff !important; }
+
+/* KEY-819: in a note a source reads as its citation, in the one colour that says where a text is from. */
+affine-link a[href^='baglib-link:'],
+affine-link a[href^='baglib-link:'] * { color: #9a4508 !important; text-decoration: none; cursor: pointer; }
+affine-link a[href^='baglib-link:']:hover * { text-decoration: underline; }
+[data-theme='dark'] affine-link a[href^='baglib-link:'],
+[data-theme='dark'] affine-link a[href^='baglib-link:'] * { color: #e6ac63 !important; }
+/* In the notes screen the lines stand under the note's title: the same column, whatever the width. */
+html[data-quick-note='true'][data-wide-note='true'] .affine-page-root-block-container { padding-inline: max(28px, calc((100vw - 704px) / 2 + 28px)) !important; padding-bottom: 30vh !important; }
+@media (max-width: 640px) { html[data-quick-note='true'][data-wide-note='true'] .affine-page-root-block-container { padding-inline: 20px !important; } }
+html[data-quick-note='true'][data-wide-note='true'] .affine-page-viewport { padding-inline: 0 !important; }
+html[data-quick-note='true'][data-wide-note='true'] .affine-paragraph-rich-text-wrapper { line-height: 1.75; }
+html[data-quick-note='true'] .affine-page-viewport { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent; }

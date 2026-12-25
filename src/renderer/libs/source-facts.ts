@@ -1,0 +1,74 @@
+import { useEffect, useMemo, useReducer } from 'react';
+import { citation, isSourceTarget, noteSource, type NoteSource, type SourceFacts } from '../../shared/note-source';
+import { parseBookTarget, studyLinks } from '../../shared/study-notes';
+import type { SunnahCollectionId } from '../../shared/types/sunnah';
+import type { TranslationKey } from '../translations';
+import { corpusFacts } from '../utils/corpus-lookup';
+import { collectionKeys } from '../utils/sunnah-collections';
+
+/**
+ * KEY-819: what BagLib knows of the sources that notes stand under: the ayah's words, the hadith's number, the poet. They
+ * do not change while BagLib runs, so each is read once. A source that cannot be read (its pack is not installed) is
+ * asked for again the next time it is shown.
+ */
+type Facts = SourceFacts & { collectionId?: SunnahCollectionId };
+const known = new Map<string, Facts>();
+const asked = new Map<string, Promise<void>>();
+const readable = (target: string) => isSourceTarget(target) && !target.startsWith('book:') && !target.startsWith('media:');
+
+function ask(target: string): Promise<void> {
+  if (known.has(target) || !readable(target)) return Promise.resolve();
+  let job = asked.get(target);
+  if (!job) {
+    job = corpusFacts(target).then(facts => { if (facts) known.set(target, facts); }, () => {}).finally(() => { asked.delete(target); });
+    asked.set(target, job);
+  }
+  return job;
+}
+/** Reads what a note's links are about before the note is shown; it is shown all the same when that takes too long. */
+export async function readyFacts(content: string, wait = 1200): Promise<void> {
+  const jobs = [...new Set(studyLinks(content).map(link => link.target))].filter(target => readable(target) && !known.has(target)).slice(0, 60).map(ask);
+  if (jobs.length) await Promise.race([Promise.all(jobs), new Promise(resolve => setTimeout(resolve, wait))]);
+}
+
+export interface CiteWith { lang: 'ar' | 'en'; t: (key: TranslationKey) => string; books: readonly { id: string; title: string; author?: string }[] }
+export function factsOf(target: string, by: CiteWith): SourceFacts {
+  const book = parseBookTarget(target);
+  if (book) { const found = by.books.find(item => item.id === book.id); return found ? { title: found.title, author: found.author || undefined } : {}; }
+  const facts = known.get(target) ?? {};
+  const name = facts.collectionId && collectionKeys[facts.collectionId];
+  return name ? { ...facts, collection: by.t(name) } : facts;
+}
+export const cite = (target: string, label: string, by: CiteWith): string => citation(target, label, by.lang, factsOf(target, by));
+
+/** The words of a source, once they are read. */
+export const passageOf = (target: string): string => known.get(target)?.passage ?? '';
+
+/** Draws again once the sources of these notes are read. */
+export function useSourceFacts(targets: readonly (string | null | undefined)[]): number {
+  const [version, again] = useReducer((value: number) => value + 1, 0);
+  const wanted = targets.filter((target): target is string => !!target).join('\n');
+  useEffect(() => {
+    const jobs = wanted.split('\n').filter(target => target && readable(target) && !known.has(target)).map(ask);
+    if (!jobs.length) return;
+    let alive = true;
+    void Promise.all(jobs).then(() => { if (alive) again(); });
+    return () => { alive = false; };
+  }, [wanted]);
+  return version;
+}
+
+/** The source a note stands under, with its words as BagLib has them. */
+export const sourceOf = (content: string): NoteSource | null => {
+  const link = noteSource(content);
+  return link && noteSource(content, known.get(link.target)?.passage);
+};
+export function useNoteSource(content: string): { source: NoteSource | null; passage: string } {
+  const target = useMemo(() => noteSource(content)?.target ?? null, [content]);
+  const version = useSourceFacts([target]);
+  return useMemo(() => {
+    const source = sourceOf(content);
+    return { source, passage: source ? source.passage || known.get(source.target)?.passage || '' : '' };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content, version]);
+}

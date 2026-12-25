@@ -8,7 +8,7 @@ import { parseBookTarget, parseQuranTarget, savedAyahNote, studyLinks } from './
 import type { PersonalList, PersonalListItemKind } from './personal-lists';
 import type { LectureSeries } from './lecture-series';
 import { noteTargets } from './note-targets';
-import type { NotesFiling } from './notes-filing';
+import { inPlace, type NotesFiling } from './notes-filing';
 
 export type NotesRoot = 'my' | 'quran' | 'sunnah' | 'library' | 'poetry' | 'lectures' | 'courses' | 'other';
 export const NOTES_ROOTS: NotesRoot[] = ['my', 'quran', 'sunnah', 'library', 'poetry', 'lectures', 'courses', 'other'];
@@ -106,6 +106,11 @@ export function notesInFolder<Note extends TreeNote>(notes: Note[], path: string
 
 /** The child folder ids under a path that hold notes, in a natural order (surahs and chapters by number). */
 export function childFolders(counts: Map<string, number>, path: string, filing?: NotesFiling): string[] {
+  return inPlace(naturalFolders(counts, path, filing), filing?.placed?.[path]);
+}
+/** The first folders, in the reader's order. */
+export const rootFolders = (filing?: NotesFiling): NotesRoot[] => inPlace(NOTES_ROOTS, filing?.placed?.['']) as NotesRoot[];
+function naturalFolders(counts: Map<string, number>, path: string, filing?: NotesFiling): string[] {
   const depth = path.split('/').length + 1;
   const children = [...counts.keys()].filter(key => key.startsWith(path + '/') && key.split('/').length === depth);
   // Folders with names of their own go by the place they have, and then by name.

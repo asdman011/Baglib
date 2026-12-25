@@ -304,7 +304,13 @@ export class ParagraphBlockComponent extends CaptionedBlockComponent<ParagraphBl
         })}
         dir=${this.model.props.textDirection$?.value && this.model.props.textDirection$.value !== 'auto'
           ? this.model.props.textDirection$.value
-          : 'auto'}
+          : ((
+              globalThis as { baglibLineSide?: (text: string) => string }
+            ).baglibLineSide?.(
+              this.model.props.text.deltas$.value
+                .map(op => (typeof op.insert === 'string' ? op.insert : ''))
+                .join('')
+            ) ?? 'auto')}
         style="${textAlignStyle}"
         data-has-collapsed-siblings="${collapsedSiblings.length > 0}"
       >

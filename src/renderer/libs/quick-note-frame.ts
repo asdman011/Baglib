@@ -25,6 +25,8 @@ export interface QuickNoteSlotCallbacks {
   loadCanvas?: () => Promise<StudyNoteCanvas | null>;
   /** KEY-715: something in the note changed, also when only the canvas changed. */
   onDocChange?: () => void;
+  /** KEY-819: how far the note's text is scrolled, and how much of it is out of sight. */
+  onScroll?: (top: number, room: number) => void;
 }
 
 class QuickNoteFrameController {
@@ -97,6 +99,9 @@ class QuickNoteFrameController {
     this.appearanceListeners.add(listener);
     return () => { this.appearanceListeners.delete(listener); };
   }
+
+  /** KEY-819: reads what a note's links are about, so that they are shown as citations from the start. */
+  prepare: ((markdown: string) => Promise<void>) | null = null;
 
   private places = new Map<HTMLElement, QuickNoteSlotCallbacks>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -197,7 +202,7 @@ class QuickNoteFrameController {
     this.baseline = null;
     this.clearFocusRetry();
     try {
-      const canvas = await this.callbacks?.loadCanvas?.().catch(() => null) ?? null;
+      const [canvas] = await Promise.all([this.callbacks?.loadCanvas?.().catch(() => null) ?? null, this.prepare?.(markdown).catch(() => undefined)]);
       if (canvas && this.session.loadNoteCanvas) {
         await this.session.loadNoteCanvas(canvas.snapshot, toEditorMarkdown(markdown), canvas.mode, canvas.markdownHash === noteMarkdownHash(markdown));
       } else {
@@ -374,6 +379,8 @@ class QuickNoteFrameController {
   replaceHashTag(slot: HTMLElement | null, tag: string): boolean {
     return this.here(slot) && (this.session?.replaceHashTag?.(tag) ?? false);
   }
+
+  emitScroll(top: number, room: number) { if (!this.syncing) this.callbacks?.onScroll?.(top, room); }
 
   /** KEY-715: the note changed in the editor (text or canvas). */
   emitDocChange() {

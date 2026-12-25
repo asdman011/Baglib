@@ -1,6 +1,8 @@
 import { AlignmentType, Bookmark, Document, Footer, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, Paragraph, TextRun, type ParagraphChild } from 'docx';
 import { DEFAULT_WORD_LAYOUT, WORD_MARGINS, WORD_PAGE_SIZES, type WordLayout } from '../../shared/word-export';
 import { parseNoteTarget, studyLinks, type StudyLink } from '../../shared/study-notes';
+import { citation, isSourceTarget } from '../../shared/note-source';
+import { lineSide } from '../../shared/line-side';
 import { notePictures, picturesAsWords } from '../../shared/note-pictures';
 import type { PictureFile } from './note-pictures';
 import type { ExportNote } from '../../shared/markdown-export';
@@ -21,6 +23,8 @@ export interface DocxLabels {
   contents: string;
   /** Names of typed relationships (decision S4); a coined one is shown as written. */
   relations: Record<string, string>;
+  /** The language sources are named in. */
+  lang?: 'ar' | 'en';
 }
 
 const LATIN_FONT = 'Calibri';
@@ -81,6 +85,9 @@ function lineChildren(line: string, bookmarks: Map<string, string>, labels: Docx
   let last = 0;
   for (const link of studyLinks(line)) {
     children.push(...inlineRuns(line.slice(last, link.start), base));
+    // KEY-819: a source alone on its line stands after a dash, as it does in the notes.
+    const alone = !line.slice(0, link.start).trim() && !line.slice(link.end).trim() && isSourceTarget(link.target);
+    if (alone) children.push(...scriptRuns('— ', base));
     children.push(...linkChildren(link, bookmarks, labels, base));
     last = link.end;
   }
@@ -93,17 +100,20 @@ function linkChildren(link: StudyLink, bookmarks: Map<string, string>, labels: D
   if (link.relation) children.push(...scriptRuns(`[${labels.relations[link.relation] ?? link.relation}] `, { ...base, bold: true, color: '047857', size: 20 }));
   const note = parseNoteTarget(link.target);
   const anchor = note ? bookmarks.get(note.id) : undefined;
-  const runs = scriptRuns(link.label, { ...base, color: '047857', underline: Boolean(anchor) });
+  const runs = scriptRuns(shownLink(link, labels.lang ?? 'ar'), { ...base, color: '047857', underline: Boolean(anchor) });
   children.push(...(anchor ? [new InternalHyperlink({ anchor, children: runs })] : runs));
   return children;
 }
 
-/** Whether a line reads right to left: its first letter, ignoring link targets, is Arabic. */
+/** An ayah by the name of its surah, in the language of the label it was given; other sources by their label. */
+const shownLink = (link: StudyLink, lang: 'ar' | 'en') => link.target.startsWith('quran:') && !/[^\d\s:٠-٩–-]/u.test(link.label) ? citation(link.target, link.label, lang) : link.label;
+
+/** Whether a line reads right to left: most of its words, ignoring link targets, are Arabic (KEY-819). */
 function rightToLeft(line: string, fallback: boolean): boolean {
   let shown = line;
   for (const link of studyLinks(line).reverse()) shown = shown.slice(0, link.start) + link.label + shown.slice(link.end);
-  const letter = /\p{L}/u.exec(shown)?.[0];
-  return letter ? ARABIC.test(letter) : fallback;
+  const side = lineSide(shown);
+  return side === 'auto' ? fallback : side === 'rtl';
 }
 
 const paragraphAnchor = /[ \t]\^[A-Za-z0-9-]{1,64}[ \t]*$/u;

@@ -335,6 +335,7 @@ export function registerStudyNotesIpc(): void {
     const { notesToDocx } = await import('../services/notes-docx'); // KEY-740: Word library on first export
     const buffer = await notesToDocx(notes, books, {
       title: text.docxTitle, contents: text.docxContents, exported: text.docxExported, book: text.docxBook, tags: text.docxTags, aliases: text.docxAliases, updated: text.docxUpdated,
+      lang: lang === 'ar' ? 'ar' : 'en',
       relations: { supports: text.relationSupports, refutes: text.relationRefutes, explains: text.relationExplains, answers: text.relationAnswers, example: text.relationExample, contrasts: text.relationContrasts, questions: text.relationQuestions },
     }, lang === 'ar', today, wordLayout(layout), await picturesOfNotes(notes, assets()));
     const file = choice.filePath.toLowerCase().endsWith('.docx') ? choice.filePath : `${choice.filePath}.docx`;

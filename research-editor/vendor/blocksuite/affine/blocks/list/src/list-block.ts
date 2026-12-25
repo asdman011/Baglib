@@ -169,7 +169,13 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel> 
         class=${'affine-list-block-container'}
         dir=${this.model.props.textDirection$?.value && this.model.props.textDirection$.value !== 'auto'
           ? this.model.props.textDirection$.value
-          : 'auto'}
+          : ((
+              globalThis as { baglibLineSide?: (text: string) => string }
+            ).baglibLineSide?.(
+              this.model.props.text.deltas$.value
+                .map(op => (typeof op.insert === 'string' ? op.insert : ''))
+                .join('')
+            ) ?? 'auto')}
         style="${textAlignStyle}"
       >
         <div
