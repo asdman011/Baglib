@@ -55,7 +55,7 @@ test('the phone link answers only on its token path, with a strict page policy',
     const origin = new URL(url).origin;
     assert.equal((await request(`${origin}/`)).status, 404);
     assert.equal((await request(`${origin}/p/wrong-token`)).status, 404);
-    assert.equal((await request(`${url.slice(0, -1)}A`)).status, 404);
+    assert.equal((await request(`${url.slice(0, -1)}${url.endsWith("A") ? "E" : "A"}`)).status, 404);
     const page = await request(url);
     assert.equal(page.status, 200);
     const csp = String(page.headers['content-security-policy']);
