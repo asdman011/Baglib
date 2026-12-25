@@ -9,6 +9,8 @@ import { exportableStudyNotes } from '../../shared/study-note-export';
 import type { ExportFile } from '../../shared/markdown-export';
 
 const prefix = 'study.note.v1:';
+/** The kinds of knowledge the notes log shows as notes: a canvas can stand beside any of them. */
+const NOTE_TYPES = "'note','study_note','reading_reflection'";
 export class StudyNotesService {
   constructor(private settings: ISettingsRepository,private db?: Database) {}
   list(id?:string): StudyNote[] {
@@ -64,7 +66,7 @@ export class StudyNotesService {
   /** KEY-736: the notes that have a canvas. */
   canvasIds(): string[] {
     if (!this.db) return [];
-    return (this.db.prepare("SELECT c.knowledge_id AS id FROM study_note_canvas c JOIN knowledge k ON k.id = c.knowledge_id WHERE k.knowledge_type='study_note' AND k.deleted_at IS NULL").all() as { id: string }[]).map(row => row.id);
+    return (this.db.prepare(`SELECT c.knowledge_id AS id FROM study_note_canvas c JOIN knowledge k ON k.id = c.knowledge_id WHERE k.knowledge_type IN (${NOTE_TYPES}) AND k.deleted_at IS NULL`).all() as { id: string }[]).map(row => row.id);
   }
   /** KEY-715: keeps the canvas beside the note. The note itself must exist; its Markdown is saved by `save`. */
   saveCanvas(id: string, value: { snapshot: string; markdownHash: string; mode: StudyNoteCanvasMode }): void {
@@ -73,7 +75,7 @@ export class StudyNotesService {
     if (typeof value.markdownHash !== 'string' || !/^[0-9a-f]{1,8}-[0-9a-f]{1,8}$/u.test(value.markdownHash)) throw new Error('invalid-canvas');
     if (value.mode !== 'page' && value.mode !== 'edgeless') throw new Error('invalid-canvas');
     if (!this.db) return;
-    if (!this.db.prepare("SELECT 1 FROM knowledge WHERE id=? AND knowledge_type='study_note'").get(id)) throw new Error('invalid-note');
+    if (!this.db.prepare(`SELECT 1 FROM knowledge WHERE id=? AND knowledge_type IN (${NOTE_TYPES})`).get(id)) throw new Error('invalid-note');
     this.db.prepare(`INSERT INTO study_note_canvas(knowledge_id, snapshot, markdown_hash, mode, updated_at) VALUES(?,?,?,?,?)
       ON CONFLICT(knowledge_id) DO UPDATE SET snapshot=excluded.snapshot, markdown_hash=excluded.markdown_hash, mode=excluded.mode, updated_at=excluded.updated_at`)
       .run(id, value.snapshot, value.markdownHash, value.mode, new Date().toISOString());

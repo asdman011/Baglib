@@ -88,3 +88,25 @@ test('KEY-715: a note keeps its canvas beside its Markdown, and the canvas goes 
   assert.equal(service.getCanvas(note.id), null);
   db.close();
 });
+
+test('KEY-715: a note written from a passage in the reader keeps a canvas too', async () => {
+  const { migrations } = await import('../../src/main/database/migrations');
+  const { runMigrations } = await import('../../src/main/database/migrator');
+  const { noteMarkdownHash } = await import('../../src/shared/study-notes');
+  const db = new Database(':memory:');
+  db.pragma('foreign_keys = ON');
+  runMigrations(db, migrations);
+  const service = new StudyNotesService(new SqliteSettingsRepository(db), db);
+  const insert = db.prepare('INSERT INTO knowledge(id, knowledge_type, location) VALUES(?, ?, ?)');
+  for (const type of ['note', 'reading_reflection', 'quote']) insert.run('from-' + type, type, '1');
+  const canvas = { snapshot: '{}', markdownHash: noteMarkdownHash('نص'), mode: 'edgeless' as const };
+  service.saveCanvas('from-note', canvas);
+  service.saveCanvas('from-reading_reflection', canvas);
+  assert.equal(service.getCanvas('from-note')?.mode, 'edgeless');
+  assert.deepEqual(service.canvasIds().sort(), ['from-note', 'from-reading_reflection']);
+  assert.throws(() => service.saveCanvas('from-quote', canvas), /invalid-note/);
+  // Editing the note afterwards keeps its canvas.
+  service.save({ id: 'from-note', title: 'من القارئ', content: 'نص', aliases: [], tags: [] });
+  assert.equal(service.getCanvas('from-note')?.mode, 'edgeless');
+  db.close();
+});
