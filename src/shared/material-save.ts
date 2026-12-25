@@ -102,6 +102,8 @@ export function collectAdditions(rows: MarkRow[], comments: CommentRow[]): Addit
       continue;
     }
     const shape = parseShapeMark(row.location);
+    // A drawn highlight stays in BagLib; the PDF is not changed (KEY-822).
+    if (shape?.shape === 'marker') continue;
     if (shape) {
       const text = row.note ?? '';
       let replacesPdfAnnotationId: string | undefined;

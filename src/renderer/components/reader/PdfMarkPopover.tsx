@@ -16,7 +16,7 @@ import { CommentThreads } from '../notes/CommentThreads';
 import { markKindKeys } from './PdfMarksList';
 
 export const shapeKindKeys: Record<ShapeKind, TranslationKey> = {
-  stamp: 'markupToolStamp', measure: 'markupToolMeasure', rect: 'markupToolRect', oval: 'markupToolOval', arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markupToolComment',
+  stamp: 'markupToolStamp', measure: 'markupToolMeasure', rect: 'markupToolRect', oval: 'markupToolOval', arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markupToolComment', marker: 'markKindMarker',
 };
 
 /**

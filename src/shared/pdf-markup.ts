@@ -4,19 +4,20 @@ import { STAMPS, type StampId, type Measurement } from './pdf-study-tools';
  * database and the PDF file is never touched; the page position goes in the item's `location` JSON, which already
  * held `{ page, rects, text, color }` for highlights. No schema change:
  * - text marks (`highlight` items): `style` is `highlight` (default), `underline` or `strike`;
+ * - drawn highlights (`note` items, KEY-822): `shape` is `marker`, two points and a thickness (line-marker.ts);
  * - shapes and pins (`note` items): `shape` is `rect`, `oval`, `arrow`, `text`, `area` or `pin`, with a box or two
  *   points in page percentages (0–100, from the top-left corner of the page), and the note text as their content.
  */
 export type MarkupTool = 'select' | 'highlight' | 'underline' | 'strike' | 'rect' | 'oval' | 'arrow' | 'text' | 'area' | 'comment' | 'stamp' | 'measure';
 export type TextStyle = 'highlight' | 'underline' | 'strike';
-export type ShapeKind = 'rect' | 'oval' | 'arrow' | 'text' | 'area' | 'pin' | 'stamp' | 'measure';
+export type ShapeKind = 'rect' | 'oval' | 'arrow' | 'text' | 'area' | 'pin' | 'stamp' | 'measure' | 'marker';
 export const TEXT_TOOLS: readonly MarkupTool[] = ['highlight', 'underline', 'strike'];
 export const SHAPE_TOOLS: readonly MarkupTool[] = ['rect', 'oval', 'arrow', 'text', 'area', 'comment', 'stamp', 'measure'];
 export const MARKUP_TOOLS: readonly MarkupTool[] = ['select', ...TEXT_TOOLS, ...SHAPE_TOOLS];
 
 export interface Box { x: number; y: number; width: number; height: number }
 export interface Point { x: number; y: number }
-export interface ShapeMark { page: number; shape: ShapeKind; color: string; box: Box; from?: Point; to?: Point; stampId?: StampId; language?: 'ar' | 'en'; measurement?: Measurement }
+export interface ShapeMark { page: number; shape: ShapeKind; color: string; box: Box; from?: Point; to?: Point; stampId?: StampId; language?: 'ar' | 'en'; measurement?: Measurement; /** Of a drawn highlight: percent of the page's width, and the page's height for a width of one. */ thickness?: number; ratio?: number }
 
 export const isTextTool = (tool: MarkupTool): tool is TextStyle => (TEXT_TOOLS as readonly string[]).includes(tool);
 export const isShapeTool = (tool: MarkupTool) => (SHAPE_TOOLS as readonly string[]).includes(tool);
@@ -37,7 +38,7 @@ export function parseShapeMark(location: string): ShapeMark | null {
   if (!location.startsWith('{')) return null;
   try {
     const value = JSON.parse(location) as Record<string, unknown>;
-    const shape = (['rect', 'oval', 'arrow', 'text', 'area', 'pin', 'stamp', 'measure'] as const).find(kind => kind === value.shape);
+    const shape = (['rect', 'oval', 'arrow', 'text', 'area', 'pin', 'stamp', 'measure', 'marker'] as const).find(kind => kind === value.shape);
     const page = Number(value.page);
     if (!shape || !Number.isInteger(page) || page < 1) return null;
     const raw = (value.box ?? {}) as Record<string, unknown>;
@@ -56,7 +57,12 @@ export function parseShapeMark(location: string): ShapeMark | null {
       if (!m || !['distance', 'area'].includes(m.mode) || !['cm', 'mm', 'inch', 'pt'].includes(m.unit) || !['ar', 'en'].includes(m.language) || ![m.pointsPerUnit, m.page?.width, m.page?.height].every(n => Number.isFinite(n) && n > 0 && n < 1000000)) return null;
       mark.measurement = m;
     }
-    if (shape === 'arrow' || shape === 'measure') {
+    if (shape === 'marker') {
+      const thickness = Number(value.thickness), ratio = Number(value.ratio);
+      if (!(thickness > 0 && thickness <= 100) || !(ratio > .05 && ratio < 20)) return null;
+      mark.thickness = thickness; mark.ratio = ratio;
+    }
+    if (shape === 'arrow' || shape === 'measure' || shape === 'marker') {
       const from = readPoint(value.from), to = readPoint(value.to);
       if (!from || !to) return null;
       mark.from = from; mark.to = to;

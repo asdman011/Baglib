@@ -85,6 +85,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'baglib.statistics.prefs.v1', // The Statistics page's own layout choices, kept in the page's local storage and changed on the page itself.
   'baglib.bookScanner.vision', // The scanner's last "Read covers with Gemini" choice, made on the scanner screen itself (KEY-629).
   'baglib.feed.subjectFilter.v1', // Last selected Feed subject chip, remembered on the Feed screen itself (KEY-662).
+  'baglib.reader.marker.v1', // The drawn highlighter's thickness and fitting, changed in its own drawer beside the dock (KEY-822).
   'baglib.reader.toolDock.v1', // The reader's floating tool dock: its tools, place, fading and hiding, changed on the dock itself (KEY-749).
   'baglib.layout.tabsPinned.v1', // Whether the tabs bar stays shown, changed with the buttons on the tabs bar and the titlebar (KEY-751).
   'pathways.sourcesRead.v1', // Research sources marked read by hand, changed on each source in the pathway itself (KEY-754).

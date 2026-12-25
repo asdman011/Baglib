@@ -10,6 +10,8 @@ import { clampDockPosition, DEFAULT_DOCK_PREFS, DOCK_MARGIN, parseDockPrefs, sna
 import type { MarkupTool } from '../../../shared/pdf-markup';
 import type { TranslationKey } from '../../translations';
 import { colorKeys, MARKUP_TOOLS } from './ReaderMarkupBar';
+import { MarkerDrawer } from './MarkerDrawer';
+import type { MarkerPrefs } from '../../../shared/line-marker';
 
 type T = (key: TranslationKey, params?: Record<string, string | number>) => string;
 /** Below the reader's top bar: the dock is never dragged over it. */
@@ -36,6 +38,8 @@ export interface ReaderToolDockProps {
   locked: boolean; onToggleLock: () => void;
   onShowShortcuts: () => void;
   allowedTools?: readonly MarkupTool[];
+  /** The drawn highlighter (KEY-822), while it is in the hand on a page without text. */
+  marker?: { prefs: MarkerPrefs; onPrefs: (prefs: MarkerPrefs) => void } | null;
   dir: 'rtl' | 'ltr';
   t: T;
 }
@@ -45,11 +49,22 @@ export interface ReaderToolDockProps {
  * dragged anywhere in the reading area, snaps to an edge, comes back with Reset position, can fade or be hidden,
  * and every tool can be added, removed or reordered.
  */
-export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, locked, onToggleLock, onShowShortcuts, allowedTools, dir, t }: ReaderToolDockProps) {
+export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, locked, onToggleLock, onShowShortcuts, allowedTools, marker, dir, t }: ReaderToolDockProps) {
   const dockRef = useRef<HTMLDivElement>(null);
   const colorRef = useRef<HTMLButtonElement>(null);
   const [colorOpen, setColorOpen] = useState(false);
   const [customizing, setCustomizing] = useState(false);
+  // The drawer opens with the highlighter; the colour button folds it. In a narrow window, where it lies on the page,
+  // choosing a colour or drawing folds it too.
+  const inking = Boolean(marker);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  useEffect(() => { if (inking) setDrawerOpen(true); }, [inking]);
+  useEffect(() => {
+    if (!inking) return;
+    const fold = (event: PointerEvent) => { if (window.innerWidth < 900 && event.target instanceof Element && event.target.closest('[data-pdf-draw-surface]')) setDrawerOpen(false); };
+    window.addEventListener('pointerdown', fold, true);
+    return () => window.removeEventListener('pointerdown', fold, true);
+  }, [inking]);
   const [dragging, setDragging] = useState<DockPosition | null>(null);
   const position = dragging ?? prefs.position;
   const usable = (allowedTools ? prefs.tools.filter(entry => allowedTools.includes(entry)) : prefs.tools);
@@ -180,7 +195,7 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
           </IconButton>;
         })}
         <span className="my-0.5 h-px w-6 bg-border" aria-hidden="true" />
-        <button ref={colorRef} type="button" data-dock-color aria-haspopup="dialog" aria-expanded={colorOpen} aria-label={t('readerDockColor')} title={t('readerDockColor')} onClick={() => setColorOpen(value => !value)}
+        <button ref={colorRef} type="button" data-dock-color aria-haspopup="dialog" aria-expanded={marker ? drawerOpen : colorOpen} aria-label={t('readerDockColor')} title={t('readerDockColor')} onClick={() => marker ? setDrawerOpen(value => !value) : setColorOpen(value => !value)}
           className="flex size-8 items-center justify-center rounded-md hover:bg-canvas">
           <span className="size-4 rounded-full border border-black/15" style={{ backgroundColor: swatch }} aria-hidden="true" />
         </button>
@@ -196,6 +211,7 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
             { id: 'dock-shortcuts', label: t('readerShortcutsTitle'), icon: <Keyboard size={14} />, separator: true, onClick: onShowShortcuts },
             { id: 'dock-hide', label: t('readerDockHide'), separator: true, onClick: () => onPrefs({ ...prefs, hidden: true }) },
           ]} />
+        {marker && drawerOpen && !dragging && <MarkerDrawer color={color} onColor={id => { onColor(id); if (window.innerWidth < 900) setDrawerOpen(false); }} prefs={marker.prefs} onPrefs={marker.onPrefs} t={t} />}
       </div>
       {colorOpen && <AnchoredPopup anchor={colorRef} align="start" onClose={() => setColorOpen(false)} role="dialog" aria-label={t('readerDockColor')} data-dock-color-panel=""
         className="flex items-center gap-2 rounded-xl border border-border bg-surface p-2 shadow-lg">

@@ -449,6 +449,11 @@ const PdfPageItem = React.memo(function PdfPageItem({
   // KEY-786: words laid from the same file before it was refreshed stay, and with them what is being selected.
   const laidWords = useRef<{ words: string; detach: () => void } | null>(null);
   useEffect(() => () => { laidWords.current?.detach(); laidWords.current = null; }, [pageNumber]);
+  // KEY-822: a page is without words only once its text was read and none was found.
+  const [wordlessPage, setWordlessPage] = useState<{ doc: PdfViewDocument; page: number } | null>(null);
+  const wordless = wordlessPage?.doc === pdfDoc && wordlessPage.page === pageNumber && !ocrPageResult;
+  const tellWords = useRef(markupContext?.onPageWords); tellWords.current = markupContext?.onPageWords;
+  useEffect(() => { tellWords.current?.(pageNumber, !wordless); }, [pageNumber, wordless]);
   const hasPaint = painted?.doc === pdfDoc && painted.page === pageNumber;
   useEffect(() => {
     const textLayerDiv = textLayerRef.current;
@@ -495,6 +500,8 @@ const PdfPageItem = React.memo(function PdfPageItem({
         const info = await pdfDoc.pageInfo(pageNumber);
         const textContent = await pdfDoc.textContent(pageNumber);
         if (isCancelled || generation !== textGeneration || textReady) return;
+        const letters = textContent.items.reduce((sum, item) => sum + ('str' in item ? item.str.replace(/\s+/gu, '').length : 0), 0);
+        setWordlessPage(letters < 8 ? { doc: pdfDoc, page: pageNumber } : null);
         const words = JSON.stringify(textContent.items.map(item => 'str' in item ? [item.str, item.transform, item.width] : null));
         if (laidWords.current?.words === words) { textReady = true; return; }
         laidWords.current?.detach();
@@ -838,7 +845,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
       />
 
       {/* Layer 4: study shapes, text boxes and comment pins, and the drawing surface for shape tools */}
-      <PdfMarkupLayer pageNumber={pageNumber} items={pageHighlights} />
+      <PdfMarkupLayer pageNumber={pageNumber} items={pageHighlights} wordless={wordless} dark={isDarkTheme} />
 
       {editingFreeText && editingFreeText.mark.rects[0] && (
         <textarea

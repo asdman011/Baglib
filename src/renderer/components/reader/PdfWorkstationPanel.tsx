@@ -2561,7 +2561,7 @@ export function PdfWorkstationPanel({
                       text: 'markupToolText', pin: 'markupToolComment', highlight: 'historyKindHighlight',
                       underline: 'markupToolUnderline', strike: 'markupToolStrike', rect: 'markupToolRect',
                       oval: 'markupToolOval', arrow: 'markupToolArrow', area: 'markupToolArea',
-                      stamp: 'markupToolStamp', measure: 'markupToolMeasure',
+                      stamp: 'markupToolStamp', measure: 'markupToolMeasure', marker: 'markKindMarker',
                     } as const;
                     const actionKey = { save: 'historyActionSave', trash: 'historyActionTrash', restore: 'historyActionRestore' } as const;
                     return (

@@ -1,6 +1,6 @@
 # One note box, the drawn highlighter, the lectures and the Arabic ayah themes
 
-Status: **approved by the user on 2026-12-25 ("I want to build it")**. The note box (KEY-821) and the Arabic ayah themes (KEY-825) are built, see "As built"; the rest follows in the order below.
+Status: **approved by the user on 2026-12-25 ("I want to build it")**. The note box (KEY-821) the Arabic ayah themes (KEY-825) and the drawn highlighter (KEY-822) are built, see "As built"; the rest follows in the order below.
 Drawing: sources in `docs/features/designs/note-box-highlighter-lectures/`; the artifact is at https://claude.ai/artifact/UPQZtyJXqBmXhvuLZYAJY7 (the first one, https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg, is private to the first account) (the note box, the highlighter and the lecture can be tried there).
 
 ## What the user asked for
@@ -110,3 +110,13 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - Quran options, under the themes switch: "Themes in": app language, English or Arabic. Kept with the other view settings (`themesIn`). Shown only when themes are installed in both languages.
 - The English titles are the source's own and stay long; the margin cuts them after four lines, as before.
 - Live check: `scripts/ayah-themes-live`.
+
+### The drawn highlighter (KEY-822, 2026-12-25)
+- The highlighter in the dock draws on a page whose text was read and has fewer than 8 letters, and which has no OCR result. On any other page it marks words as before.
+- A drawn line is a `note` item whose location has `shape: "marker"`, two points, `thickness` (percent of the page's width) and `ratio` (page height for a width of one). No database change. It is in the marks list and the history as "Drawn highlight", and takes a note, comments, a colour and removal.
+- It is not written into the PDF or into exported copies (`collectAdditions` leaves it out), as the approved design says.
+- Fitting (`shared/line-marker.ts`): the part of the page's picture round the stroke is read once in grey when the stroke begins. The tilt (up to about 1.4 degrees) with the sharpest rows is taken, then the row of print nearest to the hand, up to blank paper or the thin place between two close lines. Not sure (drawings, tables, dark scans): a level band of the chosen thickness.
+- The drawer (`MarkerDrawer.tsx`) opens beside the dock, away from the page where there is room. The colour button folds it. In a narrow window it lies on the page, so choosing a colour or drawing folds it.
+- The highlighter stays in the hand after a drawn line, also without the lock: a passage takes several lines.
+- Also mended: a pressed shape on a page got a thick stretched frame.
+- Live check: `node scripts/line-marker-live/run.mjs en|ar [dark] [narrow]`.

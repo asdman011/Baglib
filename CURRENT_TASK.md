@@ -1,3 +1,12 @@
+### 2026-12-25 — Claude Code (Opus 5.6) — KEY-822: a highlighter that draws on pages without text
+
+- **Request:** part of the approved handover.
+- **What it is:** `docs/features/feature - One Note Box, Drawn Highlighter and Lectures.md`, "As built", The drawn highlighter.
+- **Files:** new `shared/line-marker.ts`, `reader/MarkerDrawer.tsx`, `scripts/line-marker-live`, `tests/ui/line-marker.test.ts`; changed `pdf-markup.ts`, `material-save.ts`, `PdfMarkupLayer`, `PdfNativeViewer`, `ReaderToolDock`, `FullPageBookReader`, `PdfMarkPopover`, `PdfMarksList`, `PdfWorkstationPanel`, both locales, the settings coverage test.
+- **Data:** no database change, no new dependency, no change to OCR.
+- **Checks:** full suite, both type checks, both builds; live on a real Arabic scan and a book with text in each language: English light, Arabic dark, English in a narrow window.
+- **Not checked:** touch and pen; a dark or a badly tilted real scan (made pages only); the installed copy.
+- **Next:** KEY-823, KEY-824.
 ### 2026-12-25 — Claude Code (Opus 5.6) — KEY-825: Arabic ayah themes rewritten, with a language choice
 
 - **Request:** part of the approved handover; the user moved the writing from Neon to a Claude agent.

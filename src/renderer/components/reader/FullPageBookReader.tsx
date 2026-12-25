@@ -104,6 +104,7 @@ import { useOpenFiles } from './useOpenFiles';
 // KEY-749: reading mode's bar loads the first time reading mode is turned on.
 const ReaderReadingPill = React.lazy(() => import('./ReaderReadingPill').then(module => ({ default: module.ReaderReadingPill })));
 import { PdfMarkupProvider } from './PdfMarkupLayer';
+import { DEFAULT_MARKER, MARKER_STORAGE_KEY, parseMarkerPrefs, type MarkerPrefs } from '../../../shared/line-marker';
 import { PdfMarkPopover } from './PdfMarkPopover';
 import { HighlightToCardPopover, type HighlightToCardTarget } from './HighlightToCardPopover';
 import { deriveCardMarkIds, detectPassageLocale } from '../../../shared/highlight-to-card';
@@ -453,6 +454,14 @@ const SourceBookReader: React.FC = () => {
   const [markupLocked, setMarkupLocked] = useState(false);
   // KEY-749: the floating tool dock beside the page; its tools, place, fading and hiding are kept across books.
   const [dockPrefs, setDockPrefs] = useToolDockPrefs();
+  // KEY-822: the highlighter draws on pages without text; which of the pages on screen those are, the pages say.
+  const [markerPrefs, setMarkerPrefs] = useState<MarkerPrefs>(() => { try { return parseMarkerPrefs(localStorage.getItem(MARKER_STORAGE_KEY)); } catch { return DEFAULT_MARKER; } });
+  const saveMarkerPrefs = useCallback((next: MarkerPrefs) => { setMarkerPrefs(next); try { localStorage.setItem(MARKER_STORAGE_KEY, JSON.stringify(next)); } catch { /* kept for this session */ } }, []);
+  const [wordlessPages, setWordlessPages] = useState<ReadonlySet<number>>(() => new Set());
+  const tellPageWords = useCallback((page: number, words: boolean) => setWordlessPages(before => {
+    if (before.has(page) === !words) return before;
+    const next = new Set(before); if (words) next.delete(page); else next.add(page); return next;
+  }), []);
   // KEY-749, layout C: reading mode swaps the top bar and the dock for a small bar at the foot of the page.
   const [readingMode, setReadingMode] = useState(false);
   // KEY-751: in reading mode the bar (and its F11 handler) is gone, so F11 still reaches Full view from here.
@@ -4210,6 +4219,7 @@ const SourceBookReader: React.FC = () => {
       {!focusMode && !readingMode && activeBook?.filePath && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
         color={activeHighlightColor} onColor={setActiveHighlightColor} locked={markupLocked} onToggleLock={toggleMarkupLock}
         allowedTools={isReflowable || isDocx ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
+        marker={markupTool === 'highlight' && wordlessPages.has(readingPage) && !isReflowable && !isDocx ? { prefs: markerPrefs, onPrefs: saveMarkerPrefs } : null}
         onShowShortcuts={() => setShowReaderShortcuts(true)} dir={workspaceDir} t={t} />}
 
       {/* Zen Corner Hotspots */}
@@ -5136,6 +5146,9 @@ const SourceBookReader: React.FC = () => {
                 <PdfMarkupProvider value={{
                   tool: markupTool,
                   color: activeHighlightColor,
+                  marker: markerPrefs,
+                  onMarker: saveMarkerPrefs,
+                  onPageWords: tellPageWords,
                   threadCounts: markThreadCounts,
                   editingTextId,
                   onStartEditText: setEditingTextId,
@@ -5197,7 +5210,7 @@ const SourceBookReader: React.FC = () => {
                       return null;
                     }
                   },
-                  labels: { pin: t('markupToolComment'), textBox: t('markupToolText'), drawHint: t(markupTool === 'comment' ? 'markupCommentHint' : 'markupDrawHint') },
+                  labels: { pin: t('markupToolComment'), textBox: t('markupToolText'), drawHint: t(markupTool === 'comment' ? 'markupCommentHint' : 'markupDrawHint'), markerHint: t('markerHint') },
                   onCreate: (mark: ShapeMark) => {
                     if (!activeBook?.id) return;
                     if (mark.shape === 'pin') {
@@ -5219,7 +5232,9 @@ const SourceBookReader: React.FC = () => {
                       if (mark.shape === 'text') {
                         setEditingTextId(saved.id);
                       }
-                      finishMarkup();
+                      window.dispatchEvent(new Event('baglib:mark-history-changed'));
+                      // The highlighter stays in the hand on a scan: one passage takes several lines.
+                      if (mark.shape !== 'marker') finishMarkup();
                     }, () => { setShowToast(t('feedbackActionFailed')); });
                   },
                   onOpen: (item, at) => { refreshMarkCounts(); openAnyMark(item, at); },
