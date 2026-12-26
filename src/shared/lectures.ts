@@ -6,6 +6,7 @@ export interface LectureSection { title: string; start: number }
 export interface Lecture {
   id: string;
   title: string;
+  /** The file; empty for a lecture that plays from YouTube. */
   path: string;
   kind: 'video' | 'audio';
   sections: LectureSection[];
@@ -18,11 +19,14 @@ export interface Lecture {
   /** In seconds; known once the file was opened on some screen. */
   duration?: number;
   lastPlayedAt?: string | null;
+  /** Set when the lecture plays from YouTube and there is no file of it (KEY-835). */
+  online?: import('./online-lectures').OnlineLecture;
 }
 export interface LectureProgress { position: number; rate: number; completed: boolean }
 
 export interface LecturesAPI {
   series: import('./lecture-series').LectureSeriesAPI;
+  online: import('./online-lectures').OnlineLecturesAPI;
   subtitles(id: string, choose?: boolean): Promise<{ path: string; cues: import('./subtitles').SubtitleCue[] } | null>;
   list(): Promise<Lecture[]>;
   add(folder?: boolean): Promise<Lecture[]>;
@@ -38,6 +42,9 @@ export interface LecturesAPI {
   saveCoverFrame(id: string, png: string): Promise<string | null>;
   shotsDirectory(): Promise<string>;
 }
+
+/** The speed nearest to one that is kept: YouTube's player also offers others. */
+export const nearestRate = (rate: number): number => PLAYBACK_RATES.reduce((best, value) => Math.abs(value - rate) < Math.abs(best - rate) ? value : best, 1);
 
 export const lectureKind = (extension: string): Lecture['kind'] => AUDIO_EXTENSIONS.has(extension.toLowerCase()) ? 'audio' : 'video';
 

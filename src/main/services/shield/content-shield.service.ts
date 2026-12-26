@@ -1,5 +1,6 @@
 import { isInternalBaglibUrl } from '../../../shared/browser-extensions';
 import { FEED_PARTITION } from '../../../shared/feed';
+import { APP_REFERER } from '../../../shared/online-lectures';
 import { isPartitionSession } from '../browser/partition-session';
 import { errorMessage } from '../../../shared/errors';
 import { isMirrorUrl, mirrorReferer, mirrorRequestPatterns, primaryLibgenOrigin } from '../../../shared/source-urls';
@@ -110,6 +111,14 @@ export function isBlockedShieldUrl(rawUrl: string): boolean {
   return false;
 }
 
+/** Whether a request comes from YouTube's embedded player: from its page, or from a frame that stands in it. */
+export function isYouTubePlayerRequest(referrer: string | undefined, frame?: { url: string; parent: unknown } | null): boolean {
+  const player = (address: string | undefined) => { try { const { hostname, pathname } = new URL(address ?? ''); return hostname === 'www.youtube-nocookie.com' || hostname === 'www.youtube.com' && pathname.startsWith('/embed/'); } catch { return false; } };
+  if (player(referrer)) return true;
+  for (let at = frame ?? null; at; at = at.parent as typeof at) if (player(at.url)) return true;
+  return false;
+}
+
 export class ContentShieldService {
   private static instance: ContentShieldService | null = null;
   private isInitialized = false;
@@ -174,6 +183,11 @@ export class ContentShieldService {
             callback({ cancel: false });
             return;
           }
+          // YouTube's rules forbid holding back what its own player shows, advertisements too (KEY-835).
+          if (isYouTubePlayerRequest(details.referrer, details.frame)) {
+            callback({ cancel: false });
+            return;
+          }
           // Check if destination hostname/path matches ad/tracker blacklist without false-positive path hits
           if (isBlockedShieldUrl(details.url)) {
             callback({ cancel: true });
@@ -207,11 +221,10 @@ export class ContentShieldService {
             details.url.startsWith('https://www.youtube.com/embed/')
           ) {
             const referer = requestHeaders['Referer'] ?? requestHeaders['referer'];
-            if (!referer || !/^https?:\/\//iu.test(referer)) {
+            // From BagLib's own pages the player is told that it is BagLib that shows it, as YouTube asks of a desktop app (KEY-835).
+            if (!referer || !/^https?:\/\//iu.test(referer) || isInternalBaglibUrl(referer)) {
               delete requestHeaders['referer'];
-              requestHeaders['Referer'] = details.url.startsWith('https://www.youtube-nocookie.com/embed/')
-                ? 'https://www.youtube-nocookie.com/'
-                : 'https://www.youtube.com/';
+              requestHeaders['Referer'] = APP_REFERER;
             }
             callback({ requestHeaders });
             return;

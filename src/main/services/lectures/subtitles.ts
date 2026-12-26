@@ -51,7 +51,8 @@ export class LectureSubtitles {
       if (saved) {
         try { result = await readSubtitles(saved); } catch { /* A moved sidecar can be rediscovered beside the media. */ }
       }
-      if (!result) {
+      // A lecture that plays from YouTube has no folder in which its text could lie.
+      if (!result && mediaPath) {
         const directory = path.dirname(mediaPath);
         const siblings = await readdir(directory).catch(() => []);
         for (const name of companionSubtitleNames(path.basename(mediaPath), siblings)) {

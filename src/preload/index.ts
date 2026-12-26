@@ -1379,6 +1379,17 @@ export const API = {
       assign: (workId, seriesId) => ipcRenderer.invoke('lectures:series-assign', workId, seriesId),
       reorder: (id, workIds) => ipcRenderer.invoke('lectures:series-reorder', id, workIds),
     },
+    online: {
+      find: address => ipcRenderer.invoke('lectures:online-find', address),
+      add: request => ipcRenderer.invoke('lectures:online-add', request),
+      refresh: (seriesId, videoIds) => ipcRenderer.invoke('lectures:online-refresh', seriesId, videoIds),
+      check: lectureId => ipcRenderer.invoke('lectures:online-check', lectureId),
+      onProgress: listener => {
+        const told = (_event: Electron.IpcRendererEvent, progress: import('../shared/online-lectures').OnlineProgress) => listener(progress);
+        ipcRenderer.on('lectures:online-progress', told);
+        return () => { ipcRenderer.removeListener('lectures:online-progress', told); };
+      },
+    },
     subtitles: (id, choose = false) => ipcRenderer.invoke('lectures:subtitles', id, choose),
     list: () => ipcRenderer.invoke('lectures:list'),
     add: (folder?: boolean) => ipcRenderer.invoke('lectures:add', folder),

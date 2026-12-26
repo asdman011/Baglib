@@ -1,3 +1,19 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-835: YouTube playlists as lectures (built)
+- **Request:** build the plan of the same day. A playlist or a video of YouTube is viewed as a normal lecture: names and pictures are kept, the video is not; only YouTube's player stands in the place of BagLib's, and notes, lists, progress and series are the same. Lectures from files do not change.
+- **Research:** Gemini (Neon, High, Google Search) and YouTube's rules; findings and links are in the plan, what follows from the rules in the legal document §6.1.
+- **Built:**
+  - Data: migration 044 (`online_source_detail`, `online_playlist`), no existing table changed; data dictionary §1.4a and "Online lectures". `OnlineLectures` (oEmbed and pictures, six at a time, nothing written until all is known; names and pictures the user chose stay; removed videos do not come back; asked again after 30 days once per run). `LectureLibrary`, `LectureSeriesRepository` and `WorkRepository` read the second kind.
+  - Player: `LecturePlayer` is the small interface both kinds answer; `YouTubePlayer` speaks to YouTube's embedded player by messages (no remote script in BagLib). `OnlineLectureFilm` shows it with nothing over it and pauses it out of sight; `LectureTimeline` was taken out of the media controls so that the notes stand on the same line under it.
+  - Screens: Add lectures → From YouTube…; the menu of such a series looks for new videos and opens the playlist in the browser; plain panels for no internet, removed, only on YouTube.
+  - Identity: requests of YouTube's embedded player from BagLib's own pages carry `https://com.baglib.app/` (`APP_REFERER`; change it with the app id). Before, YouTube's own address was sent. The ad blocker leaves that player alone. This also covers the feed, poem and feature-video players, which were tried again.
+  - Found on the way and fixed for all lectures: opened from the library or from a note's material, a lecture began at zero and its kept place was lost (`LectureTarget.seconds` may be null now).
+- **Not offered for them, on purpose:** picture of the moment, automatic transcript, small window, faster than 2×. YouTube gives at most 200 videos of a playlist; the dialog says so.
+- **Checked:** new `tests/services/online-lectures.test.ts` (8) and `tests/ui/youtube-player.test.ts` (4); the whole suite 3874 of 3875 (the KEY-355 speed test missed its 15 ms limit with the suite running; alone it passes, three times of three); both type checks and both builds; live with real playlists of 16 and 200 (`scripts/online-lectures-live`: English light, Arabic dark, Arabic narrow, from `app://-/` as in the installed app, and from localhost:3000 as in development); `lecture-page-live` for files (English, Arabic dark narrow); `modesty-lecture-live` in English (its script needed the step back to the list since KEY-823).
+- **Not checked:** an installer was not built (the live runs use the same exported pages and address as the installed app); unlisted playlists; `lecture-series-live` and `lectures-acceptance-live` still look for the page that KEY-823 replaced (`data-lecture-add-folder` outside the menu, the text box, the overlay layout), so they fail before reaching anything; `lecture-page-live` covers that page.
+- **For a lawyer before selling:** the modesty filter over YouTube's player, BagLib's own terms and privacy text, videos made for children (legal document §6.1).
+- **Clean-up:** profiles, probes and test pictures deleted; the sheet is in `.baglib-data/before-after/KEY-835-youtube-lectures.png`.
+- **Jira:** KEY-835 to Done with the commit hash.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-835: plan for YouTube playlists as lectures (plan only)
 
 - **Request (user, 2026-12-26):** plan online playlists as normal lectures: only the video embedded in the lecture page, thumbnails and details kept, the video never; connected to the notes.

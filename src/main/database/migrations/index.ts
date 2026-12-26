@@ -53,6 +53,7 @@ import migration040 from './040_planner_todo';
 import migration041 from './041_language_names';
 import migration042 from './042_book_text_status';
 import migration043 from './043_study_note_canvas';
+import migration044 from './044_online_lectures';
 
 
 /** All migrations in chronological order. */
@@ -100,6 +101,7 @@ export const migrations: Migration[] = [
   migration041,
   migration042,
   migration043,
+  migration044,
 ];
 
 

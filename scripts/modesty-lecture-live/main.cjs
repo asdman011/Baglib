@@ -40,6 +40,7 @@ app.on('browser-window-created', (_, win) => {
     const open = async match => {
       const item = list.find(l => match.test(l.path));
       await evaluate('document.querySelector("[data-nav-item=lectures]").click(); true;');
+      await pause(500); await evaluate('document.querySelector("[data-lecture-back-to-list]")?.click(); true;');
       await until(`!!document.querySelector('[data-lecture-row="${item.id}"] [data-lecture-select]')`, 'row');
       await evaluate(`document.querySelector('[data-lecture-row="${item.id}"] [data-lecture-select]').click(); true;`);
       await until("(() => { const v = document.querySelector('video[data-lecture-player]'); return v && v.readyState >= 2; })()", 'video ready', 150);

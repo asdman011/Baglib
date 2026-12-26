@@ -288,7 +288,7 @@ function showAutoTranscribeDialog(
           openBtn.addEventListener('click', () => {
             onSuccess?.();
             if (material?.id) {
-              openLecture({ id: material.id, seconds: 0 });
+              openLecture({ id: material.id, seconds: null });
             }
             close();
           });

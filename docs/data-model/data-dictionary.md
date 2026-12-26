@@ -133,6 +133,22 @@ Stores filesystem and storage integrity metadata for digital files.
 | `last_verified_at`| TEXT | NULL | ISO-8601 timestamp of last storage health check |
 | `is_managed` | INTEGER | DEFAULT 0 | 1 if managed inside Baglib internal library store; 0 if linked externally |
 
+### 1.4a `online_source_detail` (Migration 044, KEY-835)
+What a lecture that plays from YouTube has in the place of `file_source_detail`. Its `source` is digital; it has no file, and the video is never kept.
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `source_id` | TEXT | PRIMARY KEY, FK(`source.id`) ON DELETE CASCADE | 1-to-1 link with digital `source` |
+| `provider` | TEXT | NOT NULL | `'YouTube'` |
+| `external_id` | TEXT | NOT NULL | The video's id at the provider |
+| `title` | TEXT | NOT NULL | The name the provider gave last. When `work.title` differs, the user chose their own and it is not replaced |
+| `channel` | TEXT | NULL | The channel's name |
+| `thumbnail_path` | TEXT | NULL | The picture kept last, among the covers. When the work's cover differs, the user chose their own |
+| `state` | TEXT | NOT NULL, CHECK | `'available'`, `'gone'` (no longer there) or `'blocked'` (plays only at the provider) |
+| `checked_at` | TEXT | NOT NULL | ISO-8601 time of the last look; name and picture are asked again after 30 days |
+
+Index `idx_online_source_external(provider, external_id)`: one video is one lecture.
+
 ### 1.5 `physical_source_detail`
 Stores location and condition metadata for physical library copies.
 
@@ -826,3 +842,17 @@ Unique index `idx_feed_subject_corrections_source_guid(source_id, item_guid)`. S
 - **What stays the same:** the note's text is still `study_note_detail.content` (Markdown), so search, links, history, trash and export are unchanged. A row exists only once the canvas has been used.
 - **Opening a note:** if the stored Markdown's hash matches, the note opens from the snapshot. If not, the text was changed elsewhere: the page notes are rebuilt from the Markdown and the canvas-only items are kept.
 - **Limits:** text written only on the canvas (canvas-only notes, shape labels) is not in the Markdown, so it is not searched or exported. The table is not part of note history.
+
+## Online lectures — migration 044, 2026-12-26 (KEY-835)
+
+A lecture that plays from YouTube is still a Work of type `wt-lecture` with an Edition and a Source, so notes, lists, progress and `lecture_series` need nothing of their own. Only the detail of its source differs: `online_source_detail` (§1.4a) stands in the place of `file_source_detail`.
+
+`online_playlist` says which playlist a series came from:
+
+- **Columns:**
+  - `series_id` (primary key, references `lecture_series(id)` on delete cascade);
+  - `provider` and `external_id` (the playlist's id);
+  - `known_ids` (JSON array of the video ids that were already brought here, so that looking for new videos does not bring back what the user removed; a video that could not be added is not among them);
+  - `checked_at`.
+- **What stays the same:** existing rows and tables are not touched. Lectures from files are read as before.
+- **Not kept:** the video, its sound, its captions and its statistics.

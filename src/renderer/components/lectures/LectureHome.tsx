@@ -1,7 +1,7 @@
 'use client';
 /** KEY-823: all lectures. What was being heard stands first, in a large picture; under it each series in its order. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, FileAudio, FolderInput, FolderPlus, Folders, Image as ImageIcon, MoreHorizontal, Pencil, Play, Plus, SkipForward, Sparkles, Trash2, Headphones } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, ExternalLink, FileAudio, FolderInput, FolderPlus, Folders, Globe, Image as ImageIcon, MoreHorizontal, Pencil, Play, Plus, RefreshCw, SkipForward, Sparkles, Trash2, Headphones } from 'lucide-react';
 import { useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
 import { ContextMenu } from '../ui/ContextMenu';
@@ -17,9 +17,11 @@ import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-sea
 import { formatCoverUrl, localAssetUrl } from '../../utils/file-path-helper';
 import { clockTime, type Lecture } from '../../../shared/lectures';
 import type { LectureSeries } from '../../../shared/lecture-series';
+import { playlistAddress, type OnlineAdded } from '../../../shared/online-lectures';
 import type { LibraryFtsResult } from '../../../shared/types/full-text-search';
 import { firstRows, lectureGroups, LECTURES_FOLDED_KEY, readFolded, lectureLength, lectureToGoOn, nextInSeries, type LectureGroup, type LectureOrder, type LectureShown } from './lecture-list';
 import { matches, notesOfLecture } from './lecture-notes';
+import { OnlineLecturesDialog } from './OnlineLecturesDialog';
 
 const LECTURE_DRAG_TYPE = 'application/x-baglib-lecture';
 /** As `.lecture-cards` lays them out. */
@@ -63,8 +65,8 @@ function NameDialog({ title, initial, submit, onSubmit, onClose }: { title: stri
   </Modal>;
 }
 
-export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onRemove, onChanged, onLength }: {
-  lectures: Lecture[]; series: LectureSeries[]; loaded: boolean; menu: React.ReactNode; onOpen: (id: string, seconds?: number, play?: boolean) => void; onAdd: (folder: boolean) => void;
+export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onOnline, onRemove, onChanged, onLength }: {
+  lectures: Lecture[]; series: LectureSeries[]; loaded: boolean; menu: React.ReactNode; onOpen: (id: string, seconds?: number, play?: boolean) => void; onAdd: (folder: boolean) => void; onOnline: (added: OnlineAdded) => Promise<void>;
   onRemove: (id: string) => void; onChanged: () => Promise<void>; onLength: (id: string, seconds: number) => void;
 }) {
   const { t, lang, dir } = useThemeLanguage();
@@ -94,6 +96,8 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
     return () => watch.disconnect();
   }, []);
   const [naming, setNaming] = useState<LectureSeries | 'new' | null>(null);
+  /** From YouTube: something new, or the playlist of a series looked at again. */
+  const [fromYouTube, setFromYouTube] = useState<LectureSeries | 'new' | null>(null);
   const [picturing, setPicturing] = useState<LectureSeries | null>(null);
   const [failed, setFailed] = useState(false);
   const [over, setOver] = useState<string | null>(null);
@@ -114,7 +118,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
     void (async () => {
       for (const lecture of lectures) {
         if (!alive) return;
-        if (lecture.duration || lecture.missing || tried.current.has(lecture.id)) continue;
+        if (lecture.duration || lecture.missing || lecture.online || tried.current.has(lecture.id)) continue;
         tried.current.add(lecture.id);
         const seconds = await readLength(lecture.path);
         if (!seconds) continue;
@@ -182,6 +186,10 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
     { id: 'rename', label: t('lectureSeriesRename'), icon: <Pencil className="size-4" />, marks: { 'data-series-rename': true }, onClick: () => setNaming(group) },
     { id: 'autoplay', label: t('lectureSeriesAutoplay'), icon: group.autoplayNext ? <Check className="size-4" /> : <SkipForward className="size-4" />, marks: { 'data-series-autoplay': group.autoplayNext ? 'on' : 'off' }, onClick: () => { void apply(api.series.update(group.id, { autoplayNext: !group.autoplayNext })); } },
     { id: 'picture', label: t('lectureSeriesPicture'), icon: <ImageIcon className="size-4" />, marks: { 'data-series-picture': true }, onClick: () => setPicturing(group) },
+    ...(group.playlist ? [
+      { id: 'refresh', label: t('lectureOnlineRefresh'), icon: <RefreshCw className="size-4" />, separator: true, marks: { 'data-series-refresh': true }, onClick: () => setFromYouTube(group) },
+      { id: 'on-youtube', label: t('lectureOnlinePlaylistOpen'), icon: <ExternalLink className="size-4" />, marks: { 'data-series-on-youtube': true }, onClick: () => { void window.electronAPI.openExternal(playlistAddress(group.playlist!.playlistId)); } },
+    ] : []),
     { id: 'delete', label: t('lectureSeriesDelete'), icon: <Trash2 className="size-4" />, danger: true, separator: true, marks: { 'data-series-delete': true }, onClick: () => { if (window.confirm(t('lectureSeriesDeleteConfirm'))) void apply(api.series.remove(group.id)); } },
   ];
   const dropOn = (id: string, take: (lecture: string) => void) => ({
@@ -196,12 +204,13 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
   const add: MenuItemProps[] = [
     { id: 'files', label: t('lectureAddFiles'), icon: <FileAudio className="size-4" />, marks: { 'data-lecture-add-file': true }, onClick: () => onAdd(false) },
     { id: 'folder', label: t('lectureAddFolder'), icon: <FolderInput className="size-4" />, marks: { 'data-lecture-add-folder': true }, onClick: () => onAdd(true) },
+    { id: 'youtube', label: t('lectureOnlineAdd'), icon: <Globe className="size-4" />, marks: { 'data-lecture-add-youtube': true }, onClick: () => setFromYouTube('new') },
     { id: 'series', label: t('lectureSeriesNew'), icon: <FolderPlus className="size-4" />, separator: true, marks: { 'data-series-create-toggle': true }, onClick: () => setNaming('new') },
   ];
 
   const card = (lecture: Lecture, group: LectureGroup, following: string | null) => {
     const count = noted.get(lecture.id) ?? 0, items = () => lectureMenu(lecture, group);
-    const state = [lecture.completed ? t('lectureHeard') : lecture.id === following ? t('lectureNextOne') : '', count ? notesWord(count) : ''].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
+    const state = [lecture.online && !group.series?.playlist ? t('feedSourceTypeYoutube') : '', lecture.completed ? t('lectureHeard') : lecture.id === following ? t('lectureNextOne') : '', count ? notesWord(count) : ''].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
     return <ContextMenu as="li" key={lecture.id} tabIndex={-1} data-lecture-row={lecture.id} draggable onOpenMenu={items}
       onDragStart={event => { event.stopPropagation(); event.dataTransfer.setData(LECTURE_DRAG_TYPE, lecture.id); event.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => setOver(null)}
       {...(group.series ? dropOn(lecture.id, dragged => place(group.series!, dragged, lecture.id)) : {})} className={`group/card relative min-w-0 rounded-xl ${over === lecture.id ? 'outline-2 outline-offset-4 outline-focus' : ''}`}>
@@ -211,7 +220,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
           <span className="absolute inset-0 grid place-items-center opacity-0 transition-opacity group-hover/card:opacity-100 motion-reduce:transition-none"><span className="grid size-14 place-items-center rounded-full bg-[rgb(12_20_24/.72)]"><Play className="size-6 fill-current" aria-hidden="true" /></span></span>
         </Picture>
         <span dir="auto" className="mt-2.5 block break-words pe-8 text-lg font-medium leading-snug">{lecture.title}</span>
-        {(state || lecture.missing) && <span className="block text-[15.5px] text-text-muted">{lecture.missing ? <span data-lecture-missing-badge className="text-danger">{t('storageStatusMissing')}</span> : <span data-lecture-state={lecture.completed ? 'heard' : lecture.id === following ? 'next' : 'noted'}>{state}</span>}</span>}
+        {(state || lecture.missing || lecture.online?.state === 'gone') && <span className="block text-[15.5px] text-text-muted">{lecture.online?.state === 'gone' ? <span data-lecture-online-gone className="text-danger">{t('lectureOnlineGoneShort')}</span> : lecture.missing ? <span data-lecture-missing-badge className="text-danger">{t('storageStatusMissing')}</span> : <span data-lecture-state={lecture.completed ? 'heard' : lecture.id === following ? 'next' : 'noted'}>{state}</span>}</span>}
       </button>
       <span className="absolute end-2 top-2"><Menu portal align="end" items={[]} onOpenMenu={items} trigger={props => <button {...props} type="button" data-lecture-card-more aria-label={`${t('todayMoreActions')}: ${lecture.title}`} title={t('todayMoreActions')}
         className="grid size-9 cursor-pointer place-items-center rounded-lg bg-[rgb(12_20_24/.72)] text-white opacity-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white aria-expanded:opacity-100 group-hover/card:opacity-100"><MoreHorizontal className="size-[18px]" aria-hidden="true" /></button>} /></span>
@@ -257,7 +266,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
           return <section key={key} data-lecture-series={key} {...dropOn(key, dragged => void apply(api.series.assign(dragged, group.series?.id ?? null)))} className={`mb-12 rounded-xl last:mb-0 @max-[40rem]:mb-8 ${over === key ? 'outline-2 outline-offset-8 outline-focus' : ''}`}>
             {named && <div className={`group/series flex min-w-0 items-center gap-2 ${shut ? '' : 'mb-4'}`}><h2 className="min-w-0 break-words font-display text-[23px] font-semibold leading-snug"><button type="button" data-lecture-fold={key} aria-expanded={!shut} disabled={searching} onClick={() => fold(key)} className="-ms-2 cursor-pointer rounded-lg px-2 py-0.5 text-start hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:hover:bg-transparent">
               <ChevronDown aria-hidden="true" className={`me-1.5 inline size-5 text-text-muted transition-transform motion-reduce:transition-none ${shut ? 'ltr:-rotate-90 rtl:rotate-90' : ''}`} /><bdi>{group.series?.name ?? t('lectureNoSeries')}</bdi>{' '}
-              {group.total > 0 && <span className="ms-1 font-sans text-base font-normal text-text-muted [word-spacing:normal]">{t('lectureSeriesProgress', { finished: number(group.heard), total: number(group.total) })}</span>}</button></h2>
+              {group.total > 0 && <span className="ms-1 font-sans text-base font-normal text-text-muted [word-spacing:normal]">{t('lectureSeriesProgress', { finished: number(group.heard), total: number(group.total) })}{group.series?.playlist && <span data-series-youtube> · {t('feedSourceTypeYoutube')}</span>}</span>}</button></h2>
               {group.series && <Menu portal items={[]} onOpenMenu={() => seriesMenu(group.series!)} trigger={props => <button {...props} type="button" data-series-more-menu={group.series!.id} aria-label={`${t('lectureSeriesOptions')}: ${group.series!.name}`} title={t('lectureSeriesOptions')} className={BAR_ICON}><MoreHorizontal className="size-[18px]" aria-hidden="true" /></button>} />}</div>}
             {!shut && (group.lectures.length ? <ul className="lecture-cards">{(all ? group.lectures : group.lectures.slice(0, first)).map(lecture => card(lecture, group, following))}</ul> : <p className="text-text-muted">{t('lectureSeriesEmpty')}</p>)}
             {/* The next row fades out under the button: there is more. */}
@@ -273,6 +282,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
     </div>
     {naming && <NameDialog title={t(naming === 'new' ? 'lectureSeriesNew' : 'lectureSeriesRename')} initial={naming === 'new' ? '' : naming.name} submit={t(naming === 'new' ? 'lectureSeriesCreate' : 'save')} onClose={() => setNaming(null)}
       onSubmit={name => { void apply(naming === 'new' ? api.series.create(name) : api.series.update(naming.id, { name })); setNaming(null); }} />}
+    {fromYouTube && <OnlineLecturesDialog series={fromYouTube === 'new' ? undefined : fromYouTube} onAdded={onOnline} onClose={() => setFromYouTube(null)} />}
     {picturing && <Modal open onClose={() => setPicturing(null)} title={t('lectureSeriesPicture')} description={picturing.name}><CoursePictureButton kind="series" id={picturing.id} title={picturing.name} /></Modal>}
   </div>;
 }

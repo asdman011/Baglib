@@ -5,6 +5,7 @@ import { registerCloseGuard } from '../../utils/close-guard';
 import { MediaCoverBackfill } from '../library/MediaCoverBackfill';
 import { ToastProvider } from '../ui/Toast';
 import { isLectureFormat } from '../../../shared/lectures';
+import { isOnlineLecture } from '../../../shared/online-lectures';
 import { openLecture } from '../../utils/lecture-navigation';
 import { openQuickNoteModal } from '../../utils/study-navigation';
 import { parseBookTarget } from '../../../shared/study-notes';
@@ -1725,8 +1726,8 @@ function useTabScopeSlices(tabId: string): { view: TabViewContextType; reading: 
   }, [subscribeBookSync, setViewMode]);
 
   const openBookForReading = useCallback((book: BookItem) => {
-    if (book.workType === 'lecture' && book.filePath && isLectureFormat(book.digitalFormat)) {
-      openLecture({ id: book.id, seconds: 0, tabId });
+    if (isOnlineLecture(book) || book.workType === 'lecture' && book.filePath && isLectureFormat(book.digitalFormat)) {
+      openLecture({ id: book.id, seconds: null, tabId });
       setViewMode('lectures');
       return;
     }

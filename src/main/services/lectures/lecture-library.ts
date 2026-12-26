@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
+import type { OnlineLectureState } from '../../../shared/online-lectures';
 import { LECTURE_EXTENSIONS, lectureKind, type Lecture, type LectureProgress, type LectureSection } from '../../../shared/lectures';
 import { SqliteWorkRepository } from '../../database/repositories/work.repository';
 import { readLectureMetadata } from './media-metadata';
@@ -34,14 +35,15 @@ export class LectureLibrary {
       this.settings.set('media.lectures-works.v1', true);
       this.store(legacy);
     })();
-    const rows = this.db.prepare(`SELECT w.id, w.title, f.file_path AS path, w.created_at AS addedAt,
+    const rows = this.db.prepare(`SELECT w.id, w.title, f.file_path AS path, o.external_id AS videoId, o.channel, o.state, w.created_at AS addedAt,
       COALESCE(p.is_completed, 0) AS completed, COALESCE(p.current_time_seconds, 0) AS position, p.last_played_at AS lastPlayedAt
       FROM work w JOIN edition e ON e.work_id=w.id JOIN source s ON s.edition_id=e.id
-      JOIN file_source_detail f ON f.source_id=s.id
+      LEFT JOIN file_source_detail f ON f.source_id=s.id
+      LEFT JOIN online_source_detail o ON o.source_id=s.id
       LEFT JOIN audiobook_playback_progress p ON p.book_id=w.id
-      WHERE w.work_type_id='wt-lecture' AND w.deleted_at IS NULL AND f.file_path IS NOT NULL
-        AND lower(f.file_format) IN (${LECTURE_EXTENSIONS.map(() => '?').join(',')})
-      ORDER BY w.created_at, e.rowid, s.rowid`).all(...LECTURE_EXTENSIONS.map(extension => extension.slice(1))) as { id: string; title: string; path: string; addedAt: string; completed: number; position: number; lastPlayedAt: string | null }[];
+      WHERE w.work_type_id='wt-lecture' AND w.deleted_at IS NULL AND (o.source_id IS NOT NULL OR f.file_path IS NOT NULL
+        AND lower(f.file_format) IN (${LECTURE_EXTENSIONS.map(() => '?').join(',')}))
+      ORDER BY w.created_at, w.rowid, e.rowid, s.rowid`).all(...LECTURE_EXTENSIONS.map(extension => extension.slice(1))) as { id: string; title: string; path: string | null; videoId: string | null; channel: string | null; state: OnlineLectureState; addedAt: string; completed: number; position: number; lastPlayedAt: string | null }[];
     const durations = this.settings.get<Record<string, number>>(DURATIONS_KEY) ?? {};
     const seen = new Set<string>();
     return rows.filter(row => { if (seen.has(row.id)) return false; seen.add(row.id); return true; }).map(row => {
@@ -49,16 +51,18 @@ export class LectureLibrary {
       return {
         id: row.id,
         title: row.title,
-        path: row.path,
+        path: row.path ?? '',
         addedAt: row.addedAt,
-        kind: lectureKind(path.extname(row.path)),
+        kind: lectureKind(path.extname(row.path ?? '')),
         sections: saved?.sections ?? [],
         sectionSource: saved?.sectionSource ?? 'none',
-        missing: !existsSync(row.path),
+        missing: row.path ? !existsSync(row.path) : false,
         completed: row.completed === 1,
         position: row.position,
         duration: durations[row.id],
         lastPlayedAt: row.lastPlayedAt,
+        // A file that was linked to it since is played instead.
+        ...(row.videoId && !row.path ? { online: { videoId: row.videoId, channel: row.channel ?? '', state: row.state } } : {}),
       };
     });
   }
@@ -140,7 +144,7 @@ export class LectureLibrary {
   }
 
   async relink(id: string, newPath: string): Promise<Lecture> {
-    this.find(id);
+    if (this.find(id).online) throw new Error('invalid-request');
     if (typeof newPath !== 'string' || !path.isAbsolute(newPath)) throw new Error('unsupported-media');
     const extension = path.extname(newPath).toLowerCase();
     if (!(LECTURE_EXTENSIONS as readonly string[]).includes(extension)) throw new Error('unsupported-media');

@@ -6,12 +6,9 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { clockTime, PLAYBACK_RATES, type LectureSection } from '../../../shared/lectures';
 import { matchesKeyCode } from '../actions/shortcuts';
 import { INITIAL_MEDIA_PLAYBACK_STATE, readMediaPlaybackState } from './lecture-media-state';
-import { timelineParts } from './lecture-notes';
+import { LectureTimeline, type LecturePin } from './LectureTimeline';
 
 const iconButton = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40';
-
-/** A note on the timeline. */
-export interface LecturePin { id: string; seconds: number; text: string }
 
 /** The picture of the lecture and, over its foot, everything that moves through it. */
 export function LectureMediaControls({ audio, sections, pins, onPin, onSave, subtitleControls, children }: {
@@ -30,7 +27,6 @@ export function LectureMediaControls({ audio, sections, pins, onPin, onSave, sub
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [state, setState] = useState(INITIAL_MEDIA_PLAYBACK_STATE);
   const [visible, setVisible] = useState(true);
-  const [hover, setHover] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
 
   const wake = useCallback(() => {
@@ -143,9 +139,7 @@ export function LectureMediaControls({ audio, sections, pins, onPin, onSave, sub
     }
   };
   const showControls = audio || !state.playing || visible;
-  const parts = timelineParts(sections, state.duration, state.now);
   const section = (at: number) => sections.findLast(item => item.start <= at)?.title ?? '';
-  const place = (at: number) => state.duration ? Math.max(0, Math.min(100, at / state.duration * 100)) + '%' : '0%';
   const play18 = state.playing ? <Pause className="size-[18px] fill-current" aria-hidden="true" /> : <Play className="size-[18px] fill-current" aria-hidden="true" />;
 
   return <div ref={container} data-lecture-controls data-controls-visible={showControls} data-lecture-kind={audio ? 'audio' : 'video'} tabIndex={0} role="group" aria-label={t('lecturePlayerControls')} dir="ltr"
@@ -155,17 +149,7 @@ export function LectureMediaControls({ audio, sections, pins, onPin, onSave, sub
     {!state.playing && <button data-lecture-center-play type="button" className="absolute inset-0 bottom-16 grid place-items-center focus-visible:outline-2 focus-visible:outline-white" aria-label={t('lecturePlay')} title={t('lecturePlay')} onClick={play}>
       <span className={'grid place-items-center rounded-full bg-[rgb(12_20_24/.72)] ' + (audio ? 'size-14' : 'size-[72px]')}><Play className="size-7 fill-current" aria-hidden="true" /></span></button>}
     <div data-lecture-control-bar dir="ltr" className={'absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[rgb(8_14_17/.85)] to-transparent px-[18px] pb-2.5 pt-6 transition-opacity motion-reduce:transition-none ' + (showControls ? 'opacity-100' : 'pointer-events-none opacity-0')} inert={!showControls}>
-      <div className="relative h-4 rounded has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-white" data-lecture-timeline-wrapper onPointerLeave={() => setHover(null)}>
-        <span className="pointer-events-none absolute inset-x-0 top-1 flex gap-[3px]" aria-hidden="true">
-          {parts.map((part, index) => <span key={index} data-lecture-part={index} className="h-[5px] min-w-0 overflow-hidden rounded-[3px] bg-white/35" style={{ flex: `${part.length} 1 0` }}><span data-lecture-timeline-played className="block h-full bg-[#8fd0a8]" style={{ width: part.done * 100 + '%' }} /></span>)}
-        </span>
-        <input data-lecture-timeline type="range" min={0} max={state.duration || 0} step={0.1} value={state.now} disabled={!state.duration} aria-label={t('lectureSeek')} aria-valuetext={clockTime(state.now) + ' / ' + clockTime(state.duration)}
-          className="absolute inset-0 m-0 h-4 w-full cursor-pointer opacity-0"
-          onChange={event => seek(Number(event.target.value))} onPointerMove={event => { const bounds = event.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(1, (event.clientX - bounds.x) / bounds.width)) * state.duration); }} />
-        {state.duration > 0 && pins.map(pin => <button key={pin.id} type="button" data-lecture-pin={pin.seconds} title={pin.text} aria-label={`${clockTime(pin.seconds)} ${pin.text}`} onClick={() => onPin(pin.seconds)} onPointerEnter={() => setHover(null)}
-          className="absolute top-0 -ms-[6px] size-[13px] rounded-full bg-[#f0c33c] shadow-[0_0_0_2px_#0f181c] hover:scale-125 focus-visible:outline-2 focus-visible:outline-white" style={{ left: place(pin.seconds) }} />)}
-        {hover !== null && <output data-lecture-hover-time className="pointer-events-none absolute bottom-full mb-1 max-w-[60%] -translate-x-1/2 truncate rounded bg-black/90 px-2 py-0.5 text-[13px]" style={{ left: `clamp(2rem, ${place(hover)}, calc(100% - 2rem))` }}>{clockTime(hover)}{section(hover) && <> · <bdi>{section(hover)}</bdi></>}</output>}
-      </div>
+      <LectureTimeline sections={sections} duration={state.duration} now={state.now} pins={pins} onSeek={seek} onPin={onPin} />
       <div className="flex h-[34px] items-center gap-3 text-[14.5px]">
         <button data-lecture-play type="button" className={iconButton} aria-label={t(state.playing ? 'lecturePause' : 'lecturePlay')} title={t(state.playing ? 'lecturePause' : 'lecturePlay')} onClick={play}>{play18}</button>
         <bdi data-lecture-time dir="ltr" className="shrink-0 tabular-nums">{clockTime(state.now)} / {clockTime(state.duration)}</bdi>

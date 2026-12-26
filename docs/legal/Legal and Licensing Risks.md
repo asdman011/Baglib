@@ -176,10 +176,32 @@ The bundled `sunnah_merged_quranlab_v1.sqlite` (about 1.56 GB) mixes these sourc
 | Wikipedia / MediaWiki | Encyclopedia lookup | Text is CC BY-SA. Showing extracts needs attribution and a link. |
 | Google Drive, OneDrive, Dropbox, Box, Wasabi S3 | Cloud backup | A public release needs verified OAuth apps. Google **restricted Drive scopes need a yearly security assessment (CASA)**. Microsoft asks for publisher verification. |
 | OpenAI, Anthropic, Google Gemini, Google and Yandex Translate (the user's own keys) | AI and translation | The user's own account and terms. BagLib must say clearly that book text is sent to that provider. Copyrighted book text sent to AI is a privacy and terms question for the user. |
-| YouTube and Vimeo | Embedding and link previews (oEmbed, `youtube-nocookie`) | Allowed under their embed terms. **Never download videos.** |
+| YouTube and Vimeo | Embedding and link previews (oEmbed, `youtube-nocookie`) | Allowed under their embed terms. **Never download videos.** Lectures from YouTube have rules of their own: see §6.1. |
 | Mawaqit (`mawaqit.net/api/2.0`) | Mosque prayer times | No public API licence was found. It could be blocked; ask Mawaqit before release. |
 | Coursera internal endpoints | Progress sync | See §4. |
 | QUL sign-in window | Downloads with the user's QUL account | Used under QUL's terms; BagLib never stores the password. |
+
+### 6.1 Lectures that play from YouTube (KEY-835, 2026-12-26)
+
+The user adds a public playlist; BagLib keeps names, channel and pictures, and the video plays in YouTube's own embedded player. Read for this: [required minimum functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) (in full) and [developer policies](https://developers.google.com/youtube/terms/developer-policies) (III.I from item 10, III.J, III.K, III.L and the definitions were not read).
+
+| YouTube's rule | In BagLib |
+|---|---|
+| No copy of the video or its sound, no offline playback (III.E.1) | Nothing is downloaded. Sound only, a transcript made from the sound and a picture of the moment are not offered. |
+| An app says who it is, with an HTTPS address made of its app id (minimum functionality) | The address `https://com.baglib.app/` goes with the request. Until this change BagLib sent YouTube's own address. If the app id changes, change `APP_REFERER` with it. |
+| Nothing in front of the player, at least 200×200 pixels | Notes stand on a line under it. The live check looks at the points of the player one by one. |
+| No playback that cannot be seen (III.I 9) | It stops when its tab or window is hidden. |
+| Advertisements are not blocked (III.I 5) | BagLib's ad blocker leaves YouTube's embedded player alone. |
+| What is kept is asked again or deleted after 30 days (III.E.4) | Names and pictures are asked again after 30 days. A video that is gone keeps its lecture and the user's notes. |
+| YouTube is named as the source (III.F.2) | "YouTube" stands with the series and the lecture. |
+| Links to YouTube's terms and Google's privacy policy (III.A) | Both stand where a playlist is added. |
+| Watching is never paid for (III.F.3) | **Keep it so:** if BagLib has a paid plan, lectures from YouTube must not be behind it. |
+
+**Before selling BagLib, ask a lawyer about:**
+
+- the **modesty filter**: it is the user's own choice, but over YouTube's player it covers part of the picture, which YouTube's rules do not allow;
+- BagLib's own **terms and privacy policy**: they must say that YouTube's services are used, that YouTube's terms apply, and link Google's privacy policy;
+- videos **made for children**: YouTube asks an app to find out which ones are and to switch tracking off for them; BagLib cannot find that out without a YouTube key.
 
 ---
 

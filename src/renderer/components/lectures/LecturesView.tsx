@@ -39,12 +39,14 @@ export function LecturesView() {
     if (!registerSnapshot) return;
     return registerSnapshot({
       saveState: () => {
-        const media = tabId ? document.querySelector<HTMLMediaElement>(`[data-tab-panel="${CSS.escape(tabId)}"] [data-lecture-player]`) : null;
+        const panel = tabId ? `[data-tab-panel="${CSS.escape(tabId)}"]` : null;
+        const media = panel ? document.querySelector<HTMLMediaElement>(`${panel} [data-lecture-player]`) : null;
+        const online = panel ? document.querySelector<HTMLElement>(`${panel} [data-lecture-at]`) : null;
         return {
           version: 1,
           data: {
             lectureId: selectedRef.current?.id,
-            seek: media && Number.isFinite(media.currentTime) ? media.currentTime : selectedRef.current?.seek ?? 0,
+            seek: media && Number.isFinite(media.currentTime) ? media.currentTime : online ? Number(online.dataset.lectureAt) || 0 : selectedRef.current?.seek ?? 0,
           },
         };
       },
@@ -70,14 +72,14 @@ export function LecturesView() {
   const refreshSeries = useCallback(async () => { setSeries(await api.series.list()); }, [api]);
   const lecture = lectures.find(item => item.id === selected?.id);
   // One file opens at once; several stand in the list, to choose from.
-  const acceptAdded = async (added: Lecture[]) => {
+  const acceptAdded = async (added: string[], open = added.length === 1) => {
     setLectures(await api.list());
-    if (added.length === 1) setSelected({ id: added[0].id, seek: null });
+    if (open && added[0]) setSelected({ id: added[0], seek: null });
     await refreshBooks();
     await refreshTags();
     await refreshSeries();
   };
-  const add = (folder = false) => { void api.add(folder).then(acceptAdded).catch(error => { if (String(error).includes('unsupported-media')) setDropError(true); else setFailed(true); }); };
+  const add = (folder = false) => { void api.add(folder).then(added => acceptAdded(added.map((item: Lecture) => item.id))).catch(error => { if (String(error).includes('unsupported-media')) setDropError(true); else setFailed(true); }); };
   const drop = async (event: React.DragEvent) => {
     event.preventDefault(); event.stopPropagation();
     if (dropping.current) return;
@@ -87,11 +89,11 @@ export function LecturesView() {
       const paths = await Promise.all(Array.from(event.dataTransfer.files).map(resolveDroppedFilePath));
       const split = splitLectureDrop(paths);
       if (split.unsupported.length) { setDropError(true); return; }
-      await acceptAdded(await api.addPaths(paths));
+      await acceptAdded((await api.addPaths(paths)).map((item: Lecture) => item.id));
     } catch { setDropError(true); }
     finally { dropping.current = false; }
   };
-  const remove = (id: string) => { if (window.confirm(t('lectureRemoveConfirm'))) void api.remove(id).then(() => { setLectures(current => current.filter(item => item.id !== id)); setSelected(null); void refreshSeries(); void refreshBooks(); }).catch(() => setFailed(true)); };
+  const remove = (id: string) => { if (window.confirm(t(lectures.find(item => item.id === id)?.online ? 'lectureOnlineRemoveConfirm' : 'lectureRemoveConfirm'))) void api.remove(id).then(() => { setLectures(current => current.filter(item => item.id !== id)); setSelected(null); void refreshSeries(); void refreshBooks(); }).catch(() => setFailed(true)); };
 
   /** Back to all lectures: what was heard and how far is read again, once the lecture has kept its place. */
   const back = () => {
@@ -109,7 +111,7 @@ export function LecturesView() {
         series={series.find(group => group.items.some(item => item.workId === lecture.id))} next={nextSeriesLecture(series, lecture.id)} onBack={back} onRemove={() => remove(lecture.id)}
         onNext={() => { const next = nextSeriesLecture(series, lecture.id); if (next) setSelected({ id: next.next.workId, seek: 0, autoplay: true }); }}
         onChanged={updated => setLectures(current => current.map(item => item.id === updated.id ? { ...item, ...updated } : item))} onProgress={refreshSeries} />
-      : <LectureHome lectures={lectures} series={series} loaded={loaded} menu={screenMenu} onAdd={add} onRemove={remove} onChanged={refreshSeries}
+      : <LectureHome lectures={lectures} series={series} loaded={loaded} menu={screenMenu} onAdd={add} onOnline={online => acceptAdded(online.lectureIds, !online.seriesId)} onRemove={remove} onChanged={refreshSeries}
         onOpen={(id, seconds, play) => setSelected({ id, seek: seconds ?? null, autoplay: play })} onLength={(id, duration) => setLectures(current => current.map(item => item.id === id ? { ...item, duration } : item))} />}
   </div>;
 }

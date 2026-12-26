@@ -224,7 +224,7 @@ export interface BookItem {
   lastVerifiedAt?: string;
 
   // Online / Auto-fill Info
-  onlineSource?: 'Shamela' | 'Noor Library' | 'LibGen' | 'Anna Archive' | 'Inoreader' | 'Manual';
+  onlineSource?: 'Shamela' | 'Noor Library' | 'LibGen' | 'Anna Archive' | 'Inoreader' | 'Manual' | 'YouTube';
   sourceUrl?: string;
 
   // Metadata Diagnostics & Geek Provenance

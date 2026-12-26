@@ -1,5 +1,6 @@
 export const LECTURE_OPEN_EVENT = 'baglib:lecture-open';
-export interface LectureTarget { id: string; seconds: number; tabId?: string }
+/** `seconds` is null when no moment was asked for: it then goes on from where one stopped. */
+export interface LectureTarget { id: string; seconds: number | null; tabId?: string }
 let pending: LectureTarget | null = null;
 
 export function openLecture(target: LectureTarget): void {

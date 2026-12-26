@@ -1,5 +1,5 @@
 import { pageWord } from '../services/dialog-words';
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
 import { getDatabase } from '../database/connection';
@@ -8,6 +8,8 @@ import { LectureLibrary } from '../services/lectures/lecture-library';
 import { LECTURE_EXTENSIONS, validProgress, validSections, type Lecture } from '../../shared/lectures';
 import { LectureSeriesRepository } from '../database/repositories/lecture-series.repository';
 import { LectureSubtitles } from '../services/lectures/subtitles';
+import { OnlineLectures } from '../services/lectures/online-lectures';
+import type { OnlineAddress, OnlineProgress } from '../../shared/online-lectures';
 
 const shots = () => path.join(app.getPath('userData'), 'lecture-shots');
 const library = (event: IpcMainInvokeEvent) => {
@@ -21,6 +23,16 @@ const lectureId = (id: unknown) => {
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/u.test(id)) throw new Error('invalid-request');
   return id;
 };
+
+/** Without the cookies of anyone who is signed in to YouTube in BagLib. */
+const online = () => new OnlineLectures(getDatabase(), (address, init) => net.fetch(address, { ...init, credentials: 'omit' }));
+let renewing = false;
+/** Once in a run, what YouTube said more than thirty days ago is asked again; the lists show it the next time they are read (KEY-835). */
+function renewOnline(): void {
+  if (renewing || !net.isOnline()) return;
+  renewing = true;
+  void online().renewOld().catch(error => console.warn('[lectures] Online lectures were not renewed:', error));
+}
 
 /** A text file that came with a new lecture can be searched at once, before the lecture is first opened (KEY-823). */
 function indexNew(added: Lecture[]): Lecture[] {
@@ -74,7 +86,15 @@ export function registerLectureIpc(): void {
     }
     return indexNew(await service.add(paths));
   });
-  ipcMain.handle('lectures:list', event => library(event).list());
+  ipcMain.handle('lectures:list', event => { const lectures = library(event).list(); if (lectures.some(lecture => lecture.online)) renewOnline(); return lectures; });
+  const tell = (event: IpcMainInvokeEvent) => (progress: OnlineProgress) => { if (!event.sender.isDestroyed()) event.sender.send('lectures:online-progress', progress); };
+  ipcMain.handle('lectures:online-find', (event, address: OnlineAddress) => { library(event); return online().find(address); });
+  ipcMain.handle('lectures:online-add', (event, request: { playlistId?: unknown; videoIds?: unknown; videoId?: unknown }) => {
+    library(event);
+    return request?.playlistId === undefined ? online().addVideo(request?.videoId) : online().addPlaylist(request.playlistId, request.videoIds, tell(event));
+  });
+  ipcMain.handle('lectures:online-refresh', (event, seriesId: unknown, videoIds: unknown) => { library(event); return online().refresh(lectureId(seriesId), videoIds, tell(event)); });
+  ipcMain.handle('lectures:online-check', (event, id: unknown) => { library(event); return online().check(lectureId(id)); });
   ipcMain.handle('lectures:add', async (event, folder: unknown) => {
     const service = library(event);
     if (folder !== undefined && typeof folder !== 'boolean') throw new Error('invalid-request');

@@ -7,6 +7,8 @@ export interface LectureSeriesItem {
 }
 export interface LectureSeries {
   id: string; name: string; autoplayNext: boolean; createdAt: string; updatedAt: string; items: LectureSeriesItem[];
+  /** The playlist it came from, when its lectures play from YouTube (KEY-835). */
+  playlist?: import('./online-lectures').OnlinePlaylist;
 }
 export interface LectureSeriesAPI {
   list(): Promise<LectureSeries[]>;

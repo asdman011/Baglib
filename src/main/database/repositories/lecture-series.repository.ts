@@ -4,14 +4,16 @@ import { randomUUID } from 'node:crypto';
 import { LECTURE_EXTENSIONS } from '../../../shared/lectures';
 import { validSeriesName, type LectureSeries } from '../../../shared/lecture-series';
 
+/** A lecture that can be played: it has a media file, or it plays from YouTube (KEY-835). */
 const MEDIA_WORK = `EXISTS (SELECT 1 FROM edition e JOIN source s ON s.edition_id=e.id
-  JOIN file_source_detail f ON f.source_id=s.id WHERE e.work_id=w.id AND f.file_path IS NOT NULL
-  AND lower(f.file_format) IN (${LECTURE_EXTENSIONS.map(extension => "'" + extension.slice(1) + "'").join(',')}))`;
+  LEFT JOIN file_source_detail f ON f.source_id=s.id LEFT JOIN online_source_detail o ON o.source_id=s.id WHERE e.work_id=w.id AND (o.source_id IS NOT NULL OR f.file_path IS NOT NULL
+  AND lower(f.file_format) IN (${LECTURE_EXTENSIONS.map(extension => "'" + extension.slice(1) + "'").join(',')})))`;
 
 export class LectureSeriesRepository {
   constructor(private db: Database) {}
   list(): LectureSeries[] {
     const series = this.db.prepare('SELECT id,name,autoplay_next AS autoplayNext,created_at AS createdAt,updated_at AS updatedAt FROM lecture_series ORDER BY created_at,id').all() as Omit<LectureSeries, 'items'>[];
+    const playlists = new Map((this.db.prepare('SELECT series_id AS id,external_id AS playlistId,checked_at AS checkedAt FROM online_playlist').all() as { id: string; playlistId: string; checkedAt: string }[]).map(({ id, ...playlist }) => [id, playlist]));
     const items = this.db.prepare(`SELECT i.series_id AS seriesId,i.work_id AS workId,w.title,COALESCE(p.is_completed,0) AS completed,
       COALESCE(p.current_time_seconds,0) AS position,p.last_played_at AS lastPlayedAt
       FROM lecture_series_item i JOIN work w ON w.id=i.work_id
@@ -19,7 +21,7 @@ export class LectureSeriesRepository {
       WHERE w.deleted_at IS NULL AND w.work_type_id='wt-lecture' AND ${MEDIA_WORK} ORDER BY i.position,i.work_id`).all() as { seriesId: string; workId: string; title: string; completed: number; position: number; lastPlayedAt: string | null }[];
     // KEY-529: a series that holds other material only is the library's, not the lectures'.
     const others = new Set((this.db.prepare('SELECT DISTINCT i.series_id AS id FROM lecture_series_item i JOIN work w ON w.id=i.work_id WHERE w.deleted_at IS NULL').all() as { id: string }[]).map(row => row.id).filter(id => !items.some(item => item.seriesId === id)));
-    return series.filter(row => !others.has(row.id)).map(row => ({ ...row, autoplayNext: !!row.autoplayNext, items: items.filter(item => item.seriesId === row.id).map(item => ({ workId: item.workId, title: item.title, completed: !!item.completed, position: item.position, lastPlayedAt: item.lastPlayedAt })) }));
+    return series.filter(row => !others.has(row.id)).map(row => ({ ...row, autoplayNext: !!row.autoplayNext, ...(playlists.has(row.id) ? { playlist: playlists.get(row.id) } : {}), items: items.filter(item => item.seriesId === row.id).map(item => ({ workId: item.workId, title: item.title, completed: !!item.completed, position: item.position, lastPlayedAt: item.lastPlayedAt })) }));
   }
   /** A folder's files share one series. Later imports join the series that already holds files from the
    * same folder (matched by path, never by name); otherwise each import creates its own series. */

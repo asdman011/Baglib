@@ -3,6 +3,7 @@ import { seriesOfTarget } from '../../shared/library-series';
 import { openLibrarySeries } from '../libs/library-series';
 import type { BookItem } from '../../shared/types/work';
 import { isLectureFormat } from '../../shared/lectures';
+import { isOnlineLecture } from '../../shared/online-lectures';
 import { parseBoardTarget, parseBookTarget, parseNoteTarget, parseQuranTarget, validStudyTarget } from '../../shared/study-notes';
 import { areStudyBoardsVisible } from '../../shared/boards';
 import { requestOpenManuscriptDocument } from '../../shared/manuscript-transfer';
@@ -105,7 +106,7 @@ export function studyTargetView(target: string, books: BookItem[] = []): Workspa
   if (target.startsWith('book:')) {
     const parsed = parseBookTarget(target);
     const book = parsed ? books.find(item => item.id === parsed.id) : undefined;
-    if (book && book.workType === 'lecture' && book.filePath && isLectureFormat(book.digitalFormat)) return 'lectures';
+    if (book && (isOnlineLecture(book) || book.workType === 'lecture' && book.filePath && isLectureFormat(book.digitalFormat))) return 'lectures';
     return 'reader';
   }
   return null;

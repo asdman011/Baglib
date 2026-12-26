@@ -20,6 +20,7 @@ import type {
   FileStorageStatus,
 } from '../../../shared/types/digital-file';
 import type { DigitalFormat, MetadataProvenance } from '../../../shared/types/work';
+import { ONLINE_LECTURE_SOURCE } from '../../../shared/online-lectures';
 import { bookVolumeIssue } from '../../../shared/book-volumes';
 import { languageName } from '../../../shared/language-names';
 
@@ -238,7 +239,7 @@ export class SqliteWorkRepository implements IWorkRepository {
       primaryProvider = 'Internet Archive API';
       method = 'online_api';
     } else if (onlineSource) {
-      primaryProvider = `${onlineSource} Archive`;
+      primaryProvider = onlineSource === ONLINE_LECTURE_SOURCE ? onlineSource : `${onlineSource} Archive`;
       method = 'online_api';
     } else if (filePath) {
       primaryProvider = 'Offline File Extraction';
