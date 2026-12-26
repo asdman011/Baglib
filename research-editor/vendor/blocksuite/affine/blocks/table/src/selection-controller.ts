@@ -68,6 +68,7 @@ export class SelectionController implements ReactiveController {
       dragHandle.closest('td')?.getBoundingClientRect().width ??
       DefaultColumnWidth;
     const adjustedWidth = currentWidth / this.scale;
+    const toEnd = this.host.isRtl() ? -1 : 1;
     const columnId = dragHandle.dataset['widthAdjustColumnId'];
     if (!columnId) {
       return;
@@ -78,7 +79,7 @@ export class SelectionController implements ReactiveController {
         columnId,
         width: Math.max(
           ColumnMinWidth,
-          (event.clientX - initialX) / this.scale + adjustedWidth
+          ((event.clientX - initialX) * toEnd) / this.scale + adjustedWidth
         ),
       };
     };
@@ -156,8 +157,14 @@ export class SelectionController implements ReactiveController {
     const columns = Array.from(
       this.host.querySelectorAll(`td[data-row-id="${firstCell?.row?.rowId}"]`)
     ).map(td => td.getBoundingClientRect());
+    // From the first column on, whichever side it is on: from right to left the places are counted as negatives.
+    const isRtl = this.host.isRtl();
+    const startOf = (rect: DOMRect) => (isRtl ? -rect.right : rect.left);
+    const endOf = (rect: DOMRect) => (isRtl ? -rect.left : rect.right);
     const columnOffsets = columns.flatMap((column, index) =>
-      index === columns.length - 1 ? [column.left, column.right] : [column.left]
+      index === columns.length - 1
+        ? [startOf(column), endOf(column)]
+        : [startOf(column)]
     );
     const columnDragPreview = createColumnDragPreview(cells);
     columnDragPreview.style.top = `${cellRect.top - containerRect.top - 0.5}px`;
@@ -169,7 +176,7 @@ export class SelectionController implements ReactiveController {
       const { targetIndex, isForward } = getTargetIndexByDraggingOffset(
         columnOffsets,
         draggingIndex,
-        x - initialDiffX
+        isRtl ? -(x - initialDiffX + cellRect.width) : x - initialDiffX
       );
       if (targetIndex != null) {
         this.dataManager.ui.columnIndicatorIndex$.value = isForward
@@ -485,7 +492,16 @@ export class SelectionController implements ReactiveController {
     }
     const offsets = domToOffsets(this.host, 'tr', 'td');
     if (!offsets) return;
-    const startX = event.clientX;
+    const isRtl = this.host.isRtl();
+    if (isRtl) {
+      const cells = Array.from(
+        this.host.querySelector('tr')?.querySelectorAll('td') ?? []
+      ).map(td => td.getBoundingClientRect());
+      offsets.columns = cells.flatMap((rect, index) =>
+        index === 0 ? [-rect.right, -rect.left] : [-rect.left]
+      );
+    }
+    const startX = isRtl ? -event.clientX : event.clientX;
     const startY = event.clientY;
     let selected = false;
     const initCell = target.closest('affine-table-cell');
@@ -500,7 +516,7 @@ export class SelectionController implements ReactiveController {
           return;
         }
         selected = true;
-        const endX = event.clientX;
+        const endX = isRtl ? -event.clientX : event.clientX;
         const endY = event.clientY;
         const [left, right] = startX > endX ? [endX, startX] : [startX, endX];
         const [top, bottom] = startY > endY ? [endY, startY] : [startY, endY];

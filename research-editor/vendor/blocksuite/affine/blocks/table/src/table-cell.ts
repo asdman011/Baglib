@@ -120,6 +120,23 @@ export class TableCell extends SignalWatcher(
       type: 'column',
       columnId: column.columnId,
     });
+    // In a table from right to left the column before this one is on its right.
+    const isRtl =
+      this.closest<TableBlockComponent>('affine-table')?.isRtl() ?? false;
+    const insertBefore = () => {
+      this.dataManager.insertColumn(
+        columnIndex > 0 ? columnIndex - 1 : undefined
+      );
+    };
+    const insertAfter = () => {
+      this.dataManager.insertColumn(columnIndex);
+    };
+    const moveEarlier = () => {
+      this.dataManager.moveColumn(columnIndex, columnIndex - 2);
+    };
+    const moveLater = () => {
+      this.dataManager.moveColumn(columnIndex, columnIndex + 1);
+    };
     popMenu(target, {
       options: {
         onClose: () => {
@@ -177,32 +194,22 @@ export class TableCell extends SignalWatcher(
               menu.action({
                 name: 'Insert Left',
                 prefix: InsertLeftIcon(),
-                select: () => {
-                  this.dataManager.insertColumn(
-                    columnIndex > 0 ? columnIndex - 1 : undefined
-                  );
-                },
+                select: isRtl ? insertAfter : insertBefore,
               }),
               menu.action({
                 name: 'Insert Right',
                 prefix: InsertRightIcon(),
-                select: () => {
-                  this.dataManager.insertColumn(columnIndex);
-                },
+                select: isRtl ? insertBefore : insertAfter,
               }),
               menu.action({
                 name: 'Move Left',
                 prefix: ArrowLeftBigIcon(),
-                select: () => {
-                  this.dataManager.moveColumn(columnIndex, columnIndex - 2);
-                },
+                select: isRtl ? moveLater : moveEarlier,
               }),
               menu.action({
                 name: 'Move Right',
                 prefix: ArrowRightBigIcon(),
-                select: () => {
-                  this.dataManager.moveColumn(columnIndex, columnIndex + 1);
-                },
+                select: isRtl ? moveEarlier : moveLater,
               }),
             ],
           }),

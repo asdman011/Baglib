@@ -9,8 +9,9 @@ import {
   RANGE_QUERY_EXCLUDE_ATTR,
   RANGE_SYNC_EXCLUDE_ATTR,
 } from '@blocksuite/std/inline';
-import { signal } from '@preact/signals-core';
+import { computed, signal } from '@preact/signals-core';
 import { html, nothing } from 'lit';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -130,6 +131,32 @@ export class TableBlockComponent extends CaptionedBlockComponent<TableBlockModel
 
   table$ = signal<HTMLTableElement>();
 
+  /** The side the table begins on, from the words in its cells; without words it goes with the text around it. */
+  private readonly side$ = computed(() => {
+    const words = this.dataManager.uiRows$.value
+      .flatMap(row =>
+        this.dataManager.uiColumns$.value.map(column =>
+          (
+            this.dataManager.getCell(row.rowId, column.columnId)?.text.deltas$
+              .value ?? []
+          )
+            .map(op => (typeof op.insert === 'string' ? op.insert : ''))
+            .join('')
+        )
+      )
+      .join(' ');
+    const side = (
+      globalThis as { baglibLineSide?: (text: string) => string }
+    ).baglibLineSide?.(words);
+    return side === 'rtl' || side === 'ltr' ? side : undefined;
+  });
+
+  /** The first column is on the right. */
+  public isRtl(): boolean {
+    const table = this.table$.value;
+    return !!table && getComputedStyle(table).direction === 'rtl';
+  }
+
   public getScale(): number {
     const table = this.table$.value;
     if (!table) return 1;
@@ -212,10 +239,10 @@ export class TableBlockComponent extends CaptionedBlockComponent<TableBlockModel
       <div
         contenteditable="false"
         class=${tableContainer}
-        dir="auto"
+        dir=${ifDefined(this.side$.value)}
         style=${styleMap({
-          marginLeft: `-${virtualPadding + 10}px`,
-          marginRight: `-${virtualPadding}px`,
+          marginInlineStart: `-${virtualPadding + 10}px`,
+          marginInlineEnd: `-${virtualPadding}px`,
           position: 'relative',
         })}
       >
@@ -236,7 +263,7 @@ export class TableBlockComponent extends CaptionedBlockComponent<TableBlockModel
             width: 'max-content',
           })}
         >
-          <table class=${tableWrapper} dir="auto" ${ref(this.table$)}>
+          <table class=${tableWrapper} dir=${ifDefined(this.side$.value)} ${ref(this.table$)}>
             <tbody class=${table}>
               ${repeat(
                 rows,

@@ -150,6 +150,7 @@ export class AddButton extends SignalWatcher(
     if (!realTarget) {
       return;
     }
+    const isRtl = getComputedStyle(realTarget).direction === 'rtl';
     const tipsHandler = this.popCellCountTips(realTarget);
     let emptyRows: number[] = [];
     let emptyColumns: number[] = [];
@@ -167,7 +168,7 @@ export class AddButton extends SignalWatcher(
       emptyColumns = this.getEmptyColumns();
     }
     const onMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - initialX;
+      const deltaX = (e.clientX - initialX) * (isRtl ? -1 : 1);
       const deltaY = e.clientY - initialY;
       const addColumn = isColumn || isRowColumn;
       const addRow = isRow || isRowColumn;

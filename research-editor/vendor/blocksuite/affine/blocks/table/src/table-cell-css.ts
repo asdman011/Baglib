@@ -130,7 +130,7 @@ export const columnRightIndicatorStyle = css([
   columnIndicatorStyle,
   {
     cursor: 'ew-resize',
-    right: '-3px',
+    insetInlineEnd: '-3px',
     pointerEvents: 'auto',
   },
 ]);
@@ -138,7 +138,7 @@ export const columnRightIndicatorStyle = css([
 export const columnLeftIndicatorStyle = css([
   columnIndicatorStyle,
   {
-    left: '-2px',
+    insetInlineStart: '-2px',
   },
 ]);
 

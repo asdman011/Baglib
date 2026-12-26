@@ -1,0 +1,274 @@
+diff --git a/blocksuite/affine/blocks/table/src/add-button-css.ts b/blocksuite/affine/blocks/table/src/add-button-css.ts
+index 4c8a06c1..282f5c47 100644
+--- a/blocksuite/affine/blocks/table/src/add-button-css.ts
++++ b/blocksuite/affine/blocks/table/src/add-button-css.ts
+@@ -12,7 +12,7 @@ export const addColumnButtonStyle = css({
+   alignItems: 'center',
+   position: 'absolute',
+   top: '0',
+-  left: 'calc(100% + 2px)',
++  insetInlineStart: 'calc(100% + 2px)',
+   height: '100%',
+   transition:
+     'opacity 0.2s ease-in-out, background-color 0.2s ease-in-out, color 0.2s ease-in-out',
+@@ -71,7 +71,7 @@ export const addRowColumnButtonStyle = css({
+   alignItems: 'center',
+   position: 'absolute',
+   top: 'calc(100% + 2px)',
+-  left: 'calc(100% + 2px)',
++  insetInlineStart: 'calc(100% + 2px)',
+   borderRadius: '2px',
+   opacity: 0,
+   transition:
+diff --git a/blocksuite/affine/blocks/table/src/add-button.ts b/blocksuite/affine/blocks/table/src/add-button.ts
+index ebd51f82..f2ec20b8 100644
+--- a/blocksuite/affine/blocks/table/src/add-button.ts
++++ b/blocksuite/affine/blocks/table/src/add-button.ts
+@@ -150,6 +150,7 @@ export class AddButton extends SignalWatcher(
+     if (!realTarget) {
+       return;
+     }
++    const isRtl = getComputedStyle(realTarget).direction === 'rtl';
+     const tipsHandler = this.popCellCountTips(realTarget);
+     let emptyRows: number[] = [];
+     let emptyColumns: number[] = [];
+@@ -167,7 +168,7 @@ export class AddButton extends SignalWatcher(
+       emptyColumns = this.getEmptyColumns();
+     }
+     const onMouseMove = (e: MouseEvent) => {
+-      const deltaX = e.clientX - initialX;
++      const deltaX = (e.clientX - initialX) * (isRtl ? -1 : 1);
+       const deltaY = e.clientY - initialY;
+       const addColumn = isColumn || isRowColumn;
+       const addRow = isRow || isRowColumn;
+diff --git a/blocksuite/affine/blocks/table/src/selection-controller.ts b/blocksuite/affine/blocks/table/src/selection-controller.ts
+index e976bc1f..e94761b5 100644
+--- a/blocksuite/affine/blocks/table/src/selection-controller.ts
++++ b/blocksuite/affine/blocks/table/src/selection-controller.ts
+@@ -68,6 +68,7 @@ export class SelectionController implements ReactiveController {
+       dragHandle.closest('td')?.getBoundingClientRect().width ??
+       DefaultColumnWidth;
+     const adjustedWidth = currentWidth / this.scale;
++    const toEnd = this.host.isRtl() ? -1 : 1;
+     const columnId = dragHandle.dataset['widthAdjustColumnId'];
+     if (!columnId) {
+       return;
+@@ -78,7 +79,7 @@ export class SelectionController implements ReactiveController {
+         columnId,
+         width: Math.max(
+           ColumnMinWidth,
+-          (event.clientX - initialX) / this.scale + adjustedWidth
++          ((event.clientX - initialX) * toEnd) / this.scale + adjustedWidth
+         ),
+       };
+     };
+@@ -156,8 +157,14 @@ export class SelectionController implements ReactiveController {
+     const columns = Array.from(
+       this.host.querySelectorAll(`td[data-row-id="${firstCell?.row?.rowId}"]`)
+     ).map(td => td.getBoundingClientRect());
++    // From the first column on, whichever side it is on: from right to left the places are counted as negatives.
++    const isRtl = this.host.isRtl();
++    const startOf = (rect: DOMRect) => (isRtl ? -rect.right : rect.left);
++    const endOf = (rect: DOMRect) => (isRtl ? -rect.left : rect.right);
+     const columnOffsets = columns.flatMap((column, index) =>
+-      index === columns.length - 1 ? [column.left, column.right] : [column.left]
++      index === columns.length - 1
++        ? [startOf(column), endOf(column)]
++        : [startOf(column)]
+     );
+     const columnDragPreview = createColumnDragPreview(cells);
+     columnDragPreview.style.top = `${cellRect.top - containerRect.top - 0.5}px`;
+@@ -169,7 +176,7 @@ export class SelectionController implements ReactiveController {
+       const { targetIndex, isForward } = getTargetIndexByDraggingOffset(
+         columnOffsets,
+         draggingIndex,
+-        x - initialDiffX
++        isRtl ? -(x - initialDiffX + cellRect.width) : x - initialDiffX
+       );
+       if (targetIndex != null) {
+         this.dataManager.ui.columnIndicatorIndex$.value = isForward
+@@ -485,7 +492,16 @@ export class SelectionController implements ReactiveController {
+     }
+     const offsets = domToOffsets(this.host, 'tr', 'td');
+     if (!offsets) return;
+-    const startX = event.clientX;
++    const isRtl = this.host.isRtl();
++    if (isRtl) {
++      const cells = Array.from(
++        this.host.querySelector('tr')?.querySelectorAll('td') ?? []
++      ).map(td => td.getBoundingClientRect());
++      offsets.columns = cells.flatMap((rect, index) =>
++        index === 0 ? [-rect.right, -rect.left] : [-rect.left]
++      );
++    }
++    const startX = isRtl ? -event.clientX : event.clientX;
+     const startY = event.clientY;
+     let selected = false;
+     const initCell = target.closest('affine-table-cell');
+@@ -500,7 +516,7 @@ export class SelectionController implements ReactiveController {
+           return;
+         }
+         selected = true;
+-        const endX = event.clientX;
++        const endX = isRtl ? -event.clientX : event.clientX;
+         const endY = event.clientY;
+         const [left, right] = startX > endX ? [endX, startX] : [startX, endX];
+         const [top, bottom] = startY > endY ? [endY, startY] : [startY, endY];
+diff --git a/blocksuite/affine/blocks/table/src/table-block.ts b/blocksuite/affine/blocks/table/src/table-block.ts
+index 6ef47e7e..52d425ae 100644
+--- a/blocksuite/affine/blocks/table/src/table-block.ts
++++ b/blocksuite/affine/blocks/table/src/table-block.ts
+@@ -9,8 +9,9 @@ import {
+   RANGE_QUERY_EXCLUDE_ATTR,
+   RANGE_SYNC_EXCLUDE_ATTR,
+ } from '@blocksuite/std/inline';
+-import { signal } from '@preact/signals-core';
++import { computed, signal } from '@preact/signals-core';
+ import { html, nothing } from 'lit';
++import { ifDefined } from 'lit/directives/if-defined.js';
+ import { ref } from 'lit/directives/ref.js';
+ import { repeat } from 'lit/directives/repeat.js';
+ import { styleMap } from 'lit/directives/style-map.js';
+@@ -130,6 +131,32 @@ export class TableBlockComponent extends CaptionedBlockComponent<TableBlockModel
+ 
+   table$ = signal<HTMLTableElement>();
+ 
++  /** The side the table begins on, from the words in its cells; without words it goes with the text around it. */
++  private readonly side$ = computed(() => {
++    const words = this.dataManager.uiRows$.value
++      .flatMap(row =>
++        this.dataManager.uiColumns$.value.map(column =>
++          (
++            this.dataManager.getCell(row.rowId, column.columnId)?.text.deltas$
++              .value ?? []
++          )
++            .map(op => (typeof op.insert === 'string' ? op.insert : ''))
++            .join('')
++        )
++      )
++      .join(' ');
++    const side = (
++      globalThis as { baglibLineSide?: (text: string) => string }
++    ).baglibLineSide?.(words);
++    return side === 'rtl' || side === 'ltr' ? side : undefined;
++  });
++
++  /** The first column is on the right. */
++  public isRtl(): boolean {
++    const table = this.table$.value;
++    return !!table && getComputedStyle(table).direction === 'rtl';
++  }
++
+   public getScale(): number {
+     const table = this.table$.value;
+     if (!table) return 1;
+@@ -212,10 +239,10 @@ export class TableBlockComponent extends CaptionedBlockComponent<TableBlockModel
+       <div
+         contenteditable="false"
+         class=${tableContainer}
+-        dir="auto"
++        dir=${ifDefined(this.side$.value)}
+         style=${styleMap({
+-          marginLeft: `-${virtualPadding + 10}px`,
+-          marginRight: `-${virtualPadding}px`,
++          marginInlineStart: `-${virtualPadding + 10}px`,
++          marginInlineEnd: `-${virtualPadding}px`,
+           position: 'relative',
+         })}
+       >
+@@ -236,7 +263,7 @@ export class TableBlockComponent extends CaptionedBlockComponent<TableBlockModel
+             width: 'max-content',
+           })}
+         >
+-          <table class=${tableWrapper} dir="auto" ${ref(this.table$)}>
++          <table class=${tableWrapper} dir=${ifDefined(this.side$.value)} ${ref(this.table$)}>
+             <tbody class=${table}>
+               ${repeat(
+                 rows,
+diff --git a/blocksuite/affine/blocks/table/src/table-cell-css.ts b/blocksuite/affine/blocks/table/src/table-cell-css.ts
+index 392a209c..4d26c347 100644
+--- a/blocksuite/affine/blocks/table/src/table-cell-css.ts
++++ b/blocksuite/affine/blocks/table/src/table-cell-css.ts
+@@ -130,7 +130,7 @@ export const columnRightIndicatorStyle = css([
+   columnIndicatorStyle,
+   {
+     cursor: 'ew-resize',
+-    right: '-3px',
++    insetInlineEnd: '-3px',
+     pointerEvents: 'auto',
+   },
+ ]);
+@@ -138,7 +138,7 @@ export const columnRightIndicatorStyle = css([
+ export const columnLeftIndicatorStyle = css([
+   columnIndicatorStyle,
+   {
+-    left: '-2px',
++    insetInlineStart: '-2px',
+   },
+ ]);
+ 
+diff --git a/blocksuite/affine/blocks/table/src/table-cell.ts b/blocksuite/affine/blocks/table/src/table-cell.ts
+index b9c8761a..4b566cbe 100644
+--- a/blocksuite/affine/blocks/table/src/table-cell.ts
++++ b/blocksuite/affine/blocks/table/src/table-cell.ts
+@@ -120,6 +120,23 @@ export class TableCell extends SignalWatcher(
+       type: 'column',
+       columnId: column.columnId,
+     });
++    // In a table from right to left the column before this one is on its right.
++    const isRtl =
++      this.closest<TableBlockComponent>('affine-table')?.isRtl() ?? false;
++    const insertBefore = () => {
++      this.dataManager.insertColumn(
++        columnIndex > 0 ? columnIndex - 1 : undefined
++      );
++    };
++    const insertAfter = () => {
++      this.dataManager.insertColumn(columnIndex);
++    };
++    const moveEarlier = () => {
++      this.dataManager.moveColumn(columnIndex, columnIndex - 2);
++    };
++    const moveLater = () => {
++      this.dataManager.moveColumn(columnIndex, columnIndex + 1);
++    };
+     popMenu(target, {
+       options: {
+         onClose: () => {
+@@ -177,32 +194,22 @@ export class TableCell extends SignalWatcher(
+               menu.action({
+                 name: 'Insert Left',
+                 prefix: InsertLeftIcon(),
+-                select: () => {
+-                  this.dataManager.insertColumn(
+-                    columnIndex > 0 ? columnIndex - 1 : undefined
+-                  );
+-                },
++                select: isRtl ? insertAfter : insertBefore,
+               }),
+               menu.action({
+                 name: 'Insert Right',
+                 prefix: InsertRightIcon(),
+-                select: () => {
+-                  this.dataManager.insertColumn(columnIndex);
+-                },
++                select: isRtl ? insertBefore : insertAfter,
+               }),
+               menu.action({
+                 name: 'Move Left',
+                 prefix: ArrowLeftBigIcon(),
+-                select: () => {
+-                  this.dataManager.moveColumn(columnIndex, columnIndex - 2);
+-                },
++                select: isRtl ? moveLater : moveEarlier,
+               }),
+               menu.action({
+                 name: 'Move Right',
+                 prefix: ArrowRightBigIcon(),
+-                select: () => {
+-                  this.dataManager.moveColumn(columnIndex, columnIndex + 1);
+-                },
++                select: isRtl ? moveEarlier : moveLater,
+               }),
+             ],
+           }),
