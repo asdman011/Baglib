@@ -167,5 +167,8 @@ test('a file BagLib supplies that has changed replaces the installed copy, once 
     assert.equal(packs.length, 1); assert.notEqual(packs[0].id, first.id); assert.notEqual(packs[0].digest, first.digest);
     assert.deepEqual(await readdir(path.join(root, 'packs')), [packs[0].id], 'the old copy is gone');
     assert.deepEqual(await service.renew(new Map([[resource.id, fresh]])), []);
+    // KEY-834: what BagLib no longer supplies goes, with its file and its place in the list; again is no fault.
+    await service.retire(resource.id); await service.retire(resource.id);
+    assert.deepEqual([service.store.packs().length + service.store.jobs().length, service.store.resource(resource.id), await readdir(path.join(root, 'packs'))], [0, null, []]);
   } finally { await service.dispose(); }
 }));

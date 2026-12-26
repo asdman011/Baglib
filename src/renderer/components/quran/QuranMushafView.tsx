@@ -311,7 +311,7 @@ export function QuranMushafView({ surahs, page, t, lang, dir, selectedAyah, onSe
   </svg>;
   // A Mushaf page reads from the right whatever the interface language, so its margins are physical sides.
   const margins = !preview && lines.length > 0 && <>
-    {!!themes?.length && <QuranThemeTitles themes={themes} lines={lines} />}
+    {!!themes?.length && <QuranThemeTitles themes={themes} lines={lines} still={idle} t={t} />}
     {!!notes?.length && <QuranNoteMarks notes={notes} lines={lines} onOpen={(items, at) => onOpenNotes?.(items, at)} lang={lang} t={t} />}
     {places.length > 0 && frame && Number.isFinite(frame.firstTop) && <QuranRibbons key={idle ? 'idle' : 'open'} places={places} frame={frame} still={idle} onOpen={(items, at) => onOpenPlaces?.(items, at)} lang={lang} t={t} />}
   </>;

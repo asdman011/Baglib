@@ -7,7 +7,7 @@ const root = path.resolve('.baglib-data/quran-arabic-translation');
 const definitions = [
   { file: 'surah-info-en.db', table: 'surah_infos', fields: ['surah_name', 'text', 'short_text'], target: 'surah-info-ar.db', group: 'surahs' },
   { file: 'topics.db', table: 'topics', fields: ['name', 'description'], target: 'topics-ar.db', group: 'topics' },
-  { file: 'ayah-themes.db', table: 'themes', fields: ['theme', 'keywords'], target: 'ayah-themes-ar.db', group: 'themes' },
+  // The ayah themes were taken out until a scholar has read them (KEY-834).
 ];
 const audit = [];
 for (const definition of definitions) {

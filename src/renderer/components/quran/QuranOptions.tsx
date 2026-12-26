@@ -3,14 +3,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BarChart3, ChevronRight, Copy, GalleryHorizontal, Info, Languages, Layers, Library, ListTree, Maximize2, Minimize2, MoreHorizontal, Settings, Target, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
+import { Hint } from './QuranPageMarks';
 
 export interface QuranChoice { id: string; label: TranslationKey; value: string; options: { value: string; label: string }[]; /** May be turned off. */ off?: boolean; onChange: (value: string) => void }
 export type QuranPlace = 'khatmah' | 'frequency' | 'resources';
 
 /** "More": what the Quran screen shows, what it uses, and where else to go. */
-export function QuranOptions({ themes, onThemes, themesIn, onThemesIn, floating, onFloating, onLists, meaning, onMeaning, gharib, fullscreen, onFullscreen, onCopyPage, onIntro, onPlace, onSettings, choices, note, t }: {
+export function QuranOptions({ themes, onThemes, floating, onFloating, onLists, meaning, onMeaning, gharib, fullscreen, onFullscreen, onCopyPage, onIntro, onPlace, onSettings, choices, note, t }: {
   /** Undefined where there is no page to tint. */
-  themes?: boolean; onThemes: (on: boolean) => void; /** Undefined while the themes are installed in one language only. */ themesIn?: 'ui' | 'ar' | 'en'; onThemesIn: (choice: 'ui' | 'ar' | 'en') => void; /** Undefined outside the Mushaf. */ floating?: boolean; onFloating: (on: boolean) => void; onLists: () => void;
+  themes?: boolean; onThemes: (on: boolean) => void; /** Undefined outside the Mushaf. */ floating?: boolean; onFloating: (on: boolean) => void; onLists: () => void;
   /** What a word means beside its button; `gharib` is the Arabic book of uncommon words, null while none is installed. */
   meaning: 'off' | 'en' | 'ar'; onMeaning: (choice: 'off' | 'en' | 'ar') => void; gharib: string | null; fullscreen: boolean; onFullscreen: () => void; onCopyPage?: () => void; onIntro: () => void;
   onPlace: (place: QuranPlace) => void; onSettings: () => void; choices: QuranChoice[]; note?: React.ReactNode;
@@ -38,8 +39,12 @@ export function QuranOptions({ themes, onThemes, themesIn, onThemesIn, floating,
     {open && <div role="dialog" aria-label={t('quranMore')} data-quran-options-panel className="absolute end-0 top-full z-50 mt-2 max-h-[min(38rem,75dvh)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-subtle bg-surface p-2 text-main shadow-xl">
       <section className="pb-2">{title('quranOptionsPage')}
         {themes !== undefined && row('themes', Layers, 'quranThemes', () => onThemes(!themes), themes)}
-        {themes && themesIn && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-2"><Languages className="size-4 shrink-0 text-muted" aria-hidden="true" /><span id="quran-themes-in-label" className="min-w-24 flex-1 text-sm leading-relaxed">{t('quranThemesIn')}</span>
-          <div role="radiogroup" aria-labelledby="quran-themes-in-label" data-quran-themes-in-choice={themesIn} className="flex rounded-lg bg-canvas p-0.5 text-xs">{([['ui', 'quranThemesInUi'], ['en', 'quranMeaningEnglish'], ['ar', 'quranMeaningArabic']] as const).map(([id, label], index, all) => <button key={id} type="button" role="radio" aria-checked={themesIn === id} tabIndex={themesIn === id ? 0 : -1} data-quran-themes-in={id} onClick={() => onThemesIn(id)} onKeyDown={event => { if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return; event.preventDefault(); event.stopPropagation(); const next = (index + ((event.key === 'ArrowRight') === (document.documentElement.dir === 'rtl') ? -1 : 1) + 3) % 3; onThemesIn(all[next][0]); (event.currentTarget.parentElement?.children[next] as HTMLElement).focus(); }} className="cursor-pointer rounded-md px-2 py-1 text-muted focus-visible:outline-2 focus-visible:outline-focus aria-checked:bg-surface aria-checked:font-semibold aria-checked:text-main aria-checked:shadow-sm">{t(label)}</button>)}</div>
+        {themes !== undefined && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-2"><Languages className="size-4 shrink-0 text-muted" aria-hidden="true" /><span id="quran-themes-in-label" className="min-w-24 flex-1 text-sm leading-relaxed">{t('quranThemesIn')}</span>
+          {/* The Arabic titles wait for a scholar (KEY-834): the choice is there, greyed, and says so. */}
+          <div role="radiogroup" aria-labelledby="quran-themes-in-label" data-quran-themes-in-choice="en" className="flex rounded-lg bg-canvas p-0.5 text-xs">
+            <button type="button" role="radio" aria-checked="true" data-quran-themes-in="en" className="rounded-md bg-surface px-2 py-1 font-semibold text-main shadow-sm focus-visible:outline-2 focus-visible:outline-focus">{t('quranMeaningEnglish')}</button>
+            <Hint text={t('quranThemesArabicSoon')}>{events => <button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-label={`${t('quranMeaningArabic')}: ${t('quranThemesArabicSoon')}`} data-quran-themes-in="ar" {...events} className="cursor-not-allowed rounded-md px-2 py-1 text-muted opacity-50 focus-visible:outline-2 focus-visible:outline-focus">{t('quranMeaningArabic')}</button>}</Hint>
+          </div>
         </div>}
         {floating !== undefined && row('floating', GalleryHorizontal, 'quranFloatingPages', () => onFloating(!floating), floating)}
         {row('fullscreen', fullscreen ? Minimize2 : Maximize2, fullscreen ? 'quranExitFullscreen' : 'quranEnterFullscreen', onFullscreen)}

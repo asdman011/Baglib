@@ -42,10 +42,12 @@ test('topic wiki links are normalized and anything else is not linked', () => {
 });
 
 test('derived Arabic copies are import-only and every other new preset can be downloaded', () => {
-  for (const id of ['surah-info/ar-baglib', 'ayah-theme/ar-baglib', 'ayah-topics/ar-baglib']) {
+  for (const id of ['surah-info/ar-baglib', 'ayah-topics/ar-baglib']) {
     assert.equal(readerPresets.find(preset => preset.id === id)?.language, 'ar');
     assert.equal(quranResourceGuidance({ id, formats: [] }).importOnly, true);
   }
+  // KEY-834: the Arabic ayah themes are out until a scholar has read them.
+  assert.deepEqual(readerPresets.filter(preset => preset.kind === 'ayah-theme').map(preset => preset.id), ['ayah-theme/62']);
   for (const id of ['quran-metadata/68', 'tafsir/251', 'transliteration/en-transliteration-rtf-markup']) assert.equal(quranResourceGuidance({ id, formats: [] }).importOnly, false);
 });
 

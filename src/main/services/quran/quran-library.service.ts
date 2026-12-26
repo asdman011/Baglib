@@ -76,6 +76,12 @@ export class QuranLibraryService {
     for (const id of old) this.renewed.add(id);
     return this.enqueue(old, async job => files.get(job.resourceId) ?? null, false);
   }
+  /** Takes a resource and its installed copies away for good. */
+  async retire(id: string): Promise<void> {
+    for (const pack of this.store.packs()) if (canonicalResourceId(pack.resource.id) === id) await this.remove(pack.id);
+    this.store.removeJobs(id);
+    this.store.removeResource(id);
+  }
   enqueue(ids: string[], transfer: (job: QuranJob, signal: AbortSignal) => Promise<string | null>, keepInstalled = true): string[] {
     if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string' || !this.store.resource(id))) throw new Error('invalid-resource');
     const selected = [...new Set(ids)].filter(id => !keepInstalled || !this.store.packs().some(pack => canonicalResourceId(pack.resource.id) === id));

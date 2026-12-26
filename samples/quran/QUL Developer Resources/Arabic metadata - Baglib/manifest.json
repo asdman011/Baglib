@@ -26,17 +26,6 @@
       ],
       "sha256": "d5bb4de1a2c0decbb3e32126c47dada5406e470a5d21834cdc5e9a793d9602d6",
       "originalSha256": "1190772e8735965a8035b3f886c2f44cab04a204352f16edce59b7a5acf760ad"
-    },
-    {
-      "filename": "ayah-themes-ar.db",
-      "table": "themes",
-      "rows": 2098,
-      "translatedFields": [
-        "theme",
-        "keywords"
-      ],
-      "sha256": "58347430bfd1f78270a99ea74bddaece0e952a6d467c06fc36a646ceb718dfcc",
-      "originalSha256": "b3c20c4fab472586904543ed12c87e2ac616ce629ac18a125357408e50927a42"
     }
   ],
   "sources": [
@@ -49,11 +38,6 @@
       "filename": "D:\\Ammar's\\Projects\\Baglib\\repo\\Baglib\\repos\\Quran\\QUL Developer Resources\\Topics and concepts in the Quran\\topics.db.zip",
       "bytes": 145471,
       "sha256": "836ad98b66736b576c2316e2c0a7a11b7a2f48f6b07ff0cdcf3fb15d574d2e11"
-    },
-    {
-      "filename": "D:\\Ammar's\\Projects\\Baglib\\repo\\Baglib\\repos\\Quran\\QUL Developer Resources\\Ayah theme\\ayah-themes.db.zip",
-      "bytes": 96106,
-      "sha256": "334ffb553d7542657272504f5297b0255123f85fee3fe1a74577fcf605ef2185"
     }
   ],
   "review": [

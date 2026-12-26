@@ -1,3 +1,13 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-834: ayah themes open on a press; the Arabic themes are out until a scholar has read them
+
+- **Request (user, 2026-12-26):** long English themes were cut; limit them and open the whole text on a press. Remove the Arabic themes and their database, because no scholar has reviewed them; keep the choice in both interfaces with Arabic greyed and "Coming soon, inshallah" on hover. (This replaced an earlier wish of the same day to hide everything in Arabic.)
+- **Built:** `QuranPageMarks.tsx` (`QuranThemeTitles`), `QuranOptions.tsx`, `QuranReaderView.tsx`, `QuranVerseWindow.tsx`, `quran-view-prefs.ts` (`themesIn` gone), both locales. In the Arabic interface the English themes can be turned on.
+- **Arabic data removed:** preset `ayah-theme/ar-baglib` and its file in `samples/quran` and in the local `repos/Quran` (what the installer packs), also from the bundle zip, its manifest and README. `RETIRED_RESOURCES` with `QuranLibraryService.retire` takes an installed copy, its list entry and its history line away at the next start.
+- **Kept, local only:** the newest text is `.baglib-data/ayah-themes/ayah-themes-ar.for-review.db`; the older one is `ayah-themes-ar.before.db` beside it. To bring it back: put the file in the folder again, restore the preset, take the id out of `RETIRED_RESOURCES`, and make the greyed button work.
+- **Checked:** `ayah-themes-live` in the English and the Arabic interface, light wide and dark narrow, on the pages with the most text (measured over all 604), with a profile that had the old Arabic copy; both type checks, both builds, whole suite (3863 pass).
+- **Not checked:** the user's own profile (its copy goes at the next start); older installers in `release/` still hold the Arabic file.
+- **Jira:** KEY-834 under KEY-190; Done after the push. Comment on KEY-825.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-833: a recording made in the note box is a player in the Notes screen
 
 - **Request (user, 2026-12-26):** a voice recorded in a comment was shown in the notes log as `![[voice:…]]` text.

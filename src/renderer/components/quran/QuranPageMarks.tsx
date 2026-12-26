@@ -2,7 +2,7 @@
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquare, StickyNote } from 'lucide-react';
+import { ChevronDown, MessageSquare, StickyNote } from 'lucide-react';
 import type { QuranAyahTheme } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import { Ribbon } from './QuranChoosers';
@@ -26,23 +26,40 @@ export function Hint({ text, children, side = 'bottom' }: { text: React.ReactNod
     {at && createPortal(<div ref={box} role="tooltip" data-quran-hint style={{ left: place?.left ?? 0, top: place?.top ?? 0, visibility: place ? undefined : 'hidden' }} className="pointer-events-none fixed z-[135] max-w-64 rounded-lg border border-subtle bg-surface px-2.5 py-1.5 text-start text-xs leading-relaxed text-main shadow-lg">{text}</div>, document.fullscreenElement ?? document.body)}</>;
 }
 
-/** The titles of the ayah themes in the page's margin, after the note marks, one under the other and never on each other. */
-export function QuranThemeTitles({ themes, lines }: { themes: readonly QuranAyahTheme[]; lines: readonly LineBand[] }) {
+/**
+ * The titles of the ayah themes in the page's margin, after the note marks, one under the other and never on each other. A long
+ * one shows its first lines; a press shows all of it, and another press folds it again.
+ */
+export function QuranThemeTitles({ themes, lines, still, t }: { themes: readonly QuranAyahTheme[]; lines: readonly LineBand[]; still: boolean; t: Translate }) {
   const box = useRef<HTMLDivElement>(null);
   const [tops, setTops] = useState<number[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [long, setLong] = useState('');
   const wanted = useMemo(() => themes.map(theme => (lines.find(line => line.words.some(word => word.surah === Number(theme.surahNumber) && word.ayah >= theme.ayahFrom && word.ayah <= theme.ayahTo))?.top ?? -1) + 4), [themes, lines]);
   useLayoutEffect(() => {
     const titles = [...box.current?.children ?? []] as HTMLElement[];
-    const place = () => setTops(stackTitles(titles.map((title, index) => ({ top: wanted[index], height: title.offsetHeight })), Math.max(...lines.map(line => line.bottom)) + 40));
+    const place = () => {
+      setTops(stackTitles(titles.map((title, index) => ({ top: wanted[index], height: title.offsetHeight })), Math.max(...lines.map(line => line.bottom)) + 40));
+      // Which do not fit in their lines; an open one was long before it was opened.
+      setLong(titles.filter(title => { const words = title.firstElementChild!; return title.dataset.open || words.scrollHeight > words.clientHeight + 2; }).map(title => title.dataset.quranThemeTitle).join(' '));
+    };
     place();
     // The width and the font can settle after the page does.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     for (const title of titles) observer?.observe(title);
     return () => observer?.disconnect();
   }, [wanted, lines, themes]);
-  return <div ref={box}>{themes.map((theme, index) => <p key={`${theme.surahNumber}:${theme.ayahFrom}`} data-quran-theme-title={`${theme.surahNumber}:${theme.ayahFrom}-${theme.ayahTo}`} dir="auto" title={theme.theme} data-tint={index % 2}
-    style={{ left: `calc(100% + ${NOTE_ROOM}px)`, top: tops[index] ?? wanted[index], visibility: tops.length === themes.length ? undefined : 'hidden' }}
-    className="pointer-events-none absolute line-clamp-4 w-32 border-l-2 border-current pl-2 text-start text-xs leading-relaxed text-amber-700 data-[tint='1']:text-sky-700 dark:text-amber-300 dark:data-[tint='1']:text-sky-300">{theme.short ?? theme.theme}</p>)}</div>;
+  return <div ref={box}>{themes.map((theme, index) => {
+    const key = `${theme.surahNumber}:${theme.ayahFrom}-${theme.ayahTo}`, shown = open === key, folds = !still && long.split(' ').includes(key);
+    return <div key={key} data-quran-theme-title={key} data-open={shown || undefined} data-tint={index % 2}
+      style={{ left: `calc(100% + ${NOTE_ROOM}px)`, top: tops[index] ?? wanted[index], visibility: tops.length === themes.length ? undefined : 'hidden' }}
+      className="pointer-events-none absolute w-32 border-l-2 border-current pl-2 text-start text-xs leading-relaxed text-amber-700 data-[tint='1']:text-sky-700 dark:text-amber-300 dark:data-[tint='1']:text-sky-300">
+      <p dir="auto" className={`break-words ${shown ? '' : 'line-clamp-4'}`}>{theme.short ?? theme.theme}</p>
+      {folds && <><ChevronDown className={`size-3.5 ${shown ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <button type="button" data-quran-theme-more={key} aria-expanded={shown} aria-label={`${t(shown ? 'quranThemeLess' : 'quranThemeMore')}: ${theme.short ?? theme.theme}`} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); setOpen(shown ? null : key); }}
+          className="pointer-events-auto absolute inset-0 cursor-pointer rounded-e-md hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-focus" /></>}
+    </div>;
+  })}</div>;
 }
 
 /** A quiet mark outside the page, to its right, level with the line where the ayah begins; notes on one line share it. */

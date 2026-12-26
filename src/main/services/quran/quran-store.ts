@@ -34,6 +34,7 @@ export class QuranStore {
   packs(): QuranPack[] { return (this.database.prepare('SELECT descriptor FROM packs').all() as { descriptor: string }[]).map(row => JSON.parse(row.descriptor)); }
   savePack(pack: QuranPack): void { this.database.prepare('INSERT INTO packs VALUES (?, ?, ?)').run(pack.id, pack.resource.id, JSON.stringify(pack)); }
   removePack(id: string): void { this.database.prepare('DELETE FROM packs WHERE id=?').run(id); }
+  removeJobs(resourceId: string): void { for (const job of this.jobs()) if (job.resourceId === resourceId) this.database.prepare('DELETE FROM jobs WHERE id=?').run(job.id); }
   removeResource(id: string): void { this.database.prepare('DELETE FROM resources WHERE id=?').run(id); }
   library(query: { category?: QuranCategory; search?: string; offset?: number; view?: 'all' | 'installed' | 'downloads' } = {}): QuranLibrary {
     const search = normalizeQuranSearch(query.search || '').slice(0, 200);

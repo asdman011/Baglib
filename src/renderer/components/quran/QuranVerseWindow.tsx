@@ -208,7 +208,7 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
           {tab === 'translations' && <TranslationsTab profile={profile} script={selection.script} sources={translations} reference={verse} t={t} />}
           {tab === 'meanings' && <>{study('meanings', 'quranCatMeanings')}{study('transliteration', 'quranCatTransliteration')}</>}
           {tab === 'grammar' && study('morphology', 'quranCatMorphology')}
-          {tab === 'topics' && <>{profile === 'hafs' && metadata.topics && <button type="button" onClick={() => setTopics({ topics: [], active: null })} className="mb-3 cursor-pointer rounded-lg border border-subtle px-3 py-1.5 text-xs hover:bg-canvas">{t('quranTopicBrowse')}</button>}{study('topics', 'quranTopics')}{study('themes', 'quranThemes')}</>}
+          {tab === 'topics' && <>{profile === 'hafs' && metadata.topics && <button type="button" onClick={() => setTopics({ topics: [], active: null })} className="mb-3 cursor-pointer rounded-lg border border-subtle px-3 py-1.5 text-xs hover:bg-canvas">{t('quranTopicBrowse')}</button>}{study('topics', 'quranTopics')}{metadata.themes && study('themes', 'quranThemes')}</>}
           {tab === 'similar' && <>{study('similar', 'quranCatSimilar')}{study('mutashabihat', 'quranCatMutashabihat')}</>}
           {tab === 'hadith' && <HadithTab script={selection.script} layout={sources.find(source => source.kind === 'mushaf-layout' && source.profile === profile)?.id} reference={verse} t={t} />}
           {tab === 'online' && <QuranOnlineTab reference={verse} profile={profile} onReference={go} t={t} lang={lang} />}

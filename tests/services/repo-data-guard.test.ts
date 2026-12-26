@@ -48,7 +48,6 @@ const ALLOWED_DATA_FILES = new Set([
   'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-ruku.sqlite.zip',
   'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-sajda.sqlite.zip',
   'samples/quran/QUL Developer Resources/5-Quran metadata/quran-metadata-surah-name.sqlite.zip',
-  'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/ayah-themes-ar.db',
   'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/baglib-quran-arabic-metadata.zip',
   'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/surah-info-ar.db',
   'samples/quran/QUL Developer Resources/Arabic metadata - Baglib/topics-ar.db',

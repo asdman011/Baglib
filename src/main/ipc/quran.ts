@@ -13,6 +13,7 @@ import { category, QUL_ORIGIN, validateSourceUrl } from '../services/quran/qul-c
 import type { QuranAPI, QuranAyahAudio, QuranAyahTheme, QuranError, QuranLibrary, QuranPack, QuranResult, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic, QuranTopicList } from '../../shared/types/quran';
 import { QuranReaderProcess } from '../services/quran/quran-reader-process';
 import { canonicalResourceId, presetResource, readerPreset, readerPresets, recitationAudioOrigins } from '../services/quran/reader-resources';
+import { RETIRED_RESOURCES } from '../../shared/quran-resource-presets';
 import { downloadToFile, selectedExport } from '../services/quran/resource-download';
 import { electronDownloadFetch } from '../services/quran/electron-download-fetch';
 import publicCatalog from '../../shared/data/qul-public-catalog.json';
@@ -179,6 +180,7 @@ export function registerQuranIpc(): void {
     })));
     for (const preset of readerPresets) for (const alias of preset.aliases || []) instance.store.removeResource(alias);
     instance.store.removeResource('mushaf-layout/warsh-svg');
+    for (const id of RETIRED_RESOURCES) await instance.retire(id).catch(error => console.warn('[baglib/quran] A retired resource was not removed:', error));
     return instance;
   };
   const getService = () => initializing ??= (async () => {

@@ -1,6 +1,6 @@
-// KEY-825 live check: the titles of the ayah themes in the margin of the Mushaf, their language, and an older installed copy being renewed.
+// KEY-825, KEY-834 live check: the titles of the ayah themes in the margin of the Mushaf, short and opened by a press; Arabic greyed as coming soon, its old installed copy gone.
 // Runs the built app off-screen on the profile of scripts/note-box-live (it is large, so there is one for both). Exit code 0 = passed; pictures are in .baglib-data/ayah-themes-evidence.
-// Run: npx electron scripts/ayah-themes-live/main.cjs en   (and ar; add "dark", "narrow"; after npm run build:renderer and build:main)
+// Run: npx electron scripts/ayah-themes-live/main.cjs en   (add "dark", "narrow"; one run looks at the English interface, then the Arabic one; after npm run build:renderer and build:main)
 const { app } = require('electron');
 const path = require('node:path'), fs = require('node:fs');
 const root = path.resolve(__dirname, '../..'), args = process.argv;
@@ -43,16 +43,37 @@ async function run(win) {
   };
   const titles = () => js("[...document.querySelectorAll('[data-quran-mushaf=\"\"] [data-quran-theme-title]')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => ({ at: e.dataset.quranThemeTitle, text: e.innerText, cut: e.scrollHeight > e.clientHeight + 2, top: e.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom, right: e.getBoundingClientRect().right }))");
   const options = async () => { await press('[data-quran-options]'); await until("!!document.querySelector('[data-quran-options-panel]')", 'the options', 5000); };
-  await options(); if (await js("document.querySelector('[data-quran-option=themes]').getAttribute('aria-checked') !== 'true'")) await press('[data-quran-option=themes]');
-  const arabic = text => /[\u0621-\u064a]/u.test(text) && !/[a-z]/iu.test(text);
-  await until("!!document.querySelector('[data-quran-themes-in-choice]')", 'the language choice', 5000);
-  await press('[data-quran-themes-in=ui]'); await pause(1200); await shot('options');
-  check('one installed copy in each language', await js("window.electronAPI.quran.readerCatalog().then(r => r.data.sources.filter(s => s.kind === 'ayah-theme').map(s => s.language ?? 'en').sort().join())") === 'ar,en');
-  const pack = await js("window.electronAPI.quran.readerCatalog().then(r => r.data.sources.find(s => s.kind === 'ayah-theme' && s.language === 'ar').id)");
-  const told = await js(`window.electronAPI.quran.ayahThemes({ surah: 5, pack: '${pack}' }).then(r => r.data.find(x => x.ayahFrom === 18))`);
-  check('the installed Arabic copy is the new one', told?.short === 'إبطال دعوى البنوة لله', told);
-  for (const [choice, wanted] of [['ar', true], ['en', false], ['ui', lang === 'ar']]) { await press(`[data-quran-themes-in=${choice}]`); await pause(900); const seen = await titles(); check('themes in ' + choice, seen.length > 0 && seen.every(title => arabic(title.text) === wanted), seen.map(title => title.text)); }
-  await key('Escape');
-  for (const number of [2, 50, 293]) { await page(number); const seen = await titles(); check('page ' + number + ': titles are whole, apart from each other', seen.length > 0 && (lang === 'en' || seen.every(title => !title.cut)) && seen.every((title, index) => !index || title.top >= seen[index - 1].bottom - 1), seen.map(title => title.text)); await shot('page-' + number); }
+  const speak = async to => {
+    await js(`localStorage.setItem('baglib-lang', '${to}'); setTimeout(() => location.reload(), 30)`); await pause(1500);
+    await until(`document.documentElement.lang === '${to}' && !!document.querySelector('[data-app-launcher]')`, 'the language', 40_000);
+    await go('quran'); await until("document.querySelectorAll('[data-quran-mushaf=\"\"] .mushaf-svg-surface [data-aya]').length > 5", 'the mushaf', 30_000); await pause(900);
+  };
+  const choice = async (to, soon) => {
+    await options(); check(to + ': the button is there', await js("!!document.querySelector('[data-quran-option=themes]')"));
+    if (await js("document.querySelector('[data-quran-option=themes]').getAttribute('aria-checked') !== 'true'")) await press('[data-quran-option=themes]');
+    const at = await js("(() => { const r = document.querySelector('[data-quran-themes-in=ar]').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()");
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: at.x - 90, y: at.y }); win.webContents.sendInputEvent({ type: 'mouseMove', ...at }); await pause(400);
+    check(to + ': Arabic is greyed and says when', await js("document.querySelector('[data-quran-themes-in=ar]').getAttribute('aria-disabled') === 'true' && document.querySelector('[data-quran-hint]')?.textContent") === soon); await shot('options-' + to);
+    await press('[data-quran-themes-in=ar]'); check(to + ': a press on it changes nothing', await js("document.querySelector('[data-quran-themes-in=en]').getAttribute('aria-checked') === 'true'")); await key('Escape'); await pause(500);
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 5, y: 500 }); await pause(200);
+  };
+  const apart = seen => seen.length > 0 && seen.every((title, index) => !/[\u0621-\u064a]/u.test(title.text) && (!index || title.top >= seen[index - 1].bottom - 1));
+  const look = async (number, to) => {
+    await page(number); const seen = await titles(), more = "[data-quran-mushaf=\"\"] [data-quran-theme-more]", keys = await js(`[...document.querySelectorAll('${more}')].map(e => e.dataset.quranThemeMore)`);
+    check(`${to} page ${number}: short, in English, apart`, apart(seen) && seen.every(title => title.bottom - title.top < 100), seen.map(title => Math.round(title.bottom - title.top)));
+    for (const one of keys) {
+      const words = `document.querySelector('[data-quran-mushaf=""] [data-quran-theme-title="${one}"] p')`, cut = `${words}.scrollHeight > ${words}.clientHeight + 2`, was = await js(cut);
+      await press(`[data-quran-mushaf=""] [data-quran-theme-more="${one}"]`); await pause(250); const now = await titles();
+      const end = await js(`(() => { const e = document.querySelector('[data-quran-slot="${number}"]'); return e.getBoundingClientRect().top + e.scrollHeight; })()`);
+      check(`${to} page ${number}: a press opens ${one}, whole and clear of the others`, was && !await js(cut) && apart(now) && now.every(title => title.bottom <= end + 1)); if (one === keys.at(-1)) await shot(`open-${number}-${to}`);
+      await press(`[data-quran-mushaf=""] [data-quran-theme-more="${one}"]`); await pause(200); check('and another folds it', await js(cut));
+    }
+    return keys.length;
+  };
+  check('no Arabic copy is installed any more, nor in the list', await js("Promise.all([window.electronAPI.quran.readerCatalog(), window.electronAPI.quran.library({ search: 'محاور' })]).then(([r, l]) => r.data.sources.filter(s => s.kind === 'ayah-theme').length === 1 && !JSON.stringify(l.data ?? {}).includes('ayah-theme/ar-baglib'))"));
+  await choice('en', 'Coming soon, inshallah');
+  let opened = 0; for (const number of [2, 50, 293, 326, 492, 538]) opened += await look(number, 'en');
+  check('there were long ones to open', opened > 5, String(opened));
+  await speak('ar'); await choice('ar', 'قريبًا إن شاء الله'); await look(326, 'ar');
 }
 require(path.join(root, require(path.join(root, 'package.json')).main));

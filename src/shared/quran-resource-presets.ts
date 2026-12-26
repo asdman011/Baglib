@@ -35,6 +35,9 @@ export const readerPresets: { id: string; aliases?: string[]; title: string; kin
   { id: 'quran-metadata/64', title: 'Sajda', kind: 'sajda', filename: 'quran-metadata-sajda.sqlite.zip', relative: '5-Quran metadata', profile: 'hafs' },
   // Baglib-derived Arabic copies of QUL metadata. QUL does not publish them, so they can only be imported.
   { id: 'surah-info/ar-baglib', title: 'معلومات السور (نسخة عربية مشتقة)', kind: 'surah-info', filename: 'surah-info-ar.db', relative: 'Arabic metadata - Baglib', profile: 'hafs', language: 'ar', importOnly: true },
-  { id: 'ayah-theme/ar-baglib', title: 'محاور الآيات (نسخة عربية مشتقة)', kind: 'ayah-theme', filename: 'ayah-themes-ar.db', relative: 'Arabic metadata - Baglib', profile: 'hafs', language: 'ar', importOnly: true },
+  // The ayah themes have no Arabic copy until a scholar has read one (KEY-834); see RETIRED_RESOURCES.
   { id: 'ayah-topics/ar-baglib', title: 'موضوعات القرآن ومفاهيمه (نسخة عربية مشتقة)', kind: 'ayah-topics', filename: 'topics-ar.db', relative: 'Arabic metadata - Baglib', profile: 'hafs', language: 'ar', importOnly: true },
 ];
+
+/** What BagLib supplied once and no longer does: an installed copy is taken away at the next start. */
+export const RETIRED_RESOURCES = ['ayah-theme/ar-baglib'] as const;

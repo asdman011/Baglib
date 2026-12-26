@@ -285,8 +285,8 @@ test('reader indexes and queries surah intros, ayah themes, and topic concepts',
       INSERT INTO surah_infos VALUES (1, 'Al-Fatihah', 'Full overview of Al-Fatihah', 'Opening chapter summary');
     `);
     const ayahTheme = await add('ayah-theme/62', `
-      CREATE TABLE themes (theme TEXT, surah_number INTEGER, ayah_from INTEGER, ayah_to INTEGER, keywords TEXT, total_ayahs INTEGER);
-      INSERT INTO themes VALUES ('Warning to disbelievers', 2, 6, 7, 'warning, disbelief', 2), ('Signs of hypocrites', 2, 8, 16, '', 9);
+      CREATE TABLE themes (theme TEXT, surah_number INTEGER, ayah_from INTEGER, ayah_to INTEGER, keywords TEXT, total_ayahs INTEGER, short_theme TEXT);
+      INSERT INTO themes VALUES ('Warning to disbelievers', 2, 6, 7, 'warning, disbelief', 2, 'Warning'), ('Signs of hypocrites', 2, 8, 16, '', 9, NULL);
     `);
     const ayahTopics = await add('ayah-topics/45', `
       CREATE TABLE topics (topic_id INTEGER PRIMARY KEY, name TEXT, arabic_name TEXT, parent_id INTEGER, thematic_parent_id INTEGER, ontology_parent_id INTEGER, description TEXT, wiki_link TEXT, thematic INTEGER, ontology INTEGER, ayahs TEXT, related_topics TEXT);
@@ -314,6 +314,7 @@ test('reader indexes and queries surah intros, ayah themes, and topic concepts',
     assert.equal(themesForAyah[0].theme, 'Warning to disbelievers');
     assert.deepEqual(themesForAyah[0].keywords, ['warning', 'disbelief']);
     assert.equal(themesForAyah[0].totalAyahs, 2);
+    assert.equal(themesForAyah[0].short, 'Warning');
 
     const allSurahThemes = await reader.ayahThemes(undefined, 2);
     assert.equal(allSurahThemes.length, 2);
@@ -509,12 +510,10 @@ test('reader enforces strict Qira\'at reading profile isolation and Madani-first
     const hafsThemes = await add('ayah-theme/62', `CREATE TABLE themes(theme TEXT, surah_number INTEGER, ayah_from INTEGER, ayah_to INTEGER, keywords TEXT, total_ayahs INTEGER); INSERT INTO themes VALUES('Opening', 1, 1, 7, 'Praise', 7);`);
     const hafsSimilar = await add('similar-ayah/74', `CREATE TABLE similar_ayahs(verse_key TEXT, matched_ayah_key TEXT, matched_words_count INTEGER, coverage REAL, score REAL, match_words_range TEXT); INSERT INTO similar_ayahs VALUES('1:1', '27:30', 4, 1.0, 100.0, '[[1,4]]');`);
 
-    const arabicThemes = await add('ayah-theme/ar-baglib', `CREATE TABLE themes(theme TEXT, surah_number INTEGER, ayah_from INTEGER, ayah_to INTEGER, keywords TEXT, total_ayahs INTEGER, short_theme TEXT); INSERT INTO themes VALUES('حمد الله وسؤاله الهداية', 1, 1, 7, 'الحمد', 7, 'سؤال الهداية');`);
 
     reader = new QuranReader(root, packs);
 
     // KEY-825: a short title is given where the file has one, and nothing where it has none.
-    assert.equal((await reader.ayahThemes(arabicThemes.id, 1))[0].short, 'سؤال الهداية');
     assert.equal((await reader.ayahThemes(hafsThemes.id, 1, 2))[0].short, undefined);
 
     // 4. Test Warsh reading returns correct profile and verse 1 text
