@@ -133,9 +133,20 @@ test('missing file detection, relinking preserves notes and position, and remove
     assert.equal(service.progress(added.id)?.rate, 1.5);
     assert.equal(service.progress(added.id)?.completed, true);
 
+    // KEY-823: the length and the day it was last heard are in the list; the length goes with the lecture.
+    assert.equal(service.list()[0].duration, undefined);
+    for (const wrong of [0, -4, NaN, '90']) assert.throws(() => service.saveDuration(added.id, wrong));
+    assert.throws(() => service.saveDuration('nothing', 90));
+    service.saveDuration(added.id, 90.4);
+    assert.equal(service.list()[0].duration, 90);
+    assert.ok(service.list()[0].lastPlayedAt);
+    const settings = new SqliteSettingsRepository(db);
+    assert.deepEqual(settings.get('media.lecture-durations.v1'), { [added.id]: 90 });
+
     // Removing the lecture from BagLib must leave the user's media file on disk untouched
     service.remove(added.id);
     assert.equal(service.list().length, 0);
+    assert.deepEqual(settings.get('media.lecture-durations.v1'), {});
     const { stat } = await import('node:fs/promises');
     assert.equal((await stat(moved)).isFile(), true, 'user media file must remain on disk');
   } finally { db.close(); await rm(directory, { recursive: true, force: true }); }

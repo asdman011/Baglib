@@ -39,7 +39,7 @@ const AR_ALLOWED_AFTER_COUNT = new Set([
  */
 const EN_ALLOWED_AFTER_COUNT = new Set([
   'of', 'in', 'to', 'from', 'for', 'with', 'on', 'at', 'by', 'and', 'or', 'as', 'is', 'are', 'was', 'were',
-  'will', 'can', 'could', 'did', 'does', 'has', 'have', 'had', 'not', 'no', 'left', 'done', 'selected',
+  'will', 'can', 'could', 'did', 'does', 'has', 'have', 'had', 'not', 'no', 'left', 'done', 'selected', 'heard',
   'added', 'updated', 'skipped', 'failed', 'finished', 'completed', 'open', 'wasted', 'remaining', 'overdue',
   'same', 'different', 'missing', 'extra', 'new', 'existing', 'other', 'without', 'per', 'today', 'the',
   'p', 's', 'min', 'h', 'MB', 'KB', 'MiB', 'ms', 'bytes', 'AH',

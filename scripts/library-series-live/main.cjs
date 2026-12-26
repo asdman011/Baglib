@@ -57,7 +57,7 @@ app.on('browser-window-created', (_, win) => {
     await click('[data-nav-item=lectures]');
     for (const lang of ['ar', 'en']) {
       choices.push([inputs[lang].folder]);
-      await click('[data-lecture-add-folder]');
+      await click('[data-lecture-add]'); await click('[data-lecture-add-folder]');
       await until(`window.electronAPI.lectures.series.list().then(groups=>groups.some(group=>group.name==='${lang} Course'&&group.items.length===2))`);
     }
     await until('window.electronAPI.getAllBooks().then(books=>books.length===5&&books.every(book=>!!book.coverImage))');
@@ -117,7 +117,7 @@ app.on('browser-window-created', (_, win) => {
       assert.deepEqual(actual, ar.items.map(item => item.workId));
       await shot('series-' + lang + '-1440');
       await click(`[data-series-item="${ar.items[1].workId}"]`);
-      await until(`document.querySelector('[data-lecture-row="${ar.items[1].workId}"] [data-lecture-select]')?.getAttribute('aria-current')==='true'`);
+      await until("!!document.querySelector('[data-lecture-page]')");
       await until("document.querySelector('[data-lecture-player]')?.readyState>=1");
       await shot('opened-item-' + lang);
       await click('[data-nav-item=library]');

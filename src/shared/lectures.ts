@@ -15,6 +15,9 @@ export interface Lecture {
   missing?: boolean;
   completed?: boolean;
   position?: number;
+  /** In seconds; known once the file was opened on some screen. */
+  duration?: number;
+  lastPlayedAt?: string | null;
 }
 export interface LectureProgress { position: number; rate: number; completed: boolean }
 
@@ -29,6 +32,8 @@ export interface LecturesAPI {
   update(id: string, changes: { title?: string; sections?: LectureSection[] }): Promise<Lecture>;
   progress(id: string): Promise<LectureProgress | null>;
   saveProgress(id: string, progress: LectureProgress): Promise<void>;
+  /** How long the file is, as the player reads it: the lists show minutes without opening every file again. */
+  saveDuration(id: string, seconds: number): Promise<void>;
   embeddedCover(id: string): Promise<string | null>;
   saveCoverFrame(id: string, png: string): Promise<string | null>;
   saveShot(id: string, png: string): Promise<string>;

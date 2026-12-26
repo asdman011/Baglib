@@ -1,0 +1,228 @@
+'use client';
+/**
+ * KEY-823: one lecture. Under the video there is only the sentence that is being said and one line to write in; beside it, what
+ * is said and one's notes. Everything else is in ⋯.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, EyeOff, FileText, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, RotateCcw, RotateCw, Settings, SkipForward, Trash2, WandSparkles } from 'lucide-react';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
+import { Menu, type MenuItemProps } from '../ui/Menu';
+import { addPlaceToList } from '../lists/PersonalListControls';
+import { setLectureBlur, VideoModestyOverlay } from '../modesty/VideoModestyOverlay';
+import { useStudyNotes } from '../../hooks/useStudyNotes';
+import { registerCloseGuard } from '../../utils/close-guard';
+import { openScreenSettings } from '../../utils/settings-navigation';
+import { localAssetUrl } from '../../utils/file-path-helper';
+import { lectureListRef } from '../../../shared/personal-lists';
+import { clockTime, type Lecture } from '../../../shared/lectures';
+import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
+import { isRtlCue, type SubtitleCue } from '../../../shared/subtitles';
+import { AutoTranscribeDialog } from './AutoTranscribeDialog';
+import { LectureColumn, type LectureTab } from './LectureColumn';
+import { LectureContinueNext } from './LectureContinueNext';
+import { LectureBookDialog, LectureSectionsDialog } from './LectureDialogs';
+import { LectureMediaControls } from './LectureMediaControls';
+import { LectureNoteLine, type LectureNoteLineHandle } from './LectureNoteLine';
+import { notesOfLecture, saidAt } from './lecture-notes';
+
+const SAVE_EVERY_MS = 1000;
+const LECTURE_LINKS_KEY = 'media.lecture-links.v1';
+const quiet = 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus';
+
+export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBack, onChanged, onNext, onProgress, onRemove }: {
+  lecture: Lecture; seek: number | null; autoplay: boolean; series: LectureSeries | undefined; next: ReturnType<typeof nextSeriesLecture>;
+  blur: { available: boolean; on: boolean }; onBack: () => void; onChanged: (lecture: Lecture) => void; onNext: () => void; onProgress: () => Promise<void>; onRemove: () => void;
+}) {
+  const { t, books, openBookForReading } = useWorkspace();
+  const { notes } = useStudyNotes();
+  const media = useRef<HTMLVideoElement>(null);
+  const line = useRef<LectureNoteLineHandle>(null);
+  const restoredRef = useRef(false);
+  const api = window.electronAPI.lectures;
+  const [ended, setEnded] = useState<number | null>(null);
+  const [cues, setCues] = useState<SubtitleCue[]>([]);
+  // The words are under the video already; over it they come in full screen, or when they are asked for.
+  const [captions, setCaptions] = useState<boolean | null>(null);
+  const [full, setFull] = useState(false);
+  const [dialog, setDialog] = useState<'transcribe' | 'sections' | 'book' | null>(null);
+  const [fault, setFault] = useState<'subtitles' | 'series' | 'player' | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(0);
+  const [tab, setTab] = useState<LectureTab>('said');
+  const [query, setQuery] = useState('');
+  const [linkedWorkId, setLinkedWorkId] = useState('');
+
+  const subtitleRequest = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    const request = ++subtitleRequest.current;
+    void api.subtitles(lecture.id).then(loaded => {
+      if (alive && request === subtitleRequest.current) setCues(loaded?.cues ?? []);
+    }).catch(() => { if (alive && request === subtitleRequest.current) setFault('subtitles'); });
+    return () => { alive = false; };
+  }, [api, lecture.id, lecture.path]);
+  const loadSubtitles = async () => {
+    const request = ++subtitleRequest.current;
+    try {
+      const loaded = await api.subtitles(lecture.id, true);
+      if (loaded && request === subtitleRequest.current) { setCues(loaded.cues); setTab('said'); setFault(null); }
+    } catch { if (request === subtitleRequest.current) setFault('subtitles'); }
+  };
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.settings?.get(LECTURE_LINKS_KEY).then(saved => {
+      if (alive && saved && typeof saved === 'object') setLinkedWorkId((saved as Record<string, { workId?: string }>)[lecture.id]?.workId ?? '');
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [lecture.id]);
+  const linkBook = async (workId: string) => {
+    setLinkedWorkId(workId); setDialog(null);
+    try {
+      const existing = (await window.electronAPI?.settings?.get(LECTURE_LINKS_KEY) ?? {}) as Record<string, { workId?: string }>;
+      await window.electronAPI?.settings?.set(LECTURE_LINKS_KEY, { ...existing, [lecture.id]: { workId } });
+    } catch { /* The book stays linked until the lecture is closed. */ }
+  };
+  useEffect(() => {
+    const change = () => setFull(!!document.fullscreenElement?.contains(media.current));
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
+  }, []);
+
+  // Where one is in the lecture: kept every second while it plays, and on leaving; read before anything is written.
+  const save = useCallback((finished?: boolean) => {
+    const element = media.current;
+    if (!restoredRef.current || !element) return;
+    const duration = Number.isFinite(element.duration) && element.duration > 0 ? element.duration : 0;
+    const position = Number.isFinite(element.currentTime) && element.currentTime >= 0 ? element.currentTime : 0;
+    if (!duration && position === 0 && !finished) return;
+    const completed = Boolean(finished || lecture.completed || element.ended || duration > 0 && position / duration >= 0.95);
+    if (completed && !lecture.completed) onChanged({ ...lecture, completed: true, position });
+    return api.saveProgress(lecture.id, { position, rate: element.playbackRate, completed });
+  }, [api, lecture, onChanged]);
+  const saveRef = useRef(save);
+  useEffect(() => { saveRef.current = save; });
+  useEffect(() => {
+    let alive = true;
+    restoredRef.current = false;
+    void Promise.resolve(api.progress(lecture.id)).then(saved => {
+      const element = media.current;
+      if (!alive || !element) return;
+      const start = seek ?? saved?.position ?? 0, rate = saved?.rate ?? 1;
+      const apply = () => {
+        if (!alive) return;
+        try {
+          if (start > 0) element.currentTime = start;
+          element.playbackRate = rate;
+        } catch { /* A media element without its data cannot be moved yet. */ }
+        restoredRef.current = true;
+        setNow(element.currentTime || start);
+      };
+      if (element.readyState >= 1) apply();
+      else {
+        element.addEventListener('loadedmetadata', apply, { once: true });
+        element.addEventListener('error', () => { restoredRef.current = true; }, { once: true });
+      }
+    }).catch(() => { restoredRef.current = true; });
+    const timer = setInterval(() => { if (media.current && !media.current.paused) void saveRef.current(); }, SAVE_EVERY_MS);
+    const guard = registerCloseGuard(async () => { await Promise.resolve(saveRef.current()); return true; });
+    return () => { alive = false; clearInterval(timer); guard(); void saveRef.current(); };
+  }, [api, lecture.id, lecture.path, seek]);
+
+  const go = (seconds: number) => {
+    const element = media.current;
+    if (!element) return;
+    restoredRef.current = true;
+    element.currentTime = seconds;
+    setNow(seconds);
+    void save();
+    void element.play().catch(() => {});
+  };
+  const step = (seconds: number) => { const element = media.current; if (element && Number.isFinite(element.duration)) element.currentTime = Math.max(0, Math.min(element.duration, element.currentTime + seconds)); };
+  const smallWindow = async () => {
+    try { if (document.pictureInPictureElement === media.current) await document.exitPictureInPicture(); else await media.current?.requestPictureInPicture(); }
+    catch { setFault('player'); }
+  };
+  const shot = async () => {
+    const element = media.current;
+    if (!element?.videoWidth) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = element.videoWidth; canvas.height = element.videoHeight;
+    canvas.getContext('2d')!.drawImage(element, 0, 0);
+    const at = element.currentTime;
+    return { id: await api.saveShot(lecture.id, canvas.toDataURL('image/png')), at };
+  };
+  const relink = async () => {
+    try {
+      const updated = await api.relink(lecture.id);
+      if (updated) { setFailed(false); onChanged(updated); await onProgress(); }
+    } catch { setFailed(true); }
+  };
+  const playNext = async (enabled: boolean) => {
+    if (!series) return;
+    try { await api.series.update(series.id, { autoplayNext: enabled }); await onProgress(); setFault(null); } catch { setFault('series'); }
+  };
+  const toList = (at: number) => addPlaceToList({ kind: 'lecture', itemRef: lectureListRef(lecture.id, at), label: `${lecture.title} · ${clockTime(at)}` });
+
+  const linked = useMemo(() => notesOfLecture(notes, lecture.id), [notes, lecture.id]);
+  const pins = useMemo(() => linked.map(entry => ({ id: `${entry.note.id}-${entry.seconds}`, seconds: entry.seconds, text: entry.words.replace(/!?\[\[[^\]|]*\|?([^\]]*)\]\]/gu, '$1').slice(0, 160) || t('lectureNote') })), [linked, t]);
+  const active = saidAt(cues, now), said = cues[active]?.text;
+  const attachable = useMemo(() => books.filter(book => book.id !== lecture.id && book.workType !== 'lecture'), [books, lecture.id]);
+  const linkedBook = attachable.find(book => book.id === linkedWorkId);
+  const over = captions ?? full;
+
+  const mark = 'size-4';
+  const more = (): MenuItemProps[] => [
+    { id: 'load-transcript', label: t('lectureLoadSubtitles'), icon: <FileText className={mark} />, marks: { 'data-load-subtitles': true }, onClick: () => { void loadSubtitles(); } },
+    { id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => setDialog('transcribe') },
+    { id: 'sections', label: `${t('lectureSections')}…`, icon: <ListOrdered className={mark} />, marks: { 'data-lecture-sections-open': true }, onClick: () => setDialog('sections') },
+    { id: 'linked-book', label: linkedBook ? `${t('lectureLinkedBook')}: ${linkedBook.title}` : `${t('lectureLinkedBook')}…`, icon: <Link2 className={mark} />, separator: true, marks: { 'data-lecture-book-open': true }, onClick: () => setDialog('book') },
+    ...(linkedBook ? [{ id: 'open-book', label: t('lectureOpenLinkedBook'), icon: <BookOpen className={mark} />, marks: { 'data-lecture-open-linked-book': true }, onClick: () => openBookForReading(linkedBook) }] : []),
+    { id: 'to-list', label: t('listsAddMoment'), icon: <ListPlus className={mark} />, marks: { 'data-lecture-add-to-list': true }, onClick: () => toList(media.current?.currentTime ?? 0) },
+    { id: 'back-ten', label: t('lectureBackTen'), icon: <RotateCcw className={mark} />, shortcut: 'J', separator: true, marks: { 'data-lecture-back': true }, onClick: () => step(-10) },
+    { id: 'forward-ten', label: t('lectureForwardTen'), icon: <RotateCw className={mark} />, shortcut: 'L', marks: { 'data-lecture-forward': true }, onClick: () => step(10) },
+    ...(lecture.kind === 'video' && document.pictureInPictureEnabled ? [{ id: 'small-window', label: t('lecturePictureInPicture'), icon: <PictureInPicture2 className={mark} />, marks: { 'data-lecture-pip': true }, onClick: () => { void smallWindow(); } }] : []),
+    ...(series ? [{ id: 'play-next', label: t('lectureSeriesAutoplay'), icon: series.autoplayNext ? <Check className={mark} /> : <SkipForward className={mark} />, marks: { 'data-lecture-autoplay': series.autoplayNext ? 'on' : 'off' }, onClick: () => { void playNext(!series.autoplayNext); } }] : []),
+    ...(blur.available ? [{ id: 'lecture-face-blur', label: t('lectureFaceBlur'), icon: blur.on ? <Check className={mark} /> : <EyeOff className={mark} />, marks: { 'data-lecture-face-blur': blur.on ? 'on' : 'off' }, onClick: () => setLectureBlur(!blur.on) }] : []),
+    { id: 'settings', label: t('settingsForThisScreen'), icon: <Settings className={mark} />, separator: true, marks: { 'data-screen-settings-entry': 'courses' }, onClick: () => openScreenSettings('lectures') },
+    { id: 'remove', label: t('lectureRemove'), icon: <Trash2 className={mark} />, danger: true, marks: { 'data-lecture-remove': true }, onClick: onRemove },
+  ];
+
+  return <div data-lecture-page={lecture.id} className="lecture-page flex min-h-0 flex-1 flex-col text-text">
+    <ScreenBar className="!z-20 !ps-3" name={<><button type="button" data-lecture-back-to-list onClick={onBack} aria-label={t('lectureFolderAll')} title={t('lectureFolderAll')} className={BAR_ICON}><ArrowLeft className="size-[18px] rtl:-scale-x-100" aria-hidden="true" /></button>
+      <BarName dir="auto" title={lecture.title} className="!max-w-[45%] shrink !text-[21px]">{lecture.title}</BarName></>}
+      action={<BarAction data-lecture-write icon={<PenLine className="size-4" aria-hidden="true" />} onClick={() => line.current?.write()}>{t('lectureNote')}</BarAction>}
+      menu={<Menu portal align="end" items={[]} onOpenMenu={more} trigger={props => <button {...props} type="button" data-lecture-more aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className={BAR_ICON}><MoreHorizontal className="size-[18px]" aria-hidden="true" /></button>} />}>
+      <div className="lecture-wide flex min-w-0 flex-1"><BarSearch value={query} onChange={setQuery} placeholder={t('lectureFind')} inputProps={{ 'data-transcript-search': true }} /></div>
+      <span className="lecture-narrow flex-1" />
+    </ScreenBar>
+    {lecture.missing && <div role="alert" data-lecture-missing className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-danger/10 px-5 py-2.5"><span dir="auto" className="min-w-0 flex-1 break-words">{t('lectureFileMissing', { path: lecture.path })}</span><button data-lecture-relink type="button" className={quiet} onClick={() => void relink()}><Link2 className="size-4" aria-hidden="true" />{t('lectureRelinkFile')}</button></div>}
+    {failed && !lecture.missing && <div role="alert" data-lecture-unplayable className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-warning/10 px-5 py-2.5"><span className="min-w-0 flex-1">{t('lectureUnplayable')}</span><button data-lecture-relink type="button" className={quiet} onClick={() => void relink()}><Link2 className="size-4" aria-hidden="true" />{t('lectureRelinkFile')}</button></div>}
+    {fault && <p role="alert" className="shrink-0 border-b border-border px-5 py-2.5 text-danger">{t(fault === 'subtitles' ? 'lectureSubtitleError' : fault === 'series' ? 'lectureSeriesError' : 'lectureControlError')}</p>}
+    <div className="lecture-two">
+      <div className="lecture-left bg-canvas" data-lecture-audio={lecture.kind === 'audio' || undefined}>
+        <div className="lecture-stage">
+          <LectureMediaControls audio={lecture.kind === 'audio'} sections={lecture.sections} pins={pins} onPin={go} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: over, toggle: () => setCaptions(!over) }}>
+            <video key={`${lecture.id}:${lecture.path}`} ref={media} src={localAssetUrl(lecture.path)} crossOrigin="anonymous" autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
+              className={lecture.kind === 'audio' ? 'hidden' : 'absolute inset-0 size-full object-contain'}
+              onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={() => void save()} onSeeked={event => { setNow(event.currentTarget.currentTime); void save(); }} onRateChange={() => void save()}
+              onPlay={() => setEnded(null)} onEnded={event => { setEnded(event.timeStamp); void Promise.resolve(save(true)).then(onProgress); }}
+              onError={() => setFailed(true)} onLoadedMetadata={event => { setFailed(false); const { duration } = event.currentTarget; if (Number.isFinite(duration) && duration > 0) void api.saveDuration?.(lecture.id, duration)?.catch(() => {}); }} />
+            <VideoModestyOverlay video={media} audio={lecture.kind === 'audio'} />
+            {over && said && lecture.kind === 'video' && <p data-lecture-subtitle dir={isRtlCue(said) ? 'rtl' : 'ltr'} className={`pointer-events-none absolute inset-x-[8%] bottom-[74px] z-[2] m-0 whitespace-pre-wrap text-center leading-relaxed [text-shadow:0_1px_4px_#000,0_0_2px_#000] ${full ? 'text-3xl' : 'text-[21px]'}`}>{said}</p>}
+          </LectureMediaControls>
+        </div>
+        <div className="lecture-said"><p data-lecture-said dir={said && isRtlCue(said) ? 'rtl' : 'ltr'} className={`m-0 whitespace-pre-line text-balance px-6 py-2 text-center leading-normal ${said && said.length > 170 ? 'text-xl' : 'text-[26px]'}`}>{said}</p></div>
+        {ended !== null && next && <LectureContinueNext key={ended} title={next.next.title} autoplay={next.series.autoplayNext} onNext={onNext} />}
+        <LectureNoteLine ref={line} lecture={lecture} media={media} workId={linkedWorkId} onShot={shot} />
+      </div>
+      <LectureColumn lectureId={lecture.id} cues={cues} sections={lecture.sections} notes={linked} allNotes={notes} active={active} query={query} tab={tab} onTab={setTab} onSeek={go} onNote={at => line.current?.write(at)} onList={toList}
+        empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{t('lectureNoTranscript')}</p>
+          <div className="flex flex-wrap gap-2"><button type="button" className={quiet} onClick={() => setDialog('transcribe')}>{t('lectureTranscribe')}</button><button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
+    </div>
+    {dialog === 'sections' && <LectureSectionsDialog lecture={lecture} at={now} onClose={() => setDialog(null)} onSave={sections => api.update(lecture.id, { sections }).then(onChanged)} />}
+    {dialog === 'book' && <LectureBookDialog books={attachable} value={linkedWorkId} onPick={id => void linkBook(id)} onClose={() => setDialog(null)} />}
+    {dialog === 'transcribe' && <AutoTranscribeDialog lectureId={lecture.id} title={lecture.title} filePath={lecture.path} onClose={() => setDialog(null)}
+      onCompleted={made => { setCues(made); setFault(null); }} onOpenTranscript={made => { setCues(made); setTab('said'); setFault(null); setDialog(null); }} />}
+  </div>;
+}

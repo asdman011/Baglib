@@ -112,7 +112,7 @@ function formatted(text: string, t: (key: TranslationKey) => string): React.Reac
 
 let shots: Promise<string> | null = null;
 /** A lecture screenshot embed: media:<lecture>:<seconds>:<shot>. */
-function LectureShot({ shot }: { shot: string }) {
+export function LectureShot({ shot }: { shot: string }) {
   const [directory, setDirectory] = useState<string | null>(null);
   useEffect(() => { void (shots ??= window.electronAPI.lectures.shotsDirectory()).then(setDirectory).catch(() => {}); }, []);
   if (!directory) return null;

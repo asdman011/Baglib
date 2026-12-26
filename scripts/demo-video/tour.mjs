@@ -378,20 +378,18 @@ const chapters = {
       await card('Lectures', 'Watch, listen and take notes');
       screen('Lectures', 'Plays lectures and courses, and keeps notes tied to the exact moment');
       await go('lectures');
-      await opt('[data-series-create-toggle]', 'Create series', 'Groups the lectures of one course.');
+      await opt('[data-lecture-search]', 'Search', 'Finds a lecture, and what is said in it.');
+      await opt('[data-lecture-add]', 'Add lectures', 'Adds files or a whole folder, or makes a new series.');
       await click('[data-lecture-select]', { after: 1200 }); await tidyReader(); await pause(900);
       await opt('[data-lecture-play]', 'Play', 'Starts or pauses the lecture.', { click: true, after: 5000 });
-      await opt('[data-lecture-forward]', 'Forward 10 seconds', 'Skips ahead. The button beside it goes back.', { click: true, after: 2500 });
-      await opt('[data-lecture-timeline]', 'Timeline', 'Click anywhere to go to that moment.', { click: true, after: 3500 });
+      await opt('[data-lecture-timeline]', 'Timeline', 'Click anywhere to go to that moment. Your notes are the yellow pins.', { click: true, after: 3500 });
       await opt('[data-lecture-speed-menu] >> summary', 'Speed', 'Plays slower or faster.', { click: true, after: 1600 }); await closeAny();
-      await opt('text=Note at this moment', 'Note at this moment', 'Writes a note that brings you back to this second.');
-      await opt('text=Screenshot to note', 'Screenshot to note', 'Saves the current picture into your notes.');
-      await opt('[data-lecture-transcribe]', 'Auto-transcribe', 'Writes out what is said, on your computer.');
-      await opt('[data-load-subtitles]', 'Load subtitles', 'Adds a subtitle file.');
-      await opt('[data-lecture-linked-book]', 'Linked book', 'Connects the lecture to the book it explains.');
-      await opt('[data-lecture-pip]', 'Picture in picture', 'Keeps the video in a small window on top.');
-      await opt('[data-lecture-layout-switch]', 'Study layout', 'Puts the video beside your notes.', { click: true, after: 2600 });
-      await click('[data-lecture-layout-switch]'); await attempt('pause', () => page.evaluate("document.querySelectorAll('video').forEach(v => v.pause())"));
+      await opt('[data-lecture-note-line]', 'Your note', 'Write while you listen. The note keeps the moment you began it.');
+      await opt('[data-lecture-take-shot]', 'Picture', 'Puts the picture of this moment in your note.');
+      await opt('[data-lecture-tab=said]', 'What is said', 'Follows the lecture. Click a sentence to go to it.');
+      await opt('[data-lecture-tab=notes]', 'My notes', 'Your notes on this lecture, by moment.');
+      await opt('[data-lecture-more]', 'More', 'Transcription, subtitles, sections, the linked book and the small window.', { click: true, after: 2200 }); await closeAny();
+      await attempt('pause', () => page.evaluate("document.querySelectorAll('video').forEach(v => v.pause())"));
     };
   },
   async '15-notes'() {

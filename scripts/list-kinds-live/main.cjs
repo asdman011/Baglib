@@ -76,7 +76,7 @@ app.on('browser-window-created', (_, owner) => {
     owner.setContentSize(1280, 920);
     for (let i = 0; i < 150 && (!owner.webContents.getURL().startsWith('http://localhost:3000') || owner.webContents.isLoading()); i++) await pause(200);
     await loadApp();
-    await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark');localStorage.setItem('baglib.lectures.layout','overlay')`);
+    await evaluate(`localStorage.setItem('baglib-lang','${language}');localStorage.setItem('baglib-theme','dark')`);
     await evaluate("window.electronAPI.settings.set('onboarding.v1',{seen:true})");
     await loadApp();
     await until('!!window.electronAPI?.personalLists && !!document.querySelector("[data-app-shell]")');
@@ -100,6 +100,7 @@ app.on('browser-window-created', (_, owner) => {
     await click('[data-lecture-select]');
     await until(`(()=>{const v=document.querySelector('[data-lecture-player]');return !!v && v.readyState>=1 && v.duration>0;})()`, 200);
     const seconds = await evaluate(`(()=>{const v=document.querySelector('[data-lecture-player]');v.pause();v.currentTime=Math.min(754, Math.floor(v.duration/2));return Math.floor(v.currentTime);})()`);
+    await click('[data-lecture-more]');
     await until(`!!document.querySelector('[data-lecture-add-to-list]')`);
     await click('[data-lecture-add-to-list]');
     results.dialogDir = await evaluate(`getComputedStyle(document.querySelector('[data-add-place-dialog]')).direction`);

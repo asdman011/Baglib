@@ -50,6 +50,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'courses.coursera.v1', // Catalog snapshot.
   'pathways.templates.v1', // User-authored templates.
   'media.lecture-subtitles.v1', // Per-lecture subtitle paths, selected inside the player (KEY-343).
+  'media.lecture-durations.v1', // How long each lecture is, read from its file; not a choice (KEY-823).
   'media.lecture-links.v1', // Per-lecture linked book choice, selected inside the player (KEY-502).
   'transcription.settings.v1', // Last Whisper model and spoken language chosen in the auto-transcription dialog (KEY-377).
   'media.lectures-works.v1', // Idempotent conversion marker from legacy lecture settings (KEY-342).

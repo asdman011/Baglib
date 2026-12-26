@@ -12,7 +12,7 @@ for (const lang of ['ar', 'en'] as const) {
   for (const hasTranscript of [false, true]) {
     test(`lecture player translated controls stay LTR, transcript visibility and study notes / ${lang} / ${hasTranscript}`, async () => {
       const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
-      const storage = new Map([['baglib-lang', lang], ['baglib.lectures.layout', 'study']]);
+      const storage = new Map([['baglib-lang', lang]]);
       const localStorage = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) };
       const globals = { window, document: window.document, localStorage, React, CustomEvent: window.CustomEvent, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
       const previous = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -36,30 +36,20 @@ for (const lang of ['ar', 'en'] as const) {
         const bar = window.document.querySelector('[data-lecture-control-bar]')!;
         assert.equal(bar.getAttribute('dir'), 'ltr');
         assert.equal(bar.querySelector('[data-lecture-play]')!.getAttribute('aria-label'), translations[lang].lecturePlay);
-        assert.equal(window.document.querySelectorAll('[data-lecture-transcript-slot]').length, Number(hasTranscript));
-        assert.equal(window.document.querySelectorAll('[data-transcript-search]').length, Number(hasTranscript));
-        assert.ok(window.document.querySelector('[data-lecture-study-tools] [data-lecture-inline-notes] textarea'));
-        // Study tools put the notes box first, with Sections below it.
-        const tools = [...window.document.querySelector('[data-lecture-study-tools]')!.children].map(child => child.hasAttribute('data-lecture-notes') ? 'notes' : child.hasAttribute('data-lecture-sections') ? 'sections' : null).filter(Boolean);
-        assert.deepEqual(tools, ['notes', 'sections']);
+        // KEY-823: under the video only the sentence and the line to write in; beside it what is said, or how to get it.
+        const left = window.document.querySelector('.lecture-left')!;
+        assert.deepEqual([...left.children].map(child => child.className.split(' ')[0]), ['lecture-stage', 'lecture-said', 'lecture-line']);
+        assert.equal(window.document.querySelectorAll('[data-transcript-cue]').length, Number(hasTranscript));
+        assert.equal(window.document.querySelectorAll('[data-lecture-no-transcript]').length, Number(!hasTranscript));
+        assert.ok(window.document.querySelector('[data-lecture-note-editor]'));
         assert.equal(window.document.querySelector('[data-note-side-panel]'), null);
-        assert.ok(window.document.querySelector('[data-lecture-note-save]')!.textContent!.includes(translations[lang].notePanelSave));
-        const toggle = window.document.querySelector<HTMLInputElement>('[data-lecture-autoplay]')!;
-        assert.ok(toggle);
-        // Trigger React's change handler with the same checked value a native checkbox supplies.
-        const props = Object.keys(toggle).find(key => key.startsWith('__reactProps'))!;
-        const handler = (toggle as unknown as Record<string, {onChange: (event: {target: {checked: boolean}}) => void}>)[props].onChange;
-        await act(async () => handler({ target: { checked: true } }));
-        assert.deepEqual(updates, [{id:'series-one',changes:{autoplayNext:true}}]);
-        assert.ok(window.document.querySelector<HTMLInputElement>('[data-lecture-autoplay]')!.checked);
-        // The overlay layout keeps the same notes box, under the video.
-        await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-layout-switch]')!.click());
-        assert.equal(storage.get('baglib.lectures.layout'), 'overlay');
-        const player = window.document.querySelector('[data-lecture-player]')!;
-        const box = window.document.querySelector('[data-lecture-study-tools] [data-lecture-inline-notes] textarea')!;
-        assert.ok(box);
-        const order = [...window.document.querySelectorAll('*')];
-        assert.ok(order.indexOf(box) > order.indexOf(player), 'the notes box follows the video');
+        assert.deepEqual([...window.document.querySelectorAll('[data-lecture-tab]')].map(tab => tab.textContent), [translations[lang].lectureTabSaid, `${translations[lang].lectureTabNotes} · ${lang === 'ar' ? '٠' : '0'}`]);
+        // Everything else is in the menu, also what a series does.
+        await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-more]')!.click());
+        for (const mark of ['data-load-subtitles', 'data-lecture-transcribe', 'data-lecture-sections-open', 'data-lecture-book-open', 'data-lecture-add-to-list', 'data-lecture-back', 'data-lecture-forward', 'data-lecture-remove', 'data-screen-settings-entry']) assert.ok(window.document.querySelector(`[${mark}]`), mark);
+        assert.equal(window.document.querySelector('[data-lecture-autoplay]')!.getAttribute('data-lecture-autoplay'), 'off');
+        await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-autoplay]')!.click());
+        assert.deepEqual(updates, [{ id: 'series-one', changes: { autoplayNext: true } }]);
       } finally {
         await act(async () => root.unmount());
         for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(window.HTMLElement.prototype, key, descriptor); else Reflect.deleteProperty(window.HTMLElement.prototype, key); }
@@ -69,9 +59,9 @@ for (const lang of ['ar', 'en'] as const) {
   }
 }
 
-test('switching lectures before progress loads never overwrites saved position with 0 and flushes typed draft on unmount', async () => {
+test('switching lectures before progress loads never overwrites saved position with 0 and keeps what was written on unmount', async () => {
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
-  const storage = new Map([['baglib-lang', 'ar'], ['baglib.lectures.layout', 'study']]);
+  const storage = new Map([['baglib-lang', 'ar']]);
   const localStorage = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) };
   const globals = { window, document: window.document, localStorage, React, CustomEvent: window.CustomEvent, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -94,7 +84,7 @@ test('switching lectures before progress loads never overwrites saved position w
 
   Object.defineProperty(window, 'electronAPI', { configurable: true, value: {
     getAllBooks: empty, getAllNotes: empty, categories: { getTree: empty }, tags: { getAll: empty },
-    settings: { get: async () => undefined, set: async () => undefined },
+    settings: { get: async (key: string) => key === `lecture.note.draft.v1:${lec2.id}` ? { text: 'ملاحظة مكتوبة قبل الإغلاق مباشرة', at: 91 } : undefined, set: async () => undefined },
     knowledge: { getAll: empty },
     studyNotes: {
       list: async () => savedNotes.map((n, idx) => ({ id: `n-${idx}`, title: n.title, content: n.content, aliases: [], tags: [], createdAt: '', updatedAt: '' })),
@@ -123,6 +113,7 @@ test('switching lectures before progress loads never overwrites saved position w
     await act(async () => root.render(createElement(WorkspaceProvider, null, createElement(LecturesView))));
     // Select lecture 1, whose progress IPC is still pending, then immediately switch to lecture 2
     await act(async () => window.document.querySelector<HTMLButtonElement>(`[data-lecture-row="${lec1.id}"] [data-lecture-select]`)!.click());
+    await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-back-to-list]')!.click());
     await act(async () => window.document.querySelector<HTMLButtonElement>(`[data-lecture-row="${lec2.id}"] [data-lecture-select]`)!.click());
     if (resolveProgress1) (resolveProgress1 as (v: unknown) => void)(progressMap.get(lec1.id));
 
@@ -130,17 +121,14 @@ test('switching lectures before progress loads never overwrites saved position w
     assert.equal(progressMap.get(lec1.id)?.position, 45);
     assert.equal(savedProgressCalls.filter(c => c.id === lec1.id && c.position === 0).length, 0);
 
-    // Type into lecture 2's inline note textarea and immediately unmount without clicking Save
-    const editor = window.document.querySelector<HTMLTextAreaElement>('[data-lecture-note-editor]')!;
-    assert.ok(editor);
-    const props = Object.keys(editor).find(key => key.startsWith('__reactProps'))!;
-    const onChange = (editor as unknown as Record<string, { onChange: (e: { target: { value: string } }) => void }>)[props].onChange;
-    await act(async () => onChange({ target: { value: 'ملاحظة مكتوبة قبل الإغلاق مباشرة' } }));
+    // Words left in the line of lecture 2 are there again; leaving without Enter must keep them as a note.
+    assert.equal(window.document.querySelector('[data-lecture-note-time]')!.textContent, '1:31');
   } finally {
     await act(async () => root.unmount());
     for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(window.HTMLElement.prototype, key, descriptor); else Reflect.deleteProperty(window.HTMLElement.prototype, key); }
     for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }
   }
   assert.equal(savedNotes.length, 1, 'unsubmitted draft note must be flushed automatically on unmount');
+  assert.ok(savedNotes[0].content.startsWith(`[[media:${lec2.id}:91|`), 'at the moment it was begun');
   assert.ok(savedNotes[0].content.includes('ملاحظة مكتوبة قبل الإغلاق مباشرة'));
 });

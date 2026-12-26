@@ -14,6 +14,8 @@ import type { DigitalFormat } from '../../../shared/types/work';
 import { readSections } from './media-sections';
 
 const LIBRARY_KEY = 'media.lectures.v1';
+/** Seconds by lecture, as the player read them. */
+const DURATIONS_KEY = 'media.lecture-durations.v1';
 const MAX_SHOT_BYTES = 12 * 1024 * 1024;
 
 /** Lecture Works use the approved Work → Edition → Source model. Existing settings retain user sections. */
@@ -34,13 +36,14 @@ export class LectureLibrary {
       this.store(legacy);
     })();
     const rows = this.db.prepare(`SELECT w.id, w.title, f.file_path AS path, w.created_at AS addedAt,
-      COALESCE(p.is_completed, 0) AS completed, COALESCE(p.current_time_seconds, 0) AS position
+      COALESCE(p.is_completed, 0) AS completed, COALESCE(p.current_time_seconds, 0) AS position, p.last_played_at AS lastPlayedAt
       FROM work w JOIN edition e ON e.work_id=w.id JOIN source s ON s.edition_id=e.id
       JOIN file_source_detail f ON f.source_id=s.id
       LEFT JOIN audiobook_playback_progress p ON p.book_id=w.id
       WHERE w.work_type_id='wt-lecture' AND w.deleted_at IS NULL AND f.file_path IS NOT NULL
         AND lower(f.file_format) IN (${LECTURE_EXTENSIONS.map(() => '?').join(',')})
-      ORDER BY w.created_at, e.rowid, s.rowid`).all(...LECTURE_EXTENSIONS.map(extension => extension.slice(1))) as { id: string; title: string; path: string; addedAt: string; completed: number; position: number }[];
+      ORDER BY w.created_at, e.rowid, s.rowid`).all(...LECTURE_EXTENSIONS.map(extension => extension.slice(1))) as { id: string; title: string; path: string; addedAt: string; completed: number; position: number; lastPlayedAt: string | null }[];
+    const durations = this.settings.get<Record<string, number>>(DURATIONS_KEY) ?? {};
     const seen = new Set<string>();
     return rows.filter(row => { if (seen.has(row.id)) return false; seen.add(row.id); return true; }).map(row => {
       const saved = legacy.find(item => item.id === row.id);
@@ -55,6 +58,8 @@ export class LectureLibrary {
         missing: !existsSync(row.path),
         completed: row.completed === 1,
         position: row.position,
+        duration: durations[row.id],
+        lastPlayedAt: row.lastPlayedAt,
       };
     });
   }
@@ -131,6 +136,8 @@ export class LectureLibrary {
     new SqliteWorkRepository(this.db).softDeleteBook(id);
     this.store((this.settings.get<Lecture[]>(LIBRARY_KEY) ?? []).filter(item => item.id !== id));
     this.db.prepare('DELETE FROM audiobook_playback_progress WHERE book_id = ?').run(id);
+    const { [id]: _gone, ...durations } = this.settings.get<Record<string, number>>(DURATIONS_KEY) ?? {};
+    this.settings.set(DURATIONS_KEY, durations);
   }
 
   async relink(id: string, newPath: string): Promise<Lecture> {
@@ -169,6 +176,14 @@ export class LectureLibrary {
     this.db.prepare(`INSERT INTO audiobook_playback_progress (book_id, current_file_id, current_time_seconds, playback_rate, is_completed, last_played_at)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(book_id) DO UPDATE SET current_time_seconds=excluded.current_time_seconds, playback_rate=excluded.playback_rate,
       is_completed=excluded.is_completed, last_played_at=excluded.last_played_at`).run(id, id, progress.position, progress.rate, progress.completed ? 1 : 0, new Date().toISOString());
+  }
+
+  saveDuration(id: string, seconds: unknown): void {
+    this.find(id);
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) throw new Error('invalid-request');
+    const durations = this.settings.get<Record<string, number>>(DURATIONS_KEY) ?? {};
+    const value = Math.round(seconds);
+    if (durations[id] !== value) this.settings.set(DURATIONS_KEY, { ...durations, [id]: value });
   }
 
   /** A video frame from the renderer, kept beside the profile and referenced by id from notes. */

@@ -120,3 +120,15 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - The highlighter stays in the hand after a drawn line, also without the lock: a passage takes several lines.
 - Also mended: a pressed shape on a page got a thick stretched frame.
 - Live check: `node scripts/line-marker-live/run.mjs en|ar [dark] [narrow]`.
+
+### The lectures (KEY-823, 2026-12-26)
+- **One lecture:** the video, the sentence being said, and one line to write in. Beside it one column: what is said, with your notes after their sentences, or your notes alone. Everything else is in the ⋯ menu. The two layouts (study and overlay) and the list beside the player are gone.
+- **The line** (`LectureNoteLine.tsx`) is the light editor, with "/" and #tags. The moment is taken at the first word and stays while the lecture plays on. Enter keeps the note. A picture of the moment stands in the line and goes into the same note. Words left without Enter become a note when the lecture is left, and a draft survives a closed window.
+- **Notes** are ordinary study notes with a `[[media:…]]` link, as before. A note is shown as a card only by its own words, and is changed in place when it holds one moment; a longer note opens in Notes.
+- **The timeline** is split into the sections, with a yellow pin for each note. Without sections it is one line.
+- **All lectures** (`LectureHome.tsx`): the last one heard on top with its last note (or the next in the series, when that one was heard to the end), then every series with how much is heard, then lectures in no series. Search finds titles, series and what is said; a sentence opens at its moment. A lecture is moved by dragging, or by its menu.
+- **Data:** no database change. The length of each lecture is a setting (`media.lecture-durations.v1`), read once from the file. The day it was last heard comes from the progress already kept.
+- The text file that comes with a new lecture can be searched at once, without opening the lecture first.
+- In a window under 820 px the video is at the top, then the line, then the column; the large sentence is left out, because the column shows it.
+- Back and forward ten seconds and the small window moved to the ⋯ menu; the keys J, L, K, F, M, C and the arrows work as before. The sound slider shows when the pointer is on its button.
+- Live check: `node scripts/lecture-page-live/run.mjs en|ar [dark] [narrow]`.

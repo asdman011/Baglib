@@ -1,3 +1,14 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-823: a lecture is the video, the sentence and one line to write in
+
+- **Request:** part of the approved handover.
+- **What it is:** `docs/features/feature - One Note Box, Drawn Highlighter and Lectures.md`, "As built", The lectures.
+- **Files:** new `lectures/LecturePage`, `LectureHome`, `LectureColumn`, `LectureNoteLine`, `LectureDialogs`, `lecture-notes.ts`, `lecture-list.ts`, `scripts/lecture-page-live`, `tests/ui/lecture-list.test.ts`; rebuilt `LecturesView`, `LectureMediaControls`; removed `LectureSeriesList`, `LectureTranscript`; changed `shared/lectures.ts`, `lecture-library.ts`, the lecture IPC and preload, `StudyNoteContent` (one export), `globals.css`, `panel-resize-model.ts`, both locales, three lecture tests, five older live scripts.
+- **Data:** no database change, no new dependency. One new setting, `media.lecture-durations.v1`.
+- **Checks:** full suite, both type checks, both builds; live on the real Arabic and English videos: English light, Arabic dark, English in a narrow window. The spoken text in that run was made for it, not transcribed.
+- **Updated but not run again:** `key377-live`, `list-kinds-live`, `panel-resize-live`, `library-series-live`, the demo tour.
+- **Out of date since KEY-728 and replaced by `lecture-page-live`:** `lectures-acceptance-live`, `lecture-series-live`, `key728-live`; the lecture part of `wave6-live` too.
+- **Not checked:** touch, dragging a lecture by hand (moved by its menu instead), the installed copy.
+- **Next:** KEY-824.
 ### 2026-12-25 — Claude Code (Opus 5.6) — KEY-822: a highlighter that draws on pages without text
 
 - **Request:** part of the approved handover.

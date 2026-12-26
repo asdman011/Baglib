@@ -76,6 +76,7 @@ async function run(win) {
   win.setSize(1360, 900);
 
   const evaluate = code => win.webContents.executeJavaScript(code, true);
+  const openMore = async () => { await evaluate(`document.querySelector("[data-lecture-more]").click(); true;`); await new Promise(resolve => setTimeout(resolve, 400)); };
   const until = async (expr, timeoutMs = 45000, label = expr) => {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -103,7 +104,6 @@ async function run(win) {
     await window.electronAPI.settings.set("workspace.tabs.v1", null);
     await window.electronAPI.settings.set("workspace.closed.v1", null);
     localStorage.setItem('baglib-lang', 'ar');
-    localStorage.setItem('baglib.lectures.layout', 'study');
   })()`);
   await evaluate('location.reload()');
   await until('Boolean(window.electronAPI?.transcription) && Boolean(document.querySelector("[data-nav-item=lectures]"))', 45000, 'reloaded in Arabic');
@@ -132,9 +132,10 @@ async function run(win) {
   await evaluate('document.querySelector("[data-nav-item=lectures]").click(); true;');
   await until(`Boolean(document.querySelector('[data-lecture-row="${arLecture.id}"] [data-lecture-select]'))`, 20000, 'Arabic lecture row visible');
   await evaluate(`document.querySelector('[data-lecture-row="${arLecture.id}"] [data-lecture-select]').click(); true;`);
-  await until('Boolean(document.querySelector("[data-lecture-transcribe]"))', 20000, 'Arabic lecture player ready');
+  await until('Boolean(document.querySelector("[data-lecture-more]"))', 20000, 'Arabic lecture player ready');
 
   // Open Auto-Transcribe dialog
+  await openMore();
   await evaluate('document.querySelector("[data-lecture-transcribe]").click(); true;');
   await until('Boolean(document.querySelector("[data-auto-transcribe-dialog]"))', 10000, 'Auto-transcribe dialog open (ar)');
 
@@ -209,7 +210,6 @@ async function run(win) {
   await evaluate(`(async () => {
     await window.electronAPI.settings.set('workspace.tabs.v1', null);
     localStorage.setItem('baglib-lang', 'en');
-    localStorage.setItem('baglib.lectures.layout', 'study');
   })()`);
   await evaluate('location.reload()');
   await until('Boolean(window.electronAPI?.transcription) && Boolean(document.querySelector("[data-nav-item=lectures]"))', 45000, 'reloaded in English');
@@ -218,9 +218,10 @@ async function run(win) {
   await evaluate('document.querySelector("[data-nav-item=lectures]").click(); true;');
   await until(`Boolean(document.querySelector('[data-lecture-row="${enLecture.id}"] [data-lecture-select]'))`, 20000, 'English lecture row visible');
   await evaluate(`document.querySelector('[data-lecture-row="${enLecture.id}"] [data-lecture-select]').click(); true;`);
-  await until('Boolean(document.querySelector("[data-lecture-transcribe]"))', 20000, 'English lecture player ready');
+  await until('Boolean(document.querySelector("[data-lecture-more]"))', 20000, 'English lecture player ready');
 
   // Open Auto-Transcribe dialog for English lecture
+  await openMore();
   await evaluate('document.querySelector("[data-lecture-transcribe]").click(); true;');
   await until('Boolean(document.querySelector("[data-auto-transcribe-dialog]"))', 10000, 'Auto-transcribe dialog open (en)');
 
@@ -251,6 +252,7 @@ async function run(win) {
 
   // 2b. Verify unavailable component state (when optional installer component is skipped)
   process.env.BAGLIB_WHISPER_ROOT = path.join(profile, 'missing-whisper-component');
+  await openMore();
   await evaluate('document.querySelector("[data-lecture-transcribe]").click(); true;');
   await until('Boolean(document.querySelector("[data-transcribe-unavailable]"))', 10000, 'Unavailable state rendered cleanly');
   await shot('06-transcribe-unavailable-en');

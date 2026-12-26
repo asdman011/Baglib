@@ -84,7 +84,8 @@ app.on('browser-window-created', (_, win) => {
     await drag('library filters', '[data-library-filters-pane]', 'end');
     // KEY-754: Pathways is one column now, with no side panels to resize.
     await view('lectures', 1500);
-    await drag('lecture list', '[data-lecture-series-list]', 'end');
+    // KEY-823: the lectures are one page now; the column beside an open lecture is checked where a lecture is open.
+    if (await evaluate("!!document.querySelector('[data-lecture-select]')")) { await click('[data-lecture-select]'); await pause(1500); await drag('lecture tools', '[data-lecture-study-tools]', 'start'); }
     await view('sunnah', 2500);
     await byName('/Study panel|لوحة الدراسة/i'); await pause(800);
     await drag('islamic study', '[data-islamic-reader-panel]', 'start');

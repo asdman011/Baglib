@@ -5,7 +5,7 @@ import { stat } from 'node:fs/promises';
 import { getDatabase } from '../database/connection';
 import { MediaCoverService } from '../services/lectures/media-cover';
 import { LectureLibrary } from '../services/lectures/lecture-library';
-import { LECTURE_EXTENSIONS, validProgress, validSections } from '../../shared/lectures';
+import { LECTURE_EXTENSIONS, validProgress, validSections, type Lecture } from '../../shared/lectures';
 import { LectureSeriesRepository } from '../database/repositories/lecture-series.repository';
 import { LectureSubtitles } from '../services/lectures/subtitles';
 
@@ -21,6 +21,15 @@ const lectureId = (id: unknown) => {
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/u.test(id)) throw new Error('invalid-request');
   return id;
 };
+
+/** A text file that came with a new lecture can be searched at once, before the lecture is first opened (KEY-823). */
+function indexNew(added: Lecture[]): Lecture[] {
+  void (async () => {
+    const subtitles = new LectureSubtitles(getDatabase());
+    for (const lecture of added) await subtitles.load(lecture.id, lecture.path);
+  })().catch(error => console.warn('[lectures] The text of new lectures was not indexed:', error));
+  return added;
+}
 
 export function registerLectureIpc(): void {
   ipcMain.handle('lectures:embedded-cover', (event, id: unknown) => {
@@ -63,7 +72,7 @@ export function registerLectureIpc(): void {
       const info = await stat(file);
       if (!info.isDirectory() && !(info.isFile() && (LECTURE_EXTENSIONS as readonly string[]).includes(path.extname(file).toLowerCase()))) throw new Error('unsupported-media');
     }
-    return service.add(paths);
+    return indexNew(await service.add(paths));
   });
   ipcMain.handle('lectures:list', event => library(event).list());
   ipcMain.handle('lectures:add', async (event, folder: unknown) => {
@@ -74,7 +83,7 @@ export function registerLectureIpc(): void {
     const choice = await (owner ? dialog.showOpenDialog(owner, options) : dialog.showOpenDialog(options));
     if (choice.canceled) return [];
     if (!folder && choice.filePaths.some(file => !(LECTURE_EXTENSIONS as readonly string[]).includes(path.extname(file).toLowerCase()))) throw new Error('unsupported-media');
-    return service.add(choice.filePaths);
+    return indexNew(await service.add(choice.filePaths));
   });
   ipcMain.handle('lectures:remove', (event, id: unknown) => library(event).remove(lectureId(id)));
   ipcMain.handle('lectures:relink', async (event, id: unknown, newPath?: unknown) => {
@@ -96,6 +105,7 @@ export function registerLectureIpc(): void {
   });
   ipcMain.handle('lectures:progress', (event, id: unknown) => library(event).progress(lectureId(id)));
   ipcMain.handle('lectures:save-progress', (event, id: unknown, progress: unknown) => library(event).saveProgress(lectureId(id), validProgress(progress)));
+  ipcMain.handle('lectures:save-duration', (event, id: unknown, seconds: unknown) => library(event).saveDuration(lectureId(id), seconds));
   ipcMain.handle('lectures:save-shot', (event, id: unknown, png: unknown) => library(event).saveShot(lectureId(id), typeof png === 'string' ? png : ''));
   ipcMain.handle('lectures:shots-directory', event => { library(event); return shots(); });
 }

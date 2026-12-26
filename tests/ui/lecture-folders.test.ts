@@ -69,7 +69,7 @@ test('KEY-728: readMediaPlaybackState never reads buffered and never throws on h
 });
 
 for (const lang of ['ar', 'en'] as const) {
-  test(`KEY-728: folder sidebar, no header, Import in ⋯ menu, and calm timeline (${lang})`, async () => {
+  test(`KEY-823: series one under the other, their menu, adding, and a calm timeline (${lang})`, async () => {
     const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
     const storage = new Map([['baglib-lang', lang]]);
     const localStorage = {
@@ -167,57 +167,23 @@ for (const lang of ['ar', 'en'] as const) {
     try {
       await act(async () => root.render(createElement(WorkspaceProvider, null, createElement(LecturesView))));
 
-      // 1. Header removed and old Add/Import folder buttons removed.
-      assert.equal(window.document.querySelector('h1'), null, 'screen header h1 must be removed');
-      assert.equal(window.document.querySelector('[data-lecture-add-folder]'), null);
-      assert.equal(window.document.querySelector('[data-lecture-add-file]'), null);
+      // 1. One bar: the name, the search, sort and filter, and the one main action.
+      assert.equal(window.document.querySelector('h1')!.textContent, translations[lang].lecturesTitle);
+      assert.equal(window.document.querySelector('[data-lecture-search]')!.getAttribute('placeholder'), translations[lang].lectureSearchAll);
 
-      // 2. Folder column shows All lectures, user series, and No series.
-      assert.ok(window.document.querySelector('[data-lecture-folder-pane]'));
-      assert.ok(window.document.querySelector('[data-lecture-folder="all"]'));
-      assert.ok(window.document.querySelector('[data-lecture-folder="series-1"]'));
-      assert.ok(window.document.querySelector('[data-lecture-folder="series-2"]'));
-      assert.ok(window.document.querySelector('[data-lecture-folder="none"]'));
-
-      // Initially "All lectures" shows both lectures.
+      // 2. Every series with its lectures, an empty one too, then the lectures that are in none.
+      assert.deepEqual([...window.document.querySelectorAll('[data-lecture-series]')].map(section => section.getAttribute('data-lecture-series')), ['series-1', 'series-2', 'none']);
+      assert.ok(window.document.querySelector(`[data-lecture-series="series-1"] [data-lecture-row="${lec1.id}"]`));
+      assert.ok(window.document.querySelector(`[data-lecture-series="none"] [data-lecture-row="${lec2.id}"]`));
       assert.equal(window.document.querySelectorAll('[data-lecture-row]').length, 2);
+      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-series-more-menu="series-1"]')!.click());
+      for (const mark of ['data-series-rename', 'data-series-autoplay', 'data-series-picture', 'data-series-delete']) assert.ok(window.document.querySelector(`[${mark}]`), mark);
+      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-series-picture]')!.click());
+      assert.ok(window.document.querySelector('[data-course-picture="series:series-1"]'));
 
-      // Select series-1 -> only lec1 is listed, and series ⋯ button appears.
-      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-folder="series-1"]')!.click());
-      assert.equal(window.document.querySelectorAll('[data-lecture-row]').length, 1);
-      assert.ok(window.document.querySelector(`[data-lecture-row="${lec1.id}"]`));
-      const seriesMore = window.document.querySelector<HTMLButtonElement>('[data-series-more-menu="series-1"]');
-      assert.ok(seriesMore, 'selected series exposes its ⋯ actions button');
-
-      // Open series ⋯ popover -> Rename, Autoplay, CoursePictureButton, Delete all present.
-      await act(async () => seriesMore.click());
-      const popover = window.document.querySelector('[data-series-actions-popover="series-1"]');
-      assert.ok(popover);
-      assert.ok(popover.querySelector('[data-series-rename]'));
-      assert.ok(popover.querySelector('[data-series-autoplay]'));
-      assert.ok(popover.querySelector('[data-course-picture="series:series-1"]'));
-      assert.ok(popover.querySelector('[data-series-delete]'));
-
-      // Select "No series" -> only lec2 is listed.
-      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-folder="none"]')!.click());
-      assert.equal(window.document.querySelectorAll('[data-lecture-row]').length, 1);
-      assert.ok(window.document.querySelector(`[data-lecture-row="${lec2.id}"]`));
-
-      // 3. Screen ⋯ menu holds Import above Settings for this screen.
-      const details = window.document.querySelector<HTMLDetailsElement>('[data-screen-more-menu="lectures"]');
-      assert.ok(details);
-      const propsKey = Object.keys(details).find(key => key.startsWith('__reactProps'))!;
-      const onToggle = (details as unknown as Record<string, { onToggle: (e: { currentTarget: { open: boolean } }) => void }>)[propsKey].onToggle;
-      await act(async () => {
-        details.open = true;
-        onToggle({ currentTarget: { open: true } });
-      });
-      const menuItems = [...details.querySelectorAll('[role="menuitem"]')];
-      assert.equal(menuItems.length, 2);
-      assert.equal(menuItems[0].getAttribute('data-screen-menu-item'), 'import-lectures');
-      assert.ok(menuItems[0].textContent?.includes(translations[lang].lectureImport));
-      assert.equal(menuItems[1].getAttribute('data-screen-settings-entry'), 'courses');
-      await act(async () => (menuItems[0] as HTMLButtonElement).click());
+      // 3. Files or a folder are added from one button.
+      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-add]')!.click());
+      await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-add-folder]')!.click());
       assert.deepEqual(addCalls, [true]);
 
       // 4. Open lecture and verify calm timeline (no buffered bar, no focus-visible:opacity-100).
@@ -226,8 +192,8 @@ for (const lang of ['ar', 'en'] as const) {
       assert.ok(timelineInput);
       assert.ok(!timelineInput.className.includes('focus-visible:opacity-100'), 'native range slider must never become visible on focus');
       const wrapper = window.document.querySelector('[data-lecture-timeline-wrapper]')!;
-      assert.equal(wrapper.querySelectorAll('.bg-white\\/35').length, 0, 'buffered white overlay must be removed');
-      assert.ok(wrapper.querySelector('[data-lecture-timeline-played]'), 'pale-sky played bar stays');
+      assert.equal(wrapper.querySelectorAll('[data-lecture-part] > *').length, 1, 'one part, and in it only what was played');
+      assert.ok(wrapper.querySelector('[data-lecture-timeline-played]'), 'the played part is shown');
     } finally {
       await act(async () => root.unmount());
       for (const [key, descriptor] of originals) {
